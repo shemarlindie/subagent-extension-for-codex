@@ -1,4 +1,4 @@
-import { providerMetadata } from "../../../core/shared/providers/metadata";
+import { readOnlyPermissionMode } from "../../../core/shared/providers/metadata";
 import { readOnlyRole } from "../../../core/shared/tasks/model";
 import type { Worker } from "../../app/state/types";
 import { workerChoice } from "./delegation";
@@ -34,8 +34,7 @@ export function inheritedPermissionMode(
 
   return (
     (readOnlyRole(profile) &&
-      providerMetadata(provider, info?.metadata)?.nativePermissions
-        ?.readOnlyMode) ||
+      readOnlyPermissionMode(provider, info?.metadata)) ||
     saved
   );
 }
