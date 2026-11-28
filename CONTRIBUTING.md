@@ -43,8 +43,8 @@ type(scope): description
 - **Scope** is optional and names the affected area in one word, such as
   `panel`, `settings`, `tasks`, `claude`, `mcp` or `dev`. Leave it out when a
   change spans several areas.
-- **Description** is lowercase and imperative, with no trailing period. Keep the
-  whole subject within about 72 characters.
+- **Description** starts with a lowercase letter or digit, is imperative and has
+  no trailing period. Keep the whole subject within about 72 characters.
 - Mark a breaking change with `!` after the type or scope, such as
   `feat(settings)!: rename the task budget keys`, and describe it in the body.
 
@@ -63,7 +63,11 @@ or [recordings](docs/ui-verification.md#recordings). Attach local files with
 
 Name branches `type/short-description` in kebab case with the same types, such
 as `feat/undo-redo` or `fix/composer-reload-text`. Add the issue number when
-there is one, such as `fix/123-composer-reload-text`.
+there is one, such as `fix/123-composer-reload-text`. Version numbers keep their
+dots, as in `chore/release-v1.2.0`.
+
+The Conventions check enforces these forms on pull request titles, branch names
+and commit subjects. Only branches with a type prefix can be pushed.
 
 ## Claude model calls
 

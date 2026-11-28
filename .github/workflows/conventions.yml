@@ -1,0 +1,56 @@
+name: Conventions
+
+# Checks a pull request's title, branch name and commit subjects against
+# Commits, pull requests and branches in CONTRIBUTING.md. Merge commits are
+# skipped. Editing the title runs the check again.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: conventions-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  conventions:
+    name: Conventions
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          TITLE: ${{ github.event.pull_request.title }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          types='feat|fix|perf|refactor|test|docs|build|ci|chore'
+          subject="^($types)(\([a-z0-9]+\))?!?: [a-z0-9].*[^.]\$"
+          failed=0
+
+          check_subject() {
+            if ! printf '%s' "$2" | grep -Eq "$subject"; then
+              echo "::error::$1 \"$2\" doesn't match type(scope): description"
+              failed=1
+            elif [ "${#2}" -gt 72 ]; then
+              echo "::warning::$1 \"$2\" is longer than 72 characters"
+            fi
+          }
+
+          check_subject 'Title' "$TITLE"
+
+          if ! printf '%s' "$BRANCH" | grep -Eq "^($types)/[a-z0-9]+([.-][a-z0-9]+)*\$"; then
+            echo "::error::Branch \"$BRANCH\" doesn't match type/short-description in kebab case"
+            failed=1
+          fi
+
+          subjects=$(gh api --paginate "repos/$GH_REPO/pulls/$PR/commits" \
+            --jq '.[] | select(.parents | length == 1) | .commit.message | split("\n")[0]')
+          while IFS= read -r line; do
+            check_subject 'Commit subject' "$line"
+          done <<< "$subjects"
+
+          exit "$failed"
