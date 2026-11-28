@@ -208,8 +208,6 @@ test("The Claude Agent SDK starts Claude Code as the extension, without private 
     PORT: "17317",
     SUBAGENT_PLATFORM_TOKEN: "synthetic-service-token",
     SUBAGENT_EXTENSION_FOR_CODEX_TOKEN: "synthetic-legacy-token",
-    // Windows reads this as SUBAGENT_PLATFORM_TOKEN.
-    Subagent_Platform_Token: "synthetic-mixed-case-token",
   });
 
   assert.deepEqual(Object.keys(env).sort(), [
@@ -259,6 +257,21 @@ test("The Claude Agent SDK starts Claude Code as the extension, without private 
       `${name} must not reach Claude Code`,
     );
   }
+});
+
+test("private variables ignore case only on Windows, which reads names in any case", () => {
+  const source = {
+    Subagent_Platform_Token: "synthetic-mixed-case-token",
+    port: "4000",
+  };
+
+  const kept = (platform: NodeJS.Platform) =>
+    Object.keys(claudeEnvironment(source, platform)).filter(
+      (name) => name in source,
+    );
+
+  assert.deepEqual(kept("win32"), []);
+  assert.deepEqual(kept("darwin"), ["Subagent_Platform_Token", "port"]);
 });
 
 test("a refusal shows Claude Code's own text, and result failures retain codes and diagnostics", async () => {

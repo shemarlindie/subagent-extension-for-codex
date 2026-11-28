@@ -34,14 +34,15 @@ export function clearSetting(
   delete env[legacyPrefix + name];
 }
 
-/**
- * Whether a variable belongs to the service, under either prefix. Windows
- * reads variable names in any case, so the check ignores case.
- */
-export function isServiceVariable(name: string) {
-  const upper = name.toUpperCase();
+/** A variable name as the platform matches it. Windows ignores case. */
+export const variableKey = (name: string, platform = process.platform) =>
+  platform === "win32" ? name.toUpperCase() : name;
 
-  return upper.startsWith(prefix) || upper.startsWith(legacyPrefix);
+/** Whether a variable belongs to the service, under either prefix. */
+export function isServiceVariable(name: string, platform = process.platform) {
+  const key = variableKey(name, platform);
+
+  return key.startsWith(prefix) || key.startsWith(legacyPrefix);
 }
 
 let defaultDirectory: string | undefined;

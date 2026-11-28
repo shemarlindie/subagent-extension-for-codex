@@ -1,26 +1,32 @@
-import { isServiceVariable } from "../../../../core/service/platform/service/environment.js";
+import {
+  isServiceVariable,
+  variableKey,
+} from "../../../../core/service/platform/service/environment.js";
 
 /**
  * Delegated sessions never receive the extension's own variables, including
- * its listener `PORT`, or the OpenAI variables Codex may pass. Windows reads
- * variable names in any case, so the check ignores case.
+ * its listener `PORT`, or the OpenAI variables Codex may pass.
  */
-function privateVariable(name: string) {
-  const upper = name.toUpperCase();
+function privateVariable(name: string, platform: NodeJS.Platform) {
+  const key = variableKey(name, platform);
 
   return (
-    upper === "PORT" || isServiceVariable(name) || upper.startsWith("OPENAI_")
+    key === "PORT" ||
+    isServiceVariable(name, platform) ||
+    key.startsWith("OPENAI_")
   );
 }
 
 /** The service environment for Claude Code, without private variables. */
 export function claudeEnvironment(
   source: NodeJS.ProcessEnv,
+  platform = process.platform,
 ): NodeJS.ProcessEnv {
   return {
     ...Object.fromEntries(
       Object.entries(source).filter(
-        ([name, value]) => value !== undefined && !privateVariable(name),
+        ([name, value]) =>
+          value !== undefined && !privateVariable(name, platform),
       ),
     ),
     // A refusal otherwise ends with stderr alone, without its reason code.
