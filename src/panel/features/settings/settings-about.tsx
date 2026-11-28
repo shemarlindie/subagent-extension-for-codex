@@ -19,11 +19,12 @@ export function aboutSection(
   selected: string | undefined,
   enabled: string[] | undefined,
 ): SettingsSectionView {
+  // Until settings load, assume only the default worker is enabled.
+  const shown = enabled ?? [providerDefinitions()[0].id];
+
   const providers = providerDefinitions().flatMap(
     ({ id, metadata: { displayName, cliName } }) =>
-      cliName && (!enabled || enabled.includes(id))
-        ? [{ displayName, cliName }]
-        : [],
+      cliName && shown.includes(id) ? [{ displayName, cliName }] : [],
   );
 
   const matches = aboutSearchMatches(search, providers);
