@@ -41,10 +41,8 @@ const token = "local-demo-only-not-a-real-token";
 
 const env = {
   ...process.env,
-  SUBAGENT_EXTENSION_FOR_CODEX_DATA: resolve(
-    ".subagent-extension-for-codex/demo",
-  ),
-  SUBAGENT_EXTENSION_FOR_CODEX_TOKEN: token,
+  SUBAGENT_PLATFORM_DATA: resolve(".subagent-extension-for-codex/demo"),
+  SUBAGENT_PLATFORM_TOKEN: token,
 };
 
 execFileSync(process.execPath, ["dist/projects-cli.js", "register", repo], {

@@ -14,6 +14,7 @@ import { Projects } from "../../../src/core/service/features/projects/projects.j
 import { Control } from "../../../src/core/service/features/tasks/runtime/control.js";
 import { Store } from "../../../src/core/service/features/tasks/storage/store.js";
 import { Workspaces } from "../../../src/core/service/features/workspaces/workspace.js";
+import { isServiceVariable } from "../../../src/core/service/platform/service/environment.js";
 import {
   startSchema,
   type Task,
@@ -113,7 +114,7 @@ test(
     const env = { ...process.env };
 
     for (const key of Object.keys(env)) {
-      if (key.startsWith("SUBAGENT_EXTENSION_FOR_CODEX_") || key === "PORT") {
+      if (isServiceVariable(key) || key === "PORT") {
         delete env[key];
       }
     }
@@ -125,7 +126,7 @@ test(
         {
           env: {
             ...env,
-            SUBAGENT_EXTENSION_FOR_CODEX_DATA: data,
+            SUBAGENT_PLATFORM_DATA: data,
             PORT: String(port),
           },
           timeout: 15000,

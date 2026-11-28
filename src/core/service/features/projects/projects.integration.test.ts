@@ -892,7 +892,7 @@ test("registration rejects folders that are too broad or hold service data", asy
   await mkdir(join(data, "inner"), { recursive: true });
 
   vi.stubEnv("HOME", home);
-  vi.stubEnv("SUBAGENT_EXTENSION_FOR_CODEX_DATA", data);
+  vi.stubEnv("SUBAGENT_PLATFORM_DATA", data);
 
   t.onTestFinished(() => {
     vi.unstubAllEnvs();
@@ -913,7 +913,7 @@ test("registration rejects folders that are too broad or hold service data", asy
   // A name that only starts with dots is still inside its parent.
   const dotted = join(f.dir, "dotted");
   await mkdir(join(dotted, "..data"), { recursive: true });
-  vi.stubEnv("SUBAGENT_EXTENSION_FOR_CODEX_DATA", join(dotted, "..data"));
+  vi.stubEnv("SUBAGENT_PLATFORM_DATA", join(dotted, "..data"));
   await assert.rejects(f.projects.register(dotted), /extension's own data/);
 });
 

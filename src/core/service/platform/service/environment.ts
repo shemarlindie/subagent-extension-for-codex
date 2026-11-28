@@ -1,0 +1,45 @@
+// Development scripts load this module in plain Node, so it imports only Node
+// built-ins.
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+
+const prefix = "SUBAGENT_PLATFORM_";
+const legacyPrefix = "SUBAGENT_EXTENSION_FOR_CODEX_";
+
+/** Settings documented for users, which also keep their legacy names. */
+type Setting =
+  | "ALLOWED_ROOTS"
+  | "CLAUDE_PATH"
+  | "CONCURRENCY"
+  | "DATA"
+  | "FULL_EVENTS"
+  | "IDLE_GRACE_MS"
+  | "LOG_LEVEL"
+  | "ORIGIN"
+  | "TOKEN"
+  | "URL";
+
+/** Reads a documented setting. Its current name wins over the legacy one. */
+export function setting(name: Setting, env: NodeJS.ProcessEnv = process.env) {
+  return env[prefix + name] ?? env[legacyPrefix + name];
+}
+
+/** Unsets a documented setting under both names. */
+export function clearSetting(
+  name: Setting,
+  env: NodeJS.ProcessEnv = process.env,
+) {
+  delete env[prefix + name];
+  delete env[legacyPrefix + name];
+}
+
+/** Whether a variable belongs to the service, under either prefix. */
+export const isServiceVariable = (name: string) =>
+  name.startsWith(prefix) || name.startsWith(legacyPrefix);
+
+export function dataDirectory(env: NodeJS.ProcessEnv = process.env) {
+  const configured = setting("DATA", env);
+  if (configured) return resolve(configured);
+
+  return join(homedir(), ".local", "share", "subagent-extension-for-codex");
+}

@@ -177,10 +177,7 @@ beforeAll(async () => {
   pkg = join(root, "package");
 
   // Mention test mode must not re-enable composer mentions in the packaged proxy.
-  await writeFile(
-    join(pkg, ".env"),
-    "SUBAGENT_EXTENSION_FOR_CODEX_MENTION_TEST_MODE=1\n",
-  );
+  await writeFile(join(pkg, ".env"), "SUBAGENT_PLATFORM_MENTION_TEST_MODE=1\n");
 
   await mkdir(repository);
   await exec("git", ["init", "-q", repository]);
@@ -599,7 +596,7 @@ describe("packed artifact", () => {
         const overridden = await extraService("data-override");
 
         const client = await connectStdio(overridden, {
-          SUBAGENT_EXTENSION_FOR_CODEX_CLAUDE_PATH: link,
+          SUBAGENT_PLATFORM_CLAUDE_PATH: link,
         });
 
         const retarget = async (target: string) => {
@@ -647,7 +644,7 @@ describe("packed artifact", () => {
 
           assert.match(
             worker.readiness.message ?? "",
-            /SUBAGENT_EXTENSION_FOR_CODEX_CLAUDE_PATH points to/,
+            /SUBAGENT_PLATFORM_CLAUDE_PATH points to/,
           );
         } finally {
           await client.close();

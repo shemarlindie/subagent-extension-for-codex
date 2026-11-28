@@ -18,6 +18,7 @@ import { promisify } from "node:util";
 
 import { describe, test, type TestContext } from "vitest";
 
+import { isServiceVariable } from "../../../src/core/service/platform/service/environment.js";
 import {
   challengeHeader,
   healthProof,
@@ -53,6 +54,7 @@ async function fixture(t: TestContext) {
     "plugins/codex/plugin.json",
     "README.md",
     "LICENSE",
+    "src/core/service/platform/service/environment.ts",
     "src/core/service/platform/service/health-proof.ts",
   ]) {
     const target = join(checkout, file);
@@ -89,13 +91,13 @@ for (const file of ["main.js", "stdio.js", "app.html", process.env.BUILD_ID]) {
   );
 
   const env: NodeJS.ProcessEnv = {
-    ...process.env,
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => !isServiceVariable(key)),
+    ),
     CODEX_HOME: codexHome,
     CODEX_BIN: codex,
-    SUBAGENT_EXTENSION_FOR_CODEX_DATA: data,
+    SUBAGENT_PLATFORM_DATA: data,
   };
-
-  delete env.SUBAGENT_EXTENSION_FOR_CODEX_TOKEN;
 
   return {
     data,

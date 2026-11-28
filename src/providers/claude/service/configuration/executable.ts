@@ -6,6 +6,8 @@ import { promisify } from "node:util";
 
 import compareVersions from "semver/functions/compare.js";
 
+import { setting } from "../../../../core/service/platform/service/environment.js";
+
 /**
  * Supported minimum Claude Code release and bundled Agent SDK version.
  * `paired` is the SDK's own `claudeCodeVersion`. Newer CLI releases are
@@ -18,7 +20,7 @@ export const claudeCliSupport = {
 } as const;
 
 /** Names an explicit Claude Code executable, which replaces the PATH lookup. */
-export const claudePathVariable = "SUBAGENT_EXTENSION_FOR_CODEX_CLAUDE_PATH";
+export const claudePathVariable = "SUBAGENT_PLATFORM_CLAUDE_PATH";
 
 const supportedRange = `${claudeCliSupport.minimum}+`;
 const setupDocs = "https://code.claude.com/docs/en/setup";
@@ -135,7 +137,7 @@ async function inDirectory(directory: string, platform: NodeJS.Platform) {
 export async function locateClaudeCli(
   environment: ClaudeCliEnvironment,
 ): Promise<Located> {
-  const override = environment.env[claudePathVariable];
+  const override = setting("CLAUDE_PATH", environment.env);
 
   const absolute = (path: string) =>
     environment.platform === "win32"

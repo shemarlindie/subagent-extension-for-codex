@@ -29,8 +29,8 @@ test("isolated built service flushes lifecycle and correlated timing on shutdown
     env: serviceEnv(
       { data, port },
       {
-        SUBAGENT_EXTENSION_FOR_CODEX_TOKEN: token,
-        SUBAGENT_EXTENSION_FOR_CODEX_LOG_LEVEL: "debug",
+        SUBAGENT_PLATFORM_TOKEN: token,
+        SUBAGENT_PLATFORM_LOG_LEVEL: "debug",
       },
     ),
     stdio: "ignore",

@@ -206,7 +206,8 @@ test("The Claude Agent SDK starts Claude Code as the extension, without private 
     USER_TOOLCHAIN_HOME: "/synthetic/toolchain",
     OPENAI_API_KEY: "synthetic-app-key",
     PORT: "17317",
-    SUBAGENT_EXTENSION_FOR_CODEX_TOKEN: "synthetic-service-token",
+    SUBAGENT_PLATFORM_TOKEN: "synthetic-service-token",
+    SUBAGENT_EXTENSION_FOR_CODEX_TOKEN: "synthetic-legacy-token",
   });
 
   assert.deepEqual(Object.keys(env).sort(), [
@@ -245,6 +246,7 @@ test("The Claude Agent SDK starts Claude Code as the extension, without private 
   assert.equal(spawned.CLAUDE_CODE_ENTRYPOINT, "subagent-extension-for-codex");
 
   for (const name of [
+    "SUBAGENT_PLATFORM_TOKEN",
     "SUBAGENT_EXTENSION_FOR_CODEX_TOKEN",
     "OPENAI_API_KEY",
     "PORT",

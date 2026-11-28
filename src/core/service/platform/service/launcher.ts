@@ -8,6 +8,7 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 
+import { dataDirectory, setting } from "./environment.js";
 import { challengeHeader, newChallenge, provesToken } from "./health-proof.js";
 import {
   handoff,
@@ -18,7 +19,7 @@ import {
 import { rotateStartupLog } from "./log-rotation.js";
 import { freeLoopbackPort, PortInUseError } from "./port.js";
 import { isProcessRunning } from "./process-info.js";
-import { dataDirectory, defaultPort, packagePath } from "./runtime.js";
+import { defaultPort, packagePath } from "./runtime.js";
 import type { ServiceConnection } from "./service-client.js";
 
 /** A service that is starting or stopping, which the launcher waits for. */
@@ -73,19 +74,16 @@ function loopbackUrl(origin: string) {
 
 export async function connectService(): Promise<ServiceConnection> {
   const data = dataDirectory();
-  const explicit = process.env.SUBAGENT_EXTENSION_FOR_CODEX_URL;
+  const explicit = setting("URL");
+  const configuredOrigin = setting("ORIGIN");
 
   // A chosen address is never moved. The discovered or default one moves
   // off a port another program holds.
-  const pinned = Boolean(
-    explicit ||
-    process.env.PORT ||
-    process.env.SUBAGENT_EXTENSION_FOR_CODEX_ORIGIN,
-  );
+  const pinned = Boolean(explicit || process.env.PORT || configuredOrigin);
 
   let origin =
     explicit ??
-    process.env.SUBAGENT_EXTENSION_FOR_CODEX_ORIGIN ??
+    configuredOrigin ??
     `http://127.0.0.1:${process.env.PORT ?? defaultPort}`;
 
   if (!pinned) {
@@ -102,8 +100,7 @@ export async function connectService(): Promise<ServiceConnection> {
   origin = url.origin;
 
   const token = () =>
-    process.env.SUBAGENT_EXTENSION_FOR_CODEX_TOKEN ??
-    readFileSync(join(data, "admin-token"), "utf8").trim();
+    setting("TOKEN") ?? readFileSync(join(data, "admin-token"), "utf8").trim();
 
   /** Something other than this data directory's service answers on the port. */
   const foreign = (cause?: unknown) =>
@@ -324,6 +321,7 @@ export async function connectService(): Promise<ServiceConnection> {
     mkdirSync(data, { recursive: true, mode: 0o700 });
     rotateStartupLog(join(data, "service.log"), leaseReleased);
     const log = openSync(join(data, "service.log"), "a", 0o600);
+    const allowedRoots = setting("ALLOWED_ROOTS");
 
     const child = spawn(
       process.execPath,
@@ -336,18 +334,16 @@ export async function connectService(): Promise<ServiceConnection> {
         stdio: ["ignore", log, log],
         env: {
           ...process.env,
-          SUBAGENT_EXTENSION_FOR_CODEX_DATA: data,
-          ...(process.env.SUBAGENT_EXTENSION_FOR_CODEX_ALLOWED_ROOTS
+          SUBAGENT_PLATFORM_DATA: data,
+          ...(allowedRoots
             ? {
-                SUBAGENT_EXTENSION_FOR_CODEX_ALLOWED_ROOTS: JSON.stringify(
-                  JSON.parse(
-                    process.env.SUBAGENT_EXTENSION_FOR_CODEX_ALLOWED_ROOTS,
-                  ).map((root: string) => resolve(root)),
+                SUBAGENT_PLATFORM_ALLOWED_ROOTS: JSON.stringify(
+                  JSON.parse(allowedRoots).map((root: string) => resolve(root)),
                 ),
               }
             : {}),
           PORT: url.port || "80",
-          SUBAGENT_EXTENSION_FOR_CODEX_ORIGIN: origin,
+          SUBAGENT_PLATFORM_ORIGIN: origin,
           [launcherEnv]: "stdio",
         },
       },

@@ -62,7 +62,7 @@ type LogEntry = { id: number; time: string; kind: string; detail: unknown };
 type InspectorTab = "bridge-log" | "host-settings" | "icon-catalog";
 
 type DevHostWindow = Window & {
-  __SUBAGENT_EXTENSION_FOR_CODEX_DEV_UI_STATE__?: UiStatePersistence;
+  __SUBAGENT_PLATFORM_DEV_UI_STATE__?: UiStatePersistence;
 };
 
 const inspectorTabs: { id: InspectorTab; label: string }[] = [
@@ -256,13 +256,11 @@ export function Host() {
 
   useEffect(() => {
     const hostWindow = window as DevHostWindow;
-    hostWindow.__SUBAGENT_EXTENSION_FOR_CODEX_DEV_UI_STATE__ = viewState;
+    hostWindow.__SUBAGENT_PLATFORM_DEV_UI_STATE__ = viewState;
 
     return () => {
-      if (
-        hostWindow.__SUBAGENT_EXTENSION_FOR_CODEX_DEV_UI_STATE__ === viewState
-      ) {
-        delete hostWindow.__SUBAGENT_EXTENSION_FOR_CODEX_DEV_UI_STATE__;
+      if (hostWindow.__SUBAGENT_PLATFORM_DEV_UI_STATE__ === viewState) {
+        delete hostWindow.__SUBAGENT_PLATFORM_DEV_UI_STATE__;
       }
     };
   }, [viewState]);

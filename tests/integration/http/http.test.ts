@@ -265,7 +265,7 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
 
     assert.ok(
       standaloneHtml.includes(
-        'window.SUBAGENT_EXTENSION_FOR_CODEX_ORIGIN = "http://127.0.0.1:17317"',
+        'window.SUBAGENT_PLATFORM_ORIGIN = "http://127.0.0.1:17317"',
       ),
     );
 
@@ -488,9 +488,9 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
                 (e): e is [string, string] => typeof e[1] === "string",
               ),
             ),
-            SUBAGENT_EXTENSION_FOR_CODEX_URL: base,
-            SUBAGENT_EXTENSION_FOR_CODEX_TOKEN: "private-token",
-            SUBAGENT_EXTENSION_FOR_CODEX_MENTION_TEST_MODE: "0",
+            SUBAGENT_PLATFORM_URL: base,
+            SUBAGENT_PLATFORM_TOKEN: "private-token",
+            SUBAGENT_PLATFORM_MENTION_TEST_MODE: "0",
           },
           stderr: "pipe",
         }),

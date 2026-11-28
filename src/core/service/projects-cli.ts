@@ -4,7 +4,8 @@ import { join, resolve } from "node:path";
 import { Projects } from "./features/projects/projects.js";
 import { Store } from "./features/tasks/storage/store.js";
 import { Workspaces } from "./features/workspaces/workspace.js";
-import { databasePath, dataDirectory } from "./platform/service/runtime.js";
+import { dataDirectory } from "./platform/service/environment.js";
+import { databasePath } from "./platform/service/runtime.js";
 
 const data = dataDirectory();
 mkdirSync(data, { recursive: true, mode: 0o700 });

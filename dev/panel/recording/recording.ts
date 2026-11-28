@@ -200,7 +200,7 @@ export function recordFixture(
 
     if ((identity || PROVIDER_EVENTS.has(event.type)) && !original) {
       throw new Error(
-        `Original response unavailable for ${event.task_id}#${event.id}. Run the task with SUBAGENT_EXTENSION_FOR_CODEX_FULL_EVENTS=1 before recording.`,
+        `Original response unavailable for ${event.task_id}#${event.id}. Run the task with SUBAGENT_PLATFORM_FULL_EVENTS=1 before recording.`,
       );
     }
 

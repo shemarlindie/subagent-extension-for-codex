@@ -7,7 +7,7 @@ import { eq } from "drizzle-orm";
 
 import type { GitState } from "../../../shared/tasks/model.js";
 import { type Database } from "../../platform/database/database.js";
-import { dataDirectory } from "../../platform/service/runtime.js";
+import { dataDirectory } from "../../platform/service/environment.js";
 import { gitState, gitWorkTreeRoot } from "../workspaces/git.js";
 import {
   accessibleRealpath,

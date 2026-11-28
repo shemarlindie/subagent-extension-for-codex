@@ -46,7 +46,7 @@ const tabs: Tab[] = ["chat", "changes", "activity", "details"];
 const dialogKey = (id: PersistedDialogId) => `dw_dlg_${id}`;
 
 type DevHostWindow = Window & {
-  __SUBAGENT_EXTENSION_FOR_CODEX_DEV_UI_STATE__?: UiStatePersistence;
+  __SUBAGENT_PLATFORM_DEV_UI_STATE__?: UiStatePersistence;
 };
 
 function read(url: URL): PersistedViewState {
@@ -329,8 +329,7 @@ export function embeddedDevHostUiState(
   try {
     if (win.parent === win) return undefined;
 
-    return (win.parent as DevHostWindow)
-      .__SUBAGENT_EXTENSION_FOR_CODEX_DEV_UI_STATE__;
+    return (win.parent as DevHostWindow).__SUBAGENT_PLATFORM_DEV_UI_STATE__;
   } catch {
     // Real MCP hosts are commonly cross-origin and do not expose this bridge.
     return undefined;

@@ -8,7 +8,7 @@ import { parity, runWithPolicy } from "./claude-test-harness.js";
 
 test("default settings leave the sandbox and tools to the user's configuration and route prompts to the approver", async () => {
   vi.stubEnv("USER_TOOLCHAIN_HOME", "/synthetic/toolchain");
-  vi.stubEnv("SUBAGENT_EXTENSION_FOR_CODEX_TOKEN", "synthetic-service-token");
+  vi.stubEnv("SUBAGENT_PLATFORM_TOKEN", "synthetic-service-token");
   vi.stubEnv("OPENAI_API_KEY", "synthetic-app-key");
   const { options, check, decide, asked } = await runWithPolicy(parity);
   assert.equal(options.sandbox, undefined);
@@ -18,7 +18,7 @@ test("default settings leave the sandbox and tools to the user's configuration a
   assert.ok(options.env);
   assert.equal(options.env.USER_TOOLCHAIN_HOME, "/synthetic/toolchain");
 
-  for (const name of ["SUBAGENT_EXTENSION_FOR_CODEX_TOKEN", "OPENAI_API_KEY"]) {
+  for (const name of ["SUBAGENT_PLATFORM_TOKEN", "OPENAI_API_KEY"]) {
     assert.equal(options.env[name], undefined, name);
   }
 
