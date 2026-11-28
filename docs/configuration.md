@@ -37,6 +37,17 @@ running the service. It avoids the `PLUGIN_DATA` directory Codex gives plugins
 because Codex may delete that directory on uninstall, along with task history
 and worktree records.
 
+### Legacy names
+
+Earlier releases used the `SUBAGENT_EXTENSION_FOR_CODEX_` prefix and the
+`~/.local/share/subagent-extension-for-codex` data directory. Both still work.
+
+- Each variable in the table also works under its legacy name. When both are
+  set, the `SUBAGENT_PLATFORM_` name wins.
+- When `~/.local/share/subagent-platform` doesn't exist and the legacy directory
+  does, the service keeps using the legacy directory. Nothing moves, so proxies
+  from an earlier release still find the service.
+
 ### Service address
 
 The plugin uses port 17317 by default. If another program holds it and no
@@ -308,9 +319,9 @@ deny rules, MCP servers, connectors, sandbox settings and environment settings.
 A native allow or deny rule may decide a call before the extension sees it.
 
 Delegated sessions receive the service's environment variables, except `PORT`,
-`SUBAGENT_PLATFORM_*` and `OPENAI_*`. `CLAUDE_CODE_ENTRYPOINT` is always
-`subagent-platform`, so transcripts and requests name the extension as the
-client.
+`SUBAGENT_PLATFORM_*`, its [legacy names](#legacy-names) and `OPENAI_*`.
+`CLAUDE_CODE_ENTRYPOINT` is always `subagent-platform`, so transcripts and
+requests name the extension as the client.
 
 These user-only settings under `providers.claude` apply to delegated sessions.
 Each task keeps the values it started with.

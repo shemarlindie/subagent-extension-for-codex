@@ -20,10 +20,9 @@ The version policy lives in
 
 ## Which `claude` runs
 
-1. When `SUBAGENT_EXTENSION_FOR_CODEX_CLAUDE_PATH` is set, it names the
-   executable as an absolute path. A relative path or a missing file blocks
-   Claude tasks. The service does not fall back to `PATH` while the variable is
-   set.
+1. When `SUBAGENT_PLATFORM_CLAUDE_PATH` is set, it names the executable as an
+   absolute path. A relative path or a missing file blocks Claude tasks. The
+   service does not fall back to `PATH` while the variable is set.
 2. Otherwise, the service runs the first executable `claude` in an absolute
    directory on its own `PATH`. It skips relative and empty entries. On Windows,
    it runs `claude.exe` or the binary behind npm's `claude.cmd` launcher.
@@ -69,13 +68,13 @@ A missing or unsupported CLI blocks new Claude tasks. Projects, task history and
 the panel stay usable. The panel shows the readiness error, and `list_workers`
 reports the selected executable, its version and the supported range.
 
-| Message                                        | Fix                                                                                                                |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| not found on the service's PATH                | Install Claude Code, add its directory to the service's `PATH`, or set `SUBAGENT_EXTENSION_FOR_CODEX_CLAUDE_PATH`. |
-| older than the supported range                 | Update it with the step the message names.                                                                         |
-| could not be run                               | Reinstall Claude Code, or point the override at a working copy.                                                    |
-| not a Claude Code release version              | Install a release. Prereleases aren't supported.                                                                   |
-| `SUBAGENT_EXTENSION_FOR_CODEX_CLAUDE_PATH` ... | Fix or unset the override.                                                                                         |
+| Message                             | Fix                                                                                                     |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| not found on the service's PATH     | Install Claude Code, add its directory to the service's `PATH`, or set `SUBAGENT_PLATFORM_CLAUDE_PATH`. |
+| older than the supported range      | Update it with the step the message names.                                                              |
+| could not be run                    | Reinstall Claude Code, or point the override at a working copy.                                         |
+| not a Claude Code release version   | Install a release. Prereleases aren't supported.                                                        |
+| `SUBAGENT_PLATFORM_CLAUDE_PATH` ... | Fix or unset the override.                                                                              |
 
 After a fix, the panel picks it up within about a minute, or you can call
 `list_workers` again. The service caches a failed check for about 30 seconds.

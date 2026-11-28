@@ -79,7 +79,7 @@ const provider = () =>
   edits?.provider ?? new ClaudeAgentProvider(undefined, cli, true);
 
 const root = await realpath(
-  await mkdtemp(join(tmpdir(), "subagent-extension-for-codex-native-proof-")),
+  await mkdtemp(join(tmpdir(), "subagent-platform-native-proof-")),
 );
 
 const repo = join(root, "repo");

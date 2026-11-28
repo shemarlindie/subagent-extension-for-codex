@@ -132,14 +132,15 @@ codex plugin marketplace remove shemarlindie
 ```
 
 The service exits once Codex stops the plugin and its tasks finish. To stop it
-sooner, run
-`kill "$(cat ~/.local/share/subagent-extension-for-codex/service.pid)"`, which
+sooner, run `kill "$(cat ~/.local/share/subagent-platform/service.pid)"`, which
 interrupts running turns.
 
 Tasks, settings and the worktrees the service creates are stored in
-`~/.local/share/subagent-extension-for-codex`. If you delete that directory,
-repositories still keep their task branches and worktree records. To clean up,
-run `git worktree prune` and delete the branches.
+`~/.local/share/subagent-platform`, or in the
+[legacy directory](docs/configuration.md#legacy-names) for installs from earlier
+releases. If you delete that directory, repositories still keep their task
+branches and worktree records. To clean up, run `git worktree prune` and delete
+the branches.
 
 ## Troubleshooting
 

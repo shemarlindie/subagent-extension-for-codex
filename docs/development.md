@@ -29,7 +29,7 @@ cp -n .env.example .env
 variable.
 
 The service, the panel dev host and the stdio proxy must use the same
-`SUBAGENT_EXTENSION_FOR_CODEX_DATA`, which holds the database and admin token.
+`SUBAGENT_PLATFORM_DATA`, which holds the database and admin token.
 [Connect Codex from a checkout](#connect-codex-from-a-checkout) shows how to
 give Codex the same directory.
 
@@ -125,20 +125,20 @@ edits on its first call for that task. Source edits reset this state.
 at `/service`. The proxy adds the admin token server-side and drops the browser
 `Origin` header, so the token never reaches the page.
 
-- The proxy finds the service from `SUBAGENT_EXTENSION_FOR_CODEX_URL`, then
-  `SUBAGENT_EXTENSION_FOR_CODEX_ORIGIN`, then the data directory's
-  `service.json`, then port 17317. It ignores `PORT`, which sets the dev host's
-  own port in this process.
-- It reads the token from `SUBAGENT_EXTENSION_FOR_CODEX_TOKEN` or the data
-  directory's `admin-token`.
+- The proxy finds the service from `SUBAGENT_PLATFORM_URL`, then
+  `SUBAGENT_PLATFORM_ORIGIN`, then the data directory's `service.json`, then
+  port 17317. It ignores `PORT`, which sets the dev host's own port in this
+  process.
+- It reads the token from `SUBAGENT_PLATFORM_TOKEN` or the data directory's
+  `admin-token`.
 - Start the service first, and restart Vite after the service changes ports.
 
 For Claude execution against throwaway data, give both processes the same data
 directory. The dev host reads the service's port from `service.json`:
 
 ```sh
-SUBAGENT_EXTENSION_FOR_CODEX_DATA=/tmp/panel-dev PORT=4399 npm run dev
-SUBAGENT_EXTENSION_FOR_CODEX_DATA=/tmp/panel-dev npm run dev:ui
+SUBAGENT_PLATFORM_DATA=/tmp/panel-dev PORT=4399 npm run dev
+SUBAGENT_PLATFORM_DATA=/tmp/panel-dev npm run dev:ui
 ```
 
 ### Access from your local network
@@ -177,9 +177,9 @@ The dev host has two kinds of task fixtures:
 and replay tests use. `dev/panel/scenarios/preview-sdk-fixtures.test.ts` replays
 both through the provider.
 
-Start the service with `SUBAGENT_EXTENSION_FOR_CODEX_FULL_EVENTS=1` before
-running a task you want to record. The live verification scripts enable this
-automatically. Export the task from its service database:
+Start the service with `SUBAGENT_PLATFORM_FULL_EVENTS=1` before running a task
+you want to record. The live verification scripts enable this automatically.
+Export the task from its service database:
 
 ```bash
 npm run fixture:record -- --db <data-directory>/service.sqlite --task <task id> --name <name> --title "Recorded: <what it shows>" --start 2026-10-02T11:40:00.000Z --first-id 3400
@@ -237,7 +237,7 @@ command = "node"
 args = ["<checkout-root>/dist/stdio.js"]
 
 [mcp_servers.subagent_extension_for_codex.env]
-SUBAGENT_EXTENSION_FOR_CODEX_DATA = "<checkout-root>/.subagent-extension-for-codex/live"
+SUBAGENT_PLATFORM_DATA = "<checkout-root>/.subagent-extension-for-codex/live"
 ```
 
 The proxy reads the admin token and connects to the local service, starting it
@@ -266,7 +266,7 @@ Authorization = "Bearer <admin-token>"
 ```
 
 Replace `<admin-token>` with the contents of `<data-directory>/admin-token`, or
-with `SUBAGENT_EXTENSION_FOR_CODEX_TOKEN` if the service uses that override.
+with `SUBAGENT_PLATFORM_TOKEN` if the service uses that override.
 [Run the service](#run-the-service) shows how to copy it. Codex needs no data
 directory setting over HTTP.
 
@@ -303,9 +303,9 @@ To pair fixture worker tasks with UI hot reload:
 2. Start Vite in another terminal with the demo connection:
 
    ```sh
-   SUBAGENT_EXTENSION_FOR_CODEX_DATA="$PWD/.subagent-extension-for-codex/demo" \
-   SUBAGENT_EXTENSION_FOR_CODEX_TOKEN=local-demo-only-not-a-real-token \
-   SUBAGENT_EXTENSION_FOR_CODEX_URL=http://127.0.0.1:17317 npm run dev:ui
+   SUBAGENT_PLATFORM_DATA="$PWD/.subagent-extension-for-codex/demo" \
+   SUBAGENT_PLATFORM_TOKEN=local-demo-only-not-a-real-token \
+   SUBAGENT_PLATFORM_URL=http://127.0.0.1:17317 npm run dev:ui
    ```
 
 3. Open `http://127.0.0.1:5317`, choose **Data: live** and **Launch: global**,
@@ -500,7 +500,7 @@ backend changes take effect after the service exits and the next proxy call
 starts it again. Close existing Codex connections after uninstalling.
 
 The script honors `CODEX_BIN`, `CODEX_HOME` and the shell's
-`SUBAGENT_EXTENSION_FOR_CODEX_DATA`. It ignores the checkout's `.env`.
+`SUBAGENT_PLATFORM_DATA`. It ignores the checkout's `.env`.
 
 ## Checks
 
@@ -695,7 +695,7 @@ how to measure their performance and what they leave to other checks.
 | --------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Dev host live mode logs 502                   | The service is not running, or not on the port Vite resolved at startup                |
 | Dev host live mode logs 401                   | Vite and the service use different data directories, so the token does not match       |
-| Codex shows different tasks than the dev host | Codex's `SUBAGENT_EXTENSION_FOR_CODEX_DATA` differs from `.env`                        |
+| Codex shows different tasks than the dev host | Codex's `SUBAGENT_PLATFORM_DATA` differs from `.env`                                   |
 | Service exits on start                        | Another service owns the data directory, or the port is taken, for example by the demo |
 | Missing or stale generated schema             | Run `npm run schemas:generate`, then `npm run schemas:check`                           |
 | No schema contracts found under `src`         | Run the command from the project root, and check that source files use `*-contract.ts` |
