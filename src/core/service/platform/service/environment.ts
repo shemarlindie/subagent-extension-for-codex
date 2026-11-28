@@ -1,5 +1,6 @@
 // Development scripts load this module in plain Node, so it imports only Node
 // built-ins.
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -41,5 +42,11 @@ export function dataDirectory(env: NodeJS.ProcessEnv = process.env) {
   const configured = setting("DATA", env);
   if (configured) return resolve(configured);
 
-  return join(homedir(), ".local", "share", "subagent-extension-for-codex");
+  const shared = join(homedir(), ".local", "share");
+  const current = join(shared, "subagent-platform");
+  const legacy = join(shared, "subagent-extension-for-codex");
+
+  // An older release's proxy still looks in the legacy directory, so an
+  // install that has only that one keeps it.
+  return !existsSync(current) && existsSync(legacy) ? legacy : current;
 }

@@ -571,9 +571,9 @@ path as unused, declare its entry point in `knip.json`.
 tests that make model calls. Probes that run Claude Code outside the provider
 should carry the extension's entrypoint, as worker sessions do. Pass
 `claudeEnvironment(process.env)` as the Agent SDK's `env`, or prefix a CLI run
-with `CLAUDE_CODE_ENTRYPOINT=subagent-extension-for-codex`. Before changing
-performance behavior, compare message latency and scheduler work with the timing
-records, transport measurements and resource samples in
+with `CLAUDE_CODE_ENTRYPOINT=subagent-platform`. Before changing performance
+behavior, compare message latency and scheduler work with the timing records,
+transport measurements and resource samples in
 [Measure performance](logging.md#measure-performance).
 
 ### Choosing test coverage

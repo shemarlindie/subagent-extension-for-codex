@@ -243,7 +243,7 @@ test("The Claude Agent SDK starts Claude Code as the extension, without private 
   assert.ok(spawned);
   assert.equal(spawned.PATH, process.env.PATH);
   assert.equal(spawned.USER_TOOLCHAIN_HOME, "/synthetic/toolchain");
-  assert.equal(spawned.CLAUDE_CODE_ENTRYPOINT, "subagent-extension-for-codex");
+  assert.equal(spawned.CLAUDE_CODE_ENTRYPOINT, "subagent-platform");
 
   for (const name of [
     "SUBAGENT_PLATFORM_TOKEN",
