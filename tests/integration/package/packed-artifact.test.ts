@@ -30,8 +30,8 @@ import {
   type TestContext,
 } from "vitest";
 
-import type { AboutInfo } from "../../../src/shared/about/types.js";
-import type { ProviderReadiness } from "../../../src/shared/providers/types.js";
+import type { AboutInfo } from "../../../src/core/shared/about/types.js";
+import type { ProviderReadiness } from "../../../src/core/shared/providers/types.js";
 import { npmCommand } from "../../support/npm.js";
 import {
   freePort,
@@ -147,14 +147,22 @@ beforeAll(async () => {
   main = { data: join(root, "data"), port: await freePort() };
   repository = join(root, "repository");
 
-  // Pack the existing build (pretest builds it) instead of rebuilding through prepack.
+  // Assemble and pack the existing build (pretest builds it).
   await access(resolve("dist/main.js"));
   packedAt = Date.now();
+
+  await exec(process.execPath, [
+    "scripts/assemble-release.mjs",
+    "--host",
+    "codex",
+    "--out",
+    join(root, "release"),
+  ]);
 
   const { stdout } = await exec(
     ...npmCommand([
       "pack",
-      "--ignore-scripts",
+      join(root, "release/codex"),
       "--json",
       "--pack-destination",
       root,
@@ -169,10 +177,7 @@ beforeAll(async () => {
   pkg = join(root, "package");
 
   // Mention test mode must not re-enable composer mentions in the packaged proxy.
-  await writeFile(
-    join(pkg, ".env"),
-    "SUBAGENT_EXTENSION_FOR_CODEX_MENTION_TEST_MODE=1\n",
-  );
+  await writeFile(join(pkg, ".env"), "SUBAGENT_PLATFORM_MENTION_TEST_MODE=1\n");
 
   await mkdir(repository);
   await exec("git", ["init", "-q", repository]);
@@ -193,11 +198,12 @@ afterAll(async () => {
 });
 
 describe("packed artifact", () => {
-  test("packs only the runtime files, the README and the license", () => {
+  test("packs only the runtime files, the marketplace, the README and the license", () => {
     const top = [...new Set(packedFiles.map((path) => path.split("/")[0]))];
 
     expect(top.sort()).toEqual(
       [
+        ".agents",
         "LICENSE",
         "README.md",
         "assets",
@@ -209,6 +215,26 @@ describe("packed artifact", () => {
         "skills",
       ].sort(),
     );
+  });
+
+  test("assembly rejects an unknown host before deleting anything", async () => {
+    // --host .. would resolve <out>/<host> to the folder holding <out>.
+    const parent = join(root, "unknown-host");
+    const sentinel = join(parent, "sentinel");
+    await mkdir(parent);
+    await writeFile(sentinel, "");
+
+    await expect(
+      exec(process.execPath, [
+        "scripts/assemble-release.mjs",
+        "--host",
+        "..",
+        "--out",
+        join(parent, "release"),
+      ]),
+    ).rejects.toThrow('Unknown host ".."');
+
+    await access(sentinel);
   });
 
   test("contains the bundled entries and no node_modules or native executables", async () => {
@@ -570,7 +596,7 @@ describe("packed artifact", () => {
         const overridden = await extraService("data-override");
 
         const client = await connectStdio(overridden, {
-          SUBAGENT_EXTENSION_FOR_CODEX_CLAUDE_PATH: link,
+          SUBAGENT_PLATFORM_CLAUDE_PATH: link,
         });
 
         const retarget = async (target: string) => {
@@ -618,7 +644,7 @@ describe("packed artifact", () => {
 
           assert.match(
             worker.readiness.message ?? "",
-            /SUBAGENT_EXTENSION_FOR_CODEX_CLAUDE_PATH points to/,
+            /SUBAGENT_PLATFORM_CLAUDE_PATH points to/,
           );
         } finally {
           await client.close();

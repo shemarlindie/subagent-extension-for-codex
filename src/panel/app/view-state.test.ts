@@ -265,12 +265,10 @@ test("an embedded dev panel shares its host's URL and local dialog storage", () 
   const host = page("http://localhost:5317/?keep=host");
 
   const hostWindow = host.win as Window & {
-    __SUBAGENT_EXTENSION_FOR_CODEX_DEV_UI_STATE__?: UiStatePersistence;
+    __SUBAGENT_PLATFORM_DEV_UI_STATE__?: UiStatePersistence;
   };
 
-  hostWindow.__SUBAGENT_EXTENSION_FOR_CODEX_DEV_UI_STATE__ = browserUiState(
-    host.win,
-  );
+  hostWindow.__SUBAGENT_PLATFORM_DEV_UI_STATE__ = browserUiState(host.win);
 
   const frame = page("http://localhost:5317/panel.html");
 

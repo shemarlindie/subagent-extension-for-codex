@@ -1,5 +1,5 @@
-import type { AboutInfo } from "../../../src/shared/about/types";
-import type { ProviderReadiness } from "../../../src/shared/providers/types";
+import type { AboutInfo } from "../../../src/core/shared/about/types";
+import type { ProviderReadiness } from "../../../src/core/shared/providers/types";
 
 export const previewAbout = (
   claude: ProviderReadiness,
@@ -22,13 +22,20 @@ export const previewAbout = (
     platform: "darwin",
     arch: "arm64",
     launcher: "stdio",
-    data_directory: "/Users/avery/.local/share/subagent-extension-for-codex",
+    data_directory: "/Users/avery/.local/share/subagent-platform",
   },
-  claude,
-  claude_recommended: { version: "2.1.328", behind },
-  claude_upgrade: {
-    installation: "Homebrew (stable)",
-    command: "'/opt/homebrew/bin/brew' upgrade --cask claude-code",
-    note: "Run in a terminal after delegated turns finish. This keeps the installed cask and release channel.",
+  providers: {
+    claude: {
+      displayName: "Claude",
+      cliName: "Claude Code",
+      readiness: claude,
+      updateUrl: "https://code.claude.com/docs/en/setup#update-claude-code",
+      recommended: { version: "2.1.328", behind },
+      upgrade: {
+        installation: "Homebrew (stable)",
+        command: "'/opt/homebrew/bin/brew' upgrade --cask claude-code",
+        note: "Run in a terminal after delegated turns finish. This keeps the installed cask and release channel.",
+      },
+    },
   },
 });

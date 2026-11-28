@@ -4,19 +4,22 @@ import { join, parse, sep } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { setTimeout } from "node:timers/promises";
 
-import { connectService } from "../../src/service/platform/service/launcher.js";
-import { lease } from "../../src/service/platform/service/lease.js";
+import {
+  clearSetting,
+  dataDirectory,
+} from "../../src/core/service/platform/service/environment.js";
+import { connectService } from "../../src/core/service/platform/service/launcher.js";
+import { lease } from "../../src/core/service/platform/service/lease.js";
 import {
   inspectProcess,
   isExtensionService,
   isProcessRunning,
   isSameProcess,
-} from "../../src/service/platform/service/process-info.js";
+} from "../../src/core/service/platform/service/process-info.js";
 import {
-  dataDirectory,
   installRoot,
   packagePath,
-} from "../../src/service/platform/service/runtime.js";
+} from "../../src/core/service/platform/service/runtime.js";
 
 try {
   const data = fs.realpathSync(dataDirectory());
@@ -102,8 +105,8 @@ try {
 
     if (running) {
       // Restart locally even when the checkout normally connects through an explicit URL.
-      delete process.env.SUBAGENT_EXTENSION_FOR_CODEX_URL;
-      process.env.SUBAGENT_EXTENSION_FOR_CODEX_DATA = data;
+      clearSetting("URL");
+      process.env.SUBAGENT_PLATFORM_DATA = data;
       await connectService();
     }
 

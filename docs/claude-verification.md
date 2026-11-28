@@ -7,28 +7,26 @@ readiness, see [Claude Code CLI](claude-cli.md).
 
 ## Qualifying Claude Code versions
 
-`claudeCliSupport` in
-`src/service/features/providers/claude/configuration/executable.ts` pairs the
-minimum CLI version with the bundled Agent SDK version. Newer CLI releases are
-accepted without an upper limit. A test fails when the installed SDK no longer
-matches the recorded version, so every SDK update needs these checks. Run them
-when you update the SDK or change the minimum:
+`claudeCliSupport` in `src/providers/claude/service/configuration/executable.ts`
+pairs the minimum CLI version with the bundled Agent SDK version. Newer CLI
+releases are accepted without an upper limit. A test fails when the installed
+SDK no longer matches the recorded version, so every SDK update needs these
+checks. Run them when you update the SDK or change the minimum:
 
 1. Run `npm test`, which includes type checks. Recorded fixtures cover the SDK
    message mapping. The packed-artifact suite checks model discovery when a
    supported CLI is installed and skips that check otherwise. Typecheck fails
    when the SDK adds a message type, system subtype or assistant error. Check
-   how `src/service/features/providers/claude/events/activity.ts` presents it,
-   then list it in `sdk-message-coverage.ts` beside that file.
-2. Select the version through `PATH` or
-   `SUBAGENT_EXTENSION_FOR_CODEX_CLAUDE_PATH` and run the
-   [live Claude checks](#live-claude-checks).
+   how `src/providers/claude/service/events/activity.ts` presents it, then list
+   it in `sdk-message-coverage.ts` beside that file.
+2. Select the version through `PATH` or `SUBAGENT_PLATFORM_CLAUDE_PATH` and run
+   the [live Claude checks](#live-claude-checks).
 3. In a live task from the panel, steer, interrupt, answer a question and run
    `/compact`. Tasks rely on how Claude Code parses commands, and on the output
    `/compact` prints in place of a result. Compare the built-in commands the
    SDK's `supportedCommands()` lists with `supportedCommands` in
-   `src/service/features/providers/claude/configuration/task-policy.ts`, and add
-   new ones that work in a task. Tasks refuse the rest.
+   `src/providers/claude/service/configuration/task-policy.ts`, and add new ones
+   that work in a task. Tasks refuse the rest.
 4. Run `npm run check:claude-policy`. It makes no model calls and needs no org.
    The org policy checks rely on `getSettings`, which the SDK doesn't declare,
    and on the settings keys that turn modes off. If it fails, the panel stops
@@ -49,7 +47,7 @@ scenario. They enable full-event recording so original responses are available
 for inspection and fixture recording:
 
 ```sh
-SUBAGENT_EXTENSION_FOR_CODEX_LIVE_VERIFY=1 npx tsx scripts/verify-live-claude.mjs <scenario>
+SUBAGENT_PLATFORM_LIVE_VERIFY=1 npx tsx scripts/verify-live-claude.mjs <scenario>
 ```
 
 | Scenario   | Checks                                                                                                                                                                                                                            |
@@ -69,13 +67,13 @@ Each scenario uses a temporary fixture and a small native cost limit. Claude
 checks cost after each response, so a response can exceed the limit.
 
 Tasks run on `haiku` at `medium` effort to keep costs low. Set
-`SUBAGENT_EXTENSION_FOR_CODEX_LIVE_MODEL` to a model ID or alias, or
-`SUBAGENT_EXTENSION_FOR_CODEX_LIVE_EFFORT` to `default` or a reasoning value, to
-override them. An empty value inherits the Claude Code default:
+`SUBAGENT_PLATFORM_LIVE_MODEL` to a model ID or alias, or
+`SUBAGENT_PLATFORM_LIVE_EFFORT` to `default` or a reasoning value, to override
+them. An empty value inherits the Claude Code default:
 
 ```sh
-SUBAGENT_EXTENSION_FOR_CODEX_LIVE_VERIFY=1 SUBAGENT_EXTENSION_FOR_CODEX_LIVE_MODEL=sonnet \
-  SUBAGENT_EXTENSION_FOR_CODEX_LIVE_EFFORT=high npx tsx scripts/verify-live-claude.mjs read
+SUBAGENT_PLATFORM_LIVE_VERIFY=1 SUBAGENT_PLATFORM_LIVE_MODEL=sonnet \
+  SUBAGENT_PLATFORM_LIVE_EFFORT=high npx tsx scripts/verify-live-claude.mjs read
 ```
 
 Run `parity` and `isolated` together before releasing settings-loading or MCP

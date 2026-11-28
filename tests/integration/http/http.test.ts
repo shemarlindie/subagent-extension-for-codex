@@ -10,21 +10,22 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { beforeEach, describe, test } from "vitest";
 
 import { fixtureProvider } from "../../../dev/service/fixture-provider-test-helpers.js";
-import { Projects } from "../../../src/service/features/projects/projects.js";
-import { Control } from "../../../src/service/features/tasks/runtime/control.js";
-import { Store } from "../../../src/service/features/tasks/storage/store.js";
-import { Workspaces } from "../../../src/service/features/workspaces/workspace.js";
-import { application } from "../../../src/service/platform/server/app.js";
-import { Auth } from "../../../src/service/platform/server/auth.js";
-import { SERVER_INSTRUCTIONS } from "../../../src/service/platform/server/instructions.js";
+import { Projects } from "../../../src/core/service/features/projects/projects.js";
+import { Control } from "../../../src/core/service/features/tasks/runtime/control.js";
+import { Store } from "../../../src/core/service/features/tasks/storage/store.js";
+import { Workspaces } from "../../../src/core/service/features/workspaces/workspace.js";
+import { application } from "../../../src/core/service/platform/server/app.js";
+import { Auth } from "../../../src/core/service/platform/server/auth.js";
 import {
   challengeHeader,
   healthProof,
   provesToken,
-} from "../../../src/service/platform/service/health-proof.js";
-import { PARENT_SUPERVISION_PROTOCOL } from "../../../src/shared/tasks/conversation/parent-protocol.js";
-import { startSchema } from "../../../src/shared/tasks/model.js";
-import { now } from "../../../src/shared/time.js";
+} from "../../../src/core/service/platform/service/health-proof.js";
+import { PARENT_SUPERVISION_PROTOCOL } from "../../../src/core/shared/tasks/conversation/parent-protocol.js";
+import { startSchema } from "../../../src/core/shared/tasks/model.js";
+import { now } from "../../../src/core/shared/time.js";
+import { codexHost } from "../../../src/hosts/codex/service/host.js";
+import { SERVER_INSTRUCTIONS } from "../../../src/hosts/codex/service/instructions.js";
 import { waitForListening } from "../../support/helpers.js";
 import { until } from "../../support/until.js";
 import {
@@ -264,7 +265,7 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
 
     assert.ok(
       standaloneHtml.includes(
-        'window.SUBAGENT_EXTENSION_FOR_CODEX_ORIGIN = "http://127.0.0.1:17317"',
+        'window.SUBAGENT_PLATFORM_ORIGIN = "http://127.0.0.1:17317"',
       ),
     );
 
@@ -487,9 +488,9 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
                 (e): e is [string, string] => typeof e[1] === "string",
               ),
             ),
-            SUBAGENT_EXTENSION_FOR_CODEX_URL: base,
-            SUBAGENT_EXTENSION_FOR_CODEX_TOKEN: "private-token",
-            SUBAGENT_EXTENSION_FOR_CODEX_MENTION_TEST_MODE: "0",
+            SUBAGENT_PLATFORM_URL: base,
+            SUBAGENT_PLATFORM_TOKEN: "private-token",
+            SUBAGENT_PLATFORM_MENTION_TEST_MODE: "0",
           },
           stderr: "pipe",
         }),
@@ -787,6 +788,7 @@ async function changeService(prefix: string) {
   const server = application(
     c,
     auth,
+    codexHost,
     "http://127.0.0.1:17317",
     resolve("dist/app.html"),
   ).listen(0, "127.0.0.1");
@@ -795,7 +797,11 @@ async function changeService(prefix: string) {
   const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
 
   const task = (id: string, owner: string) => ({
-    ...startSchema.parse({ repository, description: "test" }),
+    ...startSchema.parse({
+      provider: "claude",
+      repository,
+      description: "test",
+    }),
     id,
     title: "test",
     owner,
@@ -1031,6 +1037,7 @@ test("MCP 2.0 serves tools/resources without webhook capabilities on the authent
   const app = application(
     c,
     new Auth("token"),
+    codexHost,
     "http://127.0.0.1:17317",
     resolve("dist/app.html"),
   );

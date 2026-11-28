@@ -1,10 +1,10 @@
 import type {
   ScopeInput,
   SettingSection,
-} from "../../../shared/settings/settings-document.js";
-import type { SettingsValues } from "../../../shared/settings/settings-schema.js";
+} from "../../../core/shared/settings/settings-document.js";
+import type { SettingsValues } from "../../../core/shared/settings/settings-schema.js";
 
-type ModelScopeValues = SettingsValues["models"]["providers"]["claude"];
+type ModelScopeValues = SettingsValues["models"]["providers"][string];
 
 /**
  * Saved settings as the panel reads them. Reads leave out a disabled

@@ -5,7 +5,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { createElement } from "react";
 import { expect, test, vi } from "vitest";
 
-import { startSchema } from "../../../../shared/tasks/model.js";
+import { startSchema } from "../../../../core/shared/tasks/model.js";
 import type { Controller } from "../../../app/state/controller";
 import { ControllerContext } from "../../../app/state/controller-context";
 import type { Task } from "../../../app/state/types";
@@ -20,6 +20,7 @@ Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
 
 const task = (patch: Partial<Task>): Task => ({
   ...startSchema.parse({
+    provider: "claude",
     repository: "/repo",
     title: "t",
     description: "t",

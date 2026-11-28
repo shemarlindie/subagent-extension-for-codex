@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import type { EventEnvelope } from "../../../src/shared/events/event-contract";
-import { startSchema, type Task } from "../../../src/shared/tasks/model";
+import type { EventEnvelope } from "../../../src/core/shared/events/event-contract";
+import { startSchema, type Task } from "../../../src/core/shared/tasks/model";
 import { leftovers, recordFixture } from "./recording";
 
 const home = "/Users/someone";
@@ -15,7 +15,11 @@ const repository = `${root}/repo`;
 const workspace = `${root}/wt/task_123`;
 
 const task = {
-  ...startSchema.parse({ description: "Review", repository }),
+  ...startSchema.parse({
+    provider: "claude",
+    description: "Review",
+    repository,
+  }),
   id: "task_123",
   title: "Review",
   owner: "verification",

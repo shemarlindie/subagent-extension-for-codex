@@ -1,7 +1,12 @@
 // Development-only service entry for `npm run demo`: the real service with the
 // fixture worker in place of Claude, so tasks make no model calls.
 // Run with tsx; it is outside src/ and never ships.
-import { serve } from "../../src/service/platform/service/serve.js";
+import { serve } from "../../src/core/service/platform/service/serve.js";
+import { codexHost } from "../../src/hosts/codex/service/host.js";
+
+import "../register-providers.js";
+
+import { fixtureDefinition } from "../../src/providers/fixture/shared/definition.js";
 import {
   FixtureProvider,
   type FixtureProviderOptions,
@@ -20,28 +25,32 @@ function delay(value: string | undefined) {
 }
 
 const options: FixtureProviderOptions = {
-  readiness: choice(
-    process.env.SUBAGENT_EXTENSION_FOR_CODEX_FIXTURE_READINESS,
-    ["ready", "unavailable", "error"],
-  ),
+  readiness: choice(process.env.SUBAGENT_PLATFORM_FIXTURE_READINESS, [
+    "ready",
+    "unavailable",
+    "error",
+  ]),
   readinessDelayMs: delay(
-    process.env.SUBAGENT_EXTENSION_FOR_CODEX_FIXTURE_READINESS_DELAY_MS,
+    process.env.SUBAGENT_PLATFORM_FIXTURE_READINESS_DELAY_MS,
   ),
-  models: choice(process.env.SUBAGENT_EXTENSION_FOR_CODEX_FIXTURE_MODELS, [
+  models: choice(process.env.SUBAGENT_PLATFORM_FIXTURE_MODELS, [
     "default",
     "empty",
     "error",
     "error-once",
   ]),
-  modelsDelayMs: delay(
-    process.env.SUBAGENT_EXTENSION_FOR_CODEX_FIXTURE_MODELS_DELAY_MS,
-  ),
+  modelsDelayMs: delay(process.env.SUBAGENT_PLATFORM_FIXTURE_MODELS_DELAY_MS),
   deleteSessionError:
-    process.env.SUBAGENT_EXTENSION_FOR_CODEX_FIXTURE_DELETE_SESSION === "error",
-  closeError:
-    process.env.SUBAGENT_EXTENSION_FOR_CODEX_FIXTURE_CLOSE === "error",
+    process.env.SUBAGENT_PLATFORM_FIXTURE_DELETE_SESSION === "error",
+  closeError: process.env.SUBAGENT_PLATFORM_FIXTURE_CLOSE === "error",
 };
 
 await serve({
-  providers: () => new Map([["fixture", new FixtureProvider(options)]]),
+  host: codexHost,
+  registrations: [
+    {
+      id: fixtureDefinition.id,
+      create: () => new FixtureProvider(options),
+    },
+  ],
 });

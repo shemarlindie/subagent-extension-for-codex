@@ -18,24 +18,35 @@ Checkout commands load an optional `.env`, and shell variables take precedence.
 The packaged stdio launcher uses its MCP environment. To share one service, give
 every client the same absolute data directory.
 
-| Variable                                     | Default                                       | Meaning                                                                                                                                   |
-| -------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `SUBAGENT_EXTENSION_FOR_CODEX_DATA`          | `~/.local/share/subagent-extension-for-codex` | Database, approved roots, worktrees, logs, service lease and token. A relative path resolves from the command's working directory.        |
-| `SUBAGENT_EXTENSION_FOR_CODEX_ALLOWED_ROOTS` | `[]`                                          | JSON array of parent directories to approve at startup. See [Repository access](#repository-access) for revoking them.                    |
-| `SUBAGENT_EXTENSION_FOR_CODEX_URL`           | Discovered service or port 17317              | Plain loopback HTTP origin for the stdio proxy, without `/mcp`. An explicit URL requires a running service.                               |
-| `SUBAGENT_EXTENSION_FOR_CODEX_CONCURRENCY`   | `3`                                           | Maximum active tasks, 1 to 20.                                                                                                            |
-| `SUBAGENT_EXTENSION_FOR_CODEX_TOKEN`         | Generated locally                             | Admin token override, at least 32 characters.                                                                                             |
-| `SUBAGENT_EXTENSION_FOR_CODEX_LOG_LEVEL`     | `info`                                        | Minimum service log level: `debug`, `info`, `warn` or `error`. Invalid values prevent startup. See [Logging and diagnostics](logging.md). |
-| `SUBAGENT_EXTENSION_FOR_CODEX_CLAUDE_PATH`   | First `claude` on the service's `PATH`        | Absolute path to the Claude Code executable. See [Claude Code CLI](claude-cli.md#which-claude-runs).                                      |
-| `SUBAGENT_EXTENSION_FOR_CODEX_FULL_EVENTS`   | Unset                                         | Set to `1` when starting the service to retain original responses for diagnostics and fixture recording.                                  |
-| `SUBAGENT_EXTENSION_FOR_CODEX_IDLE_GRACE_MS` | `15000`                                       | For tests. Milliseconds a plugin service waits unused before it exits.                                                                    |
-| `PORT`                                       | `17317`                                       | Service listener port, on loopback by default.                                                                                            |
-| `SUBAGENT_EXTENSION_FOR_CODEX_ORIGIN`        | `http://127.0.0.1:<PORT>`                     | Standalone origin and CORS allowlist.                                                                                                     |
+| Variable                          | Default                                | Meaning                                                                                                                                   |
+| --------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUBAGENT_PLATFORM_DATA`          | `~/.local/share/subagent-platform`     | Database, approved roots, worktrees, logs, service lease and token. A relative path resolves from the command's working directory.        |
+| `SUBAGENT_PLATFORM_ALLOWED_ROOTS` | `[]`                                   | JSON array of parent directories to approve at startup. See [Repository access](#repository-access) for revoking them.                    |
+| `SUBAGENT_PLATFORM_URL`           | Discovered service or port 17317       | Plain loopback HTTP origin for the stdio proxy, without `/mcp`. An explicit URL requires a running service.                               |
+| `SUBAGENT_PLATFORM_CONCURRENCY`   | `3`                                    | Maximum active tasks, 1 to 20.                                                                                                            |
+| `SUBAGENT_PLATFORM_TOKEN`         | Generated locally                      | Admin token override, at least 32 characters.                                                                                             |
+| `SUBAGENT_PLATFORM_LOG_LEVEL`     | `info`                                 | Minimum service log level: `debug`, `info`, `warn` or `error`. Invalid values prevent startup. See [Logging and diagnostics](logging.md). |
+| `SUBAGENT_PLATFORM_CLAUDE_PATH`   | First `claude` on the service's `PATH` | Absolute path to the Claude Code executable. See [Claude Code CLI](claude-cli.md#which-claude-runs).                                      |
+| `SUBAGENT_PLATFORM_FULL_EVENTS`   | Unset                                  | Set to `1` when starting the service to retain original responses for diagnostics and fixture recording.                                  |
+| `SUBAGENT_PLATFORM_IDLE_GRACE_MS` | `15000`                                | For tests. Milliseconds a plugin service waits unused before it exits.                                                                    |
+| `PORT`                            | `17317`                                | Service listener port, on loopback by default.                                                                                            |
+| `SUBAGENT_PLATFORM_ORIGIN`        | `http://127.0.0.1:<PORT>`              | Standalone origin and CORS allowlist.                                                                                                     |
 
 The installed plugin uses the same default data directory as every other way of
 running the service. It avoids the `PLUGIN_DATA` directory Codex gives plugins
 because Codex may delete that directory on uninstall, along with task history
 and worktree records.
+
+### Legacy names
+
+Earlier releases used the `SUBAGENT_EXTENSION_FOR_CODEX_` prefix and the
+`~/.local/share/subagent-extension-for-codex` data directory. Both still work.
+
+- Each variable in the table also works under its legacy name. When both are
+  set, the `SUBAGENT_PLATFORM_` name wins.
+- When `~/.local/share/subagent-platform` doesn't exist and the legacy directory
+  does, the service keeps using the legacy directory. Nothing moves, so proxies
+  from an earlier release still find the service.
 
 ### Service address
 
@@ -44,16 +55,16 @@ service owns the data directory, the proxy chooses a free port. The service
 saves its address as `origin` in `<data-directory>/service.json`, where proxies
 and console users can find it.
 
-Setting `PORT`, `SUBAGENT_EXTENSION_FOR_CODEX_ORIGIN` or
-`SUBAGENT_EXTENSION_FOR_CODEX_URL` fixes the address and disables port recovery.
-If it is taken, choose a free port or remove the override.
+Setting `PORT`, `SUBAGENT_PLATFORM_ORIGIN` or `SUBAGENT_PLATFORM_URL` fixes the
+address and disables port recovery. If it is taken, choose a free port or remove
+the override.
 
 ## Admin token
 
 Every API request needs the admin token, because loopback clients can start
 workers that edit files and run commands.
 
-Without `SUBAGENT_EXTENSION_FOR_CODEX_TOKEN`, the service creates
+Without `SUBAGENT_PLATFORM_TOKEN`, the service creates
 `<data-directory>/admin-token` when needed and keeps it across restarts. An
 environment override replaces the file's token without writing to the file. Give
 clients the same override. The service applies owner-only permissions to the
@@ -120,10 +131,9 @@ it in project selectors. Registering a repository does not approve independent
 repositories nested inside it. Canonical path and symlink containment checks
 apply. Approvals persist in SQLite and take effect without a restart.
 
-The service also saves parent approvals from
-`SUBAGENT_EXTENSION_FOR_CODEX_ALLOWED_ROOTS`. To revoke one, remove it from the
-variable and from **Manage projects…**. While the variable still lists it, the
-next service start approves it again. See
+The service also saves parent approvals from `SUBAGENT_PLATFORM_ALLOWED_ROOTS`.
+To revoke one, remove it from the variable and from **Manage projects…**. While
+the variable still lists it, the next service start approves it again. See
 [Manage projects](panel-guide.md#manage-projects) for renaming, removal and task
 data cleanup.
 
@@ -309,9 +319,9 @@ deny rules, MCP servers, connectors, sandbox settings and environment settings.
 A native allow or deny rule may decide a call before the extension sees it.
 
 Delegated sessions receive the service's environment variables, except `PORT`,
-`SUBAGENT_EXTENSION_FOR_CODEX_*` and `OPENAI_*`. `CLAUDE_CODE_ENTRYPOINT` is
-always `subagent-extension-for-codex`, so transcripts and requests name the
-extension as the client.
+`SUBAGENT_PLATFORM_*`, its [legacy names](#legacy-names) and `OPENAI_*`.
+`CLAUDE_CODE_ENTRYPOINT` is always `subagent-platform`, so transcripts and
+requests name the extension as the client.
 
 These user-only settings under `providers.claude` apply to delegated sessions.
 Each task keeps the values it started with.

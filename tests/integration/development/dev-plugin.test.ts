@@ -18,10 +18,11 @@ import { promisify } from "node:util";
 
 import { describe, test, type TestContext } from "vitest";
 
+import { isServiceVariable } from "../../../src/core/service/platform/service/environment.js";
 import {
   challengeHeader,
   healthProof,
-} from "../../../src/service/platform/service/health-proof.js";
+} from "../../../src/core/service/platform/service/health-proof.js";
 import { waitForListening } from "../../support/helpers.js";
 
 const exec = promisify(execFile);
@@ -49,12 +50,20 @@ async function fixture(t: TestContext) {
     "scripts/dev-plugin-service.mjs",
     "scripts/assemble-release.mjs",
     ".agents/plugins/marketplace.json",
-    "plugin.json",
-    "src/service/platform/service/health-proof.ts",
+    "plugins/codex/package.json",
+    "plugins/codex/plugin.json",
+    "README.md",
+    "LICENSE",
+    "src/core/service/platform/service/environment.ts",
+    "src/core/service/platform/service/health-proof.ts",
   ]) {
     const target = join(checkout, file);
     await mkdir(dirname(target), { recursive: true });
     await copyFile(file, target);
+  }
+
+  for (const directory of ["migrations", "assets"]) {
+    await mkdir(join(checkout, directory));
   }
 
   const { name, version } = JSON.parse(await readFile("package.json", "utf8"));
@@ -65,7 +74,6 @@ async function fixture(t: TestContext) {
       name,
       version,
       type: "module",
-      files: ["dist", "plugin.json"],
       scripts: { build: "node build.mjs" },
     }),
   );
@@ -83,13 +91,13 @@ for (const file of ["main.js", "stdio.js", "app.html", process.env.BUILD_ID]) {
   );
 
   const env: NodeJS.ProcessEnv = {
-    ...process.env,
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => !isServiceVariable(key)),
+    ),
     CODEX_HOME: codexHome,
     CODEX_BIN: codex,
-    SUBAGENT_EXTENSION_FOR_CODEX_DATA: data,
+    SUBAGENT_PLATFORM_DATA: data,
   };
-
-  delete env.SUBAGENT_EXTENSION_FOR_CODEX_TOKEN;
 
   return {
     data,

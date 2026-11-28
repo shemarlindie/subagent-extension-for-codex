@@ -19,7 +19,8 @@ labels: bug
 ## Service log
 
 <!--
-The last lines of ~/.local/share/subagent-extension-for-codex/service.log.
+The last lines of service.log in ~/.local/share/subagent-platform, or in
+~/.local/share/subagent-extension-for-codex for installs from earlier releases.
 Remove anything private first. Never include the admin-token file or its contents.
 -->
 

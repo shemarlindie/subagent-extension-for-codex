@@ -7,8 +7,8 @@ machine. The extension sends no telemetry. For startup settings, see
 
 ## Files and retention
 
-Logs live in `SUBAGENT_EXTENSION_FOR_CODEX_DATA`, which defaults to
-`~/.local/share/subagent-extension-for-codex`.
+Logs live in `SUBAGENT_PLATFORM_DATA`, which defaults to
+`~/.local/share/subagent-platform`.
 
 | File            | Purpose                                                                       | Rotation                                |
 | --------------- | ----------------------------------------------------------------------------- | --------------------------------------- |
@@ -130,7 +130,7 @@ and provider turn count. Use them to separate provider latency from service
 overhead. They record no generated text. A missing result event can mean
 execution ended before the provider returned a result.
 
-`SUBAGENT_EXTENSION_FOR_CODEX_LOG_LEVEL` sets the threshold at service startup:
+`SUBAGENT_PLATFORM_LOG_LEVEL` sets the threshold at service startup:
 
 - `info`, the default, includes ordinary service and resource events.
 - `debug` adds health requests, successful read-only tool dispatches and
@@ -308,16 +308,16 @@ reliably match a later draft to a steer or queued message. Use
 
 ## Add diagnostics
 
-Service-wide logging helpers live in `src/service/platform/logging`. Feature
-code chooses its event names and metadata. Browser code must respect the runtime
-boundaries in [Architecture](architecture.md#code-ownership).
+Service-wide logging helpers live in `src/core/service/platform/logging`.
+Feature code chooses its event names and metadata. Browser code must respect the
+runtime boundaries in [Architecture](architecture.md#code-ownership).
 
-| Helper                                | Use for                                                         |
-| ------------------------------------- | --------------------------------------------------------------- |
-| `logEvent(level, event, fields)`      | Stable event names with curated scalar metadata.                |
-| `logError(event, error, fields)`      | Failures.                                                       |
-| `withLogContext`                      | Bounded asynchronous correlation.                               |
-| `measureTaskWait`, `recordTaskTiming` | Task timing, in `src/service/features/tasks/runtime/timing.ts`. |
+| Helper                                | Use for                                                              |
+| ------------------------------------- | -------------------------------------------------------------------- |
+| `logEvent(level, event, fields)`      | Stable event names with curated scalar metadata.                     |
+| `logError(event, error, fields)`      | Failures.                                                            |
+| `withLogContext`                      | Bounded asynchronous correlation.                                    |
+| `measureTaskWait`, `recordTaskTiming` | Task timing, in `src/core/service/features/tasks/runtime/timing.ts`. |
 
 - Start background task execution with `{ inherit: false }` so it drops the
   caller's request context.

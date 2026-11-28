@@ -40,7 +40,7 @@ can't exceed the host's MCP startup timeout.
   service a client remains. The proxy exits when Codex closes its stdin.
 - When a call finds the service gone, the proxy starts a new one. It sends the
   call again when the service can't have received it, or when the call is
-  read-only. See `src/service/platform/service/service-client.ts`.
+  read-only. See `src/core/service/platform/service/service-client.ts`.
 - A new service that loses the lease to one still stopping starts again once the
   lease is free.
 - The proxy can choose a free port and discovers the service through
@@ -65,41 +65,80 @@ features and limits.
 
 | Area                                     | Responsibility                                                               |
 | ---------------------------------------- | ---------------------------------------------------------------------------- |
-| `src/service/features/tasks`             | Task lifecycle, scheduling, draft delivery, input and storage                |
-| `src/service/features/providers`         | Provider contracts, settings, task policy and Claude integration             |
-| `src/service/features/projects`          | Approved roots, registration and host-project policy                         |
-| `src/service/features/workspaces`        | Git worktree lifecycle and hardened service Git commands                     |
-| `src/service/features/changes`           | Recorded edits, running task and turn diffs, and change inspection           |
-| `src/service/features/settings`          | User defaults and settings document                                          |
-| `src/service/platform/server`            | HTTP and MCP authentication, transport and tool dispatch                     |
-| `src/service/platform/panel`             | Embedded resource, launch scope and optional host context                    |
-| `src/service/platform/service`           | Local runtime paths, launcher, lease and startup                             |
-| `src/service/platform/database`          | SQLite connection, migrations and transactions                               |
-| `src/service/platform/logging`           | Structured logs, crash logs and runtime metrics                              |
+| `src/main.ts`                            | Service entrypoint                                                           |
+| `src/providers/claude`                   | Claude SDK integration and browser-safe Claude contracts                     |
+| `src/hosts/codex/service`                | Codex host adapter, stdio proxy, tool instructions and mentions              |
+| `src/core/service/platform/host`         | The host adapter contract                                                    |
+| `src/core/service/features/tasks`        | Task lifecycle, scheduling, draft delivery, input and storage                |
+| `src/core/service/features/providers`    | Provider contracts, settings, task policy and registration                   |
+| `src/core/service/features/projects`     | Approved roots, registration and host-project policy                         |
+| `src/core/service/features/workspaces`   | Git worktree lifecycle and hardened service Git commands                     |
+| `src/core/service/features/changes`      | Recorded edits, running task and turn diffs, and change inspection           |
+| `src/core/service/features/settings`     | User defaults and settings document                                          |
+| `src/core/service/platform/server`       | HTTP and MCP authentication, transport and tool dispatch                     |
+| `src/core/service/platform/panel`        | Embedded resource, launch scope and optional host context                    |
+| `src/core/service/platform/service`      | Local runtime paths, launcher, lease and startup                             |
+| `src/core/service/platform/database`     | SQLite connection, migrations and transactions                               |
+| `src/core/service/platform/logging`      | Structured logs, crash logs and runtime metrics                              |
 | `src/panel/app`                          | Panel composition, navigation and application state                          |
 | `src/panel/features`, `src/panel/shared` | Feature UI and reusable panel components and integrations                    |
 | `src/panel/transports`                   | Host bridge and standalone console transports                                |
-| `src/shared/<feature>`                   | Browser-safe contracts and pure domain functions shared by service and panel |
+| `src/core/shared/<feature>`              | Browser-safe contracts and pure domain functions shared by service and panel |
+| `plugins/codex`                          | Codex plugin manifest, MCP server entry, skills and package name             |
 | `dev/`                                   | Development tooling, the panel dev host and fixtures                         |
 
 [Panel architecture](panel-architecture.md) covers the panel's internal layout.
 
 ### Import rules
 
-Oxlint and production builds enforce these boundaries. Test harnesses may cross
-them for verification.
+Oxlint checks production imports by owner and runtime.
 
-- The service and panel are separate runtimes. Neither imports the other's
-  implementation or development and test code.
-- Panel code can't import Node built-ins.
-- Shared feature modules have no Node, database or provider execution
-  dependencies. The Claude event contract may use SDK types, but runtime SDK
-  imports stay in the service.
+- Core imports other core modules. A provider imports core and its own modules.
+  A host can also import providers.
+- The panel imports its own modules and browser-safe core contracts. Its entry
+  point in `src/panel/app/app.ts` can also import provider definitions.
+- The service entrypoint in `src/main.ts` can import core, providers and hosts.
+  Other production modules cannot import the entrypoint.
+
+The service entrypoint, panel entrypoint and Codex stdio proxy register the
+browser-safe provider definitions before reading settings or tool schemas.
+Claude comes first and supplies the default worker. The fixture definition keeps
+its model settings available. Each service entrypoint chooses which workers to
+construct through its runtime registrations.
+
+Service code runs in Node. Panel and shared modules cannot import service code
+or Node built-ins. Shared modules cannot import database or Claude SDK runtime
+packages. The Claude event contract may import SDK types. Production code cannot
+import development modules, tests or test harnesses.
 
 See [Checks](development.md#checks) and
 [Provider contract](provider-contract.md).
 [Choosing test coverage](development.md#choosing-test-coverage) covers test
 placement.
+
+### Host adapters
+
+Core reads no host-specific metadata, headers or names. A host supplies them
+through a `HostAdapter`, defined in
+`src/core/service/platform/host/host-adapter.ts`:
+
+- MCP server capabilities and instructions.
+- Hints from each request's metadata: the chat's directory and conversation.
+  Each MCP call reads them once through `readHints`, which drops a directory
+  over the path limit. They correlate and suggest, and never grant access.
+- The panel's tool names and resource URI, and the metadata for the panel tools,
+  the panel resource and task tools that open the panel.
+- Its own tools for the tool API, and their registration on the service's `/mcp`
+  server.
+
+`src/main.ts` passes the Codex adapter from `src/hosts/codex/service/host.ts` to
+the service, and the stdio proxy uses the same adapter. The service serves one
+host.
+
+The proxy forwards the directory hint to the tool API in `X-Host-Directory`.
+Until the API version changes, it also sends `X-Codex-Host-Directory` for an
+older service still draining, and the tool API accepts that name alone from a
+proxy of the previous release.
 
 ### Event payloads
 

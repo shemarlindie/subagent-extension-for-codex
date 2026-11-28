@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { startSchema } from "../../../../shared/tasks/model.js";
+import { startSchema } from "../../../../core/shared/tasks/model.js";
 import {
   effectiveFilter,
   filterCounts,
@@ -15,6 +15,7 @@ import type { Filter, Snapshot, Task } from "../../../app/state/types";
 
 const task = (patch: Partial<Task>): Task => ({
   ...startSchema.parse({
+    provider: "claude",
     repository: "/repo",
     title: "t",
     description: "t",

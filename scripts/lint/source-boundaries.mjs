@@ -8,7 +8,32 @@ const builtins = new Set(
 /** Colocated tests and the `*-test-harness` modules they share are test code; imports may omit the extension. */
 export const testModule = /(?:\.test|-test-harness)(?:\.[cm]?[jt]sx?)?$/;
 
-/** Resolve local dependencies before checking ownership; service/platform/panel is service code. */
+function sourceLocation(path) {
+  if (/^src\/main(?:\.[jt]s)?$/.test(path)) {
+    return { owner: "main", runtime: "service" };
+  }
+
+  if (path.startsWith("src/panel/")) {
+    return { owner: "panel", runtime: "panel" };
+  }
+
+  const match =
+    /^src\/(core|(?:providers|hosts)\/[^/]+)\/(service|shared)\//.exec(path);
+
+  if (match) return { owner: match[1], runtime: match[2] };
+}
+
+function canImportOwner(from, to) {
+  if (to === "main") return false;
+  if (from === to || to === "core") return true;
+  if (to === "panel") return false;
+
+  return (
+    from === "main" ||
+    (from.startsWith("hosts/") && to.startsWith("providers/"))
+  );
+}
+
 export const sourceBoundaries = {
   meta: {
     type: "problem",
@@ -22,9 +47,9 @@ export const sourceBoundaries = {
     const root = context.cwd;
     const filename = context.filename;
     const localFile = relative(root, filename).replaceAll("\\", "/");
-    const owner = localFile.match(/^src\/(service|panel|shared)\//)?.[1];
 
-    if (!owner || testModule.test(localFile)) return {};
+    const source = sourceLocation(localFile);
+    if (!source || testModule.test(localFile)) return {};
 
     function check(node, value, declaration = node) {
       if (typeof value !== "string") return;
@@ -36,21 +61,36 @@ export const sourceBoundaries = {
           resolve(filename, "..", value),
         ).replaceAll("\\", "/");
 
-        target = testModule.test(dependency)
-          ? "test code"
-          : (dependency.match(/^src\/(service|panel|shared)\//)?.[1] ??
-            dependency.match(/^(dev|tests)\//)?.[1]);
+        const destination = sourceLocation(dependency);
+
+        if (testModule.test(dependency)) {
+          target = "test code";
+        } else if (!destination) {
+          target = dependency.match(/^(dev|tests)\//)?.[1];
+        } else if (
+          destination.runtime !== source.runtime &&
+          destination.runtime !== "shared"
+        ) {
+          target = destination.runtime;
+        } else if (
+          !canImportOwner(source.owner, destination.owner) &&
+          !(
+            localFile === "src/panel/app/app.ts" &&
+            destination.owner.startsWith("providers/") &&
+            destination.runtime === "shared"
+          )
+        ) {
+          target = destination.owner;
+        }
       } else if (value.startsWith("node:") || builtins.has(value)) {
-        target = "Node built-ins";
+        if (source.runtime !== "service") target = "Node built-ins";
       } else if (
-        owner === "shared" &&
+        source.runtime === "shared" &&
         /^(?:@anthropic-ai\/claude-agent-sdk|drizzle-orm)(?:\/|$)/.test(value)
       ) {
         if (
           value === "@anthropic-ai/claude-agent-sdk" &&
-          filename
-            .replaceAll("\\", "/")
-            .endsWith("/src/shared/providers/claude/events.ts") &&
+          localFile === "src/providers/claude/shared/events.ts" &&
           (declaration.type === "TSImportType" ||
             declaration.importKind === "type" ||
             declaration.exportKind === "type" ||
@@ -67,16 +107,13 @@ export const sourceBoundaries = {
         target = "runtime packages";
       }
 
-      if (
-        !target ||
-        target === owner ||
-        target === "shared" ||
-        (owner === "service" && target === "Node built-ins")
-      ) {
-        return;
+      if (target) {
+        context.report({
+          node,
+          messageId: "boundary",
+          data: { owner: localFile, target },
+        });
       }
-
-      context.report({ node, messageId: "boundary", data: { owner, target } });
     }
 
     return {

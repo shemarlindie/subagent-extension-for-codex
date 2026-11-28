@@ -20,6 +20,7 @@ import {
   type KeyboardEvent,
 } from "react";
 
+import type { Task } from "../../../src/core/shared/tasks/model";
 import type { UiStatePersistence } from "../../../src/panel/app/state/types";
 import { browserUiState } from "../../../src/panel/app/view-state";
 import {
@@ -27,7 +28,6 @@ import {
   ICONS,
   type IconName,
 } from "../../../src/panel/shared/components/icons/icons";
-import type { Task } from "../../../src/shared/tasks/model";
 import { PREVIEW_THREAD } from "../scenarios/fixtures";
 import {
   previewPlanUsageStates,
@@ -62,7 +62,7 @@ type LogEntry = { id: number; time: string; kind: string; detail: unknown };
 type InspectorTab = "bridge-log" | "host-settings" | "icon-catalog";
 
 type DevHostWindow = Window & {
-  __SUBAGENT_EXTENSION_FOR_CODEX_DEV_UI_STATE__?: UiStatePersistence;
+  __SUBAGENT_PLATFORM_DEV_UI_STATE__?: UiStatePersistence;
 };
 
 const inspectorTabs: { id: InspectorTab; label: string }[] = [
@@ -256,13 +256,11 @@ export function Host() {
 
   useEffect(() => {
     const hostWindow = window as DevHostWindow;
-    hostWindow.__SUBAGENT_EXTENSION_FOR_CODEX_DEV_UI_STATE__ = viewState;
+    hostWindow.__SUBAGENT_PLATFORM_DEV_UI_STATE__ = viewState;
 
     return () => {
-      if (
-        hostWindow.__SUBAGENT_EXTENSION_FOR_CODEX_DEV_UI_STATE__ === viewState
-      ) {
-        delete hostWindow.__SUBAGENT_EXTENSION_FOR_CODEX_DEV_UI_STATE__;
+      if (hostWindow.__SUBAGENT_PLATFORM_DEV_UI_STATE__ === viewState) {
+        delete hostWindow.__SUBAGENT_PLATFORM_DEV_UI_STATE__;
       }
     };
   }, [viewState]);

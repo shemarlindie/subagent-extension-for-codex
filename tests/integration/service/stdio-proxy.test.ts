@@ -16,8 +16,8 @@ import { test } from "vitest";
 import {
   challengeHeader,
   healthProof,
-} from "../../../src/service/platform/service/health-proof.js";
-import { serviceIdentity } from "../../../src/service/platform/service/identity.js";
+} from "../../../src/core/service/platform/service/health-proof.js";
+import { serviceIdentity } from "../../../src/core/service/platform/service/identity.js";
 import { waitForListening } from "../../support/helpers.js";
 import {
   freePort,
@@ -153,7 +153,7 @@ test("the proxy completes the MCP handshake while the service is still starting"
   const { client, stderr } = await proxy(
     t,
     { data: await data(t), port },
-    { SUBAGENT_EXTENSION_FOR_CODEX_TOKEN: token },
+    { SUBAGENT_PLATFORM_TOKEN: token },
   );
 
   await starting.promise;
@@ -214,7 +214,7 @@ test("a failed call gives the service's message and says when a send was rejecte
   const { client } = await proxy(
     t,
     { data: await data(t), port },
-    { SUBAGENT_EXTENSION_FOR_CODEX_TOKEN: token },
+    { SUBAGENT_PLATFORM_TOKEN: token },
   );
 
   assert.deepEqual(
@@ -238,6 +238,44 @@ test("a failed call gives the service's message and says when a send was rejecte
   );
 });
 
+test("the proxy forwards the directory hint under both header names, up to 4096 characters", async (t) => {
+  const forwarded: unknown[] = [];
+
+  const port = await stubService(t, (req, res) => {
+    res.setHeader("Content-Type", "application/json");
+    if (req.url === "/health") return answerHealth(req, res);
+
+    if (req.url?.endsWith("/get_task")) {
+      forwarded.push([
+        req.headers["x-host-directory"],
+        req.headers["x-codex-host-directory"],
+      ]);
+    }
+
+    res.end(JSON.stringify({ result: { projects: [] } }));
+  });
+
+  const { client } = await proxy(
+    t,
+    { data: await data(t), port },
+    { SUBAGENT_PLATFORM_TOKEN: token },
+  );
+
+  for (const directory of ["file:///a b", `file:///${"a".repeat(4096)}`]) {
+    await client.callTool({
+      name: "get_task",
+      arguments: { task_id: "task" },
+      _meta: { "codex/sandbox-state-meta": { sandboxCwd: directory } },
+    });
+  }
+
+  // An older service with the same API version reads only the Codex name.
+  assert.deepEqual(forwarded, [
+    ["file%3A%2F%2F%2Fa%20b", "file%3A%2F%2F%2Fa%20b"],
+    [undefined, undefined],
+  ]);
+});
+
 test(
   "a service the proxy started outlives a killed proxy while another remains, and exits once the last one closes",
   { timeout: idleGrace * 2 + 30000 },
@@ -246,7 +284,7 @@ test(
     t.onTestFinished(() => stopService(service).catch(() => {}));
 
     const grace = {
-      SUBAGENT_EXTENSION_FOR_CODEX_IDLE_GRACE_MS: String(idleGrace),
+      SUBAGENT_PLATFORM_IDLE_GRACE_MS: String(idleGrace),
     };
 
     const first = await proxy(t, service, grace);

@@ -1,20 +1,20 @@
 // Use the existing handoff API. Never signal a PID or start a service here.
 import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 
+import {
+  dataDirectory,
+  setting,
+} from "../src/core/service/platform/service/environment.ts";
 import {
   challengeHeader,
   newChallenge,
   provesToken,
-} from "../src/service/platform/service/health-proof.ts";
+} from "../src/core/service/platform/service/health-proof.ts";
 
 // Match the plugin's shell environment, ignoring the checkout's .env.
-const data = resolve(
-  process.env.SUBAGENT_EXTENSION_FOR_CODEX_DATA ||
-    join(homedir(), ".local/share/subagent-extension-for-codex"),
-);
+const data = dataDirectory();
 
 async function pluginService() {
   let metadata;
@@ -70,7 +70,7 @@ async function pluginService() {
 
   try {
     token =
-      process.env.SUBAGENT_EXTENSION_FOR_CODEX_TOKEN ??
+      setting("TOKEN") ??
       readFileSync(join(data, "admin-token"), "utf8").trim();
   } catch {
     throw new Error(`Could not read ${join(data, "admin-token")}.`);

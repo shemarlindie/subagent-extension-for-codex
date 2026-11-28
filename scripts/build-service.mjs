@@ -4,26 +4,27 @@ import { join } from "node:path";
 
 import { build } from "esbuild";
 
-import { collectBuildInfo } from "../src/service/platform/service/build-info.ts";
+import { collectBuildInfo } from "../src/core/service/platform/service/build-info.ts";
 import { testModule } from "./lint/source-boundaries.mjs";
 import { writeThirdPartyNotices } from "./third-party-notices.mjs";
 
 const outdir = "dist";
 
-// package.json is the version source. plugin.json repeats it for Codex, so a mismatch fails the build.
+// package.json is the version source. The Codex plugin.json repeats it, so a mismatch fails the build.
 const packageManifest = JSON.parse(readFileSync("package.json", "utf8"));
-const plugin = JSON.parse(readFileSync("plugin.json", "utf8"));
+const pluginPath = "plugins/codex/plugin.json";
+const plugin = JSON.parse(readFileSync(pluginPath, "utf8"));
 
 if (plugin.version !== packageManifest.version) {
   throw new Error(
-    `plugin.json version ${plugin.version} differs from package.json version ${packageManifest.version}`,
+    `${pluginPath} version ${plugin.version} differs from package.json version ${packageManifest.version}`,
   );
 }
 
 const entries = {
-  main: "src/service/main.ts",
-  stdio: "src/service/stdio.ts",
-  "projects-cli": "src/service/projects-cli.ts",
+  main: "src/main.ts",
+  stdio: "src/hosts/codex/service/stdio.ts",
+  "projects-cli": "src/core/service/projects-cli.ts",
 };
 
 const result = await build({
@@ -107,7 +108,7 @@ if (!minimumNode) {
 for (const name of Object.keys(entries)) {
   await build({
     stdin: {
-      contents: `import { nodeVersionError } from "./src/service/platform/service/node-version.ts";
+      contents: `import { nodeVersionError } from "./src/core/service/platform/service/node-version.ts";
 const error = nodeVersionError(process.versions.node, process.execPath, ${minimumNode});
 if (error) {
   console.error(error);

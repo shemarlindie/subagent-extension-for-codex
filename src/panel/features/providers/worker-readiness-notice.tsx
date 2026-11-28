@@ -1,11 +1,11 @@
-import { providerMetadata } from "../../../shared/providers/metadata";
+import { providerMetadata } from "../../../core/shared/providers/metadata";
 import { useSnapshot } from "../../app/state/controller-context";
 import { Notice } from "../../shared/components/notice/notice";
 import { SignInExpiryNotice } from "./sign-in-expiry-notice";
 
 /**
  * Says which workers can't start tasks and how to fix it, such as a missing
- * Claude Code CLI, and warns when Claude's sign-in ends soon.
+ * Claude Code CLI, and warns when a worker's sign-in ends soon.
  */
 export function WorkerReadinessNotice() {
   const workers = useSnapshot((state) => state.workers);
@@ -30,7 +30,9 @@ export function WorkerReadinessNotice() {
           ))}
         </div>
       )}
-      <SignInExpiryNotice />
+      {workers.map((worker) => (
+        <SignInExpiryNotice key={worker.provider} worker={worker} />
+      ))}
     </>
   );
 }
