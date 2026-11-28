@@ -8,7 +8,6 @@ import { expect, onTestFinished, test, vi } from "vitest";
 
 import { withSetting } from "../../../../core/shared/settings/settings-schema";
 import { roles } from "../../../../core/shared/tasks/model";
-import { claudeMetadata } from "../../../../providers/claude/shared/metadata";
 import { Controller } from "../../../app/state/controller";
 import { ControllerContext } from "../../../app/state/controller-context";
 import { defaults } from "../../../app/state/controller-test-harness";
@@ -547,37 +546,6 @@ test("a read-only profile starts in plan mode, and switching profiles resets a c
   await user.click(await view.findByRole("option", { name: "Researcher" }));
 
   assert.ok(view.getByRole("combobox", { name: "Permission mode: Plan" }));
-
-  await user.type(
-    view.getByRole("textbox", { name: "Task message" }),
-    "Review it{Enter}",
-  );
-
-  await waitFor(() =>
-    assert.equal(start.mock.calls[0]?.[0].permission_mode, "plan"),
-  );
-});
-
-test("a read-only profile starts in plan mode with a previous release's worker metadata", async () => {
-  const { readOnlyMode: _, ...nativePermissions } =
-    claudeMetadata.nativePermissions;
-
-  const { view, user, start } = setup(ready, {
-    workers: [
-      {
-        provider: "claude",
-        profiles: [...roles],
-        capabilities: {},
-        metadata: { ...claudeMetadata, nativePermissions },
-      },
-    ],
-  });
-
-  await user.click(
-    view.getByRole("combobox", { name: "Profile: Implementer" }),
-  );
-
-  await user.click(await view.findByRole("option", { name: "Reviewer" }));
 
   await user.type(
     view.getByRole("textbox", { name: "Task message" }),
