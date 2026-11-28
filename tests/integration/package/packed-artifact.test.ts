@@ -220,6 +220,26 @@ describe("packed artifact", () => {
     );
   });
 
+  test("assembly rejects an unknown host before deleting anything", async () => {
+    // --host .. would resolve <out>/<host> to the folder holding <out>.
+    const parent = join(root, "unknown-host");
+    const sentinel = join(parent, "sentinel");
+    await mkdir(parent);
+    await writeFile(sentinel, "");
+
+    await expect(
+      exec(process.execPath, [
+        "scripts/assemble-release.mjs",
+        "--host",
+        "..",
+        "--out",
+        join(parent, "release"),
+      ]),
+    ).rejects.toThrow("Unknown host ..");
+
+    await access(sentinel);
+  });
+
   test("contains the bundled entries and no node_modules or native executables", async () => {
     const top = await readdir(pkg);
 

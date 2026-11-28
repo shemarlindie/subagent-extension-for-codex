@@ -49,11 +49,18 @@ const copy = {
   filter: (path) => !junk.test(basename(path)),
 };
 
-const hosts = values.host
-  ? [values.host]
-  : readdirSync("plugins", { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name);
+const allHosts = readdirSync("plugins", { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
+
+// Checked before anything is deleted, since <out>/<host> is removed first.
+if (values.host && !allHosts.includes(values.host)) {
+  throw new Error(
+    `Unknown host ${values.host}. Expected one of: ${allHosts.join(", ")}`,
+  );
+}
+
+const hosts = values.host ? [values.host] : allHosts;
 
 // The root package.json is the version source and holds the shared metadata.
 const rootManifest = JSON.parse(readFileSync("package.json", "utf8"));
