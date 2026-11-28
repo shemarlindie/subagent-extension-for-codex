@@ -208,6 +208,8 @@ test("The Claude Agent SDK starts Claude Code as the extension, without private 
     PORT: "17317",
     SUBAGENT_PLATFORM_TOKEN: "synthetic-service-token",
     SUBAGENT_EXTENSION_FOR_CODEX_TOKEN: "synthetic-legacy-token",
+    // Windows reads this as SUBAGENT_PLATFORM_TOKEN.
+    Subagent_Platform_Token: "synthetic-mixed-case-token",
   });
 
   assert.deepEqual(Object.keys(env).sort(), [

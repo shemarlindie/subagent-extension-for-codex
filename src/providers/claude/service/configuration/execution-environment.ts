@@ -2,10 +2,16 @@ import { isServiceVariable } from "../../../../core/service/platform/service/env
 
 /**
  * Delegated sessions never receive the extension's own variables, including
- * its listener `PORT`, or the OpenAI variables Codex may pass.
+ * its listener `PORT`, or the OpenAI variables Codex may pass. Windows reads
+ * variable names in any case, so the check ignores case.
  */
-const privateVariable = (name: string) =>
-  name === "PORT" || isServiceVariable(name) || name.startsWith("OPENAI_");
+function privateVariable(name: string) {
+  const upper = name.toUpperCase();
+
+  return (
+    upper === "PORT" || isServiceVariable(name) || upper.startsWith("OPENAI_")
+  );
+}
 
 /** The service environment for Claude Code, without private variables. */
 export function claudeEnvironment(

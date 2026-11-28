@@ -34,9 +34,15 @@ export function clearSetting(
   delete env[legacyPrefix + name];
 }
 
-/** Whether a variable belongs to the service, under either prefix. */
-export const isServiceVariable = (name: string) =>
-  name.startsWith(prefix) || name.startsWith(legacyPrefix);
+/**
+ * Whether a variable belongs to the service, under either prefix. Windows
+ * reads variable names in any case, so the check ignores case.
+ */
+export function isServiceVariable(name: string) {
+  const upper = name.toUpperCase();
+
+  return upper.startsWith(prefix) || upper.startsWith(legacyPrefix);
+}
 
 let defaultDirectory: string | undefined;
 
