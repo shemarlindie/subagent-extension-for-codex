@@ -55,20 +55,25 @@ function SettingsAbout({ providers }: { providers: string[] }) {
   useEffect(() => {
     let current = true;
 
-    controller.tool<AboutInfo>("app_get_about", { refresh: attempt > 0 }).then(
-      (result) => {
-        if (current) {
-          setInfo(result);
-          setPending(false);
-        }
-      },
-      (reason: unknown) => {
-        if (current) {
-          setError(errorMessage(reason));
-          setPending(false);
-        }
-      },
-    );
+    // A previous release's service has no providers, only Claude fields.
+    controller
+      .tool<
+        Omit<AboutInfo, "providers"> & Partial<Pick<AboutInfo, "providers">>
+      >("app_get_about", { refresh: attempt > 0 })
+      .then(
+        (result) => {
+          if (current) {
+            setInfo({ ...result, providers: result.providers ?? {} });
+            setPending(false);
+          }
+        },
+        (reason: unknown) => {
+          if (current) {
+            setError(errorMessage(reason));
+            setPending(false);
+          }
+        },
+      );
 
     return () => {
       current = false;

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useWatch, type UseFormReturn } from "react-hook-form";
 
-import { providerMetadata } from "../../../core/shared/providers/metadata";
+import { readOnlyPermissionMode } from "../../../core/shared/providers/metadata";
 import { readOnlyRole } from "../../../core/shared/tasks/model.js";
 import type { Worker } from "../../app/state/types";
 import type { DelegateValues } from "./delegate-values";
@@ -50,10 +50,10 @@ export function useProfileMode(
   const { provider, profile } = workerChoice(worker);
   const metadata = workers.find((info) => info.provider === provider)?.metadata;
 
-  const readOnlyMode = providerMetadata(provider, metadata)?.nativePermissions
-    ?.readOnlyMode;
-
-  const mode = (readOnlyRole(profile ?? "") && readOnlyMode) || savedMode;
+  const mode =
+    (readOnlyRole(profile ?? "") &&
+      readOnlyPermissionMode(provider, metadata)) ||
+    savedMode;
 
   useEffect(() => {
     // A blank worker is a placeholder until settings load, not a profile.

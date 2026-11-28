@@ -30,3 +30,14 @@ export interface ProviderMetadata {
 export const providerMetadata = (id: string, metadata?: ProviderMetadata) =>
   metadata ??
   providerDefinitions().find((definition) => definition.id === id)?.metadata;
+
+/**
+ * The mode a read-only profile runs in. Falls back to the registered provider
+ * because a previous release's worker metadata omits it.
+ */
+export const readOnlyPermissionMode = (
+  id: string,
+  metadata?: ProviderMetadata,
+) =>
+  metadata?.nativePermissions?.readOnlyMode ??
+  providerMetadata(id)?.nativePermissions?.readOnlyMode;
