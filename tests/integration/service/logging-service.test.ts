@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 
 import { expect, test } from "vitest";
 
-import { freePort, serviceEnv } from "../../support/service.js";
+import { freePort, serviceEnv } from "../../support/service.ts";
 
 type LogRecord = Record<string, unknown>;
 

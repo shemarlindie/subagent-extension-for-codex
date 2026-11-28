@@ -3,7 +3,7 @@ import { useState } from "react";
 import {
   saveStrings,
   storedStrings,
-} from "../../../../shared/utils/stored-strings";
+} from "../../../../shared/utils/stored-strings.ts";
 
 const STORAGE_KEY = "dw_dismissed_workspace_notices";
 

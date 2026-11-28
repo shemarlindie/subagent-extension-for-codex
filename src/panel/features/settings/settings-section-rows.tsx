@@ -1,8 +1,12 @@
-import type { SettingsSearch } from "./search/settings-search";
-import { SettingsSearchHighlight } from "./search/settings-search-highlight";
-import { Help, SettingRowView, type SettingsControls } from "./settings-fields";
-import { fieldName, type SettingSection } from "./settings-layout";
-import { ModelTable } from "./settings-model-table";
+import { SettingsSearchHighlight } from "./search/settings-search-highlight.tsx";
+import type { SettingsSearch } from "./search/settings-search.ts";
+import {
+  Help,
+  SettingRowView,
+  type SettingsControls,
+} from "./settings-fields.tsx";
+import { fieldName, type SettingSection } from "./settings-layout.ts";
+import { ModelTable } from "./settings-model-table.tsx";
 
 interface SettingsSectionRowsProps extends SettingsControls {
   section: SettingSection;

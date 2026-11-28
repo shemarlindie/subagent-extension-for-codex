@@ -6,18 +6,18 @@ import { test, vi } from "vitest";
 import {
   fakeClaudePath,
   readyClaudeCli,
-} from "../../../../../tests/support/claude-cli.js";
-import type { ModelChoice } from "../../../../core/shared/providers/types.js";
+} from "../../../../../tests/support/claude-cli.ts";
+import type { ModelChoice } from "../../../../core/shared/providers/types.ts";
 import {
   settingsDefaults,
   withSetting,
-} from "../../../../core/shared/settings/settings-schema.js";
-import type { Task } from "../../../../core/shared/tasks/model.js";
+} from "../../../../core/shared/settings/settings-schema.ts";
+import type { Task } from "../../../../core/shared/tasks/model.ts";
 import {
   claudeOverrideDefaults,
   resolveClaudePolicy,
-} from "../../shared/permissions.js";
-import { ClaudeAgentProvider } from "./provider.js";
+} from "../../shared/permissions.ts";
+import { ClaudeAgentProvider } from "./provider.ts";
 
 test("Claude model discovery coalesces requests, caches five minutes and submits no user turn", async () => {
   let time = 1000;

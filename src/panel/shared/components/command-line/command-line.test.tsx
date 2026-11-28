@@ -11,10 +11,10 @@ import {
 } from "@testing-library/react";
 import { expect, onTestFinished, test, vi } from "vitest";
 
-import { Controller } from "../../../app/state/controller";
-import { ControllerContext } from "../../../app/state/controller-context";
-import type { Transport } from "../../../app/state/types";
-import { CommandLine } from "./command-line";
+import { ControllerContext } from "../../../app/state/controller-context.tsx";
+import { Controller } from "../../../app/state/controller.ts";
+import type { Transport } from "../../../app/state/types.ts";
+import { CommandLine } from "./command-line.tsx";
 
 function replaceClipboard(writeText: (text: string) => Promise<void>) {
   const previous = Object.getOwnPropertyDescriptor(navigator, "clipboard");

@@ -1,7 +1,7 @@
-import type { CodexItem } from "../story";
-import { CodexAppItem, type CodexEmbed } from "./codex-app-item";
-import { CodexIcon } from "./codex-icon";
-import { CodexText } from "./codex-text";
+import type { CodexItem } from "../story.ts";
+import { CodexAppItem, type CodexEmbed } from "./codex-app-item.tsx";
+import { CodexIcon } from "./codex-icon.tsx";
+import { CodexText } from "./codex-text.tsx";
 
 type CodexThreadItemProps = {
   item: CodexItem;

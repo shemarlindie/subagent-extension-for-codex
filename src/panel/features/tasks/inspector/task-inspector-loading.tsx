@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 
-import { LoadingSpinner } from "../../../shared/components/loading-spinner/loading-spinner";
+import { LoadingSpinner } from "../../../shared/components/loading-spinner/loading-spinner.tsx";
 import {
   MOTION,
   reducedMotion,
-} from "../../../shared/components/motion/motion-utils";
+} from "../../../shared/components/motion/motion-utils.ts";
 
 type TaskInspectorLoadingProps = {
   loading: boolean;

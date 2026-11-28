@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { isSettingsPageDialog, PAGES } from "../../app/navigation/pages";
-import { useController, useSnapshot } from "../../app/state/controller-context";
-import type { SettingsPageDialog } from "../../app/state/types";
-import { Button } from "../../shared/components/button/button";
-import { LoadingSpinner } from "../../shared/components/loading-spinner/loading-spinner";
-import { BackButton } from "../../shared/components/navigation/back-button";
-import { PageFrame } from "../../shared/components/navigation/page-frame";
-import { SettingsForm, type SettingsSaveActionState } from "./settings-form";
+import { isSettingsPageDialog, PAGES } from "../../app/navigation/pages.ts";
+import {
+  useController,
+  useSnapshot,
+} from "../../app/state/controller-context.tsx";
+import type { SettingsPageDialog } from "../../app/state/types.ts";
+import { Button } from "../../shared/components/button/button.tsx";
+import { LoadingSpinner } from "../../shared/components/loading-spinner/loading-spinner.tsx";
+import { BackButton } from "../../shared/components/navigation/back-button.tsx";
+import { PageFrame } from "../../shared/components/navigation/page-frame.tsx";
+import {
+  SettingsForm,
+  type SettingsSaveActionState,
+} from "./settings-form.tsx";
 
 export function SettingsPage() {
   const controller = useController();

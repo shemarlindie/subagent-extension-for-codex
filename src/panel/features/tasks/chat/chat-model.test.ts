@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { startSchema, type Task } from "../../../../core/shared/tasks/model";
-import { draftRow, spentBudget } from "./chat-model";
+import { startSchema, type Task } from "../../../../core/shared/tasks/model.ts";
+import { draftRow, spentBudget } from "./chat-model.ts";
 
 function failedBudgetTask(patch: Partial<Task> = {}): Task {
   return {

@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "react";
 import { useWatch, type UseFormReturn } from "react-hook-form";
 
-import { readOnlyPermissionMode } from "../../../core/shared/providers/metadata";
-import { readOnlyRole } from "../../../core/shared/tasks/model.js";
-import type { Worker } from "../../app/state/types";
-import type { DelegateValues } from "./delegate-values";
-import { workerChoice } from "./delegation";
+import { readOnlyPermissionMode } from "../../../core/shared/providers/metadata.ts";
+import { readOnlyRole } from "../../../core/shared/tasks/model.ts";
+import type { Worker } from "../../app/state/types.ts";
+import type { DelegateValues } from "./delegate-values.ts";
+import { workerChoice } from "./delegation.ts";
 
 /**
  * Async defaults fill untouched fields while preserving saved and active

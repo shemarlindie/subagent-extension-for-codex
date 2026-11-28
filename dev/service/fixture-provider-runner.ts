@@ -4,17 +4,17 @@ import type {
   RunContext,
   Steer,
   TurnOutput,
-} from "../../src/core/service/features/providers/types.js";
-import { slashCommand } from "../../src/core/shared/tasks/conversation/commands.js";
-import { readFixtureTaskOptions } from "./fixture-provider-policy.js";
-import type { FixtureProviderOptions } from "./fixture-provider.js";
-import { createFixtureRunEvents } from "./fixture-run-events.js";
+} from "../../src/core/service/features/providers/types.ts";
+import { slashCommand } from "../../src/core/shared/tasks/conversation/commands.ts";
+import { readFixtureTaskOptions } from "./fixture-provider-policy.ts";
+import type { FixtureProviderOptions } from "./fixture-provider.ts";
+import { createFixtureRunEvents } from "./fixture-run-events.ts";
 import {
   emitFixturePrelude,
   runFixtureActions,
   runFixtureInputs,
-} from "./fixture-run-scenarios.js";
-import { readScenarios } from "./fixture-scenarios.js";
+} from "./fixture-run-scenarios.ts";
+import { readScenarios } from "./fixture-scenarios.ts";
 
 interface FixtureSession {
   stateRef: string;

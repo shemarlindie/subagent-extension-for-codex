@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from "react";
 
-import { reducedMotion } from "../../shared/components/motion/motion-utils";
+import { reducedMotion } from "../../shared/components/motion/motion-utils.ts";
 
 /** Reveal the discard prompt after its expansion settles. */
 export function useSettingsDiscardPrompt(

@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { decodedEvent } from "../../events/decode.js";
-import { startSchema, type Task } from "../model.js";
-import { parentUpdate } from "./parent-updates.js";
+import { decodedEvent } from "../../events/decode.ts";
+import { startSchema, type Task } from "../model.ts";
+import { parentUpdate } from "./parent-updates.ts";
 
 const task: Task = {
   ...startSchema.parse({

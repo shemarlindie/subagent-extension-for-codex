@@ -1,17 +1,17 @@
 // Tasks whose worker shows a plan: one in progress, one made stale by a steer,
 // one finished and one that ended with its turn while it had steps left.
-import type { Task } from "../../../src/core/shared/tasks/model";
+import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import type { PlanStep } from "../../../src/core/shared/tasks/plan-contract.ts";
 import {
   applyPlanUpdate,
   planOpen,
   planResultLine,
   type PlanUpdateInput,
   type TaskPlan,
-} from "../../../src/core/shared/tasks/plan";
-import type { PlanStep } from "../../../src/core/shared/tasks/plan-contract";
-import { workerToolNames } from "../../../src/providers/claude/service/runtime/worker-tool-names";
-import { at, taskBase, timestamps, worktree } from "./scenario-context";
-import { begin, Timeline } from "./timeline";
+} from "../../../src/core/shared/tasks/plan.ts";
+import { workerToolNames } from "../../../src/providers/claude/service/runtime/worker-tool-names.ts";
+import { at, taskBase, timestamps, worktree } from "./scenario-context.ts";
+import { begin, Timeline } from "./timeline.ts";
 
 const [TOOL = ""] = workerToolNames;
 

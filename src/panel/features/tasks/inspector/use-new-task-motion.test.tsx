@@ -3,7 +3,7 @@ import { cleanup, render } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { useNewTaskMotion } from "./use-new-task-motion";
+import { useNewTaskMotion } from "./use-new-task-motion.ts";
 
 const originalAnimate = Object.getOwnPropertyDescriptor(
   HTMLElement.prototype,

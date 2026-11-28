@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { test, vi } from "vitest";
 
-import { parity, runWithPolicy } from "./claude-test-harness.js";
+import { parity, runWithPolicy } from "./claude-test-harness.ts";
 
 test("default settings leave the sandbox and tools to the user's configuration and route prompts to the approver", async () => {
   vi.stubEnv("USER_TOOLCHAIN_HOME", "/synthetic/toolchain");

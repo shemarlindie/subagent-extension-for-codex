@@ -1,4 +1,4 @@
-import type { EventPayloadMap } from "./event-contract.js";
+import type { EventPayloadMap } from "./event-contract.ts";
 
 export type EventType = keyof EventPayloadMap;
 

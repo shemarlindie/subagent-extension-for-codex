@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 
-import { animateRows, type RowPosition } from "./row-motion";
+import { animateRows, type RowPosition } from "./row-motion.ts";
 
 function row(top: number): RowPosition {
   const element = { animate: vi.fn(() => ({}) as Animation) };

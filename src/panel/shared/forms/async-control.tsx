@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
-import { LoadingSpinner } from "../components/loading-spinner/loading-spinner";
-import { Presence } from "../components/motion/presence";
+import { LoadingSpinner } from "../components/loading-spinner/loading-spinner.tsx";
+import { Presence } from "../components/motion/presence.tsx";
 
 interface AsyncControlProps {
   loading: boolean;

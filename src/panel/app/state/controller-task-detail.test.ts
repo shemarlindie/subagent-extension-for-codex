@@ -2,17 +2,17 @@ import assert from "node:assert/strict";
 
 import { expect, test, vi } from "vitest";
 
-import { decodedEvent } from "../../../core/shared/events/decode";
-import { panelSettingsDefaults } from "../../../core/shared/settings/settings-schema";
-import { windowActivity } from "../../../core/shared/tasks/activity/activity-tail";
+import { decodedEvent } from "../../../core/shared/events/decode.ts";
+import { panelSettingsDefaults } from "../../../core/shared/settings/settings-schema.ts";
+import { windowActivity } from "../../../core/shared/tasks/activity/activity-tail.ts";
 import {
   deferred,
   flush,
   setup,
   task,
   type FakeTransport,
-} from "./controller-test-harness";
-import type { UpdateRead } from "./panel-view";
+} from "./controller-test-harness.ts";
+import type { UpdateRead } from "./panel-view.ts";
 
 test("a default selection shows history loading until its details arrive", async (t) => {
   const { controller, transport } = setup(true);

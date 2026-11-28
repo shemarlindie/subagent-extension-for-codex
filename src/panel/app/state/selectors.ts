@@ -1,2 +1,2 @@
-export { projectChoices } from "../../features/projects/selectors.js";
-export * from "../../features/tasks/list/selectors.js";
+export { projectChoices } from "../../features/projects/selectors.ts";
+export * from "../../features/tasks/list/selectors.ts";

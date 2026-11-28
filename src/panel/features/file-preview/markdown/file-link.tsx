@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
-import { useSingleFlight } from "../../../shared/utils/use-single-flight";
-import type { OpenFileLink } from "./file-link-context";
+import { useSingleFlight } from "../../../shared/utils/use-single-flight.ts";
+import type { OpenFileLink } from "./file-link-context.ts";
 
 type FileLinkProps = {
   path: string;

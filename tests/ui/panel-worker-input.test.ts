@@ -12,7 +12,7 @@ import {
   SKIPPED_ANSWER,
   test,
   waitFor,
-} from "./panel-test-support";
+} from "./panel-test-support.ts";
 
 test("worker question accepts a custom answer with no preset selection", async (t) => {
   const { transport, user } = await setupInspector(t, (transport) => {

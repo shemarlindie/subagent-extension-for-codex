@@ -1,9 +1,5 @@
 {
   "extends": "./tsconfig.panel.json",
-  "compilerOptions": {
-    // vite.config.ts imports its plugin with the extension Node's native loader needs.
-    "allowImportingTsExtensions": true
-  },
   "exclude": [],
   "include": [
     "tests",

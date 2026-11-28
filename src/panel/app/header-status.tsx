@@ -1,8 +1,8 @@
-import { Icon } from "../shared/components/icons/icons";
-import { Infotip } from "../shared/components/infotip";
-import { MotionContent } from "../shared/components/motion/motion-content";
-import { connectionTrouble } from "./state/connection";
-import { useSnapshot } from "./state/controller-context";
+import { Icon } from "../shared/components/icons/icons.tsx";
+import { Infotip } from "../shared/components/infotip.tsx";
+import { MotionContent } from "../shared/components/motion/motion-content.tsx";
+import { connectionTrouble } from "./state/connection.ts";
+import { useSnapshot } from "./state/controller-context.tsx";
 
 const UPDATING = "Updating…";
 

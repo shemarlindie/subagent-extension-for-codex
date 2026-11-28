@@ -10,9 +10,9 @@ import {
   type SyntheticEvent,
 } from "react";
 
-import type { ProviderCommand } from "../../../../../core/shared/providers/types";
-import { useSessionState } from "../../../../app/state/session/use-session-state";
-import { CommandHighlight, draftCommand } from "./command-highlight";
+import type { ProviderCommand } from "../../../../../core/shared/providers/types.ts";
+import { useSessionState } from "../../../../app/state/session/use-session-state.ts";
+import { CommandHighlight, draftCommand } from "./command-highlight.tsx";
 
 /** The command a draft starts with, up to the first space, such as `/comp`. */
 const commandToken = (draft: string) => /^\/[^\s/]*(?=\s|$)/.exec(draft)?.[0];

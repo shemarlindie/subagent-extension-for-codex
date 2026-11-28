@@ -6,15 +6,15 @@ import type {
 } from "@anthropic-ai/claude-agent-sdk";
 import { test, vi } from "vitest";
 
-import { readyClaudeCli } from "../../../../../tests/support/claude-cli.js";
-import type { RunContext } from "../../../../core/service/features/providers/types.js";
+import { readyClaudeCli } from "../../../../../tests/support/claude-cli.ts";
+import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import {
   claudeOptions,
   context,
   contextUsage,
   reply,
-} from "./claude-test-harness.js";
-import { ClaudeAgentProvider } from "./provider.js";
+} from "./claude-test-harness.ts";
+import { ClaudeAgentProvider } from "./provider.ts";
 
 const responseEnd = (parent: string | null = null) => ({
   type: "stream_event",

@@ -1,4 +1,4 @@
-import { isBinary } from "../changes/changes.js";
+import { isBinary } from "../changes/changes.ts";
 
 /** The type of bytes that are neither text nor a known image or document. */
 export const OCTET_STREAM = "application/octet-stream";

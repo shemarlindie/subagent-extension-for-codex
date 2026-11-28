@@ -1,12 +1,12 @@
 import { Menu } from "@base-ui/react/menu";
 
-import { archivable } from "../../../../core/shared/tasks/archive.js";
+import { archivable } from "../../../../core/shared/tasks/archive.ts";
 import {
   useController,
   useSnapshot,
-} from "../../../app/state/controller-context";
-import { projectTaskArgs } from "../../../app/state/task-list-read";
-import type { Task, TaskList } from "../../../app/state/types";
+} from "../../../app/state/controller-context.tsx";
+import { projectTaskArgs } from "../../../app/state/task-list-read.ts";
+import type { Task, TaskList } from "../../../app/state/types.ts";
 
 type ProjectArchiveItemsProps = { repository: string };
 

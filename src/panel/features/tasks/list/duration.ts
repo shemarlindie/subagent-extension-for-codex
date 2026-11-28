@@ -1,4 +1,4 @@
-import type { Task } from "../../../app/state/types";
+import type { Task } from "../../../app/state/types.ts";
 
 /** Compact elapsed time: `45s`, `3m 05s`, `1h 02m`. */
 export function formatDuration(ms: number) {

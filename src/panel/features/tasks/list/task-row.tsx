@@ -1,25 +1,25 @@
 import { ContextMenu } from "@base-ui/react/context-menu";
 import { memo, type MouseEvent, type SyntheticEvent } from "react";
 
-import { archivable } from "../../../../core/shared/tasks/archive.js";
+import { archivable } from "../../../../core/shared/tasks/archive.ts";
 import {
   pinnedPlan,
   planProgress,
-} from "../../../../core/shared/tasks/plan.js";
-import { useController } from "../../../app/state/controller-context";
-import { profileLabel } from "../../../app/state/selectors";
-import type { Task } from "../../../app/state/types";
-import { Button } from "../../../shared/components/button/button";
-import { Icon } from "../../../shared/components/icons/icons";
-import { reducedMotion } from "../../../shared/components/motion/motion-utils";
-import { Presence } from "../../../shared/components/motion/presence";
-import { TooltipWrapper } from "../../../shared/components/tooltip";
-import { composerMode } from "../chat/chat-model";
-import { UnreadDot } from "../unread/unread-dot";
-import { rowStatus, statusTone } from "./task-status";
-import { TaskStatusIcon } from "./task-status-icon";
-import type { TaskRowClick } from "./use-task-selection";
-import { WorkerProfileIcon } from "./worker-profile-icon";
+} from "../../../../core/shared/tasks/plan.ts";
+import { useController } from "../../../app/state/controller-context.tsx";
+import { profileLabel } from "../../../app/state/selectors.ts";
+import type { Task } from "../../../app/state/types.ts";
+import { Button } from "../../../shared/components/button/button.tsx";
+import { Icon } from "../../../shared/components/icons/icons.tsx";
+import { reducedMotion } from "../../../shared/components/motion/motion-utils.ts";
+import { Presence } from "../../../shared/components/motion/presence.tsx";
+import { TooltipWrapper } from "../../../shared/components/tooltip.tsx";
+import { composerMode } from "../chat/chat-model.ts";
+import { UnreadDot } from "../unread/unread-dot.tsx";
+import { TaskStatusIcon } from "./task-status-icon.tsx";
+import { rowStatus, statusTone } from "./task-status.ts";
+import type { TaskRowClick } from "./use-task-selection.ts";
+import { WorkerProfileIcon } from "./worker-profile-icon.tsx";
 
 interface TaskRowProps {
   task: Task;

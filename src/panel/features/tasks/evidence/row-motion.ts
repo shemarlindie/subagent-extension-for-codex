@@ -1,4 +1,4 @@
-import { MOTION } from "../../../shared/components/motion/motion-utils";
+import { MOTION } from "../../../shared/components/motion/motion-utils.ts";
 
 /** A row's box relative to the top of its scroll container. */
 export type RowPosition = { element: HTMLElement; top: number; bottom: number };

@@ -1,16 +1,16 @@
 import type {
   FileEdit,
   RunContext,
-} from "../../src/core/service/features/providers/types.js";
-import { startSchema, type Task } from "../../src/core/shared/tasks/model.js";
+} from "../../src/core/service/features/providers/types.ts";
+import { startSchema, type Task } from "../../src/core/shared/tasks/model.ts";
 import {
   claudeOverrideDefaults,
   resolveClaudePolicy,
-} from "../../src/providers/claude/shared/permissions.js";
+} from "../../src/providers/claude/shared/permissions.ts";
 import {
   FixtureProvider,
   type FixtureProviderOptions,
-} from "./fixture-provider.js";
+} from "./fixture-provider.ts";
 
 export function task(id = "task_fixture"): Task {
   return {

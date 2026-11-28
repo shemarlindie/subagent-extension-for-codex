@@ -80,19 +80,19 @@ test("production boundaries reject each forbidden dependency target", async () =
     [
       "src/core/service/features/tasks/runtime/example.ts",
       [
-        "../../../../../panel/app/app.js",
-        "../../../../../../dev/service/fixture-provider.js",
-        "../../../../../../tests/support/helpers.js",
-        "./control.test.js",
+        "../../../../../panel/app/app.ts",
+        "../../../../../../dev/service/fixture-provider.ts",
+        "../../../../../../tests/support/helpers.ts",
+        "./control.test.ts",
       ],
     ],
     [
       "src/panel/features/tasks/chat/example.ts",
       [
-        "../../../../core/service/platform/panel/panel.js",
-        "../../../../../dev/panel/scenarios/fixtures.js",
-        "../../../../../tests/support/helpers.js",
-        "../../../app/state/controller-test-harness",
+        "../../../../core/service/platform/panel/panel.ts",
+        "../../../../../dev/panel/scenarios/fixtures.ts",
+        "../../../../../tests/support/helpers.ts",
+        "../../../app/state/controller-test-harness.ts",
         "node:fs",
         "fs/promises",
       ],
@@ -100,10 +100,10 @@ test("production boundaries reject each forbidden dependency target", async () =
     [
       "src/core/shared/tasks/example.ts",
       [
-        "../../service/features/tasks/runtime/control.js",
-        "../../../panel/app/state/controller.js",
-        "../../../../dev/panel/scenarios/fixtures.js",
-        "../../../../tests/support/helpers.js",
+        "../../service/features/tasks/runtime/control.ts",
+        "../../../panel/app/state/controller.ts",
+        "../../../../dev/panel/scenarios/fixtures.ts",
+        "../../../../tests/support/helpers.ts",
         "node:path",
         "path",
         "@anthropic-ai/claude-agent-sdk",
@@ -127,13 +127,13 @@ test("every supported import syntax enforces the same ownership boundary", async
 
   for (const form of importForms) {
     assert.equal(
-      (await boundaryMessages(file, form("../../../../../panel/app/app.js")))
+      (await boundaryMessages(file, form("../../../../../panel/app/app.ts")))
         .length,
       1,
-      `Must reject ${form("../../../../../panel/app/app.js")}`,
+      `Must reject ${form("../../../../../panel/app/app.ts")}`,
     );
 
-    assert.deepEqual(await boundaryMessages(file, form("./control.js")), []);
+    assert.deepEqual(await boundaryMessages(file, form("./control.ts")), []);
   }
 });
 

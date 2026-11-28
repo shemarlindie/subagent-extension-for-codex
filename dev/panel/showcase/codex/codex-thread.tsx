@@ -2,11 +2,11 @@ import "./codex.css";
 
 import { useAutoAnimate } from "@formkit/auto-animate/react";
 
-import { story, type StoryStep } from "../story";
-import type { CodexEmbed } from "./codex-app-item";
-import { CodexComposer } from "./codex-composer";
-import { codexListEffects } from "./codex-list-motion";
-import { CodexThreadItem } from "./codex-thread-item";
+import { story, type StoryStep } from "../story.ts";
+import type { CodexEmbed } from "./codex-app-item.tsx";
+import { CodexComposer } from "./codex-composer.tsx";
+import { codexListEffects } from "./codex-list-motion.ts";
+import { CodexThreadItem } from "./codex-thread-item.tsx";
 
 type CodexThreadProps = {
   steps: StoryStep[];

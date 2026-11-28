@@ -3,8 +3,8 @@ import { access, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-import type { ProviderUpgradeInfo } from "../../../../core/shared/about/types.js";
-import { locateClaudeCli, type ClaudeCliEnvironment } from "./executable.js";
+import type { ProviderUpgradeInfo } from "../../../../core/shared/about/types.ts";
+import { locateClaudeCli, type ClaudeCliEnvironment } from "./executable.ts";
 
 const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 

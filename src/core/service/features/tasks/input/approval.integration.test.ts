@@ -5,16 +5,16 @@ import { join } from "node:path";
 
 import { test } from "vitest";
 
-import { FixtureProvider } from "../../../../../../dev/service/fixture-provider.js";
-import { copyCommittedRepository } from "../../../../../../tests/support/repository-test-harness.js";
-import { until } from "../../../../../../tests/support/until.js";
-import { approvalModes, type Task } from "../../../../shared/tasks/model.js";
-import { callTool } from "../../../platform/server/tools.js";
-import { type RunContext, type TurnOutput } from "../../providers/types.js";
-import { Workspaces } from "../../workspaces/workspace.js";
-import { latestReply, pendingInput } from "../runtime/control-test-harness.js";
-import { Control } from "../runtime/control.js";
-import { Store } from "../storage/store.js";
+import { FixtureProvider } from "../../../../../../dev/service/fixture-provider.ts";
+import { copyCommittedRepository } from "../../../../../../tests/support/repository-test-harness.ts";
+import { until } from "../../../../../../tests/support/until.ts";
+import { approvalModes, type Task } from "../../../../shared/tasks/model.ts";
+import { callTool } from "../../../platform/server/tools.ts";
+import { type RunContext, type TurnOutput } from "../../providers/types.ts";
+import { Workspaces } from "../../workspaces/workspace.ts";
+import { latestReply, pendingInput } from "../runtime/control-test-harness.ts";
+import { Control } from "../runtime/control.ts";
+import { Store } from "../storage/store.ts";
 
 const baseRequest = {
   provider: "fixture",

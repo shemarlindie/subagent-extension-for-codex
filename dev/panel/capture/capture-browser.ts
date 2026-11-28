@@ -7,8 +7,8 @@ import {
   DEV_HOST,
   DEV_HOST_CHECKOUT_HEADER,
   devHostCheckout,
-} from "../dev-host";
-import { withCleanup } from "./capture-cleanup";
+} from "../dev-host.ts";
+import { withCleanup } from "./capture-cleanup.ts";
 
 export type CaptureServer = { origin: string; close?: () => Promise<void> };
 

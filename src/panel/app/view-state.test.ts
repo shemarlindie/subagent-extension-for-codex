@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 import { test, vi } from "vitest";
 
-import type { UiStatePersistence } from "./state/types";
-import { browserUiState, embeddedDevHostUiState } from "./view-state";
+import type { UiStatePersistence } from "./state/types.ts";
+import { browserUiState, embeddedDevHostUiState } from "./view-state.ts";
 
 function page(href: string) {
   let currentUrl = new URL(href);

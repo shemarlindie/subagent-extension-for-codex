@@ -1,4 +1,4 @@
-import type { ComposerDraftPersistence } from "../session/session-state";
+import type { ComposerDraftPersistence } from "../session/session-state.ts";
 
 const PREFIX = "subagent-extension-for-codex.composer.v1.";
 const SAVE_DELAY_MS = 250;

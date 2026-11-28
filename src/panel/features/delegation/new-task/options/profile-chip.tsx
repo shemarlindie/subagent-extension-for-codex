@@ -3,13 +3,13 @@ import {
   useFormContext,
 } from "react-hook-form";
 
-import { titleCase } from "../../../../../core/shared/text";
-import type { Worker } from "../../../../app/state/types";
-import { ChipSelect } from "../../../../shared/components/select/chip-select";
-import type { Defaults } from "../../../settings/types";
-import { workerProfileIconName } from "../../../tasks/list/worker-profile-icon";
-import type { DelegateValues } from "../../delegate-values";
-import { profileValues } from "../new-task-values";
+import { titleCase } from "../../../../../core/shared/text.ts";
+import type { Worker } from "../../../../app/state/types.ts";
+import { ChipSelect } from "../../../../shared/components/select/chip-select.tsx";
+import type { Defaults } from "../../../settings/types.ts";
+import { workerProfileIconName } from "../../../tasks/list/worker-profile-icon.tsx";
+import type { DelegateValues } from "../../delegate-values.ts";
+import { profileValues } from "../new-task-values.ts";
 
 type ProfileChipProps = {
   workers: Worker[];

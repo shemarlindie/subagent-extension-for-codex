@@ -1,10 +1,10 @@
 import { Toast } from "@base-ui/react/toast";
 import { useEffect } from "react";
 
-import { buttonClass } from "../shared/components/button/button";
-import { Icon } from "../shared/components/icons/icons";
-import { useController, useSnapshot } from "./state/controller-context";
-import type { UndoNotice } from "./state/undo-history";
+import { buttonClass } from "../shared/components/button/button.tsx";
+import { Icon } from "../shared/components/icons/icons.tsx";
+import { useController, useSnapshot } from "./state/controller-context.tsx";
+import type { UndoNotice } from "./state/undo-history.ts";
 
 /** A warning stays longer so there is time to read what failed. */
 const FAILURE_TIMEOUT_MS = 10_000;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { parseDelimited } from "./delimited-format";
+import { parseDelimited } from "./delimited-format.ts";
 
 test("delimited text honors quotes, escaped quotes and embedded newlines", () => {
   assert.deepEqual(parseDelimited('a,b\n1,"x, ""y""\nz"\r\n2,\n'), [

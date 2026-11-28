@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
-import { panelOutputSchema } from "./panel-contract.generated.js";
-import type { PanelOutput } from "./panel-contract.js";
+import { panelOutputSchema } from "./panel-contract.generated.ts";
+import type { PanelOutput } from "./panel-contract.ts";
 
 test("strips unknown panel fields while retaining arbitrary task records", () => {
   const output: PanelOutput = {

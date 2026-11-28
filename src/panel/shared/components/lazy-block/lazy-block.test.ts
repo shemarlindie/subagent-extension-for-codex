@@ -5,8 +5,8 @@ import { act, cleanup, render } from "@testing-library/react";
 import { createElement } from "react";
 import { expect, test } from "vitest";
 
-import { getElement } from "../../utils/dom-test-harness";
-import { LazyBlock, scrollParent } from "./lazy-block";
+import { getElement } from "../../utils/dom-test-harness.ts";
+import { LazyBlock, scrollParent } from "./lazy-block.tsx";
 
 Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
   configurable: true,

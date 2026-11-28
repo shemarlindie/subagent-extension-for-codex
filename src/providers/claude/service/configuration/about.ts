@@ -1,10 +1,10 @@
 import compareVersions from "semver/functions/compare.js";
 
-import { logEvent } from "../../../../core/service/platform/logging/logger.js";
-import type { ProviderReadiness } from "../../../../core/shared/providers/types.js";
-import { claudeMetadata } from "../../shared/metadata.js";
-import { claudeCliSupport } from "./executable.js";
-import { claudeUpgradeInfo } from "./upgrade.js";
+import { logEvent } from "../../../../core/service/platform/logging/logger.ts";
+import type { ProviderReadiness } from "../../../../core/shared/providers/types.ts";
+import { claudeMetadata } from "../../shared/metadata.ts";
+import { claudeCliSupport } from "./executable.ts";
+import { claudeUpgradeInfo } from "./upgrade.ts";
 
 export async function claudeAbout(
   readiness: ProviderReadiness,

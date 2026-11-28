@@ -1,4 +1,4 @@
-import { fileBadge, type FileFormat } from "./file-format";
+import { fileBadge, type FileFormat } from "./file-format.ts";
 
 type FileBadgeProps = {
   path: string;

@@ -1,6 +1,6 @@
-import { Button } from "../../shared/components/button/button";
-import { Icon } from "../../shared/components/icons/icons";
-import { TooltipWrapper } from "../../shared/components/tooltip";
+import { Button } from "../../shared/components/button/button.tsx";
+import { Icon } from "../../shared/components/icons/icons.tsx";
+import { TooltipWrapper } from "../../shared/components/tooltip.tsx";
 
 type ViewedToggleProps = {
   path: string;

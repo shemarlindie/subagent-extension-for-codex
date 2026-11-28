@@ -1,4 +1,4 @@
-import { Icon } from "../../../../src/panel/shared/components/icons/icons";
+import { Icon } from "../../../../src/panel/shared/components/icons/icons.tsx";
 
 // Approximations of Codex's 16px icons. Extension rows use the panel's own
 // icon instead, as Codex does.

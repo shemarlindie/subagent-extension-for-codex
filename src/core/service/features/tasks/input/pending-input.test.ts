@@ -1,10 +1,10 @@
 import { expect, onTestFinished, test, vi } from "vitest";
 
-import type { Task } from "../../../../shared/tasks/model.js";
-import type { ProviderTaskPolicy } from "../../providers/task-policy.js";
-import { captureTiming } from "../runtime/timing-test-harness.js";
-import type { Store } from "../storage/store.js";
-import { PendingInput } from "./pending-input.js";
+import type { Task } from "../../../../shared/tasks/model.ts";
+import type { ProviderTaskPolicy } from "../../providers/task-policy.ts";
+import { captureTiming } from "../runtime/timing-test-harness.ts";
+import type { Store } from "../storage/store.ts";
+import { PendingInput } from "./pending-input.ts";
 
 /** Lets pending requests take their turn without moving the clock. */
 async function settle() {

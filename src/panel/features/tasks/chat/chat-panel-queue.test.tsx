@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { fireEvent, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
-import { getElement } from "../../../shared/utils/dom-test-harness";
-import { sent, setup } from "./chat-panel-test-harness";
+import { getElement } from "../../../shared/utils/dom-test-harness.ts";
+import { sent, setup } from "./chat-panel-test-harness.ts";
 
 test("a running task can steer an existing queued message, keeping its composer draft", async () => {
   const { tool, view, type, composer } = setup({

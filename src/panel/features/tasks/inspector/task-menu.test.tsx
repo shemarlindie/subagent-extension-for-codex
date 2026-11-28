@@ -6,10 +6,10 @@ import { cleanup, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { onTestFinished, test, vi } from "vitest";
 
-import { Controller } from "../../../app/state/controller";
-import { ControllerContext } from "../../../app/state/controller-context";
-import type { Task, Transport } from "../../../app/state/types";
-import { TaskMenu } from "./task-menu";
+import { ControllerContext } from "../../../app/state/controller-context.tsx";
+import { Controller } from "../../../app/state/controller.ts";
+import type { Task, Transport } from "../../../app/state/types.ts";
+import { TaskMenu } from "./task-menu.tsx";
 
 const task: Task = {
   id: "task-1",

@@ -16,7 +16,7 @@ import {
   task,
   test,
   waitFor,
-} from "./panel-test-support";
+} from "./panel-test-support.ts";
 
 test("delegation submits the full request without a title and search matches description", async (t) => {
   const { controller, transport, user } = await setup(t, (transport) => {

@@ -1,9 +1,9 @@
 import { memo, useCallback, useRef, useState, type CSSProperties } from "react";
 
-import type { ChatVisual } from "../../../../../core/shared/tasks/conversation/chat.js";
-import { useAnimatedHeight } from "../../../../shared/components/motion/use-animated-height";
-import { VisualFrame } from "./visual-frame";
-import { VisualMenu } from "./visual-menu";
+import type { ChatVisual } from "../../../../../core/shared/tasks/conversation/chat.ts";
+import { useAnimatedHeight } from "../../../../shared/components/motion/use-animated-height.ts";
+import { VisualFrame } from "./visual-frame.tsx";
+import { VisualMenu } from "./visual-menu.tsx";
 
 type ChatVisualRowProps = {
   item: ChatVisual;

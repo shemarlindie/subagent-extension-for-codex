@@ -9,27 +9,27 @@ import {
   runtimeDefault,
   withEffortCap,
   WORKER_DEFAULTS_HELP,
-} from "../providers/policy.js";
-import { providerDefinitions } from "../providers/registry.js";
-import { type ModelChoice, type ProviderPolicy } from "../providers/types.js";
-import { roles } from "../tasks/model.js";
-import { reasoningLevels } from "../tasks/reasoning.js";
-import { scalarText, titleCase } from "../text.js";
-import { settingSectionSchema } from "./document-contract.generated.js";
+} from "../providers/policy.ts";
+import { providerDefinitions } from "../providers/registry.ts";
+import { type ModelChoice, type ProviderPolicy } from "../providers/types.ts";
+import { roles } from "../tasks/model.ts";
+import { reasoningLevels } from "../tasks/reasoning.ts";
+import { scalarText, titleCase } from "../text.ts";
+import { settingSectionSchema } from "./document-contract.generated.ts";
 import type {
   HelpPart,
   ModelScope,
   SettingOption,
   SettingSection,
-} from "./document-contract.js";
-import { modelScopePath, resolveModelDefaults } from "./model-defaults.js";
-import { settingAt } from "./setting-path.js";
-import { settingText } from "./setting-text.js";
+} from "./document-contract.ts";
+import { modelScopePath, resolveModelDefaults } from "./model-defaults.ts";
+import { settingAt } from "./setting-path.ts";
+import { settingText } from "./setting-text.ts";
 import {
   branchPrefixPattern,
   profileInstructionsMaxLength,
   settingSchemaAt,
-} from "./settings-schema.js";
+} from "./settings-schema.ts";
 
 export const sectionSchema = settingSectionSchema;
 
@@ -39,7 +39,7 @@ export type {
   ProseSetting,
   SettingRow,
   SettingSection,
-} from "./document-contract.js";
+} from "./document-contract.ts";
 
 // Agents read this in an effort field's description, and the panel shows it
 // beside a scope flagged `unsupported`.

@@ -11,16 +11,16 @@ import {
 } from "@anthropic-ai/claude-agent-sdk";
 import { onTestFinished, vi } from "vitest";
 
-import { readyClaudeCli } from "../../../../../tests/support/claude-cli.js";
-import { type RunContext } from "../../../../core/service/features/providers/types.js";
-import { startSchema, type Task } from "../../../../core/shared/tasks/model.js";
-import { now } from "../../../../core/shared/time.js";
+import { readyClaudeCli } from "../../../../../tests/support/claude-cli.ts";
+import { type RunContext } from "../../../../core/service/features/providers/types.ts";
+import { startSchema, type Task } from "../../../../core/shared/tasks/model.ts";
+import { now } from "../../../../core/shared/time.ts";
 import {
   claudeOverrideDefaults,
   resolveClaudePolicy,
   type ClaudePolicy,
-} from "../../shared/permissions.js";
-import { ClaudeAgentProvider } from "./provider.js";
+} from "../../shared/permissions.ts";
+import { ClaudeAgentProvider } from "./provider.ts";
 
 export const reply = "Reviewed: a.ts:1 is missing a check.";
 

@@ -4,10 +4,10 @@ import assert from "node:assert/strict";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { Controller } from "../../../app/state/controller";
-import { ControllerContext } from "../../../app/state/controller-context";
-import type { Task, Transport } from "../../../app/state/types";
-import { TaskTitle } from "./task-title";
+import { ControllerContext } from "../../../app/state/controller-context.tsx";
+import { Controller } from "../../../app/state/controller.ts";
+import type { Task, Transport } from "../../../app/state/types.ts";
+import { TaskTitle } from "./task-title.tsx";
 
 afterEach(cleanup);
 

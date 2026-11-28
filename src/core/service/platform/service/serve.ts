@@ -1,34 +1,34 @@
 import { chmodSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { Projects } from "../../features/projects/projects.js";
-import type { ProviderRegistration } from "../../features/providers/registration.js";
-import { Control } from "../../features/tasks/runtime/control.js";
+import { Projects } from "../../features/projects/projects.ts";
+import type { ProviderRegistration } from "../../features/providers/registration.ts";
+import { Control } from "../../features/tasks/runtime/control.ts";
 import {
   configureTimingLog,
   flushTimingLog,
-} from "../../features/tasks/runtime/timing.js";
-import { Store } from "../../features/tasks/storage/store.js";
-import { Workspaces } from "../../features/workspaces/workspace.js";
-import { useIncrementalVacuum } from "../database/database.js";
-import type { HostAdapter } from "../host/host-adapter.js";
+} from "../../features/tasks/runtime/timing.ts";
+import { Store } from "../../features/tasks/storage/store.ts";
+import { Workspaces } from "../../features/workspaces/workspace.ts";
+import { useIncrementalVacuum } from "../database/database.ts";
+import type { HostAdapter } from "../host/host-adapter.ts";
 import {
   configureLogging,
   flushLogs,
   logEvent,
   setLogSecrets,
-} from "../logging/logger.js";
-import { startRuntimeMetrics } from "../logging/runtime-metrics.js";
-import { application } from "../server/app.js";
-import { Auth } from "../server/auth.js";
-import { dataDirectory, setting } from "./environment.js";
-import { serviceIdentity } from "./identity.js";
-import { lease } from "./lease.js";
-import { networkOrigins } from "./network.js";
-import { PortInUseError } from "./port.js";
-import { inspectProcessIdentity } from "./process-info.js";
-import { databasePath, defaultPort, packagePath } from "./runtime.js";
-import { adminToken } from "./token.js";
+} from "../logging/logger.ts";
+import { startRuntimeMetrics } from "../logging/runtime-metrics.ts";
+import { application } from "../server/app.ts";
+import { Auth } from "../server/auth.ts";
+import { dataDirectory, setting } from "./environment.ts";
+import { serviceIdentity } from "./identity.ts";
+import { lease } from "./lease.ts";
+import { networkOrigins } from "./network.ts";
+import { PortInUseError } from "./port.ts";
+import { inspectProcessIdentity } from "./process-info.ts";
+import { databasePath, defaultPort, packagePath } from "./runtime.ts";
+import { adminToken } from "./token.ts";
 
 export type ServeOptions = {
   /** The host the MCP servers serve. */

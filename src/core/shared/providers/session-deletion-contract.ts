@@ -1,4 +1,4 @@
-import type { PathSymlink } from "../filesystem/path-contract.js";
+import type { PathSymlink } from "../filesystem/path-contract.ts";
 
 /** Files selected for removal from a verified provider session. @strict */
 export type SessionDeletionResource = {

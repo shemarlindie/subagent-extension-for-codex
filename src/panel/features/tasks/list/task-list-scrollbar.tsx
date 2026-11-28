@@ -7,7 +7,7 @@ import {
   type RefObject,
 } from "react";
 
-import { shallowEqual } from "../../../app/state/controller-context";
+import { shallowEqual } from "../../../app/state/controller-context.tsx";
 
 interface ScrollbarMetrics {
   height: number;

@@ -3,14 +3,14 @@ import {
   turnCloseIndex,
   type ActivityPage,
   type DroppedSummary,
-} from "../../../../core/shared/tasks/activity/activity-tail";
-import type { Event } from "../../../app/state/types";
-import { formatDuration } from "../list/duration";
+} from "../../../../core/shared/tasks/activity/activity-tail.ts";
+import type { Event } from "../../../app/state/types.ts";
+import { formatDuration } from "../list/duration.ts";
 
 export {
   type DroppedSummary,
   EVENT_TAIL_SIZE,
-} from "../../../../core/shared/tasks/activity/activity-tail";
+} from "../../../../core/shared/tasks/activity/activity-tail.ts";
 
 /** The events and dropped tally the Activity tab shows for a task. */
 export type ActivityView = { events: Event[]; dropped?: DroppedSummary };

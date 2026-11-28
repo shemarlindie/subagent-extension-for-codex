@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { Auth } from "./auth.js";
+import { Auth } from "./auth.ts";
 
 test("owner-scoped sessions, expiration, pruning and token comparison", () => {
   const auth = new Auth("private-token");

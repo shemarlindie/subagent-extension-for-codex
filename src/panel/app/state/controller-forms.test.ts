@@ -8,8 +8,8 @@ import {
   flush,
   setup,
   task,
-} from "./controller-test-harness";
-import type { Defaults, Task } from "./types";
+} from "./controller-test-harness.ts";
+import type { Defaults, Task } from "./types.ts";
 
 test("settings opens before its read and keeps its section across scope changes", async (t) => {
   const { controller, transport } = setup();

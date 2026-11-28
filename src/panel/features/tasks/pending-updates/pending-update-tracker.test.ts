@@ -1,12 +1,12 @@
 import { expect, onTestFinished, test } from "vitest";
 
-import { panelSettingsDefaults } from "../../../../core/shared/settings/settings-schema";
+import { panelSettingsDefaults } from "../../../../core/shared/settings/settings-schema.ts";
 import {
   deferred,
   flush,
   setup,
-} from "../../../app/state/controller-test-harness";
-import { pendingUpdates } from "./pending-update-tracker";
+} from "../../../app/state/controller-test-harness.ts";
+import { pendingUpdates } from "./pending-update-tracker.ts";
 
 const update = (event_id: number) => ({
   task_id: "task-one",

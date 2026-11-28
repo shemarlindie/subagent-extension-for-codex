@@ -7,7 +7,7 @@ import type {
 import type {
   ActivityContent,
   ActivityContentBlock,
-} from "../../../../core/shared/providers/activity/presentation-contract.js";
+} from "../../../../core/shared/providers/activity/presentation-contract.ts";
 
 type AssistantContentBlock = Extract<
   SDKMessage,

@@ -1,9 +1,9 @@
 import { and, eq, max } from "drizzle-orm";
 
-import type { Database } from "../../../platform/database/database.js";
-import { eventColumns } from "./event-records.js";
-import { events } from "./schema.js";
-import { decodeEvent } from "./stored.js";
+import type { Database } from "../../../platform/database/database.ts";
+import { eventColumns } from "./event-records.ts";
+import { events } from "./schema.ts";
+import { decodeEvent } from "./stored.ts";
 
 /**
  * The events Chat shows, in order, or only those of `types`. Every Chat item

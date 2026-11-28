@@ -1,8 +1,8 @@
-import type { Event } from "../../../src/core/shared/events/types";
-import type { Draft } from "../../../src/core/shared/tasks/conversation/drafts";
-import type { Task } from "../../../src/core/shared/tasks/model";
-import { settingOptions, taskBase } from "./scenario-context";
-import { Timeline } from "./timeline";
+import type { Event } from "../../../src/core/shared/events/types.ts";
+import type { Draft } from "../../../src/core/shared/tasks/conversation/drafts.ts";
+import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import { settingOptions, taskBase } from "./scenario-context.ts";
+import { Timeline } from "./timeline.ts";
 
 export const LIVE_CONVERSATION_PERIOD_MS = 32_000;
 const startedAt = Date.now();

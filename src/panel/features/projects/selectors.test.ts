@@ -4,7 +4,7 @@ import {
   gitInitCommand,
   projectApproved,
   projectDisplayName,
-} from "./selectors";
+} from "./selectors.ts";
 
 test("the Git setup command names its folder and survives shell quoting", () => {
   expect(gitInitCommand("/work/Bob's notes")).toBe(

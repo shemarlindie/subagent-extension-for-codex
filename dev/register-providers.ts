@@ -1,5 +1,5 @@
-import { registerProviders } from "../src/core/shared/providers/registry.js";
-import { claudeDefinition } from "../src/providers/claude/shared/definition.js";
-import { fixtureDefinition } from "../src/providers/fixture/shared/definition.js";
+import { registerProviders } from "../src/core/shared/providers/registry.ts";
+import { claudeDefinition } from "../src/providers/claude/shared/definition.ts";
+import { fixtureDefinition } from "../src/providers/fixture/shared/definition.ts";
 
 registerProviders([claudeDefinition, fixtureDefinition]);

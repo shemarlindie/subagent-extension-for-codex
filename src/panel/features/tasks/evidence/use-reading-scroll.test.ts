@@ -5,8 +5,8 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import type { ReadingState } from "./reading-state";
-import { useReadingScroll } from "./use-reading-scroll";
+import type { ReadingState } from "./reading-state.ts";
+import { useReadingScroll } from "./use-reading-scroll.ts";
 
 Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
   configurable: true,

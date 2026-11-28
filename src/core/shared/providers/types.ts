@@ -1,4 +1,4 @@
-import { reasoningLevels } from "../tasks/reasoning.js";
+import { reasoningLevels } from "../tasks/reasoning.ts";
 
 export interface Capabilities {
   interrupt: boolean;
@@ -56,7 +56,7 @@ export interface ProviderReadiness {
 export type {
   SessionDeletionResource,
   SessionDeletionStatus,
-} from "./session-deletion-contract.js";
+} from "./session-deletion-contract.ts";
 
 /**
  * What policy limits for new tasks, in terms the panel can show. Absent means

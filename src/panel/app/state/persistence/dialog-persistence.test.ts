@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import type { DeleteDialog, HandoffDialog } from "../types";
+import type { DeleteDialog, HandoffDialog } from "../types.ts";
 import {
   parsePersistedDialog,
   parsePersistedDialogs,
   persistDialog,
   persistedDialogId,
   sameDialogReference,
-} from "./dialog-persistence";
+} from "./dialog-persistence.ts";
 
 test("delete dialogs round-trip their task reference and reject missing targets", () => {
   const dialog = {

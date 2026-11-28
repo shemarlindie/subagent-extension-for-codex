@@ -1,7 +1,7 @@
 import {
   isServiceVariable,
   variableKey,
-} from "../../../../core/service/platform/service/environment.js";
+} from "../../../../core/service/platform/service/environment.ts";
 
 /**
  * Delegated sessions never receive the extension's own variables, including

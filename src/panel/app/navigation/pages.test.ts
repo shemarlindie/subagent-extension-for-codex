@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { canNavigate, parsePage } from "./pages";
+import { canNavigate, parsePage } from "./pages.ts";
 
 describe("page identity", () => {
   test("rejects unknown URL values, including prototype property names", () => {

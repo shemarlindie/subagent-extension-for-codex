@@ -1,11 +1,11 @@
-import type { MessageAttachment } from "../../../../core/shared/attachments/model.js";
-import { conversation } from "../../../../core/shared/tasks/conversation/messages";
-import type { Task } from "../../../app/state/types";
-import type { UserDateTimePreferences } from "../../../shared/utils/user-date-time";
-import { ChatMessageView } from "../chat/timeline/chat-message-view";
-import { ActivityAttachments } from "./activity-attachments";
-import { ActivityTime } from "./activity-time";
-import { TimelineDot, TimelineItem } from "./timeline";
+import type { MessageAttachment } from "../../../../core/shared/attachments/model.ts";
+import { conversation } from "../../../../core/shared/tasks/conversation/messages.ts";
+import type { Task } from "../../../app/state/types.ts";
+import type { UserDateTimePreferences } from "../../../shared/utils/user-date-time.ts";
+import { ChatMessageView } from "../chat/timeline/chat-message-view.tsx";
+import { ActivityAttachments } from "./activity-attachments.tsx";
+import { ActivityTime } from "./activity-time.tsx";
+import { TimelineDot, TimelineItem } from "./timeline.tsx";
 
 type TaskRequestActivityProps = {
   task: Task;

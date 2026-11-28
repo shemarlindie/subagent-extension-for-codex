@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render } from "@testing-library/react";
 import { useRef, type KeyboardEvent } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { useContainerScroll } from "./use-container-scroll";
+import { useContainerScroll } from "./use-container-scroll.ts";
 
 afterEach(cleanup);
 

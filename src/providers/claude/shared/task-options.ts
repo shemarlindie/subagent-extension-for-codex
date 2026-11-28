@@ -1,19 +1,19 @@
 import { z } from "zod";
 
-import { optionsForProvider } from "../../../core/shared/providers/options.js";
+import { optionsForProvider } from "../../../core/shared/providers/options.ts";
 import {
   contextUsageSchema,
   promptCacheSchema,
-} from "../../../core/shared/providers/session-reports.js";
+} from "../../../core/shared/providers/session-reports.ts";
 import {
   approvalDeciderSchema,
   type Task,
-} from "../../../core/shared/tasks/model.js";
+} from "../../../core/shared/tasks/model.ts";
 import {
   claudePermissionModeSchema,
   claudePolicySchema,
   permissionModeSchema,
-} from "./permissions.js";
+} from "./permissions.ts";
 
 export const claudeStartOptionsSchema = z.strictObject({
   permission_mode: permissionModeSchema.optional(),

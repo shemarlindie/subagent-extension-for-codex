@@ -1,17 +1,17 @@
 import { and, eq, inArray, max, not, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
-import type { Event } from "../../../../shared/events/types.js";
+import type { Event } from "../../../../shared/events/types.ts";
 import {
   isUnread,
   READ_EVENTS,
   type ReadState,
-} from "../../../../shared/tasks/conversation/unread.js";
-import type { Task } from "../../../../shared/tasks/model.js";
-import type { Database } from "../../../platform/database/database.js";
-import { eventColumns } from "./event-records.js";
-import { events, taskArchive, taskRead, tasks } from "./schema.js";
-import { decodeEvent, decodeTask } from "./stored.js";
+} from "../../../../shared/tasks/conversation/unread.ts";
+import type { Task } from "../../../../shared/tasks/model.ts";
+import type { Database } from "../../../platform/database/database.ts";
+import { eventColumns } from "./event-records.ts";
+import { events, taskArchive, taskRead, tasks } from "./schema.ts";
+import { decodeEvent, decodeTask } from "./stored.ts";
 
 /** Which tasks a list takes by archive state. */
 export const archivedFilters = ["exclude", "include", "only"] as const;

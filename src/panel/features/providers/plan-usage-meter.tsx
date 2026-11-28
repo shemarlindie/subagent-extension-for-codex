@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 
-import type { ActivityRateLimitWindow } from "../../../core/shared/providers/activity/types";
-import type { PlanUsage } from "../../../core/shared/providers/plan-usage";
-import { titleCase } from "../../../core/shared/text";
-import { useController, useSnapshot } from "../../app/state/controller-context";
-import { Infotip } from "../../shared/components/infotip";
-import { useLoadingSkeletonDelay } from "../../shared/components/loading-skeleton/loading-skeleton";
-import { LOADING_SKELETON_CONFIG } from "../../shared/components/loading-skeleton/loading-skeleton-config";
-import { ProgressBar } from "../../shared/components/progress-bar/progress-bar";
+import type { ActivityRateLimitWindow } from "../../../core/shared/providers/activity/types.ts";
+import type { PlanUsage } from "../../../core/shared/providers/plan-usage.ts";
+import { titleCase } from "../../../core/shared/text.ts";
+import {
+  useController,
+  useSnapshot,
+} from "../../app/state/controller-context.tsx";
+import { Infotip } from "../../shared/components/infotip.tsx";
+import { LOADING_SKELETON_CONFIG } from "../../shared/components/loading-skeleton/loading-skeleton-config.ts";
+import { useLoadingSkeletonDelay } from "../../shared/components/loading-skeleton/loading-skeleton.tsx";
+import { ProgressBar } from "../../shared/components/progress-bar/progress-bar.tsx";
 import {
   elapsedShare,
   formatPlanTime,
@@ -17,7 +20,7 @@ import {
   planUsageState,
   WARNING_SHARE,
   windowMeterLabel,
-} from "./plan-usage";
+} from "./plan-usage.ts";
 
 /**
  * The current time, taken again when a read arrives, when a window resets and,

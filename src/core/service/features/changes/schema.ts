@@ -5,7 +5,7 @@ import {
   text,
 } from "drizzle-orm/sqlite-core";
 
-import { tasks } from "../tasks/storage/schema.js";
+import { tasks } from "../tasks/storage/schema.ts";
 
 export const fileChanges = sqliteTable(
   "file_changes",

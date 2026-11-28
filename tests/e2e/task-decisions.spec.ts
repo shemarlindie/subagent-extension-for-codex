@@ -1,5 +1,5 @@
-import { askForApproval } from "./console-actions";
-import { expect, test } from "./fixtures";
+import { askForApproval } from "./console-actions.ts";
+import { expect, test } from "./fixtures.ts";
 
 test("answer stacked choices with a skip, then deny a tool with a message", async ({
   consolePage: page,

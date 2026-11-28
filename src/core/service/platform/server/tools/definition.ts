@@ -1,14 +1,14 @@
 import { z } from "zod";
 
-import { attachmentsSchema } from "../../../../shared/attachments/model.js";
+import { attachmentsSchema } from "../../../../shared/attachments/model.ts";
 import {
   budgetRaiseSchema,
   deliveries,
   type InputAuthority,
-} from "../../../../shared/tasks/model.js";
-import { Control } from "../../../features/tasks/runtime/control.js";
-import { archivedFilters } from "../../../features/tasks/storage/task-rows.js";
-import type { HostAdapter } from "../../host/host-adapter.js";
+} from "../../../../shared/tasks/model.ts";
+import { Control } from "../../../features/tasks/runtime/control.ts";
+import { archivedFilters } from "../../../features/tasks/storage/task-rows.ts";
+import type { HostAdapter } from "../../host/host-adapter.ts";
 
 export const taskId = z.object({ task_id: z.string() });
 

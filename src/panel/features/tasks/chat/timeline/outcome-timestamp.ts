@@ -1,4 +1,4 @@
-import type { UserDateTimePreferences } from "../../../../shared/utils/user-date-time.js";
+import type { UserDateTimePreferences } from "../../../../shared/utils/user-date-time.ts";
 
 /** Compare calendar days in the same zone used to display the response. */
 export function formatOutcomeTimestamp(

@@ -10,12 +10,12 @@ import { test, type TestContext } from "vitest";
 import {
   hostProjectCandidate,
   withHostRepository,
-} from "../../platform/panel/host-context.js";
-import { Control } from "../tasks/runtime/control.js";
-import { Store } from "../tasks/storage/store.js";
-import { Workspaces } from "../workspaces/workspace.js";
-import { autoRegisterChatProject, currentChatProject } from "./chat-project.js";
-import { Projects } from "./projects.js";
+} from "../../platform/panel/host-context.ts";
+import { Control } from "../tasks/runtime/control.ts";
+import { Store } from "../tasks/storage/store.ts";
+import { Workspaces } from "../workspaces/workspace.ts";
+import { autoRegisterChatProject, currentChatProject } from "./chat-project.ts";
+import { Projects } from "./projects.ts";
 
 async function fixture(t: TestContext) {
   const dir = await realpath(await mkdtemp(join(tmpdir(), "chat-project-")));

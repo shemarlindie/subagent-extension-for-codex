@@ -4,21 +4,21 @@ import { join } from "node:path";
 
 import { test } from "vitest";
 
-import { claudeTaskPolicy } from "../../../../../providers/claude/service/configuration/task-policy.js";
-import { claudeMetadata } from "../../../../../providers/claude/shared/metadata.js";
+import { claudeTaskPolicy } from "../../../../../providers/claude/service/configuration/task-policy.ts";
+import { claudeMetadata } from "../../../../../providers/claude/shared/metadata.ts";
 import type {
   ModelChoice,
   ProviderPolicy,
-} from "../../../../shared/providers/types.js";
-import { Projects } from "../../projects/projects.js";
-import type { Provider } from "../../providers/types.js";
+} from "../../../../shared/providers/types.ts";
+import { Projects } from "../../projects/projects.ts";
+import type { Provider } from "../../providers/types.ts";
 import {
   input,
   pendingInput,
   setup,
   TestProvider,
   until,
-} from "./control-test-harness.js";
+} from "./control-test-harness.ts";
 
 test("worker discovery exposes SDK metadata and falls back when discovery fails", async () => {
   const provider: Provider = new TestProvider();
@@ -395,7 +395,7 @@ test("invalid descriptions cannot persist or execute a task", async () => {
 
 test("task tools honor defaults and explicit overrides without changing existing tasks", async () => {
   const { c, repo } = await setup();
-  const { callTool } = await import("../../../platform/server/tools.js");
+  const { callTool } = await import("../../../platform/server/tools.ts");
 
   c.settings.update("alice", {
     set: {

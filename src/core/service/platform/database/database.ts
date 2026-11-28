@@ -6,9 +6,9 @@ import { DrizzleQueryError } from "drizzle-orm/errors";
 import { drizzle, type NodeSQLiteDatabase } from "drizzle-orm/node-sqlite";
 import { SQLiteAsyncPreparedQuery } from "drizzle-orm/sqlite-core/async/session";
 
-import { logEvent } from "../logging/logger.js";
-import { packagePath } from "../service/runtime.js";
-import { migrate } from "./migrate.js";
+import { logEvent } from "../logging/logger.ts";
+import { packagePath } from "../service/runtime.ts";
+import { migrate } from "./migrate.ts";
 
 /** The package's migrations, the same folder in source checkouts and installed packages. */
 export const migrationsFolder = packagePath("migrations");

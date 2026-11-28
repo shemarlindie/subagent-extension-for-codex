@@ -3,10 +3,10 @@ import { cleanup, render } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import type { Controller } from "../../../app/state/controller";
-import { ControllerContext } from "../../../app/state/controller-context";
-import { setup } from "../../../app/state/controller-test-harness";
-import { useArrivalMotion } from "./use-arrival-motion";
+import { ControllerContext } from "../../../app/state/controller-context.tsx";
+import { setup } from "../../../app/state/controller-test-harness.ts";
+import type { Controller } from "../../../app/state/controller.ts";
+import { useArrivalMotion } from "./use-arrival-motion.ts";
 
 afterEach(() => {
   cleanup();

@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 
 import { test, vi } from "vitest";
 
-import type { DraftTarget } from "../../features/tasks/chat/drafts/draft-follower";
-import type { UpdateRead, ViewRequest } from "./panel-view";
-import { UpdateFollower } from "./update-follower";
+import type { DraftTarget } from "../../features/tasks/chat/drafts/draft-follower.ts";
+import type { UpdateRead, ViewRequest } from "./panel-view.ts";
+import { UpdateFollower } from "./update-follower.ts";
 
 function fixture(
   t: { onTestFinished(fn: () => void): void },

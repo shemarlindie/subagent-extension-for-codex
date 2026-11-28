@@ -1,8 +1,8 @@
 import { act, screen } from "@testing-library/react";
 
-import { budgetRow, serveSettings } from "../../panel-test-support";
-import type { Mounted } from "../base-state";
-import type { Scenario } from "./scenario";
+import { budgetRow, serveSettings } from "../../panel-test-support.ts";
+import type { Mounted } from "../base-state.ts";
+import type { Scenario } from "./scenario.ts";
 
 /** Focuses the task composer, as typing starts. A conversation's panel hides it at first. */
 async function focusComposer({ user }: Mounted) {

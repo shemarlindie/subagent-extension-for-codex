@@ -16,15 +16,15 @@ import { test } from "vitest";
 import {
   challengeHeader,
   healthProof,
-} from "../../../src/core/service/platform/service/health-proof.js";
-import { serviceIdentity } from "../../../src/core/service/platform/service/identity.js";
-import { waitForListening } from "../../support/helpers.js";
+} from "../../../src/core/service/platform/service/health-proof.ts";
+import { serviceIdentity } from "../../../src/core/service/platform/service/identity.ts";
+import { waitForListening } from "../../support/helpers.ts";
 import {
   freePort,
   serviceEnv,
   stopService,
   type Service,
-} from "../../support/service.js";
+} from "../../support/service.ts";
 
 /** A short idle grace, so the tests don't wait out the real one. */
 const idleGrace = 500;

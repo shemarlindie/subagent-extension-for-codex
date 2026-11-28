@@ -1,4 +1,4 @@
-import { Button } from "../../shared/components/button/button";
+import { Button } from "../../shared/components/button/button.tsx";
 
 type DiffReadErrorProps = {
   error: string;

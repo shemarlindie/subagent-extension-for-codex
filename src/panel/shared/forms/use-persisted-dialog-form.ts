@@ -14,11 +14,11 @@ import {
   type UseFormReturn,
 } from "react-hook-form";
 
-import { useController } from "../../app/state/controller-context";
+import { useController } from "../../app/state/controller-context.tsx";
 import type {
   PersistedDialog,
   PersistedDialogDraft,
-} from "../../app/state/types";
+} from "../../app/state/types.ts";
 
 function matchesShape(value: unknown, example: unknown): boolean {
   if (Array.isArray(example)) return Array.isArray(value);

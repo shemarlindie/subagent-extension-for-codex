@@ -6,9 +6,9 @@ import { useEffect, useRef, useState } from "react";
 
 import darkStyles from "../host/host-styles-dark.json";
 import lightStyles from "../host/host-styles-light.json";
-import { connectPanel } from "../host/panel-bridge";
-import { storyClock } from "./story";
-import type { StoryFeed } from "./story-feed";
+import { connectPanel } from "../host/panel-bridge.ts";
+import type { StoryFeed } from "./story-feed.ts";
+import { storyClock } from "./story.ts";
 
 export type Theme = "light" | "dark";
 

@@ -3,7 +3,7 @@
 // createRoot on the same container.
 import { createRoot } from "react-dom/client";
 
-import { Host } from "./host";
+import { Host } from "./host.tsx";
 
 const container = document.getElementById("root");
 if (!container) throw new Error("The dev host page has no root element.");

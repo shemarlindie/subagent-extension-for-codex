@@ -1,6 +1,6 @@
-import { useController } from "../../../app/state/controller-context";
-import type { Task } from "../../../app/state/types";
-import { EditableText } from "../../../shared/components/editable-text/editable-text";
+import { useController } from "../../../app/state/controller-context.tsx";
+import type { Task } from "../../../app/state/types.ts";
+import { EditableText } from "../../../shared/components/editable-text/editable-text.tsx";
 
 type TaskTitleProps = { task: Task };
 

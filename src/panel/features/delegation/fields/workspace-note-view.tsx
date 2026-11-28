@@ -1,7 +1,7 @@
 import { memo } from "react";
 
-import { Notice } from "../../../shared/components/notice/notice";
-import type { workspaceNote } from "../workspace-note";
+import { Notice } from "../../../shared/components/notice/notice.tsx";
+import type { workspaceNote } from "../workspace-note.ts";
 
 type WorkspaceNoteViewProps = {
   note: ReturnType<typeof workspaceNote>;

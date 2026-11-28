@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-import { maxPathLength } from "../../../../shared/filesystem/path-limit.js";
-import { browseProject } from "../../../features/projects/project-picker.js";
-import type { Control } from "../../../features/tasks/runtime/control.js";
-import { tool } from "./definition.js";
+import { maxPathLength } from "../../../../shared/filesystem/path-limit.ts";
+import { browseProject } from "../../../features/projects/project-picker.ts";
+import type { Control } from "../../../features/tasks/runtime/control.ts";
+import { tool } from "./definition.ts";
 
 /** App-only tools for the user's registered projects. */
 export function projectTools(c: Control, owner: string) {

@@ -1,6 +1,6 @@
 import { memo } from "react";
 
-import type { ChatNote } from "../../../../../core/shared/tasks/conversation/chat.js";
+import type { ChatNote } from "../../../../../core/shared/tasks/conversation/chat.ts";
 
 type ChatNoteRowProps = { note: ChatNote };
 

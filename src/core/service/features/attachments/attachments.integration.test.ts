@@ -17,23 +17,23 @@ import { dirname, extname, join } from "node:path";
 
 import { onTestFinished, test } from "vitest";
 
-import { AttachmentError } from "../../../shared/attachments/attachment-error.js";
+import { AttachmentError } from "../../../shared/attachments/attachment-error.ts";
 import {
   ATTACHMENT_LIMITS,
   type AttachmentPage,
-} from "../../../shared/attachments/model.js";
-import { configureLogging, flushLogs } from "../../platform/logging/logger.js";
-import { callTool } from "../../platform/server/tools.js";
-import { Projects } from "../projects/projects.js";
-import type { RunContext } from "../providers/types.js";
-import { SessionPrompts } from "../tasks/conversation/session-prompts.js";
+} from "../../../shared/attachments/model.ts";
+import { configureLogging, flushLogs } from "../../platform/logging/logger.ts";
+import { callTool } from "../../platform/server/tools.ts";
+import { Projects } from "../projects/projects.ts";
+import type { RunContext } from "../providers/types.ts";
+import { SessionPrompts } from "../tasks/conversation/session-prompts.ts";
 import {
   input,
   PromptRecorder,
   setup,
   until,
-} from "../tasks/runtime/control-test-harness.js";
-import { uncommittedDiff } from "./diff.js";
+} from "../tasks/runtime/control-test-harness.ts";
+import { uncommittedDiff } from "./diff.ts";
 
 const git = (repo: string, ...args: string[]) =>
   execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" });

@@ -2,7 +2,7 @@
 // Contents are built on first use, since some are large.
 import parseDiff from "parse-diff";
 
-import { largeFiles } from "./large-files";
+import { largeFiles } from "./large-files.ts";
 
 /** File contents by path (bytes for binary files); null deletes a file. */
 export type Edits = Record<string, string | Uint8Array | null>;

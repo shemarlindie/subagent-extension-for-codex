@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { applyDraftUpdate } from "./draft-state";
+import { applyDraftUpdate } from "./draft-state.ts";
 
 test("streamed text builds a draft, another message replaces it, and a clear removes it", () => {
   let { draft } = applyDraftUpdate(undefined, {

@@ -1,4 +1,4 @@
-import type { Task } from "./model.js";
+import type { Task } from "./model.ts";
 
 /** The tasks an archive or unarchive changed, and those it skipped. */
 export type ArchiveResult = { task_ids: string[]; skipped: string[] };

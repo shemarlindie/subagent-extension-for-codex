@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 import { expect, test } from "vitest";
 
-import { deferred, flush, setup, task } from "./controller-test-harness";
-import type { Task } from "./types";
+import { deferred, flush, setup, task } from "./controller-test-harness.ts";
+import type { Task } from "./types.ts";
 
 test("panel bootstrap explicitly requests global scope; host scope skips bootstrap and filters results", async (t) => {
   for (const explicit of [false, true]) {

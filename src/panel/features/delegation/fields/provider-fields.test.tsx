@@ -5,11 +5,11 @@ import { cleanup, render, waitFor } from "@testing-library/react";
 import { useForm } from "react-hook-form";
 import { expect, test } from "vitest";
 
-import type { Worker } from "../../providers/types";
-import type { DelegateValues } from "../delegate-values";
-import { providerOptionDefaults } from "../provider-defaults";
-import { ApprovalField } from "./approval-field";
-import { BudgetFields } from "./budget-fields";
+import type { Worker } from "../../providers/types.ts";
+import type { DelegateValues } from "../delegate-values.ts";
+import { providerOptionDefaults } from "../provider-defaults.ts";
+import { ApprovalField } from "./approval-field.tsx";
+import { BudgetFields } from "./budget-fields.tsx";
 
 function ProviderFields({ worker }: { worker: Worker }) {
   const form = useForm<DelegateValues>({

@@ -1,9 +1,9 @@
-import { optionsForProvider } from "../../../../../core/shared/providers/options";
-import { contextUsageSchema } from "../../../../../core/shared/providers/session-reports";
-import type { Task } from "../../../../app/state/types";
-import { ProgressRing } from "../../../../shared/components/progress-ring/progress-ring";
-import { TooltipWrapper } from "../../../../shared/components/tooltip";
-import { formatCount } from "../../../../shared/utils/format";
+import { optionsForProvider } from "../../../../../core/shared/providers/options.ts";
+import { contextUsageSchema } from "../../../../../core/shared/providers/session-reports.ts";
+import type { Task } from "../../../../app/state/types.ts";
+import { ProgressRing } from "../../../../shared/components/progress-ring/progress-ring.tsx";
+import { TooltipWrapper } from "../../../../shared/components/tooltip.tsx";
+import { formatCount } from "../../../../shared/utils/format.ts";
 
 type ContextUsageMeterProps = { task: Task };
 

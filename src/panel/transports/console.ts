@@ -1,8 +1,8 @@
-import { SendRejectedError } from "../../core/shared/tasks/conversation/send-errors";
-import { CONNECTION } from "../app/state/connection";
-import type { Transport, TransportEvents } from "../app/state/types";
-import { downloadFile } from "../shared/utils/download-file";
-import { decodePanelToolResult } from "./event-decoding";
+import { SendRejectedError } from "../../core/shared/tasks/conversation/send-errors.ts";
+import { CONNECTION } from "../app/state/connection.ts";
+import type { Transport, TransportEvents } from "../app/state/types.ts";
+import { downloadFile } from "../shared/utils/download-file.ts";
+import { decodePanelToolResult } from "./event-decoding.ts";
 
 export class ConsoleTransport implements Transport {
   readonly embedded = false;

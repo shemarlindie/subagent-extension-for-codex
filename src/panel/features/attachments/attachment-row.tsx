@@ -7,12 +7,12 @@ import {
   type ReactNode,
 } from "react";
 
-import { useAnimatedHeight } from "../../shared/components/motion/use-animated-height";
+import { useAnimatedHeight } from "../../shared/components/motion/use-animated-height.ts";
 import {
   fitAttachments,
   moreLabel,
   type AttachmentFit,
-} from "./attachment-fit";
+} from "./attachment-fit.ts";
 
 /** Reads the hidden copies' widths and fits the row to its current width. */
 function useAttachmentFit(layoutKey: string, count: number) {

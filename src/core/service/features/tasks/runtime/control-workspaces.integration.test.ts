@@ -6,10 +6,10 @@ import { join } from "node:path";
 
 import { test, vi } from "vitest";
 
-import { input, setup, TestProvider, until } from "./control-test-harness.js";
-import type { Control } from "./control.js";
-import { setTasksArchived } from "./task-archive.js";
-import { deleteTaskBranch, removeTaskWorktree } from "./task-worktree.js";
+import { input, setup, TestProvider, until } from "./control-test-harness.ts";
+import type { Control } from "./control.ts";
+import { setTasksArchived } from "./task-archive.ts";
+import { deleteTaskBranch, removeTaskWorktree } from "./task-worktree.ts";
 
 test("worktree branches use the owner's prefix, and Git rejects invalid names", async () => {
   const { c, store, repo, dir } = await setup();

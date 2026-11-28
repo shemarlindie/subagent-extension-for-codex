@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { McpUiHostStylesSchema } from "@modelcontextprotocol/ext-apps";
 import { expect, test, vi } from "vitest";
 
-import { SendRejectedError } from "../../core/shared/tasks/conversation/send-errors";
-import type { HostState, TransportEvents } from "../app/state/types";
-import { ConsoleTransport } from "./console";
-import { HostTransport } from "./host";
-import { filterUnsupportedHostStyleVariables } from "./host-context-compat";
+import { SendRejectedError } from "../../core/shared/tasks/conversation/send-errors.ts";
+import type { HostState, TransportEvents } from "../app/state/types.ts";
+import { ConsoleTransport } from "./console.ts";
+import { filterUnsupportedHostStyleVariables } from "./host-context-compat.ts";
+import { HostTransport } from "./host.ts";
 
 function callbacks() {
   const statuses: string[] = [];

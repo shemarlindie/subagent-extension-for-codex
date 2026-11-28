@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 
-import { scalarText } from "../../../../core/shared/text";
-import { CodeBlock } from "../../file-preview/code-block";
-import { MarkdownView } from "../../file-preview/markdown/markdown-view";
-import { label, MAX_ACTIVITY_DEPTH, record } from "./activity-utils";
-import { ActivityValue } from "./activity-value";
-import { NestedContentOmitted } from "./nested-content-omitted";
+import { scalarText } from "../../../../core/shared/text.ts";
+import { CodeBlock } from "../../file-preview/code-block.tsx";
+import { MarkdownView } from "../../file-preview/markdown/markdown-view.tsx";
+import { label, MAX_ACTIVITY_DEPTH, record } from "./activity-utils.ts";
+import { ActivityValue } from "./activity-value.tsx";
+import { NestedContentOmitted } from "./nested-content-omitted.tsx";
 
 export { ActivityValue };
 

@@ -1,8 +1,8 @@
 import { useState } from "react";
 
-import { useSnapshot } from "../../../app/state/controller-context";
-import type { Task } from "../../../app/state/types";
-import { newMessagesIndex } from "./new-messages";
+import { useSnapshot } from "../../../app/state/controller-context.tsx";
+import type { Task } from "../../../app/state/types.ts";
+import { newMessagesIndex } from "./new-messages.ts";
 
 /** The "New" divider's marker, taken when the task opens and checked once Chat loads. */
 type OpenedChat = {

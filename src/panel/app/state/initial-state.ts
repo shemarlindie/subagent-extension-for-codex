@@ -1,7 +1,7 @@
-import { panelSettingsDefaults } from "../../../core/shared/settings/settings-schema";
-import { DEFAULT_PAGE } from "../navigation/pages";
-import { CONNECTION } from "./connection";
-import type { Snapshot } from "./types";
+import { panelSettingsDefaults } from "../../../core/shared/settings/settings-schema.ts";
+import { DEFAULT_PAGE } from "../navigation/pages.ts";
+import { CONNECTION } from "./connection.ts";
+import type { Snapshot } from "./types.ts";
 
 export function initialState(): Snapshot {
   return {

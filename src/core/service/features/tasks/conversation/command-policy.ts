@@ -1,6 +1,6 @@
-import { slashCommand } from "../../../../shared/tasks/conversation/commands.js";
-import type { Task } from "../../../../shared/tasks/model.js";
-import type { Provider } from "../../providers/types.js";
+import { slashCommand } from "../../../../shared/tasks/conversation/commands.ts";
+import type { Task } from "../../../../shared/tasks/model.ts";
+import type { Provider } from "../../providers/types.ts";
 
 /** The slash commands a task can run, for suggestions. */
 export async function taskCommands(provider: Provider | undefined, t: Task) {

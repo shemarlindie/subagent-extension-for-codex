@@ -5,27 +5,27 @@ import { join } from "node:path";
 
 import { expect, onTestFinished, test } from "vitest";
 
-import { fixtureProvider } from "../../../../../dev/service/fixture-provider-test-helpers.js";
-import { FixtureProvider } from "../../../../../dev/service/fixture-provider.js";
-import { copyCommittedRepository } from "../../../../../tests/support/repository-test-harness.js";
-import { until } from "../../../../../tests/support/until.js";
-import { panelSettingsDefaults } from "../../../shared/settings/settings-schema.js";
-import { SendRejectedError } from "../../../shared/tasks/conversation/send-errors.js";
-import type { Task } from "../../../shared/tasks/model.js";
+import { fixtureProvider } from "../../../../../dev/service/fixture-provider-test-helpers.ts";
+import { FixtureProvider } from "../../../../../dev/service/fixture-provider.ts";
+import { copyCommittedRepository } from "../../../../../tests/support/repository-test-harness.ts";
+import { until } from "../../../../../tests/support/until.ts";
+import { panelSettingsDefaults } from "../../../shared/settings/settings-schema.ts";
+import { SendRejectedError } from "../../../shared/tasks/conversation/send-errors.ts";
+import type { Task } from "../../../shared/tasks/model.ts";
 import type {
   PanelTask,
   TaskSummary,
-} from "../../../shared/tasks/task-list.js";
-import type { Provider, RunContext } from "../../features/providers/types.js";
-import { pendingInput } from "../../features/tasks/runtime/control-test-harness.js";
-import { Control } from "../../features/tasks/runtime/control.js";
-import { captureTiming } from "../../features/tasks/runtime/timing-test-harness.js";
-import { sendRef } from "../../features/tasks/runtime/timing.js";
-import { TurnCheckpoints } from "../../features/tasks/runtime/turn-checkpoints-test-harness.js";
-import { Store } from "../../features/tasks/storage/store.js";
-import { Workspaces } from "../../features/workspaces/workspace.js";
-import { withLogContext } from "../logging/logger.js";
-import { callTool, definitions, isUserTool } from "./tools.js";
+} from "../../../shared/tasks/task-list.ts";
+import type { Provider, RunContext } from "../../features/providers/types.ts";
+import { pendingInput } from "../../features/tasks/runtime/control-test-harness.ts";
+import { Control } from "../../features/tasks/runtime/control.ts";
+import { captureTiming } from "../../features/tasks/runtime/timing-test-harness.ts";
+import { sendRef } from "../../features/tasks/runtime/timing.ts";
+import { TurnCheckpoints } from "../../features/tasks/runtime/turn-checkpoints-test-harness.ts";
+import { Store } from "../../features/tasks/storage/store.ts";
+import { Workspaces } from "../../features/workspaces/workspace.ts";
+import { withLogContext } from "../logging/logger.ts";
+import { callTool, definitions, isUserTool } from "./tools.ts";
 
 async function setup(provider: Provider = fixtureProvider()) {
   const dir = await mkdtemp(join(tmpdir(), "conversation-tools-"));

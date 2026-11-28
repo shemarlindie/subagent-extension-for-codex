@@ -1,7 +1,7 @@
-import { LIVE_CONVERSATION_PERIOD_MS } from "../../dev/panel/scenarios/live-conversation";
-import { installChatCycle } from "./chat-cycle-test-harness";
-import { scrollChatUp, startTask } from "./console-actions";
-import { expect, requiredAttribute, test, visibleBox } from "./fixtures";
+import { LIVE_CONVERSATION_PERIOD_MS } from "../../dev/panel/scenarios/live-conversation.ts";
+import { installChatCycle } from "./chat-cycle-test-harness.ts";
+import { scrollChatUp, startTask } from "./console-actions.ts";
+import { expect, requiredAttribute, test, visibleBox } from "./fixtures.ts";
 
 test.use({ reducedMotion: "no-preference" });
 

@@ -6,12 +6,12 @@ import {
   type UseFormReturn,
 } from "react-hook-form";
 
-import { providerMetadata } from "../../../../core/shared/providers/metadata";
-import type { Worker } from "../../../app/state/types";
-import { AsyncControl } from "../../../shared/forms/async-control";
-import { FormSwitch } from "../../../shared/forms/form-switch";
-import type { DelegateValues } from "../delegate-values";
-import { workerChoice } from "../delegation";
+import { providerMetadata } from "../../../../core/shared/providers/metadata.ts";
+import type { Worker } from "../../../app/state/types.ts";
+import { AsyncControl } from "../../../shared/forms/async-control.tsx";
+import { FormSwitch } from "../../../shared/forms/form-switch.tsx";
+import type { DelegateValues } from "../delegate-values.ts";
+import { workerChoice } from "../delegation.ts";
 
 /** Explains the cost limit for the selected worker, when there is something to explain. */
 function costNote(

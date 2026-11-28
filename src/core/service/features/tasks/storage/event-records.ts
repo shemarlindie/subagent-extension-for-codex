@@ -1,13 +1,13 @@
 import { and, eq } from "drizzle-orm";
 
-import { decodedEvent } from "../../../../shared/events/decode.js";
-import { eventPayload } from "../../../../shared/events/payload.js";
-import { isChatEvent } from "../../../../shared/tasks/conversation/chat.js";
-import { isParentUpdateEvent } from "../../../../shared/tasks/conversation/parent-updates.js";
-import { now } from "../../../../shared/time.js";
-import type { Database } from "../../../platform/database/database.js";
-import type { EventStorageMetrics } from "./event-storage-metrics.js";
-import { events, pendingUpdates } from "./schema.js";
+import { decodedEvent } from "../../../../shared/events/decode.ts";
+import { eventPayload } from "../../../../shared/events/payload.ts";
+import { isChatEvent } from "../../../../shared/tasks/conversation/chat.ts";
+import { isParentUpdateEvent } from "../../../../shared/tasks/conversation/parent-updates.ts";
+import { now } from "../../../../shared/time.ts";
+import type { Database } from "../../../platform/database/database.ts";
+import type { EventStorageMetrics } from "./event-storage-metrics.ts";
+import { events, pendingUpdates } from "./schema.ts";
 
 export const eventColumns = {
   id: events.id,

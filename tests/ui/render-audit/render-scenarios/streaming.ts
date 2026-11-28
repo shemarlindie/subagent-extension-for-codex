@@ -1,7 +1,7 @@
 import { act } from "@testing-library/react";
 
-import { event, SELECTED, storeChat, type Mounted } from "../base-state";
-import { refreshWith, type Scenario } from "./scenario";
+import { event, SELECTED, storeChat, type Mounted } from "../base-state.ts";
+import { refreshWith, type Scenario } from "./scenario.ts";
 
 const MESSAGE = "m3";
 const STARTED = "The session store keeps tokens forever.\n\nIt also";

@@ -1,10 +1,10 @@
 import { realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 
-import { within } from "../../../../core/service/features/workspaces/workspace.js";
-import { dataDirectory } from "../../../../core/service/platform/service/environment.js";
-import { adminTokenPath } from "../../../../core/service/platform/service/token.js";
-import { scalarText } from "../../../../core/shared/text.js";
+import { within } from "../../../../core/service/features/workspaces/workspace.ts";
+import { dataDirectory } from "../../../../core/service/platform/service/environment.ts";
+import { adminTokenPath } from "../../../../core/service/platform/service/token.ts";
+import { scalarText } from "../../../../core/shared/text.ts";
 
 /** File tools that name a single file. */
 const fileTools = ["Read", "Edit", "Write", "NotebookEdit"];

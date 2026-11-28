@@ -1,5 +1,5 @@
-import { DEFAULT_PAGE } from "../../navigation/pages";
-import type { PersistedViewState, Snapshot } from "../types";
+import { DEFAULT_PAGE } from "../../navigation/pages.ts";
+import type { PersistedViewState, Snapshot } from "../types.ts";
 
 /** URL-safe navigation choices, without task content or unsent messages. */
 export function persistView(

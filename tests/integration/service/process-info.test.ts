@@ -12,7 +12,7 @@ import {
   inspectProcess,
   isExtensionService,
   type ProcessIdentity,
-} from "../../../src/core/service/platform/service/process-info.js";
+} from "../../../src/core/service/platform/service/process-info.ts";
 
 async function data(t: import("vitest").TestContext) {
   const directory = await mkdtemp(join(tmpdir(), "service-owner-"));

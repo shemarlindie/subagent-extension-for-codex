@@ -1,4 +1,4 @@
-import type { ProviderReadiness } from "../../../src/core/shared/providers/types";
+import type { ProviderReadiness } from "../../../src/core/shared/providers/types.ts";
 
 const previewClaudeReady = {
   ready: true,

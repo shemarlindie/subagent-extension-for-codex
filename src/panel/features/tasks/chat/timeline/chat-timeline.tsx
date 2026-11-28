@@ -6,32 +6,32 @@ import {
   type RefObject,
 } from "react";
 
-import type { BudgetRaise } from "../../../../../core/shared/tasks/model";
-import { useSnapshot } from "../../../../app/state/controller-context";
-import type { Task } from "../../../../app/state/types";
-import { LoadingSwap } from "../../../../shared/components/loading-skeleton/loading-swap";
-import { providerName } from "../../../providers/provider-name";
-import { PlanHistoryRow } from "../../plan/plan-history-row";
-import { newMessagesIndex } from "../../unread/new-messages";
-import { NewMessagesDivider } from "../../unread/new-messages-divider";
-import { useLeavingDivider } from "../../unread/use-leaving-divider";
-import type { NewMessages } from "../../unread/use-new-messages-from";
+import type { BudgetRaise } from "../../../../../core/shared/tasks/model.ts";
+import { useSnapshot } from "../../../../app/state/controller-context.tsx";
+import type { Task } from "../../../../app/state/types.ts";
+import { LoadingSwap } from "../../../../shared/components/loading-skeleton/loading-swap.tsx";
+import { providerName } from "../../../providers/provider-name.ts";
+import { PlanHistoryRow } from "../../plan/plan-history-row.tsx";
+import { NewMessagesDivider } from "../../unread/new-messages-divider.tsx";
+import { newMessagesIndex } from "../../unread/new-messages.ts";
+import { useLeavingDivider } from "../../unread/use-leaving-divider.ts";
+import type { NewMessages } from "../../unread/use-new-messages-from.ts";
 import {
   composerMode,
   draftRow,
   responseOutcome,
   spentBudget,
-} from "../chat-model";
-import { PendingInput } from "../composer/pending-input";
-import { ChatVisualRow } from "../visual/chat-visual-row";
-import { BudgetLimitNotice } from "./budget-limit-notice";
-import { ChatMessageView } from "./chat-message-view";
-import { ChatNoteRow } from "./chat-note-row";
-import { ChatSkeleton } from "./chat-skeleton";
-import { QuestionAnswersRow } from "./question-answers-row";
-import { TurnOutcomeRow } from "./turn-outcome-row";
-import { useHistoryMotion } from "./use-history-motion";
-import { WorkspaceFallbackNotice } from "./workspace-fallback-notice";
+} from "../chat-model.ts";
+import { PendingInput } from "../composer/pending-input.tsx";
+import { ChatVisualRow } from "../visual/chat-visual-row.tsx";
+import { BudgetLimitNotice } from "./budget-limit-notice.tsx";
+import { ChatMessageView } from "./chat-message-view.tsx";
+import { ChatNoteRow } from "./chat-note-row.tsx";
+import { ChatSkeleton } from "./chat-skeleton.tsx";
+import { QuestionAnswersRow } from "./question-answers-row.tsx";
+import { TurnOutcomeRow } from "./turn-outcome-row.tsx";
+import { useHistoryMotion } from "./use-history-motion.ts";
+import { WorkspaceFallbackNotice } from "./workspace-fallback-notice.tsx";
 
 type ChatTimelineProps = {
   task?: Task;

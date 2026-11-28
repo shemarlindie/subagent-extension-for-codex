@@ -1,11 +1,11 @@
-import { AttachmentError } from "../../../shared/attachments/attachment-error.js";
-import { SendRejectedError } from "../../../shared/tasks/conversation/send-errors.js";
-import { WORKTREE_NEEDS_GIT } from "../../features/workspaces/git.js";
+import { AttachmentError } from "../../../shared/attachments/attachment-error.ts";
+import { SendRejectedError } from "../../../shared/tasks/conversation/send-errors.ts";
+import { WORKTREE_NEEDS_GIT } from "../../features/workspaces/git.ts";
 import {
   errorCategory,
   PolicyRejectedError,
-} from "../logging/error-metadata.js";
-import { logError, logEvent, withLogContext } from "../logging/logger.js";
+} from "../logging/error-metadata.ts";
+import { logError, logEvent, withLogContext } from "../logging/logger.ts";
 
 const rejectionMessages = new Set([
   "Unknown tool",

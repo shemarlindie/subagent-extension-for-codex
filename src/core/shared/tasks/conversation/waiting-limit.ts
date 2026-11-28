@@ -1,4 +1,4 @@
-import type { Task } from "../model.js";
+import type { Task } from "../model.ts";
 
 /**
  * The most messages a task holds waiting, queued or steered. Moves between

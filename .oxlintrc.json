@@ -20,6 +20,7 @@
     "es2024": true
   },
   "rules": {
+    "project/relative-imports": "error",
     "eslint/for-direction": "error",
     "eslint/no-async-promise-executor": "error",
     "eslint/no-case-declarations": "error",
@@ -314,7 +315,7 @@
         "eslint/max-lines": [
           "error",
           {
-            "max": 942,
+            "max": 949,
             "skipBlankLines": true,
             "skipComments": true
           }
@@ -405,7 +406,7 @@
         "eslint/max-lines": [
           "error",
           {
-            "max": 460,
+            "max": 466,
             "skipBlankLines": true,
             "skipComments": true
           }

@@ -2,11 +2,11 @@
 import { cleanup, render } from "@testing-library/react";
 import { expect, onTestFinished, test, vi } from "vitest";
 
-import { Controller } from "../../../app/state/controller";
-import { ControllerContext } from "../../../app/state/controller-context";
-import { task } from "../../../app/state/controller-test-harness";
-import type { Snapshot, Transport } from "../../../app/state/types";
-import { TaskList } from "./task-list";
+import { ControllerContext } from "../../../app/state/controller-context.tsx";
+import { task } from "../../../app/state/controller-test-harness.ts";
+import { Controller } from "../../../app/state/controller.ts";
+import type { Snapshot, Transport } from "../../../app/state/types.ts";
+import { TaskList } from "./task-list.tsx";
 
 function setup(patch: Partial<Snapshot>) {
   onTestFinished(cleanup);

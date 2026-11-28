@@ -1,8 +1,8 @@
 import { createSelectSchema } from "drizzle-orm/zod";
 import { z } from "zod";
 
-import { decodedEvent } from "../../../../shared/events/decode.js";
-import type { EventEnvelope } from "../../../../shared/events/event-contract.js";
+import { decodedEvent } from "../../../../shared/events/decode.ts";
+import type { EventEnvelope } from "../../../../shared/events/event-contract.ts";
 import {
   approvalModeSchema,
   deliveries,
@@ -10,12 +10,12 @@ import {
   roles,
   statuses,
   type Task,
-} from "../../../../shared/tasks/model.js";
+} from "../../../../shared/tasks/model.ts";
 import {
   checkStored,
   decodeStored,
-} from "../../../platform/database/decode.js";
-import { events } from "./schema.js";
+} from "../../../platform/database/decode.ts";
+import { events } from "./schema.ts";
 
 const eventRowSchema = createSelectSchema(events).omit({
   response_ref: true,

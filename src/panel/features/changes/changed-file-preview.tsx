@@ -1,33 +1,36 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { useController, useSnapshot } from "../../app/state/controller-context";
-import { LoadingSpinner } from "../../shared/components/loading-spinner/loading-spinner";
-import { Presence } from "../../shared/components/motion/presence";
-import { defineDialog } from "../../shared/dialogs/dialog-definition";
-import { formatBytes } from "../../shared/utils/format";
-import { scrollContainer } from "../../shared/utils/scroll-container";
-import { DiffFile } from "../file-preview/diff/diff-file";
-import { FileBadge } from "../file-preview/file-badge";
+import {
+  useController,
+  useSnapshot,
+} from "../../app/state/controller-context.tsx";
+import { LoadingSpinner } from "../../shared/components/loading-spinner/loading-spinner.tsx";
+import { Presence } from "../../shared/components/motion/presence.tsx";
+import { defineDialog } from "../../shared/dialogs/dialog-definition.ts";
+import { formatBytes } from "../../shared/utils/format.ts";
+import { scrollContainer } from "../../shared/utils/scroll-container.ts";
+import { DiffFile } from "../file-preview/diff/diff-file.tsx";
+import { FileBadge } from "../file-preview/file-badge.tsx";
 import {
   fileFormat,
   fileName,
   type FileView,
-} from "../file-preview/file-format";
-import { FilePreview } from "../file-preview/file-preview";
-import { FilePreviewOptions } from "../file-preview/file-preview-options";
-import { Progress } from "../file-preview/progress";
-import { usePreviewHeading } from "../file-preview/use-preview-heading";
-import type { Task } from "../tasks/types";
-import { AskFileButton } from "./ask-file-button";
-import { ChangedFileNav } from "./changed-file-nav";
-import { listedDiffs } from "./changed-files";
-import { DiffReadError } from "./diff-read-error";
-import { OpenFileButton } from "./open-file-button";
-import { readChangedFile } from "./read-changes";
-import type { ChangedFileContent } from "./types";
-import { isViewed, nextUnviewed, useViewedFiles } from "./use-viewed-files";
-import { ViewedToggle } from "./viewed-toggle";
+} from "../file-preview/file-format.ts";
+import { FilePreviewOptions } from "../file-preview/file-preview-options.tsx";
+import { FilePreview } from "../file-preview/file-preview.tsx";
+import { Progress } from "../file-preview/progress.tsx";
+import { usePreviewHeading } from "../file-preview/use-preview-heading.ts";
+import type { Task } from "../tasks/types.ts";
+import { AskFileButton } from "./ask-file-button.tsx";
+import { ChangedFileNav } from "./changed-file-nav.tsx";
+import { listedDiffs } from "./changed-files.ts";
+import { DiffReadError } from "./diff-read-error.tsx";
+import { OpenFileButton } from "./open-file-button.tsx";
+import { readChangedFile } from "./read-changes.ts";
+import type { ChangedFileContent } from "./types.ts";
+import { isViewed, nextUnviewed, useViewedFiles } from "./use-viewed-files.ts";
+import { ViewedToggle } from "./viewed-toggle.tsx";
 
 type Settled =
   | { status: "ready"; file: ChangedFileContent }

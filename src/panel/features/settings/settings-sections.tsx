@@ -1,9 +1,9 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { TabList } from "../../shared/components/tabs/tab-list";
-import { useActiveTabInView } from "../../shared/components/tabs/use-active-tab-in-view";
-import { SettingsSearchHighlight } from "./search/settings-search-highlight";
+import { TabList } from "../../shared/components/tabs/tab-list.tsx";
+import { useActiveTabInView } from "../../shared/components/tabs/use-active-tab-in-view.ts";
+import { SettingsSearchHighlight } from "./search/settings-search-highlight.tsx";
 
 export interface SettingsSectionView {
   id: string;

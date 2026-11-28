@@ -1,4 +1,4 @@
-import { logEvent, withLogContext } from "../../../platform/logging/logger.js";
+import { logEvent, withLogContext } from "../../../platform/logging/logger.ts";
 
 type ReadOperation =
   "task_list" | "chat" | "activity_latest" | "activity_turn" | "view";

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { visualFileName } from "./visual-export";
+import { visualFileName } from "./visual-export.ts";
 
 const named = (title: string) =>
   visualFileName({ visual: 7, title, code: "" }, "html");

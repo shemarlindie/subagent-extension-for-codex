@@ -1,6 +1,6 @@
-import type { ActivityPresentation } from "../providers/activity/presentation-contract.js";
-import type { EventEnvelope } from "./event-contract.js";
-import type { EventView } from "./event-types.js";
+import type { ActivityPresentation } from "../providers/activity/presentation-contract.ts";
+import type { EventEnvelope } from "./event-contract.ts";
+import type { EventView } from "./event-types.ts";
 
 /** A durable event with the typed or opaque view built at its boundary. */
 export interface Event extends EventEnvelope {

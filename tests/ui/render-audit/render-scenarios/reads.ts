@@ -1,7 +1,7 @@
 import { act } from "@testing-library/react";
 
-import { testChanges } from "../../panel-test-support";
-import { event, SELECTED, storeChat, type Mounted } from "../base-state";
+import { testChanges } from "../../panel-test-support.ts";
+import { event, SELECTED, storeChat, type Mounted } from "../base-state.ts";
 import {
   addTask,
   askPermission,
@@ -10,7 +10,7 @@ import {
   showTab,
   updateTask,
   type Scenario,
-} from "./scenario";
+} from "./scenario.ts";
 
 const appendActivity = (mounted: Mounted) =>
   refreshWith(mounted, () => {

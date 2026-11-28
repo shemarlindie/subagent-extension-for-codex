@@ -3,9 +3,9 @@ import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import {
   canAnimate,
   MOTION,
-} from "../../../shared/components/motion/motion-utils";
-import { scrollContainer } from "../../../shared/utils/scroll-container";
-import { NEW_MESSAGES_ID } from "./new-messages";
+} from "../../../shared/components/motion/motion-utils.ts";
+import { scrollContainer } from "../../../shared/utils/scroll-container.ts";
+import { NEW_MESSAGES_ID } from "./new-messages.ts";
 
 type NewMessagesDividerProps = {
   /** Open the divider's space smoothly when it mounts. */

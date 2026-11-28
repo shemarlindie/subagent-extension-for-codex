@@ -1,12 +1,12 @@
-import { settingsSections as buildSettingsSections } from "../../../core/shared/settings/settings-document";
+import { settingsSections as buildSettingsSections } from "../../../core/shared/settings/settings-document.ts";
 import {
   Help,
   SettingRowView,
   SettingsContext,
   type SettingsControls,
-} from "./settings-fields";
-import { sectionPaths, type SettingSection } from "./settings-layout";
-import { ModelTable } from "./settings-model-table";
+} from "./settings-fields.tsx";
+import { sectionPaths, type SettingSection } from "./settings-layout.ts";
+import { ModelTable } from "./settings-model-table.tsx";
 
 interface LoadingSettingsSectionProps extends SettingsControls {
   section: SettingSection;

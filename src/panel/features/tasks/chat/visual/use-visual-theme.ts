@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import { visualThemeCss } from "./visual-document";
+import { visualThemeCss } from "./visual-document.ts";
 
 const root = () => document.documentElement;
 

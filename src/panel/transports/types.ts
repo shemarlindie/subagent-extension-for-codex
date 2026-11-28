@@ -1,7 +1,7 @@
-import type { DraftUpdate } from "../../core/shared/tasks/conversation/drafts.js";
-import type { ObservePanelTiming } from "../../core/shared/tasks/panel-timing.js";
-import type { ConnectionLabel } from "../app/state/connection.js";
-import type { PanelData } from "../app/state/types.js";
+import type { DraftUpdate } from "../../core/shared/tasks/conversation/drafts.ts";
+import type { ObservePanelTiming } from "../../core/shared/tasks/panel-timing.ts";
+import type { ConnectionLabel } from "../app/state/connection.ts";
+import type { PanelData } from "../app/state/types.ts";
 
 export type HostState = {
   locale?: string;

@@ -1,8 +1,8 @@
 import { Controller, type Control } from "react-hook-form";
 
-import type { ProviderMetadata } from "../../../../core/shared/providers/metadata";
-import { FormSwitch } from "../../../shared/forms/form-switch";
-import type { DelegateValues } from "../delegate-values";
+import type { ProviderMetadata } from "../../../../core/shared/providers/metadata.ts";
+import { FormSwitch } from "../../../shared/forms/form-switch.tsx";
+import type { DelegateValues } from "../delegate-values.ts";
 
 interface SandboxFieldProps {
   control: Control<DelegateValues>;

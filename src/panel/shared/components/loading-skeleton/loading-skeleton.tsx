@@ -8,8 +8,8 @@ import {
   type ReactNode,
 } from "react";
 
-import { blockUserScroll } from "../../utils/block-user-scroll";
-import { LOADING_SKELETON_CONFIG } from "./loading-skeleton-config";
+import { blockUserScroll } from "../../utils/block-user-scroll.ts";
+import { LOADING_SKELETON_CONFIG } from "./loading-skeleton-config.ts";
 
 type LoadingSkeletonProps = {
   label: string;

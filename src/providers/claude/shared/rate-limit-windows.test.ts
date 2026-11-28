@@ -3,8 +3,8 @@ import { expect, test } from "vitest";
 import {
   decodeClaudeRateLimitWindowInfo,
   type ClaudeRateLimitInfo,
-} from "./events.js";
-import { claudeRateLimitWindows } from "./rate-limit-windows.js";
+} from "./events.ts";
+import { claudeRateLimitWindows } from "./rate-limit-windows.ts";
 
 const rateLimitInfo = (
   fields: Partial<ClaudeRateLimitInfo> = {},

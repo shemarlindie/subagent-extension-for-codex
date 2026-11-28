@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { onTestFinished, test } from "vitest";
 
-import type { ChangesReading } from "./changes-reading";
-import { useChangesScroll } from "./use-changes-scroll";
+import type { ChangesReading } from "./changes-reading.ts";
+import { useChangesScroll } from "./use-changes-scroll.ts";
 
 type HarnessProps = { reading: ChangesReading };
 

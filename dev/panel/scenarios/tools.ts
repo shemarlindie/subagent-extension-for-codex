@@ -1,48 +1,54 @@
-import "../../register-providers.js";
+import "../../register-providers.ts";
 
-import type { ProviderPolicy } from "../../../src/core/shared/providers/types";
-import { settingsSections } from "../../../src/core/shared/settings/settings-document";
+import type { ProviderPolicy } from "../../../src/core/shared/providers/types.ts";
+import { settingsSections } from "../../../src/core/shared/settings/settings-document.ts";
 import {
   settingsDefaults,
   withSetting,
-} from "../../../src/core/shared/settings/settings-schema";
+} from "../../../src/core/shared/settings/settings-schema.ts";
 import {
   windowActivity,
   windowTurnActivity,
-} from "../../../src/core/shared/tasks/activity/activity-tail";
-import { chatItems } from "../../../src/core/shared/tasks/conversation/chat";
-import { budgetRaiseSchema, roles } from "../../../src/core/shared/tasks/model";
-import * as taskList from "../../../src/core/shared/tasks/task-list";
-import { fixtureCommands } from "../../service/fixture-provider-metadata";
-import { previewAbout } from "./about";
+} from "../../../src/core/shared/tasks/activity/activity-tail.ts";
+import { chatItems } from "../../../src/core/shared/tasks/conversation/chat.ts";
+import {
+  budgetRaiseSchema,
+  roles,
+} from "../../../src/core/shared/tasks/model.ts";
+import * as taskList from "../../../src/core/shared/tasks/task-list.ts";
+import { fixtureCommands } from "../../service/fixture-provider-metadata.ts";
+import { previewAbout } from "./about.ts";
 import {
   PREVIEW_ARCHIVE_TOOLS,
   previewArchivedAt,
   previewArchiveTool,
-} from "./archive-tools";
-import { chatAttachments } from "./attachment-scenarios";
-import { previewProjects, previewTasks } from "./fixtures";
-import { livePreview, type PreviewData } from "./live-preview";
+} from "./archive-tools.ts";
+import { chatAttachments } from "./attachment-scenarios.ts";
+import { previewProjects, previewTasks } from "./fixtures.ts";
+import { livePreview, type PreviewData } from "./live-preview.ts";
 import {
   originalResponseResult,
   withoutOriginalResponses,
-} from "./original-response-tools";
-import { previewMarkSeen, previewPendingUpdates } from "./pending-update-tools";
-import { previewPlanUsage, type PreviewPlanUsageState } from "./plan-usage";
+} from "./original-response-tools.ts";
+import {
+  previewMarkSeen,
+  previewPendingUpdates,
+} from "./pending-update-tools.ts";
+import { previewPlanUsage, type PreviewPlanUsageState } from "./plan-usage.ts";
 import {
   previewClaudeReadiness,
   previewClaudeUnavailable,
-} from "./preview-claude-readiness";
-import { previewCatalog } from "./preview-models";
-import { PREVIEW_QUEUE_TOOLS, previewQueueTool } from "./queue-tools";
-import { previewTaskDeletion } from "./task-deletion-tools";
-import { lightList, listed, newestFirst } from "./task-list-tools";
+} from "./preview-claude-readiness.ts";
+import { previewCatalog } from "./preview-models.ts";
+import { PREVIEW_QUEUE_TOOLS, previewQueueTool } from "./queue-tools.ts";
+import { previewTaskDeletion } from "./task-deletion-tools.ts";
+import { lightList, listed, newestFirst } from "./task-list-tools.ts";
 import {
   PREVIEW_UNREAD_TOOLS,
   previewReadState,
   previewUnreadTool,
-} from "./unread-tools";
-import { withPreviewView, type ViewPart } from "./view-tools";
+} from "./unread-tools.ts";
+import { withPreviewView, type ViewPart } from "./view-tools.ts";
 
 // A new user's settings with only Claude enabled, as the service reports them.
 const previewSettingsDefaults = (() => {

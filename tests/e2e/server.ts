@@ -1,4 +1,4 @@
-import "../../dev/register-providers.js";
+import "../../dev/register-providers.ts";
 
 // The built console and real HTTP/task/storage layers, with no model calls.
 import { mkdtemp, realpath, rm } from "node:fs/promises";
@@ -9,15 +9,15 @@ import { join, resolve } from "node:path";
 import {
   FixtureProvider,
   type FixtureProviderOptions,
-} from "../../dev/service/fixture-provider.js";
-import { Projects } from "../../src/core/service/features/projects/projects.js";
-import { Control } from "../../src/core/service/features/tasks/runtime/control.js";
-import { Store } from "../../src/core/service/features/tasks/storage/store.js";
-import { Workspaces } from "../../src/core/service/features/workspaces/workspace.js";
-import { application } from "../../src/core/service/platform/server/app.js";
-import { Auth } from "../../src/core/service/platform/server/auth.js";
-import { codexHost } from "../../src/hosts/codex/service/host.js";
-import { waitForListening } from "../support/helpers.js";
+} from "../../dev/service/fixture-provider.ts";
+import { Projects } from "../../src/core/service/features/projects/projects.ts";
+import { Control } from "../../src/core/service/features/tasks/runtime/control.ts";
+import { Store } from "../../src/core/service/features/tasks/storage/store.ts";
+import { Workspaces } from "../../src/core/service/features/workspaces/workspace.ts";
+import { application } from "../../src/core/service/platform/server/app.ts";
+import { Auth } from "../../src/core/service/platform/server/auth.ts";
+import { codexHost } from "../../src/hosts/codex/service/host.ts";
+import { waitForListening } from "../support/helpers.ts";
 
 export const CONSOLE_TOKEN = "e2e-disposable-console-token-000000";
 

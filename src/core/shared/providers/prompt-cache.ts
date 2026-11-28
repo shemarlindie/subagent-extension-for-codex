@@ -1,6 +1,6 @@
-import type { TaskView } from "../tasks/model.js";
-import { optionsForProvider } from "./options.js";
-import { promptCacheSchema } from "./session-reports.js";
+import type { TaskView } from "../tasks/model.ts";
+import { optionsForProvider } from "./options.ts";
+import { promptCacheSchema } from "./session-reports.ts";
 
 const MINUTE_MS = 60_000;
 const TTL_MS = { "5m": 5 * MINUTE_MS, "1h": 60 * MINUTE_MS };

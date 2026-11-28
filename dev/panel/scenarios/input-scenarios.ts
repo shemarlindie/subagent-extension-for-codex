@@ -1,6 +1,11 @@
-import type { Task } from "../../../src/core/shared/tasks/model";
-import { at, settingOptions, taskBase, timestamps } from "./scenario-context";
-import { begin, lifecycle, Timeline } from "./timeline";
+import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import {
+  at,
+  settingOptions,
+  taskBase,
+  timestamps,
+} from "./scenario-context.ts";
+import { begin, lifecycle, Timeline } from "./timeline.ts";
 
 const questionInput = {
   questions: [

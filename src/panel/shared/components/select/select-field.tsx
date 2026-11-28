@@ -1,10 +1,10 @@
 import { Select } from "@base-ui/react/select";
 import type { Ref } from "react";
 
-import { Chevron } from "../chevron";
-import { Icon, type IconName } from "../icons/icons";
-import { LoadingSpinner } from "../loading-spinner/loading-spinner";
-import { LookupField } from "./lookup-field";
+import { Chevron } from "../chevron.tsx";
+import { Icon, type IconName } from "../icons/icons.tsx";
+import { LoadingSpinner } from "../loading-spinner/loading-spinner.tsx";
+import { LookupField } from "./lookup-field.tsx";
 
 export type SelectOption = {
   value: string;

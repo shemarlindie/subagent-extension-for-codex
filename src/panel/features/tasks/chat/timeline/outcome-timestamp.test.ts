@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { formatOutcomeTimestamp } from "./outcome-timestamp";
+import { formatOutcomeTimestamp } from "./outcome-timestamp.ts";
 
 const preferences = {
   locale: "en-US",

@@ -6,33 +6,33 @@ import {
   type KeyboardEvent,
 } from "react";
 
-import type { Delivery } from "../../../../../core/shared/tasks/model";
+import type { Delivery } from "../../../../../core/shared/tasks/model.ts";
 import {
   useController,
   useSnapshot,
-} from "../../../../app/state/controller-context";
-import { useSessionState } from "../../../../app/state/session/use-session-state";
-import type { Task } from "../../../../app/state/types";
-import { Button } from "../../../../shared/components/button/button";
-import { Icon } from "../../../../shared/components/icons/icons";
-import { LoadingSpinner } from "../../../../shared/components/loading-spinner/loading-spinner";
-import { MOTION } from "../../../../shared/components/motion/motion-utils";
-import { useAnimatedHeight } from "../../../../shared/components/motion/use-animated-height";
-import { useListMotion } from "../../../../shared/components/motion/use-list-motion";
-import { TooltipWrapper } from "../../../../shared/components/tooltip";
-import { FormFieldError } from "../../../../shared/forms/form-field-error";
-import { FormFieldHint } from "../../../../shared/forms/form-field-hint";
-import { descriptionIds } from "../../../../shared/utils/description-ids";
-import { AttachFilesButton } from "../../../attachments/attach-files-button";
-import { DraftAttachments } from "../../../attachments/draft-attachments";
-import { draftFileIds } from "../../../attachments/draft-file";
-import { useDraftFiles } from "../../../attachments/use-draft-files";
-import { providerName } from "../../../providers/provider-name";
-import { composerMode, spentBudget } from "../chat-model";
-import { CommandMenu } from "./command-menu";
-import { composerLabels, expandLabel } from "./composer-labels";
-import { TaskRunSettings } from "./task-run-settings";
-import { useTaskCommands } from "./use-task-commands";
+} from "../../../../app/state/controller-context.tsx";
+import { useSessionState } from "../../../../app/state/session/use-session-state.ts";
+import type { Task } from "../../../../app/state/types.ts";
+import { Button } from "../../../../shared/components/button/button.tsx";
+import { Icon } from "../../../../shared/components/icons/icons.tsx";
+import { LoadingSpinner } from "../../../../shared/components/loading-spinner/loading-spinner.tsx";
+import { MOTION } from "../../../../shared/components/motion/motion-utils.ts";
+import { useAnimatedHeight } from "../../../../shared/components/motion/use-animated-height.ts";
+import { useListMotion } from "../../../../shared/components/motion/use-list-motion.ts";
+import { TooltipWrapper } from "../../../../shared/components/tooltip.tsx";
+import { FormFieldError } from "../../../../shared/forms/form-field-error.tsx";
+import { FormFieldHint } from "../../../../shared/forms/form-field-hint.tsx";
+import { descriptionIds } from "../../../../shared/utils/description-ids.ts";
+import { AttachFilesButton } from "../../../attachments/attach-files-button.tsx";
+import { DraftAttachments } from "../../../attachments/draft-attachments.tsx";
+import { draftFileIds } from "../../../attachments/draft-file.ts";
+import { useDraftFiles } from "../../../attachments/use-draft-files.ts";
+import { providerName } from "../../../providers/provider-name.ts";
+import { composerMode, spentBudget } from "../chat-model.ts";
+import { CommandMenu } from "./command-menu.tsx";
+import { composerLabels, expandLabel } from "./composer-labels.ts";
+import { TaskRunSettings } from "./task-run-settings.tsx";
+import { useTaskCommands } from "./use-task-commands.ts";
 
 type ComposerProps = {
   task?: Task;

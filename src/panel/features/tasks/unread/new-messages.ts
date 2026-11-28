@@ -1,5 +1,5 @@
-import type { ChatItem } from "../../../../core/shared/tasks/conversation/chat.js";
-import { responseOutcome } from "../chat/chat-model";
+import type { ChatItem } from "../../../../core/shared/tasks/conversation/chat.ts";
+import { responseOutcome } from "../chat/chat-model.ts";
 
 /** The row id of Chat's "New" divider, which Chat opens at. */
 export const NEW_MESSAGES_ID = "new-messages";

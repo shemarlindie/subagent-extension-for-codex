@@ -1,9 +1,9 @@
 // The showcase's curated collaboration: what Codex shows in its thread and
 // what the panel shows for Claude at each step. Steps are cumulative.
-import type { Draft } from "../../../src/core/shared/tasks/conversation/drafts";
-import type { Task } from "../../../src/core/shared/tasks/model";
-import { settingOptions, taskBase } from "../scenarios/scenario-context";
-import { begin, Timeline } from "../scenarios/timeline";
+import type { Draft } from "../../../src/core/shared/tasks/conversation/drafts.ts";
+import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import { settingOptions, taskBase } from "../scenarios/scenario-context.ts";
+import { begin, Timeline } from "../scenarios/timeline.ts";
 
 export const STORY_THREAD = "showcase-thread";
 export const STORY_REPOSITORY = "/demo/acme-api";

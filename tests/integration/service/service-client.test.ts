@@ -6,9 +6,9 @@ import { test, vi, type TestContext } from "vitest";
 import {
   serviceClient,
   type ServiceConnection,
-} from "../../../src/core/service/platform/service/service-client.js";
-import { waitForListening } from "../../support/helpers.js";
-import { freePort } from "../../support/service.js";
+} from "../../../src/core/service/platform/service/service-client.ts";
+import { waitForListening } from "../../support/helpers.ts";
+import { freePort } from "../../support/service.ts";
 
 /** A loopback service answering with `handler`, and how many requests it got. */
 async function fakeService(t: TestContext, handler: RequestListener) {

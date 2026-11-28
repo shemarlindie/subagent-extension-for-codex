@@ -5,7 +5,7 @@ const builtins = new Set(
   builtinModules.map((name) => name.replace(/^node:/, "")),
 );
 
-/** Colocated tests and the `*-test-harness` modules they share are test code; imports may omit the extension. */
+/** Colocated tests and the `*-test-harness` modules they share are test code. */
 export const testModule = /(?:\.test|-test-harness)(?:\.[cm]?[jt]sx?)?$/;
 
 function sourceLocation(path) {

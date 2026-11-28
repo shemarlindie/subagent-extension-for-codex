@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
-import { canAnimate, MOTION } from "./motion-utils";
+import { canAnimate, MOTION } from "./motion-utils.ts";
 
 type Variant = "collapse" | "fold" | "pop";
 

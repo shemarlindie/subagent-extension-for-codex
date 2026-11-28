@@ -1,10 +1,10 @@
 // A task whose worker shows visuals: a chart it replaces with a fixed
 // version, and a small interactive page with a link in a wrapper with a max
 // width, as the show_visual description asks.
-import type { Task } from "../../../src/core/shared/tasks/model";
-import { workerToolNames } from "../../../src/providers/claude/service/runtime/worker-tool-names";
-import { at, taskBase, timestamps, worktree } from "./scenario-context";
-import { begin, Timeline } from "./timeline";
+import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import { workerToolNames } from "../../../src/providers/claude/service/runtime/worker-tool-names.ts";
+import { at, taskBase, timestamps, worktree } from "./scenario-context.ts";
+import { begin, Timeline } from "./timeline.ts";
 
 const TOOL = workerToolNames.find((name) => name.endsWith("show_visual")) ?? "";
 

@@ -13,22 +13,22 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
-import { expandedJson } from "../../../shared/components/json-tree/json-tree-test-harness";
+import { expandedJson } from "../../../shared/components/json-tree/json-tree-test-harness.ts";
 import {
   controlledElement,
   getElement,
-} from "../../../shared/utils/dom-test-harness";
+} from "../../../shared/utils/dom-test-harness.ts";
 import {
   assertAbsent,
   event,
   parseHtml,
   stubProperty,
   tooltipText,
-} from "./activity-ui-test-harness";
+} from "./activity-ui-test-harness.ts";
 import {
   EventDetails as EventList,
   EventList as GroupedEventList,
-} from "./event-list";
+} from "./event-list.tsx";
 
 test("opening event data shows the recorded JSON and preserves disclosure through refresh", async (t) => {
   t.onTestFinished(cleanup);
@@ -694,7 +694,7 @@ test("original response details release results on close and ignore replies for 
   t.onTestFinished(cleanup);
 
   const { ControllerContext } =
-    await import("../../../app/state/controller-context");
+    await import("../../../app/state/controller-context.tsx");
 
   type Result = { available: boolean; original?: unknown };
 
@@ -710,7 +710,7 @@ test("original response details release results on close and ignore replies for 
     transport: {
       tool: () => new Promise<Result>((resolve) => pending.push(resolve)),
     },
-  } as unknown as import("../../../app/state/controller").Controller;
+  } as unknown as import("../../../app/state/controller.ts").Controller;
 
   const activity = event("agent.message", {
     text: "Hello",

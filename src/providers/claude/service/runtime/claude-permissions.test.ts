@@ -8,22 +8,22 @@ import { expect, test, vi } from "vitest";
 import {
   fakeClaudePath,
   readyClaudeCli,
-} from "../../../../../tests/support/claude-cli.js";
+} from "../../../../../tests/support/claude-cli.ts";
 import {
   claudeOverrideDefaults,
   resolveClaudePolicy,
-} from "../../shared/permissions.js";
-import { adminTokenRule } from "../configuration/admin-token.js";
-import { claudeTaskPolicy } from "../configuration/task-policy.js";
+} from "../../shared/permissions.ts";
+import { adminTokenRule } from "../configuration/admin-token.ts";
+import { claudeTaskPolicy } from "../configuration/task-policy.ts";
 import {
   askPermission,
   captureOptions,
   context,
   preToolUseHook,
   setClaudeOptions,
-} from "./claude-test-harness.js";
-import { ClaudeAgentProvider } from "./provider.js";
-import { claudeTurnOptions } from "./turn-options.js";
+} from "./claude-test-harness.ts";
+import { ClaudeAgentProvider } from "./provider.ts";
+import { claudeTurnOptions } from "./turn-options.ts";
 
 test("M6 PostToolUse records subagent edits and returns an empty result after recorder failures", async () => {
   const { c, workspace } = await context();

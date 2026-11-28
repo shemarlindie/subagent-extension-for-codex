@@ -1,61 +1,68 @@
-import type { MessageAttachment } from "../../../core/shared/attachments/model.js";
-import { panelLoadOperation } from "../../../core/shared/tasks/panel-timing";
-import { ChangeLoader } from "../../features/changes/change-loader";
+import type { MessageAttachment } from "../../../core/shared/attachments/model.ts";
+import { panelLoadOperation } from "../../../core/shared/tasks/panel-timing.ts";
+import { ChangeLoader } from "../../features/changes/change-loader.ts";
 import {
   NewTaskLoader,
   rescopedNewTask,
-} from "../../features/delegation/new-task/new-task-loader";
-import { newTaskSessionId } from "../../features/delegation/new-task/new-task-values";
-import { ProjectWorkerReads } from "../../features/delegation/project-worker-reads";
-import { ProjectActions } from "../../features/projects/project-actions";
-import { workersStale } from "../../features/providers/worker-freshness";
-import { PanelSettingsSaver } from "../../features/settings/panel-settings-saver";
-import { DraftFollower } from "../../features/tasks/chat/drafts/draft-follower";
+} from "../../features/delegation/new-task/new-task-loader.ts";
+import { newTaskSessionId } from "../../features/delegation/new-task/new-task-values.ts";
+import { ProjectWorkerReads } from "../../features/delegation/project-worker-reads.ts";
+import { ProjectActions } from "../../features/projects/project-actions.ts";
+import { workersStale } from "../../features/providers/worker-freshness.ts";
+import { PanelSettingsSaver } from "../../features/settings/panel-settings-saver.ts";
+import { DraftFollower } from "../../features/tasks/chat/drafts/draft-follower.ts";
 import {
   handoffMessage,
   type HandoffTarget,
-} from "../../features/tasks/controls/handoff-message";
-import { TaskActions } from "../../features/tasks/controls/task-actions";
-import { TimingReporter } from "../../features/tasks/controls/timing-reporter";
-import { PendingUpdateTracker } from "../../features/tasks/pending-updates/pending-update-tracker";
-import { TaskDetailLoader } from "../../features/tasks/task-detail-loader";
-import { errorMessage } from "../../shared/utils/error-message";
-import { sharedRequest } from "../../shared/utils/shared-request";
+} from "../../features/tasks/controls/handoff-message.ts";
+import { TaskActions } from "../../features/tasks/controls/task-actions.ts";
+import { TimingReporter } from "../../features/tasks/controls/timing-reporter.ts";
+import { PendingUpdateTracker } from "../../features/tasks/pending-updates/pending-update-tracker.ts";
+import { TaskDetailLoader } from "../../features/tasks/task-detail-loader.ts";
+import { errorMessage } from "../../shared/utils/error-message.ts";
+import { sharedRequest } from "../../shared/utils/shared-request.ts";
 import {
   canNavigate,
   DEFAULT_PAGE,
   isSettingsPageDialog,
   PAGES,
   type PageId,
-} from "../navigation/pages";
-import { CONNECTION, type ConnectionLabel } from "./connection";
-import { DialogLoader } from "./dialog-loader";
-import { initialState } from "./initial-state";
-import { browserEnvironment, type PanelEnvironment } from "./panel-environment";
+} from "../navigation/pages.ts";
+import { CONNECTION, type ConnectionLabel } from "./connection.ts";
+import { DialogLoader } from "./dialog-loader.ts";
+import { initialState } from "./initial-state.ts";
+import {
+  browserEnvironment,
+  type PanelEnvironment,
+} from "./panel-environment.ts";
 import {
   viewArgs,
   type UpdateRead,
   type ViewRead,
   type ViewRequest,
-} from "./panel-view";
-import { patchState } from "./patch-state";
+} from "./panel-view.ts";
+import { patchState } from "./patch-state.ts";
 import {
   PersistedDialogs,
   type DialogDrafts,
-} from "./persistence/persisted-dialogs";
-import { persistView } from "./persistence/persisted-view";
-import { RevisionTrigger } from "./revision-trigger";
+} from "./persistence/persisted-dialogs.ts";
+import { persistView } from "./persistence/persisted-view.ts";
+import { RevisionTrigger } from "./revision-trigger.ts";
 import {
   parsePanelScope,
   projectRemovalReset,
   tasksInScope,
-} from "./scope-reconciliation";
-import { selectionPatch } from "./selection";
-import { availableFilter, selectedTask, showsReadCompleted } from "./selectors";
-import { SessionStateStore } from "./session/session-state";
-import { TaskArrivals, taskArrivalTarget } from "./task-arrivals";
-import { lacksNewSelection, unloadedCounts } from "./task-list-read";
-import { TaskSelection } from "./task-selection";
+} from "./scope-reconciliation.ts";
+import { selectionPatch } from "./selection.ts";
+import {
+  availableFilter,
+  selectedTask,
+  showsReadCompleted,
+} from "./selectors.ts";
+import { SessionStateStore } from "./session/session-state.ts";
+import { TaskArrivals, taskArrivalTarget } from "./task-arrivals.ts";
+import { lacksNewSelection, unloadedCounts } from "./task-list-read.ts";
+import { TaskSelection } from "./task-selection.ts";
 import type {
   DialogState,
   Filter,
@@ -70,14 +77,14 @@ import type {
   Transport,
   UiStatePersistence,
   Worker,
-} from "./types";
-import { UndoHistory } from "./undo-history";
-import { UpdateFollower } from "./update-follower";
+} from "./types.ts";
+import { UndoHistory } from "./undo-history.ts";
+import { UpdateFollower } from "./update-follower.ts";
 import {
   ViewRefresh,
   type ApplyResult,
   type RefreshOutcome,
-} from "./view-refresh";
+} from "./view-refresh.ts";
 
 /** How long a quiet panel waits before refreshing anyway, for writes the service can't announce. */
 const FALLBACK_REFRESH_MS = 30_000;

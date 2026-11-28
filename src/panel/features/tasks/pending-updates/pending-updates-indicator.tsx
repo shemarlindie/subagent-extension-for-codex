@@ -1,15 +1,15 @@
 import {
   useController,
   useSnapshot,
-} from "../../../app/state/controller-context";
-import { Button } from "../../../shared/components/button/button";
-import { Icon } from "../../../shared/components/icons/icons";
-import { TooltipWrapper } from "../../../shared/components/tooltip";
-import { formatCount } from "../../../shared/utils/format";
+} from "../../../app/state/controller-context.tsx";
+import { Button } from "../../../shared/components/button/button.tsx";
+import { Icon } from "../../../shared/components/icons/icons.tsx";
+import { TooltipWrapper } from "../../../shared/components/tooltip.tsx";
+import { formatCount } from "../../../shared/utils/format.ts";
 import {
   PENDING_UPDATE_FIELDS,
   pendingUpdates,
-} from "./pending-update-tracker";
+} from "./pending-update-tracker.ts";
 
 /** The count of worker updates Codex hasn't seen. It opens the dialog to send them. */
 export function PendingUpdatesIndicator() {

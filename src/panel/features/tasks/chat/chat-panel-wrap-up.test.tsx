@@ -2,10 +2,10 @@
 import { fireEvent, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
-import type { ChatItem } from "../../../../core/shared/tasks/conversation/chat";
-import type { WrapUp } from "../../../../core/shared/tasks/wrap-up-contract";
-import { getElement } from "../../../shared/utils/dom-test-harness";
-import { base, sent, setup } from "./chat-panel-test-harness";
+import type { ChatItem } from "../../../../core/shared/tasks/conversation/chat.ts";
+import type { WrapUp } from "../../../../core/shared/tasks/wrap-up-contract.ts";
+import { getElement } from "../../../shared/utils/dom-test-harness.ts";
+import { base, sent, setup } from "./chat-panel-test-harness.ts";
 
 const reply = (turn: number, wrapUp: WrapUp): ChatItem => ({
   kind: "message",

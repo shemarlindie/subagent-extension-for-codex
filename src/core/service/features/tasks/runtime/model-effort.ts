@@ -1,6 +1,6 @@
-import type { SettingsValues } from "../../../../shared/settings/settings-schema.js";
-import type { Task } from "../../../../shared/tasks/model.js";
-import type { Provider } from "../../providers/types.js";
+import type { SettingsValues } from "../../../../shared/settings/settings-schema.ts";
+import type { Task } from "../../../../shared/tasks/model.ts";
+import type { Provider } from "../../providers/types.ts";
 
 type ModelEffort = Pick<Task, "model" | "reasoning_effort">;
 

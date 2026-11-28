@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { currentActivityStatus } from "./activity-status.js";
-import { event, sdk, stream, task } from "./activity-timeline-test-harness.js";
-import { groupActivity } from "./activity-timeline.js";
+import { currentActivityStatus } from "./activity-status.ts";
+import { event, sdk, stream, task } from "./activity-timeline-test-harness.ts";
+import { groupActivity } from "./activity-timeline.ts";
 
 test("adjacent thinking events of each alias retain every token update", () => {
   for (const type of [

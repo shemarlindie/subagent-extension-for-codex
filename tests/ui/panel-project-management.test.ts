@@ -10,7 +10,7 @@ import {
   test,
   waitFor,
   within,
-} from "./panel-test-support";
+} from "./panel-test-support.ts";
 
 async function openManage(user: Awaited<ReturnType<typeof setup>>["user"]) {
   await user.click(screen.getByRole("combobox", { name: "Project scope" }));

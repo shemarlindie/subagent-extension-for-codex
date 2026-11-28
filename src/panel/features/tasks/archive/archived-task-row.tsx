@@ -1,9 +1,9 @@
 import { memo } from "react";
 
-import { useSnapshot } from "../../../app/state/controller-context";
-import type { Task } from "../../../app/state/types";
-import { Checkbox } from "../../../shared/components/checkbox/checkbox";
-import { formatUserDateTime } from "../../../shared/utils/user-date-time";
+import { useSnapshot } from "../../../app/state/controller-context.tsx";
+import type { Task } from "../../../app/state/types.ts";
+import { Checkbox } from "../../../shared/components/checkbox/checkbox.tsx";
+import { formatUserDateTime } from "../../../shared/utils/user-date-time.ts";
 
 type ArchivedTaskRowProps = {
   task: Task;

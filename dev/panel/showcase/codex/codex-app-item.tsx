@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { CodexIcon } from "./codex-icon";
+import { CodexIcon } from "./codex-icon.tsx";
 
 /** An app Codex is opening inline, and whether it has loaded. */
 export type CodexEmbed = { loaded: boolean; app: ReactNode };

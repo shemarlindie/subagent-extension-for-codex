@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
-import { LazyBlock } from "../../../shared/components/lazy-block/lazy-block";
-import { chunks } from "../../../shared/utils/chunks";
+import { LazyBlock } from "../../../shared/components/lazy-block/lazy-block.tsx";
+import { chunks } from "../../../shared/utils/chunks.ts";
 
 /** Rows per lazily mounted table body. */
 const BLOCK_ROWS = 200;

@@ -1,7 +1,7 @@
-import { useSnapshot } from "../../../app/state/controller-context";
-import { useSessionState } from "../../../app/state/session/use-session-state";
-import { Icon } from "../../../shared/components/icons/icons";
-import { draftTitle, newTaskSessionId } from "./new-task-values";
+import { useSnapshot } from "../../../app/state/controller-context.tsx";
+import { useSessionState } from "../../../app/state/session/use-session-state.ts";
+import { Icon } from "../../../shared/components/icons/icons.tsx";
+import { draftTitle, newTaskSessionId } from "./new-task-values.ts";
 
 /** The task list's placeholder for the task being composed. */
 export function NewTaskRow() {

@@ -1,6 +1,6 @@
-import type { PanelSettings } from "../../../core/shared/settings/settings-schema";
-import type { Snapshot } from "../../app/state/types";
-import { errorMessage } from "../../shared/utils/error-message";
+import type { PanelSettings } from "../../../core/shared/settings/settings-schema.ts";
+import type { Snapshot } from "../../app/state/types.ts";
+import { errorMessage } from "../../shared/utils/error-message.ts";
 
 interface PanelSettingsSaverContext {
   snapshot(): Snapshot;

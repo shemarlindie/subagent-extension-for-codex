@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
-import { Icon } from "../icons/icons";
-import { Presence } from "../motion/presence";
+import { Icon } from "../icons/icons.tsx";
+import { Presence } from "../motion/presence.tsx";
 
 type ScrollLatestDirection = "up" | "down";
 

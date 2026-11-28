@@ -6,7 +6,7 @@ import { createElement } from "react";
 import { svgPathBbox } from "svg-path-bbox";
 import { afterEach, describe, expect, test } from "vitest";
 
-import { Icon } from "./icons";
+import { Icon } from "./icons.tsx";
 
 afterEach(cleanup);
 

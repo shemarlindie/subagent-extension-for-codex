@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { deferred, flush, setup, task } from "./controller-test-harness";
+import { deferred, flush, setup, task } from "./controller-test-harness.ts";
 
 test("project management discards a stale registry read and reconciles selected removal", async (t) => {
   const { controller, transport } = setup();

@@ -1,7 +1,7 @@
 import {
   LoadingSkeleton,
   SkeletonShape,
-} from "../../../shared/components/loading-skeleton/loading-skeleton";
+} from "../../../shared/components/loading-skeleton/loading-skeleton.tsx";
 
 type ActivitySkeletonRow = {
   kind: "tool" | "message" | "status";

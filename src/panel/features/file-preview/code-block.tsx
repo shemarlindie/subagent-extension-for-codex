@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { CopyButton } from "../../shared/components/copy-button/copy-button";
+import { CopyButton } from "../../shared/components/copy-button/copy-button.tsx";
 
 type CodeBlockProps = {
   /** The exact text the copy action writes. */

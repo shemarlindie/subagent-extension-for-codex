@@ -5,14 +5,14 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { onTestFinished, test } from "vitest";
 
-import type { ChatPlan } from "../../../../core/shared/tasks/conversation/chat";
-import type { TaskPlan } from "../../../../core/shared/tasks/plan";
-import type { PlanStep } from "../../../../core/shared/tasks/plan-contract";
-import { Controller } from "../../../app/state/controller";
-import { ControllerContext } from "../../../app/state/controller-context";
-import type { Transport } from "../../../app/state/types";
-import { PlanCard } from "./plan-card";
-import { PlanHistoryRow } from "./plan-history-row";
+import type { ChatPlan } from "../../../../core/shared/tasks/conversation/chat.ts";
+import type { PlanStep } from "../../../../core/shared/tasks/plan-contract.ts";
+import type { TaskPlan } from "../../../../core/shared/tasks/plan.ts";
+import { ControllerContext } from "../../../app/state/controller-context.tsx";
+import { Controller } from "../../../app/state/controller.ts";
+import type { Transport } from "../../../app/state/types.ts";
+import { PlanCard } from "./plan-card.tsx";
+import { PlanHistoryRow } from "./plan-history-row.tsx";
 
 const steps = (...statuses: PlanStep["status"][]): PlanStep[] =>
   statuses.map((status, i) => ({ content: `Step ${i + 1}`, status }));

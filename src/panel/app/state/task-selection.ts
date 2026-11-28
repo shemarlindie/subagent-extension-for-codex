@@ -1,6 +1,6 @@
-import { defaultSelection, selectionPatch } from "./selection";
-import type { SessionStateStore } from "./session/session-state";
-import type { PersistedViewState, Snapshot, Tab, Task } from "./types";
+import { defaultSelection, selectionPatch } from "./selection.ts";
+import type { SessionStateStore } from "./session/session-state.ts";
+import type { PersistedViewState, Snapshot, Tab, Task } from "./types.ts";
 
 interface TaskSelectionContext {
   snapshot(): Snapshot;

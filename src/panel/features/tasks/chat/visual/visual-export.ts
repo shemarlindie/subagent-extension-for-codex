@@ -1,6 +1,6 @@
-import type { ChatVisual } from "../../../../../core/shared/tasks/conversation/chat.js";
-import { savedVisualDocument, visualThemeCss } from "./visual-document";
-import { pngSize, type Size } from "./visual-image";
+import type { ChatVisual } from "../../../../../core/shared/tasks/conversation/chat.ts";
+import { savedVisualDocument, visualThemeCss } from "./visual-document.ts";
+import { pngSize, type Size } from "./visual-image.ts";
 
 type ExportedVisual = Pick<ChatVisual, "visual" | "title" | "code">;
 

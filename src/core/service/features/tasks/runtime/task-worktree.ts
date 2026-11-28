@@ -1,5 +1,5 @@
-import type { Task } from "../../../../shared/tasks/model.js";
-import type { Control } from "./control.js";
+import type { Task } from "../../../../shared/tasks/model.ts";
+import type { Control } from "./control.ts";
 
 export type WorktreeContext = Pick<
   Control,

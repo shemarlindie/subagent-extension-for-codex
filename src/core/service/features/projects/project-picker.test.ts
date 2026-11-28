@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { browseProject } from "./project-picker.js";
+import { browseProject } from "./project-picker.ts";
 
 type Execute = NonNullable<Parameters<typeof browseProject>[0]>["execute"];
 

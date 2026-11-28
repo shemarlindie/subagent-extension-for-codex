@@ -1,4 +1,4 @@
-import type { Worker } from "./types";
+import type { Worker } from "./types.ts";
 
 /** How long a ready worker list is reused, as long as the service caches it. */
 const WORKERS_FRESH_MS = 5 * 60_000;

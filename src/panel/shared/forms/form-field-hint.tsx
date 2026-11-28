@@ -3,7 +3,7 @@ import { memo } from "react";
 import {
   FormFieldFeedback,
   type FormFieldFeedbackProps,
-} from "./form-field-feedback";
+} from "./form-field-feedback.tsx";
 
 type FormFieldHintProps = Omit<FormFieldFeedbackProps, "kind">;
 

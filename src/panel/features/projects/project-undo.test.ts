@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 import { expect, test, vi } from "vitest";
 
-import type { Project } from "../../app/state/types";
-import { projectUndoSteps } from "./project-undo";
+import type { Project } from "../../app/state/types.ts";
+import { projectUndoSteps } from "./project-undo.ts";
 
 function setup() {
   const tool = vi.fn(async (name: string, args: Record<string, unknown>) =>

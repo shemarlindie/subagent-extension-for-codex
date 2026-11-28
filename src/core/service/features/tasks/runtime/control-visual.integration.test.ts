@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { chatItems } from "../../../../shared/tasks/conversation/chat.js";
-import type { RunContext } from "../../providers/types.js";
-import { pollMessages } from "../conversation/message-poll.js";
-import { input, setup, TestProvider, until } from "./control-test-harness.js";
+import { chatItems } from "../../../../shared/tasks/conversation/chat.ts";
+import type { RunContext } from "../../providers/types.ts";
+import { pollMessages } from "../conversation/message-poll.ts";
+import { input, setup, TestProvider, until } from "./control-test-harness.ts";
 
 test("visuals are numbered per task, a new version takes its visual's place in Chat, and Codex reads a line for each", async () => {
   const provider = new TestProvider();

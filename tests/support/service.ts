@@ -2,8 +2,8 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 
-import { isServiceVariable } from "../../src/core/service/platform/service/environment.js";
-import { waitForListening } from "./helpers.js";
+import { isServiceVariable } from "../../src/core/service/platform/service/environment.ts";
+import { waitForListening } from "./helpers.ts";
 
 /** A packaged service's data directory and loopback port. */
 export type Service = { data: string; port: number };

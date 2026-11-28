@@ -5,12 +5,12 @@ import {
   type SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 
-import { logError } from "../../../../core/service/platform/logging/logger.js";
-import { claudeEnvironment } from "../configuration/execution-environment.js";
+import { logError } from "../../../../core/service/platform/logging/logger.ts";
+import { claudeEnvironment } from "../configuration/execution-environment.ts";
 import {
   READ_TIMEOUT_MS,
   type SettingsReader,
-} from "../configuration/session-settings.js";
+} from "../configuration/session-settings.ts";
 
 /**
  * Starts the native harness without submitting a turn or granting tools, to

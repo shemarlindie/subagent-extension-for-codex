@@ -1,4 +1,4 @@
-import type { ProviderDefinition } from "../../../core/shared/providers/registry.js";
+import type { ProviderDefinition } from "../../../core/shared/providers/registry.ts";
 
 export const fixtureDefinition = {
   id: "fixture",

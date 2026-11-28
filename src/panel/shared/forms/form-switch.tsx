@@ -1,7 +1,7 @@
 import { Switch } from "@base-ui/react/switch";
 import { useId, type ReactNode } from "react";
 
-import { LoadingSpinner } from "../components/loading-spinner/loading-spinner";
+import { LoadingSpinner } from "../components/loading-spinner/loading-spinner.tsx";
 
 interface FormSwitchProps {
   id?: string;

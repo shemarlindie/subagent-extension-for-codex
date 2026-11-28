@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import type { query, resolveSettings } from "@anthropic-ai/claude-agent-sdk";
 import { onTestFinished, test, vi } from "vitest";
 
-import { readyClaudeCli } from "../../../../../tests/support/claude-cli.js";
-import { claudeOverrideDefaults } from "../../shared/permissions.js";
-import { ClaudeDiscovery } from "./discovery.js";
+import { readyClaudeCli } from "../../../../../tests/support/claude-cli.ts";
+import { claudeOverrideDefaults } from "../../shared/permissions.ts";
+import { ClaudeDiscovery } from "./discovery.ts";
 
 const models = [{ value: "haiku", displayName: "Haiku", description: "" }];
 

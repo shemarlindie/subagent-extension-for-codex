@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 
-import { expect, test } from "./fixtures";
+import { expect, test } from "./fixtures.ts";
 
 test("About loads diagnostics on demand and rechecks the CLI", async ({
   consolePage: page,

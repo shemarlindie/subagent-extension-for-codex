@@ -1,22 +1,22 @@
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
-import type { RunContext } from "../../src/core/service/features/providers/types.js";
-import type { EventPayloadMap } from "../../src/core/shared/events/event-contract.js";
-import type { ActivityContent } from "../../src/core/shared/providers/activity/types.js";
+import type { RunContext } from "../../src/core/service/features/providers/types.ts";
+import type { EventPayloadMap } from "../../src/core/shared/events/event-contract.ts";
+import type { ActivityContent } from "../../src/core/shared/providers/activity/types.ts";
 import {
   claudeActivityPresentation,
   decodeClaudeActivityContent,
-} from "../../src/providers/claude/service/events/activity.js";
+} from "../../src/providers/claude/service/events/activity.ts";
 import {
   applyFixtureFieldOverrides,
   fixtureActivityPayload,
   fixtureStreamPayload,
-} from "./fixture-events.js";
+} from "./fixture-events.ts";
 import {
   safeToolName,
   type FixtureContentScenario,
   type FixtureStreamFrame,
-} from "./fixture-scenarios.js";
+} from "./fixture-scenarios.ts";
 
 export interface FixtureRunEvents {
   startTool(name: string, input: Record<string, unknown>): string;

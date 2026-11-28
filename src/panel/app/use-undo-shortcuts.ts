@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import { useController } from "./state/controller-context";
+import { useController } from "./state/controller-context.tsx";
 
 /** Fields whose own undo the shortcuts leave alone. */
 const TEXT_ENTRY =

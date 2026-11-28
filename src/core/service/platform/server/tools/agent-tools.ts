@@ -1,32 +1,32 @@
 import { z } from "zod";
 
-import { attachmentsSchema } from "../../../../shared/attachments/model.js";
-import { maxPathLength } from "../../../../shared/filesystem/path-limit.js";
+import { attachmentsSchema } from "../../../../shared/attachments/model.ts";
+import { maxPathLength } from "../../../../shared/filesystem/path-limit.ts";
 import {
   conversation,
   MESSAGE_EVENTS,
-} from "../../../../shared/tasks/conversation/messages.js";
-import { PARENT_SUPERVISION_PROTOCOL } from "../../../../shared/tasks/conversation/parent-protocol.js";
-import { WAITING_MESSAGE_LIMIT } from "../../../../shared/tasks/conversation/waiting-limit.js";
-import { startSchema } from "../../../../shared/tasks/model.js";
-import { replyFrom, taskSummary } from "../../../../shared/tasks/task-list.js";
+} from "../../../../shared/tasks/conversation/messages.ts";
+import { PARENT_SUPERVISION_PROTOCOL } from "../../../../shared/tasks/conversation/parent-protocol.ts";
+import { WAITING_MESSAGE_LIMIT } from "../../../../shared/tasks/conversation/waiting-limit.ts";
+import { startSchema } from "../../../../shared/tasks/model.ts";
+import { replyFrom, taskSummary } from "../../../../shared/tasks/task-list.ts";
 import {
   autoRegisterChatProject,
   currentChatProject,
-} from "../../../features/projects/chat-project.js";
+} from "../../../features/projects/chat-project.ts";
 import {
   settingsReadOutputSchema,
   settingsUpdateOutputSchema,
   settingsUpdateSchema,
-} from "../../../features/settings/settings-tool-schemas.js";
+} from "../../../features/settings/settings-tool-schemas.ts";
 import {
   MAX_MESSAGE_WAIT_SECONDS,
   pollMessages,
-} from "../../../features/tasks/conversation/message-poll.js";
+} from "../../../features/tasks/conversation/message-poll.ts";
 import {
   panelContextInput,
   resolvePanelContext,
-} from "../../panel/panel-context.js";
+} from "../../panel/panel-context.ts";
 import {
   archivedFilter,
   messageInput,
@@ -34,7 +34,7 @@ import {
   taskId,
   tool,
   type ToolContext,
-} from "./definition.js";
+} from "./definition.ts";
 
 /** Tools the parent agent calls; the panel uses some of them too. */
 export function agentTools({

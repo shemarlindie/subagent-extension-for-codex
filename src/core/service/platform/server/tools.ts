@@ -1,15 +1,15 @@
-import type { InputAuthority, Task } from "../../../shared/tasks/model.js";
-import type { Control } from "../../features/tasks/runtime/control.js";
-import type { HostAdapter, HostHints } from "../host/host-adapter.js";
-import { taskPanelContext } from "../panel/panel-context.js";
-import { observeTool } from "./tool-logging.js";
-import { agentTools } from "./tools/agent-tools.js";
+import type { InputAuthority, Task } from "../../../shared/tasks/model.ts";
+import type { Control } from "../../features/tasks/runtime/control.ts";
+import type { HostAdapter, HostHints } from "../host/host-adapter.ts";
+import { taskPanelContext } from "../panel/panel-context.ts";
+import { observeTool } from "./tool-logging.ts";
+import { agentTools } from "./tools/agent-tools.ts";
 import type {
   AnyTool,
   ConversationHints,
   ToolContext,
-} from "./tools/definition.js";
-import { userTools } from "./tools/user-tools.js";
+} from "./tools/definition.ts";
+import { userTools } from "./tools/user-tools.ts";
 
 /** Optional host conversation correlation is a UI scope, never an access grant. */
 export function withConversation(

@@ -1,5 +1,5 @@
-import type { reasoningLevels } from "../tasks/reasoning.js";
-import { providerDefinitions } from "./registry.js";
+import type { reasoningLevels } from "../tasks/reasoning.ts";
+import { providerDefinitions } from "./registry.ts";
 
 /** Serializable presentation contract for built-in providers; no SDK objects. */
 export interface ProviderMetadata {

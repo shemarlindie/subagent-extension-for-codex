@@ -1,7 +1,7 @@
-import { providerMetadata } from "../../../core/shared/providers/metadata";
-import { useSnapshot } from "../../app/state/controller-context";
-import { Notice } from "../../shared/components/notice/notice";
-import { SignInExpiryNotice } from "./sign-in-expiry-notice";
+import { providerMetadata } from "../../../core/shared/providers/metadata.ts";
+import { useSnapshot } from "../../app/state/controller-context.tsx";
+import { Notice } from "../../shared/components/notice/notice.tsx";
+import { SignInExpiryNotice } from "./sign-in-expiry-notice.tsx";
 
 /**
  * Says which workers can't start tasks and how to fix it, such as a missing

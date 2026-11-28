@@ -1,8 +1,11 @@
 import { Menu } from "@base-ui/react/menu";
 
-import { useController } from "../../../app/state/controller-context";
-import { Button, buttonClass } from "../../../shared/components/button/button";
-import { Chevron } from "../../../shared/components/chevron";
+import { useController } from "../../../app/state/controller-context.tsx";
+import {
+  Button,
+  buttonClass,
+} from "../../../shared/components/button/button.tsx";
+import { Chevron } from "../../../shared/components/chevron.tsx";
 
 type NewTaskButtonProps = { disabled: boolean };
 

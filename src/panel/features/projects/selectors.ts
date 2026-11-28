@@ -1,6 +1,6 @@
-import type { GitState } from "../../../core/shared/tasks/model.js";
-import type { Snapshot } from "../../app/state/types.js";
-import type { Project } from "./types.js";
+import type { GitState } from "../../../core/shared/tasks/model.ts";
+import type { Snapshot } from "../../app/state/types.ts";
+import type { Project } from "./types.ts";
 
 export function projectDisplayName(
   project: Pick<Project, "name" | "repository">,

@@ -4,11 +4,11 @@ import assert from "node:assert/strict";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 
-import type { Controller } from "../../../app/state/controller";
-import { ControllerContext } from "../../../app/state/controller-context";
-import { FileLinkContext } from "./file-link-context";
-import { linkKind } from "./markdown-urls";
-import { MarkdownView } from "./markdown-view";
+import { ControllerContext } from "../../../app/state/controller-context.tsx";
+import type { Controller } from "../../../app/state/controller.ts";
+import { FileLinkContext } from "./file-link-context.ts";
+import { linkKind } from "./markdown-urls.ts";
+import { MarkdownView } from "./markdown-view.tsx";
 
 Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
   configurable: true,

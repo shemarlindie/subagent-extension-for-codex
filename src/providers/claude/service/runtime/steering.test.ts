@@ -7,19 +7,19 @@ import { join } from "node:path";
 import type { Options, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { test } from "vitest";
 
-import { readyClaudeCli } from "../../../../../tests/support/claude-cli.js";
+import { readyClaudeCli } from "../../../../../tests/support/claude-cli.ts";
 import {
   type RunContext,
   type Steer,
-} from "../../../../core/service/features/providers/types.js";
-import { startSchema, type Task } from "../../../../core/shared/tasks/model.js";
-import { now } from "../../../../core/shared/time.js";
+} from "../../../../core/service/features/providers/types.ts";
+import { startSchema, type Task } from "../../../../core/shared/tasks/model.ts";
+import { now } from "../../../../core/shared/time.ts";
 import {
   claudeOverrideDefaults,
   resolveClaudePolicy,
-} from "../../shared/permissions.js";
-import { contextUsage } from "./claude-test-harness.js";
-import { ClaudeAgentProvider } from "./provider.js";
+} from "../../shared/permissions.ts";
+import { contextUsage } from "./claude-test-harness.ts";
+import { ClaudeAgentProvider } from "./provider.ts";
 
 type Frame = Record<string, unknown>;
 

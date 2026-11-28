@@ -1,7 +1,10 @@
 import { useEffect } from "react";
 
-import { useController, useSnapshot } from "../../app/state/controller-context";
-import type { Worker } from "../../app/state/types";
+import {
+  useController,
+  useSnapshot,
+} from "../../app/state/controller-context.tsx";
+import type { Worker } from "../../app/state/types.ts";
 
 /** Stable, so a pending read doesn't render memoized fields again. */
 const NO_WORKERS: Worker[] = [];

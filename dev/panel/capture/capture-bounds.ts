@@ -1,6 +1,6 @@
 import type { Locator } from "@playwright/test";
 
-import type { CaptureRect } from "./panel-mp4";
+import type { CaptureRect } from "./panel-mp4.ts";
 
 type Bounds = { left: number; top: number; right: number; bottom: number };
 

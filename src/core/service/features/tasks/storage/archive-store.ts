@@ -3,12 +3,12 @@ import { eq } from "drizzle-orm";
 import {
   archivable,
   type ArchiveResult,
-} from "../../../../shared/tasks/archive.js";
-import type { Task } from "../../../../shared/tasks/model.js";
-import { now } from "../../../../shared/time.js";
-import { taskArchive, tasks } from "./schema.js";
-import type { Store } from "./store.js";
-import { taskFilters, type TaskFilters } from "./task-rows.js";
+} from "../../../../shared/tasks/archive.ts";
+import type { Task } from "../../../../shared/tasks/model.ts";
+import { now } from "../../../../shared/time.ts";
+import { taskArchive, tasks } from "./schema.ts";
+import type { Store } from "./store.ts";
+import { taskFilters, type TaskFilters } from "./task-rows.ts";
 
 /**
  * Which tasks the user archived, and when. Archiving changes only what the

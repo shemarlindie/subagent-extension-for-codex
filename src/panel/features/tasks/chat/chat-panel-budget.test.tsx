@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { fireEvent, waitFor } from "@testing-library/react";
 import { expect, test } from "vitest";
 
-import { getElement } from "../../../shared/utils/dom-test-harness";
-import { base, sent, setup } from "./chat-panel-test-harness";
+import { getElement } from "../../../shared/utils/dom-test-harness.ts";
+import { base, sent, setup } from "./chat-panel-test-harness.ts";
 
 test("runtime limits above 120 minutes preserve an existing composer draft", async () => {
   const { tool, view, composer, type, updateTask } = setup({

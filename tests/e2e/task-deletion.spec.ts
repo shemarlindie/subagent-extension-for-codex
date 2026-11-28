@@ -7,8 +7,8 @@ import {
   openAdvancedTask,
   openManageProjects,
   startTask,
-} from "./console-actions";
-import { expect, requiredAttribute, test } from "./fixtures";
+} from "./console-actions.ts";
+import { expect, requiredAttribute, test } from "./fixtures.ts";
 
 async function openDeleteTask(page: Page) {
   await page.getByRole("button", { name: "Task actions" }).click();

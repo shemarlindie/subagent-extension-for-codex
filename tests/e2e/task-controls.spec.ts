@@ -1,5 +1,5 @@
-import { openAdvancedTask, startTask } from "./console-actions";
-import { expect, test } from "./fixtures";
+import { openAdvancedTask, startTask } from "./console-actions.ts";
+import { expect, test } from "./fixtures.ts";
 
 /** Holds the first turn before it takes steers, until the test releases it. */
 const heldTest = test.extend<{ firstTurn: PromiseWithResolvers<void> }>({

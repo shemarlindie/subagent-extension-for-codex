@@ -7,12 +7,12 @@ import {
   type ReactNode,
 } from "react";
 
-import { MOTION, reducedMotion } from "../motion/motion-utils";
+import { MOTION, reducedMotion } from "../motion/motion-utils.ts";
+import { LOADING_SKELETON_CONFIG } from "./loading-skeleton-config.ts";
 import {
   SkeletonVisibilityContext,
   useLoadingSkeletonDelay,
-} from "./loading-skeleton";
-import { LOADING_SKELETON_CONFIG } from "./loading-skeleton-config";
+} from "./loading-skeleton.tsx";
 
 type LoadingSwapProps = {
   loading: boolean;

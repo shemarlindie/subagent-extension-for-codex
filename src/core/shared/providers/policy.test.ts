@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { effortCap, modelAllowed, withEffortCap } from "./policy.js";
-import type { ProviderPolicy } from "./types.js";
+import { effortCap, modelAllowed, withEffortCap } from "./policy.ts";
+import type { ProviderPolicy } from "./types.ts";
 
 const models = [
   {

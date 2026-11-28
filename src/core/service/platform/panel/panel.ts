@@ -1,13 +1,13 @@
 import { RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
 
-import { panelOutputSchema } from "../../../shared/panel/panel-contract.generated.js";
-import type { PanelTaskList } from "../../../shared/tasks/task-list.js";
-import type { TaskFilters } from "../../features/tasks/storage/task-rows.js";
-import type { HostPanel } from "../host/host-adapter.js";
-import { productGlyphIcons } from "../server/product-glyph.js";
-import { panelContextInput, type PanelContextInput } from "./panel-context.js";
-import { preloadPanelHtml, readPanelHtml } from "./panel-html.js";
+import { panelOutputSchema } from "../../../shared/panel/panel-contract.generated.ts";
+import type { PanelTaskList } from "../../../shared/tasks/task-list.ts";
+import type { TaskFilters } from "../../features/tasks/storage/task-rows.ts";
+import type { HostPanel } from "../host/host-adapter.ts";
+import { productGlyphIcons } from "../server/product-glyph.ts";
+import { panelContextInput, type PanelContextInput } from "./panel-context.ts";
+import { preloadPanelHtml, readPanelHtml } from "./panel-html.ts";
 
 type PanelContext = {
   panel_scope: {

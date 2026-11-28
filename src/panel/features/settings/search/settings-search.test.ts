@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 import { describe, expect, it } from "vitest";
 
-import type { ModelScope, SettingSection } from "../settings-layout";
-import { settingsSearch } from "./settings-search";
+import type { ModelScope, SettingSection } from "../settings-layout.ts";
+import { settingsSearch } from "./settings-search.ts";
 
 const runtime = {
   kind: "budget",

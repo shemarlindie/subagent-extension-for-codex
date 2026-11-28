@@ -5,14 +5,14 @@ import { join } from "node:path";
 
 import { test, vi } from "vitest";
 
-import { readyClaudeCli } from "../../../../../tests/support/claude-cli.js";
+import { readyClaudeCli } from "../../../../../tests/support/claude-cli.ts";
 import {
   input,
   setup,
   TestProvider,
   until,
-} from "../../../../core/service/features/tasks/runtime/control-test-harness.js";
-import { ClaudeAgentProvider } from "./provider.js";
+} from "../../../../core/service/features/tasks/runtime/control-test-harness.ts";
+import { ClaudeAgentProvider } from "./provider.ts";
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const fs = await importOriginal<typeof import("node:fs/promises")>();

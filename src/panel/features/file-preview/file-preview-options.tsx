@@ -1,8 +1,8 @@
 import { Menu } from "@base-ui/react/menu";
 
-import { buttonClass } from "../../shared/components/button/button";
-import { Icon } from "../../shared/components/icons/icons";
-import { TooltipWrapper } from "../../shared/components/tooltip";
+import { buttonClass } from "../../shared/components/button/button.tsx";
+import { Icon } from "../../shared/components/icons/icons.tsx";
+import { TooltipWrapper } from "../../shared/components/tooltip.tsx";
 
 type FilePreviewOptionsProps = {
   wrapLines: boolean;

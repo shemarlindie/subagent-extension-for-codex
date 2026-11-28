@@ -1,15 +1,15 @@
 import { Select } from "@base-ui/react/select";
 import { useRef } from "react";
 
-import { Chevron } from "../chevron";
-import { Icon, type IconName } from "../icons/icons";
-import { LoadingSpinner } from "../loading-spinner/loading-spinner";
+import { Chevron } from "../chevron.tsx";
+import { Icon, type IconName } from "../icons/icons.tsx";
+import { LoadingSpinner } from "../loading-spinner/loading-spinner.tsx";
 import {
   SELECT_ACTION_VALUE,
   SelectOptions,
   type SelectAction,
   type SelectOption,
-} from "./select-field";
+} from "./select-field.tsx";
 
 type ChipOption = SelectOption & {
   /** Shorter text for the chip itself; the menu shows `label`. */

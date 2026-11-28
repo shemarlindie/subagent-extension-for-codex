@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { startSchema } from "../../../../core/shared/tasks/model.js";
+import { startSchema } from "../../../../core/shared/tasks/model.ts";
 import {
   effectiveFilter,
   filterCounts,
@@ -10,8 +10,8 @@ import {
   groupRows,
   statusLabel,
   visibleTasks,
-} from "../../../app/state/selectors";
-import type { Filter, Snapshot, Task } from "../../../app/state/types";
+} from "../../../app/state/selectors.ts";
+import type { Filter, Snapshot, Task } from "../../../app/state/types.ts";
 
 const task = (patch: Partial<Task>): Task => ({
   ...startSchema.parse({

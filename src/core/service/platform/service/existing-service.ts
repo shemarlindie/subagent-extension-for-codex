@@ -2,19 +2,19 @@ import { readFileSync } from "node:fs";
 import { stdin, stdout } from "node:process";
 import { createInterface, type Interface } from "node:readline/promises";
 
-import type { ExistingServiceError } from "./lease.js";
+import type { ExistingServiceError } from "./lease.ts";
 import {
   inspectProcess,
   isExtensionService,
   isProcessRunning,
   isSameProcess,
   type ProcessInfo,
-} from "./process-info.js";
+} from "./process-info.ts";
 import {
   formatStartupPrompt,
   writeStartupOutput,
   type StartupOutputBlock,
-} from "./startup-output.js";
+} from "./startup-output.ts";
 
 type Signal = "SIGTERM" | "SIGKILL";
 

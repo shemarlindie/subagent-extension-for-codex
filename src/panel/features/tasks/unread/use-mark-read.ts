@@ -3,9 +3,9 @@ import { useEffect } from "react";
 import {
   useController,
   useSnapshot,
-} from "../../../app/state/controller-context";
-import type { Task } from "../../../app/state/types";
-import { useDocumentVisible } from "../../../shared/utils/use-document-visible";
+} from "../../../app/state/controller-context.tsx";
+import type { Task } from "../../../app/state/types.ts";
+import { useDocumentVisible } from "../../../shared/utils/use-document-visible.ts";
 
 type MarkReadOptions = {
   task?: Task;

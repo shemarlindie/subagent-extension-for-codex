@@ -1,9 +1,9 @@
-import type { ActivityRateLimitWindow } from "../../../core/shared/providers/activity/types";
-import type { PlanUsage } from "../../../core/shared/providers/plan-usage";
+import type { ActivityRateLimitWindow } from "../../../core/shared/providers/activity/types.ts";
+import type { PlanUsage } from "../../../core/shared/providers/plan-usage.ts";
 import {
   formatUserDateTime,
   type UserDateTimePreferences,
-} from "../../shared/utils/user-date-time";
+} from "../../shared/utils/user-date-time.ts";
 
 /** Share of a window where the warning color starts, as for context usage. */
 export const WARNING_SHARE = 0.8;

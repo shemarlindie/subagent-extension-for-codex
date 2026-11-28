@@ -2,9 +2,9 @@ import {
   askForApproval,
   openManageProjects,
   startTask,
-} from "./console-actions";
-import { expect, test } from "./fixtures";
-import { CONSOLE_TOKEN } from "./server";
+} from "./console-actions.ts";
+import { expect, test } from "./fixtures.ts";
+import { CONSOLE_TOKEN } from "./server.ts";
 
 test("sign in and explicitly register a project through the console", async ({
   page,

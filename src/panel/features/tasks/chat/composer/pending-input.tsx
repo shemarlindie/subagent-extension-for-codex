@@ -1,21 +1,21 @@
 import { memo } from "react";
 
-import { pendingInputKind } from "../../../../../core/shared/tasks/model.js";
-import { scalarText } from "../../../../../core/shared/text.js";
+import { pendingInputKind } from "../../../../../core/shared/tasks/model.ts";
+import { scalarText } from "../../../../../core/shared/text.ts";
 import {
   useController,
   useSnapshot,
-} from "../../../../app/state/controller-context";
-import { pendingQuestions } from "../../../../app/state/selectors";
-import type { Task } from "../../../../app/state/types";
-import { Button } from "../../../../shared/components/button/button";
-import { Presence } from "../../../../shared/components/motion/presence";
+} from "../../../../app/state/controller-context.tsx";
+import { pendingQuestions } from "../../../../app/state/selectors.ts";
+import type { Task } from "../../../../app/state/types.ts";
+import { Button } from "../../../../shared/components/button/button.tsx";
+import { Presence } from "../../../../shared/components/motion/presence.tsx";
 import {
   Notice,
   NoticeText,
-} from "../../../../shared/components/notice/notice";
-import { InlinePermissionRequest } from "../../controls/inline-permission-request";
-import { QuestionForm } from "../../controls/question-form";
+} from "../../../../shared/components/notice/notice.tsx";
+import { InlinePermissionRequest } from "../../controls/inline-permission-request.tsx";
+import { QuestionForm } from "../../controls/question-form.tsx";
 
 type PendingInputProps = { task: Task };
 

@@ -5,11 +5,11 @@ import { test } from "vitest";
 import {
   previewEvents,
   previewTasks,
-} from "../../../../dev/panel/scenarios/fixtures";
-import { previewTool } from "../../../../dev/panel/scenarios/tools";
-import { decodedEvent } from "../events/decode.js";
-import type { Event } from "../events/types.js";
-import { panelTask, type PanelTask } from "./task-list.js";
+} from "../../../../dev/panel/scenarios/fixtures.ts";
+import { previewTool } from "../../../../dev/panel/scenarios/tools.ts";
+import { decodedEvent } from "../events/decode.ts";
+import type { Event } from "../events/types.ts";
+import { panelTask, type PanelTask } from "./task-list.ts";
 
 test("preview task listing exposes the latest rate limit and provider failure summaries", () => {
   const { tasks } = previewTool("app_list_tasks", {

@@ -1,4 +1,4 @@
-import { CodexIcon } from "./codex-icon";
+import { CodexIcon } from "./codex-icon.tsx";
 
 const MODEL = "GPT-6.1 Sol";
 const EFFORT = "Medium";

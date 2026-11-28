@@ -9,31 +9,31 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { beforeEach, describe, test } from "vitest";
 
-import { fixtureProvider } from "../../../dev/service/fixture-provider-test-helpers.js";
-import { Projects } from "../../../src/core/service/features/projects/projects.js";
-import { Control } from "../../../src/core/service/features/tasks/runtime/control.js";
-import { Store } from "../../../src/core/service/features/tasks/storage/store.js";
-import { Workspaces } from "../../../src/core/service/features/workspaces/workspace.js";
-import { application } from "../../../src/core/service/platform/server/app.js";
-import { Auth } from "../../../src/core/service/platform/server/auth.js";
+import { fixtureProvider } from "../../../dev/service/fixture-provider-test-helpers.ts";
+import { Projects } from "../../../src/core/service/features/projects/projects.ts";
+import { Control } from "../../../src/core/service/features/tasks/runtime/control.ts";
+import { Store } from "../../../src/core/service/features/tasks/storage/store.ts";
+import { Workspaces } from "../../../src/core/service/features/workspaces/workspace.ts";
+import { application } from "../../../src/core/service/platform/server/app.ts";
+import { Auth } from "../../../src/core/service/platform/server/auth.ts";
 import {
   challengeHeader,
   healthProof,
   provesToken,
-} from "../../../src/core/service/platform/service/health-proof.js";
-import { PARENT_SUPERVISION_PROTOCOL } from "../../../src/core/shared/tasks/conversation/parent-protocol.js";
-import { startSchema } from "../../../src/core/shared/tasks/model.js";
-import { now } from "../../../src/core/shared/time.js";
-import { codexHost } from "../../../src/hosts/codex/service/host.js";
-import { SERVER_INSTRUCTIONS } from "../../../src/hosts/codex/service/instructions.js";
-import { waitForListening } from "../../support/helpers.js";
-import { until } from "../../support/until.js";
+} from "../../../src/core/service/platform/service/health-proof.ts";
+import { PARENT_SUPERVISION_PROTOCOL } from "../../../src/core/shared/tasks/conversation/parent-protocol.ts";
+import { startSchema } from "../../../src/core/shared/tasks/model.ts";
+import { now } from "../../../src/core/shared/time.ts";
+import { codexHost } from "../../../src/hosts/codex/service/host.ts";
+import { SERVER_INSTRUCTIONS } from "../../../src/hosts/codex/service/instructions.ts";
+import { waitForListening } from "../../support/helpers.ts";
+import { until } from "../../support/until.ts";
 import {
   httpFixture,
   mcpResponseJson,
   panel,
   sessionCookie,
-} from "./http-test-harness.js";
+} from "./http-test-harness.ts";
 
 describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", () => {
   let fixture: Awaited<ReturnType<typeof httpFixture>>;

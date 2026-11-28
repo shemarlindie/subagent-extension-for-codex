@@ -1,7 +1,7 @@
-import { Button } from "../../shared/components/button/button";
-import { TooltipWrapper } from "../../shared/components/tooltip";
-import { useSingleFlight } from "../../shared/utils/use-single-flight";
-import { useTaskFileOpener } from "../tasks/shared/use-task-file-opener";
+import { Button } from "../../shared/components/button/button.tsx";
+import { TooltipWrapper } from "../../shared/components/tooltip.tsx";
+import { useSingleFlight } from "../../shared/utils/use-single-flight.ts";
+import { useTaskFileOpener } from "../tasks/shared/use-task-file-opener.ts";
 
 type OpenFileButtonProps = {
   taskId: string;

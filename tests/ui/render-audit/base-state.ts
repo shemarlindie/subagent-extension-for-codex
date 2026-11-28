@@ -1,20 +1,20 @@
 import { act } from "@testing-library/react";
 import { vi, type TestContext } from "vitest";
 
-import type { MessageAttachment } from "../../../src/core/shared/attachments/model.js";
-import { decodeEventEnvelope } from "../../../src/core/shared/events/decode.js";
+import type { MessageAttachment } from "../../../src/core/shared/attachments/model.ts";
+import { decodeEventEnvelope } from "../../../src/core/shared/events/decode.ts";
 import {
   chatItems,
   isChatEvent,
-} from "../../../src/core/shared/tasks/conversation/chat.js";
-import type { Task } from "../../../src/panel/app/state/types";
+} from "../../../src/core/shared/tasks/conversation/chat.ts";
+import type { Task } from "../../../src/panel/app/state/types.ts";
 import {
   setup,
   task,
   testChanges,
   type FakeTransport,
-} from "../panel-test-support";
-import { commits } from "./render-recorder";
+} from "../panel-test-support.ts";
+import { commits } from "./render-recorder.ts";
 
 /** How the panel is laid out: wide shows the list beside the inspector. */
 export type Layout = "wide" | "narrow" | "scoped";

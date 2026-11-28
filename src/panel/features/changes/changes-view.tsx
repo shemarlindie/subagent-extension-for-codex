@@ -1,23 +1,26 @@
 import { useCallback, useRef, useState } from "react";
 
-import { useController, useSnapshot } from "../../app/state/controller-context";
-import { findTask } from "../../app/state/selectors";
-import { scrollContainer } from "../../shared/utils/scroll-container";
-import type { Task } from "../tasks/types";
-import { ChangedFileNavigator } from "./changed-file-navigator";
-import { ChangedFileSection } from "./changed-file-section";
-import { listedDiffs, opensByDefault } from "./changed-files";
+import {
+  useController,
+  useSnapshot,
+} from "../../app/state/controller-context.tsx";
+import { findTask } from "../../app/state/selectors.ts";
+import { scrollContainer } from "../../shared/utils/scroll-container.ts";
+import type { Task } from "../tasks/types.ts";
+import { ChangedFileNavigator } from "./changed-file-navigator.tsx";
+import { ChangedFileSection } from "./changed-file-section.tsx";
+import { listedDiffs, opensByDefault } from "./changed-files.ts";
 import {
   FILE_ATTRIBUTE,
   measurePosition,
   type ChangesReading,
-} from "./changes-reading";
-import type { ChangeList } from "./types";
+} from "./changes-reading.ts";
+import type { ChangeList } from "./types.ts";
 import {
   changedSinceViewed,
   isViewed,
   useViewedFiles,
-} from "./use-viewed-files";
+} from "./use-viewed-files.ts";
 
 type ChangesViewProps = {
   task: Task;

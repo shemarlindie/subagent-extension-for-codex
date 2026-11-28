@@ -6,15 +6,19 @@ import { join } from "node:path";
 
 import type { FrameLocator, Page } from "@playwright/test";
 
-import { devServer, withBrowser, type CaptureServer } from "./capture-browser";
-import { withCleanup } from "./capture-cleanup";
-import { composeComparison, type Recorded } from "./comparison-compose";
+import {
+  devServer,
+  withBrowser,
+  type CaptureServer,
+} from "./capture-browser.ts";
+import { withCleanup } from "./capture-cleanup.ts";
+import { composeComparison, type Recorded } from "./comparison-compose.ts";
 import {
   addHeader,
   headerSamples,
   type Readout,
   type Sample,
-} from "./comparison-header";
+} from "./comparison-header.ts";
 import {
   checkoutState,
   fixtureClockPlugin,
@@ -24,9 +28,9 @@ import {
   typeCheckOverlay,
   type ComparisonSource,
   type FixtureClock,
-} from "./comparison-sources";
-import { validateOutputCanvas } from "./panel-mp4";
-import { capturePngFrames } from "./screencast";
+} from "./comparison-sources.ts";
+import { validateOutputCanvas } from "./panel-mp4.ts";
+import { capturePngFrames } from "./screencast.ts";
 
 type Size = { width: number; height: number };
 

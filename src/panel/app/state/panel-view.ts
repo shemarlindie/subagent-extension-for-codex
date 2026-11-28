@@ -1,12 +1,12 @@
-import type { PlanUsage } from "../../../core/shared/providers/plan-usage";
-import type { PanelSettings } from "../../../core/shared/settings/settings-schema";
-import type { ActivityPage } from "../../../core/shared/tasks/activity/activity-tail";
-import type { PendingTaskUpdates } from "../../../core/shared/tasks/conversation/parent-updates";
-import type { ChatRead } from "../../features/tasks/chat/chat-state";
-import type { DraftRead } from "../../features/tasks/chat/drafts/draft-follower";
-import { detailReads } from "../../features/tasks/task-detail-loader";
-import { taskListArgs } from "./task-list-read";
-import type { Project, Snapshot, TaskList } from "./types";
+import type { PlanUsage } from "../../../core/shared/providers/plan-usage.ts";
+import type { PanelSettings } from "../../../core/shared/settings/settings-schema.ts";
+import type { ActivityPage } from "../../../core/shared/tasks/activity/activity-tail.ts";
+import type { PendingTaskUpdates } from "../../../core/shared/tasks/conversation/parent-updates.ts";
+import type { ChatRead } from "../../features/tasks/chat/chat-state.ts";
+import type { DraftRead } from "../../features/tasks/chat/drafts/draft-follower.ts";
+import { detailReads } from "../../features/tasks/task-detail-loader.ts";
+import { taskListArgs } from "./task-list-read.ts";
+import type { Project, Snapshot, TaskList } from "./types.ts";
 
 /** The `view` an update wait reads: each part's own tool arguments. */
 type ViewArgs = {

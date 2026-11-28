@@ -4,4 +4,4 @@ export type {
   ActivityPresentation,
   ActivityRateLimitWindow,
   ActivityStreamAppend,
-} from "./presentation-contract.js";
+} from "./presentation-contract.ts";

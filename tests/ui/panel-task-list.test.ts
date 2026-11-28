@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect } from "vitest";
 
-import { panelSettingsDefaults } from "../../src/core/shared/settings/settings-schema";
+import { panelSettingsDefaults } from "../../src/core/shared/settings/settings-schema.ts";
 import {
   act,
   assert,
@@ -13,7 +13,7 @@ import {
   test,
   vi,
   waitFor,
-} from "./panel-test-support";
+} from "./panel-test-support.ts";
 
 test("task filters show counts and an empty state with a way out", async (t) => {
   const { user } = await setup(t, undefined, { view: "task-list" });

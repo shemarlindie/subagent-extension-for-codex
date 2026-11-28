@@ -1,9 +1,9 @@
-import type { HandoffTarget } from "../../../features/tasks/controls/handoff-message";
+import type { HandoffTarget } from "../../../features/tasks/controls/handoff-message.ts";
 import type {
   DialogState,
   PersistedDialog,
   PersistedDialogDraft,
-} from "../types";
+} from "../types.ts";
 
 export const persistedDialogIds = [
   "remove-project",

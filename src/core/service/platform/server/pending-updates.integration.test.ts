@@ -4,13 +4,13 @@ import { join } from "node:path";
 
 import { expect, onTestFinished, test } from "vitest";
 
-import { fixtureProvider } from "../../../../../dev/service/fixture-provider-test-helpers.js";
-import type { PendingTaskUpdates } from "../../../shared/tasks/conversation/parent-updates.js";
-import { startSchema, type Task } from "../../../shared/tasks/model.js";
-import { Control } from "../../features/tasks/runtime/control.js";
-import { Store } from "../../features/tasks/storage/store.js";
-import { Workspaces } from "../../features/workspaces/workspace.js";
-import { callTool } from "./tools.js";
+import { fixtureProvider } from "../../../../../dev/service/fixture-provider-test-helpers.ts";
+import type { PendingTaskUpdates } from "../../../shared/tasks/conversation/parent-updates.ts";
+import { startSchema, type Task } from "../../../shared/tasks/model.ts";
+import { Control } from "../../features/tasks/runtime/control.ts";
+import { Store } from "../../features/tasks/storage/store.ts";
+import { Workspaces } from "../../features/workspaces/workspace.ts";
+import { callTool } from "./tools.ts";
 
 async function setup() {
   const dir = await mkdtemp(join(tmpdir(), "pending-updates-"));

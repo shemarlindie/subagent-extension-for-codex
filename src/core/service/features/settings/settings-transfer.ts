@@ -1,15 +1,15 @@
 import { z } from "zod";
 
-import { settingAt } from "../../../shared/settings/setting-path.js";
+import { settingAt } from "../../../shared/settings/setting-path.ts";
 import {
   settingPaths,
   settingSchemaAt,
   withSetting,
-} from "../../../shared/settings/settings-schema.js";
-import { scalarText } from "../../../shared/text.js";
-import { packageVersion } from "../../platform/service/runtime.js";
-import { settingsUpdateOutputSchema } from "./settings-tool-schemas.js";
-import { type Settings } from "./settings.js";
+} from "../../../shared/settings/settings-schema.ts";
+import { scalarText } from "../../../shared/text.ts";
+import { packageVersion } from "../../platform/service/runtime.ts";
+import { settingsUpdateOutputSchema } from "./settings-tool-schemas.ts";
+import { type Settings } from "./settings.ts";
 
 /**
  * Settings export and import. An export holds one owner's saved defaults with

@@ -5,16 +5,16 @@ import { basename, dirname, isAbsolute } from "node:path";
 
 import { eq } from "drizzle-orm";
 
-import type { GitState } from "../../../shared/tasks/model.js";
-import { type Database } from "../../platform/database/database.js";
-import { dataDirectory } from "../../platform/service/environment.js";
-import { gitState, gitWorkTreeRoot } from "../workspaces/git.js";
+import type { GitState } from "../../../shared/tasks/model.ts";
+import { type Database } from "../../platform/database/database.ts";
+import { dataDirectory } from "../../platform/service/environment.ts";
+import { gitState, gitWorkTreeRoot } from "../workspaces/git.ts";
 import {
   accessibleRealpath,
   within,
   Workspaces,
-} from "../workspaces/workspace.js";
-import { projectRoots } from "./schema.js";
+} from "../workspaces/workspace.ts";
+import { projectRoots } from "./schema.ts";
 
 const realpathOrSame = (path: string) => realpath(path).catch(() => path);
 

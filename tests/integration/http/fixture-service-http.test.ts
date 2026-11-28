@@ -4,13 +4,13 @@ import { resolve } from "node:path";
 import { createServer } from "vite";
 import { afterAll, test } from "vitest";
 
-import { fixtureServicePlugin } from "../../../dev/panel/fixture-service/plugin.js";
-import { largeFiles } from "../../../dev/panel/scenarios/large-files.js";
+import { fixtureServicePlugin } from "../../../dev/panel/fixture-service/plugin.ts";
+import { largeFiles } from "../../../dev/panel/scenarios/large-files.ts";
 import type {
   ChangedFileContent,
   ChangeList,
   FileChange,
-} from "../../../src/core/shared/changes/changes.js";
+} from "../../../src/core/shared/changes/changes.ts";
 
 const projectRoot = resolve(import.meta.dirname, "../../..");
 

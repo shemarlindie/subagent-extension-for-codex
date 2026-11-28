@@ -9,7 +9,7 @@ import {
   sectionsForm,
   type SettingRow,
   type SettingSection,
-} from "./settings-layout";
+} from "./settings-layout.ts";
 
 const budget: SettingRow = {
   kind: "budget",

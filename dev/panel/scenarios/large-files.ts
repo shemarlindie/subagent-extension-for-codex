@@ -4,7 +4,7 @@
 // line, and an SVG over 64 KB that shows as source only.
 // Contents are generated on first read (getters), so megabytes of text are only
 // built when a file is first used.
-import type { PreviewFile } from "../../../src/panel/features/file-preview/file-format";
+import type { PreviewFile } from "../../../src/panel/features/file-preview/file-format.ts";
 
 /** Deterministic pseudo-random numbers, so fixtures are stable across loads. */
 function random(seed: number) {

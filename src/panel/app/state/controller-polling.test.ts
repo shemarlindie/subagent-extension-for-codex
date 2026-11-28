@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 
 import { expect, test, vi } from "vitest";
 
-import { panelSettingsDefaults } from "../../../core/shared/settings/settings-schema";
-import { deferred, flush, setup, task } from "./controller-test-harness";
-import type { Task } from "./types";
+import { panelSettingsDefaults } from "../../../core/shared/settings/settings-schema.ts";
+import { deferred, flush, setup, task } from "./controller-test-harness.ts";
+import type { Task } from "./types.ts";
 
 test.for(["loads", "fails"] as const)(
   "startup waits for a scope-triggered refresh that %s before following updates",

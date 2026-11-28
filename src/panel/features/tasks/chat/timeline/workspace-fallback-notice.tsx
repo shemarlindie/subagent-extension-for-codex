@@ -1,10 +1,10 @@
 import { memo } from "react";
 
-import type { Task } from "../../../../app/state/types";
-import { Button } from "../../../../shared/components/button/button";
-import { Notice } from "../../../../shared/components/notice/notice";
-import { workspaceFallbackReason } from "../../task-workspace";
-import { useDismissedNotices } from "./dismissed-notices";
+import type { Task } from "../../../../app/state/types.ts";
+import { Button } from "../../../../shared/components/button/button.tsx";
+import { Notice } from "../../../../shared/components/notice/notice.tsx";
+import { workspaceFallbackReason } from "../../task-workspace.ts";
+import { useDismissedNotices } from "./dismissed-notices.ts";
 
 type WorkspaceFallbackNoticeProps = { task: Task };
 

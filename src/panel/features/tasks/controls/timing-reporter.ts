@@ -4,11 +4,11 @@ import type {
   PanelLoadPhase,
   PanelLoadTimingRecord,
   PanelTimingWork,
-} from "../../../../core/shared/tasks/panel-timing";
+} from "../../../../core/shared/tasks/panel-timing.ts";
 import {
   PANEL_TIMING_MAX_COUNT,
   PANEL_TIMING_MAX_DURATION_MS,
-} from "../../../../core/shared/tasks/panel-timing";
+} from "../../../../core/shared/tasks/panel-timing.ts";
 
 interface TimingReporterContext {
   closed(): boolean;

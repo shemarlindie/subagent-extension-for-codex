@@ -1,4 +1,4 @@
-import type { ListedChange } from "./types";
+import type { ListedChange } from "./types.ts";
 
 /** A directory in the changed-file tree, named by the path segments it joins. */
 type TreeDirectory = {

@@ -1,10 +1,10 @@
-import type { ConversationMessage } from "../../../../../core/shared/tasks/conversation/messages.js";
+import type { ConversationMessage } from "../../../../../core/shared/tasks/conversation/messages.ts";
 import {
   useController,
   useSnapshot,
-} from "../../../../app/state/controller-context";
-import { findTask } from "../../../../app/state/selectors";
-import { Button } from "../../../../shared/components/button/button";
+} from "../../../../app/state/controller-context.tsx";
+import { findTask } from "../../../../app/state/selectors.ts";
+import { Button } from "../../../../shared/components/button/button.tsx";
 
 type AskReplyButtonProps = {
   taskId: string;

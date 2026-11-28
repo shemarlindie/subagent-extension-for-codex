@@ -1,6 +1,6 @@
 import { writeSync } from "node:fs";
 
-import { errorCategory } from "./error-metadata.js";
+import { errorCategory } from "./error-metadata.ts";
 
 /** The async queue cannot flush during a fatal exception. Keep a safe marker on stderr. */
 export function recordCrash(error: Error, origin: string) {

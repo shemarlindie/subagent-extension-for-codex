@@ -15,7 +15,7 @@ import { promisify } from "node:util";
 import type { Page } from "@playwright/test";
 import type { Plugin } from "vite";
 
-import { withCleanup } from "./capture-cleanup";
+import { withCleanup } from "./capture-cleanup.ts";
 
 /**
  * What a side records. Without one, a side serves the working tree.

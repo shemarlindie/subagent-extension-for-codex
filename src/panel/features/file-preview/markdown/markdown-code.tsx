@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
 
-import { scalarText } from "../../../../core/shared/text";
-import { highlightLines } from "../highlight";
+import { scalarText } from "../../../../core/shared/text.ts";
+import { highlightLines } from "../highlight.ts";
 
 type MarkdownCodeProps = ComponentProps<"code"> & { node?: unknown };
 

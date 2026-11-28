@@ -4,12 +4,12 @@ import { setTimeout } from "node:timers/promises";
 
 import { structuredPatch } from "diff";
 
-import type { RunContext } from "../../src/core/service/features/providers/types.js";
-import { applyPlanUpdate } from "../../src/core/shared/tasks/plan.js";
-import type { readFixtureTaskOptions } from "./fixture-provider-policy.js";
-import type { FixtureRunEvents } from "./fixture-run-events.js";
-import { fixtureToolInput } from "./fixture-run-events.js";
-import type { FixtureScenarios } from "./fixture-scenarios.js";
+import type { RunContext } from "../../src/core/service/features/providers/types.ts";
+import { applyPlanUpdate } from "../../src/core/shared/tasks/plan.ts";
+import type { readFixtureTaskOptions } from "./fixture-provider-policy.ts";
+import type { FixtureRunEvents } from "./fixture-run-events.ts";
+import { fixtureToolInput } from "./fixture-run-events.ts";
+import type { FixtureScenarios } from "./fixture-scenarios.ts";
 
 type FixturePolicy = ReturnType<typeof readFixtureTaskOptions>["claude_policy"];
 

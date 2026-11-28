@@ -1,11 +1,11 @@
-import { selectedTask } from "../../app/state/selectors";
+import { selectedTask } from "../../app/state/selectors.ts";
 import type {
   Defaults,
   DelegateDialog,
   Project,
   Snapshot,
-} from "../../app/state/types";
-import { projectApproved } from "../projects/selectors";
+} from "../../app/state/types.ts";
+import { projectApproved } from "../projects/selectors.ts";
 
 /** Says where a thread panel's new task goes. Hosts don't share the thread's name. */
 export const THREAD_TASK_NOTE =

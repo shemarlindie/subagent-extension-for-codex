@@ -1,7 +1,7 @@
-import type { ChatItem } from "../../src/core/shared/tasks/conversation/chat";
-import { send, startTask } from "./console-actions";
-import { firstReplyTest as test } from "./first-reply-fixtures";
-import { expect, requiredAttribute } from "./fixtures";
+import type { ChatItem } from "../../src/core/shared/tasks/conversation/chat.ts";
+import { send, startTask } from "./console-actions.ts";
+import { firstReplyTest as test } from "./first-reply-fixtures.ts";
+import { expect, requiredAttribute } from "./fixtures.ts";
 
 test("sent messages copy literal text and show their sent times", async ({
   consolePage: page,

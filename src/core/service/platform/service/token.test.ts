@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { test } from "vitest";
 
-import { adminToken } from "./token.js";
+import { adminToken } from "./token.ts";
 
 async function data(t: import("vitest").TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "ac-token-"));

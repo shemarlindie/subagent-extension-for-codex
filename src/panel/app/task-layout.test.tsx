@@ -10,7 +10,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 
-import { TaskLayout, useTaskRail } from "./task-layout";
+import { TaskLayout, useTaskRail } from "./task-layout.tsx";
 
 const storageKey = "dw_task_list_width";
 const collapsedKey = "dw_task_list_collapsed";

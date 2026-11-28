@@ -4,23 +4,23 @@ import { useMemo } from "react";
 import {
   useController,
   useSnapshot,
-} from "../../../app/state/controller-context";
-import { useSessionState } from "../../../app/state/session/use-session-state";
-import type { Tab, Task } from "../../../app/state/types";
-import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap";
-import { TabList } from "../../../shared/components/tabs/tab-list";
-import { useActiveTabInView } from "../../../shared/components/tabs/use-active-tab-in-view";
-import { ChangesPanel } from "../../changes/changes-panel";
-import { FileLinkContext } from "../../file-preview/markdown/file-link-context";
-import { ActivitySkeleton } from "../activity/activity-skeleton";
-import { turnStart } from "../activity/event-history";
-import { EventList } from "../activity/event-list";
-import { TurnActivityBanner } from "../activity/turn-activity-banner";
-import { ChatPanel } from "../chat/chat-panel";
-import { messageAttachments } from "../chat/chat-state";
-import { TaskDetails } from "../inspector/task-details";
-import { useTaskFileOpener } from "../shared/use-task-file-opener";
-import { TabLabel } from "./tab-label";
+} from "../../../app/state/controller-context.tsx";
+import { useSessionState } from "../../../app/state/session/use-session-state.ts";
+import type { Tab, Task } from "../../../app/state/types.ts";
+import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap.tsx";
+import { TabList } from "../../../shared/components/tabs/tab-list.tsx";
+import { useActiveTabInView } from "../../../shared/components/tabs/use-active-tab-in-view.ts";
+import { ChangesPanel } from "../../changes/changes-panel.tsx";
+import { FileLinkContext } from "../../file-preview/markdown/file-link-context.ts";
+import { ActivitySkeleton } from "../activity/activity-skeleton.tsx";
+import { turnStart } from "../activity/event-history.ts";
+import { EventList } from "../activity/event-list.tsx";
+import { TurnActivityBanner } from "../activity/turn-activity-banner.tsx";
+import { ChatPanel } from "../chat/chat-panel.tsx";
+import { messageAttachments } from "../chat/chat-state.ts";
+import { TaskDetails } from "../inspector/task-details.tsx";
+import { useTaskFileOpener } from "../shared/use-task-file-opener.ts";
+import { TabLabel } from "./tab-label.tsx";
 
 type EvidenceTabsProps = { task?: Task; taskId: string };
 

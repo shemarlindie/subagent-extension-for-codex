@@ -2,13 +2,13 @@
 // build reject production imports of `*-test-harness` modules.
 import assert from "node:assert/strict";
 
-import { composeHeldView } from "../../../../dev/panel/scenarios/view-tools";
+import { composeHeldView } from "../../../../dev/panel/scenarios/view-tools.ts";
 import {
   panelSettingsDefaults,
   settingsDefaults,
-} from "../../../core/shared/settings/settings-schema";
-import { decodePanelToolResult } from "../../transports/event-decoding";
-import { Controller } from "./controller";
+} from "../../../core/shared/settings/settings-schema.ts";
+import { decodePanelToolResult } from "../../transports/event-decoding.ts";
+import { Controller } from "./controller.ts";
 import type {
   Defaults,
   PanelData,
@@ -16,7 +16,7 @@ import type {
   Transport,
   TransportEvents,
   UiStatePersistence,
-} from "./types";
+} from "./types.ts";
 
 export function deferred<T>() {
   let resolve!: (value: T) => void;

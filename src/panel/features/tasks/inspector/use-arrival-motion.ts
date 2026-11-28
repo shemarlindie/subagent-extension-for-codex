@@ -1,10 +1,10 @@
 import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
 
-import { useController } from "../../../app/state/controller-context";
+import { useController } from "../../../app/state/controller-context.tsx";
 import {
   canAnimate,
   MOTION,
-} from "../../../shared/components/motion/motion-utils";
+} from "../../../shared/components/motion/motion-utils.ts";
 
 /** Grows an element in from nothing, fading it in as it opens. */
 function reveal(element: HTMLElement) {

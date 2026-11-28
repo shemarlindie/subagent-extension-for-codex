@@ -4,7 +4,7 @@ import {
 } from "@formkit/auto-animate";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
 
-import { MOTION, reducedMotion } from "./motion-utils";
+import { MOTION, reducedMotion } from "./motion-utils.ts";
 
 const timing = { duration: MOTION.base, easing: MOTION.easing };
 const exitInert = new WeakMap<Element, boolean>();

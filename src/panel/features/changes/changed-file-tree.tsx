@@ -3,9 +3,9 @@ import { useMemo } from "react";
 import {
   ChangedFileTreeItem,
   type ChangedFileTreeItemProps,
-} from "./changed-file-tree-item";
-import { changedFileTree } from "./changed-file-tree-nodes";
-import type { ListedChange } from "./types";
+} from "./changed-file-tree-item.tsx";
+import { changedFileTree } from "./changed-file-tree-nodes.ts";
+import type { ListedChange } from "./types.ts";
 
 type ChangedFileTreeProps = Omit<ChangedFileTreeItemProps, "node"> & {
   files: ListedChange[];

@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, type RefObject } from "react";
 import {
   canAnimate,
   MOTION,
-} from "../../../../shared/components/motion/motion-utils";
+} from "../../../../shared/components/motion/motion-utils.ts";
 
 /**
  * Fades in the Markdown blocks a message gains when `key` changes, such as a

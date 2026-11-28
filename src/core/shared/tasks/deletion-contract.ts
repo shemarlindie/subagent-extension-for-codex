@@ -1,8 +1,8 @@
-import type { PathSymlink } from "../filesystem/path-contract.js";
+import type { PathSymlink } from "../filesystem/path-contract.ts";
 import type {
   SessionDeletionResource,
   SessionDeletionStatus,
-} from "../providers/session-deletion-contract.js";
+} from "../providers/session-deletion-contract.ts";
 
 /** @strict */
 export type TaskSessionDeletionTarget = {

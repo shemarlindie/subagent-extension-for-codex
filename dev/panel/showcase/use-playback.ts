@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { PLAYBACK_MS, sceneAt } from "./playback";
+import { PLAYBACK_MS, sceneAt } from "./playback.ts";
 
 const FRAME_MS = 100;
 

@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { claudeMessageNormalizer } from "../../../../providers/claude/service/events/normalize.js";
-import type { RunContext } from "../../../service/features/providers/types.js";
-import { decodedEvent } from "../../events/decode.js";
-import type { Event } from "../../events/types.js";
-import { currentActivityStatus } from "../../tasks/activity/activity-status.js";
-import { groupActivity } from "../../tasks/activity/activity-timeline.js";
-import { activityPresentation } from "./presentation.js";
-import type { ActivityPresentation, ActivityStreamAppend } from "./types.js";
+import { claudeMessageNormalizer } from "../../../../providers/claude/service/events/normalize.ts";
+import type { RunContext } from "../../../service/features/providers/types.ts";
+import { decodedEvent } from "../../events/decode.ts";
+import type { Event } from "../../events/types.ts";
+import { currentActivityStatus } from "../../tasks/activity/activity-status.ts";
+import { groupActivity } from "../../tasks/activity/activity-timeline.ts";
+import { activityPresentation } from "./presentation.ts";
+import type { ActivityPresentation, ActivityStreamAppend } from "./types.ts";
 
 function streamAppendTypes() {
   const valid: ActivityPresentation = {

@@ -1,5 +1,5 @@
-import { Button } from "../../../shared/components/button/button";
-import { Icon } from "../../../shared/components/icons/icons";
+import { Button } from "../../../shared/components/button/button.tsx";
+import { Icon } from "../../../shared/components/icons/icons.tsx";
 
 type TurnActivityBannerProps = {
   turn: number;

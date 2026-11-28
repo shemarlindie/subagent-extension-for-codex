@@ -1,8 +1,8 @@
 /** Scroll measurements and glide rules for `useReadingScroll`. */
-import { reducedMotion } from "../../../shared/components/motion/motion-utils";
-import type { EndFollower } from "./end-follower";
-import type { ReadingPosition } from "./reading-state";
-import type { RowPosition } from "./row-motion";
+import { reducedMotion } from "../../../shared/components/motion/motion-utils.ts";
+import type { EndFollower } from "./end-follower.ts";
+import type { ReadingPosition } from "./reading-state.ts";
+import type { RowPosition } from "./row-motion.ts";
 
 export const END_SLACK_PX = 48;
 

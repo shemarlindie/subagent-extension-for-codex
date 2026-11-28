@@ -1,21 +1,21 @@
 import { useState } from "react";
 
-import { eventPayload } from "../../../../core/shared/events/payload";
-import { activityPresentation } from "../../../../core/shared/providers/activity/presentation";
+import { eventPayload } from "../../../../core/shared/events/payload.ts";
+import { activityPresentation } from "../../../../core/shared/providers/activity/presentation.ts";
 import {
   activityFailed,
   compactionSummary,
   replyText,
-} from "../../../../core/shared/tasks/activity/activity-events";
-import { scalarText } from "../../../../core/shared/text";
-import type { Event } from "../../../app/state/types";
-import { Button } from "../../../shared/components/button/button";
-import { JsonTree } from "../../../shared/components/json-tree/json-tree";
-import { ActivityContent } from "./activity-content";
-import { eventTitle, label, responsePreview } from "./activity-utils";
-import { ActivityValue } from "./activity-value";
-import { EVENT_TAIL_SIZE } from "./event-history";
-import { OriginalResponseDetails } from "./original-response-details";
+} from "../../../../core/shared/tasks/activity/activity-events.ts";
+import { scalarText } from "../../../../core/shared/text.ts";
+import type { Event } from "../../../app/state/types.ts";
+import { Button } from "../../../shared/components/button/button.tsx";
+import { JsonTree } from "../../../shared/components/json-tree/json-tree.tsx";
+import { ActivityContent } from "./activity-content.tsx";
+import { eventTitle, label, responsePreview } from "./activity-utils.ts";
+import { ActivityValue } from "./activity-value.tsx";
+import { EVENT_TAIL_SIZE } from "./event-history.ts";
+import { OriginalResponseDetails } from "./original-response-details.tsx";
 
 const envelope = new Set([
   "raw_response",

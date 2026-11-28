@@ -1,4 +1,4 @@
-import type { RunContext } from "../../providers/types.js";
+import type { RunContext } from "../../providers/types.ts";
 
 /** Holds named turns until the test releases them or task control interrupts. */
 export class TurnCheckpoints {

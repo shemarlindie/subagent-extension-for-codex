@@ -1,6 +1,6 @@
 import { useContext } from "react";
 
-import { SettingsSearchContext } from "./settings-search-context";
+import { SettingsSearchContext } from "./settings-search-context.ts";
 
 interface SettingsSearchHighlightProps {
   text: string;

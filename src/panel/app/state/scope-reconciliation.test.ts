@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { defaults } from "./controller-test-harness";
-import { initialState } from "./initial-state";
-import { projectRemovalReset } from "./scope-reconciliation";
-import type { Project, Snapshot } from "./types";
+import { defaults } from "./controller-test-harness.ts";
+import { initialState } from "./initial-state.ts";
+import { projectRemovalReset } from "./scope-reconciliation.ts";
+import type { Project, Snapshot } from "./types.ts";
 
 const kept: Project = { repository: "/repo/kept", kind: "repository" };
 const gone: Project = { repository: "/repo/gone", kind: "repository" };

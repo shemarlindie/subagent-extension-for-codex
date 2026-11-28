@@ -3,7 +3,7 @@ import type {
   ModelScope,
   SettingRow,
   SettingSection,
-} from "../settings-layout";
+} from "../settings-layout.ts";
 
 const helpText = (help: HelpPart[] = []) =>
   help.map((part) => (typeof part === "string" ? part : part.text)).join("");

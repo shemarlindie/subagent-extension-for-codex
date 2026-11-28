@@ -2,10 +2,10 @@
 import { cleanup, render } from "@testing-library/react";
 import { expect, onTestFinished, test, vi } from "vitest";
 
-import { ControllerContext } from "../../../../app/state/controller-context";
-import { setup, task } from "../../../../app/state/controller-test-harness";
-import type { Task } from "../../../../app/state/types";
-import { TaskRunSettings } from "./task-run-settings";
+import { ControllerContext } from "../../../../app/state/controller-context.tsx";
+import { setup, task } from "../../../../app/state/controller-test-harness.ts";
+import type { Task } from "../../../../app/state/types.ts";
+import { TaskRunSettings } from "./task-run-settings.tsx";
 
 function settingsOf(overrides: Partial<Task>, effective: object) {
   const { controller } = setup();

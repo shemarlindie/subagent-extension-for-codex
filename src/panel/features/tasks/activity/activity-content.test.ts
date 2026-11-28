@@ -6,17 +6,17 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
-import type { Controller } from "../../../app/state/controller";
-import { ControllerContext } from "../../../app/state/controller-context";
-import { getElement } from "../../../shared/utils/dom-test-harness";
-import { ActivityContent, ActivityValue } from "./activity-content";
+import { ControllerContext } from "../../../app/state/controller-context.tsx";
+import type { Controller } from "../../../app/state/controller.ts";
+import { getElement } from "../../../shared/utils/dom-test-harness.ts";
+import { ActivityContent, ActivityValue } from "./activity-content.tsx";
 import {
   assertAbsent,
   event,
   markup,
   parseHtml,
-} from "./activity-ui-test-harness";
-import { EventList as GroupedEventList } from "./event-list";
+} from "./activity-ui-test-harness.ts";
+import { EventList as GroupedEventList } from "./event-list.tsx";
 
 test("raw-only activity data stays behind its collapsed inspector", () => {
   const raw = {

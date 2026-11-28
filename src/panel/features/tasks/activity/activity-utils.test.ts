@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { decodedEvent } from "../../../../core/shared/events/decode";
-import type { Event } from "../../../app/state/types";
-import { responsePreview, thinkingOnly, turnStats } from "./activity-utils";
+import { decodedEvent } from "../../../../core/shared/events/decode.ts";
+import type { Event } from "../../../app/state/types.ts";
+import { responsePreview, thinkingOnly, turnStats } from "./activity-utils.ts";
 
 const completed = (data: Record<string, unknown>): Event =>
   decodedEvent({

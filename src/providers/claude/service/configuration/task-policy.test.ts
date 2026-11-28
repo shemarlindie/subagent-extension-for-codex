@@ -5,11 +5,11 @@ import { join } from "node:path";
 
 import { test } from "vitest";
 
-import { Settings } from "../../../../core/service/features/settings/settings.js";
-import { Store } from "../../../../core/service/features/tasks/storage/store.js";
-import { startSchema, type Task } from "../../../../core/shared/tasks/model.js";
-import { readClaudeTaskOptions } from "../../shared/task-options.js";
-import { claudeTaskPolicy } from "./task-policy.js";
+import { Settings } from "../../../../core/service/features/settings/settings.ts";
+import { Store } from "../../../../core/service/features/tasks/storage/store.ts";
+import { startSchema, type Task } from "../../../../core/shared/tasks/model.ts";
+import { readClaudeTaskOptions } from "../../shared/task-options.ts";
+import { claudeTaskPolicy } from "./task-policy.ts";
 
 const claudeOptions = (task: { provider_options?: Task["provider_options"] }) =>
   readClaudeTaskOptions(task);

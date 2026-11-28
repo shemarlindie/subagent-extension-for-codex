@@ -1,23 +1,23 @@
 import { memo, useState } from "react";
 
-import type { BudgetRaise } from "../../../../core/shared/tasks/model";
+import type { BudgetRaise } from "../../../../core/shared/tasks/model.ts";
 import {
   useController,
   useSnapshot,
-} from "../../../app/state/controller-context";
-import { useSessionState } from "../../../app/state/session/use-session-state";
-import type { Task } from "../../../app/state/types";
-import { ScrollLatestButton } from "../../../shared/components/scroll-latest-button/scroll-latest-button";
-import { useReadingScroll } from "../evidence/use-reading-scroll";
-import { NEW_MESSAGES_ID } from "../unread/new-messages";
-import { UnreadDot } from "../unread/unread-dot";
-import { useMarkRead } from "../unread/use-mark-read";
-import { useNewMessagesFrom } from "../unread/use-new-messages-from";
-import { composerMode } from "./chat-model";
-import { ChatProgress } from "./chat-progress";
-import { Composer } from "./composer/composer";
-import { MessageQueue } from "./queue/message-queue";
-import { ChatTimeline } from "./timeline/chat-timeline";
+} from "../../../app/state/controller-context.tsx";
+import { useSessionState } from "../../../app/state/session/use-session-state.ts";
+import type { Task } from "../../../app/state/types.ts";
+import { ScrollLatestButton } from "../../../shared/components/scroll-latest-button/scroll-latest-button.tsx";
+import { useReadingScroll } from "../evidence/use-reading-scroll.ts";
+import { NEW_MESSAGES_ID } from "../unread/new-messages.ts";
+import { UnreadDot } from "../unread/unread-dot.tsx";
+import { useMarkRead } from "../unread/use-mark-read.ts";
+import { useNewMessagesFrom } from "../unread/use-new-messages-from.ts";
+import { composerMode } from "./chat-model.ts";
+import { ChatProgress } from "./chat-progress.tsx";
+import { Composer } from "./composer/composer.tsx";
+import { MessageQueue } from "./queue/message-queue.tsx";
+import { ChatTimeline } from "./timeline/chat-timeline.tsx";
 
 type ChatPanelProps = { task?: Task; taskId: string };
 

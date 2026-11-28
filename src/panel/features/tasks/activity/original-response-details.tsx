@@ -1,8 +1,8 @@
 import { useContext, useEffect, useState } from "react";
 
-import { ControllerContext } from "../../../app/state/controller-context";
-import type { Event } from "../../../app/state/types";
-import { JsonTree } from "../../../shared/components/json-tree/json-tree";
+import { ControllerContext } from "../../../app/state/controller-context.tsx";
+import type { Event } from "../../../app/state/types.ts";
+import { JsonTree } from "../../../shared/components/json-tree/json-tree.tsx";
 
 type OriginalResponseResult = { available: boolean; original?: unknown };
 

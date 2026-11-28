@@ -1,5 +1,5 @@
-import { approvalLabels, type TaskView } from "../tasks/model.js";
-import { providerDefinitions } from "./registry.js";
+import { approvalLabels, type TaskView } from "../tasks/model.ts";
+import { providerDefinitions } from "./registry.ts";
 
 export const providerTaskFacts = (task: TaskView) =>
   providerDefinitions()

@@ -1,7 +1,7 @@
 import { act } from "@testing-library/react";
 import { vi } from "vitest";
 
-import type { Scenario } from "./scenario";
+import type { Scenario } from "./scenario.ts";
 
 /** The panel's clocks, which the base state fakes. */
 export const timerScenarios: Scenario[] = [

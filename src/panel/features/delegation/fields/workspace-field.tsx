@@ -1,9 +1,9 @@
 import { memo } from "react";
 import { useWatch, type UseFormReturn } from "react-hook-form";
 
-import { Field } from "../../../shared/forms/fields";
-import { FormSelect } from "../../../shared/forms/form-select";
-import { pendingPlaceholder, type DelegateValues } from "../delegate-values";
+import { Field } from "../../../shared/forms/fields.tsx";
+import { FormSelect } from "../../../shared/forms/form-select.tsx";
+import { pendingPlaceholder, type DelegateValues } from "../delegate-values.ts";
 
 interface WorkspaceFieldProps {
   form: UseFormReturn<DelegateValues>;

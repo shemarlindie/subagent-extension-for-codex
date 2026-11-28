@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, test } from "vitest";
 
-import { pngSize, prepareVisualImage } from "./visual-image";
+import { pngSize, prepareVisualImage } from "./visual-image.ts";
 
 test("an SVG visual draws as a PNG from standalone SVG, without comments", () => {
   const image = prepareVisualImage(

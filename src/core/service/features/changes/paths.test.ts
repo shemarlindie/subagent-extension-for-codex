@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { onTestFinished, test } from "vitest";
 
-import { workspaceFilePath } from "./paths.js";
+import { workspaceFilePath } from "./paths.ts";
 
 // changePath's own rules, such as symlink escapes, are covered with the change store.
 test("workspace file paths resolve to existing files and say why others can't open", async () => {

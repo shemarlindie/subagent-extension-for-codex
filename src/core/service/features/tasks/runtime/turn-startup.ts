@@ -1,18 +1,18 @@
-import type { SettingsValues } from "../../../../shared/settings/settings-schema.js";
-import type { Task } from "../../../../shared/tasks/model.js";
-import { now } from "../../../../shared/time.js";
-import type { Changes } from "../../changes/changes.js";
-import type { Projects } from "../../projects/projects.js";
-import { RunError } from "../../providers/run-error.js";
-import type { Provider } from "../../providers/types.js";
-import { gitState } from "../../workspaces/git.js";
-import type { Workspaces } from "../../workspaces/workspace.js";
-import type { SessionPrompts } from "../conversation/session-prompts.js";
-import type { Store } from "../storage/store.js";
-import { worktreeClaimed } from "../storage/task-rows.js";
-import { logStartLimited } from "./execution-logging.js";
-import { limitTurnModel } from "./policy-check.js";
-import { measureTaskWait } from "./timing.js";
+import type { SettingsValues } from "../../../../shared/settings/settings-schema.ts";
+import type { Task } from "../../../../shared/tasks/model.ts";
+import { now } from "../../../../shared/time.ts";
+import type { Changes } from "../../changes/changes.ts";
+import type { Projects } from "../../projects/projects.ts";
+import { RunError } from "../../providers/run-error.ts";
+import type { Provider } from "../../providers/types.ts";
+import { gitState } from "../../workspaces/git.ts";
+import type { Workspaces } from "../../workspaces/workspace.ts";
+import type { SessionPrompts } from "../conversation/session-prompts.ts";
+import type { Store } from "../storage/store.ts";
+import { worktreeClaimed } from "../storage/task-rows.ts";
+import { logStartLimited } from "./execution-logging.ts";
+import { limitTurnModel } from "./policy-check.ts";
+import { measureTaskWait } from "./timing.ts";
 
 /** What readying a turn reads and writes. */
 export interface TurnStartupContext {

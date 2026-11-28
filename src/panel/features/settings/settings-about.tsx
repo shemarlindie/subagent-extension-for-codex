@@ -1,18 +1,18 @@
 import { useContext, useEffect, useState } from "react";
 
-import type { AboutInfo } from "../../../core/shared/about/types";
-import { providerDefinitions } from "../../../core/shared/providers/registry";
-import { useController } from "../../app/state/controller-context";
-import { Button } from "../../shared/components/button/button";
-import { Icon } from "../../shared/components/icons/icons";
-import { LoadingSwap } from "../../shared/components/loading-skeleton/loading-swap";
-import { errorMessage } from "../../shared/utils/error-message";
-import type { settingsSearch } from "./search/settings-search";
-import { SettingsSearchContext } from "./search/settings-search-context";
-import { SettingsAboutContent } from "./settings-about-content";
-import { aboutSearchMatches } from "./settings-about-search";
-import { SettingsAboutSkeleton } from "./settings-about-skeleton";
-import type { SettingsSectionView } from "./settings-sections";
+import type { AboutInfo } from "../../../core/shared/about/types.ts";
+import { providerDefinitions } from "../../../core/shared/providers/registry.ts";
+import { useController } from "../../app/state/controller-context.tsx";
+import { Button } from "../../shared/components/button/button.tsx";
+import { Icon } from "../../shared/components/icons/icons.tsx";
+import { LoadingSwap } from "../../shared/components/loading-skeleton/loading-swap.tsx";
+import { errorMessage } from "../../shared/utils/error-message.ts";
+import { SettingsSearchContext } from "./search/settings-search-context.ts";
+import type { settingsSearch } from "./search/settings-search.ts";
+import { SettingsAboutContent } from "./settings-about-content.tsx";
+import { aboutSearchMatches } from "./settings-about-search.ts";
+import { SettingsAboutSkeleton } from "./settings-about-skeleton.tsx";
+import type { SettingsSectionView } from "./settings-sections.tsx";
 
 export function aboutSection(
   search: ReturnType<typeof settingsSearch>,

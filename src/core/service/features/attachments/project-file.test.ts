@@ -14,7 +14,7 @@ import { join } from "node:path";
 
 import { onTestFinished, test, vi } from "vitest";
 
-import { readProjectFile } from "./project-file.js";
+import { readProjectFile } from "./project-file.ts";
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const fs = await importOriginal<typeof import("node:fs/promises")>();

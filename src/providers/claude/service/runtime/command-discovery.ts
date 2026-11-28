@@ -1,11 +1,11 @@
 import type { query, SlashCommand } from "@anthropic-ai/claude-agent-sdk";
 
-import { logEvent } from "../../../../core/service/platform/logging/logger.js";
-import type { ProviderCommand } from "../../../../core/shared/providers/types.js";
-import type { Task } from "../../../../core/shared/tasks/model.js";
-import { readClaudeTaskOptions } from "../../shared/task-options.js";
-import type { ClaudeCli } from "../configuration/executable.js";
-import { CachedRead, READ_CACHE_MS, turnlessSession } from "./session-reads.js";
+import { logEvent } from "../../../../core/service/platform/logging/logger.ts";
+import type { ProviderCommand } from "../../../../core/shared/providers/types.ts";
+import type { Task } from "../../../../core/shared/tasks/model.ts";
+import { readClaudeTaskOptions } from "../../shared/task-options.ts";
+import type { ClaudeCli } from "../configuration/executable.ts";
+import { CachedRead, READ_CACHE_MS, turnlessSession } from "./session-reads.ts";
 
 /**
  * One row per name. A name both Claude Code and a skill use runs Claude

@@ -1,6 +1,6 @@
-import type { ProviderPolicy } from "../../src/core/shared/providers/types.js";
-import { openAdvancedTask, send, startTask } from "./console-actions";
-import { expect, test } from "./fixtures";
+import type { ProviderPolicy } from "../../src/core/shared/providers/types.ts";
+import { openAdvancedTask, send, startTask } from "./console-actions.ts";
+import { expect, test } from "./fixtures.ts";
 
 const orgPolicy: ProviderPolicy = {
   managed: true,

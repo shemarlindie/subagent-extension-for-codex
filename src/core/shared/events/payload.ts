@@ -1,6 +1,6 @@
-import type { EventPayloadMap } from "./event-contract.js";
-import type { EventType } from "./event-types.js";
-import type { Event } from "./types.js";
+import type { EventPayloadMap } from "./event-contract.ts";
+import type { EventType } from "./event-types.ts";
+import type { Event } from "./types.ts";
 
 /** Returns only payload fields that passed the event-specific boundary schema. */
 export function eventPayload<K extends EventType>(

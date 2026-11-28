@@ -1,6 +1,6 @@
 import { Checkbox as BaseCheckbox } from "@base-ui/react/checkbox";
 
-import { Icon } from "../icons/icons";
+import { Icon } from "../icons/icons.tsx";
 
 type CheckboxProps = {
   checked: boolean;

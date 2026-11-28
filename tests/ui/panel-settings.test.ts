@@ -11,7 +11,7 @@ import {
   setupSettings,
   test,
   waitFor,
-} from "./panel-test-support";
+} from "./panel-test-support.ts";
 
 async function waitForSettingsSaved() {
   await waitFor(() =>

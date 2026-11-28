@@ -3,15 +3,15 @@ import assert from "node:assert/strict";
 import type { Query } from "@anthropic-ai/claude-agent-sdk";
 import { test } from "vitest";
 
-import { readyClaudeCli } from "../../../../../tests/support/claude-cli.js";
+import { readyClaudeCli } from "../../../../../tests/support/claude-cli.ts";
 import {
   claudeOptions,
   context,
   contextUsage,
   reply,
   setClaudeOptions,
-} from "./claude-test-harness.js";
-import { ClaudeAgentProvider } from "./provider.js";
+} from "./claude-test-harness.ts";
+import { ClaudeAgentProvider } from "./provider.ts";
 
 const start = (
   writes: { m5?: number; h1?: number },

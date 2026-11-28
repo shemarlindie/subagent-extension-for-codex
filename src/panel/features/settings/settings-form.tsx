@@ -3,21 +3,24 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useWatch, type FieldErrors } from "react-hook-form";
 
-import { settingsSections } from "../../../core/shared/settings/settings-document";
-import { useController, useSnapshot } from "../../app/state/controller-context";
-import type { SettingsPageDialog } from "../../app/state/types";
-import { Button } from "../../shared/components/button/button";
-import { Presence } from "../../shared/components/motion/presence";
-import { Notice } from "../../shared/components/notice/notice";
-import { SearchField } from "../../shared/components/search/search-field";
-import { defineDialog } from "../../shared/dialogs/dialog-definition";
-import { usePersistedDialogForm } from "../../shared/forms/use-persisted-dialog-form";
-import { settingsSearch } from "./search/settings-search";
-import { SettingsSearchContext } from "./search/settings-search-context";
-import { SettingsSearchSummary } from "./search/settings-search-summary";
-import { useSettingsSearchView } from "./search/use-settings-search-view";
-import { aboutSection } from "./settings-about";
-import { SettingsContext } from "./settings-fields";
+import { settingsSections } from "../../../core/shared/settings/settings-document.ts";
+import {
+  useController,
+  useSnapshot,
+} from "../../app/state/controller-context.tsx";
+import type { SettingsPageDialog } from "../../app/state/types.ts";
+import { Button } from "../../shared/components/button/button.tsx";
+import { Presence } from "../../shared/components/motion/presence.tsx";
+import { Notice } from "../../shared/components/notice/notice.tsx";
+import { SearchField } from "../../shared/components/search/search-field.tsx";
+import { defineDialog } from "../../shared/dialogs/dialog-definition.ts";
+import { usePersistedDialogForm } from "../../shared/forms/use-persisted-dialog-form.ts";
+import { SettingsSearchContext } from "./search/settings-search-context.ts";
+import { SettingsSearchSummary } from "./search/settings-search-summary.tsx";
+import { settingsSearch } from "./search/settings-search.ts";
+import { useSettingsSearchView } from "./search/use-settings-search-view.ts";
+import { aboutSection } from "./settings-about.tsx";
+import { SettingsContext } from "./settings-fields.tsx";
 import {
   activeSection,
   changes,
@@ -29,20 +32,20 @@ import {
   sectionPaths,
   sectionsForm,
   type Values,
-} from "./settings-layout";
+} from "./settings-layout.ts";
 import {
   loadingSections,
   LoadingSettingsSection,
-} from "./settings-loading-section";
-import { SettingsLoadingTaskDefaults } from "./settings-loading-task-defaults";
-import { SettingsSectionRows } from "./settings-section-rows";
+} from "./settings-loading-section.tsx";
+import { SettingsLoadingTaskDefaults } from "./settings-loading-task-defaults.tsx";
+import { SettingsSectionRows } from "./settings-section-rows.tsx";
 import {
   SettingsSections,
   type SettingsSectionView,
-} from "./settings-sections";
-import { transferSection } from "./settings-transfer";
-import { useSettingsDiscardPrompt } from "./use-settings-discard-prompt";
-import { useSettingsStickyLayout } from "./use-settings-sticky-layout";
+} from "./settings-sections.tsx";
+import { transferSection } from "./settings-transfer.tsx";
+import { useSettingsDiscardPrompt } from "./use-settings-discard-prompt.ts";
+import { useSettingsStickyLayout } from "./use-settings-sticky-layout.ts";
 
 export interface SettingsSaveActionState {
   disabled: boolean;

@@ -1,14 +1,14 @@
 import { useEffect, useRef } from "react";
 import { useController as useFieldController } from "react-hook-form";
 
-import { useController } from "../../../../app/state/controller-context";
-import type { Project } from "../../../../app/state/types";
-import { ChipSelect } from "../../../../shared/components/select/chip-select";
+import { useController } from "../../../../app/state/controller-context.tsx";
+import type { Project } from "../../../../app/state/types.ts";
+import { ChipSelect } from "../../../../shared/components/select/chip-select.tsx";
 import {
   projectDisplayName,
   projectPathLabel,
-} from "../../../projects/selectors";
-import type { DelegateValues } from "../../delegate-values";
+} from "../../../projects/selectors.ts";
+import type { DelegateValues } from "../../delegate-values.ts";
 
 type ProjectChipProps = {
   projects: Project[];

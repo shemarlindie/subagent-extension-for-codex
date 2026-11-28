@@ -1,18 +1,21 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
-import { PAGES } from "../../app/navigation/pages";
-import { useController, useSnapshot } from "../../app/state/controller-context";
-import { Button } from "../../shared/components/button/button";
-import { EditableText } from "../../shared/components/editable-text/editable-text";
-import { Icon } from "../../shared/components/icons/icons";
-import { LoadingSwap } from "../../shared/components/loading-skeleton/loading-swap";
-import { BackButton } from "../../shared/components/navigation/back-button";
-import { PageFrame } from "../../shared/components/navigation/page-frame";
-import { TooltipWrapper } from "../../shared/components/tooltip";
-import { ProjectArchive } from "../tasks/archive/project-archive";
-import { ProjectGitIcon } from "./project-git-icon";
-import { ProjectListSkeleton } from "./project-list-skeleton";
-import { projectDisplayName } from "./selectors";
+import { PAGES } from "../../app/navigation/pages.ts";
+import {
+  useController,
+  useSnapshot,
+} from "../../app/state/controller-context.tsx";
+import { Button } from "../../shared/components/button/button.tsx";
+import { EditableText } from "../../shared/components/editable-text/editable-text.tsx";
+import { Icon } from "../../shared/components/icons/icons.tsx";
+import { LoadingSwap } from "../../shared/components/loading-skeleton/loading-swap.tsx";
+import { BackButton } from "../../shared/components/navigation/back-button.tsx";
+import { PageFrame } from "../../shared/components/navigation/page-frame.tsx";
+import { TooltipWrapper } from "../../shared/components/tooltip.tsx";
+import { ProjectArchive } from "../tasks/archive/project-archive.tsx";
+import { ProjectGitIcon } from "./project-git-icon.tsx";
+import { ProjectListSkeleton } from "./project-list-skeleton.tsx";
+import { projectDisplayName } from "./selectors.ts";
 
 export function ProjectsPage() {
   const controller = useController();

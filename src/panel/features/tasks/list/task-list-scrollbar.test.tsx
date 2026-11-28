@@ -9,8 +9,8 @@ import {
 import { useRef } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { getElement } from "../../../shared/utils/dom-test-harness";
-import { TaskListScrollbar } from "./task-list-scrollbar";
+import { getElement } from "../../../shared/utils/dom-test-harness.ts";
+import { TaskListScrollbar } from "./task-list-scrollbar.tsx";
 
 afterEach(() => {
   cleanup();

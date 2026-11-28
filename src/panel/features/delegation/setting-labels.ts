@@ -1,4 +1,4 @@
-import { titleCase } from "../../../core/shared/text";
+import { titleCase } from "../../../core/shared/text.ts";
 
 const compactLevels: Record<string, string> = {
   none: "None",

@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import type { Settings } from "@anthropic-ai/claude-agent-sdk";
 import { test } from "vitest";
 
-import { readClaudeTaskOptions } from "../../shared/task-options.js";
+import { readClaudeTaskOptions } from "../../shared/task-options.ts";
 import {
   claudeOptions,
   context,
   setClaudeOptions,
-} from "./claude-test-harness.js";
-import { modelHonored, recordEffectiveSettings } from "./effective-settings.js";
+} from "./claude-test-harness.ts";
+import { modelHonored, recordEffectiveSettings } from "./effective-settings.ts";
 
 const orgPolicy = {
   getSettings: async () => ({

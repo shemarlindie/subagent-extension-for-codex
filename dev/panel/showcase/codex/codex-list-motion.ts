@@ -1,6 +1,6 @@
 import type { AutoAnimationPlugin } from "@formkit/auto-animate";
 
-import { autoListEffects } from "../../../../src/panel/shared/components/motion/auto-list";
+import { autoListEffects } from "../../../../src/panel/shared/components/motion/auto-list.ts";
 
 /** The window owns column resizing. Replaying its cached geometry on the next
  * message would move the thread a second time after the pane has opened. */

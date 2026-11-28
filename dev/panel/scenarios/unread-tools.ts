@@ -2,8 +2,8 @@ import {
   isUnread,
   READ_EVENTS,
   type ReadMark,
-} from "../../../src/core/shared/tasks/conversation/unread";
-import { previewEvents, previewTasks } from "./fixtures";
+} from "../../../src/core/shared/tasks/conversation/unread.ts";
+import { previewEvents, previewTasks } from "./fixtures.ts";
 
 /** Read tools the browser fixtures answer by changing what the user has read in memory. */
 export const PREVIEW_UNREAD_TOOLS = [

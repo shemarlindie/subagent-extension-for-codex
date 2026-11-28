@@ -1,7 +1,7 @@
-import { eventPayload } from "../../events/payload.js";
-import type { Event } from "../../events/types.js";
-import { activityPresentation } from "../../providers/activity/presentation.js";
-import type { TaskView } from "../model.js";
+import { eventPayload } from "../../events/payload.ts";
+import type { Event } from "../../events/types.ts";
+import { activityPresentation } from "../../providers/activity/presentation.ts";
+import type { TaskView } from "../model.ts";
 import {
   activityFailed,
   activityKind,
@@ -12,8 +12,8 @@ import {
   thinking,
   thinkingSignal,
   type ActivityState,
-} from "./activity-events.js";
-import { groupActivity } from "./activity-timeline.js";
+} from "./activity-events.ts";
+import { groupActivity } from "./activity-timeline.ts";
 
 /** Authoritative task state takes precedence over a retained tail's stale progress. */
 export function currentActivityStatus(

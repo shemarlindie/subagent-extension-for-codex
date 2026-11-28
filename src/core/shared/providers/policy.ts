@@ -1,6 +1,6 @@
-import { reasoningLevels } from "../tasks/reasoning.js";
-import { titleCase } from "../text.js";
-import type { ModelChoice, ProviderPolicy } from "./types.js";
+import { reasoningLevels } from "../tasks/reasoning.ts";
+import { titleCase } from "../text.ts";
+import type { ModelChoice, ProviderPolicy } from "./types.ts";
 
 export const FAMILY_ALIASES = ["opus", "sonnet", "haiku", "fable"];
 

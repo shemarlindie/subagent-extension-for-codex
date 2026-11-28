@@ -3,12 +3,12 @@ import { lstat, readdir, realpath, rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
-import { pathSymlinks } from "../../../../core/service/platform/filesystem/path-symlinks.js";
+import { pathSymlinks } from "../../../../core/service/platform/filesystem/path-symlinks.ts";
 import type {
   SessionDeletionResource,
   SessionDeletionStatus,
-} from "../../../../core/shared/providers/types.js";
-import type { Task } from "../../../../core/shared/tasks/model.js";
+} from "../../../../core/shared/providers/types.ts";
+import type { Task } from "../../../../core/shared/tasks/model.ts";
 
 type SessionLocation = Pick<Task, "session_id" | "session_state_ref">;
 

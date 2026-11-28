@@ -1,7 +1,7 @@
-import { chatItems } from "../../../../shared/tasks/conversation/chat.js";
-import type { Task } from "../../../../shared/tasks/model.js";
-import type { Attachments } from "../../attachments/attachments.js";
-import type { Store } from "../storage/store.js";
+import { chatItems } from "../../../../shared/tasks/conversation/chat.ts";
+import type { Task } from "../../../../shared/tasks/model.ts";
+import type { Attachments } from "../../attachments/attachments.ts";
+import type { Store } from "../storage/store.ts";
 
 /**
  * A task's Chat after cursor `after`, as a panel view returns it. An item

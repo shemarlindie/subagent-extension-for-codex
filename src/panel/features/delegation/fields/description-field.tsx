@@ -1,13 +1,13 @@
 import { memo } from "react";
 import type { UseFormReturn } from "react-hook-form";
 
-import { useSnapshot } from "../../../app/state/controller-context";
-import { Field } from "../../../shared/forms/fields";
-import { AttachFilesButton } from "../../attachments/attach-files-button";
-import { DraftAttachments } from "../../attachments/draft-attachments";
-import { useDraftFiles } from "../../attachments/use-draft-files";
-import type { DelegateValues } from "../delegate-values";
-import { newTaskSessionId } from "../new-task/new-task-values";
+import { useSnapshot } from "../../../app/state/controller-context.tsx";
+import { Field } from "../../../shared/forms/fields.tsx";
+import { AttachFilesButton } from "../../attachments/attach-files-button.tsx";
+import { DraftAttachments } from "../../attachments/draft-attachments.tsx";
+import { useDraftFiles } from "../../attachments/use-draft-files.ts";
+import type { DelegateValues } from "../delegate-values.ts";
+import { newTaskSessionId } from "../new-task/new-task-values.ts";
 
 type DescriptionFieldProps = {
   form: UseFormReturn<DelegateValues>;

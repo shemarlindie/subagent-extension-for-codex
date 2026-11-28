@@ -1,10 +1,10 @@
-import type { PlanUsage } from "../../../src/core/shared/providers/plan-usage";
+import type { PlanUsage } from "../../../src/core/shared/providers/plan-usage.ts";
 import {
   panelSettingsDefaults,
   type PanelSettings,
-} from "../../../src/core/shared/settings/settings-schema";
-import type { Draft } from "../../../src/core/shared/tasks/conversation/drafts";
-import type { PanelView } from "../../../src/panel/app/state/panel-view";
+} from "../../../src/core/shared/settings/settings-schema.ts";
+import type { Draft } from "../../../src/core/shared/tasks/conversation/drafts.ts";
+import type { PanelView } from "../../../src/panel/app/state/panel-view.ts";
 
 type WaitRead = { revision: string; draft?: Draft | null };
 

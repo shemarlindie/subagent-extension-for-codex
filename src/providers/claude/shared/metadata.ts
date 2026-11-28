@@ -1,10 +1,10 @@
-import type { ProviderMetadata } from "../../../core/shared/providers/metadata.js";
-import { reasoningLevels } from "../../../core/shared/tasks/reasoning.js";
+import type { ProviderMetadata } from "../../../core/shared/providers/metadata.ts";
+import { reasoningLevels } from "../../../core/shared/tasks/reasoning.ts";
 import {
   claudePermissionModes,
   permissionLabel,
   permissionModeName,
-} from "./permissions.js";
+} from "./permissions.ts";
 
 export const claudeMetadata = {
   displayName: "Claude",

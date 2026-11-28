@@ -7,12 +7,12 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import {
   rateLimit,
   Timeline,
-} from "../../../../../dev/panel/scenarios/timeline";
-import type { ChatItem } from "../../../../core/shared/tasks/conversation/chat";
-import { deferred, flush } from "../../../app/state/controller-test-harness";
-import type { Task } from "../../../app/state/types";
-import { controlledElement } from "../../../shared/utils/dom-test-harness";
-import { sent, setup } from "./chat-panel-test-harness";
+} from "../../../../../dev/panel/scenarios/timeline.ts";
+import type { ChatItem } from "../../../../core/shared/tasks/conversation/chat.ts";
+import { deferred, flush } from "../../../app/state/controller-test-harness.ts";
+import type { Task } from "../../../app/state/types.ts";
+import { controlledElement } from "../../../shared/utils/dom-test-harness.ts";
+import { sent, setup } from "./chat-panel-test-harness.ts";
 
 test("Stop explains a pending shutdown", async () => {
   const { view, tool } = setup({ status: "running" });

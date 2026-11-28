@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { resolveModelDefaults } from "./model-defaults.js";
+import { resolveModelDefaults } from "./model-defaults.ts";
 
 // Task resolution through every scope is covered by the settings integration
 // tests. These cover the results only the panel and settings sections use.

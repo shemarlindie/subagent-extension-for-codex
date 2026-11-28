@@ -3,14 +3,14 @@ import { Controller, useWatch } from "react-hook-form";
 import {
   useController,
   useSnapshot,
-} from "../../../app/state/controller-context";
-import type { DeleteDialog } from "../../../app/state/types";
-import { defineDialog } from "../../../shared/dialogs/dialog-definition";
-import { FormFooter } from "../../../shared/forms/form-footer";
-import { usePersistedDialogForm } from "../../../shared/forms/use-persisted-dialog-form";
-import { AgentTaskDeletionOption } from "./agent-task-deletion-option";
-import { TaskDeletionDetails } from "./task-deletion-details";
-import { useTaskDeletionPreview } from "./use-task-deletion-preview";
+} from "../../../app/state/controller-context.tsx";
+import type { DeleteDialog } from "../../../app/state/types.ts";
+import { defineDialog } from "../../../shared/dialogs/dialog-definition.ts";
+import { FormFooter } from "../../../shared/forms/form-footer.tsx";
+import { usePersistedDialogForm } from "../../../shared/forms/use-persisted-dialog-form.ts";
+import { AgentTaskDeletionOption } from "./agent-task-deletion-option.tsx";
+import { TaskDeletionDetails } from "./task-deletion-details.tsx";
+import { useTaskDeletionPreview } from "./use-task-deletion-preview.ts";
 
 type DeleteTaskFormProps = {
   dialog: DeleteDialog;

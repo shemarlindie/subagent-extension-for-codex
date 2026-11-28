@@ -6,12 +6,12 @@ import { and, asc, eq } from "drizzle-orm";
 import { createSelectSchema } from "drizzle-orm/zod";
 import { z } from "zod";
 
-import { AttachmentError } from "../../../shared/attachments/attachment-error.js";
+import { AttachmentError } from "../../../shared/attachments/attachment-error.ts";
 import {
   fileMime,
   mimeExtension,
   OCTET_STREAM,
-} from "../../../shared/attachments/file-type.js";
+} from "../../../shared/attachments/file-type.ts";
 import {
   ATTACHMENT_LIMITS,
   type AttachmentFormat,
@@ -19,15 +19,15 @@ import {
   type StagedUploadInput,
   type TaskAttachment,
   type UploadInput,
-} from "../../../shared/attachments/model.js";
-import { checkStored } from "../../platform/database/decode.js";
-import { logError, logEvent } from "../../platform/logging/logger.js";
-import type { Store } from "../tasks/storage/store.js";
-import { attachmentPage } from "./attachment-page.js";
-import { uncommittedDiff } from "./diff.js";
-import { decodeText, lineCount, readProjectFile } from "./project-file.js";
-import { taskAttachments } from "./schema.js";
-import { decodeUpload, StagedFiles } from "./staged-files.js";
+} from "../../../shared/attachments/model.ts";
+import { checkStored } from "../../platform/database/decode.ts";
+import { logError, logEvent } from "../../platform/logging/logger.ts";
+import type { Store } from "../tasks/storage/store.ts";
+import { attachmentPage } from "./attachment-page.ts";
+import { uncommittedDiff } from "./diff.ts";
+import { decodeText, lineCount, readProjectFile } from "./project-file.ts";
+import { taskAttachments } from "./schema.ts";
+import { decodeUpload, StagedFiles } from "./staged-files.ts";
 
 const rowSchema = createSelectSchema(taskAttachments, {
   paths: z.array(z.string()).nullable(),

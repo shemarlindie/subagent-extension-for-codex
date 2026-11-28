@@ -1,5 +1,5 @@
-import { openAdvancedTask, send } from "./console-actions";
-import { expect, test } from "./fixtures";
+import { openAdvancedTask, send } from "./console-actions.ts";
+import { expect, test } from "./fixtures.ts";
 
 test("a spent cost budget blocks continuation until a higher limit is applied", async ({
   consolePage: page,

@@ -1,5 +1,5 @@
-import { chunks } from "../../../shared/utils/chunks";
-import { errorMessage } from "../../../shared/utils/error-message";
+import { chunks } from "../../../shared/utils/chunks.ts";
+import { errorMessage } from "../../../shared/utils/error-message.ts";
 
 /** Maximum number of task IDs accepted by the panel's batch tools. */
 export const TASK_BATCH_LIMIT = 1000;

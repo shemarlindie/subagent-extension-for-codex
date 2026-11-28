@@ -1,8 +1,8 @@
 import type { ComponentProps } from "react";
 import type { ExtraProps } from "react-markdown";
 
-import { CodeBlock } from "../code-block";
-import { codeLanguage } from "./markdown-code";
+import { CodeBlock } from "../code-block.tsx";
+import { codeLanguage } from "./markdown-code.tsx";
 
 type MarkdownPreProps = ComponentProps<"pre"> & ExtraProps;
 

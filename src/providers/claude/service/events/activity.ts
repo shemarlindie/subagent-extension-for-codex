@@ -1,25 +1,25 @@
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
-import { contentText } from "../../../../core/shared/providers/activity/content-text.js";
+import { contentText } from "../../../../core/shared/providers/activity/content-text.ts";
 import type {
   ActivityContent,
   ActivityPresentation,
-} from "../../../../core/shared/providers/activity/types.js";
-import { scalarText } from "../../../../core/shared/text.js";
-import { decodeClaudeRateLimitWindowInfo } from "../../shared/events.js";
-import { claudeRateLimitWindows } from "../../shared/rate-limit-windows.js";
-import { decodeClaudeActivityContent, toolBlocksOnly } from "./content.js";
-import { claudeStreamPresentation } from "./stream-presentation.js";
+} from "../../../../core/shared/providers/activity/types.ts";
+import { scalarText } from "../../../../core/shared/text.ts";
+import { decodeClaudeRateLimitWindowInfo } from "../../shared/events.ts";
+import { claudeRateLimitWindows } from "../../shared/rate-limit-windows.ts";
+import { decodeClaudeActivityContent, toolBlocksOnly } from "./content.ts";
+import { claudeStreamPresentation } from "./stream-presentation.ts";
 import {
   informational,
   informationalTitle,
   sessionWritesLostSummary,
-} from "./system-notices.js";
+} from "./system-notices.ts";
 
 export {
   claudeActivityContent,
   decodeClaudeActivityContent,
-} from "./content.js";
+} from "./content.ts";
 
 const object = (v: unknown): Record<string, unknown> =>
   v && typeof v === "object" && !Array.isArray(v)

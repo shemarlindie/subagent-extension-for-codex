@@ -34,10 +34,7 @@ async function collectPublicSchemas(root, contracts) {
     for (const match of source.matchAll(imports)) {
       const [, namedImports, specifier] = match;
 
-      const importedPath = resolve(
-        dirname(file),
-        specifier.replace(/\.js$/, ".ts"),
-      );
+      const importedPath = resolve(dirname(file), specifier);
 
       const schemas = publicSchemas.get(importedPath);
 
@@ -71,10 +68,7 @@ async function collectPublicSchemas(root, contracts) {
     for (const match of source.matchAll(imports)) {
       const [, names, specifier] = match;
 
-      const importedPath = resolve(
-        dirname(input),
-        specifier.replace(/\.js$/, ".ts"),
-      );
+      const importedPath = resolve(dirname(input), specifier);
 
       const importedOutput = generatedOutputByInput.get(importedPath);
       const schemas = importedOutput && publicSchemas.get(importedOutput);
@@ -99,9 +93,7 @@ async function collectPublicSchemas(root, contracts) {
 
 function modulePath(from, to) {
   // Module imports need forward slashes even when filesystem paths use backslashes.
-  const path = relative(dirname(from), to)
-    .replaceAll("\\", "/")
-    .replace(/\.ts$/, ".js");
+  const path = relative(dirname(from), to).replaceAll("\\", "/");
 
   return path.startsWith(".") ? path : `./${path}`;
 }

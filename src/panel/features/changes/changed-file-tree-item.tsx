@@ -1,10 +1,10 @@
 import { Collapsible } from "@base-ui/react/collapsible";
 
-import { Chevron } from "../../shared/components/chevron";
-import { Icon } from "../../shared/components/icons/icons";
-import { TooltipWrapper } from "../../shared/components/tooltip";
-import type { TreeNode } from "./changed-file-tree-nodes";
-import { isViewed } from "./use-viewed-files";
+import { Chevron } from "../../shared/components/chevron.tsx";
+import { Icon } from "../../shared/components/icons/icons.tsx";
+import { TooltipWrapper } from "../../shared/components/tooltip.tsx";
+import type { TreeNode } from "./changed-file-tree-nodes.ts";
+import { isViewed } from "./use-viewed-files.ts";
 
 export type ChangedFileTreeItemProps = {
   node: TreeNode;

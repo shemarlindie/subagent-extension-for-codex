@@ -1,5 +1,5 @@
-import type { Database } from "../../../platform/database/database.js";
-import { logEvent } from "../../../platform/logging/logger.js";
+import type { Database } from "../../../platform/database/database.ts";
+import { logEvent } from "../../../platform/logging/logger.ts";
 
 interface Counters {
   event_count: number;

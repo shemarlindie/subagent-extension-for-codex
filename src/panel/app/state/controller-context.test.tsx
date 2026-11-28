@@ -2,13 +2,13 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { expect, onTestFinished, test, vi } from "vitest";
 
-import type { Controller } from "./controller";
 import {
   ControllerContext,
   shallowEqual,
   useSnapshot,
-} from "./controller-context";
-import type { Snapshot } from "./types";
+} from "./controller-context.tsx";
+import type { Controller } from "./controller.ts";
+import type { Snapshot } from "./types.ts";
 
 function store(initial: Partial<Snapshot>) {
   let state = initial as Snapshot;

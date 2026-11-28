@@ -2,10 +2,10 @@ import { writeFile } from "node:fs/promises";
 
 import type { Locator, Page } from "@playwright/test";
 
-import type { Task } from "../../src/core/shared/tasks/model";
-import { scrollChatUp, send, startTask } from "./console-actions";
-import { expect, test } from "./fixtures";
-import { streamingTest } from "./streaming-fixtures";
+import type { Task } from "../../src/core/shared/tasks/model.ts";
+import { scrollChatUp, send, startTask } from "./console-actions.ts";
+import { expect, test } from "./fixtures.ts";
+import { streamingTest } from "./streaming-fixtures.ts";
 
 test.use({ reducedMotion: "no-preference" });
 

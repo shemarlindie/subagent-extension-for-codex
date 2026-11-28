@@ -6,14 +6,14 @@ import type {
 } from "@anthropic-ai/claude-agent-sdk";
 import { afterEach, test, vi } from "vitest";
 
-import { readyClaudeCli } from "../../../../../tests/support/claude-cli.js";
-import { context, reply } from "./claude-test-harness.js";
+import { readyClaudeCli } from "../../../../../tests/support/claude-cli.ts";
+import { context, reply } from "./claude-test-harness.ts";
 import {
   claudePlanUsage,
   ClaudePlanUsage,
   PLAN_USAGE_INTERVAL_MS,
-} from "./plan-usage.js";
-import { ClaudeAgentProvider } from "./provider.js";
+} from "./plan-usage.ts";
+import { ClaudeAgentProvider } from "./provider.ts";
 
 const usage = (fiveHour: number) =>
   ({

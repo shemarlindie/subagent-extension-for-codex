@@ -1,5 +1,5 @@
-import { blockedOnUser } from "../../../../core/shared/tasks/wrap-up.js";
-import type { Task } from "../../../app/state/types";
+import { blockedOnUser } from "../../../../core/shared/tasks/wrap-up.ts";
+import type { Task } from "../../../app/state/types.ts";
 
 /**
  * A turn you stopped. Its stop clears any error, while a service restart

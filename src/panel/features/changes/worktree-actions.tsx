@@ -1,6 +1,9 @@
-import { useController, useSnapshot } from "../../app/state/controller-context";
-import { Button } from "../../shared/components/button/button";
-import type { Task } from "../tasks/types";
+import {
+  useController,
+  useSnapshot,
+} from "../../app/state/controller-context.tsx";
+import { Button } from "../../shared/components/button/button.tsx";
+import type { Task } from "../tasks/types.ts";
 
 /** A change read, full or counts, as far as the worktree actions need it. */
 type WorktreeRead = {

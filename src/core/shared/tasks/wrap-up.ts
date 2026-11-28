@@ -1,5 +1,5 @@
-import type { Task } from "./model.js";
-import type { WrapUp } from "./wrap-up-contract.js";
+import type { Task } from "./model.ts";
+import type { WrapUp } from "./wrap-up-contract.ts";
 
 export const MAX_RECAP = 300;
 export const MAX_ASK = 100;

@@ -5,12 +5,19 @@ import { Tooltip } from "@base-ui/react/tooltip";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { expect, onTestFinished, test, vi } from "vitest";
 
-import { Controller } from "../../app/state/controller";
-import { ControllerContext } from "../../app/state/controller-context";
-import type { Task, Transport } from "../../app/state/types";
-import { changedFileDialog, ChangedFilePreview } from "./changed-file-preview";
-import { parseFileDiff } from "./changed-files";
-import type { ChangedFileContent, ChangeList, FileDiffsState } from "./types";
+import { ControllerContext } from "../../app/state/controller-context.tsx";
+import { Controller } from "../../app/state/controller.ts";
+import type { Task, Transport } from "../../app/state/types.ts";
+import {
+  changedFileDialog,
+  ChangedFilePreview,
+} from "./changed-file-preview.tsx";
+import { parseFileDiff } from "./changed-files.ts";
+import type {
+  ChangedFileContent,
+  ChangeList,
+  FileDiffsState,
+} from "./types.ts";
 
 const task = { id: "task-1" } as Task;
 

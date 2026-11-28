@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 import { lstat, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 
-import type { Task } from "../../../shared/tasks/model.js";
-import { pathSymlinks } from "../../platform/filesystem/path-symlinks.js";
-import { git, gitRepositoryRoot } from "./git.js";
+import type { Task } from "../../../shared/tasks/model.ts";
+import { pathSymlinks } from "../../platform/filesystem/path-symlinks.ts";
+import { git, gitRepositoryRoot } from "./git.ts";
 
 /** Verifies the task still owns the worktree and branch selected for removal. */
 export async function workspaceDeletion(task: Task, managedRoot: string) {

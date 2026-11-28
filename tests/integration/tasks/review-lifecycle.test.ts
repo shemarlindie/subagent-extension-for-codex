@@ -9,17 +9,17 @@ import { promisify } from "node:util";
 
 import { test } from "vitest";
 
-import { FixtureProvider } from "../../../dev/service/fixture-provider.js";
-import { Projects } from "../../../src/core/service/features/projects/projects.js";
-import { Control } from "../../../src/core/service/features/tasks/runtime/control.js";
-import { Store } from "../../../src/core/service/features/tasks/storage/store.js";
-import { Workspaces } from "../../../src/core/service/features/workspaces/workspace.js";
-import { isServiceVariable } from "../../../src/core/service/platform/service/environment.js";
+import { FixtureProvider } from "../../../dev/service/fixture-provider.ts";
+import { Projects } from "../../../src/core/service/features/projects/projects.ts";
+import { Control } from "../../../src/core/service/features/tasks/runtime/control.ts";
+import { Store } from "../../../src/core/service/features/tasks/storage/store.ts";
+import { Workspaces } from "../../../src/core/service/features/workspaces/workspace.ts";
+import { isServiceVariable } from "../../../src/core/service/platform/service/environment.ts";
 import {
   startSchema,
   type Task,
-} from "../../../src/core/shared/tasks/model.js";
-import { waitForListening } from "../../support/helpers.js";
+} from "../../../src/core/shared/tasks/model.ts";
+import { waitForListening } from "../../support/helpers.ts";
 
 const exec = promisify(execFile);
 

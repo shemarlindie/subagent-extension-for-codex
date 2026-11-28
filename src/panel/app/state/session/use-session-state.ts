@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 
-import { useController } from "../controller-context";
-import type { SessionScope, SessionState } from "./session-state";
+import { useController } from "../controller-context.tsx";
+import type { SessionScope, SessionState } from "./session-state.ts";
 
 /** Reads session state across remounts; select a stable field to limit renders. */
 export function useSessionState<S extends SessionScope, T = SessionState<S>>(

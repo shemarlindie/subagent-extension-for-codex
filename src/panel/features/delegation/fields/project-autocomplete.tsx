@@ -4,9 +4,9 @@ import { useController, type Control } from "react-hook-form";
 import {
   matchesProjectQuery,
   projectDisplayName,
-} from "../../projects/selectors";
-import type { Project } from "../../projects/types";
-import type { DelegateValues } from "../delegate-values";
+} from "../../projects/selectors.ts";
+import type { Project } from "../../projects/types.ts";
+import type { DelegateValues } from "../delegate-values.ts";
 
 /** Suggestions never restrict a path inside an approved parent; the service validates it. */
 interface ProjectAutocompleteProps {

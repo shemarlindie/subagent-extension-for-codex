@@ -2,15 +2,15 @@ import { randomUUID } from "node:crypto";
 
 import { z } from "zod";
 
-import type { InputAuthority, Task } from "../../../../shared/tasks/model.js";
-import type { ProviderTaskPolicy } from "../../providers/task-policy.js";
-import type { RunContext } from "../../providers/types.js";
+import type { InputAuthority, Task } from "../../../../shared/tasks/model.ts";
+import type { ProviderTaskPolicy } from "../../providers/task-policy.ts";
+import type { RunContext } from "../../providers/types.ts";
 import {
   recordTaskTiming,
   timingOutcome,
   type TimingOutcome,
-} from "../runtime/timing.js";
-import type { Store } from "../storage/store.js";
+} from "../runtime/timing.ts";
+import type { Store } from "../storage/store.ts";
 
 type InputResponse = Awaited<ReturnType<RunContext["input"]>>;
 

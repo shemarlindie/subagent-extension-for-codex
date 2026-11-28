@@ -1,4 +1,4 @@
-import type { Project } from "./types";
+import type { Project } from "./types.ts";
 
 /** The project list after a project's removal. */
 export function withoutProject(projects: Project[], repository: string) {

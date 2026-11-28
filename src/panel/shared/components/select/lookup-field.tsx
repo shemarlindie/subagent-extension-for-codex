@@ -1,16 +1,16 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { useRef, useState } from "react";
 
-import { Chevron } from "../chevron";
-import { Icon } from "../icons/icons";
-import { LoadingSpinner } from "../loading-spinner/loading-spinner";
-import { matchesLookupOption } from "./lookup-matching";
+import { Chevron } from "../chevron.tsx";
+import { Icon } from "../icons/icons.tsx";
+import { LoadingSpinner } from "../loading-spinner/loading-spinner.tsx";
+import { matchesLookupOption } from "./lookup-matching.ts";
 import {
   SELECT_ACTION_VALUE,
   selectTriggerClass,
   type SelectAction,
   type SelectFieldProps,
-} from "./select-field";
+} from "./select-field.tsx";
 
 type LookupFieldProps = SelectFieldProps &
   (

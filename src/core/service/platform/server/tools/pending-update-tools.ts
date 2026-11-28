@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import type { Control } from "../../../features/tasks/runtime/control.js";
-import { tool } from "./definition.js";
+import type { Control } from "../../../features/tasks/runtime/control.ts";
+import { tool } from "./definition.ts";
 
 /** Clears worker updates pending for Codex. A view reads them. */
 export function pendingUpdateTools(c: Control, owner: string) {

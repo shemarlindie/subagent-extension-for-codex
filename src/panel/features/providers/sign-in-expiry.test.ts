@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { signInExpiry } from "./sign-in-expiry";
+import { signInExpiry } from "./sign-in-expiry.ts";
 
 const DAY_MS = 86_400_000;
 const now = Date.parse("2026-11-18T12:00:00Z");

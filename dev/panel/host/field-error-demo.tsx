@@ -15,8 +15,8 @@ import { createRoot } from "react-dom/client";
 import {
   MOTION,
   reducedMotion,
-} from "../../../src/panel/shared/components/motion/motion-utils";
-import { Presence } from "../../../src/panel/shared/components/motion/presence";
+} from "../../../src/panel/shared/components/motion/motion-utils.ts";
+import { Presence } from "../../../src/panel/shared/components/motion/presence.tsx";
 
 const FIELD_ERROR = "Enter a limit higher than $5.00.";
 

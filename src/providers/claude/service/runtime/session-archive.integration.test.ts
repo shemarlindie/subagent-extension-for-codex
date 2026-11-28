@@ -6,15 +6,15 @@ import { join } from "node:path";
 import { listSessions } from "@anthropic-ai/claude-agent-sdk";
 import { test, vi } from "vitest";
 
-import { readyClaudeCli } from "../../../../../tests/support/claude-cli.js";
+import { readyClaudeCli } from "../../../../../tests/support/claude-cli.ts";
 import {
   input,
   setup,
   TestProvider,
   until,
-} from "../../../../core/service/features/tasks/runtime/control-test-harness.js";
-import { setTasksArchived } from "../../../../core/service/features/tasks/runtime/task-archive.js";
-import { ClaudeAgentProvider } from "./provider.js";
+} from "../../../../core/service/features/tasks/runtime/control-test-harness.ts";
+import { setTasksArchived } from "../../../../core/service/features/tasks/runtime/task-archive.ts";
+import { ClaudeAgentProvider } from "./provider.ts";
 
 test("archiving tasks archives their Claude sessions, skipping missing and duplicated ones", async () => {
   const claude = new ClaudeAgentProvider(undefined, readyClaudeCli);

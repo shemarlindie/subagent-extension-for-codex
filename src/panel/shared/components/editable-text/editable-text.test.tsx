@@ -10,7 +10,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { EditableText } from "./editable-text";
+import { EditableText } from "./editable-text.tsx";
 
 afterEach(cleanup);
 

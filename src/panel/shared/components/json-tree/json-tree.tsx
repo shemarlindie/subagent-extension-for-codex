@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { Chevron } from "../chevron";
+import { Chevron } from "../chevron.tsx";
 
 type JsonTreeProps = {
   value: unknown;

@@ -17,7 +17,7 @@ import {
   test,
   waitFor,
   within,
-} from "./panel-test-support";
+} from "./panel-test-support.ts";
 
 test("approved parent project suggestions allow an unlisted nested repository path", async (t) => {
   const { transport, user } = await setupDelegate(t, (transport) => {

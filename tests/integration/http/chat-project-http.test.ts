@@ -9,15 +9,15 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { test, type TestContext } from "vitest";
 
-import { Projects } from "../../../src/core/service/features/projects/projects.js";
-import { Control } from "../../../src/core/service/features/tasks/runtime/control.js";
-import { Store } from "../../../src/core/service/features/tasks/storage/store.js";
-import { Workspaces } from "../../../src/core/service/features/workspaces/workspace.js";
-import { application } from "../../../src/core/service/platform/server/app.js";
-import { Auth } from "../../../src/core/service/platform/server/auth.js";
-import { codexHost } from "../../../src/hosts/codex/service/host.js";
-import { waitForListening } from "../../support/helpers.js";
-import { sessionCookie } from "./http-test-harness.js";
+import { Projects } from "../../../src/core/service/features/projects/projects.ts";
+import { Control } from "../../../src/core/service/features/tasks/runtime/control.ts";
+import { Store } from "../../../src/core/service/features/tasks/storage/store.ts";
+import { Workspaces } from "../../../src/core/service/features/workspaces/workspace.ts";
+import { application } from "../../../src/core/service/platform/server/app.ts";
+import { Auth } from "../../../src/core/service/platform/server/auth.ts";
+import { codexHost } from "../../../src/hosts/codex/service/host.ts";
+import { waitForListening } from "../../support/helpers.ts";
+import { sessionCookie } from "./http-test-harness.ts";
 
 async function fixture(t: TestContext) {
   const dir = await realpath(

@@ -1,21 +1,21 @@
 import {
   archivable,
   type ArchiveResult,
-} from "../../../../core/shared/tasks/archive.js";
-import { tasksInScope } from "../../../app/state/scope-reconciliation";
-import type { Snapshot, Task } from "../../../app/state/types";
+} from "../../../../core/shared/tasks/archive.ts";
+import { tasksInScope } from "../../../app/state/scope-reconciliation.ts";
+import type { Snapshot, Task } from "../../../app/state/types.ts";
 import {
   quote,
   type UndoEntry,
   type UndoRecorder,
-} from "../../../app/state/undo-history";
-import { errorMessage } from "../../../shared/utils/error-message";
+} from "../../../app/state/undo-history.ts";
+import { errorMessage } from "../../../shared/utils/error-message.ts";
 import {
   settleTaskBatches,
   TASK_BATCH_LIMIT,
   taskBatchWarning,
   type TaskBatchFailure,
-} from "../controls/task-batches";
+} from "../controls/task-batches.ts";
 
 interface ArchiveContext {
   snapshot(): Snapshot;

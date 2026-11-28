@@ -10,13 +10,13 @@ import {
   fixtureSdkActivityTypes,
   fixtureSdkAssistantErrorTypes,
   fixtureSdkResultSubtypes,
-} from "./fixture-events.js";
+} from "./fixture-events.ts";
 import {
   context,
   fixtureProvider,
   task,
-} from "./fixture-provider-test-helpers.js";
-import { fixtureStreamFrameTypes } from "./fixture-scenarios.js";
+} from "./fixture-provider-test-helpers.ts";
+import { fixtureStreamFrameTypes } from "./fixture-scenarios.ts";
 
 test("fixture run keys emit every SDK activity and stream frame", async () => {
   const provider = fixtureProvider();

@@ -1,12 +1,12 @@
 import type {
   Draft,
   DraftUpdate,
-} from "../../../../../core/shared/tasks/conversation/drafts";
-import { selectedTask } from "../../../../app/state/selectors";
-import type { Snapshot, Task } from "../../../../app/state/types";
-import { composerMode } from "../chat-model";
-import { completeParagraphs } from "./complete-paragraphs";
-import { applyDraftUpdate, type DraftState } from "./draft-state";
+} from "../../../../../core/shared/tasks/conversation/drafts.ts";
+import { selectedTask } from "../../../../app/state/selectors.ts";
+import type { Snapshot, Task } from "../../../../app/state/types.ts";
+import { composerMode } from "../chat-model.ts";
+import { completeParagraphs } from "./complete-paragraphs.ts";
+import { applyDraftUpdate, type DraftState } from "./draft-state.ts";
 
 interface DraftContext {
   snapshot(): Snapshot;

@@ -7,12 +7,12 @@ import "./showcase.css";
 
 import { useEffect, useState } from "react";
 
-import { CodexThread } from "./codex/codex-thread";
-import { threadAt } from "./playback";
-import { story, storyAt, storyClock, type StoryMoment } from "./story";
-import { StoryFeed } from "./story-feed";
-import { StoryPanel, type Theme } from "./story-panel";
-import { usePlayback } from "./use-playback";
+import { CodexThread } from "./codex/codex-thread.tsx";
+import { threadAt } from "./playback.ts";
+import { StoryFeed } from "./story-feed.ts";
+import { StoryPanel, type Theme } from "./story-panel.tsx";
+import { story, storyAt, storyClock, type StoryMoment } from "./story.ts";
+import { usePlayback } from "./use-playback.ts";
 
 type Frame = { step: number; theme: Theme; capture: boolean; play: boolean };
 

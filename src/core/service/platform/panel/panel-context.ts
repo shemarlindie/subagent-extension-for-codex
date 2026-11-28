@@ -1,16 +1,16 @@
 import { z } from "zod";
 
-import { maxPathLength } from "../../../shared/filesystem/path-limit.js";
-import type { PanelOutput } from "../../../shared/panel/panel-contract.js";
-import type { Task } from "../../../shared/tasks/model.js";
-import { panelTask } from "../../../shared/tasks/task-list.js";
-import type { Control } from "../../features/tasks/runtime/control.js";
-import type { TaskFilters } from "../../features/tasks/storage/task-rows.js";
+import { maxPathLength } from "../../../shared/filesystem/path-limit.ts";
+import type { PanelOutput } from "../../../shared/panel/panel-contract.ts";
+import type { Task } from "../../../shared/tasks/model.ts";
+import { panelTask } from "../../../shared/tasks/task-list.ts";
+import type { Control } from "../../features/tasks/runtime/control.ts";
+import type { TaskFilters } from "../../features/tasks/storage/task-rows.ts";
 import {
   hostProjectCandidate,
   isGitRoot,
   withHostRepository,
-} from "./host-context.js";
+} from "./host-context.ts";
 
 export const panelContextInput = z.object({
   conversation_id: z.string().min(1).max(256).nullable().optional(),

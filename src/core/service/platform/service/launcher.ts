@@ -8,19 +8,19 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { dataDirectory, setting } from "./environment.js";
-import { challengeHeader, newChallenge, provesToken } from "./health-proof.js";
+import { dataDirectory, setting } from "./environment.ts";
+import { challengeHeader, newChallenge, provesToken } from "./health-proof.ts";
 import {
   handoff,
   launcherEnv,
   serviceIdentity,
   type RunningService,
-} from "./identity.js";
-import { rotateStartupLog } from "./log-rotation.js";
-import { freeLoopbackPort, PortInUseError } from "./port.js";
-import { isProcessRunning } from "./process-info.js";
-import { defaultPort, packagePath } from "./runtime.js";
-import type { ServiceConnection } from "./service-client.js";
+} from "./identity.ts";
+import { rotateStartupLog } from "./log-rotation.ts";
+import { freeLoopbackPort, PortInUseError } from "./port.ts";
+import { isProcessRunning } from "./process-info.ts";
+import { defaultPort, packagePath } from "./runtime.ts";
+import type { ServiceConnection } from "./service-client.ts";
 
 /** A service that is starting or stopping, which the launcher waits for. */
 class ServiceTransitionError extends Error {}

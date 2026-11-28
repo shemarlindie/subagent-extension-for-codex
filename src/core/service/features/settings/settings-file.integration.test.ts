@@ -4,9 +4,9 @@ import { basename, dirname, join } from "node:path";
 
 import { expect, test, vi, type TestContext } from "vitest";
 
-import { Store } from "../tasks/storage/store.js";
-import { saveSettingsFile } from "./settings-file.js";
-import { Settings } from "./settings.js";
+import { Store } from "../tasks/storage/store.ts";
+import { saveSettingsFile } from "./settings-file.ts";
+import { Settings } from "./settings.ts";
 
 function useHomeFolder(folder: string) {
   vi.stubEnv("HOME", folder);

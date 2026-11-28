@@ -1,19 +1,19 @@
 import { useEffect, useLayoutEffect } from "react";
 
-import { LoginForm } from "../features/auth/login-form";
-import { InlinePreview } from "../features/tasks/list/inline-preview";
-import { useUnreadTitle } from "../features/tasks/unread/use-unread-title";
-import { ActionFailureBanner } from "../shared/components/action-failure/action-failure-banner";
-import { Presence } from "../shared/components/motion/presence";
-import { DialogHost } from "../shared/dialogs/dialog-host";
-import { trackIdleScrollbars } from "../shared/utils/idle-scrollbars";
-import { PageOutlet } from "./navigation/page-outlet";
-import { isSettingsPageDialog } from "./navigation/pages";
-import { useController, useSnapshot } from "./state/controller-context";
-import type { Snapshot } from "./state/types";
-import { TaskArrivalToast } from "./task-arrival-toast";
-import { UndoToast } from "./undo-toast";
-import { useUndoShortcuts } from "./use-undo-shortcuts";
+import { LoginForm } from "../features/auth/login-form.tsx";
+import { InlinePreview } from "../features/tasks/list/inline-preview.tsx";
+import { useUnreadTitle } from "../features/tasks/unread/use-unread-title.ts";
+import { ActionFailureBanner } from "../shared/components/action-failure/action-failure-banner.tsx";
+import { Presence } from "../shared/components/motion/presence.tsx";
+import { DialogHost } from "../shared/dialogs/dialog-host.tsx";
+import { trackIdleScrollbars } from "../shared/utils/idle-scrollbars.ts";
+import { PageOutlet } from "./navigation/page-outlet.tsx";
+import { isSettingsPageDialog } from "./navigation/pages.ts";
+import { useController, useSnapshot } from "./state/controller-context.tsx";
+import type { Snapshot } from "./state/types.ts";
+import { TaskArrivalToast } from "./task-arrival-toast.tsx";
+import { UndoToast } from "./undo-toast.tsx";
+import { useUndoShortcuts } from "./use-undo-shortcuts.ts";
 
 type BodyLayoutState = Pick<Snapshot, "selected" | "newTask" | "host">;
 

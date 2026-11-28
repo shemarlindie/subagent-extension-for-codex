@@ -2,8 +2,8 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
-import type { ConversationMessage } from "../../../../../core/shared/tasks/conversation/messages.js";
-import { ChatMessageView } from "./chat-message-view";
+import type { ConversationMessage } from "../../../../../core/shared/tasks/conversation/messages.ts";
+import { ChatMessageView } from "./chat-message-view.tsx";
 
 Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
   configurable: true,

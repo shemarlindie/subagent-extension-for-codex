@@ -1,6 +1,9 @@
-import { useController, useSnapshot } from "../../app/state/controller-context";
-import { StepNav } from "../../shared/components/step-nav/step-nav";
-import type { Task } from "../tasks/types";
+import {
+  useController,
+  useSnapshot,
+} from "../../app/state/controller-context.tsx";
+import { StepNav } from "../../shared/components/step-nav/step-nav.tsx";
+import type { Task } from "../tasks/types.ts";
 
 type ChangedFileNavProps = {
   task: Task;

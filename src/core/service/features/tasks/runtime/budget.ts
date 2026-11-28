@@ -3,9 +3,9 @@ import {
   type BudgetRaise,
   type Start,
   type Task,
-} from "../../../../shared/tasks/model.js";
-import { RunError } from "../../providers/run-error.js";
-import type { Provider } from "../../providers/types.js";
+} from "../../../../shared/tasks/model.ts";
+import { RunError } from "../../providers/run-error.ts";
+import type { Provider } from "../../providers/types.ts";
 
 type Budget = Start["budget"];
 

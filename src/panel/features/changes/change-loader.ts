@@ -1,8 +1,12 @@
-import { selectedTask } from "../../app/state/selectors";
-import type { OpenDialogRequest, Snapshot, Task } from "../../app/state/types";
-import { errorMessage } from "../../shared/utils/error-message";
-import { parseFileDiff } from "./changed-files";
-import { changesKey, changesStale } from "./read-changes";
+import { selectedTask } from "../../app/state/selectors.ts";
+import type {
+  OpenDialogRequest,
+  Snapshot,
+  Task,
+} from "../../app/state/types.ts";
+import { errorMessage } from "../../shared/utils/error-message.ts";
+import { parseFileDiff } from "./changed-files.ts";
+import { changesKey, changesStale } from "./read-changes.ts";
 import type {
   ChangeCounts,
   ChangeCountsState,
@@ -13,7 +17,7 @@ import type {
   FileDiff,
   FileDiffsState,
   WorktreeRemoval,
-} from "./types";
+} from "./types.ts";
 
 interface ChangeLoaderContext {
   snapshot(): Snapshot;

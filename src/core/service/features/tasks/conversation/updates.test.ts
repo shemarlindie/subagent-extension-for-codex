@@ -3,10 +3,10 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { test, type TestContext } from "vitest";
 
-import { startSchema, type Task } from "../../../../shared/tasks/model.js";
-import { Store } from "../storage/store.js";
-import { Drafts } from "./drafts.js";
-import { UpdateWaits, waitForUpdates } from "./updates.js";
+import { startSchema, type Task } from "../../../../shared/tasks/model.ts";
+import { Store } from "../storage/store.ts";
+import { Drafts } from "./drafts.ts";
+import { UpdateWaits, waitForUpdates } from "./updates.ts";
 
 /** Holds update waits that last until a change or a replacement ends them. */
 function replacementHarness(t: TestContext) {

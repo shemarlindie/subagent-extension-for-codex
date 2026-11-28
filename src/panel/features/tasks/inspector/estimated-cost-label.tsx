@@ -1,6 +1,6 @@
-import { Icon } from "../../../shared/components/icons/icons";
-import { Infotip } from "../../../shared/components/infotip";
-import { estimatedCostNote } from "../shared/estimated-cost";
+import { Icon } from "../../../shared/components/icons/icons.tsx";
+import { Infotip } from "../../../shared/components/infotip.tsx";
+import { estimatedCostNote } from "../shared/estimated-cost.ts";
 
 export const ESTIMATED_COST_LABEL = "Estimated cost";
 

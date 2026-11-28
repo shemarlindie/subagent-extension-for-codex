@@ -5,7 +5,7 @@ import {
   createDocument,
   diffItems,
   type DiffItem,
-} from "./compose-model.js";
+} from "./compose-model.ts";
 
 const context = 3;
 

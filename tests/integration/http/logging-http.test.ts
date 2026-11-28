@@ -6,8 +6,8 @@ import { expect, test, vi } from "vitest";
 import {
   configureLogging,
   flushLogs,
-} from "../../../src/core/service/platform/logging/logger.js";
-import { httpFixture, sessionCookie } from "./http-test-harness.js";
+} from "../../../src/core/service/platform/logging/logger.ts";
+import { httpFixture, sessionCookie } from "./http-test-harness.ts";
 
 interface RejectedAttempt {
   path: string;

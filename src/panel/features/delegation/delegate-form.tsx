@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useRef, type SubmitEvent } from "react";
 import { useWatch } from "react-hook-form";
 
-import { readOnlyRole } from "../../../core/shared/tasks/model.js";
-import { useController, useSnapshot } from "../../app/state/controller-context";
-import { useSessionState } from "../../app/state/session/use-session-state";
-import type { Snapshot, Task } from "../../app/state/types";
-import { Button } from "../../shared/components/button/button";
-import { Presence } from "../../shared/components/motion/presence";
-import { defineDialog } from "../../shared/dialogs/dialog-definition";
-import { FormFieldError } from "../../shared/forms/form-field-error";
-import { FormFooter } from "../../shared/forms/form-footer";
-import { usePersistedDialogForm } from "../../shared/forms/use-persisted-dialog-form";
-import { uploadArguments } from "../attachments/draft-file";
-import { runsInPlace } from "../projects/selectors";
+import { readOnlyRole } from "../../../core/shared/tasks/model.ts";
+import {
+  useController,
+  useSnapshot,
+} from "../../app/state/controller-context.tsx";
+import { useSessionState } from "../../app/state/session/use-session-state.ts";
+import type { Snapshot, Task } from "../../app/state/types.ts";
+import { Button } from "../../shared/components/button/button.tsx";
+import { Presence } from "../../shared/components/motion/presence.tsx";
+import { defineDialog } from "../../shared/dialogs/dialog-definition.ts";
+import { FormFieldError } from "../../shared/forms/form-field-error.tsx";
+import { FormFooter } from "../../shared/forms/form-footer.tsx";
+import { usePersistedDialogForm } from "../../shared/forms/use-persisted-dialog-form.ts";
+import { uploadArguments } from "../attachments/draft-file.ts";
+import { runsInPlace } from "../projects/selectors.ts";
 import {
   DELEGATE_FORM_FIELDS,
   delegateInitialValues,
@@ -20,28 +23,28 @@ import {
   delegateTarget,
   workerChoices,
   type DelegateFormDialog,
-} from "./delegate-initial-values";
-import type { DelegateValues } from "./delegate-values";
+} from "./delegate-initial-values.ts";
+import type { DelegateValues } from "./delegate-values.ts";
 import {
   projectGit,
   taskProjects,
   THREAD_TASK_NOTE,
   workerChoice,
-} from "./delegation";
-import { ApprovalField } from "./fields/approval-field";
-import { BudgetFields } from "./fields/budget-fields";
-import { DescriptionField } from "./fields/description-field";
-import { ModelFields } from "./fields/model-fields";
-import { ProjectField } from "./fields/project-field";
-import { RevisionField } from "./fields/revision-field";
-import { WorkerField } from "./fields/worker-field";
-import { WorkspaceField } from "./fields/workspace-field";
-import { WorkspaceNoteView } from "./fields/workspace-note-view";
-import { newTaskSessionId } from "./new-task/new-task-values";
-import { startTaskArguments } from "./start-task";
-import { useAsyncDefaults, useProfileMode } from "./use-async-defaults";
-import { useProjectWorkers } from "./use-project-workers";
-import { workspaceNote } from "./workspace-note";
+} from "./delegation.ts";
+import { ApprovalField } from "./fields/approval-field.tsx";
+import { BudgetFields } from "./fields/budget-fields.tsx";
+import { DescriptionField } from "./fields/description-field.tsx";
+import { ModelFields } from "./fields/model-fields.tsx";
+import { ProjectField } from "./fields/project-field.tsx";
+import { RevisionField } from "./fields/revision-field.tsx";
+import { WorkerField } from "./fields/worker-field.tsx";
+import { WorkspaceField } from "./fields/workspace-field.tsx";
+import { WorkspaceNoteView } from "./fields/workspace-note-view.tsx";
+import { newTaskSessionId } from "./new-task/new-task-values.ts";
+import { startTaskArguments } from "./start-task.ts";
+import { useAsyncDefaults, useProfileMode } from "./use-async-defaults.ts";
+import { useProjectWorkers } from "./use-project-workers.ts";
+import { workspaceNote } from "./workspace-note.ts";
 
 interface DelegateFormProps {
   dialog: DelegateFormDialog;

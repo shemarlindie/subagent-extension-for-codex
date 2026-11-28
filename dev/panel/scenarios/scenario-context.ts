@@ -1,7 +1,7 @@
 import {
   claudeOverrideDefaults,
   resolveClaudePolicy,
-} from "../../../src/providers/claude/shared/permissions";
+} from "../../../src/providers/claude/shared/permissions.ts";
 
 const demoProject = {
   repository: "/demo/project",

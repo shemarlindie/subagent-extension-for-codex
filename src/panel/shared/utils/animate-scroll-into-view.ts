@@ -1,4 +1,4 @@
-import { MOTION, reducedMotion } from "../components/motion/motion-utils";
+import { MOTION, reducedMotion } from "../components/motion/motion-utils.ts";
 
 /** Uses native nearest-edge positioning with a short, fixed scroll duration. */
 export function animateScrollIntoView(element: HTMLElement) {

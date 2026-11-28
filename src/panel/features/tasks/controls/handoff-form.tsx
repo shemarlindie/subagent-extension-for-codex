@@ -1,16 +1,16 @@
 import {
   useController,
   useSnapshot,
-} from "../../../app/state/controller-context";
-import type { Task } from "../../../app/state/types";
+} from "../../../app/state/controller-context.tsx";
+import type { Task } from "../../../app/state/types.ts";
 import {
   defineDialog,
   firstTextField,
-} from "../../../shared/dialogs/dialog-definition";
-import { Field } from "../../../shared/forms/fields";
-import { FormFooter } from "../../../shared/forms/form-footer";
-import { usePersistedDialogForm } from "../../../shared/forms/use-persisted-dialog-form";
-import { handoffMessage, type HandoffTarget } from "./handoff-message";
+} from "../../../shared/dialogs/dialog-definition.ts";
+import { Field } from "../../../shared/forms/fields.tsx";
+import { FormFooter } from "../../../shared/forms/form-footer.tsx";
+import { usePersistedDialogForm } from "../../../shared/forms/use-persisted-dialog-form.ts";
+import { handoffMessage, type HandoffTarget } from "./handoff-message.ts";
 
 type HandoffFormProps = {
   task: Task;

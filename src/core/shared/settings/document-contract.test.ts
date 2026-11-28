@@ -3,10 +3,10 @@ import { expect, test } from "vitest";
 import {
   settingRowSchema,
   settingSectionSchema,
-} from "./document-contract.generated.js";
-import type { ModelScope, SettingSection } from "./document-contract.js";
-import { settingsSections } from "./settings-document.js";
-import { settingsDefaults } from "./settings-schema.js";
+} from "./document-contract.generated.ts";
+import type { ModelScope, SettingSection } from "./document-contract.ts";
+import { settingsSections } from "./settings-document.ts";
+import { settingsDefaults } from "./settings-schema.ts";
 
 const option = { value: "default", label: "Inherit" };
 

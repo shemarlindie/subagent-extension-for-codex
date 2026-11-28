@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { deferred, setup, task } from "./controller-test-harness";
+import { deferred, setup, task } from "./controller-test-harness.ts";
 
 test("preparing a handoff preserves the preview beneath it and replaces an older draft for the target", async (t) => {
   const { controller, transport } = setup(true);

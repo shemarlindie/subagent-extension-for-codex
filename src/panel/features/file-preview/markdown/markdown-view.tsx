@@ -3,11 +3,11 @@ import Markdown, { type Components, type Options } from "react-markdown";
 import rehypeSlug from "rehype-slug";
 import remarkGfm from "remark-gfm";
 
-import { MarkdownCode } from "./markdown-code";
-import { MarkdownImage } from "./markdown-image";
-import { MarkdownLink } from "./markdown-link";
-import { MarkdownPre } from "./markdown-pre";
-import { markdownUrl } from "./markdown-urls";
+import { MarkdownCode } from "./markdown-code.tsx";
+import { MarkdownImage } from "./markdown-image.tsx";
+import { MarkdownLink } from "./markdown-link.tsx";
+import { MarkdownPre } from "./markdown-pre.tsx";
+import { markdownUrl } from "./markdown-urls.ts";
 
 type MarkdownViewProps = {
   /**

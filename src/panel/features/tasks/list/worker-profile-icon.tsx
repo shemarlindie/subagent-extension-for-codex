@@ -1,4 +1,7 @@
-import { Icon, type IconName } from "../../../shared/components/icons/icons";
+import {
+  Icon,
+  type IconName,
+} from "../../../shared/components/icons/icons.tsx";
 
 /** Shared profile glyphs used in task rows and worker settings. */
 const WORKER_PROFILE_ICONS = {

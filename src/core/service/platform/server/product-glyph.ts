@@ -1,4 +1,4 @@
-import { readPackageFile } from "../service/runtime.js";
+import { readPackageFile } from "../service/runtime.ts";
 
 const glyphs = [
   { theme: "light", file: "brand-glyph-black.svg" },

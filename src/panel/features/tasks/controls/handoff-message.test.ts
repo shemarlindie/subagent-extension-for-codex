@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import type { Task } from "../types";
-import { handoffMessage } from "./handoff-message";
+import type { Task } from "../types.ts";
+import { handoffMessage } from "./handoff-message.ts";
 
 const task = {
   id: "task-one",

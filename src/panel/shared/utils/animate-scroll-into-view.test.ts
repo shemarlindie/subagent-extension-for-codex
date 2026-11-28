@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { afterEach, test, vi } from "vitest";
 
-import { animateScrollIntoView } from "./animate-scroll-into-view";
+import { animateScrollIntoView } from "./animate-scroll-into-view.ts";
 
 afterEach(() => document.body.replaceChildren());
 

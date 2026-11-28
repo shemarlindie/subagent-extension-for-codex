@@ -1,12 +1,12 @@
-import { currentActivityStatus } from "../../../../core/shared/tasks/activity/activity-status";
-import { pinnedPlan } from "../../../../core/shared/tasks/plan";
-import { useSnapshot } from "../../../app/state/controller-context";
-import type { Task } from "../../../app/state/types";
-import { Presence } from "../../../shared/components/motion/presence";
-import { rowStatus } from "../list/task-status";
-import { TaskStatusIcon } from "../list/task-status-icon";
-import { PlanCard } from "../plan/plan-card";
-import { composerMode } from "./chat-model";
+import { currentActivityStatus } from "../../../../core/shared/tasks/activity/activity-status.ts";
+import { pinnedPlan } from "../../../../core/shared/tasks/plan.ts";
+import { useSnapshot } from "../../../app/state/controller-context.tsx";
+import type { Task } from "../../../app/state/types.ts";
+import { Presence } from "../../../shared/components/motion/presence.tsx";
+import { TaskStatusIcon } from "../list/task-status-icon.tsx";
+import { rowStatus } from "../list/task-status.ts";
+import { PlanCard } from "../plan/plan-card.tsx";
+import { composerMode } from "./chat-model.ts";
 
 type ChatProgressProps = {
   task?: Task;

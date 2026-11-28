@@ -2,19 +2,19 @@ import { createHash } from "node:crypto";
 import type { BigIntStats } from "node:fs";
 import { open, type FileHandle } from "node:fs/promises";
 
-import { fileMime } from "../../../shared/attachments/file-type.js";
+import { fileMime } from "../../../shared/attachments/file-type.ts";
 import {
   ATTACHMENT_LIMITS,
   ATTACHMENT_PAGE_BYTES,
   isBinaryFormat,
   type AttachmentPage,
   type MessageAttachment,
-} from "../../../shared/attachments/model.js";
+} from "../../../shared/attachments/model.ts";
 import {
   decodeFileCursor,
   encodeFileCursor,
-} from "../../../shared/changes/changes.js";
-import { OPEN_FLAGS } from "./project-file.js";
+} from "../../../shared/changes/changes.ts";
+import { OPEN_FLAGS } from "./project-file.ts";
 
 /**
  * Where a page of UTF-8 bytes can end without splitting a character: `end`,

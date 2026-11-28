@@ -3,12 +3,12 @@ import { Menu } from "@base-ui/react/menu";
 import {
   useController,
   useSnapshot,
-} from "../../../app/state/controller-context";
-import type { Task } from "../../../app/state/types";
-import { buttonClass } from "../../../shared/components/button/button";
-import { Icon } from "../../../shared/components/icons/icons";
-import { TooltipWrapper } from "../../../shared/components/tooltip";
-import { canToggleArchive } from "../archive/archive-actions";
+} from "../../../app/state/controller-context.tsx";
+import type { Task } from "../../../app/state/types.ts";
+import { buttonClass } from "../../../shared/components/button/button.tsx";
+import { Icon } from "../../../shared/components/icons/icons.tsx";
+import { TooltipWrapper } from "../../../shared/components/tooltip.tsx";
+import { canToggleArchive } from "../archive/archive-actions.ts";
 
 type TaskMenuProps = { task: Task };
 

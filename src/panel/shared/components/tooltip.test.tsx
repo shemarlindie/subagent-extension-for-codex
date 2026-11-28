@@ -11,7 +11,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { expect, onTestFinished, test } from "vitest";
 
-import { TooltipWrapper } from "./tooltip";
+import { TooltipWrapper } from "./tooltip.tsx";
 
 test("scrolling closes an open tooltip at once, even inside a nested container", async () => {
   onTestFinished(cleanup);

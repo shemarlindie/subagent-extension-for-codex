@@ -7,16 +7,16 @@ import { join } from "node:path";
 import { structuredPatch } from "diff";
 import { test } from "vitest";
 
-import { fixtureProvider } from "../../../dev/service/fixture-provider-test-helpers.js";
-import { Control } from "../../../src/core/service/features/tasks/runtime/control.js";
-import { Store } from "../../../src/core/service/features/tasks/storage/store.js";
-import { Workspaces } from "../../../src/core/service/features/workspaces/workspace.js";
+import { fixtureProvider } from "../../../dev/service/fixture-provider-test-helpers.ts";
+import { Control } from "../../../src/core/service/features/tasks/runtime/control.ts";
+import { Store } from "../../../src/core/service/features/tasks/storage/store.ts";
+import { Workspaces } from "../../../src/core/service/features/workspaces/workspace.ts";
 import {
   startSchema,
   type Task,
-} from "../../../src/core/shared/tasks/model.js";
-import { copyCommittedRepository } from "../../support/repository-test-harness.js";
-import { until } from "../../support/until.js";
+} from "../../../src/core/shared/tasks/model.ts";
+import { copyCommittedRepository } from "../../support/repository-test-harness.ts";
+import { until } from "../../support/until.ts";
 
 async function setup() {
   const dir = await realpath(
@@ -241,7 +241,7 @@ test("current repository settings persist, are owner-scoped, and allow task over
     assert.equal(overridden.workspace_strategy, "current_repo");
 
     const { Settings } =
-      await import("../../../src/core/service/features/settings/settings.js");
+      await import("../../../src/core/service/features/settings/settings.ts");
 
     assert.equal(
       new Settings(s.c.store.database, () => ["fixture"]).values("alice").task

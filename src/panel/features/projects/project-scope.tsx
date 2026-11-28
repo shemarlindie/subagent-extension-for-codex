@@ -1,8 +1,11 @@
-import { canNavigate } from "../../app/navigation/pages";
-import { useController, useSnapshot } from "../../app/state/controller-context";
-import { projectChoices } from "../../app/state/selectors";
-import { LookupField } from "../../shared/components/select/lookup-field";
-import { projectDisplayName } from "./selectors";
+import { canNavigate } from "../../app/navigation/pages.ts";
+import {
+  useController,
+  useSnapshot,
+} from "../../app/state/controller-context.tsx";
+import { projectChoices } from "../../app/state/selectors.ts";
+import { LookupField } from "../../shared/components/select/lookup-field.tsx";
+import { projectDisplayName } from "./selectors.ts";
 
 export function ProjectScope() {
   const controller = useController();

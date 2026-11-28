@@ -1,5 +1,5 @@
-import type { ActivityRateLimitWindow } from "../../../core/shared/providers/activity/types.js";
-import type { ClaudeRateLimitWindowInfo } from "./events.js";
+import type { ActivityRateLimitWindow } from "../../../core/shared/providers/activity/types.ts";
+import type { ClaudeRateLimitWindowInfo } from "./events.ts";
 
 /** Each Claude rate-limit window's name, as the panel shows it. */
 export const claudeRateLimitLabels: Record<

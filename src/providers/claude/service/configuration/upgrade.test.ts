@@ -12,8 +12,8 @@ import { dirname, join } from "node:path";
 
 import { afterEach, beforeEach, expect, test } from "vitest";
 
-import { claudePathVariable } from "./executable.js";
-import { claudeUpgradeInfo } from "./upgrade.js";
+import { claudePathVariable } from "./executable.ts";
+import { claudeUpgradeInfo } from "./upgrade.ts";
 
 let root: string;
 

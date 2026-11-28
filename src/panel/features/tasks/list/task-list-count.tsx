@@ -1,8 +1,8 @@
 import { useState } from "react";
 
-import { SkeletonShape } from "../../../shared/components/loading-skeleton/loading-skeleton";
-import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap";
-import type { useTaskSelection } from "./use-task-selection";
+import { SkeletonShape } from "../../../shared/components/loading-skeleton/loading-skeleton.tsx";
+import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap.tsx";
+import type { useTaskSelection } from "./use-task-selection.ts";
 
 type TaskListCountProps = {
   loading: boolean;

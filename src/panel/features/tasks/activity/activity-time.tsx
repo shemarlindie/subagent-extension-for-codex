@@ -1,8 +1,8 @@
-import { TooltipWrapper } from "../../../shared/components/tooltip";
-import type { UserDateTimePreferences } from "../../../shared/utils/user-date-time";
-import { formatUserDateTime } from "../../../shared/utils/user-date-time";
-import { formatOutcomeTimestamp } from "../chat/timeline/outcome-timestamp";
-import { formatActivityTime } from "./activity-utils";
+import { TooltipWrapper } from "../../../shared/components/tooltip.tsx";
+import type { UserDateTimePreferences } from "../../../shared/utils/user-date-time.ts";
+import { formatUserDateTime } from "../../../shared/utils/user-date-time.ts";
+import { formatOutcomeTimestamp } from "../chat/timeline/outcome-timestamp.ts";
+import { formatActivityTime } from "./activity-utils.ts";
 
 interface ActivityTimeProps {
   timestamp: string;

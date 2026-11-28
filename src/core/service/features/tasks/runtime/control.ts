@@ -2,12 +2,12 @@ import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 
-import type { EventPayloadMap } from "../../../../shared/events/event-contract.js";
-import type { EventType } from "../../../../shared/events/event-types.js";
-import { eventPayload } from "../../../../shared/events/payload.js";
-import { providerMetadata } from "../../../../shared/providers/metadata.js";
-import { withSessionOption } from "../../../../shared/providers/options.js";
-import { checkWaitingLimit } from "../../../../shared/tasks/conversation/waiting-limit.js";
+import type { EventPayloadMap } from "../../../../shared/events/event-contract.ts";
+import type { EventType } from "../../../../shared/events/event-types.ts";
+import { eventPayload } from "../../../../shared/events/payload.ts";
+import { providerMetadata } from "../../../../shared/providers/metadata.ts";
+import { withSessionOption } from "../../../../shared/providers/options.ts";
+import { checkWaitingLimit } from "../../../../shared/tasks/conversation/waiting-limit.ts";
 import {
   pendingInputKind,
   roles,
@@ -16,35 +16,35 @@ import {
   type Sender,
   type Task,
   type TaskMessage,
-} from "../../../../shared/tasks/model.js";
-import { now } from "../../../../shared/time.js";
-import { logError } from "../../../platform/logging/logger.js";
-import { Attachments } from "../../attachments/attachments.js";
-import { Changes } from "../../changes/changes.js";
-import { Projects } from "../../projects/projects.js";
-import { RunError } from "../../providers/run-error.js";
-import { type Provider, type RunContext } from "../../providers/types.js";
-import { Settings } from "../../settings/settings.js";
-import { Workspaces } from "../../workspaces/workspace.js";
-import { checkCommand, taskCommands } from "../conversation/command-policy.js";
-import { Drafts } from "../conversation/drafts.js";
-import { SessionPrompts } from "../conversation/session-prompts.js";
-import { UpdateWaits } from "../conversation/updates.js";
-import { PendingInput } from "../input/pending-input.js";
-import { ActivityPages } from "../storage/activity-pages.js";
-import { ArchiveStore } from "../storage/archive-store.js";
-import { PendingUpdateStore } from "../storage/pending-update-store.js";
-import { Store } from "../storage/store.js";
-import { taskExists } from "../storage/task-rows.js";
+} from "../../../../shared/tasks/model.ts";
+import { now } from "../../../../shared/time.ts";
+import { logError } from "../../../platform/logging/logger.ts";
+import { Attachments } from "../../attachments/attachments.ts";
+import { Changes } from "../../changes/changes.ts";
+import { Projects } from "../../projects/projects.ts";
+import { RunError } from "../../providers/run-error.ts";
+import { type Provider, type RunContext } from "../../providers/types.ts";
+import { Settings } from "../../settings/settings.ts";
+import { Workspaces } from "../../workspaces/workspace.ts";
+import { checkCommand, taskCommands } from "../conversation/command-policy.ts";
+import { Drafts } from "../conversation/drafts.ts";
+import { SessionPrompts } from "../conversation/session-prompts.ts";
+import { UpdateWaits } from "../conversation/updates.ts";
+import { PendingInput } from "../input/pending-input.ts";
+import { ActivityPages } from "../storage/activity-pages.ts";
+import { ArchiveStore } from "../storage/archive-store.ts";
+import { PendingUpdateStore } from "../storage/pending-update-store.ts";
+import { Store } from "../storage/store.ts";
+import { taskExists } from "../storage/task-rows.ts";
 import {
   raiseBudget,
   raisedBudget,
   remainingRuntime,
   validateBudgets,
-} from "./budget.js";
-import { observeExecution } from "./execution-logging.js";
-import { ProjectGuard } from "./project-guard.js";
-import { QueueWaits, type QueueCause } from "./queue-wait.js";
+} from "./budget.ts";
+import { observeExecution } from "./execution-logging.ts";
+import { ProjectGuard } from "./project-guard.ts";
+import { QueueWaits, type QueueCause } from "./queue-wait.ts";
 import {
   clearQueuedMessages,
   commitQueue,
@@ -64,38 +64,38 @@ import {
   steerQueuedMessage,
   takeSteers,
   type QueuePlacement,
-} from "./queue.js";
-import { commitSend } from "./send-acceptance.js";
-import { refuseAttachedCommand, sendAttached } from "./send-attachments.js";
+} from "./queue.ts";
+import { commitSend } from "./send-acceptance.ts";
+import { refuseAttachedCommand, sendAttached } from "./send-attachments.ts";
 import {
   SendRequests,
   type RecordSend,
   type SendOptions,
   type SentMessage,
-} from "./send-requests.js";
+} from "./send-requests.ts";
 import {
   confirmedTaskDeletion,
   projectDeletionTasks,
   taskDeletionPreview,
   type DeletionVersions,
-} from "./task-deletion.js";
-import { endPlan, markPlanStale, planRecorder } from "./task-plan.js";
-import { startTask } from "./task-start.js";
-import { visualRecorder } from "./task-visual.js";
-import { WorktreeChanges } from "./task-worktree.js";
-import { wrapUpRecorder } from "./task-wrap-up.js";
-import { measureTaskWait, recordTaskTiming, sendRef } from "./timing.js";
+} from "./task-deletion.ts";
+import { endPlan, markPlanStale, planRecorder } from "./task-plan.ts";
+import { startTask } from "./task-start.ts";
+import { visualRecorder } from "./task-visual.ts";
+import { WorktreeChanges } from "./task-worktree.ts";
+import { wrapUpRecorder } from "./task-wrap-up.ts";
+import { measureTaskWait, recordTaskTiming, sendRef } from "./timing.ts";
 import {
   interruptLostTurn,
   recordStatusEvent,
   type Active,
-} from "./turn-outcome.js";
+} from "./turn-outcome.ts";
 import {
   startTurn,
   turnPrompt,
   type TurnStartupContext,
-} from "./turn-startup.js";
-import { workerStatus } from "./worker-status.js";
+} from "./turn-startup.ts";
+import { workerStatus } from "./worker-status.ts";
 
 /** Statuses in which a task has a turn running, starting or about to. */
 const BUSY: Task["status"][] = ["queued", "starting", "running", "waiting"];

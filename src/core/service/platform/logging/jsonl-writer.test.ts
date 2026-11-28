@@ -13,7 +13,7 @@ import { join } from "node:path";
 
 import { expect, test, vi } from "vitest";
 
-import { JsonlWriter } from "./jsonl-writer.js";
+import { JsonlWriter } from "./jsonl-writer.ts";
 
 async function temporaryDirectory(t: import("vitest").TestContext) {
   const directory = await mkdtemp(join(tmpdir(), "logging-writer-"));

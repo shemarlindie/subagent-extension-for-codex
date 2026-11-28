@@ -1,19 +1,19 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
-import { useSnapshot } from "../../../app/state/controller-context";
-import { selectedTask } from "../../../app/state/selectors";
-import { Icon } from "../../../shared/components/icons/icons";
-import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap";
-import { Notice } from "../../../shared/components/notice/notice";
-import { NewTaskView } from "../../delegation/new-task/new-task-view";
-import { projectApproved } from "../../projects/selectors";
-import { EvidenceTabs } from "../evidence/evidence-tabs";
-import { TaskInspectorLoading } from "./task-inspector-loading";
-import { TaskHeaderSkeleton } from "./task-inspector-skeleton";
-import { TaskMenu } from "./task-menu";
-import { TaskTitle } from "./task-title";
-import { useArrivalMotion } from "./use-arrival-motion";
-import { useNewTaskMotion } from "./use-new-task-motion";
+import { useSnapshot } from "../../../app/state/controller-context.tsx";
+import { selectedTask } from "../../../app/state/selectors.ts";
+import { Icon } from "../../../shared/components/icons/icons.tsx";
+import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap.tsx";
+import { Notice } from "../../../shared/components/notice/notice.tsx";
+import { NewTaskView } from "../../delegation/new-task/new-task-view.tsx";
+import { projectApproved } from "../../projects/selectors.ts";
+import { EvidenceTabs } from "../evidence/evidence-tabs.tsx";
+import { TaskInspectorLoading } from "./task-inspector-loading.tsx";
+import { TaskHeaderSkeleton } from "./task-inspector-skeleton.tsx";
+import { TaskMenu } from "./task-menu.tsx";
+import { TaskTitle } from "./task-title.tsx";
+import { useArrivalMotion } from "./use-arrival-motion.ts";
+import { useNewTaskMotion } from "./use-new-task-motion.ts";
 
 export function TaskInspector() {
   const { selected, newTask, taskListLoading, task, projectRemoved } =

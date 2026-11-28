@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import type { ChatItem } from "../../../../core/shared/tasks/conversation/chat.js";
-import { mergeChat } from "./chat-state";
+import type { ChatItem } from "../../../../core/shared/tasks/conversation/chat.ts";
+import { mergeChat } from "./chat-state.ts";
 
 const note = (id: string, event_id: number, text = id): ChatItem => ({
   kind: "note",

@@ -1,9 +1,9 @@
 import type { SubmitEvent } from "react";
 
-import { useController } from "../../app/state/controller-context";
-import type { WorktreeDialog } from "../../app/state/types";
-import { defineDialog } from "../../shared/dialogs/dialog-definition";
-import { FormFooter } from "../../shared/forms/form-footer";
+import { useController } from "../../app/state/controller-context.tsx";
+import type { WorktreeDialog } from "../../app/state/types.ts";
+import { defineDialog } from "../../shared/dialogs/dialog-definition.ts";
+import { FormFooter } from "../../shared/forms/form-footer.tsx";
 
 type WorktreeFormProps = {
   dialog: WorktreeDialog;

@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 
-import type { Task } from "../../../app/state/types";
-import { Presence } from "../../../shared/components/motion/presence";
-import { TooltipWrapper } from "../../../shared/components/tooltip";
-import { UnreadDot } from "../unread/unread-dot";
-import { FILTER_LABELS, groupSignals } from "./selectors";
-import { TaskStatusIcon } from "./task-status-icon";
+import type { Task } from "../../../app/state/types.ts";
+import { Presence } from "../../../shared/components/motion/presence.tsx";
+import { TooltipWrapper } from "../../../shared/components/tooltip.tsx";
+import { UnreadDot } from "../unread/unread-dot.tsx";
+import { FILTER_LABELS, groupSignals } from "./selectors.ts";
+import { TaskStatusIcon } from "./task-status-icon.tsx";
 
 type GroupSignalsProps = {
   /** The tasks a collapsed group or "Show more" hides. */

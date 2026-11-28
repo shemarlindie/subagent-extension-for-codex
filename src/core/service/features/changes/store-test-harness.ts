@@ -5,10 +5,10 @@ import { join } from "node:path";
 import { structuredPatch } from "diff";
 import type { TestContext } from "vitest";
 
-import { startSchema, type Task } from "../../../shared/tasks/model.js";
-import type { FileEdit } from "../providers/types.js";
-import { Store } from "../tasks/storage/store.js";
-import { ChangeStore } from "./store.js";
+import { startSchema, type Task } from "../../../shared/tasks/model.ts";
+import type { FileEdit } from "../providers/types.ts";
+import { Store } from "../tasks/storage/store.ts";
+import { ChangeStore } from "./store.ts";
 
 export async function createChangesFixture<T>(
   context: TestContext,

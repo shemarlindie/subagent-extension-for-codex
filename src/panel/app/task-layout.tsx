@@ -15,7 +15,10 @@ import {
   type LayoutChangedMeta,
 } from "react-resizable-panels";
 
-import { canAnimate, MOTION } from "../shared/components/motion/motion-utils";
+import {
+  canAnimate,
+  MOTION,
+} from "../shared/components/motion/motion-utils.ts";
 
 const DEFAULT_WIDTH = 300;
 const MIN_RAIL_WIDTH = 220;

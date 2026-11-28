@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, test } from "./fixtures";
+import { expect, test } from "./fixtures.ts";
 
 /** Whether the page scrolls sideways, which a narrow layout must avoid. */
 const overflows = (page: Page) =>

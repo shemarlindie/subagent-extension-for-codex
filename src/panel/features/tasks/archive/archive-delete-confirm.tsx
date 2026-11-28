@@ -1,9 +1,9 @@
 import { useState } from "react";
 
-import { Button } from "../../../shared/components/button/button";
-import { AgentTaskDeletionOption } from "../controls/agent-task-deletion-option";
-import { TaskDeletionDetails } from "../controls/task-deletion-details";
-import { useTaskDeletionPreview } from "../controls/use-task-deletion-preview";
+import { Button } from "../../../shared/components/button/button.tsx";
+import { AgentTaskDeletionOption } from "../controls/agent-task-deletion-option.tsx";
+import { TaskDeletionDetails } from "../controls/task-deletion-details.tsx";
+import { useTaskDeletionPreview } from "../controls/use-task-deletion-preview.ts";
 
 type ArchiveDeleteConfirmProps = {
   taskIds: string[];

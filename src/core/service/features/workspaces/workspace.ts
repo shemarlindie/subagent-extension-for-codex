@@ -1,16 +1,16 @@
 import { access, mkdir, opendir, realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
 
-import { type Task } from "../../../shared/tasks/model.js";
-import { logEvent } from "../../platform/logging/logger.js";
+import { type Task } from "../../../shared/tasks/model.ts";
+import { logEvent } from "../../platform/logging/logger.ts";
 import {
   git,
   gitRepositoryRoot,
   gitState,
   gitWorkTreeRoot,
   WORKTREE_NEEDS_GIT,
-} from "./git.js";
-import { branchTip, workspaceDeletion } from "./workspace-deletion.js";
+} from "./git.ts";
+import { branchTip, workspaceDeletion } from "./workspace-deletion.ts";
 
 const exists = (path: string) =>
   access(path).then(

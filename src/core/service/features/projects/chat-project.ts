@@ -3,9 +3,9 @@ import { isAbsolute } from "node:path";
 import {
   hostProjectCandidate,
   isGitRoot,
-} from "../../platform/panel/host-context.js";
-import type { Control } from "../tasks/runtime/control.js";
-import { gitRepositoryRoot } from "../workspaces/git.js";
+} from "../../platform/panel/host-context.ts";
+import type { Control } from "../tasks/runtime/control.ts";
+import { gitRepositoryRoot } from "../workspaces/git.ts";
 
 async function gitRoot(path: string) {
   try {

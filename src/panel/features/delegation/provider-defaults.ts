@@ -1,9 +1,9 @@
-import type { ProviderMetadata } from "../../../core/shared/providers/metadata.js";
-import { providerMetadata } from "../../../core/shared/providers/metadata.js";
-import { allowedPermissionMode } from "../../../core/shared/providers/policy.js";
-import type { ProviderPolicy } from "../../../core/shared/providers/types.js";
-import { settingAt } from "../../../core/shared/settings/setting-path.js";
-import { scalarText } from "../../../core/shared/text.js";
+import type { ProviderMetadata } from "../../../core/shared/providers/metadata.ts";
+import { providerMetadata } from "../../../core/shared/providers/metadata.ts";
+import { allowedPermissionMode } from "../../../core/shared/providers/policy.ts";
+import type { ProviderPolicy } from "../../../core/shared/providers/types.ts";
+import { settingAt } from "../../../core/shared/settings/setting-path.ts";
+import { scalarText } from "../../../core/shared/text.ts";
 
 export function providerOptionDefaults(
   provider: string,

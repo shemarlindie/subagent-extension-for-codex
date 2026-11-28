@@ -1,12 +1,15 @@
 import { useId, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
-import { useController, useSnapshot } from "../../app/state/controller-context";
-import { Button } from "../../shared/components/button/button";
-import { errorMessage } from "../../shared/utils/error-message";
-import { writeClipboardText } from "../../shared/utils/write-clipboard";
-import type { settingsSearch } from "./search/settings-search";
-import type { SettingsSectionView } from "./settings-sections";
+import {
+  useController,
+  useSnapshot,
+} from "../../app/state/controller-context.tsx";
+import { Button } from "../../shared/components/button/button.tsx";
+import { errorMessage } from "../../shared/utils/error-message.ts";
+import { writeClipboardText } from "../../shared/utils/write-clipboard.ts";
+import type { settingsSearch } from "./search/settings-search.ts";
+import type { SettingsSectionView } from "./settings-sections.tsx";
 
 type SettingsExport = { document: string };
 

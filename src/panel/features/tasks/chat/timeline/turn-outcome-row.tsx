@@ -1,13 +1,13 @@
 import { memo, useMemo, type ReactNode } from "react";
 
-import type { TurnOutcome } from "../../../../../core/shared/tasks/conversation/chat.js";
-import { useController } from "../../../../app/state/controller-context";
-import { Button } from "../../../../shared/components/button/button";
-import { TooltipWrapper } from "../../../../shared/components/tooltip";
-import { formatDuration } from "../../list/duration";
-import { estimatedCostNote } from "../../shared/estimated-cost";
-import { formatCost } from "../chat-model";
-import { ChatMessageActions } from "./chat-message-actions";
+import type { TurnOutcome } from "../../../../../core/shared/tasks/conversation/chat.ts";
+import { useController } from "../../../../app/state/controller-context.tsx";
+import { Button } from "../../../../shared/components/button/button.tsx";
+import { TooltipWrapper } from "../../../../shared/components/tooltip.tsx";
+import { formatDuration } from "../../list/duration.ts";
+import { estimatedCostNote } from "../../shared/estimated-cost.ts";
+import { formatCost } from "../chat-model.ts";
+import { ChatMessageActions } from "./chat-message-actions.tsx";
 
 type TurnOutcomeRowProps = {
   outcome: TurnOutcome;

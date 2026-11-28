@@ -16,12 +16,12 @@ import { pathToFileURL } from "node:url";
 
 import { test } from "vitest";
 
-import { events } from "../../features/tasks/storage/schema.js";
+import { events } from "../../features/tasks/storage/schema.ts";
 import {
   migrationsFolder,
   openDatabase,
   useIncrementalVacuum,
-} from "./database.js";
+} from "./database.ts";
 
 function scratch(t: { onTestFinished(fn: () => void): void }) {
   const dir = mkdtempSync(join(tmpdir(), "database-"));

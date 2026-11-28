@@ -1,16 +1,16 @@
 // Development-only service entry for `npm run demo`: the real service with the
 // fixture worker in place of Claude, so tasks make no model calls.
 // Run with tsx; it is outside src/ and never ships.
-import { serve } from "../../src/core/service/platform/service/serve.js";
-import { codexHost } from "../../src/hosts/codex/service/host.js";
+import { serve } from "../../src/core/service/platform/service/serve.ts";
+import { codexHost } from "../../src/hosts/codex/service/host.ts";
 
-import "../register-providers.js";
+import "../register-providers.ts";
 
-import { fixtureDefinition } from "../../src/providers/fixture/shared/definition.js";
+import { fixtureDefinition } from "../../src/providers/fixture/shared/definition.ts";
 import {
   FixtureProvider,
   type FixtureProviderOptions,
-} from "./fixture-provider.js";
+} from "./fixture-provider.ts";
 
 function choice<T extends string>(value: string | undefined, values: T[]) {
   return values.find((item) => item === value);

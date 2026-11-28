@@ -8,27 +8,27 @@ import {
   type TransitionEvent,
 } from "react";
 
-import type { MessageAttachment } from "../../../../core/shared/attachments/model.js";
-import { eventPayload } from "../../../../core/shared/events/payload";
+import type { MessageAttachment } from "../../../../core/shared/attachments/model.ts";
+import { eventPayload } from "../../../../core/shared/events/payload.ts";
 import {
   compactionSummary,
   replyText,
   type ActivityGroup,
-} from "../../../../core/shared/tasks/activity/activity-events";
-import { Icon } from "../../../shared/components/icons/icons";
-import { MotionContent } from "../../../shared/components/motion/motion-content";
-import { reducedMotion } from "../../../shared/components/motion/motion-utils";
-import { TooltipWrapper } from "../../../shared/components/tooltip";
-import { animateScrollIntoView } from "../../../shared/utils/animate-scroll-into-view";
-import { reuseUnchanged } from "../../../shared/utils/reuse-unchanged";
-import { useNow } from "../../../shared/utils/use-now";
-import type { UserDateTimePreferences } from "../../../shared/utils/user-date-time";
-import { formatDuration } from "../list/duration";
-import { PlanSteps } from "../plan/plan-steps";
-import { MessageText } from "../shared/message-text";
-import { ActivityAttachments } from "./activity-attachments";
-import { ActivityContent } from "./activity-content";
-import { ActivityTime } from "./activity-time";
+} from "../../../../core/shared/tasks/activity/activity-events.ts";
+import { Icon } from "../../../shared/components/icons/icons.tsx";
+import { MotionContent } from "../../../shared/components/motion/motion-content.tsx";
+import { reducedMotion } from "../../../shared/components/motion/motion-utils.ts";
+import { TooltipWrapper } from "../../../shared/components/tooltip.tsx";
+import { animateScrollIntoView } from "../../../shared/utils/animate-scroll-into-view.ts";
+import { reuseUnchanged } from "../../../shared/utils/reuse-unchanged.ts";
+import { useNow } from "../../../shared/utils/use-now.ts";
+import type { UserDateTimePreferences } from "../../../shared/utils/user-date-time.ts";
+import { formatDuration } from "../list/duration.ts";
+import { PlanSteps } from "../plan/plan-steps.tsx";
+import { MessageText } from "../shared/message-text.tsx";
+import { ActivityAttachments } from "./activity-attachments.tsx";
+import { ActivityContent } from "./activity-content.tsx";
+import { ActivityTime } from "./activity-time.tsx";
 import {
   rateLimitStats,
   streamContent,
@@ -38,9 +38,9 @@ import {
   turnStats,
   userMessageText,
   visibleMessageContent,
-} from "./activity-utils";
-import { EventBody, EventDetails } from "./event-details";
-import { TimelineDot, TimelineItem } from "./timeline";
+} from "./activity-utils.ts";
+import { EventBody, EventDetails } from "./event-details.tsx";
+import { TimelineDot, TimelineItem } from "./timeline.tsx";
 
 function ThinkingClock({ start }: { start: number }) {
   const elapsed = useNow(true) - start;

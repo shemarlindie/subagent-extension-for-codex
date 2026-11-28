@@ -4,12 +4,12 @@ import {
   type PathValue,
 } from "react-hook-form";
 
-import { titleCase } from "../../../../../core/shared/text";
-import { useController } from "../../../../app/state/controller-context";
-import { quote } from "../../../../app/state/undo-history";
-import type { DelegateValues } from "../../delegate-values";
-import { workerChoice } from "../../delegation";
-import { profileValues } from "../new-task-values";
+import { titleCase } from "../../../../../core/shared/text.ts";
+import { useController } from "../../../../app/state/controller-context.tsx";
+import { quote } from "../../../../app/state/undo-history.ts";
+import type { DelegateValues } from "../../delegate-values.ts";
+import { workerChoice } from "../../delegation.ts";
+import { profileValues } from "../new-task-values.ts";
 
 const SETTING_NAMES = { model: "model", reasoning_effort: "reasoning" };
 

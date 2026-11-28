@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
-import { Button } from "../button/button";
-import { useAnimatedHeight } from "../motion/use-animated-height";
+import { Button } from "../button/button.tsx";
+import { useAnimatedHeight } from "../motion/use-animated-height.ts";
 
 /** Colors the notice's left bar; `warning` is the default and `plain` has no accent. */
 type NoticeTone = "warning" | "error" | "info" | "plain";

@@ -9,7 +9,7 @@ import {
   setupDelegate,
   startedTask,
   test,
-} from "./panel-test-support";
+} from "./panel-test-support.ts";
 
 type Panel = Awaited<ReturnType<typeof setupDelegate>>;
 

@@ -1,7 +1,7 @@
-import type { MessageAttachment } from "../../../core/shared/attachments/model.js";
-import { useController } from "../../app/state/controller-context";
-import { findTask } from "../../app/state/selectors";
-import { errorMessage } from "../../shared/utils/error-message";
+import type { MessageAttachment } from "../../../core/shared/attachments/model.ts";
+import { useController } from "../../app/state/controller-context.tsx";
+import { findTask } from "../../app/state/selectors.ts";
+import { errorMessage } from "../../shared/utils/error-message.ts";
 
 /**
  * Opens one of a message's attachments: its stored file in the host's viewer,

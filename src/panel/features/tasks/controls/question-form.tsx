@@ -4,19 +4,19 @@ import { useForm, useWatch } from "react-hook-form";
 import {
   useController,
   useSnapshot,
-} from "../../../app/state/controller-context";
-import { pendingQuestions } from "../../../app/state/selectors";
-import { useSessionState } from "../../../app/state/session/use-session-state";
+} from "../../../app/state/controller-context.tsx";
+import { pendingQuestions } from "../../../app/state/selectors.ts";
+import { useSessionState } from "../../../app/state/session/use-session-state.ts";
 import type {
   QuestionAnswers as Answers,
   QuestionDraft,
   Task,
-} from "../../../app/state/types";
-import { Button } from "../../../shared/components/button/button";
-import { Icon } from "../../../shared/components/icons/icons";
-import { Presence } from "../../../shared/components/motion/presence";
-import { questionAnswers } from "./question-answers";
-import { cardPosition, MAX_PEEK, QuestionCard } from "./question-card";
+} from "../../../app/state/types.ts";
+import { Button } from "../../../shared/components/button/button.tsx";
+import { Icon } from "../../../shared/components/icons/icons.tsx";
+import { Presence } from "../../../shared/components/motion/presence.tsx";
+import { questionAnswers } from "./question-answers.ts";
+import { cardPosition, MAX_PEEK, QuestionCard } from "./question-card.tsx";
 
 function submitLabel(busy: boolean, sending: boolean) {
   if (busy) return "Sending…";

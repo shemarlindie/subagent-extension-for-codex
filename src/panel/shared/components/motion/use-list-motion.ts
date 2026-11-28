@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 
-import { canAnimate, MOTION } from "./motion-utils";
+import { canAnimate, MOTION } from "./motion-utils.ts";
 
 /**
  * Slides keyed children (matched by `attribute`) from their previous position when

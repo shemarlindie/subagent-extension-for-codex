@@ -1,22 +1,22 @@
 import { memo, useEffect } from "react";
 import { useWatch, type UseFormReturn } from "react-hook-form";
 
-import { providerMetadata } from "../../../../core/shared/providers/metadata";
+import { providerMetadata } from "../../../../core/shared/providers/metadata.ts";
 import {
   allowedPermissionMode,
   withBlockedOptions,
-} from "../../../../core/shared/providers/policy";
-import type { Worker } from "../../../app/state/types";
-import { Presence } from "../../../shared/components/motion/presence";
-import { Field } from "../../../shared/forms/fields";
-import { FormSelect } from "../../../shared/forms/form-select";
-import type { DelegateValues } from "../delegate-values";
-import { workerChoice } from "../delegation";
+} from "../../../../core/shared/providers/policy.ts";
+import type { Worker } from "../../../app/state/types.ts";
+import { Presence } from "../../../shared/components/motion/presence.tsx";
+import { Field } from "../../../shared/forms/fields.tsx";
+import { FormSelect } from "../../../shared/forms/form-select.tsx";
+import type { DelegateValues } from "../delegate-values.ts";
+import { workerChoice } from "../delegation.ts";
 import {
   inheritedPermissionMode,
   withInheritedMode,
-} from "../inherited-permission";
-import { SandboxField } from "./sandbox-field";
+} from "../inherited-permission.ts";
+import { SandboxField } from "./sandbox-field.tsx";
 
 interface ApprovalFieldProps {
   form: UseFormReturn<DelegateValues>;

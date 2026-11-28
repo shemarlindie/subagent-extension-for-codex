@@ -1,4 +1,4 @@
-import type { ClaudeCli } from "../../src/providers/claude/service/configuration/executable.js";
+import type { ClaudeCli } from "../../src/providers/claude/service/configuration/executable.ts";
 
 /** The fake Claude Code path tests pass to the SDK; nothing runs it. */
 export const fakeClaudePath = "/test/bin/claude";

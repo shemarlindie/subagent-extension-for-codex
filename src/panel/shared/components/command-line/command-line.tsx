@@ -1,4 +1,4 @@
-import { CopyButton } from "../copy-button/copy-button";
+import { CopyButton } from "../copy-button/copy-button.tsx";
 
 type CommandLineProps = {
   label: string;

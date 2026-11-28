@@ -6,21 +6,21 @@ import {
   type UseFormRegister,
 } from "react-hook-form";
 
-import { Button } from "../../shared/components/button/button";
-import { AsyncControl } from "../../shared/forms/async-control";
-import { FormFieldError } from "../../shared/forms/form-field-error";
-import { FormSelect } from "../../shared/forms/form-select";
-import { FormSwitch } from "../../shared/forms/form-switch";
-import { descriptionIds } from "../../shared/utils/description-ids";
-import { workerProfileIconName } from "../tasks/list/worker-profile-icon";
-import { SettingsSearchHighlight } from "./search/settings-search-highlight";
+import { Button } from "../../shared/components/button/button.tsx";
+import { AsyncControl } from "../../shared/forms/async-control.tsx";
+import { FormFieldError } from "../../shared/forms/form-field-error.tsx";
+import { FormSelect } from "../../shared/forms/form-select.tsx";
+import { FormSwitch } from "../../shared/forms/form-switch.tsx";
+import { descriptionIds } from "../../shared/utils/description-ids.ts";
+import { workerProfileIconName } from "../tasks/list/worker-profile-icon.tsx";
+import { SettingsSearchHighlight } from "./search/settings-search-highlight.tsx";
 import {
   helpId,
   rowFieldNames,
   type HelpPart,
   type SettingRow,
   type Values,
-} from "./settings-layout";
+} from "./settings-layout.ts";
 
 /** The form bindings every settings control needs. */
 export interface SettingsControls {

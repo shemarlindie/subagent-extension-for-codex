@@ -1,6 +1,6 @@
-import type { PathSymlink } from "../../../../core/shared/filesystem/path-contract.js";
-import { Icon } from "../../../shared/components/icons/icons";
-import { Infotip } from "../../../shared/components/infotip";
+import type { PathSymlink } from "../../../../core/shared/filesystem/path-contract.ts";
+import { Icon } from "../../../shared/components/icons/icons.tsx";
+import { Infotip } from "../../../shared/components/infotip.tsx";
 
 type TaskDeletionPathProps = {
   path: string;

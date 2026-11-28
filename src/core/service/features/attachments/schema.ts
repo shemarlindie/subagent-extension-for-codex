@@ -8,8 +8,8 @@ import {
 import {
   attachmentFormats,
   attachmentSources,
-} from "../../../shared/attachments/model.js";
-import { tasks } from "../tasks/storage/schema.js";
+} from "../../../shared/attachments/model.ts";
+import { tasks } from "../tasks/storage/schema.ts";
 
 /** Each attachment's metadata. Its content is a file in the task's folder. */
 export const taskAttachments = sqliteTable(

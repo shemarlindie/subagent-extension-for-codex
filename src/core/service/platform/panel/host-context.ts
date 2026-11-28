@@ -2,11 +2,11 @@ import { realpath } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { GitState } from "../../../shared/tasks/model.js";
-import { assertPlainFolderAllowed } from "../../features/projects/projects.js";
-import type { Control } from "../../features/tasks/runtime/control.js";
-import { gitState, gitWorkTreeRoot } from "../../features/workspaces/git.js";
-import { within } from "../../features/workspaces/workspace.js";
+import type { GitState } from "../../../shared/tasks/model.ts";
+import { assertPlainFolderAllowed } from "../../features/projects/projects.ts";
+import type { Control } from "../../features/tasks/runtime/control.ts";
+import { gitState, gitWorkTreeRoot } from "../../features/workspaces/git.ts";
+import { within } from "../../features/workspaces/workspace.ts";
 
 /** Fills the repository from the host directory hint when it names an approved project. */
 export async function withHostRepository(

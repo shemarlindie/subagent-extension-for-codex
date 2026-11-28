@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { isProcessRunning } from "./process-info.js";
+import { isProcessRunning } from "./process-info.ts";
 
 const activeLeases = new Set<string>();
 

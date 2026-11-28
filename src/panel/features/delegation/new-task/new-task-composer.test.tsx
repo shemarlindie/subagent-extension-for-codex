@@ -6,20 +6,20 @@ import { cleanup, render, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, onTestFinished, test, vi } from "vitest";
 
-import { withSetting } from "../../../../core/shared/settings/settings-schema";
-import { roles } from "../../../../core/shared/tasks/model";
-import { Controller } from "../../../app/state/controller";
-import { ControllerContext } from "../../../app/state/controller-context";
-import { defaults } from "../../../app/state/controller-test-harness";
+import { withSetting } from "../../../../core/shared/settings/settings-schema.ts";
+import { roles } from "../../../../core/shared/tasks/model.ts";
+import { ControllerContext } from "../../../app/state/controller-context.tsx";
+import { defaults } from "../../../app/state/controller-test-harness.ts";
+import { Controller } from "../../../app/state/controller.ts";
 import type {
   NewTaskState,
   Snapshot,
   Transport,
-} from "../../../app/state/types";
-import type { DelegateValues } from "../delegate-values";
-import { ProjectWorkerReads } from "../project-worker-reads";
-import { newTaskSessionId } from "./new-task-values";
-import { NewTaskView } from "./new-task-view";
+} from "../../../app/state/types.ts";
+import type { DelegateValues } from "../delegate-values.ts";
+import { ProjectWorkerReads } from "../project-worker-reads.ts";
+import { newTaskSessionId } from "./new-task-values.ts";
+import { NewTaskView } from "./new-task-view.tsx";
 
 const readyDefaults = withSetting(
   defaults,

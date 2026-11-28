@@ -2,9 +2,9 @@ import type {
   QueuedMessage,
   Task,
   TaskMessage,
-} from "../../../src/core/shared/tasks/model";
-import { at, taskBase, timestamps, WEBSITE } from "./scenario-context";
-import { begin, resultUsage, SESSION, Timeline } from "./timeline";
+} from "../../../src/core/shared/tasks/model.ts";
+import { at, taskBase, timestamps, WEBSITE } from "./scenario-context.ts";
+import { begin, resultUsage, SESSION, Timeline } from "./timeline.ts";
 
 // --- Steering a running turn: one steer taken, one pending, two queued -------
 const firstQueued: QueuedMessage = {

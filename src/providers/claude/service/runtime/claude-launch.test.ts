@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { type Options, type Query } from "@anthropic-ai/claude-agent-sdk";
 import { test } from "vitest";
 
-import { readyClaudeCli } from "../../../../../tests/support/claude-cli.js";
+import { readyClaudeCli } from "../../../../../tests/support/claude-cli.ts";
 import {
   claudeOverrideDefaults,
   resolveClaudePolicy,
-} from "../../shared/permissions.js";
-import { claudeEnvironment } from "../configuration/execution-environment.js";
+} from "../../shared/permissions.ts";
+import { claudeEnvironment } from "../configuration/execution-environment.ts";
 import {
   askPermission,
   captureOptions,
@@ -16,8 +16,8 @@ import {
   context,
   reply,
   setClaudeOptions,
-} from "./claude-test-harness.js";
-import { ClaudeAgentProvider } from "./provider.js";
+} from "./claude-test-harness.ts";
+import { ClaudeAgentProvider } from "./provider.ts";
 
 test("Claude SDK query uses native harness, resume, a plain reply, remaining budget and the task's mode", async () => {
   const { c, events, sessions } = await context();

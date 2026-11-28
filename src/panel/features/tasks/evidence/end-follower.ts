@@ -1,4 +1,4 @@
-import { end, shrinking } from "./scroll-geometry";
+import { end, shrinking } from "./scroll-geometry.ts";
 
 // How quickly a glide to the end closes in, per second. Higher follows a fast
 // stream more closely, with a sharper start.

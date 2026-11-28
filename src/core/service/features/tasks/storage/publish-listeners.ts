@@ -1,6 +1,6 @@
 import type { EventEmitter } from "node:events";
 
-import { logError } from "../../../platform/logging/logger.js";
+import { logError } from "../../../platform/logging/logger.ts";
 
 /** Isolate listener failures after commit so consumers can still catch up. */
 export function publishListeners(

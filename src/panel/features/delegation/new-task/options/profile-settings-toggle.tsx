@@ -1,5 +1,5 @@
-import { Chevron } from "../../../../shared/components/chevron";
-import { LoadingSpinner } from "../../../../shared/components/loading-spinner/loading-spinner";
+import { Chevron } from "../../../../shared/components/chevron.tsx";
+import { LoadingSpinner } from "../../../../shared/components/loading-spinner/loading-spinner.tsx";
 
 type ProfileSettingsToggleProps = {
   /** IDs of the controls the toggle shows and hides. */

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 
-import { useController } from "../../../app/state/controller-context";
-import { copyText } from "../../utils/copy-text";
-import { writeClipboardText } from "../../utils/write-clipboard";
-import { Button } from "../button/button";
-import { Icon } from "../icons/icons";
-import { TooltipWrapper } from "../tooltip";
+import { useController } from "../../../app/state/controller-context.tsx";
+import { copyText } from "../../utils/copy-text.ts";
+import { writeClipboardText } from "../../utils/write-clipboard.ts";
+import { Button } from "../button/button.tsx";
+import { Icon } from "../icons/icons.tsx";
+import { TooltipWrapper } from "../tooltip.tsx";
 
 type CopyButtonProps = {
   text: string;

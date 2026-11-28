@@ -5,32 +5,32 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
-import { type Control } from "../../../core/service/features/tasks/runtime/control.js";
-import { readHints } from "../../../core/service/platform/host/host-adapter.js";
-import { delegationPanel } from "../../../core/service/platform/panel/panel.js";
-import { productGlyphIcons } from "../../../core/service/platform/server/product-glyph.js";
+import { type Control } from "../../../core/service/features/tasks/runtime/control.ts";
+import { readHints } from "../../../core/service/platform/host/host-adapter.ts";
+import { delegationPanel } from "../../../core/service/platform/panel/panel.ts";
+import { productGlyphIcons } from "../../../core/service/platform/server/product-glyph.ts";
 import {
   definitions,
   isUserTool,
   toolRegistration,
   toolStructuredContent,
   withConversation,
-} from "../../../core/service/platform/server/tools.js";
-import type { AnyTool } from "../../../core/service/platform/server/tools/definition.js";
-import { connectService } from "../../../core/service/platform/service/launcher.js";
+} from "../../../core/service/platform/server/tools.ts";
+import type { AnyTool } from "../../../core/service/platform/server/tools/definition.ts";
+import { connectService } from "../../../core/service/platform/service/launcher.ts";
 import {
   installRoot,
   packagePath,
   packageVersion,
-} from "../../../core/service/platform/service/runtime.js";
+} from "../../../core/service/platform/service/runtime.ts";
 import {
   holdPresence,
   serviceClient,
-} from "../../../core/service/platform/service/service-client.js";
-import { registerProviders } from "../../../core/shared/providers/registry.js";
-import { claudeDefinition } from "../../../providers/claude/shared/definition.js";
-import { fixtureDefinition } from "../../../providers/fixture/shared/definition.js";
-import { codexHost } from "./host.js";
+} from "../../../core/service/platform/service/service-client.ts";
+import { registerProviders } from "../../../core/shared/providers/registry.ts";
+import { claudeDefinition } from "../../../providers/claude/shared/definition.ts";
+import { fixtureDefinition } from "../../../providers/fixture/shared/definition.ts";
+import { codexHost } from "./host.ts";
 import {
   composerMentionsEnabled,
   mentionSearchToolName,
@@ -38,7 +38,7 @@ import {
   registerMentions,
   resolveMentionSearchEnv,
   searchAgentMentions,
-} from "./mentions.js";
+} from "./mentions.ts";
 
 registerProviders([claudeDefinition, fixtureDefinition]);
 

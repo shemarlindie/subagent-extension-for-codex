@@ -1,11 +1,11 @@
-import { eventPayload } from "../events/payload.js";
-import type { Event } from "../events/types.js";
-import { currentActivityStatus } from "./activity/activity-status.js";
-import type { Draft } from "./conversation/drafts.js";
-import { replyExcerpt } from "./conversation/reply.js";
-import type { ReadState } from "./conversation/unread.js";
-import type { Task, TaskView } from "./model.js";
-import { planSummary } from "./plan.js";
+import { eventPayload } from "../events/payload.ts";
+import type { Event } from "../events/types.ts";
+import { currentActivityStatus } from "./activity/activity-status.ts";
+import type { Draft } from "./conversation/drafts.ts";
+import { replyExcerpt } from "./conversation/reply.ts";
+import type { ReadState } from "./conversation/unread.ts";
+import type { Task, TaskView } from "./model.ts";
+import { planSummary } from "./plan.ts";
 
 /** The start of a task's latest reply, so a list can be scanned without opening each task. */
 export type ReplyExcerpt = {

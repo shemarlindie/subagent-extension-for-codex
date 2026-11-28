@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
-import { scalarText } from "../../../../core/shared/text";
-import { label, MAX_ACTIVITY_DEPTH, record } from "./activity-utils";
-import { NestedContentOmitted } from "./nested-content-omitted";
+import { scalarText } from "../../../../core/shared/text.ts";
+import { label, MAX_ACTIVITY_DEPTH, record } from "./activity-utils.ts";
+import { NestedContentOmitted } from "./nested-content-omitted.tsx";
 
 const fieldLabels: Record<string, string> = {
   pre_tokens: "Tokens before compaction",

@@ -7,11 +7,11 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 
-import { CONNECTION } from "../../../app/state/connection";
+import { CONNECTION } from "../../../app/state/connection.ts";
 import {
   useController,
   useSnapshot,
-} from "../../../app/state/controller-context";
+} from "../../../app/state/controller-context.tsx";
 import {
   effectiveFilter,
   FILTER_LABELS,
@@ -20,22 +20,22 @@ import {
   scopedTasks,
   TASK_LIST_FIELDS,
   visibleTasks,
-} from "../../../app/state/selectors";
-import type { Filter, Task } from "../../../app/state/types";
-import { Button } from "../../../shared/components/button/button";
-import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap";
-import { useListMotion } from "../../../shared/components/motion/use-list-motion";
-import { animateScrollIntoView } from "../../../shared/utils/animate-scroll-into-view";
-import { NewTaskRow } from "../../delegation/new-task/new-task-row";
-import { projectDisplayName } from "../../projects/selectors";
-import { ProjectGroups, useProjectGroups } from "./project-groups";
-import { keepRowFocus } from "./row-focus";
-import { TaskListCount } from "./task-list-count";
-import { TaskListScrollbar } from "./task-list-scrollbar";
-import { TaskListSkeleton } from "./task-list-skeleton";
-import { TaskRow } from "./task-row";
-import { TaskSelectionMenu } from "./task-selection-menu";
-import { useTaskSelection } from "./use-task-selection";
+} from "../../../app/state/selectors.ts";
+import type { Filter, Task } from "../../../app/state/types.ts";
+import { Button } from "../../../shared/components/button/button.tsx";
+import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap.tsx";
+import { useListMotion } from "../../../shared/components/motion/use-list-motion.ts";
+import { animateScrollIntoView } from "../../../shared/utils/animate-scroll-into-view.ts";
+import { NewTaskRow } from "../../delegation/new-task/new-task-row.tsx";
+import { projectDisplayName } from "../../projects/selectors.ts";
+import { ProjectGroups, useProjectGroups } from "./project-groups.tsx";
+import { keepRowFocus } from "./row-focus.ts";
+import { TaskListCount } from "./task-list-count.tsx";
+import { TaskListScrollbar } from "./task-list-scrollbar.tsx";
+import { TaskListSkeleton } from "./task-list-skeleton.tsx";
+import { TaskRow } from "./task-row.tsx";
+import { TaskSelectionMenu } from "./task-selection-menu.tsx";
+import { useTaskSelection } from "./use-task-selection.ts";
 
 const EMPTY_FILTER: Record<Filter, string> = {
   all: "No tasks yet.",

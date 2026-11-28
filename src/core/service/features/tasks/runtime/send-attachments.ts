@@ -1,8 +1,8 @@
-import type { AttachmentInput } from "../../../../shared/attachments/model.js";
-import { slashCommand } from "../../../../shared/tasks/conversation/commands.js";
-import type { Task, TaskMessage } from "../../../../shared/tasks/model.js";
-import type { Attachments } from "../../attachments/attachments.js";
-import type { Projects } from "../../projects/projects.js";
+import type { AttachmentInput } from "../../../../shared/attachments/model.ts";
+import { slashCommand } from "../../../../shared/tasks/conversation/commands.ts";
+import type { Task, TaskMessage } from "../../../../shared/tasks/model.ts";
+import type { Attachments } from "../../attachments/attachments.ts";
+import type { Projects } from "../../projects/projects.ts";
 
 type AttachmentServices = { attachments: Attachments; projects?: Projects };
 

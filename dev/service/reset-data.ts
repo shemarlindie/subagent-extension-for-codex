@@ -7,19 +7,19 @@ import { setTimeout } from "node:timers/promises";
 import {
   clearSetting,
   dataDirectory,
-} from "../../src/core/service/platform/service/environment.js";
-import { connectService } from "../../src/core/service/platform/service/launcher.js";
-import { lease } from "../../src/core/service/platform/service/lease.js";
+} from "../../src/core/service/platform/service/environment.ts";
+import { connectService } from "../../src/core/service/platform/service/launcher.ts";
+import { lease } from "../../src/core/service/platform/service/lease.ts";
 import {
   inspectProcess,
   isExtensionService,
   isProcessRunning,
   isSameProcess,
-} from "../../src/core/service/platform/service/process-info.js";
+} from "../../src/core/service/platform/service/process-info.ts";
 import {
   installRoot,
   packagePath,
-} from "../../src/core/service/platform/service/runtime.js";
+} from "../../src/core/service/platform/service/runtime.ts";
 
 try {
   const data = fs.realpathSync(dataDirectory());

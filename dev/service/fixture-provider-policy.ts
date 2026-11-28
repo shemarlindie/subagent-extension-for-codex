@@ -1,12 +1,12 @@
-import type { ProviderTaskPolicy } from "../../src/core/service/features/providers/task-policy.js";
-import { executionTaskPolicy } from "../../src/core/service/features/providers/task-policy.js";
-import { optionsForProvider } from "../../src/core/shared/providers/options.js";
-import type { Task } from "../../src/core/shared/tasks/model.js";
+import type { ProviderTaskPolicy } from "../../src/core/service/features/providers/task-policy.ts";
+import { executionTaskPolicy } from "../../src/core/service/features/providers/task-policy.ts";
+import { optionsForProvider } from "../../src/core/shared/providers/options.ts";
+import type { Task } from "../../src/core/shared/tasks/model.ts";
 import {
   claudeStartOptions,
   claudeTaskPolicy,
-} from "../../src/providers/claude/service/configuration/task-policy.js";
-import { claudeTaskOptionsSchema } from "../../src/providers/claude/shared/task-options.js";
+} from "../../src/providers/claude/service/configuration/task-policy.ts";
+import { claudeTaskOptionsSchema } from "../../src/providers/claude/shared/task-options.ts";
 
 /** The fixture's options. Tests may start fixture tasks with partial state. */
 export function readFixtureTaskOptions(task: Task) {

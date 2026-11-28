@@ -1,8 +1,8 @@
 import { and, count, eq, gte, lt } from "drizzle-orm";
 
-import type { TaskMessage } from "../../../../shared/tasks/model.js";
-import type { Database } from "../../../platform/database/database.js";
-import { taskMessages } from "./schema.js";
+import type { TaskMessage } from "../../../../shared/tasks/model.ts";
+import type { Database } from "../../../platform/database/database.ts";
+import { taskMessages } from "./schema.ts";
 
 /**
  * The messages each task's worker has received or is about to, in order.

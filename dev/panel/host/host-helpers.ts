@@ -3,13 +3,13 @@
 import type { McpUiDisplayMode } from "@modelcontextprotocol/ext-apps/app-bridge";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
-import type { ProviderPolicy } from "../../../src/core/shared/providers/types";
-import { SendRejectedError } from "../../../src/core/shared/tasks/conversation/send-errors";
-import type { Task } from "../../../src/core/shared/tasks/model";
-import type { PreviewPlanUsageState } from "../scenarios/plan-usage";
-import { previewOrgPolicy } from "../scenarios/preview-models";
-import { previewTool, type PreviewOptions } from "../scenarios/tools";
-import { saveSettings } from "../scenarios/view-tools";
+import type { ProviderPolicy } from "../../../src/core/shared/providers/types.ts";
+import { SendRejectedError } from "../../../src/core/shared/tasks/conversation/send-errors.ts";
+import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import type { PreviewPlanUsageState } from "../scenarios/plan-usage.ts";
+import { previewOrgPolicy } from "../scenarios/preview-models.ts";
+import { previewTool, type PreviewOptions } from "../scenarios/tools.ts";
+import { saveSettings } from "../scenarios/view-tools.ts";
 
 export type Settings = {
   source: "fixtures" | "live";

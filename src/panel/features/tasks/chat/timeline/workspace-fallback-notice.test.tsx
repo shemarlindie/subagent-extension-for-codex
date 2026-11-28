@@ -3,8 +3,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test } from "vitest";
 
-import type { Task } from "../../../../app/state/types";
-import { WorkspaceFallbackNotice } from "./workspace-fallback-notice";
+import type { Task } from "../../../../app/state/types.ts";
+import { WorkspaceFallbackNotice } from "./workspace-fallback-notice.tsx";
 
 const task = (id: string, workspace_fallback?: Task["workspace_fallback"]) =>
   ({ id, workspace_fallback }) as Task;

@@ -124,7 +124,7 @@ test.concurrent(
     // An importer keeps a helper schema public.
     writeFileSync(
       join(directory, "src/core/shared/settings/row-consumer.ts"),
-      'import { settingRowSchema } from "./document-contract.generated.js";\n',
+      'import { settingRowSchema } from "./document-contract.generated.ts";\n',
     );
 
     await generate(directory);
@@ -174,7 +174,7 @@ test.concurrent(
 
     writeFileSync(
       file,
-      `import type { Unmapped } from "./unmapped.js";\n${source.replace(
+      `import type { Unmapped } from "./unmapped.ts";\n${source.replace(
         "export interface PanelOutput {",
         "export interface PanelOutput {\n  unmapped?: Unmapped;",
       )}`,
@@ -209,7 +209,7 @@ test.concurrent(
 
     writeFileSync(
       file,
-      `import type { SettingOption } from "../settings/document-contract.js";\n${source.replace(
+      `import type { SettingOption } from "../settings/document-contract.ts";\n${source.replace(
         "export interface PanelOutput {",
         "export interface PanelOutput {\n  options?: SettingOption[];",
       )}`,
@@ -224,7 +224,7 @@ test.concurrent(
 
     assert.match(
       output,
-      /import \{ settingOptionSchema \} from "\.\.\/settings\/document-contract\.generated\.js"/,
+      /import \{ settingOptionSchema \} from "\.\.\/settings\/document-contract\.generated\.ts"/,
     );
 
     assert.match(

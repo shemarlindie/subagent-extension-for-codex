@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { SendRejectedError } from "../../../../shared/tasks/conversation/send-errors.js";
-import { WAITING_MESSAGE_LIMIT } from "../../../../shared/tasks/conversation/waiting-limit.js";
-import type { RunContext } from "../../providers/types.js";
+import { SendRejectedError } from "../../../../shared/tasks/conversation/send-errors.ts";
+import { WAITING_MESSAGE_LIMIT } from "../../../../shared/tasks/conversation/waiting-limit.ts";
+import type { RunContext } from "../../providers/types.ts";
 import {
   eventData,
   input,
@@ -12,8 +12,8 @@ import {
   setup,
   TestProvider,
   until,
-} from "./control-test-harness.js";
-import { TurnCheckpoints } from "./turn-checkpoints-test-harness.js";
+} from "./control-test-harness.ts";
+import { TurnCheckpoints } from "./turn-checkpoints-test-harness.ts";
 
 test("a queued message waits for its own turn, which follows at once", async () => {
   const checkpoints = new TurnCheckpoints(1);

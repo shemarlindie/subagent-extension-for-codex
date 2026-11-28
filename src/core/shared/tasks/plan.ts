@@ -1,4 +1,4 @@
-import type { AgentPlanPayload, PlanStep } from "./plan-contract.js";
+import type { AgentPlanPayload, PlanStep } from "./plan-contract.ts";
 
 /** The worker's plan for the running turn, on the task. It ends with the turn. */
 export interface TaskPlan {

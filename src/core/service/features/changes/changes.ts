@@ -16,11 +16,11 @@ import {
   type ChangeScope,
   type Changes as ChangesResult,
   type FileChange,
-} from "../../../shared/changes/changes.js";
-import type { Task } from "../../../shared/tasks/model.js";
-import { formatFileDiff } from "./compose.js";
-import { changePath } from "./paths.js";
-import { ChangeStore, hash, type RecordedChange } from "./store.js";
+} from "../../../shared/changes/changes.ts";
+import type { Task } from "../../../shared/tasks/model.ts";
+import { formatFileDiff } from "./compose.ts";
+import { changePath } from "./paths.ts";
+import { ChangeStore, hash, type RecordedChange } from "./store.ts";
 
 /** List metadata does not depend on the current workspace. */
 function listedFile(row: RecordedChange) {

@@ -1,7 +1,7 @@
 import type {
   QuestionAnswers as Answers,
   Question,
-} from "../../../app/state/types";
+} from "../../../app/state/types.ts";
 
 // The SDK has no per-question skip; an explicit answer tells Claude what happened.
 export const SKIPPED_ANSWER =

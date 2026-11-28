@@ -13,22 +13,22 @@ import userEvent from "@testing-library/user-event";
 import { createElement, Fragment } from "react";
 import { describe, expect, test, vi, type TestContext } from "vitest";
 
-import { composeHeldView } from "../../dev/panel/scenarios/view-tools";
-import { decodeEventEnvelope } from "../../src/core/shared/events/decode.js";
+import { composeHeldView } from "../../dev/panel/scenarios/view-tools.ts";
+import { decodeEventEnvelope } from "../../src/core/shared/events/decode.ts";
 import {
   panelSettingsDefaults,
   withSetting,
   type PanelSettings,
-} from "../../src/core/shared/settings/settings-schema.js";
+} from "../../src/core/shared/settings/settings-schema.ts";
 import {
   windowActivity,
   windowTurnActivity,
-} from "../../src/core/shared/tasks/activity/activity-tail.js";
-import type { PendingTaskUpdates } from "../../src/core/shared/tasks/conversation/parent-updates.js";
-import { AppShell } from "../../src/panel/app/app-shell";
-import { Controller } from "../../src/panel/app/state/controller";
-import { ControllerContext } from "../../src/panel/app/state/controller-context";
-import { defaults } from "../../src/panel/app/state/controller-test-harness";
+} from "../../src/core/shared/tasks/activity/activity-tail.ts";
+import type { PendingTaskUpdates } from "../../src/core/shared/tasks/conversation/parent-updates.ts";
+import { AppShell } from "../../src/panel/app/app-shell.tsx";
+import { ControllerContext } from "../../src/panel/app/state/controller-context.tsx";
+import { defaults } from "../../src/panel/app/state/controller-test-harness.ts";
+import { Controller } from "../../src/panel/app/state/controller.ts";
 import type {
   HostState,
   Project,
@@ -37,19 +37,19 @@ import type {
   Task,
   Transport,
   TransportEvents,
-} from "../../src/panel/app/state/types";
+} from "../../src/panel/app/state/types.ts";
 import type {
   ChangedFileContent,
   ChangeList,
-} from "../../src/panel/features/changes/types";
-import { ProjectsPage } from "../../src/panel/features/projects/projects-page";
-import { SettingsPage } from "../../src/panel/features/settings/settings-page";
-import { SKIPPED_ANSWER } from "../../src/panel/features/tasks/controls/question-answers";
-import { TaskInspector } from "../../src/panel/features/tasks/inspector/task-inspector";
-import { TaskFilters } from "../../src/panel/features/tasks/list/task-filters";
-import { TaskList } from "../../src/panel/features/tasks/list/task-list";
-import { DialogHost } from "../../src/panel/shared/dialogs/dialog-host";
-import { decodePanelToolResult } from "../../src/panel/transports/event-decoding.js";
+} from "../../src/panel/features/changes/types.ts";
+import { ProjectsPage } from "../../src/panel/features/projects/projects-page.tsx";
+import { SettingsPage } from "../../src/panel/features/settings/settings-page.tsx";
+import { SKIPPED_ANSWER } from "../../src/panel/features/tasks/controls/question-answers.ts";
+import { TaskInspector } from "../../src/panel/features/tasks/inspector/task-inspector.tsx";
+import { TaskFilters } from "../../src/panel/features/tasks/list/task-filters.tsx";
+import { TaskList } from "../../src/panel/features/tasks/list/task-list.tsx";
+import { DialogHost } from "../../src/panel/shared/dialogs/dialog-host.tsx";
+import { decodePanelToolResult } from "../../src/panel/transports/event-decoding.ts";
 
 // UI primitives read browser capabilities at module initialization.
 Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {

@@ -9,17 +9,17 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { TestContext } from "vitest";
 
-import { fixtureProvider } from "../../../dev/service/fixture-provider-test-helpers.js";
-import { Control } from "../../../src/core/service/features/tasks/runtime/control.js";
-import { Store } from "../../../src/core/service/features/tasks/storage/store.js";
-import { Workspaces } from "../../../src/core/service/features/workspaces/workspace.js";
-import { application } from "../../../src/core/service/platform/server/app.js";
-import { Auth } from "../../../src/core/service/platform/server/auth.js";
-import { startSchema } from "../../../src/core/shared/tasks/model.js";
-import { now } from "../../../src/core/shared/time.js";
-import { codexHost } from "../../../src/hosts/codex/service/host.js";
-import { waitForListening } from "../../support/helpers.js";
-import { copyCommittedRepository } from "../../support/repository-test-harness.js";
+import { fixtureProvider } from "../../../dev/service/fixture-provider-test-helpers.ts";
+import { Control } from "../../../src/core/service/features/tasks/runtime/control.ts";
+import { Store } from "../../../src/core/service/features/tasks/storage/store.ts";
+import { Workspaces } from "../../../src/core/service/features/workspaces/workspace.ts";
+import { application } from "../../../src/core/service/platform/server/app.ts";
+import { Auth } from "../../../src/core/service/platform/server/auth.ts";
+import { startSchema } from "../../../src/core/shared/tasks/model.ts";
+import { now } from "../../../src/core/shared/time.ts";
+import { codexHost } from "../../../src/hosts/codex/service/host.ts";
+import { waitForListening } from "../../support/helpers.ts";
+import { copyCommittedRepository } from "../../support/repository-test-harness.ts";
 
 /** The session cookie a login response sets, ready for a Cookie header. */
 export function sessionCookie(login: Response) {

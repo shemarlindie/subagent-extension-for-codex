@@ -1,5 +1,5 @@
-import { pendingInputKind } from "../../../../core/shared/tasks/model";
-import type { DialogState, PersistedDialog, Snapshot, Task } from "../types";
+import { pendingInputKind } from "../../../../core/shared/tasks/model.ts";
+import type { DialogState, PersistedDialog, Snapshot, Task } from "../types.ts";
 
 // Settings and delegation restore through their loaders, which own async reads.
 type RestorableDialog = Exclude<

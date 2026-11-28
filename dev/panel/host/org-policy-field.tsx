@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-import { previewOrgPolicy } from "../scenarios/preview-models";
-import { orgPolicyJson, parseOrgPolicy } from "./host-helpers";
+import { previewOrgPolicy } from "../scenarios/preview-models.ts";
+import { orgPolicyJson, parseOrgPolicy } from "./host-helpers.ts";
 
 const EXAMPLE = orgPolicyJson(previewOrgPolicy);
 

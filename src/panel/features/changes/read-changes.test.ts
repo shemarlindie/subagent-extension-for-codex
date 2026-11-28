@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import type { Task } from "../tasks/types";
-import { changesKey, changesStale, readChangedFile } from "./read-changes";
+import type { Task } from "../tasks/types.ts";
+import { changesKey, changesStale, readChangedFile } from "./read-changes.ts";
 
 test("changes reload for another task or a new status or turn, not mid-read", () => {
   const task = { id: "one", status: "running", turn: 1 } as Task;

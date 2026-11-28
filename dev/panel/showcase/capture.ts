@@ -8,12 +8,15 @@ import { parseArgs } from "node:util";
 
 import type { Browser, Page } from "@playwright/test";
 
-import { devServer, withBrowser } from "../capture/capture-browser";
-import { withCleanup } from "../capture/capture-cleanup";
-import { checkCaptureFrames, describeFrameCheck } from "../capture/frame-check";
-import { capturePngFrames } from "../capture/screencast";
-import { PLAYBACK_MS } from "./playback";
-import { story, storyAt } from "./story";
+import { devServer, withBrowser } from "../capture/capture-browser.ts";
+import { withCleanup } from "../capture/capture-cleanup.ts";
+import {
+  checkCaptureFrames,
+  describeFrameCheck,
+} from "../capture/frame-check.ts";
+import { capturePngFrames } from "../capture/screencast.ts";
+import { PLAYBACK_MS } from "./playback.ts";
+import { story, storyAt } from "./story.ts";
 
 const VIEWPORT = { width: 1600, height: 1000 };
 const THEMES = ["dark", "light"] as const;

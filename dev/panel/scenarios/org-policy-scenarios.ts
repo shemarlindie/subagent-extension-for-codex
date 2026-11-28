@@ -1,6 +1,11 @@
-import type { Task } from "../../../src/core/shared/tasks/model";
-import { at, settingOptions, taskBase, timestamps } from "./scenario-context";
-import { begin, Timeline } from "./timeline";
+import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import {
+  at,
+  settingOptions,
+  taskBase,
+  timestamps,
+} from "./scenario-context.ts";
+import { begin, Timeline } from "./timeline.ts";
 
 const limitedReply =
   "Removed the retry wrapper. Each edit stopped for your approval, as this task can't bypass prompts.";
