@@ -235,7 +235,7 @@ describe("packed artifact", () => {
         "--out",
         join(parent, "release"),
       ]),
-    ).rejects.toThrow("Unknown host ..");
+    ).rejects.toThrow('Unknown host ".."');
 
     await access(sentinel);
   });

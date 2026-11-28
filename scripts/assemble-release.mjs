@@ -54,13 +54,13 @@ const allHosts = readdirSync("plugins", { withFileTypes: true })
   .map((entry) => entry.name);
 
 // Checked before anything is deleted, since <out>/<host> is removed first.
-if (values.host && !allHosts.includes(values.host)) {
+if (values.host !== undefined && !allHosts.includes(values.host)) {
   throw new Error(
-    `Unknown host ${values.host}. Expected one of: ${allHosts.join(", ")}`,
+    `Unknown host "${values.host}". Expected one of: ${allHosts.join(", ")}`,
   );
 }
 
-const hosts = values.host ? [values.host] : allHosts;
+const hosts = values.host === undefined ? allHosts : [values.host];
 
 // The root package.json is the version source and holds the shared metadata.
 const rootManifest = JSON.parse(readFileSync("package.json", "utf8"));
