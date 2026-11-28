@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 
+import { isServiceVariable } from "../../src/core/service/platform/service/environment.js";
 import { waitForListening } from "./helpers.js";
 
 /** A packaged service's data directory and loopback port. */
@@ -28,18 +29,14 @@ export function serviceEnv(
   const env: Record<string, string> = {};
 
   for (const [key, value] of Object.entries(process.env)) {
-    if (
-      value !== undefined &&
-      !key.startsWith("SUBAGENT_EXTENSION_FOR_CODEX_") &&
-      key !== "PORT"
-    ) {
+    if (value !== undefined && !isServiceVariable(key) && key !== "PORT") {
       env[key] = value;
     }
   }
 
   return {
     ...env,
-    SUBAGENT_EXTENSION_FOR_CODEX_DATA: service.data,
+    SUBAGENT_PLATFORM_DATA: service.data,
     PORT: String(service.port),
     ...overrides,
   };

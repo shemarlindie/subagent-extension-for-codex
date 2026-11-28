@@ -21,17 +21,13 @@ import {
 import { startRuntimeMetrics } from "../logging/runtime-metrics.js";
 import { application } from "../server/app.js";
 import { Auth } from "../server/auth.js";
+import { dataDirectory, setting } from "./environment.js";
 import { serviceIdentity } from "./identity.js";
 import { lease } from "./lease.js";
 import { networkOrigins } from "./network.js";
 import { PortInUseError } from "./port.js";
 import { inspectProcessIdentity } from "./process-info.js";
-import {
-  databasePath,
-  dataDirectory,
-  defaultPort,
-  packagePath,
-} from "./runtime.js";
+import { databasePath, defaultPort, packagePath } from "./runtime.js";
 import { adminToken } from "./token.js";
 
 export type ServeOptions = {
@@ -53,9 +49,7 @@ const callDrainLimit = 10000;
  * before it exits. It also gives the proxy that started it time to connect.
  * Tests shorten it.
  */
-const idleGrace = Number(
-  process.env.SUBAGENT_EXTENSION_FOR_CODEX_IDLE_GRACE_MS ?? 15000,
-);
+const idleGrace = Number(setting("IDLE_GRACE_MS") ?? 15000);
 
 /** Checks often enough that a short test grace isn't stretched by the interval. */
 const idleCheck = Math.min(idleGrace / 4, 1000);
@@ -71,9 +65,7 @@ export async function serve({
 }: ServeOptions) {
   const port = Number(process.env.PORT ?? defaultPort);
 
-  const origin =
-    process.env.SUBAGENT_EXTENSION_FOR_CODEX_ORIGIN ??
-    `http://127.0.0.1:${port}`;
+  const origin = setting("ORIGIN") ?? `http://127.0.0.1:${port}`;
 
   const lanOrigins = network ? networkOrigins(port) : [];
 
@@ -84,10 +76,7 @@ export async function serve({
   const release = lease(data);
   process.once("exit", release);
 
-  configureLogging(
-    join(data, "service.jsonl"),
-    process.env.SUBAGENT_EXTENSION_FOR_CODEX_LOG_LEVEL,
-  );
+  configureLogging(join(data, "service.jsonl"), setting("LOG_LEVEL"));
 
   configureTimingLog(join(data, "timing.jsonl"));
 
@@ -139,9 +128,7 @@ export async function serve({
     registrations.map(({ id, create }) => [id, create(store, data)]),
   );
 
-  const concurrency = Number(
-    process.env.SUBAGENT_EXTENSION_FOR_CODEX_CONCURRENCY ?? 3,
-  );
+  const concurrency = Number(setting("CONCURRENCY") ?? 3);
 
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 20) {
     throw new Error("Concurrency must be between 1 and 20");
@@ -158,9 +145,7 @@ export async function serve({
     store.sharedChanged(),
   );
 
-  for (const root of JSON.parse(
-    process.env.SUBAGENT_EXTENSION_FOR_CODEX_ALLOWED_ROOTS ?? "[]",
-  )) {
+  for (const root of JSON.parse(setting("ALLOWED_ROOTS") ?? "[]")) {
     await c.projects.register(resolve(root), "parent");
   }
 
@@ -211,9 +196,9 @@ export async function serve({
   }
 
   const tokenSource =
-    process.env.SUBAGENT_EXTENSION_FOR_CODEX_TOKEN === undefined
+    setting("TOKEN") === undefined
       ? `file: ${join(data, "admin-token")}`
-      : "from SUBAGENT_EXTENSION_FOR_CODEX_TOKEN";
+      : "from the environment";
 
   console.error(
     `Subagent Extension for Codex service: ${origin}\nLogin token ${tokenSource}`,

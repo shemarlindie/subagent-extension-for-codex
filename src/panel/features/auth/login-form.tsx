@@ -45,9 +45,9 @@ export function LoginForm() {
         >
           <Dialog.Title>Connect your console</Dialog.Title>
           <Dialog.Description id="login-note">
-            Enter the local console token from{" "}
-            <code>.subagent-extension-for-codex/admin-token</code>. Your browser
-            receives a short-lived session.
+            Enter the admin token from <code>admin-token</code> in the
+            service&apos;s data directory. Your browser receives a short-lived
+            session.
           </Dialog.Description>
           <form
             id="login-form"

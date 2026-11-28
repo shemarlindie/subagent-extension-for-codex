@@ -2,7 +2,7 @@ import { realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 
 import { within } from "../../../../core/service/features/workspaces/workspace.js";
-import { dataDirectory } from "../../../../core/service/platform/service/runtime.js";
+import { dataDirectory } from "../../../../core/service/platform/service/environment.js";
 import { adminTokenPath } from "../../../../core/service/platform/service/token.js";
 import { scalarText } from "../../../../core/shared/text.js";
 

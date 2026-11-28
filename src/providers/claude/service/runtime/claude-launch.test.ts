@@ -206,7 +206,8 @@ test("The Claude Agent SDK starts Claude Code as the extension, without private 
     USER_TOOLCHAIN_HOME: "/synthetic/toolchain",
     OPENAI_API_KEY: "synthetic-app-key",
     PORT: "17317",
-    SUBAGENT_EXTENSION_FOR_CODEX_TOKEN: "synthetic-service-token",
+    SUBAGENT_PLATFORM_TOKEN: "synthetic-service-token",
+    SUBAGENT_EXTENSION_FOR_CODEX_TOKEN: "synthetic-legacy-token",
   });
 
   assert.deepEqual(Object.keys(env).sort(), [
@@ -242,9 +243,10 @@ test("The Claude Agent SDK starts Claude Code as the extension, without private 
   assert.ok(spawned);
   assert.equal(spawned.PATH, process.env.PATH);
   assert.equal(spawned.USER_TOOLCHAIN_HOME, "/synthetic/toolchain");
-  assert.equal(spawned.CLAUDE_CODE_ENTRYPOINT, "subagent-extension-for-codex");
+  assert.equal(spawned.CLAUDE_CODE_ENTRYPOINT, "subagent-platform");
 
   for (const name of [
+    "SUBAGENT_PLATFORM_TOKEN",
     "SUBAGENT_EXTENSION_FOR_CODEX_TOKEN",
     "OPENAI_API_KEY",
     "PORT",
@@ -255,6 +257,21 @@ test("The Claude Agent SDK starts Claude Code as the extension, without private 
       `${name} must not reach Claude Code`,
     );
   }
+});
+
+test("private variables ignore case only on Windows, which reads names in any case", () => {
+  const source = {
+    Subagent_Platform_Token: "synthetic-mixed-case-token",
+    port: "4000",
+  };
+
+  const kept = (platform: NodeJS.Platform) =>
+    Object.keys(claudeEnvironment(source, platform)).filter(
+      (name) => name in source,
+    );
+
+  assert.deepEqual(kept("win32"), []);
+  assert.deepEqual(kept("darwin"), ["Subagent_Platform_Token", "port"]);
 });
 
 test("a refusal shows Claude Code's own text, and result failures retain codes and diagnostics", async () => {

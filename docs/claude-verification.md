@@ -19,9 +19,8 @@ checks. Run them when you update the SDK or change the minimum:
    when the SDK adds a message type, system subtype or assistant error. Check
    how `src/providers/claude/service/events/activity.ts` presents it, then list
    it in `sdk-message-coverage.ts` beside that file.
-2. Select the version through `PATH` or
-   `SUBAGENT_EXTENSION_FOR_CODEX_CLAUDE_PATH` and run the
-   [live Claude checks](#live-claude-checks).
+2. Select the version through `PATH` or `SUBAGENT_PLATFORM_CLAUDE_PATH` and run
+   the [live Claude checks](#live-claude-checks).
 3. In a live task from the panel, steer, interrupt, answer a question and run
    `/compact`. Tasks rely on how Claude Code parses commands, and on the output
    `/compact` prints in place of a result. Compare the built-in commands the
@@ -48,7 +47,7 @@ scenario. They enable full-event recording so original responses are available
 for inspection and fixture recording:
 
 ```sh
-SUBAGENT_EXTENSION_FOR_CODEX_LIVE_VERIFY=1 npx tsx scripts/verify-live-claude.mjs <scenario>
+SUBAGENT_PLATFORM_LIVE_VERIFY=1 npx tsx scripts/verify-live-claude.mjs <scenario>
 ```
 
 | Scenario   | Checks                                                                                                                                                                                                                            |
@@ -68,13 +67,13 @@ Each scenario uses a temporary fixture and a small native cost limit. Claude
 checks cost after each response, so a response can exceed the limit.
 
 Tasks run on `haiku` at `medium` effort to keep costs low. Set
-`SUBAGENT_EXTENSION_FOR_CODEX_LIVE_MODEL` to a model ID or alias, or
-`SUBAGENT_EXTENSION_FOR_CODEX_LIVE_EFFORT` to `default` or a reasoning value, to
-override them. An empty value inherits the Claude Code default:
+`SUBAGENT_PLATFORM_LIVE_MODEL` to a model ID or alias, or
+`SUBAGENT_PLATFORM_LIVE_EFFORT` to `default` or a reasoning value, to override
+them. An empty value inherits the Claude Code default:
 
 ```sh
-SUBAGENT_EXTENSION_FOR_CODEX_LIVE_VERIFY=1 SUBAGENT_EXTENSION_FOR_CODEX_LIVE_MODEL=sonnet \
-  SUBAGENT_EXTENSION_FOR_CODEX_LIVE_EFFORT=high npx tsx scripts/verify-live-claude.mjs read
+SUBAGENT_PLATFORM_LIVE_VERIFY=1 SUBAGENT_PLATFORM_LIVE_MODEL=sonnet \
+  SUBAGENT_PLATFORM_LIVE_EFFORT=high npx tsx scripts/verify-live-claude.mjs read
 ```
 
 Run `parity` and `isolated` together before releasing settings-loading or MCP

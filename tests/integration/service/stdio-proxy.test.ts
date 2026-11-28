@@ -153,7 +153,7 @@ test("the proxy completes the MCP handshake while the service is still starting"
   const { client, stderr } = await proxy(
     t,
     { data: await data(t), port },
-    { SUBAGENT_EXTENSION_FOR_CODEX_TOKEN: token },
+    { SUBAGENT_PLATFORM_TOKEN: token },
   );
 
   await starting.promise;
@@ -214,7 +214,7 @@ test("a failed call gives the service's message and says when a send was rejecte
   const { client } = await proxy(
     t,
     { data: await data(t), port },
-    { SUBAGENT_EXTENSION_FOR_CODEX_TOKEN: token },
+    { SUBAGENT_PLATFORM_TOKEN: token },
   );
 
   assert.deepEqual(
@@ -258,7 +258,7 @@ test("the proxy forwards the directory hint under both header names, up to 4096 
   const { client } = await proxy(
     t,
     { data: await data(t), port },
-    { SUBAGENT_EXTENSION_FOR_CODEX_TOKEN: token },
+    { SUBAGENT_PLATFORM_TOKEN: token },
   );
 
   for (const directory of ["file:///a b", `file:///${"a".repeat(4096)}`]) {
@@ -284,7 +284,7 @@ test(
     t.onTestFinished(() => stopService(service).catch(() => {}));
 
     const grace = {
-      SUBAGENT_EXTENSION_FOR_CODEX_IDLE_GRACE_MS: String(idleGrace),
+      SUBAGENT_PLATFORM_IDLE_GRACE_MS: String(idleGrace),
     };
 
     const first = await proxy(t, service, grace);

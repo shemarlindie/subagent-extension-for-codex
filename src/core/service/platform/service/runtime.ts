@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const packageName = "subagent-extension-for-codex";
@@ -61,14 +60,6 @@ export function readPackageFile(...segments: string[]) {
 export const packageVersion: string = JSON.parse(
   readPackageFile("package.json"),
 ).version;
-
-export function dataDirectory(env = process.env) {
-  if (env.SUBAGENT_EXTENSION_FOR_CODEX_DATA) {
-    return resolve(env.SUBAGENT_EXTENSION_FOR_CODEX_DATA);
-  }
-
-  return join(homedir(), ".local", "share", "subagent-extension-for-codex");
-}
 
 /** The service database, shared with the projects CLI. */
 export function databasePath(data: string) {

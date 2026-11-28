@@ -22,7 +22,7 @@ export const previewAbout = (
     platform: "darwin",
     arch: "arm64",
     launcher: "stdio",
-    data_directory: "/Users/avery/.local/share/subagent-extension-for-codex",
+    data_directory: "/Users/avery/.local/share/subagent-platform",
   },
   providers: {
     claude: {

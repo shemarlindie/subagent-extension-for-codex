@@ -19,14 +19,14 @@ test("stdio mention settings use package-relative .env paths and keep MCP overri
   const packageRoot = "/checkout";
 
   const localEnvironment = {
-    SUBAGENT_EXTENSION_FOR_CODEX_DATA: ".subagent-extension-for-codex/live",
+    SUBAGENT_PLATFORM_DATA: ".subagent-extension-for-codex/live",
     [mentionTestModeEnv]: "1",
   };
 
   assert.deepEqual(resolveMentionSearchEnv({}, localEnvironment, packageRoot), {
-    SUBAGENT_EXTENSION_FOR_CODEX_DATA: resolve(
+    SUBAGENT_PLATFORM_DATA: resolve(
       packageRoot,
-      localEnvironment.SUBAGENT_EXTENSION_FOR_CODEX_DATA,
+      localEnvironment.SUBAGENT_PLATFORM_DATA,
     ),
     [mentionTestModeEnv]: "1",
   });
@@ -34,14 +34,14 @@ test("stdio mention settings use package-relative .env paths and keep MCP overri
   assert.deepEqual(
     resolveMentionSearchEnv(
       {
-        SUBAGENT_EXTENSION_FOR_CODEX_DATA: "relative-from-cwd",
+        SUBAGENT_PLATFORM_DATA: "relative-from-cwd",
         [mentionTestModeEnv]: "0",
       },
       localEnvironment,
       packageRoot,
     ),
     {
-      SUBAGENT_EXTENSION_FOR_CODEX_DATA: "relative-from-cwd",
+      SUBAGENT_PLATFORM_DATA: "relative-from-cwd",
       [mentionTestModeEnv]: "0",
     },
   );
@@ -92,7 +92,7 @@ test("mention test mode always returns a sample and logs the query as JSONL", as
   const directory = await mkdtemp(join(tmpdir(), "codex-mention-test-"));
 
   const env = {
-    SUBAGENT_EXTENSION_FOR_CODEX_DATA: directory,
+    SUBAGENT_PLATFORM_DATA: directory,
     [mentionTestModeEnv]: "1",
   };
 

@@ -65,7 +65,7 @@ export async function context() {
   // The extension sandbox resolves the data directory, which the service creates at startup.
   const data = await mkdtemp(join(tmpdir(), "claude-contract-data-"));
   onTestFinished(() => rm(data, { recursive: true, force: true }));
-  vi.stubEnv("SUBAGENT_EXTENSION_FOR_CODEX_DATA", data);
+  vi.stubEnv("SUBAGENT_PLATFORM_DATA", data);
   execFileSync("git", ["init", "-q", workspace]);
   await writeFile(join(workspace, "a.ts"), "test");
 

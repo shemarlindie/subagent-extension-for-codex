@@ -7,8 +7,9 @@ import type {
 } from "../../../shared/about/types.js";
 import type { Control } from "../../features/tasks/runtime/control.js";
 import { collectBuildInfo } from "./build-info.js";
+import { dataDirectory } from "./environment.js";
 import { serviceIdentity } from "./identity.js";
-import { dataDirectory, installRoot, packagePath } from "./runtime.js";
+import { installRoot, packagePath } from "./runtime.js";
 
 declare const __EXTENSION_BUILD_INFO__: ExtensionBuildInfo;
 

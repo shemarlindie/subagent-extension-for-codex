@@ -2,6 +2,8 @@ import { randomBytes } from "node:crypto";
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { setting } from "./environment.js";
+
 // Generated tokens are 43 characters; overrides must be comparably unguessable.
 const minimumTokenLength = 32;
 
@@ -9,12 +11,12 @@ const minimumTokenLength = 32;
 export const adminTokenPath = (data: string) => join(data, "admin-token");
 
 export function adminToken(data: string, env = process.env) {
-  const override = env.SUBAGENT_EXTENSION_FOR_CODEX_TOKEN;
+  const override = setting("TOKEN", env);
 
   if (override !== undefined) {
     if (override.length < minimumTokenLength) {
       throw new Error(
-        `SUBAGENT_EXTENSION_FOR_CODEX_TOKEN must be at least ${minimumTokenLength} characters`,
+        `SUBAGENT_PLATFORM_TOKEN must be at least ${minimumTokenLength} characters`,
       );
     }
 

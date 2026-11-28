@@ -22,15 +22,15 @@ import { runTokenScenario } from "./live-claude-token.mjs";
 const latestReply = (store, id) =>
   String(store.latestEvent(id, "agent.reply")?.data.text ?? "");
 
-if (process.env.SUBAGENT_EXTENSION_FOR_CODEX_LIVE_VERIFY !== "1") {
+if (process.env.SUBAGENT_PLATFORM_LIVE_VERIFY !== "1") {
   console.error(
-    "Set SUBAGENT_EXTENSION_FOR_CODEX_LIVE_VERIFY=1 to opt into authenticated Claude model calls. Each task configures a native cost budget of at most $0.25, $0.50 for parity or folders, or $1.50 for edits. The edits scenario runs four tasks, and folders and token run two. A response can exceed the budget before work stops.",
+    "Set SUBAGENT_PLATFORM_LIVE_VERIFY=1 to opt into authenticated Claude model calls. Each task configures a native cost budget of at most $0.25, $0.50 for parity or folders, or $1.50 for edits. The edits scenario runs four tasks, and folders and token run two. A response can exceed the budget before work stops.",
   );
 
   process.exit(1);
 }
 
-process.env.SUBAGENT_EXTENSION_FOR_CODEX_FULL_EVENTS = "1";
+process.env.SUBAGENT_PLATFORM_FULL_EVENTS = "1";
 const scenario = process.argv[2] ?? "read";
 
 assert.ok(
@@ -51,10 +51,9 @@ assert.ok(
 
 // Every task runs on this model and effort; an empty value inherits the CLI default.
 const modelChoice = {
-  model: process.env.SUBAGENT_EXTENSION_FOR_CODEX_LIVE_MODEL ?? "haiku",
+  model: process.env.SUBAGENT_PLATFORM_LIVE_MODEL ?? "haiku",
   reasoning_effort:
-    (process.env.SUBAGENT_EXTENSION_FOR_CODEX_LIVE_EFFORT ?? "medium") ||
-    "default",
+    (process.env.SUBAGENT_PLATFORM_LIVE_EFFORT ?? "medium") || "default",
 };
 
 // Every scenario runs the installed CLI the service would pick, passed to the SDK as pathToClaudeCodeExecutable.
@@ -80,7 +79,7 @@ const provider = () =>
   edits?.provider ?? new ClaudeAgentProvider(undefined, cli, true);
 
 const root = await realpath(
-  await mkdtemp(join(tmpdir(), "subagent-extension-for-codex-native-proof-")),
+  await mkdtemp(join(tmpdir(), "subagent-platform-native-proof-")),
 );
 
 const repo = join(root, "repo");
@@ -194,7 +193,7 @@ const control = new Control(
 
 if (scenario === "token") {
   // Worktrees live in the data directory, beside the admin token.
-  process.env.SUBAGENT_EXTENSION_FOR_CODEX_DATA = root;
+  process.env.SUBAGENT_PLATFORM_DATA = root;
   await runTokenScenario({ control, store, root, taskBase });
 } else if (scenario === "isolated") {
   await runIsolatedScenario({ control, store, repo, root, taskBase });
@@ -415,8 +414,8 @@ if (scenario === "token") {
     command: process.execPath,
     args: [fileURLToPath(new URL("../dist/stdio.js", import.meta.url))],
     env: {
-      SUBAGENT_EXTENSION_FOR_CODEX_URL: `http://127.0.0.1:${server.address().port}`,
-      SUBAGENT_EXTENSION_FOR_CODEX_TOKEN: token,
+      SUBAGENT_PLATFORM_URL: `http://127.0.0.1:${server.address().port}`,
+      SUBAGENT_PLATFORM_TOKEN: token,
     },
     stderr: "pipe",
   });

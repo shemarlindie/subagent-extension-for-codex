@@ -8,7 +8,10 @@ import {
 import { z } from "zod";
 
 import { productGlyphIcons } from "../../../core/service/platform/server/product-glyph.js";
-import { dataDirectory } from "../../../core/service/platform/service/runtime.js";
+import {
+  dataDirectory,
+  setting,
+} from "../../../core/service/platform/service/environment.js";
 
 interface WorkerAvailability {
   provider: string;
@@ -44,8 +47,7 @@ const claudeMentionResource = {
   mimeType: "text/plain",
 };
 
-export const mentionTestModeEnv =
-  "SUBAGENT_EXTENSION_FOR_CODEX_MENTION_TEST_MODE";
+export const mentionTestModeEnv = "SUBAGENT_PLATFORM_MENTION_TEST_MODE";
 
 export const mentionSearchLogFilename = "mention-search.jsonl";
 
@@ -64,14 +66,10 @@ export function resolveMentionSearchEnv(
     result[mentionTestModeEnv] = localEnvironment[mentionTestModeEnv];
   }
 
-  if (
-    result.SUBAGENT_EXTENSION_FOR_CODEX_DATA === undefined &&
-    localEnvironment.SUBAGENT_EXTENSION_FOR_CODEX_DATA
-  ) {
-    result.SUBAGENT_EXTENSION_FOR_CODEX_DATA = resolve(
-      packageRoot,
-      localEnvironment.SUBAGENT_EXTENSION_FOR_CODEX_DATA,
-    );
+  const localData = setting("DATA", localEnvironment);
+
+  if (setting("DATA", result) === undefined && localData) {
+    result.SUBAGENT_PLATFORM_DATA = resolve(packageRoot, localData);
   }
 
   return result;
