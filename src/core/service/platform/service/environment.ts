@@ -38,10 +38,20 @@ export function clearSetting(
 export const isServiceVariable = (name: string) =>
   name.startsWith(prefix) || name.startsWith(legacyPrefix);
 
+let defaultDirectory: string | undefined;
+
 export function dataDirectory(env: NodeJS.ProcessEnv = process.env) {
   const configured = setting("DATA", env);
   if (configured) return resolve(configured);
 
+  // Chosen once per process, so a directory created later can't move the
+  // token protection and folder guard away from the state already in use.
+  defaultDirectory ??= chooseDefaultDirectory();
+
+  return defaultDirectory;
+}
+
+function chooseDefaultDirectory() {
   const shared = join(homedir(), ".local", "share");
   const current = join(shared, "subagent-platform");
   const legacy = join(shared, "subagent-extension-for-codex");
