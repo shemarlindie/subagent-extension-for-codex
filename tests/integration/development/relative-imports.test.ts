@@ -23,6 +23,8 @@ test("lint requires relative imports to name their source file", (t) => {
       'export * from "./view";',
       'export const view = import("./view.js");',
       'export type View = import("./view.ts").View;',
+      "export const loadView = () => import(`./view.js`);",
+      "export const loadNamed = (name: string) => import(`./${name}.tsx`);",
     ].join("\n"),
   );
 
@@ -48,5 +50,5 @@ test("lint requires relative imports to name their source file", (t) => {
     .map(({ labels }) => labels[0]?.span.line);
 
   assert.equal(status, 1);
-  assert.deepEqual(lines.sort(), [4, 5, 6]);
+  assert.deepEqual(lines.sort(), [4, 5, 6, 7]);
 });

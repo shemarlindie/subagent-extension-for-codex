@@ -11,7 +11,10 @@ export const relativeImports = {
   },
   create(context) {
     function check({ source }) {
-      const specifier = source?.value;
+      const specifier =
+        source?.type === "TemplateLiteral" && source.expressions.length === 0
+          ? source.quasis[0].value.cooked
+          : source?.value;
 
       if (typeof specifier !== "string" || !/^\.\.?(?:\/|$)/.test(specifier)) {
         return;
