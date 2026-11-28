@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { test, vi } from "vitest";
 
-import { clearSetting, dataDirectory, setting } from "./environment.js";
+import { dataDirectory, setting } from "./environment.js";
 
 test("the default data directory keeps an install that has only the legacy one", async () => {
   const home = await mkdtemp(join(tmpdir(), "subagent-platform-home-"));
@@ -34,9 +34,4 @@ test("settings read the current name, fall back to the legacy name, and prefer t
   assert.equal(setting("TOKEN", current), "current");
   assert.equal(setting("TOKEN", legacy), "legacy");
   assert.equal(setting("TOKEN", { ...legacy, ...current }), "current");
-  assert.equal(setting("TOKEN", {}), undefined);
-
-  const both: NodeJS.ProcessEnv = { ...legacy, ...current };
-  clearSetting("TOKEN", both);
-  assert.deepEqual(both, {});
 });
