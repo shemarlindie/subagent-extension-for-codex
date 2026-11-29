@@ -652,6 +652,9 @@ body[data-expanded-panel="true"]
 .chat-queue-note {
   color: var(--muted);
 }
+.chat-queue-warning {
+  color: var(--warn);
+}
 .chat-queue-edit {
   flex: 1;
   min-height: 2.5em;
