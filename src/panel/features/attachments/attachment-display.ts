@@ -1,11 +1,11 @@
-import { OCTET_STREAM } from "../../../core/shared/attachments/file-type.js";
+import { OCTET_STREAM } from "../../../core/shared/attachments/file-type.ts";
 import {
   isBinaryFormat,
   type MessageAttachment,
-} from "../../../core/shared/attachments/model.js";
-import type { IconName } from "../../shared/components/icons/icons";
-import { formatBytes } from "../../shared/utils/format";
-import type { PreviewFile } from "../file-preview/file-format";
+} from "../../../core/shared/attachments/model.ts";
+import type { IconName } from "../../shared/components/icons/icons.tsx";
+import { formatBytes } from "../../shared/utils/format.ts";
+import type { PreviewFile } from "../file-preview/file-format.ts";
 
 /** The chip and dialog icon for an attachment's kind. */
 export function attachmentIcon(attachment: MessageAttachment): IconName {

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { currentActivityStatus } from "./activity-status.js";
-import { event, sdk, task } from "./activity-timeline-test-harness.js";
+import { currentActivityStatus } from "./activity-status.ts";
+import { event, sdk, task } from "./activity-timeline-test-harness.ts";
 
 test("thinking updates preserve an input request while a tool is still running", () => {
   const events = [

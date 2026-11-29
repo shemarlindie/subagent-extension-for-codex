@@ -1,8 +1,8 @@
-import type { TaskDeletionPreview } from "../../../../core/shared/tasks/deletion-contract.js";
-import { Button } from "../../../shared/components/button/button";
-import { Icon } from "../../../shared/components/icons/icons";
-import { TooltipWrapper } from "../../../shared/components/tooltip";
-import { TaskDeletionPath } from "./task-deletion-path";
+import type { TaskDeletionPreview } from "../../../../core/shared/tasks/deletion-contract.ts";
+import { Button } from "../../../shared/components/button/button.tsx";
+import { Icon } from "../../../shared/components/icons/icons.tsx";
+import { TooltipWrapper } from "../../../shared/components/tooltip.tsx";
+import { TaskDeletionPath } from "./task-deletion-path.tsx";
 
 type TaskDeletionSummaryProps = {
   preview?: TaskDeletionPreview;

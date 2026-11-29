@@ -1,8 +1,8 @@
 import type { Settings } from "@anthropic-ai/claude-agent-sdk";
 
-import { errorCategory } from "../../../../core/service/platform/logging/error-metadata.js";
-import { logEvent } from "../../../../core/service/platform/logging/logger.js";
-import type { ClaudePermissionMode } from "../../shared/permissions.js";
+import { errorCategory } from "../../../../core/service/platform/logging/error-metadata.ts";
+import { logEvent } from "../../../../core/service/platform/logging/logger.ts";
+import type { ClaudePermissionMode } from "../../shared/permissions.ts";
 
 /**
  * How long Claude Code may take to report its settings at startup. It gives up

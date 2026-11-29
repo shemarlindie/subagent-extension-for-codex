@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-import { AttachmentError } from "../attachments/attachment-error.js";
-import { panelAttachmentsSchema } from "../attachments/model.js";
-import type { TaskPlan } from "./plan.js";
-import { reasoningLevels } from "./reasoning.js";
+import { AttachmentError } from "../attachments/attachment-error.ts";
+import { panelAttachmentsSchema } from "../attachments/model.ts";
+import type { TaskPlan } from "./plan.ts";
+import { reasoningLevels } from "./reasoning.ts";
 
 export const roles = ["researcher", "reviewer", "implementer"] as const;
 

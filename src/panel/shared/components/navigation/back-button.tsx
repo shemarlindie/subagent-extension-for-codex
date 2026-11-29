@@ -1,8 +1,8 @@
 import type { ComponentProps } from "react";
 
-import { Button } from "../button/button";
-import { Icon } from "../icons/icons";
-import { TooltipWrapper } from "../tooltip";
+import { Button } from "../button/button.tsx";
+import { Icon } from "../icons/icons.tsx";
+import { TooltipWrapper } from "../tooltip.tsx";
 
 type BackButtonProps = Omit<
   ComponentProps<typeof Button>,

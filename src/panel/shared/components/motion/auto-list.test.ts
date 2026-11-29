@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, test } from "vitest";
 
-import { autoListEffects } from "./auto-list";
+import { autoListEffects } from "./auto-list.ts";
 
 type Effect = {
   target: Element;

@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
-import { formatBytes } from "../../shared/utils/format";
-import { FileBadge } from "./file-badge";
-import { fileName, formatName, type FileFormat } from "./file-format";
+import { formatBytes } from "../../shared/utils/format.ts";
+import { FileBadge } from "./file-badge.tsx";
+import { fileName, formatName, type FileFormat } from "./file-format.ts";
 
 type FileToolbarProps = {
   path: string;

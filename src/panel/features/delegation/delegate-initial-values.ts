@@ -1,4 +1,4 @@
-import { settingsDefaults } from "../../../core/shared/settings/settings-schema";
+import { settingsDefaults } from "../../../core/shared/settings/settings-schema.ts";
 import type {
   DelegateDialog,
   DelegateLoadingDialog,
@@ -6,10 +6,10 @@ import type {
   PersistedDialogDraft,
   Snapshot,
   Worker,
-} from "../../app/state/types";
-import type { DelegateValues } from "./delegate-values";
-import { PROJECT_TARGET_FIELDS, workerChoice } from "./delegation";
-import { providerOptionDefaults } from "./provider-defaults";
+} from "../../app/state/types.ts";
+import type { DelegateValues } from "./delegate-values.ts";
+import { PROJECT_TARGET_FIELDS, workerChoice } from "./delegation.ts";
+import { providerOptionDefaults } from "./provider-defaults.ts";
 
 export type DelegateFormDialog = DelegateDialog | DelegateLoadingDialog;
 

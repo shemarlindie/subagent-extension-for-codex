@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
-import { DiffFile } from "./diff-file";
-import { parseDiffFiles } from "./diff-format";
+import { DiffFile } from "./diff-file.tsx";
+import { parseDiffFiles } from "./diff-format.ts";
 
 type DiffViewProps = {
   content: string;

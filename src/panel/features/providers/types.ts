@@ -1,10 +1,10 @@
-import type { ProviderMetadata } from "../../../core/shared/providers/metadata.js";
+import type { ProviderMetadata } from "../../../core/shared/providers/metadata.ts";
 import type {
   Capabilities,
   ModelChoice,
   ProviderPolicy,
   ProviderReadiness,
-} from "../../../core/shared/providers/types.js";
+} from "../../../core/shared/providers/types.ts";
 
 export type Worker = {
   provider: string;

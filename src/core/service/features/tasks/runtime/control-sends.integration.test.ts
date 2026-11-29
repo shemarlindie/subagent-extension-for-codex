@@ -3,10 +3,10 @@ import { join } from "node:path";
 
 import { expect, test } from "vitest";
 
-import { SendRejectedError } from "../../../../shared/tasks/conversation/send-errors.js";
-import type { RunContext } from "../../providers/types.js";
-import { Workspaces } from "../../workspaces/workspace.js";
-import { Store } from "../storage/store.js";
+import { SendRejectedError } from "../../../../shared/tasks/conversation/send-errors.ts";
+import type { RunContext } from "../../providers/types.ts";
+import { Workspaces } from "../../workspaces/workspace.ts";
+import { Store } from "../storage/store.ts";
 import {
   input,
   pause,
@@ -14,8 +14,8 @@ import {
   setup,
   TestProvider,
   until,
-} from "./control-test-harness.js";
-import { Control } from "./control.js";
+} from "./control-test-harness.ts";
+import { Control } from "./control.ts";
 
 test("refused commands and their aliases fail on send and queued-message edit, and suggestions leave them out", async () => {
   const { c, repo } = await setup();

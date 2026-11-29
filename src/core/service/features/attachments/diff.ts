@@ -1,15 +1,15 @@
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { AttachmentError } from "../../../shared/attachments/attachment-error.js";
-import { fileMime } from "../../../shared/attachments/file-type.js";
-import { gitBytes, gitState } from "../workspaces/git.js";
+import { AttachmentError } from "../../../shared/attachments/attachment-error.ts";
+import { fileMime } from "../../../shared/attachments/file-type.ts";
+import { gitBytes, gitState } from "../workspaces/git.ts";
 import {
   decodeText,
   lineCount,
   projectPath,
   readProjectFile,
-} from "./project-file.js";
+} from "./project-file.ts";
 
 const binaryFile = (path: string) =>
   new AttachmentError(`${path} is a binary file. Pass paths to leave it out.`);

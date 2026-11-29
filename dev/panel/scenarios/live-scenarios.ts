@@ -1,6 +1,6 @@
-import type { Task } from "../../../src/core/shared/tasks/model";
-import { settingOptions, taskBase, timestamps } from "./scenario-context";
-import { begin, rateLimit, Timeline } from "./timeline";
+import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import { settingOptions, taskBase, timestamps } from "./scenario-context.ts";
+import { begin, rateLimit, Timeline } from "./timeline.ts";
 
 // --- Running tasks, one per "latest activity" the inspector can show ----------
 // Each ends on a different event, so the live status line, the row that is still

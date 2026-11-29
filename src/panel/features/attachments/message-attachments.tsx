@@ -1,7 +1,7 @@
-import type { MessageAttachment } from "../../../core/shared/attachments/model.js";
-import { AttachmentChip, AttachmentChipContent } from "./attachment-chip";
-import { AttachmentRow } from "./attachment-row";
-import { useOpenAttachment } from "./use-open-attachment";
+import type { MessageAttachment } from "../../../core/shared/attachments/model.ts";
+import { AttachmentChip, AttachmentChipContent } from "./attachment-chip.tsx";
+import { AttachmentRow } from "./attachment-row.tsx";
+import { useOpenAttachment } from "./use-open-attachment.ts";
 
 type MessageAttachmentsProps = {
   taskId: string;

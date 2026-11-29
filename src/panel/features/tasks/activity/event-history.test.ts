@@ -2,15 +2,15 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { decodedEvent } from "../../../../core/shared/events/decode";
-import type { Event } from "../../../app/state/types";
+import { decodedEvent } from "../../../../core/shared/events/decode.ts";
+import type { Event } from "../../../app/state/types.ts";
 import {
   activityCursor,
   describeDropped,
   EVENT_TAIL_SIZE,
   mergeActivity,
   turnStart,
-} from "./event-history";
+} from "./event-history.ts";
 
 const event = (id: number, task_id = "task"): Event =>
   decodedEvent({

@@ -5,18 +5,18 @@ import { join, resolve } from "node:path";
 
 import { test, type TestContext } from "vitest";
 
-import { fixtureProvider } from "../../../dev/service/fixture-provider-test-helpers.js";
-import { Control } from "../../../src/core/service/features/tasks/runtime/control.js";
-import { Store } from "../../../src/core/service/features/tasks/storage/store.js";
-import { Workspaces } from "../../../src/core/service/features/workspaces/workspace.js";
-import { application } from "../../../src/core/service/platform/server/app.js";
-import { Auth } from "../../../src/core/service/platform/server/auth.js";
-import { codexHost } from "../../../src/hosts/codex/service/host.js";
-import { claudeTaskPolicy } from "../../../src/providers/claude/service/configuration/task-policy.js";
-import { claudeMetadata } from "../../../src/providers/claude/shared/metadata.js";
-import { waitForListening } from "../../support/helpers.js";
-import { copyCommittedRepository } from "../../support/repository-test-harness.js";
-import { mcpResponseJson, sessionCookie } from "./http-test-harness.js";
+import { fixtureProvider } from "../../../dev/service/fixture-provider-test-helpers.ts";
+import { Control } from "../../../src/core/service/features/tasks/runtime/control.ts";
+import { Store } from "../../../src/core/service/features/tasks/storage/store.ts";
+import { Workspaces } from "../../../src/core/service/features/workspaces/workspace.ts";
+import { application } from "../../../src/core/service/platform/server/app.ts";
+import { Auth } from "../../../src/core/service/platform/server/auth.ts";
+import { codexHost } from "../../../src/hosts/codex/service/host.ts";
+import { claudeTaskPolicy } from "../../../src/providers/claude/service/configuration/task-policy.ts";
+import { claudeMetadata } from "../../../src/providers/claude/shared/metadata.ts";
+import { waitForListening } from "../../support/helpers.ts";
+import { copyCommittedRepository } from "../../support/repository-test-harness.ts";
+import { mcpResponseJson, sessionCookie } from "./http-test-harness.ts";
 
 const parentMeta = {
   "codex/sandbox-state-meta": {

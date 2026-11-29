@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { onTestFinished } from "vitest";
 
-import { configureTimingLog, flushTimingLog } from "./timing.js";
+import { configureTimingLog, flushTimingLog } from "./timing.ts";
 
 export type TimingRecord = Record<string, unknown>;
 

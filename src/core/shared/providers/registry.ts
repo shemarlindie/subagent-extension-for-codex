@@ -3,10 +3,10 @@ import type { z } from "zod";
 import type {
   SettingRow,
   SettingSection,
-} from "../settings/document-contract.js";
-import type { TaskView } from "../tasks/model.js";
-import type { ProviderMetadata } from "./metadata.js";
-import type { ProviderPolicy } from "./types.js";
+} from "../settings/document-contract.ts";
+import type { TaskView } from "../tasks/model.ts";
+import type { ProviderMetadata } from "./metadata.ts";
+import type { ProviderPolicy } from "./types.ts";
 
 /** How a provider's org policy changes the settings document. */
 interface ProviderSettingsPolicy {

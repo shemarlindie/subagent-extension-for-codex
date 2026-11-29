@@ -3,7 +3,7 @@
 // the wall clock ties trace time to screencast timestamps.
 import type { CDPSession, Page } from "@playwright/test";
 
-import { withCleanup } from "./capture-cleanup";
+import { withCleanup } from "./capture-cleanup.ts";
 
 export type TraceEvent = {
   name: string;

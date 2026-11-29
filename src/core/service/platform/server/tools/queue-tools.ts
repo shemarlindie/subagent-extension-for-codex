@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import type { Control } from "../../../features/tasks/runtime/control.js";
-import { queuedMessage, taskId, tool } from "./definition.js";
+import type { Control } from "../../../features/tasks/runtime/control.ts";
+import { queuedMessage, taskId, tool } from "./definition.ts";
 
 /** App-only tools for the user's changes to a task's message queue. */
 export function queueTools(c: Control, owner: string) {

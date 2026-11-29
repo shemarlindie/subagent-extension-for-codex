@@ -1,9 +1,9 @@
-import { panelTimingBatchSchema } from "../../../../shared/tasks/panel-timing.js";
+import { panelTimingBatchSchema } from "../../../../shared/tasks/panel-timing.ts";
 import {
   recordTaskTiming,
   sendRef,
-} from "../../../features/tasks/runtime/timing.js";
-import { tool } from "./definition.js";
+} from "../../../features/tasks/runtime/timing.ts";
+import { tool } from "./definition.ts";
 
 /** App-only diagnostic receiver. This request is never the measured request. */
 export function panelTimingTool() {

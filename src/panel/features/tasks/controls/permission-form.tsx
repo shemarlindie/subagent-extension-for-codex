@@ -1,20 +1,20 @@
 import { Dialog } from "@base-ui/react/dialog";
 
-import { inputPresentation } from "../../../../core/shared/providers/input-presentation.js";
+import { inputPresentation } from "../../../../core/shared/providers/input-presentation.ts";
 import {
   useController,
   useSnapshot,
-} from "../../../app/state/controller-context";
-import { dialogStale } from "../../../app/state/scope-reconciliation";
-import type { Task } from "../../../app/state/types";
-import { Button } from "../../../shared/components/button/button";
+} from "../../../app/state/controller-context.tsx";
+import { dialogStale } from "../../../app/state/scope-reconciliation.ts";
+import type { Task } from "../../../app/state/types.ts";
+import { Button } from "../../../shared/components/button/button.tsx";
 import {
   defineDialog,
   firstTextField,
-} from "../../../shared/dialogs/dialog-definition";
-import { Field } from "../../../shared/forms/fields";
-import { usePersistedDialogForm } from "../../../shared/forms/use-persisted-dialog-form";
-import { PermissionInputDetails } from "./permission-input-details";
+} from "../../../shared/dialogs/dialog-definition.ts";
+import { Field } from "../../../shared/forms/fields.tsx";
+import { usePersistedDialogForm } from "../../../shared/forms/use-persisted-dialog-form.ts";
+import { PermissionInputDetails } from "./permission-input-details.tsx";
 
 type PermissionFormProps = {
   task: Task;

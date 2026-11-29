@@ -5,18 +5,18 @@ import { useEffect, useRef } from "react";
 import {
   useController,
   useSnapshot,
-} from "../../../app/state/controller-context";
+} from "../../../app/state/controller-context.tsx";
 import {
   effectiveFilter,
   FILTER_LABELS,
   filterCounts,
-} from "../../../app/state/selectors";
-import type { Filter } from "../../../app/state/types";
-import { SkeletonShape } from "../../../shared/components/loading-skeleton/loading-skeleton";
-import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap";
-import { Presence } from "../../../shared/components/motion/presence";
-import { SearchField } from "../../../shared/components/search/search-field";
-import { scrollChildIntoView } from "../../../shared/utils/scroll-into-view";
+} from "../../../app/state/selectors.ts";
+import type { Filter } from "../../../app/state/types.ts";
+import { SkeletonShape } from "../../../shared/components/loading-skeleton/loading-skeleton.tsx";
+import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap.tsx";
+import { Presence } from "../../../shared/components/motion/presence.tsx";
+import { SearchField } from "../../../shared/components/search/search-field.tsx";
+import { scrollChildIntoView } from "../../../shared/utils/scroll-into-view.ts";
 
 const FILTER_EDGE_GAP = 16;
 

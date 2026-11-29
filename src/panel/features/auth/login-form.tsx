@@ -2,9 +2,12 @@ import { Dialog } from "@base-ui/react/dialog";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 
-import { useController, useSnapshot } from "../../app/state/controller-context";
-import { Button } from "../../shared/components/button/button";
-import { Field } from "../../shared/forms/fields";
+import {
+  useController,
+  useSnapshot,
+} from "../../app/state/controller-context.tsx";
+import { Button } from "../../shared/components/button/button.tsx";
+import { Field } from "../../shared/forms/fields.tsx";
 
 type LoginValues = { token: string };
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { formatUserDateTime } from "./user-date-time";
+import { formatUserDateTime } from "./user-date-time.ts";
 
 test("missing or invalid host preferences fall back to the browser's local time", () => {
   const timestamp = "2026-10-08T23:30:45Z";

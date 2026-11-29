@@ -7,20 +7,20 @@ import { pathToFileURL } from "node:url";
 
 import { test, type TestContext } from "vitest";
 
-import { startSchema, type Task } from "../../../shared/tasks/model.js";
-import { Projects } from "../../features/projects/projects.js";
-import { Control } from "../../features/tasks/runtime/control.js";
-import { Store } from "../../features/tasks/storage/store.js";
-import { Workspaces } from "../../features/workspaces/workspace.js";
-import { definitions, withConversation } from "../server/tools.js";
-import type { AnyTool } from "../server/tools/definition.js";
-import { withHostRepository } from "./host-context.js";
+import { startSchema, type Task } from "../../../shared/tasks/model.ts";
+import { Projects } from "../../features/projects/projects.ts";
+import { Control } from "../../features/tasks/runtime/control.ts";
+import { Store } from "../../features/tasks/storage/store.ts";
+import { Workspaces } from "../../features/workspaces/workspace.ts";
+import { definitions, withConversation } from "../server/tools.ts";
+import type { AnyTool } from "../server/tools/definition.ts";
+import { withHostRepository } from "./host-context.ts";
 import {
   panelTaskList,
   panelTasks,
   resolvePanelContext,
   taskPanelContext,
-} from "./panel-context.js";
+} from "./panel-context.ts";
 
 /** The host hints a tool declares. The panel entrypoint always takes panel hints. */
 function hints(name: string) {

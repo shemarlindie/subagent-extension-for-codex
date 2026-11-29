@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
-import { concatInput, ENCODING } from "./panel-mp4";
+import { concatInput, ENCODING } from "./panel-mp4.ts";
 
 const DIVIDER = "0xdce2ea";
 

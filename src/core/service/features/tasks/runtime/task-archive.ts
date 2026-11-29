@@ -1,7 +1,7 @@
-import { logError } from "../../../platform/logging/logger.js";
-import type { Control } from "./control.js";
-import { removeTaskWorktree, type WorktreeContext } from "./task-worktree.js";
-import { recordTaskTiming } from "./timing.js";
+import { logError } from "../../../platform/logging/logger.ts";
+import type { Control } from "./control.ts";
+import { removeTaskWorktree, type WorktreeContext } from "./task-worktree.ts";
+import { recordTaskTiming } from "./timing.ts";
 
 type ArchiveContext = Pick<
   Control,

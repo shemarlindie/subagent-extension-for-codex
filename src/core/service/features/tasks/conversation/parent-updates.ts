@@ -1,10 +1,10 @@
 import {
   parentUpdate,
   type PendingTaskUpdates,
-} from "../../../../shared/tasks/conversation/parent-updates.js";
-import type { Task } from "../../../../shared/tasks/model.js";
-import type { PendingUpdateStore } from "../storage/pending-update-store.js";
-import type { Store } from "../storage/store.js";
+} from "../../../../shared/tasks/conversation/parent-updates.ts";
+import type { Task } from "../../../../shared/tasks/model.ts";
+import type { PendingUpdateStore } from "../storage/pending-update-store.ts";
+import type { Store } from "../storage/store.ts";
 
 /**
  * Worker updates pending for the parent agent in a conversation, grouped by

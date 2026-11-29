@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test, vi } from "vitest";
 
-import { QueueWaits } from "./queue-wait.js";
-import { captureTiming } from "./timing-test-harness.js";
+import { QueueWaits } from "./queue-wait.ts";
+import { captureTiming } from "./timing-test-harness.ts";
 
 async function setup() {
   const timing = await captureTiming();

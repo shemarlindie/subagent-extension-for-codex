@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { test } from "vitest";
 
-import { ExistingServiceError, lease } from "./lease.js";
+import { ExistingServiceError, lease } from "./lease.ts";
 
 async function data(t: import("vitest").TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "ac-lease-"));

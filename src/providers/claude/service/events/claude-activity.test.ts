@@ -13,15 +13,15 @@ import type {
 } from "@anthropic-ai/claude-agent-sdk";
 import { test } from "vitest";
 
-import { readyClaudeCli } from "../../../../../tests/support/claude-cli.js";
-import { type RunContext } from "../../../../core/service/features/providers/types.js";
-import { decodedEvent } from "../../../../core/shared/events/decode.js";
-import { currentActivityStatus } from "../../../../core/shared/tasks/activity/activity-status.js";
-import { groupActivity } from "../../../../core/shared/tasks/activity/activity-timeline.js";
-import { startSchema } from "../../../../core/shared/tasks/model.js";
-import { ClaudeAgentProvider } from "../runtime/provider.js";
-import { claudeActivityPresentation } from "./activity.js";
-import { claudeMessageNormalizer, fileContentOmitted } from "./normalize.js";
+import { readyClaudeCli } from "../../../../../tests/support/claude-cli.ts";
+import { type RunContext } from "../../../../core/service/features/providers/types.ts";
+import { decodedEvent } from "../../../../core/shared/events/decode.ts";
+import { currentActivityStatus } from "../../../../core/shared/tasks/activity/activity-status.ts";
+import { groupActivity } from "../../../../core/shared/tasks/activity/activity-timeline.ts";
+import { startSchema } from "../../../../core/shared/tasks/model.ts";
+import { ClaudeAgentProvider } from "../runtime/provider.ts";
+import { claudeActivityPresentation } from "./activity.ts";
+import { claudeMessageNormalizer, fileContentOmitted } from "./normalize.ts";
 
 function recorder() {
   const events: { type: string; data: Record<string, unknown> }[] = [];

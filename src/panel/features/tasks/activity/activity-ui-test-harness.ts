@@ -5,13 +5,13 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, vi, type TestContext } from "vitest";
 
-import { decodedEvent } from "../../../../core/shared/events/decode";
+import { decodedEvent } from "../../../../core/shared/events/decode.ts";
 import {
   claudeActivityPresentation,
   decodeClaudeActivityContent,
-} from "../../../../providers/claude/service/events/activity";
-import type { Event as ActivityEvent } from "../../../app/state/types";
-import { EventDetails as EventList } from "./event-list";
+} from "../../../../providers/claude/service/events/activity.ts";
+import type { Event as ActivityEvent } from "../../../app/state/types.ts";
+import { EventDetails as EventList } from "./event-list.tsx";
 
 Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
   configurable: true,

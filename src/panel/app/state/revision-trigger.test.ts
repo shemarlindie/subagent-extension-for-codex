@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test, vi } from "vitest";
 
-import { RevisionTrigger } from "./revision-trigger";
+import { RevisionTrigger } from "./revision-trigger.ts";
 
 function fixture(t: { onTestFinished(fn: () => void): void }) {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

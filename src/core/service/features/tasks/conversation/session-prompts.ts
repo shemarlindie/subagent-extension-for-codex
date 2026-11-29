@@ -3,14 +3,14 @@ import { join } from "node:path";
 import {
   isBinaryFormat,
   type TaskAttachment,
-} from "../../../../shared/attachments/model.js";
-import { eventPayload } from "../../../../shared/events/payload.js";
-import { slashCommand } from "../../../../shared/tasks/conversation/commands.js";
-import { REQUEST_ID } from "../../../../shared/tasks/conversation/messages.js";
-import type { Task, TaskMessage } from "../../../../shared/tasks/model.js";
-import type { Attachments } from "../../attachments/attachments.js";
-import type { Provider } from "../../providers/types.js";
-import type { Store } from "../storage/store.js";
+} from "../../../../shared/attachments/model.ts";
+import { eventPayload } from "../../../../shared/events/payload.ts";
+import { slashCommand } from "../../../../shared/tasks/conversation/commands.ts";
+import { REQUEST_ID } from "../../../../shared/tasks/conversation/messages.ts";
+import type { Task, TaskMessage } from "../../../../shared/tasks/model.ts";
+import type { Attachments } from "../../attachments/attachments.ts";
+import type { Provider } from "../../providers/types.ts";
+import type { Store } from "../storage/store.ts";
 
 /** An attachment's size: its type and bytes, diff stats, or its line count. */
 function attachmentSize(a: TaskAttachment) {

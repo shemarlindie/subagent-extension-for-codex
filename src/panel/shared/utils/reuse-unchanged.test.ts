@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { reuseUnchanged } from "./reuse-unchanged";
+import { reuseUnchanged } from "./reuse-unchanged.ts";
 
 const task = (id: string, status = "running") => ({
   id,

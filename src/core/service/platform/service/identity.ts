@@ -1,6 +1,6 @@
 import compareVersions from "semver/functions/compare.js";
 
-import { installRoot, packageVersion } from "./runtime.js";
+import { installRoot, packageVersion } from "./runtime.ts";
 
 /**
  * The proxy-to-service HTTP API version. Bump it when a change breaks a

@@ -6,16 +6,16 @@ import {
   type CSSProperties,
 } from "react";
 
-import { Button } from "../../shared/components/button/button";
-import { Icon } from "../../shared/components/icons/icons";
-import { TooltipWrapper } from "../../shared/components/tooltip";
-import { DiffFile } from "../file-preview/diff/diff-file";
-import { Progress } from "../file-preview/progress";
-import { standIn } from "./changed-files";
-import { FILE_ATTRIBUTE } from "./changes-reading";
-import { DiffReadError } from "./diff-read-error";
-import type { FileDiff, ListedChange } from "./types";
-import { ViewedToggle } from "./viewed-toggle";
+import { Button } from "../../shared/components/button/button.tsx";
+import { Icon } from "../../shared/components/icons/icons.tsx";
+import { TooltipWrapper } from "../../shared/components/tooltip.tsx";
+import { DiffFile } from "../file-preview/diff/diff-file.tsx";
+import { Progress } from "../file-preview/progress.tsx";
+import { standIn } from "./changed-files.ts";
+import { FILE_ATTRIBUTE } from "./changes-reading.ts";
+import { DiffReadError } from "./diff-read-error.tsx";
+import type { FileDiff, ListedChange } from "./types.ts";
+import { ViewedToggle } from "./viewed-toggle.tsx";
 
 type ChangedFileSectionProps = {
   file: ListedChange;

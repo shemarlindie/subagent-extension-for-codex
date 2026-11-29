@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { decodedEvent } from "../../events/decode.js";
-import type { Event } from "../../events/types.js";
+import { decodedEvent } from "../../events/decode.ts";
+import type { Event } from "../../events/types.ts";
 import {
   addDropped,
   EVENT_TAIL_SIZE,
   windowActivity,
-} from "./activity-tail.js";
+} from "./activity-tail.ts";
 
 const event = (
   id: number,

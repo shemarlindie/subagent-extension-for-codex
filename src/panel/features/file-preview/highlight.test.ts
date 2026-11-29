@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { highlightLines } from "./highlight";
+import { highlightLines } from "./highlight.ts";
 
 test("highlighted lines reopen spans that cross line breaks and escape HTML", () => {
   const lines = highlightLines("/* one\ntwo */ const a = '<b>';", "javascript");

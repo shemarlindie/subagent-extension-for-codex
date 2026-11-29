@@ -9,9 +9,9 @@ import {
   MultiSelectField,
   SelectField,
   type SelectFieldProps,
-} from "../components/select/select-field";
-import { descriptionIds } from "../utils/description-ids";
-import { FormFieldError } from "./form-field-error";
+} from "../components/select/select-field.tsx";
+import { descriptionIds } from "../utils/description-ids.ts";
+import { FormFieldError } from "./form-field-error.tsx";
 
 /** Connect library controls through RHF's supported controlled-field integration. */
 export function FormSelect<T extends FieldValues, N extends FieldPath<T>>({

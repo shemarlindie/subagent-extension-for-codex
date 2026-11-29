@@ -1,6 +1,6 @@
-import { pendingInputKind } from "../../../../../core/shared/tasks/model.js";
-import type { Task } from "../../../../app/state/types";
-import type { ComposerMode, SpentBudget } from "../chat-model";
+import { pendingInputKind } from "../../../../../core/shared/tasks/model.ts";
+import type { Task } from "../../../../app/state/types.ts";
+import type { ComposerMode, SpentBudget } from "../chat-model.ts";
 
 const QUEUE_KEY = /Mac|iPhone|iPad/.test(navigator.userAgent)
   ? "⌘ + Enter"

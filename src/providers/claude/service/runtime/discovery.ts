@@ -10,27 +10,27 @@ import {
 import {
   logError,
   logEvent,
-} from "../../../../core/service/platform/logging/logger.js";
+} from "../../../../core/service/platform/logging/logger.ts";
 import type {
   ModelChoice,
   ProviderPolicy,
-} from "../../../../core/shared/providers/types.js";
+} from "../../../../core/shared/providers/types.ts";
 import {
   claudeOverrideDefaults,
   claudePermissionModes,
   MODE_TURNED_OFF_BY_ORG,
   type ClaudeOverrides,
-} from "../../shared/permissions.js";
-import type { ClaudeCli } from "../configuration/executable.js";
+} from "../../shared/permissions.ts";
+import type { ClaudeCli } from "../configuration/executable.ts";
 import {
   policySettings,
   readSessionSettings,
   settingsBlockMode,
   type SessionSettings,
   type SettingsReader,
-} from "../configuration/session-settings.js";
-import { otherPolicyKeys, policyNotes } from "./policy-notes.js";
-import { CachedRead, READ_CACHE_MS, turnlessSession } from "./session-reads.js";
+} from "../configuration/session-settings.ts";
+import { otherPolicyKeys, policyNotes } from "./policy-notes.ts";
+import { CachedRead, READ_CACHE_MS, turnlessSession } from "./session-reads.ts";
 
 type Discovered = { models: ModelChoice[]; policy?: ProviderPolicy };
 

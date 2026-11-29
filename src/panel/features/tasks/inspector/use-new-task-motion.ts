@@ -3,7 +3,7 @@ import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
 import {
   canAnimate,
   MOTION,
-} from "../../../shared/components/motion/motion-utils";
+} from "../../../shared/components/motion/motion-utils.ts";
 
 type LeavingTask = {
   header?: HTMLElement;

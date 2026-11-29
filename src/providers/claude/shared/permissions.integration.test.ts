@@ -6,30 +6,30 @@ import { join } from "node:path";
 
 import { test, type TestContext } from "vitest";
 
-import { FixtureProvider } from "../../../../dev/service/fixture-provider.js";
-import { until } from "../../../../tests/support/until.js";
+import { FixtureProvider } from "../../../../dev/service/fixture-provider.ts";
+import { until } from "../../../../tests/support/until.ts";
 import {
   type RunContext,
   type TurnOutput,
-} from "../../../core/service/features/providers/types.js";
-import { Settings } from "../../../core/service/features/settings/settings.js";
+} from "../../../core/service/features/providers/types.ts";
+import { Settings } from "../../../core/service/features/settings/settings.ts";
 import {
   latestReply,
   pendingInput,
-} from "../../../core/service/features/tasks/runtime/control-test-harness.js";
-import { Control } from "../../../core/service/features/tasks/runtime/control.js";
-import { Store } from "../../../core/service/features/tasks/storage/store.js";
-import { Workspaces } from "../../../core/service/features/workspaces/workspace.js";
-import { settingPaths } from "../../../core/shared/settings/settings-schema.js";
-import type { Task } from "../../../core/shared/tasks/model.js";
-import { claudeTaskPolicy } from "../service/configuration/task-policy.js";
-import { claudeMetadata } from "./metadata.js";
+} from "../../../core/service/features/tasks/runtime/control-test-harness.ts";
+import { Control } from "../../../core/service/features/tasks/runtime/control.ts";
+import { Store } from "../../../core/service/features/tasks/storage/store.ts";
+import { Workspaces } from "../../../core/service/features/workspaces/workspace.ts";
+import { settingPaths } from "../../../core/shared/settings/settings-schema.ts";
+import type { Task } from "../../../core/shared/tasks/model.ts";
+import { claudeTaskPolicy } from "../service/configuration/task-policy.ts";
+import { claudeMetadata } from "./metadata.ts";
 import {
   claudeOverrideDefaults,
   claudePermissionModes,
   resolveClaudePolicy,
-} from "./permissions.js";
-import { readClaudeTaskOptions } from "./task-options.js";
+} from "./permissions.ts";
+import { readClaudeTaskOptions } from "./task-options.ts";
 
 async function setup(t: TestContext, provider = new FixtureProvider()) {
   const dir = await mkdtemp(join(tmpdir(), "native-permissions-"));

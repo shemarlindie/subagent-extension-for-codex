@@ -2,6 +2,7 @@
   "compilerOptions": {
     "target": "ES2023",
     "module": "ESNext",
+    "allowImportingTsExtensions": true,
     "moduleResolution": "Bundler",
     "lib": ["ES2025", "DOM"],
     "types": ["node"],

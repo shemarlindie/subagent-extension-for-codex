@@ -3,15 +3,15 @@ import { Tooltip } from "@base-ui/react/tooltip";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { expect, onTestFinished, test, vi } from "vitest";
 
-import { SendRejectedError } from "../../../../../core/shared/tasks/conversation/send-errors";
-import { ControllerContext } from "../../../../app/state/controller-context";
+import { SendRejectedError } from "../../../../../core/shared/tasks/conversation/send-errors.ts";
+import { ControllerContext } from "../../../../app/state/controller-context.tsx";
 import {
   deferred,
   flush,
   setup as setupController,
   task,
-} from "../../../../app/state/controller-test-harness";
-import { Composer } from "./composer";
+} from "../../../../app/state/controller-test-harness.ts";
+import { Composer } from "./composer.tsx";
 
 function setup() {
   const { controller } = setupController();

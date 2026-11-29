@@ -1,6 +1,6 @@
-import type { TaskDeletionPreview } from "../../../../core/shared/tasks/deletion-contract.js";
-import { TaskDeletionSummary } from "./task-deletion-summary";
-import { TaskDeletionTargetItem } from "./task-deletion-target";
+import type { TaskDeletionPreview } from "../../../../core/shared/tasks/deletion-contract.ts";
+import { TaskDeletionSummary } from "./task-deletion-summary.tsx";
+import { TaskDeletionTargetItem } from "./task-deletion-target.tsx";
 
 type TaskDeletionDetailsProps = {
   preview?: TaskDeletionPreview;

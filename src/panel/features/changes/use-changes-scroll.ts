@@ -1,12 +1,12 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
-import { reducedMotion } from "../../shared/components/motion/motion-utils";
-import { scrollContainer } from "../../shared/utils/scroll-container";
+import { reducedMotion } from "../../shared/components/motion/motion-utils.ts";
+import { scrollContainer } from "../../shared/utils/scroll-container.ts";
 import {
   measurePosition,
   restorePosition,
   type ChangesReading,
-} from "./changes-reading";
+} from "./changes-reading.ts";
 
 const TOP_SLACK_PX = 48;
 

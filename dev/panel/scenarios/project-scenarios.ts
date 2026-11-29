@@ -1,4 +1,4 @@
-import type { Task } from "../../../src/core/shared/tasks/model";
+import type { Task } from "../../../src/core/shared/tasks/model.ts";
 import {
   docsSite,
   mobileApp,
@@ -6,7 +6,7 @@ import {
   sketchFolder,
   taskBase,
   timestamps,
-} from "./scenario-context";
+} from "./scenario-context.ts";
 
 // Projects of uneven sizes, so All projects shows long groups stopping at
 // "Show more" beside short ones. Their own thread keeps dev-thread unchanged.

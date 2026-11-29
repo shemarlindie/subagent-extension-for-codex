@@ -1,11 +1,11 @@
 // A parent-started review whose request carries attachments of every kind,
 // including one whose stored file is missing, a parent follow-up with two more,
 // and a user follow-up with an uploaded image and PDF.
-import type { TaskAttachment } from "../../../src/core/shared/attachments/model";
-import { REQUEST_ID } from "../../../src/core/shared/tasks/conversation/messages";
-import type { Task } from "../../../src/core/shared/tasks/model";
-import { at, taskBase, timestamps, worktree } from "./scenario-context";
-import { begin, Timeline } from "./timeline";
+import type { TaskAttachment } from "../../../src/core/shared/attachments/model.ts";
+import { REQUEST_ID } from "../../../src/core/shared/tasks/conversation/messages.ts";
+import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import { at, taskBase, timestamps, worktree } from "./scenario-context.ts";
+import { begin, Timeline } from "./timeline.ts";
 
 const ID = "preview-attachments";
 

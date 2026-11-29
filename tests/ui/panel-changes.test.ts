@@ -14,7 +14,7 @@ import {
   testChanges,
   waitFor,
   within,
-} from "./panel-test-support";
+} from "./panel-test-support.ts";
 
 test("the Changes tab reads the list, then each open file's diff, and shows the worktree branch and its commands", async (t) => {
   const { transport, user } = await setupInspector(t, (transport) => {

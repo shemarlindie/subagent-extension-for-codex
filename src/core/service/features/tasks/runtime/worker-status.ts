@@ -2,9 +2,9 @@ import type {
   ModelChoice,
   ProviderPolicy,
   ProviderReadiness,
-} from "../../../../shared/providers/types.js";
-import type { SettingsValues } from "../../../../shared/settings/settings-schema.js";
-import type { Provider } from "../../providers/types.js";
+} from "../../../../shared/providers/types.ts";
+import type { SettingsValues } from "../../../../shared/settings/settings-schema.ts";
+import type { Provider } from "../../providers/types.ts";
 
 type WorkerStatus = {
   readiness?: ProviderReadiness;

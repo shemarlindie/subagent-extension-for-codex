@@ -14,32 +14,32 @@ import {
   sql,
 } from "drizzle-orm";
 
-import type { EventPayloadMap } from "../../../../shared/events/event-contract.js";
+import type { EventPayloadMap } from "../../../../shared/events/event-contract.ts";
 import type {
   EventType,
   HasNoPayload,
-} from "../../../../shared/events/event-types.js";
-import type { Event } from "../../../../shared/events/types.js";
-import type { ReadState } from "../../../../shared/tasks/conversation/unread.js";
-import { type Task } from "../../../../shared/tasks/model.js";
-import { now } from "../../../../shared/time.js";
+} from "../../../../shared/events/event-types.ts";
+import type { Event } from "../../../../shared/events/types.ts";
+import type { ReadState } from "../../../../shared/tasks/conversation/unread.ts";
+import { type Task } from "../../../../shared/tasks/model.ts";
+import { now } from "../../../../shared/time.ts";
 import {
   openDatabase,
   type Database,
-} from "../../../platform/database/database.js";
-import { chatEvents } from "./chat-events.js";
+} from "../../../platform/database/database.ts";
+import { chatEvents } from "./chat-events.ts";
 import {
   eventColumns,
   insertEvent,
   readOriginalResponse,
-} from "./event-records.js";
-import { EventStorageMetrics } from "./event-storage-metrics.js";
-import { MessageStore } from "./message-store.js";
-import { clearEndedRequests } from "./pending-update-store.js";
-import { publishListeners } from "./publish-listeners.js";
-import { ReadMetrics } from "./read-metrics.js";
-import { events, taskRead, tasks } from "./schema.js";
-import { decodeEvent } from "./stored.js";
+} from "./event-records.ts";
+import { EventStorageMetrics } from "./event-storage-metrics.ts";
+import { MessageStore } from "./message-store.ts";
+import { clearEndedRequests } from "./pending-update-store.ts";
+import { publishListeners } from "./publish-listeners.ts";
+import { ReadMetrics } from "./read-metrics.ts";
+import { events, taskRead, tasks } from "./schema.ts";
+import { decodeEvent } from "./stored.ts";
 import {
   latestEvents,
   readCompletedFlags,
@@ -48,7 +48,7 @@ import {
   taskFilters,
   taskReadState,
   type TaskFilters,
-} from "./task-rows.js";
+} from "./task-rows.ts";
 
 const newest = desc(tasks.created_at);
 

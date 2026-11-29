@@ -45,7 +45,7 @@ Install Playwright Chromium and FFmpeg. For example, record a streamed reply
 from the chat timeline:
 
 ```ts
-import { withPanel } from "<checkout>/dev/panel/capture/panel-video";
+import { withPanel } from "<checkout>/dev/panel/capture/panel-video.ts";
 
 await withPanel(
   "/?data=fixtures&display=fullscreen&dw_task=preview-live-conversation&dw_tab=chat",
@@ -86,7 +86,7 @@ header with its label, an optional note, a shared caption and live readouts. For
 example, compare a variant of one file with the working tree:
 
 ```ts
-import { withComparison } from "<checkout>/dev/panel/capture/comparison";
+import { withComparison } from "<checkout>/dev/panel/capture/comparison.ts";
 
 await withComparison({
   sides: [

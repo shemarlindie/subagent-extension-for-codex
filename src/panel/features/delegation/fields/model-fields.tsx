@@ -1,15 +1,15 @@
 import { memo } from "react";
 import { useWatch, type UseFormReturn } from "react-hook-form";
 
-import { withEffortCap } from "../../../../core/shared/providers/policy";
-import { reasoningLevels } from "../../../../core/shared/tasks/reasoning";
-import type { Defaults, Worker } from "../../../app/state/types";
-import { AsyncControl } from "../../../shared/forms/async-control";
-import { Field } from "../../../shared/forms/fields";
-import { FormSelect } from "../../../shared/forms/form-select";
-import { pendingPlaceholder, type DelegateValues } from "../delegate-values";
-import { modelDefaults, validateReasoning } from "../model-defaults";
-import { ModelAutocomplete } from "./model-autocomplete";
+import { withEffortCap } from "../../../../core/shared/providers/policy.ts";
+import { reasoningLevels } from "../../../../core/shared/tasks/reasoning.ts";
+import type { Defaults, Worker } from "../../../app/state/types.ts";
+import { AsyncControl } from "../../../shared/forms/async-control.tsx";
+import { Field } from "../../../shared/forms/fields.tsx";
+import { FormSelect } from "../../../shared/forms/form-select.tsx";
+import { pendingPlaceholder, type DelegateValues } from "../delegate-values.ts";
+import { modelDefaults, validateReasoning } from "../model-defaults.ts";
+import { ModelAutocomplete } from "./model-autocomplete.tsx";
 
 interface ModelFieldsProps {
   form: UseFormReturn<DelegateValues>;

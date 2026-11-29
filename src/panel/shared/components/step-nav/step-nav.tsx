@@ -1,6 +1,6 @@
-import { Button } from "../button/button";
-import { Icon } from "../icons/icons";
-import { TooltipWrapper } from "../tooltip";
+import { Button } from "../button/button.tsx";
+import { Icon } from "../icons/icons.tsx";
+import { TooltipWrapper } from "../tooltip.tsx";
 
 type StepNavProps = {
   /** Names the navigation landmark, such as "Changed files". */

@@ -1,5 +1,5 @@
-import type { EventPayloadMap } from "../../../../shared/events/event-contract.js";
-import { optionsForProvider } from "../../../../shared/providers/options.js";
+import type { EventPayloadMap } from "../../../../shared/events/event-contract.ts";
+import { optionsForProvider } from "../../../../shared/providers/options.ts";
 import {
   aboveEffortCap,
   blockedReason,
@@ -7,13 +7,13 @@ import {
   effortCapReason,
   modelAllowed,
   resolvedModel,
-} from "../../../../shared/providers/policy.js";
-import type { SettingsValues } from "../../../../shared/settings/settings-schema.js";
-import type { Start, Task } from "../../../../shared/tasks/model.js";
-import { PolicyRejectedError } from "../../../platform/logging/error-metadata.js";
-import { logEvent } from "../../../platform/logging/logger.js";
-import type { Provider } from "../../providers/types.js";
-import { modelRejectingEffort } from "./model-effort.js";
+} from "../../../../shared/providers/policy.ts";
+import type { SettingsValues } from "../../../../shared/settings/settings-schema.ts";
+import type { Start, Task } from "../../../../shared/tasks/model.ts";
+import { PolicyRejectedError } from "../../../platform/logging/error-metadata.ts";
+import { logEvent } from "../../../platform/logging/logger.ts";
+import type { Provider } from "../../providers/types.ts";
+import { modelRejectingEffort } from "./model-effort.ts";
 
 const MODEL_NOT_ALLOWED = "Your organization doesn't allow this model.";
 

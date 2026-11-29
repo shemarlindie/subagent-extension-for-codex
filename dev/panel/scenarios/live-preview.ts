@@ -1,6 +1,6 @@
-import type { Task } from "../../../src/core/shared/tasks/model";
-import { previewEvents, previewStreamingDrafts } from "./fixtures";
-import { liveConversationSnapshot } from "./live-conversation";
+import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import { previewEvents, previewStreamingDrafts } from "./fixtures.ts";
+import { liveConversationSnapshot } from "./live-conversation.ts";
 
 const startedAt = Date.now();
 

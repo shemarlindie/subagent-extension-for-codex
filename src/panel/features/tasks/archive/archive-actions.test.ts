@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 
 import { test, vi } from "vitest";
 
-import type { ArchiveResult } from "../../../../core/shared/tasks/archive.js";
-import { task as taskFixture } from "../../../app/state/controller-test-harness";
-import type { Snapshot, Task } from "../../../app/state/types";
-import { undoRecorder } from "../../../app/state/undo-test-harness";
-import { ArchiveActions } from "./archive-actions";
+import type { ArchiveResult } from "../../../../core/shared/tasks/archive.ts";
+import { task as taskFixture } from "../../../app/state/controller-test-harness.ts";
+import type { Snapshot, Task } from "../../../app/state/types.ts";
+import { undoRecorder } from "../../../app/state/undo-test-harness.ts";
+import { ArchiveActions } from "./archive-actions.ts";
 
 const task = ({ id, ...patch }: Partial<Task> & { id: string }): Task => ({
   ...taskFixture(id),

@@ -1,5 +1,5 @@
-import { projectApproved } from "../../features/projects/selectors";
-import type { PanelData, Project, Snapshot, Task } from "./types";
+import { projectApproved } from "../../features/projects/selectors.ts";
+import type { PanelData, Project, Snapshot, Task } from "./types.ts";
 
 /** Whether the open dialog belongs to an earlier panel scope, so its form can't submit. */
 export const dialogStale = (state: Pick<Snapshot, "dialog" | "scopeVersion">) =>

@@ -1,8 +1,8 @@
-import { Button } from "../../shared/components/button/button";
-import { Presence } from "../../shared/components/motion/presence";
-import { AttachmentRow } from "./attachment-row";
-import { DraftFileChip, DraftFileChipContent } from "./draft-file-chip";
-import type { DraftFiles } from "./use-draft-files";
+import { Button } from "../../shared/components/button/button.tsx";
+import { Presence } from "../../shared/components/motion/presence.tsx";
+import { AttachmentRow } from "./attachment-row.tsx";
+import { DraftFileChip, DraftFileChipContent } from "./draft-file-chip.tsx";
+import type { DraftFiles } from "./use-draft-files.ts";
 
 type DraftAttachmentsProps = {
   attachments: DraftFiles;

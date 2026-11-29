@@ -1,9 +1,9 @@
-import { flushLogs, logEvent } from "../logging/logger.js";
-import { handleExistingService } from "./existing-service.js";
-import { ExistingServiceError } from "./lease.js";
-import { PortInUseError } from "./port.js";
-import { serve, type ServeOptions } from "./serve.js";
-import { writeStartupOutput } from "./startup-output.js";
+import { flushLogs, logEvent } from "../logging/logger.ts";
+import { handleExistingService } from "./existing-service.ts";
+import { ExistingServiceError } from "./lease.ts";
+import { PortInUseError } from "./port.ts";
+import { serve, type ServeOptions } from "./serve.ts";
+import { writeStartupOutput } from "./startup-output.ts";
 
 export async function startService(options: ServeOptions) {
   try {

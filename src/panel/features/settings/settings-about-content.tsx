@@ -1,17 +1,17 @@
 import { Fragment, useContext, type ReactNode } from "react";
 
-import type { AboutInfo } from "../../../core/shared/about/types";
-import { useSnapshot } from "../../app/state/controller-context";
-import { CopyButton } from "../../shared/components/copy-button/copy-button";
-import { formatUserDateTime } from "../../shared/utils/user-date-time";
-import { SettingsSearchContext } from "./search/settings-search-context";
-import { SettingsSearchHighlight } from "./search/settings-search-highlight";
+import type { AboutInfo } from "../../../core/shared/about/types.ts";
+import { useSnapshot } from "../../app/state/controller-context.tsx";
+import { CopyButton } from "../../shared/components/copy-button/copy-button.tsx";
+import { formatUserDateTime } from "../../shared/utils/user-date-time.ts";
+import { SettingsSearchContext } from "./search/settings-search-context.ts";
+import { SettingsSearchHighlight } from "./search/settings-search-highlight.tsx";
 import {
   aboutDiagnosticsMatch,
   aboutRowMatches,
-} from "./settings-about-search";
-import { SettingsDataDirectory } from "./settings-data-directory";
-import { SettingsProviderVersion } from "./settings-provider-version";
+} from "./settings-about-search.ts";
+import { SettingsDataDirectory } from "./settings-data-directory.tsx";
+import { SettingsProviderVersion } from "./settings-provider-version.tsx";
 
 function workingTree(dirty?: boolean) {
   if (dirty === undefined) return "Unknown";

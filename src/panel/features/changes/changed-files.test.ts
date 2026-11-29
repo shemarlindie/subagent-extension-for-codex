@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import type { ListedChange } from "./types";
-import { nextUnviewed } from "./use-viewed-files";
+import type { ListedChange } from "./types.ts";
+import { nextUnviewed } from "./use-viewed-files.ts";
 
 const file = (path: string): ListedChange => ({
   path,

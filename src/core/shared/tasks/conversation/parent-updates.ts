@@ -1,9 +1,9 @@
-import { eventPayload } from "../../events/payload.js";
-import type { Event } from "../../events/types.js";
-import { failureMessage, isBudgetFailure } from "../failure.js";
-import type { Task } from "../model.js";
-import { blockedOnUser } from "../wrap-up.js";
-import { replyExcerpt } from "./reply.js";
+import { eventPayload } from "../../events/payload.ts";
+import type { Event } from "../../events/types.ts";
+import { failureMessage, isBudgetFailure } from "../failure.ts";
+import type { Task } from "../model.ts";
+import { blockedOnUser } from "../wrap-up.ts";
+import { replyExcerpt } from "./reply.ts";
 
 /**
  * Events that can give the parent agent a worker update. Stored events of

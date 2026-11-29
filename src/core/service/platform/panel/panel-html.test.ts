@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { test } from "vitest";
 
-import { preloadPanelHtml, readPanelHtml } from "./panel-html.js";
+import { preloadPanelHtml, readPanelHtml } from "./panel-html.ts";
 
 async function directory(t: import("vitest").TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "panel-html-"));

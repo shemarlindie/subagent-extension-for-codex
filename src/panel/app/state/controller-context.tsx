@@ -1,9 +1,9 @@
 import { createContext, useContext, useState } from "react";
 import { useSyncExternalStoreWithSelector } from "use-sync-external-store/with-selector";
 
-import { isPlainObject } from "../../shared/utils/reuse-unchanged";
-import type { Controller } from "./controller";
-import type { Snapshot } from "./types";
+import { isPlainObject } from "../../shared/utils/reuse-unchanged.ts";
+import type { Controller } from "./controller.ts";
+import type { Snapshot } from "./types.ts";
 
 export const ControllerContext = createContext<Controller | null>(null);
 

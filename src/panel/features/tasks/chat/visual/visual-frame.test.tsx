@@ -8,9 +8,9 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import type { Controller } from "../../../../app/state/controller";
-import { ControllerContext } from "../../../../app/state/controller-context";
-import { VisualFrame } from "./visual-frame";
+import { ControllerContext } from "../../../../app/state/controller-context.tsx";
+import type { Controller } from "../../../../app/state/controller.ts";
+import { VisualFrame } from "./visual-frame.tsx";
 
 Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
   configurable: true,

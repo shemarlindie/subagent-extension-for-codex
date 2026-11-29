@@ -1,5 +1,5 @@
-import { reuseUnchanged } from "../../shared/utils/reuse-unchanged";
-import type { Snapshot } from "./types";
+import { reuseUnchanged } from "../../shared/utils/reuse-unchanged.ts";
+import type { Snapshot } from "./types.ts";
 
 /** Read data that each refresh rebuilds, even when nothing changed. */
 const READ_FIELDS = [

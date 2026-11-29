@@ -1,7 +1,7 @@
-import type { Task } from "../../../src/core/shared/tasks/model";
-import type { ReplyExcerpt } from "../../../src/core/shared/tasks/task-list";
-import { blockedOnUser } from "../../../src/core/shared/tasks/wrap-up";
-import { previewArchivedAt } from "./archive-tools";
+import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import type { ReplyExcerpt } from "../../../src/core/shared/tasks/task-list.ts";
+import { blockedOnUser } from "../../../src/core/shared/tasks/wrap-up.ts";
+import { previewArchivedAt } from "./archive-tools.ts";
 
 export const newestFirst = (tasks: Task[]) =>
   [...tasks].sort((a, b) => b.created_at.localeCompare(a.created_at));

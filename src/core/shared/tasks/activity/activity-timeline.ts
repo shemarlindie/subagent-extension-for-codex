@@ -1,7 +1,7 @@
-import { eventPayload } from "../../events/payload.js";
-import type { Event } from "../../events/types.js";
-import { contentText } from "../../providers/activity/content-text.js";
-import { activityPresentation } from "../../providers/activity/presentation.js";
+import { eventPayload } from "../../events/payload.ts";
+import type { Event } from "../../events/types.ts";
+import { contentText } from "../../providers/activity/content-text.ts";
+import { activityPresentation } from "../../providers/activity/presentation.ts";
 import {
   activityFailed,
   activityKind,
@@ -21,7 +21,7 @@ import {
   toolTitle,
   type ActivityGroup,
   type ActivityGroupState,
-} from "./activity-events.js";
+} from "./activity-events.ts";
 
 /**
  * Startup, ordinary Claude status changes and Claude's info lines keep their

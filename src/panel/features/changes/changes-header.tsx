@@ -1,17 +1,17 @@
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
 
-import { useController } from "../../app/state/controller-context";
-import { Button } from "../../shared/components/button/button";
-import { CommandLine } from "../../shared/components/command-line/command-line";
-import { Icon } from "../../shared/components/icons/icons";
-import { TooltipWrapper } from "../../shared/components/tooltip";
-import { Progress } from "../file-preview/progress";
-import type { Task } from "../tasks/types";
-import { changesSummary } from "./read-changes";
-import type { ChangeScope, ChangesState } from "./types";
-import { firstUnviewed, isViewed, useViewedFiles } from "./use-viewed-files";
-import { WorktreeActions } from "./worktree-actions";
+import { useController } from "../../app/state/controller-context.tsx";
+import { Button } from "../../shared/components/button/button.tsx";
+import { CommandLine } from "../../shared/components/command-line/command-line.tsx";
+import { Icon } from "../../shared/components/icons/icons.tsx";
+import { TooltipWrapper } from "../../shared/components/tooltip.tsx";
+import { Progress } from "../file-preview/progress.tsx";
+import type { Task } from "../tasks/types.ts";
+import { changesSummary } from "./read-changes.ts";
+import type { ChangeScope, ChangesState } from "./types.ts";
+import { firstUnviewed, isViewed, useViewedFiles } from "./use-viewed-files.ts";
+import { WorktreeActions } from "./worktree-actions.tsx";
 
 type ChangesHeaderProps = {
   task: Task;

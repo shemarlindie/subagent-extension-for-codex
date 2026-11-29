@@ -4,14 +4,14 @@ import type { MouseEvent } from "react";
 import type {
   ProviderAbout,
   ProviderUpgradeInfo,
-} from "../../../core/shared/about/types";
-import type { ProviderReadiness } from "../../../core/shared/providers/types";
-import { useController } from "../../app/state/controller-context";
-import { Button, buttonClass } from "../../shared/components/button/button";
-import { CommandLine } from "../../shared/components/command-line/command-line";
-import { Icon } from "../../shared/components/icons/icons";
-import { LoadingSpinner } from "../../shared/components/loading-spinner/loading-spinner";
-import { TooltipWrapper } from "../../shared/components/tooltip";
+} from "../../../core/shared/about/types.ts";
+import type { ProviderReadiness } from "../../../core/shared/providers/types.ts";
+import { useController } from "../../app/state/controller-context.tsx";
+import { Button, buttonClass } from "../../shared/components/button/button.tsx";
+import { CommandLine } from "../../shared/components/command-line/command-line.tsx";
+import { Icon } from "../../shared/components/icons/icons.tsx";
+import { LoadingSpinner } from "../../shared/components/loading-spinner/loading-spinner.tsx";
+import { TooltipWrapper } from "../../shared/components/tooltip.tsx";
 
 type SettingsProviderVersionProps = {
   cliName: string;

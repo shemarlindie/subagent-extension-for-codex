@@ -1,9 +1,9 @@
-import type { DraftFile } from "../../../features/attachments/draft-file";
-import type { ChangesReading } from "../../../features/changes/changes-reading";
-import type { DelegateValues } from "../../../features/delegation/delegate-values";
-import type { ReadingState } from "../../../features/tasks/evidence/reading-state";
-import type { PlanCollapse } from "../../../features/tasks/plan/plan-collapse";
-import type { QuestionDraft, Tab } from "../types";
+import type { DraftFile } from "../../../features/attachments/draft-file.ts";
+import type { ChangesReading } from "../../../features/changes/changes-reading.ts";
+import type { DelegateValues } from "../../../features/delegation/delegate-values.ts";
+import type { ReadingState } from "../../../features/tasks/evidence/reading-state.ts";
+import type { PlanCollapse } from "../../../features/tasks/plan/plan-collapse.ts";
+import type { QuestionDraft, Tab } from "../types.ts";
 
 type FilesDraft = { files?: DraftFile[]; fileErrors?: string[] };
 

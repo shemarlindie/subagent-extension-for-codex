@@ -13,8 +13,8 @@ import { join, resolve } from "node:path";
 
 import { expect, test, type TestContext } from "vitest";
 
-import { isProcessRunning } from "../../../src/core/service/platform/service/process-info.js";
-import { freePort, serviceEnv, stopService } from "../../support/service.js";
+import { isProcessRunning } from "../../../src/core/service/platform/service/process-info.ts";
+import { freePort, serviceEnv, stopService } from "../../support/service.ts";
 
 function state(t: TestContext) {
   const data = mkdtempSync(join(tmpdir(), "reset-service-"));

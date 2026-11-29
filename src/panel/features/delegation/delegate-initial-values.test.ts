@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import type { Worker } from "../../app/state/types";
+import type { Worker } from "../../app/state/types.ts";
 import {
   delegateInitialValues,
   delegateTarget,
   type DelegateFormDialog,
-} from "./delegate-initial-values";
+} from "./delegate-initial-values.ts";
 
 const workers: Worker[] = [
   {

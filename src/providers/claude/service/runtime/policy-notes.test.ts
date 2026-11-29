@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { policyNotes } from "./policy-notes.js";
+import { policyNotes } from "./policy-notes.ts";
 
 const labels = (policy: Parameters<typeof policyNotes>[0]) =>
   policyNotes(policy).map(({ label }) => label);

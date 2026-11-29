@@ -1,20 +1,20 @@
 import { access } from "node:fs/promises";
 
-import type { ProviderTaskPolicy } from "../../../../core/service/features/providers/task-policy.js";
+import type { ProviderTaskPolicy } from "../../../../core/service/features/providers/task-policy.ts";
 import {
   optionsForProvider,
   withProviderOptions,
-} from "../../../../core/shared/providers/options.js";
+} from "../../../../core/shared/providers/options.ts";
 import {
   exceedsPermission,
   resolveClaudePermission,
   resolveClaudePolicy,
-} from "../../shared/permissions.js";
-import { claudeSettingsSchema } from "../../shared/settings.js";
+} from "../../shared/permissions.ts";
+import { claudeSettingsSchema } from "../../shared/settings.ts";
 import {
   claudeStartOptionsSchema,
   readClaudeTaskOptions,
-} from "../../shared/task-options.js";
+} from "../../shared/task-options.ts";
 
 type TaskPreparation = Parameters<ProviderTaskPolicy["prepareStart"]>[0];
 

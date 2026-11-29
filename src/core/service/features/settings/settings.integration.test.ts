@@ -5,19 +5,19 @@ import { join } from "node:path";
 
 import { test, type TestContext } from "vitest";
 
-import { sectionPaths } from "../../../../panel/features/settings/settings-layout.js";
-import { claudeOverrideDefaults } from "../../../../providers/claude/shared/permissions.js";
-import type { ModelChoice } from "../../../shared/providers/types.js";
-import { settingAt } from "../../../shared/settings/setting-path.js";
-import { withHelp } from "../../../shared/settings/settings-document.js";
-import { settingPaths } from "../../../shared/settings/settings-schema.js";
-import { Store } from "../tasks/storage/store.js";
+import { sectionPaths } from "../../../../panel/features/settings/settings-layout.ts";
+import { claudeOverrideDefaults } from "../../../../providers/claude/shared/permissions.ts";
+import type { ModelChoice } from "../../../shared/providers/types.ts";
+import { settingAt } from "../../../shared/settings/setting-path.ts";
+import { withHelp } from "../../../shared/settings/settings-document.ts";
+import { settingPaths } from "../../../shared/settings/settings-schema.ts";
+import { Store } from "../tasks/storage/store.ts";
 import {
   settingsReadOutputSchema,
   settingsUpdateOutputSchema,
-} from "./settings-tool-schemas.js";
-import { exportSettings, importSettings } from "./settings-transfer.js";
-import { Settings } from "./settings.js";
+} from "./settings-tool-schemas.ts";
+import { exportSettings, importSettings } from "./settings-transfer.ts";
+import { Settings } from "./settings.ts";
 
 type Read = ReturnType<Settings["read"]>;
 

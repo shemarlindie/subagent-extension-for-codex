@@ -1,12 +1,12 @@
 import { Popover } from "@base-ui/react/popover";
 import { useRef, useState } from "react";
 
-import { buttonClass } from "../../shared/components/button/button";
-import { Chevron } from "../../shared/components/chevron";
-import { Icon } from "../../shared/components/icons/icons";
-import { scrollContainer } from "../../shared/utils/scroll-container";
-import { ChangedFileTree } from "./changed-file-tree";
-import type { ListedChange } from "./types";
+import { buttonClass } from "../../shared/components/button/button.tsx";
+import { Chevron } from "../../shared/components/chevron.tsx";
+import { Icon } from "../../shared/components/icons/icons.tsx";
+import { scrollContainer } from "../../shared/utils/scroll-container.ts";
+import { ChangedFileTree } from "./changed-file-tree.tsx";
+import type { ListedChange } from "./types.ts";
 
 type ChangedFileNavigatorProps = {
   files: ListedChange[];

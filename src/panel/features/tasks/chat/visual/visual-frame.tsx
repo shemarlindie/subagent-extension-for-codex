@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 
-import { Button } from "../../../../shared/components/button/button";
-import { Icon } from "../../../../shared/components/icons/icons";
-import { MarkdownLink } from "../../../file-preview/markdown/markdown-link";
-import { linkKind } from "../../../file-preview/markdown/markdown-urls";
-import { useVisualTheme } from "./use-visual-theme";
+import { Button } from "../../../../shared/components/button/button.tsx";
+import { Icon } from "../../../../shared/components/icons/icons.tsx";
+import { MarkdownLink } from "../../../file-preview/markdown/markdown-link.tsx";
+import { linkKind } from "../../../file-preview/markdown/markdown-urls.ts";
+import { useVisualTheme } from "./use-visual-theme.ts";
 import {
   frameMessage,
   MAX_VISUAL_HEIGHT,
   visualDocument,
-} from "./visual-document";
+} from "./visual-document.ts";
 
 /** Until the frame reports its content. */
 const INITIAL_HEIGHT = 150;

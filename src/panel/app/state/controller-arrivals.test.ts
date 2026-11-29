@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { deferred, flush, setup, task } from "./controller-test-harness";
+import { deferred, flush, setup, task } from "./controller-test-harness.ts";
 
 test("a fallback selection does not announce the task it opens", async (t) => {
   const { controller, transport } = setup(true);

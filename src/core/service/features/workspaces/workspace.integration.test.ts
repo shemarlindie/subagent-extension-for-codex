@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, test } from "vitest";
 
-import { git } from "./git.js";
+import { git } from "./git.ts";
 
 let dir: string;
 

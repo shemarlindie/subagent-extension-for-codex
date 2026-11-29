@@ -1,6 +1,11 @@
-import type { Task } from "../../../src/core/shared/tasks/model";
-import { at, settingOptions, taskBase, timestamps } from "./scenario-context";
-import { begin, Timeline } from "./timeline";
+import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import {
+  at,
+  settingOptions,
+  taskBase,
+  timestamps,
+} from "./scenario-context.ts";
+import { begin, Timeline } from "./timeline.ts";
 
 // Records are set relative to when the fixtures load, so each reload restarts them.
 const loaded = Date.now();

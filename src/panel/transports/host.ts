@@ -6,15 +6,15 @@ import {
 import { OpenAIExtensions } from "@openai/mcp-extensions/app";
 
 import { version } from "../../../package.json";
-import { SendRejectedError } from "../../core/shared/tasks/conversation/send-errors";
+import { SendRejectedError } from "../../core/shared/tasks/conversation/send-errors.ts";
 import type {
   PanelData,
   SaveResult,
   Transport,
   TransportEvents,
-} from "../app/state/types";
-import { decodePanelToolResult } from "./event-decoding";
-import { HostContextCompatibilityTransport } from "./host-context-compat";
+} from "../app/state/types.ts";
+import { decodePanelToolResult } from "./event-decoding.ts";
+import { HostContextCompatibilityTransport } from "./host-context-compat.ts";
 
 /** Native dialogs wait on the user, who can outlast the default request timeout. */
 const NATIVE_DIALOG_OPTIONS = { timeout: 150000 };

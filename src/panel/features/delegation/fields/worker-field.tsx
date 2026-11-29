@@ -1,13 +1,13 @@
 import { memo } from "react";
 import { useWatch, type UseFormReturn } from "react-hook-form";
 
-import { profileLabel } from "../../../app/state/selectors";
-import type { Worker } from "../../../app/state/types";
-import { Field } from "../../../shared/forms/fields";
-import { FormFieldError } from "../../../shared/forms/form-field-error";
-import { FormSelect } from "../../../shared/forms/form-select";
-import { pendingPlaceholder, type DelegateValues } from "../delegate-values";
-import { workerChoice } from "../delegation";
+import { profileLabel } from "../../../app/state/selectors.ts";
+import type { Worker } from "../../../app/state/types.ts";
+import { Field } from "../../../shared/forms/fields.tsx";
+import { FormFieldError } from "../../../shared/forms/form-field-error.tsx";
+import { FormSelect } from "../../../shared/forms/form-select.tsx";
+import { pendingPlaceholder, type DelegateValues } from "../delegate-values.ts";
+import { workerChoice } from "../delegation.ts";
 
 interface WorkerFieldProps {
   form: UseFormReturn<DelegateValues>;

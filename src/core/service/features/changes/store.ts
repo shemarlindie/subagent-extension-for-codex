@@ -5,14 +5,14 @@ import { and, asc, eq } from "drizzle-orm";
 import { createSelectSchema } from "drizzle-orm/zod";
 import { z } from "zod";
 
-import type { ChangeScope } from "../../../shared/changes/changes.js";
-import type { Task } from "../../../shared/tasks/model.js";
-import { checkStored, decodeStored } from "../../platform/database/decode.js";
-import type { FileEdit } from "../providers/types.js";
-import type { Store } from "../tasks/storage/store.js";
-import { composeHunks } from "./compose.js";
-import { changePath } from "./paths.js";
-import { fileChanges } from "./schema.js";
+import type { ChangeScope } from "../../../shared/changes/changes.ts";
+import type { Task } from "../../../shared/tasks/model.ts";
+import { checkStored, decodeStored } from "../../platform/database/decode.ts";
+import type { FileEdit } from "../providers/types.ts";
+import type { Store } from "../tasks/storage/store.ts";
+import { composeHunks } from "./compose.ts";
+import { changePath } from "./paths.ts";
+import { fileChanges } from "./schema.ts";
 
 const hunksSchema = z.array(
   z.object({

@@ -1,17 +1,17 @@
 import { useRef } from "react";
 
-import { useSnapshot } from "../../app/state/controller-context";
-import { useSessionState } from "../../app/state/session/use-session-state";
-import { CommandLine } from "../../shared/components/command-line/command-line";
-import { LoadingSwap } from "../../shared/components/loading-skeleton/loading-swap";
-import { useAnimatedHeight } from "../../shared/components/motion/use-animated-height";
-import { ScrollLatestButton } from "../../shared/components/scroll-latest-button/scroll-latest-button";
-import { gitInitCommand } from "../projects/selectors";
-import type { Task } from "../tasks/types";
-import { ChangesHeader } from "./changes-header";
-import { ChangesHeaderSkeleton, ChangesSkeleton } from "./changes-skeleton";
-import { ChangesView } from "./changes-view";
-import { useChangesScroll } from "./use-changes-scroll";
+import { useSnapshot } from "../../app/state/controller-context.tsx";
+import { useSessionState } from "../../app/state/session/use-session-state.ts";
+import { CommandLine } from "../../shared/components/command-line/command-line.tsx";
+import { LoadingSwap } from "../../shared/components/loading-skeleton/loading-swap.tsx";
+import { useAnimatedHeight } from "../../shared/components/motion/use-animated-height.ts";
+import { ScrollLatestButton } from "../../shared/components/scroll-latest-button/scroll-latest-button.tsx";
+import { gitInitCommand } from "../projects/selectors.ts";
+import type { Task } from "../tasks/types.ts";
+import { ChangesHeader } from "./changes-header.tsx";
+import { ChangesHeaderSkeleton, ChangesSkeleton } from "./changes-skeleton.tsx";
+import { ChangesView } from "./changes-view.tsx";
+import { useChangesScroll } from "./use-changes-scroll.ts";
 
 type ChangesPanelProps = { task?: Task; taskId?: string };
 

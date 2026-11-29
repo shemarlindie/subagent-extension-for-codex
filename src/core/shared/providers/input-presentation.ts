@@ -1,4 +1,4 @@
-import type { InputPresentation, Task } from "../tasks/model.js";
+import type { InputPresentation, Task } from "../tasks/model.ts";
 
 const defaultPresentation: InputPresentation = {
   description: "Review the full request before allowing the worker to proceed.",

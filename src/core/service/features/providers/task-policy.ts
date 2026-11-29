@@ -3,8 +3,8 @@ import {
   type InputAuthority,
   type Start,
   type Task,
-} from "../../../shared/tasks/model.js";
-import type { Settings } from "../settings/settings.js";
+} from "../../../shared/tasks/model.ts";
+import type { Settings } from "../settings/settings.ts";
 
 interface TaskPreparation {
   input: Start;

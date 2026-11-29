@@ -1,17 +1,17 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
-import { archivable } from "../../../../core/shared/tasks/archive.js";
+import { archivable } from "../../../../core/shared/tasks/archive.ts";
 import {
   useController,
   useSnapshot,
-} from "../../../app/state/controller-context";
-import type { Task } from "../../../app/state/types";
-import { errorMessage } from "../../../shared/utils/error-message";
+} from "../../../app/state/controller-context.tsx";
+import type { Task } from "../../../app/state/types.ts";
+import { errorMessage } from "../../../shared/utils/error-message.ts";
 import {
   taskBatchWarning,
   type TaskBatchFailure,
-} from "../controls/task-batches";
-import { listedTask, visibleTasks } from "./selectors";
+} from "../controls/task-batches.ts";
+import { listedTask, visibleTasks } from "./selectors.ts";
 
 export type TaskRowClick = "open" | "toggle" | "range";
 

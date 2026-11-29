@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { detectEnvironment } from "./environment";
+import { detectEnvironment } from "./environment.ts";
 
 function page(options: { embedded?: boolean; origin?: string }) {
   const win = {

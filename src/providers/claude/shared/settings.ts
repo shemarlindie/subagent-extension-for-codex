@@ -3,14 +3,14 @@ import { z } from "zod";
 import type {
   SettingRow,
   SettingSection,
-} from "../../../core/shared/settings/document-contract.js";
-import { settingText } from "../../../core/shared/settings/setting-text.js";
+} from "../../../core/shared/settings/document-contract.ts";
+import { settingText } from "../../../core/shared/settings/setting-text.ts";
 import {
   claudeOverrideDefaults,
   claudePermissionModes,
   claudePermissionModeSchema,
   permissionLabel,
-} from "./permissions.js";
+} from "./permissions.ts";
 
 const help = {
   permission_mode:

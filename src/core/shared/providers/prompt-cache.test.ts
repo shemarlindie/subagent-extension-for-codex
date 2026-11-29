@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { promptCacheEnd, promptCacheLeft } from "./prompt-cache.js";
+import { promptCacheEnd, promptCacheLeft } from "./prompt-cache.ts";
 
 const start = Date.parse("2026-11-14T12:00:00.000Z");
 const minutes = (n: number) => start + n * 60_000;

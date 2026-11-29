@@ -9,8 +9,8 @@ import {
   type Page,
 } from "@playwright/test";
 
-import type { FixtureProviderOptions } from "../../dev/service/fixture-provider.js";
-import { CONSOLE_TOKEN, startConsoleService } from "./server";
+import type { FixtureProviderOptions } from "../../dev/service/fixture-provider.ts";
+import { CONSOLE_TOKEN, startConsoleService } from "./server.ts";
 
 type ConsoleFixtures = {
   /** Fixture worker options, set per suite with `test.use`. */

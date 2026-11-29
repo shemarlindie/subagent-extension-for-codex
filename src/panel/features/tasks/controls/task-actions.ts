@@ -1,30 +1,30 @@
-import { SendRejectedError } from "../../../../core/shared/tasks/conversation/send-errors";
+import { SendRejectedError } from "../../../../core/shared/tasks/conversation/send-errors.ts";
 import type {
   BudgetRaise,
   Delivery,
-} from "../../../../core/shared/tasks/model";
+} from "../../../../core/shared/tasks/model.ts";
 import {
   isTimedPanelOperation,
   panelTimingCorrelation,
-} from "../../../../core/shared/tasks/panel-timing";
-import type { Snapshot, Task } from "../../../app/state/types";
+} from "../../../../core/shared/tasks/panel-timing.ts";
+import type { Snapshot, Task } from "../../../app/state/types.ts";
 import {
   quote,
   taskView,
   type UndoEntry,
   type UndoRecorder,
-} from "../../../app/state/undo-history";
-import { errorMessage } from "../../../shared/utils/error-message";
-import { randomId } from "../../../shared/utils/random-id";
+} from "../../../app/state/undo-history.ts";
+import { errorMessage } from "../../../shared/utils/error-message.ts";
+import { randomId } from "../../../shared/utils/random-id.ts";
 import {
   draftFileIds,
   uploadArguments,
   type DraftFile,
-} from "../../attachments/draft-file";
-import { ArchiveActions } from "../archive/archive-actions";
-import { UnreadActions } from "../unread/unread-actions";
-import { boundedRequest } from "./bounded-request";
-import type { TimingReporter } from "./timing-reporter";
+} from "../../attachments/draft-file.ts";
+import { ArchiveActions } from "../archive/archive-actions.ts";
+import { UnreadActions } from "../unread/unread-actions.ts";
+import { boundedRequest } from "./bounded-request.ts";
+import type { TimingReporter } from "./timing-reporter.ts";
 
 interface TaskActionContext {
   timing: Pick<TimingReporter, "record">;

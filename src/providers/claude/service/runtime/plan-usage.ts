@@ -6,19 +6,19 @@ import type {
   SDKMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 
-import type { PlanUsageReader } from "../../../../core/service/features/providers/types.js";
+import type { PlanUsageReader } from "../../../../core/service/features/providers/types.ts";
 import {
   logError,
   logEvent,
-} from "../../../../core/service/platform/logging/logger.js";
-import type { ActivityRateLimitWindow } from "../../../../core/shared/providers/activity/types.js";
-import type { PlanUsage } from "../../../../core/shared/providers/plan-usage.js";
-import type { SettingsValues } from "../../../../core/shared/settings/settings-schema.js";
-import { claudeOverrideDefaults } from "../../shared/permissions.js";
-import { claudeRateLimitLabels } from "../../shared/rate-limit-windows.js";
-import { claudeSettingsSchema } from "../../shared/settings.js";
-import type { ClaudeCli } from "../configuration/executable.js";
-import { turnlessSession } from "./session-reads.js";
+} from "../../../../core/service/platform/logging/logger.ts";
+import type { ActivityRateLimitWindow } from "../../../../core/shared/providers/activity/types.ts";
+import type { PlanUsage } from "../../../../core/shared/providers/plan-usage.ts";
+import type { SettingsValues } from "../../../../core/shared/settings/settings-schema.ts";
+import { claudeOverrideDefaults } from "../../shared/permissions.ts";
+import { claudeRateLimitLabels } from "../../shared/rate-limit-windows.ts";
+import { claudeSettingsSchema } from "../../shared/settings.ts";
+import type { ClaudeCli } from "../configuration/executable.ts";
+import { turnlessSession } from "./session-reads.ts";
 
 /** The least time between reads, which also spaces retries after a failure. */
 export const PLAN_USAGE_INTERVAL_MS = 30_000;

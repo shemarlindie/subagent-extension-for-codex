@@ -3,17 +3,17 @@ import { useCallback, useEffect, useState } from "react";
 import {
   useController,
   useSnapshot,
-} from "../../../app/state/controller-context";
-import type { Task } from "../../../app/state/types";
-import { Button } from "../../../shared/components/button/button";
-import { Checkbox } from "../../../shared/components/checkbox/checkbox";
-import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap";
-import { LoadingSpinner } from "../../../shared/components/loading-spinner/loading-spinner";
-import { Presence } from "../../../shared/components/motion/presence";
-import { BackButton } from "../../../shared/components/navigation/back-button";
-import { PageFrame } from "../../../shared/components/navigation/page-frame";
-import { ArchiveDeleteConfirm } from "./archive-delete-confirm";
-import { ArchivedTaskRow } from "./archived-task-row";
+} from "../../../app/state/controller-context.tsx";
+import type { Task } from "../../../app/state/types.ts";
+import { Button } from "../../../shared/components/button/button.tsx";
+import { Checkbox } from "../../../shared/components/checkbox/checkbox.tsx";
+import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap.tsx";
+import { LoadingSpinner } from "../../../shared/components/loading-spinner/loading-spinner.tsx";
+import { Presence } from "../../../shared/components/motion/presence.tsx";
+import { BackButton } from "../../../shared/components/navigation/back-button.tsx";
+import { PageFrame } from "../../../shared/components/navigation/page-frame.tsx";
+import { ArchiveDeleteConfirm } from "./archive-delete-confirm.tsx";
+import { ArchivedTaskRow } from "./archived-task-row.tsx";
 
 type ProjectArchiveProps = {
   repository: string;

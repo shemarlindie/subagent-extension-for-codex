@@ -1,32 +1,32 @@
 import { memo, useContext } from "react";
 
-import type { MessageAttachment } from "../../../../core/shared/attachments/model.js";
-import { eventPayload } from "../../../../core/shared/events/payload";
+import type { MessageAttachment } from "../../../../core/shared/attachments/model.ts";
+import { eventPayload } from "../../../../core/shared/events/payload.ts";
 import {
   lastEvent,
   type ActivityGroup,
-} from "../../../../core/shared/tasks/activity/activity-events";
+} from "../../../../core/shared/tasks/activity/activity-events.ts";
 import {
   groupActivity,
   thinkingSpan,
-} from "../../../../core/shared/tasks/activity/activity-timeline";
-import { REQUEST_ID } from "../../../../core/shared/tasks/conversation/messages";
-import { ControllerContext } from "../../../app/state/controller-context";
-import type { Event, Task } from "../../../app/state/types";
-import { ScrollLatestButton } from "../../../shared/components/scroll-latest-button/scroll-latest-button";
-import type { UserDateTimePreferences } from "../../../shared/utils/user-date-time";
-import type { ReadingState } from "../evidence/reading-state";
-import { useReadingScroll } from "../evidence/use-reading-scroll";
-import { ActivityGroupCard } from "./activity-group-card";
+} from "../../../../core/shared/tasks/activity/activity-timeline.ts";
+import { REQUEST_ID } from "../../../../core/shared/tasks/conversation/messages.ts";
+import { ControllerContext } from "../../../app/state/controller-context.tsx";
+import type { Event, Task } from "../../../app/state/types.ts";
+import { ScrollLatestButton } from "../../../shared/components/scroll-latest-button/scroll-latest-button.tsx";
+import type { UserDateTimePreferences } from "../../../shared/utils/user-date-time.ts";
+import type { ReadingState } from "../evidence/reading-state.ts";
+import { useReadingScroll } from "../evidence/use-reading-scroll.ts";
+import { ActivityGroupCard } from "./activity-group-card.tsx";
 import {
   describeDropped,
   EVENT_TAIL_SIZE,
   type DroppedSummary,
-} from "./event-history";
-import { TaskRequestActivity } from "./task-request-activity";
-import { Timeline } from "./timeline";
+} from "./event-history.ts";
+import { TaskRequestActivity } from "./task-request-activity.tsx";
+import { Timeline } from "./timeline.tsx";
 
-export { EventDetails } from "./event-details";
+export { EventDetails } from "./event-details.tsx";
 
 function DroppedNote({ summary }: { summary: DroppedSummary }) {
   const { headline, details } = describeDropped(summary);

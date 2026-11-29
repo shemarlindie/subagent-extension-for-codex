@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import { maxPathLength } from "../../../../shared/filesystem/path-limit.js";
-import type { Control } from "../../../features/tasks/runtime/control.js";
-import { taskId, tool } from "./definition.js";
+import { maxPathLength } from "../../../../shared/filesystem/path-limit.ts";
+import type { Control } from "../../../features/tasks/runtime/control.ts";
+import { taskId, tool } from "./definition.ts";
 
 const changeScope = taskId.extend({ scope: z.enum(["task", "turn"]) });
 

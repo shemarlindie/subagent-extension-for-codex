@@ -1,10 +1,10 @@
-import type { TimingReporter } from "../../features/tasks/controls/timing-reporter";
+import type { TimingReporter } from "../../features/tasks/controls/timing-reporter.ts";
 import {
   olderRevision,
   type UpdateRead,
   type ViewRead,
   type ViewRequest,
-} from "./panel-view";
+} from "./panel-view.ts";
 
 /** How a load ended: applied, overtaken by a newer scope or read, or failed. */
 export type RefreshOutcome = "applied" | "stale" | { error: unknown };

@@ -3,15 +3,15 @@ import type {
   Question,
   Snapshot,
   Task,
-} from "../../../app/state/types.js";
+} from "../../../app/state/types.ts";
 import {
   rowStatus,
   statusTone,
   stopped,
   type StatusTone,
-} from "./task-status.js";
+} from "./task-status.ts";
 
-export { statusLabel } from "./task-status.js";
+export { statusLabel } from "./task-status.ts";
 
 // Display order of the filters; the panel hides "attention" without the capability.
 export const FILTER_LABELS: Record<Filter, string> = {

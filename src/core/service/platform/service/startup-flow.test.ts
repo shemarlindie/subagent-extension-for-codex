@@ -5,10 +5,10 @@ import { join } from "node:path";
 
 import { beforeEach, expect, test, vi } from "vitest";
 
-import type { HostAdapter } from "../host/host-adapter.js";
-import { ExistingServiceError } from "./lease.js";
-import type { ProcessInfo } from "./process-info.js";
-import { startService } from "./startup.js";
+import type { HostAdapter } from "../host/host-adapter.ts";
+import { ExistingServiceError } from "./lease.ts";
+import type { ProcessInfo } from "./process-info.ts";
+import { startService } from "./startup.ts";
 
 const mocks = vi.hoisted(() => ({
   serve: vi.fn(async () => undefined),
@@ -19,12 +19,12 @@ const mocks = vi.hoisted(() => ({
   createInterface: vi.fn(),
 }));
 
-vi.mock("./serve.js", () => ({ serve: mocks.serve }));
+vi.mock("./serve.ts", () => ({ serve: mocks.serve }));
 
 // serve is mocked, so the host is only passed through.
 const host = {} as HostAdapter;
 
-vi.mock("./process-info.js", () => ({
+vi.mock("./process-info.ts", () => ({
   inspectProcess: mocks.inspectProcess,
   isExtensionService: mocks.isExtensionService,
   isProcessRunning: mocks.isProcessRunning,

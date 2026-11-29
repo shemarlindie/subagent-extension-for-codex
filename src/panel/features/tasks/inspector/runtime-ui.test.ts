@@ -5,12 +5,12 @@ import { act, cleanup, render } from "@testing-library/react";
 import { createElement } from "react";
 import { expect, test, vi } from "vitest";
 
-import { startSchema } from "../../../../core/shared/tasks/model.js";
-import type { Controller } from "../../../app/state/controller";
-import { ControllerContext } from "../../../app/state/controller-context";
-import type { Task } from "../../../app/state/types";
-import { TaskRow } from "../list/task-row";
-import { TaskDetails } from "./task-details";
+import { startSchema } from "../../../../core/shared/tasks/model.ts";
+import { ControllerContext } from "../../../app/state/controller-context.tsx";
+import type { Controller } from "../../../app/state/controller.ts";
+import type { Task } from "../../../app/state/types.ts";
+import { TaskRow } from "../list/task-row.tsx";
+import { TaskDetails } from "./task-details.tsx";
 
 Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
   configurable: true,

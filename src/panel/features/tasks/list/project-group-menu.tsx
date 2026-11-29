@@ -1,9 +1,9 @@
 import { Menu } from "@base-ui/react/menu";
 
-import { useController } from "../../../app/state/controller-context";
-import { buttonClass } from "../../../shared/components/button/button";
-import { Icon } from "../../../shared/components/icons/icons";
-import { ProjectArchiveItems } from "../archive/project-archive-items";
+import { useController } from "../../../app/state/controller-context.tsx";
+import { buttonClass } from "../../../shared/components/button/button.tsx";
+import { Icon } from "../../../shared/components/icons/icons.tsx";
+import { ProjectArchiveItems } from "../archive/project-archive-items.tsx";
 
 type ProjectGroupMenuProps = {
   repository: string;

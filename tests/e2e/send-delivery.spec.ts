@@ -1,6 +1,6 @@
-import { startTask } from "./console-actions";
-import { firstReplyTest } from "./first-reply-fixtures";
-import { expect, test } from "./fixtures";
+import { startTask } from "./console-actions.ts";
+import { firstReplyTest } from "./first-reply-fixtures.ts";
+import { expect, test } from "./fixtures.ts";
 
 test("a send with a lost response keeps its draft and a retry delivers it once", async ({
   consolePage: page,

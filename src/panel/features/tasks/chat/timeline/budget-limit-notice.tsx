@@ -1,7 +1,7 @@
-import type { BudgetRaise } from "../../../../../core/shared/tasks/model";
-import { Notice } from "../../../../shared/components/notice/notice";
-import { BudgetRaiseFields } from "../budget-raise-fields";
-import { formatCost, type SpentBudget } from "../chat-model";
+import type { BudgetRaise } from "../../../../../core/shared/tasks/model.ts";
+import { Notice } from "../../../../shared/components/notice/notice.tsx";
+import { BudgetRaiseFields } from "../budget-raise-fields.tsx";
+import { formatCost, type SpentBudget } from "../chat-model.ts";
 
 type BudgetLimitNoticeProps = {
   taskId: string;

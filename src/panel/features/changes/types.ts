@@ -5,8 +5,8 @@ import type {
   ChangeScope,
   FileChange,
   ListedChange,
-} from "../../../core/shared/changes/changes.js";
-import type { ParsedDiffFile } from "../file-preview/diff/diff-format";
+} from "../../../core/shared/changes/changes.ts";
+import type { ParsedDiffFile } from "../file-preview/diff/diff-format.ts";
 
 export type {
   ChangeCounts,

@@ -1,10 +1,10 @@
 // Tasks whose worker wraps up its turn: a recap alone, a question the user
 // answered with a reply button and a new one, and a question that blocks the
 // worker.
-import type { Task } from "../../../src/core/shared/tasks/model";
-import type { WrapUp } from "../../../src/core/shared/tasks/wrap-up-contract";
-import { at, taskBase, timestamps, worktree } from "./scenario-context";
-import { begin, Timeline } from "./timeline";
+import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import type { WrapUp } from "../../../src/core/shared/tasks/wrap-up-contract.ts";
+import { at, taskBase, timestamps, worktree } from "./scenario-context.ts";
+import { begin, Timeline } from "./timeline.ts";
 
 type WrapUpFixture = {
   id: string;

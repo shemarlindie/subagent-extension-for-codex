@@ -1,9 +1,9 @@
-import type { Snapshot } from "../../app/state/types";
+import type { Snapshot } from "../../app/state/types.ts";
 import {
   parseDiffFiles,
   type ParsedDiffFile,
-} from "../file-preview/diff/diff-format";
-import type { ListedChange } from "./types";
+} from "../file-preview/diff/diff-format.ts";
+import type { ListedChange } from "./types.ts";
 
 /** A file's header without lines, shown until its diff is read or when it has none. */
 export function standIn(file: ListedChange): ParsedDiffFile {

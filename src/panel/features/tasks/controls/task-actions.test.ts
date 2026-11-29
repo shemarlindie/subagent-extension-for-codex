@@ -1,15 +1,15 @@
 import { assert, expect, onTestFinished, test, vi } from "vitest";
 
-import { SendRejectedError } from "../../../../core/shared/tasks/conversation/send-errors";
+import { SendRejectedError } from "../../../../core/shared/tasks/conversation/send-errors.ts";
 import {
   deferred,
   flush,
   task,
-} from "../../../app/state/controller-test-harness";
-import type { Snapshot, Task } from "../../../app/state/types";
-import { undoRecorder } from "../../../app/state/undo-test-harness";
-import { TaskActions } from "./task-actions";
-import { TimingReporter } from "./timing-reporter";
+} from "../../../app/state/controller-test-harness.ts";
+import type { Snapshot, Task } from "../../../app/state/types.ts";
+import { undoRecorder } from "../../../app/state/undo-test-harness.ts";
+import { TaskActions } from "./task-actions.ts";
+import { TimingReporter } from "./timing-reporter.ts";
 
 function setup(
   tool: (

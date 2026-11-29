@@ -1,8 +1,8 @@
-import { decodeEventEnvelope } from "../../core/shared/events/decode.js";
+import { decodeEventEnvelope } from "../../core/shared/events/decode.ts";
 import type {
   ObservePanelTiming,
   PanelLoadOperation,
-} from "../../core/shared/tasks/panel-timing.js";
+} from "../../core/shared/tasks/panel-timing.ts";
 
 /**
  * Revalidates event pages at the browser boundary, including a returned

@@ -1,4 +1,4 @@
-import type { SettingsPageDialog } from "../state/types";
+import type { SettingsPageDialog } from "../state/types.ts";
 
 /** Page identity, availability and lifetime belong to the application. */
 export const PAGES = {

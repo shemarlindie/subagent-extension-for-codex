@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { completeParagraphs, markdownParts } from "./complete-paragraphs";
+import { completeParagraphs, markdownParts } from "./complete-paragraphs.ts";
 
 test("keeps text up to the last blank line", () => {
   expect(completeParagraphs("One")).toBe("");

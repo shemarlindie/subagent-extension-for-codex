@@ -1,8 +1,8 @@
-import { readOnlyPermissionMode } from "../../../core/shared/providers/metadata";
-import { readOnlyRole } from "../../../core/shared/tasks/model";
-import type { Worker } from "../../app/state/types";
-import { workerChoice } from "./delegation";
-import { providerOptionDefaults } from "./provider-defaults";
+import { readOnlyPermissionMode } from "../../../core/shared/providers/metadata.ts";
+import { readOnlyRole } from "../../../core/shared/tasks/model.ts";
+import type { Worker } from "../../app/state/types.ts";
+import { workerChoice } from "./delegation.ts";
+import { providerOptionDefaults } from "./provider-defaults.ts";
 
 type PermissionOption = {
   value: string;

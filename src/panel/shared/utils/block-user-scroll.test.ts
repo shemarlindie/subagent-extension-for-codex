@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { afterEach, test } from "vitest";
 
-import { blockUserScroll } from "./block-user-scroll";
+import { blockUserScroll } from "./block-user-scroll.ts";
 
 afterEach(() => document.body.replaceChildren());
 

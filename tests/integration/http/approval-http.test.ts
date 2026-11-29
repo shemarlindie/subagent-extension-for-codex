@@ -7,25 +7,25 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { expect, test } from "vitest";
 
-import { FixtureProvider } from "../../../dev/service/fixture-provider.js";
+import { FixtureProvider } from "../../../dev/service/fixture-provider.ts";
 import {
   type RunContext,
   type TurnOutput,
-} from "../../../src/core/service/features/providers/types.js";
+} from "../../../src/core/service/features/providers/types.ts";
 import {
   latestReply,
   pendingInput,
-} from "../../../src/core/service/features/tasks/runtime/control-test-harness.js";
-import { Control } from "../../../src/core/service/features/tasks/runtime/control.js";
-import { Store } from "../../../src/core/service/features/tasks/storage/store.js";
-import { Workspaces } from "../../../src/core/service/features/workspaces/workspace.js";
-import { application } from "../../../src/core/service/platform/server/app.js";
-import { Auth } from "../../../src/core/service/platform/server/auth.js";
-import { codexHost } from "../../../src/hosts/codex/service/host.js";
-import { waitForListening } from "../../support/helpers.js";
-import { copyCommittedRepository } from "../../support/repository-test-harness.js";
-import { until } from "../../support/until.js";
-import { sessionCookie } from "./http-test-harness.js";
+} from "../../../src/core/service/features/tasks/runtime/control-test-harness.ts";
+import { Control } from "../../../src/core/service/features/tasks/runtime/control.ts";
+import { Store } from "../../../src/core/service/features/tasks/storage/store.ts";
+import { Workspaces } from "../../../src/core/service/features/workspaces/workspace.ts";
+import { application } from "../../../src/core/service/platform/server/app.ts";
+import { Auth } from "../../../src/core/service/platform/server/auth.ts";
+import { codexHost } from "../../../src/hosts/codex/service/host.ts";
+import { waitForListening } from "../../support/helpers.ts";
+import { copyCommittedRepository } from "../../support/repository-test-harness.ts";
+import { until } from "../../support/until.ts";
+import { sessionCookie } from "./http-test-harness.ts";
 
 class PermissionProvider extends FixtureProvider {
   override async run(ctx: RunContext): Promise<TurnOutput> {

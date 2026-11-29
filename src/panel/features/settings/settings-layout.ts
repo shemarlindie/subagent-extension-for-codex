@@ -1,13 +1,13 @@
-import { settingAt } from "../../../core/shared/settings/setting-path";
+import { settingAt } from "../../../core/shared/settings/setting-path.ts";
 import type {
   HelpPart,
   ModelScope,
   ProseSetting,
   SettingRow,
   SettingSection,
-} from "../../../core/shared/settings/settings-document";
-import { withSetting } from "../../../core/shared/settings/settings-schema";
-import { scalarText } from "../../../core/shared/text";
+} from "../../../core/shared/settings/settings-document.ts";
+import { withSetting } from "../../../core/shared/settings/settings-schema.ts";
+import { scalarText } from "../../../core/shared/text.ts";
 
 /** Form logic for the settings dialog: values in and out, summaries, resets. */
 

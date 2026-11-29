@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { startSchema, type Task } from "../../../../core/shared/tasks/model.js";
-import { runtimeLive, taskRuntimeMs } from "./duration";
+import { startSchema, type Task } from "../../../../core/shared/tasks/model.ts";
+import { runtimeLive, taskRuntimeMs } from "./duration.ts";
 
 const task = (patch: Partial<Task>): Task => ({
   ...startSchema.parse({

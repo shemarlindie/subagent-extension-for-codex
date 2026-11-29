@@ -1,18 +1,18 @@
-import { providerMetadata } from "../../../../../core/shared/providers/metadata";
+import { providerMetadata } from "../../../../../core/shared/providers/metadata.ts";
 import {
   flexibleModel,
   modelName,
-} from "../../../../../core/shared/providers/policy";
-import { providerTaskFacts } from "../../../../../core/shared/providers/presentation";
-import { titleCase } from "../../../../../core/shared/text";
-import { useSnapshot } from "../../../../app/state/controller-context";
-import type { Task, Worker } from "../../../../app/state/types";
-import { TooltipWrapper } from "../../../../shared/components/tooltip";
-import { compactPermissionLabel } from "../../../delegation/permission-label";
-import { compactReasoningLabel } from "../../../delegation/setting-labels";
-import { WorkerProfileIcon } from "../../list/worker-profile-icon";
-import { ContextUsageMeter } from "./context-usage-meter";
-import { PromptCacheTimer } from "./prompt-cache-timer";
+} from "../../../../../core/shared/providers/policy.ts";
+import { providerTaskFacts } from "../../../../../core/shared/providers/presentation.ts";
+import { titleCase } from "../../../../../core/shared/text.ts";
+import { useSnapshot } from "../../../../app/state/controller-context.tsx";
+import type { Task, Worker } from "../../../../app/state/types.ts";
+import { TooltipWrapper } from "../../../../shared/components/tooltip.tsx";
+import { compactPermissionLabel } from "../../../delegation/permission-label.ts";
+import { compactReasoningLabel } from "../../../delegation/setting-labels.ts";
+import { WorkerProfileIcon } from "../../list/worker-profile-icon.tsx";
+import { ContextUsageMeter } from "./context-usage-meter.tsx";
+import { PromptCacheTimer } from "./prompt-cache-timer.tsx";
 
 type TaskRunSettingsProps = { task: Task };
 

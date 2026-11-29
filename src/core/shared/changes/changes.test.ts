@@ -7,7 +7,7 @@ import {
   diffPage,
   diffParts,
   encodeFileCursor,
-} from "./changes.js";
+} from "./changes.ts";
 
 test("diffs split by file and page whole files, at least one per page", () => {
   const one = "diff --git a/a b/a\n+diff --git inside content\n";

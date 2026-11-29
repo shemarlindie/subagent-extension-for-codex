@@ -1,10 +1,10 @@
-import { type ProviderMetadata } from "../../src/core/shared/providers/metadata.js";
+import { type ProviderMetadata } from "../../src/core/shared/providers/metadata.ts";
 import type {
   ModelChoice,
   ProviderCommand,
-} from "../../src/core/shared/providers/types.js";
-import { claudeMetadata } from "../../src/providers/claude/shared/metadata.js";
-import { fixtureDefinition } from "../../src/providers/fixture/shared/definition.js";
+} from "../../src/core/shared/providers/types.ts";
+import { claudeMetadata } from "../../src/providers/claude/shared/metadata.ts";
+import { fixtureDefinition } from "../../src/providers/fixture/shared/definition.ts";
 
 export const fixtureModels: ModelChoice[] = [
   {

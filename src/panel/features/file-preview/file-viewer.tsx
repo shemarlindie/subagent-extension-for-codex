@@ -1,19 +1,19 @@
 import { memo, useMemo } from "react";
 
-import { CodeView } from "./code/code-view";
-import { DiffFile } from "./diff/diff-file";
-import { type ParsedDiffFile } from "./diff/diff-format";
-import { DiffView } from "./diff/diff-view";
+import { CodeView } from "./code/code-view.tsx";
+import { DiffFile } from "./diff/diff-file.tsx";
+import { type ParsedDiffFile } from "./diff/diff-format.ts";
+import { DiffView } from "./diff/diff-view.tsx";
 import {
   delimiterOf,
   fileSource,
   imageSource,
   type FileView,
   type PreviewFile,
-} from "./file-format";
-import { MarkdownView } from "./markdown/markdown-view";
-import { parseDelimited } from "./table/delimited-format";
-import { TableView } from "./table/table-view";
+} from "./file-format.ts";
+import { MarkdownView } from "./markdown/markdown-view.tsx";
+import { parseDelimited } from "./table/delimited-format.ts";
+import { TableView } from "./table/table-view.tsx";
 
 type FileViewerProps = {
   file: PreviewFile;

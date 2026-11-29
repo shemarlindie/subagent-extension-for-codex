@@ -1,8 +1,8 @@
 import { useMemo, type CSSProperties } from "react";
 
-import { LazyBlock } from "../../../shared/components/lazy-block/lazy-block";
-import { chunks } from "../../../shared/utils/chunks";
-import { highlightLines } from "../highlight";
+import { LazyBlock } from "../../../shared/components/lazy-block/lazy-block.tsx";
+import { chunks } from "../../../shared/utils/chunks.ts";
+import { highlightLines } from "../highlight.ts";
 
 /** Lines per lazily mounted block. */
 const BLOCK_LINES = 200;

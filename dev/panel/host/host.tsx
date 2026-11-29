@@ -20,21 +20,21 @@ import {
   type KeyboardEvent,
 } from "react";
 
-import type { Task } from "../../../src/core/shared/tasks/model";
-import type { UiStatePersistence } from "../../../src/panel/app/state/types";
-import { browserUiState } from "../../../src/panel/app/view-state";
+import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import type { UiStatePersistence } from "../../../src/panel/app/state/types.ts";
+import { browserUiState } from "../../../src/panel/app/view-state.ts";
 import {
   Icon,
   ICONS,
   type IconName,
-} from "../../../src/panel/shared/components/icons/icons";
-import { PREVIEW_THREAD } from "../scenarios/fixtures";
+} from "../../../src/panel/shared/components/icons/icons.tsx";
+import { PREVIEW_THREAD } from "../scenarios/fixtures.ts";
 import {
   previewPlanUsageStates,
   type PreviewPlanUsageState,
-} from "../scenarios/plan-usage";
-import { previewTool } from "../scenarios/tools";
-import { FixtureCheck } from "./fixture-check";
+} from "../scenarios/plan-usage.ts";
+import { previewTool } from "../scenarios/tools.ts";
+import { FixtureCheck } from "./fixture-check.tsx";
 import {
   codexMeta,
   FIXTURE_SERVICE_TOOLS,
@@ -53,9 +53,9 @@ import {
   WIDTHS,
   type Settings,
   type Thread,
-} from "./host-helpers";
-import { OrgPolicyField } from "./org-policy-field";
-import { connectPanel, inspectToolCall } from "./panel-bridge";
+} from "./host-helpers.ts";
+import { OrgPolicyField } from "./org-policy-field.tsx";
+import { connectPanel, inspectToolCall } from "./panel-bridge.ts";
 
 type LogEntry = { id: number; time: string; kind: string; detail: unknown };
 

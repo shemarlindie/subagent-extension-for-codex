@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { chatItems } from "../../../../shared/tasks/conversation/chat.js";
-import { startSchema, type Task } from "../../../../shared/tasks/model.js";
-import { Attachments } from "../../attachments/attachments.js";
-import { Store } from "../storage/store.js";
-import { chatRead } from "./chat-read.js";
+import { chatItems } from "../../../../shared/tasks/conversation/chat.ts";
+import { startSchema, type Task } from "../../../../shared/tasks/model.ts";
+import { Attachments } from "../../attachments/attachments.ts";
+import { Store } from "../storage/store.ts";
+import { chatRead } from "./chat-read.ts";
 
 test("Chat cursors return the same items as a full read and list attachments with their messages", (t) => {
   const store = new Store(":memory:");

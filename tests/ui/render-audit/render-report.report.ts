@@ -1,19 +1,19 @@
 // The recorder must load before React DOM. Import sorting keeps a side-effect
 // import in place.
-import "./render-recorder";
+import "./render-recorder.ts";
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterAll, beforeAll, beforeEach, test, vi } from "vitest";
 
-import { unreachedComponents, type Render } from "./render-recorder";
-import { scenarios } from "./render-scenarios/index";
+import { unreachedComponents, type Render } from "./render-recorder.ts";
+import { scenarios } from "./render-scenarios/index.ts";
 import {
   runScenario,
   type Scenario,
   type ScenarioResult,
-} from "./render-scenarios/scenario";
+} from "./render-scenarios/scenario.ts";
 
 // Vitest runs from the repository root.
 const OUTPUT = join(process.cwd(), "render-report");

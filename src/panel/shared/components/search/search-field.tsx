@@ -5,8 +5,8 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 
-import { Button } from "../button/button";
-import { Icon } from "../icons/icons";
+import { Button } from "../button/button.tsx";
+import { Icon } from "../icons/icons.tsx";
 
 interface SearchFieldProps {
   label: string;

@@ -5,9 +5,12 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import type { EventEnvelope } from "../../../src/core/shared/events/event-contract";
-import { startSchema, type Task } from "../../../src/core/shared/tasks/model";
-import { leftovers, recordFixture } from "./recording";
+import type { EventEnvelope } from "../../../src/core/shared/events/event-contract.ts";
+import {
+  startSchema,
+  type Task,
+} from "../../../src/core/shared/tasks/model.ts";
+import { leftovers, recordFixture } from "./recording.ts";
 
 const home = "/Users/someone";
 const root = "/private/var/folders/xy/T/run-abc";

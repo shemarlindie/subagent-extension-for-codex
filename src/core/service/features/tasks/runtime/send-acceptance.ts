@@ -1,6 +1,6 @@
-import type { Task } from "../../../../shared/tasks/model.js";
-import type { Store } from "../storage/store.js";
-import { measureTaskWrite, sendRef } from "./timing.js";
+import type { Task } from "../../../../shared/tasks/model.ts";
+import type { Store } from "../storage/store.ts";
+import { measureTaskWrite, sendRef } from "./timing.ts";
 
 /**
  * Rolls back the active turn's object as well as durable send acceptance.

@@ -1,16 +1,16 @@
-import { eventPayload } from "../../../../core/shared/events/payload";
-import { activityPresentation } from "../../../../core/shared/providers/activity/presentation";
+import { eventPayload } from "../../../../core/shared/events/payload.ts";
+import { activityPresentation } from "../../../../core/shared/providers/activity/presentation.ts";
 import type {
   ActivityContent,
   ActivityContentBlock,
   ActivityRateLimitWindow,
-} from "../../../../core/shared/providers/activity/types";
-import type { Event } from "../../../app/state/types";
+} from "../../../../core/shared/providers/activity/types.ts";
+import type { Event } from "../../../app/state/types.ts";
 import {
   formatUserDateTime,
   type UserDateTimePreferences,
-} from "../../../shared/utils/user-date-time";
-import { formatDuration } from "../list/duration";
+} from "../../../shared/utils/user-date-time.ts";
+import { formatDuration } from "../list/duration.ts";
 
 // Keep prose blocks and structured metadata within the same nesting budget.
 export const MAX_ACTIVITY_DEPTH = 6;

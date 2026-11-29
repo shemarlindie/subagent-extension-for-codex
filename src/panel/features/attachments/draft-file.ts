@@ -1,10 +1,10 @@
-import { fileMime } from "../../../core/shared/attachments/file-type";
+import { fileMime } from "../../../core/shared/attachments/file-type.ts";
 import {
   ATTACHMENT_LIMITS,
   type StagedUploadInput,
   type UploadInput,
-} from "../../../core/shared/attachments/model";
-import { fileFormat, type PreviewFile } from "../file-preview/file-format";
+} from "../../../core/shared/attachments/model.ts";
+import { fileFormat, type PreviewFile } from "../file-preview/file-format.ts";
 
 export type DraftFile = {
   id: number;

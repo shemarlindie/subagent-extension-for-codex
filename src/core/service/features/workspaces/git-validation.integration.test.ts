@@ -19,8 +19,8 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, test, vi } from "vitest";
 
-import { gitRepositoryRoot, gitState, gitWorkTreeRoot } from "./git.js";
-import { Workspaces } from "./workspace.js";
+import { gitRepositoryRoot, gitState, gitWorkTreeRoot } from "./git.ts";
+import { Workspaces } from "./workspace.ts";
 
 const deadline = vi.hoisted(() => ({
   expireWhenReady: false,

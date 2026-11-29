@@ -8,15 +8,15 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { PageFrame } from "../../shared/components/navigation/page-frame";
-import { PageOutlet } from "./page-outlet";
+import { PageFrame } from "../../shared/components/navigation/page-frame.tsx";
+import { PageOutlet } from "./page-outlet.tsx";
 
 const store = vi.hoisted(() => ({
   snapshot: { page: "tasks", selected: undefined as string | undefined },
   listeners: new Set<() => void>(),
 }));
 
-vi.mock("../state/controller-context", async () => {
+vi.mock("../state/controller-context.tsx", async () => {
   const { useSyncExternalStore } = await import("react");
 
   const subscribe = (listener: () => void) => {
@@ -40,7 +40,7 @@ function patch(changes: Partial<typeof store.snapshot> = {}) {
   });
 }
 
-vi.mock("../tasks-page", () => ({
+vi.mock("../tasks-page.tsx", () => ({
   TasksPage: () => (
     <div>
       <button id="project-scope" type="button">
@@ -51,7 +51,7 @@ vi.mock("../tasks-page", () => ({
   ),
 }));
 
-vi.mock("../../features/projects/projects-page", () => ({
+vi.mock("../../features/projects/projects-page.tsx", () => ({
   ProjectsPage: () => (
     <PageFrame title="Projects" headingId="projects-heading">
       <input aria-label="Project draft" defaultValue="" />
@@ -59,7 +59,7 @@ vi.mock("../../features/projects/projects-page", () => ({
   ),
 }));
 
-vi.mock("../../features/settings/settings-page", () => ({
+vi.mock("../../features/settings/settings-page.tsx", () => ({
   SettingsPage: () => (
     <PageFrame title="Settings" headingId="settings-heading">
       <input aria-label="Settings draft" defaultValue="" />

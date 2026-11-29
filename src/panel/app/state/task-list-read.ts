@@ -1,5 +1,5 @@
-import { showsReadCompleted } from "./selectors";
-import type { Snapshot, Task } from "./types";
+import { showsReadCompleted } from "./selectors.ts";
+import type { Snapshot, Task } from "./types.ts";
 
 /**
  * The `app_list_tasks` arguments for the panel's list. It leaves archived

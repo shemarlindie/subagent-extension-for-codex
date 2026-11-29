@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-import type { Store } from "../storage/store.js";
-import type { Drafts } from "./drafts.js";
+import type { Store } from "../storage/store.ts";
+import type { Drafts } from "./drafts.ts";
 
 /** The draft a panel shows, and how much of it the panel already has. */
 type DraftTarget = {

@@ -1,4 +1,4 @@
-import type { UndoEntry, UndoRecorder } from "./undo-history";
+import type { UndoEntry, UndoRecorder } from "./undo-history.ts";
 
 /**
  * A recorder that collects entries the way the history keeps them: a change

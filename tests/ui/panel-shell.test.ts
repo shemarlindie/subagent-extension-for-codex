@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { expect } from "vitest";
 
-import { LOADING_SKELETON_CONFIG } from "../../src/panel/shared/components/loading-skeleton/loading-skeleton-config";
-import { MOTION } from "../../src/panel/shared/components/motion/motion-utils";
-import { getElement } from "../../src/panel/shared/utils/dom-test-harness";
+import { LOADING_SKELETON_CONFIG } from "../../src/panel/shared/components/loading-skeleton/loading-skeleton-config.ts";
+import { MOTION } from "../../src/panel/shared/components/motion/motion-utils.ts";
+import { getElement } from "../../src/panel/shared/utils/dom-test-harness.ts";
 import {
   act,
   assert,
@@ -18,7 +18,7 @@ import {
   test,
   vi,
   within,
-} from "./panel-test-support";
+} from "./panel-test-support.ts";
 
 test("the inspector omits task descriptions across refresh and task selection", async (t) => {
   const literal =

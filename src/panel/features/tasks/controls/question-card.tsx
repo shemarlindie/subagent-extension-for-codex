@@ -4,7 +4,7 @@ import type { UseFormRegister, UseFormSetValue } from "react-hook-form";
 import type {
   QuestionAnswers as Answers,
   Question,
-} from "../../../app/state/types";
+} from "../../../app/state/types.ts";
 
 // Cards further back than this stay hidden so the stack reads as a stack, not a pile.
 export const MAX_PEEK = 2;

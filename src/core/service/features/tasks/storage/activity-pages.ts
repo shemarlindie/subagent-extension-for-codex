@@ -6,9 +6,9 @@ import {
   type ActivityPage,
   type DroppedSummary,
   type TurnActivityPage,
-} from "../../../../shared/tasks/activity/activity-tail.js";
-import type { ReadWork } from "./read-metrics.js";
-import type { Store } from "./store.js";
+} from "../../../../shared/tasks/activity/activity-tail.ts";
+import type { ReadWork } from "./read-metrics.ts";
+import type { Store } from "./store.ts";
 
 /** How many tasks keep a tally. Each is a few counts, so this stays small. */
 const TALLY_CACHE_SIZE = 32;

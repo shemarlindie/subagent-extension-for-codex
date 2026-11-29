@@ -1,11 +1,11 @@
-import type { ActivityContent } from "../providers/activity/presentation-contract.js";
-import type { TaskEventPayloadMap } from "../tasks/event-contract.js";
+import type { ActivityContent } from "../providers/activity/presentation-contract.ts";
+import type { TaskEventPayloadMap } from "../tasks/event-contract.ts";
 import type {
   AgentPlanPayload,
   TaskPlanEndedPayload,
-} from "../tasks/plan-contract.js";
-import type { AgentVisualPayload } from "../tasks/visual-contract.js";
-import type { WrapUp } from "../tasks/wrap-up-contract.js";
+} from "../tasks/plan-contract.ts";
+import type { AgentVisualPayload } from "../tasks/visual-contract.ts";
+import type { WrapUp } from "../tasks/wrap-up-contract.ts";
 
 export interface EventEnvelope {
   id: number;

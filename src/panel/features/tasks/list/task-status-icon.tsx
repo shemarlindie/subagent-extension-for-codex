@@ -1,6 +1,6 @@
 import { memo } from "react";
 
-import { statusTone, type rowStatus } from "./task-status";
+import { statusTone, type rowStatus } from "./task-status.ts";
 
 type StatusPresentation = ReturnType<typeof rowStatus>;
 

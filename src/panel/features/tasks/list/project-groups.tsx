@@ -1,11 +1,11 @@
 import { Accordion } from "@base-ui/react/accordion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import type { Task } from "../../../app/state/types";
-import { useCollapsedProjects } from "./collapsed-projects";
-import { ProjectGroupMenu } from "./project-group-menu";
-import { groupRows, tasksByProject } from "./selectors";
-import { TaskGroup } from "./task-group";
+import type { Task } from "../../../app/state/types.ts";
+import { useCollapsedProjects } from "./collapsed-projects.ts";
+import { ProjectGroupMenu } from "./project-group-menu.tsx";
+import { groupRows, tasksByProject } from "./selectors.ts";
+import { TaskGroup } from "./task-group.tsx";
 
 /** Determines which rows the accordion shows and which "Select all" can reach. */
 export function useProjectGroups(

@@ -9,12 +9,12 @@ import {
   type ReactNode,
 } from "react";
 
-import { useController } from "../../app/state/controller-context";
-import { CopyButton } from "../../shared/components/copy-button/copy-button";
-import { formatBytes } from "../../shared/utils/format";
-import { scrollChildIntoView } from "../../shared/utils/scroll-into-view";
-import { hasClipboardApi } from "../../shared/utils/write-clipboard";
-import { type ParsedDiffFile } from "./diff/diff-format";
+import { useController } from "../../app/state/controller-context.tsx";
+import { CopyButton } from "../../shared/components/copy-button/copy-button.tsx";
+import { formatBytes } from "../../shared/utils/format.ts";
+import { scrollChildIntoView } from "../../shared/utils/scroll-into-view.ts";
+import { hasClipboardApi } from "../../shared/utils/write-clipboard.ts";
+import { type ParsedDiffFile } from "./diff/diff-format.ts";
 import {
   fileBytes,
   fileFormat,
@@ -25,10 +25,10 @@ import {
   type FileView,
   type FileViews,
   type PreviewFile,
-} from "./file-format";
-import { FileToolbar } from "./file-toolbar";
-import { FileViewer } from "./file-viewer";
-import { Progress } from "./progress";
+} from "./file-format.ts";
+import { FileToolbar } from "./file-toolbar.tsx";
+import { FileViewer } from "./file-viewer.tsx";
+import { Progress } from "./progress.tsx";
 
 type FilePreviewProps = {
   file: PreviewFile;

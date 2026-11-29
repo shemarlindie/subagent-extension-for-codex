@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 
 import { test } from "vitest";
 
-import { findPackageRoot } from "./runtime.js";
+import { findPackageRoot } from "./runtime.ts";
 
 async function tree(t: import("vitest").TestContext) {
   const root = await realpath(await mkdtemp(join(tmpdir(), "package-root-")));

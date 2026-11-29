@@ -17,9 +17,9 @@ import { parseArgs } from "node:util";
 
 import { format, resolveConfig } from "prettier";
 
-import type { EventEnvelope } from "../../../src/core/shared/events/event-contract";
-import type { Task } from "../../../src/core/shared/tasks/model";
-import { leftovers, recordFixture } from "./recording";
+import type { EventEnvelope } from "../../../src/core/shared/events/event-contract.ts";
+import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import { leftovers, recordFixture } from "./recording.ts";
 
 const { values } = parseArgs({
   options: {

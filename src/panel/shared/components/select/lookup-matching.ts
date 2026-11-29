@@ -1,4 +1,4 @@
-import type { SelectOption } from "./select-field";
+import type { SelectOption } from "./select-field.tsx";
 
 export function matchesLookupOption(option: SelectOption, query: string) {
   const text = query.trim().toLowerCase();

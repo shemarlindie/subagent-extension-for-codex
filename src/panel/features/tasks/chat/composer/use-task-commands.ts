@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { ProviderCommand } from "../../../../../core/shared/providers/types";
-import { useController } from "../../../../app/state/controller-context";
-import { useSessionState } from "../../../../app/state/session/use-session-state";
+import type { ProviderCommand } from "../../../../../core/shared/providers/types.ts";
+import { useController } from "../../../../app/state/controller-context.tsx";
+import { useSessionState } from "../../../../app/state/session/use-session-state.ts";
 
 /**
  * The task's slash commands, read when the draft in `sessionId` first starts a

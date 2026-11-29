@@ -1,4 +1,4 @@
-import type { GitState } from "../../../core/shared/tasks/model";
+import type { GitState } from "../../../core/shared/tasks/model.ts";
 
 type WorkspaceNoteInput = {
   git?: GitState;

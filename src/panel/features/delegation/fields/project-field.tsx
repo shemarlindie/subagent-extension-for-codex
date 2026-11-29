@@ -1,16 +1,19 @@
 import { memo } from "react";
 import type { UseFormReturn } from "react-hook-form";
 
-import type { Project } from "../../../app/state/types";
-import { Button } from "../../../shared/components/button/button";
-import { AsyncControl } from "../../../shared/forms/async-control";
-import { Field } from "../../../shared/forms/fields";
-import { FormFieldError } from "../../../shared/forms/form-field-error";
-import { FormFieldHint } from "../../../shared/forms/form-field-hint";
-import { FormSelect } from "../../../shared/forms/form-select";
-import { projectDisplayName, projectPathLabel } from "../../projects/selectors";
-import type { DelegateValues } from "../delegate-values";
-import { ProjectAutocomplete } from "./project-autocomplete";
+import type { Project } from "../../../app/state/types.ts";
+import { Button } from "../../../shared/components/button/button.tsx";
+import { AsyncControl } from "../../../shared/forms/async-control.tsx";
+import { Field } from "../../../shared/forms/fields.tsx";
+import { FormFieldError } from "../../../shared/forms/form-field-error.tsx";
+import { FormFieldHint } from "../../../shared/forms/form-field-hint.tsx";
+import { FormSelect } from "../../../shared/forms/form-select.tsx";
+import {
+  projectDisplayName,
+  projectPathLabel,
+} from "../../projects/selectors.ts";
+import type { DelegateValues } from "../delegate-values.ts";
+import { ProjectAutocomplete } from "./project-autocomplete.tsx";
 
 interface ProjectFieldProps {
   form: UseFormReturn<DelegateValues>;

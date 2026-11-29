@@ -1,7 +1,7 @@
 import { act } from "@testing-library/react";
 import { vi, type TestContext } from "vitest";
 
-import type { Task } from "../../../../src/panel/app/state/types";
+import type { Task } from "../../../../src/panel/app/state/types.ts";
 import {
   listedTask,
   mountBase,
@@ -9,8 +9,8 @@ import {
   settle,
   type Layout,
   type Mounted,
-} from "../base-state";
-import { recordRenders, type RenderResult } from "../render-recorder";
+} from "../base-state.ts";
+import { recordRenders, type RenderResult } from "../render-recorder.ts";
 
 type Group = "Reads" | "Streaming" | "Host" | "Timers" | "Typing" | "One-off";
 

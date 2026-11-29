@@ -7,13 +7,13 @@ import type {
   ActivityContent,
   ActivityContentBlock,
   ActivityPresentation,
-} from "../../../../core/shared/providers/activity/types.js";
-import { scalarText } from "../../../../core/shared/text.js";
+} from "../../../../core/shared/providers/activity/types.ts";
+import { scalarText } from "../../../../core/shared/text.ts";
 import {
   claudeActivityBlock,
   claudeActivityContent,
   decodeClaudeActivityContent,
-} from "./content.js";
+} from "./content.ts";
 
 type ClaudeStreamMessage = Extract<SDKMessage, { type: "stream_event" }>;
 

@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-import { browserComposerDrafts } from "./browser-composer-drafts";
+import { browserComposerDrafts } from "./browser-composer-drafts.ts";
 
 function memoryStorage(): Storage {
   const values = new Map<string, string>();

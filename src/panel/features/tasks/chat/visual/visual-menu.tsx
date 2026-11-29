@@ -1,16 +1,16 @@
 import { Menu } from "@base-ui/react/menu";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import type { ChatVisual } from "../../../../../core/shared/tasks/conversation/chat.js";
-import { useController } from "../../../../app/state/controller-context";
-import { buttonClass } from "../../../../shared/components/button/button";
-import { Icon } from "../../../../shared/components/icons/icons";
-import { TooltipWrapper } from "../../../../shared/components/tooltip";
-import { copyText } from "../../../../shared/utils/copy-text";
-import { errorMessage } from "../../../../shared/utils/error-message";
-import { writeClipboardText } from "../../../../shared/utils/write-clipboard";
-import { visualPageFile, visualPngFile } from "./visual-export";
-import { prepareVisualImage } from "./visual-image";
+import type { ChatVisual } from "../../../../../core/shared/tasks/conversation/chat.ts";
+import { useController } from "../../../../app/state/controller-context.tsx";
+import { buttonClass } from "../../../../shared/components/button/button.tsx";
+import { Icon } from "../../../../shared/components/icons/icons.tsx";
+import { TooltipWrapper } from "../../../../shared/components/tooltip.tsx";
+import { copyText } from "../../../../shared/utils/copy-text.ts";
+import { errorMessage } from "../../../../shared/utils/error-message.ts";
+import { writeClipboardText } from "../../../../shared/utils/write-clipboard.ts";
+import { visualPageFile, visualPngFile } from "./visual-export.ts";
+import { prepareVisualImage } from "./visual-image.ts";
 
 type VisualMenuProps = { item: ChatVisual };
 

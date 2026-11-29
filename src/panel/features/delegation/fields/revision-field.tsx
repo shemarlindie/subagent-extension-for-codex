@@ -1,9 +1,9 @@
 import { memo } from "react";
 import { useWatch, type UseFormReturn } from "react-hook-form";
 
-import { AsyncControl } from "../../../shared/forms/async-control";
-import { Field } from "../../../shared/forms/fields";
-import type { DelegateValues } from "../delegate-values";
+import { AsyncControl } from "../../../shared/forms/async-control.tsx";
+import { Field } from "../../../shared/forms/fields.tsx";
+import type { DelegateValues } from "../delegate-values.ts";
 
 interface RevisionFieldProps {
   form: UseFormReturn<DelegateValues>;

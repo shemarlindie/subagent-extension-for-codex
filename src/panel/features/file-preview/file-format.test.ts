@@ -10,7 +10,7 @@ import {
   fileViews,
   imageSource,
   type PreviewFile,
-} from "./file-format";
+} from "./file-format.ts";
 
 function file(path: string, content = "", mime_type?: string): PreviewFile {
   return { path, content, ...(mime_type ? { mime_type } : {}) };

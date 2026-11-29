@@ -11,21 +11,21 @@ import {
 } from "@testing-library/react";
 import { expect, onTestFinished, test, vi } from "vitest";
 
-import { Controller } from "../../app/state/controller";
-import { ControllerContext } from "../../app/state/controller-context";
-import type { Task, Transport } from "../../app/state/types";
-import { LOADING_SKELETON_CONFIG } from "../../shared/components/loading-skeleton/loading-skeleton-config";
-import { MOTION } from "../../shared/components/motion/motion-utils";
-import { getElement } from "../../shared/utils/dom-test-harness";
-import { parseFileDiff } from "./changed-files";
-import { ChangesPanel } from "./changes-panel";
+import { ControllerContext } from "../../app/state/controller-context.tsx";
+import { Controller } from "../../app/state/controller.ts";
+import type { Task, Transport } from "../../app/state/types.ts";
+import { LOADING_SKELETON_CONFIG } from "../../shared/components/loading-skeleton/loading-skeleton-config.ts";
+import { MOTION } from "../../shared/components/motion/motion-utils.ts";
+import { getElement } from "../../shared/utils/dom-test-harness.ts";
+import { parseFileDiff } from "./changed-files.ts";
+import { ChangesPanel } from "./changes-panel.tsx";
 import type {
   ChangeList,
   ChangesState,
   FileDiff,
   FileDiffsState,
   ListedChange,
-} from "./types";
+} from "./types.ts";
 
 const task: Task = {
   id: "task-1",

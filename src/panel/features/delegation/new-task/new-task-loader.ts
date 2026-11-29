@@ -1,17 +1,20 @@
-import { settingAt } from "../../../../core/shared/settings/setting-path";
-import { withSetting } from "../../../../core/shared/settings/settings-schema";
-import { titleCase } from "../../../../core/shared/text";
-import type { TaskSessionState } from "../../../app/state/session/session-state";
+import { settingAt } from "../../../../core/shared/settings/setting-path.ts";
+import { withSetting } from "../../../../core/shared/settings/settings-schema.ts";
+import { titleCase } from "../../../../core/shared/text.ts";
+import type { TaskSessionState } from "../../../app/state/session/session-state.ts";
 import type {
   DelegateDialogRead,
   DialogReadStatus,
   NewTaskState,
   Snapshot,
   Task,
-} from "../../../app/state/types";
-import { errorMessage } from "../../../shared/utils/error-message";
-import { uploadArguments, type DraftFile } from "../../attachments/draft-file";
-import type { Defaults } from "../../settings/types";
+} from "../../../app/state/types.ts";
+import { errorMessage } from "../../../shared/utils/error-message.ts";
+import {
+  uploadArguments,
+  type DraftFile,
+} from "../../attachments/draft-file.ts";
+import type { Defaults } from "../../settings/types.ts";
 import {
   applyDelegateRead,
   initialDelegateStatuses,
@@ -19,10 +22,10 @@ import {
   startDelegateReads,
   type DelegateReadContext,
   type DelegateReadResult,
-} from "../delegate-reads";
-import type { DelegateValues } from "../delegate-values";
-import { projectGit, workerChoice } from "../delegation";
-import { startTaskArguments } from "../start-task";
+} from "../delegate-reads.ts";
+import type { DelegateValues } from "../delegate-values.ts";
+import { projectGit, workerChoice } from "../delegation.ts";
+import { startTaskArguments } from "../start-task.ts";
 
 interface NewTaskLoaderContext extends DelegateReadContext {
   snapshot(): Snapshot;

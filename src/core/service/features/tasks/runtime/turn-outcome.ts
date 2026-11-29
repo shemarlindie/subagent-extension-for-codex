@@ -1,11 +1,11 @@
-import type { Task } from "../../../../shared/tasks/model.js";
-import type { WrapUp } from "../../../../shared/tasks/wrap-up-contract.js";
-import { now } from "../../../../shared/time.js";
-import type { Steer } from "../../providers/types.js";
-import type { PendingInput } from "../input/pending-input.js";
-import type { Store } from "../storage/store.js";
-import { commitQueue, leaveOver, queueSnapshot } from "./queue.js";
-import { endPlan } from "./task-plan.js";
+import type { Task } from "../../../../shared/tasks/model.ts";
+import type { WrapUp } from "../../../../shared/tasks/wrap-up-contract.ts";
+import { now } from "../../../../shared/time.ts";
+import type { Steer } from "../../providers/types.ts";
+import type { PendingInput } from "../input/pending-input.ts";
+import type { Store } from "../storage/store.ts";
+import { commitQueue, leaveOver, queueSnapshot } from "./queue.ts";
+import { endPlan } from "./task-plan.ts";
 
 /**
  * Ends a turn the service lost when it restarted. Steers still inside the

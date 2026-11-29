@@ -1,13 +1,13 @@
 import { act, screen, within } from "@testing-library/react";
 
-import { SELECTED, type Mounted } from "../base-state";
+import { SELECTED, type Mounted } from "../base-state.ts";
 import {
   addTask,
   askPermission,
   askQuestion,
   showTab,
   type Scenario,
-} from "./scenario";
+} from "./scenario.ts";
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 

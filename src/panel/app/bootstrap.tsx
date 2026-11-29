@@ -1,13 +1,13 @@
 import { applyDocumentTheme } from "@modelcontextprotocol/ext-apps";
 import { createRoot } from "react-dom/client";
 
-import { ConsoleTransport } from "../transports/console";
-import { HostTransport } from "../transports/host";
-import { applyBodyLayout, AppShell } from "./app-shell";
-import { detectEnvironment, type Environment } from "./environment";
-import { Controller } from "./state/controller";
-import { ControllerContext } from "./state/controller-context";
-import { browserUiState, embeddedDevHostUiState } from "./view-state";
+import { ConsoleTransport } from "../transports/console.ts";
+import { HostTransport } from "../transports/host.ts";
+import { applyBodyLayout, AppShell } from "./app-shell.tsx";
+import { detectEnvironment, type Environment } from "./environment.ts";
+import { ControllerContext } from "./state/controller-context.tsx";
+import { Controller } from "./state/controller.ts";
+import { browserUiState, embeddedDevHostUiState } from "./view-state.ts";
 
 function viewStateFor(environment: Environment) {
   if (environment.kind === "http") return browserUiState();

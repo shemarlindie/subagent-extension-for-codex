@@ -4,12 +4,12 @@ import { existsSync } from "node:fs";
 import type {
   AboutInfo,
   ExtensionBuildInfo,
-} from "../../../shared/about/types.js";
-import type { Control } from "../../features/tasks/runtime/control.js";
-import { collectBuildInfo } from "./build-info.js";
-import { dataDirectory } from "./environment.js";
-import { serviceIdentity } from "./identity.js";
-import { installRoot, packagePath } from "./runtime.js";
+} from "../../../shared/about/types.ts";
+import type { Control } from "../../features/tasks/runtime/control.ts";
+import { collectBuildInfo } from "./build-info.ts";
+import { dataDirectory } from "./environment.ts";
+import { serviceIdentity } from "./identity.ts";
+import { installRoot, packagePath } from "./runtime.ts";
 
 declare const __EXTENSION_BUILD_INFO__: ExtensionBuildInfo;
 

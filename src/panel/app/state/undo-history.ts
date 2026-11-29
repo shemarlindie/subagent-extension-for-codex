@@ -1,5 +1,5 @@
-import { errorMessage } from "../../shared/utils/error-message";
-import type { Snapshot, Tab } from "./types";
+import { errorMessage } from "../../shared/utils/error-message.ts";
+import type { Snapshot, Tab } from "./types.ts";
 
 /** Where a change shows, so a step taken elsewhere can name it. */
 export type UndoView = {

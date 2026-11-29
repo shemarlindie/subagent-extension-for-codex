@@ -4,9 +4,9 @@ import type {
   PersistedDialogDraft,
   Snapshot,
   Task,
-} from "../types";
-import { persistDialog, sameDialogReference } from "./dialog-persistence";
-import { restoreDialog } from "./dialog-restoration";
+} from "../types.ts";
+import { persistDialog, sameDialogReference } from "./dialog-persistence.ts";
+import { restoreDialog } from "./dialog-restoration.ts";
 
 interface PersistedDialogsContext {
   snapshot(): Snapshot;

@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { Controller } from "./controller";
 import {
   defaults,
   deferred,
@@ -10,8 +9,9 @@ import {
   flush,
   setupWithViewState,
   task,
-} from "./controller-test-harness";
-import { effectiveFilter, visibleTasks } from "./selectors";
+} from "./controller-test-harness.ts";
+import { Controller } from "./controller.ts";
+import { effectiveFilter, visibleTasks } from "./selectors.ts";
 
 test("browser view state seeds the first render, restores a task, and persists list navigation", async (t) => {
   const transport = new FakeTransport();

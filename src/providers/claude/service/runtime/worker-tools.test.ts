@@ -5,16 +5,16 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { onTestFinished, test, vi } from "vitest";
 
-import { readyClaudeCli } from "../../../../../tests/support/claude-cli.js";
-import type { RunContext } from "../../../../core/service/features/providers/types.js";
+import { readyClaudeCli } from "../../../../../tests/support/claude-cli.ts";
+import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import {
   askPermission,
   captureOptions,
   context,
   preToolUseHook,
   setClaudeOptions,
-} from "./claude-test-harness.js";
-import { ClaudeAgentProvider } from "./provider.js";
+} from "./claude-test-harness.ts";
+import { ClaudeAgentProvider } from "./provider.ts";
 
 const TOOL = "mcp__subx__update_plan";
 const VISUAL_TOOL = "mcp__subx__show_visual";

@@ -4,8 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { LookupField } from "./lookup-field";
-import { MultiSelectField, SelectField } from "./select-field";
+import { LookupField } from "./lookup-field.tsx";
+import { MultiSelectField, SelectField } from "./select-field.tsx";
 
 const alpha = {
   value: "/repos/alpha",

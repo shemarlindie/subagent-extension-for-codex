@@ -1,10 +1,13 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { memo, type ReactNode } from "react";
 
-import { useController, useSnapshot } from "../../app/state/controller-context";
-import { dialogStale } from "../../app/state/scope-reconciliation";
-import { Button } from "../components/button/button";
-import { Presence } from "../components/motion/presence";
+import {
+  useController,
+  useSnapshot,
+} from "../../app/state/controller-context.tsx";
+import { dialogStale } from "../../app/state/scope-reconciliation.ts";
+import { Button } from "../components/button/button.tsx";
+import { Presence } from "../components/motion/presence.tsx";
 
 interface FormFooterProps {
   label: string;

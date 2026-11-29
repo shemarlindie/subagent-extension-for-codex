@@ -4,8 +4,8 @@ import { z } from "zod";
 import type {
   FileEdit,
   RunContext,
-} from "../../../../core/service/features/providers/types.js";
-import { logError } from "../../../../core/service/platform/logging/logger.js";
+} from "../../../../core/service/features/providers/types.ts";
+import { logError } from "../../../../core/service/platform/logging/logger.ts";
 
 interface FileEdits {
   edits: FileEdit[];

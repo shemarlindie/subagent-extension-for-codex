@@ -1,5 +1,5 @@
-import type { EventEnvelope } from "../../../core/shared/events/event-contract.js";
-import type { ClaudeRawResponse } from "./events.js";
+import type { EventEnvelope } from "../../../core/shared/events/event-contract.ts";
+import type { ClaudeRawResponse } from "./events.ts";
 
 /** Fields consumed by normalized Activity, Chat and completion accounting. */
 const activityFields = new Set([

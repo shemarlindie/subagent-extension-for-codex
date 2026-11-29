@@ -11,7 +11,7 @@ import { join } from "node:path";
 
 import { expect, test } from "vitest";
 
-import { rotateStartupLog } from "./log-rotation.js";
+import { rotateStartupLog } from "./log-rotation.ts";
 
 async function logPath(t: import("vitest").TestContext) {
   const directory = await mkdtemp(join(tmpdir(), "startup-log-"));

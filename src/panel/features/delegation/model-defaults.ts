@@ -1,16 +1,16 @@
-import { providerMetadata } from "../../../core/shared/providers/metadata";
+import { providerMetadata } from "../../../core/shared/providers/metadata.ts";
 import {
   aboveEffortCap,
   effortCap,
   effortCapReason,
   orgEffort,
   runtimeDefault,
-} from "../../../core/shared/providers/policy";
-import type { ModelChoice } from "../../../core/shared/providers/types";
-import { resolveModelDefaults } from "../../../core/shared/settings/model-defaults";
-import { reasoningLevels } from "../../../core/shared/tasks/reasoning";
-import type { Defaults, Worker } from "../../app/state/types";
-import { workerChoice } from "./delegation";
+} from "../../../core/shared/providers/policy.ts";
+import type { ModelChoice } from "../../../core/shared/providers/types.ts";
+import { resolveModelDefaults } from "../../../core/shared/settings/model-defaults.ts";
+import { reasoningLevels } from "../../../core/shared/tasks/reasoning.ts";
+import type { Defaults, Worker } from "../../app/state/types.ts";
+import { workerChoice } from "./delegation.ts";
 
 /** A saved level a start keeps. It skips one the model is known not to support. */
 function runnableLevel(metadata: ModelChoice | undefined, level?: string) {

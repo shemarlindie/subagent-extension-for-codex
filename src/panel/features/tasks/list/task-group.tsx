@@ -1,9 +1,12 @@
 import { Accordion } from "@base-ui/react/accordion";
 import { useId, type ReactNode } from "react";
 
-import type { Task } from "../../../app/state/types";
-import { Button, buttonClass } from "../../../shared/components/button/button";
-import { GroupSignals } from "./group-signals";
+import type { Task } from "../../../app/state/types.ts";
+import {
+  Button,
+  buttonClass,
+} from "../../../shared/components/button/button.tsx";
+import { GroupSignals } from "./group-signals.tsx";
 
 type TaskGroupProps = {
   repository: string;

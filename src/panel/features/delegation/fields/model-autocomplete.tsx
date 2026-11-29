@@ -2,14 +2,14 @@ import { Autocomplete } from "@base-ui/react/autocomplete";
 import { useState } from "react";
 import { useController, type Control } from "react-hook-form";
 
-import { modelAllowed } from "../../../../core/shared/providers/policy";
+import { modelAllowed } from "../../../../core/shared/providers/policy.ts";
 import type {
   ModelChoice,
   ProviderPolicy,
-} from "../../../../core/shared/providers/types";
-import { FormFieldError } from "../../../shared/forms/form-field-error";
-import { descriptionIds } from "../../../shared/utils/description-ids";
-import type { DelegateValues } from "../delegate-values";
+} from "../../../../core/shared/providers/types.ts";
+import { FormFieldError } from "../../../shared/forms/form-field-error.tsx";
+import { descriptionIds } from "../../../shared/utils/description-ids.ts";
+import type { DelegateValues } from "../delegate-values.ts";
 
 function matches(model: ModelChoice, query: string) {
   const text = query.trim().toLowerCase();

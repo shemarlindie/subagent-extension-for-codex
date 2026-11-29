@@ -27,7 +27,7 @@ import {
   validateClaudeCli,
   type ClaudeCliEnvironment,
   type ClaudeCliStatus,
-} from "./executable.js";
+} from "./executable.ts";
 
 let root: string;
 

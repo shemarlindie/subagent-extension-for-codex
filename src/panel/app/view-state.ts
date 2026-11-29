@@ -1,18 +1,18 @@
-import { DEFAULT_PAGE, parsePage } from "./navigation/pages";
-import { browserComposerDrafts } from "./state/persistence/browser-composer-drafts";
+import { DEFAULT_PAGE, parsePage } from "./navigation/pages.ts";
+import { browserComposerDrafts } from "./state/persistence/browser-composer-drafts.ts";
 import {
   parsePersistedDialogs,
   persistedDialogId,
   persistedDialogIds,
   type PersistedDialogId,
-} from "./state/persistence/dialog-persistence";
+} from "./state/persistence/dialog-persistence.ts";
 import type {
   Filter,
   PersistedDialog,
   PersistedViewState,
   Tab,
   UiStatePersistence,
-} from "./state/types";
+} from "./state/types.ts";
 
 const keys = {
   page: "dw_page",

@@ -5,9 +5,9 @@ import { join } from "node:path";
 
 import { expect, test, type TestContext } from "vitest";
 
-import { openDatabase } from "../../../platform/database/database.js";
-import { events, tasks } from "./schema.js";
-import { decodeEvent } from "./stored.js";
+import { openDatabase } from "../../../platform/database/database.ts";
+import { events, tasks } from "./schema.ts";
+import { decodeEvent } from "./stored.ts";
 
 function storedEvent(
   t: TestContext,

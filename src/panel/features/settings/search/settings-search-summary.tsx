@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { Button } from "../../../shared/components/button/button";
+import { Button } from "../../../shared/components/button/button.tsx";
 
 interface SettingsSearchSummaryProps {
   query: string;

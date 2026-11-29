@@ -3,9 +3,9 @@ import { useMemo } from "react";
 import {
   useController,
   useSnapshot,
-} from "../../../app/state/controller-context";
-import { errorMessage } from "../../../shared/utils/error-message";
-import type { OpenFileLink } from "../../file-preview/markdown/file-link-context";
+} from "../../../app/state/controller-context.tsx";
+import { errorMessage } from "../../../shared/utils/error-message.ts";
+import type { OpenFileLink } from "../../file-preview/markdown/file-link-context.ts";
 
 /**
  * Opens a file in the task's workspace in the host's viewer, by a

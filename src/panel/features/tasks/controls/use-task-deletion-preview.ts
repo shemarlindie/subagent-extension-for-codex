@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
-import { taskDeletionPreviewSchema } from "../../../../core/shared/tasks/deletion-contract.generated.js";
-import type { TaskDeletionPreview } from "../../../../core/shared/tasks/deletion-contract.js";
-import { useController } from "../../../app/state/controller-context";
+import { taskDeletionPreviewSchema } from "../../../../core/shared/tasks/deletion-contract.generated.ts";
+import type { TaskDeletionPreview } from "../../../../core/shared/tasks/deletion-contract.ts";
+import { useController } from "../../../app/state/controller-context.tsx";
 
 type DeletionRead = {
   selection: string;

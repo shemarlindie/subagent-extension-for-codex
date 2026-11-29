@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test, vi } from "vitest";
 
-import { deferred, flush } from "../../../app/state/controller-test-harness";
-import { boundedRequest } from "./bounded-request";
+import { deferred, flush } from "../../../app/state/controller-test-harness.ts";
+import { boundedRequest } from "./bounded-request.ts";
 
 test("a stalled send reports uncertain delivery without cancelling its write", async () => {
   vi.useFakeTimers();

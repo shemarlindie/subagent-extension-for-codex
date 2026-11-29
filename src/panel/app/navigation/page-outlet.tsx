@@ -1,10 +1,10 @@
 import { memo, useLayoutEffect, useRef, type ComponentType } from "react";
 
-import { ProjectsPage } from "../../features/projects/projects-page";
-import { SettingsPage } from "../../features/settings/settings-page";
-import { useSnapshot } from "../state/controller-context";
-import { TasksPage } from "../tasks-page";
-import { PAGES, type PageId } from "./pages";
+import { ProjectsPage } from "../../features/projects/projects-page.tsx";
+import { SettingsPage } from "../../features/settings/settings-page.tsx";
+import { useSnapshot } from "../state/controller-context.tsx";
+import { TasksPage } from "../tasks-page.tsx";
+import { PAGES, type PageId } from "./pages.ts";
 
 const CONTENT: Record<PageId, ComponentType> = {
   tasks: TasksPage,

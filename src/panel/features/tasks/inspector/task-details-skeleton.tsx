@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 
-import type { Task } from "../../../app/state/types";
+import type { Task } from "../../../app/state/types.ts";
 import {
   LoadingSkeleton,
   SkeletonShape,
   SkeletonTextFrame,
-} from "../../../shared/components/loading-skeleton/loading-skeleton";
-import { hasRevision } from "../task-workspace";
+} from "../../../shared/components/loading-skeleton/loading-skeleton.tsx";
+import { hasRevision } from "../task-workspace.ts";
 
 const FACTS = [
   { label: "Task ID", labelSize: "small", valueKind: "short" },

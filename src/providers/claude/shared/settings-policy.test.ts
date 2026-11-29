@@ -5,11 +5,11 @@ import { test } from "vitest";
 import type {
   ModelChoice,
   ProviderPolicy,
-} from "../../../core/shared/providers/types.js";
+} from "../../../core/shared/providers/types.ts";
 import {
   settingsSections,
   type SettingRow,
-} from "../../../core/shared/settings/settings-document.js";
+} from "../../../core/shared/settings/settings-document.ts";
 
 const policy: ProviderPolicy = {
   managed: true,

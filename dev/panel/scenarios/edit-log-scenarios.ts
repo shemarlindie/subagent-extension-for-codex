@@ -1,6 +1,6 @@
-import type { Task } from "../../../src/core/shared/tasks/model";
-import { at, taskBase } from "./scenario-context";
-import { Timeline } from "./timeline";
+import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import { at, taskBase } from "./scenario-context.ts";
+import { Timeline } from "./timeline.ts";
 
 const timeline = new Timeline("preview-edit-log", at(165), 5400);
 timeline.add("task.started", { turn: 1 });

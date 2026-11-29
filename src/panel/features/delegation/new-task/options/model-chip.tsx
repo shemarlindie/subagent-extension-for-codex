@@ -1,7 +1,7 @@
-import { modelName } from "../../../../../core/shared/providers/policy";
-import type { ModelChoice } from "../../../../../core/shared/providers/types";
-import { ChipSelect } from "../../../../shared/components/select/chip-select";
-import { useProfileChoice } from "./use-profile-choice";
+import { modelName } from "../../../../../core/shared/providers/policy.ts";
+import type { ModelChoice } from "../../../../../core/shared/providers/types.ts";
+import { ChipSelect } from "../../../../shared/components/select/chip-select.tsx";
+import { useProfileChoice } from "./use-profile-choice.ts";
 
 type ModelChipProps = {
   models: ModelChoice[];

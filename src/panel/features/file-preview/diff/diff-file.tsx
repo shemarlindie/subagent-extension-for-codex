@@ -8,19 +8,19 @@ import {
   type SyntheticEvent,
 } from "react";
 
-import { LazyBlock } from "../../../shared/components/lazy-block/lazy-block";
-import { useAnimatedHeight } from "../../../shared/components/motion/use-animated-height";
-import { chunks } from "../../../shared/utils/chunks";
-import { pathLanguage } from "../file-format";
-import { highlightLine } from "../highlight";
-import { Progress } from "../progress";
+import { LazyBlock } from "../../../shared/components/lazy-block/lazy-block.tsx";
+import { useAnimatedHeight } from "../../../shared/components/motion/use-animated-height.ts";
+import { chunks } from "../../../shared/utils/chunks.ts";
+import { pathLanguage } from "../file-format.ts";
+import { highlightLine } from "../highlight.ts";
+import { Progress } from "../progress.tsx";
 import {
   diffPath,
   diffRows,
   type DiffRow,
   type ParsedDiffFile,
-} from "./diff-format";
-import { DiffStat } from "./diff-stat";
+} from "./diff-format.ts";
+import { DiffStat } from "./diff-stat.tsx";
 
 /** Rows per lazily mounted block. */
 const BLOCK_ROWS = 200;

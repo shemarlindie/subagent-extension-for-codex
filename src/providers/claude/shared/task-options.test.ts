@@ -4,7 +4,7 @@ import {
   claudeStartOptionsSchema,
   claudeTaskOptionsSchema,
   readClaudeTaskOptions,
-} from "./task-options.js";
+} from "./task-options.ts";
 
 const policy = {
   sandbox: true,

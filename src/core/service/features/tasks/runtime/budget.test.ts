@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import type { Capabilities } from "../../../../shared/providers/types.js";
-import type { Task } from "../../../../shared/tasks/model.js";
-import type { Provider } from "../../providers/types.js";
-import { raiseBudget, raisedBudget, remainingRuntime } from "./budget.js";
+import type { Capabilities } from "../../../../shared/providers/types.ts";
+import type { Task } from "../../../../shared/tasks/model.ts";
+import type { Provider } from "../../providers/types.ts";
+import { raiseBudget, raisedBudget, remainingRuntime } from "./budget.ts";
 
 const capabilities = {
   cost_budget: true,

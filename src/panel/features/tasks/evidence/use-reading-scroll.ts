@@ -1,12 +1,12 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
-import { reducedMotion } from "../../../shared/components/motion/motion-utils";
-import { blockUserScroll } from "../../../shared/utils/block-user-scroll";
-import { scrollContainer } from "../../../shared/utils/scroll-container";
-import { useContainerScroll } from "../../../shared/utils/use-container-scroll";
-import { followEnd } from "./end-follower";
-import type { ReadingState } from "./reading-state";
-import { animateRows, measureRows, type RowPosition } from "./row-motion";
+import { reducedMotion } from "../../../shared/components/motion/motion-utils.ts";
+import { blockUserScroll } from "../../../shared/utils/block-user-scroll.ts";
+import { scrollContainer } from "../../../shared/utils/scroll-container.ts";
+import { useContainerScroll } from "../../../shared/utils/use-container-scroll.ts";
+import { followEnd } from "./end-follower.ts";
+import type { ReadingState } from "./reading-state.ts";
+import { animateRows, measureRows, type RowPosition } from "./row-motion.ts";
 import {
   anchorable,
   canGlide,
@@ -23,7 +23,7 @@ import {
   pendingScroll,
   restoreReadingAnchor,
   type Glide,
-} from "./scroll-geometry";
+} from "./scroll-geometry.ts";
 
 // How long a smooth return may go without progress before it counts as stopped.
 const GLIDE_STALL_MS = 1500;

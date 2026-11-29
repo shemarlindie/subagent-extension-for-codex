@@ -1,5 +1,5 @@
-import { terminal } from "./selectors";
-import type { Snapshot, Task } from "./types";
+import { terminal } from "./selectors.ts";
+import type { Snapshot, Task } from "./types.ts";
 
 /**
  * Selects a task, or none, with its detail cleared: its chat and activity

@@ -1,5 +1,5 @@
-import type { Snapshot, Worker } from "../../app/state/types";
-import { reuseUnchanged } from "../../shared/utils/reuse-unchanged";
+import type { Snapshot, Worker } from "../../app/state/types.ts";
+import { reuseUnchanged } from "../../shared/utils/reuse-unchanged.ts";
 
 interface ProjectWorkerReadsContext {
   snapshot(): Snapshot;

@@ -1,19 +1,19 @@
 import { randomUUID } from "node:crypto";
 
-import { assertSelectedProviderOptions } from "../../../../shared/providers/options.js";
-import { REQUEST_ID } from "../../../../shared/tasks/conversation/messages.js";
+import { assertSelectedProviderOptions } from "../../../../shared/providers/options.ts";
+import { REQUEST_ID } from "../../../../shared/tasks/conversation/messages.ts";
 import {
   assertNoLegacyContext,
   startSchema,
   type InputAuthority,
   type Task,
-} from "../../../../shared/tasks/model.js";
-import { now } from "../../../../shared/time.js";
-import type { Control } from "./control.js";
-import { logStartLimited } from "./execution-logging.js";
-import { effortRequested } from "./policy-check.js";
-import type { ProjectGuard } from "./project-guard.js";
-import { resolveProjectWorkspace, resolveStart } from "./start-request.js";
+} from "../../../../shared/tasks/model.ts";
+import { now } from "../../../../shared/time.ts";
+import type { Control } from "./control.ts";
+import { logStartLimited } from "./execution-logging.ts";
+import { effortRequested } from "./policy-check.ts";
+import type { ProjectGuard } from "./project-guard.ts";
+import { resolveProjectWorkspace, resolveStart } from "./start-request.ts";
 
 type StartContext = Pick<
   Control,

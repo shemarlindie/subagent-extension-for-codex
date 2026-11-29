@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { expect, onTestFinished, test, vi } from "vitest";
 
-import { writeClipboardText } from "./write-clipboard";
+import { writeClipboardText } from "./write-clipboard.ts";
 
 function replace(object: object, key: string, value: unknown) {
   const previous = Object.getOwnPropertyDescriptor(object, key);

@@ -6,9 +6,9 @@ import {
   startDelegateReads,
   type DelegateReadContext,
   type DelegateReadResult,
-} from "../../features/delegation/delegate-reads";
-import { delegationDialog } from "../../features/delegation/delegation";
-import { errorMessage } from "../../shared/utils/error-message";
+} from "../../features/delegation/delegate-reads.ts";
+import { delegationDialog } from "../../features/delegation/delegation.ts";
+import { errorMessage } from "../../shared/utils/error-message.ts";
 import type {
   Defaults,
   DelegateDialogRead,
@@ -19,7 +19,7 @@ import type {
   SettingsDocument,
   SettingsLoadingDialog,
   Snapshot,
-} from "./types";
+} from "./types.ts";
 
 interface DialogLoaderContext extends DelegateReadContext {
   snapshot(): Snapshot;

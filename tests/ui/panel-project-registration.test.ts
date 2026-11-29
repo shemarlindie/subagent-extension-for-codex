@@ -12,7 +12,7 @@ import {
   test,
   waitFor,
   within,
-} from "./panel-test-support";
+} from "./panel-test-support.ts";
 
 // The pinned Manage projects… action is always listed, so count only projects.
 const projectOptions = () =>

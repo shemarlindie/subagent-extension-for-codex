@@ -2,6 +2,7 @@
   "compilerOptions": {
     "target": "ES2023",
     "module": "NodeNext",
+    "allowImportingTsExtensions": true,
     "moduleResolution": "NodeNext",
     "lib": ["ES2025", "DOM"],
     "types": ["node"],
@@ -10,7 +11,7 @@
     "noImplicitReturns": true,
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
-    "outDir": "dist",
+    "noEmit": true,
     "rootDir": "src",
     "esModuleInterop": true
   },

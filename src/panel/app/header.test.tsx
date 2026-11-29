@@ -6,12 +6,12 @@ import { cleanup, render, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, onTestFinished, test, vi } from "vitest";
 
-import { panelSettingsDefaults } from "../../core/shared/settings/settings-schema";
-import { Header } from "./header";
-import { CONNECTION } from "./state/connection";
-import { Controller } from "./state/controller";
-import { ControllerContext } from "./state/controller-context";
-import type { Snapshot, Transport } from "./state/types";
+import { panelSettingsDefaults } from "../../core/shared/settings/settings-schema.ts";
+import { Header } from "./header.tsx";
+import { CONNECTION } from "./state/connection.ts";
+import { ControllerContext } from "./state/controller-context.tsx";
+import { Controller } from "./state/controller.ts";
+import type { Snapshot, Transport } from "./state/types.ts";
 
 function setup(overrides: Partial<Snapshot> = {}, railCollapsed = false) {
   onTestFinished(cleanup);

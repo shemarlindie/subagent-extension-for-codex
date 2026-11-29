@@ -1,4 +1,4 @@
-import type { SettingsSearch } from "./search/settings-search";
+import type { SettingsSearch } from "./search/settings-search.ts";
 
 /**
  * Search terms for each About row, by group and row label. Search matches this

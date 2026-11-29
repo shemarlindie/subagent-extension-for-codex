@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 
 import { expect, test, vi } from "vitest";
 
-import { ArchiveActions } from "../../features/tasks/archive/archive-actions";
-import { task } from "./controller-test-harness";
-import { initialState } from "./initial-state";
-import type { Snapshot } from "./types";
-import { taskView, UndoHistory, type UndoEntry } from "./undo-history";
+import { ArchiveActions } from "../../features/tasks/archive/archive-actions.ts";
+import { task } from "./controller-test-harness.ts";
+import { initialState } from "./initial-state.ts";
+import type { Snapshot } from "./types.ts";
+import { taskView, UndoHistory, type UndoEntry } from "./undo-history.ts";
 
 function setup() {
   let state: Snapshot = initialState();

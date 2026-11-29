@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { fitAttachments } from "./attachment-fit";
+import { fitAttachments } from "./attachment-fit.ts";
 
 // Labels widen with the hidden count.
 const label = (hidden: number) => (hidden === 1 ? 50 : 60);

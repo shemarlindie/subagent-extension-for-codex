@@ -3,15 +3,15 @@
 // holds them, so a playing panel sees each change as it happens.
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
-import type { Draft } from "../../../src/core/shared/tasks/conversation/drafts";
-import { fixtureCall } from "../host/host-helpers";
-import type { PreviewData } from "../scenarios/live-preview";
+import type { Draft } from "../../../src/core/shared/tasks/conversation/drafts.ts";
+import { fixtureCall } from "../host/host-helpers.ts";
+import type { PreviewData } from "../scenarios/live-preview.ts";
 import {
   STORY_REPOSITORY,
   STORY_THREAD,
   storyAt,
   type StoryMoment,
-} from "./story";
+} from "./story.ts";
 
 type WaitArgs = {
   after?: string;

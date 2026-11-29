@@ -1,11 +1,11 @@
-import { activityPresentationSchema } from "../providers/activity/presentation-contract.generated.js";
+import { activityPresentationSchema } from "../providers/activity/presentation-contract.generated.ts";
 import {
   eventEnvelopeSchema,
   eventPayloadMapSchema,
-} from "./event-contract.generated.js";
-import type { EventEnvelope } from "./event-contract.js";
-import type { EventType, EventView } from "./event-types.js";
-import type { DecodedEvent, Event } from "./types.js";
+} from "./event-contract.generated.ts";
+import type { EventEnvelope } from "./event-contract.ts";
+import type { EventType, EventView } from "./event-types.ts";
+import type { DecodedEvent, Event } from "./types.ts";
 
 const knownEventTypes = new Set(Object.keys(eventPayloadMapSchema.shape));
 

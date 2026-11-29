@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 
-import { within } from "../../../../core/service/features/workspaces/workspace.js";
-import { actualPath, rulePath, toolPath } from "./admin-token.js";
+import { within } from "../../../../core/service/features/workspaces/workspace.ts";
+import { actualPath, rulePath, toolPath } from "./admin-token.ts";
 
 /** File tools that change the file they name. */
 const writeTools = ["Edit", "Write", "NotebookEdit"];

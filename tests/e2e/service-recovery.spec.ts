@@ -1,6 +1,6 @@
-import { test as base, expect } from "./fixtures";
-import { startProcessService } from "./process-service";
-import { CONSOLE_TOKEN } from "./server";
+import { test as base, expect } from "./fixtures.ts";
+import { startProcessService } from "./process-service.ts";
+import { CONSOLE_TOKEN } from "./server.ts";
 
 type RecoveryFixtures = {
   processService: Awaited<ReturnType<typeof startProcessService>>;

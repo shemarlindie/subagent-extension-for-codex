@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { expect, onTestFinished, test, vi } from "vitest";
 
-import type { ChatItem } from "../../../../core/shared/tasks/conversation/chat";
-import { setup } from "./chat-panel-test-harness";
+import type { ChatItem } from "../../../../core/shared/tasks/conversation/chat.ts";
+import { setup } from "./chat-panel-test-harness.ts";
 
 function message(id: string, eventId: number): ChatItem {
   return {

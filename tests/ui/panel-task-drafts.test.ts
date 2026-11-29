@@ -4,8 +4,8 @@ import { expect } from "vitest";
 import {
   defaults,
   deferred,
-} from "../../src/panel/app/state/controller-test-harness";
-import { type Defaults } from "../../src/panel/app/state/types";
+} from "../../src/panel/app/state/controller-test-harness.ts";
+import { type Defaults } from "../../src/panel/app/state/types.ts";
 import {
   act,
   assert,
@@ -20,7 +20,7 @@ import {
   test,
   waitFor,
   within,
-} from "./panel-test-support";
+} from "./panel-test-support.ts";
 
 test("thread composers default to collapsed and honor explicit or new-task expansion", async (t) => {
   const { controller, transport, user } = await setup(

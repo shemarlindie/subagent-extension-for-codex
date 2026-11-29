@@ -1,40 +1,40 @@
 import { useEffect, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 
-import { providerMetadata } from "../../../../../core/shared/providers/metadata";
+import { providerMetadata } from "../../../../../core/shared/providers/metadata.ts";
 import {
   aboveEffortCap,
   allowedPermissionMode,
   modelAllowed,
   MODELS_LIMITED,
   withBlockedOptions,
-} from "../../../../../core/shared/providers/policy";
-import type { ModelChoice } from "../../../../../core/shared/providers/types";
-import { useSnapshot } from "../../../../app/state/controller-context";
+} from "../../../../../core/shared/providers/policy.ts";
+import type { ModelChoice } from "../../../../../core/shared/providers/types.ts";
+import { useSnapshot } from "../../../../app/state/controller-context.tsx";
 import type {
   NewTaskState,
   Snapshot,
   Worker,
-} from "../../../../app/state/types";
-import { useAutoList } from "../../../../shared/components/motion/auto-list";
-import type { DelegateFormState } from "../../delegate-initial-values";
-import type { DelegateValues } from "../../delegate-values";
-import { workerChoice } from "../../delegation";
+} from "../../../../app/state/types.ts";
+import { useAutoList } from "../../../../shared/components/motion/auto-list.ts";
+import type { DelegateFormState } from "../../delegate-initial-values.ts";
+import type { DelegateValues } from "../../delegate-values.ts";
+import { workerChoice } from "../../delegation.ts";
 import {
   inheritedPermissionMode,
   withInheritedMode,
-} from "../../inherited-permission";
-import { modelDefaults } from "../../model-defaults";
-import { compactPermissionLabel } from "../../permission-label";
-import { compactReasoningLabel } from "../../setting-labels";
-import { useProjectWorkers } from "../../use-project-workers";
-import { newTaskProjects, profileValues } from "../new-task-values";
-import { ModelChip, modelChipLabel } from "./model-chip";
-import { PermissionChip, permissionChipLabel } from "./permission-chip";
-import { ProfileChip } from "./profile-chip";
-import { ProfileSettingsToggle } from "./profile-settings-toggle";
-import { ProjectChip } from "./project-chip";
-import { ReasoningChip, reasoningChipLabel } from "./reasoning-chip";
+} from "../../inherited-permission.ts";
+import { modelDefaults } from "../../model-defaults.ts";
+import { compactPermissionLabel } from "../../permission-label.ts";
+import { compactReasoningLabel } from "../../setting-labels.ts";
+import { useProjectWorkers } from "../../use-project-workers.ts";
+import { newTaskProjects, profileValues } from "../new-task-values.ts";
+import { ModelChip, modelChipLabel } from "./model-chip.tsx";
+import { PermissionChip, permissionChipLabel } from "./permission-chip.tsx";
+import { ProfileChip } from "./profile-chip.tsx";
+import { ProfileSettingsToggle } from "./profile-settings-toggle.tsx";
+import { ProjectChip } from "./project-chip.tsx";
+import { ReasoningChip, reasoningChipLabel } from "./reasoning-chip.tsx";
 
 type NewTaskOptionsProps = {
   newTask: NewTaskState;

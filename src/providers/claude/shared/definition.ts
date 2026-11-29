@@ -1,12 +1,12 @@
-import type { ProviderDefinition } from "../../../core/shared/providers/registry.js";
-import { claudeMetadata } from "./metadata.js";
-import { claudeTaskFacts } from "./presentation.js";
-import { inheritHelp, withClaudePolicy } from "./settings-policy.js";
+import type { ProviderDefinition } from "../../../core/shared/providers/registry.ts";
+import { claudeMetadata } from "./metadata.ts";
+import { claudeTaskFacts } from "./presentation.ts";
+import { inheritHelp, withClaudePolicy } from "./settings-policy.ts";
 import {
   claudeApprovalRows,
   claudeRestrictionsSection,
   claudeSettingsSchema,
-} from "./settings.js";
+} from "./settings.ts";
 
 export const claudeDefinition = {
   id: "claude",

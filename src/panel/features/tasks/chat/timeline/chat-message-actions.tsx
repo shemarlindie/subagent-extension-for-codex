@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 
-import { useSnapshot } from "../../../../app/state/controller-context";
-import { Button } from "../../../../shared/components/button/button";
-import { CopyButton } from "../../../../shared/components/copy-button/copy-button";
-import { Infotip } from "../../../../shared/components/infotip";
-import { formatUserDateTime } from "../../../../shared/utils/user-date-time";
-import { formatOutcomeTimestamp } from "./outcome-timestamp";
+import { useSnapshot } from "../../../../app/state/controller-context.tsx";
+import { Button } from "../../../../shared/components/button/button.tsx";
+import { CopyButton } from "../../../../shared/components/copy-button/copy-button.tsx";
+import { Infotip } from "../../../../shared/components/infotip.tsx";
+import { formatUserDateTime } from "../../../../shared/utils/user-date-time.ts";
+import { formatOutcomeTimestamp } from "./outcome-timestamp.ts";
 
 type ChatMessageActionsProps = {
   timestamp: string;

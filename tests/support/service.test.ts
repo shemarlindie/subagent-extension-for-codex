@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { afterEach, expect, test, vi } from "vitest";
 
-import { stopService } from "./service.js";
+import { stopService } from "./service.ts";
 
 let data: string;
 

@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 
 import { test } from "vitest";
 
-import { inspectProcess, isProcessRunning } from "./process-info.js";
+import { inspectProcess, isProcessRunning } from "./process-info.ts";
 
 test("unverified service owner output separates details and never stops it", async (t) => {
   if (process.platform !== "linux" && process.platform !== "darwin") {

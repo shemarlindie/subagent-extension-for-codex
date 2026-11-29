@@ -1,6 +1,6 @@
 import { monitorEventLoopDelay, performance } from "node:perf_hooks";
 
-import { logEvent } from "./logger.js";
+import { logEvent } from "./logger.ts";
 
 /** One bounded histogram per service, sampled once a minute. */
 export function startRuntimeMetrics(activeTasks: () => number) {

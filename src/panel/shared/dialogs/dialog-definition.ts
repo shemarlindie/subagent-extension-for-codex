@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { DialogState, Snapshot } from "../../app/state/types";
+import type { DialogState, Snapshot } from "../../app/state/types.ts";
 
 export type DialogKind = DialogState["kind"];
 

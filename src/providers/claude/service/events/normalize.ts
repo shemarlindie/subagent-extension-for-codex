@@ -3,16 +3,16 @@ import type {
   SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 
-import type { RunContext } from "../../../../core/service/features/providers/types.js";
-import type { EventPayloadMap } from "../../../../core/shared/events/event-contract.js";
-import type { EventType } from "../../../../core/shared/events/event-types.js";
-import type { ActivityContent } from "../../../../core/shared/providers/activity/types.js";
-import { normalizedClaudeFields } from "../../shared/responses.js";
-import { isWorkerTool } from "../runtime/worker-tool-names.js";
+import type { RunContext } from "../../../../core/service/features/providers/types.ts";
+import type { EventPayloadMap } from "../../../../core/shared/events/event-contract.ts";
+import type { EventType } from "../../../../core/shared/events/event-types.ts";
+import type { ActivityContent } from "../../../../core/shared/providers/activity/types.ts";
+import { normalizedClaudeFields } from "../../shared/responses.ts";
+import { isWorkerTool } from "../runtime/worker-tool-names.ts";
 import {
   claudeActivityContent,
   claudeActivityPresentation,
-} from "./activity.js";
+} from "./activity.ts";
 
 const fileTools = new Set(["Read", "Write", "Edit", "NotebookEdit"]);
 

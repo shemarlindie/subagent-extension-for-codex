@@ -5,17 +5,17 @@
  */
 import { z } from "zod";
 
-import { providerDefinitions } from "../providers/registry.js";
+import { providerDefinitions } from "../providers/registry.ts";
 import {
   approvalDeciderSchema,
   approvalModeSchema,
   modelNameSchema,
   reasoningSchema,
   roles,
-} from "../tasks/model.js";
-import { titleCase } from "../text.js";
-import { settingAt } from "./setting-path.js";
-import { settingMeta, unwrapped } from "./setting-text.js";
+} from "../tasks/model.ts";
+import { titleCase } from "../text.ts";
+import { settingAt } from "./setting-path.ts";
+import { settingMeta, unwrapped } from "./setting-text.ts";
 
 /** Characters a branch prefix may use; Git checks the whole branch name. */
 export const branchPrefixPattern = "[\\w./-]*";

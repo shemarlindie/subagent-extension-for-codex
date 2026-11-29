@@ -1,12 +1,15 @@
-import type { Task, TaskMessage } from "../../../src/core/shared/tasks/model";
+import type {
+  Task,
+  TaskMessage,
+} from "../../../src/core/shared/tasks/model.ts";
 import {
   at,
   settingOptions,
   taskBase,
   timestamps,
   WEBSITE,
-} from "./scenario-context";
-import { begin, IMAGE, MODEL, rateLimit, text, Timeline } from "./timeline";
+} from "./scenario-context.ts";
+import { begin, IMAGE, MODEL, rateLimit, text, Timeline } from "./timeline.ts";
 
 const auditReply = `Two dependencies use licences that need review before release; the rest are permissive.
 

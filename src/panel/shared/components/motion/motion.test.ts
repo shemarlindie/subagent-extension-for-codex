@@ -5,9 +5,9 @@ import { act, cleanup, render } from "@testing-library/react";
 import { createElement, useRef } from "react";
 import { expect, test } from "vitest";
 
-import { Presence } from "./presence";
-import { useAnimatedHeight } from "./use-animated-height";
-import { useListPresence } from "./use-list-presence";
+import { Presence } from "./presence.tsx";
+import { useAnimatedHeight } from "./use-animated-height.ts";
+import { useListPresence } from "./use-list-presence.ts";
 
 Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
   configurable: true,

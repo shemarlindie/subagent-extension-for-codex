@@ -3,11 +3,11 @@ import { cleanup, render, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, onTestFinished, test, vi } from "vitest";
 
-import type { MessageAttachment } from "../../../core/shared/attachments/model.js";
-import { Controller } from "../../app/state/controller";
-import { ControllerContext } from "../../app/state/controller-context";
-import type { Transport } from "../../app/state/types";
-import { MessageAttachments } from "./message-attachments";
+import type { MessageAttachment } from "../../../core/shared/attachments/model.ts";
+import { ControllerContext } from "../../app/state/controller-context.tsx";
+import { Controller } from "../../app/state/controller.ts";
+import type { Transport } from "../../app/state/types.ts";
+import { MessageAttachments } from "./message-attachments.tsx";
 
 const note = (position: number): MessageAttachment => ({
   message_id: "request",

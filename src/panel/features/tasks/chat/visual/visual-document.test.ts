@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, test } from "vitest";
 
-import { savedVisualDocument, visualDocument } from "./visual-document";
+import { savedVisualDocument, visualDocument } from "./visual-document.ts";
 
 test("a saved visual keeps its code, theme, background and policy, and leaves out the frame script", () => {
   const theme = ":root { --background: navy; }";

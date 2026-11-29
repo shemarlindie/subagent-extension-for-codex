@@ -1,28 +1,28 @@
 import type { Settings } from "@anthropic-ai/claude-agent-sdk";
 
-import type { RunContext } from "../../../../core/service/features/providers/types.js";
-import { logEvent } from "../../../../core/service/platform/logging/logger.js";
-import type { EventPayloadMap } from "../../../../core/shared/events/event-contract.js";
+import type { RunContext } from "../../../../core/service/features/providers/types.ts";
+import { logEvent } from "../../../../core/service/platform/logging/logger.ts";
+import type { EventPayloadMap } from "../../../../core/shared/events/event-contract.ts";
 import {
   FAMILY_ALIASES,
   flexibleModel,
   isModelVariant,
-} from "../../../../core/shared/providers/policy.js";
-import { titleCase } from "../../../../core/shared/text.js";
+} from "../../../../core/shared/providers/policy.ts";
+import { titleCase } from "../../../../core/shared/text.ts";
 import {
   permissionModeName,
   type ClaudePermissionMode,
-} from "../../shared/permissions.js";
+} from "../../shared/permissions.ts";
 import {
   readClaudeTaskOptions,
   type ClaudeEffectiveSettings,
-} from "../../shared/task-options.js";
+} from "../../shared/task-options.ts";
 import {
   policySettings,
   readSessionSettings,
   settingsBlockMode,
   type SettingsReader,
-} from "../configuration/session-settings.js";
+} from "../configuration/session-settings.ts";
 
 /**
  * Whether a session runs the model asked for: `opus[1m]` matches

@@ -1,17 +1,17 @@
-import { settingAt } from "../../../../core/shared/settings/setting-path";
-import { scalarText } from "../../../../core/shared/text";
-import type { NewTaskState } from "../../../app/state/types";
-import type { Defaults } from "../../settings/types";
+import { settingAt } from "../../../../core/shared/settings/setting-path.ts";
+import { scalarText } from "../../../../core/shared/text.ts";
+import type { NewTaskState } from "../../../app/state/types.ts";
+import type { Defaults } from "../../settings/types.ts";
 import {
   delegateInitialValues,
   type DelegateFormState,
-} from "../delegate-initial-values";
-import type { DelegateValues } from "../delegate-values";
+} from "../delegate-initial-values.ts";
+import type { DelegateValues } from "../delegate-values.ts";
 import {
   taskProjects,
   workerChoice,
   type ProjectTargetState,
-} from "../delegation";
+} from "../delegation.ts";
 
 /** The session-memory entry that keeps the composer's draft, one per chat. */
 export function newTaskSessionId(conversation?: string) {

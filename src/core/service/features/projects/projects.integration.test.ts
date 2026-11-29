@@ -14,17 +14,17 @@ import { join } from "node:path";
 
 import { test, vi } from "vitest";
 
-import { FixtureProvider } from "../../../../../dev/service/fixture-provider.js";
-import { until } from "../../../../../tests/support/until.js";
-import { taskDeletionPreviewSchema } from "../../../shared/tasks/deletion-contract.generated.js";
-import { callTool, isUserTool } from "../../platform/server/tools.js";
-import { executionTaskPolicy } from "../providers/task-policy.js";
-import { PendingInput } from "../tasks/input/pending-input.js";
-import { Control } from "../tasks/runtime/control.js";
-import { Store } from "../tasks/storage/store.js";
-import { git } from "../workspaces/git.js";
-import { Workspaces } from "../workspaces/workspace.js";
-import { Projects } from "./projects.js";
+import { FixtureProvider } from "../../../../../dev/service/fixture-provider.ts";
+import { until } from "../../../../../tests/support/until.ts";
+import { taskDeletionPreviewSchema } from "../../../shared/tasks/deletion-contract.generated.ts";
+import { callTool, isUserTool } from "../../platform/server/tools.ts";
+import { executionTaskPolicy } from "../providers/task-policy.ts";
+import { PendingInput } from "../tasks/input/pending-input.ts";
+import { Control } from "../tasks/runtime/control.ts";
+import { Store } from "../tasks/storage/store.ts";
+import { git } from "../workspaces/git.ts";
+import { Workspaces } from "../workspaces/workspace.ts";
+import { Projects } from "./projects.ts";
 
 // Worker threads don't pass a stubbed HOME to the native homedir().
 vi.mock("node:os", async (importOriginal) => {

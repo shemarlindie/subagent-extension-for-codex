@@ -1,11 +1,11 @@
 import { useState } from "react";
 
-import type { BudgetRaise } from "../../../../core/shared/tasks/model";
-import { useSnapshot } from "../../../app/state/controller-context";
-import { Button } from "../../../shared/components/button/button";
-import { FormFieldError } from "../../../shared/forms/form-field-error";
-import { FormSwitch } from "../../../shared/forms/form-switch";
-import { formatCost, type SpentBudget } from "./chat-model";
+import type { BudgetRaise } from "../../../../core/shared/tasks/model.ts";
+import { useSnapshot } from "../../../app/state/controller-context.tsx";
+import { Button } from "../../../shared/components/button/button.tsx";
+import { FormFieldError } from "../../../shared/forms/form-field-error.tsx";
+import { FormSwitch } from "../../../shared/forms/form-switch.tsx";
+import { formatCost, type SpentBudget } from "./chat-model.ts";
 
 type BudgetField = "cost" | "runtime";
 

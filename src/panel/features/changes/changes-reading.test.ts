@@ -7,7 +7,7 @@ import {
   FILE_ATTRIBUTE,
   measurePosition,
   restorePosition,
-} from "./changes-reading";
+} from "./changes-reading.ts";
 
 /** jsdom has no layout, so each element reports a fixed box. */
 function box(element: HTMLElement, top: () => number, height: number) {

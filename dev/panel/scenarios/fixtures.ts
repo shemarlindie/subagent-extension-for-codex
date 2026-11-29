@@ -1,49 +1,49 @@
 // Public registry for synthetic and recorded panel preview scenarios.
-import { decodedEvent } from "../../../src/core/shared/events/decode";
-import type { Event } from "../../../src/core/shared/events/types";
-import type { Task } from "../../../src/core/shared/tasks/model";
+import { decodedEvent } from "../../../src/core/shared/events/decode.ts";
+import type { Event } from "../../../src/core/shared/events/types.ts";
+import type { Task } from "../../../src/core/shared/tasks/model.ts";
 import recordedCompact from "../recorded/compact.json";
 import recordedDevPlugin from "../recorded/dev-plugin.json";
 import recordedMcp from "../recorded/mcp.json";
 import recordedResume from "../recorded/resume.json";
 import recordedSteer from "../recorded/steer.json";
 import recordedStream from "../recorded/stream.json";
-import type { RecordedFixture } from "../recording/recording";
-import { activityTasks, activityTimelines } from "./activity-scenarios";
-import { attachmentTask, attachmentTimeline } from "./attachment-scenarios";
+import type { RecordedFixture } from "../recording/recording.ts";
+import { activityTasks, activityTimelines } from "./activity-scenarios.ts";
+import { attachmentTask, attachmentTimeline } from "./attachment-scenarios.ts";
 import {
   contextUsageTasks,
   contextUsageTimelines,
-} from "./context-usage-scenarios";
+} from "./context-usage-scenarios.ts";
 import {
   conversationTasks,
   conversationTimelines,
-} from "./conversation-scenarios";
-import { editLogTask, editLogTimeline } from "./edit-log-scenarios";
-import { inputTasks, inputTimelines } from "./input-scenarios";
-import { lifecycleTasks, lifecycleTimelines } from "./lifecycle-scenarios";
+} from "./conversation-scenarios.ts";
+import { editLogTask, editLogTimeline } from "./edit-log-scenarios.ts";
+import { inputTasks, inputTimelines } from "./input-scenarios.ts";
+import { lifecycleTasks, lifecycleTimelines } from "./lifecycle-scenarios.ts";
 import {
   liveConversationEvents,
   liveConversationTask,
-} from "./live-conversation";
+} from "./live-conversation.ts";
 import {
   liveTasks,
   liveTimelines,
   statusTasks,
   statusTimelines,
-} from "./live-scenarios";
-import { orgPolicyTasks, orgPolicyTimelines } from "./org-policy-scenarios";
-import { planTasks, planTimelines } from "./plan-scenarios";
-import { projectTasks } from "./project-scenarios";
+} from "./live-scenarios.ts";
+import { orgPolicyTasks, orgPolicyTimelines } from "./org-policy-scenarios.ts";
+import { planTasks, planTimelines } from "./plan-scenarios.ts";
+import { projectTasks } from "./project-scenarios.ts";
 import {
   promptCacheTasks,
   promptCacheTimelines,
-} from "./prompt-cache-scenarios";
-import { visualTasks, visualTimelines } from "./visual-scenarios";
-import { wrapUpTasks, wrapUpTimelines } from "./wrap-up-scenarios";
+} from "./prompt-cache-scenarios.ts";
+import { visualTasks, visualTimelines } from "./visual-scenarios.ts";
+import { wrapUpTasks, wrapUpTimelines } from "./wrap-up-scenarios.ts";
 
-export { previewStreamingDrafts } from "./live-scenarios";
-export { PREVIEW_THREAD, previewProjects } from "./scenario-context";
+export { previewStreamingDrafts } from "./live-scenarios.ts";
+export { PREVIEW_THREAD, previewProjects } from "./scenario-context.ts";
 
 /**
  * Tasks recorded from real Claude runs and sanitized by `npm run

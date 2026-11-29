@@ -1,11 +1,11 @@
-import type { Task } from "../../../../shared/tasks/model.js";
-import type { PlanStep } from "../../../../shared/tasks/plan-contract.js";
+import type { Task } from "../../../../shared/tasks/model.ts";
+import type { PlanStep } from "../../../../shared/tasks/plan-contract.ts";
 import {
   pinnedPlan,
   planOpen,
   type TaskPlan,
-} from "../../../../shared/tasks/plan.js";
-import type { Store } from "../storage/store.js";
+} from "../../../../shared/tasks/plan.ts";
+import type { Store } from "../storage/store.ts";
 
 const sameSteps = (a: PlanStep[], b: PlanStep[]) =>
   a.length === b.length && a.every((s, i) => s.content === b[i]?.content);

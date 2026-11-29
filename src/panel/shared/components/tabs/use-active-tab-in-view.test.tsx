@@ -2,7 +2,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { useActiveTabInView } from "./use-active-tab-in-view";
+import { useActiveTabInView } from "./use-active-tab-in-view.ts";
 
 afterEach(cleanup);
 

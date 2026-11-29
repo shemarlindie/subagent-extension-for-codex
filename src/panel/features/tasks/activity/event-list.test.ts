@@ -11,10 +11,10 @@ import {
 import { createElement } from "react";
 import { expect, test, vi } from "vitest";
 
-import { ControllerContext } from "../../../app/state/controller-context";
-import { setup } from "../../../app/state/controller-test-harness";
-import { expandedJson } from "../../../shared/components/json-tree/json-tree-test-harness";
-import { controlledElement } from "../../../shared/utils/dom-test-harness";
+import { ControllerContext } from "../../../app/state/controller-context.tsx";
+import { setup } from "../../../app/state/controller-test-harness.ts";
+import { expandedJson } from "../../../shared/components/json-tree/json-tree-test-harness.ts";
+import { controlledElement } from "../../../shared/utils/dom-test-harness.ts";
 import {
   activityMessages,
   assertAbsent,
@@ -24,8 +24,8 @@ import {
   mockScrollSize,
   stubProperty,
   tooltipText,
-} from "./activity-ui-test-harness";
-import { EventList as GroupedEventList } from "./event-list";
+} from "./activity-ui-test-harness.ts";
+import { EventList as GroupedEventList } from "./event-list.tsx";
 
 test("latest group is last and fresh progress moves an older tool to the end without resetting inspection", (t) => {
   t.onTestFinished(cleanup);

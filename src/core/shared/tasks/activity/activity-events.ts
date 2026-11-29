@@ -1,12 +1,12 @@
-import { eventPayload } from "../../events/payload.js";
-import type { Event } from "../../events/types.js";
-import { contentText } from "../../providers/activity/content-text.js";
-import { activityPresentation } from "../../providers/activity/presentation.js";
-import { scalarText } from "../../text.js";
-import { slashCommand } from "../conversation/commands.js";
-import { failureMessage } from "../failure.js";
-import type { AgentPlanPayload } from "../plan-contract.js";
-import { planProgress } from "../plan.js";
+import { eventPayload } from "../../events/payload.ts";
+import type { Event } from "../../events/types.ts";
+import { contentText } from "../../providers/activity/content-text.ts";
+import { activityPresentation } from "../../providers/activity/presentation.ts";
+import { scalarText } from "../../text.ts";
+import { slashCommand } from "../conversation/commands.ts";
+import { failureMessage } from "../failure.ts";
+import type { AgentPlanPayload } from "../plan-contract.ts";
+import { planProgress } from "../plan.ts";
 
 export type ActivityState = "running" | "completed" | "failed" | "info";
 

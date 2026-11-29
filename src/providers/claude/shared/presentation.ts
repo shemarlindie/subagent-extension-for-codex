@@ -1,7 +1,7 @@
-import { optionsForProvider } from "../../../core/shared/providers/options.js";
-import type { TaskView } from "../../../core/shared/tasks/model.js";
-import { permissionLabel, type ClaudePermissionMode } from "./permissions.js";
-import { claudeTaskOptionsSchema } from "./task-options.js";
+import { optionsForProvider } from "../../../core/shared/providers/options.ts";
+import type { TaskView } from "../../../core/shared/tasks/model.ts";
+import { permissionLabel, type ClaudePermissionMode } from "./permissions.ts";
+import { claudeTaskOptionsSchema } from "./task-options.ts";
 
 /** A task's native permission facts, or none when its stored options are invalid. */
 export const claudeTaskFacts = (task: TaskView): Record<string, string> => {

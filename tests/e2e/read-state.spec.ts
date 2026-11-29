@@ -1,6 +1,6 @@
-import { startTask } from "./console-actions";
-import { firstReplyTest as test } from "./first-reply-fixtures";
-import { expect } from "./fixtures";
+import { startTask } from "./console-actions.ts";
+import { firstReplyTest as test } from "./first-reply-fixtures.ts";
+import { expect } from "./fixtures.ts";
 
 test("unread replies persist until read, and manual read marks survive reload", async ({
   consolePage: page,

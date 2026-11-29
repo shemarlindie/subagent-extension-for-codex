@@ -3,21 +3,21 @@ import { useState, type SubmitEvent } from "react";
 import {
   useController,
   useSnapshot,
-} from "../../../app/state/controller-context";
-import { dialogStale } from "../../../app/state/scope-reconciliation";
-import { Button } from "../../../shared/components/button/button";
-import { Checkbox } from "../../../shared/components/checkbox/checkbox";
-import { defineDialog } from "../../../shared/dialogs/dialog-definition";
-import { FormFooter } from "../../../shared/forms/form-footer";
-import { formatOutcomeTimestamp } from "../chat/timeline/outcome-timestamp";
+} from "../../../app/state/controller-context.tsx";
+import { dialogStale } from "../../../app/state/scope-reconciliation.ts";
+import { Button } from "../../../shared/components/button/button.tsx";
+import { Checkbox } from "../../../shared/components/checkbox/checkbox.tsx";
+import { defineDialog } from "../../../shared/dialogs/dialog-definition.ts";
+import { FormFooter } from "../../../shared/forms/form-footer.tsx";
+import { formatOutcomeTimestamp } from "../chat/timeline/outcome-timestamp.ts";
 import {
   PENDING_UPDATE_FIELDS,
   pendingUpdates,
-} from "./pending-update-tracker";
+} from "./pending-update-tracker.ts";
 import {
   pendingUpdatesMessage,
   UPDATE_LABELS,
-} from "./pending-updates-message";
+} from "./pending-updates-message.ts";
 
 /**
  * Lists the pending updates by task, all checked at first. Sending asks Codex

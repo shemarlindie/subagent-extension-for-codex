@@ -1,15 +1,15 @@
-import { slashCommand } from "../../../../shared/tasks/conversation/commands.js";
+import { slashCommand } from "../../../../shared/tasks/conversation/commands.ts";
 import {
   checkWaitingLimit,
   WAITING_MESSAGE_LIMIT,
-} from "../../../../shared/tasks/conversation/waiting-limit.js";
+} from "../../../../shared/tasks/conversation/waiting-limit.ts";
 import type {
   QueuedMessage,
   Sender,
   Task,
   TaskMessage,
-} from "../../../../shared/tasks/model.js";
-import type { Store } from "../storage/store.js";
+} from "../../../../shared/tasks/model.ts";
+import type { Store } from "../storage/store.ts";
 
 /** The queue as `task.queue_changed` records it. */
 export function queueSnapshot(t: Task) {

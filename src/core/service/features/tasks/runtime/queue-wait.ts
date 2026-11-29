@@ -1,4 +1,4 @@
-import { recordTaskTiming, type TimingOutcome } from "./timing.js";
+import { recordTaskTiming, type TimingOutcome } from "./timing.ts";
 
 /** What made the task ready for its next turn. */
 export type QueueCause =

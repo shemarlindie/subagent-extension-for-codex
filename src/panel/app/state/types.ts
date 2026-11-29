@@ -1,34 +1,34 @@
-import type { MessageAttachment } from "../../../core/shared/attachments/model.js";
-import type { Event } from "../../../core/shared/events/types.js";
-import type { PlanUsage } from "../../../core/shared/providers/plan-usage.js";
-import type { PanelSettings } from "../../../core/shared/settings/settings-schema.js";
-import type { PendingTaskUpdates } from "../../../core/shared/tasks/conversation/parent-updates.js";
-import type { GitState } from "../../../core/shared/tasks/model.js";
+import type { MessageAttachment } from "../../../core/shared/attachments/model.ts";
+import type { Event } from "../../../core/shared/events/types.ts";
+import type { PlanUsage } from "../../../core/shared/providers/plan-usage.ts";
+import type { PanelSettings } from "../../../core/shared/settings/settings-schema.ts";
+import type { PendingTaskUpdates } from "../../../core/shared/tasks/conversation/parent-updates.ts";
+import type { GitState } from "../../../core/shared/tasks/model.ts";
 import type {
   ChangeCountsState,
   ChangesState,
   FileDiffsState,
-} from "../../features/changes/types.js";
-import type { PreviewFile } from "../../features/file-preview/file-format";
-import type { Project } from "../../features/projects/types.js";
-import type { Worker } from "../../features/providers/types.js";
+} from "../../features/changes/types.ts";
+import type { PreviewFile } from "../../features/file-preview/file-format.ts";
+import type { Project } from "../../features/projects/types.ts";
+import type { Worker } from "../../features/providers/types.ts";
 import type {
   Defaults,
   SettingsDocument,
-} from "../../features/settings/types.js";
+} from "../../features/settings/types.ts";
 import type {
   ActivityFocus,
   DroppedSummary,
-} from "../../features/tasks/activity/event-history.js";
-import type { ChatState } from "../../features/tasks/chat/chat-state.js";
-import type { DraftState } from "../../features/tasks/chat/drafts/draft-state.js";
-import type { HandoffTarget } from "../../features/tasks/controls/handoff-message.js";
-import type { Filter, Tab, Task } from "../../features/tasks/types.js";
-import type { HostState } from "../../transports/types.js";
-import type { PageId } from "../navigation/pages";
-import type { ConnectionLabel } from "./connection.js";
-import type { ComposerDraftPersistence } from "./session/session-state";
-import type { UndoNotice } from "./undo-history";
+} from "../../features/tasks/activity/event-history.ts";
+import type { ChatState } from "../../features/tasks/chat/chat-state.ts";
+import type { DraftState } from "../../features/tasks/chat/drafts/draft-state.ts";
+import type { HandoffTarget } from "../../features/tasks/controls/handoff-message.ts";
+import type { Filter, Tab, Task } from "../../features/tasks/types.ts";
+import type { HostState } from "../../transports/types.ts";
+import type { PageId } from "../navigation/pages.ts";
+import type { ConnectionLabel } from "./connection.ts";
+import type { ComposerDraftPersistence } from "./session/session-state.ts";
+import type { UndoNotice } from "./undo-history.ts";
 
 export type PanelData = {
   // Host data arrives unchecked; applyScope validates these before use.
@@ -378,23 +378,23 @@ export type UiStatePersistence = {
   flush?(): void;
 };
 
-export type { Event } from "../../../core/shared/events/types.js";
+export type { Event } from "../../../core/shared/events/types.ts";
 
 export type {
   HostState,
   SaveResult,
   Transport,
   TransportEvents,
-} from "../../transports/types.js";
+} from "../../transports/types.ts";
 
-export type { Project } from "../../features/projects/types.js";
+export type { Project } from "../../features/projects/types.ts";
 
-export type { Worker } from "../../features/providers/types.js";
+export type { Worker } from "../../features/providers/types.ts";
 
 export type {
   Defaults,
   SettingsDocument,
-} from "../../features/settings/types.js";
+} from "../../features/settings/types.ts";
 
 export type {
   Filter,
@@ -403,4 +403,4 @@ export type {
   QuestionDraft,
   Tab,
   Task,
-} from "../../features/tasks/types.js";
+} from "../../features/tasks/types.ts";

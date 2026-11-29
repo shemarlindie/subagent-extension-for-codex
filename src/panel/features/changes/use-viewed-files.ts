@@ -1,13 +1,13 @@
 import { useCallback } from "react";
 
-import { useController } from "../../app/state/controller-context";
+import { useController } from "../../app/state/controller-context.tsx";
 import type {
   SessionStateStore,
   TaskSessionState,
-} from "../../app/state/session/session-state";
-import { useSessionState } from "../../app/state/session/use-session-state";
-import { quote, taskView } from "../../app/state/undo-history";
-import type { ListedChange } from "./types";
+} from "../../app/state/session/session-state.ts";
+import { useSessionState } from "../../app/state/session/use-session-state.ts";
+import { quote, taskView } from "../../app/state/undo-history.ts";
+import type { ListedChange } from "./types.ts";
 
 const selectViewed = (state: TaskSessionState) => state.viewedChanges;
 

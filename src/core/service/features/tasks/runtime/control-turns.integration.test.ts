@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { structuredPatch } from "diff";
 import { test, vi } from "vitest";
 
-import type { RunContext } from "../../providers/types.js";
+import type { RunContext } from "../../providers/types.ts";
 import {
   eventData,
   input,
@@ -14,7 +14,7 @@ import {
   setup,
   TestProvider,
   until,
-} from "./control-test-harness.js";
+} from "./control-test-harness.ts";
 
 test("fixture invalid-session marker triggers the normal continuation recovery path", async () => {
   const { c, store, repo } = await setup();
@@ -497,7 +497,7 @@ test("cancelled queued input rejects promptly without bypassing the active permi
 
 test("user task renaming checks ownership and persists across active turn updates", async () => {
   const { c, store, repo } = await setup();
-  const { callTool } = await import("../../../platform/server/tools.js");
+  const { callTool } = await import("../../../platform/server/tools.ts");
   const task = await c.start("alice", input(repo, "[input]"));
 
   try {

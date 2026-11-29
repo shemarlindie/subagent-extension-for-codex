@@ -1,10 +1,10 @@
-import type { EventPayloadMap } from "../../../../shared/events/event-contract.js";
-import type { Task } from "../../../../shared/tasks/model.js";
+import type { EventPayloadMap } from "../../../../shared/events/event-contract.ts";
+import type { Task } from "../../../../shared/tasks/model.ts";
 import {
   logError,
   logEvent,
   withLogContext,
-} from "../../../platform/logging/logger.js";
+} from "../../../platform/logging/logger.ts";
 
 /**
  * A choice policy changed as a task or later turn started. Names the task,

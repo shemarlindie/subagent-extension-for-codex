@@ -1,15 +1,15 @@
 import { useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 
-import type { StagedFile } from "../../../core/shared/attachments/model";
-import { useController } from "../../app/state/controller-context";
-import { useSessionState } from "../../app/state/session/use-session-state";
-import { errorMessage } from "../../shared/utils/error-message";
+import type { StagedFile } from "../../../core/shared/attachments/model.ts";
+import { useController } from "../../app/state/controller-context.tsx";
+import { useSessionState } from "../../app/state/session/use-session-state.ts";
+import { errorMessage } from "../../shared/utils/error-message.ts";
 import {
   draftPreview,
   fileLimit,
   loadFile,
   type DraftFile,
-} from "./draft-file";
+} from "./draft-file.ts";
 
 let nextId = 0;
 const empty: DraftFile[] = [];

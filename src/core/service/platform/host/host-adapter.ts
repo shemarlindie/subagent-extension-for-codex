@@ -3,9 +3,9 @@ import type {
   ServerCapabilities,
 } from "@modelcontextprotocol/server";
 
-import { maxPathLength } from "../../../shared/filesystem/path-limit.js";
-import type { Control } from "../../features/tasks/runtime/control.js";
-import type { AnyTool, ToolContext } from "../server/tools/definition.js";
+import { maxPathLength } from "../../../shared/filesystem/path-limit.ts";
+import type { Control } from "../../features/tasks/runtime/control.ts";
+import type { AnyTool, ToolContext } from "../server/tools/definition.ts";
 
 /**
  * Chat context a host attaches to an MCP call. Hints correlate and suggest,

@@ -1,8 +1,8 @@
 import { Toast } from "@base-ui/react/toast";
 
-import { useSnapshot } from "./state/controller-context";
-import { taskArrivalTarget } from "./state/task-arrivals";
-import { TaskArrivalNotification } from "./task-arrival-notification";
+import { useSnapshot } from "./state/controller-context.tsx";
+import { taskArrivalTarget } from "./state/task-arrivals.ts";
+import { TaskArrivalNotification } from "./task-arrival-notification.tsx";
 
 export function TaskArrivalToast() {
   const arrival = useSnapshot(taskArrivalTarget);

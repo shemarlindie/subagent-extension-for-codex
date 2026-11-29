@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
-import { changedFileTree, type TreeNode } from "./changed-file-tree-nodes";
-import type { ListedChange } from "./types";
+import { changedFileTree, type TreeNode } from "./changed-file-tree-nodes.ts";
+import type { ListedChange } from "./types.ts";
 
 const files = (paths: string[]): ListedChange[] =>
   paths.map((path) => ({

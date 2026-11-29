@@ -1,4 +1,4 @@
-import type { Task } from "./model.js";
+import type { Task } from "./model.ts";
 
 const FAILURE_MESSAGES = new Map<string, string>([
   ["cost_budget_exhausted", "Cost limit reached."],

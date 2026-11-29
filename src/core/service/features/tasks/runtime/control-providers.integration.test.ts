@@ -2,15 +2,15 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { type ProviderTaskPolicy } from "../../providers/task-policy.js";
-import type { Provider } from "../../providers/types.js";
+import { type ProviderTaskPolicy } from "../../providers/task-policy.ts";
+import type { Provider } from "../../providers/types.ts";
 import {
   input,
   pendingInput,
   setup,
   TestProvider,
   until,
-} from "./control-test-harness.js";
+} from "./control-test-harness.ts";
 
 test("scheduler enforces concurrency and independent branches run together", async () => {
   const { c, store, repo } = await setup(undefined, 2);

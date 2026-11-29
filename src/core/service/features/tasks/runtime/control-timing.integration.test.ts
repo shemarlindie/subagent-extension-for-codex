@@ -2,16 +2,16 @@ import { readFile } from "node:fs/promises";
 
 import { expect, test } from "vitest";
 
-import type { RunContext } from "../../providers/types.js";
+import type { RunContext } from "../../providers/types.ts";
 import {
   input,
   pendingInput,
   setup,
   TestProvider,
   until,
-} from "./control-test-harness.js";
-import { captureTiming } from "./timing-test-harness.js";
-import { sendRef } from "./timing.js";
+} from "./control-test-harness.ts";
+import { captureTiming } from "./timing-test-harness.ts";
+import { sendRef } from "./timing.ts";
 
 /** Holds "Hold" turns until released or interrupted. */
 class Held extends TestProvider {

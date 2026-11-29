@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 
 import compareVersions from "semver/functions/compare.js";
 
-import { setting } from "../../../../core/service/platform/service/environment.js";
+import { setting } from "../../../../core/service/platform/service/environment.ts";
 
 /**
  * Supported minimum Claude Code release and bundled Agent SDK version.

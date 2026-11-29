@@ -2,16 +2,16 @@ import { createHash } from "node:crypto";
 
 import { and, eq } from "drizzle-orm";
 
-import type { AttachmentInput } from "../../../../shared/attachments/model.js";
-import { SendRejectedError } from "../../../../shared/tasks/conversation/send-errors.js";
+import type { AttachmentInput } from "../../../../shared/attachments/model.ts";
+import { SendRejectedError } from "../../../../shared/tasks/conversation/send-errors.ts";
 import type {
   BudgetRaise,
   Delivery,
   Sender,
   Task,
-} from "../../../../shared/tasks/model.js";
-import { sendReceipts } from "../storage/schema.js";
-import type { Store } from "../storage/store.js";
+} from "../../../../shared/tasks/model.ts";
+import { sendReceipts } from "../storage/schema.ts";
+import type { Store } from "../storage/store.ts";
 
 export type SendOptions = {
   delivery?: Delivery;

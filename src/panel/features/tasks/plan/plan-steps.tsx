@@ -1,5 +1,5 @@
-import type { PlanStep } from "../../../../core/shared/tasks/plan-contract";
-import { PlanStepIcon, type PlanStepState } from "./plan-step-icon";
+import type { PlanStep } from "../../../../core/shared/tasks/plan-contract.ts";
+import { PlanStepIcon, type PlanStepState } from "./plan-step-icon.tsx";
 
 type PlanStepsProps = {
   steps: PlanStep[];

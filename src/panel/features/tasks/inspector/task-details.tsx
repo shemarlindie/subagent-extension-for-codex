@@ -1,25 +1,29 @@
 import type { ReactElement, ReactNode } from "react";
 
-import { providerTaskFacts } from "../../../../core/shared/providers/presentation";
-import { profileLabel } from "../../../app/state/selectors";
-import type { Task } from "../../../app/state/types";
-import { SkeletonShape } from "../../../shared/components/loading-skeleton/loading-skeleton";
-import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap";
-import { useNow } from "../../../shared/utils/use-now";
+import { providerTaskFacts } from "../../../../core/shared/providers/presentation.ts";
+import { profileLabel } from "../../../app/state/selectors.ts";
+import type { Task } from "../../../app/state/types.ts";
+import { SkeletonShape } from "../../../shared/components/loading-skeleton/loading-skeleton.tsx";
+import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap.tsx";
+import { useNow } from "../../../shared/utils/use-now.ts";
 import {
   formatUserDateTime,
   type UserDateTimePreferences,
-} from "../../../shared/utils/user-date-time";
-import { changesSummary } from "../../changes/read-changes";
-import type { ChangeCountsState } from "../../changes/types";
-import { WorktreeActions } from "../../changes/worktree-actions";
-import { formatDuration, runtimeLive, taskRuntimeMs } from "../list/duration";
-import { hasRevision, workspaceFallbackReason } from "../task-workspace";
+} from "../../../shared/utils/user-date-time.ts";
+import { changesSummary } from "../../changes/read-changes.ts";
+import type { ChangeCountsState } from "../../changes/types.ts";
+import { WorktreeActions } from "../../changes/worktree-actions.tsx";
+import {
+  formatDuration,
+  runtimeLive,
+  taskRuntimeMs,
+} from "../list/duration.ts";
+import { hasRevision, workspaceFallbackReason } from "../task-workspace.ts";
 import {
   ESTIMATED_COST_LABEL,
   EstimatedCostLabel,
-} from "./estimated-cost-label";
-import { TaskDetailsSkeleton } from "./task-details-skeleton";
+} from "./estimated-cost-label.tsx";
+import { TaskDetailsSkeleton } from "./task-details-skeleton.tsx";
 
 type TaskDetailsProps = {
   task?: Task;

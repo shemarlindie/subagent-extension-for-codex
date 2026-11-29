@@ -1,8 +1,8 @@
 import { Dialog } from "@base-ui/react/dialog";
 
-import { useSnapshot } from "../../app/state/controller-context";
-import type { DialogState } from "../../app/state/types";
-import { dialogDefinition } from "./dialog-registry";
+import { useSnapshot } from "../../app/state/controller-context.tsx";
+import type { DialogState } from "../../app/state/types.ts";
+import { dialogDefinition } from "./dialog-registry.ts";
 
 type DialogSubtitleProps = { dialog: DialogState };
 

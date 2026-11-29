@@ -7,11 +7,11 @@ import {
 } from "@openai/mcp-extensions/server";
 import { z } from "zod";
 
-import { productGlyphIcons } from "../../../core/service/platform/server/product-glyph.js";
+import { productGlyphIcons } from "../../../core/service/platform/server/product-glyph.ts";
 import {
   dataDirectory,
   setting,
-} from "../../../core/service/platform/service/environment.js";
+} from "../../../core/service/platform/service/environment.ts";
 
 interface WorkerAvailability {
   provider: string;

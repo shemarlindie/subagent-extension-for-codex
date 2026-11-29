@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
 
-import type { SessionDeletionStatus } from "../../../../shared/providers/types.js";
+import type { SessionDeletionStatus } from "../../../../shared/providers/types.ts";
 import type {
   TaskDeletionPreview,
   TaskDeletionTarget,
-} from "../../../../shared/tasks/deletion-contract.js";
-import type { Task } from "../../../../shared/tasks/model.js";
-import { pathSymlinks } from "../../../platform/filesystem/path-symlinks.js";
-import type { Control } from "./control.js";
+} from "../../../../shared/tasks/deletion-contract.ts";
+import type { Task } from "../../../../shared/tasks/model.ts";
+import { pathSymlinks } from "../../../platform/filesystem/path-symlinks.ts";
+import type { Control } from "./control.ts";
 
 type DeletionContext = Pick<
   Control,

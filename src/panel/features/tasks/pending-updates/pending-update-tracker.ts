@@ -1,5 +1,5 @@
-import type { PendingTaskUpdates } from "../../../../core/shared/tasks/conversation/parent-updates";
-import type { Snapshot } from "../../../app/state/types";
+import type { PendingTaskUpdates } from "../../../../core/shared/tasks/conversation/parent-updates.ts";
+import type { Snapshot } from "../../../app/state/types.ts";
 
 interface PendingUpdateContext {
   snapshot(): Snapshot;

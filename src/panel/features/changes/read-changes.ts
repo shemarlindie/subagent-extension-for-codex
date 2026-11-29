@@ -1,5 +1,5 @@
-import type { Task } from "../tasks/types";
-import type { ChangeCounts, ChangedFileContent } from "./types";
+import type { Task } from "../tasks/types.ts";
+import type { ChangeCounts, ChangedFileContent } from "./types.ts";
 
 /** What a task's changes depend on: a new status or turn reloads them. */
 export const changesKey = (task: Task) => `${task.status}:${task.turn}`;

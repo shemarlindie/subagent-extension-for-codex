@@ -1,21 +1,21 @@
 import { Collapsible } from "@base-ui/react/collapsible";
 import { useContext, useState, type ReactNode } from "react";
 
-import { unsupportedEffortWarning } from "../../../core/shared/settings/settings-document";
-import { buttonClass } from "../../shared/components/button/button";
-import { Icon } from "../../shared/components/icons/icons";
-import { SkeletonShape } from "../../shared/components/loading-skeleton/loading-skeleton";
-import { FormSelect } from "../../shared/forms/form-select";
-import { descriptionIds } from "../../shared/utils/description-ids";
+import { unsupportedEffortWarning } from "../../../core/shared/settings/settings-document.ts";
+import { buttonClass } from "../../shared/components/button/button.tsx";
+import { Icon } from "../../shared/components/icons/icons.tsx";
+import { SkeletonShape } from "../../shared/components/loading-skeleton/loading-skeleton.tsx";
+import { FormSelect } from "../../shared/forms/form-select.tsx";
+import { descriptionIds } from "../../shared/utils/description-ids.ts";
 import {
   WorkerProfileIcon,
   workerProfileIconName,
-} from "../tasks/list/worker-profile-icon";
-import { SettingsSearchContext } from "./search/settings-search-context";
-import { SettingsSearchHighlight } from "./search/settings-search-highlight";
-import { SettingsContext, type SettingsControls } from "./settings-fields";
-import { fieldName, type ModelScope } from "./settings-layout";
-import { ProfileInstructions } from "./settings-profile-instructions";
+} from "../tasks/list/worker-profile-icon.tsx";
+import { SettingsSearchContext } from "./search/settings-search-context.ts";
+import { SettingsSearchHighlight } from "./search/settings-search-highlight.tsx";
+import { SettingsContext, type SettingsControls } from "./settings-fields.tsx";
+import { fieldName, type ModelScope } from "./settings-layout.ts";
+import { ProfileInstructions } from "./settings-profile-instructions.tsx";
 
 interface SearchExpansion {
   query: string;

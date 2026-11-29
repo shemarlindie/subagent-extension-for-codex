@@ -1,20 +1,20 @@
 import {
   useController,
   useSnapshot,
-} from "../../../app/state/controller-context";
-import { statusFilter } from "../../../app/state/selectors";
-import { Button } from "../../../shared/components/button/button";
-import { Icon } from "../../../shared/components/icons/icons";
+} from "../../../app/state/controller-context.tsx";
+import { statusFilter } from "../../../app/state/selectors.ts";
+import { Button } from "../../../shared/components/button/button.tsx";
+import { Icon } from "../../../shared/components/icons/icons.tsx";
 import {
   LoadingSkeleton,
   SkeletonShape,
-} from "../../../shared/components/loading-skeleton/loading-skeleton";
-import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap";
-import { MotionContent } from "../../../shared/components/motion/motion-content";
-import { TooltipWrapper } from "../../../shared/components/tooltip";
-import { projectDisplayName } from "../../projects/selectors";
-import { WorkerReadinessNotice } from "../../providers/worker-readiness-notice";
-import { TaskStatus } from "../shared/status";
+} from "../../../shared/components/loading-skeleton/loading-skeleton.tsx";
+import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap.tsx";
+import { MotionContent } from "../../../shared/components/motion/motion-content.tsx";
+import { TooltipWrapper } from "../../../shared/components/tooltip.tsx";
+import { projectDisplayName } from "../../projects/selectors.ts";
+import { WorkerReadinessNotice } from "../../providers/worker-readiness-notice.tsx";
+import { TaskStatus } from "../shared/status.tsx";
 
 export function InlinePreview() {
   const controller = useController();

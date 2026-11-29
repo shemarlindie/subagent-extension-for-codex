@@ -1,4 +1,4 @@
-import type { Task } from "../../../src/core/shared/tasks/model";
+import type { Task } from "../../../src/core/shared/tasks/model.ts";
 import {
   at,
   FAKE_COMMIT,
@@ -8,7 +8,7 @@ import {
   timestamps,
   WEBSITE,
   worktree,
-} from "./scenario-context";
+} from "./scenario-context.ts";
 import {
   begin,
   lifecycle,
@@ -16,7 +16,7 @@ import {
   resultUsage,
   SESSION,
   Timeline,
-} from "./timeline";
+} from "./timeline.ts";
 
 // --- Failed run: tool error, denied permission, mirror error ------------------
 const failed = new Timeline("preview-failed", at(30), 200);

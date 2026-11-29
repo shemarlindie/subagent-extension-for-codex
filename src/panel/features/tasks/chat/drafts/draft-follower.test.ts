@@ -6,10 +6,10 @@ import {
   deferred,
   flush,
   task,
-} from "../../../../app/state/controller-test-harness";
-import { initialState } from "../../../../app/state/initial-state";
-import type { Snapshot } from "../../../../app/state/types";
-import { DraftFollower } from "./draft-follower";
+} from "../../../../app/state/controller-test-harness.ts";
+import { initialState } from "../../../../app/state/initial-state.ts";
+import type { Snapshot } from "../../../../app/state/types.ts";
+import { DraftFollower } from "./draft-follower.ts";
 
 function fixture() {
   let state: Snapshot = {

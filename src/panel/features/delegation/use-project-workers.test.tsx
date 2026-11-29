@@ -5,13 +5,13 @@ import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { onTestFinished, test } from "vitest";
 
-import { ControllerContext } from "../../app/state/controller-context";
+import { ControllerContext } from "../../app/state/controller-context.tsx";
 import {
   deferred,
   flush,
   setup,
-} from "../../app/state/controller-test-harness";
-import { useProjectWorkers } from "./use-project-workers";
+} from "../../app/state/controller-test-harness.ts";
+import { useProjectWorkers } from "./use-project-workers.ts";
 
 test("global workers arriving during a folder's first read ask again", async () => {
   const { controller, transport } = setup();

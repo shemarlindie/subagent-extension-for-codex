@@ -2,8 +2,8 @@ import { performance } from "node:perf_hooks";
 
 import { expect, test, vi } from "vitest";
 
-import * as logging from "../../../platform/logging/logger.js";
-import { ReadMetrics } from "./read-metrics.js";
+import * as logging from "../../../platform/logging/logger.ts";
+import { ReadMetrics } from "./read-metrics.ts";
 
 test("read windows aggregate actual work, slow reads and failures and stay silent when idle", (t) => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

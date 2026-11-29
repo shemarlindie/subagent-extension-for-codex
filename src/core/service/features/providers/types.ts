@@ -1,13 +1,13 @@
 import type { StructuredPatchHunk as Hunk } from "diff";
 
-import type { ProviderAbout } from "../../../shared/about/types.js";
+import type { ProviderAbout } from "../../../shared/about/types.ts";
 import type {
   EventEmitter,
   OpaqueEventEmitter,
-} from "../../../shared/events/event-types.js";
-import type { ProviderMetadata } from "../../../shared/providers/metadata.js";
-import type { SessionOptionKey } from "../../../shared/providers/options.js";
-import type { PlanUsage } from "../../../shared/providers/plan-usage.js";
+} from "../../../shared/events/event-types.ts";
+import type { ProviderMetadata } from "../../../shared/providers/metadata.ts";
+import type { SessionOptionKey } from "../../../shared/providers/options.ts";
+import type { PlanUsage } from "../../../shared/providers/plan-usage.ts";
 import type {
   Capabilities,
   ModelChoice,
@@ -15,12 +15,12 @@ import type {
   ProviderPolicy,
   ProviderReadiness,
   SessionDeletionStatus,
-} from "../../../shared/providers/types.js";
-import type { SettingsValues } from "../../../shared/settings/settings-schema.js";
-import type { InputPresentation, Task } from "../../../shared/tasks/model.js";
-import type { PlanStep } from "../../../shared/tasks/plan-contract.js";
-import type { WrapUp } from "../../../shared/tasks/wrap-up-contract.js";
-import type { ProviderTaskPolicy } from "./task-policy.js";
+} from "../../../shared/providers/types.ts";
+import type { SettingsValues } from "../../../shared/settings/settings-schema.ts";
+import type { InputPresentation, Task } from "../../../shared/tasks/model.ts";
+import type { PlanStep } from "../../../shared/tasks/plan-contract.ts";
+import type { WrapUp } from "../../../shared/tasks/wrap-up-contract.ts";
+import type { ProviderTaskPolicy } from "./task-policy.ts";
 
 /** A message sent into a running turn. */
 export interface Steer {

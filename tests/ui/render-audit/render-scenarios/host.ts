@@ -1,9 +1,9 @@
 import { act } from "@testing-library/react";
 
-import { CONNECTION } from "../../../../src/panel/app/state/connection";
-import type { HostState } from "../../../../src/panel/app/state/types";
-import type { Mounted } from "../base-state";
-import type { Scenario } from "./scenario";
+import { CONNECTION } from "../../../../src/panel/app/state/connection.ts";
+import type { HostState } from "../../../../src/panel/app/state/types.ts";
+import type { Mounted } from "../base-state.ts";
+import type { Scenario } from "./scenario.ts";
 
 const displayMode =
   (mode: HostState["displayMode"]) =>

@@ -6,12 +6,12 @@ import { join } from "node:path";
 
 import { onTestFinished, test } from "vitest";
 
-import { copyCommittedRepository } from "../../../../../../tests/support/repository-test-harness.js";
-import type { Provider } from "../../providers/types.js";
-import { Workspaces } from "../../workspaces/workspace.js";
-import { Store } from "../storage/store.js";
-import { FileWriter, PromptRecorder, until } from "./control-test-harness.js";
-import { Control } from "./control.js";
+import { copyCommittedRepository } from "../../../../../../tests/support/repository-test-harness.ts";
+import type { Provider } from "../../providers/types.ts";
+import { Workspaces } from "../../workspaces/workspace.ts";
+import { Store } from "../storage/store.ts";
+import { FileWriter, PromptRecorder, until } from "./control-test-harness.ts";
+import { Control } from "./control.ts";
 
 /** Approved folders in each Git state, with a provider that records prompts. */
 async function folders<P extends Provider>(provider: P) {

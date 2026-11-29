@@ -1,6 +1,6 @@
-import { slashCommand } from "../../../../core/shared/tasks/conversation/commands";
-import { MarkdownView } from "../../file-preview/markdown/markdown-view";
-import { CommandText } from "./command-text";
+import { slashCommand } from "../../../../core/shared/tasks/conversation/commands.ts";
+import { MarkdownView } from "../../file-preview/markdown/markdown-view.tsx";
+import { CommandText } from "./command-text.tsx";
 
 type MessageTextProps = {
   text: string;

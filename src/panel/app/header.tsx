@@ -1,17 +1,20 @@
 import { Menu } from "@base-ui/react/menu";
 import { useRef } from "react";
 
-import { NewTaskButton } from "../features/delegation/new-task/new-task-button";
-import { ProjectScope } from "../features/projects/project-scope";
-import { PlanUsageMeter } from "../features/providers/plan-usage-meter";
-import { PendingUpdatesIndicator } from "../features/tasks/pending-updates/pending-updates-indicator";
-import { Button, buttonClass } from "../shared/components/button/button";
-import { Icon } from "../shared/components/icons/icons";
-import { TooltipWrapper } from "../shared/components/tooltip";
-import { HeaderStatus } from "./header-status";
-import { useController, useSnapshot } from "./state/controller-context";
-import { projectChoices } from "./state/selectors";
-import { TaskListToggle, type TaskListToggleProps } from "./task-list-toggle";
+import { NewTaskButton } from "../features/delegation/new-task/new-task-button.tsx";
+import { ProjectScope } from "../features/projects/project-scope.tsx";
+import { PlanUsageMeter } from "../features/providers/plan-usage-meter.tsx";
+import { PendingUpdatesIndicator } from "../features/tasks/pending-updates/pending-updates-indicator.tsx";
+import { Button, buttonClass } from "../shared/components/button/button.tsx";
+import { Icon } from "../shared/components/icons/icons.tsx";
+import { TooltipWrapper } from "../shared/components/tooltip.tsx";
+import { HeaderStatus } from "./header-status.tsx";
+import { useController, useSnapshot } from "./state/controller-context.tsx";
+import { projectChoices } from "./state/selectors.ts";
+import {
+  TaskListToggle,
+  type TaskListToggleProps,
+} from "./task-list-toggle.tsx";
 
 type HeaderProps = {
   taskRail: TaskListToggleProps["rail"];

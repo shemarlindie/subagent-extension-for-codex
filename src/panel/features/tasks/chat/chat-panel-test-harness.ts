@@ -3,11 +3,11 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { createElement } from "react";
 import { onTestFinished, vi } from "vitest";
 
-import type { ChatItem } from "../../../../core/shared/tasks/conversation/chat";
-import { Controller } from "../../../app/state/controller";
-import { ControllerContext } from "../../../app/state/controller-context";
-import type { Event, Task, Transport } from "../../../app/state/types";
-import { ChatPanel } from "./chat-panel";
+import type { ChatItem } from "../../../../core/shared/tasks/conversation/chat.ts";
+import { ControllerContext } from "../../../app/state/controller-context.tsx";
+import { Controller } from "../../../app/state/controller.ts";
+import type { Event, Task, Transport } from "../../../app/state/types.ts";
+import { ChatPanel } from "./chat-panel.tsx";
 
 const base: Task = {
   id: "task-1",

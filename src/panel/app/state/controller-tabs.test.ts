@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import type { ChangeList } from "../../features/changes/types";
-import { deferred, flush, setup, task } from "./controller-test-harness";
+import type { ChangeList } from "../../features/changes/types.ts";
+import { deferred, flush, setup, task } from "./controller-test-harness.ts";
 
 test("each task remembers its tab across switching tasks and closing the inspector", async (t) => {
   const { controller, transport } = setup();

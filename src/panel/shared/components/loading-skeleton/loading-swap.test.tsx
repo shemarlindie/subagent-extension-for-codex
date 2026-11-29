@@ -2,9 +2,9 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { LoadingSkeleton, SkeletonShape } from "./loading-skeleton";
-import { LOADING_SKELETON_CONFIG } from "./loading-skeleton-config";
-import { LoadingSwap } from "./loading-swap";
+import { LOADING_SKELETON_CONFIG } from "./loading-skeleton-config.ts";
+import { LoadingSkeleton, SkeletonShape } from "./loading-skeleton.tsx";
+import { LoadingSwap } from "./loading-swap.tsx";
 
 afterEach(() => {
   cleanup();

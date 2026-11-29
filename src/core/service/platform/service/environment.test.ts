@@ -5,12 +5,12 @@ import { join } from "node:path";
 
 import { test, vi } from "vitest";
 
-import { setting } from "./environment.js";
+import { setting } from "./environment.ts";
 
 /** The data directory lookup of a newly started process. */
 async function startProcess() {
   vi.resetModules();
-  const { dataDirectory } = await import("./environment.js");
+  const { dataDirectory } = await import("./environment.ts");
 
   return () => dataDirectory({});
 }

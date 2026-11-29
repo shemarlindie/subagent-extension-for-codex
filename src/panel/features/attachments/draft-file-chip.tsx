@@ -1,14 +1,14 @@
 import { useRef, useState } from "react";
 
-import { OCTET_STREAM } from "../../../core/shared/attachments/file-type";
-import { useSnapshot } from "../../app/state/controller-context";
-import { Icon } from "../../shared/components/icons/icons";
-import { LoadingSpinner } from "../../shared/components/loading-spinner/loading-spinner";
-import { TooltipWrapper } from "../../shared/components/tooltip";
-import { formatBytes } from "../../shared/utils/format";
-import { useSingleFlight } from "../../shared/utils/use-single-flight";
-import { AttachmentChipTitle, titleTruncated } from "./attachment-chip";
-import { draftPreviewable, type DraftFile } from "./draft-file";
+import { OCTET_STREAM } from "../../../core/shared/attachments/file-type.ts";
+import { useSnapshot } from "../../app/state/controller-context.tsx";
+import { Icon } from "../../shared/components/icons/icons.tsx";
+import { LoadingSpinner } from "../../shared/components/loading-spinner/loading-spinner.tsx";
+import { TooltipWrapper } from "../../shared/components/tooltip.tsx";
+import { formatBytes } from "../../shared/utils/format.ts";
+import { useSingleFlight } from "../../shared/utils/use-single-flight.ts";
+import { AttachmentChipTitle, titleTruncated } from "./attachment-chip.tsx";
+import { draftPreviewable, type DraftFile } from "./draft-file.ts";
 
 type DraftFileChipContentProps = {
   file: DraftFile;

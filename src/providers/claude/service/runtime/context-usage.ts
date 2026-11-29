@@ -3,12 +3,12 @@ import type {
   SDKControlGetContextUsageResponse,
 } from "@anthropic-ai/claude-agent-sdk";
 
-import type { RunContext } from "../../../../core/service/features/providers/types.js";
+import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import {
   logError,
   logEvent,
-} from "../../../../core/service/platform/logging/logger.js";
-import type { ContextUsage } from "../../../../core/shared/providers/session-reports.js";
+} from "../../../../core/service/platform/logging/logger.ts";
+import type { ContextUsage } from "../../../../core/shared/providers/session-reports.ts";
 
 /** How long a turn waits for a measurement still running. */
 const SETTLE_MS = 2_000;

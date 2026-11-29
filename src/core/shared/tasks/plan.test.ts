@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import type { PlanStep } from "./plan-contract.js";
-import { applyPlanUpdate } from "./plan.js";
+import type { PlanStep } from "./plan-contract.ts";
+import { applyPlanUpdate } from "./plan.ts";
 
 const steps = (...statuses: PlanStep["status"][]): PlanStep[] =>
   statuses.map((status, i) => ({ content: `Step ${i + 1}`, status }));

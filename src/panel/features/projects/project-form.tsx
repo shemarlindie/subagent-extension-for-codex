@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
 
-import { maxPathLength } from "../../../core/shared/filesystem/path-limit";
-import { useController, useSnapshot } from "../../app/state/controller-context";
-import type { ProjectDialog } from "../../app/state/types";
-import { Button } from "../../shared/components/button/button";
-import { defineDialog } from "../../shared/dialogs/dialog-definition";
-import { Field } from "../../shared/forms/fields";
-import { FormFooter } from "../../shared/forms/form-footer";
-import { usePersistedDialogField } from "../../shared/forms/use-persisted-dialog-form";
+import { maxPathLength } from "../../../core/shared/filesystem/path-limit.ts";
+import {
+  useController,
+  useSnapshot,
+} from "../../app/state/controller-context.tsx";
+import type { ProjectDialog } from "../../app/state/types.ts";
+import { Button } from "../../shared/components/button/button.tsx";
+import { defineDialog } from "../../shared/dialogs/dialog-definition.ts";
+import { Field } from "../../shared/forms/fields.tsx";
+import { FormFooter } from "../../shared/forms/form-footer.tsx";
+import { usePersistedDialogField } from "../../shared/forms/use-persisted-dialog-form.ts";
 
 interface ProjectFormProps {
   dialog: ProjectDialog;

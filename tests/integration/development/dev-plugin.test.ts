@@ -18,12 +18,12 @@ import { promisify } from "node:util";
 
 import { describe, test, type TestContext } from "vitest";
 
-import { isServiceVariable } from "../../../src/core/service/platform/service/environment.js";
+import { isServiceVariable } from "../../../src/core/service/platform/service/environment.ts";
 import {
   challengeHeader,
   healthProof,
-} from "../../../src/core/service/platform/service/health-proof.js";
-import { waitForListening } from "../../support/helpers.js";
+} from "../../../src/core/service/platform/service/health-proof.ts";
+import { waitForListening } from "../../support/helpers.ts";
 
 const exec = promisify(execFile);
 let codex = process.env.CODEX_BIN;

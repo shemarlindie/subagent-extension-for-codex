@@ -5,9 +5,9 @@ import { join } from "node:path";
 
 import { test, type TestContext } from "vitest";
 
-import { Store } from "../tasks/storage/store.js";
-import { exportSettings, importSettings } from "./settings-transfer.js";
-import { Settings } from "./settings.js";
+import { Store } from "../tasks/storage/store.ts";
+import { exportSettings, importSettings } from "./settings-transfer.ts";
+import { Settings } from "./settings.ts";
 
 async function fixture(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "settings-transfer-"));

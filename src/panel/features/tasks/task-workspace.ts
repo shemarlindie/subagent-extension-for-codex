@@ -1,4 +1,4 @@
-import type { Task } from "../../app/state/types";
+import type { Task } from "../../app/state/types.ts";
 
 /** Why a task that should have had a worktree edits its project directly. */
 export function workspaceFallbackReason({ workspace_fallback }: Task) {

@@ -7,20 +7,20 @@ import { join } from "node:path";
 import { structuredPatch } from "diff";
 import { expect, test } from "vitest";
 
-import { FixtureProvider } from "../../../dev/service/fixture-provider.js";
-import type { RunContext } from "../../../src/core/service/features/providers/types.js";
-import { pendingInput } from "../../../src/core/service/features/tasks/runtime/control-test-harness.js";
-import { Control } from "../../../src/core/service/features/tasks/runtime/control.js";
-import { Store } from "../../../src/core/service/features/tasks/storage/store.js";
-import { Workspaces } from "../../../src/core/service/features/workspaces/workspace.js";
-import { callTool } from "../../../src/core/service/platform/server/tools.js";
+import { FixtureProvider } from "../../../dev/service/fixture-provider.ts";
+import type { RunContext } from "../../../src/core/service/features/providers/types.ts";
+import { pendingInput } from "../../../src/core/service/features/tasks/runtime/control-test-harness.ts";
+import { Control } from "../../../src/core/service/features/tasks/runtime/control.ts";
+import { Store } from "../../../src/core/service/features/tasks/storage/store.ts";
+import { Workspaces } from "../../../src/core/service/features/workspaces/workspace.ts";
+import { callTool } from "../../../src/core/service/platform/server/tools.ts";
 import type {
   ChangeCounts,
   ChangedFileContent,
   Changes,
-} from "../../../src/core/shared/changes/changes.js";
-import { copyCommittedRepository } from "../../support/repository-test-harness.js";
-import { until } from "../../support/until.js";
+} from "../../../src/core/shared/changes/changes.ts";
+import { copyCommittedRepository } from "../../support/repository-test-harness.ts";
+import { until } from "../../support/until.ts";
 
 async function setup() {
   const dir = await realpath(await mkdtemp(join(tmpdir(), "agent-changes-")));

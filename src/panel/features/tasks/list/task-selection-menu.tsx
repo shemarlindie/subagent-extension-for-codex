@@ -6,7 +6,10 @@ import {
   type RefObject,
 } from "react";
 
-import type { SelectionAction, useTaskSelection } from "./use-task-selection";
+import type {
+  SelectionAction,
+  useTaskSelection,
+} from "./use-task-selection.ts";
 
 type TaskSelectionMenuProps = {
   selection: ReturnType<typeof useTaskSelection>;

@@ -1,10 +1,10 @@
-import { providerMetadata } from "../../../core/shared/providers/metadata";
-import { allowedPermissionMode } from "../../../core/shared/providers/policy";
-import type { GitState } from "../../../core/shared/tasks/model";
-import type { Worker } from "../../app/state/types";
-import { runsInPlace } from "../projects/selectors";
-import type { DelegateValues } from "./delegate-values";
-import { workerChoice } from "./delegation";
+import { providerMetadata } from "../../../core/shared/providers/metadata.ts";
+import { allowedPermissionMode } from "../../../core/shared/providers/policy.ts";
+import type { GitState } from "../../../core/shared/tasks/model.ts";
+import type { Worker } from "../../app/state/types.ts";
+import { runsInPlace } from "../projects/selectors.ts";
+import type { DelegateValues } from "./delegate-values.ts";
+import { workerChoice } from "./delegation.ts";
 
 /**
  * The `start_task` arguments for a new task's form values. A project with no

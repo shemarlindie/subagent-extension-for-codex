@@ -4,11 +4,11 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 
-import type { ChatVisual } from "../../../../../core/shared/tasks/conversation/chat.js";
-import type { Controller } from "../../../../app/state/controller";
-import { ControllerContext } from "../../../../app/state/controller-context";
-import type { SaveResult } from "../../../../app/state/types";
-import { VisualMenu } from "./visual-menu";
+import type { ChatVisual } from "../../../../../core/shared/tasks/conversation/chat.ts";
+import { ControllerContext } from "../../../../app/state/controller-context.tsx";
+import type { Controller } from "../../../../app/state/controller.ts";
+import type { SaveResult } from "../../../../app/state/types.ts";
+import { VisualMenu } from "./visual-menu.tsx";
 
 afterEach(cleanup);
 

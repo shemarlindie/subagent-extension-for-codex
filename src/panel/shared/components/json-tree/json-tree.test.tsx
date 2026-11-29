@@ -3,8 +3,8 @@ import { cleanup, fireEvent, render } from "@testing-library/react";
 import { createElement } from "react";
 import { expect, test } from "vitest";
 
-import { JsonTree } from "./json-tree";
-import { expandedJson } from "./json-tree-test-harness";
+import { expandedJson } from "./json-tree-test-harness.ts";
+import { JsonTree } from "./json-tree.tsx";
 
 const value = {
   type: "result",

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 
-import { canAnimate, MOTION } from "./motion-utils";
+import { canAnimate, MOTION } from "./motion-utils.ts";
 
 /**
  * Animates an element's height when `key` changes its size, so content that grows

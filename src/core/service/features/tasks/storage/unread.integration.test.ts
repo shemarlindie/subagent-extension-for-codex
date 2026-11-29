@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { startSchema, type Task } from "../../../../shared/tasks/model.js";
-import { Store } from "./store.js";
+import { startSchema, type Task } from "../../../../shared/tasks/model.ts";
+import { Store } from "./store.ts";
 
 function fixture(t: { onTestFinished(fn: () => void): void }) {
   const store = new Store(":memory:");

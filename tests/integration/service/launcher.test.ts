@@ -15,15 +15,15 @@ import { promisify } from "node:util";
 
 import { test, vi } from "vitest";
 
-import { isServiceVariable } from "../../../src/core/service/platform/service/environment.js";
+import { isServiceVariable } from "../../../src/core/service/platform/service/environment.ts";
 import {
   challengeHeader,
   healthProof,
-} from "../../../src/core/service/platform/service/health-proof.js";
-import { serviceIdentity } from "../../../src/core/service/platform/service/identity.js";
-import { connectService } from "../../../src/core/service/platform/service/launcher.js";
-import { waitForListening } from "../../support/helpers.js";
-import { freePort, stopService } from "../../support/service.js";
+} from "../../../src/core/service/platform/service/health-proof.ts";
+import { serviceIdentity } from "../../../src/core/service/platform/service/identity.ts";
+import { connectService } from "../../../src/core/service/platform/service/launcher.ts";
+import { waitForListening } from "../../support/helpers.ts";
+import { freePort, stopService } from "../../support/service.ts";
 
 const exec = promisify(execFile);
 

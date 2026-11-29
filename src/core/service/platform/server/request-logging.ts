@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type { NextFunction, Request, Response } from "express";
 
-import { logEvent, withLogContext } from "../logging/logger.js";
+import { logEvent, withLogContext } from "../logging/logger.ts";
 
 /** Fixed route labels keep credentials, query strings and arbitrary URL segments out of logs. */
 function route(req: Request) {

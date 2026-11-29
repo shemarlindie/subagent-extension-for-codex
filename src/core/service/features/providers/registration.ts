@@ -1,5 +1,5 @@
-import type { Store } from "../tasks/storage/store.js";
-import type { Provider } from "./types.js";
+import type { Store } from "../tasks/storage/store.ts";
+import type { Provider } from "./types.ts";
 
 export interface ProviderRegistration {
   id: string;

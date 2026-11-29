@@ -1,9 +1,9 @@
 import { Popover } from "@base-ui/react/popover";
 
-import type { GitState } from "../../../core/shared/tasks/model";
-import { CommandLine } from "../../shared/components/command-line/command-line";
-import { Icon } from "../../shared/components/icons/icons";
-import { gitInitCommand, gitTag } from "./selectors";
+import type { GitState } from "../../../core/shared/tasks/model.ts";
+import { CommandLine } from "../../shared/components/command-line/command-line.tsx";
+import { Icon } from "../../shared/components/icons/icons.tsx";
+import { gitInitCommand, gitTag } from "./selectors.ts";
 
 type ProjectGitIconProps = { git?: GitState; folder: string; name: string };
 

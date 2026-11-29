@@ -1,7 +1,7 @@
-import type { ProviderRegistration } from "../../../core/service/features/providers/registration.js";
-import { setting } from "../../../core/service/platform/service/environment.js";
-import { claudeDefinition } from "../shared/definition.js";
-import { ClaudeAgentProvider } from "./runtime/provider.js";
+import type { ProviderRegistration } from "../../../core/service/features/providers/registration.ts";
+import { setting } from "../../../core/service/platform/service/environment.ts";
+import { claudeDefinition } from "../shared/definition.ts";
+import { ClaudeAgentProvider } from "./runtime/provider.ts";
 
 export const claudeRegistration = {
   id: claudeDefinition.id,

@@ -1,5 +1,5 @@
-import type { FixtureProviderOptions } from "../../dev/service/fixture-provider";
-import { test as base } from "./fixtures";
+import type { FixtureProviderOptions } from "../../dev/service/fixture-provider.ts";
+import { test as base } from "./fixtures.ts";
 
 type FirstReply = {
   beforeReply: NonNullable<FixtureProviderOptions["beforeReply"]>;

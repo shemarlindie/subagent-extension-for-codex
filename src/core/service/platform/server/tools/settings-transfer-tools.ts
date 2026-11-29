@@ -3,16 +3,16 @@ import { z } from "zod";
 import {
   saveSettingsFile,
   settingsFileOutputSchema,
-} from "../../../features/settings/settings-file.js";
+} from "../../../features/settings/settings-file.ts";
 import {
   exportSettings,
   importSettings,
   settingsExportOutputSchema,
   settingsImportOutputSchema,
   settingsTransferInputSchema,
-} from "../../../features/settings/settings-transfer.js";
-import { type Settings } from "../../../features/settings/settings.js";
-import { tool } from "./definition.js";
+} from "../../../features/settings/settings-transfer.ts";
+import { type Settings } from "../../../features/settings/settings.ts";
+import { tool } from "./definition.ts";
 
 /** App-only settings transfer. File destinations and contents belong to the service. */
 export function settingsTransferTools(settings: Settings, owner: string) {

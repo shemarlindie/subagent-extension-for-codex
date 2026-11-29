@@ -91,7 +91,8 @@ features and limits.
 
 ### Import rules
 
-Oxlint checks production imports by owner and runtime.
+Use the file’s actual extension in relative imports, including `.ts` and `.tsx`.
+Oxlint also checks production imports by owner and runtime.
 
 - Core imports other core modules. A provider imports core and its own modules.
   A host can also import providers.

@@ -1,5 +1,5 @@
-import { startTask } from "./console-actions";
-import { expect, test } from "./fixtures";
+import { startTask } from "./console-actions.ts";
+import { expect, test } from "./fixtures.ts";
 
 test("the composer suggests slash commands and leaves other keys to the textarea", async ({
   consolePage: page,

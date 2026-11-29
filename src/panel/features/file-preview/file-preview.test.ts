@@ -6,11 +6,11 @@ import userEvent from "@testing-library/user-event";
 import { createElement } from "react";
 import { expect, test } from "vitest";
 
-import type { Controller } from "../../app/state/controller";
-import { ControllerContext } from "../../app/state/controller-context";
-import { parseDiffFiles, type ParsedDiffFile } from "./diff/diff-format";
-import { type PreviewFile } from "./file-format";
-import { FilePreview } from "./file-preview";
+import { ControllerContext } from "../../app/state/controller-context.tsx";
+import type { Controller } from "../../app/state/controller.ts";
+import { parseDiffFiles, type ParsedDiffFile } from "./diff/diff-format.ts";
+import { type PreviewFile } from "./file-format.ts";
+import { FilePreview } from "./file-preview.tsx";
 
 Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
   configurable: true,

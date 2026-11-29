@@ -1,18 +1,18 @@
 import { memo, useMemo, useRef, useState } from "react";
 
-import type { TurnOutcome } from "../../../../../core/shared/tasks/conversation/chat.js";
-import type { ConversationMessage } from "../../../../../core/shared/tasks/conversation/messages.js";
-import { useAnimatedHeight } from "../../../../shared/components/motion/use-animated-height";
-import { MessageAttachments } from "../../../attachments/message-attachments";
-import { MarkdownView } from "../../../file-preview/markdown/markdown-view";
-import { MessageText } from "../../shared/message-text";
-import { markdownParts } from "../drafts/complete-paragraphs";
-import { AskReplyButton } from "./ask-reply-button";
-import { ChatMessageActions } from "./chat-message-actions";
-import { MarkUnreadButton } from "./mark-unread-button";
-import { TurnOutcomeRow } from "./turn-outcome-row";
-import { useNewBlocksFade } from "./use-new-blocks-fade";
-import { WrapUpBox } from "./wrap-up-box";
+import type { TurnOutcome } from "../../../../../core/shared/tasks/conversation/chat.ts";
+import type { ConversationMessage } from "../../../../../core/shared/tasks/conversation/messages.ts";
+import { useAnimatedHeight } from "../../../../shared/components/motion/use-animated-height.ts";
+import { MessageAttachments } from "../../../attachments/message-attachments.tsx";
+import { MarkdownView } from "../../../file-preview/markdown/markdown-view.tsx";
+import { MessageText } from "../../shared/message-text.tsx";
+import { markdownParts } from "../drafts/complete-paragraphs.ts";
+import { AskReplyButton } from "./ask-reply-button.tsx";
+import { ChatMessageActions } from "./chat-message-actions.tsx";
+import { MarkUnreadButton } from "./mark-unread-button.tsx";
+import { TurnOutcomeRow } from "./turn-outcome-row.tsx";
+import { useNewBlocksFade } from "./use-new-blocks-fade.ts";
+import { WrapUpBox } from "./wrap-up-box.tsx";
 
 type ChatMessageViewProps = {
   taskId?: string;

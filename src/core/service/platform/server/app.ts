@@ -2,22 +2,22 @@ import { toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import express from "express";
 
-import type { DraftUpdate } from "../../../shared/tasks/conversation/drafts.js";
-import { SendRejectedError } from "../../../shared/tasks/conversation/send-errors.js";
-import { type Control } from "../../features/tasks/runtime/control.js";
-import { boundedDirectory, type HostAdapter } from "../host/host-adapter.js";
-import { logError, logEvent } from "../logging/logger.js";
-import { preloadPanelHtml, readPanelHtml } from "../panel/panel-html.js";
+import type { DraftUpdate } from "../../../shared/tasks/conversation/drafts.ts";
+import { SendRejectedError } from "../../../shared/tasks/conversation/send-errors.ts";
+import { type Control } from "../../features/tasks/runtime/control.ts";
+import { boundedDirectory, type HostAdapter } from "../host/host-adapter.ts";
+import { logError, logEvent } from "../logging/logger.ts";
+import { preloadPanelHtml, readPanelHtml } from "../panel/panel-html.ts";
 import {
   challengeHeader,
   healthProof,
   validChallenge,
-} from "../service/health-proof.js";
-import { serviceIdentity } from "../service/identity.js";
-import { Auth } from "./auth.js";
-import { mcp } from "./mcp.js";
-import { authRejectionLogger, requestLogging } from "./request-logging.js";
-import { callTool, isUserTool } from "./tools.js";
+} from "../service/health-proof.ts";
+import { serviceIdentity } from "../service/identity.ts";
+import { Auth } from "./auth.ts";
+import { mcp } from "./mcp.ts";
+import { authRejectionLogger, requestLogging } from "./request-logging.ts";
+import { callTool, isUserTool } from "./tools.ts";
 
 /**
  * The host directory a stdio proxy forwards. Malformed values are ignored.

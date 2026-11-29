@@ -1,4 +1,4 @@
-import type { ProviderOptions, Task } from "../tasks/model.js";
+import type { ProviderOptions, Task } from "../tasks/model.ts";
 
 export function optionsForProvider<T extends Record<string, unknown>>(
   options: ProviderOptions | undefined,

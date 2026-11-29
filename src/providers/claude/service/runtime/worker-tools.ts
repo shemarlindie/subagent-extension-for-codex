@@ -5,27 +5,27 @@ import {
 } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 
-import type { RunContext } from "../../../../core/service/features/providers/types.js";
-import { logEvent } from "../../../../core/service/platform/logging/logger.js";
+import type { RunContext } from "../../../../core/service/features/providers/types.ts";
+import { logEvent } from "../../../../core/service/platform/logging/logger.ts";
 import {
   applyPlanUpdate,
   MAX_PLAN_STEPS,
   pinnedPlan,
   planProgress,
   planResultLine,
-} from "../../../../core/shared/tasks/plan.js";
+} from "../../../../core/shared/tasks/plan.ts";
 import {
   MAX_VISUAL_CODE,
   VISUAL_SERIES_COUNT,
   visualTokens,
-} from "../../../../core/shared/tasks/visual.js";
+} from "../../../../core/shared/tasks/visual.ts";
 import {
   MAX_ACTION_LABEL,
   MAX_ASK,
   MAX_RECAP,
-} from "../../../../core/shared/tasks/wrap-up.js";
-import { visualGuide, visualKinds } from "./visual-guide.js";
-import { WORKER_SERVER, workerTool } from "./worker-tool-names.js";
+} from "../../../../core/shared/tasks/wrap-up.ts";
+import { visualGuide, visualKinds } from "./visual-guide.ts";
+import { WORKER_SERVER, workerTool } from "./worker-tool-names.ts";
 
 /**
  * The system prompt paragraph about the worker tools. It names each tool in

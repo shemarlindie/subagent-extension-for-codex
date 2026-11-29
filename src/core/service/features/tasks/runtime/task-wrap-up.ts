@@ -1,7 +1,7 @@
-import { planWrappedUp } from "../../../../shared/tasks/plan.js";
-import { wrapUpError } from "../../../../shared/tasks/wrap-up.js";
-import type { RunContext } from "../../providers/types.js";
-import type { Active } from "./turn-outcome.js";
+import { planWrappedUp } from "../../../../shared/tasks/plan.ts";
+import { wrapUpError } from "../../../../shared/tasks/wrap-up.ts";
+import type { RunContext } from "../../providers/types.ts";
+import type { Active } from "./turn-outcome.ts";
 
 /**
  * Holds the worker's wrap-up on the turn for its reply and checks off the

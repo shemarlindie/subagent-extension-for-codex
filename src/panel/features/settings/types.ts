@@ -1,8 +1,8 @@
 import type {
   ScopeInput,
   SettingSection,
-} from "../../../core/shared/settings/settings-document.js";
-import type { SettingsValues } from "../../../core/shared/settings/settings-schema.js";
+} from "../../../core/shared/settings/settings-document.ts";
+import type { SettingsValues } from "../../../core/shared/settings/settings-schema.ts";
 
 type ModelScopeValues = SettingsValues["models"]["providers"][string];
 

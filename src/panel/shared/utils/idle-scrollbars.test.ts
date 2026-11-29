@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from "vitest";
 
-import { trackIdleScrollbars } from "./idle-scrollbars";
+import { trackIdleScrollbars } from "./idle-scrollbars.ts";
 
 let dispose: (() => void) | undefined;
 

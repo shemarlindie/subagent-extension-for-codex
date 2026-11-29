@@ -4,8 +4,8 @@ import { join } from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { withCleanup } from "./capture-cleanup";
-import { checkCaptureFrames, describeFrameCheck } from "./frame-check";
+import { withCleanup } from "./capture-cleanup.ts";
+import { checkCaptureFrames, describeFrameCheck } from "./frame-check.ts";
 
 type CapturedFrame = { file: string; time: number };
 

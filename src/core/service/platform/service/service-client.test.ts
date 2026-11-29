@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { retryable } from "./service-client.js";
+import { retryable } from "./service-client.ts";
 
 test("retries refused connections always, and resets only for read-only calls", () => {
   const error = (code: string) => ({ cause: { code } });

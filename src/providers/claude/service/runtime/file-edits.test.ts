@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { applyPatch, structuredPatch } from "diff";
 import { afterEach, expect, test, vi } from "vitest";
 
-import type { RunContext } from "../../../../core/service/features/providers/types.js";
+import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import capturedHooks from "./file-edits-fixtures/cli-2.1.300-hooks.json";
 import captured from "./file-edits-fixtures/cli-2.1.300.json";
-import { claudeFileEdits, recordClaudeFileEdits } from "./file-edits.js";
+import { claudeFileEdits, recordClaudeFileEdits } from "./file-edits.ts";
 
 // Synthetic responses follow the SDK output declarations and the probe shapes
 // documented in the edit-log plan. They are not captured live-run evidence.

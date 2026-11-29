@@ -5,9 +5,9 @@ import { performance } from "node:perf_hooks";
 
 import { expect, test, vi } from "vitest";
 
-import * as logging from "./logger.js";
-import { configureLogging, flushLogs } from "./logger.js";
-import { startRuntimeMetrics } from "./runtime-metrics.js";
+import * as logging from "./logger.ts";
+import { configureLogging, flushLogs } from "./logger.ts";
+import { startRuntimeMetrics } from "./runtime-metrics.ts";
 
 test("samples bounded resource metrics and stops sampling on cleanup", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "runtime-metrics-"));

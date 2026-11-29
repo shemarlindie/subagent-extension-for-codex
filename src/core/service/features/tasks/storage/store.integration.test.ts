@@ -5,11 +5,11 @@ import { join } from "node:path";
 
 import { expect, test, vi } from "vitest";
 
-import { type Event } from "../../../../shared/events/types.js";
-import { startSchema, type Task } from "../../../../shared/tasks/model.js";
-import { useIncrementalVacuum } from "../../../platform/database/database.js";
-import * as logging from "../../../platform/logging/logger.js";
-import { Store } from "./store.js";
+import { type Event } from "../../../../shared/events/types.ts";
+import { startSchema, type Task } from "../../../../shared/tasks/model.ts";
+import { useIncrementalVacuum } from "../../../platform/database/database.ts";
+import * as logging from "../../../platform/logging/logger.ts";
+import { Store } from "./store.ts";
 
 function deletionFixture() {
   const store = new Store(":memory:");
@@ -592,7 +592,7 @@ test("a failed storage summary cannot change settlement or leave its counters ac
 
 test("original responses resolve across pages by task-authorized lookup", async (t) => {
   const { claudeMessageNormalizer } =
-    await import("../../../../../providers/claude/service/events/normalize.js");
+    await import("../../../../../providers/claude/service/events/normalize.ts");
 
   const normalize = claudeMessageNormalizer(true);
 
@@ -605,7 +605,7 @@ test("original responses resolve across pages by task-authorized lookup", async 
       store.eventOpaque(task, type, data),
     emitOpaque: (type: string, data: Record<string, unknown>) =>
       store.eventOpaque(task, type, data),
-  } as unknown as import("../../providers/types.js").RunContext;
+  } as unknown as import("../../providers/types.ts").RunContext;
 
   const delivery = (marker: string) => ({
     type: "assistant",

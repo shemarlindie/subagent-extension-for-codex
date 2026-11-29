@@ -4,11 +4,11 @@ import assert from "node:assert/strict";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, test, vi } from "vitest";
 
-import type { Controller } from "../controller";
-import { ControllerContext } from "../controller-context";
-import type { QuestionDraft } from "../types";
-import { SessionStateStore } from "./session-state";
-import { useSessionState } from "./use-session-state";
+import { ControllerContext } from "../controller-context.tsx";
+import type { Controller } from "../controller.ts";
+import type { QuestionDraft } from "../types.ts";
+import { SessionStateStore } from "./session-state.ts";
+import { useSessionState } from "./use-session-state.ts";
 
 afterEach(cleanup);
 

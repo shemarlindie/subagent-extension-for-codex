@@ -1,4 +1,4 @@
-import { slashCommand } from "../../../../core/shared/tasks/conversation/commands";
+import { slashCommand } from "../../../../core/shared/tasks/conversation/commands.ts";
 
 type CommandTextProps = { text: string };
 

@@ -1,16 +1,19 @@
 import { Collapsible } from "@base-ui/react/collapsible";
 
-import type { MessageAttachment } from "../../../../core/shared/attachments/model.js";
-import { Button, buttonClass } from "../../../shared/components/button/button";
-import { Chevron } from "../../../shared/components/chevron";
-import { Icon } from "../../../shared/components/icons/icons";
+import type { MessageAttachment } from "../../../../core/shared/attachments/model.ts";
+import {
+  Button,
+  buttonClass,
+} from "../../../shared/components/button/button.tsx";
+import { Chevron } from "../../../shared/components/chevron.tsx";
+import { Icon } from "../../../shared/components/icons/icons.tsx";
 import {
   attachmentIcon,
   attachmentOrigin,
   attachmentSize,
   displayTitle,
-} from "../../attachments/attachment-display";
-import { useOpenAttachment } from "../../attachments/use-open-attachment";
+} from "../../attachments/attachment-display.ts";
+import { useOpenAttachment } from "../../attachments/use-open-attachment.ts";
 
 type ActivityAttachmentsProps = {
   taskId: string;

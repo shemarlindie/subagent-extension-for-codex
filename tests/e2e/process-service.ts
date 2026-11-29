@@ -6,8 +6,8 @@ import { join, resolve } from "node:path";
 
 import { expect } from "@playwright/test";
 
-import { freePort, serviceEnv } from "../support/service.js";
-import { CONSOLE_TOKEN } from "./server";
+import { freePort, serviceEnv } from "../support/service.ts";
+import { CONSOLE_TOKEN } from "./server.ts";
 
 /** A real service process, retaining its data and origin across a crash. */
 export async function startProcessService() {

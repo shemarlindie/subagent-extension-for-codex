@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 // The recorder must load before React DOM. Import sorting keeps a side-effect
 // import in place.
-import "./render-recorder";
+import "./render-recorder.ts";
 
 import { expect, test, type TestContext } from "vitest";
 
-import { mountBase } from "./base-state";
-import { recordRenders, type Render } from "./render-recorder";
-import { scenario } from "./render-scenarios/index";
-import { runScenario } from "./render-scenarios/scenario";
+import { mountBase } from "./base-state.ts";
+import { recordRenders, type Render } from "./render-recorder.ts";
+import { scenario } from "./render-scenarios/index.ts";
+import { runScenario } from "./render-scenarios/scenario.ts";
 
 // Each guard protects one render isolation result. Guards name components as
 // React does, by their function: `GroupCard` is `ActivityGroupCard`'s inner

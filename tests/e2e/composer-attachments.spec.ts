@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, test } from "./fixtures.ts";
 
 test("choose and drop request files, then paste and preview a follow-up image", async ({
   consolePage: page,

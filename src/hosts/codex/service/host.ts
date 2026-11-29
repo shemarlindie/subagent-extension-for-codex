@@ -3,19 +3,19 @@ import type {
   OpenAIUiToolMetadata,
 } from "@openai/mcp-extensions/server";
 
-import type { HostAdapter } from "../../../core/service/platform/host/host-adapter.js";
+import type { HostAdapter } from "../../../core/service/platform/host/host-adapter.ts";
 import {
   tool,
   type AnyTool,
-} from "../../../core/service/platform/server/tools/definition.js";
-import { SERVER_INSTRUCTIONS } from "./instructions.js";
+} from "../../../core/service/platform/server/tools/definition.ts";
+import { SERVER_INSTRUCTIONS } from "./instructions.ts";
 import {
   composerMentionsEnabled,
   mentionSearchSchema,
   mentionSearchToolName,
   registerMentions,
   searchAgentMentions,
-} from "./mentions.js";
+} from "./mentions.ts";
 
 /** Codex: directory and conversation hints, the panel's entrypoints and mentions. */
 export const codexHost: HostAdapter = {

@@ -1,10 +1,10 @@
 import type { CSSProperties, Ref } from "react";
 
 import animatedGlyph from "../../../../../assets/brand/brand-glyph-animated.svg?raw";
-import { useSnapshot } from "../../../app/state/controller-context";
-import type { NewTaskState } from "../../../app/state/types";
-import { THREAD_TASK_NOTE } from "../delegation";
-import { NewTaskComposer } from "./new-task-composer";
+import { useSnapshot } from "../../../app/state/controller-context.tsx";
+import type { NewTaskState } from "../../../app/state/types.ts";
+import { THREAD_TASK_NOTE } from "../delegation.ts";
+import { NewTaskComposer } from "./new-task-composer.tsx";
 
 const glyphSource = `data:image/svg+xml,${encodeURIComponent(animatedGlyph)}`;
 

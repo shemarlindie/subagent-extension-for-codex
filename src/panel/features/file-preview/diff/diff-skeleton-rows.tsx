@@ -1,4 +1,4 @@
-import { SkeletonShape } from "../../../shared/components/loading-skeleton/loading-skeleton";
+import { SkeletonShape } from "../../../shared/components/loading-skeleton/loading-skeleton.tsx";
 
 const LINES = [
   { kind: "context", width: "wide" },

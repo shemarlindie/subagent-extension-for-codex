@@ -1,11 +1,11 @@
-import type { Event } from "../../../../shared/events/types.js";
+import type { Event } from "../../../../shared/events/types.ts";
 import {
   conversation,
   MESSAGE_EVENTS,
-} from "../../../../shared/tasks/conversation/messages.js";
-import { planSummary } from "../../../../shared/tasks/plan.js";
-import type { Store } from "../storage/store.js";
-import type { Drafts } from "./drafts.js";
+} from "../../../../shared/tasks/conversation/messages.ts";
+import { planSummary } from "../../../../shared/tasks/plan.ts";
+import type { Store } from "../storage/store.ts";
+import type { Drafts } from "./drafts.ts";
 
 /** The longest a parent's message read may wait. */
 export const MAX_MESSAGE_WAIT_SECONDS = 50;

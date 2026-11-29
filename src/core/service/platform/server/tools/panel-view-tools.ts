@@ -1,16 +1,16 @@
 import { z } from "zod";
 
-import { stageFileSchema } from "../../../../shared/attachments/model.js";
-import { maxPathLength } from "../../../../shared/filesystem/path-limit.js";
-import type { SettingsValues } from "../../../../shared/settings/settings-schema.js";
-import { MAX_UPDATE_WAIT_MS } from "../../../../shared/tasks/conversation/drafts.js";
-import { workspaceFilePath } from "../../../features/changes/paths.js";
-import { chatRead } from "../../../features/tasks/conversation/chat-read.js";
-import { pendingUpdates } from "../../../features/tasks/conversation/parent-updates.js";
-import { waitForUpdates } from "../../../features/tasks/conversation/updates.js";
-import type { Control } from "../../../features/tasks/runtime/control.js";
-import { panelTaskList } from "../../panel/panel-context.js";
-import { archivedFilter, taskId, tool } from "./definition.js";
+import { stageFileSchema } from "../../../../shared/attachments/model.ts";
+import { maxPathLength } from "../../../../shared/filesystem/path-limit.ts";
+import type { SettingsValues } from "../../../../shared/settings/settings-schema.ts";
+import { MAX_UPDATE_WAIT_MS } from "../../../../shared/tasks/conversation/drafts.ts";
+import { workspaceFilePath } from "../../../features/changes/paths.ts";
+import { chatRead } from "../../../features/tasks/conversation/chat-read.ts";
+import { pendingUpdates } from "../../../features/tasks/conversation/parent-updates.ts";
+import { waitForUpdates } from "../../../features/tasks/conversation/updates.ts";
+import type { Control } from "../../../features/tasks/runtime/control.ts";
+import { panelTaskList } from "../../panel/panel-context.ts";
+import { archivedFilter, taskId, tool } from "./definition.ts";
 
 /** The account's plan usage from the first provider that reports it. */
 function planUsageFor(c: Control, settings: SettingsValues) {

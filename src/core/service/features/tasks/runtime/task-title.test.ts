@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { generateTaskTitle } from "./task-title.js";
+import { generateTaskTitle } from "./task-title.ts";
 
 test("generated titles normalize whitespace and respect sentence punctuation", () => {
   assert.equal(

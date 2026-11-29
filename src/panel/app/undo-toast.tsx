@@ -1,7 +1,7 @@
 import { Toast } from "@base-ui/react/toast";
 
-import { useSnapshot } from "./state/controller-context";
-import { UndoNotification } from "./undo-notification";
+import { useSnapshot } from "./state/controller-context.tsx";
+import { UndoNotification } from "./undo-notification.tsx";
 
 /** How long an undo notice stays, unless hovered or focused. */
 const UNDO_TIMEOUT_MS = 6000;

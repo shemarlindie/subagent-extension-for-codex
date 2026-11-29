@@ -7,17 +7,17 @@ import type {
   SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 
-import type { RunContext } from "../../../src/core/service/features/providers/types";
-import { decodedEvent } from "../../../src/core/shared/events/decode";
-import type { Event } from "../../../src/core/shared/events/types";
-import type { WrapUp } from "../../../src/core/shared/tasks/wrap-up-contract";
-import { claudeActivityPresentation } from "../../../src/providers/claude/service/events/activity";
+import type { RunContext } from "../../../src/core/service/features/providers/types.ts";
+import { decodedEvent } from "../../../src/core/shared/events/decode.ts";
+import type { Event } from "../../../src/core/shared/events/types.ts";
+import type { WrapUp } from "../../../src/core/shared/tasks/wrap-up-contract.ts";
+import { claudeActivityPresentation } from "../../../src/providers/claude/service/events/activity.ts";
 import {
   claudeMessageNormalizer,
   type ClaudeMeasurements,
-} from "../../../src/providers/claude/service/events/normalize";
-import { normalizedClaudeFields } from "../../../src/providers/claude/shared/responses";
-import { at } from "./scenario-context";
+} from "../../../src/providers/claude/service/events/normalize.ts";
+import { normalizedClaudeFields } from "../../../src/providers/claude/shared/responses.ts";
+import { at } from "./scenario-context.ts";
 
 export type Data = Record<string, unknown>;
 

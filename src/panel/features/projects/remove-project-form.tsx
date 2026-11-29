@@ -1,14 +1,17 @@
 import { Switch } from "@base-ui/react/switch";
 import { useLayoutEffect, useState, type SubmitEvent } from "react";
 
-import { useController, useSnapshot } from "../../app/state/controller-context";
-import type { RemoveProjectDialog } from "../../app/state/types";
-import { defineDialog } from "../../shared/dialogs/dialog-definition";
-import { FormFooter } from "../../shared/forms/form-footer";
-import { AgentTaskDeletionOption } from "../tasks/controls/agent-task-deletion-option";
-import { TaskDeletionDetails } from "../tasks/controls/task-deletion-details";
-import { useTaskDeletionPreview } from "../tasks/controls/use-task-deletion-preview";
-import { projectApproved } from "./selectors";
+import {
+  useController,
+  useSnapshot,
+} from "../../app/state/controller-context.tsx";
+import type { RemoveProjectDialog } from "../../app/state/types.ts";
+import { defineDialog } from "../../shared/dialogs/dialog-definition.ts";
+import { FormFooter } from "../../shared/forms/form-footer.tsx";
+import { AgentTaskDeletionOption } from "../tasks/controls/agent-task-deletion-option.tsx";
+import { TaskDeletionDetails } from "../tasks/controls/task-deletion-details.tsx";
+import { useTaskDeletionPreview } from "../tasks/controls/use-task-deletion-preview.ts";
+import { projectApproved } from "./selectors.ts";
 
 type RemoveProjectFormProps = {
   dialog: RemoveProjectDialog;

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import type { ChatItem } from "../../../../core/shared/tasks/conversation/chat.js";
-import { newMessagesIndex } from "./new-messages";
+import type { ChatItem } from "../../../../core/shared/tasks/conversation/chat.ts";
+import { newMessagesIndex } from "./new-messages.ts";
 
 const message = (
   event_id: number,

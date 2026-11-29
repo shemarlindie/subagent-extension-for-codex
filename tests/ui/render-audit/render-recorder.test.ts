@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The recorder must load before React DOM. Import sorting keeps a side-effect
 // import in place.
-import "./render-recorder";
+import "./render-recorder.ts";
 
 import {
   act,
@@ -20,7 +20,7 @@ import {
   recordRenders,
   registerComponent,
   type Render,
-} from "./render-recorder";
+} from "./render-recorder.ts";
 
 Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
   configurable: true,
@@ -176,7 +176,7 @@ test("compares values as the rule defines", () => {
 
 test("fails clearly when React DOM loaded first", async () => {
   vi.resetModules();
-  const fresh = await import("./render-recorder");
+  const fresh = await import("./render-recorder.ts");
 
   expect(() => fresh.recordRenders()).toThrow(/React DOM loaded before/);
 });

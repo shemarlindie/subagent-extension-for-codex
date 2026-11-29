@@ -35,7 +35,7 @@ export function fixtureServicePlugin(): Plugin {
 
               const service = (await server.ssrLoadModule(
                 join(import.meta.dirname, "./service.ts"),
-              )) as typeof import("./service");
+              )) as typeof import("./service.ts");
 
               send(200, {
                 result: await service.fixtureServiceTool(name, args),

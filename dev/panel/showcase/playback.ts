@@ -2,7 +2,7 @@
 // follows Codex's tool rows, and Claude's replies stream before Codex reads
 // them. The panel first opens inline in Codex's thread, then expands into the
 // side pane.
-import { story, type StoryMoment, type StoryStep } from "./story";
+import { story, type StoryMoment, type StoryStep } from "./story.ts";
 
 /** What a playing showcase shows at one time. */
 export type Scene = {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { sharedRequest } from "./shared-request";
+import { sharedRequest } from "./shared-request.ts";
 
 test("concurrent callers share one request, and a later call starts another", async () => {
   let calls = 0;

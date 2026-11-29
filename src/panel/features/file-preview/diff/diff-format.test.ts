@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { diffPath, diffRows, parseDiffFiles } from "./diff-format";
+import { diffPath, diffRows, parseDiffFiles } from "./diff-format.ts";
 
 test("paths Git quoted in a diff parse as the paths themselves", () => {
   // As Git writes them: a tab, a quote and backslashes, then octal UTF-8.

@@ -9,17 +9,21 @@ import {
   cropWithinViewport,
   rectangleBounds,
   watchBounds,
-} from "./capture-bounds";
-import { devServer, withBrowser } from "./capture-browser";
-import { withCleanup } from "./capture-cleanup";
-import { applyPanelLayout, panelLayout, type PanelSetup } from "./panel-layout";
+} from "./capture-bounds.ts";
+import { devServer, withBrowser } from "./capture-browser.ts";
+import { withCleanup } from "./capture-cleanup.ts";
+import {
+  applyPanelLayout,
+  panelLayout,
+  type PanelSetup,
+} from "./panel-layout.ts";
 import {
   encodePanelMp4,
   validateOutputCanvas,
   type CaptureRect,
   type OutputCanvas,
-} from "./panel-mp4";
-import { capturePngFrames } from "./screencast";
+} from "./panel-mp4.ts";
+import { capturePngFrames } from "./screencast.ts";
 
 type RecordingOptions = {
   /** Defaults to the whole panel. Rectangles use top-level capture pixels. */

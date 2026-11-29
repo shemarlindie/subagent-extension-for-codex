@@ -7,8 +7,8 @@ import { join } from "node:path";
 import { applyPatch } from "diff";
 import { describe, expect, it } from "vitest";
 
-import { composeHunks, formatFileDiff } from "./compose.js";
-import { edit, storeFixture } from "./store-test-harness.js";
+import { composeHunks, formatFileDiff } from "./compose.ts";
+import { edit, storeFixture } from "./store-test-harness.ts";
 
 describe("durable change scopes", () => {
   it("updates both scopes atomically and announces only committed edits (S1)", async (context) => {

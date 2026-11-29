@@ -1,7 +1,7 @@
 import {
   LoadingSkeleton,
   SkeletonShape,
-} from "../../shared/components/loading-skeleton/loading-skeleton";
+} from "../../shared/components/loading-skeleton/loading-skeleton.tsx";
 
 const ROWS = ["wide", "medium", "short", "wide", "medium"] as const;
 

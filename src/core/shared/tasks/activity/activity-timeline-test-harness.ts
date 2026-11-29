@@ -1,9 +1,9 @@
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
-import { claudeActivityPresentation } from "../../../../providers/claude/service/events/activity.js";
-import { decodedEvent } from "../../events/decode.js";
-import { type Event } from "../../events/types.js";
-import { startSchema, type Task } from "../model.js";
+import { claudeActivityPresentation } from "../../../../providers/claude/service/events/activity.ts";
+import { decodedEvent } from "../../events/decode.ts";
+import { type Event } from "../../events/types.ts";
+import { startSchema, type Task } from "../model.ts";
 
 export function event(
   id: number,

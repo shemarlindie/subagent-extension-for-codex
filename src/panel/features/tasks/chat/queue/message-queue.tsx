@@ -3,14 +3,14 @@ import { memo, useState, type DragEvent } from "react";
 import {
   useController,
   useSnapshot,
-} from "../../../../app/state/controller-context";
-import { findTask } from "../../../../app/state/selectors";
-import type { Task } from "../../../../app/state/types";
-import { Button } from "../../../../shared/components/button/button";
-import { useAutoList } from "../../../../shared/components/motion/auto-list";
-import { Presence } from "../../../../shared/components/motion/presence";
-import { QueuedMessageRow, type QueueAction } from "./queued-message-row";
-import { useQueueScroll } from "./use-queue-scroll";
+} from "../../../../app/state/controller-context.tsx";
+import { findTask } from "../../../../app/state/selectors.ts";
+import type { Task } from "../../../../app/state/types.ts";
+import { Button } from "../../../../shared/components/button/button.tsx";
+import { useAutoList } from "../../../../shared/components/motion/auto-list.ts";
+import { Presence } from "../../../../shared/components/motion/presence.tsx";
+import { QueuedMessageRow, type QueueAction } from "./queued-message-row.tsx";
+import { useQueueScroll } from "./use-queue-scroll.ts";
 
 type MessageQueueProps = {
   taskId: string;

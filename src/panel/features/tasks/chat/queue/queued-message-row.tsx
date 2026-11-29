@@ -1,18 +1,18 @@
 import { useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 
-import { slashCommand } from "../../../../../core/shared/tasks/conversation/commands";
-import type { QueuedMessage } from "../../../../../core/shared/tasks/model";
+import { slashCommand } from "../../../../../core/shared/tasks/conversation/commands.ts";
+import type { QueuedMessage } from "../../../../../core/shared/tasks/model.ts";
 import {
   useController,
   useSnapshot,
-} from "../../../../app/state/controller-context";
-import type { Task } from "../../../../app/state/types";
-import { Button } from "../../../../shared/components/button/button";
-import { Icon } from "../../../../shared/components/icons/icons";
-import { Presence } from "../../../../shared/components/motion/presence";
-import { useAnimatedHeight } from "../../../../shared/components/motion/use-animated-height";
-import { TooltipWrapper } from "../../../../shared/components/tooltip";
-import { CommandText } from "../../shared/command-text";
+} from "../../../../app/state/controller-context.tsx";
+import type { Task } from "../../../../app/state/types.ts";
+import { Button } from "../../../../shared/components/button/button.tsx";
+import { Icon } from "../../../../shared/components/icons/icons.tsx";
+import { Presence } from "../../../../shared/components/motion/presence.tsx";
+import { useAnimatedHeight } from "../../../../shared/components/motion/use-animated-height.ts";
+import { TooltipWrapper } from "../../../../shared/components/tooltip.tsx";
+import { CommandText } from "../../shared/command-text.tsx";
 
 /** A change to the queue, which resolves an error message when it fails. */
 export type QueueAction = (task: Task) => Promise<string | undefined>;

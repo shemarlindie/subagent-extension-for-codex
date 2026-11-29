@@ -1,4 +1,4 @@
-import type { Projects } from "../../projects/projects.js";
+import type { Projects } from "../../projects/projects.ts";
 
 type ProjectStart = { repository: string; stopped: boolean };
 

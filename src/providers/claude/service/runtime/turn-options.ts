@@ -1,27 +1,27 @@
 import type { HookJSONOutput, Options } from "@anthropic-ai/claude-agent-sdk";
 
-import type { RunContext } from "../../../../core/service/features/providers/types.js";
-import { readOnlyRole } from "../../../../core/shared/tasks/model.js";
-import type { Task } from "../../../../core/shared/tasks/model.js";
-import { type ClaudePolicy } from "../../shared/permissions.js";
-import { readClaudeTaskOptions } from "../../shared/task-options.js";
+import type { RunContext } from "../../../../core/service/features/providers/types.ts";
+import { readOnlyRole } from "../../../../core/shared/tasks/model.ts";
+import type { Task } from "../../../../core/shared/tasks/model.ts";
+import { type ClaudePolicy } from "../../shared/permissions.ts";
+import { readClaudeTaskOptions } from "../../shared/task-options.ts";
 import {
   adminTokenRule,
   claudeAdminToken,
   touchesAdminToken,
-} from "../configuration/admin-token.js";
+} from "../configuration/admin-token.ts";
 import {
   attachmentRules,
   editsAttachment,
-} from "../configuration/attachment-access.js";
-import { claudeEnvironment } from "../configuration/execution-environment.js";
-import { recordClaudeFileEdits } from "./file-edits.js";
-import { isWorkerTool, workerToolNames } from "./worker-tool-names.js";
+} from "../configuration/attachment-access.ts";
+import { claudeEnvironment } from "../configuration/execution-environment.ts";
+import { recordClaudeFileEdits } from "./file-edits.ts";
+import { isWorkerTool, workerToolNames } from "./worker-tool-names.ts";
 import {
   planReminder,
   workerMcpServers,
   workerToolsPrompt,
-} from "./worker-tools.js";
+} from "./worker-tools.ts";
 
 /** The reason shown when a permission prompt is denied without a message. */
 function defaultDenialMessage(tool: string) {

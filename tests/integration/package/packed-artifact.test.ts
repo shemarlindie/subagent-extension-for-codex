@@ -30,15 +30,15 @@ import {
   type TestContext,
 } from "vitest";
 
-import type { AboutInfo } from "../../../src/core/shared/about/types.js";
-import type { ProviderReadiness } from "../../../src/core/shared/providers/types.js";
-import { npmCommand } from "../../support/npm.js";
+import type { AboutInfo } from "../../../src/core/shared/about/types.ts";
+import type { ProviderReadiness } from "../../../src/core/shared/providers/types.ts";
+import { npmCommand } from "../../support/npm.ts";
 import {
   freePort,
   serviceEnv,
   stopService,
   type Service,
-} from "../../support/service.js";
+} from "../../support/service.ts";
 
 const exec = promisify(execFile);
 

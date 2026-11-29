@@ -396,8 +396,8 @@ To add a contract:
    internally:
 
    ```ts
-   import { messageSchema } from "./message-contract.generated.js";
-   import type { Message } from "./message-contract.js";
+   import { messageSchema } from "./message-contract.generated.ts";
+   import type { Message } from "./message-contract.ts";
 
    export function decodeMessage(input: unknown): Message {
      return messageSchema.parse(input);

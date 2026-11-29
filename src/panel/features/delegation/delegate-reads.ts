@@ -5,8 +5,8 @@ import type {
   Project,
   Snapshot,
   Worker,
-} from "../../app/state/types";
-import { errorMessage } from "../../shared/utils/error-message";
+} from "../../app/state/types.ts";
+import { errorMessage } from "../../shared/utils/error-message.ts";
 
 /** What one finished read supplies: settings defaults or snapshot fields. */
 export interface DelegateReadResult {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { handoff, type RunningService } from "./identity.js";
+import { handoff, type RunningService } from "./identity.ts";
 
 const own = { version: "0.2.0", apiVersion: 2 };
 const origin = "http://127.0.0.1:17317";

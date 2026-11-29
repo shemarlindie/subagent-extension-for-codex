@@ -1,8 +1,8 @@
 import { Collapsible } from "@base-ui/react/collapsible";
 
-import type { TaskDeletionTarget } from "../../../../core/shared/tasks/deletion-contract.js";
-import { Chevron } from "../../../shared/components/chevron";
-import { TaskDeletionPath } from "./task-deletion-path";
+import type { TaskDeletionTarget } from "../../../../core/shared/tasks/deletion-contract.ts";
+import { Chevron } from "../../../shared/components/chevron.tsx";
+import { TaskDeletionPath } from "./task-deletion-path.tsx";
 
 type TaskDeletionTargetItemProps = {
   task: TaskDeletionTarget;

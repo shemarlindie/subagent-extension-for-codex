@@ -11,13 +11,13 @@ import {
   type SQL,
 } from "drizzle-orm";
 
-import type { Event } from "../../../../shared/events/types.js";
-import type { Task } from "../../../../shared/tasks/model.js";
-import type { Database } from "../../../platform/database/database.js";
-import { eventColumns } from "./event-records.js";
-import { events, pendingUpdates, taskArchive, tasks } from "./schema.js";
-import type { Store } from "./store.js";
-import { decodeEvent } from "./stored.js";
+import type { Event } from "../../../../shared/events/types.ts";
+import type { Task } from "../../../../shared/tasks/model.ts";
+import type { Database } from "../../../platform/database/database.ts";
+import { eventColumns } from "./event-records.ts";
+import { events, pendingUpdates, taskArchive, tasks } from "./schema.ts";
+import type { Store } from "./store.ts";
+import { decodeEvent } from "./stored.ts";
 
 /**
  * Clears a task's requests other than its current one. `Store.save` calls it,

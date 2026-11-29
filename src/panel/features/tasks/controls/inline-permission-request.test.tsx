@@ -4,10 +4,10 @@ import assert from "node:assert/strict";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { expect, onTestFinished, test, vi } from "vitest";
 
-import type { Controller } from "../../../app/state/controller";
-import { ControllerContext } from "../../../app/state/controller-context";
-import type { Snapshot, Task } from "../../../app/state/types";
-import { InlinePermissionRequest } from "./inline-permission-request";
+import { ControllerContext } from "../../../app/state/controller-context.tsx";
+import type { Controller } from "../../../app/state/controller.ts";
+import type { Snapshot, Task } from "../../../app/state/types.ts";
+import { InlinePermissionRequest } from "./inline-permission-request.tsx";
 
 test("permission request is actionable inline with a focused optional message", async () => {
   onTestFinished(cleanup);

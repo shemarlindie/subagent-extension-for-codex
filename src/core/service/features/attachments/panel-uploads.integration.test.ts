@@ -5,13 +5,13 @@ import { join } from "node:path";
 
 import { test } from "vitest";
 
-import { callTool } from "../../platform/server/tools.js";
+import { callTool } from "../../platform/server/tools.ts";
 import {
   input,
   PromptRecorder,
   setup,
   until,
-} from "../tasks/runtime/control-test-harness.js";
+} from "../tasks/runtime/control-test-harness.ts";
 
 // A complete 1x1 PNG, including its image data and end marker.
 const png =

@@ -1,8 +1,8 @@
-import { modelAllowed } from "../../../src/core/shared/providers/policy";
+import { modelAllowed } from "../../../src/core/shared/providers/policy.ts";
 import type {
   ModelChoice,
   ProviderPolicy,
-} from "../../../src/core/shared/providers/types";
+} from "../../../src/core/shared/providers/types.ts";
 
 const previewModels: [ModelChoice, ...ModelChoice[]] = [
   {

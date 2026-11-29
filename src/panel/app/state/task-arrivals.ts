@@ -1,4 +1,4 @@
-import type { Snapshot, Task } from "./types";
+import type { Snapshot, Task } from "./types.ts";
 
 /** Arrival actions never leave forms, modal dialogs or other pages. */
 function canViewTaskArrival(state: Snapshot) {

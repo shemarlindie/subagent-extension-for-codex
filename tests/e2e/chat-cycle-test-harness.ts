@@ -1,8 +1,8 @@
 import type { Page } from "@playwright/test";
 
-import { liveConversationSnapshot } from "../../dev/panel/scenarios/live-conversation";
-import { chatItems } from "../../src/core/shared/tasks/conversation/chat";
-import { panelTask } from "../../src/core/shared/tasks/task-list";
+import { liveConversationSnapshot } from "../../dev/panel/scenarios/live-conversation.ts";
+import { chatItems } from "../../src/core/shared/tasks/conversation/chat.ts";
+import { panelTask } from "../../src/core/shared/tasks/task-list.ts";
 
 /** Replays cycling fixture reads against an existing console task. */
 export async function installChatCycle(

@@ -1,10 +1,10 @@
 import type {
   ChatItem,
   ChatMessage,
-} from "../../../../core/shared/tasks/conversation/chat.js";
-import type { Task } from "../../../app/state/types";
-import { completeParagraphs } from "./drafts/complete-paragraphs";
-import type { DraftState } from "./drafts/draft-state";
+} from "../../../../core/shared/tasks/conversation/chat.ts";
+import type { Task } from "../../../app/state/types.ts";
+import { completeParagraphs } from "./drafts/complete-paragraphs.ts";
+import type { DraftState } from "./drafts/draft-state.ts";
 
 /** Statuses in which a turn is running, starting or about to. */
 const BUSY = ["queued", "starting", "running", "waiting"];

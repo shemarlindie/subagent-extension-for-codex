@@ -2,9 +2,9 @@ import {
   isParentUpdateEvent,
   parentUpdate,
   type PendingTaskUpdates,
-} from "../../../src/core/shared/tasks/conversation/parent-updates";
-import { previewArchivedAt } from "./archive-tools";
-import { previewEvents, previewTasks } from "./fixtures";
+} from "../../../src/core/shared/tasks/conversation/parent-updates.ts";
+import { previewArchivedAt } from "./archive-tools.ts";
+import { previewEvents, previewTasks } from "./fixtures.ts";
 
 // Codex hasn't seen these tasks' updates, so the header count starts with
 // replies, a failure, a budget stop and a waiting question, and one task has

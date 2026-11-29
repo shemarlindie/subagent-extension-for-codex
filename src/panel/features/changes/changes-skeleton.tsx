@@ -1,8 +1,8 @@
 import {
   LoadingSkeleton,
   SkeletonShape,
-} from "../../shared/components/loading-skeleton/loading-skeleton";
-import { DiffSkeletonRows } from "../file-preview/diff/diff-skeleton-rows";
+} from "../../shared/components/loading-skeleton/loading-skeleton.tsx";
+import { DiffSkeletonRows } from "../file-preview/diff/diff-skeleton-rows.tsx";
 
 const FILES = ["wide", "medium", "short", "medium"] as const;
 

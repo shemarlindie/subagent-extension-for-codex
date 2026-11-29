@@ -1,17 +1,17 @@
-import type { SettingsValues } from "../../../../shared/settings/settings-schema.js";
+import type { SettingsValues } from "../../../../shared/settings/settings-schema.ts";
 import {
   readOnlyRole,
   type InputAuthority,
   type Start,
   type Task,
-} from "../../../../shared/tasks/model.js";
-import { logEvent } from "../../../platform/logging/logger.js";
-import type { Provider } from "../../providers/types.js";
-import { gitState, WORKTREE_NEEDS_GIT } from "../../workspaces/git.js";
-import { validateBudgets } from "./budget.js";
-import { assertModelEffort, modelRejectingEffort } from "./model-effort.js";
-import { checkStartPolicy, type Requested } from "./policy-check.js";
-import { generateTaskTitle } from "./task-title.js";
+} from "../../../../shared/tasks/model.ts";
+import { logEvent } from "../../../platform/logging/logger.ts";
+import type { Provider } from "../../providers/types.ts";
+import { gitState, WORKTREE_NEEDS_GIT } from "../../workspaces/git.ts";
+import { validateBudgets } from "./budget.ts";
+import { assertModelEffort, modelRejectingEffort } from "./model-effort.ts";
+import { checkStartPolicy, type Requested } from "./policy-check.ts";
+import { generateTaskTitle } from "./task-title.ts";
 
 /**
  * A start request resolved for its provider and the owner's settings: the

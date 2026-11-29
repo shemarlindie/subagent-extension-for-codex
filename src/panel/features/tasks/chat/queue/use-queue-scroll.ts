@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
-import type { QueuedMessage } from "../../../../../core/shared/tasks/model";
-import { useAutoList } from "../../../../shared/components/motion/auto-list";
+import type { QueuedMessage } from "../../../../../core/shared/tasks/model.ts";
+import { useAutoList } from "../../../../shared/components/motion/auto-list.ts";
 
 /** A message queued out of view. `id` replays its cue for each one. */
 export type QueueArrival = { id: number; queued: number };

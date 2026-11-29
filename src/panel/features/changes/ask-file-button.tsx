@@ -1,7 +1,10 @@
-import { useController, useSnapshot } from "../../app/state/controller-context";
-import type { Task } from "../../app/state/types";
-import { Button } from "../../shared/components/button/button";
-import { TooltipWrapper } from "../../shared/components/tooltip";
+import {
+  useController,
+  useSnapshot,
+} from "../../app/state/controller-context.tsx";
+import type { Task } from "../../app/state/types.ts";
+import { Button } from "../../shared/components/button/button.tsx";
+import { TooltipWrapper } from "../../shared/components/tooltip.tsx";
 
 type AskFileButtonProps = {
   task: Task;

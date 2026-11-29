@@ -1,10 +1,10 @@
 import type {
   DraftRead,
   DraftTarget,
-} from "../../features/tasks/chat/drafts/draft-follower";
-import { randomId } from "../../shared/utils/random-id";
-import { CONNECTION, type ConnectionLabel } from "./connection";
-import type { UpdateRead, ViewRequest } from "./panel-view";
+} from "../../features/tasks/chat/drafts/draft-follower.ts";
+import { randomId } from "../../shared/utils/random-id.ts";
+import { CONNECTION, type ConnectionLabel } from "./connection.ts";
+import type { UpdateRead, ViewRequest } from "./panel-view.ts";
 
 interface UpdateContext {
   closed(): boolean;

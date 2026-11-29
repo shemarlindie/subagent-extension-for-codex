@@ -9,7 +9,7 @@ import {
 import parseDiff from "parse-diff";
 import { describe, expect, it } from "vitest";
 
-import { composeHunks, formatFileDiff } from "./compose.js";
+import { composeHunks, formatFileDiff } from "./compose.ts";
 
 function patch(before: string, after: string, context = 3) {
   return structuredPatch("file.txt", "file.txt", before, after, "", "", {

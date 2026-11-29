@@ -11,7 +11,7 @@ import {
   readClaudeMention,
   resolveMentionSearchEnv,
   searchAgentMentions,
-} from "./mentions.js";
+} from "./mentions.ts";
 
 const claudeReviewer = [{ provider: "claude", profiles: ["reviewer"] }];
 

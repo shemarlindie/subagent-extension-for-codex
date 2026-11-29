@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { exceedsPermission, resolveClaudePermission } from "./permissions.js";
+import { exceedsPermission, resolveClaudePermission } from "./permissions.ts";
 
 test("model-selected modes cannot exceed the concrete extension setting", () => {
   for (const mode of ["plan", "dontAsk", "default"] as const) {

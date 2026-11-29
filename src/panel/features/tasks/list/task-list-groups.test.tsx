@@ -5,12 +5,12 @@ import { cleanup, fireEvent, render, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, onTestFinished, test, vi } from "vitest";
 
-import { Controller } from "../../../app/state/controller";
-import { ControllerContext } from "../../../app/state/controller-context";
-import { task } from "../../../app/state/controller-test-harness";
-import type { Snapshot, Task, Transport } from "../../../app/state/types";
-import { getElement } from "../../../shared/utils/dom-test-harness";
-import { TaskList } from "./task-list";
+import { ControllerContext } from "../../../app/state/controller-context.tsx";
+import { task } from "../../../app/state/controller-test-harness.ts";
+import { Controller } from "../../../app/state/controller.ts";
+import type { Snapshot, Task, Transport } from "../../../app/state/types.ts";
+import { getElement } from "../../../shared/utils/dom-test-harness.ts";
+import { TaskList } from "./task-list.tsx";
 
 const named = (id: string, repository: string, patch: Partial<Task> = {}) => ({
   ...task(id, repository),

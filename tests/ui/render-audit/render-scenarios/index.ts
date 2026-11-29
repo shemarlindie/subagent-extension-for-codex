@@ -1,10 +1,10 @@
-import { hostScenarios } from "./host";
-import { oneOffScenarios } from "./one-off";
-import { readScenarios } from "./reads";
-import type { Scenario } from "./scenario";
-import { streamingScenarios } from "./streaming";
-import { timerScenarios } from "./timers";
-import { typingScenarios } from "./typing";
+import { hostScenarios } from "./host.ts";
+import { oneOffScenarios } from "./one-off.ts";
+import { readScenarios } from "./reads.ts";
+import type { Scenario } from "./scenario.ts";
+import { streamingScenarios } from "./streaming.ts";
+import { timerScenarios } from "./timers.ts";
+import { typingScenarios } from "./typing.ts";
 
 const groups = [
   readScenarios,

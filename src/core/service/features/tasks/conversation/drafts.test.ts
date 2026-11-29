@@ -3,8 +3,8 @@ import { EventEmitter } from "node:events";
 
 import { test } from "vitest";
 
-import { type DraftUpdate } from "../../../../shared/tasks/conversation/drafts.js";
-import { Drafts } from "./drafts.js";
+import { type DraftUpdate } from "../../../../shared/tasks/conversation/drafts.ts";
+import { Drafts } from "./drafts.ts";
 
 test("drafts grow by deltas, start over for another message and publish each change", () => {
   const bus = new EventEmitter();

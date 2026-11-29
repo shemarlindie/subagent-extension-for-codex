@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import type { DelegateValues } from "./delegate-values";
-import { startTaskArguments } from "./start-task";
+import type { DelegateValues } from "./delegate-values.ts";
+import { startTaskArguments } from "./start-task.ts";
 
 test("a blocked mode submits as the fallback, and the sandbox as a boolean", () => {
   const input = startTaskArguments(

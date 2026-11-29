@@ -1,9 +1,9 @@
 import { Toast } from "@base-ui/react/toast";
 import { useEffect } from "react";
 
-import { buttonClass } from "../shared/components/button/button";
-import { Icon } from "../shared/components/icons/icons";
-import { useController } from "./state/controller-context";
+import { buttonClass } from "../shared/components/button/button.tsx";
+import { Icon } from "../shared/components/icons/icons.tsx";
+import { useController } from "./state/controller-context.tsx";
 
 type TaskArrivalNotificationProps = {
   taskId: string;

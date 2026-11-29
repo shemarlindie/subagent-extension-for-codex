@@ -1,5 +1,5 @@
-import { scrollChatUp, send, startTask } from "./console-actions";
-import { expect, test, visibleBox } from "./fixtures";
+import { scrollChatUp, send, startTask } from "./console-actions.ts";
+import { expect, test, visibleBox } from "./fixtures.ts";
 
 test.use({ reducedMotion: "no-preference" });
 

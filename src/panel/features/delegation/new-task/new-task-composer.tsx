@@ -7,31 +7,31 @@ import {
 } from "react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 
-import { readOnlyRole } from "../../../../core/shared/tasks/model.js";
+import { readOnlyRole } from "../../../../core/shared/tasks/model.ts";
 import {
   useController,
   useSnapshot,
-} from "../../../app/state/controller-context";
-import type { NewTaskState } from "../../../app/state/types";
-import { Button } from "../../../shared/components/button/button";
-import { Icon } from "../../../shared/components/icons/icons";
-import { TooltipWrapper } from "../../../shared/components/tooltip";
-import { FormFieldError } from "../../../shared/forms/form-field-error";
-import { FormFieldHint } from "../../../shared/forms/form-field-hint";
-import { AttachFilesButton } from "../../attachments/attach-files-button";
-import { DraftAttachments } from "../../attachments/draft-attachments";
-import { useDraftFiles } from "../../attachments/use-draft-files";
+} from "../../../app/state/controller-context.tsx";
+import type { NewTaskState } from "../../../app/state/types.ts";
+import { Button } from "../../../shared/components/button/button.tsx";
+import { Icon } from "../../../shared/components/icons/icons.tsx";
+import { TooltipWrapper } from "../../../shared/components/tooltip.tsx";
+import { FormFieldError } from "../../../shared/forms/form-field-error.tsx";
+import { FormFieldHint } from "../../../shared/forms/form-field-hint.tsx";
+import { AttachFilesButton } from "../../attachments/attach-files-button.tsx";
+import { DraftAttachments } from "../../attachments/draft-attachments.tsx";
+import { useDraftFiles } from "../../attachments/use-draft-files.ts";
 import {
   DELEGATE_FORM_FIELDS,
   workerChoices,
-} from "../delegate-initial-values";
-import type { DelegateValues } from "../delegate-values";
-import { projectGit, workerChoice } from "../delegation";
-import { WorkspaceNoteView } from "../fields/workspace-note-view";
-import { useAsyncDefaults, useProfileMode } from "../use-async-defaults";
-import { workspaceNote } from "../workspace-note";
-import { newTaskInitialValues, newTaskSessionId } from "./new-task-values";
-import { NewTaskOptions } from "./options/new-task-options";
+} from "../delegate-initial-values.ts";
+import type { DelegateValues } from "../delegate-values.ts";
+import { projectGit, workerChoice } from "../delegation.ts";
+import { WorkspaceNoteView } from "../fields/workspace-note-view.tsx";
+import { useAsyncDefaults, useProfileMode } from "../use-async-defaults.ts";
+import { workspaceNote } from "../workspace-note.ts";
+import { newTaskInitialValues, newTaskSessionId } from "./new-task-values.ts";
+import { NewTaskOptions } from "./options/new-task-options.tsx";
 
 type NewTaskComposerProps = { newTask: NewTaskState };
 

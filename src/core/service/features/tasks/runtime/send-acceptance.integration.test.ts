@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 
-import { startSchema, type Task } from "../../../../shared/tasks/model.js";
-import { Store } from "../storage/store.js";
-import { queueSnapshot } from "./queue.js";
-import { commitSend } from "./send-acceptance.js";
+import { startSchema, type Task } from "../../../../shared/tasks/model.ts";
+import { Store } from "../storage/store.ts";
+import { queueSnapshot } from "./queue.ts";
+import { commitSend } from "./send-acceptance.ts";
 
 function fixture(t: { onTestFinished(fn: () => void): void }) {
   const store = new Store(":memory:");

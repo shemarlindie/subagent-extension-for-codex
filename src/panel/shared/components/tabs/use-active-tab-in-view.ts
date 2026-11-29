@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-import { scrollChildIntoView } from "../../utils/scroll-into-view";
+import { scrollChildIntoView } from "../../utils/scroll-into-view.ts";
 
 const TAB_EDGE_GAP = 12;
 

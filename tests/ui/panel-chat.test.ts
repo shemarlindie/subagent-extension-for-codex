@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { expect } from "vitest";
 
-import { decodedEvent } from "../../src/core/shared/events/decode.js";
-import { getElement } from "../../src/panel/shared/utils/dom-test-harness";
+import { decodedEvent } from "../../src/core/shared/events/decode.ts";
+import { getElement } from "../../src/panel/shared/utils/dom-test-harness.ts";
 import {
   act,
   assert,
@@ -14,7 +14,7 @@ import {
   vi,
   waitFor,
   within,
-} from "./panel-test-support";
+} from "./panel-test-support.ts";
 
 test("handoff sends only after explicit submit and uses the edited message", async (t) => {
   const { controller, transport, user } = await setup(t);

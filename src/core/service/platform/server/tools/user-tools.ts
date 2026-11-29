@@ -1,19 +1,19 @@
 import { z } from "zod";
 
-import { panelAttachmentsSchema } from "../../../../shared/attachments/model.js";
-import { budgetRaiseSchema } from "../../../../shared/tasks/model.js";
-import { autoRegisterChatProject } from "../../../features/projects/chat-project.js";
-import { aboutInfo, openDataDirectory } from "../../service/about.js";
-import { activityTools } from "./activity-tools.js";
-import type { agentTools } from "./agent-tools.js";
-import { taskId, tool, type ToolContext } from "./definition.js";
-import { panelTimingTool } from "./panel-timing-tool.js";
-import { panelViewTools } from "./panel-view-tools.js";
-import { pendingUpdateTools } from "./pending-update-tools.js";
-import { projectTools } from "./project-tools.js";
-import { queueTools } from "./queue-tools.js";
-import { settingsTransferTools } from "./settings-transfer-tools.js";
-import { taskLifecycleTools } from "./task-lifecycle-tools.js";
+import { panelAttachmentsSchema } from "../../../../shared/attachments/model.ts";
+import { budgetRaiseSchema } from "../../../../shared/tasks/model.ts";
+import { autoRegisterChatProject } from "../../../features/projects/chat-project.ts";
+import { aboutInfo, openDataDirectory } from "../../service/about.ts";
+import { activityTools } from "./activity-tools.ts";
+import type { agentTools } from "./agent-tools.ts";
+import { taskId, tool, type ToolContext } from "./definition.ts";
+import { panelTimingTool } from "./panel-timing-tool.ts";
+import { panelViewTools } from "./panel-view-tools.ts";
+import { pendingUpdateTools } from "./pending-update-tools.ts";
+import { projectTools } from "./project-tools.ts";
+import { queueTools } from "./queue-tools.ts";
+import { settingsTransferTools } from "./settings-transfer-tools.ts";
+import { taskLifecycleTools } from "./task-lifecycle-tools.ts";
 
 /**
  * App-only tools, named with an `app_` prefix, including the host's own. The

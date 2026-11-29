@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, type RefObject } from "react";
 
-import { scrollContainer } from "./scroll-container";
+import { scrollContainer } from "./scroll-container.ts";
 
 /**
  * Calls `onScroll` for each `scroll` and `scrollend` event of the container

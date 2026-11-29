@@ -3,10 +3,10 @@ import { act, cleanup, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, onTestFinished, test, vi } from "vitest";
 
-import { Controller } from "./state/controller";
-import { ControllerContext } from "./state/controller-context";
-import type { Transport } from "./state/types";
-import { UndoToast } from "./undo-toast";
+import { ControllerContext } from "./state/controller-context.tsx";
+import { Controller } from "./state/controller.ts";
+import type { Transport } from "./state/types.ts";
+import { UndoToast } from "./undo-toast.tsx";
 
 test("a failed undo warns and offers no step", async () => {
   onTestFinished(cleanup);

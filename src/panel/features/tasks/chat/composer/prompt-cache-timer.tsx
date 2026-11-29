@@ -2,11 +2,11 @@ import {
   promptCacheEnd,
   promptCacheLeft,
   type PromptCacheLeft,
-} from "../../../../../core/shared/providers/prompt-cache";
-import type { Task } from "../../../../app/state/types";
-import { Icon } from "../../../../shared/components/icons/icons";
-import { TooltipWrapper } from "../../../../shared/components/tooltip";
-import { useNow } from "../../../../shared/utils/use-now";
+} from "../../../../../core/shared/providers/prompt-cache.ts";
+import type { Task } from "../../../../app/state/types.ts";
+import { Icon } from "../../../../shared/components/icons/icons.tsx";
+import { TooltipWrapper } from "../../../../shared/components/tooltip.tsx";
+import { useNow } from "../../../../shared/utils/use-now.ts";
 
 type PromptCacheTimerProps = { task: Task };
 

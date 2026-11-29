@@ -17,7 +17,7 @@ import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import {
   claudeSessionDeletionStatus,
   deleteClaudeSession,
-} from "./session-cleanup.js";
+} from "./session-cleanup.ts";
 
 const id = "e834795b-43d0-43b3-9c1e-7174c397c53b";
 let config: string;

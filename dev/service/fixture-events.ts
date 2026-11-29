@@ -4,9 +4,9 @@ import type {
   SDKResultMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 
-import type { ActivityPresentation } from "../../src/core/shared/providers/activity/types.js";
-import { claudeActivityPresentation } from "../../src/providers/claude/service/events/activity.js";
-import type { FixtureStreamFrame } from "./fixture-scenarios.js";
+import type { ActivityPresentation } from "../../src/core/shared/providers/activity/types.ts";
+import { claudeActivityPresentation } from "../../src/providers/claude/service/events/activity.ts";
+import type { FixtureStreamFrame } from "./fixture-scenarios.ts";
 
 type SdkSystemActivity = Exclude<
   Extract<SDKMessage, { type: "system" }>["subtype"],

@@ -7,9 +7,9 @@ import {
   flush,
   setup,
   task,
-} from "../../../app/state/controller-test-harness";
-import type { DelegateValues } from "../delegate-values";
-import { newTaskSessionId } from "./new-task-values";
+} from "../../../app/state/controller-test-harness.ts";
+import type { DelegateValues } from "../delegate-values.ts";
+import { newTaskSessionId } from "./new-task-values.ts";
 
 const values: DelegateValues = {
   permission_mode: "acceptEdits",

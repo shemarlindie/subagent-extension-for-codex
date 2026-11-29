@@ -9,14 +9,14 @@ import { onTestFinished } from "vitest";
 import {
   FixtureProvider,
   type FixtureProviderOptions,
-} from "../../../../../../dev/service/fixture-provider.js";
-import { copyCommittedRepository } from "../../../../../../tests/support/repository-test-harness.js";
-import type { Provider, RunContext } from "../../providers/types.js";
-import { Workspaces } from "../../workspaces/workspace.js";
-import { Store } from "../storage/store.js";
-import { Control } from "./control.js";
+} from "../../../../../../dev/service/fixture-provider.ts";
+import { copyCommittedRepository } from "../../../../../../tests/support/repository-test-harness.ts";
+import type { Provider, RunContext } from "../../providers/types.ts";
+import { Workspaces } from "../../workspaces/workspace.ts";
+import { Store } from "../storage/store.ts";
+import { Control } from "./control.ts";
 
-export { until } from "../../../../../../tests/support/until.js";
+export { until } from "../../../../../../tests/support/until.ts";
 
 export const pause = (ms = 10) => new Promise((r) => setTimeout(r, ms));
 

@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import type { RunContext } from "../../service/features/providers/types.js";
-import type { Store } from "../../service/features/tasks/storage/store.js";
-import type { Task } from "../tasks/model.js";
-import { decodedEvent } from "./decode.js";
-import type { EventView } from "./event-types.js";
-import { eventPayload } from "./payload.js";
+import type { RunContext } from "../../service/features/providers/types.ts";
+import type { Store } from "../../service/features/tasks/storage/store.ts";
+import type { Task } from "../tasks/model.ts";
+import { decodedEvent } from "./decode.ts";
+import type { EventView } from "./event-types.ts";
+import { eventPayload } from "./payload.ts";
 
 function emissionTypes(emit: RunContext["emit"]) {
   emit("agent.reply", { text: "Done", turn: 2 });

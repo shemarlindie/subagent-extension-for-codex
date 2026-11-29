@@ -1,14 +1,14 @@
-import type { TurnActivityPage } from "../../../core/shared/tasks/activity/activity-tail";
-import type { PanelView, ViewRequest } from "../../app/state/panel-view";
-import type { Snapshot } from "../../app/state/types";
+import type { TurnActivityPage } from "../../../core/shared/tasks/activity/activity-tail.ts";
+import type { PanelView, ViewRequest } from "../../app/state/panel-view.ts";
+import type { Snapshot } from "../../app/state/types.ts";
 import {
   activityCursor,
   mergeActivity,
   turnStart,
-} from "./activity/event-history";
-import { mergeChat } from "./chat/chat-state";
-import type { DraftFollower } from "./chat/drafts/draft-follower";
-import type { TimingReporter } from "./controls/timing-reporter";
+} from "./activity/event-history.ts";
+import { mergeChat } from "./chat/chat-state.ts";
+import type { DraftFollower } from "./chat/drafts/draft-follower.ts";
+import type { TimingReporter } from "./controls/timing-reporter.ts";
 
 interface TaskDetailContext {
   timing: Pick<TimingReporter, "observe" | "merge">;

@@ -1,9 +1,9 @@
-import type { MessageAttachment } from "../../attachments/model.js";
-import { eventPayload } from "../../events/payload.js";
-import type { Event } from "../../events/types.js";
-import type { Delivery, Sender, TaskView } from "../model.js";
-import { visualId, visualPlaceholder } from "../visual.js";
-import type { WrapUp } from "../wrap-up-contract.js";
+import type { MessageAttachment } from "../../attachments/model.ts";
+import { eventPayload } from "../../events/payload.ts";
+import type { Event } from "../../events/types.ts";
+import type { Delivery, Sender, TaskView } from "../model.ts";
+import { visualId, visualPlaceholder } from "../visual.ts";
+import type { WrapUp } from "../wrap-up-contract.ts";
 
 /** Events a conversation is derived from, besides the task's own request. */
 export const MESSAGE_EVENTS = [

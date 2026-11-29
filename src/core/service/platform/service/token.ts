@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { setting } from "./environment.js";
+import { setting } from "./environment.ts";
 
 // Generated tokens are 43 characters; overrides must be comparably unguessable.
 const minimumTokenLength = 32;

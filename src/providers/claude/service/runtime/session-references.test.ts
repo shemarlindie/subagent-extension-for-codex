@@ -1,8 +1,8 @@
 import { expect, test, vi } from "vitest";
 
-import { readyClaudeCli } from "../../../../../tests/support/claude-cli.js";
-import { context } from "./claude-test-harness.js";
-import { ClaudeAgentProvider } from "./provider.js";
+import { readyClaudeCli } from "../../../../../tests/support/claude-cli.ts";
+import { context } from "./claude-test-harness.ts";
+import { ClaudeAgentProvider } from "./provider.ts";
 
 test("session references refresh as the session ID changes", async () => {
   const { c, sessions } = await context();

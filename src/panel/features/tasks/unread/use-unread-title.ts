@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import { useController } from "../../../app/state/controller-context";
+import { useController } from "../../../app/state/controller-context.tsx";
 
 /**
  * Leads the standalone console's tab title with its unread task count, as

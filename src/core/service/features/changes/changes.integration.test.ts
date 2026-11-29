@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { changesFixture, edit } from "./changes-test-harness.js";
+import { changesFixture, edit } from "./changes-test-harness.ts";
 
 describe("change reads", () => {
   it("rejects stale, malformed and cross-scope change cursors", async (context) => {

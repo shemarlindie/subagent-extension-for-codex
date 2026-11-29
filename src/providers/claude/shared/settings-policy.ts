@@ -2,16 +2,16 @@ import {
   blockedReason,
   withBlockedOptions,
   WORKER_DEFAULTS_HELP,
-} from "../../../core/shared/providers/policy.js";
-import type { ProviderPolicy } from "../../../core/shared/providers/types.js";
+} from "../../../core/shared/providers/policy.ts";
+import type { ProviderPolicy } from "../../../core/shared/providers/types.ts";
 import type {
   SettingRow,
   SettingSection,
-} from "../../../core/shared/settings/document-contract.js";
-import { settingAt } from "../../../core/shared/settings/setting-path.js";
-import { titleCase } from "../../../core/shared/text.js";
-import { MODE_TURNED_OFF_BY_ORG, permissionModeName } from "./permissions.js";
-import { claudeRestrictionsSection } from "./settings.js";
+} from "../../../core/shared/settings/document-contract.ts";
+import { settingAt } from "../../../core/shared/settings/setting-path.ts";
+import { titleCase } from "../../../core/shared/text.ts";
+import { MODE_TURNED_OFF_BY_ORG, permissionModeName } from "./permissions.ts";
+import { claudeRestrictionsSection } from "./settings.ts";
 
 const PROMPTS_DENIED =
   "Your organization denies tool calls that would ask for approval, and Claude can't ask questions.";

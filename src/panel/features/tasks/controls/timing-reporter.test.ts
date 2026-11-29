@@ -1,6 +1,6 @@
 import { expect, onTestFinished, test, vi } from "vitest";
 
-import { TimingReporter } from "./timing-reporter";
+import { TimingReporter } from "./timing-reporter.ts";
 
 type ReportTool = (
   name: string,

@@ -1,10 +1,10 @@
-import { settingHelp } from "../../../core/shared/settings/settings-schema";
-import { roles } from "../../../core/shared/tasks/model";
-import { titleCase } from "../../../core/shared/text";
-import { SelectField } from "../../shared/components/select/select-field";
-import { AsyncControl } from "../../shared/forms/async-control";
-import { FormSwitch } from "../../shared/forms/form-switch";
-import { Help } from "./settings-fields";
+import { settingHelp } from "../../../core/shared/settings/settings-schema.ts";
+import { roles } from "../../../core/shared/tasks/model.ts";
+import { titleCase } from "../../../core/shared/text.ts";
+import { SelectField } from "../../shared/components/select/select-field.tsx";
+import { AsyncControl } from "../../shared/forms/async-control.tsx";
+import { FormSwitch } from "../../shared/forms/form-switch.tsx";
+import { Help } from "./settings-fields.tsx";
 
 /** Stable task-default controls stay visible while the settings read is pending. */
 export function SettingsLoadingTaskDefaults() {

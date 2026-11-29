@@ -1,10 +1,10 @@
-import { selectedTask } from "../../app/state/selectors";
-import type { Project, Snapshot, Task } from "../../app/state/types";
-import type { UndoRecorder } from "../../app/state/undo-history";
-import { errorMessage } from "../../shared/utils/error-message";
-import { renamedProject, withoutProject } from "./project-list";
-import { mutateProject, type ProjectRemoval } from "./project-mutation";
-import { projectUndoSteps } from "./project-undo";
+import { selectedTask } from "../../app/state/selectors.ts";
+import type { Project, Snapshot, Task } from "../../app/state/types.ts";
+import type { UndoRecorder } from "../../app/state/undo-history.ts";
+import { errorMessage } from "../../shared/utils/error-message.ts";
+import { renamedProject, withoutProject } from "./project-list.ts";
+import { mutateProject, type ProjectRemoval } from "./project-mutation.ts";
+import { projectUndoSteps } from "./project-undo.ts";
 
 interface ProjectActionContext {
   snapshot(): Snapshot;

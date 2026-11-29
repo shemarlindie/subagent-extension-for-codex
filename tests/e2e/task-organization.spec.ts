@@ -3,8 +3,8 @@ import { join } from "node:path";
 
 import type { Locator } from "@playwright/test";
 
-import { startTask } from "./console-actions";
-import { createRepository, expect, test } from "./fixtures";
+import { startTask } from "./console-actions.ts";
+import { createRepository, expect, test } from "./fixtures.ts";
 
 test("filter, search and rename tasks, keeping the choices across reload", async ({
   consolePage: page,

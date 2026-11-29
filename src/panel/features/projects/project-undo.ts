@@ -1,5 +1,5 @@
-import type { Project, Snapshot } from "../../app/state/types";
-import { quote, type UndoEntry } from "../../app/state/undo-history";
+import type { Project, Snapshot } from "../../app/state/types.ts";
+import { quote, type UndoEntry } from "../../app/state/undo-history.ts";
 
 interface ProjectUndoContext {
   tool<T>(name: string, args: Record<string, unknown>): Promise<T>;

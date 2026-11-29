@@ -1,9 +1,9 @@
 import type { SDKPartialAssistantMessage } from "@anthropic-ai/claude-agent-sdk";
 
-import type { RunContext } from "../../../../core/service/features/providers/types.js";
-import { logEvent } from "../../../../core/service/platform/logging/logger.js";
-import type { PromptCache } from "../../../../core/shared/providers/session-reports.js";
-import { readClaudeTaskOptions } from "../../shared/task-options.js";
+import type { RunContext } from "../../../../core/service/features/providers/types.ts";
+import { logEvent } from "../../../../core/service/platform/logging/logger.ts";
+import type { PromptCache } from "../../../../core/shared/providers/session-reports.ts";
+import { readClaudeTaskOptions } from "../../shared/task-options.ts";
 
 type MessageStart = Extract<
   SDKPartialAssistantMessage["event"],

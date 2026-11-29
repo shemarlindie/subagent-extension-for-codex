@@ -1,16 +1,16 @@
 import { Collapsible } from "@base-ui/react/collapsible";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { inputPresentation } from "../../../../core/shared/providers/input-presentation.js";
+import { inputPresentation } from "../../../../core/shared/providers/input-presentation.ts";
 import {
   useController,
   useSnapshot,
-} from "../../../app/state/controller-context";
-import type { Task } from "../../../app/state/types";
-import { Button } from "../../../shared/components/button/button";
-import { Icon } from "../../../shared/components/icons/icons";
-import { Notice } from "../../../shared/components/notice/notice";
-import { PermissionInputDetails } from "./permission-input-details";
+} from "../../../app/state/controller-context.tsx";
+import type { Task } from "../../../app/state/types.ts";
+import { Button } from "../../../shared/components/button/button.tsx";
+import { Icon } from "../../../shared/components/icons/icons.tsx";
+import { Notice } from "../../../shared/components/notice/notice.tsx";
+import { PermissionInputDetails } from "./permission-input-details.tsx";
 
 type InlinePermissionRequestProps = {
   task: Task;

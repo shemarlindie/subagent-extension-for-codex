@@ -4,15 +4,18 @@ import {
 } from "@base-ui/react/dialog";
 import { useLayoutEffect, useRef } from "react";
 
-import { isSettingsPageDialog } from "../../app/navigation/pages";
-import { useController, useSnapshot } from "../../app/state/controller-context";
-import { ActionFailureBanner } from "../components/action-failure/action-failure-banner";
-import { buttonClass } from "../components/button/button";
-import { Icon } from "../components/icons/icons";
-import { useAnimatedHeight } from "../components/motion/use-animated-height";
-import { DialogContent } from "./dialog-content";
-import { dialogDefinition } from "./dialog-registry";
-import { DialogSubtitle } from "./dialog-subtitle";
+import { isSettingsPageDialog } from "../../app/navigation/pages.ts";
+import {
+  useController,
+  useSnapshot,
+} from "../../app/state/controller-context.tsx";
+import { ActionFailureBanner } from "../components/action-failure/action-failure-banner.tsx";
+import { buttonClass } from "../components/button/button.tsx";
+import { Icon } from "../components/icons/icons.tsx";
+import { useAnimatedHeight } from "../components/motion/use-animated-height.ts";
+import { DialogContent } from "./dialog-content.tsx";
+import { dialogDefinition } from "./dialog-registry.ts";
+import { DialogSubtitle } from "./dialog-subtitle.tsx";
 
 export function DialogHost({ suspended = false }: { suspended?: boolean }) {
   const controller = useController();

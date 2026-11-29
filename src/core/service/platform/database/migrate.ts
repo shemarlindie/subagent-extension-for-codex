@@ -2,7 +2,7 @@ import { type DatabaseSync } from "node:sqlite";
 
 import { readMigrationFiles } from "drizzle-orm/migrator";
 
-import { backUpDatabase } from "./backup.js";
+import { backUpDatabase } from "./backup.ts";
 
 /** Drizzle's ledger table, so drizzle-kit and Drizzle's migrator read the same history. */
 const LEDGER = "__drizzle_migrations";

@@ -2,15 +2,15 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import type { PlanStep } from "../../../../shared/tasks/plan-contract.js";
-import type { RunContext } from "../../providers/types.js";
+import type { PlanStep } from "../../../../shared/tasks/plan-contract.ts";
+import type { RunContext } from "../../providers/types.ts";
 import {
   eventData,
   input,
   setup,
   TestProvider,
   until,
-} from "./control-test-harness.js";
+} from "./control-test-harness.ts";
 
 const steps = (...statuses: PlanStep["status"][]): PlanStep[] =>
   statuses.map((status, i) => ({ content: `Step ${i + 1}`, status }));

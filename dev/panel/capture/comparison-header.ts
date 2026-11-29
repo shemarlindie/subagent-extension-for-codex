@@ -1,7 +1,7 @@
 // The labeled header above each comparison side's panel, with its readouts.
 import type { Page } from "@playwright/test";
 
-import { CLOCK_START } from "./comparison-sources";
+import { CLOCK_START } from "./comparison-sources.ts";
 
 const LAYOUT = `
   .toolbar, .inspector { display: none !important; }

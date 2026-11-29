@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { eventPayload } from "../../core/shared/events/payload.js";
-import type { Event } from "../app/state/types.js";
-import { decodePanelToolResult } from "./event-decoding.js";
+import { eventPayload } from "../../core/shared/events/payload.ts";
+import type { Event } from "../app/state/types.ts";
+import { decodePanelToolResult } from "./event-decoding.ts";
 
 const event = (type: string, data: Record<string, unknown>) => ({
   id: 5,

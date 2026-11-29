@@ -1,9 +1,9 @@
-import { Button } from "../shared/components/button/button";
-import { Icon } from "../shared/components/icons/icons";
-import { TooltipWrapper } from "../shared/components/tooltip";
-import { useController, useSnapshot } from "./state/controller-context";
-import { visibleTasks } from "./state/selectors";
-import type { TaskRail } from "./task-layout";
+import { Button } from "../shared/components/button/button.tsx";
+import { Icon } from "../shared/components/icons/icons.tsx";
+import { TooltipWrapper } from "../shared/components/tooltip.tsx";
+import { useController, useSnapshot } from "./state/controller-context.tsx";
+import { visibleTasks } from "./state/selectors.ts";
+import type { TaskRail } from "./task-layout.tsx";
 
 export type TaskListToggleProps = {
   rail: Pick<TaskRail, "collapsed" | "toggle" | "narrow">;

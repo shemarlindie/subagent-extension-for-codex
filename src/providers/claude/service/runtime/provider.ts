@@ -9,43 +9,43 @@ import {
   type SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 
-import { RunError } from "../../../../core/service/features/providers/run-error.js";
+import { RunError } from "../../../../core/service/features/providers/run-error.ts";
 import {
   type Provider,
   type RunContext,
   type TurnOutput,
-} from "../../../../core/service/features/providers/types.js";
-import * as logger from "../../../../core/service/platform/logging/logger.js";
+} from "../../../../core/service/features/providers/types.ts";
+import * as logger from "../../../../core/service/platform/logging/logger.ts";
 import {
   type ModelChoice,
   type ProviderReadiness,
-} from "../../../../core/shared/providers/types.js";
-import type { SettingsValues } from "../../../../core/shared/settings/settings-schema.js";
-import { slashCommand } from "../../../../core/shared/tasks/conversation/commands.js";
-import { type Task } from "../../../../core/shared/tasks/model.js";
-import { claudeMetadata } from "../../shared/metadata.js";
-import { claudeSettingsSchema } from "../../shared/settings.js";
-import { claudeAbout } from "../configuration/about.js";
-import { ClaudeCli } from "../configuration/executable.js";
-import type { SettingsReader } from "../configuration/session-settings.js";
-import { claudeTaskPolicy } from "../configuration/task-policy.js";
+} from "../../../../core/shared/providers/types.ts";
+import type { SettingsValues } from "../../../../core/shared/settings/settings-schema.ts";
+import { slashCommand } from "../../../../core/shared/tasks/conversation/commands.ts";
+import { type Task } from "../../../../core/shared/tasks/model.ts";
+import { claudeMetadata } from "../../shared/metadata.ts";
+import { claudeSettingsSchema } from "../../shared/settings.ts";
+import { claudeAbout } from "../configuration/about.ts";
+import { ClaudeCli } from "../configuration/executable.ts";
+import type { SettingsReader } from "../configuration/session-settings.ts";
+import { claudeTaskPolicy } from "../configuration/task-policy.ts";
 import {
   claudeMessageNormalizer,
   localCommandOutput,
-} from "../events/normalize.js";
-import { ClaudeCommands } from "./command-discovery.js";
-import { contextUsageRecorder } from "./context-usage.js";
-import { ClaudeDiscovery } from "./discovery.js";
-import { recordEffectiveSettings } from "./effective-settings.js";
-import { Inbox } from "./inbox.js";
-import { ClaudePlanUsage } from "./plan-usage.js";
-import { recordPromptCache } from "./prompt-cache.js";
+} from "../events/normalize.ts";
+import { ClaudeCommands } from "./command-discovery.ts";
+import { contextUsageRecorder } from "./context-usage.ts";
+import { ClaudeDiscovery } from "./discovery.ts";
+import { recordEffectiveSettings } from "./effective-settings.ts";
+import { Inbox } from "./inbox.ts";
+import { ClaudePlanUsage } from "./plan-usage.ts";
+import { recordPromptCache } from "./prompt-cache.ts";
 import {
   claudeSessionDeletionStatus,
   deleteClaudeSession,
   sessionPaths,
-} from "./session-cleanup.js";
-import { claudeTurnOptions } from "./turn-options.js";
+} from "./session-cleanup.ts";
+import { claudeTurnOptions } from "./turn-options.ts";
 
 /**
  * The installed SDK's Query declaration omits controls supported by the CLI

@@ -5,25 +5,28 @@ import {
   isBinaryFormat,
   type AttachmentPage,
   type MessageAttachment,
-} from "../../../core/shared/attachments/model.js";
-import { useController, useSnapshot } from "../../app/state/controller-context";
-import { Icon } from "../../shared/components/icons/icons";
-import { LoadingSpinner } from "../../shared/components/loading-spinner/loading-spinner";
-import { StepNav } from "../../shared/components/step-nav/step-nav";
-import { defineDialog } from "../../shared/dialogs/dialog-definition";
-import { fileFormat } from "../file-preview/file-format";
-import { FilePreview } from "../file-preview/file-preview";
-import { FilePreviewOptions } from "../file-preview/file-preview-options";
-import { FileToolbar } from "../file-preview/file-toolbar";
-import { usePreviewHeading } from "../file-preview/use-preview-heading";
-import type { Task } from "../tasks/types";
+} from "../../../core/shared/attachments/model.ts";
+import {
+  useController,
+  useSnapshot,
+} from "../../app/state/controller-context.tsx";
+import { Icon } from "../../shared/components/icons/icons.tsx";
+import { LoadingSpinner } from "../../shared/components/loading-spinner/loading-spinner.tsx";
+import { StepNav } from "../../shared/components/step-nav/step-nav.tsx";
+import { defineDialog } from "../../shared/dialogs/dialog-definition.ts";
+import { fileFormat } from "../file-preview/file-format.ts";
+import { FilePreviewOptions } from "../file-preview/file-preview-options.tsx";
+import { FilePreview } from "../file-preview/file-preview.tsx";
+import { FileToolbar } from "../file-preview/file-toolbar.tsx";
+import { usePreviewHeading } from "../file-preview/use-preview-heading.ts";
+import type { Task } from "../tasks/types.ts";
 import {
   attachmentFile,
   attachmentIcon,
   attachmentOrigin,
   displayTitle,
-} from "./attachment-display";
-import { readAttachment } from "./read-attachment";
+} from "./attachment-display.ts";
+import { readAttachment } from "./read-attachment.ts";
 
 type Read = { position: number } & (
   | { status: "ready"; page: AttachmentPage }

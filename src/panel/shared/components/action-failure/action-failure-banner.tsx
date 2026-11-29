@@ -1,9 +1,9 @@
 import {
   useController,
   useSnapshot,
-} from "../../../app/state/controller-context";
-import { Button } from "../button/button";
-import { Presence } from "../motion/presence";
+} from "../../../app/state/controller-context.tsx";
+import { Button } from "../button/button.tsx";
+import { Presence } from "../motion/presence.tsx";
 
 /**
  * A failed action's reason, kept until dismissed. The shell shows it, or the

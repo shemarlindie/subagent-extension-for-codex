@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import { readOnlyRole } from "../../../core/shared/tasks/model.js";
-import { titleCase } from "../../../core/shared/text.js";
+import { readOnlyRole } from "../../../core/shared/tasks/model.ts";
+import { titleCase } from "../../../core/shared/text.ts";
 
 export const claudePermissionModes = [
   "default",

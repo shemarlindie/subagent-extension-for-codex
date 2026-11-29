@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { task } from "./controller-test-harness";
-import { defaultTask } from "./selection";
+import { task } from "./controller-test-harness.ts";
+import { defaultTask } from "./selection.ts";
 
 test("the default task prefers one waiting for input, then an unfinished one", () => {
   const done = { ...task("done"), status: "completed" as const };

@@ -1,6 +1,6 @@
-import { roles } from "../tasks/model.js";
-import { scalarText } from "../text.js";
-import { settingAt } from "./setting-path.js";
+import { roles } from "../tasks/model.ts";
+import { scalarText } from "../text.ts";
+import { settingAt } from "./setting-path.ts";
 
 /**
  * A model scope's settings path: a provider (`models.providers.<id>`)

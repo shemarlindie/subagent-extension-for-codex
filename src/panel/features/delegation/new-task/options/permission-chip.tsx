@@ -1,7 +1,7 @@
 import { useController as useFieldController } from "react-hook-form";
 
-import { ChipSelect } from "../../../../shared/components/select/chip-select";
-import type { DelegateValues } from "../../delegate-values";
+import { ChipSelect } from "../../../../shared/components/select/chip-select.tsx";
+import type { DelegateValues } from "../../delegate-values.ts";
 
 type PermissionChipProps = {
   /** The provider's native permission modes, absent when it has none. */

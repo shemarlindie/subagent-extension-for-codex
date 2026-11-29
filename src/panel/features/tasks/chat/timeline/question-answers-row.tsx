@@ -1,8 +1,8 @@
 import { memo, useRef } from "react";
 
-import type { ChatAnswers } from "../../../../../core/shared/tasks/conversation/chat.js";
-import { useAnimatedHeight } from "../../../../shared/components/motion/use-animated-height";
-import { SKIPPED_ANSWER } from "../../controls/question-answers";
+import type { ChatAnswers } from "../../../../../core/shared/tasks/conversation/chat.ts";
+import { useAnimatedHeight } from "../../../../shared/components/motion/use-animated-height.ts";
+import { SKIPPED_ANSWER } from "../../controls/question-answers.ts";
 
 type QuestionAnswersRowProps = {
   item: ChatAnswers;

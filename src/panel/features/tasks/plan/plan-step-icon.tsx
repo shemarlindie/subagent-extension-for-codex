@@ -1,5 +1,5 @@
-import type { PlanStepStatus } from "../../../../core/shared/tasks/plan-contract";
-import { Icon } from "../../../shared/components/icons/icons";
+import type { PlanStepStatus } from "../../../../core/shared/tasks/plan-contract.ts";
+import { Icon } from "../../../shared/components/icons/icons.tsx";
 
 /**
  * Where the worker is on the current step: on it, stopped for compaction, input

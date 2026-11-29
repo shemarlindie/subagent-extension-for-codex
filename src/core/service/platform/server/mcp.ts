@@ -4,22 +4,22 @@ import {
   type ServerContext,
 } from "@modelcontextprotocol/server";
 
-import { SendRejectedError } from "../../../shared/tasks/conversation/send-errors.js";
-import { type Control } from "../../features/tasks/runtime/control.js";
-import { readHints, type HostAdapter } from "../host/host-adapter.js";
-import { panelTaskList, resolvePanelContext } from "../panel/panel-context.js";
-import { delegationPanel } from "../panel/panel.js";
-import { packageVersion } from "../service/runtime.js";
-import { productGlyphIcons } from "./product-glyph.js";
-import { observeTool } from "./tool-logging.js";
+import { SendRejectedError } from "../../../shared/tasks/conversation/send-errors.ts";
+import { type Control } from "../../features/tasks/runtime/control.ts";
+import { readHints, type HostAdapter } from "../host/host-adapter.ts";
+import { panelTaskList, resolvePanelContext } from "../panel/panel-context.ts";
+import { delegationPanel } from "../panel/panel.ts";
+import { packageVersion } from "../service/runtime.ts";
+import { productGlyphIcons } from "./product-glyph.ts";
+import { observeTool } from "./tool-logging.ts";
 import {
   definitions,
   toolRegistration,
   toolStructuredContent,
   withConversation,
   withoutRemovedQueue,
-} from "./tools.js";
-import type { AnyTool } from "./tools/definition.js";
+} from "./tools.ts";
+import type { AnyTool } from "./tools/definition.ts";
 
 /** The text the HTTP API reports for the same failure, without a class name. */
 const errorText = (error: unknown) =>

@@ -4,13 +4,13 @@ import { useLayoutEffect, useRef } from "react";
 import {
   planProgress,
   type TaskPlan,
-} from "../../../../core/shared/tasks/plan";
-import { useSessionState } from "../../../app/state/session/use-session-state";
-import { Chevron } from "../../../shared/components/chevron";
-import { useAnimatedHeight } from "../../../shared/components/motion/use-animated-height";
-import { planCollapseChoice, planCollapsed } from "./plan-collapse";
-import { PlanStepIcon, type PlanStepState } from "./plan-step-icon";
-import { PlanSteps } from "./plan-steps";
+} from "../../../../core/shared/tasks/plan.ts";
+import { useSessionState } from "../../../app/state/session/use-session-state.ts";
+import { Chevron } from "../../../shared/components/chevron.tsx";
+import { useAnimatedHeight } from "../../../shared/components/motion/use-animated-height.ts";
+import { planCollapseChoice, planCollapsed } from "./plan-collapse.ts";
+import { PlanStepIcon, type PlanStepState } from "./plan-step-icon.tsx";
+import { PlanSteps } from "./plan-steps.tsx";
 
 type PlanCardProps = {
   taskId: string;

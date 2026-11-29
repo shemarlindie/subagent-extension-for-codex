@@ -18,13 +18,13 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { afterAll, beforeAll, describe, test } from "vitest";
 
-import { npmCommand } from "../../support/npm.js";
+import { npmCommand } from "../../support/npm.ts";
 import {
   freePort,
   serviceEnv,
   stopService,
   type Service,
-} from "../../support/service.js";
+} from "../../support/service.ts";
 
 const exec = promisify(execFile);
 

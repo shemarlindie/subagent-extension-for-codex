@@ -1,17 +1,17 @@
-import type { ReadState } from "../../../../core/shared/tasks/conversation/unread.js";
-import type { NewMark, Snapshot, Task } from "../../../app/state/types";
+import type { ReadState } from "../../../../core/shared/tasks/conversation/unread.ts";
+import type { NewMark, Snapshot, Task } from "../../../app/state/types.ts";
 import {
   quote,
   type UndoEntry,
   type UndoRecorder,
-} from "../../../app/state/undo-history";
-import { chunks } from "../../../shared/utils/chunks";
+} from "../../../app/state/undo-history.ts";
+import { chunks } from "../../../shared/utils/chunks.ts";
 import {
   settleTaskBatches,
   TASK_BATCH_LIMIT,
   taskBatchWarning,
   type TaskBatchFailure,
-} from "../controls/task-batches";
+} from "../controls/task-batches.ts";
 
 interface UnreadContext {
   snapshot(): Snapshot;

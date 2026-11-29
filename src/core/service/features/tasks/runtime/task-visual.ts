@@ -1,6 +1,6 @@
-import type { Task } from "../../../../shared/tasks/model.js";
-import { MAX_VISUAL_CODE } from "../../../../shared/tasks/visual.js";
-import type { Store } from "../storage/store.js";
+import type { Task } from "../../../../shared/tasks/model.ts";
+import { MAX_VISUAL_CODE } from "../../../../shared/tasks/visual.ts";
+import type { Store } from "../storage/store.ts";
 
 /**
  * Records a visual the worker showed, numbering it after the task's earlier

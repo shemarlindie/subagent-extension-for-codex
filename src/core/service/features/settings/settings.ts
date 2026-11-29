@@ -4,17 +4,17 @@ import { z } from "zod";
 import {
   providerMetadata,
   type ProviderMetadata,
-} from "../../../shared/providers/metadata.js";
-import { providerDefinitions } from "../../../shared/providers/registry.js";
-import { resolveModelDefaults } from "../../../shared/settings/model-defaults.js";
-import { settingAt } from "../../../shared/settings/setting-path.js";
-import { settingText } from "../../../shared/settings/setting-text.js";
+} from "../../../shared/providers/metadata.ts";
+import { providerDefinitions } from "../../../shared/providers/registry.ts";
+import { resolveModelDefaults } from "../../../shared/settings/model-defaults.ts";
+import { settingAt } from "../../../shared/settings/setting-path.ts";
+import { settingText } from "../../../shared/settings/setting-text.ts";
 import {
   modelScope,
   settingsSections,
   unsupportedEffortWarning,
   type ScopeInput,
-} from "../../../shared/settings/settings-document.js";
+} from "../../../shared/settings/settings-document.ts";
 import {
   mergeSettings,
   settingPaths,
@@ -24,21 +24,21 @@ import {
   settingsSchema,
   userOnlySetting,
   type SettingsValues,
-} from "../../../shared/settings/settings-schema.js";
+} from "../../../shared/settings/settings-schema.ts";
 import {
   modelNameSchema,
   reasoningSchema,
   roles,
   type InputAuthority,
-} from "../../../shared/tasks/model.js";
-import { scalarText } from "../../../shared/text.js";
-import { type Database } from "../../platform/database/database.js";
-import { checkStored, decodeStored } from "../../platform/database/decode.js";
-import { userSettings } from "./schema.js";
+} from "../../../shared/tasks/model.ts";
+import { scalarText } from "../../../shared/text.ts";
+import { type Database } from "../../platform/database/database.ts";
+import { checkStored, decodeStored } from "../../platform/database/decode.ts";
+import { userSettings } from "./schema.ts";
 import {
   settingsReadOutputSchema,
   settingsUpdateSchema,
-} from "./settings-tool-schemas.js";
+} from "./settings-tool-schemas.ts";
 
 type JsonSchema = Record<string, unknown> & {
   properties?: Record<string, JsonSchema>;

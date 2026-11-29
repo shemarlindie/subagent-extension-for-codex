@@ -2,8 +2,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 
-import { errorCategory } from "./error-metadata.js";
-import { JsonlWriter } from "./jsonl-writer.js";
+import { errorCategory } from "./error-metadata.ts";
+import { JsonlWriter } from "./jsonl-writer.ts";
 
 type Fields = Record<string, string | number | boolean | undefined>;
 

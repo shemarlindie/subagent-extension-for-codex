@@ -4,8 +4,8 @@ import { join } from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { openManageProjects } from "./console-actions";
-import { createRepository, expect, test } from "./fixtures";
+import { openManageProjects } from "./console-actions.ts";
+import { createRepository, expect, test } from "./fixtures.ts";
 
 async function createProjectWorktree(page: Page, title: string) {
   await page.getByRole("button", { name: "More ways to start a task" }).click();

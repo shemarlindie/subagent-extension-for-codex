@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { codexHost } from "./host.js";
+import { codexHost } from "./host.ts";
 
 test("Codex hints read only well-formed Codex metadata", () => {
   for (const meta of [

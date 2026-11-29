@@ -1,4 +1,4 @@
-import type { ProviderReadiness } from "../providers/types.js";
+import type { ProviderReadiness } from "../providers/types.ts";
 
 export interface ProviderUpgradeInfo {
   installation: string;

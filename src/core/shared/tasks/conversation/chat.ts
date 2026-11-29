@@ -1,10 +1,10 @@
-import { eventPayload } from "../../events/payload.js";
-import type { Event } from "../../events/types.js";
-import { failureMessage } from "../failure.js";
-import type { Sender, Task } from "../model.js";
-import type { PlanStep } from "../plan-contract.js";
-import { visualId } from "../visual.js";
-import { conversation, type ConversationMessage } from "./messages.js";
+import { eventPayload } from "../../events/payload.ts";
+import type { Event } from "../../events/types.ts";
+import { failureMessage } from "../failure.ts";
+import type { Sender, Task } from "../model.ts";
+import type { PlanStep } from "../plan-contract.ts";
+import { visualId } from "../visual.ts";
+import { conversation, type ConversationMessage } from "./messages.ts";
 
 /**
  * Events Chat is built from, besides compaction markers. Input requests add

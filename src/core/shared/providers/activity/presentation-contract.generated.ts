@@ -5,7 +5,7 @@ import {
   type ActivityContent,
   type ActivityContentBlock,
   type ActivityPresentation,
-} from "./presentation-contract.js";
+} from "./presentation-contract.ts";
 
 const activityRateLimitWindowSchema = z.object({
   id: z.string(),

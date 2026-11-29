@@ -1,13 +1,13 @@
 import { z } from "zod";
 
-import { maxPathLength } from "../../../../shared/filesystem/path-limit.js";
-import type { Control } from "../../../features/tasks/runtime/control.js";
-import { setTasksArchived } from "../../../features/tasks/runtime/task-archive.js";
+import { maxPathLength } from "../../../../shared/filesystem/path-limit.ts";
+import type { Control } from "../../../features/tasks/runtime/control.ts";
+import { setTasksArchived } from "../../../features/tasks/runtime/task-archive.ts";
 import {
   deleteTaskBranch,
   removeTaskWorktree,
-} from "../../../features/tasks/runtime/task-worktree.js";
-import { taskId, tool } from "./definition.js";
+} from "../../../features/tasks/runtime/task-worktree.ts";
+import { taskId, tool } from "./definition.ts";
 
 /**
  * App-only tools for how the user keeps tasks: titles, read state, archive,

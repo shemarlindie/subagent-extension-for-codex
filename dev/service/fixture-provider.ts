@@ -1,30 +1,30 @@
 import { setTimeout } from "node:timers/promises";
 
-import type { ProviderTaskPolicy } from "../../src/core/service/features/providers/task-policy.js";
+import type { ProviderTaskPolicy } from "../../src/core/service/features/providers/task-policy.ts";
 import type {
   Provider,
   RunContext,
   TurnOutput,
-} from "../../src/core/service/features/providers/types.js";
-import type { ProviderMetadata } from "../../src/core/shared/providers/metadata.js";
+} from "../../src/core/service/features/providers/types.ts";
+import type { ProviderMetadata } from "../../src/core/shared/providers/metadata.ts";
 import type {
   ModelChoice,
   ProviderReadiness,
   SessionDeletionStatus,
-} from "../../src/core/shared/providers/types.js";
-import type { Task } from "../../src/core/shared/tasks/model.js";
+} from "../../src/core/shared/providers/types.ts";
+import type { Task } from "../../src/core/shared/tasks/model.ts";
 import {
   cloneFixtureModel,
   createFixtureProviderMetadata,
   fixtureCommands,
   fixtureModels,
   fixtureProviderCapabilities,
-} from "./fixture-provider-metadata.js";
-import { fixtureTaskPolicy } from "./fixture-provider-policy.js";
+} from "./fixture-provider-metadata.ts";
+import { fixtureTaskPolicy } from "./fixture-provider-policy.ts";
 import {
   runFixtureTurn,
   type FixtureProviderRunState,
-} from "./fixture-provider-runner.js";
+} from "./fixture-provider-runner.ts";
 
 export interface FixtureProviderOptions {
   readiness?: "ready" | "unavailable" | "error";

@@ -5,10 +5,10 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { createElement } from "react";
 import { test } from "vitest";
 
-import { Controller } from "../../app/state/controller";
-import { ControllerContext } from "../../app/state/controller-context";
-import type { Task, Transport } from "../../app/state/types";
-import { usePersistedDialogForm } from "./use-persisted-dialog-form";
+import { ControllerContext } from "../../app/state/controller-context.tsx";
+import { Controller } from "../../app/state/controller.ts";
+import type { Task, Transport } from "../../app/state/types.ts";
+import { usePersistedDialogForm } from "./use-persisted-dialog-form.ts";
 
 function makeTask(): Task {
   return {

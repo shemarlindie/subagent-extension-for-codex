@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 
-import { errorCategory } from "../../../platform/logging/error-metadata.js";
-import { JsonlWriter } from "../../../platform/logging/jsonl-writer.js";
-import { logCorrelation } from "../../../platform/logging/logger.js";
+import { errorCategory } from "../../../platform/logging/error-metadata.ts";
+import { JsonlWriter } from "../../../platform/logging/jsonl-writer.ts";
+import { logCorrelation } from "../../../platform/logging/logger.ts";
 
 type Phase =
   | "repository_validation"
