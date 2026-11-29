@@ -229,7 +229,7 @@ export async function runNativeTurn(
 
     if (!tracked) {
       throw new RunError(
-        "turn_identity_uncertain",
+        "turn_reconciliation_held",
         "Codex has not confirmed the original turn.",
       );
     }
@@ -304,14 +304,27 @@ export async function runNativeTurn(
         recovering &&
         ctx.task.pending_steers.some((m) => m.submission === "attempted")
       ) {
-        for (const item of await turnItems(client, thread.id, turnId)) {
-          observe(item);
-        }
+        const items = await turnItems(client, thread.id, turnId).catch(
+          (error) => {
+            if (error instanceof ConnectionLost) throw error;
+
+            // The turn is still running. Final history can settle the pending receipt.
+            return [];
+          },
+        );
+
+        for (const item of items) observe(item);
       }
 
       ctx.acceptSteers((steer) => {
-        if (ctx.signal.aborted || early.has(turnId)) return false;
-        if (!checkpoint.submitting(steer.id)) return true;
+        // Keep unsent steers in order until reconciliation settles the head.
+        if (
+          ctx.signal.aborted ||
+          early.has(turnId) ||
+          !checkpoint.submitting(steer.id)
+        ) {
+          return true;
+        }
 
         void client
           .request("turn/steer", {
@@ -339,8 +352,7 @@ export async function runNativeTurn(
         ]));
     } finally {
       ctx.signal.removeEventListener("abort", interrupt);
-      // During reconnect, keep new sends pending until the next connection installs its sink.
-      ctx.acceptSteers(() => true);
+      checkpoint.closeSteers();
     }
   }
 
@@ -371,7 +383,6 @@ async function finishNativeTurn(
     ) || Date.now();
 
   checkpoint.terminal(completedAt);
-  checkpoint.closeSteers();
   let items: NativeItem[];
 
   try {
@@ -404,8 +415,6 @@ async function finishNativeTurn(
   for (const pending of [...ctx.task.pending_steers]) {
     checkpoint.rejected(pending.id);
   }
-
-  checkpoint.closeSteers();
 
   state.outcome = {
     status: native.status,

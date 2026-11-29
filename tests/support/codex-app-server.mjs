@@ -81,10 +81,47 @@ ws.on("connection", (client) => {
       });
 
       reply({ turn: { ...turn, status: "inProgress" } });
+
+      if (params.input[0].text === "receipt") {
+        turn.status = "inProgress";
+
+        return;
+      }
+
       send({ method: "turn/completed", params: { threadId: thread.id, turn } });
     }
 
+    if (method === "turn/steer") {
+      items.push({
+        type: "userMessage",
+        id: randomUUID(),
+        clientId: params.clientUserMessageId,
+      });
+
+      client.terminate();
+
+      return;
+    }
+
     if (method === "thread/items/list") {
+      const turn = thread.turns.at(-1);
+
+      if (turn?.status === "inProgress") {
+        send({
+          id,
+          error: { code: -32603, message: "History temporarily unavailable." },
+        });
+
+        turn.status = "completed";
+
+        send({
+          method: "turn/completed",
+          params: { threadId: thread.id, turn },
+        });
+
+        return;
+      }
+
       const i = Number(params.cursor ?? 0);
 
       reply({

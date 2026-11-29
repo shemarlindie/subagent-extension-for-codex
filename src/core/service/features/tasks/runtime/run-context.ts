@@ -50,7 +50,7 @@ export function runContext(
         a.reconciled?.();
       },
       closeSteers: () => {
-        a.sink = () => false;
+        delete a.sink;
       },
       terminal: (completedAt) => {
         a.clearDeadline?.();

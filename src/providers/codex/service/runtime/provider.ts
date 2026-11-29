@@ -176,31 +176,20 @@ export class CodexProvider implements Provider {
         "Codex repeatedly lost its connection.",
       );
     } catch (error) {
-      if (!state.dispatched) {
-        if (!(error instanceof RunError && error.code === "start_rejected")) {
-          ctx.promptHeld();
-        }
-      } else if (
-        !state.outcome &&
-        error instanceof RunError &&
-        [
-          "turn_reconciliation_held",
-          "turn_identity_uncertain",
-          "session_busy",
-        ].includes(error.code)
+      if (
+        !state.dispatched &&
+        !(error instanceof RunError && error.code === "start_rejected")
       ) {
-        held = true;
-        throw new RunError(
-          "turn_reconciliation_held",
-          error instanceof Error
-            ? error.message
-            : "Codex could not verify the turn.",
-        );
+        ctx.promptHeld();
       }
+
+      held =
+        state.dispatched &&
+        error instanceof RunError &&
+        error.code === "turn_reconciliation_held";
 
       throw error;
     } finally {
-      ctx.execution?.closeSteers();
       if (held) await client?.close();
       else await retire(server, state, client);
     }

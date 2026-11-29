@@ -106,12 +106,8 @@ export function toolRegistration(name: string, d: AnyTool, host: HostAdapter) {
   };
 }
 
-/**
- * Leaves the queued messages the user removed out of a returned task. The
- * service keeps them only for the panel's undo, and the parent agent doesn't
- * see messages the user withdrew.
- */
-export function withoutRemovedQueue(result: unknown) {
+/** Omit withdrawn messages and private recovery state from tool results. */
+export function withoutPrivateTaskState(result: unknown) {
   return typeof result === "object" &&
     result &&
     ("removed_queue" in result ||
@@ -171,7 +167,7 @@ export async function callTool(
 
       if (!d) throw new Error("Unknown tool");
 
-      return withoutRemovedQueue(await d.run(d.schema.parse(args ?? {})));
+      return withoutPrivateTaskState(await d.run(d.schema.parse(args ?? {})));
     },
     d?.readOnly === true,
   );

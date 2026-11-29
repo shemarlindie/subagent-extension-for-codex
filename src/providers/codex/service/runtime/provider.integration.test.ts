@@ -12,7 +12,7 @@ import { startSchema } from "../../../../core/shared/tasks/model.ts";
 import { CodexProvider } from "./provider.ts";
 import { executionState } from "./task-server.ts";
 
-it.each(["drop reply", "fail", "shutdown failure", "before spawn"])(
+it.each(["drop reply", "receipt", "fail", "shutdown failure", "before spawn"])(
   "handles native turn recovery and cleanup on %s",
   async (prompt) => {
     const root = await realpath(
@@ -135,6 +135,25 @@ it.each(["drop reply", "fail", "shutdown failure", "before spawn"])(
       return;
     }
 
+    if (prompt === "receipt") {
+      const steer = { id: "steer", text: "One more thing" };
+
+      ctx.acceptSteers = (sink) => {
+        sink(steer);
+      };
+
+      execution.submitting.mockImplementationOnce(() => {
+        ctx.task.pending_steers.push({
+          id: steer.id,
+          message: steer.text,
+          from: "user",
+          submission: "attempted",
+        });
+
+        return true;
+      });
+    }
+
     const run = provider.run(ctx, prompt);
 
     if (prompt === "shutdown failure") {
@@ -152,6 +171,10 @@ it.each(["drop reply", "fail", "shutdown failure", "before spawn"])(
     else await expect(run).resolves.toEqual({ reply: "reply from start 1" });
     expect(execution.terminal).toHaveBeenCalledOnce();
     expect(await readdir(socketRoot)).toEqual([]);
+
+    if (prompt === "receipt") {
+      expect(ctx.steerTaken).toHaveBeenCalledWith("steer");
+    }
 
     if (prompt === "drop reply") {
       // A service restart after retirement can see a PID that now belongs to another process.

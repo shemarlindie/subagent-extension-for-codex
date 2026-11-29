@@ -15,6 +15,44 @@ import {
 } from "./control-test-harness.ts";
 import { Control } from "./control.ts";
 
+test("a receipt found at turn end preserves the order of later steers", async () => {
+  const worker = Object.assign(new TestProvider(), { recover: vi.fn() });
+  const ready = Promise.withResolvers<void>();
+  const receipt = Promise.withResolvers<string>();
+
+  vi.spyOn(worker, "run").mockImplementationOnce(async (ctx) => {
+    const checkpoint = ctx.execution;
+    assert.ok(checkpoint);
+
+    ctx.acceptSteers((steer) => {
+      checkpoint.submitting(steer.id);
+
+      return true;
+    });
+
+    ready.resolve();
+    const id = await receipt.promise;
+    checkpoint.closeSteers();
+    ctx.steerTaken(id);
+
+    return { reply: "Done" };
+  });
+
+  const { c, repo, store } = await setup(worker);
+  const task = await c.start("alice", input(repo));
+  await ready.promise;
+  const first = await c.send("alice", task.id, "first", "user");
+  await c.send("alice", task.id, "second", "user");
+  await c.send("alice", task.id, "third", "user");
+  receipt.resolve(first.message_id);
+  await until(() => store.get(task.id, "alice").status === "completed");
+
+  assert.deepEqual(
+    store.messages.list(task.id).map((message) => message.message),
+    ["first", "second", "third"],
+  );
+});
+
 test.each([true, false])(
   "uncertain steer choice survives restart (resend %s)",
   async (resend) => {
