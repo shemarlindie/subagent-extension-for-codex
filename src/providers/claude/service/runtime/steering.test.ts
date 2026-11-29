@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setImmediate } from "node:timers/promises";
 
-import type { Options, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import type {
+  Options,
+  SDKUserMessage,
+  Settings,
+} from "@anthropic-ai/claude-agent-sdk";
 import { test } from "vitest";
 
 import { readyClaudeCli } from "../../../../../tests/support/claude-cli.ts";
@@ -125,7 +130,9 @@ function fakeQuery(
   script: (
     next: () => Promise<SDKUserMessage & { uuid: string }>,
   ) => AsyncGenerator<Frame>,
-  controls: Partial<Record<"interrupt" | "cancelAsyncMessage", unknown>> = {},
+  controls: Partial<
+    Record<"interrupt" | "cancelAsyncMessage" | "applyFlagSettings", unknown>
+  > = {},
 ) {
   let options: Options | undefined;
 
@@ -195,6 +202,51 @@ test("a steer goes into the running turn as a priority next message, and is take
   assert.equal(query.options().includePartialMessages, true);
   // Stream frames and lifecycle frames aren't stored as events.
   assert.ok(!ctx.events.some((e) => e.type === "claude.activity"));
+});
+
+test("the first attachment folder is registered before delivery and keeps the turn's permission rules", async () => {
+  const ctx = await context();
+  const folder = join(ctx.c.task.repository, "attachments");
+  ctx.c.attachments = folder;
+  const updates: Settings[] = [];
+
+  const query = fakeQuery(
+    async function* (next) {
+      await next();
+      assert.equal(query.options().additionalDirectories, undefined);
+      assert.deepEqual(updates, []);
+
+      await mkdir(folder);
+      ctx.steer({ id: "first", text: "Read attachment" });
+      assert.equal((await next()).message.content, "Read attachment");
+      const settings = query.options().settings as Settings;
+
+      assert.deepEqual(updates, [
+        {
+          permissions: {
+            ...settings.permissions,
+            additionalDirectories: [folder],
+          },
+        },
+      ]);
+
+      ctx.steer({ id: "second", text: "Read another" });
+      await next();
+      assert.equal(updates.length, 1);
+      yield result("Done");
+    },
+    {
+      async applyFlagSettings(settings: Settings) {
+        await setImmediate();
+        updates.push(settings);
+      },
+    },
+  );
+
+  await new ClaudeAgentProvider(query.launch, readyClaudeCli).run(
+    ctx.c,
+    "Prompt",
+  );
 });
 
 test("a steer already waiting when the turn starts follows the prompt", async () => {

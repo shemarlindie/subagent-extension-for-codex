@@ -1,4 +1,10 @@
-import type { HookJSONOutput, Options } from "@anthropic-ai/claude-agent-sdk";
+import { existsSync } from "node:fs";
+
+import type {
+  HookJSONOutput,
+  Options,
+  Settings,
+} from "@anthropic-ai/claude-agent-sdk";
 
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import { readOnlyRole } from "../../../../core/shared/tasks/model.ts";
@@ -31,7 +37,7 @@ function defaultDenialMessage(tool: string) {
 }
 
 /** Which Claude Code settings a session loads, and whether their MCP servers join the extension's. */
-function settingsOptions(policy: ClaudePolicy): Partial<Options> {
+function settingsOptions(policy: ClaudePolicy) {
   return {
     settingSources: policy.settings_files ? ["user", "project", "local"] : [],
     // Strict MCP config also ignores servers outside settings files, such as
@@ -39,7 +45,7 @@ function settingsOptions(policy: ClaudePolicy): Partial<Options> {
     ...(policy.settings_files && policy.user_mcp
       ? {}
       : { strictMcpConfig: true }),
-  };
+  } satisfies Partial<Options>;
 }
 
 function workspaceRule(task: Task) {
@@ -104,7 +110,7 @@ export async function claudeTurnOptions(
   executable: string,
   /** Stops the process: only when an interrupt doesn't end the turn. */
   abortController: AbortController,
-): Promise<Options> {
+): Promise<Options & { settings: Settings }> {
   const taskOptions = readClaudeTaskOptions(c.task);
   const policy = taskOptions.claude_policy;
   const nativeMode = taskOptions.permission_mode;
@@ -113,7 +119,6 @@ export async function claudeTurnOptions(
   if (!workspace) throw new Error("The task has no workspace.");
   const adminToken = await claudeAdminToken();
   const attachments = c.attachments;
-  const rules = attachments && attachmentRules(attachments);
 
   return {
     pathToClaudeCodeExecutable: executable,
@@ -127,17 +132,21 @@ export async function claudeTurnOptions(
       : {}),
     env: claudeEnvironment(process.env),
     // Settings and org policy decide the rest of the sandbox.
-    ...(policy.sandbox
+    ...(policy.sandbox || attachments
       ? {
           sandbox: {
-            enabled: true,
-            failIfUnavailable: true,
+            ...(policy.sandbox
+              ? { enabled: true, failIfUnavailable: true }
+              : {}),
             // Org policy can drop the deny rules, which the sandbox also applies.
             ...(attachments
               ? { filesystem: { denyWrite: [attachments] } }
               : {}),
           },
         }
+      : {}),
+    ...(attachments && existsSync(attachments)
+      ? { additionalDirectories: [attachments] }
       : {}),
     abortController,
     persistSession: true,
@@ -149,10 +158,12 @@ export async function claudeTurnOptions(
     settings: {
       bashEditDiffEnabled: true,
       permissions: {
-        ...(attachments ? { blockReadsExemptPaths: [attachments] } : {}),
-        allow: rules ? [...workerToolNames, rules.read] : workerToolNames,
+        allow: workerToolNames,
         // Inside the sandbox, Claude Code applies it to every program.
-        deny: [adminTokenRule(adminToken), ...(rules ? rules.deny : [])],
+        deny: [
+          adminTokenRule(adminToken),
+          ...(attachments ? attachmentRules(attachments) : []),
+        ],
       },
     },
     ...settingsOptions(policy),

@@ -26,6 +26,7 @@ import { type Task } from "../../../../core/shared/tasks/model.ts";
 import { claudeMetadata } from "../../shared/metadata.ts";
 import { claudeSettingsSchema } from "../../shared/settings.ts";
 import { claudeAbout } from "../configuration/about.ts";
+import { messagesWithAttachmentAccess } from "../configuration/attachment-access.ts";
 import { ClaudeCli } from "../configuration/executable.ts";
 import type { SettingsReader } from "../configuration/session-settings.ts";
 import { claudeTaskPolicy } from "../configuration/task-policy.ts";
@@ -227,7 +228,17 @@ export class ClaudeAgentProvider implements Provider {
     let firstText = true;
 
     const stream = this.launch({
-      prompt: inbox,
+      prompt: messagesWithAttachmentAccess(
+        inbox,
+        options.additionalDirectories ? undefined : c.attachments,
+        (folder): Promise<void> =>
+          stream.applyFlagSettings({
+            permissions: {
+              ...options.settings.permissions,
+              additionalDirectories: [folder],
+            },
+          }),
+      ),
       options,
     }) as unknown as SteerableQuery & AsyncIterable<SDKMessage>;
 

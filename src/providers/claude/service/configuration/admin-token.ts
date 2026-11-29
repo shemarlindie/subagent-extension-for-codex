@@ -31,18 +31,13 @@ export function adminTokenRule(token: string) {
   return `Read(${rulePath(token)})`;
 }
 
-/** A literal absolute path in a Claude file permission pattern. */
+/** An absolute path as a rule writes it. */
 export function rulePath(path: string) {
-  const posix = path.startsWith("/")
-    ? path
-    : path
-        .replace(
-          /^([A-Za-z]):/,
-          (_, drive: string) => `/${drive.toLowerCase()}`,
-        )
-        .replaceAll("\\", "/");
+  const posix = path
+    .replace(/^([A-Za-z]):/, (_, drive: string) => `/${drive.toLowerCase()}`)
+    .replaceAll("\\", "/");
 
-  return `/${posix.replace(/[\\?*[\]]/g, "\\$&")}`;
+  return `/${posix}`;
 }
 
 /** A path with symlinks resolved. A new file resolves through its folder. */

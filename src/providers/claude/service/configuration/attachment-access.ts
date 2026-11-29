@@ -1,4 +1,7 @@
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
+
+import type { SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 
 import { within } from "../../../../core/service/features/workspaces/workspace.ts";
 import { actualPath, rulePath, toolPath } from "./admin-token.ts";
@@ -6,14 +9,14 @@ import { actualPath, rulePath, toolPath } from "./admin-token.ts";
 /** File tools that change the file they name. */
 const writeTools = ["Edit", "Write", "NotebookEdit"];
 
-/** File rules also cover a first attachment that arrives mid-turn. */
+/**
+ * Deny rules that keep the attachment folder fixed. Inside the sandbox,
+ * Claude Code applies the Edit rule to every program.
+ */
 export function attachmentRules(folder: string) {
   const files = `${rulePath(folder)}/**`;
 
-  return {
-    read: `Read(${files})`,
-    deny: [`Edit(${files})`, `Write(${files})`],
-  };
+  return [`Edit(${files})`, `Write(${files})`];
 }
 
 /**
@@ -32,4 +35,23 @@ export async function editsAttachment(
     folder,
     await actualPath(resolve(workspace, toolPath(input, workspace))),
   );
+}
+
+/**
+ * Claude ignores missing directories at startup. Register the folder before
+ * sending the first message that can name a newly written attachment.
+ */
+export async function* messagesWithAttachmentAccess(
+  messages: AsyncIterable<SDKUserMessage>,
+  pendingFolder: string | undefined,
+  register: (folder: string) => Promise<void>,
+) {
+  for await (const message of messages) {
+    if (pendingFolder && existsSync(pendingFolder)) {
+      await register(pendingFolder);
+      pendingFolder = undefined;
+    }
+
+    yield message;
+  }
 }
