@@ -44,10 +44,9 @@ export interface RunContext {
   task: Task;
   /**
    * The real path of the task's attachment folder, which the worker reads
-   * and must not change. Task control always sets it, since a steer can bring
-   * the first attachment mid-turn.
+   * and must not change. Task control supplies the path before the folder exists.
    */
-  attachments?: string;
+  attachments: string;
   /** Aborted to interrupt the turn, which then ends as interrupted. */
   signal: AbortSignal;
   /**

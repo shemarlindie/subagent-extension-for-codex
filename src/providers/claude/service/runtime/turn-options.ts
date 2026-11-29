@@ -61,9 +61,7 @@ function workspaceRule(task: Task) {
 /** The task's role and workspace rules, then the user's custom instructions. */
 function systemPromptAppend(c: RunContext) {
   const rules = [
-    c.attachments
-      ? "Work only in the provided task workspace, apart from reading the attachments that messages list, which are read-only."
-      : "Work only in the provided task workspace.",
+    "Work only in the provided task workspace, apart from reading the attachments that messages list, which are read-only.",
     "End each turn with a plain reply that says what you did, what you found and what is left.",
     "When you mention a workspace file, link it in Markdown with its workspace-relative path and an optional :line suffix, such as [queue.ts](src/queue.ts:42).",
     "Follow the configured native permission mode for tool execution.",
@@ -132,22 +130,12 @@ export async function claudeTurnOptions(
       : {}),
     env: claudeEnvironment(process.env),
     // Settings and org policy decide the rest of the sandbox.
-    ...(policy.sandbox || attachments
-      ? {
-          sandbox: {
-            ...(policy.sandbox
-              ? { enabled: true, failIfUnavailable: true }
-              : {}),
-            // Org policy can drop the deny rules, which the sandbox also applies.
-            ...(attachments
-              ? { filesystem: { denyWrite: [attachments] } }
-              : {}),
-          },
-        }
-      : {}),
-    ...(attachments && existsSync(attachments)
-      ? { additionalDirectories: [attachments] }
-      : {}),
+    sandbox: {
+      ...(policy.sandbox ? { enabled: true, failIfUnavailable: true } : {}),
+      // An inherited sandbox also needs to protect the attachment folder.
+      filesystem: { denyWrite: [attachments] },
+    },
+    additionalDirectories: existsSync(attachments) ? [attachments] : undefined,
     abortController,
     persistSession: true,
     resume: c.task.session_id,
@@ -160,10 +148,7 @@ export async function claudeTurnOptions(
       permissions: {
         allow: workerToolNames,
         // Inside the sandbox, Claude Code applies it to every program.
-        deny: [
-          adminTokenRule(adminToken),
-          ...(attachments ? attachmentRules(attachments) : []),
-        ],
+        deny: [adminTokenRule(adminToken), ...attachmentRules(attachments)],
       },
     },
     ...settingsOptions(policy),
@@ -235,13 +220,12 @@ export async function claudeTurnOptions(
                 return denied("The admin token is off limits");
               }
 
-              return attachments &&
-                (await editsAttachment(
-                  attachments,
-                  input.tool_name,
-                  toolInput,
-                  workspace,
-                ))
+              return (await editsAttachment(
+                attachments,
+                input.tool_name,
+                toolInput,
+                workspace,
+              ))
                 ? denied("Task attachments are read-only")
                 : {};
             },

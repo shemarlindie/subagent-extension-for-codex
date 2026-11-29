@@ -102,9 +102,7 @@ test("every task denies the admin token, and its hook denies file tools on it", 
     new AbortController(),
   );
 
-  expect(options.settings).toMatchObject({
-    permissions: { deny: [`Read(/${token})`] },
-  });
+  expect(options.settings.permissions?.deny).toContain(`Read(/${token})`);
 
   assert.equal(
     adminTokenRule("C:\\data\\admin-token"),
@@ -142,9 +140,8 @@ test("every task denies the admin token, and its hook denies file tools on it", 
 });
 
 test("a task's attachment folder is readable and fixed: deny rules, the sandbox's write list and the hook", async () => {
-  const { c, workspace, data: dataFolder } = await context();
-  const data = await realpath(dataFolder);
-  const folder = join(data, "attachments", c.task.id);
+  const { c, workspace } = await context();
+  const folder = c.attachments;
 
   setClaudeOptions(c.task, {
     permission_mode: "bypassPermissions",
@@ -155,7 +152,6 @@ test("a task's attachment folder is readable and fixed: deny rules, the sandbox'
   });
 
   await mkdir(folder, { recursive: true });
-  c.attachments = folder;
 
   const options = await claudeTurnOptions(
     c,

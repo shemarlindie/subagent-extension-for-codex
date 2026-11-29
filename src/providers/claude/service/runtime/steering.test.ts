@@ -90,6 +90,7 @@ async function context() {
   };
 
   const c: RunContext = {
+    attachments: join(workspace, "attachments"),
     fileChanged: () => {},
     editUnrecorded: () => {},
     task,
@@ -206,8 +207,7 @@ test("a steer goes into the running turn as a priority next message, and is take
 
 test("the first attachment folder is registered before delivery and keeps the turn's permission rules", async () => {
   const ctx = await context();
-  const folder = join(ctx.c.task.repository, "attachments");
-  ctx.c.attachments = folder;
+  const folder = ctx.c.attachments;
   const updates: Settings[] = [];
 
   const query = fakeQuery(
@@ -251,14 +251,12 @@ test("the first attachment folder is registered before delivery and keeps the tu
 
 test("a rejected attachment folder update still delivers the steer and retries on the next message", async () => {
   const ctx = await context();
-  const folder = join(ctx.c.task.repository, "attachments");
-  ctx.c.attachments = folder;
   let attempts = 0;
 
   const query = fakeQuery(
     async function* (next) {
       await next();
-      await mkdir(folder);
+      await mkdir(ctx.c.attachments);
 
       for (const text of ["Read the attachment", "Read it again"]) {
         ctx.steer({ id: text, text });

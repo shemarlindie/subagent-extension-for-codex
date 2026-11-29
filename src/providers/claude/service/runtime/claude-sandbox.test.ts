@@ -10,8 +10,12 @@ test("default settings leave the sandbox and tools to the user's configuration a
   vi.stubEnv("USER_TOOLCHAIN_HOME", "/synthetic/toolchain");
   vi.stubEnv("SUBAGENT_PLATFORM_TOKEN", "synthetic-service-token");
   vi.stubEnv("OPENAI_API_KEY", "synthetic-app-key");
-  const { options, check, decide, asked } = await runWithPolicy(parity);
-  assert.equal(options.sandbox, undefined);
+  const { c, options, check, decide, asked } = await runWithPolicy(parity);
+
+  assert.deepEqual(options.sandbox, {
+    filesystem: { denyWrite: [c.attachments] },
+  });
+
   assert.equal(options.managedSettings, undefined);
   assert.deepEqual(options.tools, { type: "preset", preset: "claude_code" });
   assert.deepEqual(options.disallowedTools, ["Artifact"]);
@@ -41,6 +45,7 @@ test("the sandbox setting turns on Claude Code's sandbox, and subagents can be t
   assert.deepEqual(sandboxed.options.sandbox, {
     enabled: true,
     failIfUnavailable: true,
+    filesystem: { denyWrite: [sandboxed.c.attachments] },
   });
 
   const noSubagents = await runWithPolicy({ ...parity, subagents: false });

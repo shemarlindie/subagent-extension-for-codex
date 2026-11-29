@@ -809,6 +809,7 @@ test("run emits result accounting exactly once for success and failure", async (
       title: "Review",
     };
 
+    context.attachments = join(workspace, "attachments");
     context.signal = new AbortController().signal;
     context.session = () => {};
     context.input = async () => ({ approved: false });
