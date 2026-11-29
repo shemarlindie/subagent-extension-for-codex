@@ -213,19 +213,17 @@ export async function runNativeTurn(
   const recovering = state.dispatched;
 
   if (recovering) {
-    const { found: tracked, turns } = await trackedTurn(
-      client,
-      thread.turns,
-      state,
-    ).catch((error) => {
-      if (error instanceof ConnectionLost) throw error;
-      throw new RunError(
-        "turn_reconciliation_held",
-        error instanceof Error
-          ? error.message
-          : "Codex could not read the original turn.",
-      );
-    });
+    const { found: tracked, turns } = await trackedTurn(client, state).catch(
+      (error) => {
+        if (error instanceof ConnectionLost) throw error;
+        throw new RunError(
+          "turn_reconciliation_held",
+          error instanceof Error
+            ? error.message
+            : "Codex could not read the original turn.",
+        );
+      },
+    );
 
     if (!tracked) {
       throw new RunError(

@@ -36,10 +36,19 @@ ws.on("connection", (client) => {
     if (method === "thread/start" || method === "thread/resume") {
       reply({
         ...params,
-        thread,
+        thread: {
+          ...thread,
+          turns: thread.turns.map((turn) =>
+            turn.status === "inProgress"
+              ? { ...turn, status: "interrupted" }
+              : turn,
+          ),
+        },
         activePermissionProfile: { id: params.permissions },
       });
     }
+
+    if (method === "thread/read") reply({ thread });
 
     if (method === "turn/start") {
       starts++;

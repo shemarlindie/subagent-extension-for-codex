@@ -95,19 +95,14 @@ async function findTrackedTurn(
   return undefined;
 }
 
-/** The start reply can reach the wire before native history exposes the initial input. */
+/** A resume snapshot can report an active turn as interrupted. Read its live status. */
 export async function trackedTurn(
   client: AppServerClient,
-  turns: NativeTurn[],
   state: ExecutionState,
 ) {
   const until = Date.now() + 5000;
 
   for (;;) {
-    const found = await findTrackedTurn(client, turns, state);
-    if (found || state.turnId || Date.now() >= until) return { found, turns };
-    await delay(100);
-
     const { thread } = z.object({ thread: threadInfo }).parse(
       await client.request("thread/read", {
         threadId: state.threadId,
@@ -119,6 +114,10 @@ export async function trackedTurn(
       throw new Error("Codex returned another thread.");
     }
 
-    turns = thread.turns;
+    const turns = thread.turns;
+    const found = await findTrackedTurn(client, turns, state);
+    if (found || state.turnId || Date.now() >= until) return { found, turns };
+    // A lost start reply can precede the initial prompt's appearance in history.
+    await delay(100);
   }
 }
