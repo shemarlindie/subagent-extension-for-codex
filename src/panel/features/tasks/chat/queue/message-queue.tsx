@@ -123,7 +123,12 @@ export const MessageQueue = memo(function MessageQueue({
     <Presence show={pending.length > 0 || queue.length > 0 || Boolean(retry)}>
       <section className="chat-queue" aria-label="Messages not sent yet">
         {retry && !uncertain && (
-          <Button disabled={busy} onClick={() => controller.run(resume)}>
+          <Button
+            variant="text"
+            underline
+            disabled={busy}
+            onClick={() => controller.run(resume)}
+          >
             Retry turn
           </Button>
         )}

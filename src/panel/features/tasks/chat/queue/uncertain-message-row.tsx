@@ -19,10 +19,20 @@ export function UncertainMessageRow({
       </span>
       {resolve && (
         <div className="chat-queue-controls">
-          <Button disabled={busy} onClick={() => resolve(true)}>
+          <Button
+            variant="text"
+            underline
+            disabled={busy}
+            onClick={() => resolve(true)}
+          >
             Send again
           </Button>
-          <Button disabled={busy} onClick={() => resolve(false)}>
+          <Button
+            variant="text"
+            underline
+            disabled={busy}
+            onClick={() => resolve(false)}
+          >
             Don’t resend
           </Button>
         </div>
