@@ -172,16 +172,17 @@ Settings are grouped by what they control:
 | `projects`       | `auto_register_chat`                                                                       | You only          |
 | `providers.<id>` | Settings native to one provider, such as Claude's permission mode and session restrictions | You only          |
 
-| Setting                 | Path                               | Initial value                                        |
-| ----------------------- | ---------------------------------- | ---------------------------------------------------- |
-| Provider                | `task.provider`                    | Claude when enabled, otherwise the first enabled one |
-| Worker profile          | `task.worker_profile`              | `implementer`                                        |
-| Workspace strategy      | `task.workspace_strategy`          | `current_repo`                                       |
-| Worktree branch prefix  | `task.worktree_branch_prefix`      | `agent/`                                             |
-| Runtime limit           | `task.budget.max_runtime_minutes`  | Off, 20 minutes                                      |
-| Cost limit              | `task.budget.max_cost_usd`         | Off, 5 USD                                           |
-| Claude permission mode  | `providers.claude.permission_mode` | `auto`                                               |
-| Approval decision maker | `approvals.decider`                | `user`                                               |
+| Setting                  | Path                                 | Initial value                                        |
+| ------------------------ | ------------------------------------ | ---------------------------------------------------- |
+| Provider                 | `task.provider`                      | Claude when enabled, otherwise the first enabled one |
+| Worker profile           | `task.worker_profile`                | `implementer`                                        |
+| Workspace strategy       | `task.workspace_strategy`            | `current_repo`                                       |
+| Worktree branch prefix   | `task.worktree_branch_prefix`        | `agent/`                                             |
+| Runtime limit            | `task.budget.max_runtime_minutes`    | Off, 20 minutes                                      |
+| Cost limit               | `task.budget.max_cost_usd`           | Off, 5 USD                                           |
+| Codex permission profile | `providers.codex.permission_profile` | `ask`                                                |
+| Claude permission mode   | `providers.claude.permission_mode`   | `auto`                                               |
+| Approval decision maker  | `approvals.decider`                  | `user`                                               |
 
 The worker profile setting applies to agent calls, the Advanced task dialog and
 the panel's **New task** composer. The composer's model and reasoning choices
@@ -270,48 +271,42 @@ Later edits apply only to new tasks. Claude receives the instructions at the end
 of its system prompt, after the extension's own rules. They can't lift
 permission or sandbox limits, which are enforced outside the prompt.
 
-## Claude permissions
+## Worker permissions
 
-The extension passes Claude's native permission mode to every session. Claude
-Code's own `permissions.defaultMode` does not apply, so choosing `auto` here
-selects Auto whatever that setting says. The parent agent's mode is not
-inherited either.
+| Choice           | Codex permission profile                                                                                                                                                    | Claude permission mode                                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Ask for approval | **Ask for approval** (`ask`) allows workspace writes and asks before granting additional access.                                                                            | `default` asks before edits and other actions that need permission.                                                  |
+| Automatic review | **Approve for me** (`auto`) lets Codex approve or deny eligible requests. An approved command can run outside the sandbox and access local files, including extension data. | `auto` lets Claude Code's classifier decide.                                                                         |
+| Limit edits      | **Read only** (`read-only`) prevents writes.                                                                                                                                | `plan` allows inspection and asks before edits.                                                                      |
+| Skip prompts     | **Full access** (`full-access`) removes the file and network sandbox and runs commands without approval prompts.                                                            | `bypassPermissions` skips ordinary permission checks. Session restrictions still apply.                              |
+| Other modes      |                                                                                                                                                                             | `acceptEdits` approves file edits automatically. `dontAsk` denies actions that would prompt and can block questions. |
 
-- `providers.claude.permission_mode` sets the default for new tasks.
-- `provider_options.claude.permission_mode` overrides it for one task. `inherit`
-  uses the saved setting.
-- The read-only profiles, `researcher` and `reviewer`, start in `plan` unless
-  the task names another mode. These profiles return findings directly and
-  cannot call `ExitPlanMode` to request implementation approval. Use
-  `implementer` when the task needs a plan approval followed by implementation.
-- Each task stores its resolved mode and whether it came from the task, the
-  profile or the setting.
+For a single task, set `provider_options.codex.permission_profile` or
+`provider_options.claude.permission_mode`. Omit it or use `inherit` for the
+profile or saved setting. Only you can grant more access than the saved setting.
+Claude uses the extension's mode regardless of its own `permissions.defaultMode`
+or the parent agent's mode.
 
-| Mode                | Behavior                                                |
-| ------------------- | ------------------------------------------------------- |
-| `inherit`           | Task option only. Use the saved Claude permission mode. |
-| `default`           | Standard native permission checks.                      |
-| `acceptEdits`       | Approve file edits automatically.                       |
-| `plan`              | Plan and inspect. Edits ask the approver first.         |
-| `dontAsk`           | Deny actions that need permission instead of prompting. |
-| `auto`              | Let the native classifier decide permissions.           |
-| `bypassPermissions` | Skip ordinary native approval checks.                   |
+Reviewers and researchers always run read only in Codex. In Claude they start in
+`plan` unless the task specifies another mode. Use an implementer when you want
+Claude to request plan approval and then make changes. Managed Codex policy can
+limit **Ask for approval** or **Approve for me** to read only, or block a
+profile. Task details show the effective profile.
 
-Enabled session restrictions apply in every mode. An agent cannot choose a mode
-with more authority than the saved setting. A task you submit from the panel
-can.
+**Approval decision maker** selects who answers requests the provider sends to
+the extension. You answer in the panel. A parent agent answers with
+`submit_input`. Both providers accept `approval_decider` under their task
+options. An agent can select `parent_agent` only if `approvals.decider` allows
+it. Only you can approve Codex commands that require a human.
 
-`provider_options.claude.approval_decider` chooses who answers permission
-requests that native checks leave unresolved. It accepts `user` or
-`parent_agent` and defaults to the `approvals.decider` setting. An agent can
-choose `parent_agent` only when that setting already allows it.
+## Session restrictions
 
-- User decisions require **Approve** or **Deny** in the panel.
-- The parent can answer through `submit_input` only when it is the approver.
-- Stale request IDs and answers from another owner are rejected.
-- `dontAsk` may deny questions without asking anyone.
+In Codex, enable trusted project configuration and user integrations separately.
+Local stdio MCP servers need an absolute command that can run inside the task
+sandbox. You can save the native child-agent preference. Children stay off until
+Codex workers can route their questions and approvals.
 
-## Claude session restrictions
+### Claude session restrictions
 
 By default, delegated sessions load your user, project and local Claude Code
 settings. These include `CLAUDE.md`, rules, skills, hooks, permission allow and
@@ -370,7 +365,7 @@ whole harness is unverified. The service is meant for local, single-user use and
 listens on loopback by default. For trusted LAN development, see
 [Access from your local network](development.md#access-from-your-local-network).
 
-### Org policy
+#### Org policy
 
 Org policy outranks these settings, and Claude Code enforces it whether or not
 `settings_files` is on. It comes from your organization's admin console, device
@@ -409,25 +404,3 @@ Limits:
   an older ID of an allowed family. An alias still works.
 - A denied tool call doesn't say who set the rule, so denials aren't attributed
   to the organization.
-
-## Codex development worker
-
-Run `npm run dev` to use Codex with your local sign-in. **Settings → About**
-shows the executable, installed and qualified versions, and sign-in guidance.
-Select **Recheck version** after changing the installation or signing in.
-
-Implementers default to **Ask for approval**. The worker can write in its
-workspace and ask the selected decision maker for additional access. Human-only
-commands go to you. **Approve for me** lets Codex approve or deny eligible
-requests automatically. An approved command can run outside the sandbox with
-access to your local files, including extension data. **Full access** removes
-the file and network sandbox and runs commands without approval prompts. **Read
-only** prevents writes and is required for reviewers and researchers.
-
-Task details show the effective permissions, model and effort. You can save a
-child-agent preference, but child agents stay off until the worker can route
-their questions and approvals.
-
-Enable trusted project configuration and user integrations separately. Local
-stdio MCP servers need an absolute command that runs within the task sandbox.
-The worker explains which configured integrations it cannot run.
