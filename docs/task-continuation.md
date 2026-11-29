@@ -31,12 +31,17 @@ Send a message in Chat, or call `send_message` from the parent agent, to start
 another turn on a completed, failed or interrupted task. A running turn also
 accepts queued messages and steers.
 
-A later turn resumes the provider session when the original service host and
-saved session state are available. Otherwise the service starts a new session in
-the same task, and Chat marks it **New session**. This happens when there is no
-session, its owner differs, or the provider rejects the saved state. The new
-prompt carries the original request and the earlier messages and replies,
-omitting the oldest entries when the conversation is too long.
+A follow-up resumes the saved session on its original host. If Claude cannot
+resume, or Codex confirms its session is missing, Chat shows **New session**.
+The new prompt includes the original request and as much recent conversation as
+fits. Commands that need the missing session fail.
+
+Choose **Retry turn** to recheck a session Codex could not verify. If another
+client owns the session, close it first.
+
+If Chat says Codex may already have received a message, choose **Send again** to
+submit a fresh copy or **Don’t resend** to skip it. Later messages wait for your
+choice.
 
 The Claude transcript is provider state, so copying the extension database alone
 does not preserve it.
@@ -55,15 +60,18 @@ exits about 15 seconds after its last Codex proxy and console disconnect and its
 tasks finish. A task waiting for input counts as unfinished. Services started
 another way run until you stop them.
 
-Stopping the service interrupts its active turns. On restart:
+A clean shutdown interrupts active turns. After an unexpected restart:
 
-- A turn that was running becomes interrupted.
-- Steers that turn had not taken move to the front of its queue.
-- A non-empty recovered queue pauses until you resume it or send another
-  message.
+- Claude turns show as interrupted. Unused steers move to the front of the
+  queue. Resume the queue or send a message to continue.
+- Codex turns can keep running while the service is down. On reconnect, the
+  service interrupts active turns past their original deadline and records the
+  outcome of turns that already finished.
 
-If a submission or shutdown outcome is uncertain, check Chat and Activity before
-sending again.
+If Codex crashes, a command may still be running. The queue stays paused until
+you choose **Retry turn**. Archiving keeps the worktree. **Remove worktree**
+keeps the branch and asks for confirmation. Discarding edits requires a second
+confirmation.
 
 ## Updates and service handoff
 
@@ -101,7 +109,9 @@ budget controls in Chat to raise a limit without sending a message. A
   become finite.
 - Applying a budget without a message needs at least one changed limit.
 - Budget updates affect that task only. Settings changes apply to new tasks.
-- Runtime includes time spent waiting for input.
+- Runtime includes time spent waiting for input. Raising the limit during a turn
+  takes effect on the next turn. Raise or remove an exhausted runtime limit
+  before resuming the queue.
 - Cost is checked at response boundaries, so the response that crosses a limit
   can exceed it. Usage from interrupted turns may be missing.
 

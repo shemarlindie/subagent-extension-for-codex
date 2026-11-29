@@ -30,7 +30,7 @@ export const visualRecorder =
 
     const visual = replaces ?? shown + 1;
 
-    store.transaction(() => {
+    store.recordEffect(() => {
       if (replaces === undefined) {
         t.visuals = visual;
         store.save(t);

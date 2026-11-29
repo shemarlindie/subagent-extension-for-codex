@@ -587,6 +587,14 @@ body[data-expanded-panel="true"]
     opacity: 0;
   }
 }
+.chat-queue-delivery {
+  display: grid;
+  gap: 4px;
+  padding-block: 4px;
+}
+.chat-queue-delivery p {
+  margin: 0;
+}
 .chat-queue-item {
   display: flex;
   align-items: flex-start;
@@ -643,6 +651,9 @@ body[data-expanded-panel="true"]
 .chat-queue-sender,
 .chat-queue-note {
   color: var(--muted);
+}
+.chat-queue-warning {
+  color: var(--warn);
 }
 .chat-queue-edit {
   flex: 1;

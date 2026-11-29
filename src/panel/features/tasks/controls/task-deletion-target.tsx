@@ -34,6 +34,9 @@ export function TaskDeletionTargetItem({
         <Chevron size={9} />
         {label}
       </Collapsible.Trigger>
+      {task.worktreeWarning && (
+        <p className="form-note">{task.worktreeWarning}</p>
+      )}
       <Collapsible.Panel className="task-deletion-resources">
         {hasResources && (
           <ul aria-label={`Resources to remove for ${task.title}`}>

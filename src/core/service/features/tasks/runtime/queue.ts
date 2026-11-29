@@ -60,6 +60,7 @@ export function leaveOver(t: Task) {
   t.queue.unshift(
     ...t.pending_steers.map((m): QueuedMessage => ({
       ...m,
+      submission: m.submission === "attempted" ? "uncertain" : undefined,
       delivery: "steer",
       recorded: true,
     })),
@@ -139,6 +140,7 @@ export function recordMessage(
 
 /** Records a queued message as sent, for the turn it starts. */
 export function deliverQueued(store: Store, t: Task, m: QueuedMessage) {
+  t.next_submission_id = t.steer_decisions?.[m.id]?.submission_id;
   if (!m.recorded) recordMessage(store, t, m, m.delivery);
   store.messages.add(t.id, { id: m.id, message: m.message, from: m.from });
 }
@@ -149,6 +151,27 @@ export function requeue(t: Task) {
   delete t.error;
   delete t.error_code;
   delete t.completed_at;
+}
+
+/** Advances a paused queue in the transaction that authorized its change. */
+export function advanceQueue(store: Store, t: Task, busy: boolean) {
+  delete t.queue_paused;
+
+  if (
+    !t.retry_pending ||
+    (t.error_code === "execution_lost" && t.queue.length)
+  ) {
+    if (busy) return false;
+    const next = t.queue.shift();
+    if (!next) return false;
+    deliverQueued(store, t, next);
+  }
+
+  delete t.retry_pending;
+  requeue(t);
+  store.event(t, "task.queued");
+
+  return true;
 }
 
 function queuedMessage(t: Task, messageId: string) {
@@ -215,7 +238,7 @@ export function steerQueuedMessage(
   t.queue = t.queue.filter((item) => item.id !== messageId);
   if (active) t.pending_steers.push(m);
   if (held) holdSteer(t, m);
-  if (!t.queue.length) delete t.queue_paused;
+  if (!t.queue.length && !t.retry_pending) delete t.queue_paused;
 
   commitQueue(store, t, before, () => {
     if (!active && !held) store.messages.add(t.id, m);
@@ -279,13 +302,17 @@ export function removeQueuedMessage(
 ) {
   const m = queuedMessage(t, messageId);
 
+  if (m.submission === "uncertain") {
+    throw new Error("Resolve the message's delivery first.");
+  }
+
   if (by === "parent" && m.from !== "parent") {
     throw new Error("The parent agent can remove only messages it queued.");
   }
 
   const before = queueSnapshot(t);
   t.queue = t.queue.filter((q) => q !== m);
-  if (!t.queue.length) delete t.queue_paused;
+  if (!t.queue.length && !t.retry_pending) delete t.queue_paused;
   keepRemoved(t, [m]);
 
   commitQueue(store, t, before, () =>
@@ -305,8 +332,12 @@ export function clearQueuedMessages(
     ? t.queue.filter((m) => messageIds.includes(m.id))
     : t.queue;
 
+  if (removed.some((m) => m.submission === "uncertain")) {
+    throw new Error("Resolve the message's delivery first.");
+  }
+
   t.queue = t.queue.filter((m) => !removed.includes(m));
-  if (!t.queue.length) delete t.queue_paused;
+  if (!t.queue.length && !t.retry_pending) delete t.queue_paused;
   keepRemoved(t, removed);
 
   commitQueue(store, t, before, () => {

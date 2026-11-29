@@ -9,6 +9,7 @@ import { slashCommand } from "../../../../shared/tasks/conversation/commands.ts"
 import { REQUEST_ID } from "../../../../shared/tasks/conversation/messages.ts";
 import type { Task, TaskMessage } from "../../../../shared/tasks/model.ts";
 import type { Attachments } from "../../attachments/attachments.ts";
+import { RunError } from "../../providers/run-error.ts";
 import type { Provider } from "../../providers/types.ts";
 import type { Store } from "../storage/store.ts";
 
@@ -46,12 +47,25 @@ export class SessionPrompts {
     if (!t.session_id) return "no_session";
 
     if (t.session_owner !== ownerWorker || !t.session_state_ref) {
+      if (provider.recover) {
+        throw new Error(
+          "The saved session owner or state reference could not be verified.",
+        );
+      }
+
       return "session_unavailable";
     }
 
     try {
       await provider.taskPolicy.validateSession?.(t);
-    } catch {
+    } catch (error) {
+      if (
+        provider.recover &&
+        !(error instanceof RunError && error.code === "session_missing")
+      ) {
+        throw error;
+      }
+
       return "session_unavailable";
     }
 

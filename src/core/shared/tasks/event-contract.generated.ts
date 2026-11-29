@@ -15,7 +15,7 @@ const taskTurnEndedPayloadSchema = z.object({
     z.literal("interrupted"),
   ]),
   runtime_ms: z.number(),
-  cost_usd: z.number(),
+  cost_usd: z.number().nullable(),
 });
 
 const taskInstructionPayloadSchema = z.object({

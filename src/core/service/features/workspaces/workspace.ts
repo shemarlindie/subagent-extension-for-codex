@@ -11,6 +11,7 @@ import {
   WORKTREE_NEEDS_GIT,
 } from "./git.ts";
 import { branchTip, workspaceDeletion } from "./workspace-deletion.ts";
+import { worktreeChanges } from "./worktree-changes.ts";
 
 const exists = (path: string) =>
   access(path).then(
@@ -207,7 +208,7 @@ export class Workspaces {
    * Removes a worktree task's worktree and keeps its branch. Uncommitted
    * changes are listed instead of removed, unless `force` discards them.
    */
-  async removeWorktree(t: Task, force = false) {
+  async removeWorktree(t: Task, force = false, changesVersion?: string) {
     if (t.workspace_strategy !== "worktree" || !t.workspace || !t.branch) {
       throw new Error("This task has no worktree to remove.");
     }
@@ -218,23 +219,19 @@ export class Workspaces {
 
     const resources = await this.managedDeletion(t);
 
-    if (!force) {
-      // "XY path" entries; a rename or copy is followed by its old path.
-      // Ignored files don't block removal.
-      const entries = (
-        await git(t.workspace, ["status", "--porcelain", "-z"])
-      ).split("\0");
+    if (!force || t.error_code === "execution_lost") {
+      const dirty = await worktreeChanges(
+        t.workspace,
+        resources.version,
+        t.error_code === "execution_lost",
+      );
 
-      const files: string[] = [];
-
-      for (let index = 0; index < entries.length; index++) {
-        const entry = entries[index];
-        if (!entry) continue;
-        files.push(entry.slice(3));
-        if (/[RC]/.test(entry.slice(0, 2))) index++;
+      if (dirty && (!force || changesVersion !== dirty.changes_version)) {
+        return dirty;
       }
 
-      if (files.length) return { status: "uncommitted" as const, files };
+      // A clean tree must still pass Git's normal check at the time of removal.
+      if (!dirty) force = false;
     }
 
     // The folder can disappear while the removal is checked.

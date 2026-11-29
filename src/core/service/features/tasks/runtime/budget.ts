@@ -129,3 +129,10 @@ export function remainingRuntime(task: Task) {
 
   return remaining;
 }
+
+export function runtimeSpent(t: Task) {
+  return (
+    t.budget.max_runtime_minutes !== null &&
+    t.runtime_ms >= t.budget.max_runtime_minutes * 60000
+  );
+}

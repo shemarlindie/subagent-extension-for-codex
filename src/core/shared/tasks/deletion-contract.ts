@@ -24,6 +24,7 @@ export type TaskDeletionTarget = {
   repository: string;
   repositorySymlinks?: PathSymlink[];
   worktree?: string;
+  worktreeWarning?: string;
   worktreeSymlinks?: PathSymlink[];
   branch?: string;
   retainedWorktree?: RetainedWorktree;

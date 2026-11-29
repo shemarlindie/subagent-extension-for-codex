@@ -1166,9 +1166,9 @@ export class Controller {
     this.closeDialog();
   }
 
-  /** All mutations/messages are bound to the scope visible when the dialog opened. */
+  /** Run in the dialog’s original scope. A multi-step form returns false to keep it open. */
   async submit(
-    operation: () => Promise<Task | void>,
+    operation: () => Promise<Task | void | false>,
     selectReturned = false,
     afterSuccess?: () => void,
     closeOnSuccess = true,
@@ -1210,7 +1210,7 @@ export class Controller {
       if (task && selectReturned) this.selectStarted(task);
 
       afterSuccess?.();
-      if (closeOnSuccess) this.closeDialog();
+      if (closeOnSuccess && task !== false) this.closeDialog();
       succeeded = true;
     } catch (error) {
       this.patch({ formError: errorMessage(error) });

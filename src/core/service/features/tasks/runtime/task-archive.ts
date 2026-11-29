@@ -5,7 +5,7 @@ import { recordTaskTiming } from "./timing.ts";
 
 type ArchiveContext = Pick<
   Control,
-  "archive" | "stopped" | "providers" | "ownerWorker" | "sessionArchiving"
+  "archive" | "stopped" | "providers" | "sessionOwner" | "sessionArchiving"
 > &
   WorktreeContext;
 
@@ -56,8 +56,10 @@ async function archiveSessions(
       // Only a session recorded on this host can be found here.
       if (
         !t?.session_id ||
+        t.execution ||
+        t.error_code === "execution_lost" ||
         !t.session_state_ref ||
-        t.session_owner !== c.ownerWorker ||
+        t.session_owner !== c.sessionOwner(t.provider) ||
         !provider?.setSessionArchived
       ) {
         continue;
@@ -94,6 +96,8 @@ async function removeWorktrees(
       if (
         t?.workspace_strategy !== "worktree" ||
         !t.workspace ||
+        t.execution ||
+        t.error_code === "execution_lost" ||
         t.workspace_removed ||
         c.worktreeChanges.has(id)
       ) {

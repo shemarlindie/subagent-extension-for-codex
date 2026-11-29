@@ -2,11 +2,7 @@ import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 
-import type { EventPayloadMap } from "../../../../shared/events/event-contract.ts";
-import type { EventType } from "../../../../shared/events/event-types.ts";
-import { eventPayload } from "../../../../shared/events/payload.ts";
 import { providerMetadata } from "../../../../shared/providers/metadata.ts";
-import { withSessionOption } from "../../../../shared/providers/options.ts";
 import { checkWaitingLimit } from "../../../../shared/tasks/conversation/waiting-limit.ts";
 import {
   pendingInputKind,
@@ -23,7 +19,7 @@ import { Attachments } from "../../attachments/attachments.ts";
 import { Changes } from "../../changes/changes.ts";
 import { Projects } from "../../projects/projects.ts";
 import { RunError } from "../../providers/run-error.ts";
-import { type Provider, type RunContext } from "../../providers/types.ts";
+import { type Provider } from "../../providers/types.ts";
 import { Settings } from "../../settings/settings.ts";
 import { Workspaces } from "../../workspaces/workspace.ts";
 import { checkCommand, taskCommands } from "../conversation/command-policy.ts";
@@ -39,20 +35,20 @@ import { taskExists } from "../storage/task-rows.ts";
 import {
   raiseBudget,
   raisedBudget,
-  remainingRuntime,
+  runtimeSpent,
   validateBudgets,
 } from "./budget.ts";
 import { observeExecution } from "./execution-logging.ts";
+import { executionOwner } from "./execution-owner.ts";
 import { ProjectGuard } from "./project-guard.ts";
-import { QueueWaits, type QueueCause } from "./queue-wait.ts";
+import { QueueWaits } from "./queue-wait.ts";
 import {
+  advanceQueue,
   clearQueuedMessages,
   commitQueue,
-  deliverQueued,
   editQueuedMessage,
   holdSteer,
   joinsUnsent,
-  leaveOver,
   moveQueuedMessage,
   queueSent,
   queueSnapshot,
@@ -62,9 +58,9 @@ import {
   requeue,
   restoreQueuedMessages,
   steerQueuedMessage,
-  takeSteers,
   type QueuePlacement,
 } from "./queue.ts";
+import { runContext } from "./run-context.ts";
 import { commitSend } from "./send-acceptance.ts";
 import { refuseAttachedCommand, sendAttached } from "./send-attachments.ts";
 import {
@@ -73,28 +69,26 @@ import {
   type SendOptions,
   type SentMessage,
 } from "./send-requests.ts";
+import { decideDelivery, uncertainSteer } from "./steer-delivery.ts";
 import {
   confirmedTaskDeletion,
   projectDeletionTasks,
   taskDeletionPreview,
   type DeletionVersions,
 } from "./task-deletion.ts";
-import { endPlan, markPlanStale, planRecorder } from "./task-plan.ts";
 import { startTask } from "./task-start.ts";
-import { visualRecorder } from "./task-visual.ts";
 import { WorktreeChanges } from "./task-worktree.ts";
-import { wrapUpRecorder } from "./task-wrap-up.ts";
 import { measureTaskWait, recordTaskTiming, sendRef } from "./timing.ts";
+import { runTaskTurn, turnDeadline } from "./turn-execution.ts";
 import {
+  advanceAfterTurn,
+  holdReconciliation,
   interruptLostTurn,
-  recordStatusEvent,
+  recordFinishedTurn,
+  recordTurnFailure,
   type Active,
 } from "./turn-outcome.ts";
-import {
-  startTurn,
-  turnPrompt,
-  type TurnStartupContext,
-} from "./turn-startup.ts";
+import { type TurnStartupContext } from "./turn-startup.ts";
 import { workerStatus } from "./worker-status.ts";
 
 /** Statuses in which a task has a turn running, starting or about to. */
@@ -121,11 +115,20 @@ export class Control {
   private sendRequests: SendRequests;
   /** Observes queue waits for the timing log. */
   private queueWaits = new QueueWaits();
+  private recovering = false;
   scheduling = false;
   stopped = false;
   /** Whether a newer service is taking over once running turns end. */
   draining = false;
   ownerWorker = hostname();
+  private localOwner?: string;
+  /** Native owners are local to the service data directory, across hostname changes. */
+  sessionOwner(provider: string) {
+    if (!this.providers.get(provider)?.recover) return this.ownerWorker;
+
+    return (this.localOwner ??= executionOwner(dirname(this.workspaces.root)));
+  }
+
   private prompts: SessionPrompts;
   settings: Settings;
   /** Running tasks' unfinished messages, kept in memory. */
@@ -179,14 +182,29 @@ export class Control {
       logError("attachments.sweep_failed", error);
     }
 
+    this.recovering = true;
+    const reconciled: Promise<void>[] = [];
+
     for (const t of this.store.withStatus(BUSY)) {
       if (["starting", "running", "waiting"].includes(t.status)) {
-        interruptLostTurn(this.store, t);
+        if (t.execution) {
+          delete t.pending_input;
+          delete t.waiting_reason;
+          t.status = "running";
+          this.store.save(t);
+          const ready = Promise.withResolvers<void>();
+          reconciled.push(ready.promise);
+          this.activate(t, ready.resolve);
+        } else {
+          interruptLostTurn(this.store, t);
+        }
       } else {
         this.queueWaits.queued(t.id, "recovery");
       }
     }
 
+    await Promise.all(reconciled);
+    this.recovering = false;
     void this.schedule();
   }
 
@@ -249,7 +267,7 @@ export class Control {
   }
 
   async schedule() {
-    if (this.scheduling || this.stopped) return;
+    if (this.scheduling || this.stopped || this.recovering) return;
     this.scheduling = true;
     const scanStarted = performance.now();
     let taskCount = 0;
@@ -268,26 +286,9 @@ export class Control {
         }
 
         t.status = "starting";
-        t.turn++;
+        if (!t.execution) t.turn++;
         this.store.save(t);
-        const abort = new AbortController();
-
-        const active: Active = {
-          task: t,
-          abort,
-          done: Promise.resolve(),
-          input: new PendingInput(
-            t,
-            this.store,
-            this.providers.get(t.provider)?.taskPolicy,
-            abort.signal,
-          ),
-        };
-
-        this.active.set(t.id, active);
-        this.queueWaits.ended(t.id, "success", t.turn);
-        this.queueWaits.capacity(this.active.size >= this.concurrency);
-        active.done = this.execute(t, active);
+        this.activate(t);
       }
     } finally {
       this.scheduling = false;
@@ -301,196 +302,122 @@ export class Control {
     }
   }
 
+  private activate(t: Task, reconciled?: () => void) {
+    const abort = new AbortController();
+
+    const active: Active = {
+      task: t,
+      reconciled,
+      abort,
+      done: Promise.resolve(),
+      input: new PendingInput(
+        t,
+        this.store,
+        this.providers.get(t.provider)?.taskPolicy,
+        abort.signal,
+      ),
+    };
+
+    this.active.set(t.id, active);
+    this.queueWaits.ended(t.id, "success", t.turn);
+    this.queueWaits.capacity(this.active.size >= this.concurrency);
+    active.done = this.execute(t, active);
+  }
+
   execute(t: Task, a: Active) {
     return observeExecution(t, () => this.executeTurn(t, a));
   }
 
   private async executeTurn(t: Task, a: Active) {
     const finishStorage = this.store.beginEventStorage(t.id, t.turn);
-    const begin = Date.now();
-    let timer: NodeJS.Timeout | undefined;
+    const recovery = t.execution;
+
+    const begin =
+      recovery && t.run_started_at ? Date.parse(t.run_started_at) : Date.now();
+
+    const arm = turnDeadline(a, this.store);
     const costBefore = t.cost_usd ?? 0;
 
     const { signal } = a.abort;
 
     try {
-      const provider = validateBudgets(this.providers.get(t.provider), t);
-      const startup = this.turnStartup();
-      const newSession = await startTurn(startup, t, provider, begin, signal);
-      const remaining = remainingRuntime(t);
+      const worker = this.providers.get(t.provider);
 
-      if (remaining !== Infinity) {
-        timer = setTimeout(() => {
-          t.status = "failed";
-          t.error_code = "runtime_budget_exhausted";
-          a.abort.abort(new RunError(t.error_code));
-        }, remaining);
+      if (
+        recovery &&
+        (!worker?.recover ||
+          recovery.owner !== this.sessionOwner(t.provider) ||
+          recovery.turn !== t.turn)
+      ) {
+        throw new RunError("execution_owner_unavailable");
       }
 
-      const prompt = await turnPrompt(startup, t, provider, newSession, signal);
-      const sentBefore = t.instructions_sent;
-      // The session holds these from now on, so a resumed turn gets only later ones.
-      t.instructions_sent = this.store.messages.count(t.id);
-      this.store.save(t);
+      const provider = validateBudgets(worker, t);
+      const startup = this.turnStartup(t.provider);
+      delete t.retry_pending;
 
-      const output = await measureTaskWait(
-        "provider_run",
-        { task_id: t.id, turn: t.turn },
-        () => provider.run(this.runContext(t, a, sentBefore), prompt),
-        { signal, end: () => ({ input_wait_ms: a.input.waitedMs }) },
+      const output = await runTaskTurn(
+        startup,
+        t,
+        a,
+        provider,
+        begin,
+        arm,
+        (sentBefore) =>
+          runContext(this, t, a, sentBefore, (steer) =>
+            this.deliver(t, a, steer),
+          ),
       );
 
       signal.throwIfAborted();
       this.drafts.clear(t.id);
 
-      this.store.event(t, "agent.reply", {
+      a.reply = {
         text: output.reply,
         turn: t.turn,
         ...(output.commandOutput ? { command_output: true as const } : {}),
         ...(a.wrapUp ? { wrap_up: a.wrapUp } : {}),
-      });
+      };
 
       t.status = "completed";
     } catch (caught) {
-      const error: unknown = signal.aborted ? signal.reason : caught;
-
-      if (!a.stopStatus && !signal.aborted) {
-        logError("task.execution_failed", error, { turn: t.turn });
-      }
-
-      if (!a.stopStatus && t.status !== "interrupted") {
-        t.status = "failed";
-
-        t.error ??=
-          (error instanceof Error ? error.message : String(error)) || undefined;
-
-        if (error instanceof RunError) t.error_code ??= error.code;
-      }
+      recordTurnFailure(
+        this.store,
+        t,
+        a,
+        caught,
+        !!this.providers.get(t.provider)?.recover,
+      );
     } finally {
-      clearTimeout(timer);
+      a.clearDeadline?.();
+      a.reconciled?.();
 
       await this.finishTurn(t, a, {
-        runtime: Date.now() - begin,
+        runtime: Math.max(
+          0,
+          (a.nativeCompletedAt ?? Date.now()) - begin,
+          t.error_code === "runtime_budget_exhausted" && t.execution?.deadline
+            ? t.execution.deadline - begin
+            : 0,
+        ),
         costBefore,
+        costKnown: !!this.providers.get(t.provider)?.capabilities.cost_budget,
         finishStorage,
       });
     }
   }
 
-  private turnStartup(): TurnStartupContext {
+  private turnStartup(provider: string): TurnStartupContext {
     return {
       store: this.store,
       workspaces: this.workspaces,
       changes: this.changes,
       prompts: this.prompts,
       projects: this.projects,
-      ownerWorker: this.ownerWorker,
+      ownerWorker: this.sessionOwner(provider),
       settings: (owner) => this.settings.values(owner),
       branchPrefix: (owner) =>
         this.settings.values(owner).task.worktree_branch_prefix,
-    };
-  }
-
-  /** What the provider calls back into while the turn runs. */
-  private runContext(t: Task, a: Active, sentBefore: number): RunContext {
-    const planUpdated = planRecorder(this.store, t);
-
-    return {
-      task: t,
-      attachments: this.attachments.folder(t.id),
-      fileChanged: (edit) => this.changes.record(t, edit),
-      editUnrecorded: (path, source) =>
-        this.changes.unrecorded(t, path, source),
-      signal: a.abort.signal,
-      promptHeld: () => {
-        t.instructions_sent = sentBefore;
-      },
-      acceptSteers: (sink) => {
-        a.sink = sink;
-
-        // Steers sent before the provider was ready go now.
-        for (const steer of [...t.pending_steers]) {
-          this.deliver(t, a, steer);
-        }
-      },
-      steerTaken: (id) => {
-        const taken = t.pending_steers.find((m) => m.id === id);
-        if (!taken) return;
-        t.pending_steers.splice(t.pending_steers.indexOf(taken), 1);
-
-        this.store.transaction(() => {
-          // The session has it now, like the turn's prompt.
-          this.store.messages.add(t.id, taken);
-          t.instructions_sent = this.store.messages.count(t.id);
-          markPlanStale(t.plan);
-          // The work goes on, so the worker wraps up again when done.
-          delete a.wrapUp;
-          this.store.save(t);
-          this.store.event(t, "task.steer_taken", { message_id: id });
-        });
-      },
-      planUpdated,
-      visualShown: visualRecorder(this.store, t),
-      wrappedUp: wrapUpRecorder(a, planUpdated),
-      delta: (messageId, text) =>
-        this.drafts.append(t.owner, t.id, messageId, text),
-      emit: <K extends EventType, D extends EventPayloadMap[K]>(
-        type: K,
-        data: D,
-      ) => {
-        const event = this.store.transaction(() => {
-          const event = this.store.event(t, type, data);
-
-          const completed =
-            event.view.kind === "known" && event.view.type === "agent.completed"
-              ? event.view.data
-              : undefined;
-
-          if (typeof completed?.cost_usd === "number") {
-            // The provider reports the session's cumulative cost, which
-            // includes the turns a resumed session already ran. One lower
-            // than before started counting again.
-            const before = t.session_cost_usd ?? 0;
-
-            t.cost_usd =
-              (t.cost_usd ?? 0) +
-              (completed.cost_usd >= before
-                ? completed.cost_usd - before
-                : completed.cost_usd);
-
-            t.session_cost_usd = completed.cost_usd;
-            this.store.save(t);
-          }
-
-          return event;
-        });
-
-        // The stored message replaces its draft.
-        if (type === "agent.message") {
-          this.drafts.clear(
-            t.id,
-            eventPayload(event, "agent.message")?.message_id ??
-              event.presentation?.messageId,
-          );
-        }
-      },
-      emitOpaque: (type, data) => {
-        this.store.transaction(() => {
-          this.store.eventOpaque(t, type, data);
-        });
-      },
-      session: (id, ref) => {
-        if (t.session_id !== id) delete t.session_state_ref;
-        t.session_id = id;
-        if (ref) t.session_state_ref = ref;
-        t.session_owner = this.ownerWorker;
-        this.store.save(t);
-      },
-      sessionOption: (key, value) => {
-        t.provider_options = withSessionOption(t, key, value);
-        this.store.save(t);
-      },
-      input: a.input.request,
     };
   }
 
@@ -505,44 +432,32 @@ export class Control {
     turn: {
       runtime: number;
       costBefore: number;
+      costKnown: boolean;
       finishStorage: (status: string) => void;
     },
   ) {
-    t.runtime_ms += turn.runtime;
-    delete t.run_started_at;
-    delete a.sink;
-
-    if (a.stopStatus) {
-      t.status = a.stopStatus;
-      delete t.error;
-      delete t.error_code;
-    }
-
-    delete t.pending_input;
-    delete t.waiting_reason;
-    t.completed_at = now();
-
-    const outcome = t.status as "completed" | "failed" | "interrupted";
+    const outcome = t.status;
 
     try {
       this.drafts.clear(t.id);
 
-      // The turn's end, what follows it and the task's new status commit together.
-      this.store.transaction(() => {
-        // A plan with steps left ends inside its turn, before the outcome row.
-        endPlan(this.store, t);
-
-        this.store.event(t, "task.turn_ended", {
-          turn: t.turn,
-          outcome,
-          runtime_ms: turn.runtime,
-          cost_usd: (t.cost_usd ?? 0) - turn.costBefore,
-        });
-
-        this.endTurn(t, outcome, a.sendPending);
-        this.store.save(t);
-        recordStatusEvent(this.store, t);
-      });
+      if (t.error_code === "turn_reconciliation_held" && t.execution) {
+        holdReconciliation(this.store, t, t.error);
+      } else {
+        recordFinishedTurn(this.store, t, a, turn, (ended) =>
+          advanceAfterTurn(
+            this.store,
+            t,
+            ended,
+            a.sendPending,
+            this.runsCommands(t),
+            (cause) =>
+              this.store.database.afterCommit(() =>
+                this.queueWaits.queued(t.id, cause),
+              ),
+          ),
+        );
+      }
     } finally {
       // Settle diagnostics before queued work can start and replace its counters.
       turn.finishStorage(outcome);
@@ -551,49 +466,6 @@ export class Control {
       this.queueWaits.capacity(this.active.size >= this.concurrency);
       if (!this.stopped) queueMicrotask(() => void this.schedule());
     }
-  }
-
-  /**
-   * What follows a turn. Interrupt and send now starts the next turn with
-   * the pending steers, though a command among others waits for a turn of
-   * its own at the front of the queue. Otherwise steers the turn didn't take
-   * move to the front of the queue; an interrupted or failed turn pauses the
-   * queue, and a completed one goes straight on to the next queued message,
-   * so the task never shows as completed in between.
-   */
-  private endTurn(
-    t: Task,
-    outcome: "completed" | "failed" | "interrupted",
-    sendPending?: boolean,
-  ) {
-    const before = queueSnapshot(t);
-
-    if (sendPending && t.pending_steers.length) {
-      this.store.messages.add(t.id, ...takeSteers(t, this.runsCommands(t)));
-      requeue(t);
-      this.queuedAfterCommit(t, "interrupt_send");
-    } else {
-      leaveOver(t);
-
-      if (outcome !== "completed") {
-        if (t.queue.length) t.queue_paused = true;
-      } else if (!t.queue_paused) {
-        const next = t.queue.shift();
-
-        if (next) {
-          deliverQueued(this.store, t, next);
-          requeue(t);
-          this.queuedAfterCommit(t, "queued_message");
-        }
-      }
-    }
-
-    recordQueueChange(this.store, t, before);
-  }
-
-  /** Starts observing a queue wait once the turn's end commits. */
-  private queuedAfterCommit(t: Task, cause: QueueCause) {
-    this.store.database.afterCommit(() => this.queueWaits.queued(t.id, cause));
   }
 
   /**
@@ -644,7 +516,7 @@ export class Control {
   idleWorktreeTask(owner: string, id: string) {
     const t = this.mutableTask(owner, id);
 
-    if (this.active.has(id) || BUSY.includes(t.status)) {
+    if (t.execution || this.active.has(id) || BUSY.includes(t.status)) {
       throw new Error(
         "Wait until the task stops before changing its worktree.",
       );
@@ -838,6 +710,12 @@ export class Control {
       if (a) await this.interruptActive(owner, id, a);
       const t = this.store.get(id, owner);
 
+      if (t.execution) {
+        throw new Error(
+          "Retry the held turn to reconcile its execution before deleting this task.",
+        );
+      }
+
       // Keep the local task available to retry if provider cleanup fails.
       if (deleteAgentTask && t.session_id) {
         const provider = this.providers.get(t.provider);
@@ -980,11 +858,38 @@ export class Control {
     const stored = this.mutableTask(owner, id);
     const a = this.active.get(id);
 
-    if (!a && !BUSY.includes(stored.status)) {
-      return this.followUp(owner, id, m, save, options, record);
+    const t = a?.task ?? stored;
+
+    if (uncertainSteer(t) || t.retry_pending || (!a && runtimeSpent(t))) {
+      checkWaitingLimit(t, 1);
+
+      commitSend(
+        this.store,
+        t,
+        () => {
+          if (options.budget) raiseBudget(t, options.budget);
+          validateBudgets(this.providers.get(t.provider), t);
+          queueSent(this.store, t, m, "queue");
+
+          if (!t.retry_pending && !uncertainSteer(t) && !runtimeSpent(t)) {
+            const before = queueSnapshot(t);
+            this.advanceQueue(t);
+            this.store.save(t);
+            recordQueueChange(this.store, t, before);
+          }
+
+          save();
+          record(m.id, "queued");
+        },
+        options.request_id,
+      );
+
+      return { task: t, message_id: m.id, state: "queued" };
     }
 
-    const t = a?.task ?? stored;
+    if (!a && !BUSY.includes(t.status)) {
+      return this.followUp(owner, id, m, save, options, record);
+    }
 
     if (t.pending_input && delivery === "steer") {
       throw new Error(
@@ -1070,14 +975,11 @@ export class Control {
     options: SendOptions,
     record: RecordSend,
   ): Promise<SentMessage> {
-    const t = this.mutableTask(owner, id);
+    let t = this.mutableTask(owner, id);
 
     if (this.active.has(id) || BUSY.includes(t.status)) {
       throw new Error("The task is busy; wait until its turn ends.");
     }
-
-    if (options.budget) raiseBudget(t, options.budget);
-    validateBudgets(this.providers.get(t.provider), t);
 
     const { projects } = this;
 
@@ -1093,9 +995,18 @@ export class Control {
     // that started meanwhile takes the message as a running-task send.
     const current = this.mutableTask(owner, id);
 
-    if (this.active.has(id) || BUSY.includes(current.status)) {
+    if (
+      this.active.has(id) ||
+      BUSY.includes(current.status) ||
+      current.retry_pending ||
+      uncertainSteer(current)
+    ) {
       return this.sendOnce(owner, id, m, save, options, record);
     }
+
+    t = current;
+    if (options.budget) raiseBudget(t, options.budget);
+    validateBudgets(this.providers.get(t.provider), t);
 
     const before = queueSnapshot(t);
 
@@ -1137,6 +1048,10 @@ export class Control {
     const a = this.active.get(id);
 
     if (a?.abort.signal.aborted) throw new Error("Task was interrupted.");
+
+    if (uncertainSteer(t)) {
+      throw new Error("Resolve the earlier message first.");
+    }
 
     const commands = this.runsCommands(t);
     const m = steerQueuedMessage(this.store, t, messageId, !!a, commands);
@@ -1217,36 +1132,80 @@ export class Control {
     return t;
   }
 
-  /** Resumes a paused queue; an idle task starts its next queued message. */
-  resumeQueue(owner: string, id: string) {
-    const t = this.queueTask(owner, id);
-    const before = queueSnapshot(t);
-    delete t.queue_paused;
-
-    const next =
-      !this.active.has(id) && !BUSY.includes(t.status)
-        ? t.queue.shift()
-        : undefined;
-
-    if (next) {
-      requeue(t);
-
-      this.store.transaction(() => {
-        deliverQueued(this.store, t, next);
-        this.store.save(t);
-        recordQueueChange(this.store, t, before);
-        this.store.event(t, "task.queued");
-      });
-
-      this.queueWaits.queued(id, "resume");
-      void this.schedule();
-
-      return t;
+  resolveSteer(
+    owner: string,
+    id: string,
+    messageId: string,
+    resend: boolean,
+    authority: InputAuthority,
+  ) {
+    if (authority !== "user") {
+      throw new Error("Only the user can resolve uncertain delivery.");
     }
 
-    commitQueue(this.store, t, before);
+    const t = this.queueTask(owner, id);
 
-    return t;
+    return this.store.transaction(() => {
+      const before = queueSnapshot(t);
+      if (!decideDelivery(this.store, t, messageId, resend)) return t;
+
+      if (!uncertainSteer(t) && !t.retry_pending && !runtimeSpent(t)) {
+        this.advanceQueue(t);
+      }
+
+      this.store.save(t);
+      recordQueueChange(this.store, t, before);
+
+      return t;
+    });
+  }
+
+  resumeQueue(owner: string, id: string) {
+    const t = this.queueTask(owner, id);
+
+    if (uncertainSteer(t)) {
+      throw new Error("Resolve the earlier message first.");
+    }
+
+    const before = queueSnapshot(t);
+
+    return this.store.transaction(() => {
+      this.advanceQueue(t);
+      this.store.save(t);
+      recordQueueChange(this.store, t, before);
+
+      return t;
+    });
+  }
+
+  private advanceQueue(t: Task) {
+    if (!t.execution && runtimeSpent(t)) {
+      throw new RunError(
+        "runtime_budget_exhausted",
+        "Raise or remove the runtime limit before resuming.",
+      );
+    }
+
+    if (
+      t.execution &&
+      (t.execution.owner !== this.sessionOwner(t.provider) ||
+        !this.providers.get(t.provider)?.recover)
+    ) {
+      throw new Error("The original execution owner is unavailable.");
+    }
+
+    if (
+      advanceQueue(
+        this.store,
+        t,
+        this.active.has(t.id) || BUSY.includes(t.status),
+      )
+    ) {
+      this.store.database.afterCommit(() => {
+        this.queueWaits.queued(t.id, "resume");
+        void this.schedule();
+      });
+    }
   }
 
   input(

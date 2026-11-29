@@ -39,6 +39,7 @@ import {
   promptCacheTasks,
   promptCacheTimelines,
 } from "./prompt-cache-scenarios.ts";
+import { uncertainDeliveryTask } from "./recovery-scenarios.ts";
 import { visualTasks, visualTimelines } from "./visual-scenarios.ts";
 import { wrapUpTasks, wrapUpTimelines } from "./wrap-up-scenarios.ts";
 
@@ -106,6 +107,7 @@ export const previewTasks: Task[] = [
 ]
   .map((id) => byId(tasksById, id))
   .concat(
+    uncertainDeliveryTask,
     attachmentTask,
     editLogTask,
     liveConversationTask,

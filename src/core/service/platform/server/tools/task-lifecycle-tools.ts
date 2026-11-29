@@ -18,9 +18,21 @@ export function taskLifecycleTools(c: Control, owner: string) {
     app_remove_worktree: tool({
       destructive: true,
       description:
-        "User interface only: remove a stopped worktree task's worktree and keep its branch. With uncommitted changes it removes nothing and returns status uncommitted with the files, unless force discards them.",
-      schema: taskId.extend({ force: z.boolean().default(false) }),
-      run: (a) => removeTaskWorktree(c, owner, a.task_id, a.force),
+        "User interface only: remove a stopped worktree task's worktree and keep its branch. After an execution crash, confirm crash_turn first. Discarding changes then requires force and the returned changes_version.",
+      schema: taskId.extend({
+        force: z.boolean().default(false),
+        crash_turn: z.number().int().positive().optional(),
+        changes_version: z.string().max(64).optional(),
+      }),
+      run: (a) =>
+        removeTaskWorktree(
+          c,
+          owner,
+          a.task_id,
+          a.force,
+          a.crash_turn,
+          a.changes_version,
+        ),
     }),
     app_rename_task: tool({
       description: "User interface only: change a task's display title.",

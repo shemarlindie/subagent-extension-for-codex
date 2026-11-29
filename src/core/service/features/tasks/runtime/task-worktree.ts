@@ -63,9 +63,19 @@ export function removeTaskWorktree(
   owner: string,
   id: string,
   force = false,
+  crashTurn?: number,
+  changesVersion?: string,
 ) {
   return changeWorktree(c, owner, id, async (t) => {
-    const result = await c.workspaces.removeWorktree(t, force);
+    if (t.error_code === "execution_lost" && t.turn !== crashTurn) {
+      return {
+        status: "confirmation_required" as const,
+        warning: t.error,
+        crash_turn: t.turn,
+      };
+    }
+
+    const result = await c.workspaces.removeWorktree(t, force, changesVersion);
 
     if (result.status === "removed") {
       // A message sent during the removal changed the stored task.

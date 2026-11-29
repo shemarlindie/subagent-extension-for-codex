@@ -294,6 +294,14 @@ export class TaskActions {
     );
   }
 
+  resolveDelivery(task: Task, messageId: string, resend: boolean) {
+    return this.run("app_resolve_steer_delivery", {
+      task_id: task.id,
+      message_id: messageId,
+      resend,
+    });
+  }
+
   resumeQueue(task: Task) {
     return this.run("app_resume_queue", { task_id: task.id });
   }

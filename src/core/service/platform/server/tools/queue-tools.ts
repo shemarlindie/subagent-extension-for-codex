@@ -6,6 +6,13 @@ import { queuedMessage, taskId, tool } from "./definition.ts";
 /** App-only tools for the user's changes to a task's message queue. */
 export function queueTools(c: Control, owner: string) {
   return {
+    app_resolve_steer_delivery: tool({
+      description:
+        "User interface only: decide whether to submit a message whose earlier delivery is uncertain.",
+      schema: queuedMessage.extend({ resend: z.boolean() }),
+      run: (a) =>
+        c.resolveSteer(owner, a.task_id, a.message_id, a.resend, "user"),
+    }),
     app_steer_queued_message: tool({
       description:
         "User interface only: send a queued message into the busy task as a steer, preserving its sender and identity. Unavailable while the worker waits for input.",

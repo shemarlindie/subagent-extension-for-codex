@@ -29,6 +29,7 @@ import {
 } from "../../../platform/database/database.ts";
 import { chatEvents } from "./chat-events.ts";
 import {
+  eventAtDepth,
   eventColumns,
   insertEvent,
   readOriginalResponse,
@@ -90,6 +91,11 @@ export class Store {
 
   private get orm() {
     return this.database.orm;
+  }
+
+  /** A native item and its recorded effects share a recovery checkpoint. */
+  recordEffect<T>(write: () => T): T {
+    return this.saved ? write() : this.transaction(write);
   }
 
   /**
@@ -341,16 +347,7 @@ export class Store {
    * `depth` is at least 1: the query offsets by `depth - 1`.
    */
   eventWindowStart(id: string, depth: number): number {
-    return (
-      this.orm
-        .select({ id: events.id })
-        .from(events)
-        .where(eq(events.task_id, id))
-        .orderBy(desc(events.id))
-        .limit(1)
-        .offset(depth - 1)
-        .get()?.id ?? 0
-    );
+    return eventAtDepth(this.database, eq(events.task_id, id), depth) ?? 0;
   }
 
   /**
@@ -364,22 +361,13 @@ export class Store {
     through: number,
     depth: number,
   ): number {
-    return (
-      this.orm
-        .select({ id: events.id })
-        .from(events)
-        .where(
-          and(
-            eq(events.task_id, id),
-            gt(events.id, after),
-            lte(events.id, through),
-          ),
-        )
-        .orderBy(desc(events.id))
-        .limit(1)
-        .offset(depth - 1)
-        .get()?.id ?? after + 1
+    const range = and(
+      eq(events.task_id, id),
+      gt(events.id, after),
+      lte(events.id, through),
     );
+
+    return eventAtDepth(this.database, range, depth) ?? after + 1;
   }
 
   /**

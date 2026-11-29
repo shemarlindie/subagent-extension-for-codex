@@ -171,7 +171,7 @@ export class ChangeStore {
     edit?: FileEdit,
     source?: FileEdit["source"],
   ) {
-    this.store.transaction(() => {
+    this.store.recordEffect(() => {
       for (const scope of ["task", "turn"] as const) {
         this.revisions.delete(scopeKey(task, scope));
         const where = rowWhere(task, scope, path);

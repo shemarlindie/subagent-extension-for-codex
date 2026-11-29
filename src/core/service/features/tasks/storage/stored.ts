@@ -35,6 +35,7 @@ const message = z.looseObject({
   id: z.string(),
   message: z.string(),
   from: sender,
+  submission: z.enum(["attempted", "absent", "uncertain"]).optional(),
   attachment_titles: z.array(z.string()).optional(),
 });
 
@@ -72,6 +73,24 @@ const storedTaskSchema = z.looseObject({
     .optional(),
   created_by: sender,
   status: z.enum(statuses),
+  execution: z
+    .object({
+      turn: z.number().int().positive(),
+      owner: z.string(),
+      sent_before: z.number().int().nonnegative(),
+      deadline: z.number().nullable(),
+      runtime_expired: z.literal(true).optional(),
+      state: z.record(z.string(), z.unknown()).optional(),
+    })
+    .optional(),
+  steer_decisions: z
+    .record(
+      z.string(),
+      z.object({ resend: z.boolean(), submission_id: z.string().optional() }),
+    )
+    .optional(),
+  retry_pending: z.literal(true).optional(),
+  next_submission_id: z.string().optional(),
   error_code: z.string().optional(),
   created_at: z.string(),
   updated_at: z.string(),
