@@ -234,11 +234,11 @@ If the export uses a newer format, update the extension before importing it.
 The service resolves the model and reasoning separately. Each takes the first
 value set in this order:
 
-| Scope    | Model                             | Reasoning                                    |
-| -------- | --------------------------------- | -------------------------------------------- |
-| Task     | `model`                           | `reasoning_effort`                           |
-| Profile  | `models.profiles.<profile>.model` | `models.profiles.<profile>.reasoning_effort` |
-| Provider | `models.providers.claude.model`   | `models.providers.claude.reasoning_effort`   |
+| Scope    | Model                               | Reasoning                                      |
+| -------- | ----------------------------------- | ---------------------------------------------- |
+| Task     | `model`                             | `reasoning_effort`                             |
+| Profile  | `models.profiles.<profile>.model`   | `models.profiles.<profile>.reasoning_effort`   |
+| Provider | `models.providers.<provider>.model` | `models.providers.<provider>.reasoning_effort` |
 
 A blank model and `default` reasoning inherit from the next scope. When every
 scope inherits, the provider runtime's default applies. Saved values from the
@@ -303,22 +303,20 @@ it. Only you can approve Codex commands that require a human.
 
 ## Session restrictions
 
-Each task saves the three `providers.codex` preferences when it starts. All
-default to on. Codex handles web search separately from shell network access and
-command approvals. Set `web_search = "disabled"` in Codex to turn it off.
-Managed search limits apply.
+Each Codex task keeps the `providers.codex` settings it started with. All three
+default to on. Web search follows your Codex configuration and managed limits.
+Set `web_search = "disabled"` in Codex to turn it off.
 
-| Setting          | Effect                                                                                                                                    |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `project_config` | Loads configuration and skills from trusted projects.                                                                                     |
-| `integrations`   | Loads Codex user skills, MCP servers, apps, plugins and trusted hooks. Their own permissions apply in every profile, including Read only. |
-| `subagents`      | Saves the child-agent preference. Children stay off until workers can route their questions and approvals.                                |
+| Setting          | Effect                                                                                                     |
+| ---------------- | ---------------------------------------------------------------------------------------------------------- |
+| `project_config` | Loads configuration and skills from trusted projects.                                                      |
+| `integrations`   | Loads user skills, MCP servers, apps, plugins and trusted hooks.                                           |
+| `subagents`      | Saves the child-agent preference. Children stay off until workers can route their questions and approvals. |
 
-MCP tools follow Codex’s per-tool approval rules in all four profiles. In Read
-only, a pre-approved tool can still write through its server. A call that needs
-a prompt is blocked. Ask for approval routes one-time tool confirmations to the
-selected decision maker. Approve for me uses native automatic review. Full
-access runs enabled MCP tools without an approval prompt.
+In **Read only**, a pre-approved MCP tool can still write through its server.
+Codex blocks calls that need confirmation. **Ask for approval** sends one-time
+confirmations to the selected decision maker. **Approve for me** uses Codex’s
+automatic reviewer. **Full access** runs enabled tools without prompting.
 
 Local MCP servers and trusted hooks can run outside the command sandbox. Workers
 exclude the Delegated Work control plugin, its named server and desktop turn

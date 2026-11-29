@@ -22,8 +22,8 @@ across restarts, updates and backups.
 3. Select the worker profile and limits, then submit the task.
 
 Worktrees isolate files only.
-[Session restrictions](configuration.md#claude-session-restrictions) control
-what the worker may run.
+[Session restrictions](configuration.md#session-restrictions) control what the
+worker may run.
 
 ## Continue a task
 

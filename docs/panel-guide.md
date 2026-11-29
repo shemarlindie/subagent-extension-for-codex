@@ -102,7 +102,7 @@ exact UTC timestamp. Source runs show **Not recorded**, since they have no
 build.
 
 Use the upgrade icon beside a CLI version for installation guidance and
-**Recheck version**. For Codex, About also shows the required CLI version. See
+**Recheck version**. For Codex, About also shows the qualified CLI version. See
 [Claude upgrade guidance](claude-cli.md#upgrade-guidance).
 
 ### Find and inspect tasks
@@ -311,9 +311,8 @@ per-section resets, validates budgets and asks before discarding unsaved edits.
 sections, and failed reads offer a retry. See [Configuration](configuration.md)
 for permission and approval defaults.
 
-**Inherit** names the model and reasoning a row lands on: a profile's Claude
-setting, then the runtime default, which Claude Code or managed policy sets. See
-[Managed policy](configuration.md#managed-policy).
+**Inherit** shows the model or reasoning level the row will use when known. See
+[Model and reasoning defaults](configuration.md#model-and-reasoning-defaults).
 
 Search settings by section name, label, description, setting path or choice.
 Press `/` to start searching. Results appear together under section headings and
