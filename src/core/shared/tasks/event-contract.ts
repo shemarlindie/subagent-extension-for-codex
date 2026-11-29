@@ -8,7 +8,7 @@ interface TaskTurnEndedPayload {
   turn: number;
   outcome: "completed" | "failed" | "interrupted";
   runtime_ms: number;
-  cost_usd: number;
+  cost_usd: number | null;
 }
 
 interface TaskInstructionPayload {

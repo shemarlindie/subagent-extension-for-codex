@@ -47,7 +47,7 @@ export type TurnOutcome = {
   turn: number;
   outcome: "completed" | "failed" | "interrupted";
   runtime_ms: number;
-  cost_usd: number;
+  cost_usd: number | null;
   error?: string;
 };
 

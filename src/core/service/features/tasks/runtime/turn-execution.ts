@@ -1,6 +1,8 @@
 import type { Task } from "../../../../shared/tasks/model.ts";
+import { logError } from "../../../platform/logging/logger.ts";
 import { RunError } from "../../providers/run-error.ts";
 import type { Provider, RunContext } from "../../providers/types.ts";
+import type { Store } from "../storage/store.ts";
 import { remainingRuntime } from "./budget.ts";
 import { measureTaskWait } from "./timing.ts";
 import type { Active } from "./turn-outcome.ts";
@@ -83,6 +85,7 @@ export async function runTaskTurn(
       delete t.retry_pending;
       delete t.session_id;
       delete t.session_state_ref;
+      delete t.session_cost_usd;
       const fallback = startup.prompts.sessionPrompt(t);
       t.instructions_sent = startup.store.messages.count(t.id);
 
@@ -102,4 +105,39 @@ export async function runTaskTurn(
     signal,
     end: () => ({ input_wait_ms: a.input.waitedMs }),
   });
+}
+
+/** Arm once per connected turn, including the first verified reattachment. */
+export function turnDeadline(a: Active, store: Store) {
+  let timer: NodeJS.Timeout | undefined;
+  a.clearDeadline = () => clearTimeout(timer);
+
+  const expire = () => a.abort.abort(new RunError("runtime_budget_exhausted"));
+  if (a.task.execution?.runtime_expired) expire();
+
+  return (deadline: number | null) => {
+    if (deadline === null || timer || a.abort.signal.aborted) return;
+
+    const wait = () => {
+      const remaining = deadline - Date.now();
+
+      if (remaining <= 0) {
+        if (a.task.execution) {
+          a.task.execution.runtime_expired = true;
+
+          try {
+            store.save(a.task);
+          } catch (error) {
+            logError("task.deadline_save_failed", error, { turn: a.task.turn });
+          }
+        }
+
+        expire();
+      } else {
+        timer = setTimeout(wait, Math.min(remaining, 2_147_483_647));
+      }
+    };
+
+    wait();
+  };
 }

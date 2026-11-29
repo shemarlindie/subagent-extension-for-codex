@@ -46,6 +46,7 @@ export const executionState = z.object({
   threadId: z.string().optional(),
   turnId: z.string().optional(),
   dispatched: z.boolean(),
+  dispatchedAt: z.number().optional(),
 });
 
 export type ExecutionState = z.infer<typeof executionState>;
@@ -53,7 +54,7 @@ export type ExecutionState = z.infer<typeof executionState>;
 /** The service-owned endpoint is derived from a nonce, never from worker input. */
 export class TaskServer {
   private child?: ChildProcess;
-  private exited?: Promise<void>;
+  private exited?: Promise<boolean>;
   readonly endpoint: string;
   constructor(root: string, key: string) {
     this.endpoint = join(root, z.uuid().parse(key), "worker.sock");
@@ -77,8 +78,10 @@ export class TaskServer {
 
     this.child = child;
 
-    this.exited = new Promise<void>((resolve) =>
-      child.once("close", () => resolve()),
+    this.exited = new Promise<boolean>((resolve) =>
+      child.once("close", (code, signal) =>
+        resolve(code === 0 || signal === "SIGTERM"),
+      ),
     );
 
     try {
@@ -131,10 +134,23 @@ export class TaskServer {
 
   async retire(pid: number | undefined, client?: AppServerClient) {
     if (this.child) {
-      this.child.kill("SIGTERM");
+      if (
+        this.child.exitCode !== null ||
+        this.child.signalCode ||
+        !this.child.kill("SIGTERM")
+      ) {
+        throw new Error("Codex exited before graceful shutdown.");
+      }
 
       if (this.exited) {
-        await within(this.exited, "Codex did not exit after shutdown.");
+        const graceful = await within(
+          this.exited,
+          "Codex did not exit after shutdown.",
+        );
+
+        if (!graceful) {
+          throw new Error("Codex exited unexpectedly during shutdown.");
+        }
       }
     } else {
       // Only signal a reattached process after checking its private endpoint again.
@@ -155,6 +171,8 @@ export class TaskServer {
           verified.disconnected,
           "Codex did not close after shutdown.",
         );
+
+        await waitForExit(info.process.id);
       } finally {
         await verified.close();
       }
@@ -163,5 +181,27 @@ export class TaskServer {
     await client?.close();
     // The native server removes its alias during shutdown.
     await rmdir(dirname(this.endpoint));
+  }
+}
+
+/** The socket can disappear before a reattached process finishes exiting. */
+export async function waitForExit(pid: number) {
+  const until = Date.now() + 10000;
+
+  for (;;) {
+    try {
+      process.kill(pid, 0);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      // The task server ran as this user. A different user's process reused its PID.
+      if (code === "ESRCH" || code === "EPERM") break;
+      throw error;
+    }
+
+    if (Date.now() >= until) {
+      throw new Error("Codex did not exit after shutdown.");
+    }
+
+    await delay(25);
   }
 }

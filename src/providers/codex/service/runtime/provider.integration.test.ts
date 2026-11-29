@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdtemp, readdir, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,8 +10,9 @@ import { executionTaskPolicy } from "../../../../core/service/features/providers
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import { startSchema } from "../../../../core/shared/tasks/model.ts";
 import { CodexProvider } from "./provider.ts";
+import { executionState } from "./task-server.ts";
 
-it.each(["drop reply", "success", "fail"])(
+it.each(["drop reply", "success", "fail", "shutdown failure", "before spawn"])(
   "settles the original turn and releases its server on %s",
   async (prompt) => {
     const root = await realpath(
@@ -60,7 +62,7 @@ it.each(["drop reply", "success", "fail"])(
     });
 
     const execution = {
-      save: vi.fn(),
+      save: vi.fn<(state: Record<string, unknown>) => void>(),
       terminal: vi.fn(),
       active: vi.fn(),
       closeSteers: vi.fn(),
@@ -111,10 +113,56 @@ it.each(["drop reply", "success", "fail"])(
       sessionOption: vi.fn(),
     };
 
+    if (prompt === "before spawn") {
+      await expect(
+        provider.recover(ctx, {
+          owner: { key: randomUUID() },
+          policy: {
+            home: root,
+            model: "fixture",
+            permissions: "readonly",
+            approvalPolicy: "never",
+            approvalsReviewer: "user",
+          },
+          observed: [],
+          promptId: randomUUID(),
+          dispatched: false,
+        }),
+      ).rejects.toMatchObject({ code: "prompt_held" });
+
+      expect(ctx.promptHeld).toHaveBeenCalledOnce();
+
+      return;
+    }
+
     const run = provider.run(ctx, prompt);
+
+    if (prompt === "shutdown failure") {
+      await expect(run).rejects.toMatchObject({
+        code: "execution_lost",
+        completedReply: "reply from start 1",
+      });
+
+      expect(execution.terminal).toHaveBeenCalledOnce();
+
+      return;
+    }
+
     if (prompt === "fail") await expect(run).rejects.toThrow("fixture failure");
     else await expect(run).resolves.toEqual({ reply: "reply from start 1" });
     expect(execution.terminal).toHaveBeenCalledOnce();
     expect(await readdir(socketRoot)).toEqual([]);
+
+    if (prompt === "success") {
+      // A service restart after retirement can see a PID that now belongs to another process.
+      const saved = executionState.parse(execution.save.mock.lastCall?.[0]);
+
+      await expect(
+        provider.recover(ctx, {
+          ...saved,
+          owner: { ...saved.owner, pid: process.pid },
+        }),
+      ).resolves.toEqual({ reply: "reply from start 1" });
+    }
   },
 );

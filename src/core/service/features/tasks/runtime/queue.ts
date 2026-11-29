@@ -157,7 +157,10 @@ export function requeue(t: Task) {
 export function advanceQueue(store: Store, t: Task, busy: boolean) {
   delete t.queue_paused;
 
-  if (!t.retry_pending) {
+  if (
+    !t.retry_pending ||
+    (t.error_code === "execution_lost" && t.queue.length)
+  ) {
     if (busy) return false;
     const next = t.queue.shift();
     if (!next) return false;
@@ -235,7 +238,7 @@ export function steerQueuedMessage(
   t.queue = t.queue.filter((item) => item.id !== messageId);
   if (active) t.pending_steers.push(m);
   if (held) holdSteer(t, m);
-  if (!t.queue.length) delete t.queue_paused;
+  if (!t.queue.length && !t.retry_pending) delete t.queue_paused;
 
   commitQueue(store, t, before, () => {
     if (!active && !held) store.messages.add(t.id, m);
@@ -309,7 +312,7 @@ export function removeQueuedMessage(
 
   const before = queueSnapshot(t);
   t.queue = t.queue.filter((q) => q !== m);
-  if (!t.queue.length) delete t.queue_paused;
+  if (!t.queue.length && !t.retry_pending) delete t.queue_paused;
   keepRemoved(t, [m]);
 
   commitQueue(store, t, before, () =>
@@ -334,7 +337,7 @@ export function clearQueuedMessages(
   }
 
   t.queue = t.queue.filter((m) => !removed.includes(m));
-  if (!t.queue.length) delete t.queue_paused;
+  if (!t.queue.length && !t.retry_pending) delete t.queue_paused;
   keepRemoved(t, removed);
 
   commitQueue(store, t, before, () => {

@@ -9,3 +9,13 @@ export class RunError extends Error {
     super(details);
   }
 }
+
+/** A proven native reply survives loss of the process that produced it. */
+export class ExecutionLost extends RunError {
+  constructor(
+    details: string,
+    readonly completedReply?: string,
+  ) {
+    super("execution_lost", details);
+  }
+}

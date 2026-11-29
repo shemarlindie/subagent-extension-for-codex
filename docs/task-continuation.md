@@ -73,6 +73,16 @@ When Codex may have received a steer, **Send again** submits a new copy in its
 place in the queue. **Don’t resend** drops it and releases later messages. Only
 the user can make this choice.
 
+An active Codex turn keeps its original runtime deadline through a restart. An
+overdue active turn stops on reattachment. A turn that finished offline keeps
+its actual outcome. Raise or remove an exhausted runtime limit before resuming
+queued work.
+
+If Codex exits unexpectedly, a command may still be running. The task fails and
+keeps its queue paused across restarts and archiving. Choose **Retry turn** to
+continue. **Remove worktree** asks you to confirm the crash warning, then asks
+separately before discarding changes. The task keeps its branch.
+
 If a submission or shutdown outcome is uncertain, check Chat and Activity before
 sending again.
 

@@ -24,6 +24,7 @@ const taskDeletionTargetSchema = z.strictObject({
   repository: z.string(),
   repositorySymlinks: z.array(pathSymlinkSchema).optional(),
   worktree: z.string().optional(),
+  worktreeWarning: z.string().optional(),
   worktreeSymlinks: z.array(pathSymlinkSchema).optional(),
   branch: z.string().optional(),
   retainedWorktree: retainedWorktreeSchema.optional(),

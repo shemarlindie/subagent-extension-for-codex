@@ -60,7 +60,9 @@ Save the execution owner and input identity through `RunContext.execution`
 before dispatch. On reconnect, identify the original turn and replay its items
 by ID. Report receipt of a steer only when its exact client ID appears in that
 turn. Save item effects with their checkpoint. Return the terminal reply after
-the owned process releases the workspace.
+the owned process releases the workspace. Task control charges runtime once
+through native completion. The Codex runtime records a null turn cost when the
+provider reports no amount.
 
 A provider reports the worker's plan with
 `RunContext.planUpdated(steps, changed?)`. Task control saves it on the task,

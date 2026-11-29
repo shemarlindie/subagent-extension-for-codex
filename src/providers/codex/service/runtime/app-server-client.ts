@@ -59,7 +59,7 @@ export class AppServerClient {
         this.disconnectReason =
           error instanceof Error ? error : new Error("Invalid Codex frame.");
 
-        socket.close(1002, "Invalid protocol frame");
+        socket.close(4002, "Invalid protocol frame");
       }
     });
 

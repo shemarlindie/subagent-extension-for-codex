@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, type SQL } from "drizzle-orm";
 
 import { decodedEvent } from "../../../../shared/events/decode.ts";
 import { eventPayload } from "../../../../shared/events/payload.ts";
@@ -97,4 +97,19 @@ export function insertEvent(
   }
 
   return event;
+}
+
+export function eventAtDepth(
+  database: Database,
+  filter: SQL | undefined,
+  depth: number,
+) {
+  return database.orm
+    .select({ id: events.id })
+    .from(events)
+    .where(filter)
+    .orderBy(desc(events.id))
+    .limit(1)
+    .offset(depth - 1)
+    .get()?.id;
 }

@@ -172,6 +172,9 @@ export type WorktreeDialog = {
   kind: "worktree";
   action: "remove" | "delete-branch";
   task: Task;
+  warning?: string;
+  crashTurn?: number;
+  changesVersion?: string;
   files?: string[];
   scope: number;
 };

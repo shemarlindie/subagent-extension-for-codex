@@ -53,6 +53,7 @@ export function runContext(
         a.sink = () => false;
       },
       terminal: (completedAt) => {
+        a.clearDeadline?.();
         a.nativeCompletedAt = completedAt;
       },
     },
@@ -77,7 +78,7 @@ export function runContext(
       if (!taken) return;
       t.pending_steers.splice(t.pending_steers.indexOf(taken), 1);
 
-      c.store.transaction(() => {
+      c.store.recordEffect(() => {
         // The session has it now, like the turn's prompt.
         c.store.messages.add(t.id, taken);
         t.instructions_sent = c.store.messages.count(t.id);
@@ -102,7 +103,7 @@ export function runContext(
       type: K,
       data: D,
     ) => {
-      const event = c.store.transaction(() => {
+      const event = c.store.recordEffect(() => {
         const event = c.store.event(t, type, data);
 
         const completed =
@@ -111,6 +112,7 @@ export function runContext(
             : undefined;
 
         if (typeof completed?.cost_usd === "number") {
+          a.costReported = true;
           // The provider reports the session's cumulative cost, which
           // includes the turns a resumed session already ran. One lower
           // than before started counting again.
@@ -139,7 +141,7 @@ export function runContext(
       }
     },
     emitOpaque: (type, data) => {
-      c.store.transaction(() => {
+      c.store.recordEffect(() => {
         c.store.eventOpaque(t, type, data);
       });
     },

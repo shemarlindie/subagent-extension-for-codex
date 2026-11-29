@@ -19,6 +19,7 @@ const thread = { id: randomUUID(), cwd: process.cwd(), turns: [] };
 thread.path = join(process.env.CODEX_HOME, "sessions", thread.id + ".jsonl");
 const items = [];
 let starts = 0;
+let exitCode = 0;
 
 ws.on("connection", (client) => {
   client.on("message", (bytes) => {
@@ -42,6 +43,7 @@ ws.on("connection", (client) => {
 
     if (method === "turn/start") {
       starts++;
+      if (params.input[0].text === "shutdown failure") exitCode = 2;
       const fail = params.input[0].text === "fail";
 
       const turn = {
@@ -103,5 +105,5 @@ server.listen(socket, () => {
 process.on("SIGTERM", () => {
   rmSync(alias, { force: true });
   rmSync(directory, { recursive: true, force: true });
-  process.exit(0);
+  process.exit(exitCode);
 });

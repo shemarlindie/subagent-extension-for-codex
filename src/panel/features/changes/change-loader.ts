@@ -259,12 +259,14 @@ export class ChangeLoader {
       this.context.patch({ busy: false });
     }
 
-    if (result.status === "uncommitted") {
+    if (result.status !== "removed") {
       this.context.open({
         kind: "worktree",
         action: "remove",
         task,
-        files: result.files,
+        ...(result.status === "confirmation_required"
+          ? { warning: result.warning, crashTurn: result.crash_turn }
+          : { files: result.files, changesVersion: result.changes_version }),
       });
 
       return;

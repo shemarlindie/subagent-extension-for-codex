@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { lstat } from "node:fs/promises";
+import { dirname } from "node:path";
 
-import { RunError } from "../../../../core/service/features/providers/run-error.ts";
+import {
+  ExecutionLost,
+  RunError,
+} from "../../../../core/service/features/providers/run-error.ts";
 import type { ProviderTaskPolicy } from "../../../../core/service/features/providers/task-policy.ts";
 import type {
   Provider,
@@ -20,6 +24,7 @@ import {
 import {
   executionState,
   TaskServer,
+  waitForExit,
   type ExecutionState,
 } from "./task-server.ts";
 
@@ -98,22 +103,30 @@ export class CodexProvider implements Provider {
     if (state.outcome) {
       // Codex removes the advertised alias on graceful exit. A dangling alias
       // after a hard exit still requires the crash hold.
-      const alias = await lstat(server.endpoint).catch(
-        (error: NodeJS.ErrnoException) => {
-          if (error.code !== "ENOENT") throw error;
+      ctx.execution?.terminal(state.outcome.completedAt);
 
-          return undefined;
-        },
-      );
+      if (await entryExists(server.endpoint)) {
+        await retire(server, state);
+      } else if (
+        state.owner.pid &&
+        (await entryExists(dirname(server.endpoint)))
+      ) {
+        // A removed directory is the service's durable receipt that retirement finished.
+        await waitForExit(state.owner.pid).catch((cause) => {
+          throw lostExecution(state, cause);
+        });
+      }
 
-      if (alias) await retire(server, state);
-
-      return terminalOutput(ctx, state.outcome);
+      return terminalOutput(state.outcome);
     }
 
     if (!state.dispatched) {
       ctx.promptHeld();
-      await retire(server, state);
+
+      if (await entryExists(dirname(server.endpoint))) {
+        await retire(server, state);
+      }
+
       throw new RunError(
         "prompt_held",
         "The service stopped before submitting the prompt.",
@@ -137,7 +150,7 @@ export class CodexProvider implements Provider {
         try {
           client = await server.connect(state.owner.pid);
         } catch (cause) {
-          throw new RunError("execution_lost", String(cause));
+          throw lostExecution(state, cause);
         }
 
         try {
@@ -174,8 +187,7 @@ export class CodexProvider implements Provider {
           "turn_reconciliation_held",
           "turn_identity_uncertain",
           "session_busy",
-        ].includes(error.code) &&
-        !ctx.signal.aborted
+        ].includes(error.code)
       ) {
         held = true;
         throw new RunError(
@@ -209,6 +221,24 @@ async function retire(
 
     await server.retire(state.owner.pid, client);
   } catch (cause) {
-    throw new RunError("execution_lost", String(cause));
+    throw lostExecution(state, cause);
   }
+}
+
+async function entryExists(path: string) {
+  try {
+    await lstat(path);
+
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw error;
+  }
+}
+
+function lostExecution(state: ExecutionState, cause: unknown) {
+  return new ExecutionLost(
+    String(cause),
+    state.outcome?.status === "completed" ? state.outcome.reply : undefined,
+  );
 }

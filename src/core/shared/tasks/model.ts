@@ -247,6 +247,7 @@ export interface Task extends Omit<Start, "attachments"> {
     owner: string;
     sent_before: number;
     deadline: number | null;
+    runtime_expired?: true;
     state?: Record<string, unknown>;
   };
   /** A user decision keyed by the original message ID. */

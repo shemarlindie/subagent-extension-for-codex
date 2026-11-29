@@ -143,6 +143,7 @@ async function prepareTaskDeletion(
       repository: task.repository,
       ...(repositorySymlinks.length ? { repositorySymlinks } : {}),
       worktree: workspace.worktree,
+      ...crashWarning(task, workspace.worktree),
       worktreeSymlinks: workspace.worktreeSymlinks,
       branch: workspace.branch,
       ...(workspace.retained ? { retainedWorktree: workspace.retained } : {}),
@@ -216,4 +217,10 @@ export async function confirmedTaskDeletion(
   }
 
   return prepared;
+}
+
+function crashWarning(t: Task, selected?: string) {
+  return selected && t.error_code === "execution_lost"
+    ? { worktreeWarning: t.error }
+    : {};
 }

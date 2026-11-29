@@ -217,7 +217,15 @@ export async function runNativeTurn(
       client,
       thread.turns,
       state,
-    );
+    ).catch((error) => {
+      if (error instanceof ConnectionLost) throw error;
+      throw new RunError(
+        "turn_reconciliation_held",
+        error instanceof Error
+          ? error.message
+          : "Codex could not read the original turn.",
+      );
+    });
 
     if (!tracked) {
       throw new RunError(
@@ -242,6 +250,7 @@ export async function runNativeTurn(
 
     ctx.signal.throwIfAborted();
     state.dispatched = true;
+    state.dispatchedAt = Date.now();
     checkpoint.save(state);
 
     const start = await client
@@ -272,6 +281,8 @@ export async function runNativeTurn(
   checkpoint.save(state);
   const turnId = native.id;
   const target = { threadId: thread.id, turnId };
+
+  native = early.get(turnId) ?? native;
 
   if (native.status === "inProgress") {
     attached();
@@ -349,6 +360,18 @@ async function finishNativeTurn(
     throw new Error("Missing execution checkpoint.");
   }
 
+  // Native completion timestamps have second precision. Duration preserves short turns.
+  const completedAt =
+    Math.min(
+      Date.now(),
+      Math.max(
+        (native.completedAt ?? 0) * 1000,
+        (state.dispatchedAt ?? 0) + (native.durationMs ?? 0),
+      ),
+    ) || Date.now();
+
+  checkpoint.terminal(completedAt);
+  checkpoint.closeSteers();
   let items: NativeItem[];
 
   try {
@@ -364,7 +387,7 @@ async function finishNativeTurn(
     // The owner proved the turn ended. Leave attempted steers for a user decision.
     state.outcome = {
       status: "failed",
-      completedAt: native.completedAt ?? undefined,
+      completedAt,
       reply: "",
       error:
         native.error?.message ??
@@ -373,7 +396,7 @@ async function finishNativeTurn(
 
     checkpoint.save(state);
 
-    return terminalOutput(ctx, state.outcome);
+    return terminalOutput(state.outcome);
   }
 
   for (const item of items) observe(item);
@@ -386,7 +409,7 @@ async function finishNativeTurn(
 
   state.outcome = {
     status: native.status,
-    completedAt: native.completedAt ?? undefined,
+    completedAt,
     error: native.error?.message,
     reply: items
       .filter(
@@ -398,17 +421,12 @@ async function finishNativeTurn(
 
   checkpoint.save(state);
 
-  return terminalOutput(ctx, state.outcome);
+  return terminalOutput(state.outcome);
 }
 
 export function terminalOutput(
-  ctx: RunContext,
   outcome: NonNullable<ExecutionState["outcome"]>,
 ) {
-  ctx.execution?.terminal(
-    outcome.completedAt === undefined ? undefined : outcome.completedAt * 1000,
-  );
-
   if (outcome.status !== "completed") {
     throw new RunError(
       outcome.status === "interrupted" ? "turn_interrupted" : "turn_failed",
