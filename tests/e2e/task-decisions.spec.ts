@@ -77,6 +77,12 @@ test("answer stacked choices with a skip, then deny a tool with a message", asyn
 
   await page.getByRole("button", { name: "Respond", exact: true }).click();
 
+  await expect(
+    page.getByText(
+      "The fixture worker is requesting approval for a fake Edit call.",
+    ),
+  ).toBeVisible();
+
   await page
     .getByRole("button", { name: "Add a message", exact: true })
     .click();

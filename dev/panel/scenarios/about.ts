@@ -1,5 +1,8 @@
 import type { AboutInfo } from "../../../src/core/shared/about/types.ts";
-import type { ProviderReadiness } from "../../../src/core/shared/providers/types.ts";
+import type {
+  ModelChoice,
+  ProviderReadiness,
+} from "../../../src/core/shared/providers/types.ts";
 import { roles } from "../../../src/core/shared/tasks/model.ts";
 
 const previewCodexReadiness = {
@@ -60,18 +63,21 @@ export const previewAbout = (
   },
 });
 
+const luna = {
+  value: "gpt-6-luna",
+  resolvedModel: "gpt-6-luna",
+  displayName: "GPT-6 Luna",
+  description: "Fixture model",
+  supportsEffort: true,
+  supportedEffortLevels: ["low"],
+  resolvedEffort: "low",
+} satisfies ModelChoice;
+
 export const previewCodexWorker = {
   provider: "codex",
   profiles: [...roles],
   readiness: previewCodexReadiness,
-  models: [
-    {
-      value: "gpt-6-luna",
-      displayName: "GPT-6 Luna",
-      description: "Fixture model",
-      supportedEffortLevels: ["low"],
-    },
-  ],
+  models: [{ ...luna, value: "default", displayName: "Default" }, luna],
   capabilities: {
     interrupt: true,
     session_continue: true,

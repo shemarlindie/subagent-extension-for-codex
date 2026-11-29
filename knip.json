@@ -1,6 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
+    "src/main.ts",
     "src/hosts/codex/service/stdio.ts",
     "src/core/service/projects-cli.ts",
     "src/core/service/platform/service/node-version.ts",

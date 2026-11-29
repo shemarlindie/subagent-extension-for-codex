@@ -40,42 +40,31 @@ async function waitForInputSlot(previous: Promise<void>, signal: AbortSignal) {
   });
 }
 
-function inputReceipt(
-  task: Task,
-  replay: Pick<ExecutionInput, "key" | "required_decider"> | undefined,
-) {
-  if (!replay) return {};
-  if (!task.execution) throw new Error("Missing execution for native input.");
-  const inputs = (task.execution.inputs ??= []);
-  const existing = inputs.find((input) => input.key === replay.key);
+type Replay = Pick<ExecutionInput, "key" | "required_decider">;
 
-  if (existing) {
-    if (existing.required_decider !== replay.required_decider) {
-      throw new Error("Native request changed its approval authority.");
-    }
-
-    return { receipt: existing, replayed: true };
-  }
-
-  const receipt: ExecutionInput = { ...replay, id: randomUUID() };
-  inputs.push(receipt);
-
-  return { receipt, replayed: false };
-}
-
-function savedInputAnswer(
-  task: Task,
-  replay: Pick<ExecutionInput, "key" | "required_decider"> | undefined,
-) {
+function findReceipt(task: Task, replay?: Replay) {
   if (!replay) return;
 
   const receipt = task.execution?.inputs?.find(
     (input) => input.key === replay.key,
   );
 
-  return receipt?.required_decider === replay.required_decider
-    ? receipt.answer
-    : undefined;
+  if (receipt && receipt.required_decider !== replay.required_decider) {
+    throw new Error("Native request changed its approval authority.");
+  }
+
+  return receipt;
+}
+
+function inputReceipt(task: Task, replay?: Replay) {
+  if (!replay) return {};
+  const existing = findReceipt(task, replay);
+  if (existing) return { receipt: existing, replayed: true };
+  if (!task.execution) throw new Error("Missing execution for native input.");
+  const receipt: ExecutionInput = { ...replay, id: randomUUID() };
+  (task.execution.inputs ??= []).push(receipt);
+
+  return { receipt, replayed: false };
 }
 
 /** Serializes a turn's pending requests and resumes the worker when answered. */
@@ -162,7 +151,7 @@ export class PendingInput {
       };
     }
 
-    const answer = savedInputAnswer(t, replay);
+    const answer = findReceipt(t, replay)?.answer;
     if (answer) return answer;
 
     const previous = this.tail ?? Promise.resolve();

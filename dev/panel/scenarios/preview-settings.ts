@@ -5,6 +5,7 @@ import {
   settingsDefaults,
   withSetting,
 } from "../../../src/core/shared/settings/settings-schema.ts";
+import { previewCodexWorker } from "./about.ts";
 import { previewCatalog } from "./preview-models.ts";
 import type { PreviewOptions } from "./tools.ts";
 
@@ -39,7 +40,10 @@ export function previewSettings(
 
   const sectionInput = {
     providers: ["claude", "codex"],
-    catalogs: [{ provider: "claude", ...previewCatalog(options.orgPolicy) }],
+    catalogs: [
+      { provider: "claude", ...previewCatalog(options.orgPolicy) },
+      previewCodexWorker,
+    ],
   };
 
   return {

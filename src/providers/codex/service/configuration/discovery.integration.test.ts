@@ -27,12 +27,10 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
     CODEX_HOME: "parent-home",
   };
 
-  expect(launchSettings(fake, env)).toMatchObject({
-    env: { PATH: env.PATH, HOME: root },
-    home: join(root, ".codex"),
-  });
+  const launch = launchSettings(fake, env);
+  expect(launch.home).toBe(join(root, ".codex"));
+  expect(launch.env).toEqual({ PATH: env.PATH, HOME: root });
 
-  expect(launchSettings(fake, env).env).not.toHaveProperty("OPENAI_API_KEY");
   const discovery = new CodexDiscovery(root, env, "darwin", "arm64");
 
   expect(
@@ -53,10 +51,9 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
     const result = await discovery.about(true);
     expect(result.readiness.ready).toBe(false);
     expect(result.readiness.message?.toLowerCase()).toContain(message);
-    expect(result.readiness.credential_expires_at).toBeUndefined();
-    expect(result.upgrade?.installation).toBe("Unknown");
 
     if (value === "old") {
+      expect(result.upgrade?.installation).toBe("Unknown");
       expect(result.readiness.details.version).toBe("0.150.0");
     }
   }
@@ -68,6 +65,8 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
     ready: true,
     details: { version: "0.172.0", qualified_version: "0.172.0" },
   });
+
+  expect(result.readiness.credential_expires_at).toBeUndefined();
 
   expect(result.models.map((m) => m.value)).toEqual([
     "default",

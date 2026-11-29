@@ -1,9 +1,25 @@
-import { flushLogs, logEvent } from "../logging/logger.ts";
+import { parseArgs } from "node:util";
+
+import { recordCrash } from "../logging/crash-log.ts";
+import { flushLogs, logError, logEvent } from "../logging/logger.ts";
 import { handleExistingService } from "./existing-service.ts";
 import { ExistingServiceError } from "./lease.ts";
 import { PortInUseError } from "./port.ts";
 import { serve, type ServeOptions } from "./serve.ts";
 import { writeStartupOutput } from "./startup-output.ts";
+
+export async function runServiceCli(options: Omit<ServeOptions, "network">) {
+  process.on("uncaughtExceptionMonitor", recordCrash);
+  const { values } = parseArgs({ options: { host: { type: "boolean" } } });
+
+  try {
+    await startService({ ...options, network: values.host });
+  } catch (error) {
+    logError("service.start_failed", error);
+    await flushLogs();
+    throw error;
+  }
+}
 
 export async function startService(options: ServeOptions) {
   try {

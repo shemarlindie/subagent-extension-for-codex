@@ -70,7 +70,7 @@ export const startSchema = z.object({
     .enum(roles)
     .default("implementer")
     .describe(
-      "Reviewer and researcher start read-only unless the provider permission option selects another mode. Implementer can edit its workspace.",
+      "Reviewers and researchers default to read-only. The provider determines which permissions each role can use.",
     ),
   model: modelNameSchema
     .optional()

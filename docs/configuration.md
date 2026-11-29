@@ -345,6 +345,9 @@ Every task is denied the service's admin token. With the sandbox on, that covers
 every command. Without it, a script can still read the token, as it can read
 your other credentials.
 
+To isolate worker sockets, enable Bash sandboxing, disallow unsandboxed commands
+and remove Unix socket grants from user and managed settings.
+
 Claude's file tools have read-only access to
 [task attachments](mcp-reference.md#attachments) without approval. If Claude
 Code rejects access to a new attachment folder mid-turn, the message still
@@ -409,26 +412,15 @@ Limits:
 
 ## Codex development worker
 
-Run `npm run dev:codex-workers` to start a development service with Claude and
-Codex. About shows which Codex executable the service found on its own `PATH`,
-its installed and qualified versions, and how to recheck after signing in or
-changing the installation. The worker uses the normal local Codex sign-in and
-native session store.
+Run `npm run dev` to use Codex with your local sign-in. **Settings → About**
+shows the executable, installed and qualified versions, and sign-in guidance.
+Select **Recheck version** after changing the installation or signing in.
 
-In Settings, choose workspace write or read only for implementers. Reviewers and
-researchers use read only. Each fresh turn checks managed settings and the
-project's trust. Task details show the effective profile, model, effort and
-child-agent setting. You can save a child-agent preference now. Child tasks stay
-off until their questions and approvals can be routed.
+Choose read-only or workspace write for implementers. Reviewers and researchers
+always use read-only access. Task details show the effective permissions, model
+and effort. You can save a child-agent preference, but child agents stay off
+until the worker can route their questions and approvals.
 
-Project configuration and user integrations require separate opt-ins. A local
-stdio MCP server needs an absolute command that runs inside the task's
-filesystem and network policy. Remote servers, custom environments, plugin
-processes and external apps cannot use that launcher. Disable those integrations
-when the worker reports a conflict. Only the panel user can decide a native
-human-only command. Each approval applies to one request.
-
-For Claude Bash socket isolation, enable the sandbox and disallow unsandboxed
-commands. The verified configuration has no effective Unix socket grants in user
-or managed settings. An unrestricted shell or a configuration that grants access
-to worker sockets has the local user's socket access.
+Enable trusted project configuration and user integrations separately. Local
+stdio MCP servers need an absolute command that runs within the task sandbox.
+The worker explains which configured integrations it cannot run.
