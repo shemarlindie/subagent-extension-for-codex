@@ -80,6 +80,10 @@ test("a model that managed policy later excludes gives way to the default, and t
       .getByText(/doesn't allow this model/),
   ).toBeVisible();
 
+  await expect(
+    page.getByRole("combobox", { name: "Fixture model", exact: true }),
+  ).toHaveAccessibleDescription(/doesn't allow this model/);
+
   await page.getByRole("button", { name: "Tasks", exact: true }).click();
 
   // A typed model outside the allowlist can't start.
