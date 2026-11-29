@@ -36,12 +36,12 @@ resume, or Codex confirms its session is missing, Chat shows **New session**.
 The new prompt includes the original request and as much recent conversation as
 fits. Commands that need the missing session fail.
 
-If Codex cannot verify the session, the queue waits for **Retry turn**. Close
-any other client using the session before retrying.
+Choose **Retry turn** to recheck a session Codex could not verify. If another
+client owns the session, close it first.
 
-If Chat says Codex may already have received a steer, choose **Send again** to
-submit a fresh copy, or **Don’t resend** to skip it. Later messages wait for
-your choice.
+If Chat says Codex may already have received a message, choose **Send again** to
+submit a fresh copy or **Don’t resend** to skip it. Later messages wait for your
+choice.
 
 The Claude transcript is provider state, so copying the extension database alone
 does not preserve it.
@@ -64,14 +64,14 @@ A clean shutdown interrupts active turns. After an unexpected restart:
 
 - Claude turns show as interrupted. Unused steers move to the front of the
   queue. Resume the queue or send a message to continue.
-- The service reattaches active Codex turns with their original deadlines. It
-  interrupts an overdue turn and records the result of a turn that finished
-  offline.
+- Codex turns can keep running while the service is down. On reconnect, the
+  service interrupts active turns past their original deadline and records the
+  outcome of turns that already finished.
 
 If Codex crashes, a command may still be running. The queue stays paused until
 you choose **Retry turn**. Archiving keeps the worktree. **Remove worktree**
-requires confirmation, then separate consent to discard edits. It keeps the
-branch.
+keeps the branch and asks for confirmation. Discarding edits requires a second
+confirmation.
 
 ## Updates and service handoff
 

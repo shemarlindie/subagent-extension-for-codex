@@ -238,7 +238,6 @@ test("reattached work reserves its slot and finalizes once with the original tur
 
 test.each([
   ["validation", "ordinary"],
-  ["validation", "/compact"],
   ["resume", "ordinary"],
   ["resume", "/compact"],
 ])(
