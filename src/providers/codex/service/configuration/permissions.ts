@@ -9,14 +9,13 @@ import type { AppServerClient } from "../runtime/app-server-client.ts";
 import { listEntries } from "../runtime/list-entries.ts";
 import type { ExecutionState } from "../runtime/task-server.ts";
 import {
-  checkRequestedIntegrations,
   configLayer,
   integrationConfig,
-  scopedServers,
+  workerIntegrations,
 } from "./integrations.ts";
 import { featureEntry, scopedFeatures } from "./managed-features.ts";
 import { requirements, resolvePreset } from "./managed-policy.ts";
-import { projectTrust } from "./project-trust.ts";
+import { trustedSkillProject } from "./project-trust.ts";
 
 const configRead = z.object({
   config: integrationConfig,
@@ -102,17 +101,14 @@ export async function threadPolicy(
         .then((value) => skills.parse(value)),
     ]);
 
-  const projectEnabled = layers.some(
-    (layer) => layer.name.type === "project" && !layer.disabledReason,
-  );
+  const projectLayers = layers.filter((layer) => layer.name.type === "project");
+  const projectEnabled = projectLayers.some((layer) => !layer.disabledReason);
 
   if (projectEnabled && !options.project_config) {
     throw new Error(
       "Codex still applies project configuration. Check the project's trust settings.",
     );
   }
-
-  if (options.integrations) checkRequestedIntegrations(layers);
 
   const preset = resolvePreset(
     managed,
@@ -146,34 +142,37 @@ export async function threadPolicy(
     managed?.models?.newThread,
   );
 
+  if (Object.keys(config.shell_environment_policy?.set ?? {}).length) {
+    throw new Error(
+      "Remove custom shell environment assignments before running a restricted Codex worker.",
+    );
+  }
+
+  const projectSkills =
+    options.project_config &&
+    (await trustedSkillProject(cwd, projectLayers, config.projects));
+
   const configOverrides: Record<string, unknown> = {
     ...(effort && { model_reasoning_effort: effort }),
+    default_permissions: preset.permissions,
     permissions: {
       [state.permissions]: {
         filesystem: fileSystem,
         network: { enabled: false },
       },
     },
-    features: scopedFeatures(features, managed?.featureRequirements),
+    features: scopedFeatures(
+      features,
+      managed?.featureRequirements,
+      options.integrations,
+    ),
     agents: { enabled: false },
-    mcp_servers: scopedServers(config, options.integrations, {
-      executable: state.executable,
-      home: state.home,
-      cwd,
-      name: state.permissions,
-      filesystem: fileSystem,
-      trust: projectTrust(ctx.task.repository, cwd, options.project_config),
-    }),
     notify: [],
-    web_search: "disabled",
+    ...workerIntegrations(config, options.integrations),
     skills: {
       config: [
         ...(config.skills?.config ?? []),
-        ...disabledSkills(
-          catalog,
-          projectEnabled && options.project_config,
-          options.integrations,
-        ),
+        ...disabledSkills(catalog, projectSkills, options.integrations),
       ],
     },
     shell_environment_policy: {

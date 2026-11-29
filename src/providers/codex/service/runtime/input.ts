@@ -94,6 +94,10 @@ export const nativeInput: NonNullable<CodexRuntimeOptions["request"]> = async (
 
   const key = JSON.stringify(id) + "/" + fingerprint;
 
+  if (method === "mcpServer/elicitation/request") {
+    return approveMcpTool(ctx, params, key, signal);
+  }
+
   if (method === "item/tool/requestUserInput") {
     return askQuestion(ctx, params.questions, key, signal);
   }
@@ -136,6 +140,62 @@ export const nativeInput: NonNullable<CodexRuntimeOptions["request"]> = async (
 
   return approveCommand(ctx, params, key, signal, mode);
 };
+
+/** Only native one-time tool confirmations fit a task permission request. */
+async function approveMcpTool(
+  ctx: RunContext,
+  params: Record<string, unknown>,
+  key: string,
+  signal: AbortSignal,
+) {
+  const confirmation = z
+    .object({
+      mode: z.literal("form"),
+      serverName: z.string(),
+      message: z.string(),
+      requestedSchema: z.object({
+        type: z.literal("object"),
+        properties: z.strictObject({}),
+        required: z.tuple([]).optional(),
+      }),
+      _meta: z.object({
+        codex_approval_kind: z.literal("mcp_tool_call"),
+        tool_name: z.string(),
+        codex_sensitive_action: z.unknown().optional(),
+        tool_params_display: z
+          .array(z.object({ name: z.string(), value: z.unknown() }))
+          .nullish(),
+      }),
+    })
+    .safeParse(params);
+
+  if (!confirmation.success) return { action: "decline", content: null };
+  const { serverName, message, _meta } = confirmation.data;
+  const options = storedOptions.parse(ctx.task.provider_options?.codex);
+
+  const response = await ctx.input(
+    "Codex MCP tool",
+    {
+      server: serverName,
+      tool: _meta.tool_name,
+      ...(_meta.tool_params_display && {
+        arguments: _meta.tool_params_display,
+      }),
+    },
+    signal,
+    { description: message, approveLabel: "Approve once" },
+    {
+      key,
+      required_decider: _meta.codex_sensitive_action
+        ? "user"
+        : options.approval_decider,
+    },
+  );
+
+  return response.approved
+    ? { action: "accept", content: {} }
+    : { action: "decline", content: null };
+}
 
 async function approveCommand(
   ctx: RunContext,

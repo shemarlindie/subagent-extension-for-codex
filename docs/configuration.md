@@ -277,7 +277,7 @@ permission or sandbox limits, which are enforced outside the prompt.
 | ---------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | Ask for approval | **Ask for approval** (`ask`) allows workspace writes and asks before granting additional access.                 | `default` asks before edits and other actions that need permission.                                                  |
 | Automatic review | **Approve for me** (`auto`) lets Codex approve or deny eligible requests.                                        | `auto` lets Claude Code's classifier decide.                                                                         |
-| Limit edits      | **Read only** (`read-only`) prevents writes.                                                                     | `plan` allows inspection and asks before edits.                                                                      |
+| Limit edits      | **Read only** (`read-only`) prevents writes through worker commands and file edits.                              | `plan` allows inspection and asks before edits.                                                                      |
 | Skip prompts     | **Full access** (`full-access`) removes the file and network sandbox and runs commands without approval prompts. | `bypassPermissions` skips ordinary permission checks. Session restrictions still apply.                              |
 | Other modes      |                                                                                                                  | `acceptEdits` approves file edits automatically. `dontAsk` denies actions that would prompt and can block questions. |
 
@@ -303,13 +303,28 @@ it. Only you can approve Codex commands that require a human.
 
 ## Session restrictions
 
-All three settings under `providers.codex` default to off.
+Each task saves the three `providers.codex` preferences when it starts. All
+default to on. Codex handles web search separately from shell network access and
+command approvals. Set `web_search = "disabled"` in Codex to turn it off.
+Managed search limits apply.
 
-| Setting          | Effect                                                                                                                                                             |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `project_config` | Loads configuration and skills from trusted projects.                                                                                                              |
-| `integrations`   | Allows user skills and local stdio MCP servers with an absolute command that can run in the task sandbox. Enabled external apps, hooks or plugins prevent startup. |
-| `subagents`      | Saves the child-agent preference. Children stay off until workers can route their questions and approvals.                                                         |
+| Setting          | Effect                                                                                                                                    |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_config` | Loads configuration and skills from trusted projects.                                                                                     |
+| `integrations`   | Loads Codex user skills, MCP servers, apps, plugins and trusted hooks. Their own permissions apply in every profile, including Read only. |
+| `subagents`      | Saves the child-agent preference. Children stay off until workers can route their questions and approvals.                                |
+
+MCP tools follow Codex’s per-tool approval rules in all four profiles. In Read
+only, a pre-approved tool can still write through its server. A call that needs
+a prompt is blocked. Ask for approval routes one-time tool confirmations to the
+selected decision maker. Approve for me uses native automatic review. Full
+access runs enabled MCP tools without an approval prompt.
+
+Local MCP servers and trusted hooks can run outside the command sandbox. Workers
+exclude the Delegated Work control plugin, its named server and desktop turn
+notifications. Desktop browser and computer-use tools are outside the worker’s
+supported tool set. Workers decline MCP sign-in challenges and forms that
+request additional information.
 
 ### Claude session restrictions
 

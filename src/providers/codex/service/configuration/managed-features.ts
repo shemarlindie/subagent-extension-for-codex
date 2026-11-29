@@ -7,6 +7,7 @@ type FeatureRequirements = Record<string, boolean> | null | undefined;
 // This is the tool surface the development worker qualifies with the pinned CLI.
 const workerFeatures = new Set([
   "code_mode_host",
+  "tool_call_mcp_elicitation",
   "guardian_approval",
   "default_mode_request_user_input",
   "shell_tool",
@@ -26,7 +27,6 @@ const featureAliases: Record<string, string> = {
   enable_experimental_windows_sandbox: "experimental_windows_sandbox",
   experimental_use_unified_exec_tool: "unified_exec",
   request_permissions: "exec_permission_approvals",
-  web_search: "web_search_request",
   imagegenext: "image_generation",
   collab: "multi_agent",
   memory_tool: "memories",
@@ -34,18 +34,67 @@ const featureAliases: Record<string, string> = {
   codex_hooks: "hooks",
 };
 
+// Leave native search mode and its legacy feature flags to Codex and managed policy.
+const searchFeatures = new Set([
+  "web_search",
+  "web_search_request",
+  "web_search_cached",
+  "hosted_search_policy",
+  "standalone_web_search",
+]);
+
+// These pinned CLI features configure native integration discovery, trust and approvals.
+const integrationFeatures = new Set([
+  "apps",
+  "apps_early_resource_discovery",
+  "auth_elicitation",
+  "hooks",
+  "plugins",
+  "remote_plugin",
+  "plugin_sharing",
+  "recommended_plugins",
+  "skill_mcp_dependency_install",
+  "untrusted_as_tool_output",
+  "multi_environment_mcp",
+  "non_prefixed_mcp_tool_names",
+]);
+
+function isIntegration(name: string) {
+  return integrationFeatures.has(name) || name.startsWith("mcp_");
+}
+
 export function scopedFeatures(
   catalog: z.infer<typeof featureEntry>[],
   features: FeatureRequirements,
+  integrations: boolean,
 ) {
+  const inherited = (name: string) => {
+    const canonical = featureAliases[name] ?? name;
+
+    return (
+      searchFeatures.has(name) || (integrations && isIntegration(canonical))
+    );
+  };
+
   const entries = catalog
-    .filter((feature) => feature.stage !== "removed")
+    .filter(
+      (feature) => feature.stage !== "removed" && !inherited(feature.name),
+    )
     .map(({ name }) => [name, workerFeatures.has(name)]);
 
   const flags: Record<string, boolean> = Object.fromEntries(entries);
 
   for (const [name, required] of Object.entries(features ?? {})) {
+    if (inherited(name)) continue;
     const canonical = featureAliases[name] ?? name;
+
+    if (required && !integrations && isIntegration(canonical)) {
+      throw new Error(
+        "Managed Codex feature " +
+          name +
+          " requires Use integrations in Settings.",
+      );
+    }
 
     if (required && !flags[canonical]) {
       throw new Error(
@@ -62,7 +111,15 @@ export function scopedFeatures(
     throw new Error("The Codex worker requires the native code-mode host.");
   }
 
+  // Without elicitation Codex sends MCP approvals as ordinary questions to the parent.
+  if (integrations && !flags.tool_call_mcp_elicitation) {
+    throw new Error(
+      "Use integrations requires native one-time MCP confirmations (tool_call_mcp_elicitation).",
+    );
+  }
+
   for (const [alias, canonical] of Object.entries(featureAliases)) {
+    if (inherited(alias)) continue;
     flags[alias] = flags[canonical] ?? false;
   }
 
@@ -101,7 +158,7 @@ export function featureNotes(
   }
 
   try {
-    scopedFeatures(catalog, features);
+    scopedFeatures(catalog, features, true);
   } catch (error) {
     if (!(error instanceof Error)) throw error;
     notes.push({ label: "Worker availability", detail: error.message });

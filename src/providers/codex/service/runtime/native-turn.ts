@@ -57,7 +57,7 @@ export async function runNativeTurn(
     }
 
     // A server elicitation can be independent of any turn.
-    if (method === "mcpServer/elicitation/request") {
+    if (method === "mcpServer/elicitation/request" && !params.turnId) {
       return { action: "decline", content: null };
     }
 

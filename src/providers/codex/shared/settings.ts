@@ -25,7 +25,7 @@ export const profileChoices = Object.entries(profileLabels).map(
 );
 
 export const permissionHelp =
-  "Ask for approval sends eligible requests to the selected decision maker. Approve for me uses Codex’s automatic reviewer. Full access runs commands without a sandbox or approval prompts. Reviewers and researchers are read only.";
+  "Ask for approval sends eligible requests to the selected decision maker. Approve for me uses Codex’s automatic reviewer. Full access runs commands without a sandbox or approval prompts. Read only blocks writes by commands and file edits. MCP tools use their own permissions. Reviewers and researchers use Read only.";
 
 const permissionProfile = z.enum(permissionProfiles).meta({
   title: "Codex permission profile",
@@ -38,27 +38,26 @@ export const codexSettings = z
     project_config: z
       .boolean()
       .meta({
-        title: "Project configuration",
-        description:
-          "Use configuration and skills from trusted projects within the task's permissions.",
+        title: "Load project settings",
+        description: "Load configuration and skills from trusted projects.",
       })
-      .default(false),
+      .default(true),
     integrations: z
       .boolean()
       .meta({
-        title: "User integrations",
+        title: "Use integrations",
         description:
-          "Allow user skills and local MCP servers that can run inside the task sandbox.",
+          "Load Codex user skills, MCP servers, plugins, apps and trusted hooks. Integrations use their own permissions, including in Read only.",
       })
-      .default(false),
+      .default(true),
     subagents: z
       .boolean()
       .meta({
-        title: "Native child agents",
+        title: "Allow subagents",
         description:
-          "Save your preference for native child agents. Delegated tasks run without children until child input routing is available.",
+          "Save your preference. Child agents stay off until workers can route their questions and approvals.",
       })
-      .default(false),
+      .default(true),
   })
   .prefault({});
 

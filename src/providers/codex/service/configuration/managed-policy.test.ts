@@ -1,7 +1,6 @@
 import { expect, it } from "vitest";
 
 import { settingsSections } from "../../../../core/shared/settings/settings-document.ts";
-import { checkRequestedIntegrations } from "./integrations.ts";
 import { scopedFeatures } from "./managed-features.ts";
 import {
   policySummary,
@@ -44,9 +43,10 @@ it("requires the task-owned profile and one-time approvals to fit the managed li
   const features = [
     { name: "code_mode_host", stage: "stable" },
     { name: "future_tool", stage: "beta" },
+    { name: "tool_call_mcp_elicitation", stage: "stable" },
   ];
 
-  expect(scopedFeatures(features, null)).toMatchObject({
+  expect(scopedFeatures(features, null, false)).toMatchObject({
     code_mode_host: true,
     future_tool: false,
     connectors: false,
@@ -54,13 +54,18 @@ it("requires the task-owned profile and one-time approvals to fit the managed li
     codex_hooks: false,
   });
 
-  expect(() => scopedFeatures(features, { future_tool: true })).toThrow(
+  expect(() => scopedFeatures(features, { future_tool: true }, true)).toThrow(
     /future_tool/,
   );
+
+  expect(() =>
+    scopedFeatures(features, { tool_call_mcp_elicitation: false }, true),
+  ).toThrow(/one-time MCP confirmations/);
 
   const managed = requirements.parse({
     requirements: {
       allowedSandboxModes: ["read-only"],
+      allowedWebSearchModes: ["cached"],
       additionalDeveloperInstructions: "private instruction text",
       network: { allowUnixSockets: ["/private/socket"] },
       autoReview: {
@@ -89,6 +94,7 @@ it("requires the task-owned profile and one-time approvals to fit the managed li
         label: "Automatic review rules",
         detail: expect.stringContaining("provider/model-b"),
       },
+      { label: "Allowed web search modes", detail: "cached" },
       { label: "Instructions", detail: expect.any(String) },
       {
         label: "Saved workspace access",
@@ -142,31 +148,4 @@ it("explains what happens to the selected Codex permission profile", () => {
   );
 
   expect(warning("read-only")).toBeUndefined();
-});
-
-it("checks explicit integration requests beneath the worker launch flags", () => {
-  const layer = (type: string, connectors: boolean) => ({
-    name: { type },
-    config: { features: { connectors } },
-  });
-
-  const user = layer("user", true);
-  const flags = layer("sessionFlags", false);
-
-  const project = {
-    name: { type: "project" },
-    config: { features: { apps: false } },
-  };
-
-  expect(() => checkRequestedIntegrations([flags, project, user])).toThrow(
-    /turn off user integrations/,
-  );
-
-  expect(() =>
-    checkRequestedIntegrations([flags, layer("project", false), user]),
-  ).not.toThrow();
-
-  expect(() =>
-    checkRequestedIntegrations([{ ...user, disabledReason: "untrusted" }]),
-  ).not.toThrow();
 });

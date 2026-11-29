@@ -19,6 +19,7 @@ export const requirements = z.object({
         })
         .nullish(),
       additionalDeveloperInstructions: z.string().nullish(),
+      allowedWebSearchModes: z.array(z.string()).nullish(),
       allowedSandboxModes: z.array(z.string()).nullish(),
       allowedPermissionProfiles: z.record(z.string(), z.boolean()).nullish(),
       allowedApprovalsReviewers: z.array(z.string()).nullish(),
@@ -133,6 +134,13 @@ function policyNotes(
     notes.push({
       label: "Instructions",
       detail: "Codex reports additional managed developer instructions.",
+    });
+  }
+
+  if (managed.allowedWebSearchModes) {
+    notes.push({
+      label: "Allowed web search modes",
+      detail: managed.allowedWebSearchModes.join(", ") || "None",
     });
   }
 

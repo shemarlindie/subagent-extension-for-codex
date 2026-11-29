@@ -39,8 +39,9 @@ export const codexRegistration = {
         const { readiness, models } = await discovery.read();
         const path = readiness.details.executable;
         if (!readiness.ready || !path) throw new Error(readiness.message);
-        const launch = launchSettings(path, process.env);
         const options = storedOptions.parse(task.provider_options?.codex);
+
+        const launch = launchSettings(path, process.env, options.integrations);
 
         launch.args.push(
           ...projectTrust(

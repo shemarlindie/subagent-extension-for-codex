@@ -96,7 +96,10 @@ ws.on("connection", (client) => {
 
     if (method === "experimentalFeature/list") {
       reply({
-        data: [{ name: "code_mode_host", stage: "stable" }],
+        data: ["code_mode_host", "tool_call_mcp_elicitation"].map((name) => ({
+          name,
+          stage: "stable",
+        })),
         nextCursor: null,
       });
     }

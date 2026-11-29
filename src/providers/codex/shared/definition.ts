@@ -101,11 +101,19 @@ export const codexDefinition = {
     const facts: Record<string, string> = {};
     if (!options.success) return facts;
 
-    const { permission_profile, approval_decider, subagents, effective } =
-      options.data;
+    const {
+      permission_profile,
+      approval_decider,
+      project_config,
+      integrations,
+      subagents,
+      effective,
+    } = options.data;
 
     facts["Requested permission profile"] = profileLabels[permission_profile];
-    facts["Native child agents requested"] = subagents ? "On" : "Off";
+    facts["Load project settings"] = project_config ? "On" : "Off";
+    facts["Use integrations"] = integrations ? "On" : "Off";
+    facts["Subagents requested"] = subagents ? "On" : "Off";
 
     facts["Approval decision maker"] =
       approval_decider === "user" ? "User" : "Parent agent";
@@ -118,9 +126,7 @@ export const codexDefinition = {
         ? "Off until child input routing is available"
         : "Off";
 
-      facts["Effective native child agents"] = effective.subagents
-        ? "On"
-        : childrenOff;
+      facts["Effective subagents"] = effective.subagents ? "On" : childrenOff;
 
       if (effective.model) facts["Effective model"] = effective.model;
       if (effective.effort) facts["Effective reasoning"] = effective.effort;

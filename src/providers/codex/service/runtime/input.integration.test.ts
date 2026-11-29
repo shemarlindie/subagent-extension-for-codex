@@ -105,6 +105,31 @@ it("replays human decisions once and routes native approvals by profile and deci
       ),
     );
 
+    const confirmation = {
+      mode: "form",
+      serverName: "notes",
+      message: "Save the note?",
+      requestedSchema: { type: "object", properties: {} },
+      _meta: { codex_approval_kind: "mcp_tool_call", tool_name: "save_note" },
+    };
+
+    const elicit = (params: Record<string, unknown>) =>
+      request("mcpServer/elicitation/request", params, 24, ctx.signal, "ask");
+
+    outcomes.push(await elicit({ ...confirmation, mode: "url" }));
+
+    outcomes.push(
+      await elicit({
+        ...confirmation,
+        requestedSchema: {
+          type: "object",
+          properties: { answer: { type: "string" } },
+        },
+      }),
+    );
+
+    outcomes.push(await elicit(confirmation));
+
     outcomes.push(
       await request(
         "item/tool/requestUserInput",
@@ -181,7 +206,7 @@ it("replays human decisions once and routes native approvals by profile and deci
 
   c.input("alice", t.id, first.id, true);
 
-  for (const tool of ["Codex command", "Codex file change"]) {
+  for (const tool of ["Codex command", "Codex file change", "Codex MCP tool"]) {
     await until(
       () =>
         store.get(t.id, "alice").pending_input?.required_decider ===
@@ -195,7 +220,15 @@ it("replays human decisions once and routes native approvals by profile and deci
       expect(req.presentation?.description).toContain("/fixture/file");
     }
 
-    c.input("alice", t.id, req.id, false, undefined, undefined, "parent");
+    c.input(
+      "alice",
+      t.id,
+      req.id,
+      tool === "Codex MCP tool",
+      undefined,
+      undefined,
+      "parent",
+    );
   }
 
   await until(
@@ -230,6 +263,9 @@ it("replays human decisions once and routes native approvals by profile and deci
     { decision: "decline" },
     { decision: "decline" },
     { decision: "decline" },
+    { action: "decline", content: null },
+    { action: "decline", content: null },
+    { action: "accept", content: {} },
     {
       answers: {
         source: { answers: ["feature"] },
@@ -238,12 +274,13 @@ it("replays human decisions once and routes native approvals by profile and deci
     },
   ]);
 
-  expect(eventData(store, t.id, "agent.input_required")).toHaveLength(4);
+  expect(eventData(store, t.id, "agent.input_required")).toHaveLength(5);
 
   expect(eventData(store, t.id, "agent.input_decision")).toMatchObject([
     { authority: "user", approved: true },
     { authority: "parent", approved: false },
     { authority: "parent", approved: false },
+    { authority: "parent", approved: true },
     { authority: "parent", approved: true },
   ]);
 });

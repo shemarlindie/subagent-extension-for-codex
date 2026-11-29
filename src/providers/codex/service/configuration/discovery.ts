@@ -66,6 +66,7 @@ async function executable(env: NodeJS.ProcessEnv) {
 export function launchSettings(
   path: string,
   env: NodeJS.ProcessEnv,
+  integrations = false,
 ): LaunchSettings {
   return {
     executable: path,
@@ -75,20 +76,22 @@ export function launchSettings(
         env[key] ? [[key, env[key]]] : [],
       ),
     ),
-    args: [
-      "--disable",
-      "plugins",
-      "--disable",
-      "hooks",
-      "--disable",
-      "apps",
-      "--disable",
-      "remote_plugin",
-      "-c",
-      "features.connectors=false",
-      "-c",
-      "features.codex_hooks=false",
-    ],
+    args: integrations
+      ? []
+      : [
+          "--disable",
+          "plugins",
+          "--disable",
+          "hooks",
+          "--disable",
+          "apps",
+          "--disable",
+          "remote_plugin",
+          "-c",
+          "features.connectors=false",
+          "-c",
+          "features.codex_hooks=false",
+        ],
   };
 }
 
