@@ -27,7 +27,7 @@ import {
 import { modelDefaults } from "../../model-defaults.ts";
 import { compactPermissionLabel } from "../../permission-label.ts";
 import { compactReasoningLabel } from "../../setting-labels.ts";
-import { useProjectWorkers } from "../../use-project-workers.ts";
+import type { useProjectWorkers } from "../../use-project-workers.ts";
 import { newTaskProjects, profileValues } from "../new-task-values.ts";
 import { ModelChip, modelChipLabel } from "./model-chip.tsx";
 import { PermissionChip, permissionChipLabel } from "./permission-chip.tsx";
@@ -39,6 +39,7 @@ import { ReasoningChip, reasoningChipLabel } from "./reasoning-chip.tsx";
 type NewTaskOptionsProps = {
   newTask: NewTaskState;
   state: DelegateFormState;
+  project: ReturnType<typeof useProjectWorkers>;
 };
 
 type ResolvedOptions = ReturnType<typeof resolvedOptions>;
@@ -168,7 +169,11 @@ function settingsSummary(
  * permission mode it sets collapse into a summary that expands for editing.
  * More options sets the sandbox.
  */
-export function NewTaskOptions({ newTask, state }: NewTaskOptionsProps) {
+export function NewTaskOptions({
+  newTask,
+  state,
+  project,
+}: NewTaskOptionsProps) {
   const busy = useSnapshot((snapshot) => snapshot.busy);
 
   const { control, getValues, setValue } = useFormContext<DelegateValues>();
@@ -179,11 +184,6 @@ export function NewTaskOptions({ newTask, state }: NewTaskOptionsProps) {
   });
 
   const [worker, model, reasoning, mode] = values;
-
-  // A scoped panel targets its project. Models and policy follow the project.
-  const chosenRepository = useWatch({ control, name: "repository" });
-  const repository = state.repository ?? (chosenRepository || undefined);
-  const project = useProjectWorkers(repository, state.workers);
 
   // A draft that already overrides the profile opens with its settings shown.
   // Reasoning stays blank until settings load.

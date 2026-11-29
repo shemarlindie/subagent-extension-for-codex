@@ -169,7 +169,7 @@ export function agentTools({
     list_workers: tool({
       readOnly: true,
       description:
-        "List installed providers with their profiles, capabilities, readiness, models and any managed policy limits. Pass the task's repository when known, so its project settings apply. An unapproved folder reads what applies outside any project. When readiness.ready is false, report readiness.message to the user instead of retrying. When policy is present, its blocked choices fail at start_task; absent policy doesn't mean everything is allowed.",
+        "List installed providers with their profiles, capabilities, readiness, models and any managed policy limits. Pass the task's repository when known, so its project settings apply. An unapproved folder reads what applies outside any project. When readiness.ready is false, report readiness.message to the user instead of retrying. An explicitly requested blocked choice fails. A blocked saved permission can have a fallback. The worker enforces policy when it runs.",
       schema: z.object({ repository: z.string().optional() }),
       run: (a) => c.availableWorkers(owner, a.repository),
     }),
@@ -205,7 +205,7 @@ export function agentTools({
     }),
     submit_input: tool({
       description:
-        "Answer pending_input using its request_id. If required_decider is user, direct the user to the panel. Answer other questions directly. Decide permissions routed to the parent within the scope the user authorized. For user-routed permissions, direct the user to Approve or Deny in the panel.",
+        "Answer pending_input using its request_id. If required_decider is user, direct the user to the panel's Approve or Deny buttons. Otherwise, answer questions directly. Decide permissions only within the user's authorized scope and when the worker's approval_decider is parent_agent.",
       schema: taskId.extend({
         request_id: z.string(),
         approved: z.boolean(),

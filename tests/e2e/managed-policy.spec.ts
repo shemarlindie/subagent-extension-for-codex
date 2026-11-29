@@ -7,6 +7,7 @@ const managedPolicy: ProviderPolicy = {
   blocked: [
     {
       value: "bypassPermissions",
+      fallback: "default",
       reason: "Disabled by managed policy",
     },
   ],

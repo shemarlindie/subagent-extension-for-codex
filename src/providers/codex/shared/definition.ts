@@ -62,9 +62,10 @@ export const codexDefinition = {
           ...row,
           options: withBlockedOptions(row.options, policy),
           warning:
-            blocked?.saved_warning ??
-            (blocked &&
-              `${blocked.reason} Tasks that use this profile can't start.`),
+            blocked &&
+            (blocked.fallback === "read-only"
+              ? "Managed policy limits this setting to read only."
+              : `${blocked.reason} Tasks that inherit this profile fail before the worker runs.`),
         };
       },
       describe: (policy) => ({
@@ -113,14 +114,13 @@ export const codexDefinition = {
       facts["Effective permission profile"] =
         profileLabels[effective.permission_profile];
 
-      facts["Effective native child agents"] = effective.subagents
-        ? "On"
+      const childrenOff = subagents
+        ? "Off until child input routing is available"
         : "Off";
 
-      if (subagents && !effective.subagents) {
-        facts["Effective native child agents"] =
-          "Off until child input routing is available";
-      }
+      facts["Effective native child agents"] = effective.subagents
+        ? "On"
+        : childrenOff;
 
       if (effective.model) facts["Effective model"] = effective.model;
       if (effective.effort) facts["Effective reasoning"] = effective.effort;

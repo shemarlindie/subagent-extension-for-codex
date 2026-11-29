@@ -38,7 +38,9 @@ function explicitMode(provider: Provider, input: Start) {
 
   const mode = optionsForProvider(input.provider_options, provider.id)[option];
 
-  return typeof mode === "string" && mode !== "inherit" ? mode : undefined;
+  return typeof mode === "string" && mode !== "inherit"
+    ? { option, value: mode }
+    : undefined;
 }
 
 /** Which choices a start request makes itself, as opposed to saved defaults. */
@@ -78,7 +80,7 @@ export async function checkStartPolicy(
     .policy(defaults, repository)
     .catch(() => undefined);
 
-  const reason = mode && blockedReason(policy, mode);
+  const reason = mode && blockedReason(policy, mode.value);
 
   const reject = (setting: string, value: string, why: string, text = why) => {
     logEvent("warn", "provider.policy_rejected", {
@@ -93,10 +95,10 @@ export async function checkStartPolicy(
 
   if (reason) {
     throw reject(
-      "permission_mode",
-      mode,
+      mode.option,
+      mode.value,
       reason,
-      `Can't use permission mode ${mode}: ${reason.replace(/\.$/, "")}.`,
+      `Can't use ${mode.option.replaceAll("_", " ")} ${mode.value}: ${reason.replace(/\.$/, "")}.`,
     );
   }
 

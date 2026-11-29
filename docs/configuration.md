@@ -273,13 +273,16 @@ permission or sandbox limits, which are enforced outside the prompt.
 
 ## Worker permissions
 
-| Choice           | Codex permission profile                                                                                                                                                    | Claude permission mode                                                                                               |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Ask for approval | **Ask for approval** (`ask`) allows workspace writes and asks before granting additional access.                                                                            | `default` asks before edits and other actions that need permission.                                                  |
-| Automatic review | **Approve for me** (`auto`) lets Codex approve or deny eligible requests. An approved command can run outside the sandbox and access local files, including extension data. | `auto` lets Claude Code's classifier decide.                                                                         |
-| Limit edits      | **Read only** (`read-only`) prevents writes.                                                                                                                                | `plan` allows inspection and asks before edits.                                                                      |
-| Skip prompts     | **Full access** (`full-access`) removes the file and network sandbox and runs commands without approval prompts.                                                            | `bypassPermissions` skips ordinary permission checks. Session restrictions still apply.                              |
-| Other modes      |                                                                                                                                                                             | `acceptEdits` approves file edits automatically. `dontAsk` denies actions that would prompt and can block questions. |
+| Choice           | Codex permission profile                                                                                         | Claude permission mode                                                                                               |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Ask for approval | **Ask for approval** (`ask`) allows workspace writes and asks before granting additional access.                 | `default` asks before edits and other actions that need permission.                                                  |
+| Automatic review | **Approve for me** (`auto`) lets Codex approve or deny eligible requests.                                        | `auto` lets Claude Code's classifier decide.                                                                         |
+| Limit edits      | **Read only** (`read-only`) prevents writes.                                                                     | `plan` allows inspection and asks before edits.                                                                      |
+| Skip prompts     | **Full access** (`full-access`) removes the file and network sandbox and runs commands without approval prompts. | `bypassPermissions` skips ordinary permission checks. Session restrictions still apply.                              |
+| Other modes      |                                                                                                                  | `acceptEdits` approves file edits automatically. `dontAsk` denies actions that would prompt and can block questions. |
+
+With **Ask for approval** or **Approve for me**, an approved command can run
+outside the sandbox and access local files, including extension data.
 
 For a single task, set `provider_options.codex.permission_profile` or
 `provider_options.claude.permission_mode`. Omit it or use `inherit` for the
@@ -289,9 +292,8 @@ or the parent agent's mode.
 
 Reviewers and researchers always run read only in Codex. In Claude they start in
 `plan` unless the task specifies another mode. Use an implementer when you want
-Claude to request plan approval and then make changes. Managed Codex policy can
-limit **Ask for approval** or **Approve for me** to read only, or block a
-profile. Task details show the effective profile.
+Claude to request plan approval and then make changes. Task details show the
+effective profile after [managed policy](#managed-policy) applies.
 
 **Approval decision maker** selects who answers requests the provider sends to
 the extension. You answer in the panel. A parent agent answers with
@@ -301,10 +303,13 @@ it. Only you can approve Codex commands that require a human.
 
 ## Session restrictions
 
-In Codex, enable trusted project configuration and user integrations separately.
-Local stdio MCP servers need an absolute command that can run inside the task
-sandbox. You can save the native child-agent preference. Children stay off until
-Codex workers can route their questions and approvals.
+All three settings under `providers.codex` default to off.
+
+| Setting          | Effect                                                                                                                                                             |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `project_config` | Loads configuration and skills from trusted projects.                                                                                                              |
+| `integrations`   | Allows user skills and local stdio MCP servers with an absolute command that can run in the task sandbox. Enabled external apps, hooks or plugins prevent startup. |
+| `subagents`      | Saves the child-agent preference. Children stay off until workers can route their questions and approvals.                                                         |
 
 ### Claude session restrictions
 
@@ -328,8 +333,8 @@ Each task keeps the values it started with.
 | `settings_files` | `true`  | `false` loads no user, project or local settings files, so their instructions, skills, hooks, permission rules, sandbox settings and MCP servers don't apply.                                                       |
 | `user_mcp`       | `true`  | `false` ignores MCP servers from your Claude Code configuration, including `.mcp.json`, user-scope and plugin servers. `settings_files: false` does the same.                                                       |
 
-Codex can turn the sandbox on for one task. Only you can turn it off when the
-setting is on. See [Task tools](mcp-reference.md#task-tools).
+The parent agent can turn on the Claude sandbox for one task. Only you can turn
+it off when the setting is on. See [Task tools](mcp-reference.md#task-tools).
 
 By default, sandboxed Bash follows Claude Code's regular permission checks.
 Commands that require confirmation reach the task's approver. Setting
@@ -340,8 +345,9 @@ Every task is denied the service's admin token. With the sandbox on, that covers
 every command. Without it, a script can still read the token, as it can read
 your other credentials.
 
-To isolate worker sockets, enable Bash sandboxing, disallow unsandboxed commands
-and remove Unix socket grants from user and managed settings.
+To keep Claude commands from connecting to task control sockets, enable Bash
+sandboxing, disallow unsandboxed commands and remove Unix socket grants from
+user and managed settings.
 
 Claude's file tools have read-only access to
 [task attachments](mcp-reference.md#attachments) without approval. If Claude
@@ -367,35 +373,28 @@ listens on loopback by default. For trusted LAN development, see
 
 ## Managed policy
 
-**Settings > Managed policy** groups managed limits by provider. A provider
-appears only when it reports managed policy. If policy blocks a saved permission
-profile or mode, its settings row explains what happens to new tasks. Codex
-lists blocked permission profiles and their reasons, managed defaults and other
-worker restrictions it reports.
+**Settings > Managed policy** shows the defaults and restrictions each provider
+reports. Providers without managed policy are hidden. If policy blocks a saved
+permission profile or mode, its settings row explains whether tasks fail or use
+a fallback.
 
 ### Claude policy
 
-Managed policy overrides Claude settings. Claude Code enforces it whether or not
-`settings_files` is on. It comes from your organization's admin console, device
-management or a `managed-settings.json` file. Other keys in it still apply, even
-when the panel doesn't mention them.
+Claude Code enforces managed settings from the admin console, device management
+or a `managed-settings.json` file, even when `settings_files` is off. The panel
+shows the settings an idle Claude session reports and caches them for five
+minutes. An API key on a custom `ANTHROPIC_BASE_URL` receives no console policy.
 
-The extension never reads policy files. An idle Claude session reports what
-applies, under the same rules as a task, so an API key on a custom
-`ANTHROPIC_BASE_URL` sees no console policy, as its tasks wouldn't. The result
-is cached for five minutes.
-
-| Policy                                                                                                                     | New tasks                                                                                                          | Panel                                                                                                                                                                                             |
-| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `permissions.disableBypassPermissionsMode`, `disableAutoMode` or `permissions.disableAutoMode`                             | An explicit request fails. A saved mode falls back.                                                                | The mode stays listed and locked, with the reason.                                                                                                                                                |
-| `model`                                                                                                                    | It supplies the runtime default. Saved Claude and profile models still apply.                                      | Inherit and the composer name it where no saved model applies. The Default model names it, and **Managed policy** lists it.                                                                       |
-| `effortLevel`                                                                                                              | It supplies the runtime default. Saved Claude and profile reasoning still apply.                                   | Inherit and the composer name it where the model supports it, and **Managed policy** lists it.                                                                                                    |
-| `modelSettings.<model>.effortLevel`                                                                                        | Its model runs it in place of `effortLevel` when no saved reasoning applies.                                       | Inherit and the composer name it where that model runs, and **Managed policy** lists it.                                                                                                          |
-| `maxEffortLevel`, `modelSettings.<model>.maxEffortLevel`                                                                   | An explicit level above it fails. A saved one starts, and Claude Code lowers it.                                   | Reasoning menus lock higher levels. A saved level above it gets a warning, and **Managed policy** lists the limit. A lowered level gets a note in Chat, and the run settings show the level used. |
-| `availableModels`                                                                                                          | An explicit model outside it fails. A saved one runs as Default.                                                   | Model menus list only allowed models and say so. A typed ID gets an error.                                                                                                                        |
-| `deniedModels`                                                                                                             | Claude Code swaps the model.                                                                                       | A note in Chat. The run settings show the model used.                                                                                                                                             |
-| `permissions.denyInsteadOfPrompting`                                                                                       | A tool call that would ask for approval is denied, and Claude can't ask questions. Neither you nor Codex is asked. | A row under **Managed policy**, and a warning on the approval decision maker.                                                                                                                     |
-| Hooks, permission rules, file access, sandbox, MCP servers, `claudeMd`, `alwaysThinkingEnabled: false` and `fallbackModel` | Claude Code enforces them.                                                                                         | A row under **Managed policy** for each, saying what applies without values such as rules or instructions. **Also set** names other keys that can affect tasks.                                   |
+| Policy                                                                                                                     | New tasks                                                                    | Panel                                                                                                                      |
+| -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `permissions.disableBypassPermissionsMode`, `disableAutoMode` or `permissions.disableAutoMode`                             | An explicit request fails. A saved mode falls back.                          | The mode stays visible and locked, with the reason.                                                                        |
+| `model`, `effortLevel`                                                                                                     | Set the runtime defaults. Saved provider or profile choices take precedence. | **Inherit** and the composer show the applicable defaults.                                                                 |
+| `modelSettings.<model>.effortLevel`                                                                                        | Sets the default reasoning for that model when no reasoning is saved.        | **Inherit** shows the level for that model.                                                                                |
+| `maxEffortLevel`, `modelSettings.<model>.maxEffortLevel`                                                                   | An explicit level above the cap fails. Claude lowers a saved level.          | Higher levels are locked. A warning marks a saved level above the cap. Chat and run settings show the level used.          |
+| `availableModels`                                                                                                          | An explicit model outside the list fails. A saved one runs as Default.       | Menus list allowed models. A typed ID outside the list shows an error.                                                     |
+| `deniedModels`                                                                                                             | Claude Code switches models.                                                 | Chat and run settings show the model used.                                                                                 |
+| `permissions.denyInsteadOfPrompting`                                                                                       | Claude denies calls that need approval and cannot ask questions.             | The approval decision maker shows a warning.                                                                               |
+| Hooks, permission rules, file access, sandbox, MCP servers, `claudeMd`, `alwaysThinkingEnabled: false` and `fallbackModel` | Claude Code enforces these settings.                                         | **Managed policy** summarizes restrictions without exposing rules or instructions. **Also set** lists other relevant keys. |
 
 A blocked choice applies again if the policy lifts. Imported settings can still
 contain blocked values. The same checks apply to them.

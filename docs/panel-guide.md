@@ -101,9 +101,9 @@ a built service's snapshot, or restart a service running from source.
 exact UTC timestamp. Source runs show **Not recorded**, since they have no
 build.
 
-The upgrade icon beside the CLI version expands guidance and **Recheck
-version**. See [Upgrade guidance](claude-cli.md#upgrade-guidance) for supported
-installations and fallbacks.
+Use the upgrade icon beside a CLI version for installation guidance and
+**Recheck version**. For Codex, About also shows the required CLI version. See
+[Claude upgrade guidance](claude-cli.md#upgrade-guidance).
 
 ### Find and inspect tasks
 

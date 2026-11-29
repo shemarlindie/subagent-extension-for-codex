@@ -48,10 +48,12 @@ export const previewManagedPolicy: ProviderPolicy = {
   blocked: [
     {
       value: "auto",
+      fallback: "default",
       reason: "Disabled by managed policy",
     },
     {
       value: "bypassPermissions",
+      fallback: "default",
       reason: "Disabled by managed policy",
     },
   ],

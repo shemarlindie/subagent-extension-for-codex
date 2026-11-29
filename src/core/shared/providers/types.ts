@@ -72,8 +72,8 @@ export interface ProviderPolicy {
   blocked: {
     value: string;
     reason: string;
-    /** Explanation when inheriting this value has a different outcome. */
-    saved_warning?: string;
+    /** The mode this worker can use when the saved choice is blocked. */
+    fallback?: string;
   }[];
   /** The model allowlist, for checking typed model IDs. */
   available_models?: string[];

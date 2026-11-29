@@ -160,11 +160,8 @@ export function withBlockedOptions<O extends { value: string }>(
   });
 }
 
-/**
- * The mode a new task can use: a blocked one reads as the mode Claude Code
- * would fall back to, so a form never shows or submits what can't run.
- */
+/** Keep a blocked choice when the worker has no fallback so start reports the reason. */
 export const allowedPermissionMode = (
   policy: ProviderPolicy | undefined,
   mode: string,
-) => (blockedReason(policy, mode) ? "default" : mode);
+) => policy?.blocked.find((entry) => entry.value === mode)?.fallback ?? mode;

@@ -5,37 +5,59 @@ import { test } from "vitest";
 import type { DelegateValues } from "./delegate-values.ts";
 import { startTaskArguments } from "./start-task.ts";
 
-test("a blocked mode submits as the fallback, and the sandbox as a boolean", () => {
-  const input = startTaskArguments(
+test("task forms submit each worker's permission fallback and preserve blocks without one", () => {
+  const forms = [
     {
-      permission_mode: "bypassPermissions",
-      approval_decider: "user",
-      sandbox: "on",
-      worker: "claude:implementer",
-      model: "",
-      runtimeMode: "none",
-      costMode: "none",
-    } as unknown as DelegateValues,
-    [
-      {
-        provider: "claude",
-        profiles: [],
-        capabilities: {},
-        policy: {
-          managed: true,
-          blocked: [
-            {
-              value: "bypassPermissions",
-              reason: "Disabled by managed policy",
-            },
-          ],
-          notes: [],
-        },
+      provider: "claude",
+      mode: "bypassPermissions",
+      fallback: "default",
+      expected: {
+        permission_mode: "default",
+        approval_decider: "user",
+        sandbox: true,
       },
-    ],
-    undefined,
-  );
+    },
+    {
+      provider: "codex",
+      mode: "ask",
+      fallback: "read-only",
+      expected: { permission_profile: "read-only", approval_decider: "user" },
+    },
+    {
+      provider: "codex",
+      mode: "full-access",
+      expected: { permission_profile: "full-access", approval_decider: "user" },
+    },
+  ];
 
-  assert.equal(input.provider_options?.claude?.permission_mode, "default");
-  assert.equal(input.provider_options?.claude?.sandbox, true);
+  for (const { provider, mode, fallback, expected } of forms) {
+    const input = startTaskArguments(
+      {
+        permission_mode: mode,
+        approval_decider: "user",
+        sandbox: "on",
+        worker: `${provider}:implementer`,
+        model: "",
+        runtimeMode: "none",
+        costMode: "none",
+      } as DelegateValues,
+      [
+        {
+          provider,
+          profiles: [],
+          capabilities: {},
+          policy: {
+            managed: true,
+            blocked: [
+              { value: mode, fallback, reason: "Disabled by managed policy" },
+            ],
+            notes: [],
+          },
+        },
+      ],
+      undefined,
+    );
+
+    assert.deepEqual(input.provider_options?.[provider], expected);
+  }
 });

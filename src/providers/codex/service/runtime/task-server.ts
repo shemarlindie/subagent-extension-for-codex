@@ -39,7 +39,6 @@ export const executionState = z.object({
         approvalsReviewer: z.enum(["user", "auto_review"]),
         permissions: z.string(),
         mode: z.enum(permissionProfiles),
-        child: z.boolean(),
         model: z.string(),
         effort: z.string().optional(),
       })

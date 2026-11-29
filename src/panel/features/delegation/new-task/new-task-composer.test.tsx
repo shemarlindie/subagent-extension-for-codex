@@ -199,6 +199,7 @@ test("a draft's blocked mode shows and sends as the fallback", async () => {
             blocked: [
               {
                 value: "auto",
+                fallback: "default",
                 reason: "Disabled by managed policy",
               },
             ],
@@ -207,7 +208,7 @@ test("a draft's blocked mode shows and sends as the fallback", async () => {
         },
       ],
     },
-    { permission_mode: "auto" },
+    { worker: "claude:implementer", permission_mode: "auto" },
   );
 
   assert.ok(await view.findByRole("button", { name: /^Edit .*Ask/ }));
@@ -249,13 +250,28 @@ test("the profile's settings collapse into a summary that expands for editing", 
   expect(document.activeElement).toBe(toggle);
 });
 
-test("Use extension setting names the saved mode it runs", () => {
-  const { view } = setup(ready, {}, { permission_mode: "inherit" });
+test("the inherited permission names its saved mode and keeps its worker in the draft", async () => {
+  const { view, user, controller } = setup();
+  await user.click(view.getByRole("button", { name: /^Edit / }));
+  await user.click(view.getByRole("combobox", { name: /^Permission mode:/ }));
+
+  await user.click(
+    await view.findByRole("option", {
+      name: "Use extension setting (Accept edits)",
+    }),
+  );
+
+  expect(
+    controller.session.get("newTask", newTaskSessionId()).draft,
+  ).toMatchObject({
+    worker: "claude:implementer",
+    permission_mode: "inherit",
+  });
+
+  await user.click(view.getByRole("button", { name: "Hide profile settings" }));
 
   assert.ok(
-    view.getByRole("button", {
-      name: /· Extension setting \(Accept edits\)$/,
-    }),
+    view.getByRole("button", { name: /· Extension setting \(Accept edits\)$/ }),
   );
 });
 
@@ -270,13 +286,19 @@ test("Use extension setting names the fallback for a saved mode policy blocks", 
           capabilities: {},
           policy: {
             managed: true,
-            blocked: [{ value: "acceptEdits", reason: "Turned off" }],
+            blocked: [
+              {
+                value: "acceptEdits",
+                fallback: "default",
+                reason: "Turned off",
+              },
+            ],
             notes: [],
           },
         },
       ],
     },
-    { permission_mode: "inherit" },
+    { worker: "claude:implementer", permission_mode: "inherit" },
   );
 
   assert.ok(
@@ -555,6 +577,48 @@ test("a read-only profile starts in plan mode, and switching profiles resets a c
   await waitFor(() =>
     assert.equal(start.mock.calls[0]?.[0].permission_mode, "plan"),
   );
+});
+
+test("switching providers uses the selected worker's saved permissions", async () => {
+  const { view, user, start } = setup(
+    {
+      ...ready,
+      defaults: withSetting(readyDefaults, "providers.claude.sandbox", true),
+    },
+    {
+      workers: ["claude", "codex"].map((provider) => ({
+        provider,
+        profiles: ["implementer"],
+        capabilities: {},
+      })),
+    },
+  );
+
+  async function choose(provider: string) {
+    await user.click(
+      view.getByRole("combobox", { name: "Profile: Implementer" }),
+    );
+
+    await user.click(
+      await view.findByRole("option", { name: `${provider} · Implementer` }),
+    );
+  }
+
+  await choose("codex");
+  await view.findByRole("button", { name: /· Ask for approval$/ });
+  await choose("claude");
+  await view.findByRole("button", { name: /· Accept edits$/ });
+
+  await user.type(
+    view.getByRole("textbox", { name: "Task message" }),
+    "Check it{Enter}",
+  );
+
+  expect(start.mock.calls[0]?.[0]).toMatchObject({
+    worker: "claude:implementer",
+    permission_mode: "acceptEdits",
+    sandbox: "on",
+  });
 });
 
 test("Escape in an empty composer returns to the task list", async () => {

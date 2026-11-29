@@ -66,9 +66,7 @@ export function policySummary(
       {
         value,
         reason,
-        ...(limited && {
-          saved_warning: "Managed policy limits this setting to read only.",
-        }),
+        ...(limited && { fallback }),
       },
     ];
   });
@@ -83,7 +81,7 @@ export function policySummary(
     notes: [
       ...policyNotes(
         managed,
-        blocked.some((entry) => entry.saved_warning),
+        blocked.some((entry) => entry.fallback),
       ),
       ...featureNotes(managed.featureRequirements, features),
     ],

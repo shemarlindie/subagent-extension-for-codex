@@ -136,7 +136,11 @@ it("explains what happens to the selected Codex permission profile", () => {
   }
 
   expect(warning("ask")).toMatch(/limits this setting to read only/i);
-  expect(warning("full-access")).toMatch(/danger-full-access.*can't start/i);
+
+  expect(warning("full-access")).toMatch(
+    /danger-full-access.*fail before the worker runs/i,
+  );
+
   expect(warning("read-only")).toBeUndefined();
 });
 

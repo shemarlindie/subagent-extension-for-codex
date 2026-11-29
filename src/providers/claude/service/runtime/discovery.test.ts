@@ -129,6 +129,7 @@ test("a mode the user's settings turn off doesn't name managed policy", async ()
     blocked: [
       {
         value: "auto",
+        fallback: "default",
         reason: "Not available with your Claude Code setup",
       },
     ],
@@ -148,6 +149,7 @@ test("Bypass is blocked as root, unless Claude Code is sandboxed", async () => {
   assert.deepEqual((await discovery({}).policy())?.blocked, [
     {
       value: "bypassPermissions",
+      fallback: "default",
       reason: "Not available with your Claude Code setup",
     },
   ]);

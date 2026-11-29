@@ -131,28 +131,32 @@ test("validates sections produced for the settings dialog", () => {
 });
 
 test("groups only managed providers in one managed policy section", () => {
-  const providers = ["claude", "codex"];
+  const managed = { managed: true, blocked: [], notes: [] };
+  const unmanaged = { ...managed, managed: false };
 
-  for (const expected of [[], ["Claude"], ["Codex"], ["Claude", "Codex"]]) {
-    const catalogs = providers.map((provider) => ({
-      provider,
-      policy: {
-        managed: expected.some((title) => title.toLowerCase() === provider),
-        blocked: [],
-        notes: [],
-      },
-    }));
+  for (const [claude, codex, expected] of [
+    [undefined, unmanaged, []],
+    [managed, undefined, [["Claude"]]],
+    [unmanaged, managed, [["Codex"]]],
+    [managed, managed, [["Claude", "Codex"]]],
+  ] as const) {
+    const sections = settingsSections({
+      values: {},
+      providers: ["claude", "codex"],
+      catalogs: [
+        { provider: "claude", policy: claude },
+        { provider: "codex", policy: codex },
+      ],
+    });
 
-    const sections = settingsSections({ values: {}, providers, catalogs })
+    const groups = sections
       .filter(({ id }) => id === "managed-policy")
-      .map((section) => settingSectionSchema.parse(section));
+      .map((section) =>
+        settingSectionSchema
+          .parse(section)
+          .policyGroups?.map(({ title }) => title),
+      );
 
-    expect(sections).toHaveLength(expected.length ? 1 : 0);
-
-    expect(
-      sections.flatMap(
-        (section) => section.policyGroups?.map((group) => group.title) ?? [],
-      ),
-    ).toEqual(expected);
+    expect(groups).toEqual(expected);
   }
 });

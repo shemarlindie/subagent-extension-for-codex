@@ -60,18 +60,6 @@ const row = (all: ReturnType<typeof sections>, path: string) => {
 
 const MODE = "providers.claude.permission_mode";
 
-test("the section is absent without managed policy", () => {
-  const ids = (all: ReturnType<typeof sections>) => all.map(({ id }) => id);
-
-  assert.ok(!ids(sections({}, null)).includes("managed-policy"));
-
-  assert.ok(
-    !ids(sections({}, { managed: false, blocked: [], notes: [] })).includes(
-      "managed-policy",
-    ),
-  );
-});
-
 test("the section names the source and lists what's limited", () => {
   const section = sections({}).find(({ id }) => id === "managed-policy");
 

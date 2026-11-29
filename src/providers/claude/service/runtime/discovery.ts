@@ -52,6 +52,7 @@ function blockedModes(settings: SessionSettings | undefined) {
       ? [
           {
             value,
+            fallback: "default",
             reason: settingsBlockMode(value, policy)
               ? MODE_DISABLED_BY_POLICY
               : SETTINGS_REASON,

@@ -58,7 +58,7 @@ async function executable(env: NodeJS.ProcessEnv) {
   }
 
   throw new Error(
-    "Install Codex CLI 0.172.0 on the service's PATH, then recheck.",
+    `Install Codex CLI ${qualified} on the service's PATH, then recheck.`,
   );
 }
 

@@ -105,6 +105,23 @@ it("replays human decisions once and routes native approvals by profile and deci
       ),
     );
 
+    outcomes.push(
+      await request(
+        "item/tool/requestUserInput",
+        {
+          questions: ["source", "target"].map((id) => ({
+            id,
+            header: id,
+            question: "Which branch?",
+            isSecret: false,
+          })),
+        },
+        23,
+        ctx.signal,
+        "ask",
+      ),
+    );
+
     return { reply: "Done" };
   }
 
@@ -181,6 +198,28 @@ it("replays human decisions once and routes native approvals by profile and deci
     c.input("alice", t.id, req.id, false, undefined, undefined, "parent");
   }
 
+  await until(
+    () => store.get(t.id, "alice").pending_input?.kind === "question",
+  );
+
+  const question = pendingInput(store, t.id);
+  expect(question.required_decider).toBe("parent_agent");
+
+  c.input(
+    "alice",
+    t.id,
+    question.id,
+    true,
+    {
+      answers: {
+        "Which branch? (source)": "feature",
+        "Which branch? (target)": "main",
+      },
+    },
+    undefined,
+    "parent",
+  );
+
   await until(() => store.get(t.id, "alice").status === "completed");
 
   expect(outcomes).toEqual([
@@ -191,13 +230,20 @@ it("replays human decisions once and routes native approvals by profile and deci
     { decision: "decline" },
     { decision: "decline" },
     { decision: "decline" },
+    {
+      answers: {
+        source: { answers: ["feature"] },
+        target: { answers: ["main"] },
+      },
+    },
   ]);
 
-  expect(eventData(store, t.id, "agent.input_required")).toHaveLength(3);
+  expect(eventData(store, t.id, "agent.input_required")).toHaveLength(4);
 
   expect(eventData(store, t.id, "agent.input_decision")).toMatchObject([
     { authority: "user", approved: true },
     { authority: "parent", approved: false },
     { authority: "parent", approved: false },
+    { authority: "parent", approved: true },
   ]);
 });

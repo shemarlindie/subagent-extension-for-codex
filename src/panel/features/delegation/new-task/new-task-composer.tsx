@@ -28,7 +28,11 @@ import {
 import type { DelegateValues } from "../delegate-values.ts";
 import { projectGit, workerChoice } from "../delegation.ts";
 import { WorkspaceNoteView } from "../fields/workspace-note-view.tsx";
-import { useAsyncDefaults, useProfileMode } from "../use-async-defaults.ts";
+import {
+  useAsyncDefaults,
+  useWorkerPermissions,
+} from "../use-async-defaults.ts";
+import { useProjectWorkers } from "../use-project-workers.ts";
 import { workspaceNote } from "../workspace-note.ts";
 import { newTaskInitialValues, newTaskSessionId } from "./new-task-values.ts";
 import { NewTaskOptions } from "./options/new-task-options.tsx";
@@ -82,13 +86,6 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
 
   useAsyncDefaults(form, initialValues, savedAtMount);
 
-  useProfileMode(
-    form,
-    initialValues.permission_mode,
-    scope.workers,
-    savedAtMount,
-  );
-
   // Keep the message and changed options in session memory until sent.
   useEffect(() => {
     const subscription = form.watch((_values, { name }) => {
@@ -101,6 +98,10 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
         draft: {
           ...session.get("newTask", sessionId).draft,
           [field]: form.getValues(field),
+          // A permission choice belongs to the worker that offered it.
+          ...(field === "permission_mode" && {
+            worker: form.getValues("worker"),
+          }),
         },
       });
     });
@@ -126,6 +127,15 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
 
   // A scoped panel targets its project; the chip only shows for All projects.
   const repository = scope.repository ?? chosenRepository;
+  const project = useProjectWorkers(repository, scope.workers);
+
+  useWorkerPermissions(
+    form,
+    worker,
+    newTask.defaults,
+    project.workers,
+    savedAtMount,
+  );
 
   const { statuses, errors } = newTask;
 
@@ -252,7 +262,11 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
                 onKeyDown={keys}
               />
               <div className="new-task-box-footer">
-                <NewTaskOptions newTask={newTask} state={scope} />
+                <NewTaskOptions
+                  newTask={newTask}
+                  state={scope}
+                  project={project}
+                />
                 <div className="chat-composer-actions">
                   <AttachFilesButton
                     disabled={busy}

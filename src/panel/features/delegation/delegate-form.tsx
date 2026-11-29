@@ -42,7 +42,10 @@ import { WorkspaceField } from "./fields/workspace-field.tsx";
 import { WorkspaceNoteView } from "./fields/workspace-note-view.tsx";
 import { newTaskSessionId } from "./new-task/new-task-values.ts";
 import { startTaskArguments } from "./start-task.ts";
-import { useAsyncDefaults, useProfileMode } from "./use-async-defaults.ts";
+import {
+  useAsyncDefaults,
+  useWorkerPermissions,
+} from "./use-async-defaults.ts";
 import { useProjectWorkers } from "./use-project-workers.ts";
 import { workspaceNote } from "./workspace-note.ts";
 
@@ -90,13 +93,6 @@ function DelegateForm({ dialog }: DelegateFormProps) {
 
   useAsyncDefaults(form, initialValues, persistedDraft.current);
 
-  useProfileMode(
-    form,
-    initialValues.permission_mode,
-    scope.workers,
-    persistedDraft.current,
-  );
-
   const [repository, selectedWorker] = useWatch({
     control: form.control,
     name: ["repository", "worker"],
@@ -113,6 +109,14 @@ function DelegateForm({ dialog }: DelegateFormProps) {
   const project = useProjectWorkers(
     listed ? repository : undefined,
     scope.workers,
+  );
+
+  useWorkerPermissions(
+    form,
+    selectedWorker,
+    defaults,
+    project.workers,
+    persistedDraft.current,
   );
 
   const requiredReadsReady =
@@ -150,7 +154,7 @@ function DelegateForm({ dialog }: DelegateFormProps) {
       return controller.tool<Task>("start_task", {
         ...startTaskArguments(
           values,
-          scope.workers,
+          project.workers,
           conversation,
           projectGit(scope, values.repository),
         ),

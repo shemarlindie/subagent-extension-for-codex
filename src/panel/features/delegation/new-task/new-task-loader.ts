@@ -177,7 +177,7 @@ export class NewTaskLoader {
       task = await this.context.tool<Task>("start_task", {
         ...startTaskArguments(
           values,
-          state.workers,
+          state.projectWorkers[values.repository] ?? state.workers,
           state.conversation,
           projectGit(state, values.repository),
         ),

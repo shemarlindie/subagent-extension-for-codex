@@ -186,7 +186,6 @@ export async function threadPolicy(
   return {
     config: configOverrides,
     ...preset,
-    child: false,
     model,
     effort,
   };

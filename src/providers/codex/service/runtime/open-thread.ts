@@ -88,7 +88,7 @@ function recordEffectiveOptions(
       permission_profile: effective.mode,
       model: result.model,
       effort: result.reasoningEffort ?? undefined,
-      subagents: effective.child,
+      subagents: false,
     });
   }
 
