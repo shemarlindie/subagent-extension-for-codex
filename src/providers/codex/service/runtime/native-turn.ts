@@ -10,6 +10,7 @@ import {
   NativeRequestError,
 } from "./app-server-client.ts";
 import {
+  listTurns,
   nativeItem,
   nativeTurn,
   threadInfo,
@@ -85,7 +86,12 @@ async function openThread(
 
   try {
     const result = session.parse(
-      await client.request(threadId ? "thread/resume" : "thread/start", params),
+      threadId
+        ? await client.request("thread/resume", {
+            ...params,
+            excludeTurns: true,
+          })
+        : await client.request("thread/start", params),
     );
 
     if (
@@ -188,23 +194,22 @@ export async function runNativeTurn(
     }
   };
 
-  const thread = await openThread(
-    client,
-    ctx,
-    options,
-    state.threadId ?? ctx.task.session_id,
-  ).catch((error) => {
-    if (state.dispatched && !(error instanceof ConnectionLost)) {
-      throw new RunError(
-        "turn_reconciliation_held",
-        error instanceof Error
-          ? error.message
-          : "Codex could not verify the session.",
-      );
-    }
+  const resumeId = state.threadId ?? ctx.task.session_id;
 
-    throw error;
-  });
+  const thread = await openThread(client, ctx, options, resumeId).catch(
+    (error) => {
+      if (state.dispatched && !(error instanceof ConnectionLost)) {
+        throw new RunError(
+          "turn_reconciliation_held",
+          error instanceof Error
+            ? error.message
+            : "Codex could not verify the session.",
+        );
+      }
+
+      throw error;
+    },
+  );
 
   state.threadId = thread.id;
   checkpoint.save(state);
@@ -213,17 +218,19 @@ export async function runNativeTurn(
   const recovering = state.dispatched;
 
   if (recovering) {
-    const { found: tracked, turns } = await trackedTurn(client, state).catch(
-      (error) => {
-        if (error instanceof ConnectionLost) throw error;
-        throw new RunError(
-          "turn_reconciliation_held",
-          error instanceof Error
-            ? error.message
-            : "Codex could not read the original turn.",
-        );
-      },
-    );
+    const { found: tracked, turns } = await trackedTurn(
+      client,
+      thread.id,
+      state,
+    ).catch((error) => {
+      if (error instanceof ConnectionLost) throw error;
+      throw new RunError(
+        "turn_reconciliation_held",
+        error instanceof Error
+          ? error.message
+          : "Codex could not read the original turn.",
+      );
+    });
 
     if (!tracked) {
       throw new RunError(
@@ -242,7 +249,12 @@ export async function runNativeTurn(
 
     native = tracked;
   } else {
-    if (thread.turns.some((turn) => turn.status === "inProgress")) {
+    if (
+      resumeId &&
+      (await listTurns(client, thread.id)).some(
+        (turn) => turn.status === "inProgress",
+      )
+    ) {
       throw new RunError("session_busy", conflict);
     }
 

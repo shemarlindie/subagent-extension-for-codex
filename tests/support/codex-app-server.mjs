@@ -17,7 +17,7 @@ const server = createServer();
 const ws = new WebSocketServer({ server });
 const thread = { id: randomUUID(), cwd: process.cwd(), turns: [] };
 thread.path = join(process.env.CODEX_HOME, "sessions", thread.id + ".jsonl");
-const items = [];
+const itemsByTurn = new Map();
 let starts = 0;
 let exitCode = 0;
 
@@ -36,19 +36,20 @@ ws.on("connection", (client) => {
     if (method === "thread/start" || method === "thread/resume") {
       reply({
         ...params,
-        thread: {
-          ...thread,
-          turns: thread.turns.map((turn) =>
-            turn.status === "inProgress"
-              ? { ...turn, status: "interrupted" }
-              : turn,
-          ),
-        },
+        thread: { ...thread, turns: [] },
         activePermissionProfile: { id: params.permissions },
       });
     }
 
-    if (method === "thread/read") reply({ thread });
+    if (method === "thread/turns/list") {
+      const turns = thread.turns.toReversed();
+      const index = Number(params.cursor ?? 0);
+
+      reply({
+        data: turns.slice(index, index + 1),
+        nextCursor: index + 1 < turns.length ? String(index + 1) : null,
+      });
+    }
 
     if (method === "turn/start") {
       starts++;
@@ -64,7 +65,7 @@ ws.on("connection", (client) => {
 
       thread.turns.push(turn);
 
-      items.push(
+      itemsByTurn.set(turn.id, [
         {
           type: "userMessage",
           id: randomUUID(),
@@ -76,9 +77,17 @@ ws.on("connection", (client) => {
           phase: "final_answer",
           text: "reply from start " + starts,
         },
-      );
+      ]);
 
       if (params.input[0].text === "drop reply" && starts === 1) {
+        // Another turn finished before recovery. The original prompt is on page two.
+        const later = { ...turn, id: randomUUID() };
+        thread.turns.push(later);
+
+        itemsByTurn.set(later.id, [
+          { type: "userMessage", id: randomUUID(), clientId: randomUUID() },
+        ]);
+
         client.terminate();
 
         return;
@@ -101,7 +110,7 @@ ws.on("connection", (client) => {
     }
 
     if (method === "turn/steer") {
-      items.push({
+      itemsByTurn.get(params.expectedTurnId).push({
         type: "userMessage",
         id: randomUUID(),
         clientId: params.clientUserMessageId,
@@ -113,7 +122,7 @@ ws.on("connection", (client) => {
     }
 
     if (method === "thread/items/list") {
-      const turn = thread.turns.at(-1);
+      const turn = thread.turns.find((entry) => entry.id === params.turnId);
 
       if (turn?.status === "inProgress") {
         send({
@@ -132,6 +141,7 @@ ws.on("connection", (client) => {
       }
 
       const i = Number(params.cursor ?? 0);
+      const items = itemsByTurn.get(params.turnId);
 
       reply({
         data: [{ turnId: params.turnId, item: items[i] }],

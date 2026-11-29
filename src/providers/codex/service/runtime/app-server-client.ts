@@ -131,7 +131,7 @@ export class AppServerClient {
 
     const historyRead = [
       "thread/items/list",
-      "thread/read",
+      "thread/turns/list",
       "thread/resume",
     ].includes(method);
 
