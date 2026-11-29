@@ -1,28 +1,9 @@
 import { useState } from "react";
 
-import { previewManagedPolicy } from "../scenarios/preview-models.ts";
+import { managedPolicyExample } from "../scenarios/managed-policy-example.ts";
 import { parseManagedPolicies } from "./host-helpers.ts";
 
-const EXAMPLE = JSON.stringify(
-  {
-    claude: previewManagedPolicy,
-    codex: {
-      managed: true,
-      default_model: { id: "gpt-6-luna", name: "GPT-6 Luna" },
-      default_effort: "low",
-      blocked: [
-        {
-          value: "full-access",
-          reason:
-            "Managed policy does not allow the danger-full-access sandbox mode.",
-        },
-      ],
-      notes: [],
-    },
-  },
-  null,
-  2,
-);
+const EXAMPLE = JSON.stringify(managedPolicyExample, null, 2);
 
 type Props = {
   value: string;

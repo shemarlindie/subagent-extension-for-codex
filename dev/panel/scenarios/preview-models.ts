@@ -39,34 +39,6 @@ const previewModels: [ModelChoice, ...ModelChoice[]] = [
 ];
 
 /**
- * Policy as discovery reports it, with a lock the extension can't apply. The
- * dev host offers it as an example to edit.
- */
-export const previewManagedPolicy: ProviderPolicy = {
-  managed: true,
-  source: "console",
-  blocked: [
-    {
-      value: "auto",
-      fallback: "default",
-      reason: "Disabled by managed policy",
-    },
-    {
-      value: "bypassPermissions",
-      fallback: "default",
-      reason: "Disabled by managed policy",
-    },
-  ],
-  available_models: ["sonnet", "haiku"],
-  available_models_match: "prefix",
-  default_model: { id: "claude-sonnet-5-5", name: "Sonnet 5.5" },
-  default_effort: "low",
-  max_effort: "medium",
-  prompts_denied: true,
-  notes: [{ label: "Hooks", detail: "Only managed hooks run." }],
-};
-
-/**
  * Applies the top-level reasoning setting to every model that supports it.
  */
 const runningEffort = (models: ModelChoice[], effort?: string) =>
