@@ -16,8 +16,8 @@ import {
 } from "./integrations.ts";
 import {
   featureEntry,
-  managedApprovals,
   requirements,
+  resolvePreset,
   scopedFeatures,
 } from "./managed-policy.ts";
 import { projectTrust } from "./project-trust.ts";
@@ -51,25 +51,6 @@ function disabledSkills(
       )
       .map((skill) => ({ path: skill.path, enabled: false })),
   );
-}
-
-function effectiveMode(
-  role: RunContext["task"]["worker_profile"],
-  requested: "workspace-write" | "read-only",
-  allowed: string[] | null | undefined,
-) {
-  const mode =
-    readOnlyRole(role) || (allowed && !allowed.includes("workspace-write"))
-      ? "read-only"
-      : requested;
-
-  if (allowed && !allowed.includes(mode)) {
-    throw new Error(
-      "Managed Codex policy does not allow the required workspace access.",
-    );
-  }
-
-  return mode;
 }
 
 function modelSettings(
@@ -137,18 +118,19 @@ export async function threadPolicy(
 
   if (options.integrations) checkRequestedIntegrations(layers);
 
-  const approvalPolicy = managedApprovals(managed, state);
-
-  const mode = effectiveMode(
-    ctx.task.worker_profile,
-    options.permission_profile,
-    managed?.allowedSandboxModes,
+  const preset = resolvePreset(
+    managed,
+    readOnlyRole(ctx.task.worker_profile)
+      ? "read-only"
+      : options.permission_profile,
+    state.permissions,
   );
 
-  const grant = mode === "read-only" ? "read" : "write";
+  const grant = preset.mode === "read-only" ? "read" : "write";
 
+  // A root deny also blocks approved one-time access outside the workspace.
   const fileSystem = {
-    ":root": "deny",
+    ...(preset.mode === "read-only" && { ":root": "deny" }),
     ":minimal": "read",
     [dirname(state.executable)]: "read",
     [cwd]: grant,
@@ -207,8 +189,7 @@ export async function threadPolicy(
 
   return {
     config: configOverrides,
-    approvalPolicy,
-    mode,
+    ...preset,
     child: false,
     model,
     effort,

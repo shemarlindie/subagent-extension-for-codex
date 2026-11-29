@@ -7,6 +7,7 @@ import {
   ConnectionLost,
   NativeRequestError,
 } from "./app-server-client.ts";
+import { patchKey, trackPatch } from "./file-approvals.ts";
 import {
   listTurns,
   nativeItem,
@@ -24,8 +25,6 @@ import type { ExecutionState, LaunchSettings } from "./task-server.ts";
 export interface CodexTurnSettings extends LaunchSettings {
   model: string;
   permissions: string;
-  approvalPolicy: ExecutionState["policy"]["approvalPolicy"];
-  approvalsReviewer: string;
 }
 
 const input = (text: string) => [{ type: "text", text, text_elements: [] }];
@@ -49,8 +48,17 @@ export async function runNativeTurn(
   const identified = Promise.withResolvers<string>();
 
   client.onRequest = async (method, params, id, signal) => {
-    if (!hooks.request || params.threadId !== state.threadId) {
+    if (
+      !hooks.request ||
+      !state.threadId ||
+      params.threadId !== state.threadId
+    ) {
       throw new Error("Unexpected thread request.");
+    }
+
+    // A server elicitation can be independent of any turn.
+    if (method === "mcpServer/elicitation/request") {
+      return { action: "decline", content: null };
     }
 
     const turnId = await Promise.race([
@@ -62,7 +70,18 @@ export async function runNativeTurn(
       throw new Error("Unexpected turn request.");
     }
 
-    return hooks.request(ctx, method, params, id, signal);
+    const effective = options.effective;
+    if (!effective) throw new Error("Missing effective Codex permissions.");
+
+    return hooks.request(
+      ctx,
+      method,
+      params,
+      id,
+      signal,
+      effective.mode,
+      state.patches?.[patchKey(turnId, params.itemId)],
+    );
   };
 
   const observe = (item: NativeItem) => {
@@ -79,6 +98,8 @@ export async function runNativeTurn(
 
   client.onNotification = (method, params) => {
     if (params.threadId !== state.threadId) return;
+
+    if (trackPatch(state, method, params)) checkpoint.save(state);
 
     if (method === "turn/completed") {
       const turn = nativeTurn.parse(params.turn);

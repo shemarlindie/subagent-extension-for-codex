@@ -1,9 +1,10 @@
-import { isDeepStrictEqual } from "node:util";
-
 import { z } from "zod";
 
 import type { ProviderPolicy } from "../../../../core/shared/providers/types.ts";
-import type { ExecutionState } from "../runtime/task-server.ts";
+import {
+  permissionProfiles,
+  type PermissionProfile,
+} from "../../shared/settings.ts";
 
 export const requirements = z.object({
   requirements: z
@@ -37,6 +38,7 @@ export const requirements = z.object({
 // This is the tool surface the development worker qualifies with the pinned CLI.
 const workerFeatures = new Set([
   "code_mode_host",
+  "guardian_approval",
   "default_mode_request_user_input",
   "shell_tool",
   "unified_exec",
@@ -108,13 +110,9 @@ export function policySummary(
   if (!managed) return undefined;
   const defaults = managed.models?.newThread;
 
-  const blocked = (
-    managed.allowedSandboxModes
-      ? ["read-only", "workspace-write"].filter(
-          (mode) => !managed.allowedSandboxModes?.includes(mode),
-        )
-      : []
-  ).map((value) => ({ value, reason: "Disabled by managed Codex policy." }));
+  const blocked = permissionProfiles
+    .filter((mode) => !allowedPreset(managed, mode))
+    .map((value) => ({ value, reason: "Disabled by managed Codex policy." }));
 
   return {
     managed: true,
@@ -149,38 +147,79 @@ function checkManagedTools(managed: Requirements) {
   }
 }
 
-export function managedApprovals(
+const presets = {
+  "read-only": {
+    sandbox: "read-only",
+    approvalPolicy: "never",
+    approvalsReviewer: "user",
+  },
+  ask: {
+    sandbox: "workspace-write",
+    approvalPolicy: "on-request",
+    approvalsReviewer: "user",
+  },
+  auto: {
+    sandbox: "workspace-write",
+    approvalPolicy: "on-request",
+    approvalsReviewer: "auto_review",
+  },
+  "full-access": {
+    sandbox: "danger-full-access",
+    approvalPolicy: "never",
+    approvalsReviewer: "user",
+  },
+} as const;
+
+function allowedPreset(managed: Requirements, mode: PermissionProfile) {
+  const preset = presets[mode];
+
+  return (
+    (!managed?.allowedSandboxModes ||
+      managed.allowedSandboxModes.includes(preset.sandbox)) &&
+    (!managed?.allowedApprovalsReviewers ||
+      managed.allowedApprovalsReviewers.includes(preset.approvalsReviewer)) &&
+    (!managed?.allowedApprovalPolicies ||
+      managed.allowedApprovalPolicies.includes(preset.approvalPolicy)) &&
+    (mode !== "full-access" ||
+      !managed?.allowedPermissionProfiles ||
+      managed.allowedPermissionProfiles[":danger-full-access"]) &&
+    (mode !== "auto" ||
+      managed?.featureRequirements?.guardian_approval !== false)
+  );
+}
+
+export function resolvePreset(
   managed: Requirements,
-  state: ExecutionState["policy"],
+  requested: PermissionProfile,
+  scopedProfile: string,
 ) {
+  const mode =
+    requested !== "full-access" &&
+    managed?.allowedSandboxModes?.includes("read-only") &&
+    !managed.allowedSandboxModes.includes(presets[requested].sandbox)
+      ? "read-only"
+      : requested;
+
+  if (!allowedPreset(managed, mode)) {
+    throw new Error(
+      "Managed Codex policy prevents the selected permission profile.",
+    );
+  }
+
+  const permissions =
+    mode === "full-access" ? ":danger-full-access" : scopedProfile;
+
   if (
     managed?.allowedPermissionProfiles &&
-    !managed.allowedPermissionProfiles[state.permissions]
+    !managed.allowedPermissionProfiles[permissions]
   ) {
     throw new Error(
-      "Managed Codex policy does not allow this task's scoped permission profile. Ask your administrator about delegated workers.",
+      "Managed Codex policy does not allow this task's permission profile.",
     );
   }
 
-  if (
-    managed?.allowedApprovalsReviewers &&
-    !managed.allowedApprovalsReviewers.includes(state.approvalsReviewer)
-  ) {
-    throw new Error(
-      "Managed Codex policy prevents this worker from handling approval requests.",
-    );
-  }
+  if (mode !== "full-access") checkManagedTools(managed);
+  const { approvalPolicy, approvalsReviewer } = presets[mode];
 
-  checkManagedTools(managed);
-  const policies = managed?.allowedApprovalPolicies;
-
-  if (
-    !policies ||
-    policies.some((policy) => isDeepStrictEqual(policy, state.approvalPolicy))
-  ) {
-    return state.approvalPolicy;
-  }
-
-  if (policies.includes("never")) return "never";
-  throw new Error("Managed Codex policy prevents one-time scoped approvals.");
+  return { mode, permissions, approvalPolicy, approvalsReviewer };
 }

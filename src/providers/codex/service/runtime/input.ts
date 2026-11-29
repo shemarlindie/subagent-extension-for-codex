@@ -2,7 +2,11 @@ import { createHash } from "node:crypto";
 
 import { z } from "zod";
 
-import { storedOptions } from "../../shared/settings.ts";
+import type { RunContext } from "../../../../core/service/features/providers/types.ts";
+import {
+  storedOptions,
+  type PermissionProfile,
+} from "../../shared/settings.ts";
 import type { CodexRuntimeOptions } from "./provider.ts";
 
 const questions = z.array(
@@ -17,87 +21,139 @@ const questions = z.array(
   }),
 );
 
-/** Every response is for this request only. Native permission grants never extend the task profile. */
+async function askQuestion(
+  ctx: RunContext,
+  requested: unknown,
+  key: string,
+  signal: AbortSignal,
+) {
+  const parsed = questions.parse(requested);
+
+  const rows = parsed.map((row) =>
+    parsed.some(
+      (other) => other.id !== row.id && other.question === row.question,
+    )
+      ? { ...row, question: row.question + " (" + row.id + ")" }
+      : row,
+  );
+
+  if (rows.some((row) => row.isSecret)) {
+    throw new Error("Secret input cannot be stored in task history.");
+  }
+
+  const response = await ctx.input(
+    "AskUserQuestion",
+    {
+      questions: rows.map((row) => ({
+        ...row,
+        options: row.options ?? [],
+        multiSelect: false,
+      })),
+    },
+    signal,
+    undefined,
+    { key, required_decider: "parent_agent" },
+  );
+
+  if (!response.approved) return { answers: {} };
+
+  const answers = z
+    .record(z.string(), z.string())
+    .parse(response.input?.answers);
+
+  return {
+    answers: Object.fromEntries(
+      rows.flatMap((row) => {
+        const answer = Object.hasOwn(answers, row.question)
+          ? answers[row.question]
+          : undefined;
+
+        return answer === undefined ? [] : [[row.id, { answers: [answer] }]];
+      }),
+    ),
+  };
+}
+
+function interactiveProfile(mode: PermissionProfile) {
+  return mode === "ask" || mode === "auto";
+}
+
+/** Bind the decision to the native request so reconnects reuse the same answer. */
 export const nativeInput: NonNullable<CodexRuntimeOptions["request"]> = async (
   ctx,
   method,
   params,
   id,
   signal,
+  mode,
+  files,
 ) => {
-  const options = storedOptions.parse(ctx.task.provider_options?.codex);
-
   const fingerprint = createHash("sha256")
-    .update(JSON.stringify([id, method, params]))
+    .update(JSON.stringify([id, method, params, files]))
     .digest("hex");
 
   const key = JSON.stringify(id) + "/" + fingerprint;
 
   if (method === "item/tool/requestUserInput") {
-    const parsed = questions.parse(params.questions);
-
-    const rows = parsed.map((row) =>
-      parsed.some(
-        (other) => other.id !== row.id && other.question === row.question,
-      )
-        ? { ...row, question: row.question + " (" + row.id + ")" }
-        : row,
-    );
-
-    if (rows.some((row) => row.isSecret)) {
-      throw new Error("Secret input cannot be stored in task history.");
-    }
-
-    const response = await ctx.input(
-      "AskUserQuestion",
-      {
-        questions: rows.map((row) => ({
-          ...row,
-          options: row.options ?? [],
-          multiSelect: false,
-        })),
-      },
-      signal,
-      undefined,
-      { key, required_decider: "parent_agent" },
-    );
-
-    if (!response.approved) return { answers: {} };
-
-    const answers = z
-      .record(z.string(), z.string())
-      .parse(response.input?.answers);
-
-    return {
-      answers: Object.fromEntries(
-        rows.flatMap((row) => {
-          const answer = Object.hasOwn(answers, row.question)
-            ? answers[row.question]
-            : undefined;
-
-          return answer === undefined ? [] : [[row.id, { answers: [answer] }]];
-        }),
-      ),
-    };
+    return askQuestion(ctx, params.questions, key, signal);
   }
 
   if (method === "item/permissions/requestApproval") {
+    // The worker uses one-time command and patch approvals, never turn-wide grants.
     return { permissions: {}, scope: "turn" };
   }
 
   if (method === "item/fileChange/requestApproval") {
-    return { decision: "decline" };
+    if (!interactiveProfile(mode) || !files?.length || params.grantRoot) {
+      return { decision: "decline" };
+    }
+
+    const options = storedOptions.parse(ctx.task.provider_options?.codex);
+
+    const targets = files.map(({ kind, path }) =>
+      kind.type === "update" && kind.move_path
+        ? "move " + path + " to " + kind.move_path
+        : kind.type + " " + path,
+    );
+
+    const response = await ctx.input(
+      "Codex file change",
+      {
+        files,
+        reason: params.reason,
+      },
+      signal,
+      { description: targets.join(", "), approveLabel: "Approve once" },
+      { key, required_decider: options.approval_decider },
+    );
+
+    return { decision: response.approved ? "accept" : "decline" };
   }
 
   if (method !== "item/commandExecution/requestApproval") {
     throw new Error("Unsupported native request.");
   }
 
+  return approveCommand(ctx, params, key, signal, mode);
+};
+
+async function approveCommand(
+  ctx: RunContext,
+  params: Record<string, unknown>,
+  key: string,
+  signal: AbortSignal,
+  mode: PermissionProfile,
+) {
+  const options = storedOptions.parse(ctx.task.provider_options?.codex);
+
   const command = z
     .object({
       kind: z.enum(["command", "humanCommand", "writeStdin"]),
       command: z.string().nullish(),
       cwd: z.string().nullish(),
+      networkApprovalContext: z
+        .object({ host: z.string().min(1), protocol: z.string() })
+        .nullish(),
       availableDecisions: z.array(z.unknown()).nullish(),
     })
     .parse(params);
@@ -108,9 +164,13 @@ export const nativeInput: NonNullable<CodexRuntimeOptions["request"]> = async (
       ? "cancel"
       : "decline";
 
+  // Read-only workers cannot approve an escape, even when a command requires a human.
   if (
-    params.networkApprovalContext ||
-    params.additionalPermissions ||
+    (!command.command && !command.networkApprovalContext) ||
+    !(
+      interactiveProfile(mode) ||
+      (mode === "full-access" && command.kind === "humanCommand")
+    ) ||
     (command.availableDecisions &&
       !command.availableDecisions.includes("accept"))
   ) {
@@ -122,11 +182,22 @@ export const nativeInput: NonNullable<CodexRuntimeOptions["request"]> = async (
 
   const response = await ctx.input(
     "Codex command",
-    { command: command.command, cwd: command.cwd, reason: params.reason },
+    {
+      command: command.command,
+      cwd: command.cwd,
+      reason: params.reason,
+      ...(command.networkApprovalContext && {
+        network: command.networkApprovalContext,
+      }),
+      ...(params.additionalPermissions != null && {
+        permissions: params.additionalPermissions,
+      }),
+    },
     signal,
     {
       description:
-        command.command ?? "Codex requests permission for this command.",
+        command.command ??
+        "Allow network access to " + command.networkApprovalContext?.host + "?",
       approveLabel: "Approve once",
       ...(denied === "cancel" && {
         formMessage: "Denying this request stops the turn.",
@@ -136,4 +207,4 @@ export const nativeInput: NonNullable<CodexRuntimeOptions["request"]> = async (
   );
 
   return { decision: response.approved ? "accept" : denied };
-};
+}

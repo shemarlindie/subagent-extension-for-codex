@@ -2,6 +2,7 @@ import type { ProviderTaskPolicy } from "../../../../core/service/features/provi
 import { optionsForProvider } from "../../../../core/shared/providers/options.ts";
 import {
   codexSettings,
+  permissionProfiles,
   startOptions,
   storedOptions,
 } from "../../shared/settings.ts";
@@ -27,10 +28,12 @@ export const codexTaskPolicy = {
 
     if (authority !== "user") {
       if (
-        profile === "workspace-write" &&
-        saved.permission_profile === "read-only"
+        permissionProfiles.indexOf(profile) >
+        permissionProfiles.indexOf(saved.permission_profile)
       ) {
-        throw new Error("Only the user can grant workspace write access.");
+        throw new Error(
+          "Only the user can broaden the Codex permission profile.",
+        );
       }
 
       if (

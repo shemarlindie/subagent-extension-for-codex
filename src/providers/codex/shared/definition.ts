@@ -6,7 +6,9 @@ import {
 import type { ProviderDefinition } from "../../../core/shared/providers/registry.ts";
 import {
   codexSettings,
+  permissionHelp,
   profileChoices,
+  profileLabels,
   settingRow,
   storedOptions,
 } from "./settings.ts";
@@ -29,7 +31,7 @@ export const codexDefinition = {
         ...profileChoices,
       ],
       formTitle: profile.label,
-      help: "Choose the files the task can change.",
+      help: permissionHelp,
       approvalDecider: true,
       approvalDeciderHelp: "Human-only requests always go to you.",
     },
@@ -76,14 +78,15 @@ export const codexDefinition = {
     const { permission_profile, approval_decider, subagents, effective } =
       options.data;
 
-    facts["Requested permission profile"] = permission_profile;
+    facts["Requested permission profile"] = profileLabels[permission_profile];
     facts["Native child agents requested"] = subagents ? "On" : "Off";
 
     facts["Approval decision maker"] =
       approval_decider === "user" ? "User" : "Parent agent";
 
     if (effective) {
-      facts["Effective permission profile"] = effective.permission_profile;
+      facts["Effective permission profile"] =
+        profileLabels[effective.permission_profile];
 
       facts["Effective native child agents"] = effective.subagents
         ? "On"
@@ -92,10 +95,6 @@ export const codexDefinition = {
       if (subagents && !effective.subagents) {
         facts["Effective native child agents"] =
           "Off until child input routing is available";
-      }
-
-      if (effective.approvals) {
-        facts["Effective approvals"] = effective.approvals;
       }
 
       if (effective.model) facts["Effective model"] = effective.model;

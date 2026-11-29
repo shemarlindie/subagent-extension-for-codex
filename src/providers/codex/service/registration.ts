@@ -7,7 +7,6 @@ import { storedOptions } from "../shared/settings.ts";
 import { CodexDiscovery, launchSettings } from "./configuration/discovery.ts";
 import { projectTrust } from "./configuration/project-trust.ts";
 import { codexTaskPolicy } from "./configuration/task-policy.ts";
-import { restrictedApprovals } from "./runtime/approval-policy.ts";
 import { nativeInput } from "./runtime/input.ts";
 import { CodexProvider } from "./runtime/provider.ts";
 
@@ -63,8 +62,6 @@ export const codexRegistration = {
           ...launch,
           model,
           permissions: "delegated-" + randomUUID(),
-          approvalPolicy: restrictedApprovals,
-          approvalsReviewer: "user",
         };
       },
     });

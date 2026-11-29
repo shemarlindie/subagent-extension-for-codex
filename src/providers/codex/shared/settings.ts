@@ -3,22 +3,38 @@ import { z } from "zod";
 import { settingText } from "../../../core/shared/settings/setting-text.ts";
 import { approvalDeciderSchema } from "../../../core/shared/tasks/model.ts";
 
-const accessModes = ["read-only", "workspace-write"] as const;
+// Ordered from least to most authority for agent-supplied overrides.
+export const permissionProfiles = [
+  "read-only",
+  "ask",
+  "auto",
+  "full-access",
+] as const;
 
-export const profileChoices = [
-  { value: "read-only", label: "Read only" },
-  { value: "workspace-write", label: "Workspace write" },
-];
+export type PermissionProfile = (typeof permissionProfiles)[number];
 
-const permissionProfile = z.enum(accessModes).meta({
+export const profileLabels = {
+  ask: "Ask for approval",
+  auto: "Approve for me",
+  "full-access": "Full access",
+  "read-only": "Read only",
+} satisfies Record<PermissionProfile, string>;
+
+export const profileChoices = Object.entries(profileLabels).map(
+  ([value, label]) => ({ value, label }),
+);
+
+export const permissionHelp =
+  "Ask for approval sends eligible requests to the selected decision maker. Approve for me uses Codex’s automatic reviewer. Full access runs commands without a sandbox or approval prompts. Reviewers and researchers are read only.";
+
+const permissionProfile = z.enum(permissionProfiles).meta({
   title: "Codex permission profile",
-  description:
-    "Implementers inherit this profile. Reviewers and researchers have read-only access.",
+  description: permissionHelp,
 });
 
 export const codexSettings = z
   .strictObject({
-    permission_profile: permissionProfile.default("workspace-write"),
+    permission_profile: permissionProfile.default("ask"),
     project_config: z
       .boolean()
       .meta({
@@ -47,7 +63,7 @@ export const codexSettings = z
   .prefault({});
 
 export const startOptions = z.strictObject({
-  permission_profile: z.enum(["inherit", ...accessModes]).optional(),
+  permission_profile: z.enum(["inherit", ...permissionProfiles]).optional(),
   approval_decider: approvalDeciderSchema.optional(),
 });
 
@@ -55,8 +71,7 @@ export const storedOptions = codexSettings.unwrap().extend({
   approval_decider: approvalDeciderSchema,
   effective: z
     .object({
-      permission_profile: z.enum(accessModes),
-      approvals: z.string().optional(),
+      permission_profile: z.enum(permissionProfiles),
       model: z.string().optional(),
       effort: z.string().optional(),
       subagents: z.boolean(),

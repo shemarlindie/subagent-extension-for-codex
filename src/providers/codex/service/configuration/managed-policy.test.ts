@@ -1,34 +1,41 @@
 import { expect, it } from "vitest";
 
-import { restrictedApprovals } from "../runtime/approval-policy.ts";
 import { checkRequestedIntegrations } from "./integrations.ts";
 import {
-  managedApprovals,
   policySummary,
+  resolvePreset,
   scopedFeatures,
 } from "./managed-policy.ts";
 
 it("requires the task-owned profile and one-time approvals to fit the managed limits", () => {
-  const state = {
-    permissions: "delegated-fixture",
-    model: "fixture",
-    home: "/fixture",
-    approvalPolicy: restrictedApprovals,
-    approvalsReviewer: "user",
-  };
+  expect(resolvePreset(null, "auto", "task")).toMatchObject({
+    approvalPolicy: "on-request",
+    approvalsReviewer: "auto_review",
+    permissions: "task",
+  });
 
-  expect(managedApprovals({ allowedApprovalPolicies: ["never"] }, state)).toBe(
-    "never",
-  );
-
-  expect(() =>
-    managedApprovals({ allowedPermissionProfiles: { managed: true } }, state),
-  ).toThrow(/scoped permission profile/);
+  expect(resolvePreset(null, "full-access", "task")).toMatchObject({
+    approvalPolicy: "never",
+    permissions: ":danger-full-access",
+  });
 
   expect(() =>
-    managedApprovals(
+    resolvePreset({ allowedApprovalPolicies: ["never"] }, "ask", "task"),
+  ).toThrow(/selected permission profile/);
+
+  expect(() =>
+    resolvePreset(
+      { allowedPermissionProfiles: { managed: true } },
+      "ask",
+      "task",
+    ),
+  ).toThrow(/permission profile/);
+
+  expect(() =>
+    resolvePreset(
       { network: { dangerouslyAllowAllUnixSockets: true } },
-      state,
+      "ask",
+      "task",
     ),
   ).toThrow(/socket/);
 
@@ -56,7 +63,7 @@ it("requires the task-owned profile and one-time approvals to fit the managed li
     }),
   ).toMatchObject({
     managed: true,
-    blocked: [{ value: "workspace-write" }],
+    blocked: [{ value: "ask" }, { value: "auto" }, { value: "full-access" }],
     default_model: { id: "fixture" },
     default_effort: "low",
   });

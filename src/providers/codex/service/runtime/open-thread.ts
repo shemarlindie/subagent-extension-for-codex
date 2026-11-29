@@ -83,17 +83,12 @@ function recordEffectiveOptions(
   effective: NonNullable<ExecutionState["policy"]["effective"]>,
   result: z.infer<typeof session>,
 ) {
-  // Keep the turn's original public settings when reloading its history after a disconnect.
-  if (!options.effective) {
+  if (!isDeepStrictEqual(options.effective, effective)) {
     ctx.sessionOption("effective", {
       permission_profile: effective.mode,
       model: result.model,
       effort: result.reasoningEffort ?? undefined,
       subagents: effective.child,
-      approvals:
-        effective.approvalPolicy === "never"
-          ? "No approvals"
-          : "One-time rule decisions",
     });
   }
 
@@ -116,8 +111,7 @@ export async function openThread(
     dataDirectory,
   );
 
-  const { permissions, approvalsReviewer } = options;
-  const { model, approvalPolicy } = effective;
+  const { permissions, approvalsReviewer, model, approvalPolicy } = effective;
 
   const params = {
     model,
@@ -140,6 +134,12 @@ export async function openThread(
         : await client.request("thread/start", params),
     );
 
+    if (result.approvalsReviewer !== approvalsReviewer) {
+      throw new Error(
+        "Codex selected a different approval reviewer. Check the managed policy for this model.",
+      );
+    }
+
     if (
       result.cwd !== params.cwd ||
       result.thread.cwd !== params.cwd ||
@@ -147,7 +147,6 @@ export async function openThread(
       (effective.effort && result.reasoningEffort !== effective.effort) ||
       result.activePermissionProfile.id !== permissions ||
       !isDeepStrictEqual(result.approvalPolicy, params.approvalPolicy) ||
-      result.approvalsReviewer !== approvalsReviewer ||
       (threadId && result.thread.id !== threadId)
     ) {
       throw new Error("Codex returned different effective task settings.");

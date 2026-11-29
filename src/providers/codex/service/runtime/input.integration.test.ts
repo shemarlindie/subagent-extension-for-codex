@@ -14,7 +14,7 @@ import {
 import { codexTaskPolicy } from "../configuration/task-policy.ts";
 import { nativeInput } from "./input.ts";
 
-it("replays human-only command input once and rejects grants outside the profile", async () => {
+it("replays human decisions once and routes native approvals by profile and decider", async () => {
   const disconnected = new AbortController();
   const reconnect = Promise.withResolvers<void>();
   const outcomes: unknown[] = [];
@@ -29,47 +29,79 @@ it("replays human-only command input once and rejects grants outside the profile
   };
 
   async function run(ctx: RunContext) {
+    const request = nativeInput.bind(undefined, ctx);
     ctx.execution?.save({ dispatched: true });
 
-    await nativeInput(
-      ctx,
+    await request(
       "item/commandExecution/requestApproval",
       params,
       17,
       disconnected.signal,
+      "ask",
     ).catch(() => undefined);
 
     await reconnect.promise;
 
     for (let i = 0; i < 2; i++) {
       outcomes.push(
-        await nativeInput(
-          ctx,
+        await request(
           "item/commandExecution/requestApproval",
           params,
           17,
           ctx.signal,
+          "ask",
         ),
       );
     }
 
     outcomes.push(
-      await nativeInput(
-        ctx,
+      await request(
         "item/permissions/requestApproval",
         { permissions: { network: { enabled: true } } },
         18,
         ctx.signal,
+        "ask",
       ),
     );
 
     outcomes.push(
-      await nativeInput(
-        ctx,
+      await request(
         "item/commandExecution/requestApproval",
         { ...params, additionalPermissions: { network: { enabled: true } } },
         19,
         ctx.signal,
+        "read-only",
+      ),
+    );
+
+    outcomes.push(
+      await request(
+        "item/commandExecution/requestApproval",
+        { ...params, kind: "command" },
+        20,
+        ctx.signal,
+        "ask",
+      ),
+    );
+
+    outcomes.push(
+      await request(
+        "item/fileChange/requestApproval",
+        { itemId: "missing" },
+        21,
+        ctx.signal,
+        "ask",
+      ),
+    );
+
+    outcomes.push(
+      await request(
+        "item/fileChange/requestApproval",
+        { itemId: "patch" },
+        22,
+        ctx.signal,
+        "ask",
+        [{ path: "/fixture/file", kind: { type: "add" } }],
       ),
     );
 
@@ -89,6 +121,21 @@ it("replays human-only command input once and rejects grants outside the profile
   c.settings.update("alice", {
     set: { approvals: { decider: "parent_agent" } },
   });
+
+  for (const permission_profile of ["auto", "full-access"]) {
+    await expect(
+      c.start(
+        "alice",
+        {
+          provider: "codex",
+          repository: repo,
+          description: "Fixture",
+          provider_options: { codex: { permission_profile } },
+        },
+        "parent",
+      ),
+    ).rejects.toThrow(/Only the user can broaden/);
+  }
 
   const t = await c.start("alice", {
     provider: "codex",
@@ -116,6 +163,24 @@ it("replays human-only command input once and rejects grants outside the profile
   });
 
   c.input("alice", t.id, first.id, true);
+
+  for (const tool of ["Codex command", "Codex file change"]) {
+    await until(
+      () =>
+        store.get(t.id, "alice").pending_input?.required_decider ===
+        "parent_agent",
+    );
+
+    const req = pendingInput(store, t.id);
+    expect(req.tool).toBe(tool);
+
+    if (tool === "Codex file change") {
+      expect(req.presentation?.description).toContain("/fixture/file");
+    }
+
+    c.input("alice", t.id, req.id, false, undefined, undefined, "parent");
+  }
+
   await until(() => store.get(t.id, "alice").status === "completed");
 
   expect(outcomes).toEqual([
@@ -123,11 +188,16 @@ it("replays human-only command input once and rejects grants outside the profile
     { decision: "accept" },
     { permissions: {}, scope: "turn" },
     { decision: "decline" },
+    { decision: "decline" },
+    { decision: "decline" },
+    { decision: "decline" },
   ]);
 
-  expect(eventData(store, t.id, "agent.input_required")).toHaveLength(1);
+  expect(eventData(store, t.id, "agent.input_required")).toHaveLength(3);
 
   expect(eventData(store, t.id, "agent.input_decision")).toMatchObject([
     { authority: "user", approved: true },
+    { authority: "parent", approved: false },
+    { authority: "parent", approved: false },
   ]);
 });

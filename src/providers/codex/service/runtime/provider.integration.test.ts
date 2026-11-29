@@ -65,8 +65,6 @@ it.each([
       args: [],
       model: "fixture",
       permissions: "readonly",
-      approvalPolicy: "never",
-      approvalsReviewer: "user",
     }),
   });
 
@@ -131,8 +129,6 @@ it.each([
           home: root,
           model: "fixture",
           permissions: "readonly",
-          approvalPolicy: "never",
-          approvalsReviewer: "user",
         },
         observed: [],
         promptId: randomUUID(),

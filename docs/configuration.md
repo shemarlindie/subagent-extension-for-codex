@@ -416,10 +416,17 @@ Run `npm run dev` to use Codex with your local sign-in. **Settings → About**
 shows the executable, installed and qualified versions, and sign-in guidance.
 Select **Recheck version** after changing the installation or signing in.
 
-Choose read-only or workspace write for implementers. Reviewers and researchers
-always use read-only access. Task details show the effective permissions, model
-and effort. You can save a child-agent preference, but child agents stay off
-until the worker can route their questions and approvals.
+Implementers default to **Ask for approval**. The worker can write in its
+workspace and ask the selected decision maker for additional access. Human-only
+commands go to you. **Approve for me** lets Codex approve or deny eligible
+requests automatically. An approved command can run outside the sandbox with
+access to your local files, including extension data. **Full access** removes
+the file and network sandbox and runs commands without approval prompts. **Read
+only** prevents writes and is required for reviewers and researchers.
+
+Task details show the effective permissions, model and effort. You can save a
+child-agent preference, but child agents stay off until the worker can route
+their questions and approvals.
 
 Enable trusted project configuration and user integrations separately. Local
 stdio MCP servers need an absolute command that runs within the task sandbox.

@@ -13,7 +13,7 @@ export const uncertainDeliveryTask: Task = {
   reasoning_effort: "low",
   provider_options: {
     codex: {
-      permission_profile: "workspace-write",
+      permission_profile: "ask",
       approval_decider: "parent_agent",
       subagents: true,
       effective: {
