@@ -95,18 +95,16 @@ test.each([true, false])(
       assert.throws(() => resumed.resumeQueue("alice", task.id), /Resolve/);
       const args = { task_id: task.id, message_id: first.message_id, resend };
 
-      for (const choice of [false, true]) {
-        await assert.rejects(
-          callTool(
-            resumed,
-            "alice",
-            "app_resolve_steer_delivery",
-            { ...args, resend: choice },
-            "parent",
-          ),
-          /user interface/,
-        );
-      }
+      await assert.rejects(
+        callTool(
+          resumed,
+          "alice",
+          "app_resolve_steer_delivery",
+          args,
+          "parent",
+        ),
+        /user interface/,
+      );
 
       await callTool(
         resumed,

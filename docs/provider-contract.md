@@ -55,14 +55,13 @@ queue. Claude uses native streaming input and cancels untaken messages at turn
 end, so the CLI cannot run them as an extra turn. An interrupt ends the current
 turn and keeps the session where possible.
 
-Providers with an independent execution process implement `Provider.recover`.
-Save the execution owner and input identity through `RunContext.execution`
-before dispatch. On reconnect, identify the original turn and replay its items
-by ID. Report receipt of a steer only when its exact client ID appears in that
-turn. Save item effects with their checkpoint. Return the terminal reply after
-the owned process releases the workspace. Task control charges runtime once
-through native completion. The Codex runtime records a null turn cost when the
-provider reports no amount.
+Implement `Provider.recover` for turns that can outlive the service. Before
+dispatch, save the owner and prompt ID with `RunContext.execution`. On
+reconnect, replay the original turn’s items by ID. Commit each item’s effects
+with its checkpoint. Acknowledge a steer when its client ID appears in that
+turn. Call `execution.active()` when the turn is running and
+`execution.terminal(completedAt)` with the native completion time. Retire the
+worker before releasing the workspace.
 
 A provider reports the worker's plan with
 `RunContext.planUpdated(steps, changed?)`. Task control saves it on the task,
@@ -86,7 +85,8 @@ account outside the task.
 
 Text deltas are transient drafts. Completed messages and the final reply are
 durable. Report the cumulative session cost with `agent.completed`, and the
-control plane accounts for the increase across resumed turns.
+control plane accounts for the increase across resumed turns. If a provider
+without `cost_budget` reports no cost, the turn records `null`.
 
 ## Recording file edits
 
@@ -163,10 +163,9 @@ broaden an existing task's authority. Native policies own their defaults. A
 provider without per-tool native permissions can use `executionTaskPolicy` for
 whole-execution approval. Presentation metadata never selects policy.
 
-A provider may validate local session state before resuming. If it rejects the
-state, or a different service worker owns the session, the task starts a fresh
-session that carries the earlier conversation in its prompt. See
-`ProviderTaskPolicy` in `src/core/service/features/providers/task-policy.ts`.
+A recoverable provider reports `session_missing` only after it confirms that the
+saved session is gone. Other validation or resume failures hold the input for
+retry. See [Task continuation](task-continuation.md#continue-a-task).
 
 A provider with the `slash_commands` capability runs a message that starts with
 `/name` as a command, which needs a turn's whole prompt. The control plane sends

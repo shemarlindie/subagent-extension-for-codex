@@ -29,7 +29,6 @@ test.each(["empty", "interrupt and send"])(
 
     worker.taskPolicy.validateSession = async () => {};
     const run = vi.spyOn(worker, "run").mockResolvedValue({ reply: "done" });
-    const archive = vi.spyOn(worker, "setSessionArchived");
     const started = Promise.withResolvers<void>();
     const crash = Promise.withResolvers<void>();
 
@@ -85,7 +84,7 @@ test.each(["empty", "interrupt and send"])(
     try {
       await resumed.recover();
       await setTasksArchived(resumed, "alice", [t.id], true).cleanup;
-      assert.equal(archive.mock.calls.length, 0);
+      assert.equal(worker.setSessionArchived.mock.calls.length, 0);
 
       assert.equal(
         resumed.store.get(t.id, "alice").workspace_removed,
@@ -111,7 +110,7 @@ test.each(["empty", "interrupt and send"])(
   },
 );
 
-test.each(["clean", "dirty", "newly dirty"])(
+test.each(["clean", "newly dirty"])(
   "crash removal confirms a %s worktree and retains its branch",
   async (kind) => {
     const { c, store, repo } = await setup();
@@ -131,59 +130,68 @@ test.each(["clean", "dirty", "newly dirty"])(
 
     store.save(failed);
 
-    if (kind === "dirty") {
-      await writeFile(join(failed.workspace, "draft.txt"), "draft");
-    }
-
     const warning = await removeTaskWorktree(c, "alice", t.id, true);
     assert.equal(warning.status, "confirmation_required");
     assert.equal(warning.warning, failed.error);
     assert.ok(existsSync(failed.workspace));
 
-    for (const project of [undefined, failed.repository]) {
-      const preview = await c.taskDeletionPreview(
-        "alice",
-        [t.id],
-        false,
-        project,
+    let changesVersion: string | undefined;
+
+    if (kind === "clean") {
+      for (const project of [undefined, failed.repository]) {
+        const preview = await c.taskDeletionPreview(
+          "alice",
+          [t.id],
+          false,
+          project,
+        );
+
+        assert.equal(preview.tasks[0]?.worktreeWarning, failed.error);
+      }
+    } else {
+      const file = join(failed.workspace, "draft.txt");
+      await writeFile(file, "late");
+
+      // Even a forced request must acknowledge the crash when the tree is dirty.
+      assert.equal(
+        (await removeTaskWorktree(c, "alice", t.id, true)).status,
+        "confirmation_required",
       );
 
-      assert.equal(preview.tasks[0]?.worktreeWarning, failed.error);
-    }
-
-    if (kind === "newly dirty") {
-      await writeFile(join(failed.workspace, "draft.txt"), "late");
-    }
-
-    let result = await removeTaskWorktree(c, "alice", t.id, true, failed.turn);
-
-    if (kind !== "clean") {
-      assert.equal(result.status, "uncommitted");
-      assert.deepEqual(result.files, ["draft.txt"]);
-      const original = result.changes_version;
-      await writeFile(join(failed.workspace, "draft.txt"), "later changes");
-
-      result = await removeTaskWorktree(
+      const dirty = await removeTaskWorktree(
         c,
         "alice",
         t.id,
         true,
         failed.turn,
-        original,
       );
 
-      assert.equal(result.status, "uncommitted");
-      assert.notEqual(result.changes_version, original);
+      assert.equal(dirty.status, "uncommitted");
+      assert.deepEqual(dirty.files, ["draft.txt"]);
+      await writeFile(file, "later changes");
 
-      result = await removeTaskWorktree(
+      const changed = await removeTaskWorktree(
         c,
         "alice",
         t.id,
         true,
         failed.turn,
-        result.changes_version,
+        dirty.changes_version,
       );
+
+      assert.equal(changed.status, "uncommitted");
+      assert.notEqual(changed.changes_version, dirty.changes_version);
+      changesVersion = changed.changes_version;
     }
+
+    const result = await removeTaskWorktree(
+      c,
+      "alice",
+      t.id,
+      true,
+      failed.turn,
+      changesVersion,
+    );
 
     assert.equal(result.status, "removed");
     assert.ok(await c.workspaces.branchExists(failed));

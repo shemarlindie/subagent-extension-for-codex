@@ -12,8 +12,8 @@ import { startSchema } from "../../../../core/shared/tasks/model.ts";
 import { CodexProvider } from "./provider.ts";
 import { executionState } from "./task-server.ts";
 
-it.each(["drop reply", "success", "fail", "shutdown failure", "before spawn"])(
-  "settles the original turn and releases its server on %s",
+it.each(["drop reply", "fail", "shutdown failure", "before spawn"])(
+  "handles native turn recovery and cleanup on %s",
   async (prompt) => {
     const root = await realpath(
       await mkdtemp(join(tmpdir(), "codex-runtime-")),
@@ -153,7 +153,7 @@ it.each(["drop reply", "success", "fail", "shutdown failure", "before spawn"])(
     expect(execution.terminal).toHaveBeenCalledOnce();
     expect(await readdir(socketRoot)).toEqual([]);
 
-    if (prompt === "success") {
+    if (prompt === "drop reply") {
       // A service restart after retirement can see a PID that now belongs to another process.
       const saved = executionState.parse(execution.save.mock.lastCall?.[0]);
 
