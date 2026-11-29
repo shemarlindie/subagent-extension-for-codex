@@ -415,5 +415,20 @@ its installed and qualified versions, and how to recheck after signing in or
 changing the installation. The worker uses the normal local Codex sign-in and
 native session store.
 
-Development diagnostics run with a read-only permission profile. Task details
-show the selected model and effective workspace access.
+In Settings, choose workspace write or read only for implementers. Reviewers and
+researchers use read only. Each fresh turn checks managed settings and the
+project's trust. Task details show the effective profile, model, effort and
+child-agent setting. You can save a child-agent preference now. Child tasks stay
+off until their questions and approvals can be routed.
+
+Project configuration and user integrations require separate opt-ins. A local
+stdio MCP server needs an absolute command that runs inside the task's
+filesystem and network policy. Remote servers, custom environments, plugin
+processes and external apps cannot use that launcher. Disable those integrations
+when the worker reports a conflict. Only the panel user can decide a native
+human-only command. Each approval applies to one request.
+
+For Claude Bash socket isolation, enable the sandbox and disallow unsandboxed
+commands. The verified configuration has no effective Unix socket grants in user
+or managed settings. An unrestricted shell or a configuration that grants access
+to worker sockets has the local user's socket access.

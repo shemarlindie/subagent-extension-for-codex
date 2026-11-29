@@ -3,26 +3,28 @@ import { dirname, join } from "node:path";
 import { z } from "zod";
 
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
+import { readOnlyRole } from "../../../../core/shared/tasks/model.ts";
 import { storedOptions } from "../../shared/settings.ts";
 import type { AppServerClient } from "../runtime/app-server-client.ts";
 import { listEntries } from "../runtime/list-entries.ts";
 import type { ExecutionState } from "../runtime/task-server.ts";
-import { disabledServers, integrationConfig } from "./integrations.ts";
+import {
+  checkRequestedIntegrations,
+  configLayer,
+  integrationConfig,
+  scopedServers,
+} from "./integrations.ts";
 import {
   featureEntry,
   managedApprovals,
   requirements,
   scopedFeatures,
 } from "./managed-policy.ts";
+import { projectTrust } from "./project-trust.ts";
 
 const configRead = z.object({
   config: integrationConfig,
-  layers: z.array(
-    z.object({
-      name: z.object({ type: z.string() }),
-      disabledReason: z.string().nullish(),
-    }),
-  ),
+  layers: z.array(configLayer),
 });
 
 const skills = z.object({
@@ -51,6 +53,25 @@ function disabledSkills(
   );
 }
 
+function effectiveMode(
+  role: RunContext["task"]["worker_profile"],
+  requested: "workspace-write" | "read-only",
+  allowed: string[] | null | undefined,
+) {
+  const mode =
+    readOnlyRole(role) || (allowed && !allowed.includes("workspace-write"))
+      ? "read-only"
+      : requested;
+
+  if (allowed && !allowed.includes(mode)) {
+    throw new Error(
+      "Managed Codex policy does not allow the required workspace access.",
+    );
+  }
+
+  return mode;
+}
+
 function modelSettings(
   task: RunContext["task"],
   catalogModel: string,
@@ -66,7 +87,7 @@ function modelSettings(
       : (defaults?.model ?? config.model ?? catalogModel);
 
   const effort =
-    task.reasoning_effort === "default"
+    !task.reasoning_effort || task.reasoning_effort === "default"
       ? (defaults?.modelReasoningEffort ??
         config.model_reasoning_effort ??
         undefined)
@@ -114,15 +135,23 @@ export async function threadPolicy(
     );
   }
 
+  if (options.integrations) checkRequestedIntegrations(layers);
+
   const approvalPolicy = managedApprovals(managed, state);
 
-  // Development diagnostics use a read-only worker.
+  const mode = effectiveMode(
+    ctx.task.worker_profile,
+    options.permission_profile,
+    managed?.allowedSandboxModes,
+  );
+
+  const grant = mode === "read-only" ? "read" : "write";
 
   const fileSystem = {
     ":root": "deny",
     ":minimal": "read",
     [dirname(state.executable)]: "read",
-    [cwd]: "read",
+    [cwd]: grant,
     [join(ctx.task.repository, ".git")]: "read",
     [join(cwd, ".git")]: "read",
     [join(cwd, ".agents")]: "read",
@@ -149,7 +178,14 @@ export async function threadPolicy(
     },
     features: scopedFeatures(features, managed),
     agents: { enabled: false },
-    mcp_servers: disabledServers(config),
+    mcp_servers: scopedServers(config, options.integrations, {
+      executable: state.executable,
+      home: state.home,
+      cwd,
+      name: state.permissions,
+      filesystem: fileSystem,
+      trust: projectTrust(ctx.task.repository, cwd, options.project_config),
+    }),
     notify: [],
     web_search: "disabled",
     skills: {
@@ -158,7 +194,7 @@ export async function threadPolicy(
         ...disabledSkills(
           catalog,
           projectEnabled && options.project_config,
-          false,
+          options.integrations,
         ),
       ],
     },
@@ -172,7 +208,7 @@ export async function threadPolicy(
   return {
     config: configOverrides,
     approvalPolicy,
-    mode: "read-only" as const,
+    mode,
     child: false,
     model,
     effort,

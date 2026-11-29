@@ -205,7 +205,7 @@ export function agentTools({
     }),
     submit_input: tool({
       description:
-        "Answer pending_input with its exact request_id. Answer questions directly. Decide a permission only when it is routed to you: provider_options.claude.approval_decider is parent_agent for Claude, or approval_mode is parent_agent for other providers. Judge it against the scope the user authorized. For permissions routed to the user, show the request and direct the user to the panel's Approve or Deny buttons.",
+        "Answer pending_input with its exact request_id. Follow pending_input.required_decider when present. Only the user can answer a human-only request. Otherwise answer questions directly and decide permissions only when the task routes them to the parent. Judge it against the scope the user authorized. For permissions routed to the user, show the request and direct the user to the panel's Approve or Deny buttons.",
       schema: taskId.extend({
         request_id: z.string(),
         approved: z.boolean(),

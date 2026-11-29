@@ -7,6 +7,8 @@ import { storedOptions } from "../shared/settings.ts";
 import { CodexDiscovery, launchSettings } from "./configuration/discovery.ts";
 import { projectTrust } from "./configuration/project-trust.ts";
 import { codexTaskPolicy } from "./configuration/task-policy.ts";
+import { restrictedApprovals } from "./runtime/approval-policy.ts";
+import { nativeInput } from "./runtime/input.ts";
 import { CodexProvider } from "./runtime/provider.ts";
 
 export const codexRegistration = {
@@ -18,12 +20,13 @@ export const codexRegistration = {
     const provider = new CodexProvider({
       socketRoot,
       dataDirectory: data,
+      request: nativeInput,
       taskPolicy: codexTaskPolicy,
       capabilities: {
         interrupt: true,
         session_continue: true,
         session_state_portable: false,
-        interactive_input: false,
+        interactive_input: true,
         worktree: true,
         cost_budget: false,
         runtime_budget: true,
@@ -60,7 +63,7 @@ export const codexRegistration = {
           ...launch,
           model,
           permissions: "delegated-" + randomUUID(),
-          approvalPolicy: "never",
+          approvalPolicy: restrictedApprovals,
           approvalsReviewer: "user",
         };
       },

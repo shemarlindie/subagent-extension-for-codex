@@ -163,6 +163,12 @@ broaden an existing task's authority. Native policies own their defaults. A
 provider without per-tool native permissions can use `executionTaskPolicy` for
 whole-execution approval. Presentation metadata never selects policy.
 
+Codex stores the native request identity, required decider and service request
+ID with each pending input. An answer is committed before delivery. During a
+disconnect the service withholds the prompt until the native server replays the
+same request for the active turn. A recorded answer can then be delivered once
+more without asking the decider again.
+
 A recoverable provider reports `session_missing` only after it confirms that the
 saved session is gone. Other validation or resume failures hold the input for
 retry. See [Task continuation](task-continuation.md#continue-a-task).

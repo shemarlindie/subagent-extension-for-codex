@@ -106,7 +106,24 @@ ws.on("connection", (client) => {
     }
 
     if (method === "config/read") reply({ config: {}, layers: [] });
-    if (method === "configRequirements/read") reply({ requirements: null });
+
+    if (method === "configRequirements/read") {
+      reply({
+        requirements:
+          mode === "managed"
+            ? {
+                allowedSandboxModes: ["read-only"],
+                models: {
+                  newThread: {
+                    model: "managed-model",
+                    modelReasoningEffort: "low",
+                  },
+                },
+              }
+            : null,
+      });
+    }
+
     if (method === "skills/list") reply({ data: [] });
 
     if (method === "thread/start" || method === "thread/resume") {
@@ -124,6 +141,7 @@ ws.on("connection", (client) => {
       reply({
         ...params,
         thread: { ...thread, turns: [] },
+        reasoningEffort: params.config?.model_reasoning_effort,
         activePermissionProfile: { id: params.permissions },
       });
     }

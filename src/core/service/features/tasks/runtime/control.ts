@@ -1224,9 +1224,10 @@ export class Control {
     }
 
     if (
-      pendingInputKind(t.pending_input) !== "question" &&
       authority !== "user" &&
-      !this.providers.get(t.provider)?.taskPolicy.parentMayApprove(t)
+      (t.pending_input.required_decider === "user" ||
+        (pendingInputKind(t.pending_input) !== "question" &&
+          !this.providers.get(t.provider)?.taskPolicy.parentMayApprove(t)))
     ) {
       throw new Error(
         "This permission requires user approval; use the approval buttons in the panel",

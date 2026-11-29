@@ -104,8 +104,11 @@ export function panelViewTools(c: Control, owner: string) {
                 c.store,
                 c.pendingUpdates,
                 (t) =>
-                  c.providers.get(t.provider)?.taskPolicy.parentMayApprove(t) ??
-                  false,
+                  t.pending_input?.required_decider !== "user" &&
+                  (c.providers
+                    .get(t.provider)
+                    ?.taskPolicy.parentMayApprove(t) ??
+                    false),
                 owner,
                 pending.conversation_id,
               ),

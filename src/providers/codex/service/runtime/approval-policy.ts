@@ -12,3 +12,14 @@ export const nativeApprovalPolicy = z.union([
     }),
   }),
 ]);
+
+/** Allow one-time rule decisions inside the sandbox. An approval cannot lift its restrictions. */
+export const restrictedApprovals = {
+  granular: {
+    sandbox_approval: false,
+    rules: true,
+    skill_approval: true,
+    request_permissions: false,
+    mcp_elicitations: false,
+  },
+};

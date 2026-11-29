@@ -17,7 +17,11 @@ import type {
   SessionDeletionStatus,
 } from "../../../shared/providers/types.ts";
 import type { SettingsValues } from "../../../shared/settings/settings-schema.ts";
-import type { InputPresentation, Task } from "../../../shared/tasks/model.ts";
+import type {
+  ExecutionInput,
+  InputPresentation,
+  Task,
+} from "../../../shared/tasks/model.ts";
 import type { PlanStep } from "../../../shared/tasks/plan-contract.ts";
 import type { WrapUp } from "../../../shared/tasks/wrap-up-contract.ts";
 import type { ProviderTaskPolicy } from "./task-policy.ts";
@@ -108,6 +112,7 @@ export interface RunContext {
     input: Record<string, unknown>,
     signal?: AbortSignal,
     presentation?: InputPresentation,
+    replay?: Pick<ExecutionInput, "key" | "required_decider">,
   ) => Promise<{
     approved: boolean;
     input?: Record<string, unknown>;

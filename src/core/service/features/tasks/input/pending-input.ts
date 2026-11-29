@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 
 import { z } from "zod";
 
-import type { InputAuthority, Task } from "../../../../shared/tasks/model.ts";
+import type {
+  ExecutionInput,
+  InputAuthority,
+  Task,
+} from "../../../../shared/tasks/model.ts";
 import type { ProviderTaskPolicy } from "../../providers/task-policy.ts";
 import type { RunContext } from "../../providers/types.ts";
 import {
@@ -36,10 +40,52 @@ async function waitForInputSlot(previous: Promise<void>, signal: AbortSignal) {
   });
 }
 
+function inputReceipt(
+  task: Task,
+  replay: Pick<ExecutionInput, "key" | "required_decider"> | undefined,
+) {
+  if (!replay) return {};
+  if (!task.execution) throw new Error("Missing execution for native input.");
+  const inputs = (task.execution.inputs ??= []);
+  const existing = inputs.find((input) => input.key === replay.key);
+
+  if (existing) {
+    if (existing.required_decider !== replay.required_decider) {
+      throw new Error("Native request changed its approval authority.");
+    }
+
+    return { receipt: existing, replayed: true };
+  }
+
+  const receipt: ExecutionInput = { ...replay, id: randomUUID() };
+  inputs.push(receipt);
+
+  return { receipt, replayed: false };
+}
+
+function savedInputAnswer(
+  task: Task,
+  replay: Pick<ExecutionInput, "key" | "required_decider"> | undefined,
+) {
+  if (!replay) return;
+
+  const receipt = task.execution?.inputs?.find(
+    (input) => input.key === replay.key,
+  );
+
+  return receipt?.required_decider === replay.required_decider
+    ? receipt.answer
+    : undefined;
+}
+
 /** Serializes a turn's pending requests and resumes the worker when answered. */
 export class PendingInput {
   private tail?: Promise<void>;
-  private resolveInput?: (response: InputResponse) => void;
+  private resolveInput?: (
+    response: InputResponse,
+    authority: InputAuthority,
+  ) => void;
+
   /** Finished user waits; serialization keeps them from overlapping. */
   private waited = 0;
   private waitingSince?: number;
@@ -74,28 +120,23 @@ export class PendingInput {
       throw new Error("No active input request");
     }
 
-    // Chat shows the answers to a question.
-    const answers =
-      request.kind === "question" && response.approved
-        ? questionAnswers.safeParse(response.input?.answers).data
-        : undefined;
-
-    this.store.event(this.task, "agent.input_decision", {
-      request_id: request.id,
-      approved: response.approved,
-      authority,
-      ...(answers ? { answers } : {}),
-    });
-
-    this.resolveInput(response);
+    this.resolveInput(response, authority);
   }
 
-  request: RunContext["input"] = async (tool, input, signal, presentation) => {
+  request: RunContext["input"] = async (
+    tool,
+    input,
+    signal,
+    presentation,
+    replay,
+  ) => {
     const t = this.task;
 
-    if (this.abortSignal.aborted || signal?.aborted) {
-      throw new Error("Input interrupted");
-    }
+    const inputSignal = signal
+      ? AbortSignal.any([this.abortSignal, signal])
+      : this.abortSignal;
+
+    if (inputSignal.aborted) throw new Error("Input interrupted");
 
     const policy = this.policy;
     if (!policy) throw new Error("Provider is not enabled");
@@ -121,16 +162,15 @@ export class PendingInput {
       };
     }
 
+    const answer = savedInputAnswer(t, replay);
+    if (answer) return answer;
+
     const previous = this.tail ?? Promise.resolve();
     let release!: () => void;
 
     const released = new Promise<void>((resolve) => (release = resolve));
 
     this.tail = previous.then(() => released);
-
-    const inputSignal = signal
-      ? AbortSignal.any([this.abortSignal, signal])
-      : this.abortSignal;
 
     const requested = performance.now();
     // Only the request holding the slot owns the shared waiting clock.
@@ -139,14 +179,17 @@ export class PendingInput {
 
     try {
       await waitForInputSlot(previous, inputSignal);
-      if (inputSignal.aborted) throw new Error("Input interrupted");
+      inputSignal.throwIfAborted();
+      const { receipt, replayed } = inputReceipt(t, replay);
+      if (receipt?.answer) return receipt.answer;
       t.status = "waiting";
 
       t.waiting_reason =
         kind === "question" ? "waiting_for_user" : "waiting_for_permission";
 
       t.pending_input = {
-        id: randomUUID(),
+        id: receipt?.id ?? randomUUID(),
+        ...(receipt && { required_decider: receipt.required_decider }),
         tool,
         kind,
         input,
@@ -156,9 +199,11 @@ export class PendingInput {
       this.store.transaction(() => {
         this.store.save(t);
 
-        this.store.event(t, "agent.input_required", {
-          request: t.pending_input,
-        });
+        if (!replayed) {
+          this.store.event(t, "agent.input_required", {
+            request: t.pending_input,
+          });
+        }
       });
 
       shown = this.waitingSince = performance.now();
@@ -166,33 +211,24 @@ export class PendingInput {
       const response = await new Promise<InputResponse>((resolve, reject) => {
         const onAbort = () => {
           this.resolveInput = undefined;
-          this.abortSignal.removeEventListener("abort", onAbort);
-          signal?.removeEventListener("abort", onAbort);
+          inputSignal.removeEventListener("abort", onAbort);
+
+          if (receipt && t.pending_input?.id === receipt.id) {
+            delete t.pending_input;
+            delete t.waiting_reason;
+            t.status = "running";
+            this.store.save(t);
+          }
+
           reject(new Error("Input interrupted"));
         };
 
-        this.abortSignal.addEventListener("abort", onAbort, {
-          once: true,
-        });
+        inputSignal.addEventListener("abort", onAbort, { once: true });
 
-        signal?.addEventListener("abort", onAbort, { once: true });
-
-        this.resolveInput = (r) => {
-          this.abortSignal.removeEventListener("abort", onAbort);
-          signal?.removeEventListener("abort", onAbort);
+        this.resolveInput = (r, authority) => {
+          this.saveDecision(r, authority, receipt);
+          inputSignal.removeEventListener("abort", onAbort);
           this.resolveInput = undefined;
-          delete t.pending_input;
-          delete t.waiting_reason;
-          t.status = "running";
-
-          this.store.transaction(() => {
-            this.store.save(t);
-
-            this.store.event(t, "agent.input_submitted", {
-              approved: r.approved,
-            });
-          });
-
           resolve(r);
         };
       });
@@ -207,6 +243,53 @@ export class PendingInput {
       this.recordWait(kind, outcome, requested, shown);
     }
   };
+
+  private saveDecision(
+    response: InputResponse,
+    authority: InputAuthority,
+    receipt: ExecutionInput | undefined,
+  ) {
+    const t = this.task;
+    const request = t.pending_input;
+    if (!request) throw new Error("No active input request");
+    const next: Task = { ...t, status: "running" };
+    delete next.pending_input;
+    delete next.waiting_reason;
+
+    if (receipt && next.execution?.inputs) {
+      next.execution = {
+        ...next.execution,
+        inputs: next.execution.inputs.map((input) =>
+          input.id === receipt.id ? { ...input, answer: response } : input,
+        ),
+      };
+    }
+
+    const answers =
+      request.kind === "question" && response.approved
+        ? questionAnswers.safeParse(response.input?.answers).data
+        : undefined;
+
+    this.store.transaction(() => {
+      this.store.save(next);
+
+      this.store.event(next, "agent.input_decision", {
+        request_id: request.id,
+        approved: response.approved,
+        authority,
+        ...(answers && { answers }),
+      });
+
+      this.store.event(next, "agent.input_submitted", {
+        approved: response.approved,
+      });
+    });
+
+    // A failed write leaves the same prompt available for retry.
+    Object.assign(t, next);
+    delete t.pending_input;
+    delete t.waiting_reason;
+  }
 
   /**
    * Records one request's wait for the user, from when it was shown, and how

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readdir, realpath, rm } from "node:fs/promises";
+import { mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +15,7 @@ import { executionState } from "./task-server.ts";
 it.each([
   "drop reply",
   "unloaded",
+  "managed",
   "receipt",
   "fail",
   "shutdown failure",
@@ -29,6 +30,10 @@ it.each([
     "service",
     "long-advertised-socket-path".repeat(4),
   );
+
+  if (prompt === "managed") {
+    await writeFile(join(root, "discovery-mode"), "managed");
+  }
 
   const provider = new CodexProvider({
     socketRoot,
@@ -56,7 +61,7 @@ it.each([
         ),
       ),
       home: root,
-      env: { PATH: process.env.PATH },
+      env: { PATH: process.env.PATH, HOME: root },
       args: [],
       model: "fixture",
       permissions: "readonly",
@@ -179,6 +184,17 @@ it.each([
 
   if (prompt === "receipt") {
     expect(ctx.steerTaken).toHaveBeenCalledWith("steer");
+  }
+
+  if (prompt === "managed") {
+    expect(ctx.sessionOption).toHaveBeenCalledWith(
+      "effective",
+      expect.objectContaining({
+        permission_profile: "read-only",
+        model: "managed-model",
+        effort: "low",
+      }),
+    );
   }
 
   if (prompt === "drop reply") {

@@ -266,10 +266,11 @@ the browser can save the file. It accepts no destination or file contents from
 the caller and returns the saved path. See
 [Copy settings between computers](configuration.md#copy-settings-between-computers).
 
-For Claude permissions routed to `parent_agent`, model-visible `submit_input`
+For worker permissions routed to `parent_agent`, model-visible `submit_input`
 can approve or deny the exact pending request. Permissions routed to the user
 need the panel's **Approve** or **Deny** buttons. Questions accept model-visible
-answers. The service checks task ownership and the request ID for every answer.
+answers. Codex commands marked human-only always require the panel user. The
+service checks task ownership and the request ID for every answer.
 
 Project rename and removal use the saved canonical path, so they work after the
 directory is gone. Read points belong to the user and drive unread status and
