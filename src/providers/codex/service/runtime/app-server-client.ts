@@ -1,7 +1,8 @@
+import { once } from "node:events";
 import { realpath, stat } from "node:fs/promises";
 import { connect } from "node:net";
 
-import { Agent, WebSocket } from "undici";
+import WebSocket from "ws";
 import { z } from "zod";
 
 import { within } from "./protocol-timeout.ts";
@@ -48,13 +49,20 @@ export class AppServerClient {
     params: Record<string, unknown>,
   ) => Promise<unknown>;
 
-  private constructor(
-    private socket: WebSocket,
-    private dispatcher: Agent,
-  ) {
+  private constructor(private socket: WebSocket) {
+    socket.on("error", (error: NodeJS.ErrnoException) => {
+      // Retrying the same invalid frame cannot recover the connection.
+      if (error.code?.startsWith("WS_ERR_")) this.disconnectReason = error;
+      socket.terminate();
+    });
+
     socket.addEventListener("message", (event) => {
       try {
-        this.receive(frame.parse(JSON.parse(String(event.data))));
+        if (typeof event.data !== "string") {
+          throw new Error("Expected a text frame from Codex.");
+        }
+
+        this.receive(frame.parse(JSON.parse(event.data)));
       } catch (error) {
         this.disconnectReason =
           error instanceof Error ? error : new Error("Invalid Codex frame.");
@@ -70,7 +78,6 @@ export class AppServerClient {
 
       this.pending.clear();
       this.ended.resolve(this.disconnectReason);
-      void dispatcher.destroy();
     });
   }
 
@@ -87,33 +94,16 @@ export class AppServerClient {
       throw new Error("Codex requires a user-only Unix socket.");
     }
 
-    const dispatcher = new Agent({
-      connect(_options, callback) {
-        const socket = connect(physical);
-        const failed = (error: Error) => callback(error, null);
-        socket.once("error", failed);
-
-        socket.once("connect", () => {
-          socket.off("error", failed);
-          callback(null, socket);
-        });
-      },
+    const socket = new WebSocket("ws://localhost/", {
+      createConnection: () => connect(physical),
+      maxPayload: 128 * 1024 * 1024,
+      perMessageDeflate: false,
     });
 
-    const socket = new WebSocket("ws://localhost/", { dispatcher });
-    const client = new AppServerClient(socket, dispatcher);
+    const client = new AppServerClient(socket);
 
     try {
-      await within(
-        new Promise<void>((resolve, reject) => {
-          socket.addEventListener("open", () => resolve(), { once: true });
-
-          socket.addEventListener("error", () => reject(new ConnectionLost()), {
-            once: true,
-          });
-        }),
-        "Timed out connecting to Codex.",
-      );
+      await within(once(socket, "open"), "Timed out connecting to Codex.");
 
       await client.request("initialize", {
         clientInfo: { name: "subagent-extension-for-codex", version: "1" },
@@ -124,7 +114,7 @@ export class AppServerClient {
 
       return client;
     } catch (error) {
-      await dispatcher.destroy();
+      socket.terminate();
       throw error;
     }
   }
@@ -206,7 +196,7 @@ export class AppServerClient {
     try {
       await within(this.disconnected, "Codex did not close its connection.");
     } finally {
-      await this.dispatcher.destroy();
+      this.socket.terminate();
     }
   }
 }

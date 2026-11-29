@@ -40,6 +40,9 @@ const result = await build({
   format: "esm",
   splitting: true,
   define: {
+    // Keep ws's optional native add-ons out of the standalone service.
+    "process.env.WS_NO_BUFFER_UTIL": "true",
+    "process.env.WS_NO_UTF_8_VALIDATE": "true",
     __EXTENSION_BUILD_INFO__: JSON.stringify({
       ...collectBuildInfo(process.cwd()),
       built_at: new Date().toISOString(),
