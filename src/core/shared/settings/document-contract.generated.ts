@@ -46,6 +46,17 @@ const budgetSettingRowSchema = settingRowBaseSchema.extend({
   max: z.number().optional(),
 });
 
+const policyGroupSchema = z.object({
+  title: z.string(),
+  description: z.string(),
+  facts: z.array(
+    z.object({
+      label: z.string(),
+      detail: z.string(),
+    }),
+  ),
+});
+
 const proseSettingSchema = settingRowBaseSchema.extend({
   maxLength: z.number(),
 });
@@ -87,13 +98,6 @@ export const settingSectionSchema = z.object({
   id: z.string(),
   title: z.string(),
   help: z.array(helpPartSchema).optional(),
-  facts: z
-    .array(
-      z.object({
-        label: z.string(),
-        detail: z.string(),
-      }),
-    )
-    .optional(),
+  policyGroups: z.array(policyGroupSchema).optional(),
   rows: z.array(settingRowSchema),
 });

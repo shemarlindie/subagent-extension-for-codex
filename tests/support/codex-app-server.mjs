@@ -113,6 +113,7 @@ ws.on("connection", (client) => {
           mode === "managed"
             ? {
                 allowedSandboxModes: ["read-only"],
+                featureRequirements: { code_mode_host: true },
                 models: {
                   newThread: {
                     model: "managed-model",

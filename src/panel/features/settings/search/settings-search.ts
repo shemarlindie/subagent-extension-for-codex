@@ -150,20 +150,31 @@ export function settingsSearch(query: string) {
       row.label,
     );
 
-  // Read-only facts have no setting path, and the section counts as one result.
-  const factsMatch = (
-    section: SettingSection,
-    facts: NonNullable<SettingSection["facts"]>,
-  ) =>
-    fieldMatch(
-      section,
-      facts.map(({ label, detail }) => ({ path: "", label, help: [detail] })),
-      section.title,
-    );
+  // Count the policy section once and match all terms within the same provider.
+  const policyMatch = (section: SettingSection) =>
+    section.policyGroups
+      ?.flatMap(({ title, description, facts }) => {
+        const match = fieldMatch(
+          section,
+          [
+            { path: "", label: title, help: [description] },
+            ...facts.map(({ label, detail }) => ({
+              path: "",
+              label,
+              help: [detail],
+            })),
+          ],
+          section.title,
+        );
+
+        return match ? [match] : [];
+      })
+      .sort((a, b) => a.score - b.score)
+      .slice(0, 1) ?? [];
 
   const sectionMatches = (section: SettingSection) =>
     [
-      ...(section.facts ? [factsMatch(section, section.facts)] : []),
+      ...policyMatch(section),
       ...section.rows.flatMap((row) =>
         row.kind === "models"
           ? row.scopes.map((scope) => scopeMatch(section, scope))

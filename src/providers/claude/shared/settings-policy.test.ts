@@ -75,7 +75,7 @@ test("the section is absent without an organization's policy", () => {
 test("the section names the source and lists what's limited", () => {
   const section = sections({}).find(({ id }) => id === "organization-policy");
 
-  assert.match(section?.help?.[0] as string, /admin console/);
+  assert.match(section?.policyGroups?.[0]?.description ?? "", /admin console/);
   assert.deepEqual(section?.rows, []);
 
   assert.equal(
@@ -83,7 +83,7 @@ test("the section names the source and lists what's limited", () => {
     "Your organization limits these models.",
   );
 
-  assert.deepEqual(section?.facts, [
+  assert.deepEqual(section?.policyGroups?.[0]?.facts, [
     {
       label: "Permission modes",
       detail: "Turned off: Bypass permission prompts.",
@@ -101,7 +101,7 @@ test("the org's default model and reasoning lead the facts", () => {
       default_model: { id: "claude-sonnet-5-5", name: "Sonnet 5.5" },
       default_effort: "low",
     },
-  ).find(({ id }) => id === "organization-policy")?.facts;
+  ).find(({ id }) => id === "organization-policy")?.policyGroups?.[0]?.facts;
 
   assert.deepEqual(facts?.slice(0, 2), [
     { label: "Default model", detail: "Sonnet 5.5." },
@@ -112,7 +112,7 @@ test("the org's default model and reasoning lead the facts", () => {
 test("an empty allowlist reads as the default model", () => {
   const facts = sections({}, { ...policy, available_models: [] }).find(
     ({ id }) => id === "organization-policy",
-  )?.facts;
+  )?.policyGroups?.[0]?.facts;
 
   assert.ok(
     facts?.some(({ detail }) => detail === "Limited to the default model."),
@@ -141,7 +141,9 @@ test("a mode blocked outside policy isn't blamed on the organization", () => {
   assert.ok(
     !all
       .find(({ id }) => id === "organization-policy")
-      ?.facts?.some(({ label }) => label === "Permission modes"),
+      ?.policyGroups?.[0]?.facts?.some(
+        ({ label }) => label === "Permission modes",
+      ),
   );
 });
 
@@ -374,7 +376,7 @@ test("a model's own org reasoning shows where Inherit lands on it", () => {
 
   const facts = sections({}, { ...perModel, default_effort: "medium" }).find(
     ({ id }) => id === "organization-policy",
-  )?.facts;
+  )?.policyGroups?.[0]?.facts;
 
   assert.ok(
     facts?.some(
@@ -410,7 +412,7 @@ test("the org's reasoning cap locks higher levels and warns on a saved one above
   assert.ok(
     all
       .find(({ id }) => id === "organization-policy")
-      ?.facts?.some(
+      ?.policyGroups?.[0]?.facts?.some(
         ({ label, detail }) =>
           label === "Reasoning" && detail === "Limited to High.",
       ),
@@ -428,7 +430,7 @@ test("an org that denies approval prompts warns on the approval decider", () => 
   assert.ok(
     all
       .find(({ id }) => id === "organization-policy")
-      ?.facts?.some(({ label }) => label === "Approvals"),
+      ?.policyGroups?.[0]?.facts?.some(({ label }) => label === "Approvals"),
   );
 
   assert.equal(row(sections({}), "approvals.decider").warning, undefined);

@@ -225,9 +225,8 @@ Host settings:
   task form.
 - **Plan usage** sets the header meter's state: none, normal, close to the limit
   or limit reached.
-- **Org policy (JSON)** applies a policy, in the shape discovery reports, to the
-  composer's menus and Settings. **Insert example** fills in the fixture policy.
-  Any policy comes with a saved mode it may outrank.
+- **Org policy (JSON)** takes discovery policies keyed by `claude` or `codex`.
+  **Insert example** shows both providers. Leave it blank for neither.
 - **Added projects** lists projects you registered. They persist across reloads
   until **Reset projects**.
 - **Host style variable overrides** takes JSON. See

@@ -25,6 +25,7 @@ import {
 import { listEntries } from "../runtime/list-entries.ts";
 import { within } from "../runtime/protocol-timeout.ts";
 import { TaskServer, type LaunchSettings } from "../runtime/task-server.ts";
+import { featureEntry } from "./managed-features.ts";
 import { policySummary, requirements } from "./managed-policy.ts";
 
 const qualified = "0.172.0";
@@ -278,10 +279,22 @@ export class CodexDiscovery {
             await connected.request("configRequirements/read", {}),
           );
 
-          return {
-            models: await discoverModels(connected),
-            policy: policySummary(managed),
-          };
+          const [models, features] = await Promise.all([
+            discoverModels(connected),
+            Object.keys(managed?.featureRequirements ?? {}).length
+              ? within(
+                  listEntries(
+                    connected,
+                    "experimentalFeature/list",
+                    featureEntry,
+                  ),
+                  "Codex feature discovery timed out.",
+                  1500,
+                ).catch(() => undefined)
+              : undefined,
+          ]);
+
+          return { models, policy: policySummary(managed, features) };
         };
 
         const discovery = await within(

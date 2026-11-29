@@ -14,12 +14,8 @@ import {
   integrationConfig,
   scopedServers,
 } from "./integrations.ts";
-import {
-  featureEntry,
-  requirements,
-  resolvePreset,
-  scopedFeatures,
-} from "./managed-policy.ts";
+import { featureEntry, scopedFeatures } from "./managed-features.ts";
+import { requirements, resolvePreset } from "./managed-policy.ts";
 import { projectTrust } from "./project-trust.ts";
 
 const configRead = z.object({
@@ -158,7 +154,7 @@ export async function threadPolicy(
         network: { enabled: false },
       },
     },
-    features: scopedFeatures(features, managed),
+    features: scopedFeatures(features, managed?.featureRequirements),
     agents: { enabled: false },
     mcp_servers: scopedServers(config, options.integrations, {
       executable: state.executable,

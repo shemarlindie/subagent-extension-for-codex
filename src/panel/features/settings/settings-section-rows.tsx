@@ -49,20 +49,34 @@ export function SettingsSectionRows({
           <Help id={`settings-${section.id}-help`} parts={section.help} />
         </div>
       ) : null}
-      {section.facts?.length ? (
-        <dl className="settings-facts">
-          {section.facts.map(({ label, detail }) => (
-            <div key={`${label}${detail}`} className="setting-row">
-              <dt className="setting-label">
-                <SettingsSearchHighlight text={label} />
-              </dt>
-              <dd className="help">
-                <SettingsSearchHighlight text={detail} />
-              </dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
+      {section.policyGroups?.map(({ title, description, facts }) => (
+        <section
+          className="settings-policy-group"
+          key={title}
+          aria-label={title}
+        >
+          <h3>
+            <SettingsSearchHighlight text={title} />
+          </h3>
+          <p className="help">
+            <SettingsSearchHighlight text={description} />
+          </p>
+          {facts.length > 0 && (
+            <dl className="settings-facts">
+              {facts.map(({ label, detail }) => (
+                <div key={`${label}${detail}`} className="setting-row">
+                  <dt className="setting-label">
+                    <SettingsSearchHighlight text={label} />
+                  </dt>
+                  <dd className="help">
+                    <SettingsSearchHighlight text={detail} />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </section>
+      ))}
       {rows.map(({ row, scopes, match }) => {
         if (row.kind === "models") {
           const ordered = search.active

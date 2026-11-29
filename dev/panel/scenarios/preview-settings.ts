@@ -31,18 +31,18 @@ export function previewSettings(
     ),
     "models.providers.claude.model",
     // Blank under a policy, so Claude inherits the org's default.
-    options.orgPolicy ? "" : "sonnet",
+    options.orgPolicy?.claude ? "" : "sonnet",
   );
 
-  const values = options.orgPolicy
+  const values = options.orgPolicy?.claude
     ? withSetting(base, "providers.claude.permission_mode", "auto")
     : base;
 
   const sectionInput = {
     providers: ["claude", "codex"],
     catalogs: [
-      { provider: "claude", ...previewCatalog(options.orgPolicy) },
-      previewCodexWorker,
+      { provider: "claude", ...previewCatalog(options.orgPolicy?.claude) },
+      { ...previewCodexWorker, policy: options.orgPolicy?.codex },
     ],
   };
 

@@ -4,23 +4,19 @@ import {
   WORKER_DEFAULTS_HELP,
 } from "../../../core/shared/providers/policy.ts";
 import type { ProviderPolicy } from "../../../core/shared/providers/types.ts";
-import type {
-  SettingRow,
-  SettingSection,
-} from "../../../core/shared/settings/document-contract.ts";
+import type { SettingRow } from "../../../core/shared/settings/document-contract.ts";
 import { settingAt } from "../../../core/shared/settings/setting-path.ts";
 import { titleCase } from "../../../core/shared/text.ts";
 import { MODE_TURNED_OFF_BY_ORG, permissionModeName } from "./permissions.ts";
-import { claudeRestrictionsSection } from "./settings.ts";
 
 const PROMPTS_DENIED =
-  "Your organization denies tool calls that would ask for approval, and Claude can't ask questions.";
+  "For Claude, your organization denies tool calls that would ask for approval. Claude also can't ask questions.";
 
 /**
  * The mode row with modes policy rules out locked, and a warning if it's the
  * saved one. The approval decider row warns when nobody is asked.
  */
-function withPolicy(
+export function approvalRow(
   row: SettingRow,
   policy: ProviderPolicy,
   values: unknown,
@@ -177,34 +173,11 @@ function reasoningLimit({ max_effort, model_max_effort }: ProviderPolicy) {
     : `Limited to ${all}.`;
 }
 
-/** Settings sections with Claude's org policy applied. */
-export function withClaudePolicy(
-  sections: SettingSection[],
-  policy: ProviderPolicy | undefined,
-  values: unknown,
-) {
-  if (!policy) return sections;
-
-  const applied = sections.map((section) => ({
-    ...section,
-    rows: section.rows.map((row) => withPolicy(row, policy, values)),
-  }));
-
-  if (!policy.managed) return applied;
-
-  const after = applied.findIndex(
-    ({ id }) => id === claudeRestrictionsSection.id,
-  );
-
-  applied.splice(after + 1, 0, {
-    id: "organization-policy",
-    title: "Organization policy",
-    help: [
-      `${policy.source ? SOURCE_HELP[policy.source] : "Your organization sets these limits."} Claude Code enforces them, along with any others your organization sets.`,
-    ],
+export function describePolicy(policy: ProviderPolicy) {
+  return {
+    description: policy.source
+      ? SOURCE_HELP[policy.source]
+      : "Claude Code reports managed policy.",
     facts: policyFacts(policy),
-    rows: [],
-  });
-
-  return applied;
+  };
 }

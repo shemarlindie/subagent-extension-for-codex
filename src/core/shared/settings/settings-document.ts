@@ -23,6 +23,7 @@ import type {
   HelpPart,
   ModelScope,
   SettingOption,
+  SettingRow,
   SettingSection,
 } from "./document-contract.ts";
 import { modelScopePath, resolveModelDefaults } from "./model-defaults.ts";
@@ -250,6 +251,20 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
   const { values, providers } = input;
   const enabledSettings = providerSettingsFor(providers);
 
+  const policies = enabledSettings.flatMap(({ id, metadata, settings }) => {
+    const policy = input.catalogs.find(
+      (catalog) => catalog.provider === id,
+    )?.policy;
+
+    return settings && policy
+      ? [{ title: metadata.displayName, presentation: settings.policy, policy }]
+      : [];
+  });
+
+  const policyGroups = policies.flatMap(({ title, presentation, policy }) =>
+    policy.managed ? [{ title, ...presentation.describe(policy) }] : [],
+  );
+
   const scopeRow = (scope: string, label: string): ModelScope => {
     const info = modelScope(scope, input);
 
@@ -335,7 +350,7 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
 
   const userOnly = "Only you can change these settings.";
 
-  const sections: SettingSection[] = [
+  return [
     {
       id: "task",
       title: "Task defaults",
@@ -385,21 +400,39 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
       id: "approvals",
       title: "Approvals and projects",
       help: [userOnly],
-      rows: [
-        ...enabledSettings.flatMap(
-          ({ settings }) => settings?.approvalRows ?? [],
+      rows: (
+        [
+          ...enabledSettings.flatMap(
+            ({ settings }) => settings?.approvalRows ?? [],
+          ),
+          {
+            kind: "select",
+            ...described("approvals.decider"),
+            options: options({ user: "User", parent_agent: "Parent agent" }),
+          },
+          { kind: "switch", ...described("projects.auto_register_chat") },
+        ] satisfies SettingRow[]
+      ).map((row) =>
+        policies.reduce<SettingRow>(
+          (current, { presentation, policy }) =>
+            presentation.approvalRow(current, policy, values),
+          row,
         ),
-        {
-          kind: "select",
-          ...described("approvals.decider"),
-          options: options({ user: "User", parent_agent: "Parent agent" }),
-        },
-        { kind: "switch", ...described("projects.auto_register_chat") },
-      ],
+      ),
     },
     ...enabledSettings.flatMap(({ settings }) =>
       settings ? [settings.restrictionSection] : [],
     ),
+    ...(policyGroups.length
+      ? [
+          {
+            id: "organization-policy",
+            title: "Organization policy",
+            policyGroups,
+            rows: [],
+          },
+        ]
+      : []),
     // One section per tier keeps the many model/effort pairs in two tables.
     {
       id: "models",
@@ -442,12 +475,4 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
       ],
     },
   ];
-
-  return input.catalogs.reduce(
-    (applied, { provider, policy }) =>
-      providerDefinitions()
-        .find(({ id }) => id === provider)
-        ?.settings?.policy.apply(applied, policy, values) ?? applied,
-    sections,
-  );
 }

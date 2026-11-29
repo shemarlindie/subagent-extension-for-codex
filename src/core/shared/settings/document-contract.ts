@@ -89,12 +89,18 @@ export type SettingRow =
   | BudgetSettingRow
   | ModelsSettingRow;
 
+/** Read-only policy details reported by one provider. */
+export interface PolicyGroup {
+  title: string;
+  description: string;
+  facts: { label: string; detail: string }[];
+}
+
 /** A settings dialog section. */
 export interface SettingSection {
   id: string;
   title: string;
   help?: HelpPart[];
-  /** Read-only facts shown instead of settings. */
-  facts?: { label: string; detail: string }[];
+  policyGroups?: PolicyGroup[];
   rows: SettingRow[];
 }

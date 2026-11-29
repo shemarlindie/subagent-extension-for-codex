@@ -1,10 +1,11 @@
 import { expect, it } from "vitest";
 
 import { checkRequestedIntegrations } from "./integrations.ts";
+import { scopedFeatures } from "./managed-features.ts";
 import {
   policySummary,
+  requirements,
   resolvePreset,
-  scopedFeatures,
 } from "./managed-policy.ts";
 
 it("requires the task-owned profile and one-time approvals to fit the managed limits", () => {
@@ -21,7 +22,7 @@ it("requires the task-owned profile and one-time approvals to fit the managed li
 
   expect(() =>
     resolvePreset({ allowedApprovalPolicies: ["never"] }, "ask", "task"),
-  ).toThrow(/selected permission profile/);
+  ).toThrow(/on-request approval policy/);
 
   expect(() =>
     resolvePreset(
@@ -52,21 +53,60 @@ it("requires the task-owned profile and one-time approvals to fit the managed li
     codex_hooks: false,
   });
 
-  expect(() =>
-    scopedFeatures(features, { featureRequirements: { future_tool: true } }),
-  ).toThrow(/future_tool/);
+  expect(() => scopedFeatures(features, { future_tool: true })).toThrow(
+    /future_tool/,
+  );
 
-  expect(
-    policySummary({
+  const managed = requirements.parse({
+    requirements: {
       allowedSandboxModes: ["read-only"],
+      additionalDeveloperInstructions: "private instruction text",
+      network: { allowUnixSockets: ["/private/socket"] },
+      autoReview: {
+        requiredOnModels: ["model-a"],
+        ignoreRules: ["provider/model-b"],
+      },
+      featureRequirements: { future_tool: true, apps: false },
       models: { newThread: { model: "fixture", modelReasoningEffort: "low" } },
-    }),
-  ).toMatchObject({
+    },
+  }).requirements;
+
+  const summary = policySummary(managed, features);
+
+  expect(summary).toMatchObject({
     managed: true,
-    blocked: [{ value: "ask" }, { value: "auto" }, { value: "full-access" }],
+    blocked: [
+      { value: "ask", reason: expect.stringContaining("workspace-write") },
+      { value: "auto" },
+      { value: "full-access" },
+    ],
     default_model: { id: "fixture" },
     default_effort: "low",
+    notes: expect.arrayContaining([
+      { label: "Automatic review", detail: expect.stringContaining("model-a") },
+      {
+        label: "Automatic review rules",
+        detail: expect.stringContaining("provider/model-b"),
+      },
+      { label: "Instructions", detail: expect.any(String) },
+      {
+        label: "Saved workspace access",
+        detail: expect.stringContaining("saved"),
+      },
+      { label: "Required features", detail: "future_tool" },
+      { label: "Disabled features", detail: "apps" },
+      {
+        label: "Worker availability",
+        detail: expect.stringContaining("future_tool conflicts"),
+      },
+      {
+        label: "Network",
+        detail: expect.stringContaining("prevents sandboxed workers"),
+      },
+    ]),
   });
+
+  expect(JSON.stringify(summary)).not.toContain("private");
 });
 
 it("checks explicit integration requests beneath the worker launch flags", () => {

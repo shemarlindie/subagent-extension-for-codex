@@ -75,4 +75,16 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
   ]);
 
   expect(result.models[0]?.supportedEffortLevels).toEqual(["low"]);
+
+  await writeFile(mode, "managed");
+  const { policy } = await discovery.read(true);
+
+  expect(policy?.notes).toContainEqual({
+    label: "Required features",
+    detail: "code_mode_host",
+  });
+
+  expect(
+    policy?.notes.some(({ label }) => label === "Worker availability"),
+  ).toBe(false);
 }, 25_000);

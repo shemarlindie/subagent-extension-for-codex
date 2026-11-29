@@ -96,7 +96,7 @@ export async function checkStartPolicy(
       "permission_mode",
       mode,
       reason,
-      `Can't use permission mode ${mode}: ${reason}.`,
+      `Can't use permission mode ${mode}: ${reason.replace(/\.$/, "")}.`,
     );
   }
 

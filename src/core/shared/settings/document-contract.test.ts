@@ -129,3 +129,30 @@ test("validates sections produced for the settings dialog", () => {
     expect(settingSectionSchema.parse(section)).toEqual(section);
   }
 });
+
+test("groups only managed providers in one organization policy section", () => {
+  const providers = ["claude", "codex"];
+
+  for (const expected of [[], ["Claude"], ["Codex"], ["Claude", "Codex"]]) {
+    const catalogs = providers.map((provider) => ({
+      provider,
+      policy: {
+        managed: expected.some((title) => title.toLowerCase() === provider),
+        blocked: [],
+        notes: [],
+      },
+    }));
+
+    const sections = settingsSections({ values: {}, providers, catalogs })
+      .filter(({ id }) => id === "organization-policy")
+      .map((section) => settingSectionSchema.parse(section));
+
+    expect(sections).toHaveLength(expected.length ? 1 : 0);
+
+    expect(
+      sections.flatMap(
+        (section) => section.policyGroups?.map((group) => group.title) ?? [],
+      ),
+    ).toEqual(expected);
+  }
+});

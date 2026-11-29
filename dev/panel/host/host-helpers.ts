@@ -31,7 +31,7 @@ export type Settings = {
   claudeUnavailable: boolean;
   /** Fixtures only; the live service reports the user's own sign-in. */
   claudeSignInEnding: boolean;
-  /** Fixtures only, as JSON; the live service asks Claude Code. */
+  /** Fixtures only, as JSON; the live service asks each provider. */
   orgPolicy: string;
   /** Fixtures only; the live service reads the account's plan usage. */
   planUsage: PreviewPlanUsageState;
@@ -125,7 +125,7 @@ export function settingsFrom(defaults: Settings, stored: string | null) {
     // Earlier hosts saved only the policy's source, which applied the fixture
     // policy. Keep it applying, as JSON.
     if (saved.orgPolicy === "device" || saved.orgPolicy === "console") {
-      saved.orgPolicy = orgPolicyJson({
+      saved.orgPolicy = JSON.stringify({
         ...previewOrgPolicy,
         source: saved.orgPolicy,
       });
@@ -148,20 +148,32 @@ export function parseStyles(text: string): Record<string, string> | undefined {
   }
 }
 
-export const orgPolicyJson = (policy: ProviderPolicy) =>
-  JSON.stringify(policy, null, 2);
-
-/**
- * The org policy JSON as a policy, or undefined when blank or invalid. Fields
- * the panel reads unchecked are filled in, so a partial policy works.
- */
-export function parseOrgPolicy(text: string): ProviderPolicy | undefined {
+/** A flat policy is the existing Claude-only fixture format. */
+export function parseOrgPolicies(text: string): PreviewOptions["orgPolicy"] {
   try {
-    const value: unknown = JSON.parse(text);
+    const input: unknown = JSON.parse(text);
 
-    return typeof value === "object" && value !== null && !Array.isArray(value)
-      ? { managed: true, blocked: [], notes: [], ...value }
-      : undefined;
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+      return undefined;
+    }
+
+    const policies =
+      "claude" in input || "codex" in input ? input : { claude: input };
+
+    const result: Partial<Record<"claude" | "codex", ProviderPolicy>> = {};
+
+    for (const provider of ["claude", "codex"] as const) {
+      const value = Reflect.get(policies, provider);
+      if (value === undefined) continue;
+
+      if (!value || typeof value !== "object" || Array.isArray(value)) {
+        return undefined;
+      }
+
+      result[provider] = { managed: true, blocked: [], notes: [], ...value };
+    }
+
+    return result;
   } catch {
     return undefined;
   }

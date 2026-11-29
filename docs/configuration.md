@@ -365,9 +365,16 @@ whole harness is unverified. The service is meant for local, single-user use and
 listens on loopback by default. For trusted LAN development, see
 [Access from your local network](development.md#access-from-your-local-network).
 
-#### Org policy
+## Org policy
 
-Org policy outranks these settings, and Claude Code enforces it whether or not
+**Settings > Organization policy** groups managed limits by provider. A provider
+appears only when it reports managed policy. Codex lists blocked permission
+profiles and their reasons, managed defaults and other worker restrictions it
+reports.
+
+### Claude policy
+
+Managed policy overrides Claude settings. Claude Code enforces it whether or not
 `settings_files` is on. It comes from your organization's admin console, device
 management or a `managed-settings.json` file. Other keys in it still apply, even
 when the panel doesn't mention them.

@@ -1,9 +1,28 @@
 import { useState } from "react";
 
 import { previewOrgPolicy } from "../scenarios/preview-models.ts";
-import { orgPolicyJson, parseOrgPolicy } from "./host-helpers.ts";
+import { parseOrgPolicies } from "./host-helpers.ts";
 
-const EXAMPLE = orgPolicyJson(previewOrgPolicy);
+const EXAMPLE = JSON.stringify(
+  {
+    claude: previewOrgPolicy,
+    codex: {
+      managed: true,
+      default_model: { id: "gpt-6-luna", name: "GPT-6 Luna" },
+      default_effort: "low",
+      blocked: [
+        {
+          value: "full-access",
+          reason:
+            "Managed policy does not allow the danger-full-access sandbox mode.",
+        },
+      ],
+      notes: [],
+    },
+  },
+  null,
+  2,
+);
 
 type Props = {
   value: string;
@@ -17,9 +36,9 @@ type Props = {
  */
 export function OrgPolicyField({ value, disabled, onChange }: Props) {
   const [draft, setDraft] = useState(value);
-  const invalid = draft.trim() !== "" && !parseOrgPolicy(draft);
+  const invalid = draft.trim() !== "" && !parseOrgPolicies(draft);
 
-  let hint = "The policy as discovery reports it. Leave blank for none.";
+  let hint = "Enter policies by provider. Leave blank for none.";
   if (invalid) hint = "Invalid JSON, so no policy applies.";
   if (disabled) hint = "The live service reads your organization's policy.";
 
@@ -36,7 +55,7 @@ export function OrgPolicyField({ value, disabled, onChange }: Props) {
           rows={10}
           value={draft}
           disabled={disabled}
-          placeholder='{"default_effort": "high"}'
+          placeholder='{"codex": {"default_effort": "high"}}'
           onChange={(e) => setDraft(e.target.value)}
           onBlur={() => apply(draft)}
         />

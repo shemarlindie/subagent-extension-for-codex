@@ -4,6 +4,7 @@ import {
   WORKER_DEFAULTS_HELP,
 } from "../../../core/shared/providers/policy.ts";
 import type { ProviderDefinition } from "../../../core/shared/providers/registry.ts";
+import { titleCase } from "../../../core/shared/text.ts";
 import {
   codexSettings,
   permissionHelp,
@@ -51,20 +52,33 @@ export const codexDefinition = {
     },
     policy: {
       inheritHelp: () => [WORKER_DEFAULTS_HELP],
-      apply: (sections, policy) =>
-        !policy
-          ? sections
-          : sections.map((section) => ({
-              ...section,
-              ...(section.id === "codex-restrictions"
-                ? { facts: policy.notes }
-                : {}),
-              rows: section.rows.map((row) =>
-                row.kind === "select" && row.path === profile.path
-                  ? { ...row, options: withBlockedOptions(row.options, policy) }
-                  : row,
-              ),
-            })),
+      approvalRow: (row, policy) =>
+        row.kind === "select" && row.path === profile.path
+          ? { ...row, options: withBlockedOptions(row.options, policy) }
+          : row,
+      describe: (policy) => ({
+        description: "Codex reports these managed requirements.",
+        facts: [
+          ...(policy.default_model
+            ? [{ label: "Default model", detail: policy.default_model.name }]
+            : []),
+          ...(policy.default_effort
+            ? [
+                {
+                  label: "Default reasoning",
+                  detail: titleCase(policy.default_effort),
+                },
+              ]
+            : []),
+          ...policy.blocked.map(({ value, reason }) => ({
+            label:
+              profileChoices.find((choice) => choice.value === value)?.label ??
+              value,
+            detail: reason,
+          })),
+          ...policy.notes,
+        ],
+      }),
     },
   },
   taskFacts(task) {
