@@ -94,6 +94,11 @@ check it.
 
 - Validate the resulting behavior and the relevant architectural boundaries.
   Focused checks are enough while iterating.
+- Confirm external behavior or an unproven approach with a small probe or
+  prototype before building on it. For CLI probes, prefer a live call with Haiku
+  for Claude or Luna for Codex. Use a mock API when a live call is unavailable
+  or the behavior under test is independent of the model’s response. Report what
+  ran live and what was simulated.
 - Before any commit, push or pull request, you must run the full
   `review-and-improve` skill on changes not yet reviewed. Commits that only
   change release notes and versions are exempt.
@@ -117,8 +122,6 @@ the user asks. Skip small changes that tests cover.
 
 ### Large changes
 
-- Confirm external behavior or an unproven approach with a small probe or
-  prototype before building on it.
 - Plan a verification checklist of expected behaviors with IDs, and list
   accepted limits separately. Have each planned commit name the IDs it verifies.
   Evidence can be a new or existing test or a browser check. Keep IDs in the
