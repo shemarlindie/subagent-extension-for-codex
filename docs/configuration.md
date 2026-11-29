@@ -79,6 +79,10 @@ data directory and token file on each start.
 - The panel dev host adds the token server-side through the Vite proxy without
   that check. Don't run it on a computer shared with other users.
 
+The Codex worker sandbox restricts access to the service data directory. Claude
+blocks direct reads of the token file. Scripts running outside either sandbox
+can read the file with the service user’s permissions.
+
 Do not paste the token into a chat or commit it. Treat any authenticated raw
 service client as a trusted administrator.
 
@@ -273,16 +277,13 @@ permission or sandbox limits, which are enforced outside the prompt.
 
 ## Worker permissions
 
-| Choice           | Codex permission profile                                                                                         | Claude permission mode                                                                                               |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Ask for approval | **Ask for approval** (`ask`) allows workspace writes and asks before granting additional access.                 | `default` asks before edits and other actions that need permission.                                                  |
-| Automatic review | **Approve for me** (`auto`) lets Codex approve or deny eligible requests.                                        | `auto` lets Claude Code's classifier decide.                                                                         |
-| Limit edits      | **Read only** (`read-only`) prevents writes through worker commands and file edits.                              | `plan` allows inspection and asks before edits.                                                                      |
-| Skip prompts     | **Full access** (`full-access`) removes the file and network sandbox and runs commands without approval prompts. | `bypassPermissions` skips ordinary permission checks. Session restrictions still apply.                              |
-| Other modes      |                                                                                                                  | `acceptEdits` approves file edits automatically. `dontAsk` denies actions that would prompt and can block questions. |
-
-With **Ask for approval** or **Approve for me**, an approved command can run
-outside the sandbox and access local files, including extension data.
+| Choice           | Codex permission profile                                                                                                 | Claude permission mode                                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| Ask for approval | **Ask for approval** (`ask`) allows workspace edits. The selected decision maker reviews requests for additional access. | `default` asks before edits and other actions that need permission.                                                  |
+| Automatic review | **Approve for me** (`auto`) uses Codex’s automatic reviewer for eligible requests.                                       | `auto` lets Claude Code's classifier decide.                                                                         |
+| Limit edits      | **Read only** (`read-only`) lets commands and file tools inspect the workspace and attachments without editing files.    | `plan` allows inspection and asks before edits.                                                                      |
+| Skip prompts     | **Full access** (`full-access`) removes the file and network sandbox and runs commands without approval prompts.         | `bypassPermissions` skips ordinary permission checks. Session restrictions still apply.                              |
+| Other modes      |                                                                                                                          | `acceptEdits` approves file edits automatically. `dontAsk` denies actions that would prompt and can block questions. |
 
 For a single task, set `provider_options.codex.permission_profile` or
 `provider_options.claude.permission_mode`. Omit it or use `inherit` for the
@@ -313,12 +314,12 @@ Set `web_search = "disabled"` in Codex to turn it off.
 | `integrations`   | Loads user skills, MCP servers, apps, plugins and trusted hooks.                                           |
 | `subagents`      | Saves the child-agent preference. Children stay off until workers can route their questions and approvals. |
 
-In **Read only**, a pre-approved MCP tool can still write through its server.
+In **Read only**, a pre-approved MCP tool can save changes through its server.
 Codex blocks calls that need confirmation. **Ask for approval** sends one-time
 confirmations to the selected decision maker. **Approve for me** uses Codex’s
 automatic reviewer. **Full access** runs enabled tools without prompting.
 
-Local MCP servers and trusted hooks can run outside the command sandbox. Workers
+Local MCP servers and trusted hooks use their own process permissions. Workers
 exclude the Delegated Work control plugin, its named server and desktop turn
 notifications. Desktop browser and computer-use tools are outside the worker’s
 supported tool set. Workers decline MCP sign-in challenges and forms that
@@ -339,12 +340,12 @@ requests name the extension as the client.
 These user-only settings under `providers.claude` apply to delegated sessions.
 Each task keeps the values it started with.
 
-| Setting          | Default | Choices                                                                                                                                                                                                             |
-| ---------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sandbox`        | `false` | `true` runs Bash in Claude Code's sandbox, and a task stops when the sandbox can't run. Your Claude Code settings and managed policy decide the rest, such as allowed paths and domains. `false` leaves it to them. |
-| `subagents`      | `true`  | `false` blocks the Agent tool and its legacy Task name.                                                                                                                                                             |
-| `settings_files` | `true`  | `false` loads no user, project or local settings files, so their instructions, skills, hooks, permission rules, sandbox settings and MCP servers don't apply.                                                       |
-| `user_mcp`       | `true`  | `false` ignores MCP servers from your Claude Code configuration, including `.mcp.json`, user-scope and plugin servers. `settings_files: false` does the same.                                                       |
+| Setting          | Default | Choices                                                                                                                                                       |
+| ---------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sandbox`        | `false` | `true` turns on Claude Code’s Bash sandbox. With `false`, Claude Code settings and managed policy determine whether Bash runs in the sandbox.                 |
+| `subagents`      | `true`  | `false` blocks the Agent tool and its legacy Task name.                                                                                                       |
+| `settings_files` | `true`  | `false` loads no user, project or local settings files, so their instructions, skills, hooks, permission rules, sandbox settings and MCP servers don't apply. |
+| `user_mcp`       | `true`  | `false` ignores MCP servers from your Claude Code configuration, including `.mcp.json`, user-scope and plugin servers. `settings_files: false` does the same. |
 
 The parent agent can turn on the Claude sandbox for one task. Only you can turn
 it off when the setting is on. See [Task tools](mcp-reference.md#task-tools).
@@ -353,10 +354,6 @@ By default, sandboxed Bash follows Claude Code's regular permission checks.
 Commands that require confirmation reach the task's approver. Setting
 `sandbox.autoAllowBashIfSandboxed: true` in Claude Code can allow sandboxed
 commands without a prompt.
-
-Every task is denied the service's admin token. With the sandbox on, that covers
-every command. Without it, a script can still read the token, as it can read
-your other credentials.
 
 To keep Claude commands from connecting to task control sockets, enable Bash
 sandboxing, disallow unsandboxed commands and remove Unix socket grants from
@@ -369,20 +366,22 @@ arrives and reading the attachment may require approval. The sandbox also blocks
 commands from changing attachments. Scripts running outside the sandbox can
 still change them.
 
-On Linux, the sandbox uses bubblewrap, which needs unprivileged user namespaces.
-Ubuntu 24.04 blocks them by default. A sandboxed task then fails to start or
-every Bash command in it fails, and nothing runs unsandboxed. To use the sandbox
-there, install `bubblewrap` and `socat`, then allow user namespaces, for example
-with an AppArmor profile for `bwrap` or by setting
-`kernel.apparmor_restrict_unprivileged_userns=0`. The second option applies to
-every program on the computer.
-
 Worktrees separate checkouts but do not restrict commands. With default
 settings, a task with a write profile has your full Claude Code capabilities.
 The model and API harness run outside the Bash sandbox, and containment of the
 whole harness is unverified. The service is meant for local, single-user use and
 listens on loopback by default. For trusted LAN development, see
 [Access from your local network](development.md#access-from-your-local-network).
+
+### If the Claude Bash sandbox cannot start
+
+When **Bash sandbox** is on, a task stops if Claude Code cannot start its
+sandbox. On Linux, the sandbox uses bubblewrap, which needs unprivileged user
+namespaces. Ubuntu 24.04 blocks them by default. If sandboxed Bash commands fail
+to run, install `bubblewrap` and `socat`, then allow user namespaces, for
+example with an AppArmor profile for `bwrap` or by setting
+`kernel.apparmor_restrict_unprivileged_userns=0`. The second option applies to
+every program on the computer.
 
 ## Managed policy
 

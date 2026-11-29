@@ -25,7 +25,7 @@ export const profileChoices = Object.entries(profileLabels).map(
 );
 
 export const permissionHelp =
-  "Ask for approval sends eligible requests to the selected decision maker. Approve for me uses Codex’s automatic reviewer. Full access removes the command sandbox and skips approval prompts, including for MCP tools. Read only blocks writes by commands and file edits. Pre-approved MCP tools can still write. Reviewers and researchers use Read only.";
+  "Ask for approval sends eligible requests to the selected decision maker. Approve for me uses Codex’s automatic reviewer. Full access runs commands without a sandbox and skips approval prompts for commands and MCP tools. Read only lets commands and file tools inspect the workspace and attachments without editing files. MCP tools use their configured permissions. Reviewers and researchers use Read only.";
 
 const permissionProfile = z.enum(permissionProfiles).meta({
   title: "Codex permission profile",
@@ -47,7 +47,7 @@ export const codexSettings = z
       .meta({
         title: "Use integrations",
         description:
-          "Load Codex user skills, MCP servers, plugins, apps and trusted hooks. Trusted hooks and pre-approved MCP tools can write even in Read only.",
+          "Load your Codex skills, MCP servers, apps, plugins and trusted hooks.",
       })
       .default(true),
     subagents: z
