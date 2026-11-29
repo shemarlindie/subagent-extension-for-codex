@@ -7,6 +7,23 @@ export const uncertainDeliveryTask: Task = {
   title: "Review the release summary",
   description: "Review the release summary.",
   provider: "codex",
+  workspace: "/demo/worktrees/release-summary",
+  session_id: "fixture-native-session",
+  model: "gpt-6-luna",
+  reasoning_effort: "low",
+  provider_options: {
+    codex: {
+      permission_profile: "workspace-write",
+      approval_decider: "parent_agent",
+      subagents: true,
+      effective: {
+        permission_profile: "read-only",
+        model: "gpt-6-luna",
+        effort: "low",
+        subagents: false,
+      },
+    },
+  },
   status: "failed",
   queue_paused: true,
   queue: [

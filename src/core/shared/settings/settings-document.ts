@@ -10,7 +10,10 @@ import {
   withEffortCap,
   WORKER_DEFAULTS_HELP,
 } from "../providers/policy.ts";
-import { providerDefinitions } from "../providers/registry.ts";
+import {
+  providerDefinitions,
+  providerSettingsFor,
+} from "../providers/registry.ts";
 import { type ModelChoice, type ProviderPolicy } from "../providers/types.ts";
 import { roles } from "../tasks/model.ts";
 import { reasoningLevels } from "../tasks/reasoning.ts";
@@ -245,6 +248,7 @@ function effortScope(
 /** The dialog's sections, in display order. */
 export function settingsSections(input: ScopeInput): SettingSection[] {
   const { values, providers } = input;
+  const enabledSettings = providerSettingsFor(providers);
 
   const scopeRow = (scope: string, label: string): ModelScope => {
     const info = modelScope(scope, input);
@@ -382,7 +386,7 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
       title: "Approvals and projects",
       help: [userOnly],
       rows: [
-        ...providerDefinitions().flatMap(
+        ...enabledSettings.flatMap(
           ({ settings }) => settings?.approvalRows ?? [],
         ),
         {
@@ -393,7 +397,7 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
         { kind: "switch", ...described("projects.auto_register_chat") },
       ],
     },
-    ...providerDefinitions().flatMap(({ settings }) =>
+    ...enabledSettings.flatMap(({ settings }) =>
       settings ? [settings.restrictionSection] : [],
     ),
     // One section per tier keeps the many model/effort pairs in two tables.

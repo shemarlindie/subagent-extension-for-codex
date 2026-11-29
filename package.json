@@ -24,6 +24,7 @@
     "demo": "npm run build && node scripts/demo.mjs",
     "predev": "npm run schemas:generate",
     "dev": "node --watch --import tsx --env-file-if-exists=.env src/main.ts",
+    "dev:codex-workers": "node --import tsx --env-file-if-exists=.env dev/service/codex-workers.ts",
     "dev:plugin": "node scripts/dev-plugin.mjs",
     "dev:reset": "node --import tsx --env-file-if-exists=.env dev/service/reset-data.ts",
     "dev:ui": "vite",

@@ -1,11 +1,29 @@
 #!/usr/bin/env node
 import { randomUUID } from "node:crypto";
-import { chmodSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { WebSocketServer } from "ws";
+
+const modeFile = join(process.env.HOME ?? "", "discovery-mode");
+const mode = existsSync(modeFile) ? readFileSync(modeFile, "utf8") : "";
+
+if (process.argv.includes("--version")) {
+  process.stdout.write(
+    "codex-cli " + (mode === "old" ? "0.150.0" : "0.172.0") + "\n",
+  );
+
+  process.exit(0);
+}
 
 const alias = process.argv[process.argv.indexOf("--listen") + 1].slice(
   "unix://".length,
@@ -18,6 +36,7 @@ const ws = new WebSocketServer({ server });
 const thread = { id: randomUUID(), cwd: process.cwd(), turns: [] };
 thread.path = join(process.env.CODEX_HOME, "sessions", thread.id + ".jsonl");
 const itemsByTurn = new Map();
+let loaded = false;
 let starts = 0;
 let exitCode = 0;
 
@@ -33,7 +52,75 @@ ws.on("connection", (client) => {
       reply({ process: { id: process.pid } });
     }
 
+    if (method === "account/read") {
+      if (mode === "offline") {
+        send({
+          id,
+          error: { code: -32603, message: "Fixture connection unavailable" },
+        });
+      } else if (mode !== "timeout") {
+        reply({ account: mode === "signed-out" ? null : { type: "chatgpt" } });
+      }
+    }
+
+    if (method === "permissionProfile/list") {
+      reply({
+        data: [
+          mode === "incompatible" ? {} : { id: ":read-only", allowed: true },
+        ],
+      });
+    }
+
+    if (method === "model/list") {
+      const first = !params.cursor;
+
+      const model = {
+        model: first ? "first" : "second",
+        id: first ? "first" : "second",
+        displayName: "Fixture",
+        description: "Fixture",
+        isDefault: first,
+        hidden: false,
+        defaultReasoningEffort: "low",
+        supportedReasoningEfforts: [
+          { reasoningEffort: "low" },
+          { reasoningEffort: "unknown" },
+        ],
+      };
+
+      reply({
+        data: [model, { ...model, id: "hidden", hidden: true }],
+        nextCursor: first ? "next" : null,
+      });
+    }
+
+    if (method === "experimentalFeature/list") {
+      reply({
+        data: [{ name: "code_mode_host", stage: "stable" }],
+        nextCursor: null,
+      });
+    }
+
+    if (method === "thread/loaded/list") {
+      reply({ data: loaded ? [thread.id] : [], nextCursor: null });
+    }
+
+    if (method === "config/read") reply({ config: {}, layers: [] });
+    if (method === "configRequirements/read") reply({ requirements: null });
+    if (method === "skills/list") reply({ data: [] });
+
     if (method === "thread/start" || method === "thread/resume") {
+      if (!loaded && !params.config?.permissions?.[params.permissions]) {
+        send({
+          id,
+          error: { code: -32602, message: "Missing scoped permission profile" },
+        });
+
+        return;
+      }
+
+      loaded = true;
+
       reply({
         ...params,
         thread: { ...thread, turns: [] },
@@ -79,7 +166,11 @@ ws.on("connection", (client) => {
         },
       ]);
 
-      if (params.input[0].text === "drop reply" && starts === 1) {
+      if (
+        ["drop reply", "unloaded"].includes(params.input[0].text) &&
+        starts === 1
+      ) {
+        loaded = params.input[0].text !== "unloaded";
         // Another turn finished before recovery. The original prompt is on page two.
         const later = { ...turn, id: randomUUID() };
         thread.turns.push(later);

@@ -26,6 +26,8 @@ interface ProviderSettingsPolicy {
 export interface ProviderDefinition {
   id: string;
   metadata: ProviderMetadata;
+  /** A development worker may exercise another provider's settings. */
+  settingsProvider?: string;
   settings?: {
     schema: z.ZodType<Record<string, unknown>>;
     approvalRows: SettingRow[];
@@ -50,4 +52,16 @@ export function providerDefinitions() {
   }
 
   return definitions;
+}
+
+export function providerSettingsFor(providers: string[]) {
+  const definitions = providerDefinitions();
+
+  const owners = definitions
+    .filter(({ id }) => providers.includes(id))
+    .map((definition) => definition.settingsProvider ?? definition.id);
+
+  return definitions.filter(
+    (definition) => definition.settings && owners.includes(definition.id),
+  );
 }

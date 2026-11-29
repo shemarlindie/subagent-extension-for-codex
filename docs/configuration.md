@@ -406,3 +406,14 @@ Limits:
   an older ID of an allowed family. An alias still works.
 - A denied tool call doesn't say who set the rule, so denials aren't attributed
   to the organization.
+
+## Codex development worker
+
+Run `npm run dev:codex-workers` to start a development service with Claude and
+Codex. About shows which Codex executable the service found on its own `PATH`,
+its installed and qualified versions, and how to recheck after signing in or
+changing the installation. The worker uses the normal local Codex sign-in and
+native session store.
+
+Development diagnostics run with a read-only permission profile. Task details
+show the selected model and effective workspace access.

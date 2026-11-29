@@ -30,6 +30,7 @@ import {
 
 export interface CodexRuntimeOptions {
   socketRoot: string;
+  dataDirectory: string;
   settings(task: Task): Promise<CodexTurnSettings>;
   taskPolicy: ProviderTaskPolicy;
   capabilities: Capabilities;
@@ -39,6 +40,8 @@ export interface CodexRuntimeOptions {
     ctx: RunContext,
     method: string,
     params: Record<string, unknown>,
+    id: string | number,
+    signal: AbortSignal,
   ): Promise<unknown>;
 }
 
@@ -69,7 +72,14 @@ export class CodexProvider implements Provider {
 
     const state: ExecutionState = {
       owner: { key },
-      policy: { model, permissions, approvalPolicy, approvalsReviewer, home },
+      policy: {
+        model,
+        permissions,
+        approvalPolicy,
+        approvalsReviewer,
+        home,
+        executable: settings.executable,
+      },
       observed: [],
       promptId: ctx.execution.submissionId ?? randomUUID(),
       dispatched: false,

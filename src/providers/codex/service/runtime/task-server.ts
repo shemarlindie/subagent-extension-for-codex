@@ -6,6 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 
 import { AppServerClient } from "./app-server-client.ts";
+import { nativeApprovalPolicy } from "./approval-policy.ts";
 import { within } from "./protocol-timeout.ts";
 
 export interface LaunchSettings {
@@ -29,9 +30,19 @@ export const executionState = z.object({
   policy: z.object({
     model: z.string(),
     permissions: z.string(),
-    approvalPolicy: z.string(),
+    approvalPolicy: nativeApprovalPolicy,
     approvalsReviewer: z.string(),
     home: z.string(),
+    executable: z.string().optional(),
+    effective: z
+      .object({
+        approvalPolicy: nativeApprovalPolicy,
+        mode: z.enum(["read-only", "workspace-write"]),
+        child: z.boolean(),
+        model: z.string(),
+        effort: z.string().optional(),
+      })
+      .optional(),
   }),
   observed: z.array(z.string()),
   outcome: z

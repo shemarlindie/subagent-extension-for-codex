@@ -1,5 +1,3 @@
-import { basename, relative, sep } from "node:path";
-
 import { z } from "zod";
 
 import { RunError } from "../../../../core/service/features/providers/run-error.ts";
@@ -13,12 +11,12 @@ import {
   listTurns,
   nativeItem,
   nativeTurn,
-  threadInfo,
   trackedTurn,
   turnItems,
   type NativeItem,
   type NativeTurn,
 } from "./native-history.ts";
+import { conflict, openThread } from "./open-thread.ts";
 import { within } from "./protocol-timeout.ts";
 import type { CodexRuntimeOptions } from "./provider.ts";
 import type { ExecutionState, LaunchSettings } from "./task-server.ts";
@@ -26,109 +24,11 @@ import type { ExecutionState, LaunchSettings } from "./task-server.ts";
 export interface CodexTurnSettings extends LaunchSettings {
   model: string;
   permissions: string;
-  approvalPolicy: string;
+  approvalPolicy: ExecutionState["policy"]["approvalPolicy"];
   approvalsReviewer: string;
 }
 
-const session = z.object({
-  thread: threadInfo,
-  cwd: z.string(),
-  model: z.string(),
-  activePermissionProfile: z.object({ id: z.string() }),
-  approvalPolicy: z.unknown(),
-  approvalsReviewer: z.string(),
-});
-
 const input = (text: string) => [{ type: "text", text, text_elements: [] }];
-
-const conflict =
-  "This session is open in another Codex client. Close it there, then retry.";
-
-function recordSession(
-  ctx: RunContext,
-  home: string,
-  thread: z.infer<typeof threadInfo>,
-  threadId?: string,
-) {
-  const { id, path } = thread;
-  if (!path) throw new Error("Codex did not return a session state reference.");
-  const ref = relative(home, path);
-
-  if (
-    !ref.startsWith("sessions" + sep) ||
-    !basename(ref).endsWith(id + ".jsonl") ||
-    (threadId &&
-      ctx.task.session_state_ref &&
-      ctx.task.session_state_ref !== path)
-  ) {
-    throw new Error("Codex returned an unexpected session state reference.");
-  }
-
-  ctx.session(id, path);
-}
-
-async function openThread(
-  client: AppServerClient,
-  ctx: RunContext,
-  options: ExecutionState["policy"],
-  threadId?: string,
-) {
-  const { model, permissions, approvalPolicy, approvalsReviewer } = options;
-
-  const params = {
-    model,
-    permissions,
-    approvalPolicy,
-    approvalsReviewer,
-    cwd: ctx.task.workspace,
-    threadId,
-  };
-
-  try {
-    const result = session.parse(
-      threadId
-        ? await client.request("thread/resume", {
-            ...params,
-            excludeTurns: true,
-          })
-        : await client.request("thread/start", params),
-    );
-
-    if (
-      result.cwd !== params.cwd ||
-      result.thread.cwd !== params.cwd ||
-      result.model !== model ||
-      result.activePermissionProfile.id !== permissions ||
-      result.approvalPolicy !== approvalPolicy ||
-      result.approvalsReviewer !== approvalsReviewer ||
-      (threadId && result.thread.id !== threadId)
-    ) {
-      throw new Error("Codex returned different effective task settings.");
-    }
-
-    recordSession(ctx, options.home, result.thread, threadId);
-
-    return result.thread;
-  } catch (error) {
-    if (error instanceof NativeRequestError && error.code === -32600) {
-      if (error.message.includes("already has an active writer")) {
-        throw new RunError("session_busy", conflict);
-      }
-
-      if (
-        threadId &&
-        error.message === "no rollout found for thread id " + threadId
-      ) {
-        throw new RunError(
-          "session_missing",
-          "The saved Codex session is missing.",
-        );
-      }
-    }
-
-    throw error;
-  }
-}
 
 /** Subscribes before dispatch so an immediate completion cannot race the start reply. */
 export async function runNativeTurn(
@@ -137,7 +37,7 @@ export async function runNativeTurn(
   options: ExecutionState["policy"],
   state: ExecutionState,
   prompt: string,
-  hooks: Pick<CodexRuntimeOptions, "item" | "request">,
+  hooks: Pick<CodexRuntimeOptions, "item" | "request" | "dataDirectory">,
   attached: () => void,
 ) {
   const checkpoint = ctx.execution;
@@ -147,9 +47,8 @@ export async function runNativeTurn(
   const early = new Map<string, NativeTurn>();
 
   const identified = Promise.withResolvers<string>();
-  if (state.turnId) identified.resolve(state.turnId);
 
-  client.onRequest = async (method, params) => {
+  client.onRequest = async (method, params, id, signal) => {
     if (!hooks.request || params.threadId !== state.threadId) {
       throw new Error("Unexpected thread request.");
     }
@@ -163,7 +62,7 @@ export async function runNativeTurn(
       throw new Error("Unexpected turn request.");
     }
 
-    return hooks.request(ctx, method, params);
+    return hooks.request(ctx, method, params, id, signal);
   };
 
   const observe = (item: NativeItem) => {
@@ -196,20 +95,24 @@ export async function runNativeTurn(
 
   const resumeId = state.threadId ?? ctx.task.session_id;
 
-  const thread = await openThread(client, ctx, options, resumeId).catch(
-    (error) => {
-      if (state.dispatched && !(error instanceof ConnectionLost)) {
-        throw new RunError(
-          "turn_reconciliation_held",
-          error instanceof Error
-            ? error.message
-            : "Codex could not verify the session.",
-        );
-      }
+  const thread = await openThread(
+    client,
+    ctx,
+    options,
+    resumeId,
+    hooks.dataDirectory,
+  ).catch((error) => {
+    if (state.dispatched && !(error instanceof ConnectionLost)) {
+      throw new RunError(
+        "turn_reconciliation_held",
+        error instanceof Error
+          ? error.message
+          : "Codex could not verify the session.",
+      );
+    }
 
-      throw error;
-    },
-  );
+    throw error;
+  });
 
   state.threadId = thread.id;
   checkpoint.save(state);
@@ -268,10 +171,7 @@ export async function runNativeTurn(
         threadId: thread.id,
         input: input(prompt),
         clientUserMessageId: state.promptId,
-        effort:
-          ctx.task.reasoning_effort === "default"
-            ? undefined
-            : ctx.task.reasoning_effort,
+        effort: options.effective?.effort,
       })
       .catch((error) => {
         if (error instanceof NativeRequestError) {

@@ -29,6 +29,7 @@ import {
 } from "../../../core/service/platform/service/service-client.ts";
 import { registerProviders } from "../../../core/shared/providers/registry.ts";
 import { claudeDefinition } from "../../../providers/claude/shared/definition.ts";
+import { codexDefinition } from "../../../providers/codex/shared/definition.ts";
 import { fixtureDefinition } from "../../../providers/fixture/shared/definition.ts";
 import { codexHost } from "./host.ts";
 import {
@@ -40,7 +41,7 @@ import {
   searchAgentMentions,
 } from "./mentions.ts";
 
-registerProviders([claudeDefinition, fixtureDefinition]);
+registerProviders([claudeDefinition, codexDefinition, fixtureDefinition]);
 
 const service = serviceClient(async () => {
   const connection = await connectService();

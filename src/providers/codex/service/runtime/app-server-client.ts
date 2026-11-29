@@ -35,6 +35,7 @@ export class ConnectionLost extends Error {
 /** One connection to an owned server. A lost reply never replays a request. */
 export class AppServerClient {
   private sequence = 0;
+  private incoming = new Map<string | number, AbortController>();
   private pending = new Map<
     number,
     ReturnType<typeof Promise.withResolvers<unknown>>
@@ -47,6 +48,8 @@ export class AppServerClient {
   onRequest?: (
     method: string,
     params: Record<string, unknown>,
+    id: string | number,
+    signal: AbortSignal,
   ) => Promise<unknown>;
 
   private constructor(private socket: WebSocket) {
@@ -76,6 +79,8 @@ export class AppServerClient {
         request.reject(this.disconnectReason);
       }
 
+      for (const controller of this.incoming.values()) controller.abort();
+      this.incoming.clear();
       this.pending.clear();
       this.ended.resolve(this.disconnectReason);
     });
@@ -107,7 +112,7 @@ export class AppServerClient {
 
       await client.request("initialize", {
         clientInfo: { name: "subagent-extension-for-codex", version: "1" },
-        capabilities: { experimentalApi: true },
+        capabilities: { experimentalApi: true, requiredHumanApproval: true },
       });
 
       socket.send(JSON.stringify({ method: "initialized" }));
@@ -153,6 +158,14 @@ export class AppServerClient {
     if (method && id !== undefined) {
       void this.answer(id, method, params);
     } else if (method) {
+      if (
+        method === "serverRequest/resolved" &&
+        (typeof params.requestId === "number" ||
+          typeof params.requestId === "string")
+      ) {
+        this.incoming.get(params.requestId)?.abort();
+      }
+
       this.onNotification?.(method, params);
     } else if (typeof id === "number") {
       const request = this.pending.get(id);
@@ -174,10 +187,16 @@ export class AppServerClient {
     params: Record<string, unknown>,
   ) {
     let response;
+    const controller = new AbortController();
+    this.incoming.set(id, controller);
 
     try {
       if (!this.onRequest) throw new Error("Unsupported request");
-      response = { id, result: await this.onRequest(method, params) };
+
+      response = {
+        id,
+        result: await this.onRequest(method, params, id, controller.signal),
+      };
     } catch {
       response = {
         id,
@@ -185,7 +204,12 @@ export class AppServerClient {
       };
     }
 
-    if (this.socket.readyState === WebSocket.OPEN) {
+    this.incoming.delete(id);
+
+    if (
+      !controller.signal.aborted &&
+      this.socket.readyState === WebSocket.OPEN
+    ) {
       this.socket.send(JSON.stringify(response));
     }
   }
