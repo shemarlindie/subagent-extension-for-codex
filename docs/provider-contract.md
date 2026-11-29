@@ -45,7 +45,9 @@ conversation history. A resumed session receives unsent messages and any
 workspace reminder. Each sent message carries the list of its attachments.
 
 `RunContext.attachments` is the real path the provider exposes to the worker for
-read-only access without prompts. Task control sets it on every turn.
+read-only access without prompts. Task control supplies the path on every turn
+and creates the folder when it writes the first attachment, which can arrive
+mid-turn.
 
 During a turn, the provider must tell accepted steers apart from steers the
 worker actually consumed. Unconsumed steers return to the front of the task's

@@ -257,14 +257,6 @@ export class Attachments {
     return join(this.base(), taskId);
   }
 
-  /** Creates the task's folder when missing and returns its path. */
-  ensureFolder(taskId: string) {
-    const folder = this.folder(taskId);
-    mkdirSync(folder, { recursive: true, mode: 0o700 });
-
-    return folder;
-  }
-
   /**
    * Snapshots each attachment of message `messageId` into the task's folder
    * as it resolves, and returns their metadata for the caller to save. File
@@ -278,7 +270,7 @@ export class Attachments {
     messageId: string,
   ) {
     if (!inputs.length) return [];
-    const folder = this.ensureFolder(taskId);
+    const folder = this.folder(taskId);
     const rows: TaskAttachment[] = [];
     let bytes = 0;
 
@@ -307,6 +299,8 @@ export class Attachments {
             chars: typeof content === "string" ? content.length : 0,
             lines: typeof content === "string" ? lineCount(content) : 0,
           };
+
+          if (index === 0) mkdirSync(folder, { recursive: true, mode: 0o700 });
 
           await writeFile(join(folder, row.file), content, {
             mode: 0o600,

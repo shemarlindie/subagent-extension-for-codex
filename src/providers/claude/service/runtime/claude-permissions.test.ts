@@ -144,10 +144,8 @@ test("every task denies the admin token, and its hook denies file tools on it", 
 test("a task's attachment folder is readable and fixed: deny rules, the sandbox's write list and the hook", async () => {
   const { c, workspace, data: dataFolder } = await context();
   const data = await realpath(dataFolder);
-  const folder = join(data, "attachments", c.task.id);
-  await mkdir(folder, { recursive: true });
-  await writeFile(join(folder, "1-note.txt"), "note");
-  await symlink(join(folder, "1-note.txt"), join(workspace, "note-link"));
+  const folder = join(data, "attachments [files]", c.task.id);
+  const pattern = `/${data}/attachments \\[files\\]/${c.task.id}/**`;
 
   setClaudeOptions(c.task, {
     permission_mode: "bypassPermissions",
@@ -157,28 +155,32 @@ test("a task's attachment folder is readable and fixed: deny rules, the sandbox'
     },
   });
 
-  const turn = () =>
-    claudeTurnOptions(c, fakeClaudePath, new AbortController());
-
-  const plain = await turn();
-  assert.equal(plain.additionalDirectories, undefined);
-
   c.attachments = folder;
-  const options = await turn();
-  assert.deepEqual(options.additionalDirectories, [folder]);
+
+  const options = await claudeTurnOptions(
+    c,
+    fakeClaudePath,
+    new AbortController(),
+  );
+
   assert.deepEqual(options.sandbox?.filesystem, { denyWrite: [folder] });
 
   expect(options.settings).toMatchObject({
     permissions: {
+      allow: expect.arrayContaining([`Read(${pattern})`]),
+      blockReadsExemptPaths: [folder],
       deny: [
         expect.stringMatching(/^Read/),
-        `Edit(/${folder}/**)`,
-        `Write(/${folder}/**)`,
+        `Edit(${pattern})`,
+        `Write(${pattern})`,
       ],
     },
   });
 
   const file = join(folder, "1-note.txt");
+  await mkdir(folder, { recursive: true });
+  await writeFile(file, "note");
+  await symlink(file, join(workspace, "note-link"));
 
   assert.equal(
     await editDecision(options, "Write", join(folder, "new")),

@@ -6,14 +6,14 @@ import { actualPath, rulePath, toolPath } from "./admin-token.ts";
 /** File tools that change the file they name. */
 const writeTools = ["Edit", "Write", "NotebookEdit"];
 
-/**
- * Deny rules that keep the attachment folder fixed. Inside the sandbox,
- * Claude Code applies the Edit rule to every program.
- */
+/** File rules also cover a first attachment that arrives mid-turn. */
 export function attachmentRules(folder: string) {
   const files = `${rulePath(folder)}/**`;
 
-  return [`Edit(${files})`, `Write(${files})`];
+  return {
+    read: `Read(${files})`,
+    deny: [`Edit(${files})`, `Write(${files})`],
+  };
 }
 
 /**

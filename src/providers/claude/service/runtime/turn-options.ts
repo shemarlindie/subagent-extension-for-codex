@@ -96,9 +96,8 @@ const denied = (reason: string): HookJSONOutput => ({
  * settings rule, which the sandbox applies to every program, and a PreToolUse
  * hook for file tools, since an org can drop the rule.
  *
- * The attachment folder is a working directory, so the worker reads it
- * without prompts. Deny rules, the sandbox's own write list and the hook
- * keep it fixed, since each covers a case the others can miss.
+ * The worker can read attachments as soon as they arrive. Deny rules, the
+ * sandbox's write list and the hook keep the files read-only.
  */
 export async function claudeTurnOptions(
   c: RunContext,
@@ -114,6 +113,7 @@ export async function claudeTurnOptions(
   if (!workspace) throw new Error("The task has no workspace.");
   const adminToken = await claudeAdminToken();
   const attachments = c.attachments;
+  const rules = attachments && attachmentRules(attachments);
 
   return {
     pathToClaudeCodeExecutable: executable,
@@ -139,7 +139,6 @@ export async function claudeTurnOptions(
           },
         }
       : {}),
-    ...(attachments ? { additionalDirectories: [attachments] } : {}),
     abortController,
     persistSession: true,
     resume: c.task.session_id,
@@ -150,13 +149,10 @@ export async function claudeTurnOptions(
     settings: {
       bashEditDiffEnabled: true,
       permissions: {
-        // The worker tools change nothing in the workspace.
-        allow: workerToolNames,
+        ...(attachments ? { blockReadsExemptPaths: [attachments] } : {}),
+        allow: rules ? [...workerToolNames, rules.read] : workerToolNames,
         // Inside the sandbox, Claude Code applies it to every program.
-        deny: [
-          adminTokenRule(adminToken),
-          ...(attachments ? attachmentRules(attachments) : []),
-        ],
+        deny: [adminTokenRule(adminToken), ...(rules ? rules.deny : [])],
       },
     },
     ...settingsOptions(policy),

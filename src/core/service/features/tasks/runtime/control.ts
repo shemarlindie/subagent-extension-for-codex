@@ -397,8 +397,7 @@ export class Control {
 
     return {
       task: t,
-      // Even when empty, since a steer can bring the first attachment.
-      attachments: this.attachments.ensureFolder(t.id),
+      attachments: this.attachments.folder(t.id),
       fileChanged: (edit) => this.changes.record(t, edit),
       editUnrecorded: (path, source) =>
         this.changes.unrecorded(t, path, source),
