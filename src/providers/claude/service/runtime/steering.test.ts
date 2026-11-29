@@ -249,6 +249,40 @@ test("the first attachment folder is registered before delivery and keeps the tu
   );
 });
 
+test("a rejected attachment folder update still delivers the steer and retries on the next message", async () => {
+  const ctx = await context();
+  const folder = join(ctx.c.task.repository, "attachments");
+  ctx.c.attachments = folder;
+  let attempts = 0;
+
+  const query = fakeQuery(
+    async function* (next) {
+      await next();
+      await mkdir(folder);
+
+      for (const text of ["Read the attachment", "Read it again"]) {
+        ctx.steer({ id: text, text });
+        assert.equal((await next()).message.content, text);
+      }
+
+      yield result("Done");
+    },
+    {
+      async applyFlagSettings() {
+        if (++attempts === 1) throw new Error("Settings update rejected");
+      },
+    },
+  );
+
+  const reply = await new ClaudeAgentProvider(query.launch, readyClaudeCli).run(
+    ctx.c,
+    "Prompt",
+  );
+
+  assert.deepEqual(reply, { reply: "Done" });
+  assert.equal(attempts, 2);
+});
+
 test("a steer already waiting when the turn starts follows the prompt", async () => {
   const ctx = await context();
   const received: unknown[] = [];

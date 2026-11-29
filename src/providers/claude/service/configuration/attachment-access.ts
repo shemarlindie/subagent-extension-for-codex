@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import type { SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 
 import { within } from "../../../../core/service/features/workspaces/workspace.ts";
+import { logError } from "../../../../core/service/platform/logging/logger.ts";
 import { actualPath, rulePath, toolPath } from "./admin-token.ts";
 
 /** File tools that change the file they name. */
@@ -48,8 +49,13 @@ export async function* messagesWithAttachmentAccess(
 ) {
   for await (const message of messages) {
     if (pendingFolder && existsSync(pendingFolder)) {
-      await register(pendingFolder);
-      pendingFolder = undefined;
+      try {
+        await register(pendingFolder);
+        pendingFolder = undefined;
+      } catch (error) {
+        // Claude can still handle the message with its current permissions.
+        logError("provider.attachment_registration_failed", error);
+      }
     }
 
     yield message;
