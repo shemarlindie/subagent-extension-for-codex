@@ -7,7 +7,6 @@ import type { ProviderPolicy } from "../../../src/core/shared/providers/types.ts
 import { SendRejectedError } from "../../../src/core/shared/tasks/conversation/send-errors.ts";
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
 import type { PreviewPlanUsageState } from "../scenarios/plan-usage.ts";
-import { previewManagedPolicy } from "../scenarios/preview-models.ts";
 import { previewTool, type PreviewOptions } from "../scenarios/tools.ts";
 import { saveSettings } from "../scenarios/view-tools.ts";
 
@@ -118,23 +117,9 @@ export function settingsFrom(defaults: Settings, stored: string | null) {
   try {
     const parsed = JSON.parse(stored ?? "{}") as Record<string, unknown>;
 
-    // Older dev hosts saved policy fixtures under this key.
-    if (typeof parsed.orgPolicy === "string") {
-      parsed.managedPolicy ??= parsed.orgPolicy;
-    }
-
     const saved = Object.fromEntries(
       Object.entries(parsed).filter(([key]) => Object.hasOwn(defaults, key)),
     ) as Partial<Settings>;
-
-    // Earlier hosts saved only the policy's source, which applied the fixture
-    // policy. Keep it applying, as JSON.
-    if (saved.managedPolicy === "device" || saved.managedPolicy === "console") {
-      saved.managedPolicy = JSON.stringify({
-        ...previewManagedPolicy,
-        source: saved.managedPolicy,
-      });
-    }
 
     return { ...defaults, ...saved };
   } catch {
@@ -153,7 +138,6 @@ export function parseStyles(text: string): Record<string, string> | undefined {
   }
 }
 
-/** A flat policy is the existing Claude-only fixture format. */
 export function parseManagedPolicies(
   text: string,
 ): PreviewOptions["managedPolicy"] {
@@ -164,14 +148,10 @@ export function parseManagedPolicies(
       return undefined;
     }
 
-    const policies =
-      "claude" in input || "codex" in input ? input : { claude: input };
-
     const result: Partial<Record<"claude" | "codex", ProviderPolicy>> = {};
 
-    for (const provider of ["claude", "codex"] as const) {
-      const value = Reflect.get(policies, provider);
-      if (value === undefined) continue;
+    for (const [provider, value] of Object.entries(input)) {
+      if (provider !== "claude" && provider !== "codex") return undefined;
 
       if (!value || typeof value !== "object" || Array.isArray(value)) {
         return undefined;
