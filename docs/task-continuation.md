@@ -55,12 +55,23 @@ exits about 15 seconds after its last Codex proxy and console disconnect and its
 tasks finish. A task waiting for input counts as unfinished. Services started
 another way run until you stop them.
 
-Stopping the service interrupts its active turns. On restart:
+A clean service shutdown interrupts active turns. For workers that run inside
+the service, an unexpected restart has these effects:
 
 - A turn that was running becomes interrupted.
 - Steers that turn had not taken move to the front of its queue.
 - A non-empty recovered queue pauses until you resume it or send another
   message.
+
+For a task-owned Codex server, the service first tries to reattach the original
+turn or recover its completion. If it cannot verify the session or another
+client owns it, Chat holds later messages. Close the other client and choose
+**Retry turn**. A confirmed missing session can start again with conversation
+history. A command that needs the missing session fails.
+
+When Codex may have received a steer, **Send again** submits a new copy in its
+place in the queue. **Don’t resend** drops it and releases later messages. Only
+the user can make this choice.
 
 If a submission or shutdown outcome is uncertain, check Chat and Activity before
 sending again.

@@ -42,6 +42,7 @@ export interface RunContext {
     submissionId?: string;
     save(state: Record<string, unknown>, record?: () => void): void;
     active(): void;
+    closeSteers(): void;
     /** True if this steer can be submitted, false if it was previously attempted. */
     submitting(id: string): boolean;
     rejected(id: string): void;

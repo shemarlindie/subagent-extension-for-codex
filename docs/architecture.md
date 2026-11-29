@@ -164,8 +164,8 @@ projects. Recorded changes store hunks without full file contents. Related
 writes commit in one transaction, and notifications run after commit. See
 [Transactions and notifications](database.md#transactions-and-notifications).
 
-On restart, in-flight turns become interrupted and need a follow-up. Queued
-tasks recover.
+On restart, task control reserves slots for recoverable executions before it
+schedules queued work. Workers that lost their turn need a follow-up.
 
 Session continuation needs the original worker's local session state and a
 stable workspace. When native continuation is unavailable, a new session carries

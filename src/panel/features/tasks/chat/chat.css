@@ -587,6 +587,14 @@ body[data-expanded-panel="true"]
     opacity: 0;
   }
 }
+.chat-queue-delivery {
+  display: grid;
+  gap: 4px;
+  padding-block: 4px;
+}
+.chat-queue-delivery p {
+  margin: 0;
+}
 .chat-queue-item {
   display: flex;
   align-items: flex-start;

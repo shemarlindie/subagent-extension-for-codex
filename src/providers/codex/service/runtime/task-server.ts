@@ -34,6 +34,14 @@ export const executionState = z.object({
     home: z.string(),
   }),
   observed: z.array(z.string()),
+  outcome: z
+    .object({
+      status: z.string(),
+      completedAt: z.number().optional(),
+      error: z.string().optional(),
+      reply: z.string(),
+    })
+    .optional(),
   promptId: z.string(),
   threadId: z.string().optional(),
   turnId: z.string().optional(),

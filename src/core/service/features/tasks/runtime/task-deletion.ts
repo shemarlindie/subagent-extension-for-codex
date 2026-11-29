@@ -11,7 +11,7 @@ import type { Control } from "./control.ts";
 
 type DeletionContext = Pick<
   Control,
-  "store" | "workspaces" | "providers" | "ownerWorker"
+  "store" | "workspaces" | "providers" | "sessionOwner"
 >;
 
 export type DeletionVersions = { workspace: string; session?: string };
@@ -53,7 +53,7 @@ async function taskSessionDeletion(
   c: DeletionContext,
   task: Task,
 ): Promise<SessionDeletionStatus> {
-  if (task.session_owner !== c.ownerWorker) {
+  if (task.session_owner !== c.sessionOwner(task.provider)) {
     return {
       available: false,
       message: "The session's original host cannot be verified here.",

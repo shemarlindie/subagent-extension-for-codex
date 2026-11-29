@@ -1,3 +1,5 @@
+import { setTimeout as delay } from "node:timers/promises";
+
 import { z } from "zod";
 
 import type { AppServerClient } from "./app-server-client.ts";
@@ -68,7 +70,7 @@ export async function turnItems(
   return items;
 }
 
-export async function trackedTurn(
+async function findTrackedTurn(
   client: AppServerClient,
   turns: NativeTurn[],
   state: ExecutionState,
@@ -91,4 +93,32 @@ export async function trackedTurn(
   }
 
   return undefined;
+}
+
+/** The start reply can reach the wire before native history exposes the initial input. */
+export async function trackedTurn(
+  client: AppServerClient,
+  turns: NativeTurn[],
+  state: ExecutionState,
+) {
+  const until = Date.now() + 5000;
+
+  for (;;) {
+    const found = await findTrackedTurn(client, turns, state);
+    if (found || state.turnId || Date.now() >= until) return { found, turns };
+    await delay(100);
+
+    const { thread } = z.object({ thread: threadInfo }).parse(
+      await client.request("thread/read", {
+        threadId: state.threadId,
+        includeTurns: true,
+      }),
+    );
+
+    if (thread.id !== state.threadId) {
+      throw new Error("Codex returned another thread.");
+    }
+
+    turns = thread.turns;
+  }
 }

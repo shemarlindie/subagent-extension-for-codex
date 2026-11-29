@@ -176,6 +176,8 @@ export type BudgetRaise = z.infer<typeof budgetRaiseSchema>;
 
 /** A message after the first, with the id it keeps from when it's sent. */
 export interface TaskMessage {
+  /** A native submission awaiting proof of receipt or terminal absence. */
+  submission?: "attempted" | "absent" | "uncertain";
   attachment_titles?: string[];
   id: string;
   message: string;
@@ -239,6 +241,19 @@ export interface Task extends Omit<Start, "attachments"> {
   /** The task worktree branch. */
   branch?: string;
 
+  /** Private checkpoint for the current service turn. */
+  execution?: {
+    turn: number;
+    owner: string;
+    sent_before: number;
+    deadline: number | null;
+    state?: Record<string, unknown>;
+  };
+  /** A user decision keyed by the original message ID. */
+  steer_decisions?: Record<string, { resend: boolean; submission_id?: string }>;
+  next_submission_id?: string;
+  /** Input held until the user retries the original prompt or reattaches its turn. */
+  retry_pending?: true;
   session_id?: string;
   session_owner?: string;
   session_state_ref?: string;

@@ -4,7 +4,11 @@ import { z } from "zod";
 
 import { RunError } from "../../../../core/service/features/providers/run-error.ts";
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
-import { AppServerClient, NativeRequestError } from "./app-server-client.ts";
+import {
+  AppServerClient,
+  ConnectionLost,
+  NativeRequestError,
+} from "./app-server-client.ts";
 import {
   nativeItem,
   nativeTurn,
@@ -162,8 +166,9 @@ export async function runNativeTurn(
     }
 
     if (hooks.item && !state.observed.includes(item.id)) {
-      state.observed.push(item.id);
-      checkpoint.save(state, () => hooks.item?.(ctx, item));
+      const observed = [...state.observed, item.id];
+      checkpoint.save({ ...state, observed }, () => hooks.item?.(ctx, item));
+      state.observed = observed;
     }
   };
 
@@ -188,20 +193,45 @@ export async function runNativeTurn(
     ctx,
     options,
     state.threadId ?? ctx.task.session_id,
-  );
+  ).catch((error) => {
+    if (state.dispatched && !(error instanceof ConnectionLost)) {
+      throw new RunError(
+        "turn_reconciliation_held",
+        error instanceof Error
+          ? error.message
+          : "Codex could not verify the session.",
+      );
+    }
+
+    throw error;
+  });
 
   state.threadId = thread.id;
   checkpoint.save(state);
   let native: NativeTurn;
 
-  if (state.dispatched) {
-    const tracked = await trackedTurn(client, thread.turns, state);
+  const recovering = state.dispatched;
+
+  if (recovering) {
+    const { found: tracked, turns } = await trackedTurn(
+      client,
+      thread.turns,
+      state,
+    );
 
     if (!tracked) {
       throw new RunError(
         "turn_identity_uncertain",
         "Codex has not confirmed the original turn.",
       );
+    }
+
+    if (
+      turns.some(
+        (turn) => turn.id !== tracked.id && turn.status === "inProgress",
+      )
+    ) {
+      throw new RunError("turn_reconciliation_held", conflict);
     }
 
     native = tracked;
@@ -228,6 +258,7 @@ export async function runNativeTurn(
         if (error instanceof NativeRequestError) {
           state.dispatched = false;
           checkpoint.save(state);
+          throw new RunError("start_rejected", error.message);
         }
 
         throw error;
@@ -257,6 +288,15 @@ export async function runNativeTurn(
 
     try {
       if (ctx.signal.aborted) interrupt();
+
+      if (
+        recovering &&
+        ctx.task.pending_steers.some((m) => m.submission === "attempted")
+      ) {
+        for (const item of await turnItems(client, thread.id, turnId)) {
+          observe(item);
+        }
+      }
 
       ctx.acceptSteers((steer) => {
         if (ctx.signal.aborted || early.has(turnId)) return false;
@@ -288,32 +328,66 @@ export async function runNativeTurn(
         ]));
     } finally {
       ctx.signal.removeEventListener("abort", interrupt);
-      // Keep dispatched steers pending until terminal history resolves them.
+      // During reconnect, keep new sends pending until the next connection installs its sink.
       ctx.acceptSteers(() => true);
     }
   }
 
-  const items = await turnItems(client, thread.id, turnId);
+  return finishNativeTurn(client, ctx, state, native, observe);
+}
+
+async function finishNativeTurn(
+  client: AppServerClient,
+  ctx: RunContext,
+  state: ExecutionState,
+  native: NativeTurn,
+  observe: (item: NativeItem) => void,
+) {
+  const checkpoint = ctx.execution;
+
+  if (!state.threadId || !checkpoint) {
+    throw new Error("Missing execution checkpoint.");
+  }
+
+  let items: NativeItem[];
+
+  try {
+    items = await turnItems(client, state.threadId, native.id);
+  } catch (error) {
+    if (
+      !(error instanceof NativeRequestError) ||
+      !ctx.task.pending_steers.some((m) => m.submission === "attempted")
+    ) {
+      throw error;
+    }
+
+    // The owner proved the turn ended. Leave attempted steers for a user decision.
+    state.outcome = {
+      status: "failed",
+      completedAt: native.completedAt ?? undefined,
+      reply: "",
+      error:
+        native.error?.message ??
+        "Codex finished, but its final history could not be read.",
+    };
+
+    checkpoint.save(state);
+
+    return terminalOutput(ctx, state.outcome);
+  }
+
   for (const item of items) observe(item);
 
   for (const pending of [...ctx.task.pending_steers]) {
     checkpoint.rejected(pending.id);
   }
 
-  ctx.acceptSteers(() => false);
+  checkpoint.closeSteers();
 
-  checkpoint.terminal(
-    native.completedAt == null ? undefined : native.completedAt * 1000,
-  );
-
-  if (native.status !== "completed") {
-    throw new RunError(
-      native.status === "interrupted" ? "turn_interrupted" : "turn_failed",
-      native.error?.message ?? "Codex turn " + native.status,
-    );
-  }
-
-  return {
+  state.outcome = {
+    status: native.status,
+    completedAt: native.completedAt ?? undefined,
+    error: native.error?.message,
     reply: items
       .filter(
         (item) => item.type === "agentMessage" && item.phase === "final_answer",
@@ -321,4 +395,26 @@ export async function runNativeTurn(
       .map((item) => item.text)
       .join("\n\n"),
   };
+
+  checkpoint.save(state);
+
+  return terminalOutput(ctx, state.outcome);
+}
+
+export function terminalOutput(
+  ctx: RunContext,
+  outcome: NonNullable<ExecutionState["outcome"]>,
+) {
+  ctx.execution?.terminal(
+    outcome.completedAt === undefined ? undefined : outcome.completedAt * 1000,
+  );
+
+  if (outcome.status !== "completed") {
+    throw new RunError(
+      outcome.status === "interrupted" ? "turn_interrupted" : "turn_failed",
+      outcome.error ?? "Codex turn " + outcome.status,
+    );
+  }
+
+  return { reply: outcome.reply };
 }

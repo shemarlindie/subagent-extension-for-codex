@@ -63,6 +63,7 @@ it.each(["drop reply", "success", "fail"])(
       save: vi.fn(),
       terminal: vi.fn(),
       active: vi.fn(),
+      closeSteers: vi.fn(),
       submitting: vi.fn(),
       rejected: vi.fn(),
     };

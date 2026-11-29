@@ -1,0 +1,32 @@
+import { Button } from "../../../../shared/components/button/button.tsx";
+
+type UncertainMessageRowProps = {
+  text: string;
+  busy: boolean;
+  resolve?: (resend: boolean) => void;
+};
+
+export function UncertainMessageRow({
+  text,
+  busy,
+  resolve,
+}: UncertainMessageRowProps) {
+  return (
+    <div className="chat-queue-delivery">
+      <p className="chat-queue-text">{text}</p>
+      <span className="chat-queue-note">
+        Codex may already have received this message
+      </span>
+      {resolve && (
+        <div className="chat-queue-controls">
+          <Button disabled={busy} onClick={() => resolve(true)}>
+            Send again
+          </Button>
+          <Button disabled={busy} onClick={() => resolve(false)}>
+            Don’t resend
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

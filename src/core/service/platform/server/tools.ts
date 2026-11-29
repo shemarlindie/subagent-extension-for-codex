@@ -112,8 +112,19 @@ export function toolRegistration(name: string, d: AnyTool, host: HostAdapter) {
  * see messages the user withdrew.
  */
 export function withoutRemovedQueue(result: unknown) {
-  return typeof result === "object" && result && "removed_queue" in result
-    ? { ...result, removed_queue: undefined }
+  return typeof result === "object" &&
+    result &&
+    ("removed_queue" in result ||
+      "execution" in result ||
+      "steer_decisions" in result ||
+      "next_submission_id" in result)
+    ? {
+        ...result,
+        removed_queue: undefined,
+        execution: undefined,
+        steer_decisions: undefined,
+        next_submission_id: undefined,
+      }
     : result;
 }
 

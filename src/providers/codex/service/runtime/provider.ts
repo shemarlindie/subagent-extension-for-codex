@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { lstat } from "node:fs/promises";
 
 import { RunError } from "../../../../core/service/features/providers/run-error.ts";
 import type { ProviderTaskPolicy } from "../../../../core/service/features/providers/task-policy.ts";
@@ -11,7 +12,11 @@ import type { Capabilities } from "../../../../core/shared/providers/types.ts";
 import type { Task } from "../../../../core/shared/tasks/model.ts";
 import { ConnectionLost, type AppServerClient } from "./app-server-client.ts";
 import type { NativeItem } from "./native-history.ts";
-import { runNativeTurn, type CodexTurnSettings } from "./native-turn.ts";
+import {
+  runNativeTurn,
+  terminalOutput,
+  type CodexTurnSettings,
+} from "./native-turn.ts";
 import {
   executionState,
   TaskServer,
@@ -46,7 +51,11 @@ export class CodexProvider implements Provider {
       throw new Error("Missing task execution context.");
     }
 
-    const settings = await this.options.settings(ctx.task);
+    const settings = await this.options.settings(ctx.task).catch((error) => {
+      ctx.promptHeld();
+      throw error;
+    });
+
     const key = randomUUID();
     const server = new TaskServer(this.options.socketRoot, key);
 
@@ -63,7 +72,13 @@ export class CodexProvider implements Provider {
 
     ctx.execution.save(state);
 
-    const pid = await server.start(settings, ctx.task.workspace);
+    const pid = await server
+      .start(settings, ctx.task.workspace)
+      .catch((error) => {
+        ctx.promptHeld();
+        throw error;
+      });
+
     state.owner.pid = pid;
 
     try {
@@ -79,6 +94,22 @@ export class CodexProvider implements Provider {
   async recover(ctx: RunContext, saved: Record<string, unknown>) {
     const state = executionState.parse(saved);
     const server = new TaskServer(this.options.socketRoot, state.owner.key);
+
+    if (state.outcome) {
+      // Codex removes the advertised alias on graceful exit. A dangling alias
+      // after a hard exit still requires the crash hold.
+      const alias = await lstat(server.endpoint).catch(
+        (error: NodeJS.ErrnoException) => {
+          if (error.code !== "ENOENT") throw error;
+
+          return undefined;
+        },
+      );
+
+      if (alias) await retire(server, state);
+
+      return terminalOutput(ctx, state.outcome);
+    }
 
     if (!state.dispatched) {
       ctx.promptHeld();
@@ -99,6 +130,7 @@ export class CodexProvider implements Provider {
     prompt: string,
   ): Promise<TurnOutput> {
     let client: AppServerClient | undefined;
+    let held = false;
 
     try {
       for (let attempt = 0; attempt < 3; attempt++) {
@@ -131,10 +163,34 @@ export class CodexProvider implements Provider {
         "Codex repeatedly lost its connection.",
       );
     } catch (error) {
-      if (!state.dispatched) ctx.promptHeld();
+      if (!state.dispatched) {
+        if (!(error instanceof RunError && error.code === "start_rejected")) {
+          ctx.promptHeld();
+        }
+      } else if (
+        !state.outcome &&
+        error instanceof RunError &&
+        [
+          "turn_reconciliation_held",
+          "turn_identity_uncertain",
+          "session_busy",
+        ].includes(error.code) &&
+        !ctx.signal.aborted
+      ) {
+        held = true;
+        throw new RunError(
+          "turn_reconciliation_held",
+          error instanceof Error
+            ? error.message
+            : "Codex could not verify the turn.",
+        );
+      }
+
       throw error;
     } finally {
-      await retire(server, state, client);
+      ctx.execution?.closeSteers();
+      if (held) await client?.close();
+      else await retire(server, state, client);
     }
   }
 }

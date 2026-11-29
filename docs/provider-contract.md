@@ -55,6 +55,13 @@ queue. Claude uses native streaming input and cancels untaken messages at turn
 end, so the CLI cannot run them as an extra turn. An interrupt ends the current
 turn and keeps the session where possible.
 
+Providers with an independent execution process implement `Provider.recover`.
+Save the execution owner and input identity through `RunContext.execution`
+before dispatch. On reconnect, identify the original turn and replay its items
+by ID. Report receipt of a steer only when its exact client ID appears in that
+turn. Save item effects with their checkpoint. Return the terminal reply after
+the owned process releases the workspace.
+
 A provider reports the worker's plan with
 `RunContext.planUpdated(steps, changed?)`. Task control saves it on the task,
 records an `agent.plan` event and marks an open plan stale when a steer is
