@@ -56,8 +56,8 @@ export type PreviewOptions = {
   claudeUnavailable?: boolean;
   /** Reports Claude's claude.ai sign-in ending within the warning period. */
   claudeSignInEnding?: boolean;
-  /** Applies an org policy, as discovery reports it. */
-  orgPolicy?: Partial<Record<"claude" | "codex", ProviderPolicy>>;
+  /** Managed policies reported by provider discovery. */
+  managedPolicy?: Partial<Record<"claude" | "codex", ProviderPolicy>>;
   /** Which plan usage the view reports. Normal when unset. */
   planUsage?: PreviewPlanUsageState;
   /** Applies budget changes to fixture tasks instead of rejecting the action. */
@@ -515,7 +515,7 @@ export function previewTool(
         ...(options.claudeUnavailable
           ? { readiness: previewClaudeUnavailable }
           : {
-              ...previewCatalog(options.orgPolicy?.claude, args.repository),
+              ...previewCatalog(options.managedPolicy?.claude, args.repository),
               readiness: previewClaudeReadiness(options.claudeSignInEnding),
             }),
         capabilities: {
@@ -525,7 +525,7 @@ export function previewTool(
           interactive_input: true,
         },
       },
-      { ...previewCodexWorker, policy: options.orgPolicy?.codex },
+      { ...previewCodexWorker, policy: options.managedPolicy?.codex },
     ],
     // Built with the service's own section builder, so the preview matches it.
     get_settings: previewSettings(options),

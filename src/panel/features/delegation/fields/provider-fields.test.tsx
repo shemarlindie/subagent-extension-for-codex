@@ -42,7 +42,7 @@ test("a blocked mode left in the form becomes the mode that would run", async (t
       blocked: [
         {
           value: "auto",
-          reason: "Turned off by your organization",
+          reason: "Disabled by managed policy",
         },
       ],
       notes: [],

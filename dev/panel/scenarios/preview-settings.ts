@@ -21,7 +21,7 @@ export const previewSettingsDefaults = (() => {
 })();
 
 export function previewSettings(
-  options: Pick<PreviewOptions, "autoRegisterChatProject" | "orgPolicy">,
+  options: Pick<PreviewOptions, "autoRegisterChatProject" | "managedPolicy">,
 ) {
   const base = withSetting(
     withSetting(
@@ -30,19 +30,19 @@ export function previewSettings(
       options.autoRegisterChatProject ?? true,
     ),
     "models.providers.claude.model",
-    // Blank under a policy, so Claude inherits the org's default.
-    options.orgPolicy?.claude ? "" : "sonnet",
+    // Blank under a policy, so Claude inherits the managed default.
+    options.managedPolicy?.claude ? "" : "sonnet",
   );
 
-  const values = options.orgPolicy?.claude
+  const values = options.managedPolicy?.claude
     ? withSetting(base, "providers.claude.permission_mode", "auto")
     : base;
 
   const sectionInput = {
     providers: ["claude", "codex"],
     catalogs: [
-      { provider: "claude", ...previewCatalog(options.orgPolicy?.claude) },
-      { ...previewCodexWorker, policy: options.orgPolicy?.codex },
+      { provider: "claude", ...previewCatalog(options.managedPolicy?.claude) },
+      { ...previewCodexWorker, policy: options.managedPolicy?.codex },
     ],
   };
 

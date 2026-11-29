@@ -60,13 +60,13 @@ export type {
 
 /**
  * What policy limits for new tasks, in terms the panel can show. Absent means
- * nothing known, never that the organization allows everything, so tasks are
+ * nothing known, never that policy allows everything, so tasks are
  * still checked as they run.
  */
 export interface ProviderPolicy {
-  /** Whether an organization's policy applies, as opposed to local settings. */
+  /** Whether the provider reports managed settings. */
   managed: boolean;
-  /** Where the organization's policy comes from, when that can be told. */
+  /** Where the provider reports the managed policy came from. */
   source?: "console" | "device";
   /** Permission modes ruled out, each with the reason to show. */
   blocked: {

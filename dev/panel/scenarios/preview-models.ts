@@ -42,17 +42,17 @@ const previewModels: [ModelChoice, ...ModelChoice[]] = [
  * Policy as discovery reports it, with a lock the extension can't apply. The
  * dev host offers it as an example to edit.
  */
-export const previewOrgPolicy: ProviderPolicy = {
+export const previewManagedPolicy: ProviderPolicy = {
   managed: true,
   source: "console",
   blocked: [
     {
       value: "auto",
-      reason: "Turned off by your organization",
+      reason: "Disabled by managed policy",
     },
     {
       value: "bypassPermissions",
-      reason: "Turned off by your organization",
+      reason: "Disabled by managed policy",
     },
   ],
   available_models: ["sonnet", "haiku"],
@@ -61,12 +61,11 @@ export const previewOrgPolicy: ProviderPolicy = {
   default_effort: "low",
   max_effort: "medium",
   prompts_denied: true,
-  notes: [{ label: "Hooks", detail: "Only your organization's hooks run." }],
+  notes: [{ label: "Hooks", detail: "Only managed hooks run." }],
 };
 
 /**
- * Gives every model with reasoning levels `effort`, as a top-level level such
- * as an org's or a project's does.
+ * Applies the top-level reasoning setting to every model that supports it.
  */
 const runningEffort = (models: ModelChoice[], effort?: string) =>
   effort
@@ -77,8 +76,8 @@ const runningEffort = (models: ModelChoice[], effort?: string) =>
       )
     : models;
 
-/** Default as discovery reports it, naming the org's default model. */
-function orgDefault({ default_model }: ProviderPolicy): ModelChoice {
+/** Default as discovery reports it, naming the managed default model. */
+function managedDefault({ default_model }: ProviderPolicy): ModelChoice {
   const plain = previewModels[0];
 
   if (!default_model) return plain;
@@ -90,7 +89,7 @@ function orgDefault({ default_model }: ProviderPolicy): ModelChoice {
   return {
     ...plain,
     resolvedModel: default_model.id,
-    description: `Use the default model (currently ${default_model.name}) · Set by your organization`,
+    description: `Use the default model (currently ${default_model.name}) · Set by managed policy`,
     supportedEffortLevels: runs?.supportedEffortLevels,
     supportsEffort: runs?.supportsEffort,
   };
@@ -117,7 +116,7 @@ export const previewCatalog = (
     ? {
         models: runningEffort(
           [
-            orgDefault(policy),
+            managedDefault(policy),
             ...previewModels.filter(
               ({ value, resolvedModel = value }) =>
                 value !== "default" &&

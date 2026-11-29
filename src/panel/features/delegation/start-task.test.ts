@@ -26,7 +26,7 @@ test("a blocked mode submits as the fallback, and the sandbox as a boolean", () 
           blocked: [
             {
               value: "bypassPermissions",
-              reason: "Turned off by your organization",
+              reason: "Disabled by managed policy",
             },
           ],
           notes: [],

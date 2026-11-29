@@ -7,7 +7,7 @@ import type { ProviderPolicy } from "../../../src/core/shared/providers/types.ts
 import { SendRejectedError } from "../../../src/core/shared/tasks/conversation/send-errors.ts";
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
 import type { PreviewPlanUsageState } from "../scenarios/plan-usage.ts";
-import { previewOrgPolicy } from "../scenarios/preview-models.ts";
+import { previewManagedPolicy } from "../scenarios/preview-models.ts";
 import { previewTool, type PreviewOptions } from "../scenarios/tools.ts";
 import { saveSettings } from "../scenarios/view-tools.ts";
 
@@ -32,7 +32,7 @@ export type Settings = {
   /** Fixtures only; the live service reports the user's own sign-in. */
   claudeSignInEnding: boolean;
   /** Fixtures only, as JSON; the live service asks each provider. */
-  orgPolicy: string;
+  managedPolicy: string;
   /** Fixtures only; the live service reads the account's plan usage. */
   planUsage: PreviewPlanUsageState;
   /** Fixtures only; lets the preview simulate successful budget updates. */
@@ -118,16 +118,21 @@ export function settingsFrom(defaults: Settings, stored: string | null) {
   try {
     const parsed = JSON.parse(stored ?? "{}") as Record<string, unknown>;
 
+    // Older dev hosts saved policy fixtures under this key.
+    if (typeof parsed.orgPolicy === "string") {
+      parsed.managedPolicy ??= parsed.orgPolicy;
+    }
+
     const saved = Object.fromEntries(
       Object.entries(parsed).filter(([key]) => Object.hasOwn(defaults, key)),
     ) as Partial<Settings>;
 
     // Earlier hosts saved only the policy's source, which applied the fixture
     // policy. Keep it applying, as JSON.
-    if (saved.orgPolicy === "device" || saved.orgPolicy === "console") {
-      saved.orgPolicy = JSON.stringify({
-        ...previewOrgPolicy,
-        source: saved.orgPolicy,
+    if (saved.managedPolicy === "device" || saved.managedPolicy === "console") {
+      saved.managedPolicy = JSON.stringify({
+        ...previewManagedPolicy,
+        source: saved.managedPolicy,
       });
     }
 
@@ -149,7 +154,9 @@ export function parseStyles(text: string): Record<string, string> | undefined {
 }
 
 /** A flat policy is the existing Claude-only fixture format. */
-export function parseOrgPolicies(text: string): PreviewOptions["orgPolicy"] {
+export function parseManagedPolicies(
+  text: string,
+): PreviewOptions["managedPolicy"] {
   try {
     const input: unknown = JSON.parse(text);
 

@@ -2,12 +2,12 @@ import type { ProviderPolicy } from "../../src/core/shared/providers/types.ts";
 import { openAdvancedTask, send, startTask } from "./console-actions.ts";
 import { expect, test } from "./fixtures.ts";
 
-const orgPolicy: ProviderPolicy = {
+const managedPolicy: ProviderPolicy = {
   managed: true,
   blocked: [
     {
       value: "bypassPermissions",
-      reason: "Turned off by your organization",
+      reason: "Disabled by managed policy",
     },
   ],
   available_models: ["fixture-fast"],
@@ -25,7 +25,7 @@ test.use({
   },
 });
 
-test("a model an organization excludes later gives way to the default, and the panel shows its limits", async ({
+test("a model that managed policy later excludes gives way to the default, and the panel shows its limits", async ({
   consolePage: page,
   consoleService,
 }) => {
@@ -53,7 +53,7 @@ test("a model an organization excludes later gives way to the default, and the p
   await page.reload();
 
   const history = page.getByRole("region", { name: "Chat history" });
-  const limit = "Your organization doesn't allow retired-model.";
+  const limit = "Managed policy doesn't allow retired-model.";
   const taskSettings = page.getByRole("list", { name: "Task settings" });
 
   await startTask(page, "First task");
@@ -63,7 +63,7 @@ test("a model an organization excludes later gives way to the default, and the p
   await expect(taskSettings).toContainText("retired-model");
 
   // The running task moves to the default on its next turn.
-  policy = orgPolicy;
+  policy = managedPolicy;
   await send(page, "Follow up");
   await expect(page.getByRole("note")).toContainText(limit);
   await expect(taskSettings).not.toContainText("retired-model");
@@ -92,7 +92,7 @@ test("a model an organization excludes later gives way to the default, and the p
   await dialog.getByRole("button", { name: "Start task", exact: true }).click();
 
   await expect(
-    dialog.getByText("Your organization doesn't allow this model."),
+    dialog.getByText("Managed policy doesn't allow this model."),
   ).toBeVisible();
 
   // A mode policy turns off stays listed, locked with the reason.
@@ -102,7 +102,7 @@ test("a model an organization excludes later gives way to the default, and the p
 
   const locked = page.getByRole("option", { name: /Bypass/ });
   await expect(locked).toHaveAttribute("aria-disabled", "true");
-  await expect(locked).toContainText("Turned off by your organization");
+  await expect(locked).toContainText("Disabled by managed policy");
   await page.keyboard.press("Escape");
 
   await page.keyboard.press("Escape");
@@ -114,7 +114,7 @@ test("a model an organization excludes later gives way to the default, and the p
   await page.getByRole("combobox", { name: /^Model: / }).click();
 
   await expect(
-    page.getByText("Your organization limits these models."),
+    page.getByText("Managed policy limits these models."),
   ).toBeVisible();
 
   await page.keyboard.press("Escape");

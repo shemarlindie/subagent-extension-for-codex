@@ -233,7 +233,7 @@ export function captureOptions(
       })(),
       {
         close: () => {},
-        // The settings Claude Code reports with no org policy.
+        // The settings Claude Code reports with no managed policy.
         getSettings: async () => ({ effective: {} }),
       },
     ) as unknown as Query;

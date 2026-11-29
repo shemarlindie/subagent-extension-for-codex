@@ -16,7 +16,7 @@ const help = {
   permission_mode:
     "Tasks use this mode unless you choose another. Your other Claude Code settings still apply while Load Claude Code settings is on.",
   sandbox:
-    "Runs Bash commands in Claude Code's sandbox, and stops a task when the sandbox can't run. Your Claude Code settings and your organization's policy decide the rest. Off leaves the sandbox to your Claude Code settings. Codex can turn it on for a task, and only you can turn it off.",
+    "Runs Bash commands in Claude Code's sandbox, and stops a task when the sandbox can't run. Your Claude Code settings and managed policy decide the rest. Off leaves the sandbox to your Claude Code settings. Codex can turn it on for a task, and only you can turn it off.",
   subagents: "Delegated sessions may start subagents with the Agent tool.",
   settings_files:
     "Sessions load your user, project and local Claude Code settings, including instructions, skills, hooks, permission rules, sandbox settings and MCP servers. Off ignores all of them, including your deny rules and sandbox.",

@@ -155,7 +155,7 @@ export interface Provider {
     settings?: SettingsValues,
     repository?: string,
   ): Promise<ModelChoice[]>;
-  /** What org policy limits for new tasks. Nothing means nothing known. */
+  /** What managed policy limits for new tasks. Nothing means nothing known. */
   policy?(
     settings?: SettingsValues,
     repository?: string,

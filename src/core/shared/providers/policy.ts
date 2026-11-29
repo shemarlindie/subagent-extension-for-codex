@@ -11,8 +11,8 @@ export const flexibleModel = (value: string | undefined) => {
   return !name || ["default", "best", "opusplan"].includes(name);
 };
 
-/** Under a model menu when the org's allowlist shortens it. */
-export const MODELS_LIMITED = "Your organization limits these models.";
+/** Under a model menu when the managed allowlist shortens it. */
+export const MODELS_LIMITED = "Managed policy limits these models.";
 
 /** Inherit help when nothing sets a default model or reasoning. */
 export const WORKER_DEFAULTS_HELP =
@@ -74,7 +74,7 @@ export function modelName(models: readonly ModelChoice[], value: string) {
 
 /**
  * The model, by name, the catalog's Default entry runs, and that model's
- * default reasoning: the provider's own defaults, or the org's.
+ * default reasoning: the provider's own defaults, or managed defaults.
  * `modelReasons` is false when the default model has no reasoning levels.
  */
 export function runtimeDefault(models: readonly ModelChoice[]) {
@@ -112,11 +112,13 @@ export function effortCap(policy: ProviderPolicy | undefined, model: string) {
 }
 
 /**
- * The reasoning a model ID runs when nothing else sets it, if the org sets it.
+ * The reasoning a model ID runs when nothing else sets it, if managed policy sets it.
  * A model's own default replaces the top-level one.
  */
-export const orgEffort = (policy: ProviderPolicy | undefined, model: string) =>
-  modelEntry(policy?.model_default_effort, model) ?? policy?.default_effort;
+export const managedEffort = (
+  policy: ProviderPolicy | undefined,
+  model: string,
+) => modelEntry(policy?.model_default_effort, model) ?? policy?.default_effort;
 
 const rank = (level: string) =>
   reasoningLevels.indexOf(level as (typeof reasoningLevels)[number]);
@@ -126,7 +128,7 @@ export const aboveEffortCap = (level: string, cap: string | undefined) =>
   !!cap && rank(level) > rank(cap);
 
 export const effortCapReason = (cap: string) =>
-  `Your organization limits reasoning to ${titleCase(cap)}.`;
+  `Managed policy limits reasoning to ${titleCase(cap)}.`;
 
 /** Reasoning choices, with those above the cap locked and explained. */
 export function withEffortCap<O extends { value: string }>(

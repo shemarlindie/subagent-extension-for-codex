@@ -15,13 +15,13 @@ import { logEvent } from "../../../platform/logging/logger.ts";
 import type { Provider } from "../../providers/types.ts";
 import { modelRejectingEffort } from "./model-effort.ts";
 
-const MODEL_NOT_ALLOWED = "Your organization doesn't allow this model.";
+const MODEL_NOT_ALLOWED = "Managed policy doesn't allow this model.";
 
 const modelLimit = (model: string): EventPayloadMap["agent.limited"] => ({
   setting: "model",
   requested: model,
   effective: "default",
-  reason: `Running with the default model. Your organization doesn't allow ${model}.`,
+  reason: `Running with the default model. Managed policy doesn't allow ${model}.`,
 });
 
 /** Whether a start request names an effort itself. `default` inherits the saved one. */
@@ -45,7 +45,7 @@ function explicitMode(provider: Provider, input: Start) {
 export type Requested = { model: boolean; effort: boolean };
 
 /**
- * Fits a start request to org policy. A choice the request makes itself fails
+ * Fits a start request to managed policy. A choice the request makes itself fails
  * with the reason, so whoever asked can act on it. A saved model no longer
  * allowed gives way to the default with a note, since nobody asked for it just
  * now. A saved mode needs nothing here:

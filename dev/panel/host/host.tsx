@@ -43,7 +43,7 @@ import {
   fixtureServiceCall,
   hasProjectEdits,
   normalizeCwd,
-  parseOrgPolicies,
+  parseManagedPolicies,
   parseStyles,
   removeFixtureProject,
   settingsFrom,
@@ -54,7 +54,7 @@ import {
   type Settings,
   type Thread,
 } from "./host-helpers.ts";
-import { OrgPolicyField } from "./org-policy-field.tsx";
+import { ManagedPolicyField } from "./managed-policy-field.tsx";
 import { connectPanel, inspectToolCall } from "./panel-bridge.ts";
 
 type LogEntry = { id: number; time: string; kind: string; detail: unknown };
@@ -113,7 +113,7 @@ const defaults: Settings = {
   autoRegister: true,
   claudeUnavailable: false,
   claudeSignInEnding: false,
-  orgPolicy: "",
+  managedPolicy: "",
   planUsage: "normal",
   successfulBudgetUpdates: false,
   slowAsyncReads: false,
@@ -278,7 +278,7 @@ export function Host() {
     autoRegister,
     claudeUnavailable,
     claudeSignInEnding,
-    orgPolicy,
+    managedPolicy,
     planUsage,
     successfulBudgetUpdates,
     slowAsyncReads,
@@ -297,7 +297,7 @@ export function Host() {
     autoRegister,
     claudeUnavailable,
     claudeSignInEnding,
-    orgPolicy,
+    managedPolicy,
     planUsage,
     successfulBudgetUpdates,
     slowAsyncReads,
@@ -386,7 +386,7 @@ export function Host() {
           autoRegisterChatProject: current.autoRegister,
           claudeUnavailable: current.claudeUnavailable,
           claudeSignInEnding: current.claudeSignInEnding,
-          orgPolicy: parseOrgPolicies(current.orgPolicy),
+          managedPolicy: parseManagedPolicies(current.managedPolicy),
           planUsage: current.planUsage,
           successfulBudgetUpdates: current.successfulBudgetUpdates,
           deferTaskList: current.slowAsyncReads,
@@ -821,10 +821,10 @@ export function Host() {
                   )}
                 </select>
               </label>
-              <OrgPolicyField
-                value={orgPolicy}
+              <ManagedPolicyField
+                value={managedPolicy}
                 disabled={source === "live"}
-                onChange={(value) => update({ orgPolicy: value })}
+                onChange={(value) => update({ managedPolicy: value })}
               />
               <div className="added-projects">
                 <span>Added projects (fixtures)</span>

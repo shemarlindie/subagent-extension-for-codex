@@ -98,7 +98,7 @@ const denied = (reason: string): HookJSONOutput => ({
  * The SDK options for one turn of a task: its workspace, session, model and
  * budget, and the task's settings. The admin token is denied twice: a
  * settings rule, which the sandbox applies to every program, and a PreToolUse
- * hook for file tools, since an org can drop the rule.
+ * hook for file tools, since managed policy can drop the rule.
  *
  * The worker can read attachments as soon as they arrive. Deny rules, the
  * sandbox's write list and the hook keep the files read-only.
@@ -121,7 +121,7 @@ export async function claudeTurnOptions(
   return {
     pathToClaudeCodeExecutable: executable,
     cwd: workspace,
-    // Default is what Claude Code runs without a model, which may be the org's.
+    // Default is what Claude Code runs without a model, which may be set by managed policy.
     ...(c.task.model && c.task.model !== "default"
       ? { model: c.task.model }
       : {}),
@@ -129,7 +129,7 @@ export async function claudeTurnOptions(
       ? { effort: c.task.reasoning_effort as Options["effort"] }
       : {}),
     env: claudeEnvironment(process.env),
-    // Settings and org policy decide the rest of the sandbox.
+    // Settings and managed policy decide the rest of the sandbox.
     sandbox: {
       ...(policy.sandbox ? { enabled: true, failIfUnavailable: true } : {}),
       // An inherited sandbox also needs to protect the attachment folder.

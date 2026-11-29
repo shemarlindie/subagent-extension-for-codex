@@ -9,9 +9,9 @@ import type { TaskView } from "../tasks/model.ts";
 import type { ProviderMetadata } from "./metadata.ts";
 import type { ProviderPolicy } from "./types.ts";
 
-/** How a provider's org policy changes the settings document. */
+/** How a provider's managed policy changes the settings document. */
 interface ProviderSettingsPolicy {
-  /** Facts for this provider in the shared Organization policy section. */
+  /** Facts for this provider in the shared Managed policy section. */
   describe: (policy: ProviderPolicy) => Omit<PolicyGroup, "title">;
   /** Apply available permission choices and warnings, including local limits. */
   approvalRow: (

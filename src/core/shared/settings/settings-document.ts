@@ -1,10 +1,10 @@
 import {
   aboveEffortCap,
   effortCap,
+  managedEffort,
   modelAllowed,
   modelName,
   MODELS_LIMITED,
-  orgEffort,
   resolvedModel,
   runtimeDefault,
   withEffortCap,
@@ -142,7 +142,7 @@ export function modelScope(
 
   const catalog = catalogs.find((item) => item.provider === provider);
 
-  // Default runs the org's model, when it sets one.
+  // Default uses the model set by managed policy, if any.
   const effectiveModel = resolveModelDefaults(values, chain).model ?? "default";
 
   const metadata = catalog?.models?.find(
@@ -155,12 +155,12 @@ export function modelScope(
   const runs = resolvedModel(catalog?.models ?? [], effectiveModel);
   const cap = effortCap(catalog?.policy, runs);
 
-  // The model's own default includes the org's, which covers an unlisted model.
+  // The model's own default includes the managed default, which covers an unlisted model.
   const inherits = inherited(
     values,
     { provider, providerScope },
     catalog,
-    metadata?.resolvedEffort ?? orgEffort(catalog?.policy, runs),
+    metadata?.resolvedEffort ?? managedEffort(catalog?.policy, runs),
     levels,
   );
 
@@ -203,7 +203,7 @@ export function modelScope(
 /**
  * A scope's effort choices: a provider's offers the levels its model
  * supports, when known, and others offer all of them. Levels above the
- * org's cap are locked, and Inherit names the level it lands on.
+ * policy cap are locked, and Inherit names the level it lands on.
  */
 function effortScope(
   levels: readonly string[] | undefined,
@@ -286,7 +286,7 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
         ...(info.modelExcluded
           ? {
               warning:
-                "Your organization doesn't allow this model. New tasks use the default.",
+                "Managed policy doesn't allow this model. New tasks use the default.",
             }
           : {}),
       },
@@ -297,7 +297,7 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
         unsupported: info.unsupported,
         ...(info.effortLowered
           ? {
-              warning: `Your organization doesn't allow this level. New tasks use ${titleCase(info.effortLowered)}.`,
+              warning: `Managed policy doesn't allow this level. New tasks use ${titleCase(info.effortLowered)}.`,
             }
           : {}),
       },
@@ -426,8 +426,8 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
     ...(policyGroups.length
       ? [
           {
-            id: "organization-policy",
-            title: "Organization policy",
+            id: "managed-policy",
+            title: "Managed policy",
             policyGroups,
             rows: [],
           },

@@ -199,7 +199,7 @@ test("a draft's blocked mode shows and sends as the fallback", async () => {
             blocked: [
               {
                 value: "auto",
-                reason: "Turned off by your organization",
+                reason: "Disabled by managed policy",
               },
             ],
             notes: [],
@@ -409,7 +409,7 @@ test.for([
   },
 );
 
-test("the composer inherits the org's runtime defaults", async () => {
+test("the composer inherits the managed runtime defaults", async () => {
   const { view } = setup(ready, {
     workers: [
       {
@@ -485,7 +485,7 @@ test("a saved level the model doesn't support reads as Default", async () => {
   );
 });
 
-test("a saved level above the org's cap goes out as Default", async () => {
+test("a saved level above the managed cap goes out as Default", async () => {
   const { view, user, start } = setup(
     {
       ...ready,

@@ -35,7 +35,7 @@ export interface FixtureProviderOptions {
   deleteSessionError?: boolean;
   sessionDeletionUnavailable?: boolean;
   closeError?: boolean;
-  /** Org policy as discovery would report it, read each time it's needed. */
+  /** Managed policy as discovery would report it, read each time it's needed. */
   policy?: Provider["policy"];
   /** Defaults for incidental execution. Explicit wait/pace markers win. */
   turnDelayMs?: number;

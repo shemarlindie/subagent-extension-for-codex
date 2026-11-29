@@ -32,7 +32,10 @@ import {
   statusTasks,
   statusTimelines,
 } from "./live-scenarios.ts";
-import { orgPolicyTasks, orgPolicyTimelines } from "./org-policy-scenarios.ts";
+import {
+  managedPolicyTasks,
+  managedPolicyTimelines,
+} from "./managed-policy-scenarios.ts";
 import { planTasks, planTimelines } from "./plan-scenarios.ts";
 import { projectTasks } from "./project-scenarios.ts";
 import {
@@ -114,7 +117,7 @@ export const previewTasks: Task[] = [
     statusTasks,
     recordedFixtures.map((recorded) => recorded.task),
     projectTasks,
-    orgPolicyTasks,
+    managedPolicyTasks,
     promptCacheTasks,
     contextUsageTasks,
     planTasks,
@@ -129,7 +132,7 @@ const timelinesById = new Map(
     ...inputTimelines,
     ...conversationTimelines,
     ...liveTimelines,
-    ...orgPolicyTimelines,
+    ...managedPolicyTimelines,
     ...promptCacheTimelines,
     ...contextUsageTimelines,
   ].map((timeline) => [timeline.taskId, timeline]),

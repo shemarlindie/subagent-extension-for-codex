@@ -6,7 +6,7 @@ import type { ClaudePermissionMode } from "../../shared/permissions.ts";
 
 /**
  * How long Claude Code may take to report its settings at startup. It gives up
- * on a hung org policy fetch after about 30 seconds and carries on, as a task
+ * on a hung managed policy fetch after about 30 seconds and carries on, as a task
  * should too, so this has to outlast that.
  */
 export const READ_TIMEOUT_MS = 45_000;
@@ -48,7 +48,7 @@ export async function readSessionSettings(session: SettingsReader) {
   }
 }
 
-/** The org's policy as the session sees it, whichever source it came from. */
+/** Managed policy as the session sees it, whichever source it came from. */
 export const policySettings = (settings: SessionSettings | undefined) =>
   settings?.sources?.find(({ source }) => source === "policySettings")
     ?.settings;

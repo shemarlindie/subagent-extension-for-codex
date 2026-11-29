@@ -103,8 +103,8 @@ describe("settings search matching", () => {
 
   it("finds a read-only facts section as one result", () => {
     const policy: SettingSection = {
-      id: "organization-policy",
-      title: "Organization policy",
+      id: "managed-policy",
+      title: "Managed policy",
       policyGroups: [
         {
           title: "Claude",

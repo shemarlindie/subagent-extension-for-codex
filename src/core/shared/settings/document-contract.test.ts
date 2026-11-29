@@ -130,7 +130,7 @@ test("validates sections produced for the settings dialog", () => {
   }
 });
 
-test("groups only managed providers in one organization policy section", () => {
+test("groups only managed providers in one managed policy section", () => {
   const providers = ["claude", "codex"];
 
   for (const expected of [[], ["Claude"], ["Codex"], ["Claude", "Codex"]]) {
@@ -144,7 +144,7 @@ test("groups only managed providers in one organization policy section", () => {
     }));
 
     const sections = settingsSections({ values: {}, providers, catalogs })
-      .filter(({ id }) => id === "organization-policy")
+      .filter(({ id }) => id === "managed-policy")
       .map((section) => settingSectionSchema.parse(section));
 
     expect(sections).toHaveLength(expected.length ? 1 : 0);

@@ -312,14 +312,14 @@ sections, and failed reads offer a retry. See [Configuration](configuration.md)
 for permission and approval defaults.
 
 **Inherit** names the model and reasoning a row lands on: a profile's Claude
-setting, then the runtime default, which Claude Code or your organization sets.
-See [Org policy](configuration.md#org-policy).
+setting, then the runtime default, which Claude Code or managed policy sets. See
+[Managed policy](configuration.md#managed-policy).
 
 Search settings by section name, label, description, setting path or choice.
 Press `/` to start searching. Results appear together under section headings and
 remain editable. The count includes each setting row, profile row or About
-detail once, and **Organization policy** counts once as a whole. Matching words
-are highlighted, and choice or alias matches explain why the result appears. For
+detail once, and **Managed policy** counts once as a whole. Matching words are
+highlighted, and choice or alias matches explain why the result appears. For
 example, “timeout” finds Runtime limit and “spending” finds Cost limit.
 Searching for custom instructions opens matching instruction editors.
 

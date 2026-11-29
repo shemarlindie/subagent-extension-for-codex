@@ -53,7 +53,7 @@ function modelsFooter(workerInfo: Worker | undefined) {
 }
 
 /**
- * The choices org policy changes: locked modes, and a saved model it
+ * The choices managed policy changes: locked modes, and a saved model it
  * excludes, which gives way to the runtime default.
  */
 function policyOptions(
@@ -227,7 +227,7 @@ export function NewTaskOptions({ newTask, state }: NewTaskOptionsProps) {
     setValue("reasoning_effort", "default");
   }, [modelExcluded, setValue]);
 
-  // A saved level above the org's cap would be sent as a choice, which fails.
+  // A saved level above the managed cap would be sent as a choice, which fails.
   // Default still runs it, lowered by Claude Code.
   useEffect(() => {
     if (capped) setValue("reasoning_effort", "default");

@@ -18,7 +18,7 @@ import type {
 import {
   claudeOverrideDefaults,
   claudePermissionModes,
-  MODE_TURNED_OFF_BY_ORG,
+  MODE_DISABLED_BY_POLICY,
   type ClaudeOverrides,
 } from "../../shared/permissions.ts";
 import type { ClaudeCli } from "../configuration/executable.ts";
@@ -53,7 +53,7 @@ function blockedModes(settings: SessionSettings | undefined) {
           {
             value,
             reason: settingsBlockMode(value, policy)
-              ? MODE_TURNED_OFF_BY_ORG
+              ? MODE_DISABLED_BY_POLICY
               : SETTINGS_REASON,
           },
         ]
@@ -108,7 +108,7 @@ function byModel(
 
 /**
  * Each entry with the reasoning it runs by default, and the Default entry as
- * the model it runs. Claude Code's own description follows an org's
+ * the model it runs. Claude Code's own description reflects a managed
  * allowlist, and misses a model that settings or policy set.
  */
 function withResolvedDefaults(
@@ -117,7 +117,7 @@ function withResolvedDefaults(
   efforts: Map<string, string> = new Map(),
 ) {
   const applied = settings?.applied?.model;
-  const org = !!policySettings(settings)?.model;
+  const managed = !!policySettings(settings)?.model;
 
   return models.map((choice) => {
     const effort =
@@ -136,7 +136,7 @@ function withResolvedDefaults(
     return {
       ...withEffort,
       resolvedModel: applied,
-      description: `Use the default model (currently ${match?.displayName ?? applied})${org ? " · Set by your organization" : ""}`,
+      description: `Use the default model (currently ${match?.displayName ?? applied})${managed ? " · Set by managed policy" : ""}`,
       ...(match
         ? {
             supportsEffort: match.supportsEffort,
@@ -197,7 +197,7 @@ async function policyFrom(
 
 /**
  * The reasoning a model runs by default, read with the session switched to it.
- * The `model` flag switches the session itself, even over an org's model, and
+ * The `model` flag switches the session itself, even over a managed model, and
  * far faster than `setModel`.
  */
 async function effortOn(session: Query & SettingsReader, choice: ModelChoice) {

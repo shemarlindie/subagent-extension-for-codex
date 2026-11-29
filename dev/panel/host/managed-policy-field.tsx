@@ -1,11 +1,11 @@
 import { useState } from "react";
 
-import { previewOrgPolicy } from "../scenarios/preview-models.ts";
-import { parseOrgPolicies } from "./host-helpers.ts";
+import { previewManagedPolicy } from "../scenarios/preview-models.ts";
+import { parseManagedPolicies } from "./host-helpers.ts";
 
 const EXAMPLE = JSON.stringify(
   {
-    claude: previewOrgPolicy,
+    claude: previewManagedPolicy,
     codex: {
       managed: true,
       default_model: { id: "gpt-6-luna", name: "GPT-6 Luna" },
@@ -31,16 +31,16 @@ type Props = {
 };
 
 /**
- * The fixture org policy as JSON. Edits apply when the field loses focus, as
+ * The fixture managed policy as JSON. Edits apply when the field loses focus, as
  * each one starts a new panel session.
  */
-export function OrgPolicyField({ value, disabled, onChange }: Props) {
+export function ManagedPolicyField({ value, disabled, onChange }: Props) {
   const [draft, setDraft] = useState(value);
-  const invalid = draft.trim() !== "" && !parseOrgPolicies(draft);
+  const invalid = draft.trim() !== "" && !parseManagedPolicies(draft);
 
   let hint = "Enter policies by provider. Leave blank for none.";
   if (invalid) hint = "Invalid JSON, so no policy applies.";
-  if (disabled) hint = "The live service reads your organization's policy.";
+  if (disabled) hint = "The live service reads managed policy.";
 
   const apply = (text: string) => {
     setDraft(text);
@@ -48,9 +48,9 @@ export function OrgPolicyField({ value, disabled, onChange }: Props) {
   };
 
   return (
-    <div className="org-policy-field">
+    <div className="managed-policy-field">
       <label>
-        Org policy (JSON)
+        Managed policy (JSON)
         <textarea
           rows={10}
           value={draft}

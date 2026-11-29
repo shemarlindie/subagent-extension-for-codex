@@ -169,7 +169,7 @@ export function agentTools({
     list_workers: tool({
       readOnly: true,
       description:
-        "List installed providers with their profiles, capabilities, readiness, models and any org policy limits. Pass the task's repository when known, so its project settings apply. An unapproved folder reads what applies outside any project. When readiness.ready is false, report readiness.message to the user instead of retrying. When policy is present, its blocked choices fail at start_task; absent policy doesn't mean everything is allowed.",
+        "List installed providers with their profiles, capabilities, readiness, models and any managed policy limits. Pass the task's repository when known, so its project settings apply. An unapproved folder reads what applies outside any project. When readiness.ready is false, report readiness.message to the user instead of retrying. When policy is present, its blocked choices fail at start_task; absent policy doesn't mean everything is allowed.",
       schema: z.object({ repository: z.string().optional() }),
       run: (a) => c.availableWorkers(owner, a.repository),
     }),

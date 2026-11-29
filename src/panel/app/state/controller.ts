@@ -719,7 +719,7 @@ export class Controller {
 
   /**
    * Reads workers apart from the task list, which model discovery can hold
-   * up for as long as Claude Code waits on a hung org policy fetch.
+   * up for as long as Claude Code waits on a hung managed policy fetch.
    */
   private async refreshWorkers(version: number) {
     const workers = await this.readWorkers();
