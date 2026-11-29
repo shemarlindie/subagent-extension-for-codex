@@ -671,9 +671,8 @@ test("steers and queued messages need an approved project and carry their snapsh
   await until(() => !!context);
   const folder = c.attachments.folder(t.id);
 
-  // The worker can read a steer's attachments, though the task had none.
   assert.equal(context?.attachments, folder);
-  await access(folder);
+  await assert.rejects(access(folder), { code: "ENOENT" });
 
   const note = (text: string) => ({
     source: "inline" as const,
@@ -685,6 +684,7 @@ test("steers and queued messages need an approved project and carry their snapsh
   await c.send("alice", t.id, "First", "user", { attachments: [note("A")] });
   const [first] = c.attachments.list(t.id);
   assert.ok(first);
+  assert.equal(await readFile(join(folder, first.file), "utf8"), "A");
 
   assert.ok(
     delivered.includes(

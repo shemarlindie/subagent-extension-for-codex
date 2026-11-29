@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -109,6 +109,7 @@ export async function context() {
   const sessions: any[] = [];
 
   const c: RunContext = {
+    attachments: join(await realpath(data), "attachments", task.id),
     fileChanged: vi.fn(),
     editUnrecorded: vi.fn(),
     task,

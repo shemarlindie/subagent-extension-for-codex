@@ -1,4 +1,10 @@
-import type { HookJSONOutput, Options } from "@anthropic-ai/claude-agent-sdk";
+import { existsSync } from "node:fs";
+
+import type {
+  HookJSONOutput,
+  Options,
+  Settings,
+} from "@anthropic-ai/claude-agent-sdk";
 
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import { readOnlyRole } from "../../../../core/shared/tasks/model.ts";
@@ -31,7 +37,7 @@ function defaultDenialMessage(tool: string) {
 }
 
 /** Which Claude Code settings a session loads, and whether their MCP servers join the extension's. */
-function settingsOptions(policy: ClaudePolicy): Partial<Options> {
+function settingsOptions(policy: ClaudePolicy) {
   return {
     settingSources: policy.settings_files ? ["user", "project", "local"] : [],
     // Strict MCP config also ignores servers outside settings files, such as
@@ -39,7 +45,7 @@ function settingsOptions(policy: ClaudePolicy): Partial<Options> {
     ...(policy.settings_files && policy.user_mcp
       ? {}
       : { strictMcpConfig: true }),
-  };
+  } satisfies Partial<Options>;
 }
 
 function workspaceRule(task: Task) {
@@ -55,9 +61,7 @@ function workspaceRule(task: Task) {
 /** The task's role and workspace rules, then the user's custom instructions. */
 function systemPromptAppend(c: RunContext) {
   const rules = [
-    c.attachments
-      ? "Work only in the provided task workspace, apart from reading the attachments that messages list, which are read-only."
-      : "Work only in the provided task workspace.",
+    "Work only in the provided task workspace, apart from reading the attachments that messages list, which are read-only.",
     "End each turn with a plain reply that says what you did, what you found and what is left.",
     "When you mention a workspace file, link it in Markdown with its workspace-relative path and an optional :line suffix, such as [queue.ts](src/queue.ts:42).",
     "Follow the configured native permission mode for tool execution.",
@@ -96,16 +100,15 @@ const denied = (reason: string): HookJSONOutput => ({
  * settings rule, which the sandbox applies to every program, and a PreToolUse
  * hook for file tools, since an org can drop the rule.
  *
- * The attachment folder is a working directory, so the worker reads it
- * without prompts. Deny rules, the sandbox's own write list and the hook
- * keep it fixed, since each covers a case the others can miss.
+ * The worker can read attachments as soon as they arrive. Deny rules, the
+ * sandbox's write list and the hook keep the files read-only.
  */
 export async function claudeTurnOptions(
   c: RunContext,
   executable: string,
   /** Stops the process: only when an interrupt doesn't end the turn. */
   abortController: AbortController,
-): Promise<Options> {
+): Promise<Options & { settings: Settings }> {
   const taskOptions = readClaudeTaskOptions(c.task);
   const policy = taskOptions.claude_policy;
   const nativeMode = taskOptions.permission_mode;
@@ -127,19 +130,12 @@ export async function claudeTurnOptions(
       : {}),
     env: claudeEnvironment(process.env),
     // Settings and org policy decide the rest of the sandbox.
-    ...(policy.sandbox
-      ? {
-          sandbox: {
-            enabled: true,
-            failIfUnavailable: true,
-            // Org policy can drop the deny rules, which the sandbox also applies.
-            ...(attachments
-              ? { filesystem: { denyWrite: [attachments] } }
-              : {}),
-          },
-        }
-      : {}),
-    ...(attachments ? { additionalDirectories: [attachments] } : {}),
+    sandbox: {
+      ...(policy.sandbox ? { enabled: true, failIfUnavailable: true } : {}),
+      // An inherited sandbox also needs to protect the attachment folder.
+      filesystem: { denyWrite: [attachments] },
+    },
+    additionalDirectories: existsSync(attachments) ? [attachments] : undefined,
     abortController,
     persistSession: true,
     resume: c.task.session_id,
@@ -150,13 +146,9 @@ export async function claudeTurnOptions(
     settings: {
       bashEditDiffEnabled: true,
       permissions: {
-        // The worker tools change nothing in the workspace.
         allow: workerToolNames,
         // Inside the sandbox, Claude Code applies it to every program.
-        deny: [
-          adminTokenRule(adminToken),
-          ...(attachments ? attachmentRules(attachments) : []),
-        ],
+        deny: [adminTokenRule(adminToken), ...attachmentRules(attachments)],
       },
     },
     ...settingsOptions(policy),
@@ -228,13 +220,12 @@ export async function claudeTurnOptions(
                 return denied("The admin token is off limits");
               }
 
-              return attachments &&
-                (await editsAttachment(
-                  attachments,
-                  input.tool_name,
-                  toolInput,
-                  workspace,
-                ))
+              return (await editsAttachment(
+                attachments,
+                input.tool_name,
+                toolInput,
+                workspace,
+              ))
                 ? denied("Task attachments are read-only")
                 : {};
             },

@@ -346,9 +346,11 @@ every command. Without it, a script can still read the token, as it can read
 your other credentials.
 
 Claude's file tools have read-only access to
-[task attachments](mcp-reference.md#attachments) without approval. The sandbox
-also blocks commands from changing attachments. Scripts running outside the
-sandbox can still change them.
+[task attachments](mcp-reference.md#attachments) without approval. If Claude
+Code rejects access to a new attachment folder mid-turn, the message still
+arrives and reading the attachment may require approval. The sandbox also blocks
+commands from changing attachments. Scripts running outside the sandbox can
+still change them.
 
 On Linux, the sandbox uses bubblewrap, which needs unprivileged user namespaces.
 Ubuntu 24.04 blocks them by default. A sandboxed task then fails to start or

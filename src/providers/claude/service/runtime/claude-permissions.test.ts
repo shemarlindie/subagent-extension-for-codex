@@ -102,9 +102,7 @@ test("every task denies the admin token, and its hook denies file tools on it", 
     new AbortController(),
   );
 
-  expect(options.settings).toMatchObject({
-    permissions: { deny: [`Read(/${token})`] },
-  });
+  expect(options.settings.permissions?.deny).toContain(`Read(/${token})`);
 
   assert.equal(
     adminTokenRule("C:\\data\\admin-token"),
@@ -142,12 +140,8 @@ test("every task denies the admin token, and its hook denies file tools on it", 
 });
 
 test("a task's attachment folder is readable and fixed: deny rules, the sandbox's write list and the hook", async () => {
-  const { c, workspace, data: dataFolder } = await context();
-  const data = await realpath(dataFolder);
-  const folder = join(data, "attachments", c.task.id);
-  await mkdir(folder, { recursive: true });
-  await writeFile(join(folder, "1-note.txt"), "note");
-  await symlink(join(folder, "1-note.txt"), join(workspace, "note-link"));
+  const { c, workspace } = await context();
+  const folder = c.attachments;
 
   setClaudeOptions(c.task, {
     permission_mode: "bypassPermissions",
@@ -157,14 +151,14 @@ test("a task's attachment folder is readable and fixed: deny rules, the sandbox'
     },
   });
 
-  const turn = () =>
-    claudeTurnOptions(c, fakeClaudePath, new AbortController());
+  await mkdir(folder, { recursive: true });
 
-  const plain = await turn();
-  assert.equal(plain.additionalDirectories, undefined);
+  const options = await claudeTurnOptions(
+    c,
+    fakeClaudePath,
+    new AbortController(),
+  );
 
-  c.attachments = folder;
-  const options = await turn();
   assert.deepEqual(options.additionalDirectories, [folder]);
   assert.deepEqual(options.sandbox?.filesystem, { denyWrite: [folder] });
 
@@ -179,6 +173,8 @@ test("a task's attachment folder is readable and fixed: deny rules, the sandbox'
   });
 
   const file = join(folder, "1-note.txt");
+  await writeFile(file, "note");
+  await symlink(file, join(workspace, "note-link"));
 
   assert.equal(
     await editDecision(options, "Write", join(folder, "new")),
