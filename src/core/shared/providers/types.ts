@@ -69,7 +69,12 @@ export interface ProviderPolicy {
   /** Where the organization's policy comes from, when that can be told. */
   source?: "console" | "device";
   /** Permission modes ruled out, each with the reason to show. */
-  blocked: { value: string; reason: string }[];
+  blocked: {
+    value: string;
+    reason: string;
+    /** Explanation when inheriting this value has a different outcome. */
+    saved_warning?: string;
+  }[];
   /** The model allowlist, for checking typed model IDs. */
   available_models?: string[];
   available_models_match?: "prefix" | "exact";

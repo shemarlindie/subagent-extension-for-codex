@@ -368,9 +368,10 @@ listens on loopback by default. For trusted LAN development, see
 ## Org policy
 
 **Settings > Organization policy** groups managed limits by provider. A provider
-appears only when it reports managed policy. Codex lists blocked permission
-profiles and their reasons, managed defaults and other worker restrictions it
-reports.
+appears only when it reports managed policy. If policy blocks a saved permission
+profile or mode, its settings row explains what happens to new tasks. Codex
+lists blocked permission profiles and their reasons, managed defaults and other
+worker restrictions it reports.
 
 ### Claude policy
 
@@ -396,10 +397,8 @@ is cached for five minutes.
 | `permissions.denyInsteadOfPrompting`                                                                                       | A tool call that would ask for approval is denied, and Claude can't ask questions. Neither you nor Codex is asked. | A row under **Organization policy**, and a warning on the approval decision maker.                                                                                                                     |
 | Hooks, permission rules, file access, sandbox, MCP servers, `claudeMd`, `alwaysThinkingEnabled: false` and `fallbackModel` | Claude Code enforces them.                                                                                         | A row under **Organization policy** for each, saying what applies without values such as rules or instructions. **Also set** names other keys that can affect tasks.                                   |
 
-A saved choice that policy now blocks stays saved, with a warning on its row,
-and applies again if the policy lifts. Locks are a convenience: importing
-settings can still save a blocked value, and the checks above stop it from
-taking effect.
+A blocked choice applies again if the policy lifts. Imported settings can still
+contain blocked values. The same checks apply to them.
 
 The model is checked before every turn, because policy can change while a task
 runs. A model it now excludes gives way to Default, with a note.

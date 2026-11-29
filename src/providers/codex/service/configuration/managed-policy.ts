@@ -57,7 +57,20 @@ export function policySummary(
   const blocked = permissionProfiles.flatMap((value) => {
     const reason = presetBlockReason(managed, value);
 
-    return reason ? [{ value, reason }] : [];
+    if (!reason) return [];
+
+    const fallback = effectiveProfile(managed, value);
+    const limited = fallback !== value && !presetBlockReason(managed, fallback);
+
+    return [
+      {
+        value,
+        reason,
+        ...(limited && {
+          saved_warning: "Managed policy limits this setting to read only.",
+        }),
+      },
+    ];
   });
 
   return {
@@ -68,20 +81,23 @@ export function policySummary(
       : undefined,
     default_effort: defaults?.modelReasoningEffort ?? undefined,
     notes: [
-      ...policyNotes(managed),
+      ...policyNotes(
+        managed,
+        blocked.some((entry) => entry.saved_warning),
+      ),
       ...featureNotes(managed.featureRequirements, features),
     ],
   };
 }
 
-function policyNotes(managed: NonNullable<Requirements>) {
+function policyNotes(
+  managed: NonNullable<Requirements>,
+  savedWorkspaceLimited: boolean,
+) {
   const defaults = managed.models?.newThread;
   const notes: ProviderPolicy["notes"] = [];
 
-  if (
-    effectiveProfile(managed, "ask") === "read-only" &&
-    !presetBlockReason(managed, "read-only")
-  ) {
+  if (savedWorkspaceLimited) {
     notes.push({
       label: "Saved workspace access",
       detail:

@@ -4,6 +4,7 @@ import {
   WORKER_DEFAULTS_HELP,
 } from "../../../core/shared/providers/policy.ts";
 import type { ProviderDefinition } from "../../../core/shared/providers/registry.ts";
+import { settingAt } from "../../../core/shared/settings/setting-path.ts";
 import { titleCase } from "../../../core/shared/text.ts";
 import {
   codexSettings,
@@ -52,10 +53,20 @@ export const codexDefinition = {
     },
     policy: {
       inheritHelp: () => [WORKER_DEFAULTS_HELP],
-      approvalRow: (row, policy) =>
-        row.kind === "select" && row.path === profile.path
-          ? { ...row, options: withBlockedOptions(row.options, policy) }
-          : row,
+      approvalRow: (row, policy, values) => {
+        if (row.kind !== "select" || row.path !== profile.path) return row;
+        const selected = settingAt(values, row.path);
+        const blocked = policy.blocked.find(({ value }) => value === selected);
+
+        return {
+          ...row,
+          options: withBlockedOptions(row.options, policy),
+          warning:
+            blocked?.saved_warning ??
+            (blocked &&
+              `${blocked.reason} Tasks that use this profile can't start.`),
+        };
+      },
       describe: (policy) => ({
         description: "Codex reports these managed requirements.",
         facts: [

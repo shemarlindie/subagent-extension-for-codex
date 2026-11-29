@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 
+import { settingsSections } from "../../../../core/shared/settings/settings-document.ts";
 import { checkRequestedIntegrations } from "./integrations.ts";
 import { scopedFeatures } from "./managed-features.ts";
 import {
@@ -107,6 +108,36 @@ it("requires the task-owned profile and one-time approvals to fit the managed li
   });
 
   expect(JSON.stringify(summary)).not.toContain("private");
+});
+
+it("explains what happens to the selected Codex permission profile", () => {
+  const policy = policySummary({ allowedSandboxModes: ["read-only"] });
+
+  function warning(permission_profile: string) {
+    const sections = settingsSections({
+      values: { providers: { codex: { permission_profile } } },
+      providers: ["codex"],
+      catalogs: [{ provider: "codex", policy }],
+    });
+
+    const row = sections
+      .flatMap(({ rows }) => rows)
+      .find(
+        (row) =>
+          row.kind === "select" &&
+          row.path === "providers.codex.permission_profile",
+      );
+
+    if (row?.kind !== "select") {
+      throw new Error("Missing Codex permission profile");
+    }
+
+    return row.warning;
+  }
+
+  expect(warning("ask")).toMatch(/limits this setting to read only/i);
+  expect(warning("full-access")).toMatch(/danger-full-access.*can't start/i);
+  expect(warning("read-only")).toBeUndefined();
 });
 
 it("checks explicit integration requests beneath the worker launch flags", () => {

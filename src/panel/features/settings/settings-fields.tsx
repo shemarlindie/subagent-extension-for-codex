@@ -136,9 +136,13 @@ export function SettingRowView({
   const { name, enabledName } = rowFieldNames(row);
   const id = `setting-${name}`;
 
+  const warning = row.kind === "select" ? row.warning : undefined;
+  const warningId = warning ? `${id}-warning` : undefined;
+
   const describedBy = descriptionIds(
     row.help?.length ? helpId(row.path) : undefined,
     searchNoteId,
+    warningId,
   );
 
   const { errors } = useFormState({ control, name });
@@ -150,8 +154,10 @@ export function SettingRowView({
     <div className="setting-text">
       {labelElement}
       <Help id={helpId(row.path)} parts={row.help} />
-      {row.kind === "select" && row.warning && (
-        <p className="help warn">{row.warning}</p>
+      {warning && (
+        <p id={warningId} className="help warn">
+          {warning}
+        </p>
       )}
     </div>
   );
