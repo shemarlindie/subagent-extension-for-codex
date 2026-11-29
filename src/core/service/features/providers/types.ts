@@ -37,6 +37,16 @@ export interface FileEdit {
 }
 
 export interface RunContext {
+  /** Commits the provider's execution identity before native dispatch. */
+  execution?: {
+    submissionId?: string;
+    save(state: Record<string, unknown>, record?: () => void): void;
+    active(): void;
+    /** True if this steer can be submitted, false if it was previously attempted. */
+    submitting(id: string): boolean;
+    rejected(id: string): void;
+    terminal(completedAt: number | undefined): void;
+  };
   /** Records a tool edit durably in the task and latest turn. */
   fileChanged(edit: FileEdit): void;
   /** Reports an edit whose diff could not be captured. */
@@ -149,6 +159,11 @@ export interface Provider {
   /** The signed-in account's plan usage. */
   planUsage?: PlanUsageReader;
   run(context: RunContext, prompt: string): Promise<TurnOutput>;
+  /** Reattaches an existing service turn without submitting its prompt again. */
+  recover?(
+    context: RunContext,
+    state: Record<string, unknown>,
+  ): Promise<TurnOutput>;
   /** Deletes the provider-side session a task ran in; one already gone is not an error. */
   deleteSession?(task: Task, expectedVersion?: string): Promise<void>;
   /** Checks whether this task's provider session has a known cleanup location. */
