@@ -19,3 +19,13 @@ export const withFinalPeriod = (text: string) =>
 /** A setting key or scope as a label: `worker_profile` reads "Worker profile". */
 export const titleCase = (value: string) =>
   value.charAt(0).toUpperCase() + labelFromKey(value.slice(1));
+
+const compactCount = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+/** Shows counts below 1,000 as digits and larger counts as 1.1K or 2M. */
+export function formatCount(count: number) {
+  return compactCount.format(count);
+}

@@ -1,7 +1,9 @@
 import { z } from "zod";
 
+import { contextUsageSchema } from "../../../core/shared/providers/session-reports.ts";
 import { settingText } from "../../../core/shared/settings/setting-text.ts";
 import { approvalDeciderSchema } from "../../../core/shared/tasks/model.ts";
+import { sessionTokens } from "./usage.ts";
 
 // Ordered from least to most authority for agent-supplied overrides.
 export const permissionProfiles = [
@@ -72,6 +74,8 @@ export const startOptions = z.strictObject({
 });
 
 export const storedOptions = codexSettings.unwrap().extend({
+  context_usage: contextUsageSchema.optional(),
+  token_usage: sessionTokens.optional(),
   approval_decider: approvalDeciderSchema,
   effective: z
     .object({

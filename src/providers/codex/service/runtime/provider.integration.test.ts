@@ -16,6 +16,7 @@ it.each([
   "drop reply",
   "unloaded",
   "managed",
+  "compact",
   "receipt",
   "fail",
   "shutdown failure",
@@ -69,7 +70,9 @@ it.each([
   });
 
   const execution = {
-    save: vi.fn<(state: Record<string, unknown>) => void>(),
+    save: vi.fn((_state: Record<string, unknown>, record?: () => void) =>
+      record?.(),
+    ),
     terminal: vi.fn(),
     active: vi.fn(),
     closeSteers: vi.fn(),
@@ -182,7 +185,27 @@ it.each([
     expect(ctx.steerTaken).toHaveBeenCalledWith("steer");
   }
 
+  if (prompt === "compact") {
+    expect(
+      vi
+        .mocked(ctx.emit)
+        .mock.calls.filter(([type]) => type === "agent.compacted"),
+    ).toEqual([
+      ["agent.compacted", {}],
+      ["agent.compacted", { tokens: { before: 15, after: 9 } }],
+    ]);
+  }
+
   if (prompt === "managed") {
+    expect(ctx.sessionOption).toHaveBeenCalledWith(
+      "token_usage",
+      expect.objectContaining({
+        thread_id: ctx.task.session_id,
+        through_turn: ctx.task.turn,
+        total: expect.objectContaining({ totalTokens: 15 }),
+      }),
+    );
+
     expect(ctx.sessionOption).toHaveBeenCalledWith(
       "effective",
       expect.objectContaining({

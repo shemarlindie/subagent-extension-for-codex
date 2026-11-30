@@ -47,7 +47,11 @@ import {
   previewReadState,
   previewUnreadTool,
 } from "./unread-tools.ts";
-import { withPreviewView, type ViewPart } from "./view-tools.ts";
+import {
+  withPreviewView,
+  type ViewPart,
+  type ViewParts,
+} from "./view-tools.ts";
 
 /** Settings the dev host controls; the service reads them from user settings. */
 export type PreviewOptions = {
@@ -351,13 +355,16 @@ export function previewTool(
   options: PreviewOptions = {},
 ): unknown {
   if (name === "app_wait_for_updates" && args.view) {
-    const { view: _view, ...wait } = args;
+    const { view, ...wait } = args;
+    const { chat, activity } = view as ViewParts;
+    const selectedId = chat?.task_id ?? activity?.task_id;
+    const selected = tasksOf(options).find((task) => task.id === selectedId);
 
     return withPreviewView(
       args,
       previewTool(name, wait, options) as { revision: string },
       (part, partArgs) => previewViewPart(part, partArgs, options),
-      previewPlanUsage(options.planUsage),
+      previewPlanUsage(options.planUsage, selected?.provider),
     );
   }
 

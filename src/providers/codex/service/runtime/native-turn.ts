@@ -4,6 +4,7 @@ import { RunError } from "../../../../core/service/features/providers/run-error.
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import { turnActivity } from "../reporting/activity.ts";
 import { nativeReporting } from "../reporting/calls.ts";
+import { turnUsage } from "../reporting/usage.ts";
 import {
   AppServerClient,
   ConnectionLost,
@@ -42,6 +43,8 @@ export async function runNativeTurn(
 ) {
   const checkpoint = ctx.execution;
   if (!checkpoint) throw new Error("Missing execution checkpoint.");
+  // Notifications can be missed while disconnected. Wait for a fresh cumulative read.
+  if (state.dispatched) delete state.usage;
   const finished = Promise.withResolvers<NativeTurn>();
   void finished.promise.catch(() => {});
   const early = new Map<string, NativeTurn>();
@@ -243,7 +246,11 @@ export async function runNativeTurn(
           },
         );
 
-        for (const item of items) observe(item);
+        for (const item of items.filter(
+          (entry) => entry.type === "userMessage",
+        )) {
+          if (item.clientId) ctx.steerTaken(item.clientId);
+        }
       }
 
       ctx.acceptSteers((steer) => {
@@ -302,6 +309,24 @@ async function finishNativeTurn(
     throw new Error("Missing execution checkpoint.");
   }
 
+  const saveOutcome = () => {
+    checkpoint.save(state, () => {
+      if (state.usage) {
+        ctx.sessionOption("token_usage", {
+          thread_id: state.threadId,
+          total: state.usage,
+          through_turn: ctx.task.turn,
+        });
+      }
+
+      ctx.emit("agent.completed", {
+        duration_ms: native.durationMs ?? undefined,
+        usage: turnUsage(state),
+        is_error: state.outcome?.status === "failed",
+      });
+    });
+  };
+
   // Native completion timestamps have second precision. Duration preserves short turns.
   const completedAt =
     Math.min(
@@ -335,7 +360,7 @@ async function finishNativeTurn(
         "Codex finished, but its final history could not be read.",
     };
 
-    checkpoint.save(state);
+    saveOutcome();
 
     return terminalOutput(state.outcome);
   }
@@ -358,7 +383,7 @@ async function finishNativeTurn(
       .join("\n\n"),
   };
 
-  checkpoint.save(state);
+  saveOutcome();
 
   return terminalOutput(state.outcome);
 }

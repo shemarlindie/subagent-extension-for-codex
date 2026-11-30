@@ -9,7 +9,7 @@ import type { NativeItem } from "../runtime/native-history.ts";
 const change = patchFile.extend({ diff: z.string().optional() });
 
 function recordPatch(
-  ctx: Pick<RunContext, "emit" | "editUnrecorded" | "fileChanged">,
+  ctx: Pick<RunContext, "editUnrecorded" | "fileChanged">,
   { path, kind, diff }: z.infer<typeof change>,
 ) {
   if (kind.type === "update" && kind.move_path) {
@@ -111,11 +111,10 @@ export function recordNativeItem(
   } else if (item.type === "fileChange") {
     recordFileChange(ctx, item, fullEvents);
   } else if (item.type === "commandExecution") {
+    const readOnly = knownRead.safeParse(item.commandActions).success;
+
     // An unclassified shell command can change files even when it exits unsuccessfully.
-    if (
-      item.status !== "declined" &&
-      !knownRead.safeParse(item.commandActions).success
-    ) {
+    if (item.status !== "declined" && !readOnly) {
       ctx.editUnrecorded(undefined, "command");
     }
 
@@ -124,7 +123,7 @@ export function recordNativeItem(
       name: "Shell",
       error: item.status !== "completed",
       input: { command: item.command },
-      ...((fullEvents || !knownRead.safeParse(item.commandActions).success) &&
+      ...((fullEvents || !readOnly) &&
         typeof item.aggregatedOutput === "string" && {
           content: item.aggregatedOutput,
         }),

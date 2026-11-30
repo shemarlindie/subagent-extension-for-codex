@@ -3,6 +3,7 @@ import type { Event } from "../../events/types.ts";
 import { contentText } from "../../providers/activity/content-text.ts";
 import { activityPresentation } from "../../providers/activity/presentation.ts";
 import { scalarText } from "../../text.ts";
+import { compactionTitle } from "../compaction.ts";
 import { slashCommand } from "../conversation/commands.ts";
 import { failureMessage } from "../failure.ts";
 import type { AgentPlanPayload } from "../plan-contract.ts";
@@ -284,6 +285,7 @@ export function eventRowTitle(
 
     return (
       presentationTitle ??
+      compactionTitle(e) ??
       eventTitles[key] ??
       (thinkingSignal(e) ? "Thinking…" : sentence(key))
     );

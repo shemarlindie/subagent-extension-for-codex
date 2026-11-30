@@ -1,3 +1,4 @@
+import { formatCount } from "../../../../core/shared/text.ts";
 import {
   useController,
   useSnapshot,
@@ -5,7 +6,6 @@ import {
 import { Button } from "../../../shared/components/button/button.tsx";
 import { Icon } from "../../../shared/components/icons/icons.tsx";
 import { TooltipWrapper } from "../../../shared/components/tooltip.tsx";
-import { formatCount } from "../../../shared/utils/format.ts";
 import {
   PENDING_UPDATE_FIELDS,
   pendingUpdates,

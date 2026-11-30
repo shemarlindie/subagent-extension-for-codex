@@ -1,5 +1,6 @@
 import { eventPayload } from "../../events/payload.ts";
 import type { Event } from "../../events/types.ts";
+import { compactionTitle } from "../compaction.ts";
 import { failureMessage } from "../failure.ts";
 import type { Sender, Task } from "../model.ts";
 import type { PlanStep } from "../plan-contract.ts";
@@ -12,6 +13,7 @@ import { conversation, type ConversationMessage } from "./messages.ts";
  * them moves Chat's cursor past every `READ_EVENTS` event it has shown.
  */
 export const CHAT_EVENTS = [
+  "agent.compacted",
   "task.started",
   "task.instruction",
   "agent.message",
@@ -103,11 +105,6 @@ export type ChatVisual = {
 export type ChatItem =
   ChatMessage | TurnOutcome | ChatNote | ChatAnswers | ChatPlan | ChatVisual;
 
-/** A context compaction, which Claude reports as a system message. */
-const isCompaction = (e: Event) => {
-  return e.presentation?.kind === "compact_boundary";
-};
-
 const noteFields = (e: Event) => ({
   kind: "note" as const,
   id: `evt_${e.id}`,
@@ -161,11 +158,13 @@ function note(e: Event): ChatNote | undefined {
   const failed = eventPayload(e, "task.failed");
   if (failed) return failureNote(e, failed);
 
-  if (isCompaction(e)) {
+  const compacted = compactionTitle(e);
+
+  if (compacted) {
     return {
       ...base,
       note: "compaction",
-      text: e.presentation?.statusTitle ?? "Context compacted",
+      text: compacted,
     };
   }
 

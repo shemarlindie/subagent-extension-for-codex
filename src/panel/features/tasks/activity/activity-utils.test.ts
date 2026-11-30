@@ -22,12 +22,6 @@ test("a reply preview counts Unicode characters, not UTF-16 units", () => {
 });
 
 test("turn stats count cached input from the validated payload", () => {
-  const compact = (value: number) =>
-    new Intl.NumberFormat(undefined, {
-      notation: "compact",
-      maximumFractionDigits: 1,
-    }).format(value);
-
   assert.deepEqual(
     turnStats(
       completed({
@@ -39,7 +33,7 @@ test("turn stats count cached input from the validated payload", () => {
         },
       }),
     ),
-    [`${compact(3010)} in · ${compact(0)} out tokens`],
+    ["3K in · 0 out tokens"],
   );
 });
 

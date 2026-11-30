@@ -2,6 +2,10 @@ import { createHash } from "node:crypto";
 
 import { z } from "zod";
 
+import {
+  numberedPlan,
+  reportingPrompt,
+} from "../../../../core/service/features/providers/reporting/prompt.ts";
 import { reportingTools } from "../../../../core/service/features/providers/reporting/worker-tools.ts";
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import type { ExecutionState } from "../runtime/task-server.ts";
@@ -15,6 +19,22 @@ const response = z.object({
 
 export const reportingReceipt = z.object({ fingerprint: z.string(), response });
 
+const toolName = (name: string) => "subx_" + name;
+
+export const codexReportingPrompt =
+  "When your panel reporting tools are available, follow these instructions.\n" +
+  reportingPrompt(toolName) +
+  `\nBefore showing a visual, use ${toolName("visual_guide")}. After context compaction, read the current panel plan with an empty ${toolName("update_plan")} call before continuing it.`;
+
+function isEmptyObject(value: unknown) {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.keys(value).length === 0
+  );
+}
+
 function sortedFields(_key: string, value: unknown): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
   const fields = value as Record<string, unknown>;
@@ -27,14 +47,16 @@ function sortedFields(_key: string, value: unknown): unknown {
 }
 
 export function nativeReporting(ctx: RunContext, state: ExecutionState) {
-  const tools = reportingTools(ctx).filter(
-    (tool) => tool.name !== "visual_guide",
-  );
+  const tools = reportingTools(ctx);
 
   const specs = tools.map((tool) => ({
     type: "function",
-    name: "subx_" + tool.name,
-    description: tool.description,
+    name: toolName(tool.name),
+    description:
+      tool.name === "update_plan"
+        ? tool.description +
+          "\nCall with no arguments to read the current panel plan."
+        : tool.description,
     inputSchema: z.toJSONSchema(tool.schema),
   }));
 
@@ -42,7 +64,7 @@ export function nativeReporting(ctx: RunContext, state: ExecutionState) {
     specs,
     call(params: Record<string, unknown>) {
       const checkpoint = ctx.execution;
-      const tool = tools.find((t) => "subx_" + t.name === params.tool);
+      const tool = tools.find((t) => toolName(t.name) === params.tool);
 
       if (
         !tool ||
@@ -74,7 +96,19 @@ export function nativeReporting(ctx: RunContext, state: ExecutionState) {
       const next = { ...state, reports };
 
       checkpoint.save(next, () => {
-        const result = tool.call(params.arguments);
+        const result =
+          tool.name === "update_plan" && isEmptyObject(params.arguments)
+            ? {
+                content: [
+                  {
+                    text:
+                      numberedPlan(ctx.task.plan?.steps ?? []) ||
+                      "No panel plan.",
+                  },
+                ],
+                isError: false,
+              }
+            : tool.call(params.arguments);
 
         reports[key] = {
           fingerprint,

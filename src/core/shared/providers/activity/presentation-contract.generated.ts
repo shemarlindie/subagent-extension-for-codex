@@ -10,6 +10,7 @@ import {
 const activityRateLimitWindowSchema = z.object({
   id: z.string(),
   label: z.string(),
+  durationMinutes: z.number().optional(),
   utilization: z.number(),
   resetsAt: z.number().optional(),
 });

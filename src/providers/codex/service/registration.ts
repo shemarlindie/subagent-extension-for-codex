@@ -8,6 +8,7 @@ import { storedOptions } from "../shared/settings.ts";
 import { CodexDiscovery, launchSettings } from "./configuration/discovery.ts";
 import { projectTrust } from "./configuration/project-trust.ts";
 import { codexTaskPolicy } from "./configuration/task-policy.ts";
+import { CodexPlanUsage } from "./reporting/plan-usage.ts";
 import { nativeInput } from "./runtime/input.ts";
 import { CodexProvider } from "./runtime/provider.ts";
 
@@ -71,6 +72,7 @@ export const codexRegistration = {
 
     return Object.assign(provider, {
       metadata: codexDefinition.metadata,
+      planUsage: new CodexPlanUsage(() => discovery.rateLimits()),
       readiness: async (options?: { refresh?: boolean }) =>
         (await discovery.read(options?.refresh)).readiness,
       policy: async () => (await discovery.read()).policy,

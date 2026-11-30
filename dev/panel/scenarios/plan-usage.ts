@@ -15,24 +15,35 @@ const minute = 60;
 /** Plan usage as the service reads it, with resets relative to now. */
 export function previewPlanUsage(
   state: PreviewPlanUsageState = "normal",
+  provider = "claude",
 ): PlanUsage | undefined {
-  if (state === "none") return undefined;
+  const codex = provider === "codex";
+
+  if (state === "none") {
+    return codex
+      ? { provider: "codex", read_at: Date.now(), windows: [] }
+      : undefined;
+  }
 
   const now = Math.floor(Date.now() / 1000);
   const session = { normal: 0.42, close: 0.86, limited: 1 }[state];
 
   return {
     plan: "pro",
+    provider,
+    ...(codex && { refresh_on_reset: true }),
     windows: [
       {
-        id: "five_hour",
-        label: "5-hour window",
+        id: codex ? "codex-primary" : "five_hour",
+        ...(codex && { durationMinutes: 300 }),
+        label: codex ? "Codex 5h" : "5-hour window",
         utilization: session,
         resetsAt: now + 132 * minute,
       },
       {
-        id: "seven_day",
-        label: "7-day window",
+        id: codex ? "codex-secondary" : "seven_day",
+        ...(codex && { durationMinutes: 10080 }),
+        label: codex ? "Codex 7d" : "7-day window",
         utilization: state === "normal" ? 0.18 : 0.64,
         resetsAt: now + 5 * 24 * 60 * minute,
       },

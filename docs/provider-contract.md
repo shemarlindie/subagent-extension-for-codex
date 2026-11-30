@@ -84,6 +84,11 @@ gives an open plan back to the worker after a compaction. Claude Code's
 `Artifact` tool is blocked, since it publishes to the signed-in claude.ai
 account outside the task.
 
+Codex identifies completed items by thread, turn and item ID. It saves each
+reporting call's result with its effect and returns that result on replay. After
+compaction, the root worker reads its saved plan by calling `subx_update_plan`
+with no arguments.
+
 Text deltas are transient drafts. Completed messages and the final reply are
 durable. Report the cumulative session cost with `agent.completed`, and the
 control plane accounts for the increase across resumed turns. If a provider

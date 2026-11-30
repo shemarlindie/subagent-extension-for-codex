@@ -5,7 +5,9 @@ import { z } from "zod";
 
 import { RunError } from "../../../../core/service/features/providers/run-error.ts";
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
+import { optionsForProvider } from "../../../../core/shared/providers/options.ts";
 import { threadPolicy } from "../configuration/permissions.ts";
+import { codexReportingPrompt } from "../reporting/calls.ts";
 import {
   NativeRequestError,
   type AppServerClient,
@@ -46,6 +48,13 @@ function recordSession(
       ctx.task.session_state_ref !== path)
   ) {
     throw new Error("Codex returned an unexpected session state reference.");
+  }
+
+  if (
+    !threadId &&
+    optionsForProvider(ctx.task.provider_options, "codex").context_usage
+  ) {
+    ctx.sessionOption("context_usage", undefined);
   }
 
   ctx.session(id, path);
@@ -122,6 +131,7 @@ export async function openThread(
     approvalPolicy,
     approvalsReviewer,
     cwd: ctx.task.workspace,
+    developerInstructions: codexReportingPrompt,
     threadId,
   };
 

@@ -219,6 +219,46 @@ ws.on("connection", (client) => {
         return;
       }
 
+      const tokens = {
+        totalTokens: 15,
+        inputTokens: 10,
+        cachedInputTokens: 0,
+        cacheWriteInputTokens: 0,
+        outputTokens: 5,
+        reasoningOutputTokens: 0,
+      };
+
+      const target = { threadId: thread.id, turnId: turn.id };
+
+      const reportUsage = (last) =>
+        send({
+          method: "thread/tokenUsage/updated",
+          params: { ...target, tokenUsage: { last, total: tokens } },
+        });
+
+      reportUsage(tokens);
+
+      if (params.input[0].text === "compact") {
+        const item = { type: "contextCompaction", id: randomUUID() };
+
+        send({ method: "item/started", params: { ...target, item } });
+
+        reportUsage({
+          ...tokens,
+          totalTokens: 9,
+          inputTokens: 0,
+          outputTokens: 0,
+        });
+
+        reportUsage(tokens);
+
+        // Recovery sees the measured item and an earlier compaction with no usage.
+        itemsByTurn.get(turn.id).push({ ...item, id: randomUUID() }, item);
+        client.close();
+
+        return;
+      }
+
       send({ method: "turn/completed", params: { threadId: thread.id, turn } });
     }
 

@@ -18,7 +18,7 @@ import {
   normalizedClaudeFields,
   originalResponseLookup,
 } from "../../../src/providers/claude/shared/responses.ts";
-import { previewEvents } from "./fixtures.ts";
+import { previewEvents, previewTasks } from "./fixtures.ts";
 
 type Kind<T> = T extends { type: "system"; subtype: infer S extends string }
   ? `system:${S}`
@@ -132,7 +132,15 @@ test("fixture events match what the provider derives from their SDK message", ()
 
   const responses = new Map<string, typeof previewEvents>();
 
-  for (const event of previewEvents.filter((e) => providerTypes.has(e.type))) {
+  const otherWorkers = new Set(
+    previewTasks
+      .filter((task) => task.provider !== "claude")
+      .map((task) => task.id),
+  );
+
+  for (const event of previewEvents.filter(
+    (e) => providerTypes.has(e.type) && !otherWorkers.has(e.task_id),
+  )) {
     const ref = event.data.response_ref;
     const identity = `${event.task_id}/${typeof ref === "string" ? ref : event.id}`;
     const siblings = responses.get(identity) ?? [];

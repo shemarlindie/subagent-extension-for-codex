@@ -15,6 +15,7 @@ import type {
 import type { Capabilities } from "../../../../core/shared/providers/types.ts";
 import type { Task } from "../../../../core/shared/tasks/model.ts";
 import type { PermissionProfile } from "../../shared/settings.ts";
+import { baseline } from "../reporting/usage.ts";
 import { ConnectionLost, type AppServerClient } from "./app-server-client.ts";
 import type { PatchFile } from "./file-approvals.ts";
 import {
@@ -81,6 +82,7 @@ export class CodexProvider implements Provider {
         executable: settings.executable,
       },
       observed: [],
+      baseline: baseline(ctx.task),
       promptId: ctx.execution.submissionId ?? randomUUID(),
       dispatched: false,
     };
