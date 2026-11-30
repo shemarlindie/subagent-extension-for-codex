@@ -420,12 +420,15 @@ service rules.
 - A paused queue offers **Resume** and **Clear**. Sending the next message also
   resumes it.
 - A task holds at most 10 waiting messages, queued or steered.
-- A message that starts with a Claude Code command, such as `/compact` or a
-  skill's `/name`, runs in a turn of its own. Sent while the task is busy, it
-  waits at the front of the queue. A command fails when the task's session can't
-  resume. Skills and plugin commands always run. Claude Code's own commands run
-  only once checked to work in a task. The rest, such as `/model`, `/clear` and
-  `/config`, are refused and left out of suggestions.
+- Send a command on its own to continue the task's session. A command sent as a
+  steer waits at the front of the queue. If the session is missing, the command
+  fails.
+- Codex supports `/compact` without arguments and `/name` with optional
+  instructions for an enabled skill. The composer lists skills available in the
+  task workspace under its saved settings. Skills need a unique name, and Codex
+  reserves its built-in command names.
+- Claude supports its skills, plugin commands and the built-ins checked to run
+  in a task. The composer omits refused commands such as `/model` and `/clear`.
 - When a budget runs out, Chat shows the cost and runtime limits in a warning.
   **Apply** saves a higher limit without sending a message. Limits can only
   increase.

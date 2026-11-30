@@ -510,9 +510,27 @@ export function previewTool(
     ),
     app_list_commands: {
       // The service leaves out the commands tasks refuse.
-      commands: fixtureCommands.filter(
-        ({ name }) => !["clear", "color", "model"].includes(name),
-      ),
+      commands:
+        tasks.find((task) => task.id === args.task_id)?.provider === "codex"
+          ? [
+              {
+                name: "compact",
+                description: "Summarize the current task conversation",
+                aliases: [],
+                argument_hint: "",
+                builtin: true,
+              },
+              {
+                name: "review-plan",
+                description: "Review the project plan against the code",
+                aliases: [],
+                argument_hint: "",
+                builtin: false,
+              },
+            ]
+          : fixtureCommands.filter(
+              ({ name }) => !["clear", "color", "model"].includes(name),
+            ),
     },
     list_workers: [
       {

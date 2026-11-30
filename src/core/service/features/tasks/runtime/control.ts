@@ -1008,13 +1008,18 @@ export class Control {
     if (options.budget) raiseBudget(t, options.budget);
     validateBudgets(this.providers.get(t.provider), t);
 
+    // A rejected start can leave earlier input unsent on an idle task.
+    const held = !joinsUnsent(this.store, t, m.message, this.runsCommands(t));
+    if (held) checkWaitingLimit(t, 1);
+    const state = held ? "queued" : "started";
     const before = queueSnapshot(t);
 
     commitSend(
       this.store,
       t,
       () => {
-        this.store.messages.add(t.id, m);
+        if (held) holdSteer(t, m);
+        else this.store.messages.add(t.id, m);
         save();
         delete t.queue_paused;
         requeue(t);
@@ -1024,7 +1029,7 @@ export class Control {
         this.store.event(t, "task.queued");
         // A task that runs again is back in the user's lists.
         this.archive.unarchive(t);
-        record(m.id, "started");
+        record(m.id, state);
       },
       options.request_id,
     );
@@ -1032,7 +1037,7 @@ export class Control {
     this.queueWaits.queued(id, "followup");
     void this.schedule();
 
-    return { task: t, message_id: m.id, state: "started" };
+    return { task: t, message_id: m.id, state };
   }
 
   /** The task's queue, as Control holds it while a turn runs. */

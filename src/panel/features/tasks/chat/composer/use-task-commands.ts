@@ -1,14 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { ProviderCommand } from "../../../../../core/shared/providers/types.ts";
 import { useController } from "../../../../app/state/controller-context.tsx";
 import { useSessionState } from "../../../../app/state/session/use-session-state.ts";
 
-/**
- * The task's slash commands, read when the draft in `sessionId` first starts a
- * command and kept for the task while the composer stays mounted. Until they
- * arrive, or if the read fails, there are none and the composer works as usual.
- */
+/** Refresh workspace commands when the user starts a new slash draft. */
 export function useTaskCommands(taskId: string | undefined, sessionId: string) {
   const controller = useController();
 
@@ -21,23 +17,31 @@ export function useTaskCommands(taskId: string | undefined, sessionId: string) {
     commands: ProviderCommand[];
   }>();
 
-  const requested = useRef<string>(undefined);
-
   useEffect(() => {
-    if (!taskId || !typing || requested.current === taskId) return;
-    requested.current = taskId;
+    if (!taskId || !typing) {
+      setRead(undefined);
+
+      return;
+    }
+
+    let current = true;
 
     controller
       .tool<{ commands: ProviderCommand[] }>("app_list_commands", {
         task_id: taskId,
       })
       .then(
-        ({ commands }) => setRead({ taskId, commands }),
+        ({ commands }) => {
+          if (current) setRead({ taskId, commands });
+        },
         () => {
-          // A later command tries again.
-          if (requested.current === taskId) requested.current = undefined;
+          if (current) setRead(undefined);
         },
       );
+
+    return () => {
+      current = false;
+    };
   }, [controller, taskId, typing]);
 
   return read && read.taskId === taskId ? read.commands : [];
