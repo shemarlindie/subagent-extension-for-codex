@@ -102,7 +102,7 @@ exact UTC timestamp. Source runs show **Not recorded**, since they have no
 build.
 
 Use the upgrade icon beside a CLI version for installation guidance and
-**Recheck version**. For Codex, About also shows the minimum worker CLI version.
+**Recheck version**. About lists the installed and minimum Codex CLI versions.
 See [Claude upgrade guidance](claude-cli.md#upgrade-guidance).
 
 ### Find and inspect tasks

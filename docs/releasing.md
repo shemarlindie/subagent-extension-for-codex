@@ -102,10 +102,8 @@ The workflow (`.github/workflows/release.yml`):
    the release branch and starts CI on `main`. GitHub doesn't start CI for
    merges made by the workflow.
 
-CI and release checks install the exact
-[Codex worker minimum](development.md#run-the-service) for marketplace
-installation tests. Update the pins in both workflows when the worker minimum
-changes.
+Pin the marketplace install checks in both CI and Release to the
+[minimum Codex worker version](development.md#run-the-service).
 
 ## npm publishing
 

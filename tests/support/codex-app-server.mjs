@@ -22,7 +22,7 @@ if (process.argv.includes("--version")) {
     old: "0.99.0",
     prerelease: "0.172.0-rc.1",
     unreadable: "dev",
-    newer: "0.180.0+build.2",
+    managed: "0.180.0+build.2",
     incompatible: "0.180.0",
     unsupported: "0.180.0",
   };

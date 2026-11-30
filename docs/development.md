@@ -58,8 +58,8 @@ In the dev host, **Data: live** connects to the workers in the running service.
 ## Run the service
 
 Build before starting the service. The Codex worker requires arm64 macOS or
-Linux and a signed-in Codex CLI 0.172.0 or later on the service's `PATH`.
-Readiness checks the installed CLI for the required app-server capabilities.
+Linux and a signed-in Codex CLI 0.172.0 or a compatible later version on the
+service's `PATH`.
 
 | Use           | Command                        | Backend behavior                                             |
 | ------------- | ------------------------------ | ------------------------------------------------------------ |
