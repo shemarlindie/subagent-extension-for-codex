@@ -48,7 +48,7 @@ Tasks** returns to the previous task view.
 - Choose **Codex folder trust…** in a project’s actions to view or change its
   status. A linked checkout can override the choice it inherits from its main
   checkout.
-- **Remove project** asks for confirmation.
+- Choose **Remove project** from the same menu to open the confirmation.
 
 By default, removal deletes only the saved registration. Files, task history,
 worktrees and Codex folder trust remain. Running turns may finish, and later

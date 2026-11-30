@@ -71,8 +71,10 @@ test("rename a project and remove its approval while retaining task history and 
   ).toBeVisible();
 
   await project
-    .getByRole("button", { name: `Remove ${projectName}`, exact: true })
+    .getByRole("button", { name: `Actions for ${projectName}`, exact: true })
     .click();
+
+  await page.getByRole("menuitem", { name: "Remove project" }).click();
 
   const confirmation = page.getByRole("dialog", {
     name: "Remove project?",
@@ -201,8 +203,10 @@ test("remove project task data, worktrees and agent sessions while preserving ch
   const project = page.getByRole("listitem").filter({ hasText: repository });
 
   await project
-    .getByRole("button", { name: "Remove repository", exact: true })
+    .getByRole("button", { name: "Actions for repository", exact: true })
     .click();
+
+  await page.getByRole("menuitem", { name: "Remove project" }).click();
 
   const confirmation = page.getByRole("dialog", {
     name: "Remove project?",

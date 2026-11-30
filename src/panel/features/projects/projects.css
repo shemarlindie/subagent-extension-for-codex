@@ -41,7 +41,7 @@
   width: min(360px, 78%);
   height: 9px;
 }
-.project-skeleton-remove {
+.project-skeleton-action {
   flex: none;
   width: 24px;
   height: 24px;
@@ -103,12 +103,8 @@
 .managed-project-title:has([data-editing]) ~ * {
   display: none;
 }
-.managed-project-archive,
-.managed-project-remove {
+.managed-project-archive {
   color: var(--muted);
-}
-.managed-project-remove:hover {
-  color: var(--color-text-danger);
 }
 
 .remove-project-name {

@@ -22,6 +22,17 @@ async function openManage(user: Awaited<ReturnType<typeof setup>>["user"]) {
   await screen.findByRole("heading", { name: "Projects" });
 }
 
+async function openRemoval(
+  user: Awaited<ReturnType<typeof setup>>["user"],
+  name: string,
+) {
+  await user.click(screen.getByRole("button", { name: `Actions for ${name}` }));
+
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Remove project" }),
+  );
+}
+
 test("project rename drafts survive refresh and failure until a retry succeeds", async (t) => {
   const { controller, transport, user } = await setupProjects(t);
   const original = transport.tool.bind(transport);
@@ -60,7 +71,7 @@ test("project rename drafts survive refresh and failure until a retry succeeds",
   expect((input as HTMLInputElement).value).toBe("New name");
   failRename = false;
   await user.keyboard("{Enter}");
-  await screen.findByRole("button", { name: "Remove New name" });
+  await screen.findByRole("button", { name: "Actions for New name" });
 });
 
 test("Manage cancels edit errors and restores focus when returning from Add", async (t) => {
@@ -91,7 +102,7 @@ test("Manage cancels edit errors and restores focus when returning from Add", as
   await user.keyboard("{Enter}");
   await screen.findByRole("alert");
   await user.keyboard("{Escape}");
-  await user.click(screen.getByRole("button", { name: "Remove a" }));
+  await openRemoval(user, "a");
   expect(screen.queryByRole("alert")).toBeNull();
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   await user.click(screen.getByRole("button", { name: "Add project" }));
@@ -175,7 +186,7 @@ test("Manage opens a page and Back restores task selection, filters and focus", 
 test("removal uses a focused modal, explains folder retention, and resets the optional choice", async (t) => {
   const { user } = await setup(t);
   await openManage(user);
-  await user.click(screen.getByRole("button", { name: "Remove a" }));
+  await openRemoval(user, "a");
   const modal = screen.getByRole("dialog", { name: "Remove project?" });
 
   expect(modal.textContent).toContain(
@@ -195,11 +206,11 @@ test("removal uses a focused modal, explains folder retention, and resets the op
 
   await waitFor(() =>
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Remove a" }),
+      screen.getByRole("button", { name: "Actions for a" }),
     ),
   );
 
-  await user.click(screen.getByRole("button", { name: "Remove a" }));
+  await openRemoval(user, "a");
 
   expect(
     screen
@@ -216,14 +227,14 @@ test("removal explains remaining parent registration only when it covers the pro
     );
   });
 
-  await user.click(screen.getByRole("button", { name: "Remove a" }));
+  await openRemoval(user, "a");
 
   expect(screen.getByRole("dialog").textContent).toContain(
     "This project may still be registered through an approved parent folder.",
   );
 
   await user.click(screen.getByRole("button", { name: "Cancel" }));
-  await user.click(screen.getByRole("button", { name: "Remove Repositories" }));
+  await openRemoval(user, "Repositories");
 
   expect(screen.getByRole("dialog").textContent).not.toContain(
     "through an approved parent folder",

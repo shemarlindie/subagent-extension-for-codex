@@ -152,6 +152,11 @@ for (const advanced of [false, true]) {
       await openManageProjects(page);
       const menu = page.getByRole("button", { name: "Actions for repository" });
       await menu.click();
+
+      await expect(page.getByRole("menuitem").last()).toHaveText(
+        "Remove project",
+      );
+
       await page.getByRole("menuitem", { name: "Codex folder trust…" }).click();
 
       const manage = page.getByRole("dialog", {

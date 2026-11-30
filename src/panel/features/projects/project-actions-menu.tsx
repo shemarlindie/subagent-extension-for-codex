@@ -11,19 +11,22 @@ import { buttonClass } from "../../shared/components/button/button.tsx";
 import { Icon } from "../../shared/components/icons/icons.tsx";
 import { errorMessage } from "../../shared/utils/error-message.ts";
 import { FolderTrustDialog } from "./folder-trust-dialog.tsx";
+import { projectDisplayName } from "./selectors.ts";
+import type { Project } from "./types.ts";
 
-interface ProjectTrustMenuProps {
-  repository: string;
-  name: string;
+interface ProjectActionsMenuProps {
+  project: Project;
+  hasCodex: boolean;
   disabled: boolean;
 }
 
-export function ProjectTrustMenu({
-  repository,
-  name,
+export function ProjectActionsMenu({
+  project,
+  hasCodex,
   disabled,
-}: ProjectTrustMenuProps) {
+}: ProjectActionsMenuProps) {
   const controller = useController();
+  const { repository } = project;
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<FolderTrust>();
@@ -79,10 +82,11 @@ export function ProjectTrustMenu({
     <>
       <Menu.Root>
         <Menu.Trigger
+          id={`project-actions-${encodeURIComponent(repository)}`}
           ref={trigger}
           disabled={disabled}
           className={buttonClass("ghost", { className: "toolbar-icon-button" })}
-          aria-label={`Actions for ${name}`}
+          aria-label={`Actions for ${projectDisplayName(project)}`}
         >
           <Icon name="more-horizontal" size={16} />
         </Menu.Trigger>
@@ -93,8 +97,16 @@ export function ProjectTrustMenu({
             className="menu-positioner"
           >
             <Menu.Popup className="menu-popup">
-              <Menu.Item className="menu-item" onClick={() => void read()}>
-                Codex folder trust…
+              {hasCodex && project.kind === "repository" && (
+                <Menu.Item className="menu-item" onClick={() => void read()}>
+                  Codex folder trust…
+                </Menu.Item>
+              )}
+              <Menu.Item
+                className="menu-item"
+                onClick={() => controller.projects.remove(project)}
+              >
+                Remove project
               </Menu.Item>
             </Menu.Popup>
           </Menu.Positioner>
