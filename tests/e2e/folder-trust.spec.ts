@@ -91,7 +91,7 @@ for (const advanced of [false, true]) {
     await expect(prompt).toContainText(repository);
 
     await expect(prompt).toContainText(
-      "Trusted folder settings can run code automatically. Your choice also applies to other Codex sessions that use this Codex home.",
+      "Trusted folder settings can run code automatically. Your choice also applies to other Codex sessions.",
     );
 
     await expect(prompt.getByRole("button", { name: "Cancel" })).toBeFocused();
@@ -129,7 +129,7 @@ for (const advanced of [false, true]) {
         "configuration changed",
       );
 
-      await expect(prompt).toContainText("Current trust: trusted");
+      await expect(prompt).toContainText("Current status: trusted");
       await expect(page.locator("#description")).toHaveValue(message);
     }
 
@@ -155,12 +155,12 @@ for (const advanced of [false, true]) {
         exact: true,
       });
 
-      await expect(manage).toContainText("Current trust: trusted");
+      await expect(manage).toContainText("Current status: trusted");
       await manage.getByRole("button", { name: "Mark untrusted" }).click();
       await expect(menu).toBeFocused();
       await menu.press("Enter");
       await page.getByRole("menuitem", { name: "Codex folder trust…" }).click();
-      await expect(manage).toContainText("Current trust: untrusted");
+      await expect(manage).toContainText("Current status: untrusted");
     }
   });
 }

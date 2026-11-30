@@ -57,7 +57,7 @@ export function FolderTrustDialog({
           <code className="managed-project-path">{repository}</code>
           {state && (!starting || error) && (
             <p>
-              Current trust: {state.effective ?? "undecided"}
+              Current status: {state.effective ?? "undecided"}
               {state.source && state.source !== repository && (
                 <>
                   {" "}
@@ -68,7 +68,7 @@ export function FolderTrustDialog({
           )}
           <Dialog.Description>
             Trusted folder settings can run code automatically. Your choice also
-            applies to other Codex sessions that use this Codex home.
+            applies to other Codex sessions.
           </Dialog.Description>
           {error && (
             <p role="alert" className="form-error">

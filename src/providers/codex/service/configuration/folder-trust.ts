@@ -83,7 +83,7 @@ async function write(
     return {
       folder_trust: current,
       error:
-        "Codex configuration changed. Review the current trust and try again.",
+        "Codex configuration changed. Review the current status and try again.",
     };
   }
 
