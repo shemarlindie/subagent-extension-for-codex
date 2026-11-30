@@ -333,6 +333,7 @@ test("a command sent after rejected ordinary input gets its own turn", async () 
 test("a command rejected at dispatch stays out of the next turn", async () => {
   const worker = Object.assign(new TestProvider(), { recover: vi.fn() });
   const { c, store, repo } = await setup(worker);
+  const run = vi.spyOn(worker, "run");
 
   const task = await c.start(
     "alice",
@@ -341,7 +342,12 @@ test("a command rejected at dispatch stays out of the next turn", async () => {
 
   await until(() => store.get(task.id, "alice").status === "completed");
 
-  const run = vi.spyOn(worker, "run").mockImplementationOnce(async (ctx) => {
+  assert.deepEqual(
+    run.mock.calls.map(([ctx]) => ctx.command),
+    [undefined],
+  );
+
+  run.mockImplementationOnce(async (ctx) => {
     assert.equal(ctx.command, "compact");
     throw new RunError("start_rejected", "Native command unavailable.");
   });

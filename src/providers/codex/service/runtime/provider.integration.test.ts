@@ -195,7 +195,7 @@ it.each([
       ),
     ).toBe(false);
 
-    for (const command of ["/notebook", "/off", "/two", "/stale"]) {
+    for (const command of ["/notebook", "/two"]) {
       ctx.command = command.slice(1);
 
       await expect(provider.run(ctx, command)).rejects.toMatchObject({

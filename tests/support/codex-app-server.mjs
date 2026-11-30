@@ -133,7 +133,7 @@ ws.on("connection", (client) => {
         name: "notebook",
         description: "Notebook",
         path: join(thread.cwd, "SKILL.md"),
-        enabled: mode !== "disabled skill",
+        enabled: true,
         scope: "user",
       };
 
@@ -142,8 +142,7 @@ ws.on("connection", (client) => {
           {
             cwd: thread.cwd,
             skills: [
-              entry,
-              { ...entry, name: "off", enabled: false },
+              { ...entry, enabled: mode !== "disabled skill" },
               { ...entry, name: "two" },
               { ...entry, name: "two", path: entry.path + ".other" },
               { ...entry, name: "model" },

@@ -162,7 +162,8 @@ provider identity. The policy:
 - Resolves and validates options at task creation.
 - Decides native permission requests and selects their approver.
 - Classifies questions separately. Questions stay interactive.
-- Refuses slash commands that can't safely run in a task, with the reason.
+- Refuses unsupported slash commands with a reason. An unlisted name reaches
+  `commandRefusal` with `builtin` set to `undefined`.
 
 Resolved restrictions are stored with the task, so later settings changes cannot
 broaden an existing task's authority. Native policies own their defaults. A
@@ -177,13 +178,12 @@ A recoverable provider reports `session_missing` only after it confirms that the
 saved session is gone. Other validation or resume failures hold the input for
 retry. See [Task continuation](task-continuation.md#continue-a-task).
 
-A provider with the `slash_commands` capability runs a message that starts with
-`/name` as a command, which needs a turn's whole prompt. The control plane sends
-a lone command bare on a resumed turn, and runs it after the other pending
-steers on interrupt and send. A command fails when the session can't resume,
-since a new session would run it without the conversation. The provider's steer
-sink refuses commands, and a turn waiting to start keeps them apart from its
-other messages, so they wait at the front of the queue.
+For providers with `slash_commands`, the control plane sets `RunContext.command`
+for a lone slash command on a resumed turn. Use that field for native dispatch.
+The steer sink refuses commands so they run in their own turn. On interrupt and
+send, pending steers run first. A missing session fails the command. If the
+provider rejects it with `start_rejected`, the service records
+`command_rejected` and leaves the command out of subsequent turns.
 
 ## Presentation and settings
 
@@ -270,7 +270,7 @@ A provider that ends a turn before sending its prompt calls
 | `readiness()`                          | Optional. Checks the local runtime and can block new tasks while the worker stays visible. Authentication and network failures can still occur. |
 | `models(settings)`                     | Optional. Supplies model and effort suggestions using the requesting user's settings. Custom model IDs are still accepted.                      |
 | `policy(settings)`                     | Optional. Reports managed limits for new tasks. An absent policy means the limits are unknown. Checks continue as tasks run.                    |
-| `commands(task)`                       | Optional. Lists the slash commands the task's session offers. The service checks them against the task policy for suggestions and sends.        |
+| `commands(task, purpose?)`             | Optional. Lists task commands for `"suggest"` (default) or `"send"`. Providers can cache suggestions and refresh on send.                       |
 | `deleteSession(task, expectedVersion)` | Optional. Removes the confirmed session resources. Rejects a changed version.                                                                   |
 | `sessionDeletionStatus(task)`          | Required for session deletion. Lists the verified resources and their version for confirmation.                                                 |
 | `setSessionArchived(task, archived)`   | Optional. Archives or unarchives the recorded session with its task, in the background. A failure is logged and never undoes the task change.   |
