@@ -1,11 +1,12 @@
 import type { query, SlashCommand } from "@anthropic-ai/claude-agent-sdk";
 
+import { CommandCache } from "../../../../core/service/features/providers/command-cache.ts";
 import { logEvent } from "../../../../core/service/platform/logging/logger.ts";
 import type { ProviderCommand } from "../../../../core/shared/providers/types.ts";
 import type { Task } from "../../../../core/shared/tasks/model.ts";
 import { readClaudeTaskOptions } from "../../shared/task-options.ts";
 import type { ClaudeCli } from "../configuration/executable.ts";
-import { CachedRead, READ_CACHE_MS, turnlessSession } from "./session-reads.ts";
+import { turnlessSession } from "./session-reads.ts";
 
 /**
  * One row per name. A name both Claude Code and a skill use runs Claude
@@ -35,7 +36,7 @@ function commandsByName(commands: SlashCommand[]): ProviderCommand[] {
  * settings-file choice keeps its own cached list.
  */
 export class ClaudeCommands {
-  private reads = new Map<string, CachedRead<ProviderCommand[]>>();
+  private reads = new CommandCache();
 
   constructor(
     private launch: typeof query,
@@ -47,18 +48,8 @@ export class ClaudeCommands {
     const cwd = task.workspace ?? task.repository;
     const { settings_files } = readClaudeTaskOptions(task).claude_policy;
     const key = JSON.stringify([cwd, settings_files]);
-    let read = this.reads.get(key);
 
-    if (!read) {
-      read = new CachedRead(
-        () => this.discover(cwd, settings_files),
-        "provider.commands_failed",
-      );
-
-      this.reads.set(key, read);
-    }
-
-    return read.get();
+    return this.reads.get(key, () => this.discover(cwd, settings_files));
   }
 
   private async discover(cwd: string, settingsFiles: boolean) {
@@ -82,7 +73,7 @@ export class ClaudeCommands {
         count: commands.length,
       });
 
-      return { result: commands, expires: Date.now() + READ_CACHE_MS };
+      return commands;
     } finally {
       turnless.close();
     }

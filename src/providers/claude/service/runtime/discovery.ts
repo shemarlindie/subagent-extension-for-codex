@@ -8,6 +8,10 @@ import {
 } from "@anthropic-ai/claude-agent-sdk";
 
 import {
+  CachedRead,
+  READ_CACHE_MS,
+} from "../../../../core/service/features/providers/cached-read.ts";
+import {
   logError,
   logEvent,
 } from "../../../../core/service/platform/logging/logger.ts";
@@ -30,7 +34,7 @@ import {
   type SettingsReader,
 } from "../configuration/session-settings.ts";
 import { otherPolicyKeys, policyNotes } from "./policy-notes.ts";
-import { CachedRead, READ_CACHE_MS, turnlessSession } from "./session-reads.ts";
+import { turnlessSession } from "./session-reads.ts";
 
 type Discovered = { models: ModelChoice[]; policy?: ProviderPolicy };
 
@@ -286,10 +290,7 @@ async function readPolicy(
  * relaunched on every read.
  */
 export class ClaudeDiscovery {
-  private catalog = new CachedRead<Discovered>(
-    () => this.discover(),
-    "provider.discovery_failed",
-  );
+  private catalog = new CachedRead<Discovered>("provider.discovery_failed");
 
   constructor(
     private launch: typeof query,
@@ -303,11 +304,11 @@ export class ClaudeDiscovery {
   ) {}
 
   async models() {
-    return (await this.catalog.get()).models;
+    return (await this.catalog.get(() => this.discover())).models;
   }
 
   async policy() {
-    return (await this.catalog.get()).policy;
+    return (await this.catalog.get(() => this.discover())).policy;
   }
 
   private async discover() {

@@ -27,7 +27,7 @@ export async function checkCommand(
   let commands;
 
   try {
-    commands = (await provider.commands?.(t)) ?? [];
+    commands = (await provider.commands?.(t, "send")) ?? [];
   } catch {
     // Discovery already logs the failure.
     throw new Error(

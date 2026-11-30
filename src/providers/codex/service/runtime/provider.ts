@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { lstat } from "node:fs/promises";
 import { dirname } from "node:path";
 
+import { CommandCache } from "../../../../core/service/features/providers/command-cache.ts";
 import {
   ExecutionLost,
   RunError,
@@ -15,7 +16,10 @@ import type {
 import { logError } from "../../../../core/service/platform/logging/logger.ts";
 import type { Capabilities } from "../../../../core/shared/providers/types.ts";
 import type { Task } from "../../../../core/shared/tasks/model.ts";
-import type { PermissionProfile } from "../../shared/settings.ts";
+import {
+  storedOptions,
+  type PermissionProfile,
+} from "../../shared/settings.ts";
 import { readWorkspaceSkills } from "../configuration/workspace-skills.ts";
 import { baseline } from "../reporting/usage.ts";
 import { ConnectionLost, type AppServerClient } from "./app-server-client.ts";
@@ -54,7 +58,13 @@ export interface CodexRuntimeOptions {
   ): Promise<unknown>;
 }
 
+function commandReadFailed(error: unknown): never {
+  logError("provider.commands_failed", error);
+  throw error;
+}
+
 export class CodexProvider implements Provider {
+  private commandCache = new CommandCache();
   readonly id = "codex";
   readonly taskPolicy;
   readonly capabilities;
@@ -63,20 +73,31 @@ export class CodexProvider implements Provider {
     this.capabilities = options.capabilities;
   }
 
-  async commands(task: Task) {
+  async commands(task: Task, purpose: "suggest" | "send" = "suggest") {
     const cwd = task.workspace ?? task.repository;
-    const settings = await this.options.settings(task);
+    const settings = await this.options.settings(task).catch(commandReadFailed);
 
-    return withTaskServer(
-      this.options.socketRoot,
+    const { project_config, integrations } = storedOptions.parse(
+      task.provider_options?.codex,
+    );
+
+    const key = JSON.stringify([
+      task.repository,
       cwd,
-      settings,
-      async (client) =>
+      settings.executable,
+      settings.home,
+      project_config,
+      integrations,
+    ]);
+
+    const discover = () =>
+      withTaskServer(this.options.socketRoot, cwd, settings, async (client) =>
         commandList((await readWorkspaceSkills(client, task)).available),
-    ).catch((error) => {
-      logError("provider.commands_failed", error);
-      throw error;
-    });
+      );
+
+    if (purpose === "suggest") return this.commandCache.get(key, discover);
+
+    return discover().catch(commandReadFailed);
   }
 
   async run(ctx: RunContext, prompt: string) {

@@ -183,7 +183,19 @@ it.each([
       "notebook",
     ]);
 
-    for (const command of ["/off", "/two", "/stale"]) {
+    await writeFile(join(root, "discovery-mode"), "disabled skill");
+
+    expect(
+      (await provider.commands(ctx.task)).some((c) => c.name === "notebook"),
+    ).toBe(true);
+
+    expect(
+      (await provider.commands(ctx.task, "send")).some(
+        (c) => c.name === "notebook",
+      ),
+    ).toBe(false);
+
+    for (const command of ["/notebook", "/off", "/two", "/stale"]) {
       ctx.command = command.slice(1);
 
       await expect(provider.run(ctx, command)).rejects.toMatchObject({
