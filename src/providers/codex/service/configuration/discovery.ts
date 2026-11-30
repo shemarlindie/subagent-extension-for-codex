@@ -1,5 +1,4 @@
 import { execFile } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { access, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -24,7 +23,7 @@ import {
 } from "../runtime/app-server-client.ts";
 import { listEntries } from "../runtime/list-entries.ts";
 import { within } from "../runtime/protocol-timeout.ts";
-import { TaskServer, type LaunchSettings } from "../runtime/task-server.ts";
+import { withTaskServer, type LaunchSettings } from "../runtime/task-server.ts";
 import { featureEntry } from "./managed-features.ts";
 import { policySummary, requirements } from "./managed-policy.ts";
 
@@ -246,17 +245,7 @@ export class CodexDiscovery {
     launch: LaunchSettings,
     read: (client: AppServerClient) => Promise<T>,
   ) {
-    const server = new TaskServer(this.root, randomUUID());
-    const pid = await server.start(launch, this.root);
-    let client: AppServerClient | undefined;
-
-    try {
-      client = await server.connect(pid);
-
-      return await read(client);
-    } finally {
-      await server.retire(pid, client);
-    }
+    return withTaskServer(this.root, this.root, launch, read);
   }
 
   private async inspect(): Promise<Discovery> {

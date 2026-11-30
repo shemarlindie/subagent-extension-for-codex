@@ -1,6 +1,6 @@
 import { dirname, join } from "node:path";
 
-import { z } from "zod";
+import type { z } from "zod";
 
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import { readOnlyRole } from "../../../../core/shared/tasks/model.ts";
@@ -8,45 +8,10 @@ import { storedOptions } from "../../shared/settings.ts";
 import type { AppServerClient } from "../runtime/app-server-client.ts";
 import { listEntries } from "../runtime/list-entries.ts";
 import type { ExecutionState } from "../runtime/task-server.ts";
-import {
-  configLayer,
-  integrationConfig,
-  workerIntegrations,
-} from "./integrations.ts";
+import { integrationConfig, workerIntegrations } from "./integrations.ts";
 import { featureEntry, scopedFeatures } from "./managed-features.ts";
 import { requirements, resolvePreset } from "./managed-policy.ts";
-import { trustedSkillProject } from "./project-trust.ts";
-
-const configRead = z.object({
-  config: integrationConfig,
-  layers: z.array(configLayer),
-});
-
-const skills = z.object({
-  data: z.array(
-    z.object({
-      skills: z.array(
-        z.object({ path: z.string(), enabled: z.boolean(), scope: z.string() }),
-      ),
-    }),
-  ),
-});
-
-function disabledSkills(
-  catalog: z.infer<typeof skills>,
-  project: boolean,
-  user: boolean,
-) {
-  return catalog.data.flatMap((entry) =>
-    entry.skills
-      .filter(
-        (skill) =>
-          skill.enabled &&
-          (skill.scope === "repo" ? !project : skill.scope === "user" && !user),
-      )
-      .map((skill) => ({ path: skill.path, enabled: false })),
-  );
-}
+import { readWorkspaceSkills } from "./workspace-skills.ts";
 
 function modelSettings(
   task: RunContext["task"],
@@ -87,28 +52,17 @@ export async function threadPolicy(
 
   const options = storedOptions.parse(ctx.task.provider_options?.codex);
 
-  const [{ config, layers }, { requirements: managed }, features, catalog] =
-    await Promise.all([
-      client
-        .request("config/read", { cwd, includeLayers: true })
-        .then((value) => configRead.parse(value)),
-      client
-        .request("configRequirements/read", {})
-        .then((value) => requirements.parse(value)),
-      listEntries(client, "experimentalFeature/list", featureEntry),
-      client
-        .request("skills/list", { cwds: [cwd] })
-        .then((value) => skills.parse(value)),
-    ]);
-
-  const projectLayers = layers.filter((layer) => layer.name.type === "project");
-  const projectEnabled = projectLayers.some((layer) => !layer.disabledReason);
-
-  if (projectEnabled && !options.project_config) {
-    throw new Error(
-      "Codex still applies project configuration. Check the project's trust settings.",
-    );
-  }
+  const [
+    { config, overrides, available },
+    { requirements: managed },
+    features,
+  ] = await Promise.all([
+    readWorkspaceSkills(client, ctx.task),
+    client
+      .request("configRequirements/read", {})
+      .then((value) => requirements.parse(value)),
+    listEntries(client, "experimentalFeature/list", featureEntry),
+  ]);
 
   const preset = resolvePreset(
     managed,
@@ -148,10 +102,6 @@ export async function threadPolicy(
     );
   }
 
-  const projectSkills =
-    options.project_config &&
-    (await trustedSkillProject(cwd, projectLayers, config.projects));
-
   const configOverrides: Record<string, unknown> = {
     ...(effort && { model_reasoning_effort: effort }),
     default_permissions: preset.permissions,
@@ -170,10 +120,7 @@ export async function threadPolicy(
     notify: [],
     ...workerIntegrations(config, options.integrations),
     skills: {
-      config: [
-        ...(config.skills?.config ?? []),
-        ...disabledSkills(catalog, projectSkills, options.integrations),
-      ],
+      config: overrides,
     },
     shell_environment_policy: {
       inherit: "core",
@@ -183,6 +130,7 @@ export async function threadPolicy(
   };
 
   return {
+    available,
     config: configOverrides,
     ...preset,
     model,

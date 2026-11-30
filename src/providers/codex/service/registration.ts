@@ -36,7 +36,7 @@ export const codexRegistration = {
         subagents: false,
         parallel_subagents: false,
         dynamic_subagents: false,
-        slash_commands: false,
+        slash_commands: true,
       },
       async settings(task) {
         const { readiness, models } = await discovery.read();

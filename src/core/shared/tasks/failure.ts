@@ -1,6 +1,7 @@
 import type { Task } from "./model.ts";
 
 const FAILURE_MESSAGES = new Map<string, string>([
+  ["command_rejected", "The worker could not run this command."],
   ["cost_budget_exhausted", "Cost limit reached."],
   ["runtime_budget_exhausted", "Runtime limit reached."],
   ["error_max_turns", "Claude stopped at its turn limit."],

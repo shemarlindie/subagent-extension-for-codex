@@ -167,18 +167,15 @@ export class SessionPrompts {
   unsentCommand(t: Task, provider: Provider) {
     const [m, ...rest] = this.store.messages.list(t.id, t.instructions_sent);
 
-    return provider.capabilities.slash_commands &&
-      m !== undefined &&
-      !rest.length &&
-      slashCommand(m.message)
-      ? m.message
-      : undefined;
+    if (!provider.capabilities.slash_commands || !m || rest.length) return;
+
+    const command = slashCommand(m.message);
+
+    return command ? { text: m.message, command } : undefined;
   }
 
   /** A resumed session's prompt: only the messages it hasn't received. */
-  resumedPrompt(t: Task, provider: Provider) {
-    const command = this.unsentCommand(t, provider);
-    if (command) return command;
+  resumedPrompt(t: Task) {
     const unsent = this.unsent(t);
 
     return [

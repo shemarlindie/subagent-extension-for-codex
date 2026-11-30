@@ -6,8 +6,10 @@ import {
   startOptions,
   storedOptions,
 } from "../../shared/settings.ts";
+import { commandRefusal } from "../runtime/commands.ts";
 
 export const codexTaskPolicy = {
+  commandRefusal,
   prepareStart({ input, defaults, authority }) {
     if (input.approval_mode !== undefined) {
       throw new Error("Codex uses permission_profile and approval_decider.");

@@ -17,6 +17,9 @@ it.each([
   "unloaded",
   "managed",
   "compact",
+  "skills",
+  "manual compact",
+  "lost compact identity",
   "receipt",
   "fail",
   "shutdown failure",
@@ -32,8 +35,8 @@ it.each([
     "long-advertised-socket-path".repeat(4),
   );
 
-  if (prompt === "managed") {
-    await writeFile(join(root, "discovery-mode"), "managed");
+  if (["managed", "lost compact identity"].includes(prompt)) {
+    await writeFile(join(root, "discovery-mode"), prompt);
   }
 
   const provider = new CodexProvider({
@@ -148,6 +151,8 @@ it.each([
     const steer = { id: "steer", text: "One more thing" };
 
     ctx.acceptSteers = (sink) => {
+      expect(sink({ id: "command", text: "/compact" })).toBe(false);
+      expect(execution.submitting).not.toHaveBeenCalledWith("command");
       sink(steer);
     };
 
@@ -161,6 +166,74 @@ it.each([
 
       return true;
     });
+  }
+
+  if (prompt === "skills") {
+    ctx.task.session_id = randomUUID();
+    ctx.command = "notebook";
+    const result = await provider.run(ctx, "/notebook read this");
+
+    expect(JSON.parse(result.reply)).toEqual([
+      { type: "text", text: "read this", text_elements: [] },
+      { type: "skill", name: "notebook", path: join(root, "SKILL.md") },
+    ]);
+
+    expect((await provider.commands(ctx.task)).map((c) => c.name)).toEqual([
+      "compact",
+      "notebook",
+    ]);
+
+    await writeFile(join(root, "discovery-mode"), "disabled skill");
+
+    expect(
+      (await provider.commands(ctx.task)).some((c) => c.name === "notebook"),
+    ).toBe(true);
+
+    expect(
+      (await provider.commands(ctx.task, "send")).some(
+        (c) => c.name === "notebook",
+      ),
+    ).toBe(false);
+
+    for (const command of ["/notebook", "/two"]) {
+      ctx.command = command.slice(1);
+
+      await expect(provider.run(ctx, command)).rejects.toMatchObject({
+        code: "start_rejected",
+      });
+    }
+
+    return;
+  }
+
+  if (prompt === "manual compact" || prompt === "lost compact identity") {
+    ctx.task.session_id = randomUUID();
+    ctx.command = "compact";
+    const run = provider.run(ctx, "/compact");
+
+    if (prompt === "lost compact identity") {
+      await expect(run).rejects.toMatchObject({ code: "turn_failed" });
+      expect(ctx.promptHeld).not.toHaveBeenCalled();
+    } else {
+      await expect(run).resolves.toEqual({ reply: "", commandOutput: true });
+
+      expect(
+        vi
+          .mocked(ctx.emit)
+          .mock.calls.filter(([type]) => type === "agent.compacted"),
+      ).toEqual([["agent.compacted", {}]]);
+
+      const saved = executionState.parse(execution.save.mock.lastCall?.[0]);
+
+      await expect(provider.recover(ctx, saved)).resolves.toEqual({
+        reply: "",
+        commandOutput: true,
+      });
+    }
+
+    expect(await readdir(socketRoot)).toEqual([]);
+
+    return;
   }
 
   const run = provider.run(ctx, prompt);

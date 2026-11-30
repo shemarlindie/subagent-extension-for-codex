@@ -32,7 +32,9 @@ export function useTaskCommands(taskId: string | undefined, sessionId: string) {
         task_id: taskId,
       })
       .then(
-        ({ commands }) => setRead({ taskId, commands }),
+        ({ commands }) => {
+          if (requested.current === taskId) setRead({ taskId, commands });
+        },
         () => {
           // A later command tries again.
           if (requested.current === taskId) requested.current = undefined;

@@ -41,6 +41,8 @@ export interface FileEdit {
 }
 
 export interface RunContext {
+  /** Name of the lone command selected for a continuing session. */
+  command?: string;
   /** Commits the provider's execution identity before native dispatch. */
   execution?: {
     submissionId?: string;
@@ -163,8 +165,11 @@ export interface Provider {
     settings?: SettingsValues,
     repository?: string,
   ): Promise<ProviderPolicy | undefined>;
-  /** The slash commands the task's session offers, for suggestions. */
-  commands?(task: Task): Promise<ProviderCommand[]>;
+  /** The task’s slash commands. Providers can cache suggestions and check sends against current policy. */
+  commands?(
+    task: Task,
+    purpose?: "suggest" | "send",
+  ): Promise<ProviderCommand[]>;
   /** The signed-in account's plan usage. */
   planUsage?: PlanUsageReader;
   run(context: RunContext, prompt: string): Promise<TurnOutput>;

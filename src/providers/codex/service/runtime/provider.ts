@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { lstat } from "node:fs/promises";
 import { dirname } from "node:path";
 
+import { CommandCache } from "../../../../core/service/features/providers/command-cache.ts";
 import {
   ExecutionLost,
   RunError,
@@ -12,11 +13,18 @@ import type {
   RunContext,
   TurnOutput,
 } from "../../../../core/service/features/providers/types.ts";
+import { logError } from "../../../../core/service/platform/logging/logger.ts";
 import type { Capabilities } from "../../../../core/shared/providers/types.ts";
 import type { Task } from "../../../../core/shared/tasks/model.ts";
-import type { PermissionProfile } from "../../shared/settings.ts";
+import {
+  storedOptions,
+  type PermissionProfile,
+} from "../../shared/settings.ts";
+import { readWorkspaceSkills } from "../configuration/workspace-skills.ts";
 import { baseline } from "../reporting/usage.ts";
 import { ConnectionLost, type AppServerClient } from "./app-server-client.ts";
+import { commandList } from "./commands.ts";
+import type { Submission } from "./dispatch-turn.ts";
 import type { PatchFile } from "./file-approvals.ts";
 import {
   runNativeTurn,
@@ -27,6 +35,7 @@ import {
   executionState,
   TaskServer,
   waitForExit,
+  withTaskServer,
   type ExecutionState,
 } from "./task-server.ts";
 
@@ -49,13 +58,46 @@ export interface CodexRuntimeOptions {
   ): Promise<unknown>;
 }
 
+function commandReadFailed(error: unknown): never {
+  logError("provider.commands_failed", error);
+  throw error;
+}
+
 export class CodexProvider implements Provider {
+  private commandCache = new CommandCache();
   readonly id = "codex";
   readonly taskPolicy;
   readonly capabilities;
   constructor(private options: CodexRuntimeOptions) {
     this.taskPolicy = options.taskPolicy;
     this.capabilities = options.capabilities;
+  }
+
+  async commands(task: Task, purpose: "suggest" | "send" = "suggest") {
+    const cwd = task.workspace ?? task.repository;
+    const settings = await this.options.settings(task).catch(commandReadFailed);
+
+    const { project_config, integrations } = storedOptions.parse(
+      task.provider_options?.codex,
+    );
+
+    const key = JSON.stringify([
+      task.repository,
+      cwd,
+      settings.executable,
+      settings.home,
+      project_config,
+      integrations,
+    ]);
+
+    const discover = () =>
+      withTaskServer(this.options.socketRoot, cwd, settings, async (client) =>
+        commandList((await readWorkspaceSkills(client, task)).available),
+      );
+
+    if (purpose === "suggest") return this.commandCache.get(key, discover);
+
+    return discover().catch(commandReadFailed);
   }
 
   async run(ctx: RunContext, prompt: string) {
@@ -105,7 +147,10 @@ export class CodexProvider implements Provider {
       throw error;
     }
 
-    return this.execute(server, ctx, state, prompt);
+    return this.execute(server, ctx, state, {
+      text: prompt,
+      command: ctx.command,
+    });
   }
 
   async recover(ctx: RunContext, saved: Record<string, unknown>) {
@@ -129,7 +174,7 @@ export class CodexProvider implements Provider {
         });
       }
 
-      return terminalOutput(state.outcome);
+      return terminalOutput(state.outcome, state.manualCompact);
     }
 
     if (!state.dispatched) {
@@ -145,14 +190,14 @@ export class CodexProvider implements Provider {
       );
     }
 
-    return this.execute(server, ctx, state, "");
+    return this.execute(server, ctx, state, { text: "" });
   }
 
   private async execute(
     server: TaskServer,
     ctx: RunContext,
     state: ExecutionState,
-    prompt: string,
+    submission: Submission,
   ): Promise<TurnOutput> {
     let client: AppServerClient | undefined;
     let held = false;
@@ -171,7 +216,7 @@ export class CodexProvider implements Provider {
             ctx,
             state.policy,
             state,
-            prompt,
+            submission,
             this.options,
             () => {
               attempt = 0;

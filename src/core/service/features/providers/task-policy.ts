@@ -30,9 +30,14 @@ export interface ProviderTaskPolicy {
   /**
    * Why a slash command can't run in a task, or undefined when it can.
    * `builtin` is true for the provider's own commands. A name allowed as a
-   * built-in runs without checking the provider's command list.
+   * built-in runs without checking the provider's command list. An unknown
+   * name has no builtin flag. Sends also supply the original message.
    */
-  commandRefusal?(name: string, builtin: boolean): string | undefined;
+  commandRefusal?(
+    name: string,
+    builtin: boolean | undefined,
+    message?: string,
+  ): string | undefined;
 }
 
 /** Whole-execution approval policy for providers without native per-tool permission handling. */

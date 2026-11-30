@@ -303,6 +303,71 @@ test("a rejected native start leaves the input for the next follow-up", async ()
   );
 });
 
+test("a command sent after rejected ordinary input gets its own turn", async () => {
+  const worker = Object.assign(new TestProvider(), { recover: vi.fn() });
+  const { c, store, repo } = await setup(worker);
+  const task = await c.start("alice", input(repo));
+  await until(() => store.get(task.id, "alice").status === "completed");
+
+  const run = vi
+    .spyOn(worker, "run")
+    .mockRejectedValueOnce(new RunError("start_rejected", "Invalid start."));
+
+  await c.send("alice", task.id, "Earlier input", "user");
+  await until(() => store.get(task.id, "alice").status === "failed");
+  const sent = await c.send("alice", task.id, "/compact", "parent");
+  assert.equal(sent.state, "queued");
+  await until(() => run.mock.calls.length === 3 && c.idle());
+  assert.ok(run.mock.calls[1]?.[1].endsWith("Earlier input"));
+  assert.equal(run.mock.calls[2]?.[0].command, "compact");
+  assert.equal(run.mock.calls[2]?.[1], "/compact");
+
+  assert.equal(
+    eventData(store, task.id, "task.instruction").filter(
+      (event) => event.message_id === sent.message_id,
+    ).length,
+    1,
+  );
+});
+
+test("a command rejected at dispatch stays out of the next turn", async () => {
+  const worker = Object.assign(new TestProvider(), { recover: vi.fn() });
+  const { c, store, repo } = await setup(worker);
+  const run = vi.spyOn(worker, "run");
+
+  const task = await c.start(
+    "alice",
+    input(repo, "/compact is the subject of this task"),
+  );
+
+  await until(() => store.get(task.id, "alice").status === "completed");
+
+  assert.deepEqual(
+    run.mock.calls.map(([ctx]) => ctx.command),
+    [undefined],
+  );
+
+  run.mockImplementationOnce(async (ctx) => {
+    assert.equal(ctx.command, "compact");
+    throw new RunError("start_rejected", "Native command unavailable.");
+  });
+
+  await c.send("alice", task.id, "/compact", "parent");
+
+  await until(
+    () => store.get(task.id, "alice").error_code === "command_rejected",
+  );
+
+  await c.send("alice", task.id, "Continue normally", "user");
+  await until(() => store.get(task.id, "alice").status === "completed");
+  const last = run.mock.calls.at(-1);
+  assert.ok(last);
+  const [ctx, prompt] = last;
+  assert.equal(ctx.command, undefined);
+  assert.ok(prompt.endsWith("Continue normally"));
+  assert.ok(!prompt.includes("/compact"));
+});
+
 test.each(["ordinary", "/compact"])(
   "confirmed missing native history handles %s",
   async (message) => {
