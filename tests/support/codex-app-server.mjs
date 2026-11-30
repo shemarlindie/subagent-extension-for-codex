@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { randomUUID } from "node:crypto";
 import {
+  appendFileSync,
   chmodSync,
   existsSync,
   mkdtempSync,
@@ -21,6 +22,8 @@ const modeFile = join(process.env.HOME ?? "", "discovery-mode");
 const mode = existsSync(modeFile) ? readFileSync(modeFile, "utf8") : "";
 
 if (process.argv.includes("--version")) {
+  if (existsSync(modeFile)) appendFileSync(modeFile + ".calls", "--version\n");
+
   const versions = {
     old: "0.99.0",
     prerelease: "0.172.0-rc.1",
@@ -60,6 +63,11 @@ ws.on("connection", (client) => {
   client.on("message", (bytes) => {
     const message = JSON.parse(bytes.toString());
     const { method, id, params } = message;
+
+    if (existsSync(modeFile)) {
+      appendFileSync(modeFile + ".calls", method + "\n");
+    }
+
     const send = (value) => client.send(JSON.stringify(value));
     const reply = (result) => send({ id, result });
 

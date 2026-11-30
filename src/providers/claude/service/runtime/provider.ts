@@ -9,6 +9,7 @@ import {
   type SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 
+import type { CheckOptions } from "../../../../core/service/features/providers/installation-check.ts";
 import { RunError } from "../../../../core/service/features/providers/run-error.ts";
 import {
   type Provider,
@@ -110,7 +111,7 @@ export class ClaudeAgentProvider implements Provider {
     return claudeAbout(await this.readiness({ refresh }), refresh);
   }
 
-  async readiness(options?: { refresh?: boolean }): Promise<ProviderReadiness> {
+  async readiness(options?: CheckOptions): Promise<ProviderReadiness> {
     const status = await this.cli.status(options);
 
     const details = {
@@ -214,7 +215,7 @@ export class ClaudeAgentProvider implements Provider {
 
     const options = await claudeTurnOptions(
       c,
-      await this.cli.executable(),
+      await this.cli.executable({ retryFailed: true }),
       abortController,
     );
 

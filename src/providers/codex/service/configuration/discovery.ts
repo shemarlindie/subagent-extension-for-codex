@@ -1,13 +1,6 @@
-import { execFile } from "node:child_process";
-import { constants } from "node:fs";
-import { access, realpath, stat } from "node:fs/promises";
-import { homedir } from "node:os";
-import { delimiter, isAbsolute, join } from "node:path";
-import { promisify } from "node:util";
-
-import parseVersion from "semver/functions/parse.js";
 import { z } from "zod";
 
+import type { CheckOptions } from "../../../../core/service/features/providers/installation-check.ts";
 import type {
   ProviderAbout,
   ProviderUpgradeInfo,
@@ -25,11 +18,11 @@ import {
 import { listEntries } from "../runtime/list-entries.ts";
 import { within } from "../runtime/protocol-timeout.ts";
 import { withTaskServer, type LaunchSettings } from "../runtime/task-server.ts";
+import { CodexCli, minimum } from "./executable.ts";
+import { launchSettings } from "./launch-settings.ts";
 import { featureEntry } from "./managed-features.ts";
 import { policySummary, requirements } from "./managed-policy.ts";
 
-const minimum = "0.172.0";
-const execute = promisify(execFile);
 const effort = z.enum(reasoningLevels);
 
 const catalogModel = z.object({
@@ -43,62 +36,9 @@ const catalogModel = z.object({
   supportedReasoningEfforts: z.array(z.object({ reasoningEffort: z.string() })),
 });
 
-async function executable(env: NodeJS.ProcessEnv) {
-  for (const directory of (env.PATH ?? "")
-    .split(delimiter)
-    .filter(isAbsolute)) {
-    const path = join(directory, "codex");
-
-    try {
-      await access(path, constants.X_OK);
-      if ((await stat(path)).isFile()) return await realpath(path);
-    } catch {
-      // Continue the PATH search.
-    }
-  }
-
-  throw new Error(
-    `Install Codex CLI ${minimum} or later on the service's PATH, then recheck.`,
-  );
-}
-
-/** Worker processes inherit the local sign-in and a small environment independent of the parent host. */
-export function launchSettings(
-  path: string,
-  env: NodeJS.ProcessEnv,
-  integrations = false,
-): LaunchSettings {
-  return {
-    executable: path,
-    home: join(env.HOME ?? homedir(), ".codex"),
-    env: Object.fromEntries(
-      ["HOME", "PATH", "LANG", "TMPDIR", "USER", "LOGNAME"].flatMap((key) =>
-        env[key] ? [[key, env[key]]] : [],
-      ),
-    ),
-    args: integrations
-      ? []
-      : [
-          "--disable",
-          "plugins",
-          "--disable",
-          "hooks",
-          "--disable",
-          "apps",
-          "--disable",
-          "remote_plugin",
-          "-c",
-          "features.connectors=false",
-          "-c",
-          "features.codex_hooks=false",
-        ],
-  };
-}
-
 interface Discovery {
   policy?: ProviderPolicy;
   readiness: ProviderReadiness;
-  models: ModelChoice[];
 }
 
 async function accountType(client: AppServerClient) {
@@ -148,19 +88,6 @@ async function discoverModels(client: AppServerClient) {
   return models;
 }
 
-async function installedVersion(path: string, env: NodeJS.ProcessEnv) {
-  const stdout = await execute(path, ["--version"], {
-    env,
-    timeout: 3000,
-    maxBuffer: 4096,
-  }).then(
-    (result) => result.stdout,
-    () => "",
-  );
-
-  return parseVersion(/^codex-cli (\S+)$/.exec(stdout.trim())?.[1] ?? "");
-}
-
 function upgradeInfo(path = ""): ProviderUpgradeInfo {
   if (/\/Caskroom\/codex\//.test(path)) {
     return {
@@ -205,45 +132,63 @@ function discoveryError(error: unknown) {
 }
 
 export class CodexDiscovery {
-  private cache?: { until: number; result: Promise<Discovery> };
+  private cli: CodexCli;
+  private cache?: {
+    installation: ProviderReadiness;
+    until: number;
+    result: Promise<Discovery>;
+  };
+
   constructor(
     private root: string,
     private env = process.env,
-    private platform = process.platform,
-    private arch = process.arch,
-  ) {}
+    platform = process.platform,
+    arch = process.arch,
+  ) {
+    this.cli = new CodexCli(env, platform, arch);
+  }
 
-  read(refresh = false) {
-    if (!refresh && this.cache && Date.now() < this.cache.until) {
+  async read(options: CheckOptions = {}): Promise<Discovery> {
+    const installation = await this.cli.status(options);
+    const path = installation.details.executable;
+    if (!installation.ready || !path) return { readiness: installation };
+
+    if (
+      this.cache?.installation === installation &&
+      Date.now() < this.cache.until
+    ) {
       return this.cache.result;
     }
 
-    const details: Record<string, string> = {
-      minimum_version: minimum,
-      platform: `${this.platform} ${this.arch}`,
-    };
-
     const result = within(
-      this.inspect(details),
-      "Codex discovery timed out.",
+      this.inspect(path, installation.details),
+      "Codex discovery timed out. Check your connection, then recheck.",
       12_000,
-    ).catch((): Discovery => ({
+    ).catch((error: unknown) => ({
       readiness: {
         ready: false,
-        message:
-          "Codex discovery timed out. Check your connection, then recheck.",
-        details: { ...details },
+        details: installation.details,
+        message: discoveryError(error),
       },
-      models: [],
     }));
 
-    this.cache = { until: Date.now() + 30_000, result };
+    this.cache = { installation, until: Date.now() + 30_000, result };
 
     return result;
   }
 
+  async models() {
+    const { readiness } = await this.read();
+    const path = readiness.details.executable;
+    if (!readiness.ready || !path) throw new Error(readiness.message);
+
+    return this.withClient(launchSettings(path, this.env), (client) =>
+      within(discoverModels(client), "Codex model discovery timed out.", 8000),
+    );
+  }
+
   async about(refresh: boolean): Promise<ProviderAbout> {
-    const { readiness } = await this.read(refresh);
+    const { readiness } = await this.read({ refresh });
 
     return {
       displayName: "Codex",
@@ -272,83 +217,40 @@ export class CodexDiscovery {
     return withTaskServer(this.root, this.root, launch, read);
   }
 
-  private async inspect(details: Record<string, string>): Promise<Discovery> {
-    try {
-      if (
-        !["darwin", "linux"].includes(this.platform) ||
-        this.arch !== "arm64"
-      ) {
-        throw new Error("Codex worker checks cover arm64 macOS and Linux.");
-      }
+  private inspect(
+    path: string,
+    details: Record<string, string>,
+  ): Promise<Discovery> {
+    const launch = launchSettings(path, this.env);
 
-      const path = await executable(this.env);
-      details.executable = path;
-      const launch = launchSettings(path, this.env);
+    return this.withClient(launch, (client) =>
+      within(
+        this.readPolicy(client),
+        "Codex discovery timed out. Check your connection, then recheck.",
+        8000,
+      ),
+    ).then((policy) => ({ readiness: { ready: true, details }, policy }));
+  }
 
-      const installed = await installedVersion(path, launch.env);
+  private async readPolicy(client: AppServerClient) {
+    await accountType(client);
 
-      if (!installed) {
-        throw new Error(
-          `Could not read the Codex CLI version. Check codex --version or reinstall Codex CLI ${minimum} or later, then recheck.`,
-        );
-      }
+    z.object({
+      data: z.array(z.object({ id: z.string(), allowed: z.boolean() })),
+    }).parse(await client.request("permissionProfile/list", { limit: 1 }));
 
-      details.version = installed.raw;
+    const { requirements: managed } = requirements.parse(
+      await client.request("configRequirements/read", {}),
+    );
 
-      if (installed.compare(minimum) < 0) {
-        details.problem = "too_old";
-        throw new Error(
-          `Codex CLI ${installed.raw} is too old. Install ${minimum} or later, then recheck.`,
-        );
-      }
+    const features = Object.keys(managed?.featureRequirements ?? {}).length
+      ? await within(
+          listEntries(client, "experimentalFeature/list", featureEntry),
+          "Codex feature discovery timed out.",
+          1500,
+        ).catch(() => undefined)
+      : undefined;
 
-      return await this.withClient(launch, async (connected) => {
-        const read = async () => {
-          await accountType(connected);
-
-          z.object({
-            data: z.array(z.object({ id: z.string(), allowed: z.boolean() })),
-          }).parse(
-            await connected.request("permissionProfile/list", { limit: 1 }),
-          );
-
-          const { requirements: managed } = requirements.parse(
-            await connected.request("configRequirements/read", {}),
-          );
-
-          const [models, features] = await Promise.all([
-            discoverModels(connected),
-            Object.keys(managed?.featureRequirements ?? {}).length
-              ? within(
-                  listEntries(
-                    connected,
-                    "experimentalFeature/list",
-                    featureEntry,
-                  ),
-                  "Codex feature discovery timed out.",
-                  1500,
-                ).catch(() => undefined)
-              : undefined,
-          ]);
-
-          return {
-            models,
-            policy: policySummary(managed, features),
-          };
-        };
-
-        const discovery = await within(
-          read(),
-          "Codex discovery timed out. Check your connection, then recheck.",
-          8000,
-        );
-
-        return { readiness: { ready: true, details }, ...discovery };
-      });
-    } catch (error) {
-      const message = discoveryError(error);
-
-      return { readiness: { ready: false, message, details }, models: [] };
-    }
+    return policySummary(managed, features);
   }
 }

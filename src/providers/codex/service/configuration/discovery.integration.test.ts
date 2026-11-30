@@ -1,11 +1,21 @@
-import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rename,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 
-import { CodexDiscovery, launchSettings } from "./discovery.ts";
+import { CodexDiscovery } from "./discovery.ts";
+import { CodexCli } from "./executable.ts";
+import { launchSettings } from "./launch-settings.ts";
 
 it("isolates discovery failures and refreshes the installed CLI and paginated catalog", async () => {
   const root = await mkdtemp(join(tmpdir(), "codex-discovery-"));
@@ -58,6 +68,12 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
     note: expect.stringContaining("0.172.0 or later"),
   });
 
+  const calls = () => readFile(mode + ".calls", "utf8");
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 600_000);
+  await discovery.read({ retryFailed: true });
+  expect(await calls()).toBe("--version\n");
+  clock.mockRestore();
+
   for (const [value, message] of [
     ["prerelease", "too old"],
     ["unreadable", "Check codex --version"],
@@ -68,13 +84,13 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
     ["timeout", "timed out"],
   ] as const) {
     await writeFile(mode, value);
-    const { readiness } = await discovery.read(true);
+    const { readiness } = await discovery.read({ refresh: true });
     expect(readiness.ready).toBe(false);
     expect(readiness.message).toContain(message);
   }
 
   await writeFile(mode, "ready");
-  const result = await discovery.read(true);
+  const result = await discovery.read({ refresh: true });
 
   expect(result.readiness).toMatchObject({
     ready: true,
@@ -83,16 +99,14 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
 
   expect(result.readiness.credential_expires_at).toBeUndefined();
 
-  expect(result.models.map((m) => m.value)).toEqual([
-    "default",
-    "first",
-    "second",
-  ]);
+  expect(await calls()).not.toContain("model/list");
+  const models = await discovery.models();
+  expect(models.map((m) => m.value)).toEqual(["default", "first", "second"]);
 
-  expect(result.models[0]?.supportedEffortLevels).toEqual(["low"]);
+  expect(models[0]?.supportedEffortLevels).toEqual(["low"]);
 
   await writeFile(mode, "managed");
-  const { readiness, policy } = await discovery.read(true);
+  const { readiness, policy } = await discovery.read({ refresh: true });
 
   expect(readiness).toMatchObject({
     ready: true,
@@ -108,3 +122,50 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
     policy?.notes.some(({ label }) => label === "Worker availability"),
   ).toBe(false);
 }, 25_000);
+
+it("detects replacement of the npm platform binary behind an unchanged launcher", async () => {
+  const root = await mkdtemp(join(tmpdir(), "codex-npm-"));
+  onTestFinished(() => rm(root, { recursive: true, force: true }));
+  const cli = new CodexCli({ PATH: root }, "darwin", "arm64");
+  expect((await cli.status({})).message).toContain("Install Codex");
+  const packages = join(root, "node_modules/@openai");
+  const wrapper = join(packages, "codex/bin/codex.js");
+  const dependency = join(packages, "codex-darwin-arm64");
+  const binary = join(dependency, "vendor/aarch64-apple-darwin/bin/codex");
+  await mkdir(dirname(wrapper), { recursive: true });
+  const firstPackage = join(root, "package-one");
+  await mkdir(firstPackage);
+  await symlink(firstPackage, dependency);
+  await mkdir(dirname(binary), { recursive: true });
+  await writeFile(join(dependency, "package.json"), "{}");
+
+  await writeFile(wrapper, `#!/bin/sh\nexec "${binary}" "$@"\n`, {
+    mode: 0o755,
+  });
+
+  await symlink(wrapper, join(root, "codex"));
+  const output = join(root, "version");
+  const calls = join(root, "calls");
+  const program = `#!/bin/sh\necho probe >> "${calls}"\n/bin/cat "${output}"\n`;
+  await writeFile(binary, program, { mode: 0o755 });
+  expect((await cli.status({ retryFailed: true })).ready).toBe(false);
+  await writeFile(output, "codex-cli 0.172.0");
+  expect((await cli.status({})).ready).toBe(false);
+  expect((await cli.status({ retryFailed: true })).ready).toBe(true);
+  await writeFile(output, "codex-cli 0.100.0");
+  expect((await cli.status({ retryFailed: true })).ready).toBe(true);
+  await writeFile(binary + ".new", program, { mode: 0o755 });
+  await rename(binary + ".new", binary);
+  expect((await cli.status({})).details.problem).toBe("too_old");
+  // A linked installation can repoint the platform package and keep the old files.
+  const nextPackage = join(root, "package-two");
+  const nextBinary = join(nextPackage, "vendor/aarch64-apple-darwin/bin/codex");
+  await mkdir(dirname(nextBinary), { recursive: true });
+  await writeFile(join(nextPackage, "package.json"), "{}");
+  await writeFile(nextBinary, program, { mode: 0o755 });
+  await writeFile(output, "codex-cli 0.180.0");
+  await symlink(nextPackage, dependency + ".new");
+  await rename(dependency + ".new", dependency);
+  expect((await cli.status({})).details.version).toBe("0.180.0");
+  expect(await readFile(calls, "utf8")).toBe("probe\nprobe\nprobe\nprobe\n");
+});

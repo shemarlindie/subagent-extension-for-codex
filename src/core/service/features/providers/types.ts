@@ -24,6 +24,7 @@ import type {
 } from "../../../shared/tasks/model.ts";
 import type { PlanStep } from "../../../shared/tasks/plan-contract.ts";
 import type { WrapUp } from "../../../shared/tasks/wrap-up-contract.ts";
+import type { CheckOptions } from "./installation-check.ts";
 import type { ProviderTaskPolicy } from "./task-policy.ts";
 
 /** A message sent into a running turn. */
@@ -151,7 +152,7 @@ export interface Provider {
   about?(refresh: boolean): Promise<ProviderAbout>;
   taskPolicy: ProviderTaskPolicy;
   /** Checks the local runtime the provider launches; auth and network failures surface later. */
-  readiness?(options?: { refresh?: boolean }): Promise<ProviderReadiness>;
+  readiness?(options?: CheckOptions): Promise<ProviderReadiness>;
   /**
    * The models a session offers. `repository` is an approved project folder
    * whose own settings apply. Without one, settings outside any project do.

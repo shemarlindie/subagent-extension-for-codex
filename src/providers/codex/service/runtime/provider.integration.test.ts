@@ -17,7 +17,7 @@ import { executionTaskPolicy } from "../../../../core/service/features/providers
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import { startSchema } from "../../../../core/shared/tasks/model.ts";
 import { nativeInput } from "./input.ts";
-import { CodexProvider } from "./provider.ts";
+import { CodexProvider, type CodexRuntimeOptions } from "./provider.ts";
 import { executionState } from "./task-server.ts";
 
 it.each([
@@ -56,6 +56,20 @@ it.each([
     );
   }
 
+  const settings = vi.fn<CodexRuntimeOptions["settings"]>(async () => ({
+    executable: fileURLToPath(
+      new URL(
+        "../../../../../tests/support/codex-app-server.mjs",
+        import.meta.url,
+      ),
+    ),
+    home: root,
+    env: { PATH: process.env.PATH, HOME: root },
+    args: [],
+    model: "fixture",
+    permissions: "readonly",
+  }));
+
   const provider = new CodexProvider({
     socketRoot,
     request: nativeInput,
@@ -75,19 +89,7 @@ it.each([
       dynamic_subagents: false,
       slash_commands: false,
     },
-    settings: async () => ({
-      executable: fileURLToPath(
-        new URL(
-          "../../../../../tests/support/codex-app-server.mjs",
-          import.meta.url,
-        ),
-      ),
-      home: root,
-      env: { PATH: process.env.PATH, HOME: root },
-      args: [],
-      model: "fixture",
-      permissions: "readonly",
-    }),
+    settings,
   });
 
   const execution = {
@@ -217,6 +219,14 @@ it.each([
         (c) => c.name === "notebook",
       ),
     ).toBe(false);
+
+    // Running a turn and sending a command retry failures. Suggestions reuse them.
+    expect(settings.mock.calls.map(([, retryFailed]) => retryFailed)).toEqual([
+      true,
+      false,
+      false,
+      true,
+    ]);
 
     for (const command of ["/notebook", "/two"]) {
       ctx.command = command.slice(1);
