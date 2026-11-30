@@ -367,7 +367,7 @@
   align-items: baseline;
   gap: 0 8px;
 }
-.setting-policy-label {
+.setting-secondary-label {
   color: var(--muted);
   font-size: 11px;
 }

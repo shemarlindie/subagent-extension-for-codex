@@ -61,7 +61,7 @@ export interface SwitchSettingRow extends SettingRowBase {
   kind: "switch";
   /** Display this policy value while keeping the saved preference. */
   lockedValue?: boolean;
-  policyLabel?: string;
+  secondaryLabel?: string;
 }
 
 export interface TextSettingRow extends SettingRowBase {

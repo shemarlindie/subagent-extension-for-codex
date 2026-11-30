@@ -195,13 +195,13 @@ it("shows the managed child-agent value independently of the saved preference", 
 
   expect(childRow(false, { collab: true })).toMatchObject({
     lockedValue: true,
-    policyLabel: "Required by policy",
+    secondaryLabel: "Required by policy",
     help: expect.arrayContaining([expect.stringContaining("delegate work")]),
   });
 
   expect(childRow(true, { multi_agent_v2: false })).toMatchObject({
     lockedValue: false,
-    policyLabel: "Disabled by policy",
+    secondaryLabel: "Disabled by policy",
   });
 
   expect(childRow(false, { collab: true }, false)).toMatchObject({
@@ -215,7 +215,7 @@ it("shows the managed child-agent value independently of the saved preference", 
 
   expect(row).toMatchObject({
     lockedValue: false,
-    policyLabel: "Policy conflict",
+    secondaryLabel: "Policy conflict",
   });
 
   expect(conflict).toMatch(/administrator/i);

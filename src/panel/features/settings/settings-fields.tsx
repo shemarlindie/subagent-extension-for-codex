@@ -124,11 +124,11 @@ function SettingSwitch({
 function SwitchHeading({
   row,
   id,
-  policyId,
+  secondaryLabelId,
 }: {
   row: Extract<SettingRow, { kind: "switch" }>;
   id: string;
-  policyId?: string;
+  secondaryLabelId?: string;
 }) {
   return (
     <div className="setting-switch-heading">
@@ -139,9 +139,9 @@ function SwitchHeading({
       >
         <SettingsSearchHighlight text={row.label} />
       </label>
-      {row.policyLabel && (
-        <span className="setting-policy-label" id={policyId}>
-          <SettingsSearchHighlight text={row.policyLabel} />
+      {row.secondaryLabel && (
+        <span className="setting-secondary-label" id={secondaryLabelId}>
+          <SettingsSearchHighlight text={row.secondaryLabel} />
         </span>
       )}
     </div>
@@ -169,11 +169,11 @@ export function SettingRowView({
   const warning = row.warning;
   const warningId = warning ? `${id}-warning` : undefined;
 
-  const policyLabel = row.kind === "switch" ? row.policyLabel : undefined;
-  const policyId = policyLabel ? `${id}-policy` : undefined;
+  const secondaryLabel = row.kind === "switch" ? row.secondaryLabel : undefined;
+  const secondaryLabelId = secondaryLabel ? `${id}-secondary-label` : undefined;
 
   const describedBy = descriptionIds(
-    policyId,
+    secondaryLabelId,
     row.help?.length ? helpId(row.path) : undefined,
     searchNoteId,
     warningId,
@@ -286,7 +286,11 @@ export function SettingRowView({
             <SettingsSearchHighlight text={row.label} />
           </span>
         ) : (
-          <SwitchHeading row={row} id={id} policyId={policyId} />
+          <SwitchHeading
+            row={row}
+            id={id}
+            secondaryLabelId={secondaryLabelId}
+          />
         ),
       )}
       <div className="setting-control">

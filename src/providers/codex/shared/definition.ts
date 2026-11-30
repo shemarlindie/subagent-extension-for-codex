@@ -67,7 +67,7 @@ export const codexDefinition = {
             return {
               ...row,
               lockedValue,
-              policyLabel: "Policy conflict",
+              secondaryLabel: "Policy conflict",
               warning: conflictingChildPolicy,
             };
           }
@@ -75,7 +75,7 @@ export const codexDefinition = {
           return {
             ...row,
             lockedValue,
-            policyLabel: lockedValue
+            secondaryLabel: lockedValue
               ? "Required by policy"
               : "Disabled by policy",
             warning:

@@ -16,7 +16,7 @@ const searchable = (text: string) =>
 type SearchableField = {
   path: string;
   label: string;
-  policyLabel?: string;
+  secondaryLabel?: string;
   help?: HelpPart[];
   keywords?: string[];
   options?: { value: string; label: string; description?: string }[];
@@ -45,7 +45,7 @@ export function settingsSearch(query: string) {
     const paths = fields.map((field) => field.path).join(" ");
 
     const help = fields
-      .flatMap((field) => [helpText(field.help), field.policyLabel])
+      .flatMap((field) => [helpText(field.help), field.secondaryLabel])
       .join(" ");
 
     const options = fields.flatMap((field) => field.options ?? []);
