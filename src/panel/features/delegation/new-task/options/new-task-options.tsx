@@ -1,15 +1,11 @@
 import { useEffect, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 
-import { providerMetadata } from "../../../../../core/shared/providers/metadata.ts";
 import {
   aboveEffortCap,
-  allowedPermissionMode,
   modelAllowed,
   MODELS_LIMITED,
-  withBlockedOptions,
 } from "../../../../../core/shared/providers/policy.ts";
-import type { ModelChoice } from "../../../../../core/shared/providers/types.ts";
 import { useSnapshot } from "../../../../app/state/controller-context.tsx";
 import type {
   NewTaskState,
@@ -19,14 +15,10 @@ import type {
 import { useAutoList } from "../../../../shared/components/motion/auto-list.ts";
 import type { DelegateFormState } from "../../delegate-initial-values.ts";
 import type { DelegateValues } from "../../delegate-values.ts";
-import { workerChoice } from "../../delegation.ts";
-import {
-  inheritedPermissionMode,
-  withInheritedMode,
-} from "../../inherited-permission.ts";
 import { modelDefaults } from "../../model-defaults.ts";
 import { compactPermissionLabel } from "../../permission-label.ts";
 import { compactReasoningLabel } from "../../setting-labels.ts";
+import { useTaskPermission } from "../../task-permission.ts";
 import type { useProjectWorkers } from "../../use-project-workers.ts";
 import { newTaskProjects, profileValues } from "../new-task-values.ts";
 import { ModelChip, modelChipLabel } from "./model-chip.tsx";
@@ -53,40 +45,13 @@ function modelsFooter(workerInfo: Worker | undefined) {
   return workerInfo?.policy?.available_models ? MODELS_LIMITED : undefined;
 }
 
-/**
- * The choices managed policy changes: locked modes, and a saved model it
- * excludes, which gives way to the runtime default.
- */
-function policyOptions(
-  provider: string,
-  workerInfo: Worker | undefined,
-  models: ModelChoice[],
-  model: string | undefined,
-  runtimeModel: string | undefined,
-) {
-  const policy = workerInfo?.policy;
-
-  const permissions = providerMetadata(provider, workerInfo?.metadata)
-    ?.nativePermissions?.options;
-
-  const allowed = model && modelAllowed(policy, models, model);
-
-  return {
-    model: allowed ? model : runtimeModel,
-    permissions: permissions && withBlockedOptions(permissions, policy),
-  };
-}
-
 /** What the selected worker resolves to, once settings have loaded. */
 function resolvedOptions(
   newTask: NewTaskState,
   state: Pick<Snapshot, "workers">,
   worker: string,
   model: string,
-  mode: string,
 ) {
-  const { provider } = workerChoice(worker);
-
   const resolved = newTask.defaults
     ? modelDefaults(newTask.defaults, state.workers, worker, model)
     : undefined;
@@ -95,33 +60,19 @@ function resolvedOptions(
   const models = workerInfo?.models ?? [];
   const policy = workerInfo?.policy;
 
-  const options = policyOptions(
-    provider,
-    workerInfo,
-    models,
-    providerModel,
-    runtimeModel,
-  );
-
-  const inheritedMode = inheritedPermissionMode(
-    worker,
-    newTask.defaults,
-    workerInfo,
-  );
+  const allowed = providerModel && modelAllowed(policy, models, providerModel);
 
   return {
     models,
     modelExcluded: !modelAllowed(policy, models, model),
-    allowedMode: allowedPermissionMode(policy, mode),
+    workerInfo,
     reasoning: resolved?.providerReasoning,
     supported: resolved?.supported ?? [],
     cap: resolved?.cap,
     modelsFooter: modelsFooter(workerInfo),
     // The model and reasoning chips edit the profile's settings, so Default
     // clears them and inherits the provider's, or the runtime default.
-    model: options.model,
-    permissions: withInheritedMode(options.permissions, inheritedMode),
-    inheritedMode,
+    model: allowed ? providerModel : runtimeModel,
   };
 }
 
@@ -132,18 +83,19 @@ function resolvedOptions(
  */
 function settingsSummary(
   resolved: ResolvedOptions,
+  { options, inheritedMode }: ReturnType<typeof useTaskPermission>,
   [model = "", reasoning = "default", permission = ""]: string[],
 ) {
   const modelLabel = modelChipLabel(resolved.models, model, resolved.model);
   const supportsReasoning = resolved.supported.length > 0;
   const reasoningShort = compactReasoningLabel(reasoning, resolved.reasoning);
   const reasoningText = reasoningChipLabel(reasoning, resolved.reasoning);
-  const permissionText = permissionChipLabel(resolved.permissions, permission);
+  const permissionText = permissionChipLabel(options, permission);
 
   // The summary names the mode an inherited choice runs.
   const runs =
-    permission === "inherit" && resolved.inheritedMode
-      ? permissionChipLabel(resolved.permissions, resolved.inheritedMode)
+    permission === "inherit" && inheritedMode
+      ? permissionChipLabel(options, inheritedMode)
       : permissionText;
 
   const line = (parts: (string | false | undefined)[]) =>
@@ -213,10 +165,18 @@ export function NewTaskOptions({
     { workers: project.workers },
     worker,
     model,
-    mode,
   );
 
-  const { modelExcluded, allowedMode, cap } = resolved;
+  const { modelExcluded, cap } = resolved;
+
+  const permission = useTaskPermission(
+    worker,
+    resolved.workerInfo,
+    mode,
+    setValue,
+    newTask.defaults,
+  );
+
   const capped = aboveEffortCap(reasoning, cap);
 
   // A saved model policy excludes shows as what will run. Sent blank, the
@@ -232,11 +192,6 @@ export function NewTaskOptions({
   useEffect(() => {
     if (capped) setValue("reasoning_effort", "default");
   }, [capped, setValue]);
-
-  // A restored draft or late policy can leave a blocked mode, which won't run.
-  useEffect(() => {
-    if (allowedMode !== mode) setValue("permission_mode", allowedMode);
-  }, [allowedMode, mode, setValue]);
 
   return (
     <div
@@ -280,22 +235,30 @@ export function NewTaskOptions({
             disabled={disabled}
           />
           <PermissionChip
-            options={resolved.permissions}
+            options={permission.options}
             loading={settingsLoading}
-            disabled={disabled}
+            disabled={disabled || Boolean(permission.requiredLabel)}
+            title={permission.requiredLabel}
           />
+          {permission.blocked && (
+            <span className="help warn">{permission.blocked}</span>
+          )}
         </>
       )}
       <ProfileSettingsToggle
         controls={[
           "new-task-model",
           "new-task-reasoning",
-          (resolved.permissions || loading) && "new-task-permission",
+          (permission.options || loading) && "new-task-permission",
         ]
           .filter(Boolean)
           .join(" ")}
         expanded={expanded}
-        {...settingsSummary(resolved, values.slice(1))}
+        {...settingsSummary(resolved, permission, [
+          model,
+          reasoning,
+          permission.value,
+        ])}
         loading={settingsLoading}
         onToggle={() => setExpanded(!expanded)}
       />

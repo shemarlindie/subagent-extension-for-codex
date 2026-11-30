@@ -11,6 +11,7 @@ import {
   permissionHelp,
   profileChoices,
   profileLabels,
+  readOnlyHelp,
   settingRow,
   storedOptions,
 } from "./settings.ts";
@@ -27,6 +28,7 @@ export const codexDefinition = {
       permissionOption: "permission_profile",
       permissionSetting: profile.path,
       readOnlyMode: "read-only",
+      requiredReadOnlyModeHelp: readOnlyHelp,
       approvalDeciderOption: "approval_decider",
       options: [
         { value: "inherit", label: "Use extension setting" },

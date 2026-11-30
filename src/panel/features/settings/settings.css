@@ -434,9 +434,6 @@ input[type="number"]::-webkit-inner-spin-button {
   grid-column: 1 / -1;
   margin: 0;
 }
-.help.warn {
-  color: var(--warn);
-}
 /* A profile's name opens its instructions, which span the row below. */
 .model-table-row > .profile-instructions {
   grid-column: 1 / -1;

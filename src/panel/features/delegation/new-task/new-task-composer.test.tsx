@@ -221,6 +221,36 @@ test("a draft's blocked mode shows and sends as the fallback", async () => {
   );
 });
 
+test("a restored Codex Researcher draft shows and sends its required mode", async () => {
+  const { view, user, start } = setup(
+    ready,
+    {
+      workers: [{ provider: "codex", profiles: [...roles], capabilities: {} }],
+    },
+    { worker: "codex:researcher", permission_mode: "full-access" },
+  );
+
+  await user.click(view.getByRole("button", { name: /^Edit .*Read only$/ }));
+
+  const mode = view.getByRole("combobox", {
+    name: "Permission mode: Read only",
+  });
+
+  assert.ok(mode.matches(":disabled"));
+
+  await user.type(
+    view.getByRole("textbox", { name: "Task message" }),
+    "Review the change{Enter}",
+  );
+
+  await waitFor(() =>
+    expect(start.mock.calls[0]?.[0]).toMatchObject({
+      worker: "codex:researcher",
+      permission_mode: "read-only",
+    }),
+  );
+});
+
 test("the profile's settings collapse into a summary that expands for editing", async () => {
   const { view, user } = setup();
 

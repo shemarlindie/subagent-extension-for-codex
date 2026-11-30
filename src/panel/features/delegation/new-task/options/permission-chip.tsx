@@ -13,6 +13,7 @@ type PermissionChipProps = {
   }[];
   loading: boolean;
   disabled: boolean;
+  title?: string;
 };
 
 // The chip shortens the longest modes, and its menu keeps their full names.
@@ -40,6 +41,7 @@ export function PermissionChip({
   options,
   loading,
   disabled,
+  title,
 }: PermissionChipProps) {
   const { field } = useFieldController<DelegateValues, "permission_mode">({
     name: "permission_mode",
@@ -55,6 +57,7 @@ export function PermissionChip({
       onValueChange={field.onChange}
       loading={loading}
       disabled={disabled}
+      title={title}
       options={(options ?? []).map((option) => ({
         ...option,
         chipLabel: chipText(option.shortLabel ?? option.label),

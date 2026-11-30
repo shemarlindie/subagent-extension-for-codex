@@ -13,6 +13,8 @@ export interface ProviderMetadata {
   nativePermissions?: {
     permissionOption: string;
     readOnlyMode?: string;
+    /** Present when read-only roles require this mode. Explains its scope in the task form. */
+    requiredReadOnlyModeHelp?: string;
     /** The settings path of the saved native permission mode. */
     permissionSetting: string;
     approvalDeciderOption?: string;
