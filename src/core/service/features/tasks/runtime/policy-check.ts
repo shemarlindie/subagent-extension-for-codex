@@ -8,6 +8,7 @@ import {
   modelAllowed,
   resolvedModel,
 } from "../../../../shared/providers/policy.ts";
+import type { ProviderPolicy } from "../../../../shared/providers/types.ts";
 import type { SettingsValues } from "../../../../shared/settings/settings-schema.ts";
 import type { Start, Task } from "../../../../shared/tasks/model.ts";
 import { labelFromKey, withFinalPeriod } from "../../../../shared/text.ts";
@@ -46,6 +47,24 @@ function explicitMode(provider: Provider, input: Start) {
 
 /** Which choices a start request makes itself, as opposed to saved defaults. */
 export type Requested = { model: boolean; effort: boolean };
+
+/** Catalog aliases are needed only for an allowlist or a model-specific effort cap. */
+async function modelsForPolicy(
+  provider: Provider,
+  defaults: SettingsValues,
+  repository: string,
+  policy: ProviderPolicy | undefined,
+  { model }: Start,
+  requested: Requested,
+) {
+  const needsModels =
+    (model && policy?.available_models) ||
+    (requested.effort && policy?.model_max_effort);
+
+  return needsModels
+    ? ((await provider.models?.(defaults, repository).catch(() => [])) ?? [])
+    : [];
+}
 
 /**
  * Fits a start request to managed policy. A choice the request makes itself fails
@@ -103,8 +122,14 @@ export async function checkStartPolicy(
     );
   }
 
-  const models =
-    (await provider.models?.(defaults, repository).catch(() => [])) ?? [];
+  const models = await modelsForPolicy(
+    provider,
+    defaults,
+    repository,
+    policy,
+    input,
+    requested,
+  );
 
   const excluded = !!model && !modelAllowed(policy, models, model);
 
@@ -144,6 +169,8 @@ export async function limitTurnModel(
   const policy = await provider
     .policy(defaults, repository)
     .catch(() => undefined);
+
+  if (!policy?.available_models) return undefined;
 
   const models =
     (await provider.models?.(defaults, repository).catch(() => [])) ?? [];

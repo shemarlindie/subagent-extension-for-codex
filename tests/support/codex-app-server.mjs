@@ -37,6 +37,8 @@ if (process.argv.includes("--version")) {
   process.exit(0);
 }
 
+if (mode === "server launch failed") process.exit(1);
+
 const alias = process.argv[process.argv.indexOf("--listen") + 1].slice(
   "unix://".length,
 );
@@ -135,6 +137,15 @@ ws.on("connection", (client) => {
 
     if (method === "model/list") {
       const first = !params.cursor;
+
+      if (mode === "catalog outage" || (mode === "partial catalog" && !first)) {
+        send({
+          id,
+          error: { code: -32603, message: "Fixture catalog offline" },
+        });
+
+        return;
+      }
 
       const model = {
         model: first ? "first" : "second",

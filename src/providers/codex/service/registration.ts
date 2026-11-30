@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { CheckOptions } from "../../../core/service/features/providers/installation-check.ts";
 import type { ProviderRegistration } from "../../../core/service/features/providers/registration.ts";
 import { setting } from "../../../core/service/platform/service/environment.ts";
+import type { SettingsValues } from "../../../core/shared/settings/settings-schema.ts";
 import { codexDefinition } from "../shared/definition.ts";
 import { storedOptions } from "../shared/settings.ts";
 import { CodexDiscovery } from "./configuration/discovery.ts";
@@ -79,7 +80,11 @@ export const codexRegistration = {
       readiness: async (options?: CheckOptions) =>
         (await discovery.read(options)).readiness,
       policy: async () => (await discovery.read()).policy,
-      models: () => discovery.models(),
+      models: (
+        _settings?: SettingsValues,
+        _repository?: string,
+        refresh?: boolean,
+      ) => discovery.models(refresh),
       about: (refresh: boolean) => discovery.about(refresh),
     });
   },

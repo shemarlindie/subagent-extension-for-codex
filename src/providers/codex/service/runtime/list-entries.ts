@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { AppServerClient } from "./app-server-client.ts";
 
-export async function listEntries<T>(
+export async function* listPages<T>(
   client: AppServerClient,
   method: string,
   entry: z.ZodType<T>,
@@ -13,7 +13,6 @@ export async function listEntries<T>(
     nextCursor: z.string().nullable(),
   });
 
-  const entries: T[] = [];
   const cursors = new Set<string>();
   let cursor: string | null = null;
 
@@ -22,7 +21,7 @@ export async function listEntries<T>(
       await client.request(method, { ...filters, cursor, limit: 100 }),
     );
 
-    entries.push(...result.data);
+    yield result.data;
     cursor = result.nextCursor;
 
     if (cursor && cursors.has(cursor)) {
@@ -31,6 +30,19 @@ export async function listEntries<T>(
 
     if (cursor) cursors.add(cursor);
   } while (cursor);
+}
+
+export async function listEntries<T>(
+  client: AppServerClient,
+  method: string,
+  entry: z.ZodType<T>,
+  filters?: Record<string, unknown>,
+) {
+  const entries: T[] = [];
+
+  for await (const page of listPages(client, method, entry, filters)) {
+    entries.push(...page);
+  }
 
   return entries;
 }

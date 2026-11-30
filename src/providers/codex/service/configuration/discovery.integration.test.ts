@@ -80,7 +80,6 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
     ["unsupported", "required app-server protocol"],
     ["signed-out", "codex login"],
     ["offline", "connection"],
-    ["incompatible", "required app-server protocol. Install Codex CLI 0.172.0"],
     ["timeout", "timed out"],
   ] as const) {
     await writeFile(mode, value);
@@ -89,8 +88,15 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
     expect(readiness.message).toContain(message);
   }
 
+  const failedCalls = await calls();
+  const now = Date.now();
+  const later = vi.spyOn(Date, "now").mockReturnValue(now);
   await writeFile(mode, "ready");
-  const result = await discovery.read({ refresh: true });
+  expect((await discovery.read()).readiness.ready).toBe(false);
+  expect(await calls()).toBe(failedCalls);
+  later.mockReturnValue(now + 30_000);
+  const result = await discovery.read();
+  later.mockRestore();
 
   expect(result.readiness).toMatchObject({
     ready: true,
@@ -99,11 +105,58 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
 
   expect(result.readiness.credential_expires_at).toBeUndefined();
 
+  for (const [value, message] of [
+    ["incompatible", "required app-server protocol. Install Codex CLI 0.172.0"],
+    ["server launch failed", "Settings > About > Recheck version"],
+  ] as const) {
+    await writeFile(mode, value);
+
+    expect(
+      (await discovery.read({ refresh: true })).readiness.message,
+    ).toContain(message);
+
+    await writeFile(mode, "ready");
+    const elapsed = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
+
+    const cached = await discovery.read({
+      retryFailed: value === "incompatible",
+    });
+
+    expect(cached.readiness.ready).toBe(false);
+    elapsed.mockRestore();
+  }
+
+  expect((await discovery.read({ retryFailed: true })).readiness.ready).toBe(
+    true,
+  );
+
   expect(await calls()).not.toContain("model/list");
-  const models = await discovery.models();
+  const [models] = await Promise.all([discovery.models(), discovery.models()]);
+
+  const modelCalls = async () =>
+    (await calls()).split("\n").filter((method) => method === "model/list")
+      .length;
+
+  expect(await modelCalls()).toBe(2);
   expect(models.map((m) => m.value)).toEqual(["default", "first", "second"]);
 
   expect(models[0]?.supportedEffortLevels).toEqual(["low"]);
+
+  await writeFile(mode, "partial catalog");
+  expect(await discovery.models()).toEqual(models);
+  const partial = await discovery.models(true);
+  expect(partial.map((choice) => choice.value)).toEqual(["default", "first"]);
+  const time = Date.now();
+  const expiry = vi.spyOn(Date, "now").mockReturnValue(time + 299_000);
+  await writeFile(mode, "catalog outage");
+  expect(await discovery.models()).toEqual(partial);
+  expiry.mockReturnValue(time + 300_001);
+  await expect(discovery.models()).rejects.toThrow(/connection/);
+  await writeFile(mode, "ready");
+  await expect(discovery.models()).rejects.toThrow(/connection/);
+  expect(await modelCalls()).toBe(5);
+  expect(await discovery.models(true)).toEqual(models);
+  expiry.mockRestore();
 
   await writeFile(mode, "managed");
   const { readiness, policy } = await discovery.read({ refresh: true });

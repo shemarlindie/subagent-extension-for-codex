@@ -170,8 +170,16 @@ export function agentTools({
       readOnly: true,
       description:
         "List installed providers with their profiles, capabilities, readiness, models and any managed policy limits. Pass the task's repository when known, so its project settings apply. An unapproved folder reads what applies outside any project. When readiness.ready is false, report readiness.message to the user instead of retrying. An explicitly requested blocked choice fails. A blocked saved permission can have a fallback. The worker enforces policy when it runs.",
-      schema: z.object({ repository: z.string().optional() }),
-      run: (a) => c.availableWorkers(owner, a.repository),
+      schema: z.object({
+        repository: z.string().optional(),
+        catalog: z
+          .enum(["read", "omit", "refresh"])
+          .optional()
+          .describe(
+            "Use omit for readiness without models or policy, or refresh to retry model discovery now.",
+          ),
+      }),
+      run: (a) => c.availableWorkers(owner, a.repository, a.catalog),
     }),
     interrupt_task: tool({
       description:

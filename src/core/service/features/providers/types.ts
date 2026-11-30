@@ -160,6 +160,7 @@ export interface Provider {
   models?(
     settings?: SettingsValues,
     repository?: string,
+    refresh?: boolean,
   ): Promise<ModelChoice[]>;
   /** What managed policy limits for new tasks. Nothing means nothing known. */
   policy?(

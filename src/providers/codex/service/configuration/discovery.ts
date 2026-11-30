@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { CachedRead } from "../../../../core/service/features/providers/cached-read.ts";
 import type { CheckOptions } from "../../../../core/service/features/providers/installation-check.ts";
 import type {
   ProviderAbout,
@@ -10,7 +11,6 @@ import type {
   ProviderPolicy,
   ProviderReadiness,
 } from "../../../../core/shared/providers/types.ts";
-import { reasoningLevels } from "../../../../core/shared/tasks/reasoning.ts";
 import {
   NativeRequestError,
   type AppServerClient,
@@ -22,19 +22,7 @@ import { CodexCli, minimum } from "./executable.ts";
 import { launchSettings } from "./launch-settings.ts";
 import { featureEntry } from "./managed-features.ts";
 import { policySummary, requirements } from "./managed-policy.ts";
-
-const effort = z.enum(reasoningLevels);
-
-const catalogModel = z.object({
-  id: z.string(),
-  model: z.string(),
-  displayName: z.string(),
-  description: z.string(),
-  isDefault: z.boolean(),
-  hidden: z.boolean(),
-  defaultReasoningEffort: z.string(),
-  supportedReasoningEfforts: z.array(z.object({ reasoningEffort: z.string() })),
-});
+import { discoverModels } from "./model-catalog.ts";
 
 interface Discovery {
   policy?: ProviderPolicy;
@@ -49,43 +37,6 @@ async function accountType(client: AppServerClient) {
   if (!account) throw new Error("Run codex login, then recheck.");
 
   return account.type;
-}
-
-async function discoverModels(client: AppServerClient) {
-  const models: ModelChoice[] = [];
-  const catalog = await listEntries(client, "model/list", catalogModel);
-
-  for (const model of catalog.filter((entry) => !entry.hidden)) {
-    const levels = model.supportedReasoningEfforts.flatMap((entry) => {
-      const parsed = effort.safeParse(entry.reasoningEffort);
-
-      return parsed.success ? [parsed.data] : [];
-    });
-
-    const choice = {
-      value: model.model,
-      resolvedModel: model.model,
-      displayName: model.displayName,
-      description: model.description,
-      supportsEffort: levels.length > 0,
-      supportedEffortLevels: levels,
-      resolvedEffort: effort.safeParse(model.defaultReasoningEffort).data,
-    };
-
-    if (model.isDefault) {
-      models.unshift({ ...choice, value: "default", displayName: "Default" });
-    }
-
-    models.push(choice);
-  }
-
-  if (!models.length) {
-    throw new Error(
-      "Codex returned no available models. Check your sign-in and connection.",
-    );
-  }
-
-  return models;
 }
 
 function upgradeInfo(path = ""): ProviderUpgradeInfo {
@@ -111,8 +62,8 @@ function upgradeInfo(path = ""): ProviderUpgradeInfo {
   };
 }
 
-function discoveryError(error: unknown) {
-  if (
+function protocolMismatch(error: unknown) {
+  return (
     error instanceof z.ZodError ||
     (error instanceof NativeRequestError &&
       (error.code === -32601 ||
@@ -120,12 +71,16 @@ function discoveryError(error: unknown) {
         // Codex 0.172.0 reports unknown methods and invalid params this way.
         (error.code === -32600 &&
           error.message.startsWith("Invalid request:"))))
-  ) {
-    return `The CLI does not support the required app-server protocol. Install Codex CLI ${minimum} or a compatible later version, then recheck.`;
+  );
+}
+
+function discoveryError(error: unknown) {
+  if (protocolMismatch(error)) {
+    return `The CLI does not support the required app-server protocol. Install Codex CLI ${minimum} or a compatible later version.`;
   }
 
   if (error instanceof NativeRequestError) {
-    return "Codex could not read the account or model catalog. Check your sign-in and connection, then recheck.";
+    return "Codex could not complete the request. Check your sign-in and connection, then retry.";
   }
 
   return error instanceof Error ? error.message : "Codex discovery failed.";
@@ -133,9 +88,11 @@ function discoveryError(error: unknown) {
 
 export class CodexDiscovery {
   private cli: CodexCli;
+  private catalog?: { scope: string; models: CachedRead<ModelChoice[]> };
   private cache?: {
     installation: ProviderReadiness;
     until: number;
+    retryable: boolean;
     result: Promise<Discovery>;
   };
 
@@ -155,35 +112,77 @@ export class CodexDiscovery {
 
     if (
       this.cache?.installation === installation &&
-      Date.now() < this.cache.until
+      Date.now() < this.cache.until &&
+      !(options.retryFailed && this.cache.retryable)
     ) {
       return this.cache.result;
     }
 
-    const result = within(
-      this.inspect(path, installation.details),
-      "Codex discovery timed out. Check your connection, then recheck.",
-      12_000,
-    ).catch((error: unknown) => ({
-      readiness: {
-        ready: false,
-        details: installation.details,
-        message: discoveryError(error),
-      },
-    }));
+    const timeout = "Codex discovery timed out. Check your connection.";
 
-    this.cache = { installation, until: Date.now() + 30_000, result };
+    let connected = false;
+    let incompatible = false;
+
+    const probe = this.withClient(launchSettings(path, this.env), (client) => {
+      connected = true;
+
+      return within(this.readPolicy(client), timeout, 8000);
+    });
+
+    const result = within(probe, timeout, 12_000).then(
+      (policy) => ({ readiness: installation, policy }),
+      (error: unknown) => {
+        let message = discoveryError(error);
+        incompatible = protocolMismatch(error);
+
+        if (!connected || incompatible) {
+          message += " Choose Settings > About > Recheck version to retry.";
+        }
+
+        return {
+          readiness: { ready: false, details: installation.details, message },
+        };
+      },
+    );
+
+    const entry = { installation, until: Infinity, result, retryable: false };
+    this.cache = entry;
+
+    void result.then(({ readiness }) => {
+      entry.retryable = !readiness.ready && !incompatible;
+      // A running server can recover from a sign-in or policy read failure.
+      if (connected && !incompatible) entry.until = Date.now() + 30_000;
+    });
 
     return result;
   }
 
-  async models() {
+  async models(refresh = false) {
     const { readiness } = await this.read();
     const path = readiness.details.executable;
     if (!readiness.ready || !path) throw new Error(readiness.message);
 
-    return this.withClient(launchSettings(path, this.env), (client) =>
-      within(discoverModels(client), "Codex model discovery timed out.", 8000),
+    const launch = launchSettings(path, this.env);
+
+    const scope = JSON.stringify([
+      path,
+      readiness.details.version,
+      launch.home,
+    ]);
+
+    if (this.catalog?.scope !== scope) {
+      this.catalog = {
+        scope,
+        models: new CachedRead("provider.discovery_failed"),
+      };
+    }
+
+    return this.catalog.models.get(
+      () =>
+        this.withClient(launch, discoverModels).catch((error: unknown) => {
+          throw new Error(discoveryError(error), { cause: error });
+        }),
+      refresh,
     );
   }
 
@@ -215,21 +214,6 @@ export class CodexDiscovery {
     read: (client: AppServerClient) => Promise<T>,
   ) {
     return withTaskServer(this.root, this.root, launch, read);
-  }
-
-  private inspect(
-    path: string,
-    details: Record<string, string>,
-  ): Promise<Discovery> {
-    const launch = launchSettings(path, this.env);
-
-    return this.withClient(launch, (client) =>
-      within(
-        this.readPolicy(client),
-        "Codex discovery timed out. Check your connection, then recheck.",
-        8000,
-      ),
-    ).then((policy) => ({ readiness: { ready: true, details }, policy }));
   }
 
   private async readPolicy(client: AppServerClient) {

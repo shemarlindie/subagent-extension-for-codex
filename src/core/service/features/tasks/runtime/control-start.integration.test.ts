@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { realpath } from "node:fs/promises";
 import { join } from "node:path";
 
-import { test } from "vitest";
+import { test, vi } from "vitest";
 
 import { claudeTaskPolicy } from "../../../../../providers/claude/service/configuration/task-policy.ts";
 import { claudeMetadata } from "../../../../../providers/claude/shared/metadata.ts";
@@ -33,22 +33,30 @@ test("worker discovery exposes SDK metadata and falls back when discovery fails"
     },
   ];
 
-  provider.models = async () => models;
+  const discover = vi.fn<NonNullable<Provider["models"]>>(async () => models);
+  provider.models = discover;
   const { c } = await setup(provider);
 
   try {
-    const [worker] = await c.availableWorkers("alice");
-    assert.ok(worker);
-    assert.deepEqual((worker as any).models, models);
-    assert.equal(worker.provider, "fixture");
+    await c.availableWorkers("alice", undefined, "omit");
+    assert.equal(discover.mock.calls.length, 0);
+    const [worker] = await c.availableWorkers("alice", undefined, "refresh");
+    assert.deepEqual(worker?.models, models);
+    assert.equal(discover.mock.lastCall?.[2], true);
 
     provider.models = async () => {
       throw new Error("unavailable");
     };
 
-    const fallback = (await c.availableWorkers("alice"))[0] as any;
+    const [fallback] = await c.availableWorkers("alice");
+    assert.ok(fallback);
     assert.equal(fallback.models, undefined);
-    assert.match(fallback.model_discovery_error, /Model discovery unavailable/);
+
+    assert.match(
+      fallback.model_discovery_error ?? "",
+      /Model discovery unavailable/,
+    );
+
     assert.deepEqual(fallback.profiles, worker.profiles);
     assert.deepEqual(fallback.capabilities, worker.capabilities);
   } finally {

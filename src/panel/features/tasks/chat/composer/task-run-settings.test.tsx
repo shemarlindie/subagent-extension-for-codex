@@ -12,21 +12,23 @@ function settingsOf(overrides: Partial<Task>, effective: object) {
 
   vi.spyOn(controller, "getSnapshot").mockReturnValue({
     ...controller.getSnapshot(),
-    workers: [
-      {
-        provider: "claude",
-        profiles: [],
-        capabilities: {},
-        models: [
-          {
-            value: "opus",
-            resolvedModel: "claude-opus-5-5",
-            displayName: "Opus 5.5",
-            description: "",
-          },
-        ],
-      },
-    ],
+    projectWorkers: {
+      "": [
+        {
+          provider: "claude",
+          profiles: [],
+          capabilities: {},
+          models: [
+            {
+              value: "opus",
+              resolvedModel: "claude-opus-5-5",
+              displayName: "Opus 5.5",
+              description: "",
+            },
+          ],
+        },
+      ],
+    },
   });
 
   onTestFinished(cleanup);

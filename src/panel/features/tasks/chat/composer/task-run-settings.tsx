@@ -10,6 +10,7 @@ import type { Task, Worker } from "../../../../app/state/types.ts";
 import { TooltipWrapper } from "../../../../shared/components/tooltip.tsx";
 import { compactPermissionLabel } from "../../../delegation/permission-label.ts";
 import { compactReasoningLabel } from "../../../delegation/setting-labels.ts";
+import { useProjectWorkers } from "../../../delegation/use-project-workers.ts";
 import { WorkerProfileIcon } from "../../list/worker-profile-icon.tsx";
 import { ContextUsageMeter } from "./context-usage-meter.tsx";
 import { PromptCacheTimer } from "./prompt-cache-timer.tsx";
@@ -92,7 +93,14 @@ function requestedSettings(task: Task) {
 export function TaskRunSettings({ task }: TaskRunSettingsProps) {
   const workers = useSnapshot((state) => state.workers);
 
-  const worker = workers.find((item) => item.provider === task.provider);
+  const namedModel = providerTaskFacts(task)["Effective model"] ?? task.model;
+
+  // The chat needs a display name, shared across chats outside any project.
+  const catalog = useProjectWorkers(undefined, workers, !!namedModel);
+
+  const worker = catalog.workers.find(
+    (item) => item.provider === task.provider,
+  );
 
   const profile = titleCase(task.worker_profile);
   const settings = runSettings(task, worker);
