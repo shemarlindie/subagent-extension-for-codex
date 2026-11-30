@@ -128,7 +128,30 @@ ws.on("connection", (client) => {
       });
     }
 
-    if (method === "skills/list") reply({ data: [] });
+    if (method === "skills/list") {
+      const entry = {
+        name: "notebook",
+        description: "Notebook",
+        path: join(thread.cwd, "SKILL.md"),
+        enabled: true,
+        scope: "user",
+      };
+
+      reply({
+        data: [
+          {
+            cwd: thread.cwd,
+            skills: [
+              entry,
+              { ...entry, name: "off", enabled: false },
+              { ...entry, name: "two" },
+              { ...entry, name: "two", path: entry.path + ".other" },
+              { ...entry, name: "model" },
+            ],
+          },
+        ],
+      });
+    }
 
     if (method === "thread/start" || method === "thread/resume") {
       if (!loaded && !params.config?.permissions?.[params.permissions]) {
@@ -138,6 +161,16 @@ ws.on("connection", (client) => {
         });
 
         return;
+      }
+
+      if (params.threadId && !loaded) {
+        thread.id = params.threadId;
+
+        thread.path = join(
+          process.env.CODEX_HOME,
+          "sessions",
+          thread.id + ".jsonl",
+        );
       }
 
       loaded = true;
@@ -158,6 +191,25 @@ ws.on("connection", (client) => {
         data: turns.slice(index, index + 1),
         nextCursor: index + 1 < turns.length ? String(index + 1) : null,
       });
+    }
+
+    if (method === "thread/compact/start") {
+      if (mode === "lost compact identity") {
+        client.terminate();
+
+        return;
+      }
+
+      const turn = { id: randomUUID(), status: "inProgress" };
+      thread.turns.push(turn);
+      const item = { id: randomUUID(), type: "contextCompaction" };
+      itemsByTurn.set(turn.id, [item]);
+      const target = { threadId: thread.id, turnId: turn.id };
+      send({ method: "turn/started", params: { ...target, turn } });
+      send({ method: "item/completed", params: { ...target, item } });
+      reply({});
+      turn.status = "completed";
+      send({ method: "turn/completed", params: { ...target, turn } });
     }
 
     if (method === "turn/start") {
@@ -184,7 +236,9 @@ ws.on("connection", (client) => {
           type: "agentMessage",
           id: randomUUID(),
           phase: "final_answer",
-          text: "reply from start " + starts,
+          text: params.input.some((item) => item.type === "skill")
+            ? JSON.stringify(params.input)
+            : "reply from start " + starts,
         },
       ]);
 

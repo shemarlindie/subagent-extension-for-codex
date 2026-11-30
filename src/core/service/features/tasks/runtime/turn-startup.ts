@@ -93,8 +93,11 @@ export function turnPrompt(
     { task_id: t.id, turn: t.turn, session: newSession ? "new" : "resumed" },
     async () =>
       newSession
-        ? c.prompts.sessionPrompt(t)
-        : c.prompts.resumedPrompt(t, provider),
+        ? { text: c.prompts.sessionPrompt(t), command: undefined }
+        : (c.prompts.unsentCommand(t, provider) ?? {
+            text: c.prompts.resumedPrompt(t),
+            command: undefined,
+          }),
     { signal },
   );
 }

@@ -25,6 +25,7 @@ export async function runTaskTurn(
   const recovery = t.execution;
   const signal = a.abort.signal;
   let prompt = "";
+  let command: string | undefined;
   let sentBefore = t.instructions_sent;
 
   if (recovery) {
@@ -35,7 +36,14 @@ export async function runTaskTurn(
     const remaining = remainingRuntime(t);
     const deadline = Number.isFinite(remaining) ? begin + remaining : null;
     arm(deadline);
-    prompt = await turnPrompt(startup, t, provider, newSession, signal);
+
+    ({ text: prompt, command } = await turnPrompt(
+      startup,
+      t,
+      provider,
+      newSession,
+      signal,
+    ));
 
     if (provider.recover) {
       t.execution = {
@@ -51,6 +59,7 @@ export async function runTaskTurn(
   }
 
   const ctx = context(sentBefore);
+  ctx.command = command;
 
   const run = async () => {
     if (recovery) {
@@ -68,6 +77,15 @@ export async function runTaskTurn(
     try {
       return await provider.run(ctx, prompt);
     } catch (error) {
+      // A refused command is consumed. A later message must not retry it as instructions.
+      if (
+        command &&
+        error instanceof RunError &&
+        error.code === "start_rejected"
+      ) {
+        throw new RunError("command_rejected", error.message);
+      }
+
       if (!(
         error instanceof RunError &&
         error.code === "session_missing" &&
@@ -76,7 +94,7 @@ export async function runTaskTurn(
         throw error;
       }
 
-      if (startup.prompts.unsentCommand(t, provider)) {
+      if (command) {
         delete t.retry_pending;
         t.instructions_sent = startup.store.messages.count(t.id);
         throw new RunError("command_needs_session");

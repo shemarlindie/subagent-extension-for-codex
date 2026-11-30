@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { mkdir, realpath, rmdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -66,6 +67,7 @@ export const executionState = z.object({
       reply: z.string(),
     })
     .optional(),
+  manualCompact: z.literal(true).optional(),
   promptId: z.string(),
   threadId: z.string().optional(),
   turnId: z.string().optional(),
@@ -227,5 +229,24 @@ export async function waitForExit(pid: number) {
     }
 
     await delay(25);
+  }
+}
+
+export async function withTaskServer<T>(
+  root: string,
+  cwd: string,
+  launch: LaunchSettings,
+  read: (client: AppServerClient) => Promise<T>,
+) {
+  const server = new TaskServer(root, randomUUID());
+  const pid = await server.start(launch, cwd);
+  let client: AppServerClient | undefined;
+
+  try {
+    client = await server.connect(pid);
+
+    return await read(client);
+  } finally {
+    await server.retire(pid, client);
   }
 }

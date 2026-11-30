@@ -41,6 +41,8 @@ export interface FileEdit {
 }
 
 export interface RunContext {
+  /** Name of the lone command selected for a continuing session. */
+  command?: string;
   /** Commits the provider's execution identity before native dispatch. */
   execution?: {
     submissionId?: string;

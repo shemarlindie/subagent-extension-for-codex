@@ -1,7 +1,6 @@
-import { z } from "zod";
-
 import { RunError } from "../../../../core/service/features/providers/run-error.ts";
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
+import { slashCommand } from "../../../../core/shared/tasks/conversation/commands.ts";
 import { turnActivity } from "../reporting/activity.ts";
 import { nativeReporting } from "../reporting/calls.ts";
 import { turnUsage } from "../reporting/usage.ts";
@@ -10,16 +9,20 @@ import {
   ConnectionLost,
   NativeRequestError,
 } from "./app-server-client.ts";
+import { textInput } from "./commands.ts";
+import {
+  dispatchTurn,
+  reconcileTurn,
+  type Submission,
+} from "./dispatch-turn.ts";
 import { patchKey, trackPatch } from "./file-approvals.ts";
 import {
-  listTurns,
   nativeTurn,
-  trackedTurn,
   turnItems,
   type NativeItem,
   type NativeTurn,
 } from "./native-history.ts";
-import { conflict, openThread } from "./open-thread.ts";
+import { openThread } from "./open-thread.ts";
 import { within } from "./protocol-timeout.ts";
 import type { CodexRuntimeOptions } from "./provider.ts";
 import type { ExecutionState, LaunchSettings } from "./task-server.ts";
@@ -29,15 +32,13 @@ export interface CodexTurnSettings extends LaunchSettings {
   permissions: string;
 }
 
-const input = (text: string) => [{ type: "text", text, text_elements: [] }];
-
 /** Subscribes before dispatch so an immediate completion cannot race the start reply. */
 export async function runNativeTurn(
   client: AppServerClient,
   ctx: RunContext,
   options: ExecutionState["policy"],
   state: ExecutionState,
-  prompt: string,
+  submission: Submission,
   hooks: Pick<CodexRuntimeOptions, "fullEvents" | "request" | "dataDirectory">,
   attached: () => void,
 ) {
@@ -47,6 +48,16 @@ export async function runNativeTurn(
   if (state.dispatched) delete state.usage;
   const finished = Promise.withResolvers<NativeTurn>();
   void finished.promise.catch(() => {});
+
+  // A compact has no user-message ID to recover if its turn/started receipt was lost.
+  if (state.dispatched && state.manualCompact && !state.turnId) {
+    throw new RunError(
+      "turn_failed",
+      "Codex could not confirm the compaction turn. Check its session before trying again.",
+    );
+  }
+
+  const compactStarted = Promise.withResolvers<NativeTurn>();
   const early = new Map<string, NativeTurn>();
 
   const identified = Promise.withResolvers<string>();
@@ -98,7 +109,17 @@ export async function runNativeTurn(
 
     if (trackPatch(state, method, params)) checkpoint.save(state);
 
-    if (method === "turn/completed") {
+    if (
+      method === "turn/started" &&
+      state.manualCompact &&
+      state.dispatched &&
+      !state.turnId
+    ) {
+      const turn = nativeTurn.parse(params.turn);
+      state.turnId = turn.id;
+      checkpoint.save(state);
+      compactStarted.resolve(turn);
+    } else if (method === "turn/completed") {
       const turn = nativeTurn.parse(params.turn);
       early.set(turn.id, turn);
       if (turn.id === state.turnId) finished.resolve(turn);
@@ -111,7 +132,7 @@ export async function runNativeTurn(
 
   const resumeId = state.threadId ?? ctx.task.session_id;
 
-  const thread = await openThread(
+  const { thread, available } = await openThread(
     client,
     ctx,
     options,
@@ -131,77 +152,22 @@ export async function runNativeTurn(
     throw error;
   });
 
+  if (available) submission.skills = available;
   state.threadId = thread.id;
   checkpoint.save(state);
-  let native: NativeTurn;
-
   const recovering = state.dispatched;
 
-  if (recovering) {
-    const { found: tracked, turns } = await trackedTurn(
-      client,
-      thread.id,
-      state,
-    ).catch((error) => {
-      if (error instanceof ConnectionLost) throw error;
-      throw new RunError(
-        "turn_reconciliation_held",
-        error instanceof Error
-          ? error.message
-          : "Codex could not read the original turn.",
+  let native = recovering
+    ? await reconcileTurn(client, thread.id, state)
+    : await dispatchTurn(
+        client,
+        { id: thread.id, continuing: !!resumeId },
+        state,
+        submission,
+        ctx.signal,
+        (next) => checkpoint.save(next),
+        compactStarted.promise,
       );
-    });
-
-    if (!tracked) {
-      throw new RunError(
-        "turn_reconciliation_held",
-        "Codex has not confirmed the original turn.",
-      );
-    }
-
-    if (
-      turns.some(
-        (turn) => turn.id !== tracked.id && turn.status === "inProgress",
-      )
-    ) {
-      throw new RunError("turn_reconciliation_held", conflict);
-    }
-
-    native = tracked;
-  } else {
-    if (
-      resumeId &&
-      (await listTurns(client, thread.id)).some(
-        (turn) => turn.status === "inProgress",
-      )
-    ) {
-      throw new RunError("session_busy", conflict);
-    }
-
-    ctx.signal.throwIfAborted();
-    state.dispatched = true;
-    state.dispatchedAt = Date.now();
-    checkpoint.save(state);
-
-    const start = await client
-      .request("turn/start", {
-        threadId: thread.id,
-        input: input(prompt),
-        clientUserMessageId: state.promptId,
-        effort: options.effective?.effort,
-      })
-      .catch((error) => {
-        if (error instanceof NativeRequestError) {
-          state.dispatched = false;
-          checkpoint.save(state);
-          throw new RunError("start_rejected", error.message);
-        }
-
-        throw error;
-      });
-
-    native = z.object({ turn: nativeTurn }).parse(start).turn;
-  }
 
   identified.resolve(native.id);
   state.turnId = native.id;
@@ -254,6 +220,8 @@ export async function runNativeTurn(
       }
 
       ctx.acceptSteers((steer) => {
+        if (state.manualCompact || slashCommand(steer.text)) return false;
+
         // Keep unsent steers in order until reconciliation settles the head.
         if (
           ctx.signal.aborted ||
@@ -268,7 +236,7 @@ export async function runNativeTurn(
             threadId: thread.id,
             expectedTurnId: turnId,
             clientUserMessageId: steer.id,
-            input: input(steer.text),
+            input: textInput(steer.text),
           })
           .catch((error) => {
             if (error instanceof NativeRequestError && error.code === -32600) {
@@ -362,7 +330,7 @@ async function finishNativeTurn(
 
     saveOutcome();
 
-    return terminalOutput(state.outcome);
+    return terminalOutput(state.outcome, state.manualCompact);
   }
 
   for (const item of items) observe(item);
@@ -371,10 +339,17 @@ async function finishNativeTurn(
     checkpoint.rejected(pending.id);
   }
 
+  const unconfirmed =
+    state.manualCompact &&
+    native.status === "completed" &&
+    !items.some((item) => item.type === "contextCompaction");
+
   state.outcome = {
-    status: native.status,
+    status: unconfirmed ? "failed" : native.status,
     completedAt,
-    error: native.error?.message,
+    error: unconfirmed
+      ? "Codex finished without confirming compaction."
+      : native.error?.message,
     reply: items
       .filter(
         (item) => item.type === "agentMessage" && item.phase === "final_answer",
@@ -385,11 +360,12 @@ async function finishNativeTurn(
 
   saveOutcome();
 
-  return terminalOutput(state.outcome);
+  return terminalOutput(state.outcome, state.manualCompact);
 }
 
 export function terminalOutput(
   outcome: NonNullable<ExecutionState["outcome"]>,
+  compact?: true,
 ) {
   if (outcome.status !== "completed") {
     throw new RunError(
@@ -398,5 +374,7 @@ export function terminalOutput(
     );
   }
 
-  return { reply: outcome.reply };
+  return compact
+    ? { reply: "", commandOutput: true as const }
+    : { reply: outcome.reply };
 }

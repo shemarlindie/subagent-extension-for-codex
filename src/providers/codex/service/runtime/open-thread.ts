@@ -71,19 +71,23 @@ async function policyForServer(
     const loaded = await listEntries(client, "thread/loaded/list", z.string());
 
     if (loaded.includes(threadId)) {
-      return { effective: options.effective, config: undefined };
+      return {
+        effective: options.effective,
+        config: undefined,
+        available: undefined,
+      };
     }
   }
 
   // An unloaded thread needs fresh scoped overrides, including on the original server.
-  const { config, ...effective } = await threadPolicy(
+  const { config, available, ...effective } = await threadPolicy(
     client,
     ctx,
     options,
     dataDirectory,
   );
 
-  return { effective, config };
+  return { effective, config, available };
 }
 
 function recordEffectiveOptions(
@@ -113,7 +117,7 @@ export async function openThread(
   dynamicTools: Record<string, unknown>[],
 ) {
   // A loaded thread keeps its original config on reconnect. A new server resolves fresh layers.
-  const { effective, config } = await policyForServer(
+  const { effective, config, available } = await policyForServer(
     client,
     ctx,
     options,
@@ -166,7 +170,7 @@ export async function openThread(
     recordEffectiveOptions(ctx, options, effective, result);
     recordSession(ctx, options.home, result.thread, threadId);
 
-    return result.thread;
+    return { thread: result.thread, available };
   } catch (error) {
     if (error instanceof NativeRequestError && error.code === -32600) {
       if (error.message.includes("already has an active writer")) {

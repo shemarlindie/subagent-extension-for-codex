@@ -12,11 +12,15 @@ import type {
   RunContext,
   TurnOutput,
 } from "../../../../core/service/features/providers/types.ts";
+import { logError } from "../../../../core/service/platform/logging/logger.ts";
 import type { Capabilities } from "../../../../core/shared/providers/types.ts";
 import type { Task } from "../../../../core/shared/tasks/model.ts";
 import type { PermissionProfile } from "../../shared/settings.ts";
+import { readWorkspaceSkills } from "../configuration/workspace-skills.ts";
 import { baseline } from "../reporting/usage.ts";
 import { ConnectionLost, type AppServerClient } from "./app-server-client.ts";
+import { commandList } from "./commands.ts";
+import type { Submission } from "./dispatch-turn.ts";
 import type { PatchFile } from "./file-approvals.ts";
 import {
   runNativeTurn,
@@ -27,6 +31,7 @@ import {
   executionState,
   TaskServer,
   waitForExit,
+  withTaskServer,
   type ExecutionState,
 } from "./task-server.ts";
 
@@ -56,6 +61,22 @@ export class CodexProvider implements Provider {
   constructor(private options: CodexRuntimeOptions) {
     this.taskPolicy = options.taskPolicy;
     this.capabilities = options.capabilities;
+  }
+
+  async commands(task: Task) {
+    const cwd = task.workspace ?? task.repository;
+    const settings = await this.options.settings(task);
+
+    return withTaskServer(
+      this.options.socketRoot,
+      cwd,
+      settings,
+      async (client) =>
+        commandList((await readWorkspaceSkills(client, task)).available),
+    ).catch((error) => {
+      logError("provider.commands_failed", error);
+      throw error;
+    });
   }
 
   async run(ctx: RunContext, prompt: string) {
@@ -105,7 +126,10 @@ export class CodexProvider implements Provider {
       throw error;
     }
 
-    return this.execute(server, ctx, state, prompt);
+    return this.execute(server, ctx, state, {
+      text: prompt,
+      command: ctx.command,
+    });
   }
 
   async recover(ctx: RunContext, saved: Record<string, unknown>) {
@@ -129,7 +153,7 @@ export class CodexProvider implements Provider {
         });
       }
 
-      return terminalOutput(state.outcome);
+      return terminalOutput(state.outcome, state.manualCompact);
     }
 
     if (!state.dispatched) {
@@ -145,14 +169,14 @@ export class CodexProvider implements Provider {
       );
     }
 
-    return this.execute(server, ctx, state, "");
+    return this.execute(server, ctx, state, { text: "" });
   }
 
   private async execute(
     server: TaskServer,
     ctx: RunContext,
     state: ExecutionState,
-    prompt: string,
+    submission: Submission,
   ): Promise<TurnOutput> {
     let client: AppServerClient | undefined;
     let held = false;
@@ -171,7 +195,7 @@ export class CodexProvider implements Provider {
             ctx,
             state.policy,
             state,
-            prompt,
+            submission,
             this.options,
             () => {
               attempt = 0;
