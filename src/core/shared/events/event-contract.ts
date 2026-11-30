@@ -35,6 +35,7 @@ interface AgentMessageFields {
 }
 
 interface AgentMessagePayload extends AgentMessageFields {
+  phase?: "commentary";
   role: "assistant";
   text: string;
   content?: ActivityContent | ActivityContent[];
@@ -120,6 +121,7 @@ export interface EventPayloadMap extends TaskEventPayloadMap {
   "agent.content": AgentContentPayload;
   "agent.reply": AgentReplyPayload;
   "agent.started": AgentStartedPayload;
+  "agent.compacted": { tokens?: { before: number; after: number } };
   "agent.limited": AgentLimitedPayload;
   "agent.completed": AgentCompletedPayload;
   "agent.input_required": AgentInputRequiredPayload;

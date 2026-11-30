@@ -23,6 +23,7 @@ export type ActivityContentBlock =
 export interface ActivityRateLimitWindow {
   id: string;
   label: string;
+  durationMinutes?: number;
   /** Used fraction, where 1 means 100%. */
   utilization: number;
   /** Reset time in Unix seconds. */

@@ -59,6 +59,7 @@ export function claudePlanUsage(
   if (!windows.length) return null;
 
   return {
+    provider: "claude",
     ...(usage.subscription_type ? { plan: usage.subscription_type } : {}),
     windows,
     read_at: readAt,

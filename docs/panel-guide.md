@@ -509,11 +509,11 @@ removing a worktree or deleting its branch keeps the recorded diff.
   without a diff.
 - When the service couldn't capture a command's changed paths, the tab shows
   **Some changes made by commands weren't recorded.**
-- In a folder without Git, the tab says edits made by commands may be missing
-  after any command, and `git init` records them from the next turn.
+- For Claude in a folder without Git, the tab says edits made by commands may be
+  missing after any command, and `git init` records them from the next turn.
 
-The service records Claude's edit tools and Bash commands. See
-[Recording limits](mcp-reference.md#recording-limits) for what it misses.
+See [Recording limits](mcp-reference.md#recording-limits) for the edits each
+worker can capture.
 
 ### Diffs and file previews
 
@@ -557,9 +557,15 @@ pushes changes.
 
 ## Plan usage
 
-With a Claude plan sign-in, turn on **Settings > Appearance > Plan usage meter**
-to show the most-used usage window's percentage beside **Settings**. Hover or
-tap it for every window and its reset time.
+Turn on **Settings > Appearance > Plan usage meter** to see the percentage used
+in the most-used quota window. In a task, the meter shows that worker's account.
+Hover or tap for each window and reset time. Codex shows **Quota unavailable**
+when it cannot read ChatGPT quota. API-key accounts have no plan meter.
+
+Chat and Activity show the context token counts before and after a Codex
+compaction when both are available. The context ring shows the latest response's
+token breakdown. Activity shows turn usage when both token counts are available.
+Details shows the session token total. Per-task cost is unavailable.
 
 ## Pending worker updates
 

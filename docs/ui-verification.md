@@ -27,8 +27,8 @@ select **Launch: Global** and do not start tasks.
 To add fixtures, build events with the typed builder in
 `dev/panel/scenarios/timeline.ts` or record them. Add a fixture for every new
 activity row or event kind in its owning scenario module, and register it in
-`dev/panel/scenarios/fixtures.ts`. `preview-sdk-fixtures.test.ts` replays built
-and recorded fixtures through the provider.
+`dev/panel/scenarios/fixtures.ts`. `preview-sdk-fixtures.test.ts` checks event
+payloads and replays Claude SDK messages through the Claude provider.
 
 ## Screenshots
 
@@ -254,6 +254,7 @@ Host settings:
 | Find legacy config readers                  | Managed policy lowered the reasoning: the note in Chat and the effective level in run settings and Details.                                                                                                       |
 | Map the upload retry paths                  | Prompt cache timer counts down from 2m 30s at load, through the warning under 2 minutes, to expired. Context usage at 25%.                                                                                        |
 | Port the transcript reader                  | Context usage at 81%, in the warning color, close to auto-compact.                                                                                                                                                |
+| Document the cache policy                   | Codex commentary, shell and patch activity, compaction, context and account usage, and the final reply with a wrap-up.                                                                                            |
 | Stabilise the retry timer test              | Worktree recreated from its branch in a new session.                                                                                                                                                              |
 | Migrate the config loader                   | Pending inline question and queue-only composer. Queued messages stay until reload.                                                                                                                               |
 | Plan the sign-in rollout                    | Three stacked questions, single and multiple choices, and queue-only composer.                                                                                                                                    |

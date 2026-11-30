@@ -18,7 +18,9 @@ export const percent = (window: ActivityRateLimitWindow) =>
  */
 export function planUsageState(usage: PlanUsage, now: number) {
   const windows = usage.windows.map((window) =>
-    window.resetsAt !== undefined && window.resetsAt * 1000 <= now
+    !usage.refresh_on_reset &&
+    window.resetsAt !== undefined &&
+    window.resetsAt * 1000 <= now
       ? { id: window.id, label: window.label, utilization: 0 }
       : window,
   );
@@ -45,7 +47,9 @@ function windowLength(id: string) {
 }
 
 /** A window's label under the meter: `5h usage`, `7d usage` or `7d opus`. */
-export function windowMeterLabel(id: string) {
+export function windowMeterLabel(id: string, durationMinutes?: number) {
+  if (durationMinutes === 300) return "5h usage";
+  if (durationMinutes === 10080) return "7d usage";
   if (id === "five_hour") return "5h usage";
   if (id === "seven_day") return "7d usage";
   // Per-model windows, such as seven_day_opus, drop "usage" to stay short.
@@ -72,7 +76,10 @@ export function formatTimeLeft(ms: number) {
  * compared against for pace. Undefined when the length or reset is unknown.
  */
 export function elapsedShare(window: ActivityRateLimitWindow, now: number) {
-  const length = windowLength(window.id);
+  const length = window.durationMinutes
+    ? window.durationMinutes * 60000
+    : windowLength(window.id);
+
   if (!length || window.resetsAt === undefined) return undefined;
   const left = window.resetsAt * 1000 - now;
 

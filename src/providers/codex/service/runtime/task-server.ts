@@ -6,6 +6,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 
 import { permissionProfiles } from "../../shared/settings.ts";
+import { tokenCounts } from "../../shared/usage.ts";
+import { reportingReceipt } from "../reporting/calls.ts";
 import { AppServerClient } from "./app-server-client.ts";
 import { patchFile } from "./file-approvals.ts";
 import { within } from "./protocol-timeout.ts";
@@ -45,6 +47,16 @@ export const executionState = z.object({
       .optional(),
   }),
   patches: z.record(z.string(), z.array(patchFile)).optional(),
+  usage: tokenCounts.optional(),
+  compaction: z
+    .object({
+      id: z.string(),
+      tokens: z.object({ before: z.number(), after: z.number() }),
+    })
+    .optional(),
+  baseline: tokenCounts.optional(),
+  reports: z.record(z.string(), reportingReceipt).optional(),
+  started: z.array(z.string()).optional(),
   observed: z.array(z.string()),
   outcome: z
     .object({

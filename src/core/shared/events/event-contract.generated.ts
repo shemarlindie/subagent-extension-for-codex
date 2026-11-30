@@ -38,6 +38,7 @@ const agentMessageFieldsSchema = z.object({
 });
 
 const agentMessagePayloadSchema = agentMessageFieldsSchema.extend({
+  phase: z.literal("commentary").optional(),
   role: z.literal("assistant"),
   text: z.string(),
   content: z
@@ -134,6 +135,14 @@ export const eventPayloadMapSchema = taskEventPayloadMapSchema.extend({
   "agent.content": agentContentPayloadSchema,
   "agent.reply": agentReplyPayloadSchema,
   "agent.started": agentStartedPayloadSchema,
+  "agent.compacted": z.object({
+    tokens: z
+      .object({
+        before: z.number(),
+        after: z.number(),
+      })
+      .optional(),
+  }),
   "agent.limited": agentLimitedPayloadSchema,
   "agent.completed": agentCompletedPayloadSchema,
   "agent.input_required": agentInputRequiredPayloadSchema,

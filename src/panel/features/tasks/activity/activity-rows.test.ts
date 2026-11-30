@@ -472,12 +472,6 @@ test("a turn completion shows stats and keeps its result in raw JSON", (t) => {
     maximumFractionDigits: 4,
   }).format(0.5);
 
-  const compact = (value: number) =>
-    new Intl.NumberFormat(undefined, {
-      notation: "compact",
-      maximumFractionDigits: 1,
-    }).format(value);
-
   const completion = [...view.querySelectorAll(".activity-group")].find(
     (group) => group.textContent?.includes("Turn completed"),
   );
@@ -486,7 +480,7 @@ test("a turn completion shows stats and keeps its result in raw JSON", (t) => {
 
   assert.equal(
     completion.querySelector(".activity-group-stats")?.textContent,
-    `1m 05s · ${compact(15_876)} in · ${compact(426)} out tokens · ${cost} session cost`,
+    `1m 05s · 15.9K in · 426 out tokens · ${cost} session cost`,
   );
 
   fireEvent.click(getElement(completion, ".activity-debug-toggle"));

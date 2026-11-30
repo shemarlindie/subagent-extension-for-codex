@@ -101,6 +101,16 @@ interface Discovery {
   models: ModelChoice[];
 }
 
+async function accountType(client: AppServerClient) {
+  const { account } = z
+    .object({ account: z.object({ type: z.string() }).nullable() })
+    .parse(await client.request("account/read", { refreshToken: false }));
+
+  if (!account) throw new Error("Run codex login, then recheck.");
+
+  return account.type;
+}
+
 async function discoverModels(client: AppServerClient) {
   const models: ModelChoice[] = [];
   const catalog = await listEntries(client, "model/list", catalogModel);
@@ -220,6 +230,35 @@ export class CodexDiscovery {
     };
   }
 
+  async rateLimits() {
+    const { readiness } = await this.read();
+    const path = readiness.details.executable;
+    if (!readiness.ready || !path) throw new Error(readiness.message);
+
+    return this.withClient(launchSettings(path, this.env), async (client) =>
+      (await accountType(client)) === "chatgpt"
+        ? client.request("account/rateLimits/read", {})
+        : null,
+    );
+  }
+
+  private async withClient<T>(
+    launch: LaunchSettings,
+    read: (client: AppServerClient) => Promise<T>,
+  ) {
+    const server = new TaskServer(this.root, randomUUID());
+    const pid = await server.start(launch, this.root);
+    let client: AppServerClient | undefined;
+
+    try {
+      client = await server.connect(pid);
+
+      return await read(client);
+    } finally {
+      await server.retire(pid, client);
+    }
+  }
+
   private async inspect(): Promise<Discovery> {
     const details: Record<string, string> = {
       qualified_version: qualified,
@@ -253,24 +292,9 @@ export class CodexDiscovery {
         );
       }
 
-      const server = new TaskServer(this.root, randomUUID());
-      const pid = await server.start(launch, this.root);
-      let client: AppServerClient | undefined;
-
-      try {
-        client = await server.connect(pid);
-        const connected = client;
-
+      return await this.withClient(launch, async (connected) => {
         const read = async () => {
-          const account = z
-            .object({ account: z.object({ type: z.string() }).nullable() })
-            .parse(
-              await connected.request("account/read", { refreshToken: false }),
-            );
-
-          if (!account.account) {
-            throw new Error("Run codex login, then recheck.");
-          }
+          await accountType(connected);
 
           z.object({
             data: z.array(z.object({ id: z.string(), allowed: z.boolean() })),
@@ -297,7 +321,10 @@ export class CodexDiscovery {
               : undefined,
           ]);
 
-          return { models, policy: policySummary(managed, features) };
+          return {
+            models,
+            policy: policySummary(managed, features),
+          };
         };
 
         const discovery = await within(
@@ -307,9 +334,7 @@ export class CodexDiscovery {
         );
 
         return { readiness: { ready: true, details }, ...discovery };
-      } finally {
-        await server.retire(pid, client);
-      }
+      });
     } catch (error) {
       const message = discoveryError(error);
 

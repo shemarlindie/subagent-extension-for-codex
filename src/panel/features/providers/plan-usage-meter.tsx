@@ -27,6 +27,7 @@ import {
  * with `everyMinute`, each minute for a countdown.
  */
 function useResetClock(usage?: PlanUsage, everyMinute = false) {
+  const controller = useController();
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => setNow(Date.now()), [usage]);
@@ -44,10 +45,18 @@ function useResetClock(usage?: PlanUsage, everyMinute = false) {
     const next = nextReset(usage, now);
     if (next === undefined) return;
 
-    const timer = setTimeout(() => setNow(Date.now()), next - Date.now());
+    const timer = setTimeout(() => {
+      setNow(Date.now());
+
+      if (usage?.refresh_on_reset) {
+        void controller
+          .tool("app_refresh_plan_usage", { provider: usage.provider })
+          .catch(() => undefined);
+      }
+    }, next - Date.now());
 
     return () => clearTimeout(timer);
-  }, [usage, now]);
+  }, [usage, now, controller]);
 
   return now;
 }
@@ -55,8 +64,7 @@ function useResetClock(usage?: PlanUsage, everyMinute = false) {
 /**
  * How much of the plan's usage limits the account has used, as the most-used
  * window's percentage over its short name, or over the time until it resets
- * once used up. Its note lists every window. Nothing shows until a read finds
- * plan limits, or when the setting hides it.
+ * once used up. Its note lists every reported window.
  */
 export function PlanUsageMeter() {
   const { planUsage, host, panelSettings } = useSnapshot([
@@ -77,8 +85,19 @@ export function PlanUsageMeter() {
   // A read that ends quickly shows no change, as loading placeholders do.
   const showRefreshing = useLoadingSkeletonDelay(refreshing);
 
-  if (!panelSettings.plan_usage_meter || !planUsage?.windows.length) {
+  if (!panelSettings.plan_usage_meter || !planUsage) {
     return null;
+  }
+
+  if (!planUsage.windows.length) {
+    return (
+      <span
+        className="plan-usage-meter"
+        title={`${planUsage.provider ? titleCase(planUsage.provider) : "Account"} quota unavailable`}
+      >
+        Quota unavailable
+      </span>
+    );
   }
 
   const { windows, top, warning } = planUsageState(planUsage, now);
@@ -90,11 +109,19 @@ export function PlanUsageMeter() {
       : `resets ${time(window.resetsAt * 1000)}`;
 
   const label =
-    top.utilization >= 1 && top.resetsAt !== undefined
+    top.utilization >= 1 &&
+    top.resetsAt !== undefined &&
+    top.resetsAt * 1000 > now
       ? `in ${formatTimeLeft(top.resetsAt * 1000 - now)}`
-      : windowMeterLabel(top.id);
+      : windowMeterLabel(top.id, top.durationMinutes);
 
-  const plan = planUsage.plan ? `${titleCase(planUsage.plan)} plan` : "Plan";
+  const plan = [
+    planUsage.provider && titleCase(planUsage.provider),
+    planUsage.plan && titleCase(planUsage.plan),
+    "plan",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   // Opening reads again, which the service limits to every 10 seconds.
   const refresh = (open: boolean) => {
@@ -103,9 +130,8 @@ export function PlanUsageMeter() {
     setRefreshing(true);
     const started = Date.now();
 
-    // A failed read keeps the last value, which the service logs.
     void controller
-      .tool("app_refresh_plan_usage", {})
+      .tool("app_refresh_plan_usage", { provider: planUsage.provider })
       .catch(() => undefined)
       .then(() => {
         const { delay, minimumVisible } = LOADING_SKELETON_CONFIG;

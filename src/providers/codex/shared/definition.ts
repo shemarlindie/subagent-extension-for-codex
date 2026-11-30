@@ -120,6 +120,12 @@ export const codexDefinition = {
     facts["Approval decision maker"] =
       approval_decider === "user" ? "User" : "Parent agent";
 
+    const usage = options.data.token_usage;
+
+    if (usage && usage.thread_id === task.session_id) {
+      facts["Session tokens"] = usage.total.totalTokens.toLocaleString("en-US");
+    }
+
     if (effective) {
       facts["Effective permission profile"] =
         profileLabels[effective.permission_profile];

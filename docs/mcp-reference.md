@@ -186,18 +186,21 @@ with `app_get_file_change` when the file opens. A file read returns
 
 ### Recording limits
 
+- Codex records native patches in Git repositories and plain folders. A rename
+  marks both paths incomplete. A shell command with unknown effects marks
+  changes incomplete without naming a file.
 - Claude's edit tools and Bash commands are recorded. File-writing MCP tools and
   processes a command leaves running are not.
-- Some Git checkout commands, such as `git restore file.txt`, report that
-  changes were not recorded, without file diffs. Other Git commands can return
-  precise diffs or no edit data. Read-only commands with no edit data create no
-  warning.
+- In Claude, some Git checkout commands, such as `git restore file.txt`, report
+  that changes were not recorded, without file diffs. Other Git commands can
+  return precise diffs or no edit data. Read-only commands with no edit data
+  create no warning.
 - In a folder without Git, Claude Code reports no Bash edit data, so any command
   sets `unrecorded_commands`, even one that only read files. `Write` and `Edit`
   are still recorded. A Git repository without commits records both.
 - Highly repetitive text can produce a valid diff that is not minimal.
 - An `Edit` to an existing empty file appears as an added file.
-- Renames appear as a deletion and an addition.
+- Claude renames appear as a deletion and an addition.
 - File previews show current disk content, including later edits by others.
 
 ## App and user authority

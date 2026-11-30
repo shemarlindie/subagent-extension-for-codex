@@ -106,7 +106,10 @@ export interface RunContext {
    * Stores a value the session reports under `provider_options.<id>.<key>`,
    * replacing the earlier one.
    */
-  sessionOption(key: SessionOptionKey, value: Record<string, unknown>): void;
+  sessionOption(
+    key: SessionOptionKey,
+    value: Record<string, unknown> | undefined,
+  ): void;
   input: (
     tool: string,
     input: Record<string, unknown>,

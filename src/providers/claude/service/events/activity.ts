@@ -5,7 +5,8 @@ import type {
   ActivityContent,
   ActivityPresentation,
 } from "../../../../core/shared/providers/activity/types.ts";
-import { scalarText } from "../../../../core/shared/text.ts";
+import { compactionCounts } from "../../../../core/shared/tasks/compaction.ts";
+import { formatCount, scalarText } from "../../../../core/shared/text.ts";
 import { decodeClaudeRateLimitWindowInfo } from "../../shared/events.ts";
 import { claudeRateLimitWindows } from "../../shared/rate-limit-windows.ts";
 import { decodeClaudeActivityContent, toolBlocksOnly } from "./content.ts";
@@ -90,11 +91,6 @@ const thinking = new Set([
   "agent.thinking_tokens",
 ]);
 
-const tokenCount = new Intl.NumberFormat("en", {
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
-
 /**
  * Names a compaction, with how it started and the context size before and
  * after it. Claude Code's `pre_tokens` counts the whole context, while its
@@ -113,15 +109,15 @@ function compactionTitle(raw: SDKMessage | undefined, after: unknown) {
       : "Context compacted";
 
   if (!metadata) return title;
-  const before = tokenCount.format(metadata.pre_tokens);
 
   if (typeof after === "number") {
-    return `${title} · ${before} → ${tokenCount.format(after)} tokens`;
+    return `${title} · ${compactionCounts(metadata.pre_tokens, after)}`;
   }
 
+  const before = formatCount(metadata.pre_tokens);
   if (metadata.post_tokens === undefined) return `${title} · ${before} tokens`;
 
-  return `${title} · ${before} tokens → ${tokenCount.format(metadata.post_tokens)} summary`;
+  return `${title} · ${before} tokens → ${formatCount(metadata.post_tokens)} summary`;
 }
 
 function statusTitle(e: ActivityEvent) {

@@ -5,6 +5,8 @@ import type {
   ActivityContentBlock,
   ActivityRateLimitWindow,
 } from "../../../../core/shared/providers/activity/types.ts";
+import { compactionTitle } from "../../../../core/shared/tasks/compaction.ts";
+import { formatCount } from "../../../../core/shared/text.ts";
 import type { Event } from "../../../app/state/types.ts";
 import {
   formatUserDateTime,
@@ -84,7 +86,9 @@ export function visibleMessageContent(event: Event, hideResponseText: boolean) {
 
   if (
     message?.role === "user" ||
-    (!hideResponseText && event.type !== "agent.message")
+    (!hideResponseText &&
+      (event.type !== "agent.message" ||
+        eventPayload(event, "agent.message")?.phase === "commentary"))
   ) {
     return blocks;
   }
@@ -144,7 +148,7 @@ export function eventTitle(event: Event, failed: boolean, toolName?: string) {
     return `Agent ${failed ? "failed" : "finished"}`;
   }
 
-  return label(event.type);
+  return compactionTitle(event) ?? label(event.type);
 }
 
 /** Rebuilds visible content blocks from provider-normalized stream updates. */
@@ -266,12 +270,6 @@ export function responsePreview(text: string) {
 const tokenCount = (value: unknown) =>
   typeof value === "number" && Number.isFinite(value) ? value : 0;
 
-const compactNumber = (value: number) =>
-  new Intl.NumberFormat(undefined, {
-    notation: "compact",
-    maximumFractionDigits: 1,
-  }).format(value);
-
 /** Headline numbers of a completed turn, readable without opening its debug view. */
 export function turnStats(event: Event) {
   const data = eventPayload(event, "agent.completed");
@@ -293,9 +291,7 @@ export function turnStats(event: Event) {
   const output = tokenCount(usage?.output_tokens);
 
   if (input || output) {
-    stats.push(
-      `${compactNumber(input)} in · ${compactNumber(output)} out tokens`,
-    );
+    stats.push(`${formatCount(input)} in · ${formatCount(output)} out tokens`);
   }
 
   // Providers report the session's cumulative cost, not this turn's.
