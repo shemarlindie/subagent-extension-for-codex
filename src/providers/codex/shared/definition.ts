@@ -7,6 +7,7 @@ import type { ProviderDefinition } from "../../../core/shared/providers/registry
 import { settingAt } from "../../../core/shared/settings/setting-path.ts";
 import { titleCase } from "../../../core/shared/text.ts";
 import {
+  childSettingWarning,
   codexSettings,
   permissionHelp,
   profileChoices,
@@ -55,7 +56,17 @@ export const codexDefinition = {
     },
     policy: {
       inheritHelp: () => [WORKER_DEFAULTS_HELP],
-      approvalRow: (row, policy, values) => {
+      settingRow: (row, policy, values) => {
+        if (row.kind === "switch" && row.path === "providers.codex.subagents") {
+          return {
+            ...row,
+            warning: childSettingWarning(
+              policy.subagents,
+              settingAt(values, row.path) !== false,
+            ),
+          };
+        }
+
         if (row.kind !== "select" || row.path !== profile.path) return row;
         const selected = settingAt(values, row.path);
         const blocked = policy.blocked.find(({ value }) => value === selected);

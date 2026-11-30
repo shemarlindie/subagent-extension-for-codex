@@ -6,7 +6,7 @@ function expectedAnswer({ id, result, error }) {
 }
 
 // Native child frames on the root subscription, with one patch missed across reconnect.
-export function childSession(root) {
+export function childSession(root, missingHistory) {
   const child = { id: "child", cwd: root.cwd, parentThreadId: root.id };
   const turn = { id: "child-turn", status: "inProgress" };
   const target = { threadId: child.id, turnId: turn.id };
@@ -108,7 +108,7 @@ export function childSession(root) {
         },
       });
     },
-    handle(message, reply) {
+    handle(message, reply, failHistory) {
       const { id, method, params } = message;
 
       if (!method && typeof id === "string") {
@@ -147,13 +147,23 @@ export function childSession(root) {
       if (params?.threadId !== child.id) return false;
 
       if (method === "thread/turns/list") {
-        reply({ data: [turn], nextCursor: null });
+        const data = missingHistory
+          ? [{ ...turn, id: "unavailable", status: "completed" }, turn]
+          : [turn];
+
+        reply({ data, nextCursor: null });
       } else if (method === "turn/interrupt") {
         turn.status = "interrupted";
         reply({});
       } else if (method === "thread/items/list") {
         if (turn.status !== "interrupted") {
           throw new Error("Child still active during final replay");
+        }
+
+        if (params.turnId === "unavailable") {
+          failHistory();
+
+          return true;
         }
 
         const items = [

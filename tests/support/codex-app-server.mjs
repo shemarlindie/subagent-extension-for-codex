@@ -37,10 +37,16 @@ const server = createServer();
 const ws = new WebSocketServer({ server });
 const thread = { id: randomUUID(), cwd: process.cwd(), turns: [] };
 thread.path = join(process.env.CODEX_HOME, "sessions", thread.id + ".jsonl");
-const children = mode === "children" ? childSession(thread) : undefined;
+
+const children =
+  mode === "children" || mode === "child history unavailable"
+    ? childSession(thread, mode === "child history unavailable")
+    : undefined;
+
 const itemsByTurn = new Map();
 let loaded = false;
 let threadSettings;
+let droppedChildRead = false;
 let starts = 0;
 let exitCode = 0;
 
@@ -51,7 +57,22 @@ ws.on("connection", (client) => {
     const send = (value) => client.send(JSON.stringify(value));
     const reply = (result) => send({ id, result });
 
-    if (children?.handle(message, reply)) return;
+    if (
+      children?.handle(message, reply, () => {
+        // Lose the socket on the first read, then reject this one turn on the new connection.
+        if (!droppedChildRead) {
+          droppedChildRead = true;
+          client.terminate();
+        } else {
+          send({
+            id,
+            error: { code: -32603, message: "Child history unavailable" },
+          });
+        }
+      })
+    ) {
+      return;
+    }
 
     if (method === "initialize") reply({});
 

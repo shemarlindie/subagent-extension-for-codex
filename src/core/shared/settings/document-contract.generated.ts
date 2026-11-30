@@ -20,13 +20,13 @@ const settingRowBaseSchema = z.object({
   path: z.string(),
   label: z.string(),
   help: z.array(helpPartSchema).optional(),
+  warning: z.string().optional(),
   keywords: z.array(z.string()).optional(),
 });
 
 const selectSettingRowSchema = settingRowBaseSchema.extend({
   kind: z.literal("select"),
   options: z.array(settingOptionSchema),
-  warning: z.string().optional(),
 });
 
 const switchSettingRowSchema = settingRowBaseSchema.extend({

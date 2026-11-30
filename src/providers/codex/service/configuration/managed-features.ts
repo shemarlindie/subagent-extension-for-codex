@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { ProviderPolicy } from "../../../../core/shared/providers/types.ts";
+import { conflictingChildPolicy } from "../../shared/settings.ts";
 
 type FeatureRequirements = Record<string, boolean> | null | undefined;
 
@@ -18,6 +19,20 @@ const workerFeatures = new Set([
   "code_mode_host_output_truncation",
   "code_mode_interrupt",
 ]);
+
+export function childPolicy(
+  features: FeatureRequirements,
+): ProviderPolicy["subagents"] {
+  const limits = ["multi_agent", "collab", "multi_agent_v2"].map(
+    (name) => features?.[name],
+  );
+
+  if (limits.includes(false)) {
+    return limits.includes(true) ? "conflict" : "disabled";
+  }
+
+  return limits.includes(true) ? "required" : undefined;
+}
 
 export const featureEntry = z.object({ name: z.string(), stage: z.string() });
 
@@ -89,6 +104,10 @@ export function scopedFeatures(
   integrations: boolean,
   subagents = false,
 ) {
+  if (childPolicy(features) === "conflict") {
+    throw new Error(conflictingChildPolicy);
+  }
+
   const inherited = (name: string) => {
     const canonical = featureAliases[name] ?? name;
 

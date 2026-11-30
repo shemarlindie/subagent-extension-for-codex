@@ -136,7 +136,7 @@ export function SettingRowView({
   const { name, enabledName } = rowFieldNames(row);
   const id = `setting-${name}`;
 
-  const warning = row.kind === "select" ? row.warning : undefined;
+  const warning = row.warning;
   const warningId = warning ? `${id}-warning` : undefined;
 
   const describedBy = descriptionIds(

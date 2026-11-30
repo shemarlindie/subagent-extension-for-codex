@@ -9,7 +9,11 @@ import type { AppServerClient } from "../runtime/app-server-client.ts";
 import { listEntries } from "../runtime/list-entries.ts";
 import type { ExecutionState } from "../runtime/task-server.ts";
 import { integrationConfig, workerIntegrations } from "./integrations.ts";
-import { featureEntry, scopedFeatures } from "./managed-features.ts";
+import {
+  childPolicy,
+  featureEntry,
+  scopedFeatures,
+} from "./managed-features.ts";
 import { requirements, resolvePreset } from "./managed-policy.ts";
 import { readWorkspaceSkills } from "./workspace-skills.ts";
 
@@ -48,9 +52,7 @@ function allowChildren(
       (feature) =>
         feature.name === "multi_agent" && feature.stage !== "removed",
     ) &&
-    !["multi_agent", "collab", "multi_agent_v2"].some(
-      (name) => required?.[name] === false,
-    )
+    childPolicy(required) !== "disabled"
   );
 }
 

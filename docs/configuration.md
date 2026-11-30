@@ -315,7 +315,8 @@ Set `web_search = "disabled"` in Codex to turn it off.
 | `subagents`      | Allows native child agents within Codex’s configured limits. Children inherit the task’s workspace and permissions. |
 
 The native V2 agent runtime honors the concurrent thread limit. Codex applies
-`agents.max_depth` only to V1.
+`agents.max_depth` only to V1. If managed policy disables V2, the worker turns
+off child agents for the task.
 
 In **Read only**, a pre-approved MCP tool can save changes through its server.
 Codex blocks calls that need confirmation. **Ask for approval** sends one-time

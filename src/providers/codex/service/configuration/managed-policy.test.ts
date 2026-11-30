@@ -158,3 +158,47 @@ it("explains what happens to the selected Codex permission profile", () => {
 
   expect(warning("read-only")).toBeUndefined();
 });
+
+it("warns beside Allow subagents when its current value conflicts with managed policy", () => {
+  function warning(
+    subagents: boolean,
+    featureRequirements: Record<string, boolean> = {},
+  ) {
+    const policy = policySummary({
+      featureRequirements,
+    });
+
+    const sections = settingsSections({
+      values: { providers: { codex: { subagents } } },
+      providers: ["codex"],
+      catalogs: [{ provider: "codex", policy }],
+    });
+
+    const row = sections
+      .flatMap(({ rows }) => rows)
+      .find(
+        (row) =>
+          row.kind === "switch" && row.path === "providers.codex.subagents",
+      );
+
+    if (row?.kind !== "switch") {
+      throw new Error("Missing Allow subagents switch");
+    }
+
+    return row.warning;
+  }
+
+  expect(warning(false, { collab: true })).toMatch(/turn on Allow subagents/i);
+  expect(warning(true, { collab: true })).toBeUndefined();
+  expect(warning(false)).toBeUndefined();
+
+  expect(warning(true, { multi_agent_v2: false })).toMatch(
+    /disables child agents/,
+  );
+
+  const conflicting = { multi_agent: true, multi_agent_v2: false };
+  const conflict = warning(true, conflicting);
+  expect(conflict).toMatch(/administrator/i);
+  expect(warning(false, conflicting)).toBe(conflict);
+  expect(() => scopedFeatures([], conflicting, false, true)).toThrow(conflict);
+});

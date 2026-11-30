@@ -20,6 +20,7 @@ it.each([
   "compact",
   "children",
   "child failure",
+  "child history unavailable",
   "skills",
   "manual compact",
   "lost compact identity",
@@ -38,12 +39,16 @@ it.each([
     "long-advertised-socket-path".repeat(4),
   );
 
-  const childMode = prompt === "children" || prompt === "child failure";
+  const childMode = [
+    "children",
+    "child failure",
+    "child history unavailable",
+  ].includes(prompt);
 
   if (childMode || ["managed", "lost compact identity"].includes(prompt)) {
     await writeFile(
       join(root, "discovery-mode"),
-      childMode ? "children" : prompt,
+      prompt === "child failure" ? "children" : prompt,
     );
   }
 
@@ -266,7 +271,10 @@ it.each([
     await expect(run).resolves.toEqual({ reply: "reply from start 1" });
   }
 
-  expect(execution.terminal).toHaveBeenCalledOnce();
+  expect(execution.terminal).toHaveBeenCalledTimes(
+    prompt === "child history unavailable" ? 2 : 1,
+  );
+
   expect(await readdir(socketRoot)).toEqual([]);
 
   if (prompt === "receipt") {
@@ -290,6 +298,10 @@ it.each([
     expect(
       vi.mocked(ctx.fileChanged).mock.calls.map(([edit]) => edit.path),
     ).toEqual(["child.txt", "missed.txt"]);
+
+    expect(ctx.editUnrecorded).toHaveBeenCalledTimes(
+      prompt === "child history unavailable" ? 1 : 0,
+    );
 
     const updates = vi.mocked(ctx.sessionOption).mock.calls;
 

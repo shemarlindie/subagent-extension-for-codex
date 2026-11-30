@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
+import { logError } from "../../../../core/service/platform/logging/logger.ts";
 import type { ChildAgentOrigin } from "../../../../core/shared/events/types.ts";
 import type { turnActivity } from "../reporting/activity.ts";
 import { ConnectionLost, type AppServerClient } from "./app-server-client.ts";
@@ -165,24 +166,49 @@ export class ChildAgents {
   ) {
     if (!this.state.policy.effective?.subagents) return;
     // Closed children can unload. The current turn's durable items identify them at every depth.
-    const pending = new Set([...(await this.loaded()), ...this.parents.keys()]);
+    const loaded = await this.readForReplay(this.loaded());
+    const pending = new Set([...(loaded ?? []), ...this.parents.keys()]);
     collectChildren(rootItems, pending);
 
     for (const id of pending) {
-      const thread = await this.descendant(id);
+      const thread = await this.readForReplay(this.descendant(id));
       if (!thread) continue;
 
-      for (const turn of await this.ownedTurns(id)) {
+      const turns = await this.readForReplay(this.ownedTurns(id));
+
+      for (const turn of turns ?? []) {
         const origin = {
           thread_id: id,
           parent_thread_id: thread.parentThreadId,
           turn_id: turn.id,
         };
 
-        const items = await turnItems(this.client, id, turn.id);
+        const items = await this.readForReplay(
+          turnItems(this.client, id, turn.id),
+        );
+
+        if (!items) continue;
         collectChildren(items, pending);
         for (const item of items) activity.completed(item, origin);
       }
+    }
+  }
+
+  // Settlement has finished. A missing history page can hide edits even when the root reply is complete.
+  private async readForReplay<T>(read: Promise<T>) {
+    try {
+      return await read;
+    } catch (error) {
+      if (error instanceof ConnectionLost) throw error;
+
+      logError("provider.child_history_failed", error, {
+        provider: "codex",
+        task_id: this.ctx.task.id,
+      });
+
+      this.ctx.editUnrecorded();
+
+      return undefined;
     }
   }
 
