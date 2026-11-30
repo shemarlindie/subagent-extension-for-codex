@@ -30,29 +30,14 @@ export const profileChoices = Object.entries(profileLabels).map(
 export const conflictingChildPolicy =
   "Managed policy both requires and disables child agents. An administrator must resolve this before Codex tasks can start.";
 
-export function childSettingWarning(
-  policy: ProviderPolicy["subagents"],
-  enabled: boolean,
-) {
-  if (policy === "conflict") return conflictingChildPolicy;
+export function managedChildValue(policy: ProviderPolicy["subagents"]) {
+  if (!policy) return undefined;
 
-  if (policy === "required-locally-disabled") {
-    const warning =
-      "Managed policy requires child agents. Your Codex default disables them. Set agents.enabled = true for the task workspace.";
-
-    return enabled ? warning : warning + " Turn on Allow subagents.";
-  }
-
-  if (policy === "required" && !enabled) {
-    return "Managed policy requires child agents. Turn on Allow subagents before starting a Codex task.";
-  }
-
-  if (policy === "disabled" && enabled) {
-    return "Managed policy disables child agents for Codex tasks.";
-  }
-
-  return undefined;
+  return policy === "required" || policy === "required-locally-disabled";
 }
+
+export const childConfigConflict =
+  "Your Codex setting agents.enabled = false conflicts with a managed policy that requires child agents. Codex tasks can’t start unless you change this setting to true or override it in a project.";
 
 export const readOnlyHelp =
   "Read only lets commands and file tools inspect the workspace and attachments without editing files. An authorized MCP tool can make changes through its server.";

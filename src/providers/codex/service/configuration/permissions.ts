@@ -4,7 +4,11 @@ import type { z } from "zod";
 
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import { readOnlyRole } from "../../../../core/shared/tasks/model.ts";
-import { storedOptions } from "../../shared/settings.ts";
+import {
+  childConfigConflict,
+  managedChildValue,
+  storedOptions,
+} from "../../shared/settings.ts";
 import type { AppServerClient } from "../runtime/app-server-client.ts";
 import { listEntries } from "../runtime/list-entries.ts";
 import type { ExecutionState } from "../runtime/task-server.ts";
@@ -45,14 +49,21 @@ function allowChildren(
   features: z.infer<typeof featureEntry>[],
   required: Record<string, boolean> | null | undefined,
   requested: boolean,
+  configEnabled: boolean | null | undefined,
 ) {
+  const policy = childPolicy(required);
+
+  if (policy === "required" && configEnabled === false) {
+    throw new Error(childConfigConflict);
+  }
+
   return (
-    requested &&
+    (managedChildValue(policy) ?? requested) &&
+    configEnabled !== false &&
     features.some(
       (feature) =>
         feature.name === "multi_agent" && feature.stage !== "removed",
-    ) &&
-    childPolicy(required) !== "disabled"
+    )
   );
 }
 
@@ -124,7 +135,8 @@ export async function threadPolicy(
   const subagents = allowChildren(
     features,
     managed?.featureRequirements,
-    options.subagents && config.agents?.enabled !== false,
+    options.subagents,
+    config.agents?.enabled,
   );
 
   const configOverrides: Record<string, unknown> = {

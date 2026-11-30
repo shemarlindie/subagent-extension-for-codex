@@ -31,6 +31,7 @@ const selectSettingRowSchema = settingRowBaseSchema.extend({
 
 const switchSettingRowSchema = settingRowBaseSchema.extend({
   kind: z.literal("switch"),
+  lockedValue: z.boolean().optional(),
 });
 
 const textSettingRowSchema = settingRowBaseSchema.extend({

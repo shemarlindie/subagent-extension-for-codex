@@ -91,7 +91,7 @@ function requiredFeatureError(name: string, canonical: string) {
   }
 
   if (canonical === "multi_agent" || canonical === "multi_agent_v2") {
-    return "Managed Codex policy requires child agents. Check Allow subagents and your Codex agent settings.";
+    return "Managed Codex policy requires child agents. This worker cannot enable them.";
   }
 
   return (

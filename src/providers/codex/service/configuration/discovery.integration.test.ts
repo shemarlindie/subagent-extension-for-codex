@@ -81,7 +81,7 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
 
   expect(policy?.notes).toContainEqual({
     label: "Required features",
-    detail: "code_mode_host",
+    detail: "code_mode_host, multi_agent",
   });
 
   expect(

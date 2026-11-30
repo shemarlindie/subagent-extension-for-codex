@@ -159,8 +159,8 @@ it("explains what happens to the selected Codex permission profile", () => {
   expect(warning("read-only")).toBeUndefined();
 });
 
-it("warns beside Allow subagents when its current value conflicts with managed policy", () => {
-  function warning(
+it("shows the managed child-agent value independently of the saved preference", () => {
+  function childRow(
     subagents: boolean,
     featureRequirements: Record<string, boolean> = {},
     agentsEnabled?: boolean,
@@ -188,29 +188,35 @@ it("warns beside Allow subagents when its current value conflicts with managed p
       throw new Error("Missing Allow subagents switch");
     }
 
-    return row.warning;
+    return row;
   }
 
-  expect(warning(false, { collab: true })).toMatch(/turn on Allow subagents/i);
-  expect(warning(true, { collab: true })).toBeUndefined();
-  expect(warning(false)).toBeUndefined();
+  expect(childRow(false).lockedValue).toBeUndefined();
 
-  expect(warning(true, { collab: true }, false)).toMatch(
-    /Set agents\.enabled = true for the task workspace\.$/,
-  );
+  expect(childRow(false, { collab: true })).toMatchObject({
+    lockedValue: true,
+    help: expect.arrayContaining([
+      expect.stringContaining("Required by policy."),
+      expect.stringContaining("delegate work"),
+    ]),
+  });
 
-  expect(warning(false, { collab: true }, false)).toMatch(
-    /Set agents\.enabled = true.*Turn on Allow subagents/,
-  );
+  expect(childRow(true, { multi_agent_v2: false })).toMatchObject({
+    lockedValue: false,
+    help: expect.arrayContaining([
+      expect.stringContaining("Disabled by policy."),
+    ]),
+  });
 
-  expect(warning(true, { multi_agent_v2: false })).toMatch(
-    /disables child agents/,
-  );
+  expect(childRow(false, { collab: true }, false)).toMatchObject({
+    lockedValue: true,
+    warning: expect.stringContaining("override it in a project"),
+  });
 
   const conflicting = { multi_agent: true, multi_agent_v2: false };
-  const conflict = warning(true, conflicting);
+  const { lockedValue, warning: conflict } = childRow(true, conflicting);
+  expect(lockedValue).toBe(false);
   expect(conflict).toMatch(/administrator/i);
-  expect(warning(false, conflicting)).toBe(conflict);
   expect(() => scopedFeatures([], conflicting, false, true)).toThrow(conflict);
 
   expect(

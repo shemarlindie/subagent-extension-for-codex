@@ -104,7 +104,10 @@ it.each([
         description: "Fixture",
       }),
       provider_options: {
-        codex: { approval_decider: childMode ? "parent_agent" : "user" },
+        codex: {
+          subagents: prompt !== "managed",
+          approval_decider: childMode ? "parent_agent" : "user",
+        },
       },
       id: "task",
       owner: "user",
@@ -376,7 +379,14 @@ it.each([
         permission_profile: "read-only",
         model: "managed-model",
         effort: "low",
+        subagents: true,
       }),
+    );
+
+    await writeFile(join(root, "discovery-mode"), "required children");
+
+    await expect(provider.run(ctx, "retry")).rejects.toThrow(
+      /agents.enabled = false conflicts/,
     );
   }
 

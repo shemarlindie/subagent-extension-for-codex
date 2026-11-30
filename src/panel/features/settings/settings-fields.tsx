@@ -89,6 +89,7 @@ function SettingSwitch({
   name,
   labelId,
   describedBy,
+  lockedValue,
   control,
   loading,
 }: {
@@ -96,6 +97,7 @@ function SettingSwitch({
   name: string;
   labelId: string;
   describedBy?: string;
+  lockedValue?: boolean;
   control: Control<Values>;
   loading: boolean;
 }) {
@@ -106,7 +108,8 @@ function SettingSwitch({
       render={({ field }) => (
         <FormSwitch
           id={id}
-          checked={field.value === "true"}
+          checked={lockedValue ?? field.value === "true"}
+          disabled={lockedValue !== undefined}
           onCheckedChange={(checked) => field.onChange(String(checked))}
           onBlur={field.onBlur}
           loading={loading}
@@ -301,6 +304,7 @@ export function SettingRowView({
         <SettingSwitch
           id={`${id}-switch`}
           name={enabledName ?? name}
+          lockedValue={row.kind === "switch" ? row.lockedValue : undefined}
           labelId={`${id}-label`}
           describedBy={describedByWithError}
           control={control}

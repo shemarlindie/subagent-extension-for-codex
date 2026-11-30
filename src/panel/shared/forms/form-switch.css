@@ -12,6 +12,10 @@
 .switch[data-checked] {
   background: var(--accent);
 }
+.switch[data-disabled]:not(.form-switch-loading) {
+  opacity: 0.5;
+  cursor: default;
+}
 .switch:focus-visible {
   outline: var(--focus-ring);
   outline-offset: 2px;

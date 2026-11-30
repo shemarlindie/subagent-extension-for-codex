@@ -127,7 +127,9 @@ ws.on("connection", (client) => {
         data: [
           "code_mode_host",
           "tool_call_mcp_elicitation",
-          ...(children || mode === "required children" ? ["multi_agent"] : []),
+          ...(children || ["managed", "required children"].includes(mode)
+            ? ["multi_agent"]
+            : []),
         ].map((name) => ({
           name,
           stage: "stable",
@@ -162,7 +164,10 @@ ws.on("connection", (client) => {
           mode === "managed"
             ? {
                 allowedSandboxModes: ["read-only"],
-                featureRequirements: { code_mode_host: true },
+                featureRequirements: {
+                  code_mode_host: true,
+                  multi_agent: true,
+                },
                 models: {
                   newThread: {
                     model: "managed-model",
