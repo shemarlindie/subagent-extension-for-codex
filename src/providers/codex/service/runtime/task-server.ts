@@ -44,7 +44,7 @@ export const executionState = z.object({
         mode: z.enum(permissionProfiles),
         model: z.string(),
         effort: z.string().optional(),
-        subagents: z.boolean().optional(),
+        subagents: z.boolean(),
       })
       .optional(),
   }),

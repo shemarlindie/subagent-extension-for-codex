@@ -41,26 +41,6 @@ function modelSettings(
   return { model, effort };
 }
 
-function allowChildren(
-  features: z.infer<typeof featureEntry>[],
-  required: Record<string, boolean> | null | undefined,
-  requested: boolean,
-  configEnabled: boolean | null | undefined,
-) {
-  const policy = childPolicy(required);
-
-  if (policy) return policy === "required";
-
-  return (
-    requested &&
-    configEnabled !== false &&
-    features.some(
-      (feature) =>
-        feature.name === "multi_agent" && feature.stage !== "removed",
-    )
-  );
-}
-
 /** Resolve each new thread against its current layers. Only sanitized overrides leave this function. */
 export async function threadPolicy(
   client: AppServerClient,
@@ -126,12 +106,11 @@ export async function threadPolicy(
     );
   }
 
-  const subagents = allowChildren(
-    features,
-    managed?.featureRequirements,
-    options.subagents,
-    config.agents?.enabled,
-  );
+  const managedChildren = childPolicy(managed?.featureRequirements);
+
+  const subagents = managedChildren
+    ? managedChildren === "required"
+    : options.subagents && config.agents?.enabled !== false;
 
   const configOverrides: Record<string, unknown> = {
     ...(effort && { model_reasoning_effort: effort }),

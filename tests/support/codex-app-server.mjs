@@ -127,9 +127,7 @@ ws.on("connection", (client) => {
         data: [
           "code_mode_host",
           "tool_call_mcp_elicitation",
-          ...(children || ["managed", "legacy children"].includes(mode)
-            ? ["multi_agent", "multi_agent_v2"]
-            : []),
+          "multi_agent_v2",
         ].map((name) => ({
           name,
           stage: "stable",

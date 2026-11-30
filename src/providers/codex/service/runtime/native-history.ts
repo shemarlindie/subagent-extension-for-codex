@@ -15,6 +15,14 @@ export const nativeItem = z.looseObject({
 
 export type NativeItem = z.infer<typeof nativeItem>;
 
+export function nativeItemKey(
+  threadId: unknown,
+  turnId: unknown,
+  itemId: unknown,
+) {
+  return JSON.stringify([threadId, turnId, itemId]);
+}
+
 export const nativeTurn = z.object({
   id: z.string(),
   status: z.enum(["inProgress", "completed", "failed", "interrupted"]),

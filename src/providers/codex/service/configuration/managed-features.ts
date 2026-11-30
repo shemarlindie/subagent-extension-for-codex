@@ -23,16 +23,11 @@ export function childPolicy(
   features: FeatureRequirements,
 ): ProviderPolicy["subagents"] {
   if (features?.multi_agent_v2) return "required";
-  const legacy = features?.multi_agent ?? features?.collab;
 
-  if (
-    legacy === false ||
-    (legacy === undefined && features?.multi_agent_v2 === false)
-  ) {
-    return "disabled";
-  }
+  const enabled =
+    features?.multi_agent ?? features?.collab ?? features?.multi_agent_v2;
 
-  return undefined;
+  return enabled === false ? "disabled" : undefined;
 }
 
 export const featureEntry = z.object({ name: z.string(), stage: z.string() });
@@ -187,7 +182,7 @@ export function featureNotes(
   }
 
   try {
-    scopedFeatures(catalog, features, true, true);
+    scopedFeatures(catalog, features, true);
   } catch (error) {
     if (!(error instanceof Error)) throw error;
     notes.push({ label: "Worker availability", detail: error.message });

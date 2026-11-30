@@ -2,7 +2,11 @@ import type { RunContext } from "../../../../core/service/features/providers/typ
 import type { ChildAgentOrigin } from "../../../../core/shared/events/types.ts";
 import { optionsForProvider } from "../../../../core/shared/providers/options.ts";
 import { contextUsageSchema } from "../../../../core/shared/providers/session-reports.ts";
-import { nativeItem, type NativeItem } from "../runtime/native-history.ts";
+import {
+  nativeItem,
+  nativeItemKey,
+  type NativeItem,
+} from "../runtime/native-history.ts";
 import type { ExecutionState } from "../runtime/task-server.ts";
 import { nativeTool, recordNativeItem } from "./items.ts";
 import { recordUsage } from "./usage.ts";
@@ -28,7 +32,17 @@ export function turnActivity(
   let compacting:
     { id: string; before: number; cumulative: number } | undefined;
 
-  const started = (item: NativeItem, origin?: ChildAgentOrigin) => {
+  function itemKey(id: string, origin?: ChildAgentOrigin) {
+    return nativeItemKey(
+      origin?.thread_id ?? state.threadId,
+      origin?.turn_id ?? state.turnId,
+      id,
+    );
+  }
+
+  const started = (native: NativeItem, origin?: ChildAgentOrigin) => {
+    const item = { ...native, id: itemKey(native.id, origin) };
+
     if (item.type === "contextCompaction") {
       if (origin) return;
       const cumulative = (state.usage ?? state.baseline)?.totalTokens;
@@ -63,7 +77,9 @@ export function turnActivity(
     state.started = ids;
   };
 
-  const completed = (item: NativeItem, origin?: ChildAgentOrigin) => {
+  const completed = (native: NativeItem, origin?: ChildAgentOrigin) => {
+    const item = { ...native, id: itemKey(native.id, origin) };
+
     if (origin && item.type === "contextCompaction") return;
 
     if (!origin && item.type === "userMessage" && item.clientId) {
@@ -108,9 +124,7 @@ export function turnActivity(
   };
 
   return {
-    completed(item: NativeItem, origin?: ChildAgentOrigin) {
-      completed(scopedItem(item, origin), origin);
-    },
+    completed,
     notify(
       method: string,
       params: Record<string, unknown>,
@@ -120,28 +134,18 @@ export function turnActivity(
         contextTokens = recordUsage(ctx, state, params.tokenUsage, compacting);
         compacting = undefined;
       } else if (method === "item/started") {
-        started(scopedItem(nativeItem.parse(params.item), origin), origin);
+        started(nativeItem.parse(params.item), origin);
       } else if (method === "item/completed") {
-        completed(scopedItem(nativeItem.parse(params.item), origin), origin);
+        completed(nativeItem.parse(params.item), origin);
       } else if (
         !origin &&
         method === "item/agentMessage/delta" &&
         typeof params.itemId === "string" &&
-        typeof params.delta === "string" &&
-        !state.observed.includes(params.itemId)
+        typeof params.delta === "string"
       ) {
-        ctx.delta(params.itemId, params.delta);
+        const id = itemKey(params.itemId);
+        if (!state.observed.includes(id)) ctx.delta(id, params.delta);
       }
     },
   };
-}
-
-/** Older checkpoints use the bare item ID for the root turn. */
-function scopedItem(item: NativeItem, origin?: ChildAgentOrigin) {
-  return origin
-    ? {
-        ...item,
-        id: JSON.stringify([origin.thread_id, origin.turn_id, item.id]),
-      }
-    : item;
 }

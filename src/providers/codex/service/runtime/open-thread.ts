@@ -101,7 +101,7 @@ function recordEffectiveOptions(
       permission_profile: effective.mode,
       model: result.model,
       effort: result.reasoningEffort ?? undefined,
-      subagents: effective.subagents ?? false,
+      subagents: effective.subagents,
     });
   }
 

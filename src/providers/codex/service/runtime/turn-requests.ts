@@ -2,7 +2,7 @@ import type { RunContext } from "../../../../core/service/features/providers/typ
 import type { nativeReporting } from "../reporting/calls.ts";
 import type { AppServerClient } from "./app-server-client.ts";
 import type { ChildAgents } from "./child-agents.ts";
-import { patchKey } from "./file-approvals.ts";
+import { nativeItemKey } from "./native-history.ts";
 import type { CodexRuntimeOptions } from "./provider.ts";
 import type { ExecutionState } from "./task-server.ts";
 
@@ -78,7 +78,7 @@ export function routeRequests(
       id,
       signal,
       effective.mode,
-      state.patches?.[patchKey(turnId, params.itemId, origin?.thread_id)],
+      state.patches?.[nativeItemKey(threadId, turnId, params.itemId)],
     );
   };
 }

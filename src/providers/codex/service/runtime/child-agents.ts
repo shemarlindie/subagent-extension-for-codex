@@ -63,7 +63,7 @@ export class ChildAgents {
 
     if (method === "turn/started") this.started(threadId, params.turn);
 
-    if (trackPatch(this.state, method, params, threadId)) {
+    if (trackPatch(this.state, method, params)) {
       this.ctx.execution?.save(this.state);
     }
 
