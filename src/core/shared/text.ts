@@ -11,6 +11,11 @@ export function scalarText(value: unknown, fallback = ""): string {
     : fallback;
 }
 
+export const labelFromKey = (key: string) => key.replaceAll("_", " ");
+
+export const withFinalPeriod = (text: string) =>
+  text.endsWith(".") ? text : `${text}.`;
+
 /** A setting key or scope as a label: `worker_profile` reads "Worker profile". */
 export const titleCase = (value: string) =>
-  value.charAt(0).toUpperCase() + value.slice(1).replaceAll("_", " ");
+  value.charAt(0).toUpperCase() + labelFromKey(value.slice(1));

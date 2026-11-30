@@ -10,6 +10,7 @@ import {
 } from "../../../../shared/providers/policy.ts";
 import type { SettingsValues } from "../../../../shared/settings/settings-schema.ts";
 import type { Start, Task } from "../../../../shared/tasks/model.ts";
+import { labelFromKey, withFinalPeriod } from "../../../../shared/text.ts";
 import { PolicyRejectedError } from "../../../platform/logging/error-metadata.ts";
 import { logEvent } from "../../../platform/logging/logger.ts";
 import type { Provider } from "../../providers/types.ts";
@@ -98,7 +99,7 @@ export async function checkStartPolicy(
       mode.option,
       mode.value,
       reason,
-      `Can't use ${mode.option.replaceAll("_", " ")} ${mode.value}: ${reason.replace(/\.$/, "")}.`,
+      `Can't use ${labelFromKey(mode.option)} ${mode.value}: ${withFinalPeriod(reason)}`,
     );
   }
 
