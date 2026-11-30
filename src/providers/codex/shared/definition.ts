@@ -130,11 +130,7 @@ export const codexDefinition = {
       facts["Effective permission profile"] =
         profileLabels[effective.permission_profile];
 
-      const childrenOff = subagents
-        ? "Off until child input routing is available"
-        : "Off";
-
-      facts["Effective subagents"] = effective.subagents ? "On" : childrenOff;
+      facts["Effective subagents"] = effective.subagents ? "On" : "Off";
 
       if (effective.model) facts["Effective model"] = effective.model;
       if (effective.effort) facts["Effective reasoning"] = effective.effort;

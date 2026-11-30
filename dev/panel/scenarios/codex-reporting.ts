@@ -40,7 +40,7 @@ export const codexReportingTask: Task = {
       permission_profile: "ask",
       project_config: false,
       integrations: false,
-      subagents: false,
+      subagents: true,
       approval_decider: "user",
     },
   },
@@ -70,13 +70,30 @@ codexReporting.add("agent.message", {
   text: "I found the cache policy in the storage guide. I’ll update its example.",
 });
 
+const child = {
+  thread_id: "preview-agent-a9c7de01",
+  parent_thread_id: "preview-codex-session",
+  turn_id: "preview-child-turn",
+};
+
+const spawn = {
+  id: "spawn",
+  name: "Spawn child agent",
+  input: { thread_id: child.thread_id, model: "gpt-6-luna", effort: "low" },
+};
+
+codexReporting.add("tool.started", spawn);
+codexReporting.add("tool.completed", spawn);
+
 codexReporting.add("tool.started", {
+  agent_origin: child,
   id: "shell",
   name: "Shell",
   input: { command: "cat docs/storage.md" },
 });
 
 codexReporting.add("tool.completed", {
+  agent_origin: child,
   id: "shell",
   name: "Shell",
   error: false,

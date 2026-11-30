@@ -87,7 +87,9 @@ account outside the task.
 Codex identifies completed items by thread, turn and item ID. It saves each
 reporting call's result with its effect and returns that result on replay. After
 compaction, the root worker reads its saved plan by calling `subx_update_plan`
-with no arguments.
+with no arguments. Child activity identifies its originating thread and turn.
+Only the root can use panel reporting tools or update the task’s usage and
+compaction measurements.
 
 Text deltas are transient drafts. Completed messages and the final reply are
 durable. Report the cumulative session cost with `agent.completed`, and the

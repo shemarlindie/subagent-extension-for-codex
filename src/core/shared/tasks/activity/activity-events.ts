@@ -1,5 +1,5 @@
 import { eventPayload } from "../../events/payload.ts";
-import type { Event } from "../../events/types.ts";
+import type { ChildAgentOrigin, Event } from "../../events/types.ts";
 import { contentText } from "../../providers/activity/content-text.ts";
 import { activityPresentation } from "../../providers/activity/presentation.ts";
 import { scalarText } from "../../text.ts";
@@ -206,6 +206,16 @@ export function thinkingSignal(e: Event): boolean {
   );
 }
 
+export function childLabel(origin?: ChildAgentOrigin) {
+  return origin && "Child " + origin.thread_id.slice(-8);
+}
+
+function toolTarget(input: Record<string, unknown>) {
+  return typeof input.pattern === "string"
+    ? [input.pattern, string(input.path)].filter(Boolean).join(" · ")
+    : string(input.file_path ?? input.path ?? input.command);
+}
+
 export function toolTitle(events: ActivityGroup["events"]) {
   const start = events.find((e) => eventPayload(e, "tool.started"));
   const started = start ? eventPayload(start, "tool.started") : undefined;
@@ -221,15 +231,18 @@ export function toolTitle(events: ActivityGroup["events"]) {
     operation?.title ??
     "Tool";
 
-  const input = started?.input ?? {};
-
-  const target =
-    typeof input.pattern === "string"
-      ? [input.pattern, string(input.path)].filter(Boolean).join(" · ")
-      : string(input.file_path ?? input.path ?? input.command);
+  const target = toolTarget(started?.input ?? {});
 
   return {
-    title: name,
+    title: [
+      childLabel(
+        started?.agent_origin ??
+          eventPayload(last, "tool.completed")?.agent_origin,
+      ),
+      name,
+    ]
+      .filter(Boolean)
+      .join(" · "),
     summary: target?.replace(/\s+/g, " ") ?? operation?.summary,
   };
 }

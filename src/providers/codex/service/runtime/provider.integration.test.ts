@@ -9,6 +9,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import { executionTaskPolicy } from "../../../../core/service/features/providers/task-policy.ts";
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import { startSchema } from "../../../../core/shared/tasks/model.ts";
+import { nativeInput } from "./input.ts";
 import { CodexProvider } from "./provider.ts";
 import { executionState } from "./task-server.ts";
 
@@ -17,6 +18,7 @@ it.each([
   "unloaded",
   "managed",
   "compact",
+  "children",
   "skills",
   "manual compact",
   "lost compact identity",
@@ -35,12 +37,18 @@ it.each([
     "long-advertised-socket-path".repeat(4),
   );
 
-  if (["managed", "lost compact identity"].includes(prompt)) {
-    await writeFile(join(root, "discovery-mode"), prompt);
+  const childMode = prompt === "children";
+
+  if (childMode || ["managed", "lost compact identity"].includes(prompt)) {
+    await writeFile(
+      join(root, "discovery-mode"),
+      childMode ? "children" : prompt,
+    );
   }
 
   const provider = new CodexProvider({
     socketRoot,
+    request: nativeInput,
     dataDirectory: join(root, "service"),
     taskPolicy: executionTaskPolicy,
     capabilities: {
@@ -90,7 +98,9 @@ it.each([
         repository: root,
         description: "Fixture",
       }),
-      provider_options: { codex: { approval_decider: "user" } },
+      provider_options: {
+        codex: { approval_decider: childMode ? "parent_agent" : "user" },
+      },
       id: "task",
       owner: "user",
       created_by: "user",
@@ -112,7 +122,7 @@ it.each([
       ctx.task.session_id = id;
       ctx.task.session_state_ref = ref;
     },
-    input: vi.fn(),
+    input: vi.fn(async () => ({ approved: false })),
     delta: vi.fn(),
     emit: vi.fn(),
     emitOpaque: vi.fn(),
@@ -249,8 +259,12 @@ it.each([
     return;
   }
 
-  if (prompt === "fail") await expect(run).rejects.toThrow("fixture failure");
-  else await expect(run).resolves.toEqual({ reply: "reply from start 1" });
+  if (prompt === "fail") {
+    await expect(run).rejects.toThrow("fixture failure");
+  } else {
+    await expect(run).resolves.toEqual({ reply: "reply from start 1" });
+  }
+
   expect(execution.terminal).toHaveBeenCalledOnce();
   expect(await readdir(socketRoot)).toEqual([]);
 
@@ -258,7 +272,49 @@ it.each([
     expect(ctx.steerTaken).toHaveBeenCalledWith("steer");
   }
 
-  if (prompt === "compact") {
+  if (childMode) {
+    expect(ctx.input).toHaveBeenCalledWith(
+      "Codex command",
+      expect.objectContaining({
+        agent_origin: expect.objectContaining({
+          thread_id: "child",
+          turn_id: "child-turn",
+        }),
+      }),
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ required_decider: "user" }),
+    );
+
+    expect(
+      vi.mocked(ctx.fileChanged).mock.calls.map(([edit]) => edit.path),
+    ).toEqual(["child.txt", "missed.txt"]);
+
+    const updates = vi.mocked(ctx.sessionOption).mock.calls;
+
+    expect(
+      updates
+        .filter(([key]) => key === "context_usage")
+        .map(([, value]) => value),
+    ).toEqual(
+      [15, 9, 15].map((total_tokens) =>
+        expect.objectContaining({ total_tokens }),
+      ),
+    );
+
+    for (const [, usage] of updates.filter(([key]) => key === "token_usage")) {
+      expect(usage).toMatchObject({
+        thread_id: ctx.task.session_id,
+        total: { totalTokens: 15 },
+      });
+    }
+
+    expect(ctx.planUpdated).not.toHaveBeenCalled();
+    expect(ctx.visualShown).not.toHaveBeenCalled();
+    expect(ctx.wrappedUp).not.toHaveBeenCalled();
+  }
+
+  if (prompt === "compact" || prompt === "children") {
     expect(
       vi
         .mocked(ctx.emit)

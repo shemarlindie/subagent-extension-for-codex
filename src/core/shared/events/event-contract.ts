@@ -15,13 +15,21 @@ export interface EventEnvelope {
   data: Record<string, unknown>;
 }
 
-interface ToolStartedPayload {
+interface OriginatedPayload {
+  agent_origin?: {
+    thread_id: string;
+    turn_id: string;
+    parent_thread_id: string;
+  };
+}
+
+interface ToolStartedPayload extends OriginatedPayload {
   id?: string;
   name?: string;
   input?: Record<string, unknown>;
 }
 
-interface ToolCompletedPayload {
+interface ToolCompletedPayload extends OriginatedPayload {
   id?: string;
   name?: string;
   input?: Record<string, unknown>;
@@ -29,7 +37,7 @@ interface ToolCompletedPayload {
   content?: string | ActivityContent[];
 }
 
-interface AgentMessageFields {
+interface AgentMessageFields extends OriginatedPayload {
   message_id?: string;
   parent_tool_use_id?: string | null;
 }

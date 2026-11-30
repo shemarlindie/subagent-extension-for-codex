@@ -18,6 +18,7 @@ export type NativeItem = z.infer<typeof nativeItem>;
 export const nativeTurn = z.object({
   id: z.string(),
   status: z.enum(["inProgress", "completed", "failed", "interrupted"]),
+  rootTurnId: z.string().nullish(),
   completedAt: z.number().nullish(),
   durationMs: z.number().nullish(),
   error: z.object({ message: z.string() }).nullish(),

@@ -63,10 +63,31 @@ function isIntegration(name: string) {
   return integrationFeatures.has(name) || name.startsWith("mcp_");
 }
 
+function requiredFeatureError(name: string, canonical: string) {
+  if (isIntegration(canonical)) {
+    return (
+      "Managed Codex feature " +
+      name +
+      " requires Use integrations in Settings."
+    );
+  }
+
+  if (canonical === "multi_agent" || canonical === "multi_agent_v2") {
+    return "Managed Codex policy requires child agents. Check Allow subagents and your Codex agent settings.";
+  }
+
+  return (
+    "Managed Codex feature " +
+    name +
+    " conflicts with the worker's restricted tool set."
+  );
+}
+
 export function scopedFeatures(
   catalog: z.infer<typeof featureEntry>[],
   features: FeatureRequirements,
   integrations: boolean,
+  subagents = false,
 ) {
   const inherited = (name: string) => {
     const canonical = featureAliases[name] ?? name;
@@ -80,28 +101,20 @@ export function scopedFeatures(
     .filter(
       (feature) => feature.stage !== "removed" && !inherited(feature.name),
     )
-    .map(({ name }) => [name, workerFeatures.has(name)]);
+    .map(({ name }) => [
+      name,
+      name === "multi_agent" ? subagents : workerFeatures.has(name),
+    ]);
 
   const flags: Record<string, boolean> = Object.fromEntries(entries);
+  if (subagents && features?.multi_agent_v2) flags.multi_agent_v2 = true;
 
   for (const [name, required] of Object.entries(features ?? {})) {
     if (inherited(name)) continue;
     const canonical = featureAliases[name] ?? name;
 
-    if (required && !integrations && isIntegration(canonical)) {
-      throw new Error(
-        "Managed Codex feature " +
-          name +
-          " requires Use integrations in Settings.",
-      );
-    }
-
     if (required && !flags[canonical]) {
-      throw new Error(
-        "Managed Codex feature " +
-          name +
-          " conflicts with the worker's restricted tool set.",
-      );
+      throw new Error(requiredFeatureError(name, canonical));
     }
 
     flags[canonical] = required;
@@ -158,7 +171,7 @@ export function featureNotes(
   }
 
   try {
-    scopedFeatures(catalog, features, true);
+    scopedFeatures(catalog, features, true, true);
   } catch (error) {
     if (!(error instanceof Error)) throw error;
     notes.push({ label: "Worker availability", detail: error.message });

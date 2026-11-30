@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import { logError } from "../../../../core/service/platform/logging/logger.ts";
+import type { ChildAgentOrigin } from "../../../../core/shared/events/types.ts";
 import { patchFile } from "../runtime/file-approvals.ts";
 import type { NativeItem } from "../runtime/native-history.ts";
 
@@ -70,6 +71,18 @@ export function nativeTool(item: NativeItem) {
   const id = item.id;
 
   switch (item.type) {
+    case "subAgentActivity":
+      if (item.kind !== "started") return undefined;
+
+      return {
+        id,
+        name: "Spawn child agent",
+        input: {
+          thread_id: item.agentThreadId,
+          model: item.model,
+          effort: item.reasoningEffort,
+        },
+      };
     case "commandExecution":
       return { id, name: "Shell", input: { command: item.command } };
 
@@ -96,20 +109,27 @@ export function recordNativeItem(
   ctx: Pick<RunContext, "emit" | "editUnrecorded" | "fileChanged">,
   item: NativeItem,
   fullEvents: boolean,
+  origin?: ChildAgentOrigin,
 ) {
+  const source = origin && { agent_origin: origin };
+
   if (
     item.type === "agentMessage" &&
-    item.phase !== "final_answer" &&
+    (origin || item.phase !== "final_answer") &&
     item.text
   ) {
     ctx.emit("agent.message", {
+      ...source,
       role: "assistant",
       phase: "commentary",
       message_id: item.id,
       text: item.text,
     });
+  } else if (item.type === "subAgentActivity" && item.kind === "started") {
+    const tool = nativeTool(item);
+    if (tool) ctx.emit("tool.completed", { ...tool, ...source });
   } else if (item.type === "fileChange") {
-    recordFileChange(ctx, item, fullEvents);
+    recordFileChange(ctx, item, fullEvents, origin);
   } else if (item.type === "commandExecution") {
     const readOnly = knownRead.safeParse(item.commandActions).success;
 
@@ -119,6 +139,7 @@ export function recordNativeItem(
     }
 
     ctx.emit("tool.completed", {
+      ...source,
       id: item.id,
       name: "Shell",
       error: item.status !== "completed",
@@ -130,6 +151,7 @@ export function recordNativeItem(
     });
   } else if (item.type === "mcpToolCall") {
     ctx.emit("tool.completed", {
+      ...source,
       id: item.id,
       name: typeof item.tool === "string" ? item.tool : "MCP tool",
       error: item.status !== "completed",
@@ -141,6 +163,7 @@ function recordFileChange(
   ctx: Pick<RunContext, "emit" | "editUnrecorded" | "fileChanged">,
   item: NativeItem,
   fullEvents: boolean,
+  origin?: ChildAgentOrigin,
 ) {
   const changes = z.array(change).safeParse(item.changes);
 
@@ -166,6 +189,7 @@ function recordFileChange(
   }
 
   ctx.emit("tool.completed", {
+    ...(origin && { agent_origin: origin }),
     id: item.id,
     name: "Apply patch",
     error: item.status !== "completed",

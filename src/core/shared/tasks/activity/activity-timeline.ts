@@ -6,6 +6,7 @@ import {
   activityFailed,
   activityKind,
   boundaries,
+  childLabel,
   compactionSummary,
   eventRowState,
   eventRowTitle,
@@ -231,6 +232,10 @@ export function groupActivity(events: Event[]): ActivityGroup[] {
     ) {
       const nativeId = presentation.messageId;
 
+      const author =
+        childLabel(message?.agent_origin) ??
+        (message?.role === "user" ? "You" : "Assistant");
+
       const id = nativeId ? `${e.task_id}:${nativeId}` : undefined;
       const existing = id ? messages.get(id) : undefined;
       let group: ActivityGroup;
@@ -240,14 +245,9 @@ export function groupActivity(events: Event[]): ActivityGroup[] {
         existing.events.push(e);
         existing.kind = "message";
         existing.state = "completed";
-        existing.title = message?.role === "user" ? "You" : "Assistant";
+        existing.title = author;
       } else {
-        group = add(
-          e,
-          "message",
-          message?.role === "user" ? "You" : "Assistant",
-          "completed",
-        );
+        group = add(e, "message", author, "completed");
 
         if (id) messages.set(id, group);
       }

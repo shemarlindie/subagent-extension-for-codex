@@ -1,0 +1,203 @@
+import { z } from "zod";
+
+import type { RunContext } from "../../../../core/service/features/providers/types.ts";
+import type { ChildAgentOrigin } from "../../../../core/shared/events/types.ts";
+import type { turnActivity } from "../reporting/activity.ts";
+import type { AppServerClient } from "./app-server-client.ts";
+import { trackPatch } from "./file-approvals.ts";
+import { listEntries } from "./list-entries.ts";
+import {
+  listTurns,
+  nativeTurn,
+  turnItems,
+  type NativeItem,
+} from "./native-history.ts";
+import { settleChildren } from "./settle-children.ts";
+import type { ExecutionState } from "./task-server.ts";
+
+const descendant = z.object({
+  id: z.string(),
+  parentThreadId: z.string(),
+  cwd: z.string(),
+});
+
+/** Child activity is delivered on the root subscription. Only native spawn and turn identities admit it. */
+export class ChildAgents {
+  private parents = new Map<string, string>();
+  private turns = new Map<string, Set<string>>();
+
+  constructor(
+    private client: AppServerClient,
+    private state: ExecutionState,
+    private ctx: RunContext,
+  ) {}
+
+  spawned(threadId: string, item: NativeItem) {
+    if (
+      item.type === "subAgentActivity" &&
+      item.kind === "started" &&
+      typeof item.agentThreadId === "string"
+    ) {
+      this.parents.set(item.agentThreadId, threadId);
+    }
+  }
+
+  notify(
+    method: string,
+    params: Record<string, unknown>,
+    observe: (
+      method: string,
+      params: Record<string, unknown>,
+      origin: ChildAgentOrigin,
+    ) => void,
+  ) {
+    const threadId = params.threadId;
+
+    if (
+      typeof threadId !== "string" ||
+      !this.state.policy.effective?.subagents
+    ) {
+      return;
+    }
+
+    if (method === "turn/started") this.started(threadId, params.turn);
+
+    if (trackPatch(this.state, method, params, threadId)) {
+      this.ctx.execution?.save(this.state);
+    }
+
+    const origin = this.origin(threadId, params.turnId);
+    if (origin) observe(method, params, origin);
+  }
+
+  private started(threadId: string, value: unknown) {
+    const turn = nativeTurn.parse(value);
+
+    if (turn.rootTurnId && turn.rootTurnId === this.state.turnId) {
+      this.remember(threadId, turn.id);
+    }
+  }
+
+  private remember(threadId: string, turnId: string) {
+    const turns = this.turns.get(threadId) ?? new Set<string>();
+    turns.add(turnId);
+    this.turns.set(threadId, turns);
+  }
+
+  origin(threadId: string, turnId: unknown): ChildAgentOrigin | undefined {
+    const parent = this.parents.get(threadId);
+
+    if (
+      !this.state.policy.effective?.subagents ||
+      !parent ||
+      typeof turnId !== "string" ||
+      !this.turns.get(threadId)?.has(turnId)
+    ) {
+      return undefined;
+    }
+
+    return { thread_id: threadId, turn_id: turnId, parent_thread_id: parent };
+  }
+
+  async admit(threadId: string, turnId: string) {
+    if (!this.state.policy.effective?.subagents) return undefined;
+    if (!(await this.descendant(threadId))) return undefined;
+    const turns = await this.ownedTurns(threadId);
+
+    if (
+      !turns.some((turn) => turn.id === turnId && turn.status === "inProgress")
+    ) {
+      return undefined;
+    }
+
+    return this.origin(threadId, turnId);
+  }
+
+  private async descendant(id: string) {
+    const threads = await listEntries(this.client, "thread/list", descendant, {
+      ancestorThreadId: this.state.threadId,
+      includedThreadIds: [id],
+      sourceKinds: ["subAgentThreadSpawn"],
+      cwd: this.ctx.task.workspace,
+    });
+
+    const thread = threads.find(
+      (entry) => entry.id === id && entry.cwd === this.ctx.task.workspace,
+    );
+
+    if (thread) this.parents.set(id, thread.parentThreadId);
+
+    return thread;
+  }
+
+  private async loaded() {
+    const ids = await listEntries(
+      this.client,
+      "thread/loaded/list",
+      z.string(),
+    );
+
+    return ids.filter((id) => id !== this.state.threadId);
+  }
+
+  async settle() {
+    if (this.state.policy.effective?.subagents && this.state.threadId) {
+      await settleChildren(this.client, this.state.threadId);
+    }
+  }
+
+  async replay(
+    rootItems: NativeItem[],
+    activity: ReturnType<typeof turnActivity>,
+  ) {
+    if (!this.state.policy.effective?.subagents) return;
+    // Closed children can unload. The current turn's durable items identify them at every depth.
+    const pending = new Set([...(await this.loaded()), ...this.parents.keys()]);
+    collectChildren(rootItems, pending);
+
+    for (const id of pending) {
+      const thread = await this.descendant(id);
+      if (!thread) continue;
+
+      for (const turn of await this.ownedTurns(id)) {
+        const origin = {
+          thread_id: id,
+          parent_thread_id: thread.parentThreadId,
+          turn_id: turn.id,
+        };
+
+        const items = await turnItems(this.client, id, turn.id);
+        collectChildren(items, pending);
+        for (const item of items) activity.completed(item, origin);
+      }
+    }
+  }
+
+  private async ownedTurns(threadId: string) {
+    const turns = (await listTurns(this.client, threadId)).filter(
+      (turn) => turn.rootTurnId && turn.rootTurnId === this.state.turnId,
+    );
+
+    for (const turn of turns) this.remember(threadId, turn.id);
+
+    return turns;
+  }
+}
+
+function collectChildren(items: NativeItem[], ids: Set<string>) {
+  for (const item of items) {
+    if (
+      item.type === "subAgentActivity" &&
+      typeof item.agentThreadId === "string"
+    ) {
+      ids.add(item.agentThreadId);
+    } else if (
+      item.type === "collabAgentToolCall" &&
+      Array.isArray(item.receiverThreadIds)
+    ) {
+      for (const id of item.receiverThreadIds) {
+        if (typeof id === "string") ids.add(id);
+      }
+    }
+  }
+}

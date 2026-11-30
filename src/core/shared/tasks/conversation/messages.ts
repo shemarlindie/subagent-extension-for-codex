@@ -53,7 +53,10 @@ function workerMessageId(e: Event) {
 /** Text the main worker wrote, leaving out subagents' messages. */
 function workerText(e: Event) {
   const message = eventPayload(e, "agent.message");
-  if (!message || message.parent_tool_use_id) return undefined;
+
+  if (!message || message.parent_tool_use_id || message.agent_origin) {
+    return undefined;
+  }
 
   return message.text.trim() ? message.text : undefined;
 }

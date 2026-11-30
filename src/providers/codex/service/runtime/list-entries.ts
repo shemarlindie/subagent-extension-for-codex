@@ -6,6 +6,7 @@ export async function listEntries<T>(
   client: AppServerClient,
   method: string,
   entry: z.ZodType<T>,
+  filters?: Record<string, unknown>,
 ) {
   const page = z.object({
     data: z.array(entry),
@@ -18,7 +19,7 @@ export async function listEntries<T>(
 
   do {
     const result = page.parse(
-      await client.request(method, { cursor, limit: 100 }),
+      await client.request(method, { ...filters, cursor, limit: 100 }),
     );
 
     entries.push(...result.data);

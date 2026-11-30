@@ -14,6 +14,8 @@ import { join } from "node:path";
 
 import { WebSocketServer } from "ws";
 
+import { childSession } from "./codex-child-session.mjs";
+
 const modeFile = join(process.env.HOME ?? "", "discovery-mode");
 const mode = existsSync(modeFile) ? readFileSync(modeFile, "utf8") : "";
 
@@ -35,16 +37,21 @@ const server = createServer();
 const ws = new WebSocketServer({ server });
 const thread = { id: randomUUID(), cwd: process.cwd(), turns: [] };
 thread.path = join(process.env.CODEX_HOME, "sessions", thread.id + ".jsonl");
+const children = mode === "children" ? childSession(thread) : undefined;
 const itemsByTurn = new Map();
 let loaded = false;
+let threadSettings;
 let starts = 0;
 let exitCode = 0;
 
 ws.on("connection", (client) => {
   client.on("message", (bytes) => {
-    const { method, id, params } = JSON.parse(bytes.toString());
+    const message = JSON.parse(bytes.toString());
+    const { method, id, params } = message;
     const send = (value) => client.send(JSON.stringify(value));
     const reply = (result) => send({ id, result });
+
+    if (children?.handle(message, reply)) return;
 
     if (method === "initialize") reply({});
 
@@ -96,7 +103,11 @@ ws.on("connection", (client) => {
 
     if (method === "experimentalFeature/list") {
       reply({
-        data: ["code_mode_host", "tool_call_mcp_elicitation"].map((name) => ({
+        data: [
+          "code_mode_host",
+          "tool_call_mcp_elicitation",
+          ...(children ? ["multi_agent"] : []),
+        ].map((name) => ({
           name,
           stage: "stable",
         })),
@@ -105,7 +116,10 @@ ws.on("connection", (client) => {
     }
 
     if (method === "thread/loaded/list") {
-      reply({ data: loaded ? [thread.id] : [], nextCursor: null });
+      reply({
+        data: loaded ? [thread.id, ...(children?.loaded() ?? [])] : [],
+        nextCursor: null,
+      });
     }
 
     if (method === "config/read") reply({ config: {}, layers: [] });
@@ -173,12 +187,13 @@ ws.on("connection", (client) => {
       }
 
       loaded = true;
+      if (params.config) threadSettings = params;
 
       reply({
-        ...params,
+        ...threadSettings,
         thread: { ...thread, turns: [] },
-        reasoningEffort: params.config?.model_reasoning_effort,
-        activePermissionProfile: { id: params.permissions },
+        reasoningEffort: threadSettings.config?.model_reasoning_effort,
+        activePermissionProfile: { id: threadSettings.permissions },
       });
     }
 
@@ -286,28 +301,41 @@ ws.on("connection", (client) => {
       const reportUsage = (last) =>
         send({
           method: "thread/tokenUsage/updated",
-          params: { ...target, tokenUsage: { last, total: tokens } },
+          params: {
+            ...target,
+            tokenUsage: { last, total: tokens, modelContextWindow: 1000 },
+          },
         });
 
       reportUsage(tokens);
 
-      if (params.input[0].text === "compact") {
+      if (params.input[0].text === "compact" || children) {
         const item = { type: "contextCompaction", id: randomUUID() };
 
         send({ method: "item/started", params: { ...target, item } });
 
-        reportUsage({
-          ...tokens,
-          totalTokens: 9,
-          inputTokens: 0,
-          outputTokens: 0,
-        });
+        const finish = () => {
+          children?.interleave(send, tokens);
 
-        reportUsage(tokens);
+          reportUsage({
+            ...tokens,
+            totalTokens: 9,
+            inputTokens: 0,
+            outputTokens: 0,
+          });
 
-        // Recovery sees the measured item and an earlier compaction with no usage.
-        itemsByTurn.get(turn.id).push({ ...item, id: randomUUID() }, item);
-        client.close();
+          reportUsage(tokens);
+
+          // Recovery sees the measured item and an earlier compaction with no usage.
+          itemsByTurn.get(turn.id).push({ ...item, id: randomUUID() }, item);
+          client.close();
+        };
+
+        if (children) {
+          children.start(send, turn, itemsByTurn.get(turn.id), finish);
+        } else {
+          finish();
+        }
 
         return;
       }

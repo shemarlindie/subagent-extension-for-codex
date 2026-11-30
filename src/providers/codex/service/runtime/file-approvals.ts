@@ -21,8 +21,14 @@ const fileItem = z.object({
   changes: z.unknown(),
 });
 
-export function patchKey(turnId: unknown, itemId: unknown) {
-  return JSON.stringify([turnId, itemId]);
+export function patchKey(
+  turnId: unknown,
+  itemId: unknown,
+  childThread?: string,
+) {
+  return JSON.stringify(
+    childThread ? [childThread, turnId, itemId] : [turnId, itemId],
+  );
 }
 
 /** Approval callbacks omit the files. Keep their names until the native patch settles, including on reconnect. */
@@ -30,11 +36,12 @@ export function trackPatch(
   state: PatchState,
   method: string,
   params: Record<string, unknown>,
+  childThread?: string,
 ) {
   if (method === "item/fileChange/patchUpdated") {
     return saveFiles(
       state,
-      patchKey(params.turnId, params.itemId),
+      patchKey(params.turnId, params.itemId, childThread),
       params.changes,
     );
   }
@@ -42,7 +49,7 @@ export function trackPatch(
   if (method !== "item/started" && method !== "item/completed") return false;
   const parsed = fileItem.safeParse(params.item);
   if (!parsed.success) return false;
-  const key = patchKey(params.turnId, parsed.data.id);
+  const key = patchKey(params.turnId, parsed.data.id, childThread);
 
   if (method === "item/started") {
     return saveFiles(state, key, parsed.data.changes);

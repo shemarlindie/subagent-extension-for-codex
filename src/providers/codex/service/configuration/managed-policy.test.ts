@@ -42,6 +42,7 @@ it("requires the task-owned profile and one-time approvals to fit the managed li
 
   const features = [
     { name: "code_mode_host", stage: "stable" },
+    { name: "multi_agent", stage: "stable" },
     { name: "future_tool", stage: "beta" },
     { name: "tool_call_mcp_elicitation", stage: "stable" },
   ];
@@ -53,6 +54,14 @@ it("requires the task-owned profile and one-time approvals to fit the managed li
     collab: false,
     codex_hooks: false,
   });
+
+  expect(() => scopedFeatures(features, { multi_agent: true }, false)).toThrow(
+    /requires child agents/,
+  );
+
+  expect(
+    scopedFeatures(features, { multi_agent: true }, false, true),
+  ).toMatchObject({ multi_agent: true, collab: true });
 
   expect(() => scopedFeatures(features, { future_tool: true }, true)).toThrow(
     /future_tool/,
