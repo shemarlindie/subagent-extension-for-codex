@@ -330,13 +330,13 @@ ws.on("connection", (client) => {
 
       reportUsage(tokens);
 
-      if (params.input[0].text === "compact" || children) {
+      if (children) {
         const item = { type: "contextCompaction", id: randomUUID() };
 
         send({ method: "item/started", params: { ...target, item } });
 
-        const finish = () => {
-          children?.interleave(send, tokens);
+        children.start(send, turn, itemsByTurn.get(turn.id), () => {
+          children.interleave(send, tokens);
 
           reportUsage({
             ...tokens,
@@ -350,13 +350,7 @@ ws.on("connection", (client) => {
           // Recovery sees the measured item and an earlier compaction with no usage.
           itemsByTurn.get(turn.id).push({ ...item, id: randomUUID() }, item);
           client.close();
-        };
-
-        if (children) {
-          children.start(send, turn, itemsByTurn.get(turn.id), finish);
-        } else {
-          finish();
-        }
+        });
 
         return;
       }

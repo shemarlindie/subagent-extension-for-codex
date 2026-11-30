@@ -308,15 +308,14 @@ Each Codex task keeps the `providers.codex` settings it started with. All three
 default to on. Web search follows your Codex configuration and managed limits.
 Set `web_search = "disabled"` in Codex to turn it off.
 
-| Setting          | Effect                                                                                                              |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `project_config` | Loads configuration and skills from trusted projects.                                                               |
-| `integrations`   | Loads user skills, MCP servers, apps, plugins and trusted hooks.                                                    |
-| `subagents`      | Allows native child agents within Codex’s configured limits. Children inherit the task’s workspace and permissions. |
+| Setting          | Effect                                                                |
+| ---------------- | --------------------------------------------------------------------- |
+| `project_config` | Loads configuration and skills from trusted projects.                 |
+| `integrations`   | Loads user skills, MCP servers, apps, plugins and trusted hooks.      |
+| `subagents`      | Allows child agents to run with the task’s workspace and permissions. |
 
-The native V2 agent runtime honors the concurrent thread limit. Codex applies
-`agents.max_depth` only to V1. If managed policy disables V2, the worker turns
-off child agents for the task.
+Codex V2 enforces the concurrent thread limit. `agents.max_depth` applies only
+to V1. Disabling V2 through managed policy turns off child agents.
 
 In **Read only**, a pre-approved MCP tool can save changes through its server.
 Codex blocks calls that need confirmation. **Ask for approval** sends one-time

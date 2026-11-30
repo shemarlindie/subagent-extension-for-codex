@@ -17,7 +17,6 @@ it.each([
   "drop reply",
   "unloaded",
   "managed",
-  "compact",
   "children",
   "child failure",
   "child history unavailable",
@@ -66,8 +65,8 @@ it.each([
       cost_budget: false,
       runtime_budget: true,
       token_budget: false,
-      subagents: false,
-      parallel_subagents: false,
+      subagents: true,
+      parallel_subagents: true,
       dynamic_subagents: false,
       slash_commands: false,
     },
@@ -282,6 +281,16 @@ it.each([
   }
 
   if (childMode) {
+    expect(
+      vi.mocked(ctx.fileChanged).mock.calls.map(([edit]) => edit.path),
+    ).toEqual(["child.txt", "missed.txt"]);
+
+    expect(ctx.editUnrecorded).toHaveBeenCalledTimes(
+      prompt === "child history unavailable" ? 1 : 0,
+    );
+  }
+
+  if (prompt === "children") {
     expect(ctx.input).toHaveBeenCalledWith(
       "Codex command",
       expect.objectContaining({
@@ -295,13 +304,9 @@ it.each([
       expect.objectContaining({ required_decider: "user" }),
     );
 
-    expect(
-      vi.mocked(ctx.fileChanged).mock.calls.map(([edit]) => edit.path),
-    ).toEqual(["child.txt", "missed.txt"]);
-
-    expect(ctx.editUnrecorded).toHaveBeenCalledTimes(
-      prompt === "child history unavailable" ? 1 : 0,
-    );
+    expect(ctx.planUpdated).not.toHaveBeenCalled();
+    expect(ctx.visualShown).not.toHaveBeenCalled();
+    expect(ctx.wrappedUp).not.toHaveBeenCalled();
 
     const updates = vi.mocked(ctx.sessionOption).mock.calls;
 
@@ -315,19 +320,36 @@ it.each([
       ),
     );
 
-    for (const [, usage] of updates.filter(([key]) => key === "token_usage")) {
+    const totals = updates.filter(([key]) => key === "token_usage");
+    expect(totals.length).toBeGreaterThan(0);
+
+    for (const [, usage] of totals) {
       expect(usage).toMatchObject({
         thread_id: ctx.task.session_id,
         total: { totalTokens: 15 },
       });
     }
 
-    expect(ctx.planUpdated).not.toHaveBeenCalled();
-    expect(ctx.visualShown).not.toHaveBeenCalled();
-    expect(ctx.wrappedUp).not.toHaveBeenCalled();
-  }
+    const origin = {
+      thread_id: "child",
+      turn_id: "child-turn",
+      parent_thread_id: ctx.task.session_id,
+    };
 
-  if (prompt === "compact" || prompt === "children") {
+    const patches = vi
+      .mocked(ctx.emit)
+      .mock.calls.filter(
+        ([type, payload]) =>
+          type === "tool.completed" &&
+          "name" in payload &&
+          payload.name === "Apply patch",
+      );
+
+    expect(patches.map(([, payload]) => payload)).toMatchObject([
+      { agent_origin: origin, input: { paths: ["child.txt"] } },
+      { agent_origin: origin, input: { paths: ["missed.txt"] } },
+    ]);
+
     expect(
       vi
         .mocked(ctx.emit)
