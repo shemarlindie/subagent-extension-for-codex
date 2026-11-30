@@ -238,7 +238,7 @@ export function NewTaskOptions({
             options={permission.options}
             loading={settingsLoading}
             disabled={disabled || Boolean(permission.requiredLabel)}
-            title={permission.requiredLabel}
+            tooltip={permission.requiredLabel}
           />
           {permission.blocked && (
             <span className="help warn">{permission.blocked}</span>

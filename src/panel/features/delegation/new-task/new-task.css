@@ -90,7 +90,7 @@
 .new-task-options[data-expanded="false"] {
   flex-wrap: nowrap;
 }
-.new-task-options[data-expanded="false"] > .chip-select {
+.new-task-options[data-expanded="false"] > .chip-tooltip-anchor {
   flex: none;
   max-width: 50%;
 }

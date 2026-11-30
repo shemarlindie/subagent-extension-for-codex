@@ -54,7 +54,7 @@ export function ReasoningChip({
       onValueChange={choose}
       loading={loading}
       disabled={disabled || supported.length === 0}
-      title={
+      tooltip={
         supported.length === 0
           ? "This model has no reasoning options"
           : undefined
