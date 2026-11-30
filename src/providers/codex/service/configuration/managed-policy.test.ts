@@ -195,17 +195,13 @@ it("shows the managed child-agent value independently of the saved preference", 
 
   expect(childRow(false, { collab: true })).toMatchObject({
     lockedValue: true,
-    help: expect.arrayContaining([
-      expect.stringContaining("Required by policy."),
-      expect.stringContaining("delegate work"),
-    ]),
+    policyLabel: "Required by policy",
+    help: expect.arrayContaining([expect.stringContaining("delegate work")]),
   });
 
   expect(childRow(true, { multi_agent_v2: false })).toMatchObject({
     lockedValue: false,
-    help: expect.arrayContaining([
-      expect.stringContaining("Disabled by policy."),
-    ]),
+    policyLabel: "Disabled by policy",
   });
 
   expect(childRow(false, { collab: true }, false)).toMatchObject({
@@ -214,8 +210,14 @@ it("shows the managed child-agent value independently of the saved preference", 
   });
 
   const conflicting = { multi_agent: true, multi_agent_v2: false };
-  const { lockedValue, warning: conflict } = childRow(true, conflicting);
-  expect(lockedValue).toBe(false);
+  const row = childRow(true, conflicting);
+  const conflict = row.warning;
+
+  expect(row).toMatchObject({
+    lockedValue: false,
+    policyLabel: "Policy conflict",
+  });
+
   expect(conflict).toMatch(/administrator/i);
   expect(() => scopedFeatures([], conflicting, false, true)).toThrow(conflict);
 

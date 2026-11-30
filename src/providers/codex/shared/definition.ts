@@ -67,6 +67,7 @@ export const codexDefinition = {
             return {
               ...row,
               lockedValue,
+              policyLabel: "Policy conflict",
               warning: conflictingChildPolicy,
             };
           }
@@ -74,10 +75,9 @@ export const codexDefinition = {
           return {
             ...row,
             lockedValue,
-            help: [
-              lockedValue ? "Required by policy. " : "Disabled by policy. ",
-              ...(row.help ?? []),
-            ],
+            policyLabel: lockedValue
+              ? "Required by policy"
+              : "Disabled by policy",
             warning:
               policy.subagents === "required-locally-disabled"
                 ? childConfigConflict

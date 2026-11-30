@@ -121,6 +121,33 @@ function SettingSwitch({
   );
 }
 
+function SwitchHeading({
+  row,
+  id,
+  policyId,
+}: {
+  row: Extract<SettingRow, { kind: "switch" }>;
+  id: string;
+  policyId?: string;
+}) {
+  return (
+    <div className="setting-switch-heading">
+      <label
+        id={`${id}-label`}
+        htmlFor={`${id}-switch`}
+        className="setting-label"
+      >
+        <SettingsSearchHighlight text={row.label} />
+      </label>
+      {row.policyLabel && (
+        <span className="setting-policy-label" id={policyId}>
+          <SettingsSearchHighlight text={row.policyLabel} />
+        </span>
+      )}
+    </div>
+  );
+}
+
 interface SettingRowProps extends SettingsControls {
   row: Exclude<SettingRow, { kind: "models" }>;
   loading?: boolean;
@@ -142,7 +169,11 @@ export function SettingRowView({
   const warning = row.warning;
   const warningId = warning ? `${id}-warning` : undefined;
 
+  const policyLabel = row.kind === "switch" ? row.policyLabel : undefined;
+  const policyId = policyLabel ? `${id}-policy` : undefined;
+
   const describedBy = descriptionIds(
+    policyId,
     row.help?.length ? helpId(row.path) : undefined,
     searchNoteId,
     warningId,
@@ -255,13 +286,7 @@ export function SettingRowView({
             <SettingsSearchHighlight text={row.label} />
           </span>
         ) : (
-          <label
-            id={`${id}-label`}
-            htmlFor={`${id}-switch`}
-            className="setting-label"
-          >
-            <SettingsSearchHighlight text={row.label} />
-          </label>
+          <SwitchHeading row={row} id={id} policyId={policyId} />
         ),
       )}
       <div className="setting-control">
