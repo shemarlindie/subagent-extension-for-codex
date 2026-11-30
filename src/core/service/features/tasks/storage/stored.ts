@@ -11,6 +11,7 @@ import {
   statuses,
   type Task,
 } from "../../../../shared/tasks/model.ts";
+import { wrapUpSchema } from "../../../../shared/tasks/wrap-up-contract.generated.ts";
 import {
   checkStored,
   decodeStored,
@@ -80,6 +81,7 @@ const storedTaskSchema = z.looseObject({
       sent_before: z.number().int().nonnegative(),
       deadline: z.number().nullable(),
       runtime_expired: z.literal(true).optional(),
+      wrap_up: wrapUpSchema.optional(),
       inputs: z
         .array(
           z.object({

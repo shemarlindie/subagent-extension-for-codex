@@ -6,6 +6,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { onTestFinished, test, vi } from "vitest";
 
 import { readyClaudeCli } from "../../../../../tests/support/claude-cli.ts";
+import { ReportingInputError } from "../../../../core/service/features/providers/reporting/reporting-input-error.ts";
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import {
   askPermission,
@@ -152,7 +153,7 @@ test("show_visual records the visual through the run context and names its numbe
 
   // The service's refusal reaches the worker as an error.
   vi.mocked(c.visualShown).mockImplementation(() => {
-    throw new Error("There is no visual 4.");
+    throw new ReportingInputError("There is no visual 4.");
   });
 
   assert.deepEqual(await call({ ...visual, replaces: 4 }, "show_visual"), {
@@ -173,7 +174,7 @@ test("wrap_up hands the wrap-up to the run context and asks for the reply", asyn
   assert.deepEqual(vi.mocked(c.wrappedUp).mock.calls, [[{ recap: "Done." }]]);
 
   vi.mocked(c.wrappedUp).mockImplementation(() => {
-    throw new Error("An ask needs 1 or 2 actions.");
+    throw new ReportingInputError("An ask needs 1 or 2 actions.");
   });
 
   assert.deepEqual(await call({ recap: "Done.", ask: "Ship?" }, "wrap_up"), {

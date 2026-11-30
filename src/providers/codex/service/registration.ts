@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
 import type { ProviderRegistration } from "../../../core/service/features/providers/registration.ts";
+import { setting } from "../../../core/service/platform/service/environment.ts";
 import { codexDefinition } from "../shared/definition.ts";
 import { storedOptions } from "../shared/settings.ts";
 import { CodexDiscovery, launchSettings } from "./configuration/discovery.ts";
@@ -20,6 +21,7 @@ export const codexRegistration = {
       socketRoot,
       dataDirectory: data,
       request: nativeInput,
+      fullEvents: setting("FULL_EVENTS") === "1",
       taskPolicy: codexTaskPolicy,
       capabilities: {
         interrupt: true,

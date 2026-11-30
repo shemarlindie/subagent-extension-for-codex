@@ -38,6 +38,7 @@ const agentMessageFieldsSchema = z.object({
 });
 
 const agentMessagePayloadSchema = agentMessageFieldsSchema.extend({
+  phase: z.literal("commentary").optional(),
   role: z.literal("assistant"),
   text: z.string(),
   content: z

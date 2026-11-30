@@ -35,6 +35,7 @@ interface AgentMessageFields {
 }
 
 interface AgentMessagePayload extends AgentMessageFields {
+  phase?: "commentary";
   role: "assistant";
   text: string;
   content?: ActivityContent | ActivityContent[];

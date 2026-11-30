@@ -17,7 +17,6 @@ import type { Task } from "../../../../core/shared/tasks/model.ts";
 import type { PermissionProfile } from "../../shared/settings.ts";
 import { ConnectionLost, type AppServerClient } from "./app-server-client.ts";
 import type { PatchFile } from "./file-approvals.ts";
-import type { NativeItem } from "./native-history.ts";
 import {
   runNativeTurn,
   terminalOutput,
@@ -36,7 +35,7 @@ export interface CodexRuntimeOptions {
   settings(task: Task): Promise<CodexTurnSettings>;
   taskPolicy: ProviderTaskPolicy;
   capabilities: Capabilities;
-  item?(ctx: RunContext, item: NativeItem): void;
+  fullEvents?: boolean;
   request?(
     this: void,
     ctx: RunContext,

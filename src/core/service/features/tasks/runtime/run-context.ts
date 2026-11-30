@@ -32,11 +32,24 @@ export function runContext(
         const current = t.execution;
         if (!current) throw new Error("The task turn already ended.");
 
-        c.store.transaction(() => {
-          record?.();
-          current.state = state;
-          c.store.save(t);
-        });
+        try {
+          c.store.transaction(() => {
+            record?.();
+            current.state = state;
+            c.store.save(t);
+          });
+        } catch (error) {
+          // A reporting callback can change the live plan or visual number before a write fails.
+          const saved = c.store.get(t.id, t.owner);
+
+          for (const key of Object.keys(t) as (keyof Task)[]) {
+            if (!(key in saved)) delete t[key];
+          }
+
+          Object.assign(t, saved);
+          a.wrapUp = saved.execution?.wrap_up;
+          throw error;
+        }
       },
       submitting: (id) => submittingSteer(c.store, t, id),
       rejected: (id) => rejectedSteer(c.store, t, id),
@@ -85,6 +98,7 @@ export function runContext(
         markPlanStale(t.plan);
         // The work goes on, so the worker wraps up again when done.
         delete a.wrapUp;
+        if (t.execution) delete t.execution.wrap_up;
         c.store.save(t);
         c.store.event(t, "task.steer_taken", { message_id: id });
       });

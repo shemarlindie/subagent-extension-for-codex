@@ -306,6 +306,7 @@ export class Control {
 
     const active: Active = {
       task: t,
+      wrapUp: t.execution?.wrap_up,
       reconciled,
       abort,
       done: Promise.resolve(),

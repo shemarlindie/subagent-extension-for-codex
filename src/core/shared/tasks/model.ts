@@ -4,6 +4,7 @@ import { AttachmentError } from "../attachments/attachment-error.ts";
 import { panelAttachmentsSchema } from "../attachments/model.ts";
 import type { TaskPlan } from "./plan.ts";
 import { reasoningLevels } from "./reasoning.ts";
+import type { WrapUp } from "./wrap-up-contract.ts";
 
 export const roles = ["researcher", "reviewer", "implementer"] as const;
 
@@ -261,6 +262,7 @@ export interface Task extends Omit<Start, "attachments"> {
     deadline: number | null;
     runtime_expired?: true;
     inputs?: ExecutionInput[];
+    wrap_up?: WrapUp;
     state?: Record<string, unknown>;
   };
   /** A user decision keyed by the original message ID. */

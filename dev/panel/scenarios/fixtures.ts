@@ -11,6 +11,7 @@ import recordedStream from "../recorded/stream.json";
 import type { RecordedFixture } from "../recording/recording.ts";
 import { activityTasks, activityTimelines } from "./activity-scenarios.ts";
 import { attachmentTask, attachmentTimeline } from "./attachment-scenarios.ts";
+import { codexReporting, codexReportingTask } from "./codex-reporting.ts";
 import {
   contextUsageTasks,
   contextUsageTimelines,
@@ -110,6 +111,7 @@ export const previewTasks: Task[] = [
 ]
   .map((id) => byId(tasksById, id))
   .concat(
+    codexReportingTask,
     uncertainDeliveryTask,
     attachmentTask,
     editLogTask,
@@ -139,6 +141,7 @@ const timelinesById = new Map(
 );
 
 export const previewEvents: Event[] = [
+  ...codexReporting.events,
   ...attachmentTimeline.events,
   ...editLogTimeline.events,
   ...liveConversationEvents,

@@ -101,6 +101,7 @@ export async function openThread(
   options: ExecutionState["policy"],
   threadId: string | undefined,
   dataDirectory: string,
+  dynamicTools: Record<string, unknown>[],
 ) {
   // A loaded thread keeps its original config on reconnect. A new server resolves fresh layers.
   const { effective, config } = await policyForServer(
@@ -131,7 +132,7 @@ export async function openThread(
             ...params,
             excludeTurns: true,
           })
-        : await client.request("thread/start", params),
+        : await client.request("thread/start", { ...params, dynamicTools }),
     );
 
     if (result.approvalsReviewer !== approvalsReviewer) {
