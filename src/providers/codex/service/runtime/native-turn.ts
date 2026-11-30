@@ -176,6 +176,7 @@ export async function runNativeTurn(
 
   earlyActivity.length = 0;
   const target = { threadId: thread.id, turnId };
+  if (recovering) await children.reconnect();
 
   native = early.get(turnId) ?? native;
 

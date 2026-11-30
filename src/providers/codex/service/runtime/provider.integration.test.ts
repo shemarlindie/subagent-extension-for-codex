@@ -19,6 +19,7 @@ it.each([
   "managed",
   "compact",
   "children",
+  "child failure",
   "skills",
   "manual compact",
   "lost compact identity",
@@ -37,7 +38,7 @@ it.each([
     "long-advertised-socket-path".repeat(4),
   );
 
-  const childMode = prompt === "children";
+  const childMode = prompt === "children" || prompt === "child failure";
 
   if (childMode || ["managed", "lost compact identity"].includes(prompt)) {
     await writeFile(
@@ -259,7 +260,7 @@ it.each([
     return;
   }
 
-  if (prompt === "fail") {
+  if (prompt === "fail" || prompt === "child failure") {
     await expect(run).rejects.toThrow("fixture failure");
   } else {
     await expect(run).resolves.toEqual({ reply: "reply from start 1" });

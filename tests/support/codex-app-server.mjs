@@ -229,7 +229,7 @@ ws.on("connection", (client) => {
     if (method === "turn/start") {
       starts++;
       if (params.input[0].text === "shutdown failure") exitCode = 2;
-      const fail = params.input[0].text === "fail";
+      const fail = ["fail", "child failure"].includes(params.input[0].text);
 
       const turn = {
         id: randomUUID(),

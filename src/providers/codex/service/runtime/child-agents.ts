@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import type { ChildAgentOrigin } from "../../../../core/shared/events/types.ts";
 import type { turnActivity } from "../reporting/activity.ts";
-import type { AppServerClient } from "./app-server-client.ts";
+import { ConnectionLost, type AppServerClient } from "./app-server-client.ts";
 import { trackPatch } from "./file-approvals.ts";
 import { listEntries } from "./list-entries.ts";
 import {
@@ -138,6 +138,19 @@ export class ChildAgents {
     );
 
     return ids.filter((id) => id !== this.state.threadId);
+  }
+
+  async reconnect() {
+    if (!this.state.policy.effective?.subagents) return;
+
+    try {
+      for (const id of await this.loaded()) {
+        if (await this.descendant(id)) await this.ownedTurns(id);
+      }
+    } catch (error) {
+      // Requests authenticate independently. Final history restores missed live activity.
+      if (error instanceof ConnectionLost) throw error;
+    }
   }
 
   async settle() {
