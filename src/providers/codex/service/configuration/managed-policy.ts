@@ -55,6 +55,7 @@ type Requirements = z.infer<typeof requirements>["requirements"];
 export function policySummary(
   managed: Requirements,
   features?: z.infer<typeof featureEntry>[],
+  agentsEnabled?: boolean | null,
 ): ProviderPolicy | undefined {
   if (!managed) return undefined;
   const defaults = managed.models?.newThread;
@@ -78,7 +79,7 @@ export function policySummary(
 
   return {
     managed: true,
-    subagents: childPolicy(managed.featureRequirements),
+    subagents: childPolicy(managed.featureRequirements, agentsEnabled),
     blocked,
     default_model: defaults?.model
       ? { id: defaults.model, name: defaults.model }

@@ -36,6 +36,13 @@ export function childSettingWarning(
 ) {
   if (policy === "conflict") return conflictingChildPolicy;
 
+  if (policy === "required-locally-disabled") {
+    const warning =
+      "Managed policy requires child agents. Your Codex default disables them. Set agents.enabled = true for the task workspace.";
+
+    return enabled ? warning : warning + " Turn on Allow subagents.";
+  }
+
   if (policy === "required" && !enabled) {
     return "Managed policy requires child agents. Turn on Allow subagents before starting a Codex task.";
   }

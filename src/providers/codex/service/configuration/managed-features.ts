@@ -22,6 +22,7 @@ const workerFeatures = new Set([
 
 export function childPolicy(
   features: FeatureRequirements,
+  agentsEnabled?: boolean | null,
 ): ProviderPolicy["subagents"] {
   const limits = ["multi_agent", "collab", "multi_agent_v2"].map(
     (name) => features?.[name],
@@ -31,7 +32,9 @@ export function childPolicy(
     return limits.includes(true) ? "conflict" : "disabled";
   }
 
-  return limits.includes(true) ? "required" : undefined;
+  if (!limits.includes(true)) return undefined;
+
+  return agentsEnabled === false ? "required-locally-disabled" : "required";
 }
 
 export const featureEntry = z.object({ name: z.string(), stage: z.string() });
@@ -178,6 +181,9 @@ export function featureNotes(
       });
     }
   }
+
+  // The restriction row already explains contradictory child requirements.
+  if (childPolicy(features) === "conflict") return notes;
 
   if (!catalog) {
     notes.push({

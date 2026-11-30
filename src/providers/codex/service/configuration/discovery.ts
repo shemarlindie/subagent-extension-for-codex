@@ -24,12 +24,17 @@ import {
 import { listEntries } from "../runtime/list-entries.ts";
 import { within } from "../runtime/protocol-timeout.ts";
 import { withTaskServer, type LaunchSettings } from "../runtime/task-server.ts";
-import { featureEntry } from "./managed-features.ts";
+import { integrationConfig } from "./integrations.ts";
+import { childPolicy, featureEntry } from "./managed-features.ts";
 import { policySummary, requirements } from "./managed-policy.ts";
 
 const qualified = "0.172.0";
 const execute = promisify(execFile);
 const effort = z.enum(reasoningLevels);
+
+const agentConfig = z.object({
+  config: integrationConfig.pick({ agents: true }),
+});
 
 const catalogModel = z.object({
   id: z.string(),
@@ -295,7 +300,7 @@ export class CodexDiscovery {
             await connected.request("configRequirements/read", {}),
           );
 
-          const [models, features] = await Promise.all([
+          const [models, features, agentsEnabled] = await Promise.all([
             discoverModels(connected),
             Object.keys(managed?.featureRequirements ?? {}).length
               ? within(
@@ -308,11 +313,22 @@ export class CodexDiscovery {
                   1500,
                 ).catch(() => undefined)
               : undefined,
+            childPolicy(managed?.featureRequirements) === "required"
+              ? within(
+                  connected.request("config/read", {}),
+                  "Codex configuration discovery timed out.",
+                  1500,
+                )
+                  .then(
+                    (value) => agentConfig.parse(value).config.agents?.enabled,
+                  )
+                  .catch(() => undefined)
+              : undefined,
           ]);
 
           return {
             models,
-            policy: policySummary(managed, features),
+            policy: policySummary(managed, features, agentsEnabled),
           };
         };
 

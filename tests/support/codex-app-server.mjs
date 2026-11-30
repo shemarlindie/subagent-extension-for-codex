@@ -127,7 +127,7 @@ ws.on("connection", (client) => {
         data: [
           "code_mode_host",
           "tool_call_mcp_elicitation",
-          ...(children ? ["multi_agent"] : []),
+          ...(children || mode === "required children" ? ["multi_agent"] : []),
         ].map((name) => ({
           name,
           stage: "stable",
@@ -143,9 +143,20 @@ ws.on("connection", (client) => {
       });
     }
 
-    if (method === "config/read") reply({ config: {}, layers: [] });
+    if (method === "config/read") {
+      const config =
+        mode === "required children" ? { agents: { enabled: false } } : {};
+
+      reply({ config, layers: [] });
+    }
 
     if (method === "configRequirements/read") {
+      if (mode === "required children") {
+        reply({ requirements: { featureRequirements: { multi_agent: true } } });
+
+        return;
+      }
+
       reply({
         requirements:
           mode === "managed"

@@ -163,10 +163,13 @@ it("warns beside Allow subagents when its current value conflicts with managed p
   function warning(
     subagents: boolean,
     featureRequirements: Record<string, boolean> = {},
+    agentsEnabled?: boolean,
   ) {
-    const policy = policySummary({
-      featureRequirements,
-    });
+    const policy = policySummary(
+      { featureRequirements },
+      undefined,
+      agentsEnabled,
+    );
 
     const sections = settingsSections({
       values: { providers: { codex: { subagents } } },
@@ -192,6 +195,14 @@ it("warns beside Allow subagents when its current value conflicts with managed p
   expect(warning(true, { collab: true })).toBeUndefined();
   expect(warning(false)).toBeUndefined();
 
+  expect(warning(true, { collab: true }, false)).toMatch(
+    /Set agents\.enabled = true for the task workspace\.$/,
+  );
+
+  expect(warning(false, { collab: true }, false)).toMatch(
+    /Set agents\.enabled = true.*Turn on Allow subagents/,
+  );
+
   expect(warning(true, { multi_agent_v2: false })).toMatch(
     /disables child agents/,
   );
@@ -201,4 +212,11 @@ it("warns beside Allow subagents when its current value conflicts with managed p
   expect(conflict).toMatch(/administrator/i);
   expect(warning(false, conflicting)).toBe(conflict);
   expect(() => scopedFeatures([], conflicting, false, true)).toThrow(conflict);
+
+  expect(
+    policySummary({ featureRequirements: conflicting }, [])?.notes,
+  ).not.toContainEqual({
+    label: "Worker availability",
+    detail: conflict,
+  });
 });
