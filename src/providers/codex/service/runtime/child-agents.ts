@@ -155,7 +155,7 @@ export class ChildAgents {
   }
 
   async settle() {
-    if (this.state.policy.effective?.subagents && this.state.threadId) {
+    if (this.state.threadId) {
       await settleChildren(this.client, this.state.threadId);
     }
   }

@@ -7,10 +7,7 @@ import type { ProviderDefinition } from "../../../core/shared/providers/registry
 import { settingAt } from "../../../core/shared/settings/setting-path.ts";
 import { titleCase } from "../../../core/shared/text.ts";
 import {
-  childConfigConflict,
   codexSettings,
-  conflictingChildPolicy,
-  managedChildValue,
   permissionHelp,
   profileChoices,
   profileLabels,
@@ -60,17 +57,8 @@ export const codexDefinition = {
       inheritHelp: () => [WORKER_DEFAULTS_HELP],
       settingRow: (row, policy, values) => {
         if (row.kind === "switch" && row.path === "providers.codex.subagents") {
-          const lockedValue = managedChildValue(policy.subagents);
-          if (lockedValue === undefined) return row;
-
-          if (policy.subagents === "conflict") {
-            return {
-              ...row,
-              lockedValue,
-              secondaryLabel: "Policy conflict",
-              warning: conflictingChildPolicy,
-            };
-          }
+          if (!policy.subagents) return row;
+          const lockedValue = policy.subagents === "required";
 
           return {
             ...row,
@@ -78,10 +66,6 @@ export const codexDefinition = {
             secondaryLabel: lockedValue
               ? "Required by policy"
               : "Disabled by policy",
-            warning:
-              policy.subagents === "required-locally-disabled"
-                ? childConfigConflict
-                : undefined,
           };
         }
 

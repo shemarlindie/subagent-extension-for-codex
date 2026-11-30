@@ -127,8 +127,8 @@ ws.on("connection", (client) => {
         data: [
           "code_mode_host",
           "tool_call_mcp_elicitation",
-          ...(children || ["managed", "required children"].includes(mode)
-            ? ["multi_agent"]
+          ...(children || ["managed", "legacy children"].includes(mode)
+            ? ["multi_agent", "multi_agent_v2"]
             : []),
         ].map((name) => ({
           name,
@@ -146,14 +146,15 @@ ws.on("connection", (client) => {
     }
 
     if (method === "config/read") {
-      const config =
-        mode === "required children" ? { agents: { enabled: false } } : {};
+      const config = ["managed", "legacy children"].includes(mode)
+        ? { agents: { enabled: false } }
+        : {};
 
       reply({ config, layers: [] });
     }
 
     if (method === "configRequirements/read") {
-      if (mode === "required children") {
+      if (mode === "legacy children") {
         reply({ requirements: { featureRequirements: { multi_agent: true } } });
 
         return;
@@ -166,7 +167,7 @@ ws.on("connection", (client) => {
                 allowedSandboxModes: ["read-only"],
                 featureRequirements: {
                   code_mode_host: true,
-                  multi_agent: true,
+                  multi_agent_v2: true,
                 },
                 models: {
                   newThread: {

@@ -266,7 +266,6 @@ async function retire(
   try {
     if (
       !ownershipLost &&
-      state.policy.effective?.subagents &&
       state.dispatched &&
       state.threadId &&
       !state.outcome

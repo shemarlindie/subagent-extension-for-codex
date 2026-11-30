@@ -383,10 +383,15 @@ it.each([
       }),
     );
 
-    await writeFile(join(root, "discovery-mode"), "required children");
+    await writeFile(join(root, "discovery-mode"), "legacy children");
 
-    await expect(provider.run(ctx, "retry")).rejects.toThrow(
-      /agents.enabled = false conflicts/,
+    await expect(provider.run(ctx, "retry")).resolves.toMatchObject({
+      reply: expect.any(String),
+    });
+
+    expect(ctx.sessionOption).toHaveBeenCalledWith(
+      "effective",
+      expect.objectContaining({ subagents: false }),
     );
   }
 

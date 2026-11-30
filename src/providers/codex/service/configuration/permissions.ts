@@ -4,11 +4,7 @@ import type { z } from "zod";
 
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import { readOnlyRole } from "../../../../core/shared/tasks/model.ts";
-import {
-  childConfigConflict,
-  managedChildValue,
-  storedOptions,
-} from "../../shared/settings.ts";
+import { storedOptions } from "../../shared/settings.ts";
 import type { AppServerClient } from "../runtime/app-server-client.ts";
 import { listEntries } from "../runtime/list-entries.ts";
 import type { ExecutionState } from "../runtime/task-server.ts";
@@ -53,12 +49,10 @@ function allowChildren(
 ) {
   const policy = childPolicy(required);
 
-  if (policy === "required" && configEnabled === false) {
-    throw new Error(childConfigConflict);
-  }
+  if (policy) return policy === "required";
 
   return (
-    (managedChildValue(policy) ?? requested) &&
+    requested &&
     configEnabled !== false &&
     features.some(
       (feature) =>

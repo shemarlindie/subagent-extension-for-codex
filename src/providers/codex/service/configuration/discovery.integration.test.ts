@@ -81,16 +81,10 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
 
   expect(policy?.notes).toContainEqual({
     label: "Required features",
-    detail: "code_mode_host, multi_agent",
+    detail: "code_mode_host, multi_agent_v2",
   });
 
   expect(
     policy?.notes.some(({ label }) => label === "Worker availability"),
   ).toBe(false);
-
-  await writeFile(mode, "required children");
-
-  expect((await discovery.read(true)).policy?.subagents).toBe(
-    "required-locally-disabled",
-  );
 }, 25_000);

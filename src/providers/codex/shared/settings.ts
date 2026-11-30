@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { contextUsageSchema } from "../../../core/shared/providers/session-reports.ts";
-import type { ProviderPolicy } from "../../../core/shared/providers/types.ts";
 import { settingText } from "../../../core/shared/settings/setting-text.ts";
 import { approvalDeciderSchema } from "../../../core/shared/tasks/model.ts";
 import { sessionTokens } from "./usage.ts";
@@ -26,18 +25,6 @@ export const profileLabels = {
 export const profileChoices = Object.entries(profileLabels).map(
   ([value, label]) => ({ value, label }),
 );
-
-export const conflictingChildPolicy =
-  "Managed policy both requires and disables child agents. An administrator must resolve this before Codex tasks can start.";
-
-export function managedChildValue(policy: ProviderPolicy["subagents"]) {
-  if (!policy) return undefined;
-
-  return policy === "required" || policy === "required-locally-disabled";
-}
-
-export const childConfigConflict =
-  "Your Codex setting agents.enabled = false conflicts with a managed policy that requires child agents. Codex tasks can’t start unless you change this setting to true or override it in a project.";
 
 export const readOnlyHelp =
   "Read only lets commands and file tools inspect the workspace and attachments without editing files. An authorized MCP tool can make changes through its server.";

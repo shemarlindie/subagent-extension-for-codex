@@ -55,13 +55,13 @@ it("requires the task-owned profile and one-time approvals to fit the managed li
     codex_hooks: false,
   });
 
-  expect(() => scopedFeatures(features, { multi_agent: true }, false)).toThrow(
-    /requires child agents/,
-  );
-
   expect(
-    scopedFeatures(features, { multi_agent: true }, false, true),
-  ).toMatchObject({ multi_agent: true, collab: true });
+    scopedFeatures(
+      features,
+      { multi_agent: true, multi_agent_v2: false },
+      false,
+    ),
+  ).toMatchObject({ multi_agent: true, collab: true, multi_agent_v2: false });
 
   expect(() => scopedFeatures(features, { future_tool: true }, true)).toThrow(
     /future_tool/,
@@ -163,13 +163,8 @@ it("shows the managed child-agent value independently of the saved preference", 
   function childRow(
     subagents: boolean,
     featureRequirements: Record<string, boolean> = {},
-    agentsEnabled?: boolean,
   ) {
-    const policy = policySummary(
-      { featureRequirements },
-      undefined,
-      agentsEnabled,
-    );
+    const policy = policySummary({ featureRequirements });
 
     const sections = settingsSections({
       values: { providers: { codex: { subagents } } },
@@ -191,9 +186,11 @@ it("shows the managed child-agent value independently of the saved preference", 
     return row;
   }
 
-  expect(childRow(false).lockedValue).toBeUndefined();
+  expect(childRow(false, { collab: true }).lockedValue).toBeUndefined();
 
-  expect(childRow(false, { collab: true })).toMatchObject({
+  expect(
+    childRow(false, { multi_agent: false, multi_agent_v2: true }),
+  ).toMatchObject({
     lockedValue: true,
     secondaryLabel: "Required by policy",
     help: expect.arrayContaining([expect.stringContaining("delegate work")]),
@@ -202,29 +199,5 @@ it("shows the managed child-agent value independently of the saved preference", 
   expect(childRow(true, { multi_agent_v2: false })).toMatchObject({
     lockedValue: false,
     secondaryLabel: "Disabled by policy",
-  });
-
-  expect(childRow(false, { collab: true }, false)).toMatchObject({
-    lockedValue: true,
-    warning: expect.stringContaining("override it in a project"),
-  });
-
-  const conflicting = { multi_agent: true, multi_agent_v2: false };
-  const row = childRow(true, conflicting);
-  const conflict = row.warning;
-
-  expect(row).toMatchObject({
-    lockedValue: false,
-    secondaryLabel: "Policy conflict",
-  });
-
-  expect(conflict).toMatch(/administrator/i);
-  expect(() => scopedFeatures([], conflicting, false, true)).toThrow(conflict);
-
-  expect(
-    policySummary({ featureRequirements: conflicting }, [])?.notes,
-  ).not.toContainEqual({
-    label: "Worker availability",
-    detail: conflict,
   });
 });

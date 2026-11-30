@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import type { ProviderPolicy } from "../../../../core/shared/providers/types.ts";
-import { conflictingChildPolicy } from "../../shared/settings.ts";
 
 type FeatureRequirements = Record<string, boolean> | null | undefined;
 
@@ -22,19 +21,18 @@ const workerFeatures = new Set([
 
 export function childPolicy(
   features: FeatureRequirements,
-  agentsEnabled?: boolean | null,
 ): ProviderPolicy["subagents"] {
-  const limits = ["multi_agent", "collab", "multi_agent_v2"].map(
-    (name) => features?.[name],
-  );
+  if (features?.multi_agent_v2) return "required";
+  const legacy = features?.multi_agent ?? features?.collab;
 
-  if (limits.includes(false)) {
-    return limits.includes(true) ? "conflict" : "disabled";
+  if (
+    legacy === false ||
+    (legacy === undefined && features?.multi_agent_v2 === false)
+  ) {
+    return "disabled";
   }
 
-  if (!limits.includes(true)) return undefined;
-
-  return agentsEnabled === false ? "required-locally-disabled" : "required";
+  return undefined;
 }
 
 export const featureEntry = z.object({ name: z.string(), stage: z.string() });
@@ -90,10 +88,6 @@ function requiredFeatureError(name: string, canonical: string) {
     );
   }
 
-  if (canonical === "multi_agent" || canonical === "multi_agent_v2") {
-    return "Managed Codex policy requires child agents. This worker cannot enable them.";
-  }
-
   return (
     "Managed Codex feature " +
     name +
@@ -107,10 +101,6 @@ export function scopedFeatures(
   integrations: boolean,
   subagents = false,
 ) {
-  if (childPolicy(features) === "conflict") {
-    throw new Error(conflictingChildPolicy);
-  }
-
   const inherited = (name: string) => {
     const canonical = featureAliases[name] ?? name;
 
@@ -129,11 +119,15 @@ export function scopedFeatures(
     ]);
 
   const flags: Record<string, boolean> = Object.fromEntries(entries);
-  if (subagents && features?.multi_agent_v2) flags.multi_agent_v2 = true;
 
   for (const [name, required] of Object.entries(features ?? {})) {
     if (inherited(name)) continue;
     const canonical = featureAliases[name] ?? name;
+
+    if (canonical === "multi_agent" || canonical === "multi_agent_v2") {
+      flags[canonical] = features?.[canonical] ?? required;
+      continue;
+    }
 
     if (required && !flags[canonical]) {
       throw new Error(requiredFeatureError(name, canonical));
@@ -181,9 +175,6 @@ export function featureNotes(
       });
     }
   }
-
-  // The restriction row already explains contradictory child requirements.
-  if (childPolicy(features) === "conflict") return notes;
 
   if (!catalog) {
     notes.push({
