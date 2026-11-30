@@ -1,21 +1,13 @@
-import { memo, useEffect } from "react";
+import { memo } from "react";
 import { useWatch, type UseFormReturn } from "react-hook-form";
 
-import { providerMetadata } from "../../../../core/shared/providers/metadata.ts";
-import {
-  allowedPermissionMode,
-  withBlockedOptions,
-} from "../../../../core/shared/providers/policy.ts";
 import type { Worker } from "../../../app/state/types.ts";
 import { Presence } from "../../../shared/components/motion/presence.tsx";
 import { Field } from "../../../shared/forms/fields.tsx";
 import { FormSelect } from "../../../shared/forms/form-select.tsx";
 import type { DelegateValues } from "../delegate-values.ts";
 import { workerChoice } from "../delegation.ts";
-import {
-  inheritedPermissionMode,
-  withInheritedMode,
-} from "../inherited-permission.ts";
+import { useTaskPermission } from "../task-permission.ts";
 import { SandboxField } from "./sandbox-field.tsx";
 
 interface ApprovalFieldProps {
@@ -45,23 +37,10 @@ export const ApprovalField = memo(function ApprovalField({
   const { provider } = workerChoice(worker);
   const info = workers.find((item) => item.provider === provider);
 
-  const permissions = providerMetadata(
-    provider,
-    info?.metadata,
-  )?.nativePermissions;
-
   const unresolved = loading && !info;
-  const allowedMode = allowedPermissionMode(info?.policy, mode);
 
-  const options = withInheritedMode(
-    permissions?.options,
-    inheritedPermissionMode(worker, defaults, info),
-  );
-
-  // A restored draft or late policy can leave a blocked mode, which won't run.
-  useEffect(() => {
-    if (allowedMode !== mode) setValue("permission_mode", allowedMode);
-  }, [allowedMode, mode, setValue]);
+  const { permissions, options, requiredLabel, help, blocked } =
+    useTaskPermission(worker, info, mode, setValue, defaults);
 
   return (
     <>
@@ -72,19 +51,16 @@ export const ApprovalField = memo(function ApprovalField({
             name="permission_mode"
             id="permission-mode"
             label="Permission mode"
-            disabled={disabled || !permissions}
+            describedBy="permission-mode-help"
+            disabled={disabled || !permissions || Boolean(requiredLabel)}
             loading={loading}
             loadingLabel="Loading permission options"
             placeholder={unresolved ? "Loading…" : undefined}
-            options={withBlockedOptions(
-              fallbackPermissions(options, unresolved),
-              info?.policy,
-            )}
+            options={fallbackPermissions(options, unresolved)}
           />
-          <p className="help">
-            {unresolved
-              ? "Loading permission options."
-              : (permissions?.help ?? "This worker has no permission modes.")}
+          <p id="permission-mode-help" className="help">
+            {unresolved ? "Loading permission options." : help}
+            {blocked && <span className="help warn"> {blocked}</span>}
           </p>
         </Field>
         <SandboxField

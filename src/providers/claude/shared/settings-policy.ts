@@ -4,23 +4,19 @@ import {
   WORKER_DEFAULTS_HELP,
 } from "../../../core/shared/providers/policy.ts";
 import type { ProviderPolicy } from "../../../core/shared/providers/types.ts";
-import type {
-  SettingRow,
-  SettingSection,
-} from "../../../core/shared/settings/document-contract.ts";
+import type { SettingRow } from "../../../core/shared/settings/document-contract.ts";
 import { settingAt } from "../../../core/shared/settings/setting-path.ts";
 import { titleCase } from "../../../core/shared/text.ts";
-import { MODE_TURNED_OFF_BY_ORG, permissionModeName } from "./permissions.ts";
-import { claudeRestrictionsSection } from "./settings.ts";
+import { MODE_DISABLED_BY_POLICY, permissionModeName } from "./permissions.ts";
 
 const PROMPTS_DENIED =
-  "Your organization denies tool calls that would ask for approval, and Claude can't ask questions.";
+  "For Claude, managed policy denies tool calls that would ask for approval. Claude also can't ask questions.";
 
 /**
  * The mode row with modes policy rules out locked, and a warning if it's the
  * saved one. The approval decider row warns when nobody is asked.
  */
-function withPolicy(
+export function approvalRow(
   row: SettingRow,
   policy: ProviderPolicy,
   values: unknown,
@@ -42,48 +38,50 @@ function withPolicy(
     ...(reason
       ? {
           warning:
-            reason === MODE_TURNED_OFF_BY_ORG
-              ? "Your organization turned off this mode. New tasks ask for approval."
+            reason === MODE_DISABLED_BY_POLICY
+              ? "Managed policy disables this mode. New tasks ask for approval."
               : "This mode isn't available. New tasks ask for approval.",
         }
       : {}),
   };
 }
 
-const whose = (org: boolean) => (org ? "your organization's" : "Claude Code's");
+const defaultLabel = (managed: boolean) =>
+  managed ? "the managed default" : "Claude Code's default";
 
 /**
  * The runtime defaults inherited after provider and profile settings, naming
- * whether the org or Claude Code sets each.
+ * whether managed policy or Claude Code sets each.
  */
 export function inheritHelp(
   policy: ProviderPolicy | undefined,
   runtime: { model?: string; effort?: string; modelReasons?: boolean },
 ): string[] {
-  const orgModel = policy?.default_model?.name;
-  const orgEffort = policy?.default_effort;
-  const model = orgModel ?? runtime.model;
-  const effort = orgEffort ?? runtime.effort;
+  const managedModel = policy?.default_model?.name;
+  const managedEffort = policy?.default_effort;
+  const model = managedModel ?? runtime.model;
+  const effort = managedEffort ?? runtime.effort;
 
   if (!model && !effort) {
     return [WORKER_DEFAULTS_HELP];
   }
 
   // A default model without reasoning levels doesn't run the reasoning.
-  const together = runtime.modelReasons !== false && !orgModel === !orgEffort;
+  const together =
+    runtime.modelReasons !== false && !managedModel === !managedEffort;
 
   if (model && effort && together) {
     return [
-      `${whose(!!orgModel)} default, ${model} with ${titleCase(effort)} reasoning.`,
+      `${defaultLabel(!!managedModel)}, ${model} with ${titleCase(effort)} reasoning.`,
     ];
   }
 
   const modelPart = model
-    ? `${whose(!!orgModel)} default model, ${model}`
+    ? `${defaultLabel(!!managedModel)} model, ${model}`
     : "the worker's own model";
 
   const effortPart = effort
-    ? `${whose(!!orgEffort)} default reasoning, ${titleCase(effort)}`
+    ? `${defaultLabel(!!managedEffort)} reasoning, ${titleCase(effort)}`
     : "the worker's own reasoning";
 
   return [`${modelPart}, and ${effortPart}.`];
@@ -94,10 +92,10 @@ const SOURCE_HELP = {
   device: "A policy on this computer sets these limits.",
 };
 
-/** What the panel shows about an organization's policy. */
+/** What the panel shows about managed policy. */
 function policyFacts(policy: ProviderPolicy) {
   const modes = policy.blocked
-    .filter(({ reason }) => reason === MODE_TURNED_OFF_BY_ORG)
+    .filter(({ reason }) => reason === MODE_DISABLED_BY_POLICY)
     .map(({ value }) => permissionModeName(value));
 
   const reasoning = defaultReasoning(policy);
@@ -140,7 +138,7 @@ function policyFacts(policy: ProviderPolicy) {
   ];
 }
 
-/** The org's default reasoning in words, such as "Medium, and Low for sonnet." */
+/** The managed default reasoning in words, such as "Medium, and Low for sonnet." */
 function defaultReasoning({
   default_effort,
   model_default_effort,
@@ -157,7 +155,7 @@ function defaultReasoning({
     : undefined;
 }
 
-/** The org's reasoning caps in words, such as "Limited to High, and Low for opus." */
+/** The managed reasoning caps in words, such as "Limited to High, and Low for opus." */
 function reasoningLimit({ max_effort, model_max_effort }: ProviderPolicy) {
   const all = max_effort && max_effort !== "max" ? titleCase(max_effort) : "";
 
@@ -177,34 +175,11 @@ function reasoningLimit({ max_effort, model_max_effort }: ProviderPolicy) {
     : `Limited to ${all}.`;
 }
 
-/** Settings sections with Claude's org policy applied. */
-export function withClaudePolicy(
-  sections: SettingSection[],
-  policy: ProviderPolicy | undefined,
-  values: unknown,
-) {
-  if (!policy) return sections;
-
-  const applied = sections.map((section) => ({
-    ...section,
-    rows: section.rows.map((row) => withPolicy(row, policy, values)),
-  }));
-
-  if (!policy.managed) return applied;
-
-  const after = applied.findIndex(
-    ({ id }) => id === claudeRestrictionsSection.id,
-  );
-
-  applied.splice(after + 1, 0, {
-    id: "organization-policy",
-    title: "Organization policy",
-    help: [
-      `${policy.source ? SOURCE_HELP[policy.source] : "Your organization sets these limits."} Claude Code enforces them, along with any others your organization sets.`,
-    ],
+export function describePolicy(policy: ProviderPolicy) {
+  return {
+    description: policy.source
+      ? SOURCE_HELP[policy.source]
+      : "Claude Code reports managed policy.",
     facts: policyFacts(policy),
-    rows: [],
-  });
-
-  return applied;
+  };
 }

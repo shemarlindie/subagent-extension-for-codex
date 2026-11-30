@@ -59,6 +59,9 @@ function PermissionForm({ task, request }: PermissionFormProps) {
       <p className="form-note">
         Tool: <code>{request.tool}</code>
       </p>
+      {presentation.formMessage && (
+        <p className="form-note">{presentation.formMessage}</p>
+      )}
       <PermissionInputDetails input={request.input} />
       <Field id="response" label="Message (optional)">
         <textarea id="response" maxLength={20000} {...register("response")} />

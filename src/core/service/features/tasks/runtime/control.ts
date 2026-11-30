@@ -5,7 +5,6 @@ import { dirname, join } from "node:path";
 import { providerMetadata } from "../../../../shared/providers/metadata.ts";
 import { checkWaitingLimit } from "../../../../shared/tasks/conversation/waiting-limit.ts";
 import {
-  pendingInputKind,
   roles,
   type BudgetRaise,
   type InputAuthority,
@@ -1208,6 +1207,17 @@ export class Control {
     }
   }
 
+  parentMayAnswer(task: Task) {
+    const pending = task.pending_input;
+    if (!pending || pending.required_decider === "user") return false;
+
+    return (
+      pending.kind === "question" ||
+      (this.providers.get(task.provider)?.taskPolicy.parentMayApprove(task) ??
+        false)
+    );
+  }
+
   input(
     owner: string,
     id: string,
@@ -1223,11 +1233,7 @@ export class Control {
       throw new Error("Input request is stale");
     }
 
-    if (
-      pendingInputKind(t.pending_input) !== "question" &&
-      authority !== "user" &&
-      !this.providers.get(t.provider)?.taskPolicy.parentMayApprove(t)
-    ) {
+    if (authority !== "user" && !this.parentMayAnswer(t)) {
       throw new Error(
         "This permission requires user approval; use the approval buttons in the panel",
       );

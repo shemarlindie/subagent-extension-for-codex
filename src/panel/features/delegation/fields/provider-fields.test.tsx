@@ -42,7 +42,8 @@ test("a blocked mode left in the form becomes the mode that would run", async (t
       blocked: [
         {
           value: "auto",
-          reason: "Turned off by your organization",
+          fallback: "default",
+          reason: "Disabled by managed policy",
         },
       ],
       notes: [],
@@ -68,6 +69,32 @@ test("a blocked mode left in the form becomes the mode that would run", async (t
   render(<Form />);
 
   await waitFor(() => assert.equal(mode, "default"));
+});
+
+test("a Codex Reviewer shows its required mode and any policy block", (t) => {
+  t.onTestFinished(cleanup);
+  const reason = "Managed policy disallows the read-only sandbox.";
+
+  const view = render(
+    <ProviderFields
+      worker={{
+        provider: "codex",
+        profiles: ["reviewer"],
+        capabilities: {},
+        policy: {
+          managed: true,
+          blocked: [{ value: "read-only", reason }],
+          notes: [],
+        },
+      }}
+    />,
+  );
+
+  const field = view.getByRole("combobox", { name: "Permission mode" });
+
+  assert.match(field.textContent ?? "", /Read only \(required by role\)/);
+  assert.ok(field.matches(":disabled"));
+  assert.ok(view.getByText(reason));
 });
 
 test("an unfamiliar worker supplies its native permissions and budget presentation", (t) => {

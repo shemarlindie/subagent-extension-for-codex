@@ -80,10 +80,9 @@ Removing the selected project returns the task list to **All projects**.
   tasks in other folders edit them directly. Without Git, those edits can't be
   undone with Git. If your default is a worktree, the task uses the project
   folder and warns you that it isn't isolated.
-- **Permissions.** The researcher and reviewer profiles start in plan mode,
-  which asks before edits. The implementer profile follows your saved
-  [Claude permissions](configuration.md#claude-permissions). All follow your
-  [session restrictions](configuration.md#claude-session-restrictions).
+- **Permissions.** Reviewers and researchers run read only in Codex and start in
+  plan mode in Claude. See
+  [Worker permissions](configuration.md#worker-permissions).
 - **Budgets.** Runtime and cost budgets span turns. Claude checks cost after
   each response, so a response can exceed the limit. Costs are estimates at API
   list prices, and cost limits apply to these estimates. See
@@ -102,9 +101,9 @@ a built service's snapshot, or restart a service running from source.
 exact UTC timestamp. Source runs show **Not recorded**, since they have no
 build.
 
-The upgrade icon beside the CLI version expands guidance and **Recheck
-version**. See [Upgrade guidance](claude-cli.md#upgrade-guidance) for supported
-installations and fallbacks.
+Use the upgrade icon beside a CLI version for installation guidance and
+**Recheck version**. For Codex, About also shows the qualified CLI version. See
+[Claude upgrade guidance](claude-cli.md#upgrade-guidance).
 
 ### Find and inspect tasks
 
@@ -312,15 +311,14 @@ per-section resets, validates budgets and asks before discarding unsaved edits.
 sections, and failed reads offer a retry. See [Configuration](configuration.md)
 for permission and approval defaults.
 
-**Inherit** names the model and reasoning a row lands on: a profile's Claude
-setting, then the runtime default, which Claude Code or your organization sets.
-See [Org policy](configuration.md#org-policy).
+**Inherit** shows the model or reasoning level the row will use when known. See
+[Model and reasoning defaults](configuration.md#model-and-reasoning-defaults).
 
 Search settings by section name, label, description, setting path or choice.
 Press `/` to start searching. Results appear together under section headings and
 remain editable. The count includes each setting row, profile row or About
-detail once, and **Organization policy** counts once as a whole. Matching words
-are highlighted, and choice or alias matches explain why the result appears. For
+detail once, and **Managed policy** counts once as a whole. Matching words are
+highlighted, and choice or alias matches explain why the result appears. For
 example, “timeout” finds Runtime limit and “spending” finds Cost limit.
 Searching for custom instructions opens matching instruction editors.
 

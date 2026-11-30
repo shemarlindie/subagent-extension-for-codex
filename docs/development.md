@@ -50,20 +50,20 @@ a chat registers its Git root. Use **Manage projects… → Add project** or
 | ---------------- | ----------------------------------------------------------- | ------------------------------------------------------ |
 | `npm run dev:ui` | UI development, prepared scenarios and host/layout controls | Prepared fixtures, or a connected backend in live mode |
 | `npm run demo`   | Interactive service testing with disposable data            | Fixture worker with no model calls                     |
-| `npm run dev`    | Backend development and Claude execution                    | Claude model calls, which can incur costs              |
+| `npm run dev`    | Backend development                                         | Claude and Codex model calls can incur costs           |
 
-In the dev host, **Data: live** connects to a running service, whose worker may
-be the fixture worker or Claude. [Demo](#demo) shows how to pair the dev host
-with the fixture worker.
+In the dev host, **Data: live** connects to the workers in the running service.
+[Demo](#demo) shows how to pair the dev host with the fixture worker.
 
 ## Run the service
 
-Build before starting either mode, including when testing in Codex:
+Build before starting the service. The Codex worker requires arm64 macOS or
+Linux and a signed-in Codex CLI 0.172.0 on the service's `PATH`.
 
-| Use           | Command                        | Backend behavior                                                                             |
-| ------------- | ------------------------------ | -------------------------------------------------------------------------------------------- |
-| Development   | `npm run build && npm run dev` | Runs `src/main.ts` through `tsx` in Node's watch mode. Restarts when backend sources change. |
-| Built service | `npm run build && npm start`   | Runs `dist/main.js`. Rebuild and restart to apply backend changes.                           |
+| Use           | Command                        | Backend behavior                                             |
+| ------------- | ------------------------------ | ------------------------------------------------------------ |
+| Development   | `npm run build && npm run dev` | Runs Claude and Codex. Restarts when backend sources change. |
+| Built service | `npm run build && npm start`   | Runs Claude only. Rebuild and restart to apply changes.      |
 
 Both modes run in the foreground at `http://127.0.0.1:17317` and serve the
 embedded panel and standalone console from `dist/app.html`. `npm run dev` does
@@ -345,14 +345,14 @@ curl -s http://127.0.0.1:17317/api/tools/get_settings \
 
 ## What reloads when
 
-| Change                               | To see it                                                               |
-| ------------------------------------ | ----------------------------------------------------------------------- |
-| `src/panel/` in the dev host         | Nothing. Fast Refresh applies it                                        |
-| `src/panel/` in Codex or the console | `npm run build`, then reopen the panel or reload the page               |
-| Service modules and `src/main.ts`    | `npm run dev` restarts automatically. Restart `npm start` after a build |
-| Shared modules                       | Refresh the panel as above. `npm run dev` restarts automatically        |
-| Tool metadata or panel resource URI  | Restart the service, then reload the MCP connection in Codex            |
-| `.env` or `vite.config.ts`           | Restart the affected processes                                          |
+| Change                                 | To see it                                                               |
+| -------------------------------------- | ----------------------------------------------------------------------- |
+| `src/panel/` in the dev host           | Nothing. Fast Refresh applies it                                        |
+| `src/panel/` in Codex or the console   | `npm run build`, then reopen the panel or reload the page               |
+| Service modules and the dev entrypoint | `npm run dev` restarts automatically. Restart `npm start` after a build |
+| Shared modules                         | Refresh the panel as above. `npm run dev` restarts automatically        |
+| Tool metadata or panel resource URI    | Restart the service, then reload the MCP connection in Codex            |
+| `.env` or `vite.config.ts`             | Restart the affected processes                                          |
 
 The service reads panel HTML from `dist/` on each resource request, so a rebuilt
 UI needs no restart.

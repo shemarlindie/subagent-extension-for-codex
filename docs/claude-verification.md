@@ -27,10 +27,10 @@ checks. Run them when you update the SDK or change the minimum:
    SDK's `supportedCommands()` lists with `supportedCommands` in
    `src/providers/claude/service/configuration/task-policy.ts`, and add new ones
    that work in a task. Tasks refuse the rest.
-4. Run `npm run check:claude-policy`. It makes no model calls and needs no org.
-   The org policy checks rely on `getSettings`, which the SDK doesn't declare,
-   and on the settings keys that turn modes off. If it fails, the panel stops
-   locking blocked modes.
+4. Run `npm run check:claude-policy`. It checks managed settings and permission
+   modes with a temporary policy and no model calls. If the check fails, the
+   panel may show a blocked mode as available, and sandboxed tasks may fail to
+   start.
 
 Record the SDK's paired version, `claudeCodeVersion` in the SDK's
 `package.json`, as `paired`, and keep the minimum at or below it. About mutes

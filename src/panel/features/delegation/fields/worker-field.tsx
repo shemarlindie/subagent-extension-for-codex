@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { useWatch, type UseFormReturn } from "react-hook-form";
 
-import { profileLabel } from "../../../app/state/selectors.ts";
+import { labelFromKey } from "../../../../core/shared/text.ts";
 import type { Worker } from "../../../app/state/types.ts";
 import { Field } from "../../../shared/forms/fields.tsx";
 import { FormFieldError } from "../../../shared/forms/form-field-error.tsx";
@@ -48,7 +48,7 @@ export const WorkerField = memo(function WorkerField({
         options={workers.flatMap((worker) =>
           worker.profiles.map((profile) => ({
             value: `${worker.provider}:${profile}`,
-            label: `${worker.provider} · ${profileLabel(profile)}`,
+            label: `${worker.provider} · ${labelFromKey(profile)}`,
           })),
         )}
       />

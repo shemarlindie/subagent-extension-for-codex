@@ -10,7 +10,7 @@ type ReasoningChipProps = {
   supported: readonly string[];
   /** The effort a default choice inherits. */
   inherited?: string;
-  /** The highest level the organization allows, if it limits reasoning. */
+  /** The highest level policy allows, if it limits reasoning. */
   cap?: string;
   loading: boolean;
   disabled: boolean;
@@ -54,7 +54,7 @@ export function ReasoningChip({
       onValueChange={choose}
       loading={loading}
       disabled={disabled || supported.length === 0}
-      title={
+      tooltip={
         supported.length === 0
           ? "This model has no reasoning options"
           : undefined

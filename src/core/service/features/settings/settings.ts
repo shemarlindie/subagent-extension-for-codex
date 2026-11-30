@@ -5,7 +5,10 @@ import {
   providerMetadata,
   type ProviderMetadata,
 } from "../../../shared/providers/metadata.ts";
-import { providerDefinitions } from "../../../shared/providers/registry.ts";
+import {
+  providerDefinitions,
+  providerSettingsFor,
+} from "../../../shared/providers/registry.ts";
 import { resolveModelDefaults } from "../../../shared/settings/model-defaults.ts";
 import { settingAt } from "../../../shared/settings/setting-path.ts";
 import { settingText } from "../../../shared/settings/setting-text.ts";
@@ -133,8 +136,13 @@ export class Settings {
   private shown(values: SettingsValues) {
     const shown = this.modelProviders();
 
+    const owners = providerSettingsFor(this.providers()).map(({ id }) => id);
+
     return {
       ...values,
+      providers: Object.fromEntries(
+        Object.entries(values.providers).filter(([id]) => owners.includes(id)),
+      ),
       models: {
         ...values.models,
         providers: Object.fromEntries(
@@ -158,8 +166,14 @@ export class Settings {
     const schema = z.toJSONSchema(settingsPatchSchema()) as JsonSchema;
     jsonSchemaAt(schema, "task.provider").enum = providers;
     const providerModels = jsonSchemaAt(schema, "models.providers");
+    const providerSettings = jsonSchemaAt(schema, "providers");
+    const owners = providerSettingsFor(providers).map(({ id }) => id);
 
     for (const { id: provider } of providerDefinitions()) {
+      if (!owners.includes(provider)) {
+        delete providerSettings.properties?.[provider];
+      }
+
       if (!modelProviders.includes(provider)) {
         delete providerModels.properties?.[provider];
       }

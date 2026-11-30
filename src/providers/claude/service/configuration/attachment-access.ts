@@ -21,7 +21,7 @@ export function attachmentRules(folder: string) {
 }
 
 /**
- * Whether a file tool would change an attachment. Org policy can drop the
+ * Whether a file tool would change an attachment. Managed policy can drop the
  * deny rules, so the task's hook checks this too.
  */
 export async function editsAttachment(

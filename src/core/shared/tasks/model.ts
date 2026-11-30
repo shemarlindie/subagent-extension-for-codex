@@ -53,7 +53,7 @@ export const startSchema = z.object({
   provider_options: providerOptionsSchema
     .optional()
     .describe(
-      "Provider-owned options, isolated under the selected provider ID and validated by that provider. Claude takes permission_mode, approval_decider and sandbox. sandbox true runs Bash in Claude Code's sandbox. Only the user can set it false when settings turn it on.",
+      "Provider-owned options, isolated under the selected provider ID and validated by that provider. Codex takes permission_profile and approval_decider. Claude takes permission_mode, approval_decider and sandbox. sandbox true runs Bash in Claude Code's sandbox. Only the user can set it false when settings turn it on.",
     ),
   approval_mode: approvalModeSchema
     .optional()
@@ -70,7 +70,7 @@ export const startSchema = z.object({
     .enum(roles)
     .default("implementer")
     .describe(
-      "Reviewer and researcher start read-only unless the provider permission option selects another mode. Implementer can edit its workspace.",
+      "Codex reviewers and researchers always run read only. Claude reviewers and researchers default to plan mode.",
     ),
   model: modelNameSchema
     .optional()
@@ -202,6 +202,18 @@ export interface InputPresentation {
   formApproveLabel?: string;
 }
 
+/** A replayable input belongs to one provider execution and keeps its service identity. */
+export interface ExecutionInput {
+  key: string;
+  id: string;
+  required_decider: "user" | "parent_agent";
+  answer?: {
+    approved: boolean;
+    input?: Record<string, unknown>;
+    message?: string;
+  };
+}
+
 /** What Git can do for a folder. */
 export type GitState = "ready" | "no_commits" | "none";
 
@@ -248,6 +260,7 @@ export interface Task extends Omit<Start, "attachments"> {
     sent_before: number;
     deadline: number | null;
     runtime_expired?: true;
+    inputs?: ExecutionInput[];
     state?: Record<string, unknown>;
   };
   /** A user decision keyed by the original message ID. */
@@ -272,6 +285,7 @@ export interface Task extends Omit<Start, "attachments"> {
     tool: string;
     kind: "question" | "permission";
     presentation?: InputPresentation;
+    required_decider?: "user" | "parent_agent";
     input: Record<string, unknown>;
   };
   /** A copy of its profile's custom instructions when the task started. */

@@ -31,6 +31,10 @@ interface ModelTableProps extends SettingsControls {
   reserveProviderScope?: boolean;
 }
 
+function warningId(field: string, warning?: string) {
+  return warning ? `setting-${field}-warning` : undefined;
+}
+
 /**
  * Model and reasoning-effort defaults, one row per scope. A worker profile's
  * instructions sit collapsed under its row until its name opens them. A dot
@@ -71,9 +75,16 @@ export function ModelTable({
       {scopes.map((scope) => {
         const modelName = fieldName(scope.model.path);
         const effortName = fieldName(scope.effort.path);
-        const warningId = `setting-${effortName}-warning`;
+        const modelWarningId = warningId(modelName, scope.model.warning);
+
+        const effortWarning = scope.effort.unsupported
+          ? unsupportedEffortWarning
+          : scope.effort.warning;
+
+        const effortWarningId = warningId(effortName, effortWarning);
         const note = searchNotes[scope.id];
         const noteId = note ? `settings-match-${modelName}` : undefined;
+        const modelDescription = descriptionIds(noteId, modelWarningId);
         const hasProfileIcon = Boolean(workerProfileIconName(scope.id));
 
         const onOpenChange = (open: boolean) => {
@@ -97,7 +108,7 @@ export function ModelTable({
               name={modelName}
               id={`setting-${modelName}`}
               label={scope.model.label}
-              describedBy={noteId}
+              describedBy={modelDescription}
               options={scope.model.options ?? []}
               loading
               loadingLabel={`Loading ${scope.model.label.toLowerCase()}`}
@@ -111,7 +122,7 @@ export function ModelTable({
               name={modelName}
               id={`setting-${modelName}`}
               label={scope.model.label}
-              describedBy={noteId}
+              describedBy={modelDescription}
               options={scope.model.options}
               footer={scope.model.footer}
             />
@@ -124,7 +135,7 @@ export function ModelTable({
               placeholder="Inherit"
               maxLength={200}
               aria-label={scope.model.label}
-              aria-describedby={noteId}
+              aria-describedby={modelDescription}
               {...register(modelName)}
             />
           );
@@ -153,10 +164,7 @@ export function ModelTable({
               id={`setting-${effortName}`}
               label={scope.effort.label}
               options={scope.effort.options}
-              describedBy={descriptionIds(
-                noteId,
-                scope.effort.unsupported ? warningId : undefined,
-              )}
+              describedBy={descriptionIds(noteId, effortWarningId)}
               disabled={loading}
               loading={loading}
               loadingLabel={`Loading ${scope.effort.label.toLowerCase()}`}
@@ -167,17 +175,14 @@ export function ModelTable({
                 <SettingsSearchHighlight text={note} />
               </p>
             )}
-            {[scope.model.warning, scope.effort.warning].map(
-              (warning) =>
-                warning && (
-                  <p key={warning} className="help warn">
-                    {warning}
-                  </p>
-                ),
+            {scope.model.warning && (
+              <p id={modelWarningId} className="help warn">
+                {scope.model.warning}
+              </p>
             )}
-            {scope.effort.unsupported && (
-              <p id={warningId} className="help warn">
-                {unsupportedEffortWarning}
+            {effortWarning && (
+              <p id={effortWarningId} className="help warn">
+                {effortWarning}
               </p>
             )}
           </>

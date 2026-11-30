@@ -99,7 +99,7 @@ Individual HTTP 401 and 403 records log at debug level.
 See [Admin token](configuration.md#admin-token) for token creation, overrides
 and session lifetime. Never paste token values into a diagnostic report.
 
-### Org policy limits
+### Managed policy limits
 
 | Event                                                                                                                        | Meaning                                                                                                                                                                                           |
 | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -225,9 +225,8 @@ Host settings:
   task form.
 - **Plan usage** sets the header meter's state: none, normal, close to the limit
   or limit reached.
-- **Org policy (JSON)** applies a policy, in the shape discovery reports, to the
-  composer's menus and Settings. **Insert example** fills in the fixture policy.
-  Any policy comes with a saved mode it may outrank.
+- **Managed policy (JSON)** takes discovery policies keyed by `claude` or
+  `codex`. **Insert example** shows both providers. Leave it blank for neither.
 - **Added projects** lists projects you registered. They persist across reloads
   until **Reset projects**.
 - **Host style variable overrides** takes JSON. See
@@ -251,8 +250,8 @@ Host settings:
 | Move the date helpers                       | Cost limit reached. The warning notice applies a higher limit without sending a message.                                                                                                                          |
 | Finish the date helper migration            | Runtime limit reached. The warning notice applies a higher runtime limit without sending a message.                                                                                                               |
 | Move the screens to the new layout          | Long Chat conversation for scrolling.                                                                                                                                                                             |
-| Clean up the upload retries                 | Org policy limited the mode: the note in Chat, effective values in run settings and Details.                                                                                                                      |
-| Find legacy config readers                  | Org policy lowered the reasoning: the note in Chat and the effective level in run settings and Details.                                                                                                           |
+| Clean up the upload retries                 | Managed policy limited the mode: the note in Chat, effective values in run settings and Details.                                                                                                                  |
+| Find legacy config readers                  | Managed policy lowered the reasoning: the note in Chat and the effective level in run settings and Details.                                                                                                       |
 | Map the upload retry paths                  | Prompt cache timer counts down from 2m 30s at load, through the warning under 2 minutes, to expired. Context usage at 25%.                                                                                        |
 | Port the transcript reader                  | Context usage at 81%, in the warning color, close to auto-compact.                                                                                                                                                |
 | Stabilise the retry timer test              | Worktree recreated from its branch in a new session.                                                                                                                                                              |

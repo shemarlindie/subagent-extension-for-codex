@@ -14,7 +14,9 @@ import type {
 } from "../../../../core/service/features/providers/types.ts";
 import type { Capabilities } from "../../../../core/shared/providers/types.ts";
 import type { Task } from "../../../../core/shared/tasks/model.ts";
+import type { PermissionProfile } from "../../shared/settings.ts";
 import { ConnectionLost, type AppServerClient } from "./app-server-client.ts";
+import type { PatchFile } from "./file-approvals.ts";
 import type { NativeItem } from "./native-history.ts";
 import {
   runNativeTurn,
@@ -30,6 +32,7 @@ import {
 
 export interface CodexRuntimeOptions {
   socketRoot: string;
+  dataDirectory: string;
   settings(task: Task): Promise<CodexTurnSettings>;
   taskPolicy: ProviderTaskPolicy;
   capabilities: Capabilities;
@@ -39,6 +42,10 @@ export interface CodexRuntimeOptions {
     ctx: RunContext,
     method: string,
     params: Record<string, unknown>,
+    id: string | number,
+    signal: AbortSignal,
+    mode: PermissionProfile,
+    files?: PatchFile[],
   ): Promise<unknown>;
 }
 
@@ -64,12 +71,16 @@ export class CodexProvider implements Provider {
     const key = randomUUID();
     const server = new TaskServer(this.options.socketRoot, key);
 
-    const { model, permissions, approvalPolicy, approvalsReviewer, home } =
-      settings;
+    const { model, permissions, home } = settings;
 
     const state: ExecutionState = {
       owner: { key },
-      policy: { model, permissions, approvalPolicy, approvalsReviewer, home },
+      policy: {
+        model,
+        permissions,
+        home,
+        executable: settings.executable,
+      },
       observed: [],
       promptId: ctx.execution.submissionId ?? randomUUID(),
       dispatched: false,

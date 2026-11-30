@@ -34,8 +34,8 @@ export const claudeTaskFacts = (task: TaskView): Record<string, string> => {
     "Session restrictions": [
       `Sandbox: ${policy.sandbox ? "On" : "Off"}`,
       `Subagents: ${policy.subagents ? "On" : "Off"}`,
-      `Claude Code settings: ${policy.settings_files ? "On" : "Off"}`,
-      `Your MCP servers: ${policy.settings_files && policy.user_mcp ? "On" : "Off"}`,
+      `Load settings files: ${policy.settings_files ? "On" : "Off"}`,
+      `Use MCP servers: ${policy.settings_files && policy.user_mcp ? "On" : "Off"}`,
     ].join(" · "),
   };
 };

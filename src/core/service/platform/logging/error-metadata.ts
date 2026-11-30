@@ -1,7 +1,7 @@
 import { isBudgetFailure } from "../../../shared/tasks/failure.ts";
 
 /**
- * Org policy rules out what a task asked for. A tool call that throws it logs
+ * Managed policy rules out what a task asked for. A tool call that throws it logs
  * as a routine rejection. A running task that throws it still logs as a failure.
  */
 export class PolicyRejectedError extends Error {

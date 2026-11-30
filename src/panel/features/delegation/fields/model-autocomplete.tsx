@@ -43,7 +43,7 @@ export function ModelAutocomplete({
     rules: {
       validate: (value) =>
         modelAllowed(policy, models, value.trim()) ||
-        "Your organization doesn't allow this model.",
+        "Managed policy doesn't allow this model.",
     },
   });
 

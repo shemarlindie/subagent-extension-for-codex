@@ -10,7 +10,7 @@ import { begin, Timeline } from "./timeline.ts";
 const limitedReply =
   "Removed the retry wrapper. Each edit stopped for your approval, as this task can't bypass prompts.";
 
-// Org policy turned the chosen mode off, so the task runs with the fallback.
+// Managed policy turned the chosen mode off, so the task runs with the fallback.
 const limitedTask = new Timeline("preview-policy-limited", at(120), 2600);
 begin(limitedTask, ["Read", "Edit"]);
 
@@ -19,7 +19,7 @@ limitedTask.add("agent.limited", {
   requested: "bypassPermissions",
   effective: "default",
   reason:
-    "Running with Ask for approval. Your organization turned off Bypass permission prompts.",
+    "Running with Ask for approval. Managed policy disables Bypass permission prompts.",
 });
 
 limitedTask.say(limitedReply);
@@ -32,7 +32,7 @@ limitedTask.finish(limitedReply, 1, {
 const loweredReply =
   "Mapped the three call sites that still read the legacy config.";
 
-// The org's cap lowered the reasoning the task asked for.
+// The policy cap lowered the reasoning the task asked for.
 const loweredTask = new Timeline("preview-policy-lowered", at(140), 2600);
 begin(loweredTask, ["Grep", "Read"]);
 
@@ -40,7 +40,7 @@ loweredTask.add("agent.limited", {
   setting: "reasoning_effort",
   requested: "xhigh",
   effective: "high",
-  reason: "Running with High reasoning. Your organization doesn't allow Xhigh.",
+  reason: "Running with High reasoning. Managed policy doesn't allow Xhigh.",
 });
 
 loweredTask.say(loweredReply);
@@ -50,9 +50,9 @@ loweredTask.finish(loweredReply, 1, {
   total_cost_usd: 0.07,
 });
 
-export const orgPolicyTimelines = [limitedTask, loweredTask];
+export const managedPolicyTimelines = [limitedTask, loweredTask];
 
-export const orgPolicyTasks: Task[] = [
+export const managedPolicyTasks: Task[] = [
   {
     ...taskBase,
     id: "preview-policy-limited",

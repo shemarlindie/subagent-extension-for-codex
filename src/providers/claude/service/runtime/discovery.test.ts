@@ -10,7 +10,7 @@ import { ClaudeDiscovery } from "./discovery.ts";
 
 const models = [{ value: "haiku", displayName: "Haiku", description: "" }];
 
-const orgPolicy = {
+const managedPolicy = {
   permissions: { disableBypassPermissionsMode: "disable" },
   disableAutoMode: "disable",
 };
@@ -85,11 +85,11 @@ function discovery({
 const blockedModes = (policy: Awaited<ReturnType<ClaudeDiscovery["policy"]>>) =>
   policy?.blocked.map((item) => item.value);
 
-test("no policy reports nothing, so nothing reads as allowed by an organization", async () => {
+test("no policy reports nothing, so nothing reads as allowed by managed policy", async () => {
   assert.equal(await discovery({}).policy(), undefined);
 });
 
-test("discovery outlasts Claude Code's wait for a hung org policy fetch", async () => {
+test("discovery outlasts Claude Code's wait for a hung managed policy fetch", async () => {
   vi.useFakeTimers();
 
   onTestFinished(() => {
@@ -102,24 +102,24 @@ test("discovery outlasts Claude Code's wait for a hung org policy fetch", async 
   assert.deepEqual(await read, models);
 });
 
-test("modes policy turns off are blocked, naming the organization", async () => {
-  const policy = await discovery({ policy: orgPolicy }).policy();
+test("modes policy turns off are blocked, naming managed policy", async () => {
+  const policy = await discovery({ policy: managedPolicy }).policy();
 
   assert.deepEqual(blockedModes(policy), ["auto", "bypassPermissions"]);
 
-  assert.equal(policy?.blocked[0]?.reason, "Turned off by your organization");
+  assert.equal(policy?.blocked[0]?.reason, "Disabled by managed policy");
   assert.equal(policy?.managed, true);
 });
 
-test("auto mode turned off under permissions names the organization", async () => {
+test("auto mode turned off under permissions names managed policy", async () => {
   const policy = await discovery({
     policy: { permissions: { disableAutoMode: "disable" } },
   }).policy();
 
-  assert.equal(policy?.blocked[0]?.reason, "Turned off by your organization");
+  assert.equal(policy?.blocked[0]?.reason, "Disabled by managed policy");
 });
 
-test("a mode the user's settings turn off doesn't name the organization", async () => {
+test("a mode the user's settings turn off doesn't name managed policy", async () => {
   const policy = await discovery({
     effective: { disableAutoMode: "disable" },
   }).policy();
@@ -129,6 +129,7 @@ test("a mode the user's settings turn off doesn't name the organization", async 
     blocked: [
       {
         value: "auto",
+        fallback: "default",
         reason: "Not available with your Claude Code setup",
       },
     ],
@@ -148,6 +149,7 @@ test("Bypass is blocked as root, unless Claude Code is sandboxed", async () => {
   assert.deepEqual((await discovery({}).policy())?.blocked, [
     {
       value: "bypassPermissions",
+      fallback: "default",
       reason: "Not available with your Claude Code setup",
     },
   ]);
@@ -192,7 +194,7 @@ test("a session that ends during the policy read keeps its models and is retried
 
       return {
         effective: {},
-        sources: [{ source: "policySettings", settings: orgPolicy }],
+        sources: [{ source: "policySettings", settings: managedPolicy }],
       };
     },
     close: () => {},
@@ -222,14 +224,14 @@ test("a session that ends during the policy read keeps its models and is retried
 
 test("policy only the session sees is the console's, and policy on this computer is the device's", async () => {
   assert.equal(
-    (await discovery({ policy: orgPolicy }).policy())?.source,
+    (await discovery({ policy: managedPolicy }).policy())?.source,
     "console",
   );
 
   assert.equal(
     (
       await discovery({
-        policy: orgPolicy,
+        policy: managedPolicy,
         resolved: [{ source: "managed", policyOrigin: "file", settings: {} }],
       }).policy()
     )?.source,
@@ -280,7 +282,7 @@ const defaultCatalog = [
 const defaultEntry = (read: ClaudeDiscovery) =>
   read.models().then((list) => list.find(({ value }) => value === "default"));
 
-test("the org's default model and reasoning reach the Default entry and the policy", async () => {
+test("the managed default model and reasoning reach the Default entry and the policy", async () => {
   const read = discovery({
     policy: {
       model: "sonnet",
@@ -297,7 +299,7 @@ test("the org's default model and reasoning reach the Default entry and the poli
     ...defaultCatalog[0],
     resolvedModel: "claude-sonnet-5-5",
     description:
-      "Use the default model (currently Sonnet) · Set by your organization",
+      "Use the default model (currently Sonnet) · Set by managed policy",
     supportsEffort: undefined,
     supportedEffortLevels: ["low", "medium", "high"],
     resolvedEffort: "low",
@@ -369,7 +371,7 @@ test("a session that can't switch models keeps the Default reasoning and the pol
   assert.equal((await read.policy())?.default_model?.id, "claude-sonnet-5-5");
 });
 
-test("a default from the user's settings doesn't name the organization", async () => {
+test("a default from the user's settings doesn't name managed policy", async () => {
   const read = discovery({
     catalog: defaultCatalog,
     applied: { model: "claude-sonnet-5-5", effort: "medium" },

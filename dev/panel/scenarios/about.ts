@@ -1,5 +1,18 @@
 import type { AboutInfo } from "../../../src/core/shared/about/types.ts";
-import type { ProviderReadiness } from "../../../src/core/shared/providers/types.ts";
+import type {
+  ModelChoice,
+  ProviderReadiness,
+} from "../../../src/core/shared/providers/types.ts";
+import { roles } from "../../../src/core/shared/tasks/model.ts";
+
+const previewCodexReadiness = {
+  ready: true,
+  details: {
+    version: "0.172.0",
+    qualified_version: "0.172.0",
+    executable: "/opt/homebrew/Caskroom/codex/0.172.0/codex",
+  },
+} satisfies ProviderReadiness;
 
 export const previewAbout = (
   claude: ProviderReadiness,
@@ -37,5 +50,38 @@ export const previewAbout = (
         note: "Run in a terminal after delegated turns finish. This keeps the installed cask and release channel.",
       },
     },
+    codex: {
+      displayName: "Codex",
+      cliName: "Codex",
+      readiness: previewCodexReadiness,
+      upgrade: {
+        installation: "Homebrew",
+        command: "brew upgrade --cask codex",
+        note: "Check that the cask supplies the qualified CLI version.",
+      },
+    },
   },
 });
+
+const luna = {
+  value: "gpt-6-luna",
+  resolvedModel: "gpt-6-luna",
+  displayName: "GPT-6 Luna",
+  description: "Fixture model",
+  supportsEffort: true,
+  supportedEffortLevels: ["low"],
+  resolvedEffort: "low",
+} satisfies ModelChoice;
+
+export const previewCodexWorker = {
+  provider: "codex",
+  profiles: [...roles],
+  readiness: previewCodexReadiness,
+  models: [{ ...luna, value: "default", displayName: "Default" }, luna],
+  capabilities: {
+    interrupt: true,
+    session_continue: true,
+    interactive_input: true,
+    cost_budget: false,
+  },
+};

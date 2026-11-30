@@ -1,16 +1,19 @@
 import {
   aboveEffortCap,
   effortCap,
+  managedEffort,
   modelAllowed,
   modelName,
   MODELS_LIMITED,
-  orgEffort,
   resolvedModel,
   runtimeDefault,
   withEffortCap,
   WORKER_DEFAULTS_HELP,
 } from "../providers/policy.ts";
-import { providerDefinitions } from "../providers/registry.ts";
+import {
+  providerDefinitions,
+  providerSettingsFor,
+} from "../providers/registry.ts";
 import { type ModelChoice, type ProviderPolicy } from "../providers/types.ts";
 import { roles } from "../tasks/model.ts";
 import { reasoningLevels } from "../tasks/reasoning.ts";
@@ -20,6 +23,7 @@ import type {
   HelpPart,
   ModelScope,
   SettingOption,
+  SettingRow,
   SettingSection,
 } from "./document-contract.ts";
 import { modelScopePath, resolveModelDefaults } from "./model-defaults.ts";
@@ -138,7 +142,7 @@ export function modelScope(
 
   const catalog = catalogs.find((item) => item.provider === provider);
 
-  // Default runs the org's model, when it sets one.
+  // Default uses the model set by managed policy, if any.
   const effectiveModel = resolveModelDefaults(values, chain).model ?? "default";
 
   const metadata = catalog?.models?.find(
@@ -151,12 +155,12 @@ export function modelScope(
   const runs = resolvedModel(catalog?.models ?? [], effectiveModel);
   const cap = effortCap(catalog?.policy, runs);
 
-  // The model's own default includes the org's, which covers an unlisted model.
+  // The model's own default includes the managed default, which covers an unlisted model.
   const inherits = inherited(
     values,
     { provider, providerScope },
     catalog,
-    metadata?.resolvedEffort ?? orgEffort(catalog?.policy, runs),
+    metadata?.resolvedEffort ?? managedEffort(catalog?.policy, runs),
     levels,
   );
 
@@ -199,7 +203,7 @@ export function modelScope(
 /**
  * A scope's effort choices: a provider's offers the levels its model
  * supports, when known, and others offer all of them. Levels above the
- * org's cap are locked, and Inherit names the level it lands on.
+ * policy cap are locked, and Inherit names the level it lands on.
  */
 function effortScope(
   levels: readonly string[] | undefined,
@@ -245,6 +249,21 @@ function effortScope(
 /** The dialog's sections, in display order. */
 export function settingsSections(input: ScopeInput): SettingSection[] {
   const { values, providers } = input;
+  const enabledSettings = providerSettingsFor(providers);
+
+  const policies = enabledSettings.flatMap(({ id, metadata, settings }) => {
+    const policy = input.catalogs.find(
+      (catalog) => catalog.provider === id,
+    )?.policy;
+
+    return settings && policy
+      ? [{ title: metadata.displayName, presentation: settings.policy, policy }]
+      : [];
+  });
+
+  const policyGroups = policies.flatMap(({ title, presentation, policy }) =>
+    policy.managed ? [{ title, ...presentation.describe(policy) }] : [],
+  );
 
   const scopeRow = (scope: string, label: string): ModelScope => {
     const info = modelScope(scope, input);
@@ -267,7 +286,7 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
         ...(info.modelExcluded
           ? {
               warning:
-                "Your organization doesn't allow this model. New tasks use the default.",
+                "Managed policy doesn't allow this model. New tasks use the default.",
             }
           : {}),
       },
@@ -278,7 +297,7 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
         unsupported: info.unsupported,
         ...(info.effortLowered
           ? {
-              warning: `Your organization doesn't allow this level. New tasks use ${titleCase(info.effortLowered)}.`,
+              warning: `Managed policy doesn't allow this level. New tasks use ${titleCase(info.effortLowered)}.`,
             }
           : {}),
       },
@@ -331,7 +350,7 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
 
   const userOnly = "Only you can change these settings.";
 
-  const sections: SettingSection[] = [
+  return [
     {
       id: "task",
       title: "Task defaults",
@@ -381,21 +400,39 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
       id: "approvals",
       title: "Approvals and projects",
       help: [userOnly],
-      rows: [
-        ...providerDefinitions().flatMap(
-          ({ settings }) => settings?.approvalRows ?? [],
+      rows: (
+        [
+          ...enabledSettings.flatMap(
+            ({ settings }) => settings?.approvalRows ?? [],
+          ),
+          {
+            kind: "select",
+            ...described("approvals.decider"),
+            options: options({ user: "User", parent_agent: "Parent agent" }),
+          },
+          { kind: "switch", ...described("projects.auto_register_chat") },
+        ] satisfies SettingRow[]
+      ).map((row) =>
+        policies.reduce<SettingRow>(
+          (current, { presentation, policy }) =>
+            presentation.approvalRow(current, policy, values),
+          row,
         ),
-        {
-          kind: "select",
-          ...described("approvals.decider"),
-          options: options({ user: "User", parent_agent: "Parent agent" }),
-        },
-        { kind: "switch", ...described("projects.auto_register_chat") },
-      ],
+      ),
     },
-    ...providerDefinitions().flatMap(({ settings }) =>
+    ...enabledSettings.flatMap(({ settings }) =>
       settings ? [settings.restrictionSection] : [],
     ),
+    ...(policyGroups.length
+      ? [
+          {
+            id: "managed-policy",
+            title: "Managed policy",
+            policyGroups,
+            rows: [],
+          },
+        ]
+      : []),
     // One section per tier keeps the many model/effort pairs in two tables.
     {
       id: "models",
@@ -438,12 +475,4 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
       ],
     },
   ];
-
-  return input.catalogs.reduce(
-    (applied, { provider, policy }) =>
-      providerDefinitions()
-        .find(({ id }) => id === provider)
-        ?.settings?.policy.apply(applied, policy, values) ?? applied,
-    sections,
-  );
 }

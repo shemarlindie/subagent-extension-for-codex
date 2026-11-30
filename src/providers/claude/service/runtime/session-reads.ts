@@ -54,7 +54,7 @@ export function turnlessSession(
     },
   }) as Query & SettingsReader;
 
-  // Claude Code answers only once its org policy fetch settles, so this
+  // Claude Code answers only once its managed policy fetch settles, so this
   // waits as long as a task would.
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {

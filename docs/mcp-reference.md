@@ -20,9 +20,9 @@ To delegate a task:
 1. Find the chat's project with `get_current_project` and approved roots with
    `list_projects`, which reports each one's `git` state. Inspect enabled
    profiles with `list_workers`, passing the task's `repository` when known. Its
-   `policy` field reports what [org policy](configuration.md#org-policy) limits.
-   `start_task` fails with the reason when you ask for a mode or model it rules
-   out.
+   `policy` field reports what [managed policy](configuration.md#managed-policy)
+   limits. `start_task` fails with the reason when you ask for a mode or model
+   it rules out.
 2. Pass an approved root's absolute path as `repository` to `start_task`. For an
    unregistered root, the
    [task-start registration policy](configuration.md#repository-access) may
@@ -46,13 +46,11 @@ its existing changes. `workspace_strategy: "worktree"` starts a task branch from
 a committed revision. Follow-up turns keep the task's conversation scope and
 workspace. See [Task continuation](task-continuation.md) for recovery.
 
-Claude tasks take `provider_options.claude.permission_mode`, `approval_decider`
-and `sandbox`. Read-only profiles start in `plan` unless `permission_mode` names
-another mode. `sandbox: true` runs Bash in Claude Code's sandbox. A model can't
-raise the mode or route approvals to itself beyond the settings, or turn off a
-sandbox the settings turn on. See
-[Claude permissions](configuration.md#claude-permissions) and
-[session restrictions](configuration.md#claude-session-restrictions).
+Set per-task permissions under `provider_options.codex` or
+`provider_options.claude`. Claude also accepts `sandbox: true` to sandbox Bash
+for one task. Only you can turn off a sandbox enabled in settings. See
+[Worker permissions](configuration.md#worker-permissions) and
+[Session restrictions](configuration.md#session-restrictions).
 
 ### Worker plans
 
@@ -266,10 +264,10 @@ the browser can save the file. It accepts no destination or file contents from
 the caller and returns the saved path. See
 [Copy settings between computers](configuration.md#copy-settings-between-computers).
 
-For Claude permissions routed to `parent_agent`, model-visible `submit_input`
-can approve or deny the exact pending request. Permissions routed to the user
-need the panel's **Approve** or **Deny** buttons. Questions accept model-visible
-answers. The service checks task ownership and the request ID for every answer.
+For permissions routed to `parent_agent`, use `submit_input` with the pending
+request ID. User-routed permissions and human-only Codex commands require the
+panel's **Approve** or **Deny** buttons. The parent can answer questions. The
+service checks ownership and the request ID for every answer.
 
 Project rename and removal use the saved canonical path, so they work after the
 directory is gone. Read points belong to the user and drive unread status and

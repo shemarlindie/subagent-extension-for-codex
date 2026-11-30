@@ -49,7 +49,7 @@ function modeReason(
   policy?: Settings,
 ) {
   const why = settingsBlockMode(requested, policy)
-    ? `Your organization turned off ${permissionModeName(requested)}.`
+    ? `Managed policy disables ${permissionModeName(requested)}.`
     : `Claude Code doesn't allow ${permissionModeName(requested)} for this session.`;
 
   return `Running with ${permissionModeName(actual)}. ${why}`;
@@ -57,7 +57,7 @@ function modeReason(
 
 function modelReason(requested: string, actual: string, policy?: Settings) {
   return policy?.availableModels || policy?.deniedModels
-    ? `Running with ${actual}. Your organization doesn't allow ${requested}.`
+    ? `Running with ${actual}. Managed policy doesn't allow ${requested}.`
     : `Running with ${actual} instead of ${requested}.`;
 }
 
@@ -69,12 +69,12 @@ const capsEffort = (policy?: Settings) =>
   );
 
 /**
- * Policy's cap is the likely reason. An org's per-model cap from the admin
+ * Policy's cap is the likely reason. A per-model cap from the admin
  * console doesn't show in its policy, so other causes read plainly.
  */
 const effortReason = (requested: string, actual: string, policy?: Settings) =>
   capsEffort(policy)
-    ? `Running with ${titleCase(actual)} reasoning. Your organization doesn't allow ${titleCase(requested)}.`
+    ? `Running with ${titleCase(actual)} reasoning. Managed policy doesn't allow ${titleCase(requested)}.`
     : `Running with ${titleCase(actual)} reasoning instead of ${titleCase(requested)}.`;
 
 const EFFECTIVE_KEYS = ["permission_mode", "model", "effort"] as const;

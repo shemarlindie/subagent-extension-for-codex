@@ -1,10 +1,9 @@
-import { providerMetadata } from "../../../core/shared/providers/metadata.ts";
-import { allowedPermissionMode } from "../../../core/shared/providers/policy.ts";
 import type { GitState } from "../../../core/shared/tasks/model.ts";
 import type { Worker } from "../../app/state/types.ts";
 import { runsInPlace } from "../projects/selectors.ts";
 import type { DelegateValues } from "./delegate-values.ts";
 import { workerChoice } from "./delegation.ts";
+import { taskPermission } from "./task-permission.ts";
 
 /**
  * The `start_task` arguments for a new task's form values. A project with no
@@ -23,17 +22,15 @@ export function startTaskArguments(
   const { provider, profile: worker_profile } = workerChoice(values.worker);
   const worker = workers.find((item) => item.provider === provider);
 
-  const permissions = providerMetadata(
-    provider,
-    worker?.metadata,
-  )?.nativePermissions;
+  const { permissions, value } = taskPermission(
+    values.worker,
+    worker,
+    values.permission_mode,
+  );
 
   const nativeOptions = permissions
     ? {
-        [permissions.permissionOption]: allowedPermissionMode(
-          worker?.policy,
-          values.permission_mode,
-        ),
+        [permissions.permissionOption]: value,
         ...(permissions.approvalDeciderOption
           ? { [permissions.approvalDeciderOption]: values.approval_decider }
           : {}),

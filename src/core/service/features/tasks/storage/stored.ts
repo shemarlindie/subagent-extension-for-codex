@@ -80,6 +80,22 @@ const storedTaskSchema = z.looseObject({
       sent_before: z.number().int().nonnegative(),
       deadline: z.number().nullable(),
       runtime_expired: z.literal(true).optional(),
+      inputs: z
+        .array(
+          z.object({
+            key: z.string(),
+            id: z.string(),
+            required_decider: z.enum(["user", "parent_agent"]),
+            answer: z
+              .object({
+                approved: z.boolean(),
+                input: z.record(z.string(), z.unknown()).optional(),
+                message: z.string().optional(),
+              })
+              .optional(),
+          }),
+        )
+        .optional(),
       state: z.record(z.string(), z.unknown()).optional(),
     })
     .optional(),
@@ -99,6 +115,7 @@ const storedTaskSchema = z.looseObject({
       id: z.string(),
       tool: z.string(),
       kind: z.enum(["question", "permission"]),
+      required_decider: z.enum(["user", "parent_agent"]).optional(),
       input: z.record(z.string(), z.unknown()),
     })
     .optional(),

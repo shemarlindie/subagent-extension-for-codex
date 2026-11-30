@@ -3,7 +3,7 @@ import {
   aboveEffortCap,
   effortCap,
   effortCapReason,
-  orgEffort,
+  managedEffort,
   runtimeDefault,
 } from "../../../core/shared/providers/policy.ts";
 import type { ModelChoice } from "../../../core/shared/providers/types.ts";
@@ -25,7 +25,7 @@ function runnableLevel(metadata: ModelChoice | undefined, level?: string) {
 /**
  * What a worker choice inherits when its model and reasoning are left at
  * default: the profile's setting, then the provider's, then the runtime
- * default the Default entry reports, which includes an org's.
+ * default the Default entry reports, which includes managed defaults.
  * `providerModel` and `providerReasoning` skip the profile's setting. The
  * runtime model is a name, as it has no value of its own. A saved level the
  * model doesn't support is skipped. The reasoning the model that runs has by
@@ -43,7 +43,7 @@ export function modelDefaults(
   const policy = workerInfo?.policy;
   const saved = resolveModelDefaults(defaults, { provider, profile });
 
-  // Blank runs Default, which is the org's model when it sets one.
+  // Blank uses Default, including a model set by managed policy.
   const runs = selectedModel.trim() || saved.model || "default";
   const models = workerInfo?.models ?? [];
   const metadata = models.find((item) => item.value === runs);
@@ -58,9 +58,10 @@ export function modelDefaults(
 
   const model = metadata?.resolvedModel ?? runs;
 
-  // The model's own default includes the org's, which covers an unlisted model.
+  // The model's own default includes the managed default, which covers an unlisted model.
   const inheritedLevel = supported.find(
-    (level) => level === (metadata?.resolvedEffort ?? orgEffort(policy, model)),
+    (level) =>
+      level === (metadata?.resolvedEffort ?? managedEffort(policy, model)),
   );
 
   return {

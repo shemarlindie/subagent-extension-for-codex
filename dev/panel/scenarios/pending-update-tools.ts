@@ -48,7 +48,12 @@ export function previewPendingUpdates(
       continue;
     }
 
-    const update = parentUpdate(task, event, false);
+    const update = parentUpdate(
+      task,
+      event,
+      task.pending_input?.kind === "question",
+    );
+
     if (!update) continue;
 
     const entry = byTask.get(task.id) ?? {

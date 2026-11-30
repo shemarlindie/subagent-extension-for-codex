@@ -37,7 +37,7 @@ const COVERED = [
   "claudeMd",
   "alwaysThinkingEnabled",
   "fallbackModel",
-  // Tasks always pass a mode, so the org's default mode has no effect.
+  // Tasks always pass a mode, so the managed default mode has no effect.
   "permissions.defaultMode",
 ];
 
@@ -190,17 +190,14 @@ type Details = (policy: Settings) => (string | false | undefined)[];
 
 /** Each row's sentences, of which those that apply are shown. */
 const NOTES: [label: string, details: Details][] = [
-  [
-    "Hooks",
-    (p) => [p.allowManagedHooksOnly && "Only your organization's hooks run."],
-  ],
+  ["Hooks", (p) => [p.allowManagedHooksOnly && "Only managed hooks run."]],
   [
     "Permission rules",
     ({ allowManagedPermissionRulesOnly, permissions: rules }) => [
       allowManagedPermissionRulesOnly &&
-        "Only your organization's permission rules apply.",
+        "Claude ignores permission rules from unmanaged settings files.",
       !!(rules?.allow || rules?.deny || rules?.ask) &&
-        "Your organization allows or blocks some tools without asking.",
+        "Managed policy sets permission rules for some tools.",
     ],
   ],
   [
@@ -218,24 +215,24 @@ const NOTES: [label: string, details: Details][] = [
       sandbox?.enabled && "Bash runs in the sandbox.",
       sandbox?.failIfUnavailable && "A task stops when it can't run.",
       sandbox?.network?.allowManagedDomainsOnly &&
-        "Only your organization's domains are reachable.",
+        "Only managed settings can add domains to the allowlist.",
     ],
   ],
   [
     "MCP servers",
     (p) => [
       p.allowManagedMcpServersOnly
-        ? "Only your organization's servers run."
+        ? "Only managed settings can add servers to the allowlist."
         : !!(p.allowedMcpServers || p.deniedMcpServers) &&
-          "Your organization limits which servers run.",
-      !!p.managedMcpServers && "Your organization adds its own servers.",
+          "Managed policy limits which servers run.",
+      !!p.managedMcpServers && "Managed policy adds servers.",
       !!p.strictPluginOnlyCustomization &&
         "Only plugins can add servers and other customizations.",
     ],
   ],
   [
     "Instructions",
-    (p) => [!!p.claudeMd && "Your organization adds instructions."],
+    (p) => [!!p.claudeMd && "Managed policy supplies instructions."],
   ],
   [
     "Thinking",

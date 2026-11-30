@@ -11,7 +11,8 @@ provider owns and how it behaves across a task's lifecycle.
 Export a browser-safe `ProviderDefinition` from the provider's `shared` folder.
 It supplies the ID, discovery metadata, settings and task facts. Native
 permission metadata names the read-only mode for reviewer and researcher tasks
-and the short labels that the panel displays. A provider whose readiness reports
+and the short labels that the panel displays. Set `requiredReadOnlyModeHelp`
+when those roles enforce the mode. A provider whose readiness reports
 `credential_expires_at` sets `signInCommand`, which the panel shows when the
 sign-in nears its end.
 
@@ -163,6 +164,10 @@ broaden an existing task's authority. Native policies own their defaults. A
 provider without per-tool native permissions can use `executionTaskPolicy` for
 whole-execution approval. Presentation metadata never selects policy.
 
+Providers with replayable input pass a native request key and required decider
+to `RunContext.input`. The service saves the request ID and answer. On replay,
+the service restores the pending prompt or returns the saved answer.
+
 A recoverable provider reports `session_missing` only after it confirms that the
 saved session is gone. Other validation or resume failures hold the input for
 retry. See [Task continuation](task-continuation.md#continue-a-task).
@@ -189,8 +194,8 @@ setting.
 A provider's own settings form one block under `providers.<id>`, registered by
 its provider definition. Settings there are user-only. Metadata names the
 block's permission mode by path in `nativePermissions.permissionSetting`. A
-provider whose org policy changes the settings document also registers there how
-the policy applies to its sections and what Inherit lands on.
+provider whose managed policy changes the settings document also registers there
+how the policy applies to its sections and what Inherit lands on.
 
 Use the typed `RunContext.emit` for known project events and `emitOpaque` for
 provider-owned or future event names. Keep native decoding in the provider and
@@ -226,8 +231,8 @@ decision maker and resolved session restrictions under
 whole-execution approval. Changing the execution approval default does not
 change Claude's native defaults.
 
-A session can run with less than a task asked for, such as when org policy rules
-out its mode. Requested values stay as they were.
+A session can run with less than a task asked for, such as when managed policy
+rules out its mode. Requested values stay as they were.
 `RunContext.sessionOption(key, value)` stores what a session reports under
 `provider_options.<provider_id>.<key>`, replacing the earlier value.
 
@@ -259,7 +264,7 @@ A provider that ends a turn before sending its prompt calls
 | `capabilities`                         | Declares supported task features and limits. The control plane rejects unsupported budgets before execution.                                    |
 | `readiness()`                          | Optional. Checks the local runtime and can block new tasks while the worker stays visible. Authentication and network failures can still occur. |
 | `models(settings)`                     | Optional. Supplies model and effort suggestions using the requesting user's settings. Custom model IDs are still accepted.                      |
-| `policy(settings)`                     | Optional. What org policy limits for new tasks. Nothing means nothing known, never that everything is allowed, so checks continue as tasks run. |
+| `policy(settings)`                     | Optional. Reports managed limits for new tasks. An absent policy means the limits are unknown. Checks continue as tasks run.                    |
 | `commands(task)`                       | Optional. Lists the slash commands the task's session offers. The service checks them against the task policy for suggestions and sends.        |
 | `deleteSession(task, expectedVersion)` | Optional. Removes the confirmed session resources. Rejects a changed version.                                                                   |
 | `sessionDeletionStatus(task)`          | Required for session deletion. Lists the verified resources and their version for confirmation.                                                 |

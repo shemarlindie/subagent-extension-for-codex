@@ -51,7 +51,7 @@ function requestText(input: NonNullable<Task["pending_input"]>) {
 /**
  * The update an event gives the parent agent, if any: a turn's reply, a
  * failure, or the task's current request when the parent may answer it.
- * `parentDecides` says whether the parent may decide its permissions.
+ * `parentDecides` says whether the parent may answer the pending request.
  */
 export function parentUpdate(
   task: Task,
@@ -90,11 +90,7 @@ export function parentUpdate(
   const request = eventPayload(e, "agent.input_required")?.request;
   const pending = task.pending_input;
 
-  if (
-    request &&
-    pending?.id === request.id &&
-    (pending.kind === "question" || parentDecides)
-  ) {
+  if (request && pending?.id === request.id && parentDecides) {
     return {
       ...base,
       kind: "request",
