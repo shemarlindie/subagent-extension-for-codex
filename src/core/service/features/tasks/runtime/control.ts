@@ -75,7 +75,7 @@ import {
   taskDeletionPreview,
   type DeletionVersions,
 } from "./task-deletion.ts";
-import { startTask } from "./task-start.ts";
+import { startTask, type StartArguments } from "./task-start.ts";
 import { WorktreeChanges } from "./task-worktree.ts";
 import { measureTaskWait, recordTaskTiming, sendRef } from "./timing.ts";
 import { runTaskTurn, turnDeadline } from "./turn-execution.ts";
@@ -253,12 +253,9 @@ export class Control {
     }
   }
 
-  async start(
-    owner: string,
-    input: unknown,
-    authority: InputAuthority = "user",
-  ) {
-    const t = await startTask(this, this.projectGuard, owner, input, authority);
+  async start(...request: StartArguments) {
+    const t = await startTask(this, this.projectGuard, ...request);
+
     this.queueWaits.queued(t.id, "start");
     void this.schedule();
 

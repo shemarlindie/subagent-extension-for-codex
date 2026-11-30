@@ -1,13 +1,62 @@
 import { z } from "zod";
 
 import { maxPathLength } from "../../../../shared/filesystem/path-limit.ts";
+import { folderDecision } from "../../../../shared/projects/folder-trust.ts";
 import { browseProject } from "../../../features/projects/project-picker.ts";
 import type { Control } from "../../../features/tasks/runtime/control.ts";
 import { tool } from "./definition.ts";
 
 /** App-only tools for the user's registered projects. */
 export function projectTools(c: Control, owner: string) {
+  async function trustTarget(provider: string, path: string) {
+    if (!c.projects) {
+      throw new Error("Project management is unavailable in this service.");
+    }
+
+    const repository = await c.projects.resolve(path);
+    const trust = c.providers.get(provider)?.folderTrust;
+    if (!trust) throw new Error("Folder trust is unavailable for this worker.");
+
+    return { repository, trust };
+  }
+
   return {
+    app_read_folder_trust: tool({
+      description:
+        "User interface only: read the registered project's native folder trust.",
+      readOnly: true,
+      schema: z.strictObject({
+        provider: z.string(),
+        repository: z.string().min(1).max(maxPathLength),
+      }),
+      run: async (a) => {
+        const { trust, repository } = await trustTarget(
+          a.provider,
+          a.repository,
+        );
+
+        return trust.read(repository);
+      },
+    }),
+    app_write_folder_trust: tool({
+      description:
+        "User interface only: update and verify the selected project's native folder trust.",
+      schema: folderDecision.extend({ provider: z.string() }),
+      run: async ({ provider, ...decision }) => {
+        const { trust, repository } = await trustTarget(
+          provider,
+          decision.repository,
+        );
+
+        if (repository !== decision.repository) {
+          throw new Error("The project changed. Read its trust again.");
+        }
+
+        return trust.write(decision, () =>
+          c.projects?.assertApproved(repository),
+        );
+      },
+    }),
     app_register_project: tool({
       description:
         "User interface only: approve and persist a folder selected by the user, with or without Git. Does not approve its parent or nested repositories.",

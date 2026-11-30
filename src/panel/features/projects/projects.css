@@ -114,3 +114,16 @@
 .remove-project-name {
   overflow-wrap: anywhere;
 }
+
+.folder-trust-overlay {
+  z-index: 12;
+}
+#folder-trust-dialog.dialog {
+  z-index: 13;
+  width: min(420px, calc(100vw - 32px));
+  overflow-wrap: anywhere;
+}
+.folder-trust-actions {
+  display: grid;
+  gap: 8px;
+}

@@ -1,5 +1,9 @@
+import type {
+  FolderDecision,
+  TrustPrompt,
+} from "../../../core/shared/projects/folder-trust.ts";
 import type { GitState } from "../../../core/shared/tasks/model.ts";
-import type { Worker } from "../../app/state/types.ts";
+import type { Task, Worker } from "../../app/state/types.ts";
 import { runsInPlace } from "../projects/selectors.ts";
 import type { DelegateValues } from "./delegate-values.ts";
 import { workerChoice } from "./delegation.ts";
@@ -59,4 +63,15 @@ export function startTaskArguments(
       max_cost_usd: values.costMode === "none" ? null : Number(values.cost),
     },
   };
+}
+
+export async function submitTask(
+  tool: <T>(name: string, args: Record<string, unknown>) => Promise<T>,
+  args: ReturnType<typeof startTaskArguments> & Record<string, unknown>,
+  decision?: FolderDecision,
+) {
+  return tool<Task | TrustPrompt>("start_task", {
+    ...args,
+    ...(args.provider === "codex" && { folder_trust: decision ?? true }),
+  });
 }

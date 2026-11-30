@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import type { FolderDecision } from "../../../../shared/projects/folder-trust.ts";
 import { assertSelectedProviderOptions } from "../../../../shared/providers/options.ts";
 import { REQUEST_ID } from "../../../../shared/tasks/conversation/messages.ts";
 import {
@@ -9,6 +10,7 @@ import {
   type Task,
 } from "../../../../shared/tasks/model.ts";
 import { now } from "../../../../shared/time.ts";
+import { FolderTrustRequired } from "../../providers/folder-trust.ts";
 import type { Control } from "./control.ts";
 import { logStartLimited } from "./execution-logging.ts";
 import { effortRequested } from "./policy-check.ts";
@@ -20,6 +22,13 @@ type StartContext = Pick<
   "store" | "settings" | "providers" | "projects" | "workspaces" | "attachments"
 >;
 
+export type StartArguments = [
+  owner: string,
+  input: unknown,
+  authority?: InputAuthority,
+  interaction?: true | FolderDecision,
+];
+
 /**
  * Saves a queued task for a start request, with its attachments. The guard
  * keeps a project removal that overlaps the start from missing the task.
@@ -27,9 +36,7 @@ type StartContext = Pick<
 export async function startTask(
   c: StartContext,
   guard: ProjectGuard,
-  owner: string,
-  input: unknown,
-  authority: InputAuthority,
+  ...[owner, input, authority = "user", interaction]: StartArguments
 ) {
   assertNoLegacyContext(input);
   const parsed = startSchema.parse(c.settings.taskInput(owner, input));
@@ -87,6 +94,15 @@ export async function startTask(
       turn: 0,
       runtime_ms: 0,
     };
+
+    if (interaction && (!c.projects || authority !== "user")) {
+      throw new Error(
+        "Folder trust decisions require the project management interface.",
+      );
+    }
+
+    const prompt = await provider.folderTrust?.prepare(t, interaction, check);
+    if (prompt) throw new FolderTrustRequired(prompt);
 
     try {
       const snapshots = await c.attachments.prepare(

@@ -6,7 +6,7 @@ import { expect, it, onTestFinished } from "vitest";
 
 import { copyCommittedRepository } from "../../../../../tests/support/repository-test-harness.ts";
 import { git } from "../../../../core/service/features/workspaces/git.ts";
-import { trustedSkillProject } from "./project-trust.ts";
+import { folderDecisionSource, trustedSkillProject } from "./project-trust.ts";
 
 it("inherits main checkout trust for skill-only worktrees unless the checkout is untrusted", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), "skill-trust-")));
@@ -32,4 +32,23 @@ it("inherits main checkout trust for skill-only worktrees unless the checkout is
       projects,
     ),
   ).toBe(false);
+});
+
+it("reports inherited untrusted decisions and propagates required Git lookup errors", async () => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), "folder-trust-")));
+  onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  const main = join(dir, "main");
+  const linked = join(dir, "linked");
+  await copyCommittedRepository(main);
+  await git(main, ["worktree", "add", "--detach", linked]);
+  const entries = { [main]: { trust_level: "untrusted" } };
+
+  expect(await folderDecisionSource(linked, entries)).toEqual({
+    source: main,
+    choice: "untrusted",
+  });
+
+  await expect(
+    folderDecisionSource(join(dir, "missing"), entries),
+  ).rejects.toThrow();
 });

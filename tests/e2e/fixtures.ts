@@ -9,7 +9,10 @@ import {
   type Page,
 } from "@playwright/test";
 
-import type { FixtureProviderOptions } from "../../dev/service/fixture-provider.ts";
+import {
+  FixtureProvider,
+  type FixtureProviderOptions,
+} from "../../dev/service/fixture-provider.ts";
 import { CONSOLE_TOKEN, startConsoleService } from "./server.ts";
 
 type ConsoleFixtures = {
@@ -61,7 +64,9 @@ export async function visibleBox(locator: Locator) {
 export const test = base.extend<ConsoleFixtures>({
   fixtureProvider: [{ turnDelayMs: 0, replyPaceMs: 0 }, { option: true }],
   inProcessService: async ({ fixtureProvider }, use) => {
-    const service = await startConsoleService(fixtureProvider);
+    const service = await startConsoleService(
+      new FixtureProvider(fixtureProvider),
+    );
 
     try {
       await use(service);

@@ -45,7 +45,11 @@ Tasks** returns to the previous task view.
 - Click a project name to rename it. Enter or an outside click saves, and Escape
   cancels. Names may repeat because paths identify projects. Rename drafts
   survive refresh and failed saves.
-- **Remove project** asks for confirmation.
+- Open a folder’s actions and choose **Codex folder trust…** to see its current
+  trust and change it for Codex sessions sharing this home. A linked checkout
+  shows the main checkout when it inherits that choice.
+- **Remove project** asks for confirmation. Native Codex trust survives removal
+  and re-registration.
 
 By default, removal deletes only the saved registration. Files, task history and
 worktrees remain. Running turns may finish, and later turns need approval again.

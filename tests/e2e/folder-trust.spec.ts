@@ -1,0 +1,166 @@
+import { fixtureProviderCapabilities } from "../../dev/service/fixture-provider-metadata.ts";
+import { folderChoice } from "../../src/core/shared/projects/folder-trust.ts";
+import { codexFolderTrust } from "../../src/providers/codex/service/configuration/folder-trust.ts";
+import { codexTaskPolicy } from "../../src/providers/codex/service/configuration/task-policy.ts";
+import { codexDefinition } from "../../src/providers/codex/shared/definition.ts";
+import { openAdvancedTask, openManageProjects } from "./console-actions.ts";
+import { expect, test } from "./fixtures.ts";
+import { startConsoleService } from "./server.ts";
+
+test.use({
+  inProcessService: async ({ fixtureProvider }, use) => {
+    const projects: Record<string, { trust_level: string }> = {};
+    let version = 0;
+
+    const service = await startConsoleService({
+      ...codexDefinition,
+      models: async () => fixtureProvider.modelChoices ?? [],
+      capabilities: fixtureProviderCapabilities,
+      taskPolicy: codexTaskPolicy,
+      folderTrust: codexFolderTrust(async (operation) =>
+        operation({
+          async request(method, params) {
+            if (method === "config/read") {
+              return {
+                layers: [
+                  {
+                    name: { type: "user" },
+                    version: String(version),
+                    config: { projects },
+                  },
+                ],
+              };
+            }
+
+            expect(method).toBe("config/value/write");
+            expect(params.expectedVersion).toBe(String(version));
+
+            const path = JSON.parse(
+              String(params.keyPath).slice(
+                "projects.".length,
+                -".trust_level".length,
+              ),
+            ) as string;
+
+            projects[path] = { trust_level: folderChoice.parse(params.value) };
+            version++;
+
+            return { status: "ok" };
+          },
+        }),
+      ),
+      run: async () => ({ reply: "Fixture task started." }),
+    });
+
+    try {
+      await use(service);
+    } finally {
+      await service.close();
+    }
+  },
+});
+
+for (const advanced of [false, true]) {
+  test(`the ${advanced ? "advanced form" : "composer"} keeps its draft on trust dismissal and starts with the chosen trust`, async ({
+    consolePage: page,
+    repository,
+    consoleService,
+  }) => {
+    const message = "Check project settings";
+
+    if (advanced) {
+      await openAdvancedTask(page, message);
+    } else {
+      await page.getByRole("button", { name: "New task", exact: true }).click();
+      await page.getByRole("textbox", { name: "Task message" }).fill(message);
+    }
+
+    const start = page.getByRole("button", { name: "Start task", exact: true });
+
+    const draft = page.getByRole("textbox", {
+      name: advanced ? "Description" : "Task message",
+      exact: true,
+    });
+
+    await start.click();
+
+    const prompt = page.getByRole("dialog", {
+      name: "Trust this folder in Codex?",
+    });
+
+    await expect(prompt).toContainText(repository);
+
+    await expect(prompt).toContainText(
+      "Trusted folder settings can run code automatically. Your choice also applies to other Codex sessions that use this Codex home.",
+    );
+
+    await expect(prompt.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(prompt).toHaveCount(0);
+    await expect(draft).toHaveValue(message);
+    await expect(advanced ? start : draft).toBeFocused();
+    await start.click();
+
+    if (advanced) {
+      // A second user changes trust while the form still shows the first read.
+      const concurrent = await page.request.post(
+        "/api/tools/app_write_folder_trust",
+        {
+          data: {
+            provider: "codex",
+            repository,
+            version: "0",
+            choice: "trusted",
+          },
+          headers: {
+            Origin: consoleService.origin,
+            "X-Subagent-Extension-For-Codex": "1",
+          },
+        },
+      );
+
+      await expect(concurrent).toBeOK();
+
+      await prompt
+        .getByRole("button", { name: "Keep untrusted and start" })
+        .click();
+
+      await expect(prompt.getByRole("alert")).toContainText(
+        "configuration changed",
+      );
+
+      await expect(prompt).toContainText("Current trust: trusted");
+      await expect(page.locator("#description")).toHaveValue(message);
+    }
+
+    await prompt
+      .getByRole("button", {
+        name: advanced ? "Keep untrusted and start" : "Trust folder and start",
+        exact: true,
+      })
+      .click();
+
+    await expect(
+      page.getByRole("region", { name: "Chat history" }),
+    ).toContainText("Fixture task started.");
+
+    if (!advanced) {
+      await openManageProjects(page);
+      const menu = page.getByRole("button", { name: "Actions for repository" });
+      await menu.click();
+      await page.getByRole("menuitem", { name: "Codex folder trust…" }).click();
+
+      const manage = page.getByRole("dialog", {
+        name: "Codex folder trust",
+        exact: true,
+      });
+
+      await expect(manage).toContainText("Current trust: trusted");
+      await manage.getByRole("button", { name: "Mark untrusted" }).click();
+      await expect(menu).toBeFocused();
+      await menu.press("Enter");
+      await page.getByRole("menuitem", { name: "Codex folder trust…" }).click();
+      await expect(manage).toContainText("Current trust: untrusted");
+    }
+  });
+}

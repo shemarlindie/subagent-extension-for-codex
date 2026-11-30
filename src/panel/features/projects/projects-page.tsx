@@ -15,6 +15,7 @@ import { TooltipWrapper } from "../../shared/components/tooltip.tsx";
 import { ProjectArchive } from "../tasks/archive/project-archive.tsx";
 import { ProjectGitIcon } from "./project-git-icon.tsx";
 import { ProjectListSkeleton } from "./project-list-skeleton.tsx";
+import { ProjectTrustMenu } from "./project-trust-menu.tsx";
 import { projectDisplayName } from "./selectors.ts";
 
 export function ProjectsPage() {
@@ -46,6 +47,10 @@ export function ProjectsPage() {
 
     closedArchive.current = undefined;
   }, [archive]);
+
+  const hasCodex = useSnapshot((state) =>
+    state.workers.some((worker) => worker.provider === "codex"),
+  );
 
   const disabled = busy || !connected || !scopeKnown || dialogOpen;
 
@@ -137,6 +142,13 @@ export function ProjectsPage() {
                       </code>
                     </div>
                     <div className="toolbar">
+                      {hasCodex && project.kind === "repository" && (
+                        <ProjectTrustMenu
+                          repository={project.repository}
+                          name={name}
+                          disabled={disabled}
+                        />
+                      )}
                       <TooltipWrapper
                         label="View archived tasks"
                         triggerLabel={`View archived tasks in ${name}`}

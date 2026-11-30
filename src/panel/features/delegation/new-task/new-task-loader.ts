@@ -1,3 +1,7 @@
+import type {
+  FolderDecision,
+  TrustPrompt,
+} from "../../../../core/shared/projects/folder-trust.ts";
 import { settingAt } from "../../../../core/shared/settings/setting-path.ts";
 import { withSetting } from "../../../../core/shared/settings/settings-schema.ts";
 import { titleCase } from "../../../../core/shared/text.ts";
@@ -25,7 +29,7 @@ import {
 } from "../delegate-reads.ts";
 import type { DelegateValues } from "../delegate-values.ts";
 import { projectGit, workerChoice } from "../delegation.ts";
-import { startTaskArguments } from "../start-task.ts";
+import { startTaskArguments, submitTask } from "../start-task.ts";
 
 interface NewTaskLoaderContext extends DelegateReadContext {
   snapshot(): Snapshot;
@@ -162,27 +166,32 @@ export class NewTaskLoader {
     values: DelegateValues,
     composerHeight?: number,
     files?: readonly DraftFile[],
-  ): Promise<string | undefined> {
+    decision?: FolderDecision,
+  ): Promise<string | TrustPrompt | undefined> {
     const state = this.context.snapshot();
     const newTask = state.newTask;
 
     if (!newTask || state.busy || this.context.closed()) return undefined;
 
     this.context.patch({ busy: true });
-    let task: Task;
+    let task: Task | TrustPrompt;
 
     try {
       await this.context.addChatProjectForTask(values.repository);
 
-      task = await this.context.tool<Task>("start_task", {
-        ...startTaskArguments(
-          values,
-          state.projectWorkers[values.repository] ?? state.workers,
-          state.conversation,
-          projectGit(state, values.repository),
-        ),
-        ...uploadArguments(files),
-      });
+      task = await submitTask(
+        (name, args) => this.context.tool(name, args),
+        {
+          ...startTaskArguments(
+            values,
+            state.projectWorkers[values.repository] ?? state.workers,
+            state.conversation,
+            projectGit(state, values.repository),
+          ),
+          ...uploadArguments(files),
+        },
+        decision,
+      );
     } catch (error) {
       return errorMessage(error);
     } finally {
@@ -195,6 +204,8 @@ export class NewTaskLoader {
     if (this.context.snapshot().scopeVersion !== newTask.scope) {
       return "The project or conversation changed while the task was starting. Find it in its original scope.";
     }
+
+    if ("folder_trust" in task) return task;
 
     // Chat's composer eases down from this box's height and takes over focus.
     await this.context.created(task, {

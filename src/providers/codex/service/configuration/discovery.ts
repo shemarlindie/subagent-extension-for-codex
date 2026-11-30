@@ -241,6 +241,18 @@ export class CodexDiscovery {
     );
   }
 
+  async withConfigClient<T>(read: (client: AppServerClient) => Promise<T>) {
+    const { readiness } = await this.read();
+    const path = readiness.details.executable;
+
+    // Native configuration is also available when the account is signed out.
+    if (!path || readiness.details.version !== qualified) {
+      throw new Error(readiness.message);
+    }
+
+    return this.withClient(launchSettings(path, this.env), read);
+  }
+
   private async withClient<T>(
     launch: LaunchSettings,
     read: (client: AppServerClient) => Promise<T>,
