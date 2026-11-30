@@ -9,7 +9,7 @@ const previewCodexReadiness = {
   ready: true,
   details: {
     version: "0.172.0",
-    qualified_version: "0.172.0",
+    minimum_version: "0.172.0",
     executable: "/opt/homebrew/Caskroom/codex/0.172.0/codex",
   },
 } satisfies ProviderReadiness;
@@ -57,7 +57,7 @@ export const previewAbout = (
       upgrade: {
         installation: "Homebrew",
         command: "brew upgrade --cask codex",
-        note: "Check that the cask supplies the qualified CLI version.",
+        note: "Recheck the CLI after updating the cask.",
       },
     },
   },

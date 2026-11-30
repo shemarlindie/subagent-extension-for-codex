@@ -41,20 +41,34 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
   const mode = join(root, "discovery-mode");
 
   for (const [value, message] of [
-    ["old", "qualified"],
+    ["old", "too old. Install 0.172.0 or later"],
+    ["prerelease", "too old. Install 0.172.0 or later"],
+    ["unreadable", "Could not read the Codex CLI version"],
+    ["unsupported", "required app-server protocol"],
     ["signed-out", "codex login"],
     ["offline", "connection"],
-    ["incompatible", "protocol"],
+    ["incompatible", "required app-server protocol"],
     ["timeout", "timed out"],
   ] as const) {
     await writeFile(mode, value);
     const result = await discovery.about(true);
     expect(result.readiness.ready).toBe(false);
-    expect(result.readiness.message?.toLowerCase()).toContain(message);
+    expect(result.readiness.message).toContain(message);
+    expect(result.readiness.details.minimum_version).toBe("0.172.0");
+    expect(result.upgrade?.note).toContain("0.172.0 or later");
 
     if (value === "old") {
       expect(result.upgrade?.installation).toBe("Unknown");
-      expect(result.readiness.details.version).toBe("0.150.0");
+
+      expect(result.readiness.details).toMatchObject({
+        version: "0.99.0",
+        problem: "too_old",
+      });
+    }
+
+    if (value === "incompatible" || value === "unsupported") {
+      expect(result.readiness.details.version).toBe("0.180.0");
+      expect(result.readiness.message).toContain("Install Codex CLI 0.172.0");
     }
   }
 
@@ -63,7 +77,7 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
 
   expect(result.readiness).toMatchObject({
     ready: true,
-    details: { version: "0.172.0", qualified_version: "0.172.0" },
+    details: { version: "0.172.0", minimum_version: "0.172.0" },
   });
 
   expect(result.readiness.credential_expires_at).toBeUndefined();
@@ -75,6 +89,13 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
   ]);
 
   expect(result.models[0]?.supportedEffortLevels).toEqual(["low"]);
+
+  await writeFile(mode, "newer");
+
+  expect((await discovery.read(true)).readiness).toMatchObject({
+    ready: true,
+    details: { version: "0.180.0+build.2", minimum_version: "0.172.0" },
+  });
 
   await writeFile(mode, "managed");
   const { policy } = await discovery.read(true);

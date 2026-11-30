@@ -18,10 +18,16 @@ const modeFile = join(process.env.HOME ?? "", "discovery-mode");
 const mode = existsSync(modeFile) ? readFileSync(modeFile, "utf8") : "";
 
 if (process.argv.includes("--version")) {
-  process.stdout.write(
-    "codex-cli " + (mode === "old" ? "0.150.0" : "0.172.0") + "\n",
-  );
+  const versions = {
+    old: "0.99.0",
+    prerelease: "0.172.0-rc.1",
+    unreadable: "dev",
+    newer: "0.180.0+build.2",
+    incompatible: "0.180.0",
+    unsupported: "0.180.0",
+  };
 
+  process.stdout.write(`codex-cli ${versions[mode] ?? "0.172.0"}\n`);
   process.exit(0);
 }
 
@@ -64,6 +70,19 @@ ws.on("connection", (client) => {
     }
 
     if (method === "permissionProfile/list") {
+      if (mode === "unsupported") {
+        send({
+          id,
+          error: {
+            code: -32600,
+            message:
+              "Invalid request: unknown variant `permissionProfile/list`",
+          },
+        });
+
+        return;
+      }
+
       reply({
         data: [
           mode === "incompatible" ? {} : { id: ":read-only", allowed: true },
