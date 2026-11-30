@@ -9,15 +9,31 @@ import { tool } from "./definition.ts";
 /** App-only tools for the user's registered projects. */
 export function projectTools(c: Control, owner: string) {
   async function trustTarget(provider: string, path: string) {
-    if (!c.projects) {
+    const projects = c.projects;
+
+    if (!projects) {
       throw new Error("Project management is unavailable in this service.");
     }
 
-    const repository = await c.projects.resolve(path);
+    const repository = await projects.resolve(path);
+
+    const check = () => {
+      const row = projects
+        .list()
+        .find((project) => project.repository === path);
+
+      if (row?.kind !== "repository" || repository !== path) {
+        throw new Error(
+          "Choose an individually registered project in Manage projects.",
+        );
+      }
+    };
+
+    check();
     const trust = c.providers.get(provider)?.folderTrust;
     if (!trust) throw new Error("Folder trust is unavailable for this worker.");
 
-    return { repository, trust };
+    return { repository, trust, check };
   }
 
   return {
@@ -43,18 +59,12 @@ export function projectTools(c: Control, owner: string) {
         "User interface only: update and verify the selected project's native folder trust.",
       schema: folderDecision.extend({ provider: z.string() }),
       run: async ({ provider, ...decision }) => {
-        const { trust, repository } = await trustTarget(
+        const { trust, check } = await trustTarget(
           provider,
           decision.repository,
         );
 
-        if (repository !== decision.repository) {
-          throw new Error("The project changed. Read its trust again.");
-        }
-
-        return trust.write(decision, () =>
-          c.projects?.assertApproved(repository),
-        );
+        return trust.write(decision, check);
       },
     }),
     app_register_project: tool({

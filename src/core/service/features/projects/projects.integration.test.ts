@@ -85,6 +85,36 @@ async function removalFixture(t: import("vitest").TestContext) {
   return { ...f, control, provider, repository, task };
 }
 
+test("a pending folder trust change requires its project registration even under an approved parent", async (t) => {
+  const f = await removalFixture(t);
+  await f.projects.register(f.dir, "parent");
+
+  const write = vi.fn((_decision: unknown, check: () => void) => {
+    f.projects.remove(f.repository);
+    check();
+  });
+
+  Object.assign(f.provider, { folderTrust: { write } });
+
+  const change = () =>
+    callTool(
+      f.control,
+      "owner",
+      "app_write_folder_trust",
+      {
+        provider: f.provider.id,
+        repository: f.repository,
+        version: "1",
+        choice: "trusted",
+      },
+      "user",
+    );
+
+  await assert.rejects(change(), /individually registered/);
+  await assert.rejects(change(), /individually registered/);
+  assert.equal(write.mock.calls.length, 1);
+});
+
 test("removing project task data deletes its tasks, history and approval", async (t) => {
   const f = await removalFixture(t);
   const first = await f.task();

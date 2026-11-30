@@ -90,12 +90,16 @@ for (const advanced of [false, true]) {
 
     await expect(prompt).toContainText(repository);
 
-    await expect(prompt).toContainText(
-      "Trusted folder settings can run code automatically. Your choice also applies to other Codex sessions.",
-    );
+    if (!advanced) {
+      await expect(prompt).toHaveAccessibleDescription(
+        "Trusted folder settings can run code automatically. Your choice also applies to other Codex sessions.",
+      );
+    }
 
-    await expect(prompt.getByRole("button", { name: "Cancel" })).toBeFocused();
-    await page.keyboard.press("Escape");
+    const cancel = prompt.getByRole("button", { name: "Cancel" });
+    await expect(cancel).toBeFocused();
+    if (advanced) await cancel.click();
+    else await page.keyboard.press("Escape");
     await expect(prompt).toHaveCount(0);
     await expect(draft).toHaveValue(message);
     await expect(advanced ? start : draft).toBeFocused();

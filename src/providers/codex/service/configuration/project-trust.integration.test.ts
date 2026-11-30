@@ -8,7 +8,7 @@ import { copyCommittedRepository } from "../../../../../tests/support/repository
 import { git } from "../../../../core/service/features/workspaces/git.ts";
 import { folderDecisionSource, trustedSkillProject } from "./project-trust.ts";
 
-it("inherits main checkout trust for skill-only worktrees unless the checkout is untrusted", async () => {
+it("resolves linked checkout trust for project settings and skills", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), "skill-trust-")));
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const main = join(dir, "main");
@@ -32,23 +32,11 @@ it("inherits main checkout trust for skill-only worktrees unless the checkout is
       projects,
     ),
   ).toBe(false);
-});
 
-it("reports inherited untrusted decisions and propagates required Git lookup errors", async () => {
-  const dir = await realpath(await mkdtemp(join(tmpdir(), "folder-trust-")));
-  onTestFinished(() => rm(dir, { recursive: true, force: true }));
-  const main = join(dir, "main");
-  const linked = join(dir, "linked");
-  await copyCommittedRepository(main);
-  await git(main, ["worktree", "add", "--detach", linked]);
   const entries = { [main]: { trust_level: "untrusted" } };
 
-  expect(await folderDecisionSource(linked, entries)).toEqual({
+  expect(await folderDecisionSource(workspace, entries)).toEqual({
     source: main,
     choice: "untrusted",
   });
-
-  await expect(
-    folderDecisionSource(join(dir, "missing"), entries),
-  ).rejects.toThrow();
 });

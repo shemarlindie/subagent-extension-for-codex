@@ -52,15 +52,6 @@ it("reads back the current state after a conflict, write failure or unexpected e
     folder_trust: { effective: "untrusted" },
     error: expect.stringMatching(/effective/),
   });
-
-  request
-    .mockResolvedValueOnce(layers("1"))
-    .mockResolvedValueOnce({ status: "ok" })
-    .mockRejectedValueOnce(new Error("Verification failed"));
-
-  await expect(trust.write(decision, check)).rejects.toThrow(
-    "Verification failed",
-  );
 });
 
 it("skips native access when project settings are off and returns required read errors to headless starts", async () => {

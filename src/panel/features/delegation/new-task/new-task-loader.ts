@@ -29,7 +29,7 @@ import {
 } from "../delegate-reads.ts";
 import type { DelegateValues } from "../delegate-values.ts";
 import { projectGit, workerChoice } from "../delegation.ts";
-import { startTaskArguments, submitTask } from "../start-task.ts";
+import { startTaskArguments } from "../start-task.ts";
 
 interface NewTaskLoaderContext extends DelegateReadContext {
   snapshot(): Snapshot;
@@ -179,19 +179,16 @@ export class NewTaskLoader {
     try {
       await this.context.addChatProjectForTask(values.repository);
 
-      task = await submitTask(
-        (name, args) => this.context.tool(name, args),
-        {
-          ...startTaskArguments(
-            values,
-            state.projectWorkers[values.repository] ?? state.workers,
-            state.conversation,
-            projectGit(state, values.repository),
-          ),
-          ...uploadArguments(files),
-        },
-        decision,
-      );
+      task = await this.context.tool<Task | TrustPrompt>("start_task", {
+        ...startTaskArguments(
+          values,
+          state.projectWorkers[values.repository] ?? state.workers,
+          state.conversation,
+          projectGit(state, values.repository),
+          decision,
+        ),
+        ...uploadArguments(files),
+      });
     } catch (error) {
       return errorMessage(error);
     } finally {

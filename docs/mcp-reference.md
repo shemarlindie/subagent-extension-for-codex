@@ -214,7 +214,7 @@ schema. App-only tools carry user authority:
 
 | Tool                                                                      | User authority                                                             |
 | ------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `app_start_task`                                                          | Task overrides                                                             |
+| `app_start_task`                                                          | Task overrides and first-use folder trust                                  |
 | `app_submit_input`                                                        | Answers to permissions routed to the user                                  |
 | `app_update_settings`, `app_import_settings`                              | Sensitive settings                                                         |
 | `app_raise_budget`                                                        | Budget increases on existing tasks                                         |

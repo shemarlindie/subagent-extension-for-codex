@@ -45,17 +45,17 @@ Tasks** returns to the previous task view.
 - Click a project name to rename it. Enter or an outside click saves, and Escape
   cancels. Names may repeat because paths identify projects. Rename drafts
   survive refresh and failed saves.
-- Open a folder’s actions and choose **Codex folder trust…** to see its current
-  trust and change it for Codex sessions sharing this home. A linked checkout
-  shows the main checkout when it inherits that choice.
-- **Remove project** asks for confirmation. Native Codex trust survives removal
-  and re-registration.
+- Choose **Codex folder trust…** in a project’s actions to view or change its
+  status. A linked checkout can override the choice it inherits from its main
+  checkout.
+- **Remove project** asks for confirmation.
 
-By default, removal deletes only the saved registration. Files, task history and
-worktrees remain. Running turns may finish, and later turns need approval again.
-Parent approvals still apply, and starting a task from the repository's chat can
-register it again. Parent approvals set in `SUBAGENT_PLATFORM_ALLOWED_ROOTS`
-return when the service restarts unless you remove them from that setting.
+By default, removal deletes only the saved registration. Files, task history,
+worktrees and Codex folder trust remain. Running turns may finish, and later
+turns need approval again. Parent approvals still apply, and starting a task
+from the repository's chat can register it again. Parent approvals set in
+`SUBAGENT_PLATFORM_ALLOWED_ROOTS` return when the service restarts unless you
+remove them from that setting.
 
 **Also remove extension task data**, off by default, stops and removes every
 task with that exact repository path across all chats. This includes
