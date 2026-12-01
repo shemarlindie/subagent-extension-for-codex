@@ -9,28 +9,28 @@ export function childTurns(
   latestTurn?: number,
   activeTurn?: number,
 ) {
-  const parents: ChatItem[] = [];
+  const timeline: TimelineItem[] = [];
   const endings = new Map<number, number>();
   const children: { child: ChatChild; first: number }[] = [];
 
   for (const item of items) {
     if (item.kind === "child") {
-      children.push({ child: item, first: parents.length });
+      children.push({ child: item, first: timeline.length });
       continue;
     }
 
     if (item.kind === "message" && item.message.kind === "reply") {
-      endings.set(item.message.turn, parents.length);
+      endings.set(item.message.turn, timeline.length);
     } else if (item.kind === "outcome" && !endings.has(item.turn)) {
       endings.set(
         item.turn,
-        responseOutcome(parents.at(-1), item)
-          ? parents.length - 1
-          : parents.length,
+        responseOutcome(timeline.at(-1), item)
+          ? timeline.length - 1
+          : timeline.length,
       );
     }
 
-    parents.push(item);
+    timeline.push(item);
   }
 
   const pinned: ChatChild[] = [];
@@ -39,12 +39,12 @@ export function childTurns(
   for (const { child, first } of children) {
     const end =
       endings.get(child.turn) ??
-      (child.turn === latestTurn ? parents.length : first);
+      (child.turn === latestTurn ? timeline.length : first);
 
     function place(item: TimelineItem, order: number) {
       let index = first;
 
-      while (index < end && (parents[index]?.event_id ?? Infinity) <= order) {
+      while (index < end && (timeline[index]?.event_id ?? Infinity) <= order) {
         index++;
       }
 
@@ -70,15 +70,11 @@ export function childTurns(
     ) {
       pinned.push(child);
     } else {
-      // A start recovered after the finish still belongs above its own result.
-      place(
-        child,
-        Math.max(child.start?.event_id ?? 0, child.ended_event_id ?? Infinity),
-      );
+      place(child, child.ended_event_id ?? Infinity);
     }
   }
 
-  const timeline: TimelineItem[] = [...parents];
+  // Stable sorting keeps a recovered launch before the finish at the same anchor.
   entries.sort((a, b) => a.index - b.index || a.order - b.order);
 
   // Insert backwards so entries with the same anchor keep their delivery order.

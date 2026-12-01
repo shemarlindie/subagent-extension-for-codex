@@ -19,7 +19,7 @@ export type ChatChild = {
   event_id: number;
   turn: number;
   name: string;
-  /** First recorded launch, with its native time when available. */
+  /** Placement of the launch line and the launch time reported by Codex. */
   start?: { event_id: number; timestamp: string };
   /** First delivery of the current terminal marker, for placement in Chat history. */
   ended_event_id?: number;
@@ -39,21 +39,27 @@ function childTool(event: Event) {
   );
 }
 
-/** Both halves of a launch refer to the same native start. */
+/** A recovered launch goes before an already visible finish and keeps its native time. */
 function childStart(events: Event[]): ChatChild["start"] {
-  const event = events.find(
-    (e) => childTool(e)?.child_lifecycle?.kind === "started",
-  );
+  let firstMarker: number | undefined;
 
-  if (!event) return undefined;
+  for (const event of events) {
+    const marker = childTool(event)?.child_lifecycle;
+    if (!marker) continue;
+    firstMarker ??= event.id;
 
-  return {
-    event_id: event.id,
-    timestamp:
-      eventPayload(event, "tool.completed")?.started_at ??
-      event.occurred_at ??
-      event.timestamp,
-  };
+    if (marker.kind === "started") {
+      return {
+        event_id: firstMarker,
+        timestamp:
+          eventPayload(event, "tool.completed")?.started_at ??
+          event.occurred_at ??
+          event.timestamp,
+      };
+    }
+  }
+
+  return undefined;
 }
 
 function childItem({ thread, turn, events }: ChildHistory): ChatChild {
