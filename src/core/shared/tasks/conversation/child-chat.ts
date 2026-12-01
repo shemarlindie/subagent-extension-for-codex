@@ -19,6 +19,8 @@ export type ChatChild = {
   event_id: number;
   turn: number;
   name: string;
+  /** First delivery of the current terminal marker, for placement in Chat history. */
+  ended_event_id?: number;
   lifecycle?: "started" | "completed" | "interrupted";
   rows: ChildRow[];
 };
@@ -29,10 +31,17 @@ type ChildHistory = {
   events: [Event, ...Event[]];
 };
 
+function childTool(event: Event) {
+  return (
+    eventPayload(event, "tool.started") ?? eventPayload(event, "tool.completed")
+  );
+}
+
 function childItem({ thread, turn, events }: ChildHistory): ChatChild {
   let name: string | undefined;
   let assignment: string | undefined;
   let lifecycle: ChatChild["lifecycle"];
+  let ended: number | undefined;
   let nativeTurn: string | undefined;
   const rows: ChildRow[] = [];
 
@@ -40,9 +49,7 @@ function childItem({ thread, turn, events }: ChildHistory): ChatChild {
   for (const { group, id, timestamp } of activityRows(events, true)) {
     const first = group.events[0];
 
-    const tool =
-      eventPayload(first, "tool.started") ??
-      eventPayload(first, "tool.completed");
+    const tool = childTool(first);
 
     const message = eventPayload(first, "agent.message");
     const marker = tool?.child_lifecycle;
@@ -51,13 +58,18 @@ function childItem({ thread, turn, events }: ChildHistory): ChatChild {
     // A follow-up reuses the thread. Its first action supersedes the previous
     // turn's outcome even when the parent emits no second spawn marker.
     if (!marker && origin) {
-      if (nativeTurn && nativeTurn !== origin.turn_id) lifecycle = undefined;
+      if (nativeTurn && nativeTurn !== origin.turn_id) {
+        lifecycle = undefined;
+        ended = undefined;
+      }
+
       nativeTurn = origin.turn_id;
       name ??= origin.name;
     }
 
     if (marker) {
       lifecycle = marker.kind;
+      ended = marker.kind === "started" ? undefined : id;
       name = marker.name ?? name;
       assignment = group.summary ?? assignment;
     } else if (tool) {
@@ -87,6 +99,7 @@ function childItem({ thread, turn, events }: ChildHistory): ChatChild {
     event_id: lastEvent(events).id,
     name: childAgentName(thread, assignment || name),
     lifecycle,
+    ended_event_id: ended,
     rows,
   };
 }
@@ -106,9 +119,7 @@ export function childChatItems(provider: string, events: Event[]) {
       continue;
     }
 
-    const tool =
-      eventPayload(event, "tool.started") ??
-      eventPayload(event, "tool.completed");
+    const tool = childTool(event);
 
     const thread =
       tool?.child_lifecycle?.thread_id ??

@@ -126,6 +126,7 @@
 .child-roster .chat-child-empty {
   padding-inline: 6px;
 }
+.chat-turn-children,
 .chat-agent-slot,
 .chat-progress-cards {
   display: contents;

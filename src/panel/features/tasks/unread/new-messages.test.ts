@@ -73,6 +73,26 @@ test("a new outcome shown with a read response puts the divider above that respo
   const request = message(1, "user");
   const response = message(2, "worker");
   const ending = outcome(4);
+
+  assert.deepEqual(childTurns([request, child, response], 1).timeline, [
+    request,
+    response,
+    child,
+  ]);
+
+  const finished = {
+    ...child,
+    lifecycle: "completed" as const,
+    ended_event_id: 3,
+  };
+
+  const later = message(5, "worker");
+
+  assert.deepEqual(
+    childTurns([request, finished, response, later], 1).timeline,
+    [request, response, finished, later],
+  );
+
   const { timeline } = childTurns([request, response, child, ending]);
   assert.deepEqual(timeline, [request, child, response, ending]);
   assert.equal(newMessagesIndex(timeline, 3), 2);

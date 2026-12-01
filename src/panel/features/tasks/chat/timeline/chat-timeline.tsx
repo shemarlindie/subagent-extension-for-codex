@@ -77,9 +77,14 @@ export function ChatTimeline({
     task ? [...task.pending_steers, ...task.queue].map((m) => m.id) : [],
   );
 
+  const activeTurn =
+    task?.status === "running" || task?.status === "waiting"
+      ? task.turn
+      : undefined;
+
   const children = useMemo(
-    () => taskChat && childTurns(taskChat.items),
-    [taskChat],
+    () => taskChat && childTurns(taskChat.items, task?.turn),
+    [taskChat, task?.turn],
   );
 
   const items = children?.timeline.filter(
@@ -193,14 +198,12 @@ export function ChatTimeline({
                   } else if (item.kind === "child") {
                     row = (
                       <ChatChildRow
-                        agents={children?.turns.get(item.turn) ?? [item]}
+                        agents={
+                          children?.turns.get(item.turn)?.agents ?? [item]
+                        }
                         arriving={animateArrivals}
                         footer={agentFooter}
-                        activeTurn={
-                          item.turn === task.turn &&
-                          (task.status === "running" ||
-                            task.status === "waiting")
-                        }
+                        activeTurn={item.turn === activeTurn}
                       />
                     );
                   } else {

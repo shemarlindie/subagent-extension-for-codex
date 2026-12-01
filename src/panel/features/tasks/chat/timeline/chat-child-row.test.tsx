@@ -50,6 +50,10 @@ it("moves an open single child into history when its turn ends without a recorde
   expect(document.activeElement).toBe(ended);
   expect(ended.getAttribute("aria-expanded")).toBe("true");
   expect(view.getByText("two files").tagName).toBe("STRONG");
+
+  ended.blur();
+  view.rerender(row(child, true));
+  expect(document.activeElement).toBe(document.body);
 });
 
 it("keeps an inspected child through grouping, later deliveries and turn completion", async () => {
@@ -107,10 +111,36 @@ it("keeps an inspected child through grouping, later deliveries and turn complet
   await user.keyboard(" ");
   expect(group.textContent).toContain("Blue · Reading blue");
   await user.keyboard("{Enter}");
+
+  const finished: ChatChild = {
+    ...recovered,
+    lifecycle: "completed",
+    rows: [
+      ...recovered.rows,
+      { id: 5, timestamp: "04", kind: "result", text: "Amber result" },
+    ],
+  };
+
+  view.rerender(renderTurn([finished, blue]));
+
+  const result = view.getByRole("button", {
+    name: /Amber.*Finished.*Amber result/,
+  });
+
+  expect(footer.contains(result)).toBe(false);
+  expect(document.activeElement).toBe(result);
+  expect(result.getAttribute("aria-expanded")).toBe("true");
+  expect(footer.textContent).toContain("BlueRunning");
+  view.rerender(renderTurn([recovered, blue]));
+
+  expect(document.activeElement).toBe(
+    view.getByRole("button", { name: "Amber Running" }),
+  );
+
   view.rerender(renderTurn([recovered, blue], false));
 
   const ended = view.getByRole("button", {
-    name: "Amber Outcome not reported",
+    name: /Amber.*Outcome not reported/,
   });
 
   expect(footer.childElementCount).toBe(0);

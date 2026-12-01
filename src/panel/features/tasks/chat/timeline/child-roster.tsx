@@ -6,16 +6,16 @@ import { ChildHistory } from "./child-history.tsx";
 import { childStatus } from "./child-turns.ts";
 
 type ChildRosterProps = {
+  watchFocus: (node: HTMLElement | null) => (() => void) | undefined;
   agents: ChatChild[];
-  active: boolean;
   selected?: string;
   onSelect: (id?: string) => void;
 };
 
 /** One inspectable history at a time, in first-delivery order. */
 export function ChildRoster({
+  watchFocus,
   agents,
-  active,
   selected,
   onSelect,
 }: ChildRosterProps) {
@@ -26,15 +26,20 @@ export function ChildRoster({
       onValueChange={(ids) => onSelect(ids[0])}
     >
       {agents.map((child) => (
-        <Accordion.Item key={child.id} value={child.id} data-agent={child.id}>
+        <Accordion.Item
+          ref={watchFocus}
+          key={child.id}
+          value={child.id}
+          data-agent={child.id}
+        >
           <Accordion.Header className="child-roster-heading">
             <Accordion.Trigger
-              aria-label={`${child.name} ${childStatus(child, active)}`}
+              aria-label={`${child.name} ${childStatus(child, true)}`}
               className="child-roster-trigger"
             >
               <span className="chat-child-name">{child.name}</span>
               <span className="chat-child-status">
-                {childStatus(child, active)}
+                {childStatus(child, true)}
               </span>
               <Chevron size={9} />
             </Accordion.Trigger>

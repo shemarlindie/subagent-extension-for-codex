@@ -352,11 +352,11 @@ stream a paragraph at a time, and the stored message replaces them, adding the
 last paragraph. Code blocks in Chat and Activity have a copy action in their
 header.
 
-While a Codex turn runs, its child agents stay pinned above the plan and
-composer. Two or more children share a card. Expand a child to read its history
-and follow its latest action. When the turn ends, the card moves into Chat
-history. **Outcome not reported** means Codex recorded no final status for that
-child.
+Active Codex children stay pinned above the plan and composer. Two or more share
+a card. Expand a child to follow its work. When a child finishes or is
+interrupted, its entry moves into Chat history with its recorded result.
+Children still missing a final status when the parent turn ends show **Outcome
+not reported**.
 
 [Attachments](mcp-reference.md#attachments) on the request or a follow-up show
 as chips under it, with a summary on hover or focus. Chips that don't fit fold

@@ -32,9 +32,9 @@ childPlan.add("task.started", { turn: 1 });
 
 for (const [name, action, outcome] of [
   ["Parser", "Reading the event contract."],
-  ["Storage", "Checking event indexes.", "completed"],
+  ["Storage", "The event index covers child lookups.", "completed"],
   ["Reconnect", "Comparing replay order."],
-  ["Panel", "Checking narrow layouts.", "completed"],
+  ["Panel", "The cards fit at 360 px.", "completed"],
   ["Keyboard", "Checking focus retention.", "interrupted"],
   ["Fixtures", "Reading the test scenarios."],
 ]) {
@@ -54,6 +54,7 @@ for (const [name, action, outcome] of [
   childPlan.add("agent.message", {
     role: "assistant",
     text: action,
+    ...(outcome === "completed" && { phase: "final_answer" }),
     agent_origin: origin,
   });
 

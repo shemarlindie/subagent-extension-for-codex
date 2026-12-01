@@ -206,6 +206,7 @@ test("Chat replaces interleaved child entries in their own turn across increment
   const completed = finished.items.find((item) => item.id === first.id);
   assert.equal(completed?.kind, "child");
   assert.equal(completed.lifecycle, "completed");
+  assert.equal(completed.ended_event_id, finished.next_cursor);
 
   store.event(task, "tool.started", {
     ...shell,
@@ -217,6 +218,7 @@ test("Chat replaces interleaved child entries in their own turn across increment
   const resumed = follow.items.find((item) => item.id === first.id);
   assert.equal(resumed?.kind, "child");
   assert.equal(resumed.lifecycle, undefined);
+  assert.equal(resumed.ended_event_id, undefined);
   assert.equal(resumed.rows.length, 3);
   store.event(task, "task.started", { turn: 2 });
 
