@@ -253,17 +253,30 @@ test("an undo during a session archive leaves the session unarchived", async () 
 
   try {
     const t = await c.start("alice", input(repo));
-    await until(() => store.get(t.id, "alice").status === "completed");
+    const next = await c.start("alice", input(repo));
+
+    await until(() =>
+      [t, next].every(
+        (task) => store.get(task.id, "alice").status === "completed",
+      ),
+    );
 
     const archiving = setTasksArchived(c, "alice", [t.id], true).cleanup;
     await until(() => changes.length === 1);
+    const superseded = setTasksArchived(c, "alice", [next.id], true).cleanup;
+    await c.send("alice", next.id, "Continue", "parent");
     const undoing = setTasksArchived(c, "alice", [t.id], false).cleanup;
 
-    // The undo's session change waits for the archive's to finish.
+    await c.send("alice", t.id, "Continue", "parent");
+    assert.equal(store.get(t.id, "alice").status, "queued");
+
+    // The undo and the next turn wait for the native archive.
     assert.deepEqual(changes, [true]);
     release();
-    await Promise.all([archiving, undoing]);
+    await Promise.all([archiving, superseded, undoing]);
+    // The queued archive of the other task was superseded by its message.
     assert.deepEqual(changes, [true, false]);
+    await until(() => store.get(t.id, "alice").turn === 2);
   } finally {
     release();
     await c.close();

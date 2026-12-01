@@ -169,6 +169,7 @@ async function beginTurn(
     // The session can't continue, so this turn starts another.
     delete t.session_id;
     delete t.session_state_ref;
+    delete t.session_deletion_version;
     delete t.session_cost_usd;
   }
 

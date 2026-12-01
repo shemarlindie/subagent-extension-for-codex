@@ -86,6 +86,11 @@ const usage: ChildAgentOrigin = {
   turn_id: "preview-usage-turn",
 };
 
+export const reportingSessionTree = {
+  root: storage.parent_thread_id,
+  children: [storage.thread_id, usage.thread_id],
+};
+
 function childLifecycle(
   child: ChildAgentOrigin,
   event: "Started" | "Finished" | "Interrupted",

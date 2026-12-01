@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { AppServerClient } from "./app-server-client.ts";
 
 export async function* listPages<T>(
-  client: AppServerClient,
+  client: Pick<AppServerClient, "request">,
   method: string,
   entry: z.ZodType<T>,
   filters?: Record<string, unknown>,
@@ -33,7 +33,7 @@ export async function* listPages<T>(
 }
 
 export async function listEntries<T>(
-  client: AppServerClient,
+  client: Pick<AppServerClient, "request">,
   method: string,
   entry: z.ZodType<T>,
   filters?: Record<string, unknown>,

@@ -95,7 +95,7 @@ export function taskLifecycleTools(c: Control, owner: string) {
     app_preview_task_deletion: tool({
       readOnly: true,
       description:
-        "User interface only: list the exact task records, worktrees, branches and optional provider session files selected for deletion. Returns a confirmation tied to those resources. Show the resources to the user before app_delete_tasks.",
+        "User interface only: list the exact task records, worktrees, branches and optional provider sessions selected for deletion, including whole-tree consent for native session trees. Returns a confirmation tied to those resources. Show the resources to the user before app_delete_tasks.",
       // Keep an object root so the MCP SDK preserves the tool's input metadata.
       schema: z
         .strictObject({
@@ -118,7 +118,7 @@ export function taskLifecycleTools(c: Control, owner: string) {
     app_delete_tasks: tool({
       destructive: true,
       description:
-        "User interface only: delete the tasks and resources reviewed with app_preview_task_deletion. Requires its confirmation and the same task IDs and delete_agent_task choice. Changed resources require a new preview. Running work stops first. This can't be undone.",
+        "User interface only: delete the tasks and resources reviewed with app_preview_task_deletion. Requires its confirmation and the same task IDs and delete_agent_task choice. Changed resources require a new preview. Running work stops for local or fixed-file cleanup. Native tree deletion requires a stopped tree. This can't be undone.",
       schema: z.strictObject({
         task_ids: z.array(z.string()).min(1).max(1000),
         delete_agent_task: z.boolean().default(false),

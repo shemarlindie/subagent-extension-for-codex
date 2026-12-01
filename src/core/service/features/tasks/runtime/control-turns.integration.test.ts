@@ -25,7 +25,10 @@ test("fixture invalid-session marker triggers the normal continuation recovery p
   );
 
   await until(() => store.get(t.id, "alice").status === "completed");
-  assert.match(store.get(t.id, "alice").session_state_ref ?? "", /:invalid$/);
+  const previous = store.get(t.id, "alice");
+  assert.match(previous.session_state_ref ?? "", /:invalid$/);
+  previous.session_deletion_version = "previous native session";
+  store.save(previous);
 
   await c.send("alice", t.id, "Continue", "user");
   await until(() => store.get(t.id, "alice").turn === 2);
@@ -41,6 +44,7 @@ test("fixture invalid-session marker triggers the normal continuation recovery p
   const fresh = store.get(t.id, "alice").session_state_ref;
   assert.ok(fresh);
   assert.doesNotMatch(fresh, /:invalid$/);
+  assert.equal(store.get(t.id, "alice").session_deletion_version, undefined);
   await c.close();
 });
 

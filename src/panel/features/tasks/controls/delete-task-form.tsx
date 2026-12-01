@@ -45,11 +45,16 @@ function DeleteTaskForm({ dialog }: DeleteTaskFormProps) {
                 throw new Error("Review the removal list before deleting.");
               }
 
-              await controller.tool("app_delete_tasks", {
-                task_ids: [task.id],
-                delete_agent_task: values.deleteAgentTask,
-                confirmation: deletion.confirmation,
-              });
+              await controller
+                .tool("app_delete_tasks", {
+                  task_ids: [task.id],
+                  delete_agent_task: values.deleteAgentTask,
+                  confirmation: deletion.confirmation,
+                })
+                .catch((error: unknown) => {
+                  deletion.reload();
+                  throw error;
+                });
             },
             false,
             () => controller.selection.back(),
@@ -58,8 +63,10 @@ function DeleteTaskForm({ dialog }: DeleteTaskFormProps) {
       )}
     >
       <p className="form-note">
-        Delete this task and the resources listed below? Work in progress stops
-        first. This can't be undone.
+        Delete this task and the resources listed below?{" "}
+        {!(includeSession && deletion.preview?.includesSessionTree) &&
+          "Work in progress stops first. "}
+        This can't be undone.
       </p>
       <Controller
         control={control}

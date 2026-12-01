@@ -105,6 +105,15 @@ export class CodexDiscovery {
     this.cli = new CodexCli(env, platform, arch);
   }
 
+  /** Folder trust and session management need only a compatible local CLI. */
+  async localLaunch() {
+    const status = await this.cli.status({ retryFailed: true });
+    const path = status.details.executable;
+    if (!status.ready || !path) throw new Error(status.message);
+
+    return launchSettings(path, this.env);
+  }
+
   async read(options: CheckOptions = {}): Promise<Discovery> {
     const installation = await this.cli.status(options);
     const path = installation.details.executable;
@@ -210,11 +219,7 @@ export class CodexDiscovery {
   }
 
   async withConfigClient<T>(read: (client: AppServerClient) => Promise<T>) {
-    const installation = await this.cli.status({ retryFailed: true });
-    const path = installation.details.executable;
-    if (!installation.ready || !path) throw new Error(installation.message);
-
-    return this.withClient(launchSettings(path, this.env), read);
+    return this.withClient(await this.localLaunch(), read);
   }
 
   private async withClient<T>(

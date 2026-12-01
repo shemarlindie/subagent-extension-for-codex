@@ -14,6 +14,7 @@ import {
 } from "./app-server-client.ts";
 import { listEntries } from "./list-entries.ts";
 import { threadInfo } from "./native-history.ts";
+import { setRootArchived } from "./session-root.ts";
 import type { ExecutionState } from "./task-server.ts";
 
 const session = z.object({
@@ -139,12 +140,28 @@ export async function openThread(
     threadId,
   };
 
+  const resume = () =>
+    client.request("thread/resume", {
+      ...(config ? params : { threadId }),
+      excludeTurns: true,
+    });
+
   try {
     const result = session.parse(
       threadId
-        ? await client.request("thread/resume", {
-            ...(config ? params : { threadId }),
-            excludeTurns: true,
+        ? await resume().catch(async (error: unknown) => {
+            if (
+              !(error instanceof NativeRequestError) ||
+              error.code !== -32600 ||
+              !error.message.startsWith(`session ${threadId} is archived`) ||
+              threadId !== ctx.task.session_id
+            ) {
+              throw error;
+            }
+
+            await setRootArchived(client, ctx.task, options.home, false);
+
+            return resume();
           })
         : await client.request("thread/start", { ...params, dynamicTools }),
     );

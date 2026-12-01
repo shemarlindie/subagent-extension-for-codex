@@ -279,10 +279,7 @@ test.describe("when the session location cannot be verified", () => {
       "Deletion details changed",
     );
 
-    await confirmation
-      .getByRole("button", { name: "Refresh removal list" })
-      .click();
-
+    // A stale confirmation reloads the changed targets for a fresh decision.
     await expect(details).toContainText(title);
     await remove.click();
 
