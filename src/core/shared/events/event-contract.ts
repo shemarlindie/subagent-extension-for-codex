@@ -12,6 +12,8 @@ export interface EventEnvelope {
   task_id: string;
   type: string;
   timestamp: string;
+  /** Provider occurrence time, when available. */
+  occurred_at?: string | null;
   data: Record<string, unknown>;
 }
 
@@ -32,6 +34,8 @@ interface ToolStartedPayload extends OriginatedPayload {
 }
 
 interface ToolCompletedPayload extends ToolStartedPayload {
+  /** Native start time for a tool whose start event may be outside the visible window. */
+  started_at?: string;
   error?: boolean;
   content?: string | ActivityContent[];
 }

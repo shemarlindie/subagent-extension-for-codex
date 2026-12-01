@@ -113,7 +113,7 @@ export class Timeline {
 
   private messageId = () => `msg_${this.taskId}_${++this.messages}`;
   /** An event the service records itself (task lifecycle, input). */
-  add(type: string, data: Data = {}, gapMs = 1500) {
+  add(type: string, data: Data = {}, gapMs = 1500, occurredAt?: string) {
     this.clock += gapMs;
     const raw = data.raw_response as SDKMessage | undefined;
     let recorded = data;
@@ -143,6 +143,7 @@ export class Timeline {
         task_id: this.taskId,
         type,
         timestamp: new Date(this.clock).toISOString(),
+        ...(occurredAt && { occurred_at: occurredAt }),
         data: raw
           ? {
               ...recorded,

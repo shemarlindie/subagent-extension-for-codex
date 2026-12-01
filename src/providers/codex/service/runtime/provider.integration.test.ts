@@ -244,7 +244,7 @@ it.each([
         vi
           .mocked(ctx.emit)
           .mock.calls.filter(([type]) => type === "agent.compacted"),
-      ).toEqual([["agent.compacted", {}]]);
+      ).toEqual([["agent.compacted", {}, undefined]]);
 
       const saved = executionState.parse(execution.save.mock.lastCall?.[0]);
 
@@ -311,10 +311,12 @@ it.each([
       expect.objectContaining({
         child_lifecycle: true,
         name: "Started Check edits",
+        started_at: new Date(1_800_000_000_000).toISOString(),
         ...(prompt === "child history unavailable" && {
           input: expect.objectContaining({ title: "Verify file edits" }),
         }),
       }),
+      new Date(1_800_000_000_001).toISOString(),
     );
 
     expect(
@@ -392,8 +394,8 @@ it.each([
         .mocked(ctx.emit)
         .mock.calls.filter(([type]) => type === "agent.compacted"),
     ).toEqual([
-      ["agent.compacted", {}],
-      ["agent.compacted", { tokens: { before: 15, after: 9 } }],
+      ["agent.compacted", {}, undefined],
+      ["agent.compacted", { tokens: { before: 15, after: 9 } }, undefined],
     ]);
   }
 

@@ -3,9 +3,10 @@ import { z } from "zod";
 
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import { logError } from "../../../../core/service/platform/logging/logger.ts";
+import type { EventPayloadMap } from "../../../../core/shared/events/event-contract.ts";
 import type { ChildAgentOrigin } from "../../../../core/shared/events/types.ts";
 import { patchFile } from "../runtime/file-approvals.ts";
-import type { NativeItem } from "../runtime/native-history.ts";
+import { nativeTime, type NativeItem } from "../runtime/native-history.ts";
 import { childActivityTool } from "./child-activity.ts";
 
 const change = patchFile.extend({ diff: z.string().optional() });
@@ -100,6 +101,25 @@ export function nativeTool(
   }
 }
 
+export function completeNativeTool(
+  ctx: Pick<RunContext, "emit">,
+  item: NativeItem,
+  tool: EventPayloadMap["tool.completed"],
+  origin?: ChildAgentOrigin,
+) {
+  ctx.emit(
+    "tool.completed",
+    {
+      ...tool,
+      ...(origin && { agent_origin: origin }),
+      ...(item.startedAtMs != null && {
+        started_at: nativeTime(item.startedAtMs),
+      }),
+    },
+    nativeTime(item.completedAtMs),
+  );
+}
+
 export function recordNativeItem(
   ctx: Pick<RunContext, "emit" | "editUnrecorded" | "fileChanged">,
   item: NativeItem,
@@ -113,13 +133,17 @@ export function recordNativeItem(
     (origin || item.phase !== "final_answer") &&
     item.text
   ) {
-    ctx.emit("agent.message", {
-      ...source,
-      role: "assistant",
-      phase: "commentary",
-      message_id: item.id,
-      text: item.text,
-    });
+    ctx.emit(
+      "agent.message",
+      {
+        ...source,
+        role: "assistant",
+        phase: "commentary",
+        message_id: item.id,
+        text: item.text,
+      },
+      nativeTime(item.startedAtMs ?? item.completedAtMs),
+    );
   } else if (item.type === "fileChange") {
     recordFileChange(ctx, item, fullEvents, origin);
   } else if (item.type === "commandExecution") {
@@ -130,24 +154,32 @@ export function recordNativeItem(
       ctx.editUnrecorded(undefined, "command");
     }
 
-    ctx.emit("tool.completed", {
-      ...source,
-      id: item.id,
-      name: "Shell",
-      error: item.status !== "completed",
-      input: { command: item.command },
-      ...((fullEvents || !readOnly) &&
-        typeof item.aggregatedOutput === "string" && {
-          content: item.aggregatedOutput,
-        }),
-    });
+    completeNativeTool(
+      ctx,
+      item,
+      {
+        id: item.id,
+        name: "Shell",
+        error: item.status !== "completed",
+        input: { command: item.command },
+        ...((fullEvents || !readOnly) &&
+          typeof item.aggregatedOutput === "string" && {
+            content: item.aggregatedOutput,
+          }),
+      },
+      origin,
+    );
   } else if (item.type === "mcpToolCall") {
-    ctx.emit("tool.completed", {
-      ...source,
-      id: item.id,
-      name: typeof item.tool === "string" ? item.tool : "MCP tool",
-      error: item.status !== "completed",
-    });
+    completeNativeTool(
+      ctx,
+      item,
+      {
+        id: item.id,
+        name: typeof item.tool === "string" ? item.tool : "MCP tool",
+        error: item.status !== "completed",
+      },
+      origin,
+    );
   }
 }
 
@@ -180,14 +212,18 @@ function recordFileChange(
     }
   }
 
-  ctx.emit("tool.completed", {
-    ...(origin && { agent_origin: origin }),
-    id: item.id,
-    name: "Apply patch",
-    error: item.status !== "completed",
-    input: {
-      paths: changes.data?.map((file) => file.path) ?? [],
-      ...(fullEvents && { changes: item.changes }),
+  completeNativeTool(
+    ctx,
+    item,
+    {
+      id: item.id,
+      name: "Apply patch",
+      error: item.status !== "completed",
+      input: {
+        paths: changes.data?.map((file) => file.path) ?? [],
+        ...(fullEvents && { changes: item.changes }),
+      },
     },
-  });
+    origin,
+  );
 }

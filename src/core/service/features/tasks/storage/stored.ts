@@ -139,7 +139,7 @@ export function decodeTask(id: string, body: string): Task {
 export function decodeEvent(
   row: Pick<
     typeof events.$inferSelect,
-    "id" | "task_id" | "type" | "timestamp" | "data"
+    "id" | "task_id" | "type" | "timestamp" | "occurred_at" | "data"
   >,
 ) {
   const stored = checkStored(eventRowSchema, row, `event ${row.id}`);

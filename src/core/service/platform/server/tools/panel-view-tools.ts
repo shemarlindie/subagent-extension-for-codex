@@ -103,7 +103,7 @@ export function panelViewTools(c: Control, owner: string) {
             }),
           ...(activity &&
             activityTask && {
-              activity: c.activity.page(activityTask.id, activity.after),
+              activity: c.activity.page(activityTask, activity.after),
             }),
           ...(pending && {
             pending: {

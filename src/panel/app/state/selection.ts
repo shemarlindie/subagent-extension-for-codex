@@ -17,6 +17,7 @@ export function selectionPatch(
     ...(selected ? { newTask: undefined, previousTask: undefined } : {}),
     events: [],
     droppedEvents: undefined,
+    activityCursor: undefined,
     activityFocus: undefined,
     chat: undefined,
     chatHistoryLoading: selected,

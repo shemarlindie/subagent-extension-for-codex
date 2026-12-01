@@ -15,6 +15,7 @@ export const eventEnvelopeSchema = z.object({
   task_id: z.string(),
   type: z.string(),
   timestamp: z.string(),
+  occurred_at: z.string().optional().nullable(),
   data: z.record(z.string(), z.unknown()),
 });
 
@@ -37,6 +38,7 @@ const toolStartedPayloadSchema = originatedPayloadSchema.extend({
 });
 
 const toolCompletedPayloadSchema = toolStartedPayloadSchema.extend({
+  started_at: z.string().optional(),
   error: z.boolean().optional(),
   content: z.union([z.string(), z.array(activityContentSchema)]).optional(),
 });

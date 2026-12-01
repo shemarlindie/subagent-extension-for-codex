@@ -289,6 +289,7 @@ export type Snapshot = {
   events: Event[];
   /** Tally of the selected task's events that fell off the front of `events`. */
   droppedEvents?: DroppedSummary;
+  activityCursor?: number;
   /** A turn whose activity Chat's View activity asked to show. */
   activityFocus?: ActivityFocus;
   /** The selected task's Chat, read alongside its events. */

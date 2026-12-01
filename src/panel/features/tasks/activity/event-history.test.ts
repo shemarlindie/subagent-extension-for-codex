@@ -5,7 +5,6 @@ import { test } from "vitest";
 import { decodedEvent } from "../../../../core/shared/events/decode.ts";
 import type { Event } from "../../../app/state/types.ts";
 import {
-  activityCursor,
   describeDropped,
   EVENT_TAIL_SIZE,
   mergeActivity,
@@ -46,7 +45,45 @@ test("new events append and keep only the most recent tail", () => {
   assert.ok(oldest);
   assert.equal(oldest.id, 2);
   assert.equal(view.events.at(-1)?.id, EVENT_TAIL_SIZE + 1);
-  assert.equal(activityCursor(view.events, "task"), EVENT_TAIL_SIZE + 1);
+  assert.equal(view.cursor, EVENT_TAIL_SIZE + 1);
+});
+
+test("a later poll evicts a recovered event by occurrence and advances past hidden deliveries", () => {
+  const events = Array.from({ length: EVENT_TAIL_SIZE }, (_, i) => ({
+    ...event(i + 1),
+    occurred_at: new Date(i * 1000).toISOString(),
+  }));
+
+  const recovered = {
+    ...event(EVENT_TAIL_SIZE + 1),
+    occurred_at: new Date(500).toISOString(),
+  };
+
+  const view = mergeActivity({ events }, "task", {
+    events: [recovered],
+    next_cursor: recovered.id,
+  });
+
+  assert.equal(view.events.at(-1)?.id, recovered.id);
+  const latest = event(recovered.id + 1);
+  const cursor = latest.id + 1;
+
+  const updated = mergeActivity(view, "task", {
+    events: [latest],
+    next_cursor: cursor,
+  });
+
+  assert.equal(
+    updated.events.some((entry) => entry.id === recovered.id),
+    false,
+  );
+
+  assert.equal(updated.cursor, cursor);
+
+  assert.equal(
+    mergeActivity(updated, "task", { events: [], next_cursor: latest.id }),
+    updated,
+  );
 });
 
 test("events from another task are dropped rather than reused", () => {
@@ -55,7 +92,7 @@ test("events from another task are dropped rather than reused", () => {
   });
 
   assert.deepEqual(view.events, []);
-  assert.equal(activityCursor(view.events, "task"), 0);
+  assert.equal(view.cursor, 0);
 });
 
 test("the tally is the service's", () => {
@@ -136,5 +173,25 @@ test("a turn starts after the event that closed the previous turn", () => {
   // With earlier events dropped, the first turn's start may be among them.
   assert.equal(turnStart({ events: events.slice(1), dropped }, 1), undefined);
   assert.equal(turnStart({ events: events.slice(1), dropped }, 2), 5);
+
+  assert.equal(
+    turnStart(
+      {
+        events: events.filter((e) => e.id !== 6),
+        dropped: { ...dropped, latestDeliveryId: 6 },
+      },
+      2,
+    ),
+    undefined,
+  );
+
+  assert.equal(
+    turnStart(
+      { events: events.slice(1), dropped: { ...dropped, latestDeliveryId: 1 } },
+      2,
+    ),
+    5,
+  );
+
   assert.equal(turnStart({ events: events.slice(2), dropped }, 2), undefined);
 });

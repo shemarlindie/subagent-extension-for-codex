@@ -42,6 +42,8 @@ export function childSession(root, missingHistory) {
         agentThreadId: child.id,
         agentPath: "/root/check_edits",
         id: "spawn",
+        startedAtMs: 1_800_000_000_000,
+        completedAtMs: 1_800_000_000_001,
         model: "fixture",
         reasoningEffort: "low",
       };

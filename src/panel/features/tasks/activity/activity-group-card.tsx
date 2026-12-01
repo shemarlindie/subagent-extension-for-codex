@@ -55,6 +55,7 @@ function ThinkingClock({ start }: { start: number }) {
 
 interface ActivityGroupCardProps {
   group: ActivityGroup;
+  timestamp: string;
   first: boolean;
   last: boolean;
   span?: { start: number; end: number | null };
@@ -69,6 +70,7 @@ interface ActivityGroupCardProps {
 
 function GroupCard({
   group,
+  timestamp,
   first,
   last,
   span,
@@ -278,10 +280,7 @@ function GroupCard({
           )}
           {thinking && span && <ThinkingClock start={span.start} />}
         </span>
-        <ActivityTime
-          timestamp={group.events[0].timestamp}
-          preferences={preferences}
-        />
+        <ActivityTime timestamp={timestamp} preferences={preferences} />
         <TooltipWrapper
           label={`Inspect ${group.events.length} raw ${group.events.length === 1 ? "response" : "responses"}`}
           triggerLabel={`Debug activity: ${[title, group.childAgent].filter(Boolean).join(" · ")}`}
@@ -380,7 +379,7 @@ function GroupCard({
                 {group.events.length === 1 ? "event" : "events"}
               </p>
               <ActivityTime
-                timestamp={group.events[0].timestamp}
+                timestamp={timestamp}
                 preferences={preferences}
                 format="chat"
               />

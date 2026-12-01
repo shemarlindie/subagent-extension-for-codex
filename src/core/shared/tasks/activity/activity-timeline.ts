@@ -23,6 +23,7 @@ import {
   type ActivityGroup,
   type ActivityGroupState,
 } from "./activity-events.ts";
+import { compareActivityTime } from "./activity-tail.ts";
 
 /**
  * Startup, ordinary Claude status changes and Claude's info lines keep their
@@ -81,6 +82,27 @@ export function thinkingSpan(
   }
 
   return undefined;
+}
+
+/** Place a grouped operation at its start even when a later update changes its state. */
+export function activityRows(events: Event[], codex: boolean) {
+  const rows = groupActivity(events).map((group) => {
+    const first = group.events[0];
+    const last = lastEvent(group.events);
+    const operation = group.kind === "tool" || group.kind === "operation";
+    const anchor = operation ? first : last;
+
+    const nativeStart =
+      operation && eventPayload(last, "tool.completed")?.started_at;
+
+    const timestamp = codex
+      ? nativeStart || anchor.occurred_at || anchor.timestamp
+      : first.timestamp;
+
+    return { group, id: anchor.id, timestamp };
+  });
+
+  return rows.sort(codex ? compareActivityTime : (a, b) => a.id - b.id);
 }
 
 /** Presentation only: every event remains in exactly one inspectable group. */

@@ -9,12 +9,18 @@ import type { ExecutionState } from "./task-server.ts";
 export const nativeItem = z.looseObject({
   id: z.string(),
   type: z.string(),
+  startedAtMs: z.number().int().nullish(),
+  completedAtMs: z.number().int().nullish(),
   clientId: z.string().nullish(),
   phase: z.string().nullish(),
   text: z.string().optional(),
 });
 
 export type NativeItem = z.infer<typeof nativeItem>;
+
+export function nativeTime(ms: number | null | undefined) {
+  return ms == null ? undefined : new Date(ms).toISOString();
+}
 
 export function nativeItemKey(
   threadId: unknown,

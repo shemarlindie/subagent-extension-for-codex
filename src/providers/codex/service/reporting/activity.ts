@@ -5,10 +5,11 @@ import { contextUsageSchema } from "../../../../core/shared/providers/session-re
 import {
   nativeItem,
   nativeItemKey,
+  nativeTime,
   type NativeItem,
 } from "../runtime/native-history.ts";
 import type { ExecutionState } from "../runtime/task-server.ts";
-import { nativeTool, recordNativeItem } from "./items.ts";
+import { completeNativeTool, nativeTool, recordNativeItem } from "./items.ts";
 import { recordUsage } from "./usage.ts";
 
 /** Keep the same item identity for live activity and the final history reconciliation. */
@@ -69,10 +70,14 @@ export function turnActivity(
     const ids = [...(state.started ?? []), item.id];
 
     checkpoint.save({ ...state, started: ids }, () =>
-      ctx.emit("tool.started", {
-        ...tool,
-        ...(origin && { agent_origin: origin }),
-      }),
+      ctx.emit(
+        "tool.started",
+        {
+          ...tool,
+          ...(origin && { agent_origin: origin }),
+        },
+        nativeTime(item.startedAtMs),
+      ),
     );
 
     state.started = ids;
@@ -104,19 +109,24 @@ export function turnActivity(
         const tool = nativeTool(item, titles);
 
         if (tool && !state.started?.includes(item.id)) {
-          ctx.emit("tool.started", {
-            ...tool,
-            ...(origin && { agent_origin: origin }),
-          });
+          ctx.emit(
+            "tool.started",
+            {
+              ...tool,
+              ...(origin && { agent_origin: origin }),
+            },
+            nativeTime(item.startedAtMs ?? item.completedAtMs),
+          );
         }
 
         if (item.type === "subAgentActivity" && tool) {
-          ctx.emit("tool.completed", {
-            ...tool,
-            ...(origin && { agent_origin: origin }),
-          });
+          completeNativeTool(ctx, item, tool, origin);
         } else if (item.type === "contextCompaction") {
-          ctx.emit("agent.compacted", counts ? { tokens: counts } : {});
+          ctx.emit(
+            "agent.compacted",
+            counts ? { tokens: counts } : {},
+            nativeTime(item.completedAtMs),
+          );
         } else {
           recordNativeItem(ctx, item, fullEvents, origin);
         }

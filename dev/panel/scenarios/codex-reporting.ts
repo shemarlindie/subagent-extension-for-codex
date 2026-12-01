@@ -88,6 +88,7 @@ const usage: ChildAgentOrigin = {
 function childLifecycle(
   child: ChildAgentOrigin,
   event: "Started" | "Finished" | "Interrupted",
+  occurredAt?: string,
 ) {
   const tool = {
     id: `${child.thread_id}-${event}`,
@@ -99,8 +100,8 @@ function childLifecycle(
     },
   };
 
-  codexReporting.add("tool.started", tool);
-  codexReporting.add("tool.completed", tool);
+  codexReporting.add("tool.started", tool, undefined, occurredAt);
+  codexReporting.add("tool.completed", tool, undefined, occurredAt);
 }
 
 function childShell(agent_origin: ChildAgentOrigin, command: string) {
@@ -123,7 +124,11 @@ function childMessage(agent_origin: ChildAgentOrigin, text: string) {
   });
 }
 
-childLifecycle(storage, "Started");
+// The storage start is recovered after the live finish.
+const storageStarted = new Date(
+  Date.parse(codexReporting.end) + 1,
+).toISOString();
+
 childLifecycle(usage, "Started");
 childShell(storage, "cat docs/storage.md");
 childMessage(storage, "The storage guide counts cached reads separately.");
@@ -142,6 +147,7 @@ childMessage(
 );
 
 childLifecycle(storage, "Finished");
+childLifecycle(storage, "Started", storageStarted);
 childMessage(usage, "That leaves 200 uncached input tokens.");
 childLifecycle(usage, "Interrupted");
 
