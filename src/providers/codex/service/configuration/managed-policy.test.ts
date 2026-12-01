@@ -42,6 +42,7 @@ it("requires the task-owned profile and one-time approvals to fit the managed li
 
   const features = [
     { name: "code_mode_host", stage: "stable" },
+    { name: "multi_agent", stage: "stable" },
     { name: "future_tool", stage: "beta" },
     { name: "tool_call_mcp_elicitation", stage: "stable" },
   ];
@@ -53,6 +54,14 @@ it("requires the task-owned profile and one-time approvals to fit the managed li
     collab: false,
     codex_hooks: false,
   });
+
+  expect(
+    scopedFeatures(
+      features,
+      { multi_agent: true, multi_agent_v2: false },
+      false,
+    ),
+  ).toMatchObject({ multi_agent: true, collab: true, multi_agent_v2: false });
 
   expect(() => scopedFeatures(features, { future_tool: true }, true)).toThrow(
     /future_tool/,
@@ -148,4 +157,47 @@ it("explains what happens to the selected Codex permission profile", () => {
   );
 
   expect(warning("read-only")).toBeUndefined();
+});
+
+it("shows the managed child-agent value independently of the saved preference", () => {
+  function childRow(
+    subagents: boolean,
+    featureRequirements: Record<string, boolean> = {},
+  ) {
+    const policy = policySummary({ featureRequirements });
+
+    const sections = settingsSections({
+      values: { providers: { codex: { subagents } } },
+      providers: ["codex"],
+      catalogs: [{ provider: "codex", policy }],
+    });
+
+    const row = sections
+      .flatMap(({ rows }) => rows)
+      .find(
+        (row) =>
+          row.kind === "switch" && row.path === "providers.codex.subagents",
+      );
+
+    if (row?.kind !== "switch") {
+      throw new Error("Missing Allow subagents switch");
+    }
+
+    return row;
+  }
+
+  expect(childRow(false, { collab: true }).lockedValue).toBeUndefined();
+
+  expect(
+    childRow(false, { multi_agent: false, multi_agent_v2: true }),
+  ).toMatchObject({
+    lockedValue: true,
+    secondaryLabel: "Required by policy",
+    help: expect.arrayContaining([expect.stringContaining("delegate work")]),
+  });
+
+  expect(childRow(true, { multi_agent_v2: false })).toMatchObject({
+    lockedValue: false,
+    secondaryLabel: "Disabled by policy",
+  });
 });

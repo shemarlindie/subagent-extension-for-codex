@@ -52,6 +52,7 @@ export function decodedEvent(event: EventEnvelope | Event): DecodedEvent {
     task_id: event.task_id,
     type: event.type,
     timestamp: event.timestamp,
+    ...(event.occurred_at != null && { occurred_at: event.occurred_at }),
     data: event.data,
     view: decodeEventView(event.type, event.data),
     ...(parsedPresentation.success

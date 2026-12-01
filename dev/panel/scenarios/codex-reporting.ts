@@ -1,3 +1,4 @@
+import type { ChildAgentOrigin } from "../../../src/core/shared/events/types.ts";
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
 import { at, taskBase, timestamps, worktree } from "./scenario-context.ts";
 import { Timeline } from "./timeline.ts";
@@ -40,7 +41,7 @@ export const codexReportingTask: Task = {
       permission_profile: "ask",
       project_config: false,
       integrations: false,
-      subagents: false,
+      subagents: true,
       approval_decider: "user",
     },
   },
@@ -70,17 +71,85 @@ codexReporting.add("agent.message", {
   text: "I found the cache policy in the storage guide. I’ll update its example.",
 });
 
-codexReporting.add("tool.started", {
-  id: "shell",
-  name: "Shell",
-  input: { command: "cat docs/storage.md" },
+const storage: ChildAgentOrigin = {
+  thread_id: "preview-agent-a9c7de01",
+  name: "Check storage",
+  parent_thread_id: "preview-codex-session",
+  turn_id: "preview-storage-turn",
+};
+
+const usage: ChildAgentOrigin = {
+  thread_id: "preview-agent-bd04ea02",
+  name: "Check usage",
+  parent_thread_id: "preview-codex-session",
+  turn_id: "preview-usage-turn",
+};
+
+function childLifecycle(
+  child: ChildAgentOrigin,
+  event: "Started" | "Finished" | "Interrupted",
+  occurredAt?: string,
+) {
+  const tool = {
+    id: `${child.thread_id}-${event}`,
+    child_lifecycle: true,
+    name: `${event} ${child.name}`,
+    input: {
+      thread_id: child.thread_id,
+      ...(event === "Started" && { model: "gpt-6-luna", effort: "low" }),
+    },
+  };
+
+  codexReporting.add("tool.started", tool, undefined, occurredAt);
+  codexReporting.add("tool.completed", tool, undefined, occurredAt);
+}
+
+function childShell(agent_origin: ChildAgentOrigin, command: string) {
+  const tool = {
+    id: agent_origin.thread_id + "-shell",
+    name: "Shell",
+    agent_origin,
+  };
+
+  codexReporting.add("tool.started", { ...tool, input: { command } });
+  codexReporting.add("tool.completed", { ...tool, error: false });
+}
+
+function childMessage(agent_origin: ChildAgentOrigin, text: string) {
+  codexReporting.add("agent.message", {
+    agent_origin,
+    role: "assistant",
+    phase: "commentary",
+    text,
+  });
+}
+
+// The storage start is recovered after the live finish.
+const storageStarted = new Date(
+  Date.parse(codexReporting.end) + 1,
+).toISOString();
+
+childLifecycle(usage, "Started");
+childShell(storage, "cat docs/storage.md");
+childMessage(storage, "The storage guide counts cached reads separately.");
+childShell(usage, "rg -n cachedInputTokens src");
+childMessage(usage, "The input total already includes cached reads.");
+
+codexReporting.add("agent.message", {
+  role: "assistant",
+  phase: "commentary",
+  text: "I’ll use one example for both the guide and the usage counters.",
 });
 
-codexReporting.add("tool.completed", {
-  id: "shell",
-  name: "Shell",
-  error: false,
-});
+childMessage(
+  storage,
+  "The example uses 1,000 input tokens, including 800 cached.",
+);
+
+childLifecycle(storage, "Finished");
+childLifecycle(storage, "Started", storageStarted);
+childMessage(usage, "That leaves 200 uncached input tokens.");
+childLifecycle(usage, "Interrupted");
 
 codexReporting.add("tool.started", {
   id: "patch",

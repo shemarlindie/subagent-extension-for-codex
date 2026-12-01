@@ -101,7 +101,7 @@ function recordEffectiveOptions(
       permission_profile: effective.mode,
       model: result.model,
       effort: result.reasoningEffort ?? undefined,
-      subagents: false,
+      subagents: effective.subagents,
     });
   }
 
@@ -143,7 +143,7 @@ export async function openThread(
     const result = session.parse(
       threadId
         ? await client.request("thread/resume", {
-            ...params,
+            ...(config ? params : { threadId }),
             excludeTurns: true,
           })
         : await client.request("thread/start", { ...params, dynamicTools }),

@@ -256,10 +256,17 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
       (catalog) => catalog.provider === id,
     )?.policy;
 
-    return settings && policy
+    return policy
       ? [{ title: metadata.displayName, presentation: settings.policy, policy }]
       : [];
   });
+
+  const applyPolicy = (row: SettingRow) =>
+    policies.reduce(
+      (current, { presentation, policy }) =>
+        presentation.settingRow(current, policy, values),
+      row,
+    );
 
   const policyGroups = policies.flatMap(({ title, presentation, policy }) =>
     policy.managed ? [{ title, ...presentation.describe(policy) }] : [],
@@ -402,9 +409,7 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
       help: [userOnly],
       rows: (
         [
-          ...enabledSettings.flatMap(
-            ({ settings }) => settings?.approvalRows ?? [],
-          ),
+          ...enabledSettings.flatMap(({ settings }) => settings.approvalRows),
           {
             kind: "select",
             ...described("approvals.decider"),
@@ -412,17 +417,12 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
           },
           { kind: "switch", ...described("projects.auto_register_chat") },
         ] satisfies SettingRow[]
-      ).map((row) =>
-        policies.reduce<SettingRow>(
-          (current, { presentation, policy }) =>
-            presentation.approvalRow(current, policy, values),
-          row,
-        ),
-      ),
+      ).map(applyPolicy),
     },
-    ...enabledSettings.flatMap(({ settings }) =>
-      settings ? [settings.restrictionSection] : [],
-    ),
+    ...enabledSettings.map(({ settings: { restrictionSection } }) => ({
+      ...restrictionSection,
+      rows: restrictionSection.rows.map(applyPolicy),
+    })),
     ...(policyGroups.length
       ? [
           {

@@ -55,7 +55,20 @@ export const codexDefinition = {
     },
     policy: {
       inheritHelp: () => [WORKER_DEFAULTS_HELP],
-      approvalRow: (row, policy, values) => {
+      settingRow: (row, policy, values) => {
+        if (row.kind === "switch" && row.path === "providers.codex.subagents") {
+          if (!policy.subagents) return row;
+          const lockedValue = policy.subagents === "required";
+
+          return {
+            ...row,
+            lockedValue,
+            secondaryLabel: lockedValue
+              ? "Required by policy"
+              : "Disabled by policy",
+          };
+        }
+
         if (row.kind !== "select" || row.path !== profile.path) return row;
         const selected = settingAt(values, row.path);
         const blocked = policy.blocked.find(({ value }) => value === selected);
@@ -130,11 +143,7 @@ export const codexDefinition = {
       facts["Effective permission profile"] =
         profileLabels[effective.permission_profile];
 
-      const childrenOff = subagents
-        ? "Off until child input routing is available"
-        : "Off";
-
-      facts["Effective subagents"] = effective.subagents ? "On" : childrenOff;
+      facts["Effective subagents"] = effective.subagents ? "On" : "Off";
 
       if (effective.model) facts["Effective model"] = effective.model;
       if (effective.effort) facts["Effective reasoning"] = effective.effort;

@@ -461,15 +461,19 @@ content. Each tab remembers its own position.
 
 ## Activity timeline
 
-Activity lists events oldest first. It groups related tools, hooks, background
-work, streamed responses and routine updates, and keeps messages, failures and
-lifecycle changes separate. Progress moves an operation to the end. Stopped or
-cancelled work never appears successful.
+Codex Activity orders events by native time when available and by receipt time
+otherwise. Claude Activity follows SDK delivery order. Tool and operation rows
+stay at their start as results arrive. Activity groups related hooks, background
+work, streamed responses and routine updates. Messages, failures and lifecycle
+changes have their own rows.
 
 - Worker and parent-agent text renders as Markdown, as in Chat. Your messages
   and tool output show as written.
 - Attachments on a request or follow-up fold into a count that expands to their
   details.
+- Codex Activity shows when each child agent starts, finishes, or is
+  interrupted. Child messages and tool calls appear on branches labeled with the
+  child’s name when available.
 - Thinking shows elapsed time.
 - Rate-limit groups show the latest utilization and reset time for each window.
 - Turn outcomes show duration, token usage and cumulative session cost.
@@ -481,11 +485,10 @@ cancelled work never appears successful.
   also show the original Claude response. Objects and arrays below the second
   level start folded.
 
-**View activity** on a Chat outcome opens that turn. Recent turns scroll into
-view. Older turns load separately under **Showing activity for turn n** until
-you choose **Show latest activity** or another task. A turn covers the events
-after the previous turn's closing status through its own, including queued
-messages delivered as it ends.
+Choose **View activity** on a Chat outcome to jump to that turn. When Activity
+needs the turn’s history, it loads it under **Showing activity for turn n**.
+Choose **Show latest activity** to return. Each turn spans the events after the
+previous closing status through its own, including queued messages.
 
 The latest view keeps the most recent 200 events and counts earlier ones in a
 trimmed-history note. `list_events` returns the full history.

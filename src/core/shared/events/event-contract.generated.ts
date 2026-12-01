@@ -15,24 +15,35 @@ export const eventEnvelopeSchema = z.object({
   task_id: z.string(),
   type: z.string(),
   timestamp: z.string(),
+  occurred_at: z.string().optional().nullable(),
   data: z.record(z.string(), z.unknown()),
 });
 
-const toolStartedPayloadSchema = z.object({
+const originatedPayloadSchema = z.object({
+  agent_origin: z
+    .object({
+      thread_id: z.string(),
+      turn_id: z.string(),
+      parent_thread_id: z.string(),
+      name: z.string().optional(),
+    })
+    .optional(),
+});
+
+const toolStartedPayloadSchema = originatedPayloadSchema.extend({
+  child_lifecycle: z.boolean().optional(),
   id: z.string().optional(),
   name: z.string().optional(),
   input: z.record(z.string(), z.unknown()).optional(),
 });
 
-const toolCompletedPayloadSchema = z.object({
-  id: z.string().optional(),
-  name: z.string().optional(),
-  input: z.record(z.string(), z.unknown()).optional(),
+const toolCompletedPayloadSchema = toolStartedPayloadSchema.extend({
+  started_at: z.string().optional(),
   error: z.boolean().optional(),
   content: z.union([z.string(), z.array(activityContentSchema)]).optional(),
 });
 
-const agentMessageFieldsSchema = z.object({
+const agentMessageFieldsSchema = originatedPayloadSchema.extend({
   message_id: z.string().optional(),
   parent_tool_use_id: z.string().optional().nullable(),
 });

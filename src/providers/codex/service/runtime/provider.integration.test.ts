@@ -1,5 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,6 +16,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import { executionTaskPolicy } from "../../../../core/service/features/providers/task-policy.ts";
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import { startSchema } from "../../../../core/shared/tasks/model.ts";
+import { nativeInput } from "./input.ts";
 import { CodexProvider } from "./provider.ts";
 import { executionState } from "./task-server.ts";
 
@@ -16,7 +24,11 @@ it.each([
   "drop reply",
   "unloaded",
   "managed",
-  "compact",
+  "children",
+  "child failure",
+  "child history unavailable",
+  "child with missing root history",
+  "child reconnect exhausted",
   "skills",
   "manual compact",
   "lost compact identity",
@@ -35,12 +47,18 @@ it.each([
     "long-advertised-socket-path".repeat(4),
   );
 
-  if (["managed", "lost compact identity"].includes(prompt)) {
-    await writeFile(join(root, "discovery-mode"), prompt);
+  const childMode = prompt.startsWith("child");
+
+  if (childMode || ["managed", "lost compact identity"].includes(prompt)) {
+    await writeFile(
+      join(root, "discovery-mode"),
+      prompt === "child failure" ? "children" : prompt,
+    );
   }
 
   const provider = new CodexProvider({
     socketRoot,
+    request: nativeInput,
     dataDirectory: join(root, "service"),
     taskPolicy: executionTaskPolicy,
     capabilities: {
@@ -52,8 +70,8 @@ it.each([
       cost_budget: false,
       runtime_budget: true,
       token_budget: false,
-      subagents: false,
-      parallel_subagents: false,
+      subagents: true,
+      parallel_subagents: true,
       dynamic_subagents: false,
       slash_commands: false,
     },
@@ -90,7 +108,12 @@ it.each([
         repository: root,
         description: "Fixture",
       }),
-      provider_options: { codex: { approval_decider: "user" } },
+      provider_options: {
+        codex: {
+          subagents: prompt !== "managed",
+          approval_decider: childMode ? "parent_agent" : "user",
+        },
+      },
       id: "task",
       owner: "user",
       created_by: "user",
@@ -112,7 +135,7 @@ it.each([
       ctx.task.session_id = id;
       ctx.task.session_state_ref = ref;
     },
-    input: vi.fn(),
+    input: vi.fn(async () => ({ approved: false })),
     delta: vi.fn(),
     emit: vi.fn(),
     emitOpaque: vi.fn(),
@@ -221,7 +244,7 @@ it.each([
         vi
           .mocked(ctx.emit)
           .mock.calls.filter(([type]) => type === "agent.compacted"),
-      ).toEqual([["agent.compacted", {}]]);
+      ).toEqual([["agent.compacted", {}, undefined]]);
 
       const saved = executionState.parse(execution.save.mock.lastCall?.[0]);
 
@@ -238,6 +261,21 @@ it.each([
 
   const run = provider.run(ctx, prompt);
 
+  if (prompt === "child reconnect exhausted") {
+    await expect(run).rejects.toMatchObject({
+      code: "execution_lost",
+      message: "Codex repeatedly lost its connection.",
+    });
+
+    expect(await readFile(join(root, "interrupted-child"), "utf8")).toBe(
+      "child",
+    );
+
+    expect(await readdir(socketRoot)).toEqual([]);
+
+    return;
+  }
+
   if (prompt === "shutdown failure") {
     await expect(run).rejects.toMatchObject({
       code: "execution_lost",
@@ -249,23 +287,115 @@ it.each([
     return;
   }
 
-  if (prompt === "fail") await expect(run).rejects.toThrow("fixture failure");
-  else await expect(run).resolves.toEqual({ reply: "reply from start 1" });
-  expect(execution.terminal).toHaveBeenCalledOnce();
+  if (prompt === "child with missing root history") {
+    await expect(run).rejects.toThrow("Root history unavailable");
+  } else if (prompt === "fail" || prompt === "child failure") {
+    await expect(run).rejects.toThrow("fixture failure");
+  } else {
+    await expect(run).resolves.toEqual({ reply: "reply from start 1" });
+  }
+
+  expect(execution.terminal).toHaveBeenCalledTimes(
+    prompt === "child history unavailable" ? 2 : 1,
+  );
+
   expect(await readdir(socketRoot)).toEqual([]);
 
   if (prompt === "receipt") {
     expect(ctx.steerTaken).toHaveBeenCalledWith("steer");
   }
 
-  if (prompt === "compact") {
+  if (childMode) {
+    expect(ctx.emit).toHaveBeenCalledWith(
+      "tool.completed",
+      expect.objectContaining({
+        child_lifecycle: true,
+        name: "Started Check edits",
+        started_at: new Date(1_800_000_000_000).toISOString(),
+        ...(prompt === "child history unavailable" && {
+          input: expect.objectContaining({ title: "Verify file edits" }),
+        }),
+      }),
+      new Date(1_800_000_000_001).toISOString(),
+    );
+
+    expect(
+      vi.mocked(ctx.fileChanged).mock.calls.map(([edit]) => edit.path),
+    ).toEqual(["child.txt", "missed.txt"]);
+
+    expect(ctx.editUnrecorded).toHaveBeenCalledTimes(
+      prompt.includes("history") ? 1 : 0,
+    );
+  }
+
+  if (prompt === "children") {
+    expect(ctx.input).toHaveBeenCalledWith(
+      "Codex command",
+      expect.objectContaining({
+        agent_origin: expect.objectContaining({
+          thread_id: "child",
+          turn_id: "child-turn",
+        }),
+      }),
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ required_decider: "user" }),
+    );
+
+    expect(ctx.planUpdated).not.toHaveBeenCalled();
+    expect(ctx.visualShown).not.toHaveBeenCalled();
+    expect(ctx.wrappedUp).not.toHaveBeenCalled();
+
+    const updates = vi.mocked(ctx.sessionOption).mock.calls;
+
+    expect(
+      updates
+        .filter(([key]) => key === "context_usage")
+        .map(([, value]) => value),
+    ).toEqual(
+      [15, 9, 15].map((total_tokens) =>
+        expect.objectContaining({ total_tokens }),
+      ),
+    );
+
+    const totals = updates.filter(([key]) => key === "token_usage");
+    expect(totals.length).toBeGreaterThan(0);
+
+    for (const [, usage] of totals) {
+      expect(usage).toMatchObject({
+        thread_id: ctx.task.session_id,
+        total: { totalTokens: 15 },
+      });
+    }
+
+    const origin = {
+      thread_id: "child",
+      name: "Check edits",
+      turn_id: "child-turn",
+      parent_thread_id: ctx.task.session_id,
+    };
+
+    const patches = vi
+      .mocked(ctx.emit)
+      .mock.calls.filter(
+        ([type, payload]) =>
+          type === "tool.completed" &&
+          "name" in payload &&
+          payload.name === "Apply patch",
+      );
+
+    expect(patches.map(([, payload]) => payload)).toMatchObject([
+      { agent_origin: origin, input: { paths: ["child.txt"] } },
+      { agent_origin: origin, input: { paths: ["missed.txt"] } },
+    ]);
+
     expect(
       vi
         .mocked(ctx.emit)
         .mock.calls.filter(([type]) => type === "agent.compacted"),
     ).toEqual([
-      ["agent.compacted", {}],
-      ["agent.compacted", { tokens: { before: 15, after: 9 } }],
+      ["agent.compacted", {}, undefined],
+      ["agent.compacted", { tokens: { before: 15, after: 9 } }, undefined],
     ]);
   }
 
@@ -285,7 +415,19 @@ it.each([
         permission_profile: "read-only",
         model: "managed-model",
         effort: "low",
+        subagents: true,
       }),
+    );
+
+    await writeFile(join(root, "discovery-mode"), "legacy children");
+
+    await expect(provider.run(ctx, "retry")).resolves.toMatchObject({
+      reply: expect.any(String),
+    });
+
+    expect(ctx.sessionOption).toHaveBeenCalledWith(
+      "effective",
+      expect.objectContaining({ subagents: false }),
     );
   }
 

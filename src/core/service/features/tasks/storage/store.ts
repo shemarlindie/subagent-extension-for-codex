@@ -29,6 +29,7 @@ import {
 } from "../../../platform/database/database.ts";
 import { chatEvents } from "./chat-events.ts";
 import {
+  EVENT_PAGE_SIZE,
   eventAtDepth,
   eventColumns,
   insertEvent,
@@ -52,9 +53,6 @@ import {
 } from "./task-rows.ts";
 
 const newest = desc(tasks.created_at);
-
-/** The 1,000-event page that event reads return at most. */
-const PAGE = 1000;
 
 /**
  * Task and event persistence, and the bus that announces committed changes:
@@ -282,12 +280,12 @@ export class Store {
     t: Task,
     type: K,
     ...args: HasNoPayload<EventPayloadMap[K]> extends true
-      ? [data?: D]
-      : [data: D]
+      ? [data?: D, occurredAt?: string]
+      : [data: D, occurredAt?: string]
   ): Event {
     const data = (args[0] ?? {}) as Record<string, unknown>;
 
-    return this.writeEvent(t, type, data);
+    return this.writeEvent(t, type, data, args[1]);
   }
 
   /** Records a provider-owned event through the explicit opaque extension path. */
@@ -299,17 +297,27 @@ export class Store {
     return this.writeEvent(t, type, data);
   }
 
+  /** Records receipt time separately from the optional native UTC timestamp. */
   private writeEvent(
     t: Task,
     type: string,
     data: Record<string, unknown>,
+    occurredAt?: string,
   ): Event {
     // An event and the rows `insertEvent` adds for it commit together.
     if (!this.saved) {
-      return this.transaction(() => this.writeEvent(t, type, data));
+      return this.transaction(() => this.writeEvent(t, type, data, occurredAt));
     }
 
-    const e = insertEvent(this.database, this.eventStorage, t.id, type, data);
+    const e = insertEvent(
+      this.database,
+      this.eventStorage,
+      t.id,
+      type,
+      data,
+      occurredAt,
+    );
+
     this.database.afterCommit(() => this.publish("event", e, t.owner));
     this.markChanged(t.owner);
 
@@ -329,7 +337,7 @@ export class Store {
       .from(events)
       .where(and(eq(events.task_id, id), gt(events.id, after)))
       .orderBy(events.id)
-      .limit(PAGE)
+      .limit(EVENT_PAGE_SIZE)
       .all()
       .map(decodeEvent);
   }
@@ -479,7 +487,7 @@ export class Store {
         ),
       )
       .orderBy(events.id)
-      .limit(PAGE)
+      .limit(EVENT_PAGE_SIZE)
       .all()
       .map(decodeEvent);
   }

@@ -58,6 +58,9 @@ check it.
   docs and plans. Check the condition itself, and confirm a case can occur
   before you handle it. Within the affected area, simplify over-engineered code
   and remove duplication, obsolete code and needless indirection.
+- Use docstrings to explain what a function or type does and what callers need
+  to know. Use short inline comments where they help readers follow the main
+  steps. Add detail when a decision or constraint needs explaining.
 - Reuse existing components, logic, styles and infrastructure where
   responsibilities align. Keep distinct behavior and presentation where the
   domain requires them. Add an abstraction only when it removes real duplication

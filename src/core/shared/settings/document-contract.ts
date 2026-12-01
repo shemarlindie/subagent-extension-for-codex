@@ -53,12 +53,15 @@ interface SettingRowBase {
 export interface SelectSettingRow extends SettingRowBase {
   kind: "select";
   options: SettingOption[];
-  /** The saved choice won't apply, and why. It stays saved. */
+  /** An explanation when the selected value conflicts with policy. */
   warning?: string;
 }
 
 export interface SwitchSettingRow extends SettingRowBase {
   kind: "switch";
+  /** Display this policy value while keeping the saved preference. */
+  lockedValue?: boolean;
+  secondaryLabel?: string;
 }
 
 export interface TextSettingRow extends SettingRowBase {

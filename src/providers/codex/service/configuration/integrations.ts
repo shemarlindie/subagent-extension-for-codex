@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const integrationConfig = z.object({
+  agents: z.object({ enabled: z.boolean().nullish() }).nullish(),
   plugins: z.record(z.string(), z.unknown()).nullish(),
   projects: z
     .record(z.string(), z.object({ trust_level: z.string().nullish() }))

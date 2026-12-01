@@ -19,6 +19,18 @@ const workerFeatures = new Set([
   "code_mode_interrupt",
 ]);
 
+export function childPolicy(
+  features: FeatureRequirements,
+): ProviderPolicy["subagents"] {
+  // A managed V2 requirement enables children even if the V1 flag is off.
+  if (features?.multi_agent_v2) return "required";
+
+  const enabled =
+    features?.multi_agent ?? features?.collab ?? features?.multi_agent_v2;
+
+  return enabled === false ? "disabled" : undefined;
+}
+
 export const featureEntry = z.object({ name: z.string(), stage: z.string() });
 
 // The qualified CLI also applies these legacy keys from lower config layers.
@@ -63,10 +75,27 @@ function isIntegration(name: string) {
   return integrationFeatures.has(name) || name.startsWith("mcp_");
 }
 
+function requiredFeatureError(name: string, canonical: string) {
+  if (isIntegration(canonical)) {
+    return (
+      "Managed Codex feature " +
+      name +
+      " requires Use integrations in Settings."
+    );
+  }
+
+  return (
+    "Managed Codex feature " +
+    name +
+    " conflicts with the worker's restricted tool set."
+  );
+}
+
 export function scopedFeatures(
   catalog: z.infer<typeof featureEntry>[],
   features: FeatureRequirements,
   integrations: boolean,
+  subagents = false,
 ) {
   const inherited = (name: string) => {
     const canonical = featureAliases[name] ?? name;
@@ -80,7 +109,10 @@ export function scopedFeatures(
     .filter(
       (feature) => feature.stage !== "removed" && !inherited(feature.name),
     )
-    .map(({ name }) => [name, workerFeatures.has(name)]);
+    .map(({ name }) => [
+      name,
+      name === "multi_agent" ? subagents : workerFeatures.has(name),
+    ]);
 
   const flags: Record<string, boolean> = Object.fromEntries(entries);
 
@@ -88,20 +120,13 @@ export function scopedFeatures(
     if (inherited(name)) continue;
     const canonical = featureAliases[name] ?? name;
 
-    if (required && !integrations && isIntegration(canonical)) {
-      throw new Error(
-        "Managed Codex feature " +
-          name +
-          " requires Use integrations in Settings.",
-      );
+    if (canonical === "multi_agent" || canonical === "multi_agent_v2") {
+      flags[canonical] = features?.[canonical] ?? required;
+      continue;
     }
 
     if (required && !flags[canonical]) {
-      throw new Error(
-        "Managed Codex feature " +
-          name +
-          " conflicts with the worker's restricted tool set.",
-      );
+      throw new Error(requiredFeatureError(name, canonical));
     }
 
     flags[canonical] = required;

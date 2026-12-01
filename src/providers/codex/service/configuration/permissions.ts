@@ -9,7 +9,11 @@ import type { AppServerClient } from "../runtime/app-server-client.ts";
 import { listEntries } from "../runtime/list-entries.ts";
 import type { ExecutionState } from "../runtime/task-server.ts";
 import { integrationConfig, workerIntegrations } from "./integrations.ts";
-import { featureEntry, scopedFeatures } from "./managed-features.ts";
+import {
+  childPolicy,
+  featureEntry,
+  scopedFeatures,
+} from "./managed-features.ts";
 import { requirements, resolvePreset } from "./managed-policy.ts";
 import { readWorkspaceSkills } from "./workspace-skills.ts";
 
@@ -102,6 +106,12 @@ export async function threadPolicy(
     );
   }
 
+  const managedChildren = childPolicy(managed?.featureRequirements);
+
+  const subagents = managedChildren
+    ? managedChildren === "required"
+    : options.subagents && config.agents?.enabled !== false;
+
   const configOverrides: Record<string, unknown> = {
     ...(effort && { model_reasoning_effort: effort }),
     default_permissions: preset.permissions,
@@ -115,8 +125,9 @@ export async function threadPolicy(
       features,
       managed?.featureRequirements,
       options.integrations,
+      subagents,
     ),
-    agents: { enabled: false },
+    ...(!subagents && { agents: { enabled: false } }),
     notify: [],
     ...workerIntegrations(config, options.integrations),
     skills: {
@@ -133,6 +144,7 @@ export async function threadPolicy(
     available,
     config: configOverrides,
     ...preset,
+    subagents,
     model,
     effort,
   };

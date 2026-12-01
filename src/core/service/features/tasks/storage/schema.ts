@@ -49,6 +49,8 @@ export const events = sqliteTable(
       .references(() => tasks.id, { onDelete: "cascade" }),
     type: text().notNull(),
     timestamp: text().notNull(),
+    /** Native occurrence time in UTC, when the provider supplies it. */
+    occurred_at: text(),
     data: text().notNull(),
     response_ref: text(),
     original_response: text(),
@@ -59,6 +61,11 @@ export const events = sqliteTable(
     index("events_task").on(t.task_id, t.id),
     index("events_task_type").on(t.task_id, t.type, t.id),
     index("events_task_chat").on(t.task_id, t.chat, t.id),
+    index("events_task_occurred").on(
+      t.task_id,
+      sql`coalesce(${t.occurred_at}, ${t.timestamp})`,
+      t.id,
+    ),
     uniqueIndex("events_response").on(t.response_ref),
   ],
 );
