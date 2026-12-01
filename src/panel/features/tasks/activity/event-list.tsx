@@ -2,12 +2,9 @@ import { memo, useContext } from "react";
 
 import type { MessageAttachment } from "../../../../core/shared/attachments/model.ts";
 import { eventPayload } from "../../../../core/shared/events/payload.ts";
+import type { ActivityGroup } from "../../../../core/shared/tasks/activity/activity-events.ts";
 import {
-  lastEvent,
-  type ActivityGroup,
-} from "../../../../core/shared/tasks/activity/activity-events.ts";
-import {
-  groupActivity,
+  activityRows,
   thinkingSpan,
 } from "../../../../core/shared/tasks/activity/activity-timeline.ts";
 import { REQUEST_ID } from "../../../../core/shared/tasks/conversation/messages.ts";
@@ -98,16 +95,13 @@ export const EventList = memo(function EventList({
   const controller = useContext(ControllerContext);
   const started = performance.now();
 
-  // Oldest first, like Chat; progress moves an operation to the end.
-  const groups = groupActivity(events).sort(
-    (a, b) => lastEvent(a.events).id - lastEvent(b.events).id,
-  );
+  const rows = activityRows(events, task?.provider === "codex");
 
   controller?.timing.observe(
     turn === undefined ? "activity_latest" : "activity_turn",
     "group",
     performance.now() - started,
-    { rows: events.length, groups: groups.length },
+    { rows: events.length, groups: rows.length },
   );
 
   const trimmed = events.length === EVENT_TAIL_SIZE;
@@ -118,11 +112,14 @@ export const EventList = memo(function EventList({
 
   const ready = events.length > 0 || showRequest;
 
-  // Progress moves an operation's row, so the first row ending at or after
-  // the event is where that event's part of the timeline begins.
   const focusGroup =
     focus &&
-    groups.find((group) => lastEvent(group.events).id >= focus.eventId);
+    (turn !== undefined
+      ? rows[0]
+      : rows.find(({ group }) =>
+          group.events.some((event) => event.id === focus.eventId),
+        )
+    )?.group;
 
   const { viewportRef, pinned, scrollToLatest } = useReadingScroll({
     reading,
@@ -132,7 +129,7 @@ export const EventList = memo(function EventList({
     animateRows: true,
     focus: focusGroup && {
       id:
-        showRequest && task && focusGroup === groups[0]
+        showRequest && task && focusGroup === rows[0]?.group
           ? `activity-${task.id}-request`
           : focusGroup.id,
       request: focus.request,
@@ -161,17 +158,17 @@ export const EventList = memo(function EventList({
             )}
           </p>
         )}
-        {groups.length || showRequest ? (
+        {rows.length || showRequest ? (
           <Timeline trimmed={trimmed}>
             {showRequest && task && (
               <TaskRequestActivity
                 task={task}
                 attachments={attachments?.get(REQUEST_ID)}
-                last={groups.length === 0}
+                last={rows.length === 0}
                 preferences={preferences}
               />
             )}
-            {groups.map((group, index) => {
+            {rows.map(({ group, timestamp }, index) => {
               const span = thinkingSpan(group, events);
 
               // Each card gets only the task state it shows, so a status or
@@ -180,8 +177,9 @@ export const EventList = memo(function EventList({
                 <ActivityGroupCard
                   key={group.id}
                   group={group}
+                  timestamp={timestamp}
                   first={index === 0 && !showRequest}
-                  last={index === groups.length - 1}
+                  last={index === rows.length - 1}
                   span={span}
                   attachments={groupAttachments(group, attachments)}
                   thinking={running && span?.end === null}

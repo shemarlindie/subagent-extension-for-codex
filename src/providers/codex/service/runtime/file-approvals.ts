@@ -2,6 +2,8 @@ import { isDeepStrictEqual } from "node:util";
 
 import { z } from "zod";
 
+import { nativeItemKey } from "./native-history.ts";
+
 export const patchFile = z.object({
   path: z.string().min(1),
   kind: z.discriminatedUnion("type", [
@@ -21,10 +23,6 @@ const fileItem = z.object({
   changes: z.unknown(),
 });
 
-export function patchKey(turnId: unknown, itemId: unknown) {
-  return JSON.stringify([turnId, itemId]);
-}
-
 /** Approval callbacks omit the files. Keep their names until the native patch settles, including on reconnect. */
 export function trackPatch(
   state: PatchState,
@@ -34,7 +32,7 @@ export function trackPatch(
   if (method === "item/fileChange/patchUpdated") {
     return saveFiles(
       state,
-      patchKey(params.turnId, params.itemId),
+      nativeItemKey(params.threadId, params.turnId, params.itemId),
       params.changes,
     );
   }
@@ -42,7 +40,7 @@ export function trackPatch(
   if (method !== "item/started" && method !== "item/completed") return false;
   const parsed = fileItem.safeParse(params.item);
   if (!parsed.success) return false;
-  const key = patchKey(params.turnId, parsed.data.id);
+  const key = nativeItemKey(params.threadId, params.turnId, parsed.data.id);
 
   if (method === "item/started") {
     return saveFiles(state, key, parsed.data.changes);

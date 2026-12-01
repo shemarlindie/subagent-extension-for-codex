@@ -6,7 +6,11 @@ import {
   profileLabels,
   type PermissionProfile,
 } from "../../shared/settings.ts";
-import { featureNotes, type featureEntry } from "./managed-features.ts";
+import {
+  childPolicy,
+  featureNotes,
+  type featureEntry,
+} from "./managed-features.ts";
 
 export const requirements = z.object({
   requirements: z
@@ -74,6 +78,7 @@ export function policySummary(
 
   return {
     managed: true,
+    subagents: childPolicy(managed.featureRequirements),
     blocked,
     default_model: defaults?.model
       ? { id: defaults.model, name: defaults.model }

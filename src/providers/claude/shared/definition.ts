@@ -16,6 +16,6 @@ export const claudeDefinition = {
     schema: claudeSettingsSchema,
     approvalRows: claudeApprovalRows,
     restrictionSection: claudeRestrictionsSection,
-    policy: { approvalRow, describe: describePolicy, inheritHelp },
+    policy: { settingRow: approvalRow, describe: describePolicy, inheritHelp },
   },
 } satisfies ProviderDefinition;

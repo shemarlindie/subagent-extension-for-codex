@@ -12,24 +12,35 @@ export interface EventEnvelope {
   task_id: string;
   type: string;
   timestamp: string;
+  /** Provider occurrence time, when available. */
+  occurred_at?: string | null;
   data: Record<string, unknown>;
 }
 
-interface ToolStartedPayload {
+interface OriginatedPayload {
+  agent_origin?: {
+    thread_id: string;
+    turn_id: string;
+    parent_thread_id: string;
+    name?: string;
+  };
+}
+
+interface ToolStartedPayload extends OriginatedPayload {
+  child_lifecycle?: boolean;
   id?: string;
   name?: string;
   input?: Record<string, unknown>;
 }
 
-interface ToolCompletedPayload {
-  id?: string;
-  name?: string;
-  input?: Record<string, unknown>;
+interface ToolCompletedPayload extends ToolStartedPayload {
+  /** Native start time for a tool whose start event may be outside the visible window. */
+  started_at?: string;
   error?: boolean;
   content?: string | ActivityContent[];
 }
 
-interface AgentMessageFields {
+interface AgentMessageFields extends OriginatedPayload {
   message_id?: string;
   parent_tool_use_id?: string | null;
 }

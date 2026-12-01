@@ -129,7 +129,7 @@ jobs:
 
       - run: npm run build
       - run: npm run release:assemble
-      - run: npm install --global @openai/codex@0.162.1
+      - run: npm install --global @openai/codex@0.172.0
       - name: Install the packed release with Codex
         run: npx vitest run tests/integration/package/marketplace-install.test.ts
 
@@ -191,7 +191,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm install --global @openai/codex@0.162.1
+      - run: npm install --global @openai/codex@0.172.0
 
       # npm can take several minutes to process a publish before it lists the
       # version. The check reads only metadata, because requesting the tarball

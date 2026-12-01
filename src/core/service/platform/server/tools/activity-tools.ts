@@ -62,9 +62,7 @@ export function activityTools(c: Control, owner: string) {
         "User interface only: one turn's activity for the panel's Activity tab: the events after the previous turn's closing status event through this turn's, or to the newest event while the turn runs. Its newest events come with a tally of the older ones, as a view's Activity gives them.",
       schema: taskId.extend({ turn: z.number().int().positive() }),
       run: (a) => {
-        c.store.get(a.task_id, owner);
-
-        return c.activity.turn(a.task_id, a.turn);
+        return c.activity.turn(c.store.get(a.task_id, owner), a.turn);
       },
     }),
   };

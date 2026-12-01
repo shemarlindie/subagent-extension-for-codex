@@ -7,6 +7,7 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -14,14 +15,22 @@ import { join } from "node:path";
 
 import { WebSocketServer } from "ws";
 
+import { childSession } from "./codex-child-session.mjs";
+
 const modeFile = join(process.env.HOME ?? "", "discovery-mode");
 const mode = existsSync(modeFile) ? readFileSync(modeFile, "utf8") : "";
 
 if (process.argv.includes("--version")) {
-  process.stdout.write(
-    "codex-cli " + (mode === "old" ? "0.150.0" : "0.172.0") + "\n",
-  );
+  const versions = {
+    old: "0.99.0",
+    prerelease: "0.172.0-rc.1",
+    unreadable: "dev",
+    managed: "0.180.0+build.2",
+    incompatible: "0.180.0",
+    unsupported: "0.180.0",
+  };
 
+  process.stdout.write(`codex-cli ${versions[mode] ?? "0.172.0"}\n`);
   process.exit(0);
 }
 
@@ -35,16 +44,48 @@ const server = createServer();
 const ws = new WebSocketServer({ server });
 const thread = { id: randomUUID(), cwd: process.cwd(), turns: [] };
 thread.path = join(process.env.CODEX_HOME, "sessions", thread.id + ".jsonl");
+
+const children = mode.startsWith("child")
+  ? childSession(thread, mode === "child history unavailable")
+  : undefined;
+
 const itemsByTurn = new Map();
 let loaded = false;
+let threadSettings;
+let droppedChildRead = false;
 let starts = 0;
 let exitCode = 0;
 
 ws.on("connection", (client) => {
   client.on("message", (bytes) => {
-    const { method, id, params } = JSON.parse(bytes.toString());
+    const message = JSON.parse(bytes.toString());
+    const { method, id, params } = message;
     const send = (value) => client.send(JSON.stringify(value));
     const reply = (result) => send({ id, result });
+
+    if (mode === "child reconnect exhausted" && method === "turn/interrupt") {
+      writeFileSync(
+        join(process.env.CODEX_HOME, "interrupted-child"),
+        params.threadId,
+      );
+    }
+
+    if (
+      children?.handle(message, reply, () => {
+        // Lose the socket on the first read, then reject this one turn on the new connection.
+        if (!droppedChildRead) {
+          droppedChildRead = true;
+          client.terminate();
+        } else {
+          send({
+            id,
+            error: { code: -32603, message: "Child history unavailable" },
+          });
+        }
+      })
+    ) {
+      return;
+    }
 
     if (method === "initialize") reply({});
 
@@ -64,6 +105,19 @@ ws.on("connection", (client) => {
     }
 
     if (method === "permissionProfile/list") {
+      if (mode === "unsupported") {
+        send({
+          id,
+          error: {
+            code: -32600,
+            message:
+              "Invalid request: unknown variant `permissionProfile/list`",
+          },
+        });
+
+        return;
+      }
+
       reply({
         data: [
           mode === "incompatible" ? {} : { id: ":read-only", allowed: true },
@@ -96,7 +150,11 @@ ws.on("connection", (client) => {
 
     if (method === "experimentalFeature/list") {
       reply({
-        data: ["code_mode_host", "tool_call_mcp_elicitation"].map((name) => ({
+        data: [
+          "code_mode_host",
+          "tool_call_mcp_elicitation",
+          "multi_agent_v2",
+        ].map((name) => ({
           name,
           stage: "stable",
         })),
@@ -105,18 +163,36 @@ ws.on("connection", (client) => {
     }
 
     if (method === "thread/loaded/list") {
-      reply({ data: loaded ? [thread.id] : [], nextCursor: null });
+      reply({
+        data: loaded ? [thread.id, ...(children?.loaded() ?? [])] : [],
+        nextCursor: null,
+      });
     }
 
-    if (method === "config/read") reply({ config: {}, layers: [] });
+    if (method === "config/read") {
+      const config = ["managed", "legacy children"].includes(mode)
+        ? { agents: { enabled: false } }
+        : {};
+
+      reply({ config, layers: [] });
+    }
 
     if (method === "configRequirements/read") {
+      if (mode === "legacy children") {
+        reply({ requirements: { featureRequirements: { multi_agent: true } } });
+
+        return;
+      }
+
       reply({
         requirements:
           mode === "managed"
             ? {
                 allowedSandboxModes: ["read-only"],
-                featureRequirements: { code_mode_host: true },
+                featureRequirements: {
+                  code_mode_host: true,
+                  multi_agent_v2: true,
+                },
                 models: {
                   newThread: {
                     model: "managed-model",
@@ -173,16 +249,23 @@ ws.on("connection", (client) => {
       }
 
       loaded = true;
+      if (params.config) threadSettings = params;
 
       reply({
-        ...params,
+        ...threadSettings,
         thread: { ...thread, turns: [] },
-        reasoningEffort: params.config?.model_reasoning_effort,
-        activePermissionProfile: { id: params.permissions },
+        reasoningEffort: threadSettings.config?.model_reasoning_effort,
+        activePermissionProfile: { id: threadSettings.permissions },
       });
     }
 
     if (method === "thread/turns/list") {
+      if (mode === "child reconnect exhausted" && starts > 0) {
+        client.terminate();
+
+        return;
+      }
+
       const turns = thread.turns.toReversed();
       const index = Number(params.cursor ?? 0);
 
@@ -214,7 +297,7 @@ ws.on("connection", (client) => {
     if (method === "turn/start") {
       starts++;
       if (params.input[0].text === "shutdown failure") exitCode = 2;
-      const fail = params.input[0].text === "fail";
+      const fail = ["fail", "child failure"].includes(params.input[0].text);
 
       const turn = {
         id: randomUUID(),
@@ -286,28 +369,35 @@ ws.on("connection", (client) => {
       const reportUsage = (last) =>
         send({
           method: "thread/tokenUsage/updated",
-          params: { ...target, tokenUsage: { last, total: tokens } },
+          params: {
+            ...target,
+            tokenUsage: { last, total: tokens, modelContextWindow: 1000 },
+          },
         });
 
       reportUsage(tokens);
 
-      if (params.input[0].text === "compact") {
+      if (children) {
         const item = { type: "contextCompaction", id: randomUUID() };
 
         send({ method: "item/started", params: { ...target, item } });
 
-        reportUsage({
-          ...tokens,
-          totalTokens: 9,
-          inputTokens: 0,
-          outputTokens: 0,
+        children.start(send, turn, itemsByTurn.get(turn.id), () => {
+          children.interleave(send, tokens);
+
+          reportUsage({
+            ...tokens,
+            totalTokens: 9,
+            inputTokens: 0,
+            outputTokens: 0,
+          });
+
+          reportUsage(tokens);
+
+          // Recovery sees the measured item and an earlier compaction with no usage.
+          itemsByTurn.get(turn.id).push({ ...item, id: randomUUID() }, item);
+          client.close();
         });
-
-        reportUsage(tokens);
-
-        // Recovery sees the measured item and an earlier compaction with no usage.
-        itemsByTurn.get(turn.id).push({ ...item, id: randomUUID() }, item);
-        client.close();
 
         return;
       }
@@ -328,6 +418,15 @@ ws.on("connection", (client) => {
     }
 
     if (method === "thread/items/list") {
+      if (mode === "child with missing root history") {
+        send({
+          id,
+          error: { code: -32603, message: "Root history unavailable" },
+        });
+
+        return;
+      }
+
       const turn = thread.turns.find((entry) => entry.id === params.turnId);
 
       if (turn?.status === "inProgress") {

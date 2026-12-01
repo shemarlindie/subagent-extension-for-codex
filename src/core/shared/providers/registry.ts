@@ -14,7 +14,7 @@ interface ProviderSettingsPolicy {
   /** Facts for this provider in the shared Managed policy section. */
   describe: (policy: ProviderPolicy) => Omit<PolicyGroup, "title">;
   /** Apply available permission choices and warnings, including local limits. */
-  approvalRow: (
+  settingRow: (
     row: SettingRow,
     policy: ProviderPolicy,
     values: unknown,
@@ -64,7 +64,7 @@ export function providerSettingsFor(providers: string[]) {
     .filter(({ id }) => providers.includes(id))
     .map((definition) => definition.settingsProvider ?? definition.id);
 
-  return definitions.filter(
-    (definition) => definition.settings && owners.includes(definition.id),
+  return definitions.flatMap(({ id, metadata, settings }) =>
+    settings && owners.includes(id) ? [{ id, metadata, settings }] : [],
   );
 }

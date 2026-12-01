@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { delimiter, isAbsolute, join } from "node:path";
 import { promisify } from "node:util";
 
+import parseVersion from "semver/functions/parse.js";
 import { z } from "zod";
 
 import type {
@@ -27,7 +28,7 @@ import { withTaskServer, type LaunchSettings } from "../runtime/task-server.ts";
 import { featureEntry } from "./managed-features.ts";
 import { policySummary, requirements } from "./managed-policy.ts";
 
-const qualified = "0.172.0";
+const minimum = "0.172.0";
 const execute = promisify(execFile);
 const effort = z.enum(reasoningLevels);
 
@@ -57,7 +58,7 @@ async function executable(env: NodeJS.ProcessEnv) {
   }
 
   throw new Error(
-    `Install Codex CLI ${qualified} on the service's PATH, then recheck.`,
+    `Install Codex CLI ${minimum} or later on the service's PATH, then recheck.`,
   );
 }
 
@@ -147,32 +148,53 @@ async function discoverModels(client: AppServerClient) {
   return models;
 }
 
+async function installedVersion(path: string, env: NodeJS.ProcessEnv) {
+  const stdout = await execute(path, ["--version"], {
+    env,
+    timeout: 3000,
+    maxBuffer: 4096,
+  }).then(
+    (result) => result.stdout,
+    () => "",
+  );
+
+  return parseVersion(/^codex-cli (\S+)$/.exec(stdout.trim())?.[1] ?? "");
+}
+
 function upgradeInfo(path = ""): ProviderUpgradeInfo {
   if (/\/Caskroom\/codex\//.test(path)) {
     return {
       installation: "Homebrew",
       command: "brew upgrade --cask codex",
-      note: "Check that the cask supplies the qualified CLI version.",
+      note: "Recheck the CLI after updating the cask.",
     };
   }
 
   if (path.includes("/node_modules/@openai/codex/")) {
     return {
       installation: "npm",
-      command: `npm install -g @openai/codex@${qualified}`,
-      note: "Install the qualified CLI version with npm.",
+      command: "npm install -g @openai/codex@latest",
+      note: "Recheck the CLI after updating the npm package.",
     };
   }
 
   return {
     installation: "Unknown",
-    note: "Use the original installer to install Codex CLI " + qualified + ".",
+    note: `Use the original installer to install Codex CLI ${minimum} or later.`,
   };
 }
 
 function discoveryError(error: unknown) {
-  if (error instanceof z.ZodError) {
-    return "The CLI returned an incompatible experimental protocol. Install the qualified version and recheck.";
+  if (
+    error instanceof z.ZodError ||
+    (error instanceof NativeRequestError &&
+      (error.code === -32601 ||
+        error.code === -32602 ||
+        // Codex 0.172.0 reports unknown methods and invalid params this way.
+        (error.code === -32600 &&
+          error.message.startsWith("Invalid request:"))))
+  ) {
+    return `The CLI does not support the required app-server protocol. Install Codex CLI ${minimum} or a compatible later version, then recheck.`;
   }
 
   if (error instanceof NativeRequestError) {
@@ -196,8 +218,13 @@ export class CodexDiscovery {
       return this.cache.result;
     }
 
+    const details: Record<string, string> = {
+      minimum_version: minimum,
+      platform: `${this.platform} ${this.arch}`,
+    };
+
     const result = within(
-      this.inspect(),
+      this.inspect(details),
       "Codex discovery timed out.",
       12_000,
     ).catch((): Discovery => ({
@@ -205,10 +232,7 @@ export class CodexDiscovery {
         ready: false,
         message:
           "Codex discovery timed out. Check your connection, then recheck.",
-        details: {
-          qualified_version: qualified,
-          platform: this.platform + " " + this.arch,
-        },
+        details: { ...details },
       },
       models: [],
     }));
@@ -260,12 +284,7 @@ export class CodexDiscovery {
     return withTaskServer(this.root, this.root, launch, read);
   }
 
-  private async inspect(): Promise<Discovery> {
-    const details: Record<string, string> = {
-      qualified_version: qualified,
-      platform: `${this.platform} ${this.arch}`,
-    };
-
+  private async inspect(details: Record<string, string>): Promise<Discovery> {
     try {
       if (
         !["darwin", "linux"].includes(this.platform) ||
@@ -278,18 +297,20 @@ export class CodexDiscovery {
       details.executable = path;
       const launch = launchSettings(path, this.env);
 
-      const { stdout } = await execute(path, ["--version"], {
-        env: launch.env,
-        timeout: 3000,
-        maxBuffer: 4096,
-      });
+      const installed = await installedVersion(path, launch.env);
 
-      const installed = /^codex-cli (\S+)$/.exec(stdout.trim())?.[1];
-      if (installed) details.version = installed;
-
-      if (installed !== qualified) {
+      if (!installed) {
         throw new Error(
-          `Install the qualified Codex CLI ${qualified}, then recheck.`,
+          `Could not read the Codex CLI version. Check codex --version or reinstall Codex CLI ${minimum} or later, then recheck.`,
+        );
+      }
+
+      details.version = installed.raw;
+
+      if (installed.compare(minimum) < 0) {
+        details.problem = "too_old";
+        throw new Error(
+          `Codex CLI ${installed.raw} is too old. Install ${minimum} or later, then recheck.`,
         );
       }
 

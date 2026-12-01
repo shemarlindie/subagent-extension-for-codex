@@ -116,9 +116,10 @@ export function runContext(
     emit: <K extends EventType, D extends EventPayloadMap[K]>(
       type: K,
       data: D,
+      occurredAt?: string,
     ) => {
       const event = c.store.recordEffect(() => {
-        const event = c.store.event(t, type, data);
+        const event = c.store.event(t, type, data, occurredAt);
 
         const completed =
           event.view.kind === "known" && event.view.type === "agent.completed"

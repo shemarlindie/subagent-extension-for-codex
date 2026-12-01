@@ -55,6 +55,7 @@ function ThinkingClock({ start }: { start: number }) {
 
 interface ActivityGroupCardProps {
   group: ActivityGroup;
+  timestamp: string;
   first: boolean;
   last: boolean;
   span?: { start: number; end: number | null };
@@ -69,6 +70,7 @@ interface ActivityGroupCardProps {
 
 function GroupCard({
   group,
+  timestamp,
   first,
   last,
   span,
@@ -227,9 +229,18 @@ function GroupCard({
     : rateLimitStats(group.events, preferences);
 
   let badge: string | undefined;
-  if (group.state === "running") badge = "Working";
-  else if (group.state === "failed") badge = "Failed";
-  else if (group.state === "completed" && !conversational) badge = "Done";
+
+  if (group.state === "running") {
+    badge = "Working";
+  } else if (group.state === "failed") {
+    badge = "Failed";
+  } else if (
+    group.state === "completed" &&
+    !conversational &&
+    !group.childLifecycle
+  ) {
+    badge = "Done";
+  }
 
   return (
     <Collapsible.Root
@@ -244,16 +255,24 @@ function GroupCard({
       open={debugOpen}
       onOpenChange={handleDebugOpenChange}
       data-activity-id={group.id}
+      data-child-work={group.childLifecycle ? undefined : group.childAgent}
       data-debug-open={debugOpen || undefined}
       className={`activity-group activity-${group.kind}${quietThinking ? " activity-thinking-only" : ""}${group.state === "failed" ? " activity-error" : ""}`}
     >
       <div className="activity-group-heading" ref={headingRef}>
-        <TimelineDot />
+        <TimelineDot
+          className={group.childLifecycle ? "timeline-child-marker" : undefined}
+        >
+          {group.childLifecycle && <Icon name="child-agent" size={14} />}
+        </TimelineDot>
         {/* One line box so the smaller badge shares the title's baseline. */}
         <span className="activity-group-title">
           <MotionContent as="strong" changeKey={title}>
             {title}
           </MotionContent>
+          {group.childAgent && (
+            <span className="activity-child-name"> · {group.childAgent}</span>
+          )}
           {badge && (
             <MotionContent changeKey={badge} className="activity-badge">
               {badge}
@@ -261,13 +280,10 @@ function GroupCard({
           )}
           {thinking && span && <ThinkingClock start={span.start} />}
         </span>
-        <ActivityTime
-          timestamp={group.events[0].timestamp}
-          preferences={preferences}
-        />
+        <ActivityTime timestamp={timestamp} preferences={preferences} />
         <TooltipWrapper
           label={`Inspect ${group.events.length} raw ${group.events.length === 1 ? "response" : "responses"}`}
-          triggerLabel={`Debug activity: ${title}`}
+          triggerLabel={`Debug activity: ${[title, group.childAgent].filter(Boolean).join(" · ")}`}
         >
           <Collapsible.Trigger
             ref={toggleRef}
@@ -363,7 +379,7 @@ function GroupCard({
                 {group.events.length === 1 ? "event" : "events"}
               </p>
               <ActivityTime
-                timestamp={group.events[0].timestamp}
+                timestamp={timestamp}
                 preferences={preferences}
                 format="chat"
               />

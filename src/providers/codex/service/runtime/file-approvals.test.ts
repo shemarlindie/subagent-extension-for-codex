@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { patchKey, trackPatch, type PatchFile } from "./file-approvals.ts";
+import { trackPatch, type PatchFile } from "./file-approvals.ts";
 
 it("checkpoints the targets of a pending native patch until it settles", () => {
   const state = { patches: {} as Record<string, PatchFile[]> };
@@ -12,9 +12,10 @@ it("checkpoints the targets of a pending native patch until it settles", () => {
     changes: [{ ...target, diff: "+line" }],
   };
 
-  const event = { turnId: "turn", item };
-  const update = { turnId: event.turnId, itemId: item.id, changes: [target] };
-  const key = patchKey(update.turnId, update.itemId);
+  const scope = { threadId: "root", turnId: "turn" };
+  const event = { ...scope, item };
+  const update = { ...scope, itemId: item.id, changes: [target] };
+  const key = JSON.stringify([scope.threadId, scope.turnId, item.id]);
   expect(trackPatch(state, "item/started", event)).toBe(true);
   expect(state.patches[key]).toEqual([target]);
   expect(trackPatch(state, "item/fileChange/patchUpdated", update)).toBe(false);

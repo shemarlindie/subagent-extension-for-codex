@@ -361,6 +361,16 @@
   margin: 0;
   font-size: 12px;
 }
+.setting-switch-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+.setting-secondary-label {
+  color: var(--muted);
+  font-size: 11px;
+}
 .setting-profile-label {
   display: inline-flex;
   align-items: center;

@@ -11,6 +11,7 @@ export type HasNoPayload<T> = [RequiredKeys<T>] extends [never] ? true : false;
 export type EventEmitter = <K extends EventType, D extends EventPayloadMap[K]>(
   type: K,
   data: D,
+  occurredAt?: string,
 ) => void;
 
 export type OpaqueEventEmitter = (

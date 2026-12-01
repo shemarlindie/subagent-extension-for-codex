@@ -62,7 +62,7 @@ export const codexSettings = z
       .meta({
         title: "Allow subagents",
         description:
-          "Save your preference. Child agents stay off until workers can route their questions and approvals.",
+          "Let Codex delegate work to native child agents within the task’s permissions.",
       })
       .default(true),
   })

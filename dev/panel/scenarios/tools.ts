@@ -325,8 +325,12 @@ function previewViewPart(
   const { taskFor, eventsFor } = options.data ?? livePreview();
   const events = withoutOriginalResponses(eventsFor(args.task_id));
   const after = Number(args.after ?? 0);
-  if (part === "activity") return windowActivity(events, after);
   const task = tasksOf(options).find((task) => task.id === args.task_id);
+
+  if (part === "activity") {
+    return windowActivity(events, after, task?.provider === "codex");
+  }
+
   if (!task) return { items: [], next_cursor: 0 };
 
   const items = chatItems(taskFor(task), events).filter(
@@ -507,6 +511,7 @@ export function previewTool(
     app_get_turn_activity: windowTurnActivity(
       lightEventsFor(args.task_id),
       Number(args.turn),
+      tasks.find((task) => task.id === args.task_id)?.provider === "codex",
     ),
     app_list_commands: {
       // The service leaves out the commands tasks refuse.

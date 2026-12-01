@@ -40,22 +40,37 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
 
   const mode = join(root, "discovery-mode");
 
+  await writeFile(mode, "old");
+  const old = await discovery.about(true);
+
+  expect(old.readiness).toMatchObject({
+    ready: false,
+    message: expect.stringContaining("too old. Install 0.172.0 or later"),
+    details: {
+      version: "0.99.0",
+      minimum_version: "0.172.0",
+      problem: "too_old",
+    },
+  });
+
+  expect(old.upgrade).toMatchObject({
+    installation: "Unknown",
+    note: expect.stringContaining("0.172.0 or later"),
+  });
+
   for (const [value, message] of [
-    ["old", "qualified"],
+    ["prerelease", "too old"],
+    ["unreadable", "Check codex --version"],
+    ["unsupported", "required app-server protocol"],
     ["signed-out", "codex login"],
     ["offline", "connection"],
-    ["incompatible", "protocol"],
+    ["incompatible", "required app-server protocol. Install Codex CLI 0.172.0"],
     ["timeout", "timed out"],
   ] as const) {
     await writeFile(mode, value);
-    const result = await discovery.about(true);
-    expect(result.readiness.ready).toBe(false);
-    expect(result.readiness.message?.toLowerCase()).toContain(message);
-
-    if (value === "old") {
-      expect(result.upgrade?.installation).toBe("Unknown");
-      expect(result.readiness.details.version).toBe("0.150.0");
-    }
+    const { readiness } = await discovery.read(true);
+    expect(readiness.ready).toBe(false);
+    expect(readiness.message).toContain(message);
   }
 
   await writeFile(mode, "ready");
@@ -63,7 +78,7 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
 
   expect(result.readiness).toMatchObject({
     ready: true,
-    details: { version: "0.172.0", qualified_version: "0.172.0" },
+    details: { version: "0.172.0", minimum_version: "0.172.0" },
   });
 
   expect(result.readiness.credential_expires_at).toBeUndefined();
@@ -77,11 +92,16 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
   expect(result.models[0]?.supportedEffortLevels).toEqual(["low"]);
 
   await writeFile(mode, "managed");
-  const { policy } = await discovery.read(true);
+  const { readiness, policy } = await discovery.read(true);
+
+  expect(readiness).toMatchObject({
+    ready: true,
+    details: { version: "0.180.0+build.2", minimum_version: "0.172.0" },
+  });
 
   expect(policy?.notes).toContainEqual({
     label: "Required features",
-    detail: "code_mode_host",
+    detail: "code_mode_host, multi_agent_v2",
   });
 
   expect(

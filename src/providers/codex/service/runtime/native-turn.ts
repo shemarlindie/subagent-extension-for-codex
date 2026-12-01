@@ -1,5 +1,6 @@
 import { RunError } from "../../../../core/service/features/providers/run-error.ts";
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
+import type { ChildAgentOrigin } from "../../../../core/shared/events/types.ts";
 import { slashCommand } from "../../../../core/shared/tasks/conversation/commands.ts";
 import { turnActivity } from "../reporting/activity.ts";
 import { nativeReporting } from "../reporting/calls.ts";
@@ -9,14 +10,16 @@ import {
   ConnectionLost,
   NativeRequestError,
 } from "./app-server-client.ts";
+import { ChildAgents } from "./child-agents.ts";
 import { textInput } from "./commands.ts";
 import {
   dispatchTurn,
   reconcileTurn,
   type Submission,
 } from "./dispatch-turn.ts";
-import { patchKey, trackPatch } from "./file-approvals.ts";
+import { trackPatch } from "./file-approvals.ts";
 import {
+  nativeItem,
   nativeTurn,
   turnItems,
   type NativeItem,
@@ -25,7 +28,9 @@ import {
 import { openThread } from "./open-thread.ts";
 import { within } from "./protocol-timeout.ts";
 import type { CodexRuntimeOptions } from "./provider.ts";
+import { settleChildren } from "./settle-children.ts";
 import type { ExecutionState, LaunchSettings } from "./task-server.ts";
+import { routeRequests } from "./turn-requests.ts";
 
 export interface CodexTurnSettings extends LaunchSettings {
   model: string;
@@ -63,49 +68,51 @@ export async function runNativeTurn(
   const identified = Promise.withResolvers<string>();
 
   const reporting = nativeReporting(ctx, state);
+  const children = new ChildAgents(client, state, ctx);
 
-  client.onRequest = async (method, params, id, signal) => {
-    if (!state.threadId || params.threadId !== state.threadId) {
-      throw new Error("Unexpected thread request.");
-    }
+  routeRequests(
+    client,
+    ctx,
+    state,
+    children,
+    identified.promise,
+    reporting,
+    hooks.request,
+  );
 
-    // A server elicitation can be independent of any turn.
-    if (method === "mcpServer/elicitation/request" && !params.turnId) {
-      return { action: "decline", content: null };
-    }
+  const activity = turnActivity(
+    ctx,
+    state,
+    !!hooks.fullEvents,
+    children.titles,
+  );
 
-    const turnId = await Promise.race([
-      identified.promise,
-      client.disconnected.then(() => undefined),
-    ]);
-
-    if (!turnId || params.turnId !== turnId) {
-      throw new Error("Unexpected turn request.");
-    }
-
-    if (signal.aborted) throw new Error("Request expired.");
-    if (method === "item/tool/call") return reporting.call(params);
-    if (!hooks.request) throw new Error("Unsupported native request.");
-    const effective = options.effective;
-    if (!effective) throw new Error("Missing effective Codex permissions.");
-
-    return hooks.request(
-      ctx,
-      method,
-      params,
-      id,
-      signal,
-      effective.mode,
-      state.patches?.[patchKey(turnId, params.itemId)],
-    );
-  };
-
-  const activity = turnActivity(ctx, state, !!hooks.fullEvents);
-  const observe = activity.completed;
   const earlyActivity: [string, Record<string, unknown>][] = [];
 
+  function notify(
+    method: string,
+    params: Record<string, unknown>,
+    origin?: ChildAgentOrigin,
+  ) {
+    if (method === "item/completed" && typeof params.threadId === "string") {
+      const item = nativeItem.parse(params.item);
+      children.spawned(params.threadId, item);
+      activity.completed(item, origin);
+
+      return;
+    }
+
+    activity.notify(method, params, origin);
+  }
+
   client.onNotification = (method, params) => {
-    if (params.threadId !== state.threadId) return;
+    if (typeof params.threadId !== "string") return;
+
+    if (params.threadId !== state.threadId) {
+      children.notify(method, params, notify);
+
+      return;
+    }
 
     if (trackPatch(state, method, params)) checkpoint.save(state);
 
@@ -124,7 +131,7 @@ export async function runNativeTurn(
       early.set(turn.id, turn);
       if (turn.id === state.turnId) finished.resolve(turn);
     } else if (params.turnId && params.turnId === state.turnId) {
-      activity.notify(method, params);
+      notify(method, params);
     } else if (!state.turnId && params.turnId) {
       earlyActivity.push([method, params]);
     }
@@ -175,11 +182,12 @@ export async function runNativeTurn(
   const turnId = native.id;
 
   for (const [method, params] of earlyActivity) {
-    if (params.turnId === turnId) activity.notify(method, params);
+    if (params.turnId === turnId) notify(method, params);
   }
 
   earlyActivity.length = 0;
   const target = { threadId: thread.id, turnId };
+  if (recovering) await children.reconnect();
 
   native = early.get(turnId) ?? native;
 
@@ -261,7 +269,7 @@ export async function runNativeTurn(
     }
   }
 
-  return finishNativeTurn(client, ctx, state, native, observe);
+  return finishNativeTurn(client, ctx, state, native, children, activity);
 }
 
 async function finishNativeTurn(
@@ -269,7 +277,8 @@ async function finishNativeTurn(
   ctx: RunContext,
   state: ExecutionState,
   native: NativeTurn,
-  observe: (item: NativeItem) => void,
+  children: ChildAgents,
+  activity: ReturnType<typeof turnActivity>,
 ) {
   const checkpoint = ctx.execution;
 
@@ -306,11 +315,17 @@ async function finishNativeTurn(
     ) || Date.now();
 
   checkpoint.terminal(completedAt);
+  await settleChildren(client, state.threadId);
   let items: NativeItem[];
 
   try {
     items = await turnItems(client, state.threadId, native.id);
   } catch (error) {
+    if (error instanceof ConnectionLost) throw error;
+    // Known children may still have recoverable edits.
+    ctx.editUnrecorded();
+    await children.replay([], activity);
+
     if (
       !(error instanceof NativeRequestError) ||
       !ctx.task.pending_steers.some((m) => m.submission === "attempted")
@@ -333,7 +348,8 @@ async function finishNativeTurn(
     return terminalOutput(state.outcome, state.manualCompact);
   }
 
-  for (const item of items) observe(item);
+  await children.replay(items, activity);
+  for (const item of items) activity.completed(item);
 
   for (const pending of [...ctx.task.pending_steers]) {
     checkpoint.rejected(pending.id);

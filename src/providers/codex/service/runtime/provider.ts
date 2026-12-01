@@ -31,6 +31,7 @@ import {
   terminalOutput,
   type CodexTurnSettings,
 } from "./native-turn.ts";
+import { settleChildren } from "./settle-children.ts";
 import {
   executionState,
   TaskServer,
@@ -201,6 +202,7 @@ export class CodexProvider implements Provider {
   ): Promise<TurnOutput> {
     let client: AppServerClient | undefined;
     let held = false;
+    let ownershipLost = false;
 
     try {
       for (let attempt = 0; attempt < 3; attempt++) {
@@ -225,6 +227,7 @@ export class CodexProvider implements Provider {
         } catch (error) {
           if (!(error instanceof ConnectionLost)) throw error;
           await client.close();
+          client = undefined;
         }
       }
 
@@ -240,6 +243,8 @@ export class CodexProvider implements Provider {
         ctx.promptHeld();
       }
 
+      ownershipLost = error instanceof ExecutionLost;
+
       held =
         state.dispatched &&
         error instanceof RunError &&
@@ -248,7 +253,7 @@ export class CodexProvider implements Provider {
       throw error;
     } finally {
       if (held) await client?.close();
-      else await retire(server, state, client);
+      else await retire(server, state, client, ownershipLost);
     }
   }
 }
@@ -257,8 +262,26 @@ async function retire(
   server: TaskServer,
   state: ExecutionState,
   client?: AppServerClient,
+  ownershipLost = false,
 ) {
   try {
+    // An interrupted root can leave children running until the server retires.
+    if (
+      !ownershipLost &&
+      state.dispatched &&
+      state.threadId &&
+      !state.outcome
+    ) {
+      client ??= await server.connect(state.owner.pid);
+
+      try {
+        await settleChildren(client, state.threadId);
+      } catch (error) {
+        await server.retire(state.owner.pid, client);
+        throw error;
+      }
+    }
+
     if (state.threadId && client) {
       await client
         .request("thread/unsubscribe", { threadId: state.threadId })
