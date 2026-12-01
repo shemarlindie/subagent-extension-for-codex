@@ -474,10 +474,10 @@ changes have their own rows.
 - Codex Activity shows when each child agent starts, finishes, or is
   interrupted. Child messages and tool calls appear on branches labeled with the
   child’s name when available.
-- Codex shows public reasoning summaries when supplied. A web search row fills
-  in the reported action when it finishes. Shell rows preview the completed
-  output tail. Read, list and search commands omit output by default. With full
-  events enabled, successful reads keep their output in debug details.
+- Codex shows public reasoning summaries and completed web actions. Shell rows
+  show the last lines of output. Commands that read, list or search files omit
+  output by default. With full events enabled, successful reads show output in
+  **Debug details**.
 - Thinking shows elapsed time.
 - Rate-limit groups show the latest utilization and reset time for each window.
 - Turn outcomes show duration, token usage and cumulative session cost.

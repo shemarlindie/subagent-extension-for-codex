@@ -15,16 +15,12 @@ const completed = (data: Record<string, unknown>): Event =>
     data,
   });
 
-test("a reply preview counts Unicode characters, not UTF-16 units", () => {
-  const text = "😀".repeat(101);
+test("previews keep whole Unicode characters at either end", () => {
+  const middle = "😀".repeat(99);
+  const text = "A" + middle + "Z";
 
-  assert.equal(responsePreview(text), `${"😀".repeat(100)}...`);
-});
-
-test("a collapsed command preview keeps the final line and whole Unicode characters", () => {
-  const text = "start" + "😀".repeat(99) + "!";
-
-  assert.equal(responsePreview(text, true), "..." + "😀".repeat(99) + "!");
+  assert.equal(responsePreview(text), "A" + middle + "...");
+  assert.equal(responsePreview(text, true), "..." + middle + "Z");
 });
 
 test("turn stats count cached input from the validated payload", () => {

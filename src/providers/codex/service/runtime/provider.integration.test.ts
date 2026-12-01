@@ -357,24 +357,21 @@ it.each([
       "lookup",
     ]);
 
-    expect(tools.map(([type, data]) => [type, data])).toEqual([
-      [
-        "tool.started",
-        expect.objectContaining({ id: searchId, name: "Web search" }),
-      ],
+    expect(tools.map(([type, data]) => [type, data])).toMatchObject([
+      ["tool.started", { id: searchId, name: "Web search" }],
       [
         "tool.completed",
-        expect.objectContaining({
+        {
           name: "Reasoning summary",
           content: "First public part\n\nSecond public part",
-        }),
+        },
       ],
       [
         "tool.completed",
-        expect.objectContaining({
+        {
           id: searchId,
           content: "Find in page · policy · https://example.com",
-        }),
+        },
       ],
     ]);
 

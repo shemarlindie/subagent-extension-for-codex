@@ -55,7 +55,8 @@ it("bounds the shell preview and only records read output with full events", () 
     type: "commandExecution",
     status: "completed",
     commandActions: [{ type: "read" }],
-    aggregatedOutput: "x".repeat(2000) + "end marker",
+    // The tail starts inside the emoji.
+    aggregatedOutput: "prefix😀" + "x".repeat(1489) + "end marker",
   };
 
   recordNativeItem(ctx, item, false);
@@ -76,40 +77,34 @@ it("bounds the shell preview and only records read output with full events", () 
 
   expect(ctx.emit.mock.lastCall?.[1]).toMatchObject({
     preview: "tail",
-    content: "… (truncated)\n" + "x".repeat(1490) + "end marker",
+    content: "… (truncated)\n" + "x".repeat(1489) + "end marker",
   });
 });
 
-it("keeps the reported search details when the display query is abbreviated", () => {
+it("records the native web action when the display query is abbreviated", () => {
   const ctx = { emit: vi.fn(), fileChanged: vi.fn(), editUnrecorded: vi.fn() };
 
-  for (const [action, expected] of [
-    [
-      { type: "search", query: null, queries: ["first", "second"] },
-      "first\nsecond",
-    ],
+  const item = {
+    id: "search",
+    type: "webSearch",
+    query: "first ...",
+    raw: "private",
+  };
+
+  for (const [action, content] of [
+    [{ type: "search", queries: ["first", "second"] }, "first\nsecond"],
     [
       { type: "openPage", url: "https://example.com/" },
       "Open page · https://example.com/",
     ],
   ] as const) {
-    recordNativeItem(
-      ctx,
-      {
-        id: "search",
-        type: "webSearch",
-        action,
-        query: "fallback",
-        raw: "private",
-      },
-      true,
-    );
+    recordNativeItem(ctx, { ...item, action }, true);
 
     expect(ctx.emit.mock.lastCall?.[1]).toEqual({
       id: "search",
       name: "Web search",
       preview: "text",
-      content: expected,
+      content,
     });
   }
 });
