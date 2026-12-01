@@ -6,7 +6,7 @@
 }
 .chat-child-trigger {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) fit-content(65%) auto;
   gap: 2px 8px;
   align-items: center;
   width: 100%;
@@ -18,18 +18,23 @@
   font: inherit;
   text-align: left;
 }
-.chat-child-trigger:hover {
+.chat-child-trigger:hover,
+.child-roster-trigger:hover {
   background: var(--hover);
 }
-.chat-child-trigger:focus-visible {
+.chat-child-trigger:focus-visible,
+.child-roster-trigger:focus-visible {
   outline: var(--focus-ring);
   outline-offset: -2px;
 }
-.chat-child-trigger[aria-expanded="true"] .chevron {
+.chat-child-trigger[aria-expanded="true"] .chevron,
+.child-roster-trigger[aria-expanded="true"] .chevron {
   transform: rotate(180deg);
 }
 .chat-child-name,
+.chat-child-status,
 .chat-child-latest {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -38,7 +43,7 @@
   font-weight: 600;
 }
 .chat-child-latest {
-  grid-column: 2 / -1;
+  grid-column: 1 / -1;
 }
 .chat-child-status,
 .chat-child-latest,
@@ -50,7 +55,7 @@
 .chat-child-history,
 .chat-child-empty {
   margin: 0;
-  padding: 0 12px 12px 36px;
+  padding: 0 12px 12px;
 }
 .chat-child-history {
   list-style: none;
@@ -66,4 +71,72 @@
   white-space: pre-wrap;
   font-family: var(--font-mono);
   font-size: 12px;
+}
+
+.child-roster {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: 40vh;
+  padding: 0 6px 6px;
+}
+.child-roster-heading {
+  margin: 0;
+  font: inherit;
+}
+.child-roster-trigger {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  width: 100%;
+  min-height: 29px;
+  padding: 0 6px;
+  color: inherit;
+  font: inherit;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+}
+.child-roster-trigger .chat-child-name {
+  font-weight: 400;
+}
+.child-roster-trigger .chat-child-status {
+  margin-inline-start: auto;
+}
+.child-roster .chat-child-history,
+.child-roster .chat-child-empty {
+  padding-inline: 6px;
+}
+.chat-agent-slot,
+.chat-progress-cards {
+  display: contents;
+}
+.chat-progress-cards:has(.chat-agent-slot > .chat-child) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 40vh;
+}
+.chat-agent-slot > .chat-child {
+  margin-inline: var(--detail-pad, 24px);
+}
+.chat-progress-cards :is(.plan-card, .chat-child) {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.chat-progress-cards
+  :is(.plan-card, .chat-child):has(> [aria-expanded="false"]) {
+  flex-shrink: 0;
+}
+.chat-progress-cards :is(.plan-card-row, .chat-child-trigger) {
+  flex-shrink: 0;
+}
+.chat-progress-cards :is(.plan-card, .chat-child) > .collapse-panel {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.chat-progress-cards:has(.chat-agent-slot > .chat-child)
+  :is(.child-roster, .plan-card-steps) {
+  min-height: 0;
 }

@@ -29,6 +29,7 @@ import { ChatChildRow } from "./chat-child-row.tsx";
 import { ChatMessageView } from "./chat-message-view.tsx";
 import { ChatNoteRow } from "./chat-note-row.tsx";
 import { ChatSkeleton } from "./chat-skeleton.tsx";
+import { childTurns } from "./child-turns.ts";
 import { QuestionAnswersRow } from "./question-answers-row.tsx";
 import { TurnOutcomeRow } from "./turn-outcome-row.tsx";
 import { useHistoryMotion } from "./use-history-motion.ts";
@@ -36,6 +37,8 @@ import { WorkspaceFallbackNotice } from "./workspace-fallback-notice.tsx";
 
 type ChatTimelineProps = {
   task?: Task;
+  agentFooter: HTMLElement | null;
+  onAgentsResize?: () => void;
   viewportRef: RefObject<HTMLDivElement | null>;
   positionRestored: boolean;
   onContentChange: () => void;
@@ -55,6 +58,8 @@ type ChatTimelineProps = {
  */
 export function ChatTimeline({
   task,
+  agentFooter,
+  onAgentsResize,
   viewportRef,
   positionRestored,
   onContentChange,
@@ -74,7 +79,12 @@ export function ChatTimeline({
     task ? [...task.pending_steers, ...task.queue].map((m) => m.id) : [],
   );
 
-  const items = taskChat?.items.filter(
+  const children = useMemo(
+    () => taskChat && childTurns(taskChat.items),
+    [taskChat],
+  );
+
+  const items = children?.timeline.filter(
     (item) => !(item.kind === "message" && waiting.has(item.id)),
   );
 
@@ -185,13 +195,15 @@ export function ChatTimeline({
                   } else if (item.kind === "child") {
                     row = (
                       <ChatChildRow
-                        item={item}
+                        agents={children?.turns.get(item.turn) ?? [item]}
+                        arriving={animateArrivals}
+                        footer={agentFooter}
+                        onResize={onAgentsResize}
                         activeTurn={
                           item.turn === task.turn &&
                           (task.status === "running" ||
                             task.status === "waiting")
                         }
-                        arriving={animateArrivals}
                       />
                     );
                   } else {

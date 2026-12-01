@@ -189,6 +189,7 @@ export const MessageQueue = memo(function MessageQueue({
             </div>
             <div className="chat-queue-scroll">
               <ul
+                className="scroll-fade"
                 ref={queueList}
                 onDragOver={dragOverQueue}
                 onDrop={dropOnQueue}

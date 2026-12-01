@@ -1,76 +1,134 @@
 import { Collapsible } from "@base-ui/react/collapsible";
-import { memo, useRef } from "react";
+import { memo, useCallback, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import type { ChatChild } from "../../../../../core/shared/tasks/conversation/child-chat.ts";
 import { Chevron } from "../../../../shared/components/chevron.tsx";
 import { Icon } from "../../../../shared/components/icons/icons.tsx";
 import { useAnimatedHeight } from "../../../../shared/components/motion/use-animated-height.ts";
-import { MarkdownView } from "../../../file-preview/markdown/markdown-view.tsx";
+import { ChildHistory } from "./child-history.tsx";
+import { ChildRoster } from "./child-roster.tsx";
+import { childPreview, childStatus, groupStatus } from "./child-turns.ts";
 
 import "./chat-child-row.css";
 
 type ChatChildRowProps = {
-  item: ChatChild;
+  agents: [ChatChild, ...ChatChild[]];
   activeTurn: boolean;
-  arriving: boolean;
+  footer: HTMLElement | null;
+  arriving?: boolean;
+  onResize?: () => void;
 };
 
-/** A child stays in its parent turn as new actions and its result arrive. */
+/** The same turn owns the disclosure before, during and after its time in the footer. */
 export const ChatChildRow = memo(function ChatChildRow({
-  item,
+  agents,
   activeTurn,
-  arriving,
+  footer,
+  arriving = false,
+  onResize,
 }: ChatChildRowProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  let status = activeTurn ? "Activity observed" : "Outcome not reported";
-  if (item.lifecycle === "started" && activeTurn) status = "Running";
-  if (item.lifecycle === "completed") status = "Finished";
-  if (item.lifecycle === "interrupted") status = "Interrupted";
+  const first = agents[0];
+  const grouped = agents.length > 1;
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<string>();
+  const root = useRef<HTMLDivElement | null>(null);
+  const restore = useRef<string | undefined>(undefined);
 
-  const latest =
-    activeTurn && (item.lifecycle === "started" || !item.lifecycle)
-      ? item.rows.at(-1)?.text
-      : undefined;
+  // A portal move replaces the DOM. Remember focus only if this card owned it.
+  const mount = useCallback((node: HTMLDivElement | null) => {
+    const focused = document.activeElement;
 
-  useAnimatedHeight(ref, `${item.event_id}:${status}`, arriving);
+    if (
+      !node &&
+      focused instanceof HTMLElement &&
+      root.current?.contains(focused)
+    ) {
+      restore.current =
+        focused.closest<HTMLElement>("[data-agent]")?.dataset.agent ??
+        root.current.dataset.single ??
+        "group";
+    }
 
-  return (
-    <Collapsible.Root ref={ref} className="chat-child" data-chat-item={item.id}>
+    root.current = node;
+  }, []);
+
+  useLayoutEffect(() => {
+    const target = restore.current;
+    if (!target || !root.current) return;
+
+    const buttons = root.current.querySelectorAll<HTMLButtonElement>("button");
+
+    const button = [...buttons].find(
+      (b) => b.closest<HTMLElement>("[data-agent]")?.dataset.agent === target,
+    );
+
+    (button ?? buttons[0])?.focus({ preventScroll: true });
+    restore.current = undefined;
+  }, [activeTurn, grouped, open, footer]);
+
+  const status = grouped
+    ? groupStatus(agents, activeTurn)
+    : childStatus(first, activeTurn);
+
+  const preview = activeTurn
+    ? childPreview(agents, open ? selected : undefined)
+    : undefined;
+
+  function changeOpen(next: boolean) {
+    setOpen(next);
+    if (!grouped) setSelected(next ? first.id : undefined);
+  }
+
+  useAnimatedHeight(
+    root,
+    grouped ? undefined : first.event_id,
+    arriving && !grouped,
+  );
+
+  const pinned = activeTurn && grouped;
+  const shape = pinned ? `${open}:${selected ?? ""}:${Boolean(preview)}` : "";
+  const previousShape = useRef(shape);
+
+  useLayoutEffect(() => {
+    if (shape !== previousShape.current) onResize?.();
+    previousShape.current = shape;
+  }, [shape, onResize]);
+
+  const card = (
+    <Collapsible.Root
+      ref={mount}
+      className="chat-child"
+      data-chat-item={first.id}
+      data-single={grouped ? undefined : selected}
+      open={open}
+      onOpenChange={changeOpen}
+    >
       <Collapsible.Trigger className="chat-child-trigger">
         <Icon name="child-agent" size={16} />
-        <span className="chat-child-name">{item.name}</span>
-        <span className="chat-child-status">{status}</span>
+        <span className="chat-child-name">
+          {grouped ? `${agents.length} agents` : first.name}
+        </span>
+        <span className="chat-child-status" title={status}>
+          {status}
+        </span>
         <Chevron size={10} />
-        {latest && <span className="chat-child-latest">{latest}</span>}
+        {preview && <span className="chat-child-latest">{preview}</span>}
       </Collapsible.Trigger>
       <Collapsible.Panel className="collapse-panel">
-        <ChildHistory item={item} />
+        {grouped ? (
+          <ChildRoster
+            agents={agents}
+            active={activeTurn}
+            selected={selected}
+            onSelect={setSelected}
+          />
+        ) : (
+          <ChildHistory item={first} />
+        )}
       </Collapsible.Panel>
     </Collapsible.Root>
   );
+
+  return pinned && footer ? createPortal(card, footer) : card;
 });
-
-const rowLabels = { tool: "Tool", result: "Result", message: "Message" };
-
-function ChildHistory({ item }: { item: ChatChild }) {
-  if (!item.rows.length) {
-    return <p className="chat-child-empty">No recorded activity.</p>;
-  }
-
-  return (
-    <ol className="chat-child-history">
-      {item.rows.map((row) => (
-        <li key={row.id}>
-          <span className="chat-child-label">
-            {row.failed ? "Tool failed" : rowLabels[row.kind]}
-          </span>
-          {row.kind === "tool" ? (
-            <span className="chat-child-command">{row.text}</span>
-          ) : (
-            <MarkdownView content={row.text} />
-          )}
-        </li>
-      ))}
-    </ol>
-  );
-}

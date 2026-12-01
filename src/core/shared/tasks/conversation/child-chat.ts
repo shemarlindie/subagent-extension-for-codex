@@ -6,6 +6,7 @@ import { activityRows } from "../activity/activity-timeline.ts";
 
 type ChildRow = {
   id: number;
+  timestamp: string;
   kind: "tool" | "message" | "result";
   text: string;
   failed?: boolean;
@@ -36,7 +37,7 @@ function childItem({ thread, turn, events }: ChildHistory): ChatChild {
   const rows: ChildRow[] = [];
 
   // Pair tool events and place recovered actions by their native start time.
-  for (const { group, id } of activityRows(events, true)) {
+  for (const { group, id, timestamp } of activityRows(events, true)) {
     const first = group.events[0];
 
     const tool =
@@ -64,6 +65,7 @@ function childItem({ thread, turn, events }: ChildHistory): ChatChild {
 
       rows.push({
         id,
+        timestamp,
         kind: "tool",
         text: [title, summary].filter(Boolean).join(" · "),
         ...(group.state === "failed" && { failed: true }),
@@ -71,6 +73,7 @@ function childItem({ thread, turn, events }: ChildHistory): ChatChild {
     } else if (message) {
       rows.push({
         id,
+        timestamp,
         kind: message.phase === "final_answer" ? "result" : "message",
         text: message.text,
       });
