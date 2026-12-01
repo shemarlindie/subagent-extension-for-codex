@@ -25,6 +25,7 @@ import type {
 import type { PlanStep } from "../../../shared/tasks/plan-contract.ts";
 import type { WrapUp } from "../../../shared/tasks/wrap-up-contract.ts";
 import type { ProviderFolderTrust } from "./folder-trust.ts";
+import type { CheckOptions } from "./installation-check.ts";
 import type { ProviderTaskPolicy } from "./task-policy.ts";
 
 /** A message sent into a running turn. */
@@ -153,7 +154,7 @@ export interface Provider {
   folderTrust?: ProviderFolderTrust;
   taskPolicy: ProviderTaskPolicy;
   /** Checks the local runtime the provider launches; auth and network failures surface later. */
-  readiness?(options?: { refresh?: boolean }): Promise<ProviderReadiness>;
+  readiness?(options?: CheckOptions): Promise<ProviderReadiness>;
   /**
    * The models a session offers. `repository` is an approved project folder
    * whose own settings apply. Without one, settings outside any project do.
@@ -161,6 +162,7 @@ export interface Provider {
   models?(
     settings?: SettingsValues,
     repository?: string,
+    refresh?: boolean,
   ): Promise<ModelChoice[]>;
   /** What managed policy limits for new tasks. Nothing means nothing known. */
   policy?(

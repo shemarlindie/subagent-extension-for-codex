@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { randomUUID } from "node:crypto";
 import {
+  appendFileSync,
   chmodSync,
   existsSync,
   mkdtempSync,
@@ -21,6 +22,8 @@ const modeFile = join(process.env.HOME ?? "", "discovery-mode");
 const mode = existsSync(modeFile) ? readFileSync(modeFile, "utf8") : "";
 
 if (process.argv.includes("--version")) {
+  if (existsSync(modeFile)) appendFileSync(modeFile + ".calls", "--version\n");
+
   const versions = {
     old: "0.99.0",
     prerelease: "0.172.0-rc.1",
@@ -33,6 +36,8 @@ if (process.argv.includes("--version")) {
   process.stdout.write(`codex-cli ${versions[mode] ?? "0.172.0"}\n`);
   process.exit(0);
 }
+
+if (mode === "server launch failed") process.exit(1);
 
 const alias = process.argv[process.argv.indexOf("--listen") + 1].slice(
   "unix://".length,
@@ -60,6 +65,11 @@ ws.on("connection", (client) => {
   client.on("message", (bytes) => {
     const message = JSON.parse(bytes.toString());
     const { method, id, params } = message;
+
+    if (existsSync(modeFile)) {
+      appendFileSync(modeFile + ".calls", method + "\n");
+    }
+
     const send = (value) => client.send(JSON.stringify(value));
     const reply = (result) => send({ id, result });
 
@@ -128,6 +138,15 @@ ws.on("connection", (client) => {
     if (method === "model/list") {
       const first = !params.cursor;
 
+      if (mode === "catalog outage" || (mode === "partial catalog" && !first)) {
+        send({
+          id,
+          error: { code: -32603, message: "Fixture catalog offline" },
+        });
+
+        return;
+      }
+
       const model = {
         model: first ? "first" : "second",
         id: first ? "first" : "second",
@@ -174,7 +193,11 @@ ws.on("connection", (client) => {
         ? { agents: { enabled: false } }
         : {};
 
-      reply({ config, layers: [] });
+      const layers = params.includeLayers
+        ? [{ name: { type: "user" }, version: "fixture", config }]
+        : [];
+
+      reply({ config, layers });
     }
 
     if (method === "configRequirements/read") {

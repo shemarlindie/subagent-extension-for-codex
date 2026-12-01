@@ -37,6 +37,11 @@ To delegate a task:
    runs in its own turn. See
    [Steering, queues and budgets](panel-guide.md#steering-queues-and-budgets).
 
+`list_workers` caches model lists, including partial results and failures, for
+five minutes. Set `catalog` to `refresh` to retry now or `omit` for readiness
+only. Claude's list depends on the project and settings files. Codex shares its
+list across projects.
+
 Start `description` with a short title line and a blank line, then the full
 worker request. The task title is the first sentence of that line, cut to 120
 characters. The service names worktree branches and folders from the title.

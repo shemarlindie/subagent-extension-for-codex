@@ -1,58 +1,49 @@
 import { logError } from "../../platform/logging/logger.ts";
 
-/** How long a successful read is kept. */
-export const READ_CACHE_MS = 5 * 60 * 1000;
+const FIVE_MINUTES = 5 * 60_000;
 
-/**
- * A read that runs once at a time and keeps its result until it expires. A
- * failure is remembered for 30 seconds, so polling doesn't relaunch a broken
- * runtime on every request.
- */
+/** Coalesce reads, then measure freshness from settlement, including failures. */
 export class CachedRead<T> {
-  private value?: { result: T; expires: number };
-  private request?: Promise<T>;
-  private failure?: { expires: number; error: Error };
+  private result?: Promise<T>;
+  private expires?: number;
 
-  constructor(private failureEvent: string) {}
+  constructor(
+    private failureEvent: string,
+    private failureTtl = FIVE_MINUTES,
+  ) {}
 
-  get(read: () => Promise<{ result: T; expires: number }>): Promise<T> {
-    if (this.value && this.value.expires > Date.now()) {
-      return Promise.resolve(this.value.result);
+  /** A current read, including one that has not settled yet. */
+  current() {
+    if (this.expires === undefined || Date.now() < this.expires) {
+      return this.result;
     }
 
-    if (this.request) return this.request;
+    return undefined;
+  }
 
-    if (this.failure && this.failure.expires > Date.now()) {
-      return Promise.reject(this.failure.error);
+  get(read: () => Promise<T>, refresh = false): Promise<T> {
+    if (
+      this.result &&
+      (this.expires === undefined || (!refresh && Date.now() < this.expires))
+    ) {
+      return this.result;
     }
 
-    const request = read().then(
+    this.expires = undefined;
+
+    this.result = read().then(
       (value) => {
-        this.value = value;
-        this.failure = undefined;
+        this.expires = Date.now() + FIVE_MINUTES;
 
-        return value.result;
+        return value;
       },
       (error: unknown) => {
-        this.failure = {
-          expires: Date.now() + 30000,
-          error: error instanceof Error ? error : new Error(String(error)),
-        };
-
+        this.expires = Date.now() + this.failureTtl;
+        logError(this.failureEvent, error);
         throw error;
       },
     );
 
-    this.request = request;
-
-    void request
-      .finally(() => {
-        this.request = undefined;
-      })
-      .catch((error: unknown) => {
-        logError(this.failureEvent, error);
-      });
-
-    return request;
+    return this.result;
   }
 }

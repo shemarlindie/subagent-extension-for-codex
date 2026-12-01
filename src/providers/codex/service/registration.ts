@@ -1,12 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
+import type { CheckOptions } from "../../../core/service/features/providers/installation-check.ts";
 import type { ProviderRegistration } from "../../../core/service/features/providers/registration.ts";
 import { setting } from "../../../core/service/platform/service/environment.ts";
+import type { SettingsValues } from "../../../core/shared/settings/settings-schema.ts";
 import { codexDefinition } from "../shared/definition.ts";
 import { loadProjectSettings, storedOptions } from "../shared/settings.ts";
-import { CodexDiscovery, launchSettings } from "./configuration/discovery.ts";
+import { CodexDiscovery } from "./configuration/discovery.ts";
 import { codexFolderTrust } from "./configuration/folder-trust.ts";
+import { launchSettings } from "./configuration/launch-settings.ts";
 import { projectTrust } from "./configuration/project-trust.ts";
 import { codexTaskPolicy } from "./configuration/task-policy.ts";
 import { CodexPlanUsage } from "./reporting/plan-usage.ts";
@@ -39,8 +42,8 @@ export const codexRegistration = {
         dynamic_subagents: false,
         slash_commands: true,
       },
-      async settings(task) {
-        const { readiness, models } = await discovery.read();
+      async settings(task, retryFailed) {
+        const { readiness } = await discovery.read({ retryFailed });
         const path = readiness.details.executable;
         if (!readiness.ready || !path) throw new Error(readiness.message);
         const options = storedOptions.parse(task.provider_options?.codex);
@@ -58,8 +61,9 @@ export const codexRegistration = {
         const model =
           task.model && task.model !== "default"
             ? task.model
-            : models.find((choice) => choice.value === "default")
-                ?.resolvedModel;
+            : (await discovery.models()).find(
+                (choice) => choice.value === "default",
+              )?.resolvedModel;
 
         if (!model) throw new Error("Choose a Codex model in task settings.");
 
@@ -75,10 +79,14 @@ export const codexRegistration = {
       metadata: codexDefinition.metadata,
       folderTrust: codexFolderTrust((read) => discovery.withConfigClient(read)),
       planUsage: new CodexPlanUsage(() => discovery.rateLimits()),
-      readiness: async (options?: { refresh?: boolean }) =>
-        (await discovery.read(options?.refresh)).readiness,
+      readiness: async (options?: CheckOptions) =>
+        (await discovery.read(options)).readiness,
       policy: async () => (await discovery.read()).policy,
-      models: async () => (await discovery.read()).models,
+      models: (
+        _settings?: SettingsValues,
+        _repository?: string,
+        refresh?: boolean,
+      ) => discovery.models(refresh),
       about: (refresh: boolean) => discovery.about(refresh),
     });
   },

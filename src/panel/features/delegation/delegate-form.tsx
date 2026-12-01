@@ -122,6 +122,11 @@ function DelegateForm({ dialog }: DelegateFormProps) {
     scope.workers,
   );
 
+  const retryCatalog = useCallback(
+    () => controller.projectWorkerReads.load(listed ? repository : "", true),
+    [controller, listed, repository],
+  );
+
   useWorkerPermissions(
     form,
     selectedWorker,
@@ -342,6 +347,7 @@ function DelegateForm({ dialog }: DelegateFormProps) {
         disabled={statuses.workers !== "ready" || statuses.settings !== "ready"}
       />
       <ModelFields
+        retryCatalog={retryCatalog}
         form={form}
         defaults={defaults}
         workers={project.workers}
