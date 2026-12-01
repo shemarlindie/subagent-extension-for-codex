@@ -181,7 +181,7 @@ export function ChatTimeline({
                     row = (
                       <ChatVisualRow item={item} arriving={animateArrivals} />
                     );
-                  } else {
+                  } else if (item.kind === "note") {
                     row = <ChatNoteRow note={item} />;
                   }
 

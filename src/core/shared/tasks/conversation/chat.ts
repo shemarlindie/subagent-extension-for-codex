@@ -5,6 +5,7 @@ import { failureMessage } from "../failure.ts";
 import type { Sender, Task } from "../model.ts";
 import type { PlanStep } from "../plan-contract.ts";
 import { visualId } from "../visual.ts";
+import { childChatItems, type ChatChild } from "./child-chat.ts";
 import { conversation, type ConversationMessage } from "./messages.ts";
 
 /**
@@ -29,13 +30,15 @@ export const CHAT_EVENTS = [
 ];
 
 /**
- * Whether Chat shows an event: one of `CHAT_EVENTS`, answers to a question,
- * or a context compaction, which Claude reports among its other activity.
+ * Whether Chat reads this event, including child tools, answers to a question
+ * and compaction markers that Claude reports among its other activity.
  * Stored events keep the answer in their `chat` column, so changing it needs
  * a migration that updates them.
  */
 export const isChatEvent = (type: string, data: Record<string, unknown>) =>
   CHAT_EVENTS.includes(type) ||
+  ((type === "tool.started" || type === "tool.completed") &&
+    (data.agent_origin !== undefined || data.child_lifecycle !== undefined)) ||
   (type === "agent.input_decision" && data.answers !== undefined) ||
   (type === "claude.activity" &&
     (data.subtype === "compact_boundary" || data.compact_result === "failed"));
@@ -103,7 +106,13 @@ export type ChatVisual = {
 };
 
 export type ChatItem =
-  ChatMessage | TurnOutcome | ChatNote | ChatAnswers | ChatPlan | ChatVisual;
+  | ChatMessage
+  | TurnOutcome
+  | ChatNote
+  | ChatAnswers
+  | ChatPlan
+  | ChatVisual
+  | ChatChild;
 
 const noteFields = (e: Event) => ({
   kind: "note" as const,
@@ -248,6 +257,8 @@ export function chatItems(task: Task, events: Event[]): ChatItem[] {
   const sorted = [...events].sort((a, b) => a.id - b.id);
   const messages = conversation(task, sorted);
 
+  const children = childChatItems(task.provider, sorted);
+
   const commandReplies = new Set(
     sorted
       .filter((e) => eventPayload(e, "agent.reply")?.command_output)
@@ -328,7 +339,12 @@ export function chatItems(task: Task, events: Event[]): ChatItem[] {
         failedOutcome = undefined;
       }
 
-      const marker = note(e) ?? answered(e) ?? endedPlan(e) ?? shownVisual(e);
+      const marker =
+        children.get(e.id) ??
+        note(e) ??
+        answered(e) ??
+        endedPlan(e) ??
+        shownVisual(e);
 
       if (marker && !replacedVisual(items, marker)) {
         flush(e.id);

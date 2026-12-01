@@ -138,7 +138,7 @@ export function recordNativeItem(
       {
         ...source,
         role: "assistant",
-        phase: "commentary",
+        phase: item.phase === "final_answer" ? "final_answer" : "commentary",
         message_id: item.id,
         text: item.text,
       },
