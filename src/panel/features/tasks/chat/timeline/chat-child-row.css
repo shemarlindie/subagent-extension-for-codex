@@ -7,7 +7,7 @@
 .chat-child-trigger {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) fit-content(65%) auto;
-  gap: 2px 10px;
+  row-gap: 2px;
   align-items: center;
   width: 100%;
   padding: 12px 14px;
@@ -17,6 +17,12 @@
   color: var(--text);
   font: inherit;
   text-align: left;
+}
+.chat-child-trigger > .chat-child-name {
+  margin-inline: 10px;
+}
+.chat-child-trigger > .chevron {
+  margin-inline-start: var(--chat-status-chevron-gap);
 }
 .chat-child-trigger:hover,
 .child-roster-trigger:hover {
@@ -29,6 +35,7 @@
 }
 .chat-child .chevron {
   color: var(--muted);
+  transition: transform var(--motion-base) var(--ease-out);
 }
 .chat-child-trigger[aria-expanded="true"] {
   border-end-start-radius: 0;
@@ -98,7 +105,7 @@
 }
 .child-roster-trigger {
   display: flex;
-  gap: 7px;
+  gap: var(--chat-status-chevron-gap);
   align-items: center;
   width: 100%;
   min-height: 29px;
@@ -152,4 +159,8 @@
 .chat-progress-cards:has(.chat-agent-slot > .chat-child)
   :is(.child-roster, .child-history-scroll, .plan-card-steps) {
   min-height: 0;
+}
+/* Base UI measures scrollHeight while the opening panel is still zero-height. */
+.chat-progress-cards .collapse-panel[data-starting-style] > .scroll-fade {
+  flex-shrink: 0;
 }
