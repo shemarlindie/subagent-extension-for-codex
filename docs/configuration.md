@@ -314,10 +314,12 @@ Set `web_search = "disabled"` in Codex to turn it off.
 | `integrations`   | Loads user skills, MCP servers, apps, plugins and trusted hooks.                                           |
 | `subagents`      | Saves the child-agent preference. Children stay off until workers can route their questions and approvals. |
 
-With **Load project settings** on, the panel prompts when folder trust is
-undecided. Chat starts never prompt. Tasks started in an untrusted or undecided
-folder run without project settings or skills, including in new worktrees. To
-change a folder’s trust, see [Manage projects](panel-guide.md#manage-projects).
+With **Load project settings** on, the panel asks whether to trust the folder
+when you start a Codex task and folder trust is undecided. When an agent starts
+a Codex task from chat, it uses the folder’s existing trust status. If the
+folder is untrusted or undecided, the task runs without project settings or
+skills, including in new worktrees. You can change folder trust in
+[Manage projects](panel-guide.md#manage-projects).
 
 In **Read only**, a pre-approved MCP tool can save changes through its server.
 Codex blocks calls that need confirmation. **Ask for approval** sends one-time
