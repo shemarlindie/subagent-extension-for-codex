@@ -352,6 +352,11 @@ stream a paragraph at a time, and the stored message replaces them, adding the
 last paragraph. Code blocks in Chat and Activity have a copy action in their
 header.
 
+When Codex delegates, each child has an entry in the parent turn. Expand it to
+read its tools, messages and result. While the child runs, the entry shows its
+latest recorded action. If the turn ends without a child outcome, the entry
+shows **Outcome not reported**.
+
 [Attachments](mcp-reference.md#attachments) on the request or a follow-up show
 as chips under it, with a summary on hover or focus. Chips that don't fit fold
 behind **+N more**, and a chip opens its attachment in Codex's viewer, or the

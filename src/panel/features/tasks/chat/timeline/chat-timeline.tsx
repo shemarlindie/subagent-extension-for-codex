@@ -25,6 +25,7 @@ import {
 import { PendingInput } from "../composer/pending-input.tsx";
 import { ChatVisualRow } from "../visual/chat-visual-row.tsx";
 import { BudgetLimitNotice } from "./budget-limit-notice.tsx";
+import { ChatChildRow } from "./chat-child-row.tsx";
 import { ChatMessageView } from "./chat-message-view.tsx";
 import { ChatNoteRow } from "./chat-note-row.tsx";
 import { ChatSkeleton } from "./chat-skeleton.tsx";
@@ -181,7 +182,19 @@ export function ChatTimeline({
                     row = (
                       <ChatVisualRow item={item} arriving={animateArrivals} />
                     );
-                  } else if (item.kind === "note") {
+                  } else if (item.kind === "child") {
+                    row = (
+                      <ChatChildRow
+                        item={item}
+                        activeTurn={
+                          item.turn === task.turn &&
+                          (task.status === "running" ||
+                            task.status === "waiting")
+                        }
+                        arriving={animateArrivals}
+                      />
+                    );
+                  } else {
                     row = <ChatNoteRow note={item} />;
                   }
 
