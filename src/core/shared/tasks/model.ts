@@ -273,6 +273,8 @@ export interface Task extends Omit<Start, "attachments"> {
   session_id?: string;
   session_owner?: string;
   session_state_ref?: string;
+  /** Last confirmed native tree, retained across cleanup failures. */
+  session_deletion_version?: string;
   /**
    * The session's cumulative cost the provider last reported, which a
    * resumed session's next report includes.

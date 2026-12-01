@@ -140,10 +140,16 @@ export class AppServerClient {
       "thread/resume",
     ].includes(method);
 
+    const treeMutation = [
+      "thread/archive",
+      "thread/unarchive",
+      "thread/delete",
+    ].includes(method);
+
     return within(
       request.promise,
       "Codex did not answer " + method + ".",
-      historyRead ? 60_000 : 10_000,
+      historyRead || treeMutation ? 60_000 : 10_000,
     ).catch((error) => {
       if (!this.pending.delete(id) || historyRead) throw error;
       // A timed-out mutation may already be running. Reconnect and inspect history.

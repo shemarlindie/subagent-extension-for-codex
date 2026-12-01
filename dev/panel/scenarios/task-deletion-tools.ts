@@ -1,10 +1,8 @@
 import type { TaskDeletionPreview } from "../../../src/core/shared/tasks/deletion-contract.ts";
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import { reportingSessionTree } from "./codex-reporting.ts";
 
-/**
- * Mirrors the service's session rule. Fixture sessions have no local files
- * that the browser can verify, so any recorded session blocks session cleanup.
- */
+/** The reporting fixture has a known session tree. Other recorded sessions cannot be verified. */
 export function previewTaskDeletion(
   tasks: Task[],
   args: Record<string, unknown>,
@@ -20,7 +18,15 @@ export function previewTaskDeletion(
     repository ? task.repository === repository : ids.includes(task.id),
   );
 
-  const recorded = selected.find((task) => task.session_id);
+  const tree = selected.some(
+    (task) => task.session_id === reportingSessionTree.root,
+  );
+
+  const recorded = selected.find(
+    (task) => task.session_id && task.session_id !== reportingSessionTree.root,
+  );
+
+  const available = tree && !recorded;
 
   const unrecorded =
     selected.length === 1
@@ -35,16 +41,31 @@ export function previewTaskDeletion(
       ...(task.workspace_strategy === "worktree"
         ? { worktree: task.workspace, branch: task.branch }
         : {}),
+      ...(includeSession &&
+      available &&
+      task.session_id === reportingSessionTree.root
+        ? {
+            session: {
+              id: reportingSessionTree.root,
+              provider: task.provider,
+              resources: [],
+              tree: reportingSessionTree,
+            },
+          }
+        : {}),
       ...(!task.session_id ? { sessionRecorded: false as const } : {}),
     })),
     includeSession,
     ...(repository ? { project: repository } : {}),
-    sessionDeletion: {
-      available: false,
-      message: recorded
-        ? `Session files cannot be verified in the preview. Task: ${recorded.title}`
-        : unrecorded,
-    },
-    ...(!includeSession ? { confirmation: "0".repeat(64) } : {}),
+    ...(tree ? { includesSessionTree: true } : {}),
+    sessionDeletion: available
+      ? { available: true }
+      : {
+          available: false,
+          message: recorded
+            ? `Session files cannot be verified in the preview. Task: ${recorded.title}`
+            : unrecorded,
+        },
+    ...(!includeSession || available ? { confirmation: "0".repeat(64) } : {}),
   };
 }

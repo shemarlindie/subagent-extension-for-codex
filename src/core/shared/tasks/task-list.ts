@@ -121,6 +121,7 @@ const unsent = {
   context: undefined,
   removed_queue: undefined,
   execution: undefined,
+  session_deletion_version: undefined,
   steer_decisions: undefined,
   next_submission_id: undefined,
 };

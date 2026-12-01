@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { lstat } from "node:fs/promises";
 import { dirname } from "node:path";
 
+import { z } from "zod";
+
 import { CommandCache } from "../../../../core/service/features/providers/command-cache.ts";
 import {
   ExecutionLost,
@@ -32,6 +34,7 @@ import {
   type CodexTurnSettings,
 } from "./native-turn.ts";
 import { setRootArchived } from "./session-root.ts";
+import { deleteSessionTree, sessionTree } from "./session-tree.ts";
 import { settleChildren } from "./settle-children.ts";
 import {
   executionState,
@@ -77,15 +80,55 @@ export class CodexProvider implements Provider {
     this.capabilities = options.capabilities;
   }
 
-  async setSessionArchived(task: Task, archived: boolean) {
+  readonly sessionDeletionScope = "tree";
+
+  private async withSession<T>(
+    use: (client: AppServerClient, home: string) => Promise<T>,
+  ) {
     const settings = await this.options.sessionLaunch();
 
     // A clean worktree can already have been removed by task archiving.
-    await withTaskServer(
+    return withTaskServer(
       this.options.socketRoot,
       this.options.dataDirectory,
       settings,
-      (client) => setRootArchived(client, task, settings.home, archived),
+      (client) => use(client, settings.home),
+    );
+  }
+
+  async sessionDeletionStatus(task: Task) {
+    try {
+      const result = await this.withSession((client, home) =>
+        sessionTree(client, task, home),
+      );
+
+      return { available: true, ...result };
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        logError("provider.session_tree_unverified", error, {
+          task_id: task.id,
+        });
+      }
+
+      return {
+        available: false,
+        message:
+          error instanceof Error && !(error instanceof z.ZodError)
+            ? error.message
+            : "Codex could not verify the session tree.",
+      };
+    }
+  }
+
+  async deleteSession(task: Task, expectedVersion?: string) {
+    await this.withSession((client, home) =>
+      deleteSessionTree(client, task, home, expectedVersion),
+    );
+  }
+
+  async setSessionArchived(task: Task, archived: boolean) {
+    await this.withSession((client, home) =>
+      setRootArchived(client, task, home, archived),
     );
   }
 

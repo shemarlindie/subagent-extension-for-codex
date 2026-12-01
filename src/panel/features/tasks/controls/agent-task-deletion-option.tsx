@@ -28,7 +28,7 @@ export function AgentTaskDeletionOption({
         <span id={`${id}-label`}>{label}</span>
         <span id={`${id}-help`} className="form-note">
           {sessionDeletion?.available
-            ? "Deletes the recorded session files shown below."
+            ? "Includes any remaining provider sessions."
             : (sessionDeletion?.message ?? "Checking session files…")}
         </span>
       </div>

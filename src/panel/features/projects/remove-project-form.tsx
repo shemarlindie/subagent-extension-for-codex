@@ -64,13 +64,19 @@ function RemoveProjectForm({ dialog }: RemoveProjectFormProps) {
       dialog.scope === scopeVersion &&
       (!removeTasks || deletion.confirmation)
     ) {
-      controller.run(() =>
-        controller.projects.manage(project.repository, undefined, {
-          deleteTasks: removeTasks,
-          deleteAgentTasks,
-          confirmation: deletion.confirmation,
-        }),
-      );
+      controller.run(async () => {
+        const removed = await controller.projects.manage(
+          project.repository,
+          undefined,
+          {
+            deleteTasks: removeTasks,
+            deleteAgentTasks,
+            confirmation: deletion.confirmation,
+          },
+        );
+
+        if (!removed && removeTasks) deletion.reload();
+      });
     }
   };
 
@@ -94,8 +100,11 @@ function RemoveProjectForm({ dialog }: RemoveProjectFormProps) {
             Also remove extension task data
           </span>
           <span id="remove-project-tasks-help" className="form-note">
-            Across all chats, including worktrees and uncommitted files. Running
-            work will stop first. This can't be undone.
+            Across all chats, including worktrees and uncommitted files.{" "}
+            {deleteAgentTasks && deletion.preview?.includesSessionTree
+              ? "Codex tasks must stop before their sessions can be deleted. Other running tasks stop first. "
+              : "Running work will stop first. "}
+            This can't be undone.
           </span>
         </div>
         <Switch.Root

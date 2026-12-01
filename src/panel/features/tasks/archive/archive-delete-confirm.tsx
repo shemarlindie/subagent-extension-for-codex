@@ -9,7 +9,11 @@ type ArchiveDeleteConfirmProps = {
   taskIds: string[];
   pending: boolean;
   onCancel: () => void;
-  onConfirm: (deleteAgentTasks: boolean, confirmation: string) => void;
+  onConfirm: (
+    deleteAgentTasks: boolean,
+    confirmation: string,
+    reload: () => void,
+  ) => void;
 };
 
 /** Confirms deleting archived tasks, with a choice to delete their provider sessions too. */
@@ -58,7 +62,7 @@ export function ArchiveDeleteConfirm({
           disabled={pending || deletion.checking || !deletion.confirmation}
           onClick={() =>
             deletion.confirmation &&
-            onConfirm(deleteAgentTasks, deletion.confirmation)
+            onConfirm(deleteAgentTasks, deletion.confirmation, deletion.reload)
           }
         >
           {count === 1 ? "Delete task" : `Delete ${count} tasks`}

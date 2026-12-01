@@ -9,8 +9,8 @@ import { threadInfo } from "./native-history.ts";
 const root = threadInfo.extend({ parentThreadId: z.null() });
 
 /** Verifies the recorded rollout, including its native location after archive. */
-async function readSessionRoot(
-  client: AppServerClient,
+export async function readSessionRoot(
+  client: Pick<AppServerClient, "request">,
   task: Task,
   home: string,
 ) {
@@ -49,7 +49,7 @@ async function readSessionRoot(
 
 /** Changes archive state only for the verified task root. Codex handles its children. */
 export async function setRootArchived(
-  client: AppServerClient,
+  client: Pick<AppServerClient, "request">,
   task: Task,
   home: string,
   archived: boolean,

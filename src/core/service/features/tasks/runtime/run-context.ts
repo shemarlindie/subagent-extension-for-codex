@@ -161,7 +161,11 @@ export function runContext(
       });
     },
     session: (id, ref) => {
-      if (t.session_id !== id) delete t.session_state_ref;
+      if (t.session_id !== id || (ref && ref !== t.session_state_ref)) {
+        delete t.session_state_ref;
+        delete t.session_deletion_version;
+      }
+
       t.session_id = id;
       if (ref) t.session_state_ref = ref;
       t.session_owner = c.sessionOwner(t.provider);

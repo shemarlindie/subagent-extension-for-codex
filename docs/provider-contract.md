@@ -283,11 +283,18 @@ When the provider creates a native session, it calls
 host owner and state reference. Record a state reference only after locating the
 session's data.
 
-Offer session deletion only when the provider can identify the recorded files.
-Show those files before confirmation and reject deletion if their locations or
-identities change. Remove only the confirmed resources, including data left by
-earlier failed attempts. Succeed when those resources are already absent. A
-deletion error keeps the local task resources available for retry.
+For fixed targets, list the verified files and directories and remove only those
+resources. Reject a changed location or identity. Codex deletes by verified root
+ID. Its preview lists the root and current spawned descendants and asks for
+consent to include children added before deletion finishes. Recheck the tree
+immediately before the native call. A changed preview requires another
+confirmation. A running task or child holds the tree against deletion. The
+native writer check handles other clients.
+
+A cleanup failure keeps the local task for retry. For Codex, retain the
+confirmed identities across restarts. Accept an already absent tree only after
+checking each identity across active and archived storage against a visible
+control.
 
 The fixture definition supplies a display name and model settings scope in all
 builds. Only the development service registers its worker. See
