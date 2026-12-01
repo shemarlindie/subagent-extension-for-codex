@@ -270,7 +270,11 @@ export class CodexDiscovery {
     const path = readiness.details.executable;
 
     // Native configuration is also available when the account is signed out.
-    if (!path || readiness.details.version !== qualified) {
+    if (
+      !path ||
+      !readiness.details.version ||
+      readiness.details.problem === "too_old"
+    ) {
       throw new Error(readiness.message);
     }
 

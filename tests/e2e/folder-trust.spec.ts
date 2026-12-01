@@ -173,3 +173,78 @@ for (const advanced of [false, true]) {
     }
   });
 }
+
+test("an undecided chat task can dismiss the notice or trust the folder for its next turn", async ({
+  consolePage: page,
+  consoleService,
+  repository,
+}) => {
+  const start = async (description: string) => {
+    const response = await page.request.post("/api/tools/start_task", {
+      data: {
+        repository,
+        description,
+        provider: "codex",
+        workspace_strategy: "current_repo",
+      },
+      headers: {
+        Origin: consoleService.origin,
+        "X-Subagent-Extension-For-Codex": "1",
+      },
+    });
+
+    await expect(response).toBeOK();
+    const { result } = await response.json();
+
+    await page.goto(
+      "/?" +
+        new URLSearchParams({
+          dw_project: repository,
+          dw_task: result.id,
+          dw_tab: "chat",
+        }),
+    );
+
+    await expect(
+      page.getByRole("region", { name: "Chat history" }),
+    ).toContainText("Fixture task started.");
+  };
+
+  await start("Dismiss the folder notice");
+
+  await page
+    .getByRole("button", { name: "Dismiss", exact: true })
+    .press("Enter");
+
+  await expect(
+    page.getByRole("textbox", { name: "Message", exact: true }),
+  ).toBeFocused();
+
+  await page.reload();
+
+  await expect(
+    page.getByRole("region", { name: "Chat history" }),
+  ).toContainText("Fixture task started.");
+
+  await expect(
+    page.getByRole("button", { name: "Trust folder", exact: true }),
+  ).toHaveCount(0);
+
+  await start("Enable project settings");
+
+  await page
+    .getByRole("button", { name: "Trust folder", exact: true })
+    .press("Enter");
+
+  const divider = page.getByText(
+    "Folder trusted · Project settings apply next turn",
+  );
+
+  await expect(divider).toBeVisible();
+  await page.reload();
+  await expect(divider).toBeVisible();
+
+  await expect(
+    page.getByRole("button", { name: "Trust folder", exact: true }),
+  ).toHaveCount(0);
+});

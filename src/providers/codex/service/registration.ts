@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { ProviderRegistration } from "../../../core/service/features/providers/registration.ts";
 import { setting } from "../../../core/service/platform/service/environment.ts";
 import { codexDefinition } from "../shared/definition.ts";
-import { storedOptions } from "../shared/settings.ts";
+import { loadProjectSettings, storedOptions } from "../shared/settings.ts";
 import { CodexDiscovery, launchSettings } from "./configuration/discovery.ts";
 import { codexFolderTrust } from "./configuration/folder-trust.ts";
 import { projectTrust } from "./configuration/project-trust.ts";
@@ -51,7 +51,7 @@ export const codexRegistration = {
           ...projectTrust(
             task.repository,
             task.workspace ?? task.repository,
-            options.project_config,
+            loadProjectSettings(options, task.turn),
           ),
         );
 

@@ -53,6 +53,10 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
     },
   });
 
+  await expect(discovery.withConfigClient(async () => true)).rejects.toThrow(
+    "too old",
+  );
+
   expect(old.upgrade).toMatchObject({
     installation: "Unknown",
     note: expect.stringContaining("0.172.0 or later"),
@@ -98,6 +102,8 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
     ready: true,
     details: { version: "0.180.0+build.2", minimum_version: "0.172.0" },
   });
+
+  expect(await discovery.withConfigClient(async () => true)).toBe(true);
 
   expect(policy?.notes).toContainEqual({
     label: "Required features",

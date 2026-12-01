@@ -324,7 +324,9 @@ With **Load project settings** on, the panel asks whether to trust the folder
 when you start a Codex task and folder trust is undecided. When an agent starts
 a Codex task from chat, it uses the folder’s existing trust status. If the
 folder is untrusted or undecided, the task runs without project settings or
-skills, including in new worktrees. You can change folder trust in
+skills, including in new worktrees. For an undecided folder, choose **Trust
+folder** above the task’s Chat composer to load project settings from its next
+turn. **Dismiss** hides the notice for that task. You can also change trust in
 [Manage projects](panel-guide.md#manage-projects).
 
 In **Read only**, a pre-approved MCP tool can save changes through its server.

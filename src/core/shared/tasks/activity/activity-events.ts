@@ -164,6 +164,7 @@ const eventTitles: Partial<Record<string, string>> = {
   "agent.reply": "Reply",
   "task.completed": "Task completed",
   "task.instruction": "Message",
+  "task.folder_trusted": "Folder trusted",
   "task.session_started": "New session",
   "task.worktree_recreated": "Worktree recreated",
   "task.turn_ended": "Turn ended",

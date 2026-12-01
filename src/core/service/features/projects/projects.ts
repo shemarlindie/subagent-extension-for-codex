@@ -219,7 +219,21 @@ export class Projects {
     return { repository };
   }
 
-  /** Rejects a folder no stored root approves. Reads the stored roots, which the CLI can change. */
+  /** Folder trust requires an individual registration at the canonical path. */
+  assertRegisteredRepository(path: string, canonical = path) {
+    if (
+      path !== canonical ||
+      !this.list().some(
+        (row) => row.repository === path && row.kind === "repository",
+      )
+    ) {
+      throw new Error(
+        "Choose an individually registered project in Manage projects.",
+      );
+    }
+  }
+
+  /** Reads the stored roots, which the CLI can change. */
   assertApproved(actual: string) {
     const approved = this.list().some((root) =>
       root.kind === "repository"

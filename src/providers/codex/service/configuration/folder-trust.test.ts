@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 
 import { task } from "../../../../../dev/service/fixture-provider-test-helpers.ts";
+import { loadProjectSettings, storedOptions } from "../../shared/settings.ts";
 import { codexFolderTrust } from "./folder-trust.ts";
 
 const repository = "/fixture/repository";
@@ -96,6 +97,10 @@ it.each([
     expect(await trust.prepare(t, interaction, check)).toBeUndefined();
     expect(t.provider_options.codex?.project_config).toBe(enabled);
 
+    expect(t.folder_trust_pending).toBe(
+      choice === undefined ? true : undefined,
+    );
+
     expect(request.mock.calls.map(([method]) => method)).toEqual([
       "config/read",
     ]);
@@ -140,4 +145,45 @@ it("uses native project layer status without taking a trust entry from project f
   expect((await trust.read(repository)).effective).toBeNull();
   expect((await trust.read(repository)).effective).toBe("trusted");
   expect((await trust.read(repository)).effective).toBe("untrusted");
+});
+
+it("keeps an explicit decision and requires the task worktree to share the project's trust", async () => {
+  const t = { ...task(), repository, workspace: repository + "-worktree" };
+
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(layers("1", "untrusted"))
+    .mockResolvedValueOnce(layers("1", "trusted"))
+    .mockResolvedValueOnce(layers("1"));
+
+  const trust = codexFolderTrust((operation) => operation({ request }));
+
+  expect((await trust.trustTask(t, check)).error).toMatch(/marked untrusted/);
+
+  expect((await trust.trustTask(t, check)).error).toMatch(/worktree/);
+
+  expect(request.mock.calls.map(([method]) => method)).toEqual([
+    "config/read",
+    "config/read",
+    "config/read",
+  ]);
+
+  expect(() => trust.trustedOptions(t, { project_config: false })).toThrow(
+    "Load project settings is off",
+  );
+});
+
+it("enables settings from the next turn, including when the current turn reopens", () => {
+  const t = {
+    ...task(),
+    turn: 3,
+    provider_options: {
+      codex: { approval_decider: "user", project_config: false },
+    },
+  };
+
+  const trust = codexFolderTrust(vi.fn());
+  const options = storedOptions.parse(trust.trustedOptions(t, {})?.codex);
+  expect(loadProjectSettings(options, 3)).toBe(false);
+  expect(loadProjectSettings(options, 4)).toBe(true);
 });

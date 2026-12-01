@@ -1,9 +1,10 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useRef } from "react";
 
-import type {
-  FolderDecision,
-  FolderTrust,
+import {
+  folderTrustHelp,
+  type FolderDecision,
+  type FolderTrust,
 } from "../../../core/shared/projects/folder-trust.ts";
 import { Button } from "../../shared/components/button/button.tsx";
 
@@ -66,10 +67,7 @@ export function FolderTrustDialog({
               )}
             </p>
           )}
-          <Dialog.Description>
-            Trusted folder settings can run code automatically. Your choice also
-            applies to other Codex sessions.
-          </Dialog.Description>
+          <Dialog.Description>{folderTrustHelp}</Dialog.Description>
           {error && (
             <p role="alert" className="form-error">
               {error}

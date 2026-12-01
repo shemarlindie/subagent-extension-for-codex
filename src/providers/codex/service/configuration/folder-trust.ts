@@ -6,7 +6,7 @@ import type {
   FolderDecision,
   FolderTrust,
 } from "../../../../core/shared/projects/folder-trust.ts";
-import { storedOptions } from "../../shared/settings.ts";
+import { codexSettings, storedOptions } from "../../shared/settings.ts";
 import type { AppServerClient } from "../runtime/app-server-client.ts";
 import { integrationConfig } from "./integrations.ts";
 import { folderDecisionSource } from "./project-trust.ts";
@@ -71,20 +71,33 @@ async function read(
   };
 }
 
+type TrustChange = Omit<FolderDecision, "version"> & { version?: string };
+
 async function write(
   client: Pick<AppServerClient, "request">,
-  decision: FolderDecision,
+  decision: TrustChange,
   check: () => void,
 ) {
   const { repository, version, choice } = decision;
   const current = await read(client, repository);
 
-  if (current.version !== version) {
+  if (version !== undefined && current.version !== version) {
     return {
       folder_trust: current,
       error:
         "Codex configuration changed. Review the current status and try again.",
     };
+  }
+
+  // A decision made in another session takes precedence over an earlier inline offer.
+  if (version === undefined && current.effective) {
+    return current.effective === "trusted"
+      ? { folder_trust: current }
+      : {
+          folder_trust: current,
+          error:
+            "This folder is marked untrusted. Change its trust in Manage projects.",
+        };
   }
 
   check();
@@ -96,7 +109,7 @@ async function write(
         keyPath: "projects." + JSON.stringify(repository) + ".trust_level",
         value: choice,
         mergeStrategy: "replace",
-        expectedVersion: version,
+        expectedVersion: current.version,
       }),
     );
 
@@ -125,31 +138,73 @@ type WithClient = <T>(
 ) => Promise<T>;
 
 export function codexFolderTrust(connect: WithClient): ProviderFolderTrust {
-  return {
-    read: (repository) => connect((client) => read(client, repository)),
-    async write(decision, check) {
-      const started = performance.now();
-      let outcome = "failed";
+  async function save(
+    decision: TrustChange,
+    check: () => void,
+    workspace?: string,
+  ) {
+    const started = performance.now();
+    let outcome = "failed";
 
-      try {
-        const result = await connect((client) =>
-          write(client, decision, check),
-        );
+    try {
+      const result = await connect(async (client) => {
+        const result = await write(client, decision, check);
 
-        outcome = result.error ? "needs_review" : "verified";
+        if (
+          !result.error &&
+          workspace &&
+          workspace !== decision.repository &&
+          (await read(client, workspace)).effective !== "trusted"
+        ) {
+          return {
+            ...result,
+            error:
+              "The project is trusted, but this task's worktree is not. Project settings are still off for this task.",
+          };
+        }
 
         return result;
-      } finally {
-        logEvent(
-          outcome === "verified" ? "info" : "warn",
-          "codex.folder_trust_write",
-          {
-            choice: decision.choice,
-            outcome,
-            duration_ms: performance.now() - started,
-          },
-        );
+      });
+
+      outcome = result.error ? "needs_review" : "verified";
+
+      return result;
+    } finally {
+      logEvent(
+        outcome === "verified" ? "info" : "warn",
+        decision.version === undefined
+          ? "codex.task_folder_trust"
+          : "codex.folder_trust_write",
+        {
+          choice: decision.choice,
+          outcome,
+          duration_ms: performance.now() - started,
+        },
+      );
+    }
+  }
+
+  return {
+    read: (repository) => connect((client) => read(client, repository)),
+    write: save,
+    trustTask: (task, check) =>
+      save(
+        { repository: task.repository, choice: "trusted" },
+        check,
+        task.workspace,
+      ),
+    trustedOptions(task, providerSettings) {
+      if (!codexSettings.parse(providerSettings).project_config) {
+        throw new Error("Load project settings is off in Codex settings.");
       }
+
+      return {
+        codex: {
+          ...task.provider_options?.codex,
+          project_config: true,
+          project_config_from_turn: task.turn + 1,
+        },
+      };
     },
     async prepare(task, interaction, check) {
       const options = storedOptions.parse(task.provider_options?.codex);
@@ -182,6 +237,10 @@ export function codexFolderTrust(connect: WithClient): ProviderFolderTrust {
 
       // A new task worktree may inherit a different choice from its main checkout.
       if (state.effective !== "trusted") {
+        if (!interaction && state.effective === null) {
+          task.folder_trust_pending = true;
+        }
+
         task.provider_options = {
           codex: { ...options, project_config: false },
         };

@@ -270,6 +270,8 @@ export interface Task extends Omit<Start, "attachments"> {
   next_submission_id?: string;
   /** Input held until the user retries the original prompt or reattaches its turn. */
   retry_pending?: true;
+  /** A headless start found no native trust decision for this folder. */
+  folder_trust_pending?: true;
   session_id?: string;
   session_owner?: string;
   session_state_ref?: string;
