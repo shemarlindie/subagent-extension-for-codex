@@ -30,6 +30,8 @@ export function childTurns(items: ChatItem[]) {
     previous = item;
   }
 
+  if (!turns.size) return { timeline: items, turns };
+
   const before = new Map<ChatItem, ChatChild>();
 
   for (const [turn, agents] of turns) {
@@ -57,7 +59,7 @@ export function childStatus(child: ChatChild, active: boolean) {
   return child.lifecycle === "started" ? "Running" : "Activity observed";
 }
 
-/** Report observed lifecycle counts without inferring a missing outcome. */
+/** Omit finished children from the summary while others are running. */
 export function groupStatus(agents: ChatChild[], active: boolean) {
   const counts = new Map<string, number>();
 

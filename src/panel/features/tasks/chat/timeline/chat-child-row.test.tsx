@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, onTestFinished } from "vitest";
 
 import type { ChatChild } from "../../../../../core/shared/tasks/conversation/child-chat.ts";
 import { ChatChildRow } from "./chat-child-row.tsx";
 
-it("keeps an open child focused through a live update and a missing terminal marker", async () => {
+it("moves an open single child into history when its turn ends without a recorded outcome", async () => {
   onTestFinished(cleanup);
   const user = userEvent.setup();
 
@@ -33,7 +33,6 @@ it("keeps an open child focused through a live update and a missing terminal mar
   const trigger = view.getByRole("button", { name: /Activity observed/ });
   expect(footer.contains(trigger)).toBe(true);
   await user.tab();
-  expect(document.activeElement).toBe(trigger);
   await user.keyboard("{Enter}");
 
   const updated: ChatChild = {
@@ -51,8 +50,6 @@ it("keeps an open child focused through a live update and a missing terminal mar
   expect(document.activeElement).toBe(ended);
   expect(ended.getAttribute("aria-expanded")).toBe("true");
   expect(view.getByText("two files").tagName).toBe("STRONG");
-  await user.keyboard(" ");
-  await waitFor(() => expect(view.queryByRole("list")).toBeNull());
 });
 
 it("keeps an inspected child through grouping, later deliveries and turn completion", async () => {
@@ -95,8 +92,17 @@ it("keeps an inspected child through grouping, later deliveries and turn complet
   expect(document.activeElement).toBe(amber);
   const group = view.getByRole("button", { name: /2 agents/ });
   expect(group.textContent).toContain("Amber · Reading");
+
   // An older action recovered after Blue must not win the latest preview.
-  const recovered = { ...first, event_id: 4 };
+  const recovered: ChatChild = {
+    ...first,
+    event_id: 4,
+    rows: [
+      ...first.rows,
+      { id: 4, timestamp: "02", kind: "tool", text: "Checking amber" },
+    ],
+  };
+
   view.rerender(renderTurn([recovered, blue]));
   await user.keyboard(" ");
   expect(group.textContent).toContain("Blue · Reading blue");

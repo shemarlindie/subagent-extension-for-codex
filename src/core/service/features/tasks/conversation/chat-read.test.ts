@@ -202,13 +202,18 @@ test("Chat replaces interleaved child entries in their own turn across increment
     child_lifecycle: { thread_id: origin.thread_id, kind: "completed" },
   });
 
+  const finished = read(incremental.next_cursor);
+  const completed = finished.items.find((item) => item.id === first.id);
+  assert.equal(completed?.kind, "child");
+  assert.equal(completed.lifecycle, "completed");
+
   store.event(task, "tool.started", {
     ...shell,
     id: "follow-up",
     agent_origin: { ...origin, turn_id: "follow-up" },
   });
 
-  const follow = read(incremental.next_cursor);
+  const follow = read(finished.next_cursor);
   const resumed = follow.items.find((item) => item.id === first.id);
   assert.equal(resumed?.kind, "child");
   assert.equal(resumed.lifecycle, undefined);
