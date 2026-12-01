@@ -53,11 +53,11 @@ Parent approvals still apply, and starting a task from the repository's chat can
 register it again. Parent approvals set in `SUBAGENT_PLATFORM_ALLOWED_ROOTS`
 return when the service restarts unless you remove them from that setting.
 
-**Also remove extension task data**, off by default, stops and removes every
-task with that exact repository path across all chats. This includes
-conversations, activity, requests, and task worktrees and local branches with
-uncommitted changes. Checkout files remain. Turn on **Also delete the agent
-tasks** to include their provider sessions after all project tasks have stopped.
+**Also remove extension task data** removes tasks for that exact repository
+across all chats, including their history, requests, managed worktrees and local
+branches. Deleting a worktree removes its uncommitted files. Project files stay.
+If you keep provider sessions, cleanup stops running tasks. To include their
+sessions, stop running tasks before selecting **Also delete the agent tasks**.
 Removing a parent approval leaves descendant repositories' tasks in place.
 
 - Dependent tasks in the same repository are removed first.
@@ -600,14 +600,11 @@ task** removes the task's history, requests, recorded edits, worktree and local
 branch. By default it stops any running work first. Files in the project folder
 and remote branches stay intact.
 
-- **Also delete the agent task**, off by default, also removes the provider
-  session. It is unavailable when the service cannot verify the session. With
-  several tasks selected, one unverified session makes it unavailable for all of
-  them, and the note names that task. Stop any running task in the selection or
-  retry a turn held for recovery, then refresh the removal list and confirm.
-  Idle tasks without a recorded session can be included. You can still delete
-  the extension's task record and leave the provider session alone. If session
-  cleanup fails, the local task stays for retry.
+- Turn on **Also delete the agent task** to remove provider sessions. The
+  service must verify every recorded session in the selection. If a selected
+  task is running, stop it. If a turn is held for recovery, retry it. Then
+  refresh the removal list and confirm. If session cleanup fails, the local task
+  stays for retry.
 - For Codex, review the root and listed children. Confirmation also covers
   children added before Codex finishes deleting the tree. If the list changes
   before the final check, review it again. If another client holds a writer,

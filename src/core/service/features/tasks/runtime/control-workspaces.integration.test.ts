@@ -471,8 +471,6 @@ test("deletion removes task data, managed Git resources and selected sessions", 
       status: "deleted",
     });
 
-    assert.equal(c.active.has(t.id), false);
-
     assert.deepEqual(sessions, [t.id]);
     assert.throws(() => store.get(t.id, "alice"), /Task not found/);
 

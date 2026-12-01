@@ -664,7 +664,7 @@ export class Control {
         await confirmedTaskDeletion(
           this,
           owner,
-          [...ids],
+          [],
           deleteAgentTasks,
           confirmation,
           repository,
@@ -689,7 +689,7 @@ export class Control {
         ? await confirmedTaskDeletion(
             this,
             owner,
-            [...ids],
+            [],
             deleteAgentTasks,
             confirmation,
             repository,

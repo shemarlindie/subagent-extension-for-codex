@@ -57,10 +57,7 @@ test("stop a running task before deleting its agent session", async ({
     .getByRole("button", { name: "Stop the turn", exact: true })
     .click();
 
-  await expect(
-    page.getByRole("button", { name: "Stop the turn", exact: true }),
-  ).toHaveCount(0);
-
+  await expect(row).toContainText("Stopped");
   await openDeleteTask(page);
 
   const details = confirmation.getByRole("region", {
@@ -80,10 +77,6 @@ test("stop a running task before deleting its agent session", async ({
   await expect(
     details.getByRole("list", { name: "Will remain" }),
   ).toContainText("Provider session");
-
-  await expect(confirmation).toContainText(
-    "If you keep the provider session, running work stops first.",
-  );
 
   const linkInfo = details.getByRole("button", {
     name: `Symbolic links for ${worktree}`,

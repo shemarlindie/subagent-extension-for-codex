@@ -290,9 +290,9 @@ consent to include children added before deletion finishes. Recheck the tree
 immediately before the native call. A changed preview requires another
 confirmation. The native writer check handles other clients.
 
-When deletion includes provider sessions, the service refuses the entire
-selection if any task is running or awaiting recovery. A Codex task holds this
-protection while its children are running.
+The service blocks session deletion for the whole selection while any selected
+task is running or awaiting recovery. This includes child sessions running under
+a service-owned Codex turn.
 
 A cleanup failure keeps the local task for retry. For Codex, retain the
 confirmed identities across restarts. Accept an already absent tree only after

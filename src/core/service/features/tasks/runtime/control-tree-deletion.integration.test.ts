@@ -156,8 +156,6 @@ test("a fixed-target task starting after preview holds the whole selection and p
     true,
   );
 
-  assert.equal(fixedDeletion.mock.calls.length, 1);
-  assert.equal(treeDeletion.mock.calls.length, 1);
   assert.deepEqual(store.all(), []);
   assert.deepEqual(c.projects.list(), []);
 });

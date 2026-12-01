@@ -42,13 +42,8 @@ export async function taskDeletionPreview(
   includeSession: boolean,
   project?: string,
 ) {
-  const selected = project
-    ? projectDeletionTasks(c, owner, project).map((task) => task.id)
-    : ids;
-
-  return (
-    await prepareTaskDeletion(c, owner, selected, includeSession, project)
-  ).preview;
+  return (await prepareTaskDeletion(c, owner, ids, includeSession, project))
+    .preview;
 }
 
 function ownsTree(c: DeletionContext, task: Task) {
@@ -220,7 +215,15 @@ async function prepareTaskDeletion(
 ) {
   const targets: TaskDeletionTarget[] = [];
   const versions = new Map<string, DeletionVersions>();
-  const tasks = [...new Set(ids)].sort().map((id) => c.store.get(id, owner));
+
+  const selected = project
+    ? projectDeletionTasks(c, owner, project).map((task) => task.id)
+    : ids;
+
+  const tasks = [...new Set(selected)]
+    .sort()
+    .map((id) => c.store.get(id, owner));
+
   const busy = busySessionMessage(c, tasks);
   let sessions: SessionDeletionStatus | undefined = busy
     ? { available: false, message: busy }
@@ -297,14 +300,10 @@ export async function confirmedTaskDeletion(
   confirmation: string,
   project?: string,
 ) {
-  const selected = project
-    ? projectDeletionTasks(c, owner, project).map((task) => task.id)
-    : ids;
-
   const prepared = await prepareTaskDeletion(
     c,
     owner,
-    selected,
+    ids,
     includeSession,
     project,
     includeSession,
