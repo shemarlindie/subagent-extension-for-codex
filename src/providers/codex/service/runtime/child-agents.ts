@@ -46,6 +46,7 @@ export class ChildAgents {
     private ctx: RunContext,
   ) {}
 
+  /** Records a child's identity from a spawn event on its parent thread. */
   spawned(threadId: string, item: NativeItem) {
     if (
       item.type === "subAgentActivity" &&
@@ -59,6 +60,7 @@ export class ChildAgents {
     }
   }
 
+  /** Forwards live activity to the observer once both the child and its turn are known. */
   notify(
     method: string,
     params: Record<string, unknown>,
@@ -170,6 +172,7 @@ export class ChildAgents {
     return ids.filter((id) => id !== this.state.threadId);
   }
 
+  /** Rebuilds child and turn identities for live notifications after reconnecting. */
   async reconnect() {
     if (!this.state.policy.effective?.subagents) return;
 
@@ -178,7 +181,7 @@ export class ChildAgents {
         if (await this.descendant(id)) await this.ownedTurns(id);
       }
     } catch (error) {
-      // Replay recovers missed activity. Requests still verify ownership in admit().
+      // Replay can recover missed events. Requests verify ownership separately.
       if (error instanceof ConnectionLost) throw error;
     }
   }
@@ -189,11 +192,11 @@ export class ChildAgents {
     activity: ReturnType<typeof turnActivity>,
   ) {
     if (!this.state.policy.effective?.subagents) return;
-    // Spawn records identify children missing from the loaded list.
     const loaded = await this.readForReplay(this.loaded());
     const pending = new Set([...(loaded ?? []), ...this.sources.keys()]);
     collectChildren(rootItems, pending);
 
+    // Each child's history can add more descendants to this set during iteration.
     for (const id of pending) {
       const thread = await this.readForReplay(this.descendant(id));
       if (!thread) continue;
