@@ -3,7 +3,15 @@ import { folderChoice } from "../../src/core/shared/projects/folder-trust.ts";
 import { codexFolderTrust } from "../../src/providers/codex/service/configuration/folder-trust.ts";
 import { codexTaskPolicy } from "../../src/providers/codex/service/configuration/task-policy.ts";
 import { codexDefinition } from "../../src/providers/codex/shared/definition.ts";
-import { openAdvancedTask, openManageProjects } from "./console-actions.ts";
+import {
+  loadProjectSettings,
+  storedOptions,
+} from "../../src/providers/codex/shared/settings.ts";
+import {
+  openAdvancedTask,
+  openManageProjects,
+  send,
+} from "./console-actions.ts";
 import { expect, test } from "./fixtures.ts";
 import { startConsoleService } from "./server.ts";
 
@@ -49,7 +57,23 @@ test.use({
           },
         }),
       ),
-      run: async () => ({ reply: "Fixture task started." }),
+      async run({ task, input, signal }) {
+        if (task.turn === 1) return { reply: "Fixture task started." };
+
+        if (task.turn === 2) {
+          await input("Read", {}, signal, {
+            description: "Hold this turn while the user changes folder trust.",
+            approveLabel: "Finish this turn",
+          });
+        }
+
+        const options = storedOptions.parse(task.provider_options?.codex);
+        const enabled = loadProjectSettings(options, task.turn);
+
+        return {
+          reply: `Turn ${task.turn}: settings ${enabled ? "on" : "off"}.`,
+        };
+      },
     });
 
     try {
@@ -231,6 +255,9 @@ test("an undecided chat task can dismiss the notice or trust the folder for its 
   ).toHaveCount(0);
 
   await start("Enable project settings");
+  await send(page, "Hold this turn");
+  const finish = page.getByRole("button", { name: "Finish this turn" });
+  await expect(finish).toBeVisible();
 
   await page
     .getByRole("button", { name: "Trust folder", exact: true })
@@ -241,10 +268,16 @@ test("an undecided chat task can dismiss the notice or trust the folder for its 
   );
 
   await expect(divider).toBeVisible();
+  await finish.click();
+  const history = page.getByRole("region", { name: "Chat history" });
+  await expect(history).toContainText("Turn 2: settings off.");
   await page.reload();
   await expect(divider).toBeVisible();
 
   await expect(
     page.getByRole("button", { name: "Trust folder", exact: true }),
   ).toHaveCount(0);
+
+  await send(page, "Check project settings again");
+  await expect(history).toContainText("Turn 3: settings on.");
 });

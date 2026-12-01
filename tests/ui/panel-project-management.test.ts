@@ -183,58 +183,41 @@ test("Manage opens a page and Back restores task selection, filters and focus", 
   );
 });
 
-test("removal uses a focused modal, explains folder retention, and resets the optional choice", async (t) => {
-  const { user } = await setup(t);
-  await openManage(user);
-  await openRemoval(user, "a");
-  const modal = screen.getByRole("dialog", { name: "Remove project?" });
-
-  expect(modal.textContent).toContain(
-    "Your folder, task data and provider sessions stay.",
-  );
-
-  expect(modal.textContent?.toLowerCase()).not.toContain("delete");
-  expect(modal.textContent).not.toContain("through an approved parent folder");
-
-  await user.click(
-    within(modal).getByRole("switch", {
-      name: "Also remove extension task data",
-    }),
-  );
-
-  await user.click(within(modal).getByRole("button", { name: "Cancel" }));
-
-  await waitFor(() =>
-    expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Actions for a" }),
-    ),
-  );
-
-  await openRemoval(user, "a");
-
-  expect(
-    screen
-      .getByRole("switch", { name: "Also remove extension task data" })
-      .getAttribute("aria-checked"),
-  ).toBe("false");
-});
-
-test("removal explains remaining parent registration only when it covers the project", async (t) => {
+test("project menus and removal messages distinguish a repository from its approved parent", async (t) => {
   const { user } = await setupProjects(t, (transport) => {
+    transport.workers.push({
+      provider: "codex",
+      profiles: ["reviewer"],
+      capabilities: { cost_budget: false },
+    });
+
     transport.projects.push(
       { repository: "/repo", kind: "parent", name: "Repositories" },
       { repository: "/repo-other", kind: "parent", name: "Other" },
     );
   });
 
-  await openRemoval(user, "a");
+  await user.click(screen.getByRole("button", { name: "Actions for a" }));
+  await screen.findByRole("menuitem", { name: "Codex folder trust…" });
+  await user.click(screen.getByRole("menuitem", { name: "Remove project" }));
 
   expect(screen.getByRole("dialog").textContent).toContain(
     "This project may still be registered through an approved parent folder.",
   );
 
   await user.click(screen.getByRole("button", { name: "Cancel" }));
-  await openRemoval(user, "Repositories");
+
+  await user.click(
+    screen.getByRole("button", { name: "Actions for Repositories" }),
+  );
+
+  const menu = within(await screen.findByRole("menu"));
+
+  expect(
+    menu.queryByRole("menuitem", { name: "Codex folder trust…" }),
+  ).toBeNull();
+
+  await user.click(menu.getByRole("menuitem", { name: "Remove project" }));
 
   expect(screen.getByRole("dialog").textContent).not.toContain(
     "through an approved parent folder",

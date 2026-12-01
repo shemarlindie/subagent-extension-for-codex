@@ -1,7 +1,6 @@
 import { expect, it, vi } from "vitest";
 
 import { task } from "../../../../../dev/service/fixture-provider-test-helpers.ts";
-import { loadProjectSettings, storedOptions } from "../../shared/settings.ts";
 import { codexFolderTrust } from "./folder-trust.ts";
 
 const repository = "/fixture/repository";
@@ -171,19 +170,4 @@ it("keeps an explicit decision and requires the task worktree to share the proje
   expect(() => trust.trustedOptions(t, { project_config: false })).toThrow(
     "Load project settings is off",
   );
-});
-
-it("enables settings from the next turn, including when the current turn reopens", () => {
-  const t = {
-    ...task(),
-    turn: 3,
-    provider_options: {
-      codex: { approval_decider: "user", project_config: false },
-    },
-  };
-
-  const trust = codexFolderTrust(vi.fn());
-  const options = storedOptions.parse(trust.trustedOptions(t, {})?.codex);
-  expect(loadProjectSettings(options, 3)).toBe(false);
-  expect(loadProjectSettings(options, 4)).toBe(true);
 });
