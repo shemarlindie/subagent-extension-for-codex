@@ -8,16 +8,14 @@ import type {
 } from "../../../../core/shared/projects/folder-trust.ts";
 import { codexSettings, storedOptions } from "../../shared/settings.ts";
 import type { AppServerClient } from "../runtime/app-server-client.ts";
-import { integrationConfig } from "./integrations.ts";
+import { configLayer, integrationConfig } from "./integrations.ts";
 import { folderDecisionSource } from "./project-trust.ts";
 
 const response = z.object({
   layers: z.array(
-    z.object({
-      name: z.object({ type: z.string() }),
+    configLayer.extend({
       version: z.string(),
       config: z.record(z.string(), z.unknown()),
-      disabledReason: z.string().nullish(),
     }),
   ),
 });
@@ -202,7 +200,7 @@ export function codexFolderTrust(connect: WithClient): ProviderFolderTrust {
         codex: {
           ...task.provider_options?.codex,
           project_config: true,
-          project_config_from_turn: task.turn + 1,
+          project_trust_from_turn: task.turn + 1,
         },
       };
     },

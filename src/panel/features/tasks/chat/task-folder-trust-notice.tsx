@@ -12,6 +12,7 @@ import { Button } from "../../../shared/components/button/button.tsx";
 import { CopyableCode } from "../../../shared/components/command-line/copyable-code.tsx";
 import { Icon } from "../../../shared/components/icons/icons.tsx";
 import { errorMessage } from "../../../shared/utils/error-message.ts";
+import { FolderTrustStatus } from "../../projects/folder-trust-status.tsx";
 import { useDismissedNotices } from "./timeline/dismissed-notices.ts";
 
 interface TaskFolderTrustNoticeProps {
@@ -47,8 +48,7 @@ export function TaskFolderTrustNotice({
 
   const [dismissed, dismiss] = useDismissedNotices("dw_dismissed_folder_trust");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [review, setReview] = useState<TrustPrompt["folder_trust"]>();
+  const [review, setReview] = useState<Partial<TrustPrompt>>();
   const card = useRef<HTMLDivElement>(null);
   const visible = registered && !dismissed.has(taskId);
 
@@ -69,7 +69,7 @@ export function TaskFolderTrustNotice({
   async function save() {
     if (busy) return;
     setBusy(true);
-    setError("");
+    setReview(undefined);
 
     try {
       const result = await controller.tool<TrustPrompt>(
@@ -78,13 +78,12 @@ export function TaskFolderTrustNotice({
       );
 
       if (result.error) {
-        setReview(result.folder_trust);
-        setError(result.error);
+        setReview(result);
       } else {
         await controller.refresh();
       }
     } catch (failure) {
-      setError(errorMessage(failure));
+      setReview({ error: errorMessage(failure) });
     } finally {
       setBusy(false);
     }
@@ -109,20 +108,12 @@ export function TaskFolderTrustNotice({
       </div>
       <CopyableCode text={repository} copyLabel="Copy folder path" />
       <p>{folderTrustHelp}</p>
-      {review && (
-        <p>
-          Current status: {review.effective ?? "undecided"}
-          {review.source && review.source !== repository && (
-            <>
-              {" "}
-              (inherited from <code>{review.source}</code>)
-            </>
-          )}
-        </p>
+      {review?.folder_trust && (
+        <FolderTrustStatus state={review.folder_trust} />
       )}
-      {error && (
+      {review?.error && (
         <p className="form-error" role="alert">
-          {error}
+          {review.error}
         </p>
       )}
     </div>

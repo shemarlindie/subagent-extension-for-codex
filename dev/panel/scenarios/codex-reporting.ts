@@ -40,7 +40,7 @@ export const codexReportingTask: Task = {
       },
       permission_profile: "ask",
       project_config: true,
-      project_config_from_turn: 2,
+      project_trust_from_turn: 2,
       integrations: false,
       subagents: true,
       approval_decider: "user",

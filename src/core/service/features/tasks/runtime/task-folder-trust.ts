@@ -14,14 +14,10 @@ export async function trustTaskFolder(
   if (!projects || !trust) throw new Error("Folder trust is unavailable.");
   const repository = await projects.resolve(task.repository);
 
-  if (repository !== task.repository) {
-    throw new Error("The project folder changed.");
-  }
-
   return guard.start(repository, projects, async (checkProject) => {
     const check = () => {
       checkProject();
-      projects.assertRegisteredRepository(repository);
+      projects.assertRegisteredRepository(task.repository, repository);
       const current = currentTask();
 
       if (

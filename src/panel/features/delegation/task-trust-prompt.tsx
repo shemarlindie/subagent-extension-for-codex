@@ -6,18 +6,13 @@ import { FolderTrustDialog } from "../projects/folder-trust-dialog.tsx";
 
 interface TaskTrustPromptProps {
   prompt?: TrustPrompt;
-  error?: string;
   busy: boolean;
   onChoose: (decision: FolderDecision) => void;
   onCancel: () => void;
   restoreFocus: () => HTMLElement | null;
 }
 
-export function TaskTrustPrompt({
-  prompt,
-  error,
-  ...actions
-}: TaskTrustPromptProps) {
+export function TaskTrustPrompt({ prompt, ...actions }: TaskTrustPromptProps) {
   if (!prompt) return null;
 
   return (
@@ -25,7 +20,7 @@ export function TaskTrustPrompt({
       starting
       repository={prompt.folder_trust.repository}
       state={prompt.folder_trust}
-      error={error || prompt.error}
+      error={prompt.error}
       {...actions}
     />
   );

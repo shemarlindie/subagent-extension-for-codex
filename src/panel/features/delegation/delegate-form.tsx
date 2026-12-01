@@ -162,7 +162,6 @@ function DelegateForm({ dialog }: DelegateFormProps) {
   ).filter((resource) => statuses[resource] === "error");
 
   const [prompt, setPrompt] = useState<TrustPrompt>();
-  const formError = useSnapshot((state) => state.formError);
 
   const submit = (
     decision?: FolderDecision,
@@ -376,7 +375,6 @@ function DelegateForm({ dialog }: DelegateFormProps) {
       />
       <TaskTrustPrompt
         prompt={prompt}
-        error={formError}
         busy={busy}
         onChoose={(choice) => void submit(choice)}
         onCancel={() => setPrompt(undefined)}

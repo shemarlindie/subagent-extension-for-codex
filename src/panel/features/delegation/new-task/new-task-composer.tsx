@@ -349,7 +349,6 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
       </form>
       <TaskTrustPrompt
         prompt={prompt}
-        error={error}
         busy={busy}
         onChoose={(choice) => void submit(choice)}
         onCancel={() => setPrompt(undefined)}

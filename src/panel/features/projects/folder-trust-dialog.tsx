@@ -7,6 +7,7 @@ import {
   type FolderTrust,
 } from "../../../core/shared/projects/folder-trust.ts";
 import { Button } from "../../shared/components/button/button.tsx";
+import { FolderTrustStatus } from "./folder-trust-status.tsx";
 
 interface FolderTrustDialogProps {
   repository: string;
@@ -56,17 +57,7 @@ export function FolderTrustDialog({
             {starting ? "Trust this folder in Codex?" : "Codex folder trust"}
           </Dialog.Title>
           <code className="managed-project-path">{repository}</code>
-          {state && (!starting || error) && (
-            <p>
-              Current status: {state.effective ?? "undecided"}
-              {state.source && state.source !== repository && (
-                <>
-                  {" "}
-                  (inherited from <code>{state.source}</code>)
-                </>
-              )}
-            </p>
-          )}
+          {state && (!starting || error) && <FolderTrustStatus state={state} />}
           <Dialog.Description>{folderTrustHelp}</Dialog.Description>
           {error && (
             <p role="alert" className="form-error">

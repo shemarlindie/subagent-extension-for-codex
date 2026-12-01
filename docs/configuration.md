@@ -304,9 +304,9 @@ it. Only you can approve Codex commands that require a human.
 
 ## Session restrictions
 
-Each Codex task keeps the `providers.codex` settings it started with. All three
-default to on. Web search follows your Codex configuration and managed limits.
-Set `web_search = "disabled"` in Codex to turn it off.
+Codex tasks start with the three `providers.codex` settings below. All default
+to on. Web search follows your Codex configuration and managed limits. Set
+`web_search = "disabled"` in Codex to turn it off.
 
 | Setting          | Effect                                                                |
 | ---------------- | --------------------------------------------------------------------- |
@@ -320,13 +320,13 @@ Only the V1 child-agent runtime uses `agents.max_depth`.
 Managed policy can lock **Allow subagents** on or off. When policy requires the
 V2 runtime, Codex can delegate even with `agents.enabled = false`.
 
-With **Load project settings** on, the panel asks whether to trust the folder
-when you start a Codex task and folder trust is undecided. When an agent starts
-a Codex task from chat, it uses the folder’s existing trust status. If the
-folder is untrusted or undecided, the task runs without project settings or
-skills, including in new worktrees. For an undecided folder, choose **Trust
-folder** above the task’s Chat composer to load project settings from its next
-turn. **Dismiss** hides the notice for that task. You can also change trust in
+With **Load project settings** on, the panel asks whether to trust a folder with
+no decision when you start a task. Agent-started tasks skip project settings and
+project skills for untrusted or undecided folders, including in new worktrees.
+
+For an individually registered folder with no decision, choose **Trust folder**
+above the Chat composer to enable project settings from the task’s next turn.
+**Dismiss** hides the notice for that task. To change a saved choice, use
 [Manage projects](panel-guide.md#manage-projects).
 
 In **Read only**, a pre-approved MCP tool can save changes through its server.
