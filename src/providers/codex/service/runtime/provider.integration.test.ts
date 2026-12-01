@@ -23,6 +23,7 @@ import { executionState } from "./task-server.ts";
 it.each([
   "drop reply",
   "unloaded",
+  "archived resume",
   "managed",
   "children",
   "child failure",
@@ -49,14 +50,17 @@ it.each([
 
   const childMode = prompt.startsWith("child");
 
-  if (childMode || ["managed", "lost compact identity"].includes(prompt)) {
+  if (
+    childMode ||
+    ["managed", "lost compact identity", "archived resume"].includes(prompt)
+  ) {
     await writeFile(
       join(root, "discovery-mode"),
       prompt === "child failure" ? "children" : prompt,
     );
   }
 
-  const settings = vi.fn<CodexRuntimeOptions["settings"]>(async () => ({
+  const launch = {
     executable: fileURLToPath(
       new URL(
         "../../../../../tests/support/codex-app-server.mjs",
@@ -66,12 +70,17 @@ it.each([
     home: root,
     env: { PATH: process.env.PATH, HOME: root },
     args: [],
+  };
+
+  const settings = vi.fn<CodexRuntimeOptions["settings"]>(async () => ({
+    ...launch,
     model: "fixture",
     permissions: "readonly",
   }));
 
   const provider = new CodexProvider({
     socketRoot,
+    sessionLaunch: async () => launch,
     request: nativeInput,
     dataDirectory: join(root, "service"),
     taskPolicy: executionTaskPolicy,
@@ -151,6 +160,25 @@ it.each([
     wrappedUp: vi.fn(),
     sessionOption: vi.fn(),
   };
+
+  if (prompt === "archived resume") {
+    const id = randomUUID();
+    ctx.task.session_id = id;
+    ctx.task.session_state_ref = join(root, "sessions", id + ".jsonl");
+
+    await expect(provider.run(ctx, prompt)).resolves.toMatchObject({
+      reply: "reply from start 1",
+    });
+
+    expect(ctx.task.session_id).toBe(id);
+    const calls = await readFile(join(root, "discovery-mode.calls"), "utf8");
+
+    expect(calls).toContain(
+      "thread/resume\nthread/read\nthread/unarchive\nthread/resume\n",
+    );
+
+    return;
+  }
 
   if (prompt === "before spawn") {
     await expect(

@@ -182,6 +182,8 @@ export interface Provider {
   ): Promise<TurnOutput>;
   /** Deletes the provider-side session a task ran in; one already gone is not an error. */
   deleteSession?(task: Task, expectedVersion?: string): Promise<void>;
+  /** A native whole-tree delete requires a stopped execution and explicit tree consent. */
+  sessionDeletionScope?: "tree";
   /** Checks whether this task's provider session has a known cleanup location. */
   sessionDeletionStatus?(task: Task): Promise<SessionDeletionStatus>;
   /** Archives or unarchives the provider-side session a task ran in. */

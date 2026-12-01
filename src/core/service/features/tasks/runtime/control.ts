@@ -69,8 +69,11 @@ import {
   type SentMessage,
 } from "./send-requests.ts";
 import { decideDelivery, uncertainSteer } from "./steer-delivery.ts";
+import { SessionArchives } from "./task-archive.ts";
 import {
+  checkTreeConsent,
   confirmedTaskDeletion,
+  discardTaskResources,
   projectDeletionTasks,
   taskDeletionPreview,
   type DeletionVersions,
@@ -109,8 +112,8 @@ export class Control {
   active = new Map<string, Active>();
   private deleting = new Set<string>();
   worktreeChanges = new WorktreeChanges();
-  /** Archive changes to provider sessions, run one after another. */
-  sessionArchiving = Promise.resolve();
+  /** Pending provider archive changes, in request order for each task. */
+  sessionArchiving = new SessionArchives();
   private sendRequests: SendRequests;
   /** Observes queue waits for the timing log. */
   private queueWaits = new QueueWaits();
@@ -285,9 +288,8 @@ export class Control {
         scannedCount++;
         if (this.active.size >= this.concurrency) break;
 
-        if (this.deleting.has(t.id) || this.worktreeChanges.has(t.id)) {
-          continue;
-        }
+        if (this.deleting.has(t.id) || this.worktreeChanges.has(t.id)) continue;
+        if (this.sessionArchiving.has(t.id)) continue;
 
         t.status = "starting";
         if (!t.execution) t.turn++;
@@ -537,8 +539,8 @@ export class Control {
   /**
    * Deletes a task and everything related to it: its events, stored requests
    * and a worktree task's worktree and branch,
-   * uncommitted changes included. A running, queued or waiting task is
-   * interrupted first, since deleting is the only way to end a task for good.
+   * uncommitted changes included. Whole-tree consent requires idle work.
+   * Other deletions stop any active task before cleanup.
    * `deleteAgentTask` also deletes the provider's session, which the task
    * could otherwise continue from.
    */
@@ -549,26 +551,36 @@ export class Control {
     confirmation?: string,
   ) {
     const doomed = [...new Set([ids].flat())];
-    for (const id of doomed) this.mutableTask(owner, id);
+
+    checkTreeConsent(
+      this,
+      doomed.map((id) => this.mutableTask(owner, id)),
+      deleteAgentTask,
+      confirmation,
+    );
+
     for (const id of doomed) this.deleting.add(id);
 
     try {
+      await this.sessionArchiving.settle(doomed);
       await this.worktreeChanges.settle(doomed);
       let versions: Map<string, DeletionVersions> | undefined;
 
       if (confirmation) {
-        await confirmedTaskDeletion(
-          this,
-          owner,
-          doomed,
-          deleteAgentTask,
-          confirmation,
-        );
+        if (doomed.some((id) => this.active.has(id))) {
+          await confirmedTaskDeletion(
+            this,
+            owner,
+            doomed,
+            deleteAgentTask,
+            confirmation,
+          );
 
-        // Stop every selected task, then verify the reviewed list again.
-        for (const id of doomed) {
-          const active = this.active.get(id);
-          if (active) await this.interruptActive(owner, id, active);
+          // Stop every selected task, then verify the reviewed list again.
+          for (const id of doomed) {
+            const active = this.active.get(id);
+            if (active) await this.interruptActive(owner, id, active);
+          }
         }
 
         const prepared = await confirmedTaskDeletion(
@@ -632,6 +644,7 @@ export class Control {
 
     const tasks = projectDeletionTasks(this, owner, repository);
 
+    checkTreeConsent(this, tasks, deleteAgentTasks, confirmation);
     const ids = new Set(tasks.map((task) => task.id));
 
     if (tasks.some((task) => this.deleting.has(task.id))) {
@@ -644,9 +657,10 @@ export class Control {
     for (const id of ids) this.deleting.add(id);
 
     try {
+      await this.sessionArchiving.settle(ids);
       await this.worktreeChanges.settle(ids);
 
-      if (confirmation) {
+      if (confirmation && tasks.some((task) => this.active.has(task.id))) {
         await confirmedTaskDeletion(
           this,
           owner,
@@ -715,25 +729,7 @@ export class Control {
       if (a) await this.interruptActive(owner, id, a);
       const t = this.store.get(id, owner);
 
-      if (t.execution) {
-        throw new Error(
-          "Retry the held turn to reconcile its execution before deleting this task.",
-        );
-      }
-
-      // Keep the local task available to retry if provider cleanup fails.
-      if (deleteAgentTask && t.session_id) {
-        const provider = this.providers.get(t.provider);
-
-        if (!provider?.deleteSession) {
-          throw new Error("Provider session deletion is unavailable");
-        }
-
-        await provider.deleteSession(t, versions?.session);
-      }
-
-      await this.workspaces.discard(t, versions?.workspace);
-      this.store.delete(id, owner);
+      await discardTaskResources(this, t, deleteAgentTask, versions);
       this.queueWaits.ended(id, "aborted");
 
       await this.attachments.discard(id);
@@ -1290,6 +1286,8 @@ export class Control {
           : this.interrupt(t.owner, id);
       }),
     );
+
+    await this.sessionArchiving.settle();
 
     const providers = await Promise.allSettled(
       [...this.providers.values()].map(async (provider) => provider.close?.()),

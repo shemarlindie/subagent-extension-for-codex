@@ -56,6 +56,7 @@ const children = mode.startsWith("child")
 
 const itemsByTurn = new Map();
 let loaded = false;
+let archived = mode === "archived resume";
 let threadSettings;
 let droppedChildRead = false;
 let starts = 0;
@@ -247,6 +248,29 @@ ws.on("connection", (client) => {
       });
     }
 
+    if (method === "thread/read" && archived && params.threadId === thread.id) {
+      reply({
+        thread: {
+          ...thread,
+          parentThreadId: null,
+          path: join(
+            process.env.CODEX_HOME,
+            "archived_sessions",
+            thread.id + ".jsonl",
+          ),
+        },
+      });
+    }
+
+    if (
+      method === "thread/unarchive" &&
+      archived &&
+      params.threadId === thread.id
+    ) {
+      archived = false;
+      reply({ thread });
+    }
+
     if (method === "thread/start" || method === "thread/resume") {
       if (!loaded && !params.config?.permissions?.[params.permissions]) {
         send({
@@ -265,6 +289,15 @@ ws.on("connection", (client) => {
           "sessions",
           thread.id + ".jsonl",
         );
+      }
+
+      if (archived && method === "thread/resume") {
+        send({
+          id,
+          error: { code: -32600, message: `session ${thread.id} is archived` },
+        });
+
+        return;
       }
 
       loaded = true;

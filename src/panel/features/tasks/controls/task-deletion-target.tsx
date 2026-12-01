@@ -2,7 +2,9 @@ import { Collapsible } from "@base-ui/react/collapsible";
 
 import type { TaskDeletionTarget } from "../../../../core/shared/tasks/deletion-contract.ts";
 import { Chevron } from "../../../shared/components/chevron.tsx";
-import { TaskDeletionPath } from "./task-deletion-path.tsx";
+import { sessionAlreadyRemoved } from "./session-already-removed.ts";
+import { SessionDeletionResources } from "./session-deletion-resources.tsx";
+import { TaskResourcesToRemove } from "./task-resources-to-remove.tsx";
 
 type TaskDeletionTargetItemProps = {
   task: TaskDeletionTarget;
@@ -14,17 +16,29 @@ export function TaskDeletionTargetItem({
   defaultOpen,
 }: TaskDeletionTargetItemProps) {
   const retained = task.retainedWorktree;
-  const hasResources = Boolean(task.worktree || task.branch || task.session);
+
+  const removedSession =
+    task.session && sessionAlreadyRemoved(task.session)
+      ? task.session
+      : undefined;
+
+  const removedTree = removedSession?.tree;
+  const pendingSession = removedSession ? undefined : task.session;
+  const hasResources = task.worktree || task.branch || pendingSession;
+
   const hasRetained = retained?.worktree || retained?.branch;
 
   const label = (
     <span className="task-deletion-label">
       <strong>{task.title}</strong>
       <code>{task.id}</code>
+      {removedSession && (
+        <span className="form-note">Provider session already removed</span>
+      )}
     </span>
   );
 
-  if (!hasResources && !hasRetained) {
+  if (!hasResources && !hasRetained && !removedTree) {
     return <li className="task-deletion-plain">{label}</li>;
   }
 
@@ -39,37 +53,17 @@ export function TaskDeletionTargetItem({
       )}
       <Collapsible.Panel className="task-deletion-resources">
         {hasResources && (
-          <ul aria-label={`Resources to remove for ${task.title}`}>
-            {task.worktree && (
-              <li>
-                Worktree folder and all contents, including uncommitted files:{" "}
-                <TaskDeletionPath
-                  path={task.worktree}
-                  symlinks={task.worktreeSymlinks}
-                />
-              </li>
-            )}
-            {task.branch && (
-              <li>
-                Local Git branch: <code>{task.branch}</code>
-              </li>
-            )}
-            {task.session?.resources.map((resource) => (
-              <li key={resource.path}>
-                {resource.kind === "directory"
-                  ? "Session folder and all contents"
-                  : "Session transcript"}
-                :{" "}
-                <TaskDeletionPath
-                  path={resource.path}
-                  symlinks={resource.symlinks}
-                />
-              </li>
-            ))}
-            {task.session && task.session.resources.length === 0 && (
-              <li>Provider session, whose files are already gone</li>
-            )}
-          </ul>
+          <TaskResourcesToRemove task={task} session={pendingSession} />
+        )}
+        {removedTree && (
+          <>
+            <span className="task-deletion-group" aria-hidden>
+              Already removed
+            </span>
+            <ul aria-label={`Already removed sessions for ${task.title}`}>
+              <SessionDeletionResources session={removedSession} />
+            </ul>
+          </>
         )}
         {hasRetained && (
           <>

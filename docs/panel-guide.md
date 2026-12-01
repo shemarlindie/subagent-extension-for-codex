@@ -203,10 +203,10 @@ Archiving also removes a task's worktree when it has no uncommitted changes,
 keeping its branch. A worktree with uncommitted changes stays. Unarchiving or
 undoing leaves a removed worktree removed, and the next message recreates it.
 
-Archiving a Claude task also archives its Claude session. Unarchiving or undoing
-unarchives it. A message that returns the task to the list unarchives it once
-its prompt reaches the session. A session that can't be archived doesn't stop
-the task archive.
+Archiving a Claude or Codex task also archives its native session. Codex
+includes spawned child sessions. Unarchiving or undoing unarchives it. A message
+that returns the task to the list restores the session when the task continues.
+A session that can't be archived doesn't stop the task archive.
 
 The **View archived tasks** icon beside a project on the Projects page lists
 that project's archived tasks from any chat, newest first. Select tasks to act
@@ -596,21 +596,27 @@ Nothing sends until you submit. Hosts without message delivery offer the text to
 copy instead.
 
 **Task actions** in the task heading includes handoff and deletion. **Delete
-task** stops the task if it is working, queued or waiting, then removes the
-task's history, requests, recorded edits, worktree and local branch. Files in
-the project folder and remote branches stay intact.
+task** removes the task's history, requests, recorded edits, worktree and local
+branch. By default it stops any running work first. Files in the project folder
+and remote branches stay intact.
 
 - **Also delete the agent task**, off by default, also removes the provider
-  session. It is unavailable when the service cannot verify where the session
-  files are. With several tasks selected, one unverified session makes it
-  unavailable for all of them, and the note names that task. Tasks without a
-  recorded session don't block it. You can still delete the extension's task
-  record and leave the provider session alone. If session cleanup fails, the
-  local task stays for retry.
+  session. It is unavailable when the service cannot verify the session. With
+  several tasks selected, one unverified session makes it unavailable for all of
+  them, and the note names that task. Tasks without a recorded session don't
+  block it. You can still delete the extension's task record and leave the
+  provider session alone. If session cleanup fails, the local task stays for
+  retry.
+- For Codex, review the root and listed children. Confirmation also covers
+  children added before Codex finishes deleting the tree. If the list changes
+  before the final check, review it again. If the task is running, wait until it
+  stops. If another client holds a writer, release it there and retry.
 - Folder removal includes all contents. If a listed resource changes, refresh
   the removal list and review it again before deleting.
 - A worktree outside the managed worktree folder and its local branch stay.
-- A later cleanup failure can leave earlier resources removed.
+- A later cleanup failure can leave earlier resources removed. On retry, the
+  dialog labels a session the provider confirms is gone as **Provider session
+  already removed** and counts only the remaining resources.
 
 ## Transport
 

@@ -112,12 +112,14 @@ export function withoutPrivateTaskState(result: unknown) {
     result &&
     ("removed_queue" in result ||
       "execution" in result ||
+      "session_deletion_version" in result ||
       "steer_decisions" in result ||
       "next_submission_id" in result)
     ? {
         ...result,
         removed_queue: undefined,
         execution: undefined,
+        session_deletion_version: undefined,
         steer_decisions: undefined,
         next_submission_id: undefined,
       }

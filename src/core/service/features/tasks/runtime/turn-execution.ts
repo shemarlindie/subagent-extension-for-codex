@@ -103,6 +103,7 @@ export async function runTaskTurn(
       delete t.retry_pending;
       delete t.session_id;
       delete t.session_state_ref;
+      delete t.session_deletion_version;
       delete t.session_cost_usd;
       const fallback = startup.prompts.sessionPrompt(t);
       t.instructions_sent = startup.store.messages.count(t.id);
