@@ -471,9 +471,9 @@ changes have their own rows.
   and tool output show as written.
 - Attachments on a request or follow-up fold into a count that expands to their
   details.
-- A robot icon marks when a Codex child starts, finishes or is interrupted.
-  Child messages and tool calls appear on branches labeled with the child’s name
-  when available.
+- Codex Activity shows when each child agent starts, finishes, or is
+  interrupted. Child messages and tool calls appear on branches labeled with the
+  child’s name when available.
 - Thinking shows elapsed time.
 - Rate-limit groups show the latest utilization and reset time for each window.
 - Turn outcomes show duration, token usage and cumulative session cost.
