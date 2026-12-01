@@ -6,14 +6,10 @@ import { EVENT_PAGE_SIZE, eventColumns } from "./event-records.ts";
 import { events } from "./schema.ts";
 import { decodeEvent } from "./stored.ts";
 
-/**
- * When an event happened: the provider's time, or when the service received
- * it. The `events_task_occurred` index holds the same expression, with the
- * id breaking ties.
- */
+/** Native time with receipt time as a fallback. Must match the events_task_occurred index. */
 const occurrence = sql<string>`coalesce(${events.occurred_at}, ${events.timestamp})`;
 
-/** An event's place in occurrence order. */
+/** Position in the chronological window. The delivery ID breaks ties. */
 export type OccurrenceKey = { at: string; id: number };
 
 export const occurrenceKey = (event: Event): OccurrenceKey => ({
@@ -21,21 +17,14 @@ export const occurrenceKey = (event: Event): OccurrenceKey => ({
   id: event.id,
 });
 
-/**
- * Compares events to `key` in occurrence order. Written as a range on the
- * time with the id deciding ties, so SQLite can seek the index to it.
- */
+/** Builds an indexed range against an occurrence key, including its tie breaker. */
 export function comparedTo(operator: "<" | ">" | ">=", key: OccurrenceKey) {
   const time = sql.raw(operator === "<" ? "<" : ">");
 
   return sql`(${occurrence} ${time}= ${key.at} and (${occurrence} ${time} ${key.at} or ${events.id} ${sql.raw(operator)} ${key.id}))`;
 }
 
-/**
- * The key of the `depth`th latest to occur of a task's events, or of those
- * after `after` and through `through` when given, so the events from it on
- * are the latest `depth`; undefined when there are fewer than that.
- */
+/** Returns the oldest key in a full window, or undefined while the window is growing. */
 export function occurrenceWindowStart(
   database: Database,
   id: string,
@@ -58,10 +47,7 @@ export function occurrenceWindowStart(
     .get();
 }
 
-/**
- * A page of a task's events matching `filter`, in occurrence order or by id.
- * Internal: callers check the task's owner first.
- */
+/** Reads one page in the requested order. The caller must verify task ownership. */
 export function matchingEvents(
   database: Database,
   id: string,

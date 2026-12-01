@@ -12,7 +12,10 @@ import { listEntries } from "./list-entries.ts";
 import { listTurns } from "./native-history.ts";
 import { within } from "./protocol-timeout.ts";
 
-/** The private server owns one execution, including child turns missed while disconnected. */
+/**
+ * Interrupts active children on this execution’s private server. Resolves when
+ * they have stopped so the caller can release the workspace.
+ */
 export async function settleChildren(client: AppServerClient, root: string) {
   const until = Date.now() + 10_000;
   const interrupted = new Set<string>();
@@ -47,7 +50,7 @@ export async function settleChildren(client: AppServerClient, root: string) {
               client.request("turn/interrupt", { threadId, turnId: turn.id }),
             );
           } catch (error) {
-            // A child can finish between listing and interrupt. Confirm on the next pass.
+            // The child may have finished since the list was read.
             if (!(error instanceof NativeRequestError)) throw error;
           }
 
@@ -55,7 +58,7 @@ export async function settleChildren(client: AppServerClient, root: string) {
         }
       }
 
-      // An active sibling may have spawned or messaged a child already visited.
+      // Require two quiet passes because a sibling can wake a child already checked.
       if (!active && quiet) return;
       quiet = !active;
       if (active) await delay(100);

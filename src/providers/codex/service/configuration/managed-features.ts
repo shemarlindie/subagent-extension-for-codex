@@ -22,6 +22,7 @@ const workerFeatures = new Set([
 export function childPolicy(
   features: FeatureRequirements,
 ): ProviderPolicy["subagents"] {
+  // A managed V2 requirement enables children even if the V1 flag is off.
   if (features?.multi_agent_v2) return "required";
 
   const enabled =

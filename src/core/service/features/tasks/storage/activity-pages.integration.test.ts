@@ -42,7 +42,7 @@ function fixture(t: TestContext, provider = "claude") {
   // Every third event is a tool call, so the tally has both kinds to count.
   let written = 0;
 
-  /** Writes events, a second apart when given the time of the first. */
+  /** Writes events one second apart when given a native start time. */
   const write = (count: number, from?: number) => {
     for (let i = 0; i < count; i++) {
       const n = written++;
@@ -198,7 +198,6 @@ test("a Codex poll tallies a late event that happened before its window", (t) =>
   assert.equal(next.next_cursor, log.at(-1)?.id);
   assert.equal(next.dropped?.count, 51);
 
-  // Nothing new: the tally counts no event again.
   const measure = store.reads.measure.bind(store.reads);
   const works: ReadWork[] = [];
 
@@ -225,7 +224,7 @@ test("a Codex poll returns a late event inside its window and tallies the one it
   const pages = new ActivityPages(store);
   const first = pages.page(task, 0);
 
-  // Between the window's first and second events, a second apart.
+  // Insert between the first two visible events.
   write(1, day + 50 * 1000 + 500);
 
   const next = pages.page(task, first.next_cursor ?? 0);
@@ -255,7 +254,7 @@ test("a Codex turn keeps its delivery bounds and windows by occurrence", (t) => 
 
   assert.deepEqual(second, windowTurnActivity(log, 2, true));
   assert.equal(second.events.length, EVENT_TAIL_SIZE);
-  // The turn's end events have no native time, so they happened last.
+  // The closing status uses its receipt time.
   assert.equal(second.events.at(-1)?.type, "task.completed");
   assert.equal(second.dropped?.count, 35);
   assert.deepEqual(pages.turn(task, 3), windowTurnActivity(log, 3, true));

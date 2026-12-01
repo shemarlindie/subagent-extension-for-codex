@@ -108,6 +108,7 @@ export function turnActivity(
       () => {
         const tool = nativeTool(item, titles);
 
+        // Replay can recover a completed tool whose live start was missed.
         if (tool && !state.started?.includes(item.id)) {
           ctx.emit(
             "tool.started",

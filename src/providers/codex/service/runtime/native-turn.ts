@@ -322,7 +322,7 @@ async function finishNativeTurn(
     items = await turnItems(client, state.threadId, native.id);
   } catch (error) {
     if (error instanceof ConnectionLost) throw error;
-    // Recover known children even when the root history cannot identify every edit.
+    // Known children may still have recoverable edits.
     ctx.editUnrecorded();
     await children.replay([], activity);
 

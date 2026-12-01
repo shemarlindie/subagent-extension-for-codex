@@ -6,6 +6,7 @@ import { nativeItemKey } from "./native-history.ts";
 import type { CodexRuntimeOptions } from "./provider.ts";
 import type { ExecutionState } from "./task-server.ts";
 
+/** Routes requests through the owning task and reserves panel reporting for its root turn. */
 export function routeRequests(
   client: AppServerClient,
   ctx: RunContext,

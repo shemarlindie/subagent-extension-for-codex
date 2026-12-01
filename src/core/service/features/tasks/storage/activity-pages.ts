@@ -22,44 +22,33 @@ import type { ReadWork } from "./read-metrics.ts";
 import { events } from "./schema.ts";
 import type { Store } from "./store.ts";
 
-/** How many tasks keep a tally. Each is a few counts, so this stays small. */
+/** Maximum number of tasks with a cached tally. */
 const TALLY_CACHE_SIZE = 32;
 
-/**
- * The tally of a task's events outside its window, as of `through`, the
- * newest event it has seen. A Codex tally has counted the events that
- * happened before `before`, the window start it last counted up to.
- */
+/** Dropped events already counted for one task. */
 type Tally = {
+  /** Last delivery checked for dropped events. */
   through: number;
+  /** Start of the chronological window at the last count. */
   before?: OccurrenceKey;
   summary?: DroppedSummary;
 };
 
 type Window = Pick<ActivityPage, "events" | "dropped">;
 
-/**
- * Codex activity is ordered by when each event happened, since native items
- * can arrive out of order. Other providers' activity is in delivery order.
- */
+/** Codex can deliver earlier activity during recovery. */
 const chronological = (task: Task) => task.provider === "codex";
 
-/**
- * A task's activity for the panel: the newest events after a cursor, and a
- * tally of the events older than the window. Tallies are kept per task and
- * extended as the log grows, so a poll counts only the events that are new,
- * not the whole history.
- *
- * A Codex window holds the latest events to happen, by native time with the
- * receipt time as fallback. A page returns them in delivery order, with
- * `next_cursor` past every event delivered, inside the window or not.
- */
+/** Reads bounded Activity windows and counts earlier events. Callers verify task ownership. */
 export class ActivityPages {
   private tallies = new Map<string, Tally>();
 
   constructor(private readonly store: Store) {}
 
-  /** A task's page. The caller has checked that the task belongs to its owner. */
+  /**
+   * Returns new deliveries in the latest window. For Codex, pass next_cursor
+   * to the next poll even when the page contains no events.
+   */
   page(task: Task, after: number): ActivityPage {
     return this.store.reads.measure("activity_latest", (work) => {
       const page = chronological(task)
@@ -73,9 +62,8 @@ export class ActivityPages {
   }
 
   /**
-   * One turn's activity: the events after the previous turn closed through
-   * this turn's close, the newest EVENT_TAIL_SIZE of them with a tally of the
-   * rest. A turn that has not ended runs to the newest event.
+   * Reads the latest events in one turn. Closing events set the delivery bounds.
+   * An open turn extends through the latest delivery.
    */
   turn(task: Task, turn: number): TurnActivityPage {
     return this.store.reads.measure("activity_turn", (work) => {
@@ -105,7 +93,6 @@ export class ActivityPages {
     this.keepTally(id, { through: last?.id ?? tally.through, summary });
 
     return {
-      // The window holds at most EVENT_TAIL_SIZE events, so one page covers it.
       events: this.store.taskEvents(id, Math.max(after, start - 1)),
       ...(summary ? { dropped: summary } : {}),
     };
@@ -117,7 +104,7 @@ export class ActivityPages {
     const start = occurrenceWindowStart(database, id, EVENT_TAIL_SIZE);
     const dropped = start && this.occurrenceTally(id, start, through, work);
 
-    // Read in occurrence order, so the index seeks to the window's start.
+    // Use the time index to read the window, then return events in delivery order.
     const window = matchingEvents(
       database,
       id,
@@ -127,6 +114,7 @@ export class ActivityPages {
 
     return {
       events: window.sort((a, b) => a.id - b.id),
+      // A late delivery outside the window still advances the cursor.
       next_cursor: through,
       ...(dropped ? { dropped } : {}),
     } satisfies ActivityPage;
@@ -150,7 +138,6 @@ export class ActivityPages {
     );
 
     return {
-      // The window holds at most EVENT_TAIL_SIZE events, so one page covers it.
       events: this.store.taskEvents(id, start - 1, through + 1),
       ...(summary ? { dropped: summary } : {}),
     };
@@ -188,7 +175,6 @@ export class ActivityPages {
       : {};
 
     return {
-      // The window holds at most EVENT_TAIL_SIZE events, so one page covers it.
       events: matchingEvents(
         database,
         id,
@@ -215,11 +201,7 @@ export class ActivityPages {
     return next && TURN_CLOSING_EVENTS.includes(next.type) ? next.id : ended;
   }
 
-  /**
-   * Counts the events that left a Codex window since the last count: those
-   * that happened from the previous window start up to the new one, and
-   * those delivered since that happened before the previous start.
-   */
+  /** Updates the dropped tally through the latest delivery and window start. */
   private occurrenceTally(
     id: string,
     start: OccurrenceKey,
@@ -229,6 +211,7 @@ export class ActivityPages {
     const tally = this.cachedTally(id, work);
     const { before } = tally;
 
+    // Count events displaced as the window moves forward.
     let { summary } = tallyPages(
       tally.summary,
       work,
@@ -247,6 +230,7 @@ export class ActivityPages {
       true,
     );
 
+    // A late delivery can also land before the previous window.
     if (before) {
       ({ summary } = tallyPages(
         summary,
@@ -290,10 +274,7 @@ export class ActivityPages {
   }
 }
 
-/**
- * Adds every event `read` returns to a tally, a page at a time, passing it
- * the last event read so far. Also returns that last event.
- */
+/** Extends the tally until read returns an empty page. Resume after the last event returned. */
 function tallyPages(
   summary: DroppedSummary | undefined,
   work: ReadWork,

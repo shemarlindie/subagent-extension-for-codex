@@ -30,7 +30,7 @@ const descendant = z.object({
   source: z.unknown(),
 });
 
-/** Child activity is delivered on the root subscription. Only native spawn and turn identities admit it. */
+/** Matches child events on the root subscription to their native thread and turn. */
 export class ChildAgents {
   readonly titles = new Map<string, string>();
   private sources = new Map<
@@ -118,6 +118,7 @@ export class ChildAgents {
     return { thread_id: threadId, turn_id: turnId, ...source };
   }
 
+  /** Returns the origin of a live child turn after verifying its ancestry and workspace. */
   async admit(threadId: string, turnId: string) {
     if (!this.state.policy.effective?.subagents) return undefined;
     if (!(await this.descendant(threadId))) return undefined;
@@ -177,17 +178,18 @@ export class ChildAgents {
         if (await this.descendant(id)) await this.ownedTurns(id);
       }
     } catch (error) {
-      // Requests authenticate independently. Final history restores missed live activity.
+      // Replay recovers missed activity. Requests still verify ownership in admit().
       if (error instanceof ConnectionLost) throw error;
     }
   }
 
+  /** Recovers activity from descendants of the current root turn, including closed children. */
   async replay(
     rootItems: NativeItem[],
     activity: ReturnType<typeof turnActivity>,
   ) {
     if (!this.state.policy.effective?.subagents) return;
-    // Closed children can unload. The current turn's durable items identify them at every depth.
+    // Spawn records identify children missing from the loaded list.
     const loaded = await this.readForReplay(this.loaded());
     const pending = new Set([...(loaded ?? []), ...this.sources.keys()]);
     collectChildren(rootItems, pending);
@@ -217,7 +219,6 @@ export class ChildAgents {
     }
   }
 
-  // Settlement has finished. A missing history page can hide edits even when the root reply is complete.
   private async readForReplay<T>(read: Promise<T>) {
     try {
       return await read;
@@ -229,6 +230,7 @@ export class ChildAgents {
         task_id: this.ctx.task.id,
       });
 
+      // Missing child history can hide edits even after the root finishes.
       this.ctx.editUnrecorded();
 
       return undefined;

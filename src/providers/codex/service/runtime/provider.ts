@@ -265,6 +265,7 @@ async function retire(
   ownershipLost = false,
 ) {
   try {
+    // An interrupted root can leave children running until the server retires.
     if (
       !ownershipLost &&
       state.dispatched &&

@@ -121,15 +121,13 @@ export function addDropped(
   return summary;
 }
 
-/**
- * The page for an in-memory log: the window of its newest events after the
- * cursor, and a tally of the rest. Matches the service's reads, for fixtures.
- */
+/** Mirrors the service's Activity reads for fixtures. */
 export function windowActivity(
   events: Event[],
   after = 0,
   codex = false,
 ): ActivityPage {
+  // Choose the window before filtering so polling and reopening agree.
   const ordered = codex ? events.toSorted(compareActivityTime) : events;
   const start = Math.max(0, ordered.length - EVENT_TAIL_SIZE);
   const dropped = addDropped(undefined, ordered.slice(0, start), codex);

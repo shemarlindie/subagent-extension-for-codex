@@ -297,7 +297,7 @@ export class Store {
     return this.writeEvent(t, type, data);
   }
 
-  /** `occurredAt` is when the provider says the event happened, as UTC ISO. */
+  /** Records receipt time separately from the optional native UTC timestamp. */
   private writeEvent(
     t: Task,
     type: string,
