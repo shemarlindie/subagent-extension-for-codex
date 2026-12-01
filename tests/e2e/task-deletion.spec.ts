@@ -23,7 +23,7 @@ async function openDeleteTask(page: Page) {
 const tasks = (page: Page) =>
   page.getByRole("complementary", { name: "Delegated tasks" });
 
-test("delete a running task together with its agent session", async ({
+test("stop a running task before deleting its agent session", async ({
   consolePage: page,
   consoleService,
   repository,
@@ -46,6 +46,23 @@ test("delete a running task together with its agent session", async ({
   const worktree = join(actualRoot, name);
   const confirmation = await openDeleteTask(page);
 
+  await expect(
+    confirmation.getByRole("switch", { name: "Also delete the agent task" }),
+  ).toBeDisabled();
+
+  await expect(confirmation).toContainText(/is running.*Stop it.*refresh/);
+  await confirmation.getByRole("button", { name: "Cancel" }).click();
+
+  await page
+    .getByRole("button", { name: "Stop the turn", exact: true })
+    .click();
+
+  await expect(
+    page.getByRole("button", { name: "Stop the turn", exact: true }),
+  ).toHaveCount(0);
+
+  await openDeleteTask(page);
+
   const details = confirmation.getByRole("region", {
     name: "Removal details",
   });
@@ -64,7 +81,9 @@ test("delete a running task together with its agent session", async ({
     details.getByRole("list", { name: "Will remain" }),
   ).toContainText("Provider session");
 
-  await expect(confirmation).toContainText("Work in progress stops first.");
+  await expect(confirmation).toContainText(
+    "If you keep the provider session, running work stops first.",
+  );
 
   const linkInfo = details.getByRole("button", {
     name: `Symbolic links for ${worktree}`,

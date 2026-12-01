@@ -51,15 +51,27 @@ export async function taskDeletionPreview(
   ).preview;
 }
 
-const runningTree =
-  "A session in this task tree is running or awaiting recovery. Retry after it stops.";
-
 function ownsTree(c: DeletionContext, task: Task) {
   return c.providers.get(task.provider)?.sessionDeletionScope === "tree";
 }
 
-/** Checks the whole selection before stopping any task, including project removal. */
-export function checkTreeConsent(
+/** Names the first running or held task. A Codex root stays active while its children run. */
+function busySessionMessage(c: DeletionContext, tasks: Task[]) {
+  for (const task of tasks) {
+    if (c.active.has(task.id)) {
+      return `“${task.title}” is running. Stop it, then refresh the removal list and confirm.`;
+    }
+
+    if (task.execution) {
+      return `“${task.title}” is awaiting recovery. Retry its held turn, then refresh the removal list and confirm.`;
+    }
+  }
+
+  return undefined;
+}
+
+/** Checks the whole selection before either removal path can interrupt or clean up. */
+export function checkSessionDeletion(
   c: DeletionContext,
   tasks: Task[],
   include: boolean,
@@ -67,13 +79,14 @@ export function checkTreeConsent(
 ) {
   if (!include) return;
 
-  for (const task of tasks) {
-    if (!ownsTree(c, task)) continue;
-    if (c.active.has(task.id) || task.execution) throw new Error(runningTree);
+  const busy = busySessionMessage(c, tasks);
+  if (busy) throw new Error(busy);
 
-    if (task.session_id && !confirmation) {
-      throw new Error("Review the session tree before deleting.");
-    }
+  if (
+    !confirmation &&
+    tasks.some((task) => task.session_id && ownsTree(c, task))
+  ) {
+    throw new Error("Review the session tree before deleting.");
   }
 }
 
@@ -121,10 +134,6 @@ async function taskSessionDeletion(
   task: Task,
   verify: boolean,
 ): Promise<SessionDeletionStatus | undefined> {
-  if (ownsTree(c, task) && (c.active.has(task.id) || task.execution)) {
-    return { available: false, message: runningTree };
-  }
-
   if (!task.session_id) return undefined;
   // Local-only confirmation binds the local targets and never opens a native session.
   if (!verify) return { available: true };
@@ -167,9 +176,9 @@ function sessionTarget(
   session: SessionDeletionStatus | undefined,
   includeSession: boolean,
 ): Pick<TaskDeletionTarget, "session" | "sessionRecorded"> {
-  if (!session) return { sessionRecorded: false };
+  if (!task.session_id) return { sessionRecorded: false };
 
-  if (!includeSession || !session.available || !task.session_id) {
+  if (!includeSession || !session?.available) {
     return {};
   }
 
@@ -211,16 +220,19 @@ async function prepareTaskDeletion(
 ) {
   const targets: TaskDeletionTarget[] = [];
   const versions = new Map<string, DeletionVersions>();
-  let sessions: SessionDeletionStatus | undefined;
-  let includesSessionTree = false;
+  const tasks = [...new Set(ids)].sort().map((id) => c.store.get(id, owner));
+  const busy = busySessionMessage(c, tasks);
+  let sessions: SessionDeletionStatus | undefined = busy
+    ? { available: false, message: busy }
+    : undefined;
 
-  for (const id of [...new Set(ids)].sort()) {
-    const task = c.store.get(id, owner);
-    if (task.session_id && ownsTree(c, task)) includesSessionTree = true;
+  for (const task of tasks) {
     const workspace = await c.workspaces.deletion(task);
     const repositorySymlinks = await pathSymlinks(task.repository);
 
-    const session = await taskSessionDeletion(c, task, verifySessions);
+    const session = busy
+      ? undefined
+      : await taskSessionDeletion(c, task, verifySessions);
 
     sessions = selectionStatus(sessions, session, task.title);
 
@@ -237,7 +249,7 @@ async function prepareTaskDeletion(
       ...sessionTarget(task, session, includeSession),
     });
 
-    versions.set(id, {
+    versions.set(task.id, {
       workspace: workspace.version,
       session: includeSession ? session?.version : undefined,
     });
@@ -270,7 +282,6 @@ async function prepareTaskDeletion(
     tasks: targets,
     ...(project ? { project } : {}),
     includeSession,
-    ...(includesSessionTree ? { includesSessionTree: true } : {}),
     sessionDeletion: sessions,
     confirmation,
   };

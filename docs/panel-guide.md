@@ -57,8 +57,8 @@ return when the service restarts unless you remove them from that setting.
 task with that exact repository path across all chats. This includes
 conversations, activity, requests, and task worktrees and local branches with
 uncommitted changes. Checkout files remain. Turn on **Also delete the agent
-tasks** to remove their provider sessions too. Removing a parent approval leaves
-descendant repositories' tasks in place.
+tasks** to include their provider sessions after all project tasks have stopped.
+Removing a parent approval leaves descendant repositories' tasks in place.
 
 - Dependent tasks in the same repository are removed first.
 - Dependent tasks in other projects block removal before cleanup starts.
@@ -603,14 +603,15 @@ and remote branches stay intact.
 - **Also delete the agent task**, off by default, also removes the provider
   session. It is unavailable when the service cannot verify the session. With
   several tasks selected, one unverified session makes it unavailable for all of
-  them, and the note names that task. Tasks without a recorded session don't
-  block it. You can still delete the extension's task record and leave the
-  provider session alone. If session cleanup fails, the local task stays for
-  retry.
+  them, and the note names that task. Stop any running task in the selection or
+  retry a turn held for recovery, then refresh the removal list and confirm.
+  Idle tasks without a recorded session can be included. You can still delete
+  the extension's task record and leave the provider session alone. If session
+  cleanup fails, the local task stays for retry.
 - For Codex, review the root and listed children. Confirmation also covers
   children added before Codex finishes deleting the tree. If the list changes
-  before the final check, review it again. If the task is running, wait until it
-  stops. If another client holds a writer, release it there and retry.
+  before the final check, review it again. If another client holds a writer,
+  release it there and retry.
 - Folder removal includes all contents. If a listed resource changes, refresh
   the removal list and review it again before deleting.
 - A worktree outside the managed worktree folder and its local branch stay.

@@ -57,7 +57,6 @@ export function previewTaskDeletion(
     })),
     includeSession,
     ...(repository ? { project: repository } : {}),
-    ...(tree ? { includesSessionTree: true } : {}),
     sessionDeletion: available
       ? { available: true }
       : {

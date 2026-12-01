@@ -22,7 +22,6 @@ test.each([
       <TaskDeletionDetails
         preview={{
           includeSession: true,
-          ...(session.tree ? { includesSessionTree: true } : {}),
           sessionDeletion: { available: true },
           tasks: [
             {
@@ -96,7 +95,6 @@ test("mixed retry keeps whole-tree consent for the remaining live tree", () => {
       preview={{
         tasks,
         includeSession: true,
-        includesSessionTree: true,
         sessionDeletion: { available: true },
       }}
       checking={false}

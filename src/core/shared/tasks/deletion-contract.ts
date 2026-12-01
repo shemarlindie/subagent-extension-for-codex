@@ -40,8 +40,6 @@ export type TaskDeletionPreview = {
   tasks: TaskDeletionTarget[];
   project?: string;
   includeSession: boolean;
-  /** At least one selected provider removes the root and its entire native tree. */
-  includesSessionTree?: true;
   sessionDeletion: SessionDeletionStatus;
   confirmation?: string;
 };

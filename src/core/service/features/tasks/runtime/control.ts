@@ -71,7 +71,7 @@ import {
 import { decideDelivery, uncertainSteer } from "./steer-delivery.ts";
 import { SessionArchives } from "./task-archive.ts";
 import {
-  checkTreeConsent,
+  checkSessionDeletion,
   confirmedTaskDeletion,
   discardTaskResources,
   projectDeletionTasks,
@@ -539,8 +539,8 @@ export class Control {
   /**
    * Deletes a task and everything related to it: its events, stored requests
    * and a worktree task's worktree and branch,
-   * uncommitted changes included. Whole-tree consent requires idle work.
-   * Other deletions stop any active task before cleanup.
+   * uncommitted changes included. Provider session removal requires idle work.
+   * Local-only deletion stops active tasks before cleanup.
    * `deleteAgentTask` also deletes the provider's session, which the task
    * could otherwise continue from.
    */
@@ -552,7 +552,7 @@ export class Control {
   ) {
     const doomed = [...new Set([ids].flat())];
 
-    checkTreeConsent(
+    checkSessionDeletion(
       this,
       doomed.map((id) => this.mutableTask(owner, id)),
       deleteAgentTask,
@@ -644,7 +644,7 @@ export class Control {
 
     const tasks = projectDeletionTasks(this, owner, repository);
 
-    checkTreeConsent(this, tasks, deleteAgentTasks, confirmation);
+    checkSessionDeletion(this, tasks, deleteAgentTasks, confirmation);
     const ids = new Set(tasks.map((task) => task.id));
 
     if (tasks.some((task) => this.deleting.has(task.id))) {

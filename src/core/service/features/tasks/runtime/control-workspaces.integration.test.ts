@@ -422,7 +422,7 @@ test("shutdown waits for a worktree removal and stops archive cleanup", async ()
   }
 });
 
-test("a task is deleted in any state with everything related to it", async () => {
+test("deletion removes task data, managed Git resources and selected sessions", async () => {
   const provider = new TestProvider();
   const { c, store, repo } = await setup(provider);
 
@@ -465,7 +465,8 @@ test("a task is deleted in any state with everything related to it", async () =>
 
     assert.equal(receipts(), 1);
 
-    // One waiting for input is interrupted first.
+    await c.interrupt("alice", t.id);
+
     assert.deepEqual(await c.delete("alice", t.id, true), {
       status: "deleted",
     });
@@ -487,9 +488,8 @@ test("a task is deleted in any state with everything related to it", async () =>
     // Without the option, the provider's session is left alone.
     const kept = await c.start("alice", input(repo, "[input]"));
     await until(() => !!store.get(kept.id, "alice").pending_input);
-    await c.interrupt("alice", kept.id);
 
-    // Several tasks delete together.
+    // Local-only cleanup stops active work before removing the selection.
     const other = await c.start("alice", input(repo, "[input]"));
     await until(() => !!store.get(other.id, "alice").pending_input);
     await c.interrupt("alice", other.id);

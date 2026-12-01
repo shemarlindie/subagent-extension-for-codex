@@ -118,7 +118,7 @@ export function taskLifecycleTools(c: Control, owner: string) {
     app_delete_tasks: tool({
       destructive: true,
       description:
-        "User interface only: delete the tasks and resources reviewed with app_preview_task_deletion. Requires its confirmation and the same task IDs and delete_agent_task choice. Changed resources require a new preview. Running work stops for local or fixed-file cleanup. Native tree deletion requires a stopped tree. This can't be undone.",
+        "User interface only: delete the tasks and resources reviewed with app_preview_task_deletion. Requires its confirmation and the same task IDs and delete_agent_task choice. Changed resources require a new preview. Local-only removal stops running work. To include provider sessions, stop any running tasks before confirming. This can't be undone.",
       schema: z.strictObject({
         task_ids: z.array(z.string()).min(1).max(1000),
         delete_agent_task: z.boolean().default(false),

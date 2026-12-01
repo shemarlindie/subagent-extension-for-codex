@@ -38,7 +38,6 @@ export const taskDeletionPreviewSchema = z.strictObject({
   tasks: z.array(taskDeletionTargetSchema),
   project: z.string().optional(),
   includeSession: z.boolean(),
-  includesSessionTree: z.literal(true).optional(),
   sessionDeletion: sessionDeletionStatusSchema,
   confirmation: z.string().optional(),
 });
