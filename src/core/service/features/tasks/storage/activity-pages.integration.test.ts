@@ -133,16 +133,12 @@ test("a poll with nothing new does not count the history again", (t) => {
 test("a turn reads from the previous turn's close through its own close", (t) => {
   const { store, task, write } = fixture(t);
 
-  const end = (turn: number) => {
-    endTurn(store, task, turn);
-  };
-
   write(5);
-  end(1);
+  endTurn(store, task, 1);
   write(EVENT_TAIL_SIZE + 30);
-  end(2);
+  endTurn(store, task, 2);
   write(4);
-  end(3);
+  endTurn(store, task, 3);
   write(3);
 
   const pages = new ActivityPages(store);
@@ -213,7 +209,7 @@ test("a Codex poll tallies a late event that happened before its window", (t) =>
 
   const counted = works.map((work) => work.tally_rows);
 
-  assert.deepEqual(again, { ...next, events: [] });
+  assert.deepEqual(again, next);
   assert.deepEqual(counted, [0]);
 });
 

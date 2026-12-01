@@ -138,19 +138,11 @@ export function childSession(root, missingHistory) {
       if (method === "thread/list") {
         reply({
           data:
-            params.ancestorThreadId === root.id && turn.rootTurnId
-              ? [
-                  child,
-                  {
-                    id: "prior-turn-child",
-                    cwd: root.cwd,
-                    parentThreadId: root.id,
-                  },
-                ].filter(
-                  (t) =>
-                    !params.includedThreadIds ||
-                    params.includedThreadIds.includes(t.id),
-                )
+            params.ancestorThreadId === root.id &&
+            turn.rootTurnId &&
+            (!params.includedThreadIds ||
+              params.includedThreadIds.includes(child.id))
+              ? [child]
               : [],
           nextCursor: null,
         });

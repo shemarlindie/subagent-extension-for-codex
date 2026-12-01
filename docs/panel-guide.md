@@ -461,19 +461,19 @@ content. Each tab remembers its own position.
 
 ## Activity timeline
 
-Codex Activity uses native event times when available, including after a
-reconnect. Claude Activity follows SDK delivery order. Tool and operation rows
-stay at their start as progress and results arrive. Related hooks, background
-work, streamed responses and routine updates are grouped together. Messages,
-failures and lifecycle changes have their own rows.
+Codex Activity orders events by native time when available and by receipt time
+otherwise. Claude Activity follows SDK delivery order. Tool and operation rows
+stay at their start as results arrive. Activity groups related hooks, background
+work, streamed responses and routine updates. Messages, failures and lifecycle
+changes have their own rows.
 
 - Worker and parent-agent text renders as Markdown, as in Chat. Your messages
   and tool output show as written.
 - Attachments on a request or follow-up fold into a count that expands to their
   details.
-- A robot icon marks Codex child agent starts, finishes and interruptions. Child
-  activity appears on short branches labeled with the agent’s name when
-  available.
+- A robot icon marks when a Codex child starts, finishes or is interrupted.
+  Child messages and tool calls appear on branches labeled with the child’s name
+  when available.
 - Thinking shows elapsed time.
 - Rate-limit groups show the latest utilization and reset time for each window.
 - Turn outcomes show duration, token usage and cumulative session cost.
@@ -485,11 +485,10 @@ failures and lifecycle changes have their own rows.
   also show the original Claude response. Objects and arrays below the second
   level start folded.
 
-**View activity** on a Chat outcome opens that turn. If the latest view can show
-the full turn, it scrolls into view. Otherwise, the turn opens under **Showing
-activity for turn n** until you choose **Show latest activity** or another task.
-A turn covers the events after the previous turn's closing status through its
-own, including queued messages delivered as it ends.
+Choose **View activity** on a Chat outcome to jump to that turn. When Activity
+needs the turn’s history, it loads it under **Showing activity for turn n**.
+Choose **Show latest activity** to return. Each turn spans the events after the
+previous closing status through its own, including queued messages.
 
 The latest view keeps the most recent 200 events and counts earlier ones in a
 trimmed-history note. `list_events` returns the full history.
