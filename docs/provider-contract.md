@@ -275,7 +275,7 @@ A provider that ends a turn before sending its prompt calls
 | `commands(task, purpose?)`             | Optional. Lists task commands for `"suggest"` (default) or `"send"`. Providers can cache suggestions and refresh on send.                       |
 | `deleteSession(task, expectedVersion)` | Optional. Removes the confirmed session resources. Rejects a changed version.                                                                   |
 | `sessionDeletionStatus(task)`          | Required for session deletion. Lists the verified resources and their version for confirmation.                                                 |
-| `setSessionArchived(task, archived)`   | Optional. Archives or unarchives the recorded session with its task, in the background. A failure is logged and never undoes the task change.   |
+| `setSessionArchived(task, archived)`   | Optional. Follows local archive and unarchive. The next turn waits for this hook. Failures are logged and preserve the local change.            |
 | `close()`                              | Optional. Releases provider resources during service shutdown.                                                                                  |
 
 When the provider creates a native session, it calls

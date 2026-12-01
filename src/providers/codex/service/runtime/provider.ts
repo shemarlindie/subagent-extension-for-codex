@@ -31,6 +31,7 @@ import {
   terminalOutput,
   type CodexTurnSettings,
 } from "./native-turn.ts";
+import { setRootArchived } from "./session-root.ts";
 import { settleChildren } from "./settle-children.ts";
 import {
   executionState,
@@ -38,11 +39,13 @@ import {
   waitForExit,
   withTaskServer,
   type ExecutionState,
+  type LaunchSettings,
 } from "./task-server.ts";
 
 export interface CodexRuntimeOptions {
   socketRoot: string;
   dataDirectory: string;
+  sessionLaunch(): Promise<LaunchSettings>;
   settings(task: Task, retryFailed: boolean): Promise<CodexTurnSettings>;
   taskPolicy: ProviderTaskPolicy;
   capabilities: Capabilities;
@@ -72,6 +75,18 @@ export class CodexProvider implements Provider {
   constructor(private options: CodexRuntimeOptions) {
     this.taskPolicy = options.taskPolicy;
     this.capabilities = options.capabilities;
+  }
+
+  async setSessionArchived(task: Task, archived: boolean) {
+    const settings = await this.options.sessionLaunch();
+
+    // A clean worktree can already have been removed by task archiving.
+    await withTaskServer(
+      this.options.socketRoot,
+      this.options.dataDirectory,
+      settings,
+      (client) => setRootArchived(client, task, settings.home, archived),
+    );
   }
 
   async commands(task: Task, purpose: "suggest" | "send" = "suggest") {

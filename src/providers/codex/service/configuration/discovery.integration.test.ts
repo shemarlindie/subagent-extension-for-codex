@@ -86,6 +86,12 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
     const { readiness } = await discovery.read({ refresh: true });
     expect(readiness.ready).toBe(false);
     expect(readiness.message).toContain(message);
+
+    if (value === "signed-out") {
+      const before = await calls();
+      expect(await discovery.sessionLaunch()).toEqual(launch);
+      expect(await calls()).toBe(before);
+    }
   }
 
   const failedCalls = await calls();

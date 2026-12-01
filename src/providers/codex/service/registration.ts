@@ -41,6 +41,7 @@ export const codexRegistration = {
         dynamic_subagents: false,
         slash_commands: true,
       },
+      sessionLaunch: () => discovery.sessionLaunch(),
       async settings(task, retryFailed) {
         const { readiness } = await discovery.read({ retryFailed });
         const path = readiness.details.executable;

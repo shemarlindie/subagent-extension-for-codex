@@ -69,6 +69,7 @@ import {
   type SentMessage,
 } from "./send-requests.ts";
 import { decideDelivery, uncertainSteer } from "./steer-delivery.ts";
+import { SessionArchives } from "./task-archive.ts";
 import {
   confirmedTaskDeletion,
   projectDeletionTasks,
@@ -109,8 +110,8 @@ export class Control {
   active = new Map<string, Active>();
   private deleting = new Set<string>();
   worktreeChanges = new WorktreeChanges();
-  /** Archive changes to provider sessions, run one after another. */
-  sessionArchiving = Promise.resolve();
+  /** Pending provider archive changes, in request order for each task. */
+  sessionArchiving = new SessionArchives();
   private sendRequests: SendRequests;
   /** Observes queue waits for the timing log. */
   private queueWaits = new QueueWaits();
@@ -285,9 +286,8 @@ export class Control {
         scannedCount++;
         if (this.active.size >= this.concurrency) break;
 
-        if (this.deleting.has(t.id) || this.worktreeChanges.has(t.id)) {
-          continue;
-        }
+        if (this.deleting.has(t.id) || this.worktreeChanges.has(t.id)) continue;
+        if (this.sessionArchiving.has(t.id)) continue;
 
         t.status = "starting";
         if (!t.execution) t.turn++;
@@ -1290,6 +1290,8 @@ export class Control {
           : this.interrupt(t.owner, id);
       }),
     );
+
+    await this.sessionArchiving.settle();
 
     const providers = await Promise.allSettled(
       [...this.providers.values()].map(async (provider) => provider.close?.()),

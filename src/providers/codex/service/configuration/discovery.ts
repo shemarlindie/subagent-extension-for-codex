@@ -105,6 +105,15 @@ export class CodexDiscovery {
     this.cli = new CodexCli(env, platform, arch);
   }
 
+  /** Local session operations need a compatible CLI and its storage home. */
+  async sessionLaunch() {
+    const status = await this.cli.status({ retryFailed: true });
+    const path = status.details.executable;
+    if (!status.ready || !path) throw new Error(status.message);
+
+    return launchSettings(path, this.env);
+  }
+
   async read(options: CheckOptions = {}): Promise<Discovery> {
     const installation = await this.cli.status(options);
     const path = installation.details.executable;
