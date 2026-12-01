@@ -79,7 +79,13 @@ export async function runNativeTurn(
     hooks.request,
   );
 
-  const activity = turnActivity(ctx, state, !!hooks.fullEvents);
+  const activity = turnActivity(
+    ctx,
+    state,
+    !!hooks.fullEvents,
+    children.titles,
+  );
+
   const earlyActivity: [string, Record<string, unknown>][] = [];
 
   function notify(

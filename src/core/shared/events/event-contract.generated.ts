@@ -24,6 +24,7 @@ const originatedPayloadSchema = z.object({
       thread_id: z.string(),
       turn_id: z.string(),
       parent_thread_id: z.string(),
+      name: z.string().optional(),
     })
     .optional(),
 });

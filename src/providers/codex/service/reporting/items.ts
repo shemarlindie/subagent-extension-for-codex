@@ -6,6 +6,7 @@ import { logError } from "../../../../core/service/platform/logging/logger.ts";
 import type { ChildAgentOrigin } from "../../../../core/shared/events/types.ts";
 import { patchFile } from "../runtime/file-approvals.ts";
 import type { NativeItem } from "../runtime/native-history.ts";
+import { childActivityTool } from "./child-activity.ts";
 
 const change = patchFile.extend({ diff: z.string().optional() });
 
@@ -67,22 +68,16 @@ const knownRead = z
   .array(z.object({ type: z.enum(["read", "listFiles", "search"]) }))
   .nonempty();
 
-export function nativeTool(item: NativeItem) {
+export function nativeTool(
+  item: NativeItem,
+  titles: ReadonlyMap<string, string>,
+) {
   const id = item.id;
 
   switch (item.type) {
     case "subAgentActivity":
-      if (item.kind !== "started") return undefined;
+      return childActivityTool(item, titles);
 
-      return {
-        id,
-        name: "Spawn child agent",
-        input: {
-          thread_id: item.agentThreadId,
-          model: item.model,
-          effort: item.reasoningEffort,
-        },
-      };
     case "commandExecution":
       return { id, name: "Shell", input: { command: item.command } };
 
@@ -125,9 +120,6 @@ export function recordNativeItem(
       message_id: item.id,
       text: item.text,
     });
-  } else if (item.type === "subAgentActivity" && item.kind === "started") {
-    const tool = nativeTool(item);
-    if (tool) ctx.emit("tool.completed", { ...tool, ...source });
   } else if (item.type === "fileChange") {
     recordFileChange(ctx, item, fullEvents, origin);
   } else if (item.type === "commandExecution") {

@@ -20,6 +20,7 @@ interface OriginatedPayload {
     thread_id: string;
     turn_id: string;
     parent_thread_id: string;
+    name?: string;
   };
 }
 

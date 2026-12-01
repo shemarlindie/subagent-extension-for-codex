@@ -207,7 +207,7 @@ export function thinkingSignal(e: Event): boolean {
 }
 
 export function childLabel(origin?: ChildAgentOrigin) {
-  return origin && "Child " + origin.thread_id.slice(-8);
+  return origin && (origin.name ?? "Child " + origin.thread_id.slice(-8));
 }
 
 function toolTarget(input: Record<string, unknown>) {

@@ -7,7 +7,14 @@ function expectedAnswer({ id, result, error }) {
 
 // Native child frames on the root subscription, with one patch missed across reconnect.
 export function childSession(root, missingHistory) {
-  const child = { id: "child", cwd: root.cwd, parentThreadId: root.id };
+  const child = {
+    id: "child",
+    cwd: root.cwd,
+    parentThreadId: root.id,
+    name: "Verify file edits",
+    source: { subAgent: { thread_spawn: { agent_path: "/root/check_edits" } } },
+  };
+
   const turn = { id: "child-turn", status: "inProgress" };
   const target = { threadId: child.id, turnId: turn.id };
 
@@ -33,13 +40,18 @@ export function childSession(root, missingHistory) {
         type: "subAgentActivity",
         kind: "started",
         agentThreadId: child.id,
+        agentPath: "/root/check_edits",
         id: "spawn",
         model: "fixture",
         reasoningEffort: "low",
       };
 
       items.push(spawn);
-      send({ method: "item/completed", params: { ...parent, item: spawn } });
+
+      if (!missingHistory) {
+        send({ method: "item/completed", params: { ...parent, item: spawn } });
+      }
+
       send({ method: "turn/started", params: { threadId: child.id, turn } });
       send({ method: "item/completed", params: { ...target, item: patch } });
 

@@ -72,13 +72,14 @@ codexReporting.add("agent.message", {
 
 const child = {
   thread_id: "preview-agent-a9c7de01",
+  name: "Check storage",
   parent_thread_id: "preview-codex-session",
   turn_id: "preview-child-turn",
 };
 
 const spawn = {
   id: "spawn",
-  name: "Spawn child agent",
+  name: "Started Check storage · Verify cached reads",
   input: { thread_id: child.thread_id, model: "gpt-6-luna", effort: "low" },
 };
 
@@ -98,6 +99,22 @@ codexReporting.add("tool.completed", {
   name: "Shell",
   error: false,
 });
+
+codexReporting.add("agent.message", {
+  agent_origin: child,
+  role: "assistant",
+  phase: "commentary",
+  text: "The storage guide counts cached reads separately.",
+});
+
+const finish = {
+  id: "finished",
+  name: "Finished Check storage",
+  input: { thread_id: child.thread_id },
+};
+
+codexReporting.add("tool.started", finish);
+codexReporting.add("tool.completed", finish);
 
 codexReporting.add("tool.started", {
   id: "patch",

@@ -16,6 +16,7 @@ export function turnActivity(
   ctx: RunContext,
   state: ExecutionState,
   fullEvents: boolean,
+  titles: ReadonlyMap<string, string>,
 ) {
   const checkpoint = ctx.execution;
   if (!checkpoint) throw new Error("Missing execution checkpoint.");
@@ -55,7 +56,7 @@ export function turnActivity(
       return;
     }
 
-    const tool = nativeTool(item);
+    const tool = nativeTool(item, titles);
 
     if (
       !tool ||
@@ -100,7 +101,7 @@ export function turnActivity(
     checkpoint.save(
       { ...state, observed, started: remaining, compaction },
       () => {
-        const tool = nativeTool(item);
+        const tool = nativeTool(item, titles);
 
         if (tool && !state.started?.includes(item.id)) {
           ctx.emit("tool.started", {
@@ -109,7 +110,12 @@ export function turnActivity(
           });
         }
 
-        if (item.type === "contextCompaction") {
+        if (item.type === "subAgentActivity" && tool) {
+          ctx.emit("tool.completed", {
+            ...tool,
+            ...(origin && { agent_origin: origin }),
+          });
+        } else if (item.type === "contextCompaction") {
           ctx.emit("agent.compacted", counts ? { tokens: counts } : {});
         } else {
           recordNativeItem(ctx, item, fullEvents, origin);

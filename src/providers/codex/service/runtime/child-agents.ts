@@ -4,6 +4,7 @@ import type { RunContext } from "../../../../core/service/features/providers/typ
 import { logError } from "../../../../core/service/platform/logging/logger.ts";
 import type { ChildAgentOrigin } from "../../../../core/shared/events/types.ts";
 import type { turnActivity } from "../reporting/activity.ts";
+import { childName } from "../reporting/child-activity.ts";
 import { ConnectionLost, type AppServerClient } from "./app-server-client.ts";
 import { trackPatch } from "./file-approvals.ts";
 import { listEntries } from "./list-entries.ts";
@@ -16,15 +17,28 @@ import {
 import { settleChildren } from "./settle-children.ts";
 import type { ExecutionState } from "./task-server.ts";
 
+const spawnSource = z.object({
+  subAgent: z.object({
+    thread_spawn: z.object({ agent_path: z.string().nullish() }),
+  }),
+});
+
 const descendant = z.object({
   id: z.string(),
   parentThreadId: z.string(),
+  name: z.string().nullish(),
   cwd: z.string(),
+  source: z.unknown(),
 });
 
 /** Child activity is delivered on the root subscription. Only native spawn and turn identities admit it. */
 export class ChildAgents {
-  private parents = new Map<string, string>();
+  readonly titles = new Map<string, string>();
+  private sources = new Map<
+    string,
+    Pick<ChildAgentOrigin, "parent_thread_id" | "name">
+  >();
+
   private turns = new Map<string, Set<string>>();
 
   constructor(
@@ -39,7 +53,10 @@ export class ChildAgents {
       item.kind === "started" &&
       typeof item.agentThreadId === "string"
     ) {
-      this.parents.set(item.agentThreadId, threadId);
+      this.sources.set(item.agentThreadId, {
+        parent_thread_id: threadId,
+        name: childName(item.agentPath),
+      });
     }
   }
 
@@ -86,18 +103,18 @@ export class ChildAgents {
   }
 
   origin(threadId: string, turnId: unknown): ChildAgentOrigin | undefined {
-    const parent = this.parents.get(threadId);
+    const source = this.sources.get(threadId);
 
     if (
       !this.state.policy.effective?.subagents ||
-      !parent ||
+      !source ||
       typeof turnId !== "string" ||
       !this.turns.get(threadId)?.has(turnId)
     ) {
       return undefined;
     }
 
-    return { thread_id: threadId, turn_id: turnId, parent_thread_id: parent };
+    return { thread_id: threadId, turn_id: turnId, ...source };
   }
 
   async admit(threadId: string, turnId: string) {
@@ -126,7 +143,17 @@ export class ChildAgents {
       (entry) => entry.id === id && entry.cwd === this.ctx.task.workspace,
     );
 
-    if (thread) this.parents.set(id, thread.parentThreadId);
+    if (thread) {
+      const spawn = spawnSource.safeParse(thread.source).data?.subAgent
+        .thread_spawn;
+
+      this.sources.set(id, {
+        parent_thread_id: thread.parentThreadId,
+        name: childName(spawn?.agent_path) ?? this.sources.get(id)?.name,
+      });
+
+      if (thread.name) this.titles.set(id, thread.name);
+    }
 
     return thread;
   }
@@ -167,7 +194,7 @@ export class ChildAgents {
     if (!this.state.policy.effective?.subagents) return;
     // Closed children can unload. The current turn's durable items identify them at every depth.
     const loaded = await this.readForReplay(this.loaded());
-    const pending = new Set([...(loaded ?? []), ...this.parents.keys()]);
+    const pending = new Set([...(loaded ?? []), ...this.sources.keys()]);
     collectChildren(rootItems, pending);
 
     for (const id of pending) {
@@ -180,6 +207,7 @@ export class ChildAgents {
         const origin = {
           thread_id: id,
           parent_thread_id: thread.parentThreadId,
+          name: this.sources.get(id)?.name,
           turn_id: turn.id,
         };
 

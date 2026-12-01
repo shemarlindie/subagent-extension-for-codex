@@ -284,6 +284,16 @@ it.each([
   }
 
   if (childMode) {
+    expect(ctx.emit).toHaveBeenCalledWith(
+      "tool.completed",
+      expect.objectContaining({
+        name:
+          prompt === "child history unavailable"
+            ? "Started Check edits · Verify file edits"
+            : "Started Check edits",
+      }),
+    );
+
     expect(
       vi.mocked(ctx.fileChanged).mock.calls.map(([edit]) => edit.path),
     ).toEqual(["child.txt", "missed.txt"]);
@@ -335,6 +345,7 @@ it.each([
 
     const origin = {
       thread_id: "child",
+      name: "Check edits",
       turn_id: "child-turn",
       parent_thread_id: ctx.task.session_id,
     };
