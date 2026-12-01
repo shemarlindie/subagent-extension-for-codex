@@ -36,7 +36,7 @@ export function ChildRoster({
               <span className="chat-child-status">
                 {childStatus(child, active)}
               </span>
-              <Chevron size={10} />
+              <Chevron size={9} />
             </Accordion.Trigger>
           </Accordion.Header>
           <Accordion.Panel className="collapse-panel">

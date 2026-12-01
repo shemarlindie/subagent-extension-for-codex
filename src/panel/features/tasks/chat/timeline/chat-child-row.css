@@ -7,10 +7,10 @@
 .chat-child-trigger {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) fit-content(65%) auto;
-  gap: 2px 8px;
+  gap: 2px 10px;
   align-items: center;
   width: 100%;
-  padding: 10px 12px;
+  padding: 12px 14px;
   border: 0;
   border-radius: inherit;
   background: transparent;
@@ -26,6 +26,13 @@
 .child-roster-trigger:focus-visible {
   outline: var(--focus-ring);
   outline-offset: -2px;
+}
+.chat-child .chevron {
+  color: var(--muted);
+}
+.chat-child-trigger[aria-expanded="true"] {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
 }
 .chat-child-trigger[aria-expanded="true"] .chevron,
 .child-roster-trigger[aria-expanded="true"] .chevron {
@@ -55,7 +62,7 @@
 .chat-child-history,
 .chat-child-empty {
   margin: 0;
-  padding: 0 12px 12px;
+  padding: 0 14px 12px;
 }
 .chat-child-history {
   list-style: none;
@@ -66,6 +73,9 @@
   gap: 2px;
   padding-block-start: 8px;
   overflow-wrap: anywhere;
+}
+.chat-child-history li:first-child {
+  padding-block-start: 0;
 }
 .chat-child-command {
   white-space: pre-wrap;
@@ -80,7 +90,7 @@
   max-height: 40vh;
 }
 .child-roster {
-  padding: 0 6px 6px;
+  padding: 0 8px 12px;
 }
 .child-roster-heading {
   margin: 0;

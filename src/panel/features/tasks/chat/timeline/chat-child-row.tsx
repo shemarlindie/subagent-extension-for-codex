@@ -113,7 +113,7 @@ export const ChatChildRow = memo(function ChatChildRow({
         <span className="chat-child-status" title={status}>
           {status}
         </span>
-        <Chevron size={10} />
+        <Chevron size={9} />
         {preview && <span className="chat-child-latest">{preview}</span>}
       </Collapsible.Trigger>
       <Collapsible.Panel className="collapse-panel">
