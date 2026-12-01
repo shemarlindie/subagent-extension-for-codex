@@ -11,6 +11,7 @@ const workerFeatures = new Set([
   "guardian_approval",
   "default_mode_request_user_input",
   "shell_tool",
+  "view_image",
   "unified_exec",
   "write_stdin_approval",
   "reasoning_effort_override",
