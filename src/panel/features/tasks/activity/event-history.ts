@@ -16,8 +16,9 @@ export {
 export type ActivityView = {
   events: Event[];
   dropped?: DroppedSummary;
-  cursor?: number;
 };
+
+type LatestActivity = ActivityView & { cursor: number };
 
 /** A request to show one turn's activity, from a Chat outcome row. */
 export type ActivityFocus = {
@@ -32,10 +33,7 @@ export type ActivityFocus = {
   range?: ActivityView | "loading";
 };
 
-/**
- * The id of a turn's first event when the view holds all of the turn: it has
- * ended there, and the previous turn closed there too or nothing was dropped.
- */
+/** Finds the first event of a turn when the panel holds the whole turn. */
 export function turnStart({ events, dropped }: ActivityView, turn: number) {
   // Only this suffix has every delivery needed to identify the turn boundaries.
   const lastDropped = dropped?.latestDeliveryId;
@@ -58,25 +56,17 @@ export function turnStart({ events, dropped }: ActivityView, turn: number) {
 export function activityCursor(
   events: Event[],
   taskId: string,
-  cursor?: number,
+  cursor: number,
 ) {
-  const last = events.at(-1);
-
-  return last?.task_id === taskId ? (cursor ?? last.id) : 0;
+  return events[0]?.task_id === taskId ? cursor : 0;
 }
 
-/**
- * Merges a view's Activity page into the panel's. The page holds the
- * newest events after its requested cursor. Overlapping reads can repeat
- * events already shown, so only events after the current cursor append.
- * Keeping the last EVENT_TAIL_SIZE matches the service's window. The tally is
- * the service's own, so it replaces the previous one.
- */
+/** Ignore overlapping deliveries and keep the latest window across polls. */
 export function mergeActivity(
-  previous: ActivityView,
+  previous: LatestActivity,
   taskId: string,
   page: ActivityPage,
-): ActivityView {
+): LatestActivity {
   const recent = previous.events[0]?.task_id === taskId ? previous.events : [];
   const cursor = activityCursor(recent, taskId, previous.cursor);
 

@@ -36,7 +36,7 @@ test("new events append and keep only the most recent tail", () => {
   const previous = [event(1)];
   const page = Array.from({ length: EVENT_TAIL_SIZE }, (_, i) => event(i + 2));
 
-  const view = mergeActivity({ events: previous }, "task", {
+  const view = mergeActivity({ events: previous, cursor: 1 }, "task", {
     events: page,
   });
 
@@ -59,7 +59,7 @@ test("a later poll evicts a recovered event by occurrence and advances past hidd
     occurred_at: new Date(500).toISOString(),
   };
 
-  const view = mergeActivity({ events }, "task", {
+  const view = mergeActivity({ events, cursor: EVENT_TAIL_SIZE }, "task", {
     events: [recovered],
     next_cursor: recovered.id,
   });
@@ -87,27 +87,39 @@ test("a later poll evicts a recovered event by occurrence and advances past hidd
 });
 
 test("events from another task are dropped rather than reused", () => {
-  const view = mergeActivity({ events: [event(1, "other")] }, "task", {
-    events: [],
-  });
+  const view = mergeActivity(
+    { events: [event(1, "other")], cursor: 17 },
+    "task",
+    {
+      events: [],
+    },
+  );
 
   assert.deepEqual(view.events, []);
   assert.equal(view.cursor, 0);
 });
 
 test("the tally is the service's", () => {
-  const grown = mergeActivity({ events: [event(1)], dropped }, "task", {
-    events: [],
-    dropped: { ...dropped, count: 6 },
-  });
+  const grown = mergeActivity(
+    { events: [event(1)], cursor: 1, dropped },
+    "task",
+    {
+      events: [],
+      dropped: { ...dropped, count: 6 },
+    },
+  );
 
   assert.equal(grown.dropped?.count, 6);
 });
 
 test("a page without a tally clears the note", () => {
-  const view = mergeActivity({ events: [event(1)], dropped }, "task", {
-    events: [],
-  });
+  const view = mergeActivity(
+    { events: [event(1)], cursor: 1, dropped },
+    "task",
+    {
+      events: [],
+    },
+  );
 
   assert.equal(view.dropped, undefined);
 });
