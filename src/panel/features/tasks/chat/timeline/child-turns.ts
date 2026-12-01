@@ -1,29 +1,40 @@
 import { compareActivityTime } from "../../../../../core/shared/tasks/activity/activity-tail.ts";
 import type { ChatItem } from "../../../../../core/shared/tasks/conversation/chat.ts";
 import type { ChatChild } from "../../../../../core/shared/tasks/conversation/child-chat.ts";
+import { responseOutcome } from "../chat-model.ts";
 
-/** Keep one stable item for each turn's agents. A finished group precedes its reply or outcome. */
+/** Keep one stable item for each turn's agents. The card precedes its reply or outcome. */
 export function childTurns(items: ChatItem[]) {
   const turns = new Map<number, [ChatChild, ...ChatChild[]]>();
   const endings = new Map<number, ChatItem>();
+
+  let previous: ChatItem | undefined;
 
   for (const item of items) {
     if (item.kind === "child") {
       const children = turns.get(item.turn);
       if (children) children.push(item);
       else turns.set(item.turn, [item]);
-    } else if (item.kind === "message" && item.message.kind === "reply") {
+      continue;
+    }
+
+    if (item.kind === "message" && item.message.kind === "reply") {
       endings.set(item.message.turn, item);
     } else if (item.kind === "outcome" && !endings.has(item.turn)) {
-      endings.set(item.turn, item);
+      endings.set(
+        item.turn,
+        previous && responseOutcome(previous, item) ? previous : item,
+      );
     }
+
+    previous = item;
   }
 
   const before = new Map<ChatItem, ChatChild>();
 
   for (const [turn, agents] of turns) {
     const ending = endings.get(turn);
-    if (ending && agents.length > 1) before.set(ending, agents[0]);
+    if (ending) before.set(ending, agents[0]);
   }
 
   const timeline = items.flatMap((item): ChatItem[] => {
@@ -31,7 +42,6 @@ export function childTurns(items: ChatItem[]) {
     if (anchor) return [anchor, item];
     if (item.kind !== "child") return [item];
     const agents = turns.get(item.turn);
-    if (agents?.length === 1) return [item];
 
     return agents?.[0] === item && !endings.has(item.turn) ? [item] : [];
   });

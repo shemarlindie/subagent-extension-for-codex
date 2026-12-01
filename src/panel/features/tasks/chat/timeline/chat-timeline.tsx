@@ -38,7 +38,6 @@ import { WorkspaceFallbackNotice } from "./workspace-fallback-notice.tsx";
 type ChatTimelineProps = {
   task?: Task;
   agentFooter: HTMLElement | null;
-  onAgentsResize?: () => void;
   viewportRef: RefObject<HTMLDivElement | null>;
   positionRestored: boolean;
   onContentChange: () => void;
@@ -59,7 +58,6 @@ type ChatTimelineProps = {
 export function ChatTimeline({
   task,
   agentFooter,
-  onAgentsResize,
   viewportRef,
   positionRestored,
   onContentChange,
@@ -198,7 +196,6 @@ export function ChatTimeline({
                         agents={children?.turns.get(item.turn) ?? [item]}
                         arriving={animateArrivals}
                         footer={agentFooter}
-                        onResize={onAgentsResize}
                         activeTurn={
                           item.turn === task.turn &&
                           (task.status === "running" ||

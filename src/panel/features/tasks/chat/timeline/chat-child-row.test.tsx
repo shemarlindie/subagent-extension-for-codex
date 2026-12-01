@@ -21,12 +21,17 @@ it("keeps an open child focused through a live update and a missing terminal mar
     ],
   };
 
+  const footer = document.createElement("div");
+  document.body.append(footer);
+  onTestFinished(() => footer.remove());
+
   const row = (item: ChatChild, activeTurn: boolean) => (
-    <ChatChildRow agents={[item]} activeTurn={activeTurn} footer={null} />
+    <ChatChildRow agents={[item]} activeTurn={activeTurn} footer={footer} />
   );
 
   const view = render(row(child, true));
   const trigger = view.getByRole("button", { name: /Activity observed/ });
+  expect(footer.contains(trigger)).toBe(true);
   await user.tab();
   expect(document.activeElement).toBe(trigger);
   await user.keyboard("{Enter}");
@@ -41,9 +46,10 @@ it("keeps an open child focused through a live update and a missing terminal mar
   };
 
   view.rerender(row(updated, false));
-  expect(document.activeElement).toBe(trigger);
-  expect(trigger.getAttribute("aria-expanded")).toBe("true");
-  expect(trigger.textContent).toContain("Outcome not reported");
+  const ended = view.getByRole("button", { name: /Outcome not reported/ });
+  expect(footer.childElementCount).toBe(0);
+  expect(document.activeElement).toBe(ended);
+  expect(ended.getAttribute("aria-expanded")).toBe("true");
   expect(view.getByText("two files").tagName).toBe("STRONG");
   await user.keyboard(" ");
   await waitFor(() => expect(view.queryByRole("list")).toBeNull());
@@ -66,7 +72,7 @@ it("keeps an inspected child through grouping, later deliveries and turn complet
     rows: [{ kind: "message", id: Number(time), timestamp: time, text }],
   });
 
-  const first = child("Amber", "02", "Reading amber");
+  const first = child("Amber", "02", "Reading [amber](https://example.com).");
   const blue = child("Blue", "03", "Reading blue");
 
   const renderTurn = (
@@ -77,12 +83,18 @@ it("keeps an inspected child through grouping, later deliveries and turn complet
   const view = render(renderTurn([first]));
   await user.tab();
   await user.keyboard("{Enter}");
+  await user.tab();
+
+  expect(document.activeElement).toBe(
+    view.getByRole("link", { name: "amber" }),
+  );
+
   view.rerender(renderTurn([first, blue]));
   const amber = view.getByRole("button", { name: "Amber Running" });
   expect(footer.contains(amber)).toBe(true);
   expect(document.activeElement).toBe(amber);
   const group = view.getByRole("button", { name: /2 agents/ });
-  expect(group.textContent).toContain("Amber · Reading amber");
+  expect(group.textContent).toContain("Amber · Reading");
   // An older action recovered after Blue must not win the latest preview.
   const recovered = { ...first, event_id: 4 };
   view.rerender(renderTurn([recovered, blue]));

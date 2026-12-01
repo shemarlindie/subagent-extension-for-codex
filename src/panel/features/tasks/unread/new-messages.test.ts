@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import type { ChatItem } from "../../../../core/shared/tasks/conversation/chat.ts";
+import { childTurns } from "../chat/timeline/child-turns.ts";
 import { newMessagesIndex } from "./new-messages.ts";
 
 const message = (
@@ -60,8 +61,20 @@ test("new messages start at the first item from the task after what was read", (
 });
 
 test("a new outcome shown with a read response puts the divider above that response", () => {
-  const items = [message(1, "user"), message(2, "worker"), outcome(3)];
+  const child: ChatItem = {
+    kind: "child",
+    id: "child-a",
+    name: "Amber",
+    turn: 1,
+    event_id: 3,
+    rows: [],
+  };
 
-  assert.equal(newMessagesIndex(items, 2), 1);
+  const request = message(1, "user");
+  const response = message(2, "worker");
+  const ending = outcome(4);
+  const { timeline } = childTurns([request, response, child, ending]);
+  assert.deepEqual(timeline, [request, child, response, ending]);
+  assert.equal(newMessagesIndex(timeline, 3), 2);
   assert.equal(newMessagesIndex([message(1, "user"), outcome(3)], 2), 1);
 });

@@ -110,7 +110,6 @@ export const ChatPanel = memo(function ChatPanel({
     <div className="chat chat-with-history">
       <ChatTimeline
         agentFooter={agentFooter}
-        onAgentsResize={pinned ? resumeFollowing : undefined}
         task={task}
         viewportRef={viewportRef}
         positionRestored={positionRestored}

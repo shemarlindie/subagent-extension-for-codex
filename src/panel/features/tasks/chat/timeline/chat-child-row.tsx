@@ -17,7 +17,6 @@ type ChatChildRowProps = {
   activeTurn: boolean;
   footer: HTMLElement | null;
   arriving?: boolean;
-  onResize?: () => void;
 };
 
 /** The same turn owns the disclosure before, during and after its time in the footer. */
@@ -26,7 +25,6 @@ export const ChatChildRow = memo(function ChatChildRow({
   activeTurn,
   footer,
   arriving = false,
-  onResize,
 }: ChatChildRowProps) {
   const first = agents[0];
   const grouped = agents.length > 1;
@@ -67,6 +65,18 @@ export const ChatChildRow = memo(function ChatChildRow({
     restore.current = undefined;
   }, [activeTurn, grouped, open, footer]);
 
+  // The outer trigger survives grouping. Move focus from the replaced history to its agent.
+  const singleHistory = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (!node) return;
+
+      return () => {
+        if (node.contains(document.activeElement)) restore.current = first.id;
+      };
+    },
+    [first.id],
+  );
+
   const status = grouped
     ? groupStatus(agents, activeTurn)
     : childStatus(first, activeTurn);
@@ -85,15 +95,6 @@ export const ChatChildRow = memo(function ChatChildRow({
     grouped ? undefined : first.event_id,
     arriving && !grouped,
   );
-
-  const pinned = activeTurn && grouped;
-  const shape = pinned ? `${open}:${selected ?? ""}:${Boolean(preview)}` : "";
-  const previousShape = useRef(shape);
-
-  useLayoutEffect(() => {
-    if (shape !== previousShape.current) onResize?.();
-    previousShape.current = shape;
-  }, [shape, onResize]);
 
   const card = (
     <Collapsible.Root
@@ -124,11 +125,20 @@ export const ChatChildRow = memo(function ChatChildRow({
             onSelect={setSelected}
           />
         ) : (
-          <ChildHistory item={first} />
+          <div
+            ref={singleHistory}
+            className={
+              activeTurn ? "child-history-scroll scroll-fade" : undefined
+            }
+          >
+            <ChildHistory item={first} />
+          </div>
         )}
       </Collapsible.Panel>
     </Collapsible.Root>
   );
 
-  return pinned && footer ? createPortal(card, footer) : card;
+  if (!activeTurn) return card;
+
+  return footer && createPortal(card, footer);
 });

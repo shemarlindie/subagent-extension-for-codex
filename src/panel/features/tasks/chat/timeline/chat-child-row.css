@@ -73,10 +73,13 @@
   font-size: 12px;
 }
 
-.child-roster {
+.child-roster,
+.child-history-scroll {
   overflow-y: auto;
   overscroll-behavior: contain;
   max-height: 40vh;
+}
+.child-roster {
   padding: 0 6px 6px;
 }
 .child-roster-heading {
@@ -137,6 +140,6 @@
   flex-direction: column;
 }
 .chat-progress-cards:has(.chat-agent-slot > .chat-child)
-  :is(.child-roster, .plan-card-steps) {
+  :is(.child-roster, .child-history-scroll, .plan-card-steps) {
   min-height: 0;
 }
