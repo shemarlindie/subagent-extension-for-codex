@@ -7,6 +7,7 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -38,10 +39,9 @@ const ws = new WebSocketServer({ server });
 const thread = { id: randomUUID(), cwd: process.cwd(), turns: [] };
 thread.path = join(process.env.CODEX_HOME, "sessions", thread.id + ".jsonl");
 
-const children =
-  mode === "children" || mode === "child history unavailable"
-    ? childSession(thread, mode === "child history unavailable")
-    : undefined;
+const children = mode.startsWith("child")
+  ? childSession(thread, mode === "child history unavailable")
+  : undefined;
 
 const itemsByTurn = new Map();
 let loaded = false;
@@ -56,6 +56,13 @@ ws.on("connection", (client) => {
     const { method, id, params } = message;
     const send = (value) => client.send(JSON.stringify(value));
     const reply = (result) => send({ id, result });
+
+    if (mode === "child reconnect exhausted" && method === "turn/interrupt") {
+      writeFileSync(
+        join(process.env.CODEX_HOME, "interrupted-child"),
+        params.threadId,
+      );
+    }
 
     if (
       children?.handle(message, reply, () => {
@@ -234,6 +241,12 @@ ws.on("connection", (client) => {
     }
 
     if (method === "thread/turns/list") {
+      if (mode === "child reconnect exhausted" && starts > 0) {
+        client.terminate();
+
+        return;
+      }
+
       const turns = thread.turns.toReversed();
       const index = Number(params.cursor ?? 0);
 
@@ -386,6 +399,15 @@ ws.on("connection", (client) => {
     }
 
     if (method === "thread/items/list") {
+      if (mode === "child with missing root history") {
+        send({
+          id,
+          error: { code: -32603, message: "Root history unavailable" },
+        });
+
+        return;
+      }
+
       const turn = thread.turns.find((entry) => entry.id === params.turnId);
 
       if (turn?.status === "inProgress") {

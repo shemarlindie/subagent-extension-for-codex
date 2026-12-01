@@ -1,3 +1,4 @@
+import type { ChildAgentOrigin } from "../../../src/core/shared/events/types.ts";
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
 import { at, taskBase, timestamps, worktree } from "./scenario-context.ts";
 import { Timeline } from "./timeline.ts";
@@ -70,51 +71,79 @@ codexReporting.add("agent.message", {
   text: "I found the cache policy in the storage guide. I’ll update its example.",
 });
 
-const child = {
+const storage: ChildAgentOrigin = {
   thread_id: "preview-agent-a9c7de01",
   name: "Check storage",
   parent_thread_id: "preview-codex-session",
-  turn_id: "preview-child-turn",
+  turn_id: "preview-storage-turn",
 };
 
-const spawn = {
-  id: "spawn",
-  name: "Started Check storage · Verify cached reads",
-  input: { thread_id: child.thread_id, model: "gpt-6-luna", effort: "low" },
+const usage: ChildAgentOrigin = {
+  thread_id: "preview-agent-bd04ea02",
+  name: "Check usage",
+  parent_thread_id: "preview-codex-session",
+  turn_id: "preview-usage-turn",
 };
 
-codexReporting.add("tool.started", spawn);
-codexReporting.add("tool.completed", spawn);
+function childLifecycle(
+  child: ChildAgentOrigin,
+  event: "Started" | "Finished" | "Interrupted",
+) {
+  const tool = {
+    id: `${child.thread_id}-${event}`,
+    child_lifecycle: true,
+    name: `${event} ${child.name}`,
+    input: {
+      thread_id: child.thread_id,
+      ...(event === "Started" && { model: "gpt-6-luna", effort: "low" }),
+    },
+  };
 
-codexReporting.add("tool.started", {
-  agent_origin: child,
-  id: "shell",
-  name: "Shell",
-  input: { command: "cat docs/storage.md" },
-});
+  codexReporting.add("tool.started", tool);
+  codexReporting.add("tool.completed", tool);
+}
 
-codexReporting.add("tool.completed", {
-  agent_origin: child,
-  id: "shell",
-  name: "Shell",
-  error: false,
-});
+function childShell(agent_origin: ChildAgentOrigin, command: string) {
+  const tool = {
+    id: agent_origin.thread_id + "-shell",
+    name: "Shell",
+    agent_origin,
+  };
+
+  codexReporting.add("tool.started", { ...tool, input: { command } });
+  codexReporting.add("tool.completed", { ...tool, error: false });
+}
+
+function childMessage(agent_origin: ChildAgentOrigin, text: string) {
+  codexReporting.add("agent.message", {
+    agent_origin,
+    role: "assistant",
+    phase: "commentary",
+    text,
+  });
+}
+
+childLifecycle(storage, "Started");
+childLifecycle(usage, "Started");
+childShell(storage, "cat docs/storage.md");
+childMessage(storage, "The storage guide counts cached reads separately.");
+childShell(usage, "rg -n cachedInputTokens src");
+childMessage(usage, "The input total already includes cached reads.");
 
 codexReporting.add("agent.message", {
-  agent_origin: child,
   role: "assistant",
   phase: "commentary",
-  text: "The storage guide counts cached reads separately.",
+  text: "I’ll use one example for both the guide and the usage counters.",
 });
 
-const finish = {
-  id: "finished",
-  name: "Finished Check storage",
-  input: { thread_id: child.thread_id },
-};
+childMessage(
+  storage,
+  "The example uses 1,000 input tokens, including 800 cached.",
+);
 
-codexReporting.add("tool.started", finish);
-codexReporting.add("tool.completed", finish);
+childLifecycle(storage, "Finished");
+childMessage(usage, "That leaves 200 uncached input tokens.");
+childLifecycle(usage, "Interrupted");
 
 codexReporting.add("tool.started", {
   id: "patch",

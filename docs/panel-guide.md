@@ -461,15 +461,19 @@ content. Each tab remembers its own position.
 
 ## Activity timeline
 
-Activity lists events oldest first. It groups related tools, hooks, background
-work, streamed responses and routine updates, and keeps messages, failures and
-lifecycle changes separate. Progress moves an operation to the end. Stopped or
-cancelled work never appears successful.
+Activity lists events in the order the service records them. After a reconnect,
+recovered events can appear after newer activity. It groups related tools,
+hooks, background work, streamed responses and routine updates, and keeps
+messages, failures and lifecycle changes separate. Progress moves an operation
+to the end. Stopped or cancelled work never appears successful.
 
 - Worker and parent-agent text renders as Markdown, as in Chat. Your messages
   and tool output show as written.
 - Attachments on a request or follow-up fold into a count that expands to their
   details.
+- A robot icon marks Codex child agent starts, finishes and interruptions. Child
+  activity appears on short branches labeled with the agent’s name when
+  available.
 - Thinking shows elapsed time.
 - Rate-limit groups show the latest utilization and reset time for each window.
 - Turn outcomes show duration, token usage and cumulative session cost.

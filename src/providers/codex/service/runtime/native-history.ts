@@ -3,6 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 
 import type { AppServerClient } from "./app-server-client.ts";
+import { listEntries } from "./list-entries.ts";
 import type { ExecutionState } from "./task-server.ts";
 
 export const nativeItem = z.looseObject({
@@ -40,70 +41,34 @@ export const threadInfo = z.object({
   cwd: z.string(),
 });
 
-const itemPage = z.object({
-  data: z.array(z.object({ turnId: z.string(), item: nativeItem })),
-  nextCursor: z.string().nullable(),
-});
-
 /** Read through the last page before using absence as evidence of non-delivery. */
 export async function turnItems(
   client: AppServerClient,
   threadId: string,
   turnId: string,
 ) {
-  const items: NativeItem[] = [];
-  let cursor: string | null = null;
-
-  do {
-    const result = itemPage.parse(
-      await client.request("thread/items/list", {
-        threadId,
-        turnId,
-        cursor,
-        limit: 100,
+  const entries = await listEntries(
+    client,
+    "thread/items/list",
+    z.object({
+      turnId: z.literal(turnId, {
+        error: "Codex returned items for another turn.",
       }),
-    );
+      item: nativeItem,
+    }),
+    { threadId, turnId },
+  );
 
-    for (const entry of result.data) {
-      if (entry.turnId !== turnId) {
-        throw new Error("Codex returned items for another turn.");
-      }
-
-      items.push(entry.item);
-    }
-
-    cursor = result.nextCursor;
-  } while (cursor);
-
-  return items;
+  return entries.map(({ item }) => item);
 }
 
-const turnPage = z.object({
-  data: z.array(nativeTurn),
-  nextCursor: z.string().nullable(),
-});
-
 /** Resume metadata can lag the active turn. Read current statuses without loading items. */
-export async function listTurns(client: AppServerClient, threadId: string) {
-  const turns: NativeTurn[] = [];
-  let cursor: string | null = null;
-
-  do {
-    const result = turnPage.parse(
-      await client.request("thread/turns/list", {
-        threadId,
-        cursor,
-        limit: 100,
-        sortDirection: "desc",
-        itemsView: "notLoaded",
-      }),
-    );
-
-    turns.push(...result.data);
-    cursor = result.nextCursor;
-  } while (cursor);
-
-  return turns;
+export function listTurns(client: AppServerClient, threadId: string) {
+  return listEntries(client, "thread/turns/list", nativeTurn, {
+    threadId,
+    sortDirection: "desc",
+    itemsView: "notLoaded",
+  });
 }
 
 async function findTrackedTurn(

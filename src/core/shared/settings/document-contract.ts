@@ -46,8 +46,6 @@ interface SettingRowBase {
   path: string;
   label: string;
   help?: HelpPart[];
-  /** An explanation when the selected value conflicts with policy. */
-  warning?: string;
   /** Other words settings search matches, such as synonyms. */
   keywords?: string[];
 }
@@ -55,6 +53,8 @@ interface SettingRowBase {
 export interface SelectSettingRow extends SettingRowBase {
   kind: "select";
   options: SettingOption[];
+  /** An explanation when the selected value conflicts with policy. */
+  warning?: string;
 }
 
 export interface SwitchSettingRow extends SettingRowBase {

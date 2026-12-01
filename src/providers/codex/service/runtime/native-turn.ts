@@ -28,6 +28,7 @@ import {
 import { openThread } from "./open-thread.ts";
 import { within } from "./protocol-timeout.ts";
 import type { CodexRuntimeOptions } from "./provider.ts";
+import { settleChildren } from "./settle-children.ts";
 import type { ExecutionState, LaunchSettings } from "./task-server.ts";
 import { routeRequests } from "./turn-requests.ts";
 
@@ -94,7 +95,11 @@ export async function runNativeTurn(
     origin?: ChildAgentOrigin,
   ) {
     if (method === "item/completed" && typeof params.threadId === "string") {
-      children.spawned(params.threadId, nativeItem.parse(params.item));
+      const item = nativeItem.parse(params.item);
+      children.spawned(params.threadId, item);
+      activity.completed(item, origin);
+
+      return;
     }
 
     activity.notify(method, params, origin);
@@ -310,12 +315,17 @@ async function finishNativeTurn(
     ) || Date.now();
 
   checkpoint.terminal(completedAt);
-  await children.settle();
+  await settleChildren(client, state.threadId);
   let items: NativeItem[];
 
   try {
     items = await turnItems(client, state.threadId, native.id);
   } catch (error) {
+    if (error instanceof ConnectionLost) throw error;
+    // Recover known children even when the root history cannot identify every edit.
+    ctx.editUnrecorded();
+    await children.replay([], activity);
+
     if (
       !(error instanceof NativeRequestError) ||
       !ctx.task.pending_steers.some((m) => m.submission === "attempted")

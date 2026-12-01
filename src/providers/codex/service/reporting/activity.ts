@@ -141,8 +141,6 @@ export function turnActivity(
         compacting = undefined;
       } else if (method === "item/started") {
         started(nativeItem.parse(params.item), origin);
-      } else if (method === "item/completed") {
-        completed(nativeItem.parse(params.item), origin);
       } else if (
         !origin &&
         method === "item/agentMessage/delta" &&

@@ -163,10 +163,10 @@ export function SettingRowView({
   searchNoteId,
 }: SettingRowProps) {
   const { form } = useContext(SettingsContext);
-  const { name, enabledName } = rowFieldNames(row);
+  const { name, enabledName = name } = rowFieldNames(row);
   const id = `setting-${name}`;
 
-  const warning = row.warning;
+  const warning = row.kind === "select" ? row.warning : undefined;
   const warningId = warning ? `${id}-warning` : undefined;
 
   const secondaryLabel = row.kind === "switch" ? row.secondaryLabel : undefined;
@@ -275,7 +275,7 @@ export function SettingRowView({
     );
   }
 
-  const on = enabledName !== undefined && form[enabledName] === "true";
+  const on = form[enabledName] === "true";
 
   return (
     <div className="setting-row setting-row-inline">
@@ -316,7 +316,7 @@ export function SettingRowView({
                 {...register(name, {
                   validate: (value, all) =>
                     (value === ""
-                      ? all[enabledName ?? ""] !== "true"
+                      ? all[enabledName] !== "true"
                       : Number.isFinite(Number(value)) &&
                         Number(value) >= row.min &&
                         (row.max === undefined || Number(value) <= row.max)) ||
@@ -332,7 +332,7 @@ export function SettingRowView({
         )}
         <SettingSwitch
           id={`${id}-switch`}
-          name={enabledName ?? name}
+          name={enabledName}
           lockedValue={row.kind === "switch" ? row.lockedValue : undefined}
           labelId={`${id}-label`}
           describedBy={describedByWithError}

@@ -19,6 +19,8 @@ export type ActivityGroup = {
   kind: "message" | "tool" | "operation" | "status" | "stream" | "event";
   title: string;
   summary?: string;
+  childAgent?: string;
+  childLifecycle?: boolean;
   state: ActivityGroupState;
   /** A group starts with its first event and only gains events. */
   events: [Event, ...Event[]];
@@ -220,29 +222,25 @@ export function toolTitle(events: ActivityGroup["events"]) {
   const start = events.find((e) => eventPayload(e, "tool.started"));
   const started = start ? eventPayload(start, "tool.started") : undefined;
   const last = lastEvent(events);
+  const completed = eventPayload(last, "tool.completed");
+  const tool = { ...completed, ...started };
   const operation = activityPresentation(last).operation;
 
   const opaqueData = last.view.kind === "known" ? {} : last.view.data;
 
   const name =
-    started?.name ??
-    eventPayload(last, "tool.completed")?.name ??
-    string(opaqueData.tool_name) ??
-    operation?.title ??
-    "Tool";
+    tool.name ?? string(opaqueData.tool_name) ?? operation?.title ?? "Tool";
 
-  const target = toolTarget(started?.input ?? {});
+  const input = tool.input ?? {};
+
+  const target = tool.child_lifecycle
+    ? string(input.title ?? completed?.input?.title)
+    : toolTarget(input);
 
   return {
-    title: [
-      childLabel(
-        started?.agent_origin ??
-          eventPayload(last, "tool.completed")?.agent_origin,
-      ),
-      name,
-    ]
-      .filter(Boolean)
-      .join(" · "),
+    title: name,
+    childAgent: childLabel(tool.agent_origin),
+    childLifecycle: tool.child_lifecycle,
     summary: target?.replace(/\s+/g, " ") ?? operation?.summary,
   };
 }

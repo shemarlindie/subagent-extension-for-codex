@@ -227,6 +227,7 @@ export class CodexProvider implements Provider {
         } catch (error) {
           if (!(error instanceof ConnectionLost)) throw error;
           await client.close();
+          client = undefined;
         }
       }
 

@@ -6,6 +6,37 @@ import { currentActivityStatus } from "./activity-status.ts";
 import { event, sdk, stream, task } from "./activity-timeline-test-harness.ts";
 import { groupActivity } from "./activity-timeline.ts";
 
+test("retained activity identifies the agent for each child action", () => {
+  const origin = {
+    parent_thread_id: "root",
+    thread_id: "storage",
+    turn_id: "1",
+  };
+
+  const groups = groupActivity([
+    event(1, "tool.completed", {
+      id: "read",
+      name: "Shell",
+      agent_origin: { ...origin, name: "Check storage" },
+    }),
+    event(2, "agent.message", {
+      role: "assistant",
+      text: "Index is ready",
+      agent_origin: { ...origin, thread_id: "index", name: "Check index" },
+    }),
+    event(3, "tool.started", { id: "patch", name: "Apply patch" }),
+  ]);
+
+  assert.deepEqual(
+    groups.map(({ title, childAgent }) => [title, childAgent]),
+    [
+      ["Shell", "Check storage"],
+      ["Message", "Check index"],
+      ["Apply patch", undefined],
+    ],
+  );
+});
+
 test("adjacent thinking events of each alias retain every token update", () => {
   for (const type of [
     "thinking_tokens",

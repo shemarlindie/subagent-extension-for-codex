@@ -14,7 +14,6 @@ import {
   turnItems,
   type NativeItem,
 } from "./native-history.ts";
-import { settleChildren } from "./settle-children.ts";
 import type { ExecutionState } from "./task-server.ts";
 
 const spawnSource = z.object({
@@ -102,11 +101,13 @@ export class ChildAgents {
     this.turns.set(threadId, turns);
   }
 
-  origin(threadId: string, turnId: unknown): ChildAgentOrigin | undefined {
+  private origin(
+    threadId: string,
+    turnId: unknown,
+  ): ChildAgentOrigin | undefined {
     const source = this.sources.get(threadId);
 
     if (
-      !this.state.policy.effective?.subagents ||
       !source ||
       typeof turnId !== "string" ||
       !this.turns.get(threadId)?.has(turnId)
@@ -178,12 +179,6 @@ export class ChildAgents {
     } catch (error) {
       // Requests authenticate independently. Final history restores missed live activity.
       if (error instanceof ConnectionLost) throw error;
-    }
-  }
-
-  async settle() {
-    if (this.state.threadId) {
-      await settleChildren(this.client, this.state.threadId);
     }
   }
 

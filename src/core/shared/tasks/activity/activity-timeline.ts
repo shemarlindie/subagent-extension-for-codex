@@ -232,9 +232,9 @@ export function groupActivity(events: Event[]): ActivityGroup[] {
     ) {
       const nativeId = presentation.messageId;
 
-      const author =
-        childLabel(message?.agent_origin) ??
-        (message?.role === "user" ? "You" : "Assistant");
+      const childAgent = childLabel(message?.agent_origin);
+      const author = message?.role === "user" ? "You" : "Assistant";
+      const title = childAgent ? "Message" : author;
 
       const id = nativeId ? `${e.task_id}:${nativeId}` : undefined;
       const existing = id ? messages.get(id) : undefined;
@@ -245,12 +245,14 @@ export function groupActivity(events: Event[]): ActivityGroup[] {
         existing.events.push(e);
         existing.kind = "message";
         existing.state = "completed";
-        existing.title = author;
+        existing.title = title;
       } else {
-        group = add(e, "message", author, "completed");
+        group = add(e, "message", title, "completed");
 
         if (id) messages.set(id, group);
       }
+
+      group.childAgent ??= childAgent;
 
       // A thinking marker immediately before an assistant message is
       // redundant when that message already contains its own thinking disclosure.

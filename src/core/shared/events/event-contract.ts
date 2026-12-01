@@ -25,15 +25,13 @@ interface OriginatedPayload {
 }
 
 interface ToolStartedPayload extends OriginatedPayload {
+  child_lifecycle?: boolean;
   id?: string;
   name?: string;
   input?: Record<string, unknown>;
 }
 
-interface ToolCompletedPayload extends OriginatedPayload {
-  id?: string;
-  name?: string;
-  input?: Record<string, unknown>;
+interface ToolCompletedPayload extends ToolStartedPayload {
   error?: boolean;
   content?: string | ActivityContent[];
 }

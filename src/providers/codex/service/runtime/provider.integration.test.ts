@@ -1,5 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,6 +27,8 @@ it.each([
   "children",
   "child failure",
   "child history unavailable",
+  "child with missing root history",
+  "child reconnect exhausted",
   "skills",
   "manual compact",
   "lost compact identity",
@@ -38,11 +47,7 @@ it.each([
     "long-advertised-socket-path".repeat(4),
   );
 
-  const childMode = [
-    "children",
-    "child failure",
-    "child history unavailable",
-  ].includes(prompt);
+  const childMode = prompt.startsWith("child");
 
   if (childMode || ["managed", "lost compact identity"].includes(prompt)) {
     await writeFile(
@@ -256,6 +261,21 @@ it.each([
 
   const run = provider.run(ctx, prompt);
 
+  if (prompt === "child reconnect exhausted") {
+    await expect(run).rejects.toMatchObject({
+      code: "execution_lost",
+      message: "Codex repeatedly lost its connection.",
+    });
+
+    expect(await readFile(join(root, "interrupted-child"), "utf8")).toBe(
+      "child",
+    );
+
+    expect(await readdir(socketRoot)).toEqual([]);
+
+    return;
+  }
+
   if (prompt === "shutdown failure") {
     await expect(run).rejects.toMatchObject({
       code: "execution_lost",
@@ -267,7 +287,9 @@ it.each([
     return;
   }
 
-  if (prompt === "fail" || prompt === "child failure") {
+  if (prompt === "child with missing root history") {
+    await expect(run).rejects.toThrow("Root history unavailable");
+  } else if (prompt === "fail" || prompt === "child failure") {
     await expect(run).rejects.toThrow("fixture failure");
   } else {
     await expect(run).resolves.toEqual({ reply: "reply from start 1" });
@@ -287,10 +309,11 @@ it.each([
     expect(ctx.emit).toHaveBeenCalledWith(
       "tool.completed",
       expect.objectContaining({
-        name:
-          prompt === "child history unavailable"
-            ? "Started Check edits · Verify file edits"
-            : "Started Check edits",
+        child_lifecycle: true,
+        name: "Started Check edits",
+        ...(prompt === "child history unavailable" && {
+          input: expect.objectContaining({ title: "Verify file edits" }),
+        }),
       }),
     );
 
@@ -299,7 +322,7 @@ it.each([
     ).toEqual(["child.txt", "missed.txt"]);
 
     expect(ctx.editUnrecorded).toHaveBeenCalledTimes(
-      prompt === "child history unavailable" ? 1 : 0,
+      prompt.includes("history") ? 1 : 0,
     );
   }
 

@@ -30,15 +30,13 @@ const originatedPayloadSchema = z.object({
 });
 
 const toolStartedPayloadSchema = originatedPayloadSchema.extend({
+  child_lifecycle: z.boolean().optional(),
   id: z.string().optional(),
   name: z.string().optional(),
   input: z.record(z.string(), z.unknown()).optional(),
 });
 
-const toolCompletedPayloadSchema = originatedPayloadSchema.extend({
-  id: z.string().optional(),
-  name: z.string().optional(),
-  input: z.record(z.string(), z.unknown()).optional(),
+const toolCompletedPayloadSchema = toolStartedPayloadSchema.extend({
   error: z.boolean().optional(),
   content: z.union([z.string(), z.array(activityContentSchema)]).optional(),
 });
