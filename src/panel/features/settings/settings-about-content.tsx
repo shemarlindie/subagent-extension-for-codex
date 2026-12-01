@@ -135,11 +135,11 @@ export function SettingsAboutContent({
               label: "CLI status",
               value: readiness.ready ? "Ready" : "Needs attention",
             },
-            ...(readiness.details.qualified_version
+            ...(readiness.details.minimum_version
               ? [
                   {
-                    label: "Qualified CLI version",
-                    value: readiness.details.qualified_version,
+                    label: "Minimum CLI version",
+                    value: readiness.details.minimum_version,
                   },
                 ]
               : []),

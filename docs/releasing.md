@@ -102,8 +102,8 @@ The workflow (`.github/workflows/release.yml`):
    the release branch and starts CI on `main`. GitHub doesn't start CI for
    merges made by the workflow.
 
-The workflows pin the Codex CLI to the minimum version the README lists, so
-change them together.
+Pin the marketplace install checks in both CI and Release to the
+[minimum Codex worker version](development.md#run-the-service).
 
 ## npm publishing
 
