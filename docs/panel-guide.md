@@ -45,9 +45,9 @@ Tasks** returns to the previous task view.
 - Click a project name to rename it. Enter or an outside click saves, and Escape
   cancels. Names may repeat because paths identify projects. Rename drafts
   survive refresh and failed saves.
-- Open **…** at the right of a row for **Remove project**. With Codex enabled,
-  individually registered projects also offer **Codex folder trust…**. Use it to
-  view or change trust, including a choice inherited from the main checkout.
+- Open **…** at the right of a row to remove a project. With Codex enabled,
+  choose **Codex folder trust…** on an individually registered project to view
+  or change its trust. Linked checkouts can override the main checkout’s choice.
 
 By default, removal deletes only the saved registration. Files, task history,
 worktrees and Codex folder trust remain. Running turns may finish, and later

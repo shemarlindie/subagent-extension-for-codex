@@ -314,20 +314,21 @@ to on. Web search follows your Codex configuration and managed limits. Set
 | `integrations`   | Loads user skills, MCP servers, apps, plugins and trusted hooks.      |
 | `subagents`      | Allows child agents to run with the task’s workspace and permissions. |
 
+With **Load project settings** on, both task forms ask whether to trust an
+undecided folder, even under an approved parent. Tasks skip project settings and
+skills in untrusted folders. Agent-started tasks also skip them in undecided
+folders, including in new worktrees.
+
+For an undecided, individually registered folder, choose **Trust folder** in
+Chat to load project settings from the next turn. **Dismiss** hides the notice
+for that task. Change saved choices in
+[Manage projects](panel-guide.md#manage-projects).
+
 The V2 child-agent runtime enforces `agents.max_concurrent_threads_per_session`.
 Only the V1 child-agent runtime uses `agents.max_depth`.
 
 Managed policy can lock **Allow subagents** on or off. When policy requires the
 V2 runtime, Codex can delegate even with `agents.enabled = false`.
-
-With **Load project settings** on, the panel asks whether to trust a folder with
-no decision when you start a task. Agent-started tasks skip project settings and
-project skills for untrusted or undecided folders, including in new worktrees.
-
-For an individually registered folder with no decision, choose **Trust folder**
-above the Chat composer to enable project settings from the task’s next turn.
-**Dismiss** hides the notice for that task. To change a saved choice, use
-[Manage projects](panel-guide.md#manage-projects).
 
 In **Read only**, a pre-approved MCP tool can save changes through its server.
 Codex blocks calls that need confirmation. **Ask for approval** sends one-time

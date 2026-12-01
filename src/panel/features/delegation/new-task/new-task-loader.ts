@@ -157,11 +157,7 @@ export class NewTaskLoader {
     }
   }
 
-  /**
-   * Starts the task; returns an error message for the composer to show.
-   * The composer closes and the task is selected once it starts;
-   * `composerHeight` lets Chat's composer ease in from the composer's box.
-   */
+  /** Starts the task or returns a trust prompt or error for the composer. */
   async start(
     values: DelegateValues,
     composerHeight?: number,
@@ -199,7 +195,7 @@ export class NewTaskLoader {
 
     // The composer follows global project changes, so compare its opening scope.
     if (this.context.snapshot().scopeVersion !== newTask.scope) {
-      return "The project or conversation changed while the task was starting. Find it in its original scope.";
+      return "The project or conversation changed while the task was starting. Check the original scope before retrying.";
     }
 
     if ("folder_trust" in task) return task;

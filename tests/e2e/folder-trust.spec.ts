@@ -58,8 +58,6 @@ test.use({
         }),
       ),
       async run({ task, input, signal }) {
-        if (task.turn === 1) return { reply: "Fixture task started." };
-
         if (task.turn === 2) {
           await input("Read", {}, signal, {
             description: "Hold this turn while the user changes folder trust.",
@@ -170,7 +168,9 @@ for (const advanced of [false, true]) {
 
     await expect(
       page.getByRole("region", { name: "Chat history" }),
-    ).toContainText("Fixture task started.");
+    ).toContainText(
+      advanced ? "Turn 1: settings off." : "Turn 1: settings on.",
+    );
 
     if (!advanced) {
       await openManageProjects(page);
@@ -231,7 +231,7 @@ test("an undecided chat task can dismiss the notice or trust the folder for its 
 
     await expect(
       page.getByRole("region", { name: "Chat history" }),
-    ).toContainText("Fixture task started.");
+    ).toContainText("Turn 1: settings off.");
   };
 
   await start("Dismiss the folder notice");
@@ -248,7 +248,7 @@ test("an undecided chat task can dismiss the notice or trust the folder for its 
 
   await expect(
     page.getByRole("region", { name: "Chat history" }),
-  ).toContainText("Fixture task started.");
+  ).toContainText("Turn 1: settings off.");
 
   await expect(
     page.getByRole("button", { name: "Trust folder", exact: true }),

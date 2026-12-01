@@ -197,9 +197,7 @@ test("project menus and removal messages distinguish a repository from its appro
     );
   });
 
-  await user.click(screen.getByRole("button", { name: "Actions for a" }));
-  await screen.findByRole("menuitem", { name: "Codex folder trust…" });
-  await user.click(screen.getByRole("menuitem", { name: "Remove project" }));
+  await openRemoval(user, "a");
 
   expect(screen.getByRole("dialog").textContent).toContain(
     "This project may still be registered through an approved parent folder.",
