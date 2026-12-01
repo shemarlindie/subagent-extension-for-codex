@@ -37,6 +37,8 @@ interface ToolCompletedPayload extends ToolStartedPayload {
   /** Native start time for a tool whose start event may be outside the visible window. */
   started_at?: string;
   error?: boolean;
+  /** Show a bounded text result directly in its Activity row. */
+  preview?: "text" | "markdown" | "tail";
   content?: string | ActivityContent[];
 }
 

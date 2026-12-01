@@ -46,3 +46,70 @@ it("keeps patch contents out of activity and distinguishes native hunks from inc
 
   expect(JSON.stringify(ctx.emit.mock.calls)).not.toContain("worker line");
 });
+
+it("bounds the shell preview and only records read output with full events", () => {
+  const ctx = { emit: vi.fn(), fileChanged: vi.fn(), editUnrecorded: vi.fn() };
+
+  const item = {
+    id: "shell",
+    type: "commandExecution",
+    status: "completed",
+    commandActions: [{ type: "read" }],
+    aggregatedOutput: "x".repeat(2000) + "end marker",
+  };
+
+  recordNativeItem(ctx, item, false);
+  expect(ctx.emit.mock.lastCall?.[1]).not.toHaveProperty("content");
+  recordNativeItem(ctx, item, true);
+
+  expect(ctx.emit.mock.lastCall?.[1]).toMatchObject({
+    content: item.aggregatedOutput,
+  });
+
+  expect(ctx.emit.mock.lastCall?.[1]).not.toHaveProperty("preview");
+
+  recordNativeItem(
+    ctx,
+    { ...item, commandActions: [{ type: "unknown" }] },
+    false,
+  );
+
+  expect(ctx.emit.mock.lastCall?.[1]).toMatchObject({
+    preview: "tail",
+    content: "… (truncated)\n" + "x".repeat(1490) + "end marker",
+  });
+});
+
+it("keeps the reported search details when the display query is abbreviated", () => {
+  const ctx = { emit: vi.fn(), fileChanged: vi.fn(), editUnrecorded: vi.fn() };
+
+  for (const [action, expected] of [
+    [
+      { type: "search", query: null, queries: ["first", "second"] },
+      "first\nsecond",
+    ],
+    [
+      { type: "openPage", url: "https://example.com/" },
+      "Open page · https://example.com/",
+    ],
+  ] as const) {
+    recordNativeItem(
+      ctx,
+      {
+        id: "search",
+        type: "webSearch",
+        action,
+        query: "fallback",
+        raw: "private",
+      },
+      true,
+    );
+
+    expect(ctx.emit.mock.lastCall?.[1]).toEqual({
+      id: "search",
+      name: "Web search",
+      preview: "text",
+      content: expected,
+    });
+  }
+});
