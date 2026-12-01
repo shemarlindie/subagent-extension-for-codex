@@ -1,3 +1,28 @@
+.chat-child-start {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 10px;
+  padding: 3px 14px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.chat-child-start > svg {
+  align-self: center;
+}
+.chat-child-start strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.chat-child-start time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.chat-child-start + .chat-child-start {
+  margin-top: -12px;
+}
 .chat-child {
   border-radius: var(--border-radius-lg);
   background: var(--user-bubble-bg);
@@ -126,7 +151,6 @@
 .child-roster .chat-child-empty {
   padding-inline: 6px;
 }
-.chat-turn-children,
 .chat-agent-slot,
 .chat-progress-cards {
   display: contents;

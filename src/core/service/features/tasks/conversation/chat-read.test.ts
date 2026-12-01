@@ -139,6 +139,7 @@ test("Chat replaces interleaved child entries in their own turn across increment
   const first = initial.items.find((i) => i.kind === "child");
   assert.equal(first?.kind, "child");
   assert.equal(first.name, "Child a0000001");
+  assert.equal(first.start, undefined);
 
   const marker = {
     id: "spawn",
@@ -151,7 +152,7 @@ test("Chat replaces interleaved child entries in their own turn across increment
     agent_origin: origin,
   };
 
-  store.event(task, "tool.started", marker);
+  const start = store.event(task, "tool.started", marker);
   store.event(task, "tool.completed", marker);
   store.event(task, "tool.completed", { ...shell, error: true });
 
@@ -182,6 +183,12 @@ test("Chat replaces interleaved child entries in their own turn across increment
   );
 
   assert.equal(second?.kind, "child");
+
+  assert.deepEqual(second.start, {
+    event_id: start.id,
+    timestamp: start.occurred_at ?? start.timestamp,
+  });
+
   assert.equal(second.lifecycle, "started");
   assert.deepEqual(second.rows, []);
 

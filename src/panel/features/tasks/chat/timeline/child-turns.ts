@@ -1,80 +1,92 @@
 import { compareActivityTime } from "../../../../../core/shared/tasks/activity/activity-tail.ts";
 import type { ChatItem } from "../../../../../core/shared/tasks/conversation/chat.ts";
 import type { ChatChild } from "../../../../../core/shared/tasks/conversation/child-chat.ts";
-import { responseOutcome } from "../chat-model.ts";
+import { responseOutcome, type TimelineItem } from "../chat-model.ts";
 
-/** Anchor each turn's entries when its first child finishes, before the parent reply. */
-export function childTurns(items: ChatItem[], latestTurn?: number) {
-  const turns = new Map<
-    number,
-    { agents: [ChatChild, ...ChatChild[]]; start: number }
-  >();
-
+/** Place each child at its finish marker or the end of its parent turn. */
+export function childTurns(
+  items: ChatItem[],
+  latestTurn?: number,
+  activeTurn?: number,
+) {
+  const parents: ChatItem[] = [];
   const endings = new Map<number, number>();
-  let previous = -1;
+  const children: { child: ChatChild; first: number }[] = [];
 
-  for (const [index, item] of items.entries()) {
+  for (const item of items) {
     if (item.kind === "child") {
-      const group = turns.get(item.turn);
-      if (group) group.agents.push(item);
-      else turns.set(item.turn, { agents: [item], start: index });
+      children.push({ child: item, first: parents.length });
       continue;
     }
 
     if (item.kind === "message" && item.message.kind === "reply") {
-      endings.set(item.message.turn, index);
+      endings.set(item.message.turn, parents.length);
     } else if (item.kind === "outcome" && !endings.has(item.turn)) {
       endings.set(
         item.turn,
-        responseOutcome(items[previous], item) ? previous : index,
+        responseOutcome(parents.at(-1), item)
+          ? parents.length - 1
+          : parents.length,
       );
     }
 
-    previous = index;
+    parents.push(item);
   }
 
-  if (!turns.size) return { timeline: items, turns };
-  const before = new Map<number, ChatChild[]>();
+  const pinned: ChatChild[] = [];
+  const entries: { index: number; order: number; item: TimelineItem }[] = [];
 
-  for (const [turn, { agents, start }] of turns) {
+  for (const { child, first } of children) {
     const end =
-      endings.get(turn) ?? (turn === latestTurn ? items.length : start);
+      endings.get(child.turn) ??
+      (child.turn === latestTurn ? parents.length : first);
 
-    const index = historyPosition(items, agents, start, end);
-    const anchors = before.get(index);
-    if (anchors) anchors.push(agents[0]);
-    else before.set(index, [agents[0]]);
+    function place(item: TimelineItem, order: number) {
+      let index = first;
+
+      while (index < end && (parents[index]?.event_id ?? Infinity) <= order) {
+        index++;
+      }
+
+      entries.push({ index: Math.min(index, end), order, item });
+    }
+
+    if (child.start) {
+      place(
+        {
+          kind: "child-start",
+          id: `start_${child.id}`,
+          name: child.name,
+          ...child.start,
+        },
+        child.start.event_id,
+      );
+    }
+
+    if (
+      child.turn === activeTurn &&
+      child.lifecycle !== "completed" &&
+      child.lifecycle !== "interrupted"
+    ) {
+      pinned.push(child);
+    } else {
+      // A start recovered after the finish still belongs above its own result.
+      place(
+        child,
+        Math.max(child.start?.event_id ?? 0, child.ended_event_id ?? Infinity),
+      );
+    }
   }
 
-  const timeline: ChatItem[] = [];
+  const timeline: TimelineItem[] = [...parents];
+  entries.sort((a, b) => a.index - b.index || a.order - b.order);
 
-  for (const [index, item] of items.entries()) {
-    timeline.push(...(before.get(index) ?? []));
-    if (item.kind !== "child") timeline.push(item);
+  // Insert backwards so entries with the same anchor keep their delivery order.
+  for (const { index, item } of entries.reverse()) {
+    timeline.splice(index, 0, item);
   }
 
-  timeline.push(...(before.get(items.length) ?? []));
-
-  return { timeline, turns };
-}
-
-/** Keep streamed parent text below the results that preceded it. */
-function historyPosition(
-  items: ChatItem[],
-  agents: ChatChild[],
-  start: number,
-  end: number,
-) {
-  const firstEnd = Math.min(
-    ...agents.map((child) => child.ended_event_id ?? Infinity),
-  );
-
-  for (let index = start; index < end; index++) {
-    const item = items[index];
-    if (item && item.kind !== "child" && item.event_id > firstEnd) return index;
-  }
-
-  return end;
+  return { timeline, pinned };
 }
 
 export function childStatus(child: ChatChild, active: boolean) {

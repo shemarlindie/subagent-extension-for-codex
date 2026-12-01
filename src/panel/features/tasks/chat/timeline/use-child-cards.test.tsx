@@ -1,10 +1,40 @@
 // @vitest-environment jsdom
 import { cleanup, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useRef } from "react";
+import { createPortal } from "react-dom";
 import { expect, it, onTestFinished } from "vitest";
 
 import type { ChatChild } from "../../../../../core/shared/tasks/conversation/child-chat.ts";
-import { ChatChildRow } from "./chat-child-row.tsx";
+import { childTurns } from "./child-turns.ts";
+import { useChildCards } from "./use-child-cards.tsx";
+
+function Children({
+  agents,
+  activeTurn,
+  footer,
+}: {
+  agents: ChatChild[];
+  activeTurn: boolean;
+  footer: HTMLElement;
+}) {
+  const region = useRef<HTMLDivElement>(null);
+
+  const { pinned, timeline } = childTurns(
+    agents,
+    1,
+    activeTurn ? 1 : undefined,
+  );
+
+  const { live, historyCard } = useChildCards(pinned, region, footer);
+
+  return (
+    <div ref={region}>
+      {timeline.map((item) => item.kind === "child" && historyCard(item))}
+      {createPortal(live, footer)}
+    </div>
+  );
+}
 
 it("moves an open single child into history when its turn ends without a recorded outcome", async () => {
   onTestFinished(cleanup);
@@ -26,7 +56,7 @@ it("moves an open single child into history when its turn ends without a recorde
   onTestFinished(() => footer.remove());
 
   const row = (item: ChatChild, activeTurn: boolean) => (
-    <ChatChildRow agents={[item]} activeTurn={activeTurn} footer={footer} />
+    <Children agents={[item]} activeTurn={activeTurn} footer={footer} />
   );
 
   const view = render(row(child, true));
@@ -79,7 +109,7 @@ it("keeps an inspected child through grouping, later deliveries and turn complet
   const renderTurn = (
     agents: [ChatChild, ...ChatChild[]],
     activeTurn = true,
-  ) => <ChatChildRow agents={agents} activeTurn={activeTurn} footer={footer} />;
+  ) => <Children agents={agents} activeTurn={activeTurn} footer={footer} />;
 
   const view = render(renderTurn([first]));
   await user.tab();
@@ -146,4 +176,17 @@ it("keeps an inspected child through grouping, later deliveries and turn complet
   expect(footer.childElementCount).toBe(0);
   expect(document.activeElement).toBe(ended);
   expect(ended.getAttribute("aria-expanded")).toBe("true");
+
+  // When the whole roster finishes, its focused heading stays in this turn.
+  const older = { ...finished, id: "older", name: "Older", turn: 0 };
+  view.rerender(renderTurn([older, recovered, blue]));
+  view.getByRole("button", { name: /2 agents/ }).focus();
+
+  view.rerender(
+    renderTurn([older, finished, { ...blue, lifecycle: "completed" }], false),
+  );
+
+  expect(document.activeElement).toBe(
+    view.getByRole("button", { name: /^Amber.*Finished/ }),
+  );
 });

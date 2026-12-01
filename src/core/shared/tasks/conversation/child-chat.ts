@@ -19,6 +19,8 @@ export type ChatChild = {
   event_id: number;
   turn: number;
   name: string;
+  /** First recorded launch, with its native time when available. */
+  start?: { event_id: number; timestamp: string };
   /** First delivery of the current terminal marker, for placement in Chat history. */
   ended_event_id?: number;
   lifecycle?: "started" | "completed" | "interrupted";
@@ -35,6 +37,23 @@ function childTool(event: Event) {
   return (
     eventPayload(event, "tool.started") ?? eventPayload(event, "tool.completed")
   );
+}
+
+/** Both halves of a launch refer to the same native start. */
+function childStart(events: Event[]): ChatChild["start"] {
+  const event = events.find(
+    (e) => childTool(e)?.child_lifecycle?.kind === "started",
+  );
+
+  if (!event) return undefined;
+
+  return {
+    event_id: event.id,
+    timestamp:
+      eventPayload(event, "tool.completed")?.started_at ??
+      event.occurred_at ??
+      event.timestamp,
+  };
 }
 
 function childItem({ thread, turn, events }: ChildHistory): ChatChild {
@@ -99,6 +118,7 @@ function childItem({ thread, turn, events }: ChildHistory): ChatChild {
     event_id: lastEvent(events).id,
     name: childAgentName(thread, assignment || name),
     lifecycle,
+    start: childStart(events),
     ended_event_id: ended,
     rows,
   };

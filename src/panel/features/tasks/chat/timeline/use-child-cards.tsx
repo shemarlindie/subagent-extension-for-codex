@@ -1,5 +1,10 @@
-import { memo, useCallback, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 
 import type { ChatChild } from "../../../../../core/shared/tasks/conversation/child-chat.ts";
 import { ChildCard } from "./child-card.tsx";
@@ -9,48 +14,25 @@ import { childPreview, childStatus, groupStatus } from "./child-turns.ts";
 
 import "./chat-child-row.css";
 
-type ChatChildRowProps = {
-  agents: [ChatChild, ...ChatChild[]];
-  activeTurn: boolean;
-  footer: HTMLElement | null;
-  arriving?: boolean;
-};
-
-/** Keep unfinished children pinned and completed children in their parent turn. */
-export const ChatChildRow = memo(function ChatChildRow({
-  agents,
-  activeTurn,
-  footer,
+/** Share disclosure state and keyboard focus as children move between Chat and the footer. */
+export function useChildCards(
+  pinned: ChatChild[],
+  region: RefObject<HTMLDivElement | null>,
+  footer: HTMLElement | null,
   arriving = false,
-}: ChatChildRowProps) {
-  const pinned: ChatChild[] = [];
-  const history: ChatChild[] = [];
-
-  for (const child of agents) {
-    if (
-      activeTurn &&
-      child.lifecycle !== "completed" &&
-      child.lifecycle !== "interrupted"
-    ) {
-      pinned.push(child);
-    } else {
-      history.push(child);
-    }
-  }
-
-  history.sort(
-    (a, b) => (a.ended_event_id ?? Infinity) - (b.ended_event_id ?? Infinity),
-  );
-
+) {
   const [expanded, setExpanded] = useState<string[]>([]);
-  const [rosterOpen, setRosterOpen] = useState(false);
+  const [openTurn, setOpenTurn] = useState<number>();
+  const rosterOpen = openTurn !== undefined && openTurn === pinned[0]?.turn;
+
+  const setRosterOpen = (open: boolean) =>
+    setOpenTurn(open ? pinned[0]?.turn : undefined);
 
   const selected = expanded.findLast((id) =>
     pinned.some((child) => child.id === id),
   );
 
-  const region = useRef<HTMLDivElement>(null);
-
+  const firstPinned = useRef<string>(undefined);
   const restore = useRef<string | null | undefined>(undefined);
 
   // React replaces a disclosure when it moves between the roster and history.
@@ -68,6 +50,8 @@ export const ChatChildRow = memo(function ChatChildRow({
   }, []);
 
   useLayoutEffect(() => {
+    const groupChild = firstPinned.current;
+    firstPinned.current = pinned[0]?.id;
     const previous = restore.current;
     if (previous === undefined) return;
     restore.current = undefined;
@@ -82,16 +66,18 @@ export const ChatChildRow = memo(function ChatChildRow({
       ) ?? []),
     ];
 
-    const same = buttons.find(
-      (button) =>
-        button.closest<HTMLElement>("[data-agent]")?.dataset.agent ===
-        (previous ?? undefined),
-    );
+    const triggerFor = (id: string | null | undefined) =>
+      id
+        ? buttons.find(
+            (button) =>
+              button.closest<HTMLElement>("[data-agent]")?.dataset.agent === id,
+          )
+        : undefined;
 
     (
-      same ??
+      triggerFor(previous) ??
       footer?.querySelector<HTMLButtonElement>(".chat-child-trigger") ??
-      buttons[0]
+      triggerFor(groupChild)
     )?.focus({ preventScroll: true });
   });
 
@@ -166,10 +152,5 @@ export const ChatChildRow = memo(function ChatChildRow({
       pinned[0] && single(pinned[0], true)
     );
 
-  return (
-    <div ref={region} className="chat-turn-children">
-      {history.map((child) => single(child, false))}
-      {footer && live && createPortal(live, footer)}
-    </div>
-  );
-});
+  return { live, historyCard: (child: ChatChild) => single(child, false) };
+}

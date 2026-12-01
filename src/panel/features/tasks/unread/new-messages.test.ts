@@ -93,6 +93,22 @@ test("a new outcome shown with a read response puts the divider above that respo
     [request, response, finished, later],
   );
 
+  const blue = {
+    ...finished,
+    id: "blue",
+    name: "Blue",
+    start: { event_id: 6, timestamp: "06" },
+    event_id: 8,
+    ended_event_id: 8,
+  };
+
+  assert.deepEqual(
+    childTurns([request, finished, later, blue], 1).timeline.map(
+      (item) => item.id,
+    ),
+    [request.id, finished.id, later.id, "start_blue", blue.id],
+  );
+
   const { timeline } = childTurns([request, response, child, ending]);
   assert.deepEqual(timeline, [request, child, response, ending]);
   assert.equal(newMessagesIndex(timeline, 3), 2);
