@@ -9,6 +9,7 @@ import {
   type SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 
+import type { CheckOptions } from "../../../../core/service/features/providers/installation-check.ts";
 import { RunError } from "../../../../core/service/features/providers/run-error.ts";
 import {
   type Provider,
@@ -16,10 +17,7 @@ import {
   type TurnOutput,
 } from "../../../../core/service/features/providers/types.ts";
 import * as logger from "../../../../core/service/platform/logging/logger.ts";
-import {
-  type ModelChoice,
-  type ProviderReadiness,
-} from "../../../../core/shared/providers/types.ts";
+import { type ProviderReadiness } from "../../../../core/shared/providers/types.ts";
 import type { SettingsValues } from "../../../../core/shared/settings/settings-schema.ts";
 import { slashCommand } from "../../../../core/shared/tasks/conversation/commands.ts";
 import { type Task } from "../../../../core/shared/tasks/model.ts";
@@ -110,7 +108,7 @@ export class ClaudeAgentProvider implements Provider {
     return claudeAbout(await this.readiness({ refresh }), refresh);
   }
 
-  async readiness(options?: { refresh?: boolean }): Promise<ProviderReadiness> {
+  async readiness(options?: CheckOptions): Promise<ProviderReadiness> {
     const status = await this.cli.status(options);
 
     const details = {
@@ -165,15 +163,16 @@ export class ClaudeAgentProvider implements Provider {
     await (archived ? archiveSession : unarchiveSession)(id);
   }
 
-  models(
+  async models(
     settings?: SettingsValues,
     repository?: string,
-  ): Promise<ModelChoice[]> {
-    return this.discovery(settings, repository).models();
+    refresh = false,
+  ) {
+    return (await this.discovery(settings, repository)).models(refresh);
   }
 
-  policy(settings?: SettingsValues, repository?: string) {
-    return this.discovery(settings, repository).policy();
+  async policy(settings?: SettingsValues, repository?: string) {
+    return (await this.discovery(settings, repository)).policy();
   }
 
   commands(task: Task) {
@@ -184,20 +183,23 @@ export class ClaudeAgentProvider implements Provider {
    * One discovery per project folder and configuration, as both change what a
    * session loads.
    */
-  private discovery(settings?: SettingsValues, repository?: string) {
-    const configuration = {
-      settings_files: claudeSettingsSchema.parse(settings?.providers.claude)
-        .settings_files,
-    };
+  private async discovery(settings?: SettingsValues, repository?: string) {
+    const { settings_files } = claudeSettingsSchema.parse(
+      settings?.providers.claude,
+    );
 
-    const key = JSON.stringify([repository, configuration.settings_files]);
+    const status = await this.cli.status();
+    if (!status.ready) throw new Error(status.message);
+    const { path, version } = status;
+    const key = JSON.stringify([path, version, repository, settings_files]);
+
     let discovery = this.discoveries.get(key);
 
     if (!discovery) {
       discovery = new ClaudeDiscovery(
         this.launch,
-        this.cli,
-        configuration,
+        path,
+        { settings_files },
         undefined,
         repository,
       );
@@ -214,7 +216,7 @@ export class ClaudeAgentProvider implements Provider {
 
     const options = await claudeTurnOptions(
       c,
-      await this.cli.executable(),
+      await this.cli.executable({ retryFailed: true }),
       abortController,
     );
 

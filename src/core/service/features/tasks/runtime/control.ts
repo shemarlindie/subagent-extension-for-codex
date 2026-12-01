@@ -88,7 +88,7 @@ import {
   type Active,
 } from "./turn-outcome.ts";
 import { type TurnStartupContext } from "./turn-startup.ts";
-import { workerStatus } from "./worker-status.ts";
+import { workerStatus, type CatalogRead } from "./worker-status.ts";
 
 /** Statuses in which a task has a turn running, starting or about to. */
 const BUSY: Task["status"][] = ["queued", "starting", "running", "waiting"];
@@ -227,7 +227,11 @@ export class Control {
    * Workers as tasks in `repository` would find them. An unapproved or unknown
    * folder reads what applies outside any project, so nothing launches there.
    */
-  async availableWorkers(owner: string, repository?: string) {
+  async availableWorkers(
+    owner: string,
+    repository?: string,
+    catalog?: CatalogRead,
+  ) {
     const folder = repository && (await this.approvedFolder(repository));
 
     return Promise.all(
@@ -237,6 +241,7 @@ export class Control {
           provider,
           this.settings.values(owner),
           folder || undefined,
+          catalog,
         ),
       ),
     );

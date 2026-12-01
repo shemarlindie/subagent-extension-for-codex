@@ -43,7 +43,7 @@ import {
 export interface CodexRuntimeOptions {
   socketRoot: string;
   dataDirectory: string;
-  settings(task: Task): Promise<CodexTurnSettings>;
+  settings(task: Task, retryFailed: boolean): Promise<CodexTurnSettings>;
   taskPolicy: ProviderTaskPolicy;
   capabilities: Capabilities;
   fullEvents?: boolean;
@@ -76,7 +76,10 @@ export class CodexProvider implements Provider {
 
   async commands(task: Task, purpose: "suggest" | "send" = "suggest") {
     const cwd = task.workspace ?? task.repository;
-    const settings = await this.options.settings(task).catch(commandReadFailed);
+
+    const settings = await this.options
+      .settings(task, purpose === "send")
+      .catch(commandReadFailed);
 
     const { project_config, integrations } = storedOptions.parse(
       task.provider_options?.codex,
@@ -106,10 +109,12 @@ export class CodexProvider implements Provider {
       throw new Error("Missing task execution context.");
     }
 
-    const settings = await this.options.settings(ctx.task).catch((error) => {
-      ctx.promptHeld();
-      throw error;
-    });
+    const settings = await this.options
+      .settings(ctx.task, true)
+      .catch((error) => {
+        ctx.promptHeld();
+        throw error;
+      });
 
     const key = randomUUID();
     const server = new TaskServer(this.options.socketRoot, key);

@@ -38,7 +38,7 @@ export async function startTask(
   const provider = c.providers.get(parsed.provider);
   if (!provider) throw new Error("Provider is not enabled");
 
-  const readiness = await provider.readiness?.();
+  const readiness = await provider.readiness?.({ retryFailed: true });
   if (readiness?.ready === false) throw new Error(readiness.message);
 
   // Before the start checks, so they follow the project's own settings.

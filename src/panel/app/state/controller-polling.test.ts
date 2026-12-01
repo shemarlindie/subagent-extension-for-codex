@@ -331,12 +331,11 @@ test("the task list doesn't wait for workers, whose model discovery can take a w
   assert.equal(controller.getSnapshot().workersLoaded, false);
 });
 
-test("workers are read again each refresh while one can't start tasks or list models, and otherwise each hour", async (t) => {
+test("background refresh checks readiness without catalogs and reuses ready workers for five minutes", async (t) => {
   const { controller, transport } = setup();
   t.onTestFinished(() => controller.dispose());
 
   let ready = false;
-  let discoveryFailed = false;
 
   transport.handler = (name) =>
     name === "list_workers"
@@ -348,9 +347,6 @@ test("workers are read again each refresh while one can't start tasks or list mo
             readiness: ready
               ? { ready: true, details: {} }
               : { ready: false, message: "Claude Code not found", details: {} },
-            ...(discoveryFailed
-              ? { model_discovery_error: "Model discovery unavailable" }
-              : {}),
           },
         ]
       : undefined;
@@ -362,40 +358,28 @@ test("workers are read again each refresh while one can't start tasks or list mo
   await controller.refresh();
   assert.equal(workerReads(), 2);
 
-  ready = true;
-  discoveryFailed = true;
-  await controller.refresh();
-  assert.equal(workerReads(), 3);
+  assert.deepEqual(
+    transport.calls.find((call) => call.name === "list_workers")?.args,
+    { catalog: "omit" },
+  );
 
-  discoveryFailed = false;
+  ready = true;
   await controller.refresh();
   await flush();
-  assert.equal(workerReads(), 4);
-  const [readyWorker] = controller.getSnapshot().workers;
-  assert.ok(readyWorker);
-  assert.equal(readyWorker.readiness?.ready, true);
-
-  await controller.refresh();
-  assert.equal(workerReads(), 4);
+  assert.equal(controller.getSnapshot().workers[0]?.readiness?.ready, true);
 
   // Within five minutes, a ready list is reused.
   const start = Date.now();
   const clock = vi.spyOn(Date, "now").mockReturnValue(start + 4 * 60_000);
   await controller.refresh();
-  assert.equal(workerReads(), 4);
-  clock.mockRestore();
+  assert.equal(workerReads(), 3);
 
-  // A ready list is still read again after five minutes, so a runtime that
-  // breaks shows.
-  const now = Date.now();
-  vi.spyOn(Date, "now").mockReturnValue(now + 5 * 60_000 + 1000);
+  clock.mockReturnValue(start + 5 * 60_000 + 1000);
   ready = false;
   await controller.refresh();
   await flush();
-  assert.equal(workerReads(), 5);
-  const [brokenWorker] = controller.getSnapshot().workers;
-  assert.ok(brokenWorker);
-  assert.equal(brokenWorker.readiness?.ready, false);
+  assert.equal(workerReads(), 4);
+  assert.equal(controller.getSnapshot().workers[0]?.readiness?.ready, false);
 });
 
 test("a new revision refreshes a visible panel, and a hidden one once it is shown", async (t) => {
@@ -533,8 +517,8 @@ test("a pending project read is shared, and dropped once the global workers chan
     ).length;
 
   await controller.start();
-  controller.projectWorkerReads.load("/repo");
-  controller.projectWorkerReads.load("/repo");
+  void controller.projectWorkerReads.load("/repo");
+  void controller.projectWorkerReads.load("/repo");
   assert.equal(projectReads(), 1);
 
   // Claude becoming ready drops the pending read, which arrives stale.
@@ -544,7 +528,7 @@ test("a pending project read is shared, and dropped once the global workers chan
   await flush();
   assert.deepEqual(controller.getSnapshot().projectWorkers, {});
 
-  controller.projectWorkerReads.load("/repo");
+  void controller.projectWorkerReads.load("/repo");
   await flush();
   assert.equal(projectReads(), 2);
 
@@ -587,12 +571,10 @@ test("a project's workers are read each time a form asks, and a failed read keep
     controller.getSnapshot().projectWorkers["/repo"]?.[0]?.readiness?.ready;
 
   await controller.start();
-  controller.projectWorkerReads.load("/repo");
-  await flush();
+  await controller.projectWorkerReads.load("/repo");
   assert.equal(shownReady(), false);
 
-  controller.projectWorkerReads.load("/repo");
-  await flush();
+  await controller.projectWorkerReads.load("/repo");
   assert.equal(projectReads(), 2);
   assert.equal(shownReady(), false);
 
@@ -600,4 +582,30 @@ test("a project's workers are read each time a form asks, and a failed read keep
   await controller.refresh();
   await flush();
   assert.equal(projectReads(), 2);
+
+  // A failed first read has no scoped choices to keep, so the form offers retry.
+  answers.push(
+    () => Promise.reject(new Error("Disconnected")),
+    () => [worker(true)],
+  );
+
+  await controller.projectWorkerReads.load("/fresh");
+
+  assert.ok(
+    controller.getSnapshot().projectWorkers["/fresh"]?.[0]
+      ?.model_discovery_error,
+  );
+
+  await controller.projectWorkerReads.load("/fresh", true);
+
+  assert.equal(
+    controller.getSnapshot().projectWorkers["/fresh"]?.[0]
+      ?.model_discovery_error,
+    undefined,
+  );
+
+  assert.deepEqual(transport.calls.at(-1)?.args, {
+    repository: "/fresh",
+    catalog: "refresh",
+  });
 });

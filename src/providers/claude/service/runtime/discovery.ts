@@ -7,10 +7,7 @@ import {
   type Settings,
 } from "@anthropic-ai/claude-agent-sdk";
 
-import {
-  CachedRead,
-  READ_CACHE_MS,
-} from "../../../../core/service/features/providers/cached-read.ts";
+import { CachedRead } from "../../../../core/service/features/providers/cached-read.ts";
 import {
   logError,
   logEvent,
@@ -25,7 +22,6 @@ import {
   MODE_DISABLED_BY_POLICY,
   type ClaudeOverrides,
 } from "../../shared/permissions.ts";
-import type { ClaudeCli } from "../configuration/executable.ts";
 import {
   policySettings,
   readSessionSettings,
@@ -281,20 +277,17 @@ async function readPolicy(
   return { settings, efforts, policy: found };
 }
 
-/**
- * The models the installed Claude Code offers and the policy that applies, read
- * by starting the native harness without a turn. It follows the same rules as a
- * task's session in `cwd`, so its answer is what a task there would get.
- * Without a project folder it reads outside any project. Polling reads the
- * cache, and a failure is remembered briefly so a broken runtime isn't
- * relaunched on every read.
- */
+/** Read models and policy in a turnless session with the task's settings and folder. */
 export class ClaudeDiscovery {
   private catalog = new CachedRead<Discovered>("provider.discovery_failed");
 
+  private settingsPolicy = new CachedRead<ProviderPolicy | undefined>(
+    "provider.policy_read_failed",
+  );
+
   constructor(
     private launch: typeof query,
-    private cli: Pick<ClaudeCli, "executable">,
+    private executable: string,
     private configuration: Pick<
       ClaudeOverrides,
       "settings_files"
@@ -303,22 +296,30 @@ export class ClaudeDiscovery {
     private cwd?: string,
   ) {}
 
-  async models() {
-    return (await this.catalog.get(() => this.discover())).models;
+  async models(refresh = false) {
+    return (await this.catalog.get(() => this.discover(true), refresh)).models;
   }
 
   async policy() {
-    return (await this.catalog.get(() => this.discover())).policy;
+    // A picker already reads policy alongside the models. A start only needs settings.
+    const current = this.catalog.current();
+
+    const readSettings = () =>
+      this.settingsPolicy.get(async () => (await this.discover(false)).policy);
+
+    return current
+      ? current.then((result) => result.policy, readSettings)
+      : readSettings();
   }
 
-  private async discover() {
+  private async discover(includeModels: boolean) {
     const started = performance.now();
 
     const turnless = turnlessSession(
       this.launch,
       this.configuration.settings_files,
       {
-        pathToClaudeCodeExecutable: await this.cli.executable(),
+        pathToClaudeCodeExecutable: this.executable,
         // Outside any project unless one is given, as a folder's own settings
         // apply only to tasks there.
         cwd: this.cwd ?? tmpdir(),
@@ -333,7 +334,9 @@ export class ClaudeDiscovery {
     const { session, timeout } = turnless;
 
     try {
-      const models = await Promise.race([session.supportedModels(), timeout]);
+      const models = includeModels
+        ? await Promise.race([session.supportedModels(), timeout])
+        : [];
 
       // Models stay useful without it, and tasks are still checked as they run.
       const read = await Promise.race([
@@ -348,12 +351,8 @@ export class ClaudeDiscovery {
       const policy = read?.policy;
 
       return {
-        result: {
-          models: withResolvedDefaults(models, read?.settings, read?.efforts),
-          ...(policy ? { policy } : {}),
-        },
-        // Without settings nothing is known about policy, so it's retried soon.
-        expires: Date.now() + (read?.settings ? READ_CACHE_MS : 30000),
+        models: withResolvedDefaults(models, read?.settings, read?.efforts),
+        ...(policy ? { policy } : {}),
       };
     } finally {
       turnless.close();

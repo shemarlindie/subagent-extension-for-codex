@@ -171,7 +171,7 @@ export class Controller {
   );
 
   private readWorkers = sharedRequest(() =>
-    this.tool<Worker[]>("list_workers"),
+    this.tool<Worker[]>("list_workers", { catalog: "omit" }),
   );
 
   readonly projectWorkerReads = new ProjectWorkerReads(this.stateContext);
@@ -718,8 +718,7 @@ export class Controller {
   }
 
   /**
-   * Reads workers apart from the task list, which model discovery can hold
-   * up for as long as Claude Code waits on a hung managed policy fetch.
+   * Reads worker readiness without holding up the task list.
    */
   private async refreshWorkers(version: number) {
     const workers = await this.readWorkers();

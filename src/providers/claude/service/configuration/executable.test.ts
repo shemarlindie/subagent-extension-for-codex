@@ -4,7 +4,6 @@ import {
   chmod,
   mkdir,
   mkdtemp,
-  readFile,
   realpath,
   rename,
   rm,
@@ -238,23 +237,16 @@ test("prerelease, malformed, failing and hanging CLIs are rejected", async () =>
 
 test("validation is reused until the binary is replaced", async () => {
   const path = await fakeClaude(join(root, "bin", "claude"));
-  const validated: string[] = [];
-
-  const cli = new ClaudeCli(
-    () => posix({ PATH: dirname(path) }),
-    async (target) => {
-      validated.push(await readFile(target, "utf8"));
-
-      return validateClaudeCli(target);
-    },
-  );
+  const validate = vi.fn(validateClaudeCli);
+  const cli = new ClaudeCli(() => posix({ PATH: dirname(path) }), validate);
 
   assert.equal(await cli.executable(), path);
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 3600000);
   assert.equal(await cli.executable(), path);
-  assert.equal(validated.length, 1);
+  assert.equal(validate.mock.calls.length, 1);
 
   await cli.status({ refresh: true });
-  assert.equal(validated.length, 2);
+  assert.equal(validate.mock.calls.length, 2);
 
   // An auto-update swaps the file under the same name.
   const replacement = await fakeClaude(
@@ -265,31 +257,24 @@ test("validation is reused until the binary is replaced", async () => {
   await rename(replacement, path);
 
   await assert.rejects(cli.executable(), /older than the supported/);
-  assert.equal(validated.length, 3);
+  await assert.rejects(cli.executable(), /older than the supported/);
+  assert.equal(validate.mock.calls.length, 3);
 });
 
-test("a failed check is retried sooner than a passing one is", async () => {
+test("explicit use retries a failed probe while background reads reuse it", async () => {
   const path = await fakeClaude(join(root, "bin", "claude"), "broken");
-  let checks = 0;
-
-  const cli = new ClaudeCli(
-    () => posix({ PATH: dirname(path) }),
-    async (target) => {
-      checks++;
-
-      return validateClaudeCli(target);
-    },
-  );
+  const validate = vi.fn(validateClaudeCli);
+  const cli = new ClaudeCli(() => posix({ PATH: dirname(path) }), validate);
 
   const start = Date.now();
   const clock = vi.spyOn(Date, "now").mockReturnValue(start);
   assert.equal((await cli.status()).ready, false);
-  assert.equal((await cli.status()).ready, false);
-  assert.equal(checks, 1);
 
-  clock.mockReturnValue(start + 31_000);
-  await cli.status();
-  assert.equal(checks, 2);
+  clock.mockReturnValue(start + 3600000);
+  assert.equal((await cli.status()).ready, false);
+  assert.equal(validate.mock.calls.length, 1);
+  await assert.rejects(cli.executable({ retryFailed: true }));
+  assert.equal(validate.mock.calls.length, 2);
 });
 
 test("an unsupported CLI reports its path, version and the supported range", async () => {

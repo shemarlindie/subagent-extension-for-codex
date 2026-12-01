@@ -1,13 +1,7 @@
-import { execFile } from "node:child_process";
-import { constants } from "node:fs";
-import { access, realpath, stat } from "node:fs/promises";
-import { homedir } from "node:os";
-import { delimiter, isAbsolute, join } from "node:path";
-import { promisify } from "node:util";
-
-import parseVersion from "semver/functions/parse.js";
 import { z } from "zod";
 
+import { CachedRead } from "../../../../core/service/features/providers/cached-read.ts";
+import type { CheckOptions } from "../../../../core/service/features/providers/installation-check.ts";
 import type {
   ProviderAbout,
   ProviderUpgradeInfo,
@@ -17,7 +11,6 @@ import type {
   ProviderPolicy,
   ProviderReadiness,
 } from "../../../../core/shared/providers/types.ts";
-import { reasoningLevels } from "../../../../core/shared/tasks/reasoning.ts";
 import {
   NativeRequestError,
   type AppServerClient,
@@ -25,80 +18,15 @@ import {
 import { listEntries } from "../runtime/list-entries.ts";
 import { within } from "../runtime/protocol-timeout.ts";
 import { withTaskServer, type LaunchSettings } from "../runtime/task-server.ts";
+import { CodexCli, minimum } from "./executable.ts";
+import { launchSettings } from "./launch-settings.ts";
 import { featureEntry } from "./managed-features.ts";
 import { policySummary, requirements } from "./managed-policy.ts";
-
-const minimum = "0.172.0";
-const execute = promisify(execFile);
-const effort = z.enum(reasoningLevels);
-
-const catalogModel = z.object({
-  id: z.string(),
-  model: z.string(),
-  displayName: z.string(),
-  description: z.string(),
-  isDefault: z.boolean(),
-  hidden: z.boolean(),
-  defaultReasoningEffort: z.string(),
-  supportedReasoningEfforts: z.array(z.object({ reasoningEffort: z.string() })),
-});
-
-async function executable(env: NodeJS.ProcessEnv) {
-  for (const directory of (env.PATH ?? "")
-    .split(delimiter)
-    .filter(isAbsolute)) {
-    const path = join(directory, "codex");
-
-    try {
-      await access(path, constants.X_OK);
-      if ((await stat(path)).isFile()) return await realpath(path);
-    } catch {
-      // Continue the PATH search.
-    }
-  }
-
-  throw new Error(
-    `Install Codex CLI ${minimum} or later on the service's PATH, then recheck.`,
-  );
-}
-
-/** Worker processes inherit the local sign-in and a small environment independent of the parent host. */
-export function launchSettings(
-  path: string,
-  env: NodeJS.ProcessEnv,
-  integrations = false,
-): LaunchSettings {
-  return {
-    executable: path,
-    home: join(env.HOME ?? homedir(), ".codex"),
-    env: Object.fromEntries(
-      ["HOME", "PATH", "LANG", "TMPDIR", "USER", "LOGNAME"].flatMap((key) =>
-        env[key] ? [[key, env[key]]] : [],
-      ),
-    ),
-    args: integrations
-      ? []
-      : [
-          "--disable",
-          "plugins",
-          "--disable",
-          "hooks",
-          "--disable",
-          "apps",
-          "--disable",
-          "remote_plugin",
-          "-c",
-          "features.connectors=false",
-          "-c",
-          "features.codex_hooks=false",
-        ],
-  };
-}
+import { discoverModels } from "./model-catalog.ts";
 
 interface Discovery {
   policy?: ProviderPolicy;
   readiness: ProviderReadiness;
-  models: ModelChoice[];
 }
 
 async function accountType(client: AppServerClient) {
@@ -109,56 +37,6 @@ async function accountType(client: AppServerClient) {
   if (!account) throw new Error("Run codex login, then recheck.");
 
   return account.type;
-}
-
-async function discoverModels(client: AppServerClient) {
-  const models: ModelChoice[] = [];
-  const catalog = await listEntries(client, "model/list", catalogModel);
-
-  for (const model of catalog.filter((entry) => !entry.hidden)) {
-    const levels = model.supportedReasoningEfforts.flatMap((entry) => {
-      const parsed = effort.safeParse(entry.reasoningEffort);
-
-      return parsed.success ? [parsed.data] : [];
-    });
-
-    const choice = {
-      value: model.model,
-      resolvedModel: model.model,
-      displayName: model.displayName,
-      description: model.description,
-      supportsEffort: levels.length > 0,
-      supportedEffortLevels: levels,
-      resolvedEffort: effort.safeParse(model.defaultReasoningEffort).data,
-    };
-
-    if (model.isDefault) {
-      models.unshift({ ...choice, value: "default", displayName: "Default" });
-    }
-
-    models.push(choice);
-  }
-
-  if (!models.length) {
-    throw new Error(
-      "Codex returned no available models. Check your sign-in and connection.",
-    );
-  }
-
-  return models;
-}
-
-async function installedVersion(path: string, env: NodeJS.ProcessEnv) {
-  const stdout = await execute(path, ["--version"], {
-    env,
-    timeout: 3000,
-    maxBuffer: 4096,
-  }).then(
-    (result) => result.stdout,
-    () => "",
-  );
-
-  return parseVersion(/^codex-cli (\S+)$/.exec(stdout.trim())?.[1] ?? "");
 }
 
 function upgradeInfo(path = ""): ProviderUpgradeInfo {
@@ -184,8 +62,8 @@ function upgradeInfo(path = ""): ProviderUpgradeInfo {
   };
 }
 
-function discoveryError(error: unknown) {
-  if (
+function protocolMismatch(error: unknown) {
+  return (
     error instanceof z.ZodError ||
     (error instanceof NativeRequestError &&
       (error.code === -32601 ||
@@ -193,57 +71,123 @@ function discoveryError(error: unknown) {
         // Codex 0.172.0 reports unknown methods and invalid params this way.
         (error.code === -32600 &&
           error.message.startsWith("Invalid request:"))))
-  ) {
-    return `The CLI does not support the required app-server protocol. Install Codex CLI ${minimum} or a compatible later version, then recheck.`;
+  );
+}
+
+function discoveryError(error: unknown) {
+  if (protocolMismatch(error)) {
+    return `The CLI does not support the required app-server protocol. Install Codex CLI ${minimum} or a compatible later version.`;
   }
 
   if (error instanceof NativeRequestError) {
-    return "Codex could not read the account or model catalog. Check your sign-in and connection, then recheck.";
+    return "Codex could not complete the request. Check your sign-in and connection, then retry.";
   }
 
   return error instanceof Error ? error.message : "Codex discovery failed.";
 }
 
 export class CodexDiscovery {
-  private cache?: { until: number; result: Promise<Discovery> };
+  private cli: CodexCli;
+  private catalog?: { scope: string; models: CachedRead<ModelChoice[]> };
+  private cache?: {
+    installation: ProviderReadiness;
+    until: number;
+    retryable: boolean;
+    result: Promise<Discovery>;
+  };
+
   constructor(
     private root: string,
     private env = process.env,
-    private platform = process.platform,
-    private arch = process.arch,
-  ) {}
+    platform = process.platform,
+    arch = process.arch,
+  ) {
+    this.cli = new CodexCli(env, platform, arch);
+  }
 
-  read(refresh = false) {
-    if (!refresh && this.cache && Date.now() < this.cache.until) {
+  async read(options: CheckOptions = {}): Promise<Discovery> {
+    const installation = await this.cli.status(options);
+    const path = installation.details.executable;
+    if (!installation.ready || !path) return { readiness: installation };
+
+    if (
+      this.cache?.installation === installation &&
+      Date.now() < this.cache.until &&
+      !(options.retryFailed && this.cache.retryable)
+    ) {
       return this.cache.result;
     }
 
-    const details: Record<string, string> = {
-      minimum_version: minimum,
-      platform: `${this.platform} ${this.arch}`,
-    };
+    const timeout = "Codex discovery timed out. Check your connection.";
 
-    const result = within(
-      this.inspect(details),
-      "Codex discovery timed out.",
-      12_000,
-    ).catch((): Discovery => ({
-      readiness: {
-        ready: false,
-        message:
-          "Codex discovery timed out. Check your connection, then recheck.",
-        details: { ...details },
+    let connected = false;
+    let incompatible = false;
+
+    const probe = this.withClient(launchSettings(path, this.env), (client) => {
+      connected = true;
+
+      return within(this.readPolicy(client), timeout, 8000);
+    });
+
+    const result = within(probe, timeout, 12_000).then(
+      (policy) => ({ readiness: installation, policy }),
+      (error: unknown) => {
+        let message = discoveryError(error);
+        incompatible = protocolMismatch(error);
+
+        if (!connected || incompatible) {
+          message += " Choose Settings > About > Recheck version to retry.";
+        }
+
+        return {
+          readiness: { ready: false, details: installation.details, message },
+        };
       },
-      models: [],
-    }));
+    );
 
-    this.cache = { until: Date.now() + 30_000, result };
+    const entry = { installation, until: Infinity, result, retryable: false };
+    this.cache = entry;
+
+    void result.then(({ readiness }) => {
+      entry.retryable = !readiness.ready && !incompatible;
+      // A running server can recover from a sign-in or policy read failure.
+      if (connected && !incompatible) entry.until = Date.now() + 30_000;
+    });
 
     return result;
   }
 
+  async models(refresh = false) {
+    const { readiness } = await this.read();
+    const path = readiness.details.executable;
+    if (!readiness.ready || !path) throw new Error(readiness.message);
+
+    const launch = launchSettings(path, this.env);
+
+    const scope = JSON.stringify([
+      path,
+      readiness.details.version,
+      launch.home,
+    ]);
+
+    if (this.catalog?.scope !== scope) {
+      this.catalog = {
+        scope,
+        models: new CachedRead("provider.discovery_failed"),
+      };
+    }
+
+    return this.catalog.models.get(
+      () =>
+        this.withClient(launch, discoverModels).catch((error: unknown) => {
+          throw new Error(discoveryError(error), { cause: error });
+        }),
+      refresh,
+    );
+  }
+
   async about(refresh: boolean): Promise<ProviderAbout> {
-    const { readiness } = await this.read(refresh);
+    const { readiness } = await this.read({ refresh });
 
     return {
       displayName: "Codex",
@@ -272,83 +216,25 @@ export class CodexDiscovery {
     return withTaskServer(this.root, this.root, launch, read);
   }
 
-  private async inspect(details: Record<string, string>): Promise<Discovery> {
-    try {
-      if (
-        !["darwin", "linux"].includes(this.platform) ||
-        this.arch !== "arm64"
-      ) {
-        throw new Error("Codex worker checks cover arm64 macOS and Linux.");
-      }
+  private async readPolicy(client: AppServerClient) {
+    await accountType(client);
 
-      const path = await executable(this.env);
-      details.executable = path;
-      const launch = launchSettings(path, this.env);
+    z.object({
+      data: z.array(z.object({ id: z.string(), allowed: z.boolean() })),
+    }).parse(await client.request("permissionProfile/list", { limit: 1 }));
 
-      const installed = await installedVersion(path, launch.env);
+    const { requirements: managed } = requirements.parse(
+      await client.request("configRequirements/read", {}),
+    );
 
-      if (!installed) {
-        throw new Error(
-          `Could not read the Codex CLI version. Check codex --version or reinstall Codex CLI ${minimum} or later, then recheck.`,
-        );
-      }
+    const features = Object.keys(managed?.featureRequirements ?? {}).length
+      ? await within(
+          listEntries(client, "experimentalFeature/list", featureEntry),
+          "Codex feature discovery timed out.",
+          1500,
+        ).catch(() => undefined)
+      : undefined;
 
-      details.version = installed.raw;
-
-      if (installed.compare(minimum) < 0) {
-        details.problem = "too_old";
-        throw new Error(
-          `Codex CLI ${installed.raw} is too old. Install ${minimum} or later, then recheck.`,
-        );
-      }
-
-      return await this.withClient(launch, async (connected) => {
-        const read = async () => {
-          await accountType(connected);
-
-          z.object({
-            data: z.array(z.object({ id: z.string(), allowed: z.boolean() })),
-          }).parse(
-            await connected.request("permissionProfile/list", { limit: 1 }),
-          );
-
-          const { requirements: managed } = requirements.parse(
-            await connected.request("configRequirements/read", {}),
-          );
-
-          const [models, features] = await Promise.all([
-            discoverModels(connected),
-            Object.keys(managed?.featureRequirements ?? {}).length
-              ? within(
-                  listEntries(
-                    connected,
-                    "experimentalFeature/list",
-                    featureEntry,
-                  ),
-                  "Codex feature discovery timed out.",
-                  1500,
-                ).catch(() => undefined)
-              : undefined,
-          ]);
-
-          return {
-            models,
-            policy: policySummary(managed, features),
-          };
-        };
-
-        const discovery = await within(
-          read(),
-          "Codex discovery timed out. Check your connection, then recheck.",
-          8000,
-        );
-
-        return { readiness: { ready: true, details }, ...discovery };
-      });
-    } catch (error) {
-      const message = discoveryError(error);
-
-      return { readiness: { ready: false, message, details }, models: [] };
-    }
+    return policySummary(managed, features);
   }
 }

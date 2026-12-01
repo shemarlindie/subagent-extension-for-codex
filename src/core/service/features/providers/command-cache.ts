@@ -1,5 +1,5 @@
 import type { ProviderCommand } from "../../../shared/providers/types.ts";
-import { CachedRead, READ_CACHE_MS } from "./cached-read.ts";
+import { CachedRead } from "./cached-read.ts";
 
 /** Share command discovery for tasks with the same workspace and settings. */
 export class CommandCache {
@@ -9,13 +9,10 @@ export class CommandCache {
     let read = this.reads.get(key);
 
     if (!read) {
-      read = new CachedRead("provider.commands_failed");
+      read = new CachedRead("provider.commands_failed", 30_000);
       this.reads.set(key, read);
     }
 
-    return read.get(async () => ({
-      result: await discover(),
-      expires: Date.now() + READ_CACHE_MS,
-    }));
+    return read.get(discover);
   }
 }

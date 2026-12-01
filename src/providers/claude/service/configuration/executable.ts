@@ -6,6 +6,11 @@ import { promisify } from "node:util";
 
 import compareVersions from "semver/functions/compare.js";
 
+import {
+  fileIdentity,
+  InstallationCheck,
+  type CheckOptions,
+} from "../../../../core/service/features/providers/installation-check.ts";
 import { setting } from "../../../../core/service/platform/service/environment.ts";
 
 /**
@@ -24,10 +29,6 @@ export const claudePathVariable = "SUBAGENT_PLATFORM_CLAUDE_PATH";
 
 const supportedRange = `${claudeCliSupport.minimum}+`;
 const setupDocs = "https://code.claude.com/docs/en/setup";
-/** How long a validated executable is trusted before `--version` runs again. */
-const FRESH_MS = 5 * 60 * 1000;
-/** A failed check, which may be transient like a timeout, is retried sooner. */
-const FAILED_FRESH_MS = 30 * 1000;
 const VERSION_TIMEOUT_MS = 10_000;
 const VERSION_OUTPUT_BYTES = 4096;
 const execFileAsync = promisify(execFile);
@@ -58,12 +59,6 @@ type Located =
       problem: "missing" | "invalid_override";
       message: string;
     };
-
-type CacheEntry = {
-  identity: string;
-  expires: number;
-  status: Promise<ClaudeCliStatus>;
-};
 
 const failure = (
   problem: ClaudeCliProblem,
@@ -248,12 +243,12 @@ export async function validateClaudeCli(
 
 /**
  * The installed Claude Code CLI, validated before each new session. The
- * result is reused while the resolved file is unchanged and fresh; an update
+ * result is reused while the resolved file is unchanged; an update
  * that replaces the binary is validated again. Running sessions keep their
  * subprocess.
  */
 export class ClaudeCli {
-  private cache?: CacheEntry;
+  private cache = new InstallationCheck<ClaudeCliStatus>();
 
   constructor(
     private environment: () => ClaudeCliEnvironment = () => ({
@@ -265,7 +260,7 @@ export class ClaudeCli {
     ) => Promise<ClaudeCliStatus> = validateClaudeCli,
   ) {}
 
-  async status({ refresh = false } = {}): Promise<ClaudeCliStatus> {
+  async status(options: CheckOptions = {}): Promise<ClaudeCliStatus> {
     const located = await locateClaudeCli(this.environment());
 
     if (!("path" in located)) {
@@ -275,8 +270,7 @@ export class ClaudeCli {
     let identity: string;
 
     try {
-      const file = await stat(located.path);
-      identity = [located.path, file.dev, file.ino, file.mtimeMs].join("\0");
+      identity = await fileIdentity(located.path);
     } catch (error) {
       return failure(
         "unlaunchable",
@@ -285,33 +279,17 @@ export class ClaudeCli {
       );
     }
 
-    const now = Date.now();
-
-    if (
-      !refresh &&
-      this.cache?.identity === identity &&
-      this.cache.expires > now
-    ) {
-      return this.cache.status;
-    }
-
-    const status = this.validate(located.path);
-    const entry = { identity, expires: now + FRESH_MS, status };
-    this.cache = entry;
-
-    // Shorten a failure's lifetime once it is known.
-    const shorten = () => {
-      entry.expires = now + FAILED_FRESH_MS;
-    };
-
-    status.then((result) => !result.ready && shorten(), shorten);
-
-    return status;
+    return this.cache.get(
+      identity,
+      options,
+      () => this.validate(located.path),
+      (status) => !status.ready && status.problem !== "too_old",
+    );
   }
 
   /** The validated executable's path; throws the readiness message when unsupported. */
-  async executable(): Promise<string> {
-    const status = await this.status();
+  async executable(options: CheckOptions = {}): Promise<string> {
+    const status = await this.status(options);
     if (!status.ready) throw new Error(status.message);
 
     return status.path;

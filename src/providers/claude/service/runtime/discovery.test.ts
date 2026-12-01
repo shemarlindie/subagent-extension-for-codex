@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import type { query, resolveSettings } from "@anthropic-ai/claude-agent-sdk";
 import { onTestFinished, test, vi } from "vitest";
 
-import { readyClaudeCli } from "../../../../../tests/support/claude-cli.ts";
+import { fakeClaudePath } from "../../../../../tests/support/claude-cli.ts";
 import { claudeOverrideDefaults } from "../../shared/permissions.ts";
 import { ClaudeDiscovery } from "./discovery.ts";
 
@@ -73,7 +73,7 @@ function discovery({
 
   return new ClaudeDiscovery(
     launch as unknown as typeof query,
-    readyClaudeCli,
+    fakeClaudePath,
     claudeOverrideDefaults,
     (async () => ({
       effective: {},
@@ -176,14 +176,14 @@ test("discovery runs outside any project", async () => {
 
   await new ClaudeDiscovery(
     launch as unknown as typeof query,
-    readyClaudeCli,
+    fakeClaudePath,
     claudeOverrideDefaults,
   ).models();
 
   assert.equal(options.cwd, tmpdir());
 });
 
-test("a session that ends during the policy read keeps its models and is retried soon", async () => {
+test("a session that ends during the policy read keeps its models until a catalog retry", async () => {
   let reads = 0;
 
   const launch = () => ({
@@ -202,7 +202,7 @@ test("a session that ends during the policy read keeps its models and is retried
 
   const reader = new ClaudeDiscovery(
     launch as unknown as typeof query,
-    readyClaudeCli,
+    fakeClaudePath,
     claudeOverrideDefaults,
     (async () => ({
       effective: {},
@@ -218,7 +218,9 @@ test("a session that ends during the policy read keeps its models and is retried
   assert.deepEqual(await reader.models(), models);
   assert.equal(await reader.policy(), undefined);
 
-  clock.mockReturnValue(started + 60_000);
+  clock.mockReturnValue(started + 299_999);
+  assert.equal(await reader.policy(), undefined);
+  await reader.models(true);
   assert.equal((await reader.policy())?.managed, true);
 });
 
