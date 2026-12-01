@@ -21,6 +21,12 @@ test("a reply preview counts Unicode characters, not UTF-16 units", () => {
   assert.equal(responsePreview(text), `${"😀".repeat(100)}...`);
 });
 
+test("a collapsed command preview keeps the final line and whole Unicode characters", () => {
+  const text = "start" + "😀".repeat(99) + "!";
+
+  assert.equal(responsePreview(text, true), "..." + "😀".repeat(99) + "!");
+});
+
 test("turn stats count cached input from the validated payload", () => {
   assert.deepEqual(
     turnStats(

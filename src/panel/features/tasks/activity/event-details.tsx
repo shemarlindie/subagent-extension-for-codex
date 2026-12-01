@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import type { EventPayloadMap } from "../../../../core/shared/events/event-contract.ts";
 import { eventPayload } from "../../../../core/shared/events/payload.ts";
 import { activityPresentation } from "../../../../core/shared/providers/activity/presentation.ts";
 import {
@@ -54,14 +55,23 @@ function EventData({ event, defaultOpen }: EventDataProps) {
   );
 }
 
-function ReplyResult({ text }: { text: string }) {
+function ResultPreview({
+  text,
+  format = "markdown",
+}: {
+  text: string;
+  format?: NonNullable<EventPayloadMap["tool.completed"]["preview"]>;
+}) {
   const [expanded, setExpanded] = useState(false);
-  const preview = responsePreview(text);
+  const preview = responsePreview(text, format === "tail");
   const shortened = preview !== text;
 
   return (
     <>
-      <ActivityContent content={expanded ? text : preview} markdown />
+      <ActivityContent
+        content={expanded ? text : preview}
+        markdown={format === "markdown"}
+      />
       {shortened && (
         <Button
           variant="text"
@@ -96,7 +106,7 @@ export function EventBody({ event }: { event: Event }) {
   const preview = replyText(event) ?? compactionSummary(event);
 
   if (preview !== undefined) {
-    return <ReplyResult text={preview} />;
+    return <ResultPreview text={preview} />;
   }
 
   const toolStarted = eventPayload(event, "tool.started");
@@ -108,6 +118,15 @@ export function EventBody({ event }: { event: Event }) {
   const toolCompleted = eventPayload(event, "tool.completed");
 
   if (toolCompleted) {
+    if (toolCompleted.preview && typeof toolCompleted.content === "string") {
+      return (
+        <ResultPreview
+          text={toolCompleted.content}
+          format={toolCompleted.preview}
+        />
+      );
+    }
+
     return <ActivityContent content={toolCompleted.content} />;
   }
 

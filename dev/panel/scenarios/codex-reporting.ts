@@ -154,6 +154,40 @@ childMessage(
 childLifecycle(storage, "Finished");
 childLifecycle(storage, "Started", storageStarted);
 childMessage(usage, "That leaves 200 uncached input tokens.");
+
+codexReporting.add("tool.completed", {
+  id: "reasoning",
+  agent_origin: usage,
+  name: "Reasoning summary",
+  preview: "markdown",
+  content: "**Checking the example** against the published cache policy.",
+});
+
+codexReporting.add("tool.started", { id: "search", name: "Web search" });
+
+codexReporting.add("tool.completed", {
+  id: "search",
+  name: "Web search",
+  preview: "text",
+  content:
+    "Find in page · cached tokens · https://developers.openai.com/api/docs/guides/prompt-caching",
+});
+
+const countCommand = {
+  id: "count",
+  name: "Shell",
+  input: { command: "npm run check:examples" },
+};
+
+codexReporting.add("tool.started", countCommand);
+
+codexReporting.add("tool.completed", {
+  ...countCommand,
+  preview: "tail",
+  content:
+    "Checking the example inputs and outputs for each cache policy.\nVerified the lookup, write and expiry cases.\nAll examples passed.",
+});
+
 childLifecycle(usage, "Interrupted");
 
 codexReporting.add("tool.started", {
