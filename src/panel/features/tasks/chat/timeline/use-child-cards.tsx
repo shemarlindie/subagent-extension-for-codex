@@ -112,6 +112,9 @@ export function useChildCards(
         watchFocus={watchFocus}
         key={child.id}
         id={child.id}
+        icon={
+          child.lifecycle === "completed" ? "child-agent-finished" : undefined
+        }
         title={child.name}
         status={childStatus(child, pinnedHere)}
         preview={preview}

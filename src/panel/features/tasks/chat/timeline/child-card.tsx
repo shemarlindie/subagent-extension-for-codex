@@ -2,12 +2,16 @@ import { Collapsible } from "@base-ui/react/collapsible";
 import { useCallback, useRef, type ReactNode } from "react";
 
 import { Chevron } from "../../../../shared/components/chevron.tsx";
-import { Icon } from "../../../../shared/components/icons/icons.tsx";
+import {
+  Icon,
+  type IconName,
+} from "../../../../shared/components/icons/icons.tsx";
 import { useAnimatedHeight } from "../../../../shared/components/motion/use-animated-height.ts";
 
 type ChildCardProps = {
   watchFocus: (node: HTMLElement | null) => (() => void) | undefined;
   id?: string;
+  icon?: IconName;
   title: string;
   status: string;
   preview?: string;
@@ -22,6 +26,7 @@ type ChildCardProps = {
 export function ChildCard({
   watchFocus,
   id,
+  icon = "child-agent",
   title,
   status,
   preview,
@@ -54,7 +59,7 @@ export function ChildCard({
       onOpenChange={onOpenChange}
     >
       <Collapsible.Trigger className="chat-child-trigger">
-        <Icon name="child-agent" size={16} />
+        <Icon name={icon} size={16} />
         <span className="chat-child-name">{title}</span>
         <span className="chat-child-status" title={status}>
           {status}

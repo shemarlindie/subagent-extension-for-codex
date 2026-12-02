@@ -14,6 +14,7 @@ const ICON_NAMES = [
   "plus",
   "worker",
   "child-agent",
+  "child-agent-finished",
   "user-round",
   "quiet-constellation",
   "eye",
