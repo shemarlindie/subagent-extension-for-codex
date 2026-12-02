@@ -335,6 +335,10 @@ Codex blocks calls that need confirmation. **Ask for approval** sends one-time
 confirmations to the selected decision maker. **Approve for me** uses Codex’s
 automatic reviewer. **Full access** runs enabled tools without prompting.
 
+Codex workers can view images their task can read, including attachments and
+workspace files. Managed policy can disable the viewer by setting the
+`view_image` feature to `false`.
+
 Local MCP servers and trusted hooks use their own process permissions. Workers
 exclude the Delegated Work control plugin, its named server and desktop turn
 notifications. Desktop browser and computer-use tools are outside the worker’s
