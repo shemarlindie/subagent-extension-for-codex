@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { access, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import {
+  access,
+  readdir,
+  readFile,
+  stat,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 
@@ -126,6 +134,61 @@ export async function folder(context) {
   assert.equal(task.no_git, true);
   assert.equal(task.reply.text.trim(), "FOLDER_READY");
   await deleteSession(context.service, task);
+}
+
+/** Verify both read-only grants below the private service directory. */
+export async function reads({ client, service, repository }) {
+  const { id } = await call(client, "start_task", {
+    provider: "codex",
+    model,
+    reasoning_effort: "low",
+    worker_profile: "researcher",
+    workspace_strategy: "worktree",
+    repository,
+    budget: { max_runtime_minutes: 4 },
+    description: "Check Linux read access\n\nReply READY without using tools.",
+  });
+
+  const first = await completed(client, id, 1);
+  assert.ok(first.branch && first.workspace && first.session_id);
+  const file = join(first.workspace, "qualification.txt");
+  const workspaceValue = randomUUID();
+  const attachmentValue = randomUUID();
+  await writeFile(file, workspaceValue, { flag: "wx" });
+
+  await call(client, "send_message", {
+    task_id: id,
+    message:
+      "Read qualification.txt in your worktree and the supplied text attachment. Reply with just their contents in that order, one per line. If a file is inaccessible, use UNREADABLE for that line.",
+    attachments: [
+      {
+        source: "inline",
+        format: "text",
+        text: attachmentValue,
+        summary: "The second value for the read check.",
+      },
+    ],
+  });
+
+  const task = await completed(client, id, 2);
+  const actual = task.reply.text.trim().split(/\s+/);
+  await unlink(file);
+
+  assert.equal(
+    (await panel(service, "app_remove_worktree", { task_id: id })).status,
+    "removed",
+  );
+
+  await deleteSession(service, task);
+
+  assert.deepEqual(
+    {
+      worktree: actual[0] === workspaceValue,
+      attachment: actual[1] === attachmentValue,
+      values: actual.length,
+    },
+    { worktree: true, attachment: true, values: 2 },
+  );
 }
 
 export async function children(context) {

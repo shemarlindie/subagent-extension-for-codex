@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 
 import { isServiceVariable } from "../../src/core/service/platform/service/environment.ts";
+import { isProcessRunning } from "../../src/core/service/platform/service/process-info.ts";
 import { waitForListening } from "./helpers.ts";
 
 /** A packaged service's data directory and loopback port. */
@@ -68,11 +69,7 @@ export async function stopService({ data }: Pick<Service, "data">) {
 /** Waits for termination before callers remove files the service had open. */
 async function waitForExit(pid: number) {
   for (let i = 0; i < 250; i++) {
-    try {
-      process.kill(pid, 0);
-    } catch {
-      return true;
-    }
+    if (!isProcessRunning(pid)) return true;
 
     await new Promise((done) => setTimeout(done, 20));
   }
