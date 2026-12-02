@@ -88,7 +88,7 @@ export function visibleMessageContent(event: Event, hideResponseText: boolean) {
     message?.role === "user" ||
     (!hideResponseText &&
       (event.type !== "agent.message" ||
-        eventPayload(event, "agent.message")?.phase === "commentary"))
+        eventPayload(event, "agent.message")?.phase !== undefined))
   ) {
     return blocks;
   }

@@ -31,7 +31,17 @@ const originatedPayloadSchema = z.object({
 });
 
 const toolStartedPayloadSchema = originatedPayloadSchema.extend({
-  child_lifecycle: z.boolean().optional(),
+  child_lifecycle: z
+    .object({
+      thread_id: z.string(),
+      kind: z.union([
+        z.literal("started"),
+        z.literal("completed"),
+        z.literal("interrupted"),
+      ]),
+      name: z.string().optional(),
+    })
+    .optional(),
   id: z.string().optional(),
   name: z.string().optional(),
   input: z.record(z.string(), z.unknown()).optional(),
@@ -53,7 +63,9 @@ const agentMessageFieldsSchema = originatedPayloadSchema.extend({
 });
 
 const agentMessagePayloadSchema = agentMessageFieldsSchema.extend({
-  phase: z.literal("commentary").optional(),
+  phase: z
+    .union([z.literal("commentary"), z.literal("final_answer")])
+    .optional(),
   role: z.literal("assistant"),
   text: z.string(),
   content: z

@@ -34,6 +34,7 @@ export const ChatPanel = memo(function ChatPanel({
   taskId,
 }: ChatPanelProps) {
   const controller = useController();
+  const [agentFooter, setAgentFooter] = useState<HTMLDivElement | null>(null);
 
   const [budgetDraft, setBudgetDraft] = useState<BudgetRaiseDraft>(() => ({
     taskId,
@@ -109,6 +110,8 @@ export const ChatPanel = memo(function ChatPanel({
   return (
     <div className="chat chat-with-history">
       <ChatTimeline
+        key={taskId}
+        agentFooter={agentFooter}
         task={task}
         viewportRef={viewportRef}
         positionRestored={positionRestored}
@@ -141,6 +144,7 @@ export const ChatPanel = memo(function ChatPanel({
             />
           )}
         <ChatProgress
+          agentFooterRef={setAgentFooter}
           task={task}
           onPlanResize={pinned ? resumeFollowing : undefined}
         />

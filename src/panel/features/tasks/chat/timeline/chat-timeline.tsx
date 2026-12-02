@@ -5,6 +5,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { createPortal } from "react-dom";
 
 import type { BudgetRaise } from "../../../../../core/shared/tasks/model.ts";
 import { useSnapshot } from "../../../../app/state/controller-context.tsx";
@@ -28,13 +29,17 @@ import { BudgetLimitNotice } from "./budget-limit-notice.tsx";
 import { ChatMessageView } from "./chat-message-view.tsx";
 import { ChatNoteRow } from "./chat-note-row.tsx";
 import { ChatSkeleton } from "./chat-skeleton.tsx";
+import { ChildStartLine } from "./child-start-line.tsx";
+import { childTurns } from "./child-turns.ts";
 import { QuestionAnswersRow } from "./question-answers-row.tsx";
 import { TurnOutcomeRow } from "./turn-outcome-row.tsx";
+import { useChildCards } from "./use-child-cards.tsx";
 import { useHistoryMotion } from "./use-history-motion.ts";
 import { WorkspaceFallbackNotice } from "./workspace-fallback-notice.tsx";
 
 type ChatTimelineProps = {
   task?: Task;
+  agentFooter: HTMLElement | null;
   viewportRef: RefObject<HTMLDivElement | null>;
   positionRestored: boolean;
   onContentChange: () => void;
@@ -54,6 +59,7 @@ type ChatTimelineProps = {
  */
 export function ChatTimeline({
   task,
+  agentFooter,
   viewportRef,
   positionRestored,
   onContentChange,
@@ -73,7 +79,17 @@ export function ChatTimeline({
     task ? [...task.pending_steers, ...task.queue].map((m) => m.id) : [],
   );
 
-  const items = taskChat?.items.filter(
+  const activeTurn =
+    task?.status === "running" || task?.status === "waiting"
+      ? task.turn
+      : undefined;
+
+  const children = useMemo(
+    () => taskChat && childTurns(taskChat.items, task?.turn, activeTurn),
+    [taskChat, task?.turn, activeTurn],
+  );
+
+  const items = children?.timeline.filter(
     (item) => !(item.kind === "message" && waiting.has(item.id)),
   );
 
@@ -115,6 +131,13 @@ export function ChatTimeline({
     onContentChange,
   );
 
+  const { live, historyCard } = useChildCards(
+    children?.pinned ?? [],
+    historyRef,
+    agentFooter,
+    animateArrivals,
+  );
+
   useLayoutEffect(onRendered);
 
   const loadingSwapClass = visibleItems?.length
@@ -139,6 +162,7 @@ export function ChatTimeline({
       >
         {task && (
           <div className="chat-history" ref={historyRef}>
+            {agentFooter && live && createPortal(live, agentFooter)}
             <WorkspaceFallbackNotice task={task} />
             {visibleItems?.length
               ? visibleItems.map((item, index) => {
@@ -181,6 +205,10 @@ export function ChatTimeline({
                     row = (
                       <ChatVisualRow item={item} arriving={animateArrivals} />
                     );
+                  } else if (item.kind === "child") {
+                    row = historyCard(item);
+                  } else if (item.kind === "child-start") {
+                    row = <ChildStartLine item={item} />;
                   } else {
                     row = <ChatNoteRow note={item} />;
                   }

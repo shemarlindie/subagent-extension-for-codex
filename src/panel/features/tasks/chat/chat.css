@@ -1,4 +1,5 @@
 :root {
+  --chat-status-chevron-gap: 7px;
   --chat-outcome-line-item-gap: 6px;
 }
 
@@ -142,7 +143,7 @@ body[data-expanded-panel="true"]
 }
 .chat-timeline:focus-visible {
   outline: var(--focus-ring);
-  outline-offset: 0;
+  outline-offset: -2px;
 }
 .chat-message {
   --bubble-max-width: min(85%, 560px);
@@ -544,38 +545,35 @@ body[data-expanded-panel="true"]
   padding: 0;
 }
 /*
- * A long queue scrolls under its header, so the chat keeps its room. Its edges
- * fade while more rows lie beyond them. A list that fits has no scroll
+ * Scrollable progress and queue lists fade at edges with hidden rows. A list that fits has no scroll
  * timeline, so it keeps the unfaded initial values.
  */
-@property --chat-queue-fade-top {
+@property --chat-scroll-fade-top {
   syntax: "<length>";
   inherits: false;
   initial-value: 0px;
 }
-@property --chat-queue-fade-bottom {
+@property --chat-scroll-fade-bottom {
   syntax: "<length>";
   inherits: false;
   initial-value: 0px;
 }
-@keyframes chat-queue-fade {
+@keyframes chat-scroll-fade {
   0% {
-    --chat-queue-fade-top: 0px;
-    --chat-queue-fade-bottom: var(--chat-queue-fade);
+    --chat-scroll-fade-top: 0px;
+    --chat-scroll-fade-bottom: var(--chat-scroll-fade);
   }
   10%,
   90% {
-    --chat-queue-fade-top: var(--chat-queue-fade);
-    --chat-queue-fade-bottom: var(--chat-queue-fade);
+    --chat-scroll-fade-top: var(--chat-scroll-fade);
+    --chat-scroll-fade-bottom: var(--chat-scroll-fade);
   }
   100% {
-    --chat-queue-fade-top: var(--chat-queue-fade);
-    --chat-queue-fade-bottom: 0px;
+    --chat-scroll-fade-top: var(--chat-scroll-fade);
+    --chat-scroll-fade-bottom: 0px;
   }
 }
 .chat-queue-group[data-group="queue"] ul {
-  /* The faded edges' width, which keyboard moves also scroll clear of. */
-  --chat-queue-fade: 24px;
   /* Rows measure their offsets from the list. */
   position: relative;
   max-height: min(35vh, 180px);
@@ -584,13 +582,17 @@ body[data-expanded-panel="true"]
   padding-inline-end: 10px;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+.scroll-fade {
+  --chat-scroll-fade: 24px;
+  scroll-padding-block: var(--chat-scroll-fade);
   mask-image: linear-gradient(
     transparent,
-    #000 var(--chat-queue-fade-top),
-    #000 calc(100% - var(--chat-queue-fade-bottom)),
+    #000 var(--chat-scroll-fade-top),
+    #000 calc(100% - var(--chat-scroll-fade-bottom)),
     transparent
   );
-  animation: chat-queue-fade linear both;
+  animation: chat-scroll-fade linear both;
   animation-timeline: scroll(self);
   /* Scrolling drives this, not time. Reduced motion's 0s duration would jump
      straight to the end keyframe. */

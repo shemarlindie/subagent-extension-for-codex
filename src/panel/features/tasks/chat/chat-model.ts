@@ -6,6 +6,16 @@ import type { Task } from "../../../app/state/types.ts";
 import { completeParagraphs } from "./drafts/complete-paragraphs.ts";
 import type { DraftState } from "./drafts/draft-state.ts";
 
+export type ChildStart = {
+  kind: "child-start";
+  id: string;
+  name: string;
+  event_id: number;
+  timestamp: string;
+};
+
+export type TimelineItem = ChatItem | ChildStart;
+
 /** Statuses in which a turn is running, starting or about to. */
 const BUSY = ["queued", "starting", "running", "waiting"];
 
@@ -74,7 +84,10 @@ export const formatCost = (usd: number) =>
   `$${usd < 0.01 && usd > 0 ? usd.toFixed(3) : usd.toFixed(2)}`;
 
 /** Keeps an adjacent outcome with the worker response from the same turn. */
-export function responseOutcome(message?: ChatItem, outcome?: ChatItem) {
+export function responseOutcome(
+  message?: TimelineItem,
+  outcome?: TimelineItem,
+) {
   return message?.kind === "message" &&
     message.message.from === "worker" &&
     outcome?.kind === "outcome" &&

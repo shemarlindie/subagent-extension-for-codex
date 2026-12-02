@@ -385,7 +385,11 @@ it.each([
     expect(ctx.emit).toHaveBeenCalledWith(
       "tool.completed",
       expect.objectContaining({
-        child_lifecycle: true,
+        child_lifecycle: {
+          thread_id: "child",
+          kind: "started",
+          name: "Check edits",
+        },
         name: "Started Check edits",
         started_at: new Date(1_800_000_000_000).toISOString(),
         ...(prompt === "child history unavailable" && {

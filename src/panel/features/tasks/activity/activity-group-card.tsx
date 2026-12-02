@@ -172,7 +172,7 @@ function GroupCard({
   const hasResponseEvent = contentEvents.some((event) => {
     const message = eventPayload(event, "agent.message");
 
-    return message !== undefined && message.phase !== "commentary";
+    return message !== undefined && message.phase === undefined;
   });
 
   const visibleContent = contentEvents.flatMap((event) => {

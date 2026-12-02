@@ -27,7 +27,11 @@ interface OriginatedPayload {
 }
 
 interface ToolStartedPayload extends OriginatedPayload {
-  child_lifecycle?: boolean;
+  child_lifecycle?: {
+    thread_id: string;
+    kind: "started" | "completed" | "interrupted";
+    name?: string;
+  };
   id?: string;
   name?: string;
   input?: Record<string, unknown>;
@@ -50,7 +54,7 @@ interface AgentMessageFields extends OriginatedPayload {
 }
 
 interface AgentMessagePayload extends AgentMessageFields {
-  phase?: "commentary";
+  phase?: "commentary" | "final_answer";
   role: "assistant";
   text: string;
   content?: ActivityContent | ActivityContent[];

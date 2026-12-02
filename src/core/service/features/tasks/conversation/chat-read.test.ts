@@ -8,31 +8,33 @@ import { Attachments } from "../../attachments/attachments.ts";
 import { Store } from "../storage/store.ts";
 import { chatRead } from "./chat-read.ts";
 
+const baseTask: Task = {
+  ...startSchema.parse({
+    provider: "claude",
+    repository: "/repo",
+    description: "Move them",
+  }),
+  id: "task",
+  title: "Move them",
+  owner: "alice",
+  created_by: "user",
+  status: "failed",
+  created_at: "",
+  updated_at: "",
+  instructions_sent: 0,
+  pending_steers: [],
+  queue: [],
+  turn: 1,
+  runtime_ms: 0,
+};
+
 test("Chat cursors return the same items as a full read and list attachments with their messages", (t) => {
   const store = new Store(":memory:");
   t.onTestFinished(() => store.close());
   // Listing reads only the database, so the folder is never made.
   const attachments = new Attachments(store, "/unused/attachments");
 
-  const task: Task = {
-    ...startSchema.parse({
-      provider: "claude",
-      repository: "/repo",
-      description: "Move them",
-    }),
-    id: "task",
-    title: "Move them",
-    owner: "alice",
-    created_by: "user",
-    status: "failed",
-    created_at: "",
-    updated_at: "",
-    instructions_sent: 0,
-    pending_steers: [],
-    queue: [],
-    turn: 1,
-    runtime_ms: 0,
-  };
+  const task = baseTask;
 
   store.save(task);
 
@@ -100,4 +102,142 @@ test("Chat cursors return the same items as a full read and list attachments wit
       `after ${after}`,
     );
   }
+});
+
+test("Chat replaces interleaved child entries in their own turn across incremental and full reads", (t) => {
+  const store = new Store(":memory:");
+  t.onTestFinished(() => store.close());
+
+  const task: Task = { ...baseTask, provider: "codex", status: "running" };
+
+  store.save(task);
+  const attachments = new Attachments(store, "/unused/attachments");
+  const read = (after = 0) => chatRead(store, attachments, task, after);
+
+  const origin = {
+    thread_id: "child-a0000001",
+    turn_id: "child-turn",
+    parent_thread_id: "parent",
+  };
+
+  const shell = {
+    id: "read",
+    name: "Shell",
+    agent_origin: origin,
+    input: { command: "cat first" },
+  };
+
+  store.event(task, "task.started", { turn: 1 });
+  store.event(task, "tool.started", shell);
+
+  store.event(task, "agent.message", {
+    role: "assistant",
+    text: "Root update",
+  });
+
+  const initial = read();
+  const first = initial.items.find((i) => i.kind === "child");
+  assert.equal(first?.kind, "child");
+  assert.equal(first.name, "Child a0000001");
+  assert.equal(first.start, undefined);
+
+  const marker = {
+    id: "spawn",
+    name: "Started Second",
+    child_lifecycle: {
+      kind: "started" as const,
+      thread_id: "second",
+      name: "Second",
+    },
+    agent_origin: origin,
+  };
+
+  const start = store.event(task, "tool.started", marker);
+  store.event(task, "tool.completed", marker);
+  store.event(task, "tool.completed", { ...shell, error: true });
+
+  store.event(task, "agent.message", {
+    role: "assistant",
+    text: "First result",
+    phase: "final_answer",
+    agent_origin: origin,
+  });
+
+  store.event(task, "agent.reply", { turn: 1, text: "Parent answer" });
+  const incremental = read(initial.next_cursor);
+  const updated = incremental.items.find((i) => i.id === first.id);
+  assert.equal(updated?.kind, "child");
+
+  assert.deepEqual(
+    updated.rows.map((row) => [row.kind, row.failed, row.text]),
+    [
+      ["tool", true, "Shell · cat first"],
+      ["result", undefined, "First result"],
+    ],
+  );
+
+  assert.equal(updated.lifecycle, undefined);
+
+  const second = incremental.items.find(
+    (i) => i.kind === "child" && i.name === "Second",
+  );
+
+  assert.equal(second?.kind, "child");
+
+  assert.deepEqual(second.start, {
+    event_id: start.id,
+    timestamp: start.occurred_at ?? start.timestamp,
+  });
+
+  assert.equal(second.lifecycle, "started");
+  assert.deepEqual(second.rows, []);
+
+  assert.deepEqual(
+    read().items.flatMap((item) =>
+      item.kind === "message" ? [item.message.text] : [],
+    ),
+    [task.description, "Root update", "Parent answer"],
+  );
+
+  const merged = new Map(initial.items.map((i) => [i.id, i]));
+  for (const item of incremental.items) merged.set(item.id, item);
+  assert.deepEqual([...merged.values()], read().items);
+
+  // A parent can send another assignment to the same finished native thread.
+  store.event(task, "tool.completed", {
+    id: "finished",
+    child_lifecycle: { thread_id: origin.thread_id, kind: "completed" },
+  });
+
+  const finished = read(incremental.next_cursor);
+  const completed = finished.items.find((item) => item.id === first.id);
+  assert.equal(completed?.kind, "child");
+  assert.equal(completed.lifecycle, "completed");
+  assert.equal(completed.ended_event_id, finished.next_cursor);
+
+  store.event(task, "tool.started", {
+    ...shell,
+    id: "follow-up",
+    agent_origin: { ...origin, turn_id: "follow-up" },
+  });
+
+  const follow = read(finished.next_cursor);
+  const resumed = follow.items.find((item) => item.id === first.id);
+  assert.equal(resumed?.kind, "child");
+  assert.equal(resumed.lifecycle, undefined);
+  assert.equal(resumed.ended_event_id, undefined);
+  assert.equal(resumed.rows.length, 3);
+  store.event(task, "task.started", { turn: 2 });
+
+  store.event(task, "agent.message", {
+    role: "assistant",
+    text: "Back again",
+    agent_origin: { ...origin, turn_id: "next-turn" },
+  });
+
+  const next = read(follow.next_cursor).items;
+  assert.equal(next.length, 1);
+  assert.equal(next[0]?.kind, "child");
+  assert.equal(next[0].turn, 2);
+  assert.notEqual(next[0].id, first.id);
 });

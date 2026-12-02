@@ -355,6 +355,12 @@ stream a paragraph at a time, and the stored message replaces them, adding the
 last paragraph. Code blocks in Chat and Activity have a copy action in their
 header.
 
+Chat shows the name and time of each recorded Codex child launch. Active
+children stay pinned above the composer and any plan. Two or more share a card.
+Expand a child to read its tools, messages and result. Finished and interrupted
+children move into history. If the parent turn ends without a recorded outcome
+for a child, its card shows **Outcome not reported**.
+
 [Attachments](mcp-reference.md#attachments) on the request or a follow-up show
 as chips under it, with a summary on hover or focus. Chips that don't fit fold
 behind **+N more**, and a chip opens its attachment in Codex's viewer, or the
