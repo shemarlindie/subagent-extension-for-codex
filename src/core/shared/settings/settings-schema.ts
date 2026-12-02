@@ -32,7 +32,7 @@ export const settingHelp = {
   worktree_branch_prefix:
     "Each worktree task works on its own branch, named this prefix followed by the task ID.",
   profile_instructions:
-    "Added to the system prompt of new tasks that use this profile.",
+    "New tasks using this profile follow these instructions.",
 };
 
 /** The longest custom instructions a worker profile can carry. */

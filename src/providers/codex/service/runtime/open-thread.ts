@@ -8,6 +8,7 @@ import {
   RunError,
 } from "../../../../core/service/features/providers/run-error.ts";
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
+import { workerInstructions } from "../../../../core/service/features/providers/worker-instructions.ts";
 import { logEvent } from "../../../../core/service/platform/logging/logger.ts";
 import { optionsForProvider } from "../../../../core/shared/providers/options.ts";
 import { threadPolicy } from "../configuration/permissions.ts";
@@ -124,7 +125,11 @@ export async function openThread(
     approvalPolicy,
     approvalsReviewer,
     cwd: ctx.task.workspace,
-    developerInstructions: codexReportingPrompt,
+    developerInstructions: workerInstructions(
+      ctx.task,
+      "Use request_user_input when available for questions. Follow the configured Codex permission profile and native approval flow for tool execution.",
+      codexReportingPrompt,
+    ),
     threadId,
   };
 
