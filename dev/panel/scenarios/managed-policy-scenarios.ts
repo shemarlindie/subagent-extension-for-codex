@@ -1,5 +1,4 @@
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
-import { profileLabels } from "../../../src/providers/codex/shared/settings.ts";
 import {
   at,
   settingOptions,
@@ -52,56 +51,44 @@ loweredTask.finish(loweredReply, 1, {
   total_cost_usd: 0.07,
 });
 
-// Simulated managed policy limits both workspace-write profiles to Read only.
-const codexLimits = (["ask", "auto"] as const).map((profile, index) => {
-  const id = `preview-codex-limited-${profile}`;
-  const timeline = new Timeline(id, at(150 + index), 39000 + index * 10);
-  const label = profileLabels[profile];
-  timeline.add("task.started", { turn: 1 });
+const codex = new Timeline("preview-codex-limited-ask", at(150), 39000);
+codex.add("task.started", { turn: 1 });
 
-  timeline.add("agent.limited", {
-    setting: "permission_profile",
-    requested: profile,
-    effective: "read-only",
-    reason: `Running with Read only. Managed policy blocks the workspace write access required by ${label}.`,
-  });
+codex.add("agent.limited", {
+  setting: "permission_profile",
+  requested: "ask",
+  effective: "read-only",
+  reason:
+    "Running with Read only. Managed policy blocks the workspace write access required by Ask for approval.",
+});
 
-  timeline.reply("I found the retry loop in the upload client.");
-  timeline.add("task.completed");
+codex.reply("I found the retry loop in the upload client.");
+codex.add("task.completed");
 
-  const task: Task = {
+export const managedPolicyTimelines = [limitedTask, loweredTask, codex];
+
+export const managedPolicyTasks: Task[] = [
+  {
     ...taskBase,
-    ...timestamps(150 + index, 1),
-    ...worktree(id),
-    session_id: `preview-session-${profile}`,
+    ...timestamps(150, 1),
+    ...worktree(codex.taskId),
+    session_id: "preview-session-ask",
     runtime_ms: 6000,
-    id,
+    id: codex.taskId,
     provider: "codex",
     model: "gpt-6-luna",
     worker_profile: "implementer",
-    title: `Inspect upload retries with ${label}`,
+    title: "Inspect upload retries with Ask for approval",
     description: "Find the upload retry loop.",
     status: "completed",
     provider_options: {
       codex: {
-        permission_profile: profile,
+        permission_profile: "ask",
         approval_decider: "user",
         effective: { permission_profile: "read-only", subagents: true },
       },
     },
-  };
-
-  return { task, timeline };
-});
-
-export const managedPolicyTimelines = [
-  limitedTask,
-  loweredTask,
-  ...codexLimits.map((entry) => entry.timeline),
-];
-
-export const managedPolicyTasks: Task[] = [
-  ...codexLimits.map((entry) => entry.task),
+  },
   {
     ...taskBase,
     id: "preview-policy-limited",

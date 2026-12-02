@@ -60,6 +60,7 @@ let archived = mode === "archived resume";
 let threadSettings;
 let droppedChildRead = false;
 let starts = 0;
+const liftOnDisconnect = mode.startsWith("managed reconnect ");
 let exitCode = 0;
 
 ws.on("connection", (client) => {
@@ -212,8 +213,12 @@ ws.on("connection", (client) => {
         return;
       }
 
+      // The admin lifts the restriction when the fixture drops the turn's socket.
+      const restricted =
+        mode.startsWith("managed") && !(liftOnDisconnect && starts > 0);
+
       reply({
-        requirements: mode.startsWith("managed")
+        requirements: restricted
           ? {
               allowedSandboxModes: ["read-only"],
               featureRequirements: {
@@ -390,11 +395,14 @@ ws.on("connection", (client) => {
       ]);
 
       if (
-        (mode === "managed reconnect" ||
+        (liftOnDisconnect ||
           ["drop reply", "unloaded"].includes(params.input[0].text)) &&
         starts === 1
       ) {
-        loaded = params.input[0].text !== "unloaded";
+        loaded =
+          mode !== "managed reconnect unloaded" &&
+          params.input[0].text !== "unloaded";
+
         // Another turn finished before recovery. The original prompt is on page two.
         const later = { ...turn, id: randomUUID() };
         thread.turns.push(later);

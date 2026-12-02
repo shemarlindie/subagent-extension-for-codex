@@ -173,7 +173,6 @@ export const previewEvents: Event[] = [
     "preview-live-streaming",
     "preview-live-fast-streaming",
     "preview-codex-limited-ask",
-    "preview-codex-limited-auto",
     "preview-policy-limited",
     "preview-policy-lowered",
     "preview-cache-countdown",

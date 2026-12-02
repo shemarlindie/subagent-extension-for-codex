@@ -92,14 +92,7 @@ async function policyForServer(
   }
 
   // An unloaded thread needs fresh scoped overrides, including on the original server.
-  const { config, available, limited, ...effective } = await threadPolicy(
-    client,
-    ctx,
-    options,
-    dataDirectory,
-  );
-
-  return { effective, config, available, limited };
+  return threadPolicy(client, ctx, options, dataDirectory);
 }
 
 /** Verify the native session and checkpoint its identity, effective policy and notice together. */
@@ -112,7 +105,6 @@ export async function openThread(
   dataDirectory: string,
   dynamicTools: Record<string, unknown>[],
 ) {
-  // A loaded thread keeps its original config on reconnect. A new server resolves fresh layers.
   const { effective, config, available, limited } = await policyForServer(
     client,
     ctx,
@@ -185,7 +177,12 @@ export async function openThread(
       throw new Error("Codex returned different effective task settings.");
     }
 
-    checkpoint.save(state, () => {
+    const verified = {
+      threadId: result.thread.id,
+      policy: { ...state.policy, effective },
+    };
+
+    checkpoint.save({ ...state, ...verified }, () => {
       recordSession(ctx, state.policy.home, result.thread, threadId);
 
       // A loaded thread already has its verified policy in this checkpoint.
@@ -199,10 +196,9 @@ export async function openThread(
 
         if (limited) ctx.emit("agent.limited", limited);
       }
-
-      state.policy.effective = effective;
-      state.threadId = result.thread.id;
     });
+
+    Object.assign(state, verified);
 
     if (limited) {
       const { setting, requested, effective } = limited;

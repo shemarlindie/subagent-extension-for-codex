@@ -107,7 +107,7 @@ and session lifetime. Never paste token values into a diagnostic report.
 | `provider.policy_read_failed`, `provider.policy_source_failed`, `provider.settings_read_failed`, `provider.discovery_failed` | Why the panel may show no policy locks.                                                                                                                                                           |
 | `provider.policy_rejected`                                                                                                   | A mode, model or reasoning level refused at start, and why.                                                                                                                                       |
 | `provider.startup_refused`                                                                                                   | Claude Code's reason code when it refused to start, such as for a sign-in pin.                                                                                                                    |
-| `provider.settings_limited`                                                                                                  | A permission mode or profile, model, or reasoning level that differs from the one requested.                                                                                                      |
+| `provider.settings_limited`                                                                                                  | A permission profile or mode, model or reasoning level that differs from the request.                                                                                                             |
 
 ## Measure performance
 

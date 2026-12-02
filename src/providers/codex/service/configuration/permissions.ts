@@ -166,9 +166,6 @@ export async function threadPolicy(
       preset.mode,
       options.effective?.permission_profile,
     ),
-    ...preset,
-    subagents,
-    model,
-    effort,
+    effective: { ...preset, subagents, model, effort },
   };
 }
