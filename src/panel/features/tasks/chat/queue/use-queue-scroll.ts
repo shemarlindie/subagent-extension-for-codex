@@ -13,7 +13,7 @@ export type QueueArrival = { id: number; queued: number };
 function reveal(list: HTMLElement, row: HTMLElement) {
   // `chat.css` sets the width of the faded edges.
   const fade = parseFloat(
-    getComputedStyle(list).getPropertyValue("--chat-queue-fade"),
+    getComputedStyle(list).getPropertyValue("--chat-scroll-fade"),
   );
 
   const top = row.offsetTop - fade;

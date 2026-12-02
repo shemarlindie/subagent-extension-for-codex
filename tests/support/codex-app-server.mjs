@@ -198,7 +198,11 @@ ws.on("connection", (client) => {
         ? { agents: { enabled: false } }
         : {};
 
-      reply({ config, layers: [] });
+      const layers = params.includeLayers
+        ? [{ name: { type: "user" }, version: "fixture", config }]
+        : [];
+
+      reply({ config, layers });
     }
 
     if (method === "configRequirements/read") {
@@ -421,6 +425,46 @@ ws.on("connection", (client) => {
       };
 
       const target = { threadId: thread.id, turnId: turn.id };
+
+      if (params.input[0].text === "activity reconnect") {
+        const search = {
+          type: "webSearch",
+          id: "lookup",
+          action: null,
+          query: "",
+        };
+
+        const thought = {
+          type: "reasoning",
+          id: "thought",
+          content: ["private reasoning fixture"],
+          summary: ["First public part", "Second public part"],
+        };
+
+        send({ method: "item/started", params: { ...target, item: search } });
+
+        send({
+          method: "item/completed",
+          params: { ...target, item: thought },
+        });
+
+        itemsByTurn.get(turn.id).push(
+          {
+            ...search,
+            action: {
+              type: "findInPage",
+              url: "https://example.com",
+              pattern: "policy",
+            },
+          },
+          thought,
+          { ...thought, id: "empty", summary: [] },
+        );
+
+        client.close();
+
+        return;
+      }
 
       const reportUsage = (last) =>
         send({

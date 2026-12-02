@@ -105,8 +105,8 @@ export class CodexDiscovery {
     this.cli = new CodexCli(env, platform, arch);
   }
 
-  /** Local session operations need a compatible CLI and its storage home. */
-  async sessionLaunch() {
+  /** Folder trust and session management need only a compatible local CLI. */
+  async localLaunch() {
     const status = await this.cli.status({ retryFailed: true });
     const path = status.details.executable;
     if (!status.ready || !path) throw new Error(status.message);
@@ -216,6 +216,10 @@ export class CodexDiscovery {
         ? client.request("account/rateLimits/read", {})
         : null,
     );
+  }
+
+  async withConfigClient<T>(read: (client: AppServerClient) => Promise<T>) {
+    return this.withClient(await this.localLaunch(), read);
   }
 
   private async withClient<T>(

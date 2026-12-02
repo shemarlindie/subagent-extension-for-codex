@@ -24,6 +24,7 @@ import type {
 } from "../../../shared/tasks/model.ts";
 import type { PlanStep } from "../../../shared/tasks/plan-contract.ts";
 import type { WrapUp } from "../../../shared/tasks/wrap-up-contract.ts";
+import type { ProviderFolderTrust } from "./folder-trust.ts";
 import type { CheckOptions } from "./installation-check.ts";
 import type { ProviderTaskPolicy } from "./task-policy.ts";
 
@@ -160,6 +161,7 @@ export interface Provider {
   capabilities: Capabilities;
   metadata?: ProviderMetadata;
   about?(refresh: boolean): Promise<ProviderAbout>;
+  folderTrust?: ProviderFolderTrust;
   taskPolicy: ProviderTaskPolicy;
   /** Checks the local runtime the provider launches; auth and network failures surface later. */
   readiness?(options?: CheckOptions): Promise<ProviderReadiness>;

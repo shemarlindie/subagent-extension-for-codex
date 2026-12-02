@@ -1,3 +1,4 @@
+import { childAgentName } from "../../events/child-agent.ts";
 import { eventPayload } from "../../events/payload.ts";
 import type { ChildAgentOrigin, Event } from "../../events/types.ts";
 import { contentText } from "../../providers/activity/content-text.ts";
@@ -164,6 +165,7 @@ const eventTitles: Partial<Record<string, string>> = {
   "agent.reply": "Reply",
   "task.completed": "Task completed",
   "task.instruction": "Message",
+  "task.folder_trusted": "Folder trusted",
   "task.session_started": "New session",
   "task.worktree_recreated": "Worktree recreated",
   "task.turn_ended": "Turn ended",
@@ -209,7 +211,7 @@ export function thinkingSignal(e: Event): boolean {
 }
 
 export function childLabel(origin?: ChildAgentOrigin) {
-  return origin && (origin.name ?? "Child " + origin.thread_id.slice(-8));
+  return origin && childAgentName(origin.thread_id, origin.name);
 }
 
 function toolTarget(input: Record<string, unknown>) {
@@ -240,7 +242,7 @@ export function toolTitle(events: ActivityGroup["events"]) {
   return {
     title: name,
     childAgent: childLabel(tool.agent_origin),
-    childLifecycle: tool.child_lifecycle,
+    childLifecycle: Boolean(tool.child_lifecycle),
     summary: target?.replace(/\s+/g, " ") ?? operation?.summary,
   };
 }

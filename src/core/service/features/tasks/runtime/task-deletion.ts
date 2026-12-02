@@ -5,6 +5,7 @@ import type {
   TaskDeletionPreview,
   TaskDeletionTarget,
 } from "../../../../shared/tasks/deletion-contract.ts";
+import { taskDeletionBlocker } from "../../../../shared/tasks/deletion.ts";
 import type { Task } from "../../../../shared/tasks/model.ts";
 import { pathSymlinks } from "../../../platform/filesystem/path-symlinks.ts";
 import type { Control } from "./control.ts";
@@ -42,38 +43,30 @@ export async function taskDeletionPreview(
   includeSession: boolean,
   project?: string,
 ) {
-  const selected = project
-    ? projectDeletionTasks(c, owner, project).map((task) => task.id)
-    : ids;
-
-  return (
-    await prepareTaskDeletion(c, owner, selected, includeSession, project)
-  ).preview;
+  return (await prepareTaskDeletion(c, owner, ids, includeSession, project))
+    .preview;
 }
-
-const runningTree =
-  "A session in this task tree is running or awaiting recovery. Retry after it stops.";
 
 function ownsTree(c: DeletionContext, task: Task) {
   return c.providers.get(task.provider)?.sessionDeletionScope === "tree";
 }
 
-/** Checks the whole selection before stopping any task, including project removal. */
-export function checkTreeConsent(
+/** Checks the whole selection before acquiring deletion holds. */
+export function checkTaskDeletion(
   c: DeletionContext,
   tasks: Task[],
   include: boolean,
   confirmation?: string,
 ) {
-  if (!include) return;
+  const busy = taskDeletionBlocker(tasks, (task) => c.active.has(task.id));
+  if (busy) throw new Error(busy);
 
-  for (const task of tasks) {
-    if (!ownsTree(c, task)) continue;
-    if (c.active.has(task.id) || task.execution) throw new Error(runningTree);
-
-    if (task.session_id && !confirmation) {
-      throw new Error("Review the session tree before deleting.");
-    }
+  if (
+    include &&
+    !confirmation &&
+    tasks.some((task) => task.session_id && ownsTree(c, task))
+  ) {
+    throw new Error("Review the session tree before deleting.");
   }
 }
 
@@ -104,12 +97,6 @@ export async function discardTaskResources(
   include: boolean,
   versions?: DeletionVersions,
 ) {
-  if (task.execution) {
-    throw new Error(
-      "Retry the held turn to reconcile its execution before deleting this task.",
-    );
-  }
-
   if (include && task.session_id) await removeTaskSession(c, task, versions);
   await c.workspaces.discard(task, versions?.workspace);
   c.store.delete(task.id, task.owner);
@@ -121,10 +108,6 @@ async function taskSessionDeletion(
   task: Task,
   verify: boolean,
 ): Promise<SessionDeletionStatus | undefined> {
-  if (ownsTree(c, task) && (c.active.has(task.id) || task.execution)) {
-    return { available: false, message: runningTree };
-  }
-
   if (!task.session_id) return undefined;
   // Local-only confirmation binds the local targets and never opens a native session.
   if (!verify) return { available: true };
@@ -167,9 +150,9 @@ function sessionTarget(
   session: SessionDeletionStatus | undefined,
   includeSession: boolean,
 ): Pick<TaskDeletionTarget, "session" | "sessionRecorded"> {
-  if (!session) return { sessionRecorded: false };
+  if (!task.session_id) return { sessionRecorded: false };
 
-  if (!includeSession || !session.available || !task.session_id) {
+  if (!includeSession || !session?.available) {
     return {};
   }
 
@@ -211,16 +194,27 @@ async function prepareTaskDeletion(
 ) {
   const targets: TaskDeletionTarget[] = [];
   const versions = new Map<string, DeletionVersions>();
-  let sessions: SessionDeletionStatus | undefined;
-  let includesSessionTree = false;
 
-  for (const id of [...new Set(ids)].sort()) {
-    const task = c.store.get(id, owner);
-    if (task.session_id && ownsTree(c, task)) includesSessionTree = true;
+  const selected = project
+    ? projectDeletionTasks(c, owner, project).map((task) => task.id)
+    : ids;
+
+  const tasks = [...new Set(selected)]
+    .sort()
+    .map((id) => c.store.get(id, owner));
+
+  const busy = taskDeletionBlocker(tasks, (task) => c.active.has(task.id));
+  let sessions: SessionDeletionStatus | undefined = busy
+    ? { available: false }
+    : undefined;
+
+  for (const task of tasks) {
     const workspace = await c.workspaces.deletion(task);
     const repositorySymlinks = await pathSymlinks(task.repository);
 
-    const session = await taskSessionDeletion(c, task, verifySessions);
+    const session = busy
+      ? undefined
+      : await taskSessionDeletion(c, task, verifySessions);
 
     sessions = selectionStatus(sessions, session, task.title);
 
@@ -237,7 +231,7 @@ async function prepareTaskDeletion(
       ...sessionTarget(task, session, includeSession),
     });
 
-    versions.set(id, {
+    versions.set(task.id, {
       workspace: workspace.version,
       session: includeSession ? session?.version : undefined,
     });
@@ -252,7 +246,7 @@ async function prepareTaskDeletion(
   };
 
   const confirmation =
-    !includeSession || sessions.available
+    !busy && (!includeSession || sessions.available)
       ? createHash("sha256")
           .update(
             JSON.stringify([
@@ -270,8 +264,8 @@ async function prepareTaskDeletion(
     tasks: targets,
     ...(project ? { project } : {}),
     includeSession,
-    ...(includesSessionTree ? { includesSessionTree: true } : {}),
     sessionDeletion: sessions,
+    blocked: busy,
     confirmation,
   };
 
@@ -286,14 +280,10 @@ export async function confirmedTaskDeletion(
   confirmation: string,
   project?: string,
 ) {
-  const selected = project
-    ? projectDeletionTasks(c, owner, project).map((task) => task.id)
-    : ids;
-
   const prepared = await prepareTaskDeletion(
     c,
     owner,
-    selected,
+    ids,
     includeSession,
     project,
     includeSession,

@@ -100,7 +100,7 @@ export function Composer({
 
   const attachments = useDraftFiles("task", sessionTaskId, disabled);
   const canContinue = !spent && !attachments.pending;
-  const commands = useTaskCommands(task?.id, sessionTaskId);
+  const commands = useTaskCommands(task, sessionTaskId);
 
   const [error] = useSessionState(
     "task",

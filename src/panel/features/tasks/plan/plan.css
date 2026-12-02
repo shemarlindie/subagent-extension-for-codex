@@ -39,7 +39,7 @@
 .plan-card-count {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--chat-status-chevron-gap);
   color: var(--muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;

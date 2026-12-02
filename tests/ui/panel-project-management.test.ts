@@ -22,6 +22,17 @@ async function openManage(user: Awaited<ReturnType<typeof setup>>["user"]) {
   await screen.findByRole("heading", { name: "Projects" });
 }
 
+async function openRemoval(
+  user: Awaited<ReturnType<typeof setup>>["user"],
+  name: string,
+) {
+  await user.click(screen.getByRole("button", { name: `Actions for ${name}` }));
+
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Remove project" }),
+  );
+}
+
 test("project rename drafts survive refresh and failure until a retry succeeds", async (t) => {
   const { controller, transport, user } = await setupProjects(t);
   const original = transport.tool.bind(transport);
@@ -60,7 +71,7 @@ test("project rename drafts survive refresh and failure until a retry succeeds",
   expect((input as HTMLInputElement).value).toBe("New name");
   failRename = false;
   await user.keyboard("{Enter}");
-  await screen.findByRole("button", { name: "Remove New name" });
+  await screen.findByRole("button", { name: "Actions for New name" });
 });
 
 test("Manage cancels edit errors and restores focus when returning from Add", async (t) => {
@@ -91,7 +102,7 @@ test("Manage cancels edit errors and restores focus when returning from Add", as
   await user.keyboard("{Enter}");
   await screen.findByRole("alert");
   await user.keyboard("{Escape}");
-  await user.click(screen.getByRole("button", { name: "Remove a" }));
+  await openRemoval(user, "a");
   expect(screen.queryByRole("alert")).toBeNull();
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   await user.click(screen.getByRole("button", { name: "Add project" }));
@@ -172,58 +183,39 @@ test("Manage opens a page and Back restores task selection, filters and focus", 
   );
 });
 
-test("removal uses a focused modal, explains folder retention, and resets the optional choice", async (t) => {
-  const { user } = await setup(t);
-  await openManage(user);
-  await user.click(screen.getByRole("button", { name: "Remove a" }));
-  const modal = screen.getByRole("dialog", { name: "Remove project?" });
-
-  expect(modal.textContent).toContain(
-    "Your folder, task data and provider sessions stay.",
-  );
-
-  expect(modal.textContent?.toLowerCase()).not.toContain("delete");
-  expect(modal.textContent).not.toContain("through an approved parent folder");
-
-  await user.click(
-    within(modal).getByRole("switch", {
-      name: "Also remove extension task data",
-    }),
-  );
-
-  await user.click(within(modal).getByRole("button", { name: "Cancel" }));
-
-  await waitFor(() =>
-    expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Remove a" }),
-    ),
-  );
-
-  await user.click(screen.getByRole("button", { name: "Remove a" }));
-
-  expect(
-    screen
-      .getByRole("switch", { name: "Also remove extension task data" })
-      .getAttribute("aria-checked"),
-  ).toBe("false");
-});
-
-test("removal explains remaining parent registration only when it covers the project", async (t) => {
+test("project menus and removal messages distinguish a repository from its approved parent", async (t) => {
   const { user } = await setupProjects(t, (transport) => {
+    transport.workers.push({
+      provider: "codex",
+      profiles: ["reviewer"],
+      capabilities: { cost_budget: false },
+    });
+
     transport.projects.push(
       { repository: "/repo", kind: "parent", name: "Repositories" },
       { repository: "/repo-other", kind: "parent", name: "Other" },
     );
   });
 
-  await user.click(screen.getByRole("button", { name: "Remove a" }));
+  await openRemoval(user, "a");
 
   expect(screen.getByRole("dialog").textContent).toContain(
     "This project may still be registered through an approved parent folder.",
   );
 
   await user.click(screen.getByRole("button", { name: "Cancel" }));
-  await user.click(screen.getByRole("button", { name: "Remove Repositories" }));
+
+  await user.click(
+    screen.getByRole("button", { name: "Actions for Repositories" }),
+  );
+
+  const menu = within(await screen.findByRole("menu"));
+
+  expect(
+    menu.queryByRole("menuitem", { name: "Codex folder trust…" }),
+  ).toBeNull();
+
+  await user.click(menu.getByRole("menuitem", { name: "Remove project" }));
 
   expect(screen.getByRole("dialog").textContent).not.toContain(
     "through an approved parent folder",

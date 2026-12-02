@@ -293,8 +293,11 @@ resources. Reject a changed location or identity. Codex deletes by verified root
 ID. Its preview lists the root and current spawned descendants and asks for
 consent to include children added before deletion finishes. Recheck the tree
 immediately before the native call. A changed preview requires another
-confirmation. A running task or child holds the tree against deletion. The
-native writer check handles other clients.
+confirmation. The native writer check handles other clients.
+
+The service blocks task deletion for the whole selection while any selected task
+is running or awaiting recovery. This includes child sessions running under a
+service-owned Codex turn.
 
 A cleanup failure keeps the local task for retry. For Codex, retain the
 confirmed identities across restarts. Accept an already absent tree only after

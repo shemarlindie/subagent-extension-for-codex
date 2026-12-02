@@ -42,6 +42,8 @@ it("requires the task-owned profile and one-time approvals to fit the managed li
 
   const features = [
     { name: "code_mode_host", stage: "stable" },
+    { name: "view_image", stage: "stable" },
+    { name: "image_generation", stage: "stable" },
     { name: "multi_agent", stage: "stable" },
     { name: "wake_on_agent_messages", stage: "underDevelopment" },
     { name: "future_tool", stage: "beta" },
@@ -50,6 +52,9 @@ it("requires the task-owned profile and one-time approvals to fit the managed li
 
   expect(scopedFeatures(features, null, false)).toMatchObject({
     code_mode_host: true,
+    view_image: true,
+    image_generation: false,
+    imagegenext: false,
     future_tool: false,
     connectors: false,
     collab: false,

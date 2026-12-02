@@ -22,6 +22,7 @@ import { CodexProvider, type CodexRuntimeOptions } from "./provider.ts";
 import { executionState } from "./task-server.ts";
 
 it.each([
+  "activity reconnect",
   "drop reply",
   "unloaded",
   "archived resume",
@@ -428,11 +429,52 @@ it.each([
     expect(ctx.steerTaken).toHaveBeenCalledWith("steer");
   }
 
+  if (prompt === "activity reconnect") {
+    const tools = vi
+      .mocked(ctx.emit)
+      .mock.calls.filter(([type]) => type.startsWith("tool."));
+
+    const saved = executionState.parse(execution.save.mock.lastCall?.[0]);
+
+    const searchId = JSON.stringify([
+      ctx.task.session_id,
+      saved.turnId,
+      "lookup",
+    ]);
+
+    expect(tools.map(([type, data]) => [type, data])).toMatchObject([
+      ["tool.started", { id: searchId, name: "Web search" }],
+      [
+        "tool.completed",
+        {
+          name: "Reasoning summary",
+          content: "First public part\n\nSecond public part",
+        },
+      ],
+      [
+        "tool.completed",
+        {
+          id: searchId,
+          content: "Find “policy”",
+          page_url: "https://example.com",
+        },
+      ],
+    ]);
+
+    expect(JSON.stringify(vi.mocked(ctx.emit).mock.calls)).not.toContain(
+      "private reasoning fixture",
+    );
+  }
+
   if (childMode) {
     expect(ctx.emit).toHaveBeenCalledWith(
       "tool.completed",
       expect.objectContaining({
-        child_lifecycle: true,
+        child_lifecycle: {
+          thread_id: "child",
+          kind: "started",
+          name: "Check edits",
+        },
         name: "Started Check edits",
         started_at: new Date(1_800_000_000_000).toISOString(),
         ...(prompt === "child history unavailable" && {

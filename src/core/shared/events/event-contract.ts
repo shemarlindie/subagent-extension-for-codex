@@ -29,7 +29,11 @@ interface OriginatedPayload {
 }
 
 interface ToolStartedPayload extends OriginatedPayload {
-  child_lifecycle?: boolean;
+  child_lifecycle?: {
+    thread_id: string;
+    kind: "started" | "completed" | "interrupted";
+    name?: string;
+  };
   id?: string;
   name?: string;
   input?: Record<string, unknown>;
@@ -39,6 +43,10 @@ interface ToolCompletedPayload extends ToolStartedPayload {
   /** Native start time for a tool whose start event may be outside the visible window. */
   started_at?: string;
   error?: boolean;
+  /** Show a bounded text result directly in its Activity row. */
+  preview?: "text" | "markdown" | "tail";
+  /** Page searched by a find-in-page action. */
+  page_url?: string;
   content?: string | ActivityContent[];
 }
 
@@ -48,7 +56,7 @@ interface AgentMessageFields extends OriginatedPayload {
 }
 
 interface AgentMessagePayload extends AgentMessageFields {
-  phase?: "commentary";
+  phase?: "commentary" | "final_answer";
   role: "assistant";
   text: string;
   content?: ActivityContent | ActivityContent[];
