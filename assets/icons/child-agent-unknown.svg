@@ -13,7 +13,7 @@
     d="M6 6h12a5 5 0 0 1 5 5v5a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5v-5a5 5 0 0 1 5-5ZM12 3v3"
   ></path>
   <g fill="currentColor" stroke="none">
-    <circle cx="8" cy="13.5" r="1.15"></circle>
-    <circle cx="16" cy="13.5" r="1.15"></circle>
+    <circle cx="8" cy="13.5" r="1.35"></circle>
+    <circle cx="16" cy="13.5" r="1.35"></circle>
   </g>
 </svg>
