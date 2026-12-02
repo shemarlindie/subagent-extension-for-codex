@@ -295,7 +295,7 @@ Reviewers and researchers always run read only in Codex. In Claude they start in
 `plan` unless the task specifies another mode. Use an implementer when you want
 Claude to request plan approval and then make changes. When
 [managed policy](#managed-policy) makes a Codex implementer read only, Chat and
-Activity explain why. Details shows both permission profiles.
+Activity explain why. Details shows both profiles when they differ.
 
 **Approval decision maker** selects who answers requests the provider sends to
 the extension. You answer in the panel. A parent agent answers with

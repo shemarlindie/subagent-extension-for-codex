@@ -126,7 +126,16 @@ export const codexDefinition = {
       effective,
     } = options.data;
 
-    facts["Requested permission profile"] = profileLabels[permission_profile];
+    const sameProfile = effective?.permission_profile === permission_profile;
+
+    facts[sameProfile ? "Permission profile" : "Requested permission profile"] =
+      profileLabels[permission_profile];
+
+    if (effective && !sameProfile) {
+      facts["Effective permission profile"] =
+        profileLabels[effective.permission_profile];
+    }
+
     facts["Load project settings"] = project_config ? "On" : "Off";
 
     if (project_config && !loadProjectSettings(options.data, task.turn)) {
@@ -146,9 +155,6 @@ export const codexDefinition = {
     }
 
     if (effective) {
-      facts["Effective permission profile"] =
-        profileLabels[effective.permission_profile];
-
       facts["Effective subagents"] = effective.subagents ? "On" : "Off";
 
       if (effective.model) facts["Effective model"] = effective.model;
