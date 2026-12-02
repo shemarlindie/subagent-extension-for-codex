@@ -8,6 +8,7 @@ import {
   RunError,
 } from "../../../../core/service/features/providers/run-error.ts";
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
+import { logEvent } from "../../../../core/service/platform/logging/logger.ts";
 import { optionsForProvider } from "../../../../core/shared/providers/options.ts";
 import { threadPolicy } from "../configuration/permissions.ts";
 import { codexReportingPrompt } from "../reporting/calls.ts";
@@ -85,56 +86,40 @@ async function policyForServer(
         effective: options.effective,
         config: undefined,
         available: undefined,
+        limited: undefined,
       };
     }
   }
 
   // An unloaded thread needs fresh scoped overrides, including on the original server.
-  const { config, available, ...effective } = await threadPolicy(
+  const { config, available, limited, ...effective } = await threadPolicy(
     client,
     ctx,
     options,
     dataDirectory,
   );
 
-  return { effective, config, available };
+  return { effective, config, available, limited };
 }
 
-function recordEffectiveOptions(
-  ctx: RunContext,
-  options: ExecutionState["policy"],
-  effective: NonNullable<ExecutionState["policy"]["effective"]>,
-  result: z.infer<typeof session>,
-) {
-  if (!isDeepStrictEqual(options.effective, effective)) {
-    ctx.sessionOption("effective", {
-      permission_profile: effective.mode,
-      model: result.model,
-      effort: result.reasoningEffort ?? undefined,
-      subagents: effective.subagents,
-    });
-  }
-
-  options.effective = effective;
-}
-
+/** Verify the native session and checkpoint its identity, effective policy and notice together. */
 export async function openThread(
   client: AppServerClient,
   ctx: RunContext,
-  options: ExecutionState["policy"],
+  state: ExecutionState,
+  checkpoint: NonNullable<RunContext["execution"]>,
   threadId: string | undefined,
   dataDirectory: string,
   dynamicTools: Record<string, unknown>[],
-  retained: boolean,
 ) {
   // A loaded thread keeps its original config on reconnect. A new server resolves fresh layers.
-  const { effective, config, available } = await policyForServer(
+  const { effective, config, available, limited } = await policyForServer(
     client,
     ctx,
-    options,
+    state.policy,
     threadId,
     dataDirectory,
-    retained,
+    !!state.retained,
   );
 
   const { permissions, approvalsReviewer, model, approvalPolicy } = effective;
@@ -170,7 +155,7 @@ export async function openThread(
               throw error;
             }
 
-            await setRootArchived(client, ctx.task, options.home, false);
+            await setRootArchived(client, ctx.task, state.policy.home, false);
 
             return resume();
           })
@@ -200,8 +185,34 @@ export async function openThread(
       throw new Error("Codex returned different effective task settings.");
     }
 
-    recordEffectiveOptions(ctx, options, effective, result);
-    recordSession(ctx, options.home, result.thread, threadId);
+    checkpoint.save(state, () => {
+      recordSession(ctx, state.policy.home, result.thread, threadId);
+
+      // A loaded thread already has its verified policy in this checkpoint.
+      if (config) {
+        ctx.sessionOption("effective", {
+          permission_profile: effective.mode,
+          model: result.model,
+          effort: result.reasoningEffort ?? undefined,
+          subagents: effective.subagents,
+        });
+
+        if (limited) ctx.emit("agent.limited", limited);
+      }
+
+      state.policy.effective = effective;
+      state.threadId = result.thread.id;
+    });
+
+    if (limited) {
+      const { setting, requested, effective } = limited;
+
+      logEvent("info", "provider.settings_limited", {
+        setting,
+        requested,
+        effective,
+      });
+    }
 
     return { thread: result.thread, available };
   } catch (error) {

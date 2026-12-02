@@ -213,22 +213,21 @@ ws.on("connection", (client) => {
       }
 
       reply({
-        requirements:
-          mode === "managed"
-            ? {
-                allowedSandboxModes: ["read-only"],
-                featureRequirements: {
-                  code_mode_host: true,
-                  multi_agent_v2: true,
+        requirements: mode.startsWith("managed")
+          ? {
+              allowedSandboxModes: ["read-only"],
+              featureRequirements: {
+                code_mode_host: true,
+                multi_agent_v2: true,
+              },
+              models: {
+                newThread: {
+                  model: "managed-model",
+                  modelReasoningEffort: "low",
                 },
-                models: {
-                  newThread: {
-                    model: "managed-model",
-                    modelReasoningEffort: "low",
-                  },
-                },
-              }
-            : null,
+              },
+            }
+          : null,
       });
     }
 
@@ -313,7 +312,13 @@ ws.on("connection", (client) => {
 
       reply({
         ...threadSettings,
-        thread: { ...thread, turns: [] },
+        thread: {
+          ...thread,
+          ...(mode === "managed invalid session" && {
+            path: join(process.env.CODEX_HOME, "invalid"),
+          }),
+          turns: [],
+        },
         reasoningEffort: threadSettings.config?.model_reasoning_effort,
         activePermissionProfile: { id: threadSettings.permissions },
       });
@@ -385,7 +390,8 @@ ws.on("connection", (client) => {
       ]);
 
       if (
-        ["drop reply", "unloaded"].includes(params.input[0].text) &&
+        (mode === "managed reconnect" ||
+          ["drop reply", "unloaded"].includes(params.input[0].text)) &&
         starts === 1
       ) {
         loaded = params.input[0].text !== "unloaded";

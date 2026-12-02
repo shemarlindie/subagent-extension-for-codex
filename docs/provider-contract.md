@@ -252,9 +252,11 @@ rules out its mode. Requested values stay as they were.
 `RunContext.sessionOption(key, value)` stores what a session reports under
 `provider_options.<provider_id>.<key>`, replacing the earlier value.
 
-`effective` holds what differs from the request, and an `agent.limited` event
-gives each new difference with a sentence for the user. Claude compares the
-turn's first `init` with the request.
+Claude compares the turn's first `init` with the request and stores differences
+under `effective`, emitting `agent.limited` for each new difference. Codex
+stores the effective settings it verifies when opening a thread. When managed
+policy reduces the requested workspace access, Codex records the new profile and
+its `agent.limited` notice in the same checkpoint.
 
 `prompt_cache` holds when the session's latest main request started and how long
 its prompt cache lives. Claude refreshes it on each `message_start` that reads

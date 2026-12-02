@@ -3,8 +3,13 @@ import { dirname, join } from "node:path";
 import type { z } from "zod";
 
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
+import type { EventPayloadMap } from "../../../../core/shared/events/event-contract.ts";
 import { readOnlyRole } from "../../../../core/shared/tasks/model.ts";
-import { storedOptions } from "../../shared/settings.ts";
+import {
+  profileLabels,
+  storedOptions,
+  type PermissionProfile,
+} from "../../shared/settings.ts";
 import type { AppServerClient } from "../runtime/app-server-client.ts";
 import { listEntries } from "../runtime/list-entries.ts";
 import type { ExecutionState } from "../runtime/task-server.ts";
@@ -41,6 +46,22 @@ function modelSettings(
   return { model, effort };
 }
 
+/** Report a managed reduction once until the task regains its requested access. */
+function permissionLimit(
+  requested: PermissionProfile,
+  effective: PermissionProfile,
+  previous?: PermissionProfile,
+): EventPayloadMap["agent.limited"] | undefined {
+  if (effective === requested || effective === previous) return undefined;
+
+  return {
+    setting: "permission_profile",
+    requested,
+    effective,
+    reason: `Running with ${profileLabels[effective]}. Managed policy blocks the workspace write access required by ${profileLabels[requested]}.`,
+  };
+}
+
 /** Resolve each new thread against its current layers. Only sanitized overrides leave this function. */
 export async function threadPolicy(
   client: AppServerClient,
@@ -68,14 +89,11 @@ export async function threadPolicy(
     listEntries(client, "experimentalFeature/list", featureEntry),
   ]);
 
-  const preset = resolvePreset(
-    managed,
-    readOnlyRole(ctx.task.worker_profile)
-      ? "read-only"
-      : options.permission_profile,
-    state.permissions,
-  );
+  const requested = readOnlyRole(ctx.task.worker_profile)
+    ? "read-only"
+    : options.permission_profile;
 
+  const preset = resolvePreset(managed, requested, state.permissions);
   const grant = preset.mode === "read-only" ? "read" : "write";
 
   // A root deny also blocks approved one-time access outside the workspace.
@@ -143,6 +161,11 @@ export async function threadPolicy(
   return {
     available,
     config: configOverrides,
+    limited: permissionLimit(
+      requested,
+      preset.mode,
+      options.effective?.permission_profile,
+    ),
     ...preset,
     subagents,
     model,
