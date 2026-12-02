@@ -64,7 +64,7 @@ service's `PATH`.
 | Use           | Command                        | Backend behavior                                             |
 | ------------- | ------------------------------ | ------------------------------------------------------------ |
 | Development   | `npm run build && npm run dev` | Runs Claude and Codex. Restarts when backend sources change. |
-| Built service | `npm run build && npm start`   | Runs Claude only. Rebuild and restart to apply changes.      |
+| Built service | `npm run build && npm start`   | Runs Claude and Codex. Rebuild and restart to apply changes. |
 
 Both modes run in the foreground at `http://127.0.0.1:17317` and serve the
 embedded panel and standalone console from `dist/app.html`. `npm run dev` does

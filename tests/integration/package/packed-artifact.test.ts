@@ -349,6 +349,15 @@ describe("packed artifact", () => {
     );
 
     try {
+      const { result: workers } = await callJson(client, "list_workers", {
+        catalog: "omit",
+      });
+
+      assert.deepEqual(
+        workers.map((worker: { provider: string }) => worker.provider),
+        ["claude", "codex"],
+      );
+
       const server = client.getServerVersion();
       assert.equal(server?.name, "subagent-extension-for-codex");
       assert.equal(server?.version, version);
