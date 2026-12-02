@@ -156,5 +156,9 @@ function RemoveProjectForm({ dialog }: RemoveProjectFormProps) {
 export const removeProjectDialog = defineDialog<"remove-project">({
   title: () => "Remove project?",
   render: (dialog) => <RemoveProjectForm dialog={dialog} />,
+  trigger: ({ project }) =>
+    document.getElementById(
+      `project-actions-${encodeURIComponent(project.repository)}`,
+    ),
   restoreFocus: () => document.getElementById("project-add"),
 });

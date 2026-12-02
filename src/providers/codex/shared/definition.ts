@@ -8,6 +8,7 @@ import { settingAt } from "../../../core/shared/settings/setting-path.ts";
 import { titleCase } from "../../../core/shared/text.ts";
 import {
   codexSettings,
+  loadProjectSettings,
   permissionHelp,
   profileChoices,
   profileLabels,
@@ -127,6 +128,11 @@ export const codexDefinition = {
 
     facts["Requested permission profile"] = profileLabels[permission_profile];
     facts["Load project settings"] = project_config ? "On" : "Off";
+
+    if (project_config && !loadProjectSettings(options.data, task.turn)) {
+      facts["Load project settings"] = "On from next turn";
+    }
+
     facts["Use integrations"] = integrations ? "On" : "Off";
     facts["Subagents requested"] = subagents ? "On" : "Off";
 

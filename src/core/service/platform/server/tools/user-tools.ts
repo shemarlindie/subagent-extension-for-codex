@@ -1,8 +1,10 @@
 import { z } from "zod";
 
 import { panelAttachmentsSchema } from "../../../../shared/attachments/model.ts";
+import { folderDecision } from "../../../../shared/projects/folder-trust.ts";
 import { budgetRaiseSchema } from "../../../../shared/tasks/model.ts";
 import { autoRegisterChatProject } from "../../../features/projects/chat-project.ts";
+import { FolderTrustRequired } from "../../../features/providers/folder-trust.ts";
 import { aboutInfo, openDataDirectory } from "../../service/about.ts";
 import { activityTools } from "./activity-tools.ts";
 import type { agentTools } from "./agent-tools.ts";
@@ -46,6 +48,7 @@ export function userTools(
       ...tools.start_task,
       schema: tools.start_task.schema.extend({
         attachments: panelAttachmentsSchema,
+        folder_trust: z.union([z.literal(true), folderDecision]).optional(),
       }),
       // The panel already shows the new task, so it opens no inline panel.
       panel: false,
@@ -54,11 +57,19 @@ export function userTools(
       run: async (a) => {
         await autoRegisterChatProject(c, owner, hostDirectory, a.repository);
 
-        return c.start(
-          owner,
-          { ...a, conversation_id: a.conversation_id ?? undefined },
-          "user",
-        );
+        const { folder_trust, ...input } = a;
+
+        try {
+          return await c.start(
+            owner,
+            { ...input, conversation_id: input.conversation_id ?? undefined },
+            "user",
+            folder_trust,
+          );
+        } catch (error) {
+          if (error instanceof FolderTrustRequired) return error.prompt;
+          throw error;
+        }
       },
     }),
     app_send_message: tool({
