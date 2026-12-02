@@ -15,9 +15,11 @@ import { childPreview, childStatus, groupStatus } from "./child-turns.ts";
 import "./chat-child-row.css";
 
 const childIcons = {
-  started: "child-agent",
-  completed: "child-agent-finished",
-  interrupted: "child-agent-interrupted",
+  Running: "child-agent",
+  "Activity observed": "child-agent",
+  Finished: "child-agent-finished",
+  Interrupted: "child-agent-interrupted",
+  "Outcome not reported": "child-agent-unknown",
 } as const;
 
 /** Share disclosure state and keyboard focus as children move between Chat and the footer. */
@@ -96,6 +98,7 @@ export function useChildCards(
 
   function single(child: ChatChild, pinnedHere: boolean) {
     const last = child.rows.at(-1);
+    const status = childStatus(child, pinnedHere);
 
     const preview =
       pinnedHere || last?.kind === "result" ? last?.text : undefined;
@@ -118,9 +121,9 @@ export function useChildCards(
         watchFocus={watchFocus}
         key={child.id}
         id={child.id}
-        icon={child.lifecycle && childIcons[child.lifecycle]}
+        icon={childIcons[status]}
         title={child.name}
-        status={childStatus(child, pinnedHere)}
+        status={status}
         preview={preview}
         open={pinnedHere ? selected === child.id : expanded.includes(child.id)}
         onOpenChange={changeOpen}
