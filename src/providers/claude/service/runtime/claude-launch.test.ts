@@ -82,6 +82,12 @@ test("Claude SDK query uses native harness, resume, a plain reply, remaining bud
 
   assert.ok(options.disallowedTools);
   assert.ok(!options.disallowedTools.includes("Skill"));
+
+  assert.doesNotMatch(
+    (options.systemPrompt as { append: string }).append,
+    /custom instructions/,
+  );
+
   assert.equal(options.permissionMode, "plan");
   assert.equal(options.allowDangerouslySkipPermissions, undefined);
   assert.ok(sessions.length);
@@ -317,7 +323,8 @@ test("a refusal shows Claude Code's own text, and result failures retain codes a
 });
 
 test("Claude asks for a plain reply before the custom instructions, with no structured output tool", async () => {
-  const { c } = await context();
+  const { c, workspace } = await context();
+  c.task.worker_profile = "researcher";
   c.task.profile_instructions = "Cite file paths.";
   let options: Options | undefined;
 
@@ -345,9 +352,21 @@ test("Claude asks for a plain reply before the custom instructions, with no stru
   assert.ok(options);
   assert.equal(options.outputFormat, undefined);
 
+  const prompt = (options.systemPrompt as { append: string }).append;
+  assert.match(prompt, /independent researcher/);
+  assert.ok(prompt.includes(workspace));
+  assert.match(prompt, /workspace-relative path/);
+  assert.match(prompt, /AskUserQuestion/);
+  assert.match(prompt, /mcp__subx__update_plan/);
+
   assert.match(
-    (options.systemPrompt as { append: string }).append,
-    /End each turn with a plain reply[\s\S]*custom instructions for the reviewer profile:\nCite file paths\.$/,
+    prompt,
+    /End each turn with a plain reply[\s\S]*custom instructions for the researcher profile:\nCite file paths\.$/,
+  );
+
+  assert.equal(
+    prompt.indexOf("Cite file paths."),
+    prompt.lastIndexOf("Cite file paths."),
   );
 
   for (const tool of ["StructuredOutput", "mcp__unconfigured__report"]) {

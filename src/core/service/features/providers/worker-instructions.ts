@@ -1,0 +1,33 @@
+import type { Task } from "../../../shared/tasks/model.ts";
+
+function workspaceRule(task: Task) {
+  if (task.workspace_strategy !== "current_repo") {
+    return "Never modify the primary checkout.";
+  }
+
+  return task.no_git || !task.base_commit
+    ? "This is the user's project folder, with no Git history to undo edits. Preserve unrelated files. Write profiles edit it directly."
+    : "This is the current repository. Preserve unrelated uncommitted changes. Write profiles edit the user checkout directly.";
+}
+
+/** Compose a worker's native instructions from the saved task, with its custom profile text last. */
+export function workerInstructions(
+  task: Task,
+  ...providerInstructions: string[]
+) {
+  const sections = [
+    `You are a delegated worker running inside Subagent Extension for Codex. The user communicates through the parent chat and the extension panel. Your parent agent reads your replies in the task conversation. Task ID: ${task.id}. Parent conversation: ${task.conversation_id ?? "unavailable"}. Workspace: ${task.workspace}.`,
+    `You are an independent ${task.worker_profile}. Work only in the provided task workspace, apart from reading the attachments that messages list, which are read-only. ${workspaceRule(task)}`,
+    "When you mention a workspace file, link it in Markdown with its workspace-relative path and an optional :line suffix, such as [queue.ts](src/queue.ts:42).",
+    "End each turn with a plain reply that says what you did, what you found and what is left.",
+    ...providerInstructions,
+  ];
+
+  if (task.profile_instructions) {
+    sections.push(
+      `The user's custom instructions for the ${task.worker_profile} profile:\n${task.profile_instructions}`,
+    );
+  }
+
+  return sections.join("\n\n");
+}

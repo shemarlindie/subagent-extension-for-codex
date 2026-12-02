@@ -271,9 +271,9 @@ instructions, saved at `profiles.<profile>.instructions`. Each holds up to 4,000
 characters.
 
 A new task keeps a copy of its profile's instructions and shows it in Details.
-Later edits apply only to new tasks. Claude receives the instructions at the end
-of its system prompt, after the extension's own rules. They can't lift
-permission or sandbox limits, which are enforced outside the prompt.
+Later edits apply only to new tasks. Claude and Codex receive the saved text
+after the extension’s rules and keep it on follow-up turns. The provider
+enforces permission and sandbox limits independently.
 
 ## Worker permissions
 
