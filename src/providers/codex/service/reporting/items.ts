@@ -5,9 +5,14 @@ import type { RunContext } from "../../../../core/service/features/providers/typ
 import { logError } from "../../../../core/service/platform/logging/logger.ts";
 import type { EventPayloadMap } from "../../../../core/shared/events/event-contract.ts";
 import type { ChildAgentOrigin } from "../../../../core/shared/events/types.ts";
+import {
+  EVENT_EXCERPT_CHARS,
+  replyExcerpt,
+} from "../../../../core/shared/tasks/conversation/reply.ts";
 import { patchFile } from "../runtime/file-approvals.ts";
 import { nativeTime, type NativeItem } from "../runtime/native-history.ts";
 import { childActivityTool } from "./child-activity.ts";
+import { webSearchPreview } from "./web-search.ts";
 
 const change = patchFile.extend({ diff: z.string().optional() });
 
@@ -79,6 +84,9 @@ export function nativeTool(
     case "subAgentActivity":
       return childActivityTool(item, titles);
 
+    case "webSearch":
+      return { id, name: "Web search" };
+
     case "commandExecution":
       return { id, name: "Shell", input: { command: item.command } };
 
@@ -144,31 +152,43 @@ export function recordNativeItem(
       },
       nativeTime(item.startedAtMs ?? item.completedAtMs),
     );
-  } else if (item.type === "fileChange") {
-    recordFileChange(ctx, item, fullEvents, origin);
-  } else if (item.type === "commandExecution") {
-    const readOnly = knownRead.safeParse(item.commandActions).success;
+  } else if (item.type === "reasoning") {
+    // Only summary holds text the worker intended to show.
+    const parts = z.array(z.string()).safeParse(item.summary).data;
 
-    // An unclassified shell command can change files even when it exits unsuccessfully.
-    if (item.status !== "declined" && !readOnly) {
-      ctx.editUnrecorded(undefined, "command");
+    const summary = parts
+      ?.map((part) => part.trim())
+      .filter(Boolean)
+      .join("\n\n");
+
+    if (summary) {
+      completeNativeTool(
+        ctx,
+        item,
+        {
+          id: item.id,
+          name: "Reasoning summary",
+          preview: "markdown",
+          content: replyExcerpt(summary),
+        },
+        origin,
+      );
     }
-
+  } else if (item.type === "webSearch") {
     completeNativeTool(
       ctx,
       item,
       {
         id: item.id,
-        name: "Shell",
-        error: item.status !== "completed",
-        input: { command: item.command },
-        ...((fullEvents || !readOnly) &&
-          typeof item.aggregatedOutput === "string" && {
-            content: item.aggregatedOutput,
-          }),
+        name: "Web search",
+        ...webSearchPreview(item),
       },
       origin,
     );
+  } else if (item.type === "fileChange") {
+    recordFileChange(ctx, item, fullEvents, origin);
+  } else if (item.type === "commandExecution") {
+    recordCommand(ctx, item, fullEvents, origin);
   } else if (item.type === "mcpToolCall") {
     completeNativeTool(
       ctx,
@@ -181,6 +201,51 @@ export function recordNativeItem(
       origin,
     );
   }
+}
+
+/** Keep read output in full-event diagnostics and show the last lines of other commands. */
+function commandOutput(
+  output: unknown,
+  readOnly: boolean,
+  fullEvents: boolean,
+) {
+  if (typeof output !== "string") return {};
+  if (readOnly) return fullEvents ? { content: output } : {};
+
+  const content =
+    output.length > EVENT_EXCERPT_CHARS
+      ? "… (truncated)\n" +
+        output.slice(-EVENT_EXCERPT_CHARS).replace(/^[\uDC00-\uDFFF]/, "")
+      : output;
+
+  return { content, ...(content.trim() && { preview: "tail" as const }) };
+}
+
+function recordCommand(
+  ctx: Pick<RunContext, "emit" | "editUnrecorded">,
+  item: NativeItem,
+  fullEvents: boolean,
+  origin?: ChildAgentOrigin,
+) {
+  const readOnly = knownRead.safeParse(item.commandActions).success;
+
+  // An unclassified shell command can change files even when it exits unsuccessfully.
+  if (item.status !== "declined" && !readOnly) {
+    ctx.editUnrecorded(undefined, "command");
+  }
+
+  completeNativeTool(
+    ctx,
+    item,
+    {
+      id: item.id,
+      name: "Shell",
+      error: item.status !== "completed",
+      input: { command: item.command },
+      ...commandOutput(item.aggregatedOutput, readOnly, fullEvents),
+    },
+    origin,
+  );
 }
 
 function recordFileChange(

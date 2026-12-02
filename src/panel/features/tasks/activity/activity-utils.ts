@@ -258,13 +258,15 @@ export function summaryIsParentMessage(events: Event[], summary: string) {
 
 const RESPONSE_PREVIEW_LENGTH = 100;
 
-/** The opening characters of a reply; More expands the full text in its row. */
-export function responsePreview(text: string) {
+/** Shorten a result for its row, keeping the final lines for command output. */
+export function responsePreview(text: string, fromEnd = false) {
   const chars = Array.from(text);
 
-  return chars.length > RESPONSE_PREVIEW_LENGTH
-    ? `${chars.slice(0, RESPONSE_PREVIEW_LENGTH).join("").trimEnd()}...`
-    : text;
+  if (chars.length <= RESPONSE_PREVIEW_LENGTH) return text;
+
+  return fromEnd
+    ? `...${chars.slice(-RESPONSE_PREVIEW_LENGTH).join("").trimStart()}`
+    : `${chars.slice(0, RESPONSE_PREVIEW_LENGTH).join("").trimEnd()}...`;
 }
 
 const tokenCount = (value: unknown) =>
