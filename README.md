@@ -6,7 +6,7 @@
   </picture>
 </p>
 
-<p align="center">Delegate to Claude without leaving Codex.</p>
+<p align="center">Delegate to Claude or Codex without leaving your chat.</p>
 
 <p align="center">
   <a href="#install">Install</a> &ensp;·&ensp;
@@ -22,10 +22,10 @@
 
 > _Prompt: Chat, build something that lets Claude keep you in line._
 
-Delegate tasks to Claude from Codex through a local MCP service, then follow,
-steer and review them in the Delegated Work panel. Claude runs through the
+Follow, steer and review tasks in the Delegated Work panel. A local MCP service
+runs each worker. Claude uses the
 [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) and the
-Claude Code harness.
+Claude Code harness. The Codex worker runs through the local Codex CLI.
 
 And yes, some of us still use Codex.
 
@@ -34,12 +34,9 @@ And yes, some of us still use Codex.
   <img width="1440" alt="Codex delegates a task to Claude and follows it in the Delegated Work panel" src="https://github.com/user-attachments/assets/4b2f34ec-a922-4446-8c51-9bd5b90575ba">
 </picture>
 
-**Is this allowed?** Yes, when you run it on your own computer for your own
-work. It uses your local copy of Claude Code and your own sign-in. The extension
-passes your environment to Claude Code, and it doesn't save your Claude
-credentials. Anthropic's
-[usage policy for Claude Code and the Agent SDK](https://code.claude.com/docs/en/legal-and-compliance#usage-policy)
-covers this kind of individual use.
+**Can I use my Claude Code subscription?** Yes, for individual use on your own
+computer. The worker uses your local Claude Code sign-in. See
+[Anthropic’s usage policy](https://code.claude.com/docs/en/legal-and-compliance#usage-policy).
 
 <!-- prettier-ignore -->
 > [!NOTE]
@@ -53,9 +50,12 @@ covers this kind of individual use.
 
 You need:
 
-- [Claude Code](https://code.claude.com/docs/en/setup) 2.1.324 or later, signed
-  in. Run `claude` once and complete sign-in. See
-  [Claude Code CLI](docs/claude-cli.md) for how the extension finds it.
+- For the default Claude worker, install
+  [Claude Code](https://code.claude.com/docs/en/setup) 2.1.324 or later and run
+  `claude` to sign in. See [Claude Code CLI](docs/claude-cli.md) for how the
+  extension finds it.
+- For the Codex worker, use a signed-in Codex CLI 0.172.0 or later on arm64
+  macOS or arm64 Linux. See [Codex worker](docs/codex-cli.md).
 - Node.js 24 or later, with npm, on the `PATH` Codex starts with. Codex
   downloads the plugin with npm.
 - Git.
@@ -152,7 +152,7 @@ branches.
 | Tools report the service is unavailable        | Read the [service logs](docs/logging.md#diagnose-a-problem), starting with `service.jsonl` and `service.log` in the data directory.      |
 | `A different extension service … is running`   | Another service owns the data directory or port, for example a development checkout. Stop it, or give development its own data and port. |
 | `Port … is already in use`                     | Choose a free port or remove the address override. See [Service address](docs/configuration.md#service-address).                         |
-| Claude tasks can't start                       | The panel shows a readiness message above the task list. [Claude Code CLI](docs/claude-cli.md) explains fixes.                           |
+| Worker tasks can't start                       | Check the worker’s readiness in Settings → About. See [Claude Code CLI](docs/claude-cli.md) or [Codex worker](docs/codex-cli.md).        |
 | Panel shows Reconnecting… after an update      | The new service starts once the old one's running turns finish. Wait for it to reconnect.                                                |
 
 ## Documentation
@@ -167,6 +167,7 @@ Before working on the codebase, see [What to read](AGENTS.md#what-to-read).
 | Configure permissions, budgets and repository access   | [Configuration](docs/configuration.md)         |
 | Delegate and review work in Codex                      | [Panel guide](docs/panel-guide.md)             |
 | Diagnose service errors, authentication or performance | [Logging and diagnostics](docs/logging.md)     |
+| Select and qualify the Codex worker CLI                | [Codex worker](docs/codex-cli.md)              |
 | Diagnose Claude executable readiness                   | [Claude Code CLI](docs/claude-cli.md)          |
 
 ### Develop and verify changes

@@ -32,6 +32,8 @@ check it.
 - Claude executable selection, readiness or SDK/CLI upgrades:
   [Claude Code CLI](docs/claude-cli.md) and
   [version qualification](docs/claude-verification.md#qualifying-claude-code-versions).
+- Codex worker readiness or CLI qualification:
+  [Codex worker](docs/codex-cli.md).
 - Settings, budgets or repository access: relevant
   [Configuration](docs/configuration.md) sections.
 - MCP tools, user authority or panel inputs:

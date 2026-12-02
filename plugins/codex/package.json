@@ -1,6 +1,6 @@
 {
   "name": "subagent-extension-for-codex",
-  "description": "Delegate to Claude without leaving Codex.",
+  "description": "Delegate to Claude or Codex without leaving your chat.",
   "keywords": [
     "codex",
     "codex-cli",

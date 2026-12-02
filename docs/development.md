@@ -57,14 +57,13 @@ In the dev host, **Data: live** connects to the workers in the running service.
 
 ## Run the service
 
-Build before starting the service. The Codex worker requires arm64 macOS or
-Linux and a signed-in Codex CLI 0.172.0 or a compatible later version on the
-service's `PATH`.
+Both service modes offer Claude and Codex. For setup, see
+[Claude Code CLI](claude-cli.md) and [Codex worker](codex-cli.md).
 
-| Use           | Command                        | Backend behavior                                             |
-| ------------- | ------------------------------ | ------------------------------------------------------------ |
-| Development   | `npm run build && npm run dev` | Runs Claude and Codex. Restarts when backend sources change. |
-| Built service | `npm run build && npm start`   | Runs Claude only. Rebuild and restart to apply changes.      |
+| Use           | Command                        | Apply backend changes            |
+| ------------- | ------------------------------ | -------------------------------- |
+| Development   | `npm run build && npm run dev` | Restarts when sources change.    |
+| Built service | `npm run build && npm start`   | Rebuild and restart the service. |
 
 Both modes run in the foreground at `http://127.0.0.1:17317` and serve the
 embedded panel and standalone console from `dist/app.html`. `npm run dev` does
@@ -567,8 +566,9 @@ complexity suppressions in `oxlint-suppressions.json`. Remove them with
 `npx oxlint --type-aware --prune-suppressions`. If Knip reports a file loaded by
 path as unused, declare its entry point in `knip.json`.
 
-[UI verification](ui-verification.md) covers manual browser checks, and
-[Live Claude checks](claude-verification.md#live-claude-checks) cover opt-in
+[UI verification](ui-verification.md) covers manual browser checks.
+[Live Claude checks](claude-verification.md#live-claude-checks) and
+[Codex CLI qualification](codex-cli.md#qualify-a-candidate-cli) cover opt-in
 tests that make model calls. Probes that run Claude Code outside the provider
 should carry the extension's entrypoint, as worker sessions do. Pass
 `claudeEnvironment(process.env)` as the Agent SDK's `env`, or prefix a CLI run

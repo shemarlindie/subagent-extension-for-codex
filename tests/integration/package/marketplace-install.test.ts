@@ -18,7 +18,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { afterAll, beforeAll, describe, test } from "vitest";
 
-import { npmCommand } from "../../support/npm.ts";
+import { extractPackage } from "../../support/packed-package.ts";
 import {
   freePort,
   serviceEnv,
@@ -111,28 +111,7 @@ describe.skipIf(!codex)("marketplace install with the Codex CLI", () => {
     // Assemble from the existing build (pretest builds it).
     await access(resolve("dist/stdio.js"));
 
-    await exec(process.execPath, [
-      "scripts/assemble-release.mjs",
-      "--host",
-      "codex",
-      "--out",
-      join(root, "release"),
-    ]);
-
-    // Install what npm publishes: the release packed and extracted.
-    const { stdout } = await exec(
-      ...npmCommand([
-        "pack",
-        join(root, "release/codex"),
-        "--json",
-        "--pack-destination",
-        root,
-      ]),
-    );
-
-    const [{ filename }] = JSON.parse(stdout);
-    // A relative archive path, since GNU tar reads "C:" in a path as a remote host.
-    await exec("tar", ["-xzf", filename], { cwd: root });
+    await extractPackage(root);
   }, 120_000);
 
   afterAll(async () => {
