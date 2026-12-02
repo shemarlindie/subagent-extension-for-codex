@@ -305,8 +305,7 @@ it. Only you can approve Codex commands that require a human.
 ## Session restrictions
 
 Codex tasks start with the three `providers.codex` settings below. All default
-to on. Web search follows your Codex configuration and managed limits. Set
-`web_search = "disabled"` in Codex to turn it off.
+to on. Web search follows your Codex settings.
 
 | Setting          | Effect                                                                |
 | ---------------- | --------------------------------------------------------------------- |
@@ -324,31 +323,15 @@ Chat to load project settings from the next turn. **Dismiss** hides the notice
 for that task. Change saved choices in
 [Manage projects](panel-guide.md#manage-projects).
 
-The V2 child-agent runtime enforces `agents.max_concurrent_threads_per_session`.
-Only the V1 child-agent runtime uses `agents.max_depth`.
+Codex managed policy can override the task’s **Allow subagents** setting.
 
-Managed policy can lock **Allow subagents** on or off. When policy requires the
-V2 runtime, Codex can delegate even with `agents.enabled = false`.
+Codex workers can view image attachments and workspace images when the image
+viewer is enabled.
 
-In **Read only**, a pre-approved MCP tool can save changes through its server.
-Codex blocks calls that need confirmation. **Ask for approval** sends one-time
-confirmations to the selected decision maker. **Approve for me** uses Codex’s
-automatic reviewer. **Full access** runs enabled tools without prompting.
-
-On arm64 macOS with CLI 0.172.0, native sandbox checks blocked connections to
-local task sockets under the Read only and Ask for approval profiles. Approve
-for me uses the same workspace sandbox with an automatic reviewer. Full access
-and commands approved to run outside the sandbox lack this isolation.
-
-Codex workers can view images their task can read, including attachments and
-workspace files. Managed policy can disable the viewer by setting the
-`view_image` feature to `false`.
-
-Local MCP servers and trusted hooks use their own process permissions. Workers
-exclude the Delegated Work control plugin, its named server and desktop turn
-notifications. Desktop browser and computer-use tools are outside the worker’s
-supported tool set. Workers decline MCP sign-in challenges and forms that
-request additional information.
+Workers exclude the Delegated Work control plugin, its named server and desktop
+turn notifications. Desktop browser and computer-use tools are outside the
+worker’s supported tool set. Workers decline MCP sign-in challenges and forms
+that request additional information.
 
 ### Claude session restrictions
 

@@ -8,11 +8,11 @@ On arm64 macOS or arm64 Linux, put Codex CLI 0.172.0 or later on the service's
 `PATH` and run `codex login` as the service user. **Settings → About** shows the
 selected executable, version and readiness.
 
-The service enforces the cumulative runtime limit. A disconnected worker can run
-past its deadline until the service reconnects. Codex reports token usage but
-does not support token or cost limits. See
-[Task continuation](task-continuation.md) for follow-ups and
-[Session restrictions](configuration.md#session-restrictions) for permissions.
+For Codex tasks, the panel shows token usage and lets you set a runtime budget.
+The service enforces that budget while connected and checks the original
+deadline on reconnect. See [Task continuation](task-continuation.md) for
+follow-ups and [Session restrictions](configuration.md#session-restrictions) for
+permissions.
 
 ## Qualify a candidate CLI
 
