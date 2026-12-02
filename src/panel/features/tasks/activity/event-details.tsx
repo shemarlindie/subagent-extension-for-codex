@@ -58,9 +58,11 @@ function EventData({ event, defaultOpen }: EventDataProps) {
 function ResultPreview({
   text,
   format = "markdown",
+  pageUrl,
 }: {
   text: string;
   format?: NonNullable<EventPayloadMap["tool.completed"]["preview"]>;
+  pageUrl?: string;
 }) {
   const [expanded, setExpanded] = useState(false);
   const preview = responsePreview(text, format === "tail");
@@ -72,6 +74,9 @@ function ResultPreview({
         content={expanded ? text : preview}
         markdown={format === "markdown"}
       />
+      {pageUrl && (
+        <p className="activity-text activity-group-secondary">{pageUrl}</p>
+      )}
       {shortened && (
         <Button
           variant="text"
@@ -123,6 +128,7 @@ export function EventBody({ event }: { event: Event }) {
         <ResultPreview
           text={toolCompleted.content}
           format={toolCompleted.preview}
+          pageUrl={toolCompleted.page_url}
         />
       );
     }

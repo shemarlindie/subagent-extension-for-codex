@@ -43,6 +43,7 @@ const toolCompletedPayloadSchema = toolStartedPayloadSchema.extend({
   preview: z
     .union([z.literal("text"), z.literal("markdown"), z.literal("tail")])
     .optional(),
+  page_url: z.string().optional(),
   content: z.union([z.string(), z.array(activityContentSchema)]).optional(),
 });
 

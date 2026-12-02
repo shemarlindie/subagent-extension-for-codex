@@ -170,8 +170,8 @@ codexReporting.add("tool.completed", {
   id: "search",
   name: "Web search",
   preview: "text",
-  content:
-    "Find in page · cached tokens · https://developers.openai.com/api/docs/guides/prompt-caching",
+  content: "Find “cached tokens”",
+  page_url: "https://developers.openai.com/api/docs/guides/prompt-caching",
 });
 
 const countCommand = {

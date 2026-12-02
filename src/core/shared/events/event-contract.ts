@@ -39,6 +39,8 @@ interface ToolCompletedPayload extends ToolStartedPayload {
   error?: boolean;
   /** Show a bounded text result directly in its Activity row. */
   preview?: "text" | "markdown" | "tail";
+  /** Page searched by a find-in-page action. */
+  page_url?: string;
   content?: string | ActivityContent[];
 }
 

@@ -370,7 +370,8 @@ it.each([
         "tool.completed",
         {
           id: searchId,
-          content: "Find in page · policy · https://example.com",
+          content: "Find “policy”",
+          page_url: "https://example.com",
         },
       ],
     ]);

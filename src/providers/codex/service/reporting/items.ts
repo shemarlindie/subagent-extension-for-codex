@@ -12,7 +12,7 @@ import {
 import { patchFile } from "../runtime/file-approvals.ts";
 import { nativeTime, type NativeItem } from "../runtime/native-history.ts";
 import { childActivityTool } from "./child-activity.ts";
-import { webSearchDetail } from "./web-search.ts";
+import { webSearchPreview } from "./web-search.ts";
 
 const change = patchFile.extend({ diff: z.string().optional() });
 
@@ -175,15 +175,13 @@ export function recordNativeItem(
       );
     }
   } else if (item.type === "webSearch") {
-    const content = webSearchDetail(item);
-
     completeNativeTool(
       ctx,
       item,
       {
         id: item.id,
         name: "Web search",
-        ...(content && { preview: "text", content: replyExcerpt(content) }),
+        ...webSearchPreview(item),
       },
       origin,
     );
