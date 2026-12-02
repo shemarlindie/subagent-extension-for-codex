@@ -14,6 +14,12 @@ import { childPreview, childStatus, groupStatus } from "./child-turns.ts";
 
 import "./chat-child-row.css";
 
+const childIcons = {
+  started: "child-agent",
+  completed: "child-agent-finished",
+  interrupted: "child-agent-interrupted",
+} as const;
+
 /** Share disclosure state and keyboard focus as children move between Chat and the footer. */
 export function useChildCards(
   pinned: ChatChild[],
@@ -112,9 +118,7 @@ export function useChildCards(
         watchFocus={watchFocus}
         key={child.id}
         id={child.id}
-        icon={
-          child.lifecycle === "completed" ? "child-agent-finished" : undefined
-        }
+        icon={child.lifecycle && childIcons[child.lifecycle]}
         title={child.name}
         status={childStatus(child, pinnedHere)}
         preview={preview}
