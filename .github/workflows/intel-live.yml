@@ -1,0 +1,65 @@
+name: Intel macOS live qualification
+
+on:
+  push:
+    branches: [test/native-x64-probe]
+    paths:
+      - .github/workflows/intel-live.yml
+      - .github/intel-probe/**
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    if: github.actor == github.repository_owner
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 637f510858f90de0fc985d1c778d11c4b068236b
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24
+      - name: Build the verified candidate
+        working-directory: candidate
+        run: |
+          test "$(uname -m)" = x86_64
+          npm ci
+          npm run build
+          npm install --prefix "$RUNNER_TEMP/worker" @openai/codex@0.172.0
+          echo "$RUNNER_TEMP/worker/node_modules/.bin" >> "$GITHUB_PATH"
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install cloudflared
+          umask 077
+          login_home=$(mktemp -d "$HOME/il-XXXXXXXX")
+          mkdir -m 700 "$login_home/.codex"
+          printf 'cli_auth_credentials_store = "file"\n' > "$login_home/.codex/config.toml"
+          echo "LOGIN_HOME=$login_home" >> "$GITHUB_ENV"
+      - name: Start login-only SSH
+        run: bash .github/intel-probe/terminal.sh
+      - name: Publish the SSH host key and address
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: intel-terminal-public
+          path: ${{ runner.temp }}/intel-terminal/public/
+          retention-days: 1
+          if-no-files-found: error
+      - name: Wait for the operator to sign in
+        timeout-minutes: 20
+        run: |
+          until HOME="$LOGIN_HOME" codex login status >/dev/null 2>&1; do sleep 5; done
+          sudo kill "$(cat "$RUNNER_TEMP/intel-terminal/sshd.pid")"
+      - name: Run the extracted package on Intel macOS
+        working-directory: candidate
+        run: HOME="$LOGIN_HOME" bash ../.github/intel-probe/verify-live.sh
+      - name: Log out and remove the temporary home
+        if: always() && env.LOGIN_HOME != ''
+        run: |
+          HOME="$LOGIN_HOME" codex logout >/dev/null 2>&1 || true
+          rm -rf -- "$LOGIN_HOME"
