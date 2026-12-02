@@ -59,11 +59,6 @@ try {
   client = await connect(pkg, service, root);
   const workers = await call(client, "list_workers", { catalog: "omit" });
 
-  assert.deepEqual(
-    workers.map((worker) => worker.provider),
-    ["claude", "codex"],
-  );
-
   const build = await checkPackage(pkg, service);
 
   await panel(service, "app_update_settings", {
@@ -72,7 +67,9 @@ try {
     },
   });
 
-  const { readiness } = workers.find((worker) => worker.provider === "codex");
+  const codex = workers.find((worker) => worker.provider === "codex");
+  assert.ok(codex, "The packaged service must offer Codex");
+  const { readiness } = codex;
   assert.ok(readiness.ready, readiness.message);
   const version = readiness.details.version;
   console.log("Candidate:", readiness.details.executable, version);

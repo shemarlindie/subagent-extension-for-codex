@@ -57,14 +57,13 @@ In the dev host, **Data: live** connects to the workers in the running service.
 
 ## Run the service
 
-Build before starting the service. The Codex worker requires arm64 macOS or
-Linux and a signed-in Codex CLI 0.172.0 or a compatible later version on the
-service's `PATH`.
+Both service modes offer Claude and Codex. For setup, see
+[Claude Code CLI](claude-cli.md) and [Codex worker](codex-cli.md).
 
-| Use           | Command                        | Backend behavior                                             |
-| ------------- | ------------------------------ | ------------------------------------------------------------ |
-| Development   | `npm run build && npm run dev` | Runs Claude and Codex. Restarts when backend sources change. |
-| Built service | `npm run build && npm start`   | Runs Claude and Codex. Rebuild and restart to apply changes. |
+| Use           | Command                        | Apply backend changes            |
+| ------------- | ------------------------------ | -------------------------------- |
+| Development   | `npm run build && npm run dev` | Restarts when sources change.    |
+| Built service | `npm run build && npm start`   | Rebuild and restart the service. |
 
 Both modes run in the foreground at `http://127.0.0.1:17317` and serve the
 embedded panel and standalone console from `dist/app.html`. `npm run dev` does

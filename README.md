@@ -22,8 +22,8 @@
 
 > _Prompt: Chat, build something that lets Claude keep you in line._
 
-Delegate tasks to Claude or Codex through a local MCP service, then follow,
-steer and review them in the Delegated Work panel. Claude runs through the
+Follow, steer and review tasks in the Delegated Work panel. A local MCP service
+runs each worker. Claude uses the
 [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) and the
 Claude Code harness. The Codex worker runs through the local Codex CLI.
 
@@ -34,12 +34,9 @@ And yes, some of us still use Codex.
   <img width="1440" alt="Codex delegates a task to Claude and follows it in the Delegated Work panel" src="https://github.com/user-attachments/assets/4b2f34ec-a922-4446-8c51-9bd5b90575ba">
 </picture>
 
-**Is this allowed?** Yes, when you run it on your own computer for your own
-work. It uses your local copy of Claude Code and your own sign-in. The extension
-passes your environment to Claude Code, and it doesn't save your Claude
-credentials. Anthropic's
-[usage policy for Claude Code and the Agent SDK](https://code.claude.com/docs/en/legal-and-compliance#usage-policy)
-covers this kind of individual use.
+**Can I use my Claude Code subscription?** Yes, for individual use on your own
+computer. The worker uses your local Claude Code sign-in. See
+[Anthropic’s usage policy](https://code.claude.com/docs/en/legal-and-compliance#usage-policy).
 
 <!-- prettier-ignore -->
 > [!NOTE]
@@ -54,12 +51,11 @@ covers this kind of individual use.
 You need:
 
 - For the default Claude worker, install
-  [Claude Code](https://code.claude.com/docs/en/setup) 2.1.324 or later, signed
-  in. Run `claude` once and complete sign-in. See
-  [Claude Code CLI](docs/claude-cli.md) for how the extension finds it.
-- For the Codex worker, use a signed-in Codex CLI 0.172.0 or a compatible later
-  version on the service’s `PATH` on arm64 macOS or Linux. See
-  [Codex worker](docs/codex-cli.md).
+  [Claude Code](https://code.claude.com/docs/en/setup) 2.1.324 or later and run
+  `claude` to sign in. See [Claude Code CLI](docs/claude-cli.md) for how the
+  extension finds it.
+- For the Codex worker, use a signed-in Codex CLI 0.172.0 or later on arm64
+  macOS or arm64 Linux. See [Codex worker](docs/codex-cli.md).
 - Node.js 24 or later, with npm, on the `PATH` Codex starts with. Codex
   downloads the plugin with npm.
 - Git.

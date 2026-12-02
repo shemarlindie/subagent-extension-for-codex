@@ -60,8 +60,7 @@ can't exceed the host's MCP startup timeout.
 | Claude and Codex providers      | Runtime configuration, event translation, session continuation, streaming and interrupts |
 | Claude Code or Codex app-server | Tool use and context                                                                     |
 
-The production service constructs Claude and Codex. Worker discovery lists each
-provider’s readiness, features and limits.
+`list_workers` reports each provider’s readiness, features and limits.
 
 ## Code ownership
 
