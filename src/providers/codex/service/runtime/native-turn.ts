@@ -45,7 +45,6 @@ export interface CodexTurnSettings extends LaunchSettings {
 export async function runNativeTurn(
   client: AppServerClient,
   ctx: RunContext,
-  options: ExecutionState["policy"],
   state: ExecutionState,
   submission: Submission,
   hooks: Pick<CodexRuntimeOptions, "fullEvents" | "request" | "dataDirectory">,
@@ -152,16 +151,14 @@ export async function runNativeTurn(
   const { thread, available } = await openThread(
     client,
     ctx,
-    options,
+    state,
+    checkpoint,
     resumeId,
     hooks.dataDirectory,
     reporting.specs,
-    !!state.retained,
   ).catch((error: unknown) => sessionFailure(state, error));
 
   await resolveSubmissionSkills(client, ctx, submission, available);
-  state.threadId = thread.id;
-  checkpoint.save(state);
   const recovering = state.dispatched;
   if (state.retained) await children.reconnect();
 

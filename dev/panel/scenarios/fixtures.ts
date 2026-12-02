@@ -172,6 +172,7 @@ export const previewEvents: Event[] = [
     "preview-long-chat",
     "preview-live-streaming",
     "preview-live-fast-streaming",
+    "preview-codex-limited-ask",
     "preview-policy-limited",
     "preview-policy-lowered",
     "preview-cache-countdown",

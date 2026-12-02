@@ -281,7 +281,6 @@ export class CodexProvider implements Provider {
             const result = await runNativeTurn(
               client,
               ctx,
-              state.policy,
               state,
               submission,
               this.options,

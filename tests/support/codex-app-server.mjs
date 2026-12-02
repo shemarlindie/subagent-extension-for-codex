@@ -60,6 +60,7 @@ let archived = mode === "archived resume";
 let threadSettings;
 let droppedChildRead = false;
 let starts = 0;
+const liftOnDisconnect = mode.startsWith("managed reconnect ");
 let exitCode = 0;
 
 ws.on("connection", (client) => {
@@ -212,23 +213,26 @@ ws.on("connection", (client) => {
         return;
       }
 
+      // The admin lifts the restriction when the fixture drops the turn's socket.
+      const restricted =
+        mode.startsWith("managed") && !(liftOnDisconnect && starts > 0);
+
       reply({
-        requirements:
-          mode === "managed"
-            ? {
-                allowedSandboxModes: ["read-only"],
-                featureRequirements: {
-                  code_mode_host: true,
-                  multi_agent_v2: true,
+        requirements: restricted
+          ? {
+              allowedSandboxModes: ["read-only"],
+              featureRequirements: {
+                code_mode_host: true,
+                multi_agent_v2: true,
+              },
+              models: {
+                newThread: {
+                  model: "managed-model",
+                  modelReasoningEffort: "low",
                 },
-                models: {
-                  newThread: {
-                    model: "managed-model",
-                    modelReasoningEffort: "low",
-                  },
-                },
-              }
-            : null,
+              },
+            }
+          : null,
       });
     }
 
@@ -313,7 +317,13 @@ ws.on("connection", (client) => {
 
       reply({
         ...threadSettings,
-        thread: { ...thread, turns: [] },
+        thread: {
+          ...thread,
+          ...(mode === "managed invalid session" && {
+            path: join(process.env.CODEX_HOME, "invalid"),
+          }),
+          turns: [],
+        },
         reasoningEffort: threadSettings.config?.model_reasoning_effort,
         activePermissionProfile: { id: threadSettings.permissions },
       });
@@ -385,10 +395,14 @@ ws.on("connection", (client) => {
       ]);
 
       if (
-        ["drop reply", "unloaded"].includes(params.input[0].text) &&
+        (liftOnDisconnect ||
+          ["drop reply", "unloaded"].includes(params.input[0].text)) &&
         starts === 1
       ) {
-        loaded = params.input[0].text !== "unloaded";
+        loaded =
+          mode !== "managed reconnect unloaded" &&
+          params.input[0].text !== "unloaded";
+
         // Another turn finished before recovery. The original prompt is on page two.
         const later = { ...turn, id: randomUUID() };
         thread.turns.push(later);

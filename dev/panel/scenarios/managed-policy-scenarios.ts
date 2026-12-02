@@ -4,6 +4,7 @@ import {
   settingOptions,
   taskBase,
   timestamps,
+  worktree,
 } from "./scenario-context.ts";
 import { begin, Timeline } from "./timeline.ts";
 
@@ -50,9 +51,44 @@ loweredTask.finish(loweredReply, 1, {
   total_cost_usd: 0.07,
 });
 
-export const managedPolicyTimelines = [limitedTask, loweredTask];
+const codex = new Timeline("preview-codex-limited-ask", at(150), 39000);
+codex.add("task.started", { turn: 1 });
+
+codex.add("agent.limited", {
+  setting: "permission_profile",
+  requested: "ask",
+  effective: "read-only",
+  reason:
+    "Running with Read only. Managed policy blocks the workspace write access required by Ask for approval.",
+});
+
+codex.reply("I found the retry loop in the upload client.");
+codex.add("task.completed");
+
+export const managedPolicyTimelines = [limitedTask, loweredTask, codex];
 
 export const managedPolicyTasks: Task[] = [
+  {
+    ...taskBase,
+    ...timestamps(150, 1),
+    ...worktree(codex.taskId),
+    session_id: "preview-session-ask",
+    runtime_ms: 6000,
+    id: codex.taskId,
+    provider: "codex",
+    model: "gpt-6-luna",
+    worker_profile: "implementer",
+    title: "Inspect upload retries with Ask for approval",
+    description: "Find the upload retry loop.",
+    status: "completed",
+    provider_options: {
+      codex: {
+        permission_profile: "ask",
+        approval_decider: "user",
+        effective: { permission_profile: "read-only", subagents: true },
+      },
+    },
+  },
   {
     ...taskBase,
     id: "preview-policy-limited",

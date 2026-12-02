@@ -95,6 +95,7 @@ const agentStartedPayloadSchema = z.object({
 const agentLimitedPayloadSchema = z.object({
   setting: z.union([
     z.literal("permission_mode"),
+    z.literal("permission_profile"),
     z.literal("model"),
     z.literal("reasoning_effort"),
   ]),
