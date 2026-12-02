@@ -270,10 +270,9 @@ In **Settings > Worker profiles**, select a profile's name to edit its custom
 instructions, saved at `profiles.<profile>.instructions`. Each holds up to 4,000
 characters.
 
-A new task keeps a copy of its profile's instructions and shows it in Details.
-Later edits apply only to new tasks. Claude and Codex receive the saved text
-after the extension’s rules and keep it on follow-up turns. The provider
-enforces permission and sandbox limits independently.
+Task Details shows the instructions saved at creation. Claude and Codex receive
+them after the extension's rules on every turn. Later edits apply only to new
+tasks. Custom instructions cannot expand permissions or sandbox access.
 
 ## Worker permissions
 

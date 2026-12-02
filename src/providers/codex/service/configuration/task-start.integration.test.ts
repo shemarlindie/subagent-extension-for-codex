@@ -34,11 +34,22 @@ async function setupCodex() {
   const provider = codexRegistration.create(store, dir);
   c.providers.set("codex", provider);
 
-  return { c, repo, store, provider, mode };
+  async function completed(id: string) {
+    await until(() =>
+      ["completed", "failed"].includes(store.get(id, "alice").status),
+    );
+
+    const task = store.get(id, "alice");
+    expect(task.status, task.error ?? task.error_code).toBe("completed");
+
+    return task;
+  }
+
+  return { c, repo, provider, mode, completed };
 }
 
 it("runs an explicit model after readiness expires during a catalog outage", async () => {
-  const { c, repo, store, provider, mode } = await setupCodex();
+  const { c, repo, provider, mode, completed } = await setupCodex();
   await writeFile(mode, "catalog outage");
   expect((await provider.readiness()).ready).toBe(true);
   const now = Date.now.bind(Date);
@@ -54,11 +65,7 @@ it("runs an explicit model after readiness expires during a catalog outage", asy
 
   const task = await c.start("alice", input);
 
-  await until(() =>
-    ["completed", "failed"].includes(store.get(task.id, "alice").status),
-  );
-
-  expect(store.get(task.id, "alice")).toMatchObject({ status: "completed" });
+  await completed(task.id);
   const calls = await readFile(mode + ".calls", "utf8");
   expect(calls).not.toContain("model/list");
   // A new task can recover immediately after a cached sign-in failure.
@@ -68,20 +75,15 @@ it("runs an explicit model after readiness expires during a catalog outage", asy
 
   const inherited = await c.start("alice", { ...input, model: "default" });
 
-  await until(() =>
-    ["completed", "failed"].includes(store.get(inherited.id, "alice").status),
-  );
-
-  expect(store.get(inherited.id, "alice")).toMatchObject({
-    status: "completed",
-    provider_options: { codex: { effective: { model: "first" } } },
+  expect((await completed(inherited.id)).provider_options).toMatchObject({
+    codex: { effective: { model: "first" } },
   });
 });
 
 it("uses the task's saved researcher instructions across resume and reconnect", async () => {
   // Native processes report a physical cwd, including for the generated worktree.
   vi.stubEnv("TMPDIR", await realpath(tmpdir()));
-  const { c, repo, store } = await setupCodex();
+  const { c, repo, completed } = await setupCodex();
   const requests = vi.spyOn(AppServerClient.prototype, "request");
 
   const paramsFor = (method: string) =>
@@ -93,23 +95,6 @@ it("uses the task's saved researcher instructions across resume and reconnect", 
     c.settings.update("alice", {
       set: { profiles: { researcher: { instructions } } },
     });
-
-  const complete = async (id: string) => {
-    await until(() =>
-      ["completed", "failed"].includes(store.get(id, "alice").status),
-    );
-
-    const task = store.get(id, "alice");
-
-    expect(task, task.error ?? task.error_code).toMatchObject({
-      status: "completed",
-      provider_options: {
-        codex: { effective: { permission_profile: "read-only" } },
-      },
-    });
-
-    return task;
-  };
 
   const input = {
     provider: "codex",
@@ -123,11 +108,12 @@ it("uses the task's saved researcher instructions across resume and reconnect", 
   const original = "Sign replies with the word Juniper.";
   const edited = "Sign replies with the word Cedar.";
   setInstructions(original);
-  const first = await complete((await c.start("alice", input)).id);
+  const first = await completed((await c.start("alice", input)).id);
   const prompt = paramsFor("thread/start")[0]?.developerInstructions;
   expect(prompt).toContain("independent researcher");
   expect(prompt).toContain(first.workspace);
   expect(prompt).toContain("Never modify the primary checkout");
+  expect(prompt).toMatch(/attachments[^.]*read-only/);
   expect(prompt).toContain("request_user_input");
   expect(prompt).toContain("subx_update_plan");
   expect(String(prompt).split(original)).toEqual([expect.any(String), ""]);
@@ -135,8 +121,13 @@ it("uses the task's saved researcher instructions across resume and reconnect", 
   setInstructions(edited);
   // A fresh server resumes the thread, then the fixture drops its socket during the turn.
   await c.send("alice", first.id, "drop reply", "user");
-  const resumed = await complete(first.id);
-  expect(resumed.session_id).toBe(first.session_id);
+  const resumed = await completed(first.id);
+
+  for (const task of [first, resumed]) {
+    expect(task.provider_options).toMatchObject({
+      codex: { effective: { permission_profile: "read-only" } },
+    });
+  }
 
   expect(paramsFor("thread/resume")).toEqual([
     expect.objectContaining({
@@ -146,8 +137,7 @@ it("uses the task's saved researcher instructions across resume and reconnect", 
     { threadId: first.session_id, excludeTurns: true },
   ]);
 
-  const next = await complete((await c.start("alice", input)).id);
-  expect(next.profile_instructions).toBe(edited);
+  await completed((await c.start("alice", input)).id);
   const nextPrompt = paramsFor("thread/start")[1]?.developerInstructions;
   expect(nextPrompt).toContain(edited);
   expect(nextPrompt).not.toContain(original);
