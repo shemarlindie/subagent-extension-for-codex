@@ -54,7 +54,7 @@ jobs:
         timeout-minutes: 20
         run: |
           until HOME="$LOGIN_HOME" codex login status >/dev/null 2>&1; do sleep 5; done
-          sudo kill "$(cat "$RUNNER_TEMP/intel-terminal/sshd.pid")"
+          sudo kill "$INTEL_LISTENER_PID"
       - name: Run the extracted package on Intel macOS
         working-directory: candidate
         run: HOME="$LOGIN_HOME" bash ../.github/intel-probe/verify-live.sh

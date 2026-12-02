@@ -43,6 +43,11 @@ for count in {1..60}; do
   sleep 1
 done
 test -n "$hostname" || { echo "The relay did not allocate a hostname."; exit 1; }
+# Verify the listener can be signaled before asking the operator to log in.
+listener_pid=$(sudo cat "$state/sshd.pid")
+[[ "$listener_pid" =~ ^[1-9][0-9]*$ ]]
+sudo kill -0 "$listener_pid"
+printf 'INTEL_LISTENER_PID=%s\n' "$listener_pid" >> "$GITHUB_ENV"
 # Only public endpoint metadata goes into the artifact.
 mkdir "$state/public"
 printf '%s\n' "$hostname" > "$state/public/hostname"
