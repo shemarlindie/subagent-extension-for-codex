@@ -15,6 +15,7 @@ import {
   NativeRequestError,
   type AppServerClient,
 } from "./app-server-client.ts";
+import { childResultTool } from "./child-result.ts";
 import { listEntries } from "./list-entries.ts";
 import { threadInfo } from "./native-history.ts";
 import { setRootArchived } from "./session-root.ts";
@@ -173,7 +174,12 @@ export async function openThread(
 
             return resume();
           })
-        : await client.request("thread/start", { ...params, dynamicTools }),
+        : await client.request("thread/start", {
+            ...params,
+            dynamicTools: effective.subagents
+              ? [...dynamicTools, childResultTool]
+              : dynamicTools,
+          }),
     );
 
     if (result.approvalsReviewer !== approvalsReviewer) {

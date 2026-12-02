@@ -74,7 +74,10 @@ commands are idle, the service allows five seconds for a follow-up before
 retiring the private server. A message arriving during shutdown waits for the
 next server. The workspace stays protected until the owner exits.
 
-Automatic wake is off.
+Automatic wake is off. A late answer can be missing from the resumed root’s
+conversation. A root created with child agents enabled has a read-only lookup.
+Ask the root to use `subx_child_result` to list its children or read a completed
+child’s exact answer from native history.
 
 If Codex crashes, a command may still be running. The queue stays paused until
 you choose **Retry turn**. Archiving keeps the worktree. **Remove worktree**

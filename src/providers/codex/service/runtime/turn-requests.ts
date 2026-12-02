@@ -2,6 +2,7 @@ import type { RunContext } from "../../../../core/service/features/providers/typ
 import type { nativeReporting } from "../reporting/calls.ts";
 import type { AppServerClient } from "./app-server-client.ts";
 import type { ChildAgents } from "./child-agents.ts";
+import { childResult, childResultTool } from "./child-result.ts";
 import { nativeItemKey } from "./native-history.ts";
 import type { CodexRuntimeOptions } from "./provider.ts";
 import type { ExecutionState } from "./task-server.ts";
@@ -58,6 +59,15 @@ export function routeRequests(
         };
       }
 
+      if (isChildLookup(params, state)) {
+        return childResult(
+          client,
+          ctx.task,
+          state.policy.home,
+          params.arguments,
+        );
+      }
+
       return reporting.call(params);
     }
 
@@ -82,4 +92,12 @@ export function routeRequests(
       state.patches?.[nativeItemKey(threadId, turnId, params.itemId)],
     );
   };
+}
+
+function isChildLookup(params: Record<string, unknown>, state: ExecutionState) {
+  return (
+    params.tool === childResultTool.name &&
+    params.namespace == null &&
+    state.policy.effective?.subagents
+  );
 }

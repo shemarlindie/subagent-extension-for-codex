@@ -49,7 +49,7 @@ export const threadInfo = z.object({
 
 /** Read through the last page before using absence as evidence of non-delivery. */
 export async function turnItems(
-  client: AppServerClient,
+  client: Pick<AppServerClient, "request">,
   threadId: string,
   turnId: string,
 ) {
@@ -69,7 +69,10 @@ export async function turnItems(
 }
 
 /** Resume metadata can lag the active turn. Read current statuses without loading items. */
-export function listTurns(client: AppServerClient, threadId: string) {
+export function listTurns(
+  client: Pick<AppServerClient, "request">,
+  threadId: string,
+) {
   return listEntries(client, "thread/turns/list", nativeTurn, {
     threadId,
     sortDirection: "desc",
