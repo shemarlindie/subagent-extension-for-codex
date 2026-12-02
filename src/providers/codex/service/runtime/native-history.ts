@@ -18,6 +18,16 @@ export const nativeItem = z.looseObject({
 
 export type NativeItem = z.infer<typeof nativeItem>;
 
+/** Join the saved final messages in native item order. */
+export function finalAnswer(items: NativeItem[]) {
+  return items
+    .filter(
+      (item) => item.type === "agentMessage" && item.phase === "final_answer",
+    )
+    .map((item) => item.text)
+    .join("\n\n");
+}
+
 export function nativeTime(ms: number | null | undefined) {
   return ms == null ? undefined : new Date(ms).toISOString();
 }
@@ -49,7 +59,7 @@ export const threadInfo = z.object({
 
 /** Read through the last page before using absence as evidence of non-delivery. */
 export async function turnItems(
-  client: AppServerClient,
+  client: Pick<AppServerClient, "request">,
   threadId: string,
   turnId: string,
 ) {
@@ -69,7 +79,10 @@ export async function turnItems(
 }
 
 /** Resume metadata can lag the active turn. Read current statuses without loading items. */
-export function listTurns(client: AppServerClient, threadId: string) {
+export function listTurns(
+  client: Pick<AppServerClient, "request">,
+  threadId: string,
+) {
   return listEntries(client, "thread/turns/list", nativeTurn, {
     threadId,
     sortDirection: "desc",

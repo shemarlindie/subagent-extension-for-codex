@@ -130,7 +130,13 @@ export function childSession(root, missingHistory) {
           throw new Error("Incorrect request routing for " + id);
         }
 
-        if (++requests === 6) onAnswers();
+        if (++requests === 6) {
+          onAnswers();
+
+          setTimeout(() => {
+            if (turn.status === "inProgress") turn.status = "completed";
+          }, 300);
+        }
 
         return true;
       }
@@ -162,10 +168,6 @@ export function childSession(root, missingHistory) {
         turn.status = "interrupted";
         reply({});
       } else if (method === "thread/items/list") {
-        if (turn.status !== "interrupted") {
-          throw new Error("Child still active during final replay");
-        }
-
         if (params.turnId === "unavailable") {
           failHistory();
 

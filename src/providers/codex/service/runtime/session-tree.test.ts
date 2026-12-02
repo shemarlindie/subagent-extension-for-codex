@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 
 import { task } from "../../../../../dev/service/fixture-provider-test-helpers.ts";
 import { NativeRequestError } from "./app-server-client.ts";
+import { childResult } from "./child-result.ts";
 import { sessionTree } from "./session-tree.ts";
 
 test("subtree verification follows archived parents and every cursor before it accepts a child", async () => {
@@ -133,4 +134,93 @@ test("a missing rollout keeps its indexed tree retryable and absence requires a 
   await expect(sessionTree(client, target, home)).rejects.toThrow(
     /thread not loaded/,
   );
+});
+
+test("child lookup only reads the requested completed turn of a verified descendant", async () => {
+  const root = randomUUID();
+  const child = randomUUID();
+  const turn = randomUUID();
+  const pending = randomUUID();
+  const home = "/codex";
+  const path = (id: string) => join(home, "sessions", id + ".jsonl");
+  const target = { ...task(), session_id: root, session_state_ref: path(root) };
+  const calls: string[] = [];
+
+  const client = {
+    async request(method: string, params: Record<string, unknown>) {
+      calls.push(method);
+
+      switch (method) {
+        case "thread/read":
+          return {
+            thread: {
+              id: root,
+              parentThreadId: null,
+              path: path(root),
+              cwd: target.repository,
+            },
+          };
+        case "thread/list":
+          expect(params.ancestorThreadId).toBe(root);
+
+          return {
+            data: params.archived
+              ? []
+              : [
+                  {
+                    id: child,
+                    path: path(child),
+                    parentThreadId: root,
+                    source: {
+                      subAgent: { thread_spawn: { parent_thread_id: root } },
+                    },
+                  },
+                ],
+            nextCursor: null,
+          };
+        case "thread/turns/list":
+          expect(params.threadId).toBe(child);
+
+          return {
+            data: [
+              { id: pending, status: "inProgress" },
+              { id: turn, status: "completed" },
+            ],
+            nextCursor: null,
+          };
+        case "thread/items/list":
+          expect(params).toMatchObject({ threadId: child, turnId: turn });
+
+          return {
+            data: [
+              {
+                turnId: turn,
+                item: {
+                  id: "answer",
+                  type: "agentMessage",
+                  phase: "final_answer",
+                  text: "exact answer",
+                },
+              },
+            ],
+            nextCursor: null,
+          };
+        default:
+          throw new Error("Unexpected native request: " + method);
+      }
+    },
+  };
+
+  const lookup = (args: Record<string, string>) =>
+    childResult(client, target, home, args);
+
+  expect((await lookup({ thread_id: randomUUID() })).success).toBe(false);
+  expect(calls).not.toContain("thread/turns/list");
+  expect((await lookup({ thread_id: child })).success).toBe(false);
+  expect(calls).not.toContain("thread/items/list");
+
+  expect(await lookup({ thread_id: child, turn_id: turn })).toEqual({
+    success: true,
+    contentItems: [{ type: "inputText", text: "exact answer" }],
+  });
 });

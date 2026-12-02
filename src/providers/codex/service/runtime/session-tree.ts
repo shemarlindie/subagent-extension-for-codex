@@ -79,7 +79,7 @@ async function listBoth<T>(
 }
 
 /** Checks native parent records independently of the ancestor list's filtering. */
-async function descendants(
+export async function descendants(
   client: Pick<AppServerClient, "request">,
   home: string,
   root: string,

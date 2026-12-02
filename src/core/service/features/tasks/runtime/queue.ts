@@ -216,7 +216,7 @@ export function steerQueuedMessage(
     throw new Error("Steer a queued message while the task is busy.");
   }
 
-  if (t.pending_input) {
+  if (t.pending_input && !t.execution?.root_finished) {
     throw new Error("The worker is waiting for input, so it can't be steered.");
   }
 
@@ -224,6 +224,12 @@ export function steerQueuedMessage(
 
   if (message.recorded) {
     throw new Error("That steer has already been sent to the worker.");
+  }
+
+  if (t.execution?.root_finished) {
+    moveQueuedMessage(store, t, messageId, 0);
+
+    return;
   }
 
   const before = queueSnapshot(t);

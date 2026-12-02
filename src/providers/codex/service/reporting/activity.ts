@@ -18,6 +18,7 @@ export function turnActivity(
   state: ExecutionState,
   fullEvents: boolean,
   titles: ReadonlyMap<string, string>,
+  rootOfChild: (origin: ChildAgentOrigin) => string | undefined,
 ) {
   const checkpoint = ctx.execution;
   if (!checkpoint) throw new Error("Missing execution checkpoint.");
@@ -34,12 +35,43 @@ export function turnActivity(
   let compacting:
     { id: string; before: number; cumulative: number } | undefined;
 
-  function itemKey(id: string, origin?: ChildAgentOrigin) {
+  function itemKey(
+    id: string,
+    origin?: ChildAgentOrigin,
+    rootTurn = state.turnId,
+  ) {
     return nativeItemKey(
       origin?.thread_id ?? state.threadId,
-      origin?.turn_id ?? state.turnId,
+      origin?.turn_id ?? rootTurn,
       id,
     );
+  }
+
+  // Late child activity keeps its original service turn, including the scope of recorded edits.
+  function sourceContext(
+    origin?: ChildAgentOrigin,
+    rootTurn?: string,
+  ): RunContext {
+    const nativeRoot = origin
+      ? rootOfChild(origin)
+      : (rootTurn ?? state.turnId);
+
+    const turn = nativeRoot && state.retained?.rootTurns[nativeRoot];
+
+    if (
+      !turn ||
+      (turn === ctx.task.turn && !ctx.task.execution?.root_finished)
+    ) {
+      return ctx;
+    }
+
+    return {
+      ...ctx,
+      emit: (type, data, at) =>
+        ctx.emit(type, { ...data, service_turn: turn }, at),
+      fileChanged: (edit) => ctx.fileChanged(edit, turn),
+      editUnrecorded: (path, source) => ctx.editUnrecorded(path, source, turn),
+    };
   }
 
   const started = (native: NativeItem, origin?: ChildAgentOrigin) => {
@@ -70,7 +102,7 @@ export function turnActivity(
     const ids = [...(state.started ?? []), item.id];
 
     checkpoint.save({ ...state, started: ids }, () =>
-      ctx.emit(
+      sourceContext(origin).emit(
         "tool.started",
         {
           ...tool,
@@ -83,8 +115,12 @@ export function turnActivity(
     state.started = ids;
   };
 
-  const completed = (native: NativeItem, origin?: ChildAgentOrigin) => {
-    const item = { ...native, id: itemKey(native.id, origin) };
+  const completed = (
+    native: NativeItem,
+    origin?: ChildAgentOrigin,
+    rootTurn?: string,
+  ) => {
+    const item = { ...native, id: itemKey(native.id, origin, rootTurn) };
 
     if (origin && item.type === "contextCompaction") return;
 
@@ -106,11 +142,12 @@ export function turnActivity(
     checkpoint.save(
       { ...state, observed, started: remaining, compaction },
       () => {
+        const source = sourceContext(origin, rootTurn);
         const tool = nativeTool(item, titles);
 
         // Replay can recover a completed tool whose live start was missed.
         if (tool && !state.started?.includes(item.id)) {
-          ctx.emit(
+          source.emit(
             "tool.started",
             {
               ...tool,
@@ -121,7 +158,7 @@ export function turnActivity(
         }
 
         if (item.type === "subAgentActivity" && tool) {
-          completeNativeTool(ctx, item, tool, origin);
+          completeNativeTool(source, item, tool, origin);
         } else if (item.type === "contextCompaction") {
           ctx.emit(
             "agent.compacted",
@@ -129,7 +166,7 @@ export function turnActivity(
             nativeTime(item.completedAtMs),
           );
         } else {
-          recordNativeItem(ctx, item, fullEvents, origin);
+          recordNativeItem(source, item, fullEvents, origin);
         }
       },
     );

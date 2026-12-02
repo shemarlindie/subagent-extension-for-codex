@@ -20,7 +20,7 @@ export class EventStorageMetrics {
 
     this.active.set(taskId, counters);
 
-    return (status: string) => {
+    return (status: string, throughTurn = turn) => {
       if (this.active.get(taskId) !== counters) return;
       this.active.delete(taskId);
 
@@ -28,6 +28,7 @@ export class EventStorageMetrics {
         logEvent("info", "task.event_storage", {
           task_id: taskId,
           turn,
+          ...(throughTurn !== turn && { through_turn: throughTurn }),
           status,
           ...counters,
         });

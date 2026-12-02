@@ -3,7 +3,10 @@ import { isDeepStrictEqual } from "node:util";
 
 import { z } from "zod";
 
-import { RunError } from "../../../../core/service/features/providers/run-error.ts";
+import {
+  ExecutionLost,
+  RunError,
+} from "../../../../core/service/features/providers/run-error.ts";
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import { optionsForProvider } from "../../../../core/shared/providers/options.ts";
 import { threadPolicy } from "../configuration/permissions.ts";
@@ -12,6 +15,7 @@ import {
   NativeRequestError,
   type AppServerClient,
 } from "./app-server-client.ts";
+import { childResultTool } from "./child-result.ts";
 import { listEntries } from "./list-entries.ts";
 import { threadInfo } from "./native-history.ts";
 import { setRootArchived } from "./session-root.ts";
@@ -67,9 +71,14 @@ async function policyForServer(
   options: ExecutionState["policy"],
   threadId: string | undefined,
   dataDirectory: string,
+  retained: boolean,
 ) {
   if (threadId && options.effective) {
     const loaded = await listEntries(client, "thread/loaded/list", z.string());
+
+    if (retained && !loaded.includes(threadId)) {
+      throw new ExecutionLost("Codex no longer owns the retained root.");
+    }
 
     if (loaded.includes(threadId)) {
       return {
@@ -116,6 +125,7 @@ export async function openThread(
   threadId: string | undefined,
   dataDirectory: string,
   dynamicTools: Record<string, unknown>[],
+  retained: boolean,
 ) {
   // A loaded thread keeps its original config on reconnect. A new server resolves fresh layers.
   const { effective, config, available } = await policyForServer(
@@ -124,6 +134,7 @@ export async function openThread(
     options,
     threadId,
     dataDirectory,
+    retained,
   );
 
   const { permissions, approvalsReviewer, model, approvalPolicy } = effective;
@@ -163,7 +174,12 @@ export async function openThread(
 
             return resume();
           })
-        : await client.request("thread/start", { ...params, dynamicTools }),
+        : await client.request("thread/start", {
+            ...params,
+            dynamicTools: effective.subagents
+              ? [...dynamicTools, childResultTool]
+              : dynamicTools,
+          }),
     );
 
     if (result.approvalsReviewer !== approvalsReviewer) {

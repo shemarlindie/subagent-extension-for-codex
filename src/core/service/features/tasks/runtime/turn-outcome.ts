@@ -5,7 +5,7 @@ import type { WrapUp } from "../../../../shared/tasks/wrap-up-contract.ts";
 import { now } from "../../../../shared/time.ts";
 import { logError } from "../../../platform/logging/logger.ts";
 import { ExecutionLost, RunError } from "../../providers/run-error.ts";
-import type { Steer } from "../../providers/types.ts";
+import type { Steer, TurnOutput } from "../../providers/types.ts";
 import type { PendingInput } from "../input/pending-input.ts";
 import type { Store } from "../storage/store.ts";
 import { runtimeSpent } from "./budget.ts";
@@ -167,21 +167,24 @@ export function recordFinishedTurn(
 
   // The turn's end, what follows it and the task's new status commit together.
   store.transaction(() => {
-    if (a.reply) store.event(t, "agent.reply", a.reply);
+    const published = t.execution?.root_finished;
+    if (!published && a.reply) store.event(t, "agent.reply", a.reply);
     delete t.execution;
     delete t.next_submission_id;
     // A plan with steps left ends inside its turn, before the outcome row.
     endPlan(store, t);
 
-    store.event(t, "task.turn_ended", {
-      turn: t.turn,
-      outcome,
-      runtime_ms: turn.runtime,
-      cost_usd:
-        turn.costKnown || a.costReported
-          ? (t.cost_usd ?? 0) - turn.costBefore
-          : null,
-    });
+    if (!published) {
+      store.event(t, "task.turn_ended", {
+        turn: t.turn,
+        outcome,
+        runtime_ms: turn.runtime,
+        cost_usd:
+          turn.costKnown || a.costReported
+            ? (t.cost_usd ?? 0) - turn.costBefore
+            : null,
+      });
+    }
 
     end(outcome);
     store.save(t);
@@ -266,4 +269,28 @@ export function advanceAfterTurn(
   }
 
   recordQueueChange(store, t, before);
+}
+
+/** The public reply shared by ordinary and retained root turns. */
+export function rootReply(task: Task, active: Active, output: TurnOutput) {
+  return {
+    text: output.reply,
+    turn: task.turn,
+    wrap_up: active.wrapUp,
+    command_output: output.commandOutput,
+  };
+}
+
+/** Charge retained work through release, or through the original deadline on timeout. */
+export function finishedRuntime(task: Task, active: Active, begin: number) {
+  const start = task.run_started_at ? Date.parse(task.run_started_at) : begin;
+
+  const deadline =
+    task.error_code === "runtime_budget_exhausted" && task.execution?.deadline;
+
+  return Math.max(
+    0,
+    (active.nativeCompletedAt ?? Date.now()) - start,
+    deadline ? deadline - start : 0,
+  );
 }

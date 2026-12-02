@@ -17,6 +17,9 @@ const WAKE = new Set([
   "agent.reply",
   "agent.visual",
   "task.turn_ended",
+  "task.completed",
+  "task.failed",
+  "task.interrupted",
   "agent.input_required",
 ]);
 

@@ -18,6 +18,8 @@ export interface EventEnvelope {
 }
 
 interface OriginatedPayload {
+  /** Original service turn for child activity delivered during a later turn. */
+  service_turn?: number;
   agent_origin?: {
     thread_id: string;
     turn_id: string;

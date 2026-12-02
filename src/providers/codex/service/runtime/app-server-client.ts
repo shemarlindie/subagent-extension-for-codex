@@ -44,6 +44,13 @@ export class AppServerClient {
   private ended = Promise.withResolvers<Error>();
   private disconnectReason: Error = new ConnectionLost();
   readonly disconnected = this.ended.promise;
+  /** Native work observed since the last idle check, including short-lived requests. */
+  activityVersion = 0;
+
+  get awaitingResponse() {
+    return this.incoming.size > 0;
+  }
+
   onNotification?: (method: string, params: Record<string, unknown>) => void;
   onRequest?: (
     method: string,
@@ -160,6 +167,15 @@ export class AppServerClient {
 
   private receive(message: Frame) {
     const { id, method, params = {} } = message;
+
+    if (
+      method &&
+      (id !== undefined ||
+        method === "turn/started" ||
+        method === "item/started")
+    ) {
+      this.activityVersion++;
+    }
 
     if (method && id !== undefined) {
       void this.answer(id, method, params);

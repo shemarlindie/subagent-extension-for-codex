@@ -100,6 +100,10 @@ ws.on("connection", (client) => {
 
     if (method === "initialize") reply({});
 
+    if (method === "thread/backgroundTerminals/list") {
+      reply({ data: [], nextCursor: null });
+    }
+
     if (method === "server/diagnostics") {
       reply({ process: { id: process.pid } });
     }
@@ -473,7 +477,7 @@ ws.on("connection", (client) => {
 
       reportUsage(tokens);
 
-      if (children) {
+      if (children && starts === 1) {
         const item = { type: "contextCompaction", id: randomUUID() };
 
         send({ method: "item/started", params: { ...target, item } });

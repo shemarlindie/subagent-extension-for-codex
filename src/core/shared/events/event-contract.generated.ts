@@ -20,6 +20,7 @@ export const eventEnvelopeSchema = z.object({
 });
 
 const originatedPayloadSchema = z.object({
+  service_turn: z.number().optional(),
   agent_origin: z
     .object({
       thread_id: z.string(),

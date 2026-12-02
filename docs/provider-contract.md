@@ -64,6 +64,15 @@ turn. Call `execution.active()` when the turn is running and
 `execution.terminal(completedAt)` with the native completion time. Retire the
 worker before releasing the workspace.
 
+If a Codex child or its background command outlives the parent turn, save the
+parent’s reply and mark its turn complete in the same operation. While the child
+runs, the task still counts toward the concurrency limit, keeps its workspace,
+and handles the child’s permission requests. Its time limit still expires at the
+original time.
+
+A follow-up can reuse the same server after the service verifies its owner.
+Record late child activity under the parent turn that requested the work.
+
 A provider reports the worker's plan with
 `RunContext.planUpdated(steps, changed?)`. Task control saves it on the task,
 records an `agent.plan` event and marks an open plan stale when a steer is
@@ -120,8 +129,8 @@ diffs immediately.
 - Steers the CLI runs as extra turns stay attributed to the current service
   turn.
 - Failed and interrupted turns keep their edits.
-- Providers must close execution at turn end so background subagents cannot keep
-  editing between turns.
+- Late child edits update the task diff. They also update the latest-turn diff
+  if no newer turn has started.
 
 The changes feature owns composition and persistence. A contradictory or missing
 edit marks that file incomplete and clears its hunks, and later edits cannot

@@ -168,3 +168,12 @@ export class SendRequests {
     return result;
   }
 }
+
+/** A published root takes an ordinary steer as a follow-up. */
+export function messageDelivery(task: Task, options: SendOptions) {
+  const delivery = options.delivery ?? "steer";
+
+  return task.execution?.root_finished && delivery === "steer"
+    ? "queue"
+    : delivery;
+}
