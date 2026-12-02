@@ -567,8 +567,9 @@ complexity suppressions in `oxlint-suppressions.json`. Remove them with
 `npx oxlint --type-aware --prune-suppressions`. If Knip reports a file loaded by
 path as unused, declare its entry point in `knip.json`.
 
-[UI verification](ui-verification.md) covers manual browser checks, and
-[Live Claude checks](claude-verification.md#live-claude-checks) cover opt-in
+[UI verification](ui-verification.md) covers manual browser checks.
+[Live Claude checks](claude-verification.md#live-claude-checks) and
+[Codex CLI qualification](codex-cli.md#qualify-a-candidate-cli) cover opt-in
 tests that make model calls. Probes that run Claude Code outside the provider
 should carry the extension's entrypoint, as worker sessions do. Pass
 `claudeEnvironment(process.env)` as the Agent SDK's `env`, or prefix a CLI run

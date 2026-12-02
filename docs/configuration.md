@@ -335,6 +335,11 @@ Codex blocks calls that need confirmation. **Ask for approval** sends one-time
 confirmations to the selected decision maker. **Approve for me** uses Codex’s
 automatic reviewer. **Full access** runs enabled tools without prompting.
 
+On arm64 macOS with CLI 0.172.0, native sandbox checks blocked connections to
+local task sockets under the Read only and Ask for approval profiles. Approve
+for me uses the same workspace sandbox with an automatic reviewer. Full access
+and commands approved to run outside the sandbox lack this isolation.
+
 Codex workers can view images their task can read, including attachments and
 workspace files. Managed policy can disable the viewer by setting the
 `view_image` feature to `false`.

@@ -32,7 +32,7 @@ import {
 
 import type { AboutInfo } from "../../../src/core/shared/about/types.ts";
 import type { ProviderReadiness } from "../../../src/core/shared/providers/types.ts";
-import { npmCommand } from "../../support/npm.ts";
+import { extractPackage } from "../../support/packed-package.ts";
 import {
   freePort,
   serviceEnv,
@@ -151,30 +151,7 @@ beforeAll(async () => {
   await access(resolve("dist/main.js"));
   packedAt = Date.now();
 
-  await exec(process.execPath, [
-    "scripts/assemble-release.mjs",
-    "--host",
-    "codex",
-    "--out",
-    join(root, "release"),
-  ]);
-
-  const { stdout } = await exec(
-    ...npmCommand([
-      "pack",
-      join(root, "release/codex"),
-      "--json",
-      "--pack-destination",
-      root,
-    ]),
-    { maxBuffer: 64 * 1024 * 1024 },
-  );
-
-  const [{ filename, files }] = JSON.parse(stdout);
-  packedFiles = files.map((file: { path: string }) => file.path);
-  // A relative archive path, since GNU tar reads "C:" in a path as a remote host.
-  await exec("tar", ["-xzf", filename], { cwd: root });
-  pkg = join(root, "package");
+  ({ pkg, files: packedFiles } = await extractPackage(root));
 
   // Mention test mode must not re-enable composer mentions in the packaged proxy.
   await writeFile(join(pkg, ".env"), "SUBAGENT_PLATFORM_MENTION_TEST_MODE=1\n");
