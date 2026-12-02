@@ -118,7 +118,9 @@ test("a task that starts after the scope changes is not selected", async (t) => 
 
   gate.resolve(task("late"));
 
-  assert.match((await starting) ?? "", /changed while the task was starting/);
+  const failure = await starting;
+  assert(typeof failure === "string");
+  assert.match(failure, /changed while the task was starting/);
   assert.notEqual(controller.getSnapshot().selected, "late");
 });
 

@@ -304,15 +304,25 @@ it. Only you can approve Codex commands that require a human.
 
 ## Session restrictions
 
-Each Codex task keeps the `providers.codex` settings it started with. All three
-default to on. Web search follows your Codex configuration and managed limits.
-Set `web_search = "disabled"` in Codex to turn it off.
+Codex tasks start with the three `providers.codex` settings below. All default
+to on. Web search follows your Codex configuration and managed limits. Set
+`web_search = "disabled"` in Codex to turn it off.
 
 | Setting          | Effect                                                                |
 | ---------------- | --------------------------------------------------------------------- |
 | `project_config` | Loads configuration and skills from trusted projects.                 |
 | `integrations`   | Loads user skills, MCP servers, apps, plugins and trusted hooks.      |
 | `subagents`      | Allows child agents to run with the task’s workspace and permissions. |
+
+With **Load project settings** on, both task forms ask whether to trust an
+undecided folder, even under an approved parent. Tasks skip project settings and
+skills in untrusted folders. Agent-started tasks also skip them in undecided
+folders, including in new worktrees.
+
+For an undecided, individually registered folder, choose **Trust folder** in
+Chat to load project settings from the next turn. **Dismiss** hides the notice
+for that task. Change saved choices in
+[Manage projects](panel-guide.md#manage-projects).
 
 The V2 child-agent runtime enforces `agents.max_concurrent_threads_per_session`.
 Only the V1 child-agent runtime uses `agents.max_depth`.

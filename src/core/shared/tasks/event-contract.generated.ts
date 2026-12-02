@@ -98,6 +98,7 @@ export const taskEventPayloadMapSchema = z.object({
   "task.control_requested": taskControlRequestedPayloadSchema,
   "task.steer_taken": taskSteerTakenPayloadSchema,
   "task.message_removed": taskMessageRemovedPayloadSchema,
+  "task.folder_trusted": emptyEventPayloadSchema,
   "task.queued": emptyEventPayloadSchema,
   "task.completed": taskStatusPayloadSchema,
 });

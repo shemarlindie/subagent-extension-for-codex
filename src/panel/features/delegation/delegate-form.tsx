@@ -1,6 +1,16 @@
-import { useCallback, useEffect, useRef, type SubmitEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type SubmitEvent,
+} from "react";
 import { useWatch } from "react-hook-form";
 
+import type {
+  FolderDecision,
+  TrustPrompt,
+} from "../../../core/shared/projects/folder-trust.ts";
 import { readOnlyRole } from "../../../core/shared/tasks/model.ts";
 import {
   useController,
@@ -42,6 +52,7 @@ import { WorkspaceField } from "./fields/workspace-field.tsx";
 import { WorkspaceNoteView } from "./fields/workspace-note-view.tsx";
 import { newTaskSessionId } from "./new-task/new-task-values.ts";
 import { startTaskArguments } from "./start-task.ts";
+import { TaskTrustPrompt } from "./task-trust-prompt.tsx";
 import {
   useAsyncDefaults,
   useWorkerPermissions,
@@ -150,23 +161,40 @@ function DelegateForm({ dialog }: DelegateFormProps) {
     Object.keys(statuses) as (keyof typeof statuses)[]
   ).filter((resource) => statuses[resource] === "error");
 
-  const submit = form.handleSubmit((values) =>
-    controller.submit(async () => {
-      await controller.projects.addChatProjectForTask(values.repository);
+  const [prompt, setPrompt] = useState<TrustPrompt>();
 
-      const { files } = controller.session.get("delegate", filesId);
+  const submit = (
+    decision?: FolderDecision,
+    event?: SubmitEvent<HTMLFormElement>,
+  ) =>
+    form.handleSubmit(async (values) => {
+      const finished = await controller.submit(async () => {
+        await controller.projects.addChatProjectForTask(values.repository);
 
-      return controller.tool<Task>("start_task", {
-        ...startTaskArguments(
-          values,
-          project.workers,
-          conversation,
-          projectGit(scope, values.repository),
-        ),
-        ...uploadArguments(files),
-      });
-    }, true),
-  );
+        const { files } = controller.session.get("delegate", filesId);
+
+        const result = await controller.tool<Task | TrustPrompt>("start_task", {
+          ...startTaskArguments(
+            values,
+            project.workers,
+            conversation,
+            projectGit(scope, values.repository),
+            decision,
+          ),
+          ...uploadArguments(files),
+        });
+
+        if ("folder_trust" in result) {
+          setPrompt(result);
+
+          return false;
+        }
+
+        return result;
+      }, true);
+
+      if (!finished) setPrompt(undefined);
+    })(event);
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     if (!canSubmit) {
@@ -175,7 +203,7 @@ function DelegateForm({ dialog }: DelegateFormProps) {
       return;
     }
 
-    void submit(event);
+    void submit(undefined, event);
   }
 
   // Project changes reset only project-bound defaults, preserving the task draft.
@@ -344,6 +372,13 @@ function DelegateForm({ dialog }: DelegateFormProps) {
         settingsReady={statuses.settings === "ready"}
         workersReady={statuses.workers === "ready"}
         settingsLoading={statuses.settings === "loading"}
+      />
+      <TaskTrustPrompt
+        prompt={prompt}
+        busy={busy}
+        onChoose={(choice) => void submit(choice)}
+        onCancel={() => setPrompt(undefined)}
+        restoreFocus={() => document.getElementById("submit")}
       />
       <FormFooter label="Start task" disabled={!canSubmit} />
     </form>

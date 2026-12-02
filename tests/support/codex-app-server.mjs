@@ -194,7 +194,11 @@ ws.on("connection", (client) => {
         ? { agents: { enabled: false } }
         : {};
 
-      reply({ config, layers: [] });
+      const layers = params.includeLayers
+        ? [{ name: { type: "user" }, version: "fixture", config }]
+        : [];
+
+      reply({ config, layers });
     }
 
     if (method === "configRequirements/read") {

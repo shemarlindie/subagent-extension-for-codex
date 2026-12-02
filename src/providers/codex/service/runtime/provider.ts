@@ -133,6 +133,8 @@ export class CodexProvider implements Provider {
   }
 
   async commands(task: Task, purpose: "suggest" | "send" = "suggest") {
+    // Slash commands always start a new turn.
+    task = { ...task, turn: task.turn + 1 };
     const cwd = task.workspace ?? task.repository;
 
     const settings = await this.options

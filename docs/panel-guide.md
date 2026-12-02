@@ -45,19 +45,22 @@ Tasks** returns to the previous task view.
 - Click a project name to rename it. Enter or an outside click saves, and Escape
   cancels. Names may repeat because paths identify projects. Rename drafts
   survive refresh and failed saves.
-- **Remove project** asks for confirmation.
+- Open **…** at the right of a row to remove a project. With Codex enabled,
+  choose **Codex folder trust…** on an individually registered project to view
+  or change its trust. Linked checkouts can override the main checkout’s choice.
 
-By default, removal deletes only the saved registration. Files, task history and
-worktrees remain. Running turns may finish, and later turns need approval again.
-Parent approvals still apply, and starting a task from the repository's chat can
-register it again. Parent approvals set in `SUBAGENT_PLATFORM_ALLOWED_ROOTS`
-return when the service restarts unless you remove them from that setting.
+By default, removal deletes only the saved registration. Files, task history,
+worktrees and Codex folder trust remain. Running turns may finish, and later
+turns need approval again. Parent approvals still apply, and starting a task
+from the repository's chat can register it again. Parent approvals set in
+`SUBAGENT_PLATFORM_ALLOWED_ROOTS` return when the service restarts unless you
+remove them from that setting.
 
-**Also remove extension task data**, off by default, stops and removes every
-task with that exact repository path across all chats. This includes
-conversations, activity, requests, and task worktrees and local branches with
-uncommitted changes. Checkout files remain. Turn on **Also delete the agent
-tasks** to remove their provider sessions too. Removing a parent approval leaves
+**Also remove extension task data** removes tasks for that exact repository
+across all chats, including their history, requests, managed worktrees and local
+branches. Deleting a worktree removes its uncommitted files. Project files stay.
+Stop running tasks before removing their data. To remove their provider sessions
+too, select **Also delete the agent tasks**. Removing a parent approval leaves
 descendant repositories' tasks in place.
 
 - Dependent tasks in the same repository are removed first.
@@ -601,20 +604,17 @@ copy instead.
 
 **Task actions** in the task heading includes handoff and deletion. **Delete
 task** removes the task's history, requests, recorded edits, worktree and local
-branch. By default it stops any running work first. Files in the project folder
-and remote branches stay intact.
+branch. Files in the project folder and remote branches stay intact. If a
+selected task is running, stop it. If a turn is held for recovery, retry it and
+wait for it to finish. Then refresh the removal list and confirm.
 
-- **Also delete the agent task**, off by default, also removes the provider
-  session. It is unavailable when the service cannot verify the session. With
-  several tasks selected, one unverified session makes it unavailable for all of
-  them, and the note names that task. Tasks without a recorded session don't
-  block it. You can still delete the extension's task record and leave the
-  provider session alone. If session cleanup fails, the local task stays for
-  retry.
+- Turn on **Also delete the agent task** to remove provider sessions. The
+  service must verify every recorded session in the selection. If session
+  cleanup fails, the local task stays for retry.
 - For Codex, review the root and listed children. Confirmation also covers
   children added before Codex finishes deleting the tree. If the list changes
-  before the final check, review it again. If the task is running, wait until it
-  stops. If another client holds a writer, release it there and retry.
+  before the final check, review it again. If another client holds a writer,
+  release it there and retry.
 - Folder removal includes all contents. If a listed resource changes, refresh
   the removal list and review it again before deleting.
 - A worktree outside the managed worktree folder and its local branch stay.

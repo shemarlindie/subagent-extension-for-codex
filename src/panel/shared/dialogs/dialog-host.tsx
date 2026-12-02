@@ -88,7 +88,10 @@ export function DialogHost({ suspended = false }: { suspended?: boolean }) {
   };
 
   const handleInitialFocus = () => {
-    trigger.current = document.activeElement as HTMLElement | null;
+    trigger.current =
+      (shownDialog && definition?.trigger?.(shownDialog)) ??
+      (document.activeElement as HTMLElement | null);
+
     openedScope.current = shownDialog?.scope ?? 0;
 
     return (

@@ -17,6 +17,7 @@ import { composerMode } from "./chat-model.ts";
 import { ChatProgress } from "./chat-progress.tsx";
 import { Composer } from "./composer/composer.tsx";
 import { MessageQueue } from "./queue/message-queue.tsx";
+import { TaskFolderTrustNotice } from "./task-folder-trust-notice.tsx";
 import { ChatTimeline } from "./timeline/chat-timeline.tsx";
 
 type ChatPanelProps = { task?: Task; taskId: string };
@@ -130,6 +131,15 @@ export const ChatPanel = memo(function ChatPanel({
           badge={unread && <UnreadDot className="scroll-latest-unread" />}
           onClick={scrollToLatest}
         />
+        {task?.folder_trust_pending &&
+          task.workspace &&
+          !task.workspace_removed && (
+            <TaskFolderTrustNotice
+              key={task.id}
+              taskId={task.id}
+              repository={task.repository}
+            />
+          )}
         <ChatProgress
           task={task}
           onPlanResize={pinned ? resumeFollowing : undefined}

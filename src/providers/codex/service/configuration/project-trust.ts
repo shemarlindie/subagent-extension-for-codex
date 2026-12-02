@@ -1,4 +1,8 @@
-import { git } from "../../../../core/service/features/workspaces/git.ts";
+import {
+  git,
+  gitWorkTreeRoot,
+} from "../../../../core/service/features/workspaces/git.ts";
+import { folderChoice } from "../../../../core/shared/projects/folder-trust.ts";
 
 /** The CLI consumes the projects table when building its config layers, before it applies dotted overrides. */
 export function projectTrust(
@@ -15,39 +19,51 @@ export function projectTrust(
   return ["-c", "projects={" + projects.join(",") + "}"];
 }
 
-/** A skill-only checkout has no project config layer to report its trust. */
-export async function trustedSkillProject(
+type ProjectEntries =
+  Record<string, { trust_level?: string | null }> | null | undefined;
+
+/** Codex checks the checkout's own entry before the main worktree's entry. */
+export async function folderDecisionSource(
   cwd: string,
-  layers: { disabledReason?: string | null }[],
-  projects: Record<string, { trust_level?: string | null }> | null | undefined,
+  projects: ProjectEntries,
 ) {
-  if (layers.length) return layers.every((layer) => !layer.disabledReason);
   const explicit = projects?.[cwd]?.trust_level;
-  if (explicit) return explicit === "trusted";
+  if (explicit) return { choice: folderChoice.parse(explicit), source: cwd };
 
   if (
-    !Object.values(projects ?? {}).some(
-      (entry) => entry.trust_level === "trusted",
-    )
+    !projects ||
+    !Object.keys(projects).length ||
+    !(await gitWorkTreeRoot(cwd))
   ) {
-    return false;
+    return;
   }
 
-  // Codex inherits trust from the main checkout for registered Git worktrees.
   const listing = await git(
     cwd,
     ["worktree", "list", "--porcelain", "-z"],
     undefined,
     undefined,
     5000,
-  ).catch(() => "");
+  );
 
   const entries = listing.split("\0\0").map((entry) => entry.split("\0", 1)[0]);
   const main = entries[0]?.slice("worktree ".length);
+  const inherited = main && projects[main]?.trust_level;
 
-  return Boolean(
-    main &&
-    entries.includes("worktree " + cwd) &&
-    projects?.[main]?.trust_level === "trusted",
-  );
+  if (main && inherited && entries.includes("worktree " + cwd)) {
+    return { choice: folderChoice.parse(inherited), source: main };
+  }
+
+  return undefined;
+}
+
+/** A skill-only checkout has no project config layer to report its trust. */
+export async function trustedSkillProject(
+  cwd: string,
+  layers: { disabledReason?: string | null }[],
+  projects: ProjectEntries,
+) {
+  if (layers.length) return layers.every((layer) => !layer.disabledReason);
+
+  return (await folderDecisionSource(cwd, projects))?.choice === "trusted";
 }

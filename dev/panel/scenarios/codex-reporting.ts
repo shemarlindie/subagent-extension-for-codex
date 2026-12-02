@@ -39,7 +39,8 @@ export const codexReportingTask: Task = {
         ],
       },
       permission_profile: "ask",
-      project_config: false,
+      project_config: true,
+      project_trust_from_turn: 2,
       integrations: false,
       subagents: true,
       approval_decider: "user",
@@ -202,6 +203,7 @@ codexReporting.add("tool.completed", {
   error: false,
 });
 
+codexReporting.add("task.folder_trusted");
 codexReporting.add("agent.compacted");
 
 const visual = { visual: 1, title: "Cache accounting" };

@@ -461,6 +461,47 @@ body[data-expanded-panel="true"]
   bottom: calc(100% + 8px);
   z-index: 1;
 }
+.task-folder-trust {
+  margin-inline: var(--detail-pad, 24px);
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.task-folder-trust-header,
+.task-folder-trust-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.task-folder-trust-header strong {
+  font-weight: 600;
+}
+.task-folder-trust-header svg {
+  vertical-align: text-bottom;
+}
+.task-folder-trust-actions {
+  margin-inline-start: auto;
+}
+.task-folder-trust .command-value {
+  margin-top: 6px;
+}
+/* Keep the full path visible when the user decides which folder to trust. */
+.task-folder-trust .command {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.task-folder-trust p {
+  margin: 5px 0 0;
+  color: var(--muted);
+}
+.task-folder-trust .form-error {
+  color: var(--warn);
+}
+
 .chat-footer > .chat-queue {
   padding-inline: var(--detail-pad, 24px);
 }

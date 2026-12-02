@@ -6,9 +6,9 @@ import { expect, it, onTestFinished } from "vitest";
 
 import { copyCommittedRepository } from "../../../../../tests/support/repository-test-harness.ts";
 import { git } from "../../../../core/service/features/workspaces/git.ts";
-import { trustedSkillProject } from "./project-trust.ts";
+import { folderDecisionSource, trustedSkillProject } from "./project-trust.ts";
 
-it("inherits main checkout trust for skill-only worktrees unless the checkout is untrusted", async () => {
+it("resolves linked checkout trust for project settings and skills", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), "skill-trust-")));
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const main = join(dir, "main");
@@ -32,4 +32,11 @@ it("inherits main checkout trust for skill-only worktrees unless the checkout is
       projects,
     ),
   ).toBe(false);
+
+  const entries = { [main]: { trust_level: "untrusted" } };
+
+  expect(await folderDecisionSource(workspace, entries)).toEqual({
+    source: main,
+    choice: "untrusted",
+  });
 });

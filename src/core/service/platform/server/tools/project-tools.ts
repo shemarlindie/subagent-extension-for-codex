@@ -1,13 +1,69 @@
 import { z } from "zod";
 
 import { maxPathLength } from "../../../../shared/filesystem/path-limit.ts";
+import { folderDecision } from "../../../../shared/projects/folder-trust.ts";
 import { browseProject } from "../../../features/projects/project-picker.ts";
 import type { Control } from "../../../features/tasks/runtime/control.ts";
 import { tool } from "./definition.ts";
 
 /** App-only tools for the user's registered projects. */
 export function projectTools(c: Control, owner: string) {
+  async function trustTarget(provider: string, path: string) {
+    const projects = c.projects;
+
+    if (!projects) {
+      throw new Error("Project management is unavailable in this service.");
+    }
+
+    const repository = await projects.resolve(path);
+
+    const check = () => projects.assertRegisteredRepository(path, repository);
+    check();
+    const trust = c.providers.get(provider)?.folderTrust;
+    if (!trust) throw new Error("Folder trust is unavailable for this worker.");
+
+    return { repository, trust, check };
+  }
+
   return {
+    app_read_folder_trust: tool({
+      description:
+        "User interface only: read the registered project's native folder trust.",
+      readOnly: true,
+      schema: z.strictObject({
+        provider: z.string(),
+        repository: z.string().min(1).max(maxPathLength),
+      }),
+      run: async (a) => {
+        const { trust, repository } = await trustTarget(
+          a.provider,
+          a.repository,
+        );
+
+        return trust.read(repository);
+      },
+    }),
+    app_write_folder_trust: tool({
+      description:
+        "User interface only: update and verify the selected project's native folder trust.",
+      schema: folderDecision.extend({ provider: z.string() }),
+      run: async ({ provider, ...decision }) => {
+        const { trust, check } = await trustTarget(
+          provider,
+          decision.repository,
+        );
+
+        return trust.write(decision, check);
+      },
+    }),
+    app_trust_task_folder: tool({
+      description:
+        "User interface only: trust this task's registered project and enable its settings from the next turn.",
+      schema: z.strictObject({
+        task_id: z.string(),
+      }),
+      run: ({ task_id }) => c.trustTaskFolder(owner, task_id),
+    }),
     app_register_project: tool({
       description:
         "User interface only: approve and persist a folder selected by the user, with or without Git. Does not approve its parent or nested repositories.",
@@ -47,7 +103,7 @@ export function projectTools(c: Control, owner: string) {
     }),
     app_remove_project: tool({
       description:
-        "User interface only: remove a saved project approval. Optionally stop and delete this user's project tasks, history and task worktrees and local branches, and with delete_agent_task their provider sessions. Checkout files stay intact.",
+        "User interface only: remove a saved project approval. With delete_tasks, also remove task data, worktrees and local branches. Stop running tasks before removing their data. Project files stay intact.",
       schema: z
         .strictObject({
           repository: z.string().min(1).max(maxPathLength),
