@@ -18,6 +18,16 @@ export const nativeItem = z.looseObject({
 
 export type NativeItem = z.infer<typeof nativeItem>;
 
+/** Join the saved final messages in native item order. */
+export function finalAnswer(items: NativeItem[]) {
+  return items
+    .filter(
+      (item) => item.type === "agentMessage" && item.phase === "final_answer",
+    )
+    .map((item) => item.text)
+    .join("\n\n");
+}
+
 export function nativeTime(ms: number | null | undefined) {
   return ms == null ? undefined : new Date(ms).toISOString();
 }

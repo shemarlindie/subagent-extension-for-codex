@@ -64,12 +64,10 @@ turn. Call `execution.active()` when the turn is running and
 `execution.terminal(completedAt)` with the native completion time. Retire the
 worker before releasing the workspace.
 
-Codex can publish a successful root reply while a descendant or its background
-command still owns the execution. The reply and turn end share a durable
-receipt. The service keeps the scheduler slot, workspace, approval routing and
-original deadline. An ordinary follow-up takes the next root turn on that same
-verified server. Child activity delivered after its root replies carries the
-original service turn. Its edits remain in the task diff.
+When a Codex child or its background command is still running, commit the root
+reply and turn end together. Keep the scheduler slot, workspace, approval route
+and original deadline. A follow-up can use the same verified server. Attribute
+late child activity to the service turn that started it.
 
 A provider reports the worker's plan with
 `RunContext.planUpdated(steps, changed?)`. Task control saves it on the task,
@@ -127,9 +125,8 @@ diffs immediately.
 - Steers the CLI runs as extra turns stay attributed to the current service
   turn.
 - Failed and interrupted turns keep their edits.
-- A retained Codex child can edit after its root replies. Those edits update the
-  task diff. They update the latest-turn diff only while their original service
-  turn is still the latest.
+- Record late child edits in the task diff. Include them in the latest-turn diff
+  only if they belong to that turn.
 
 The changes feature owns composition and persistence. A contradictory or missing
 edit marks that file incomplete and clears its hunks, and later edits cannot

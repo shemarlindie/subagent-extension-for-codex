@@ -43,6 +43,15 @@ If Chat says Codex may already have received a message, choose **Send again** to
 submit a fresh copy or **Don’t resend** to skip it. Later messages wait for your
 choice.
 
+A Codex parent can reply while its children keep working. You can send a
+follow-up or stop the task. Once all work is idle for five seconds, the service
+retires the private server. A follow-up sent during retirement waits for the
+next server.
+
+Children do not wake the parent. If the parent was created with child agents
+enabled, ask it to use `subx_child_result` to list its children or read a
+completed child’s exact answer, even after a restart.
+
 The Claude transcript is provider state, so copying the extension database alone
 does not preserve it.
 
@@ -67,17 +76,6 @@ A clean shutdown interrupts active turns. After an unexpected restart:
 - Codex turns can keep running while the service is down. On reconnect, the
   service interrupts active turns past their original deadline and records the
   outcome of turns that already finished.
-
-A Codex root can reply while its children continue. You can send a follow-up or
-stop the task. Once the retained root, children, approvals and background
-commands are idle, the service allows five seconds for a follow-up before
-retiring the private server. A message arriving during shutdown waits for the
-next server. The workspace stays protected until the owner exits.
-
-Automatic wake is off. A late answer can be missing from the resumed root’s
-conversation. A root created with child agents enabled has a read-only lookup.
-Ask the root to use `subx_child_result` to list its children or read a completed
-child’s exact answer from native history.
 
 If Codex crashes, a command may still be running. The queue stays paused until
 you choose **Retry turn**. Archiving keeps the worktree. **Remove worktree**

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { Task } from "../../../../core/shared/tasks/model.ts";
 import type { AppServerClient } from "./app-server-client.ts";
-import { listTurns, turnItems } from "./native-history.ts";
+import { finalAnswer, listTurns, turnItems } from "./native-history.ts";
 import { readSessionRoot } from "./session-root.ts";
 import { descendants } from "./session-tree.ts";
 
@@ -63,12 +63,5 @@ export async function childResult(
 
   const items = await turnItems(client, child.id, turn.id);
 
-  return response(
-    items
-      .filter(
-        (item) => item.type === "agentMessage" && item.phase === "final_answer",
-      )
-      .map((item) => item.text)
-      .join("\n\n"),
-  );
+  return response(finalAnswer(items));
 }

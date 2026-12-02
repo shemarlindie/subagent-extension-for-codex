@@ -238,11 +238,17 @@ test("a Codex turn keeps its delivery bounds and windows by occurrence", (t) => 
   write(5, day);
   endTurn(store, task, 1);
   write(EVENT_TAIL_SIZE + 30, 2 * day);
-  // Late events from the turn: one before its window, one inside it.
   write(1, 2 * day - hour);
-  write(1, 2 * day + 100 * 1000 + 500);
   endTurn(store, task, 2);
   write(3, 3 * day);
+
+  // A child from turn two reports after turn three has started.
+  const child = store.event(
+    task,
+    "agent.message",
+    { role: "assistant", text: "late child", service_turn: 2 },
+    new Date(2 * day + 100 * 1000 + 500).toISOString(),
+  );
 
   const pages = new ActivityPages(store);
   const log = everything(store, task.id);
@@ -250,33 +256,11 @@ test("a Codex turn keeps its delivery bounds and windows by occurrence", (t) => 
 
   assert.deepEqual(second, windowTurnActivity(log, 2, true));
   assert.equal(second.events.length, EVENT_TAIL_SIZE);
-  // The closing status uses its receipt time.
-  assert.equal(second.events.at(-1)?.type, "task.completed");
   assert.equal(second.dropped?.count, 35);
-  assert.deepEqual(pages.turn(task, 3), windowTurnActivity(log, 3, true));
-});
-
-test("late child activity stays in its original root window after a follow-up starts", (t) => {
-  const { store, task } = fixture(t, "codex");
-  endTurn(store, task, 1);
-  store.event(task, "task.started", { turn: 2 });
-
-  const child = store.event(task, "agent.message", {
-    role: "assistant",
-    text: "late child",
-    service_turn: 1,
-  });
-
-  const pages = new ActivityPages(store);
-  const log = everything(store, task.id);
-
-  for (const turn of [1, 2]) {
-    const page = pages.turn(task, turn);
-    assert.deepEqual(page, windowTurnActivity(log, turn, true));
-
-    assert.equal(
-      page.events.some((e) => e.id === child.id),
-      turn === 1,
-    );
-  }
+  // The window uses occurrence time and returns its events in delivery order.
+  assert.equal(second.events.at(-2)?.type, "task.completed");
+  assert.equal(second.events.at(-1)?.id, child.id);
+  const third = pages.turn(task, 3);
+  assert.deepEqual(third, windowTurnActivity(log, 3, true));
+  assert.ok(third.events.every((event) => event.id !== child.id));
 });

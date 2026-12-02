@@ -9,6 +9,7 @@ import {
 } from "./app-server-client.ts";
 import type { ChildAgents } from "./child-agents.ts";
 import {
+  finalAnswer,
   turnItems,
   type NativeItem,
   type NativeTurn,
@@ -157,12 +158,7 @@ function recordOutcome(
     error: unconfirmed
       ? "Codex finished without confirming compaction."
       : native.error?.message,
-    reply: items
-      .filter(
-        (item) => item.type === "agentMessage" && item.phase === "final_answer",
-      )
-      .map((item) => item.text)
-      .join("\n\n"),
+    reply: finalAnswer(items),
   };
 
   const outcome = state.outcome;
