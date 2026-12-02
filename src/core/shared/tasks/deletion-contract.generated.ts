@@ -39,5 +39,6 @@ export const taskDeletionPreviewSchema = z.strictObject({
   project: z.string().optional(),
   includeSession: z.boolean(),
   sessionDeletion: sessionDeletionStatusSchema,
+  blocked: z.string().optional(),
   confirmation: z.string().optional(),
 });

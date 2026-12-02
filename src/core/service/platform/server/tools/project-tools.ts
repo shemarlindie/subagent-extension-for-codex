@@ -103,7 +103,7 @@ export function projectTools(c: Control, owner: string) {
     }),
     app_remove_project: tool({
       description:
-        "User interface only: remove a saved project approval. With delete_tasks, also remove task data, worktrees and local branches. Stop running tasks first to include provider sessions. Otherwise, task-data cleanup stops them for you. Project files stay intact.",
+        "User interface only: remove a saved project approval. With delete_tasks, also remove task data, worktrees and local branches. Stop running tasks before removing their data. Project files stay intact.",
       schema: z
         .strictObject({
           repository: z.string().min(1).max(maxPathLength),

@@ -54,7 +54,7 @@ test("an active tree keeps running and a changed tree requires fresh consent bef
   assert.equal(store.find(task.id, "alice"), undefined);
 });
 
-test("confirmed local cleanup stops active work and retains its recorded session", async () => {
+test("local cleanup after an explicit stop keeps the recorded session", async () => {
   const provider = Object.assign(new TestProvider(), {
     sessionDeletionScope: "tree" as const,
   });
@@ -64,12 +64,12 @@ test("confirmed local cleanup stops active work and retains its recorded session
   await until(() => !!store.get(task.id, "alice").pending_input);
   const recorded = store.get(task.id, "alice");
   assert.ok(recorded.session_id);
+  await c.interrupt("alice", task.id);
   const preview = await c.taskDeletionPreview("alice", [task.id], false);
   assert.ok(preview.confirmation);
   const native = vi.spyOn(provider, "sessionDeletionStatus");
   await c.delete("alice", task.id, false, preview.confirmation);
   assert.equal(native.mock.calls.length, 0);
-  assert.equal(c.active.has(task.id), false);
   assert.equal(store.find(task.id, "alice"), undefined);
 
   assert.equal(
@@ -78,89 +78,104 @@ test("confirmed local cleanup stops active work and retains its recorded session
   );
 });
 
-test("a fixed-target task starting after preview holds the whole selection and project", async () => {
-  const fixed = new TestProvider();
+test.each([false, true])(
+  "a task starting after preview holds the selection and project (delete sessions: %s)",
+  async (includeSession) => {
+    const fixed = new TestProvider();
 
-  const tree = Object.assign(new TestProvider(), {
-    id: "tree-fixture",
-    sessionDeletionScope: "tree" as const,
-  });
+    const tree = Object.assign(new TestProvider(), {
+      id: "tree-fixture",
+      sessionDeletionScope: "tree" as const,
+    });
 
-  const { c, repo, store } = await setup(fixed);
-  c.providers.set(tree.id, tree);
-  c.projects = new Projects(store.database, c.workspaces);
-  const { repository } = await c.projects.register(repo);
+    const { c, repo, store } = await setup(fixed);
+    c.providers.set(tree.id, tree);
+    c.projects = new Projects(store.database, c.workspaces);
+    const { repository } = await c.projects.register(repo);
 
-  const first = await c.start(
-    "alice",
-    input(repository, "Review release notes"),
-  );
+    const first = await c.start(
+      "alice",
+      input(repository, "Review release notes"),
+    );
 
-  const second = await c.start("alice", {
-    ...input(repository),
-    provider: tree.id,
-  });
+    const second = await c.start("alice", {
+      ...input(repository),
+      provider: tree.id,
+    });
 
-  const ids = [first.id, second.id];
+    const ids = [first.id, second.id];
 
-  await until(() =>
-    ids.every((id) => store.get(id, "alice").status === "completed"),
-  );
+    await until(() =>
+      ids.every((id) => store.get(id, "alice").status === "completed"),
+    );
 
-  const bulk = await c.taskDeletionPreview("alice", ids, true);
-  const project = () => c.taskDeletionPreview("alice", [], true, repository);
-  const idle = await project();
-  assert.ok(idle.confirmation && bulk.confirmation);
+    const bulk = await c.taskDeletionPreview("alice", ids, includeSession);
 
-  await c.send("alice", first.id, "[input]", "user");
-  await until(() => !!store.get(first.id, "alice").pending_input);
-  const request = pendingInput(store, first.id);
-  const busy = await project();
-  assert.equal(busy.confirmation, undefined);
-  const reason = busy.sessionDeletion.message ?? "";
-  assert.ok(reason.includes(first.title));
-  assert.match(reason, /Stop it.*refresh/);
-  const fixedDeletion = vi.spyOn(fixed, "deleteSession");
-  const treeDeletion = vi.spyOn(tree, "deleteSession");
+    const project = () =>
+      c.taskDeletionPreview("alice", [], includeSession, repository);
 
-  await assert.rejects(c.delete("alice", ids, true, bulk.confirmation), {
-    message: reason,
-  });
+    const idle = await project();
+    assert.ok(idle.confirmation && bulk.confirmation);
 
-  await assert.rejects(
-    c.removeProject("alice", repository, true, idle.confirmation, true),
-    { message: reason },
-  );
+    await c.send("alice", first.id, "[input]", "user");
+    await until(() => !!store.get(first.id, "alice").pending_input);
+    const request = pendingInput(store, first.id);
+    const busy = await project();
+    assert.equal(busy.confirmation, undefined);
+    const reason = busy.blocked ?? "";
+    assert.ok(reason.includes(first.title));
+    assert.match(reason, /Stop it.*refresh/);
+    const fixedDeletion = vi.spyOn(fixed, "deleteSession");
+    const treeDeletion = vi.spyOn(tree, "deleteSession");
 
-  assert.ok(c.active.has(first.id));
-  assert.deepEqual(pendingInput(store, first.id), request);
-  assert.equal(c.projects.list().length, 1);
+    await assert.rejects(
+      c.delete("alice", ids, includeSession, bulk.confirmation),
+      {
+        message: reason,
+      },
+    );
 
-  for (const id of ids) {
-    const task = store.get(id, "alice");
-    assert.ok(task.workspace && existsSync(task.workspace));
-  }
+    await assert.rejects(
+      c.removeProject(
+        "alice",
+        repository,
+        true,
+        idle.confirmation,
+        includeSession,
+      ),
+      { message: reason },
+    );
 
-  assert.equal(fixedDeletion.mock.calls.length, 0);
-  assert.equal(treeDeletion.mock.calls.length, 0);
+    assert.ok(c.active.has(first.id));
+    assert.deepEqual(pendingInput(store, first.id), request);
+    assert.equal(c.projects.list().length, 1);
 
-  await c.interrupt("alice", first.id);
-  const refreshed = await project();
-  assert.ok(refreshed.confirmation);
+    for (const id of ids) {
+      const task = store.get(id, "alice");
+      assert.ok(task.workspace && existsSync(task.workspace));
+    }
 
-  await c.removeProject(
-    "alice",
-    repository,
-    true,
-    refreshed.confirmation,
-    true,
-  );
+    assert.equal(fixedDeletion.mock.calls.length, 0);
+    assert.equal(treeDeletion.mock.calls.length, 0);
 
-  assert.deepEqual(store.all(), []);
-  assert.deepEqual(c.projects.list(), []);
-});
+    await c.interrupt("alice", first.id);
+    const refreshed = await project();
+    assert.ok(refreshed.confirmation);
 
-test("a saved execution holds native cleanup before earlier tasks are removed", async () => {
+    await c.removeProject(
+      "alice",
+      repository,
+      true,
+      refreshed.confirmation,
+      includeSession,
+    );
+
+    assert.deepEqual(store.all(), []);
+    assert.deepEqual(c.projects.list(), []);
+  },
+);
+
+test("a saved execution holds cleanup before earlier tasks are removed", async () => {
   const { c, store, repo } = await setup();
   const first = await c.start("alice", input(repo));
   const held = await c.start("alice", input(repo, "Reconcile held turn"));
@@ -181,17 +196,16 @@ test("a saved execution holds native cleanup before earlier tasks are removed", 
   };
 
   store.save(saved);
-  const preview = await c.taskDeletionPreview("alice", ids, true);
-  assert.equal(preview.confirmation, undefined);
 
-  assert.match(
-    preview.sessionDeletion.message ?? "",
-    /awaiting recovery.*Retry/,
-  );
+  for (const includeSession of [false, true]) {
+    const preview = await c.taskDeletionPreview("alice", ids, includeSession);
+    assert.equal(preview.confirmation, undefined);
+    assert.match(preview.blocked ?? "", /awaiting recovery/);
 
-  await assert.rejects(c.delete("alice", ids, true), {
-    message: preview.sessionDeletion.message,
-  });
+    await assert.rejects(c.delete("alice", ids, includeSession), {
+      message: preview.blocked,
+    });
+  }
 
   assert.ok(store.get(first.id, "alice").session_id);
   assert.deepEqual(store.get(held.id, "alice").execution, saved.execution);

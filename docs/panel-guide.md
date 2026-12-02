@@ -59,9 +59,9 @@ remove them from that setting.
 **Also remove extension task data** removes tasks for that exact repository
 across all chats, including their history, requests, managed worktrees and local
 branches. Deleting a worktree removes its uncommitted files. Project files stay.
-If you keep provider sessions, cleanup stops running tasks. To include their
-sessions, stop running tasks before selecting **Also delete the agent tasks**.
-Removing a parent approval leaves descendant repositories' tasks in place.
+Stop running tasks before removing their data. To remove their provider sessions
+too, select **Also delete the agent tasks**. Removing a parent approval leaves
+descendant repositories' tasks in place.
 
 - Dependent tasks in the same repository are removed first.
 - Dependent tasks in other projects block removal before cleanup starts.
@@ -600,14 +600,13 @@ copy instead.
 
 **Task actions** in the task heading includes handoff and deletion. **Delete
 task** removes the task's history, requests, recorded edits, worktree and local
-branch. By default it stops any running work first. Files in the project folder
-and remote branches stay intact.
+branch. Files in the project folder and remote branches stay intact. If a
+selected task is running, stop it. If a turn is held for recovery, retry it and
+wait for it to finish. Then refresh the removal list and confirm.
 
 - Turn on **Also delete the agent task** to remove provider sessions. The
-  service must verify every recorded session in the selection. If a selected
-  task is running, stop it. If a turn is held for recovery, retry it. Then
-  refresh the removal list and confirm. If session cleanup fails, the local task
-  stays for retry.
+  service must verify every recorded session in the selection. If session
+  cleanup fails, the local task stays for retry.
 - For Codex, review the root and listed children. Confirmation also covers
   children added before Codex finishes deleting the tree. If the list changes
   before the final check, review it again. If another client holds a writer,

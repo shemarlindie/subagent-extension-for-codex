@@ -482,18 +482,6 @@ test("deletion removes task data, managed Git resources and selected sessions", 
     assert.equal(branches(), "");
 
     assert.equal(git("for-each-ref", "refs/agent-tasks").includes(t.id), false);
-
-    // Without the option, the provider's session is left alone.
-    const kept = await c.start("alice", input(repo, "[input]"));
-    await until(() => !!store.get(kept.id, "alice").pending_input);
-
-    // Local-only cleanup stops active work before removing the selection.
-    const other = await c.start("alice", input(repo, "[input]"));
-    await until(() => !!store.get(other.id, "alice").pending_input);
-    await c.interrupt("alice", other.id);
-    await c.delete("alice", [kept.id, other.id]);
-    assert.deepEqual(sessions, [t.id]);
-    assert.deepEqual(store.list("alice", {}), []);
   } finally {
     await c.close();
   }

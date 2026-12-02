@@ -1,4 +1,5 @@
 import type { TaskDeletionPreview } from "../../../src/core/shared/tasks/deletion-contract.ts";
+import { taskDeletionBlocker } from "../../../src/core/shared/tasks/deletion.ts";
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
 import { reportingSessionTree } from "./codex-reporting.ts";
 
@@ -26,12 +27,28 @@ export function previewTaskDeletion(
     (task) => task.session_id && task.session_id !== reportingSessionTree.root,
   );
 
-  const available = tree && !recorded;
+  const blocked = taskDeletionBlocker(
+    selected,
+    (task) =>
+      task.status === "running" ||
+      task.status === "starting" ||
+      task.status === "waiting",
+  );
 
-  const unrecorded =
-    selected.length === 1
-      ? "This task has no recorded provider session."
-      : "No selected task has a recorded provider session.";
+  const available = !blocked && tree && !recorded;
+
+  let message: string | undefined;
+
+  if (!blocked && !available) {
+    if (recorded) {
+      message = `Session files cannot be verified in the preview. Task: ${recorded.title}`;
+    } else {
+      message =
+        selected.length === 1
+          ? "This task has no recorded provider session."
+          : "No selected task has a recorded provider session.";
+    }
+  }
 
   return {
     tasks: selected.map((task) => ({
@@ -57,14 +74,10 @@ export function previewTaskDeletion(
     })),
     includeSession,
     ...(repository ? { project: repository } : {}),
-    sessionDeletion: available
-      ? { available: true }
-      : {
-          available: false,
-          message: recorded
-            ? `Session files cannot be verified in the preview. Task: ${recorded.title}`
-            : unrecorded,
-        },
-    ...(!includeSession || available ? { confirmation: "0".repeat(64) } : {}),
+    blocked,
+    sessionDeletion: { available, message },
+    ...(!blocked && (!includeSession || available)
+      ? { confirmation: "0".repeat(64) }
+      : {}),
   };
 }

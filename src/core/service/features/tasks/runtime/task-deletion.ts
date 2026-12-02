@@ -5,6 +5,7 @@ import type {
   TaskDeletionPreview,
   TaskDeletionTarget,
 } from "../../../../shared/tasks/deletion-contract.ts";
+import { taskDeletionBlocker } from "../../../../shared/tasks/deletion.ts";
 import type { Task } from "../../../../shared/tasks/model.ts";
 import { pathSymlinks } from "../../../platform/filesystem/path-symlinks.ts";
 import type { Control } from "./control.ts";
@@ -50,34 +51,18 @@ function ownsTree(c: DeletionContext, task: Task) {
   return c.providers.get(task.provider)?.sessionDeletionScope === "tree";
 }
 
-/** Names the first running or held task. A Codex root stays active while its children run. */
-function busySessionMessage(c: DeletionContext, tasks: Task[]) {
-  for (const task of tasks) {
-    if (c.active.has(task.id)) {
-      return `“${task.title}” is running. Stop it, then refresh the removal list and confirm.`;
-    }
-
-    if (task.execution) {
-      return `“${task.title}” is awaiting recovery. Retry its held turn, then refresh the removal list and confirm.`;
-    }
-  }
-
-  return undefined;
-}
-
-/** Checks the whole selection before either removal path can interrupt or clean up. */
-export function checkSessionDeletion(
+/** Checks the whole selection before acquiring deletion holds. */
+export function checkTaskDeletion(
   c: DeletionContext,
   tasks: Task[],
   include: boolean,
   confirmation?: string,
 ) {
-  if (!include) return;
-
-  const busy = busySessionMessage(c, tasks);
+  const busy = taskDeletionBlocker(tasks, (task) => c.active.has(task.id));
   if (busy) throw new Error(busy);
 
   if (
+    include &&
     !confirmation &&
     tasks.some((task) => task.session_id && ownsTree(c, task))
   ) {
@@ -112,12 +97,6 @@ export async function discardTaskResources(
   include: boolean,
   versions?: DeletionVersions,
 ) {
-  if (task.execution) {
-    throw new Error(
-      "Retry the held turn to reconcile its execution before deleting this task.",
-    );
-  }
-
   if (include && task.session_id) await removeTaskSession(c, task, versions);
   await c.workspaces.discard(task, versions?.workspace);
   c.store.delete(task.id, task.owner);
@@ -224,9 +203,9 @@ async function prepareTaskDeletion(
     .sort()
     .map((id) => c.store.get(id, owner));
 
-  const busy = busySessionMessage(c, tasks);
+  const busy = taskDeletionBlocker(tasks, (task) => c.active.has(task.id));
   let sessions: SessionDeletionStatus | undefined = busy
-    ? { available: false, message: busy }
+    ? { available: false }
     : undefined;
 
   for (const task of tasks) {
@@ -267,7 +246,7 @@ async function prepareTaskDeletion(
   };
 
   const confirmation =
-    !includeSession || sessions.available
+    !busy && (!includeSession || sessions.available)
       ? createHash("sha256")
           .update(
             JSON.stringify([
@@ -286,6 +265,7 @@ async function prepareTaskDeletion(
     ...(project ? { project } : {}),
     includeSession,
     sessionDeletion: sessions,
+    blocked: busy,
     confirmation,
   };
 

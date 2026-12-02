@@ -63,8 +63,7 @@ function DeleteTaskForm({ dialog }: DeleteTaskFormProps) {
       )}
     >
       <p className="form-note">
-        Delete this task and the resources listed below? If you keep the
-        provider session, running work stops first. This can't be undone.
+        Delete this task and the resources listed below? This can't be undone.
       </p>
       <Controller
         control={control}

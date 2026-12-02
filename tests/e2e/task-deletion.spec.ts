@@ -23,7 +23,7 @@ async function openDeleteTask(page: Page) {
 const tasks = (page: Page) =>
   page.getByRole("complementary", { name: "Delegated tasks" });
 
-test("stop a running task before deleting its agent session", async ({
+test("stop a running task before deleting it", async ({
   consolePage: page,
   consoleService,
   repository,
@@ -50,7 +50,14 @@ test("stop a running task before deleting its agent session", async ({
     confirmation.getByRole("switch", { name: "Also delete the agent task" }),
   ).toBeDisabled();
 
-  await expect(confirmation).toContainText(/is running.*Stop it.*refresh/);
+  await expect(
+    confirmation.getByRole("button", { name: "Delete task", exact: true }),
+  ).toBeDisabled();
+
+  await expect(
+    confirmation.getByRole("region", { name: "Removal details" }),
+  ).toContainText(/is running.*Stop it.*refresh/);
+
   await confirmation.getByRole("button", { name: "Cancel" }).click();
 
   await page

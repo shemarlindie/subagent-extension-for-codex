@@ -118,7 +118,7 @@ export function taskLifecycleTools(c: Control, owner: string) {
     app_delete_tasks: tool({
       destructive: true,
       description:
-        "User interface only: delete the reviewed resources. Pass the confirmation from app_preview_task_deletion with the same task IDs and delete_agent_task choice. Refresh the preview if resources change. Local cleanup stops running tasks. To include provider sessions, stop running tasks first. This can't be undone.",
+        "User interface only: delete the reviewed resources. Pass the confirmation from app_preview_task_deletion with the same task IDs and delete_agent_task choice. Refresh the preview if resources change. Stop running tasks before deleting them. This can't be undone.",
       schema: z.strictObject({
         task_ids: z.array(z.string()).min(1).max(1000),
         delete_agent_task: z.boolean().default(false),

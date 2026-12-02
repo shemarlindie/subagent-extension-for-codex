@@ -100,9 +100,8 @@ function RemoveProjectForm({ dialog }: RemoveProjectFormProps) {
             Also remove extension task data
           </span>
           <span id="remove-project-tasks-help" className="form-note">
-            Across all chats, including worktrees and uncommitted files. If you
-            keep provider sessions, running work stops first. This can't be
-            undone.
+            Across all chats, including worktrees and uncommitted files. This
+            can't be undone.
           </span>
         </div>
         <Switch.Root

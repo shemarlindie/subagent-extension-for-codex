@@ -41,5 +41,7 @@ export type TaskDeletionPreview = {
   project?: string;
   includeSession: boolean;
   sessionDeletion: SessionDeletionStatus;
+  /** Why the whole selection must be kept. */
+  blocked?: string;
   confirmation?: string;
 };
