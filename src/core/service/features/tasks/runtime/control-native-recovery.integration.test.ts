@@ -467,3 +467,74 @@ test("a deadline recorded before restart retains the timeout outcome", async () 
 
   assert.equal(eventData(store, task.id, "task.turn_ended").length, 1);
 });
+
+test("a published root retains its slot and hands off the queued message exactly once", async () => {
+  const worker = Object.assign(new TestProvider(), { recover: vi.fn() });
+  const ready = Promise.withResolvers<void>();
+  const followUp = Promise.withResolvers<void>();
+
+  const run = vi.spyOn(worker, "run").mockImplementationOnce(async (ctx) => {
+    const execution = ctx.execution;
+    assert.ok(execution);
+    execution.save({ owner: "first" });
+    execution.publishRoot({ reply: "first" }, Date.now());
+    ready.resolve();
+    await followUp.promise;
+    const deadline = ctx.task.execution?.deadline;
+
+    assert.throws(
+      () =>
+        execution.nextRoot(() => {
+          throw new Error("checkpoint failed");
+        }),
+      /checkpoint failed/,
+    );
+
+    assert.equal(ctx.task.turn, 1);
+    assert.equal(ctx.task.queue[0]?.message, "continue");
+
+    const next = execution.nextRoot((promptId) => ({
+      owner: "first",
+      promptId,
+    }));
+
+    assert.ok(next);
+    assert.equal(ctx.task.execution?.deadline, deadline);
+    assert.equal(ctx.task.turn, 2);
+    assert.ok(next.submission.text.endsWith("continue"));
+    assert.deepEqual(ctx.task.execution?.state, next.state);
+    execution.publishRoot({ reply: "second" }, Date.now());
+    throw new RunError("execution_lost");
+  });
+
+  const { c, repo, store } = await setup(worker, 1);
+  const root = await c.start("alice", input(repo));
+  await ready.promise;
+  const other = await c.start("alice", input(repo));
+  await c.send("alice", root.id, "later", "user", { delivery: "queue" });
+  const message = await c.send("alice", root.id, "continue", "user");
+  const reordered = c.steerQueued("alice", root.id, message.message_id);
+  assert.equal(reordered.queue[0]?.id, message.message_id);
+  assert.deepEqual(reordered.pending_steers, []);
+  assert.equal(message.state, "queued");
+  assert.equal(store.get(other.id, "alice").status, "queued");
+  followUp.resolve();
+  await until(() => store.get(other.id, "alice").status === "completed");
+  assert.equal(run.mock.calls.length, 2);
+  assert.equal(store.get(root.id, "alice").error_code, "execution_lost");
+
+  assert.deepEqual(
+    eventData(store, root.id, "agent.reply").map((e) => e.text),
+    ["first", "second"],
+  );
+
+  assert.deepEqual(
+    eventData(store, root.id, "task.turn_ended").map((e) => e.turn),
+    [1, 2],
+  );
+
+  assert.deepEqual(
+    store.messages.list(root.id).map((m) => m.id),
+    [message.message_id],
+  );
+});

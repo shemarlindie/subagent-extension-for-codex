@@ -16,6 +16,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import { executionTaskPolicy } from "../../../../core/service/features/providers/task-policy.ts";
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import { startSchema } from "../../../../core/shared/tasks/model.ts";
+import { AppServerClient } from "./app-server-client.ts";
 import { nativeInput } from "./input.ts";
 import { CodexProvider, type CodexRuntimeOptions } from "./provider.ts";
 import { executionState } from "./task-server.ts";
@@ -26,6 +27,8 @@ it.each([
   "archived resume",
   "managed",
   "children",
+  "child follow-up at expiry",
+  "child stopped after reply",
   "child failure",
   "child history unavailable",
   "child with missing root history",
@@ -106,11 +109,15 @@ it.each([
       record?.(),
     ),
     terminal: vi.fn(),
+    publishRoot: vi.fn(),
+    nextRoot: vi.fn(),
     active: vi.fn(),
     closeSteers: vi.fn(),
     submitting: vi.fn(),
     rejected: vi.fn(),
   };
+
+  const controller = new AbortController();
 
   const ctx: RunContext = {
     task: {
@@ -140,7 +147,7 @@ it.each([
       queue: [],
     },
     attachments: root,
-    signal: new AbortController().signal,
+    signal: controller.signal,
     execution,
     session(id, ref) {
       ctx.task.session_id = id;
@@ -297,6 +304,73 @@ it.each([
     return;
   }
 
+  if (prompt === "child stopped after reply") {
+    execution.publishRoot.mockImplementationOnce(() => controller.abort());
+    await expect(provider.run(ctx, prompt)).rejects.toThrow();
+    expect(execution.publishRoot).toHaveBeenCalledOnce();
+
+    expect(
+      vi.mocked(ctx.fileChanged).mock.calls.map(([edit]) => edit.path),
+    ).toEqual(["child.txt", "missed.txt"]);
+
+    expect(await readdir(socketRoot)).toEqual([]);
+
+    return;
+  }
+
+  if (prompt === "child follow-up at expiry") {
+    const request = AppServerClient.prototype.request;
+    let admitted = false;
+    let firstReplyAt = 0;
+
+    execution.publishRoot.mockImplementationOnce(() => {
+      firstReplyAt = performance.now();
+    });
+
+    vi.spyOn(AppServerClient.prototype, "request").mockImplementation(function (
+      this: AppServerClient,
+      method,
+      params,
+    ) {
+      if (
+        method === "server/diagnostics" &&
+        firstReplyAt &&
+        ctx.task.turn === 1
+      ) {
+        expect(performance.now() - firstReplyAt).toBeGreaterThanOrEqual(5000);
+        admitted = true;
+      }
+
+      return request.call(this, method, params);
+    });
+
+    execution.nextRoot.mockImplementation(
+      (prepare: (id: string) => Record<string, unknown>) => {
+        if (!admitted) return;
+        admitted = false;
+        ctx.task.turn++;
+
+        return {
+          state: prepare("follow-up"),
+          submission: { text: "continue" },
+        };
+      },
+    );
+
+    await expect(provider.run(ctx, prompt)).resolves.toEqual({
+      reply: "reply from start 2",
+    });
+
+    expect(execution.publishRoot.mock.calls.map(([output]) => output)).toEqual([
+      { reply: "reply from start 1" },
+      { reply: "reply from start 2" },
+    ]);
+
+    expect(await readdir(socketRoot)).toEqual([]);
+
+    return;
+  }
+
   const run = provider.run(ctx, prompt);
 
   if (prompt === "child reconnect exhausted") {
@@ -333,9 +407,20 @@ it.each([
     await expect(run).resolves.toEqual({ reply: "reply from start 1" });
   }
 
-  expect(execution.terminal).toHaveBeenCalledTimes(
-    prompt === "child history unavailable" ? 2 : 1,
-  );
+  if (childMode && prompt !== "child failure") {
+    expect(execution.terminal).not.toHaveBeenCalled();
+
+    if (prompt !== "child with missing root history") {
+      expect(execution.publishRoot).toHaveBeenCalledOnce();
+
+      expect(execution.publishRoot).toHaveBeenCalledWith(
+        { reply: "reply from start 1" },
+        expect.any(Number),
+      );
+    }
+  } else {
+    expect(execution.terminal).toHaveBeenCalledOnce();
+  }
 
   expect(await readdir(socketRoot)).toEqual([]);
 

@@ -1,4 +1,4 @@
-import { and, gt, lte } from "drizzle-orm";
+import { and, gt, sql } from "drizzle-orm";
 
 import type { Event } from "../../../../shared/events/types.ts";
 import {
@@ -73,7 +73,7 @@ export class ActivityPages {
       const through = this.turnClose(task.id, turn) ?? Number.MAX_SAFE_INTEGER;
 
       const { events, dropped } = chronological(task)
-        ? this.occurrenceRange(task.id, after, through, work)
+        ? this.occurrenceRange(task.id, turn, after, through, work)
         : this.deliveryRange(task.id, after, through, work);
 
       work.rows = events.length;
@@ -145,19 +145,28 @@ export class ActivityPages {
 
   private occurrenceRange(
     id: string,
+    turn: number,
     after: number,
     through: number,
     work: ReadWork,
   ): Window {
     const { database } = this.store;
 
-    const start = occurrenceWindowStart(database, id, EVENT_TAIL_SIZE, {
-      after,
-      through,
-    });
+    // Explicit ownership includes a child delivered after its root turn closed.
+    const assigned = sql`json_extract(${events.data}, '$.service_turn')`;
 
     const range = (from: number) =>
-      and(gt(events.id, from), lte(events.id, through));
+      and(
+        gt(events.id, from),
+        sql`(${assigned} = ${turn} or (${assigned} is null and ${events.id} <= ${through}))`,
+      );
+
+    const start = occurrenceWindowStart(
+      database,
+      id,
+      EVENT_TAIL_SIZE,
+      range(after),
+    );
 
     const { summary } = start
       ? tallyPages(

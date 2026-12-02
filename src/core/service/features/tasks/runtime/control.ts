@@ -63,6 +63,7 @@ import { runContext } from "./run-context.ts";
 import { commitSend } from "./send-acceptance.ts";
 import { refuseAttachedCommand, sendAttached } from "./send-attachments.ts";
 import {
+  messageDelivery,
   SendRequests,
   type RecordSend,
   type SendOptions,
@@ -84,10 +85,12 @@ import { measureTaskWait, recordTaskTiming, sendRef } from "./timing.ts";
 import { runTaskTurn, turnDeadline } from "./turn-execution.ts";
 import {
   advanceAfterTurn,
+  finishedRuntime,
   holdReconciliation,
   interruptLostTurn,
   recordFinishedTurn,
   recordTurnFailure,
+  rootReply,
   type Active,
 } from "./turn-outcome.ts";
 import { type TurnStartupContext } from "./turn-startup.ts";
@@ -371,7 +374,7 @@ export class Control {
         begin,
         arm,
         (sentBefore) =>
-          runContext(this, t, a, sentBefore, (steer) =>
+          runContext(this, t, a, this.prompts, provider, sentBefore, (steer) =>
             this.deliver(t, a, steer),
           ),
       );
@@ -379,13 +382,7 @@ export class Control {
       signal.throwIfAborted();
       this.drafts.clear(t.id);
 
-      a.reply = {
-        text: output.reply,
-        turn: t.turn,
-        ...(output.commandOutput ? { command_output: true as const } : {}),
-        ...(a.wrapUp ? { wrap_up: a.wrapUp } : {}),
-      };
-
+      a.reply = rootReply(t, a, output);
       t.status = "completed";
     } catch (caught) {
       recordTurnFailure(
@@ -400,13 +397,7 @@ export class Control {
       a.reconciled?.();
 
       await this.finishTurn(t, a, {
-        runtime: Math.max(
-          0,
-          (a.nativeCompletedAt ?? Date.now()) - begin,
-          t.error_code === "runtime_budget_exhausted" && t.execution?.deadline
-            ? t.execution.deadline - begin
-            : 0,
-        ),
+        runtime: finishedRuntime(t, a, begin),
         costBefore,
         costKnown: !!this.providers.get(t.provider)?.capabilities.cost_budget,
         finishStorage,
@@ -440,7 +431,7 @@ export class Control {
       runtime: number;
       costBefore: number;
       costKnown: boolean;
-      finishStorage: (status: string) => void;
+      finishStorage: (status: string, throughTurn: number) => void;
     },
   ) {
     const outcome = t.status;
@@ -467,7 +458,7 @@ export class Control {
       }
     } finally {
       // Settle diagnostics before queued work can start and replace its counters.
-      turn.finishStorage(outcome);
+      turn.finishStorage(outcome, t.turn);
       // A failed write must not leave the task held as running.
       this.active.delete(t.id);
       this.queueWaits.capacity(this.active.size >= this.concurrency);
@@ -854,12 +845,13 @@ export class Control {
     options: SendOptions,
     record: RecordSend,
   ): Promise<SentMessage> {
-    const delivery = options.delivery ?? "steer";
     await this.checkCommand(this.mutableTask(owner, id), m.message);
     const stored = this.mutableTask(owner, id);
     const a = this.active.get(id);
 
     const t = a?.task ?? stored;
+
+    const delivery = messageDelivery(t, options);
 
     if (uncertainSteer(t) || t.retry_pending || (!a && runtimeSpent(t))) {
       checkWaitingLimit(t, 1);
@@ -1061,7 +1053,7 @@ export class Control {
 
     const commands = this.runsCommands(t);
     const m = steerQueuedMessage(this.store, t, messageId, !!a, commands);
-    if (a) this.deliver(t, a, m);
+    if (a && m) this.deliver(t, a, m);
 
     return t;
   }

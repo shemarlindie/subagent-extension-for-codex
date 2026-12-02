@@ -43,6 +43,7 @@ it("requires the task-owned profile and one-time approvals to fit the managed li
   const features = [
     { name: "code_mode_host", stage: "stable" },
     { name: "multi_agent", stage: "stable" },
+    { name: "wake_on_agent_messages", stage: "underDevelopment" },
     { name: "future_tool", stage: "beta" },
     { name: "tool_call_mcp_elicitation", stage: "stable" },
   ];
@@ -61,7 +62,12 @@ it("requires the task-owned profile and one-time approvals to fit the managed li
       { multi_agent: true, multi_agent_v2: false },
       false,
     ),
-  ).toMatchObject({ multi_agent: true, collab: true, multi_agent_v2: false });
+  ).toMatchObject({
+    multi_agent: true,
+    collab: true,
+    multi_agent_v2: false,
+    wake_on_agent_messages: false,
+  });
 
   expect(() => scopedFeatures(features, { future_tool: true }, true)).toThrow(
     /future_tool/,

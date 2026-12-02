@@ -68,6 +68,14 @@ A clean shutdown interrupts active turns. After an unexpected restart:
   service interrupts active turns past their original deadline and records the
   outcome of turns that already finished.
 
+A Codex root can reply while its children continue. You can send a follow-up or
+stop the task. Once the retained root, children, approvals and background
+commands are idle, the service allows five seconds for a follow-up before
+retiring the private server. A message arriving during shutdown waits for the
+next server. The workspace stays protected until the owner exits.
+
+Automatic wake is off.
+
 If Codex crashes, a command may still be running. The queue stays paused until
 you choose **Retry turn**. Archiving keeps the worktree. **Remove worktree**
 keeps the branch and asks for confirmation. Discarding edits requires a second

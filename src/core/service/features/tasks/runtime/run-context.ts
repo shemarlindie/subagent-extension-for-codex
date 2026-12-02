@@ -3,8 +3,10 @@ import type { EventType } from "../../../../shared/events/event-types.ts";
 import { eventPayload } from "../../../../shared/events/payload.ts";
 import { withSessionOption } from "../../../../shared/providers/options.ts";
 import type { Task, TaskMessage } from "../../../../shared/tasks/model.ts";
-import type { RunContext } from "../../providers/types.ts";
+import type { Provider, RunContext } from "../../providers/types.ts";
+import type { SessionPrompts } from "../conversation/session-prompts.ts";
 import type { Control } from "./control.ts";
+import { retainedRoots } from "./retained-roots.ts";
 import { rejectedSteer, submittingSteer } from "./steer-delivery.ts";
 import { markPlanStale, planRecorder } from "./task-plan.ts";
 import { visualRecorder } from "./task-visual.ts";
@@ -15,41 +17,48 @@ import type { Active } from "./turn-outcome.ts";
 export function runContext(
   c: Pick<
     Control,
-    "changes" | "store" | "drafts" | "sessionOwner" | "attachments"
+    "stopped" | "changes" | "store" | "drafts" | "sessionOwner" | "attachments"
   >,
   t: Task,
   a: Active,
+  prompts: SessionPrompts,
+  provider: Provider,
   sentBefore: number,
   deliver: (steer: TaskMessage) => void,
 ): RunContext {
   const planUpdated = planRecorder(c.store, t);
 
+  function transaction<T>(write: () => T): T {
+    try {
+      return c.store.transaction(write);
+    } catch (error) {
+      // Restore the live task after a reporting or handoff transaction rolls back.
+      const saved = c.store.get(t.id, t.owner);
+
+      for (const key of Object.keys(t) as (keyof Task)[]) {
+        if (!(key in saved)) delete t[key];
+      }
+
+      Object.assign(t, saved);
+      a.wrapUp = saved.execution?.wrap_up;
+      throw error;
+    }
+  }
+
   return {
     task: t,
     execution: t.execution && {
+      ...retainedRoots(c, prompts, provider, t, a, transaction),
       submissionId: t.next_submission_id,
       save(state, record) {
         const current = t.execution;
         if (!current) throw new Error("The task turn already ended.");
 
-        try {
-          c.store.transaction(() => {
-            record?.();
-            current.state = state;
-            c.store.save(t);
-          });
-        } catch (error) {
-          // A reporting callback can change the live plan or visual number before a write fails.
-          const saved = c.store.get(t.id, t.owner);
-
-          for (const key of Object.keys(t) as (keyof Task)[]) {
-            if (!(key in saved)) delete t[key];
-          }
-
-          Object.assign(t, saved);
-          a.wrapUp = saved.execution?.wrap_up;
-          throw error;
-        }
+        transaction(() => {
+          record?.();
+          current.state = state;
+          c.store.save(t);
+        });
       },
       submitting: (id) => submittingSteer(c.store, t, id),
       rejected: (id) => rejectedSteer(c.store, t, id),
@@ -71,11 +80,12 @@ export function runContext(
       },
     },
     attachments: c.attachments.folder(t.id),
-    fileChanged: (edit) => c.changes.record(t, edit),
-    editUnrecorded: (path, source) => c.changes.unrecorded(t, path, source),
+    fileChanged: (edit, turn) => c.changes.record(t, edit, turn),
+    editUnrecorded: (path, source, turn) =>
+      c.changes.unrecorded(t, path, source, turn),
     signal: a.abort.signal,
     promptHeld: () => {
-      t.instructions_sent = sentBefore;
+      t.instructions_sent = t.execution?.sent_before ?? sentBefore;
       if (t.execution) t.retry_pending = true;
     },
     acceptSteers: (sink) => {

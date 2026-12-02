@@ -53,12 +53,22 @@ export interface RunContext {
     /** True if this steer can be submitted, false if it was previously attempted. */
     submitting(id: string): boolean;
     rejected(id: string): void;
+    /** Publish the successful root once while descendants retain this execution. */
+    publishRoot(output: TurnOutput, completedAt: number): void;
+    /** Atomically take the next queued message and checkpoint its native submission identity. */
+    nextRoot<T extends Record<string, unknown>>(
+      prepare: (submissionId: string) => T,
+    ): { state: T; submission: { text: string; command?: string } } | undefined;
     terminal(completedAt: number | undefined): void;
   };
   /** Records a tool edit durably in the task and latest turn. */
-  fileChanged(edit: FileEdit): void;
+  fileChanged(edit: FileEdit, turn?: number): void;
   /** Reports an edit whose diff could not be captured. */
-  editUnrecorded(path?: string, source?: FileEdit["source"]): void;
+  editUnrecorded(
+    path?: string,
+    source?: FileEdit["source"],
+    turn?: number,
+  ): void;
   task: Task;
   /**
    * The real path of the task's attachment folder, which the worker reads

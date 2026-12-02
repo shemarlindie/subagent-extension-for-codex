@@ -11,6 +11,19 @@ import { composeHunks, formatFileDiff } from "./compose.ts";
 import { edit, storeFixture } from "./store-test-harness.ts";
 
 describe("durable change scopes", () => {
+  it("keeps late edits in their owning task across root turns", async (context) => {
+    const { changes, task } = await storeFixture(context);
+    task.turn = 2;
+    changes.record(task, edit("child.txt"), 1);
+    changes.unrecorded(task, "unknown.txt", "command", 1);
+    expect(changes.rows(task, "turn")).toEqual([]);
+
+    expect(changes.rows(task, "task").map((row) => row.path)).toEqual([
+      "child.txt",
+      "unknown.txt",
+    ]);
+  });
+
   it("updates both scopes atomically and announces only committed edits (S1)", async (context) => {
     const { changes, store, task } = await storeFixture(context);
     const notifications: string[] = [];

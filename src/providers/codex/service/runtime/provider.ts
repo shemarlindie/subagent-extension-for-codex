@@ -25,14 +25,13 @@ import {
 import { readWorkspaceSkills } from "../configuration/workspace-skills.ts";
 import { baseline } from "../reporting/usage.ts";
 import { ConnectionLost, type AppServerClient } from "./app-server-client.ts";
+import { ChildAgents } from "./child-agents.ts";
 import { commandList } from "./commands.ts";
 import type { Submission } from "./dispatch-turn.ts";
 import type { PatchFile } from "./file-approvals.ts";
-import {
-  runNativeTurn,
-  terminalOutput,
-  type CodexTurnSettings,
-} from "./native-turn.ts";
+import { terminalOutput } from "./finish-turn.ts";
+import { runNativeTurn, type CodexTurnSettings } from "./native-turn.ts";
+import { cleanTerminals } from "./retained-execution.ts";
 import { setRootArchived } from "./session-root.ts";
 import { deleteSessionTree, sessionTree } from "./session-tree.ts";
 import { settleChildren } from "./settle-children.ts";
@@ -221,13 +220,13 @@ export class CodexProvider implements Provider {
     const state = executionState.parse(saved);
     const server = new TaskServer(this.options.socketRoot, state.owner.key);
 
-    if (state.outcome) {
+    if (state.outcome && (!state.retained || state.retained.retiring)) {
       // Codex removes the advertised alias on graceful exit. A dangling alias
       // after a hard exit still requires the crash hold.
-      ctx.execution?.terminal(state.outcome.completedAt);
+      if (!state.retained) ctx.execution?.terminal(state.outcome.completedAt);
 
       if (await entryExists(server.endpoint)) {
-        await retire(server, state);
+        await this.retire(server, ctx, state);
       } else if (
         state.owner.pid &&
         (await entryExists(dirname(server.endpoint)))
@@ -244,8 +243,8 @@ export class CodexProvider implements Provider {
     if (!state.dispatched) {
       ctx.promptHeld();
 
-      if (await entryExists(dirname(server.endpoint))) {
-        await retire(server, state);
+      if (state.retained || (await entryExists(dirname(server.endpoint)))) {
+        await this.retire(server, ctx, state);
       }
 
       throw new RunError(
@@ -276,17 +275,23 @@ export class CodexProvider implements Provider {
         }
 
         try {
-          return await runNativeTurn(
-            client,
-            ctx,
-            state.policy,
-            state,
-            submission,
-            this.options,
-            () => {
-              attempt = 0;
-            },
-          );
+          for (;;) {
+            const result = await runNativeTurn(
+              client,
+              ctx,
+              state.policy,
+              state,
+              submission,
+              this.options,
+              () => {
+                attempt = 0;
+              },
+            );
+
+            if (!("submission" in result)) return result;
+            state = result.state;
+            submission = result.submission;
+          }
         } catch (error) {
           if (!(error instanceof ConnectionLost)) throw error;
           await client.close();
@@ -299,10 +304,10 @@ export class CodexProvider implements Provider {
         "Codex repeatedly lost its connection.",
       );
     } catch (error) {
-      if (
-        !state.dispatched &&
-        !(error instanceof RunError && error.code === "start_rejected")
-      ) {
+      const rejected =
+        error instanceof RunError && error.code === "start_rejected";
+
+      if (!state.dispatched && !rejected) {
         ctx.promptHeld();
       }
 
@@ -313,47 +318,69 @@ export class CodexProvider implements Provider {
         error instanceof RunError &&
         error.code === "turn_reconciliation_held";
 
+      // Unattended children still need their deadline and workspace owner. Stop this
+      // verified server if its retained turn can no longer be reconciled.
+      if (held && state.retained) {
+        held = false;
+        throw lostExecution(state, error);
+      }
+
+      if (state.retained && submission.command && rejected) {
+        throw new RunError("command_rejected", error.message);
+      }
+
       throw error;
     } finally {
       if (held) await client?.close();
-      else await retire(server, state, client, ownershipLost);
+      else await this.retire(server, ctx, state, client, ownershipLost);
     }
   }
-}
 
-async function retire(
-  server: TaskServer,
-  state: ExecutionState,
-  client?: AppServerClient,
-  ownershipLost = false,
-) {
-  try {
-    // An interrupted root can leave children running until the server retires.
-    if (
-      !ownershipLost &&
-      state.dispatched &&
-      state.threadId &&
-      !state.outcome
-    ) {
-      client ??= await server.connect(state.owner.pid);
+  private async retire(
+    server: TaskServer,
+    ctx: RunContext,
+    state: ExecutionState,
+    client?: AppServerClient,
+    ownershipLost = false,
+  ) {
+    try {
+      // An interrupted root can leave children running until the server retires.
+      if (
+        !ownershipLost &&
+        (state.dispatched || state.retained) &&
+        state.threadId &&
+        (state.outcome?.status !== "completed" || state.retained)
+      ) {
+        client ??= await server.connect(state.owner.pid);
 
-      try {
-        await settleChildren(client, state.threadId);
-      } catch (error) {
-        await server.retire(state.owner.pid, client);
-        throw error;
+        try {
+          await settleChildren(client, state.threadId);
+          if (state.policy.effective?.subagents) await cleanTerminals(client);
+
+          if (state.retained && !state.retained.retiring) {
+            const children = new ChildAgents(client, state, ctx);
+
+            await children.replayRetained(
+              children.activity(!!this.options.fullEvents),
+              true,
+            );
+          }
+        } catch (error) {
+          await server.retire(state.owner.pid, client);
+          throw error;
+        }
       }
-    }
 
-    if (state.threadId && client) {
-      await client
-        .request("thread/unsubscribe", { threadId: state.threadId })
-        .catch(() => undefined);
-    }
+      if (state.threadId && client) {
+        await client
+          .request("thread/unsubscribe", { threadId: state.threadId })
+          .catch(() => undefined);
+      }
 
-    await server.retire(state.owner.pid, client);
-  } catch (cause) {
-    throw lostExecution(state, cause);
+      await server.retire(state.owner.pid, client);
+    } catch (cause) {
+      throw lostExecution(state, cause);
+    }
   }
 }
 

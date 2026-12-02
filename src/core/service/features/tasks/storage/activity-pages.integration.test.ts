@@ -255,3 +255,28 @@ test("a Codex turn keeps its delivery bounds and windows by occurrence", (t) => 
   assert.equal(second.dropped?.count, 35);
   assert.deepEqual(pages.turn(task, 3), windowTurnActivity(log, 3, true));
 });
+
+test("late child activity stays in its original root window after a follow-up starts", (t) => {
+  const { store, task } = fixture(t, "codex");
+  endTurn(store, task, 1);
+  store.event(task, "task.started", { turn: 2 });
+
+  const child = store.event(task, "agent.message", {
+    role: "assistant",
+    text: "late child",
+    service_turn: 1,
+  });
+
+  const pages = new ActivityPages(store);
+  const log = everything(store, task.id);
+
+  for (const turn of [1, 2]) {
+    const page = pages.turn(task, turn);
+    assert.deepEqual(page, windowTurnActivity(log, turn, true));
+
+    assert.equal(
+      page.events.some((e) => e.id === child.id),
+      turn === 1,
+    );
+  }
+});

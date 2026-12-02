@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, lte, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, sql, type SQL } from "drizzle-orm";
 
 import type { Event } from "../../../../shared/events/types.ts";
 import type { Database } from "../../../platform/database/database.ts";
@@ -29,18 +29,12 @@ export function occurrenceWindowStart(
   database: Database,
   id: string,
   depth: number,
-  range?: { after: number; through: number },
+  range?: SQL,
 ): OccurrenceKey | undefined {
   return database.orm
     .select({ at: occurrence, id: events.id })
     .from(events)
-    .where(
-      and(
-        eq(events.task_id, id),
-        range && gt(events.id, range.after),
-        range && lte(events.id, range.through),
-      ),
-    )
+    .where(and(eq(events.task_id, id), range))
     .orderBy(desc(occurrence), desc(events.id))
     .limit(1)
     .offset(depth - 1)

@@ -191,7 +191,15 @@ export function windowTurnActivity(
 ): TurnActivityPage {
   const previous = turnCloseIndex(events, turn - 1);
   const end = turnCloseIndex(events, turn);
-  const range = events.slice(previous + 1, end === -1 ? undefined : end + 1);
+
+  const range = events.filter((event, index) => {
+    if (codex && typeof event.data.service_turn === "number") {
+      return event.data.service_turn === turn;
+    }
+
+    return index > previous && (end === -1 || index <= end);
+  });
+
   const { events: visible, dropped } = windowActivity(range, 0, codex);
 
   return { turn, events: visible, ...(dropped && { dropped }) };

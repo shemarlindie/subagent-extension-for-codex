@@ -68,6 +68,14 @@ export const executionState = z.object({
       reply: z.string(),
     })
     .optional(),
+  retained: z
+    .object({
+      rootTurns: z.record(z.string(), z.number().int().positive()),
+      children: z.array(z.string()),
+      retiring: z.literal(true).optional(),
+    })
+    .optional(),
+  missingHistory: z.literal(true).optional(),
   manualCompact: z.literal(true).optional(),
   promptId: z.string(),
   threadId: z.string().optional(),
