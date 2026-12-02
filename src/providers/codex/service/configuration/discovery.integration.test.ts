@@ -63,6 +63,10 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
     },
   });
 
+  await expect(discovery.withConfigClient(async () => true)).rejects.toThrow(
+    "too old",
+  );
+
   expect(old.upgrade).toMatchObject({
     installation: "Unknown",
     note: expect.stringContaining("0.172.0 or later"),
@@ -73,6 +77,15 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
   await discovery.read({ retryFailed: true });
   expect(await calls()).toBe("--version\n");
   clock.mockRestore();
+
+  await writeFile(mode, "signed-out");
+  const signedOut = new CodexDiscovery(root, env, "darwin", "arm64");
+
+  await expect(
+    signedOut.withConfigClient((client) => client.request("config/read", {})),
+  ).resolves.toMatchObject({ layers: [] });
+
+  expect(await calls()).not.toContain("account/read");
 
   for (const [value, message] of [
     ["prerelease", "too old"],
@@ -86,12 +99,6 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
     const { readiness } = await discovery.read({ refresh: true });
     expect(readiness.ready).toBe(false);
     expect(readiness.message).toContain(message);
-
-    if (value === "signed-out") {
-      const before = await calls();
-      expect(await discovery.sessionLaunch()).toEqual(launch);
-      expect(await calls()).toBe(before);
-    }
   }
 
   const failedCalls = await calls();

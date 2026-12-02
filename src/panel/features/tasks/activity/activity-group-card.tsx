@@ -132,10 +132,12 @@ function GroupCard({
 
   useEffect(() => () => cancelReveal.current?.(), []);
 
-  // A reply or compaction summary shows as a preview that expands.
+  // These results expand in place when their text exceeds the preview.
   const preview = group.events.find(
     (event) =>
-      replyText(event) !== undefined || compactionSummary(event) !== undefined,
+      replyText(event) !== undefined ||
+      compactionSummary(event) !== undefined ||
+      !!eventPayload(event, "tool.completed")?.preview,
   );
 
   const plan = eventPayload(group.events[0], "agent.plan");
@@ -295,17 +297,14 @@ function GroupCard({
           </Collapsible.Trigger>
         </TooltipWrapper>
       </div>
-      {preview && (
-        <div className="activity-body">
-          <EventBody event={preview} />
-        </div>
-      )}
       {userMessages.map((message) => (
         <div key={message.id} className="chat-message" data-from="user">
           <MessageText className="chat-bubble" text={message.text} />
         </div>
       ))}
       {group.summary &&
+        group.summary !==
+          (preview && eventPayload(preview, "tool.completed")?.content) &&
         userMessages.length === 0 &&
         (parentMessage || responseSummary ? (
           // The worker's response and the parent agent's messages are written
@@ -328,6 +327,11 @@ function GroupCard({
             {group.summary}
           </p>
         ))}
+      {preview && (
+        <div className="activity-body">
+          <EventBody event={preview} />
+        </div>
+      )}
       {attachments?.map((list) => (
         <ActivityAttachments
           key={list[0]?.message_id}

@@ -74,6 +74,7 @@ export const startOptions = z.strictObject({
 });
 
 export const storedOptions = codexSettings.unwrap().extend({
+  project_trust_from_turn: z.number().int().positive().optional(),
   context_usage: contextUsageSchema.optional(),
   token_usage: sessionTokens.optional(),
   approval_decider: approvalDeciderSchema,
@@ -86,6 +87,16 @@ export const storedOptions = codexSettings.unwrap().extend({
     })
     .optional(),
 });
+
+/** A user grant starts at a turn boundary, including when an earlier turn reconnects. */
+export function loadProjectSettings(
+  options: { project_config: boolean; project_trust_from_turn?: number },
+  turn: number,
+) {
+  return (
+    options.project_config && turn >= (options.project_trust_from_turn ?? 0)
+  );
+}
 
 export function settingRow(key: keyof z.infer<typeof codexSettings>) {
   return {

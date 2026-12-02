@@ -50,6 +50,10 @@ const toolStartedPayloadSchema = originatedPayloadSchema.extend({
 const toolCompletedPayloadSchema = toolStartedPayloadSchema.extend({
   started_at: z.string().optional(),
   error: z.boolean().optional(),
+  preview: z
+    .union([z.literal("text"), z.literal("markdown"), z.literal("tail")])
+    .optional(),
+  page_url: z.string().optional(),
   content: z.union([z.string(), z.array(activityContentSchema)]).optional(),
 });
 

@@ -219,11 +219,13 @@ schema. App-only tools carry user authority:
 
 | Tool                                                                      | User authority                                                             |
 | ------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `app_start_task`                                                          | Task overrides                                                             |
+| `app_start_task`                                                          | Task overrides and first-use folder trust                                  |
 | `app_submit_input`                                                        | Answers to permissions routed to the user                                  |
 | `app_update_settings`, `app_import_settings`                              | Sensitive settings                                                         |
 | `app_raise_budget`                                                        | Budget increases on existing tasks                                         |
 | `app_register_project`, `app_browse_project`                              | Direct registration and folder browsing                                    |
+| `app_trust_task_folder`                                                   | Trust an undecided project for future turns of the selected task           |
+| `app_read_folder_trust`, `app_write_folder_trust`                         | Read and change native project trust                                       |
 | `app_rename_project`, `app_remove_project`                                | [Project management](panel-guide.md#manage-projects)                       |
 | `app_set_tasks_archived`, `app_preview_task_deletion`, `app_delete_tasks` | [Archive](panel-guide.md#archive-tasks) and deletion                       |
 | `app_set_task_read`, `app_mark_tasks_read`, `app_mark_task_unread_from`   | [Read state](panel-guide.md#read-and-unread-tasks)                         |

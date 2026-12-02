@@ -86,6 +86,7 @@ export interface TaskEventPayloadMap {
   "task.control_requested": TaskControlRequestedPayload;
   "task.steer_taken": TaskSteerTakenPayload;
   "task.message_removed": TaskMessageRemovedPayload;
+  "task.folder_trusted": EmptyEventPayload;
   "task.queued": EmptyEventPayload;
   "task.completed": TaskStatusPayload;
 }

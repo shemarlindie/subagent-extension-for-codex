@@ -21,6 +21,7 @@ export const CHAT_EVENTS = [
   "agent.reply",
   "task.turn_ended",
   "task.failed",
+  "task.folder_trusted",
   "task.session_started",
   "task.worktree_recreated",
   "agent.limited",
@@ -62,7 +63,13 @@ export type ChatNote = {
   id: string;
   event_id: number;
   timestamp: string;
-  note: "session" | "worktree" | "compaction" | "failure" | "limited";
+  note:
+    | "folder_trust"
+    | "session"
+    | "worktree"
+    | "compaction"
+    | "failure"
+    | "limited";
   text: string;
 };
 
@@ -135,6 +142,15 @@ function failureNote(
 
 function note(e: Event): ChatNote | undefined {
   const base = noteFields(e);
+
+  if (e.type === "task.folder_trusted") {
+    return {
+      ...base,
+      note: "folder_trust",
+      text: "Folder trusted · Project settings apply next turn",
+    };
+  }
+
   const session = eventPayload(e, "task.session_started");
 
   if (session) {
