@@ -7,6 +7,10 @@ import {
 } from "react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 
+import type {
+  FolderDecision,
+  TrustPrompt,
+} from "../../../../core/shared/projects/folder-trust.ts";
 import { readOnlyRole } from "../../../../core/shared/tasks/model.ts";
 import {
   useController,
@@ -28,6 +32,7 @@ import {
 import type { DelegateValues } from "../delegate-values.ts";
 import { projectGit, workerChoice } from "../delegation.ts";
 import { WorkspaceNoteView } from "../fields/workspace-note-view.tsx";
+import { TaskTrustPrompt } from "../task-trust-prompt.tsx";
 import {
   useAsyncDefaults,
   useWorkerPermissions,
@@ -159,26 +164,40 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
     workerChoices(scope.workers).includes(worker) &&
     readiness?.ready !== false;
 
-  const submit = form.handleSubmit(async (values) => {
-    const failure = await controller.newTasks.start(
-      {
-        ...values,
-        repository,
-        description: values.description.trim(),
-        // Another project's checkout starts from its own HEAD.
-        revision: repository === scope.repository ? values.revision : "HEAD",
-      },
-      box.current?.offsetHeight,
-      attachments.files,
-    );
+  const [prompt, setPrompt] = useState<TrustPrompt>();
 
-    // On success the composer closes and the controller clears its draft.
-    if (failure) setError(failure);
-  });
+  const submit = (
+    decision?: FolderDecision,
+    event?: SubmitEvent<HTMLFormElement>,
+  ) =>
+    form.handleSubmit(async (values) => {
+      setError(undefined);
+
+      const failure = await controller.newTasks.start(
+        {
+          ...values,
+          repository,
+          description: values.description.trim(),
+          // Another project's checkout starts from its own HEAD.
+          revision: repository === scope.repository ? values.revision : "HEAD",
+        },
+        box.current?.offsetHeight,
+        attachments.files,
+        decision,
+      );
+
+      // On success the composer closes and the controller clears its draft.
+      if (typeof failure === "string") {
+        setPrompt(undefined);
+        setError(failure);
+      } else if (failure) {
+        setPrompt(failure);
+      }
+    })(event);
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (canSubmit) void submit(event);
+    if (canSubmit) void submit(undefined, event);
   }
 
   const keys = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -328,6 +347,13 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
           }
         />
       </form>
+      <TaskTrustPrompt
+        prompt={prompt}
+        busy={busy}
+        onChoose={(choice) => void submit(choice)}
+        onCancel={() => setPrompt(undefined)}
+        restoreFocus={() => document.getElementById("new-task-message")}
+      />
     </FormProvider>
   );
 }

@@ -78,7 +78,8 @@ import {
   taskDeletionPreview,
   type DeletionVersions,
 } from "./task-deletion.ts";
-import { startTask } from "./task-start.ts";
+import { trustTaskFolder } from "./task-folder-trust.ts";
+import { startTask, type StartArguments } from "./task-start.ts";
 import { WorktreeChanges } from "./task-worktree.ts";
 import { measureTaskWait, recordTaskTiming, sendRef } from "./timing.ts";
 import { runTaskTurn, turnDeadline } from "./turn-execution.ts";
@@ -261,12 +262,9 @@ export class Control {
     }
   }
 
-  async start(
-    owner: string,
-    input: unknown,
-    authority: InputAuthority = "user",
-  ) {
-    const t = await startTask(this, this.projectGuard, owner, input, authority);
+  async start(...request: StartArguments) {
+    const t = await startTask(this, this.projectGuard, ...request);
+
     this.queueWaits.queued(t.id, "start");
     void this.schedule();
 
@@ -503,16 +501,21 @@ export class Control {
     return task;
   }
 
+  trustTaskFolder(owner: string, id: string) {
+    return trustTaskFolder(this, this.projectGuard, () =>
+      this.currentTask(owner, id),
+    );
+  }
+
   /** Changes the display title, including the task held by an active turn. */
   rename(owner: string, id: string, title: string) {
-    const current = this.mutableTask(owner, id);
+    const task = this.currentTask(owner, id);
     const normalized = title.trim();
 
     if (!normalized || normalized.length > 200) {
       throw new Error("Task title must contain 1 to 200 characters");
     }
 
-    const task = this.active.get(id)?.task ?? current;
     task.title = normalized;
     this.store.save(task);
 
@@ -1041,8 +1044,8 @@ export class Control {
     return { task: t, message_id: m.id, state };
   }
 
-  /** The task's queue, as Control holds it while a turn runs. */
-  private queueTask(owner: string, id: string) {
+  /** The owned task, including the copy held by an active turn. */
+  private currentTask(owner: string, id: string) {
     const stored = this.mutableTask(owner, id);
 
     return this.active.get(id)?.task ?? stored;
@@ -1050,7 +1053,7 @@ export class Control {
 
   /** Sends a queued message into the busy task without changing its identity. */
   steerQueued(owner: string, id: string, messageId: string) {
-    const t = this.queueTask(owner, id);
+    const t = this.currentTask(owner, id);
     const a = this.active.get(id);
 
     if (a?.abort.signal.aborted) throw new Error("Task was interrupted.");
@@ -1073,8 +1076,8 @@ export class Control {
     messageId: string,
     message: string,
   ) {
-    await this.checkCommand(this.queueTask(owner, id), message);
-    const t = this.queueTask(owner, id);
+    await this.checkCommand(this.currentTask(owner, id), message);
+    const t = this.currentTask(owner, id);
 
     const attached = this.attachments.list(t.id, messageId).length;
     refuseAttachedCommand(this.runsCommands(t), message, attached);
@@ -1100,7 +1103,7 @@ export class Control {
 
   /** Moves a queued message to `index`, behind steers the worker already has. */
   moveQueued(owner: string, id: string, messageId: string, index: number) {
-    const t = this.queueTask(owner, id);
+    const t = this.currentTask(owner, id);
     moveQueuedMessage(this.store, t, messageId, index);
 
     return t;
@@ -1108,7 +1111,7 @@ export class Control {
 
   /** Removes a queued message; the parent agent can remove only its own. */
   removeQueued(owner: string, id: string, messageId: string, by: Sender) {
-    const t = this.queueTask(owner, id);
+    const t = this.currentTask(owner, id);
     removeQueuedMessage(this.store, t, messageId, by);
 
     return t;
@@ -1116,7 +1119,7 @@ export class Control {
 
   /** Removes the listed queued messages, or every one without a list. */
   clearQueue(owner: string, id: string, messageIds?: readonly string[]) {
-    const t = this.queueTask(owner, id);
+    const t = this.currentTask(owner, id);
     clearQueuedMessages(this.store, t, messageIds);
 
     return t;
@@ -1127,7 +1130,7 @@ export class Control {
    * busy keeps them paused, and an archived task returns to the lists.
    */
   restoreQueued(owner: string, id: string, placements: QueuePlacement[]) {
-    const t = this.queueTask(owner, id);
+    const t = this.currentTask(owner, id);
     const busy = this.active.has(id) || BUSY.includes(t.status);
 
     // A task with messages queued again is back in the user's lists.
@@ -1149,7 +1152,7 @@ export class Control {
       throw new Error("Only the user can resolve uncertain delivery.");
     }
 
-    const t = this.queueTask(owner, id);
+    const t = this.currentTask(owner, id);
 
     return this.store.transaction(() => {
       const before = queueSnapshot(t);
@@ -1167,7 +1170,7 @@ export class Control {
   }
 
   resumeQueue(owner: string, id: string) {
-    const t = this.queueTask(owner, id);
+    const t = this.currentTask(owner, id);
 
     if (uncertainSteer(t)) {
       throw new Error("Resolve the earlier message first.");

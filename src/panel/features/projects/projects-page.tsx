@@ -13,6 +13,7 @@ import { BackButton } from "../../shared/components/navigation/back-button.tsx";
 import { PageFrame } from "../../shared/components/navigation/page-frame.tsx";
 import { TooltipWrapper } from "../../shared/components/tooltip.tsx";
 import { ProjectArchive } from "../tasks/archive/project-archive.tsx";
+import { ProjectActionsMenu } from "./project-actions-menu.tsx";
 import { ProjectGitIcon } from "./project-git-icon.tsx";
 import { ProjectListSkeleton } from "./project-list-skeleton.tsx";
 import { projectDisplayName } from "./selectors.ts";
@@ -46,6 +47,10 @@ export function ProjectsPage() {
 
     closedArchive.current = undefined;
   }, [archive]);
+
+  const hasCodex = useSnapshot((state) =>
+    state.workers.some((worker) => worker.provider === "codex"),
+  );
 
   const disabled = busy || !connected || !scopeKnown || dialogOpen;
 
@@ -154,21 +159,11 @@ export function ProjectsPage() {
                           <Icon name="archive-view" size={15} />
                         </Button>
                       </TooltipWrapper>
-                      <TooltipWrapper
-                        label="Remove project"
-                        triggerLabel={`Remove ${name}`}
-                      >
-                        <Button
-                          variant="ghost"
-                          className="toolbar-icon-button managed-project-remove"
-                          disabled={disabled}
-                          aria-label={`Remove ${name}`}
-                          data-repository={project.repository}
-                          onClick={() => controller.projects.remove(project)}
-                        >
-                          <Icon name="minus" size={16} />
-                        </Button>
-                      </TooltipWrapper>
+                      <ProjectActionsMenu
+                        project={project}
+                        hasCodex={hasCodex}
+                        disabled={disabled}
+                      />
                     </div>
                   </div>
                 </li>

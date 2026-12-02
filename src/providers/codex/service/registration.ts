@@ -6,8 +6,9 @@ import type { ProviderRegistration } from "../../../core/service/features/provid
 import { setting } from "../../../core/service/platform/service/environment.ts";
 import type { SettingsValues } from "../../../core/shared/settings/settings-schema.ts";
 import { codexDefinition } from "../shared/definition.ts";
-import { storedOptions } from "../shared/settings.ts";
+import { loadProjectSettings, storedOptions } from "../shared/settings.ts";
 import { CodexDiscovery } from "./configuration/discovery.ts";
+import { codexFolderTrust } from "./configuration/folder-trust.ts";
 import { launchSettings } from "./configuration/launch-settings.ts";
 import { projectTrust } from "./configuration/project-trust.ts";
 import { codexTaskPolicy } from "./configuration/task-policy.ts";
@@ -41,7 +42,7 @@ export const codexRegistration = {
         dynamic_subagents: false,
         slash_commands: true,
       },
-      sessionLaunch: () => discovery.sessionLaunch(),
+      sessionLaunch: () => discovery.localLaunch(),
       async settings(task, retryFailed) {
         const { readiness } = await discovery.read({ retryFailed });
         const path = readiness.details.executable;
@@ -54,7 +55,7 @@ export const codexRegistration = {
           ...projectTrust(
             task.repository,
             task.workspace ?? task.repository,
-            options.project_config,
+            loadProjectSettings(options, task.turn),
           ),
         );
 
@@ -77,6 +78,7 @@ export const codexRegistration = {
 
     return Object.assign(provider, {
       metadata: codexDefinition.metadata,
+      folderTrust: codexFolderTrust((read) => discovery.withConfigClient(read)),
       planUsage: new CodexPlanUsage(() => discovery.rateLimits()),
       readiness: async (options?: CheckOptions) =>
         (await discovery.read(options)).readiness,
