@@ -18,8 +18,6 @@ import { FixtureProvider } from "../../../../../dev/service/fixture-provider.ts"
 import { until } from "../../../../../tests/support/until.ts";
 import { taskDeletionPreviewSchema } from "../../../shared/tasks/deletion-contract.generated.ts";
 import { callTool, isUserTool } from "../../platform/server/tools.ts";
-import { executionTaskPolicy } from "../providers/task-policy.ts";
-import { PendingInput } from "../tasks/input/pending-input.ts";
 import { Control } from "../tasks/runtime/control.ts";
 import { Store } from "../tasks/storage/store.ts";
 import { git } from "../workspaces/git.ts";
@@ -578,17 +576,15 @@ test("removing approval preserves task history and files but blocks new tasks an
       repository,
     });
 
-    for (let i = 0; i < 300; i++) {
-      if (f.store.get(task.id, "owner").status === "waiting") break;
-      await new Promise((done) => setTimeout(done, 10));
-    }
-
-    assert.equal(f.store.get(task.id, "owner").status, "waiting");
-    await control.interrupt("owner", task.id);
-    const before = f.store.get(task.id, "owner");
-    f.projects.remove(repository);
-    assert.deepEqual(f.store.get(task.id, "owner"), before);
+    await until(() => !!f.store.get(task.id, "owner").pending_input);
+    const waiting = f.store.get(task.id, "owner");
+    await control.removeProject("owner", repository);
+    assert.ok(control.active.has(task.id));
+    assert.deepEqual(f.store.get(task.id, "owner"), waiting);
     assert.equal(await realpath(file), file);
+
+    await control.interrupt("owner", task.id);
+    const stopped = f.store.get(task.id, "owner");
 
     await assert.rejects(
       control.start("owner", {
@@ -605,7 +601,7 @@ test("removing approval preserves task history and files but blocks new tasks an
     );
 
     assert.equal(f.store.all().length, 1);
-    assert.deepEqual(f.store.get(task.id, "owner"), before);
+    assert.deepEqual(f.store.get(task.id, "owner"), stopped);
   } finally {
     await control.close();
   }
@@ -770,92 +766,6 @@ test("tasks and interrupted continuations stay bound to the chosen project", asy
   } finally {
     await control.close();
   }
-});
-
-test("project task-data removal stops active input waits and preserves checkout files", async (t) => {
-  const f = await removalFixture(t);
-
-  execFileSync("git", [
-    "-C",
-    f.repository,
-    "-c",
-    "user.name=Test",
-    "-c",
-    "user.email=test@example.invalid",
-    "commit",
-    "--allow-empty",
-    "-qm",
-    "initial",
-  ]);
-
-  const file = join(f.repository, "keep.txt");
-  await writeFile(file, "User file");
-  f.control.stopped = false;
-
-  const task = await f.control.start("owner", {
-    provider: "fixture",
-    repository: f.repository,
-    description: "Review [input]",
-  });
-
-  for (let i = 0; i < 300; i++) {
-    if (f.store.get(task.id, "owner").status === "waiting") break;
-    await new Promise((done) => setTimeout(done, 10));
-  }
-
-  assert.equal(f.store.get(task.id, "owner").status, "waiting");
-  await f.control.removeProject("owner", f.repository, true);
-  assert.equal(f.control.active.has(task.id), false);
-  assert.deepEqual(f.store.all(), []);
-  assert.deepEqual(f.projects.list(), []);
-  assert.equal(await realpath(file), file);
-});
-
-test("project removal retains mutation locks until every interrupted turn settles", async (t) => {
-  const f = await removalFixture(t);
-  const first = await f.task();
-  const second = await f.task();
-  let release!: () => void;
-  let fail!: (error: Error) => void;
-
-  const done = [
-    new Promise<void>((_, reject) => {
-      fail = reject;
-    }),
-    new Promise<void>((resolve) => {
-      release = resolve;
-    }),
-  ];
-
-  for (const [index, task] of [first, second].entries()) {
-    const abort = new AbortController();
-    const taskDone = done[index];
-    assert.ok(taskDone);
-
-    f.control.active.set(task.id, {
-      task,
-      abort,
-      done: taskDone,
-      input: new PendingInput(task, f.store, executionTaskPolicy, abort.signal),
-    });
-  }
-
-  const removal = f.control.removeProject("owner", f.repository, true);
-  const rejected = assert.rejects(removal, /Stop failed/);
-  fail(new Error("Stop failed"));
-  for (let i = 0; i < 20; i++) await Promise.resolve();
-
-  assert.throws(
-    () => f.control.rename("owner", second.id, "Changed"),
-    /being (?:removed|deleted)/,
-  );
-
-  release();
-  await rejected;
-  f.control.active.clear();
-  f.control.rename("owner", second.id, "Retry allowed");
-  assert.equal(f.projects.list().length, 1);
-  assert.equal(f.store.all().length, 2);
 });
 
 test("registering, renaming and removing a project each report a change", async (t) => {

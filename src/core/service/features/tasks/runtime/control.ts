@@ -71,7 +71,7 @@ import {
 import { decideDelivery, uncertainSteer } from "./steer-delivery.ts";
 import { SessionArchives } from "./task-archive.ts";
 import {
-  checkTreeConsent,
+  checkTaskDeletion,
   confirmedTaskDeletion,
   discardTaskResources,
   projectDeletionTasks,
@@ -540,12 +540,8 @@ export class Control {
   }
 
   /**
-   * Deletes a task and everything related to it: its events, stored requests
-   * and a worktree task's worktree and branch,
-   * uncommitted changes included. Whole-tree consent requires idle work.
-   * Other deletions stop any active task before cleanup.
-   * `deleteAgentTask` also deletes the provider's session, which the task
-   * could otherwise continue from.
+   * Deletes idle tasks, their records, managed worktrees and branches.
+   * Set `deleteAgentTask` to also remove their provider sessions.
    */
   async delete(
     owner: string,
@@ -555,7 +551,7 @@ export class Control {
   ) {
     const doomed = [...new Set([ids].flat())];
 
-    checkTreeConsent(
+    checkTaskDeletion(
       this,
       doomed.map((id) => this.mutableTask(owner, id)),
       deleteAgentTask,
@@ -567,42 +563,23 @@ export class Control {
     try {
       await this.sessionArchiving.settle(doomed);
       await this.worktreeChanges.settle(doomed);
-      let versions: Map<string, DeletionVersions> | undefined;
 
-      if (confirmation) {
-        if (doomed.some((id) => this.active.has(id))) {
-          await confirmedTaskDeletion(
+      const prepared = confirmation
+        ? await confirmedTaskDeletion(
             this,
             owner,
             doomed,
             deleteAgentTask,
             confirmation,
-          );
-
-          // Stop every selected task, then verify the reviewed list again.
-          for (const id of doomed) {
-            const active = this.active.get(id);
-            if (active) await this.interruptActive(owner, id, active);
-          }
-        }
-
-        const prepared = await confirmedTaskDeletion(
-          this,
-          owner,
-          doomed,
-          deleteAgentTask,
-          confirmation,
-        );
-
-        versions = prepared.versions;
-      }
+          )
+        : undefined;
 
       for (const id of doomed) {
         await this.deleteResources(
           owner,
           id,
           deleteAgentTask,
-          versions?.get(id),
+          prepared?.versions.get(id),
         );
       }
     } finally {
@@ -647,7 +624,7 @@ export class Control {
 
     const tasks = projectDeletionTasks(this, owner, repository);
 
-    checkTreeConsent(this, tasks, deleteAgentTasks, confirmation);
+    checkTaskDeletion(this, tasks, deleteAgentTasks, confirmation);
     const ids = new Set(tasks.map((task) => task.id));
 
     if (tasks.some((task) => this.deleting.has(task.id))) {
@@ -663,36 +640,11 @@ export class Control {
       await this.sessionArchiving.settle(ids);
       await this.worktreeChanges.settle(ids);
 
-      if (confirmation && tasks.some((task) => this.active.has(task.id))) {
-        await confirmedTaskDeletion(
-          this,
-          owner,
-          [...ids],
-          deleteAgentTasks,
-          confirmation,
-          repository,
-        );
-      }
-
-      // Keep the whole batch locked until every turn has finished stopping.
-      const stopped = await Promise.allSettled(
-        tasks.map((task) => {
-          const active = this.active.get(task.id);
-
-          return active
-            ? this.interruptActive(owner, task.id, active)
-            : Promise.resolve();
-        }),
-      );
-
-      const failure = stopped.find((result) => result.status === "rejected");
-      if (failure?.status === "rejected") throw failure.reason;
-
       const prepared = confirmation
         ? await confirmedTaskDeletion(
             this,
             owner,
-            [...ids],
+            [],
             deleteAgentTasks,
             confirmation,
             repository,
@@ -727,20 +679,10 @@ export class Control {
     deleteAgentTask: boolean,
     versions?: DeletionVersions,
   ) {
-    try {
-      const a = this.active.get(id);
-      if (a) await this.interruptActive(owner, id, a);
-      const t = this.store.get(id, owner);
-
-      await discardTaskResources(this, t, deleteAgentTask, versions);
-      this.queueWaits.ended(id, "aborted");
-
-      await this.attachments.discard(id);
-
-      return { status: "deleted" as const };
-    } finally {
-      this.deleting.delete(id);
-    }
+    const task = this.store.get(id, owner);
+    await discardTaskResources(this, task, deleteAgentTask, versions);
+    this.queueWaits.ended(id, "aborted");
+    await this.attachments.discard(id);
   }
 
   /**
