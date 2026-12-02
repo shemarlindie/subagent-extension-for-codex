@@ -33,7 +33,7 @@ const task: Task = {
   runtime_ms: 0,
 };
 
-// Deleting interrupts a running task first; only another action waits.
+// A running task can still open its deletion preview.
 test("task menu disables deletion while another action runs", async () => {
   onTestFinished(cleanup);
 

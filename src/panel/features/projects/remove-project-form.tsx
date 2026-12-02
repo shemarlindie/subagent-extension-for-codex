@@ -100,11 +100,8 @@ function RemoveProjectForm({ dialog }: RemoveProjectFormProps) {
             Also remove extension task data
           </span>
           <span id="remove-project-tasks-help" className="form-note">
-            Across all chats, including worktrees and uncommitted files.{" "}
-            {deleteAgentTasks && deletion.preview?.includesSessionTree
-              ? "Codex tasks must stop before their sessions can be deleted. Other running tasks stop first. "
-              : "Running work will stop first. "}
-            This can't be undone.
+            Across all chats, including worktrees and uncommitted files. This
+            can't be undone.
           </span>
         </div>
         <Switch.Root
@@ -156,5 +153,9 @@ function RemoveProjectForm({ dialog }: RemoveProjectFormProps) {
 export const removeProjectDialog = defineDialog<"remove-project">({
   title: () => "Remove project?",
   render: (dialog) => <RemoveProjectForm dialog={dialog} />,
+  trigger: ({ project }) =>
+    document.getElementById(
+      `project-actions-${encodeURIComponent(project.repository)}`,
+    ),
   restoreFocus: () => document.getElementById("project-add"),
 });

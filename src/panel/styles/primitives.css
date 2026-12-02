@@ -55,6 +55,7 @@
   background: #0008;
   z-index: 10;
 }
+#folder-trust-dialog.dialog,
 #dialog.dialog,
 #login.dialog {
   position: fixed;
@@ -115,6 +116,7 @@
   outline-offset: 0;
 }
 @media (max-width: 640px) {
+  #folder-trust-dialog.dialog,
   #dialog.dialog,
   #login.dialog {
     --dialog-pad: 18px;

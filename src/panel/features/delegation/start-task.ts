@@ -1,3 +1,4 @@
+import type { FolderDecision } from "../../../core/shared/projects/folder-trust.ts";
 import type { GitState } from "../../../core/shared/tasks/model.ts";
 import type { Worker } from "../../app/state/types.ts";
 import { runsInPlace } from "../projects/selectors.ts";
@@ -14,6 +15,7 @@ export function startTaskArguments(
   workers: Worker[],
   conversation: string | undefined,
   git?: GitState,
+  decision?: FolderDecision,
 ) {
   const strategy = runsInPlace(git)
     ? "current_repo"
@@ -44,6 +46,7 @@ export function startTaskArguments(
     ...(nativeOptions
       ? { provider_options: { [provider]: nativeOptions } }
       : {}),
+    ...(provider === "codex" && { folder_trust: decision ?? true }),
     repository: values.repository,
     description: values.description,
     provider,

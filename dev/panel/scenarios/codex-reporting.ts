@@ -39,7 +39,8 @@ export const codexReportingTask: Task = {
         ],
       },
       permission_profile: "ask",
-      project_config: false,
+      project_config: true,
+      project_trust_from_turn: 2,
       integrations: false,
       subagents: true,
       approval_decider: "user",
@@ -78,6 +79,12 @@ const storage: ChildAgentOrigin = {
   turn_id: "preview-storage-turn",
 };
 
+const audit: ChildAgentOrigin = {
+  thread_id: "preview-agent-f74a2be3",
+  parent_thread_id: "preview-codex-session",
+  turn_id: "preview-audit-turn",
+};
+
 const usage: ChildAgentOrigin = {
   thread_id: "preview-agent-bd04ea02",
   name: "Check usage",
@@ -87,7 +94,7 @@ const usage: ChildAgentOrigin = {
 
 export const reportingSessionTree = {
   root: storage.parent_thread_id,
-  children: [storage.thread_id, usage.thread_id],
+  children: [storage.thread_id, usage.thread_id, audit.thread_id],
 };
 
 function childLifecycle(
@@ -97,10 +104,19 @@ function childLifecycle(
 ) {
   const tool = {
     id: `${child.thread_id}-${event}`,
-    child_lifecycle: true,
+    child_lifecycle: {
+      thread_id: child.thread_id,
+      name: child.name,
+      kind: (
+        {
+          Started: "started",
+          Finished: "completed",
+          Interrupted: "interrupted",
+        } as const
+      )[event],
+    },
     name: `${event} ${child.name}`,
     input: {
-      thread_id: child.thread_id,
       ...(event === "Started" && { model: "gpt-6-luna", effort: "low" }),
     },
   };
@@ -120,11 +136,15 @@ function childShell(agent_origin: ChildAgentOrigin, command: string) {
   codexReporting.add("tool.completed", { ...tool, error: false });
 }
 
-function childMessage(agent_origin: ChildAgentOrigin, text: string) {
+function childMessage(
+  agent_origin: ChildAgentOrigin,
+  text: string,
+  phase: "commentary" | "final_answer" = "commentary",
+) {
   codexReporting.add("agent.message", {
     agent_origin,
     role: "assistant",
-    phase: "commentary",
+    phase,
     text,
   });
 }
@@ -149,12 +169,50 @@ codexReporting.add("agent.message", {
 childMessage(
   storage,
   "The example uses 1,000 input tokens, including 800 cached.",
+  "final_answer",
 );
 
 childLifecycle(storage, "Finished");
 childLifecycle(storage, "Started", storageStarted);
 childMessage(usage, "That leaves 200 uncached input tokens.");
+
+codexReporting.add("tool.completed", {
+  id: "reasoning",
+  agent_origin: usage,
+  name: "Reasoning summary",
+  preview: "markdown",
+  content: "**Checking the example** against the published cache policy.",
+});
+
+codexReporting.add("tool.started", { id: "search", name: "Web search" });
+
+codexReporting.add("tool.completed", {
+  id: "search",
+  name: "Web search",
+  preview: "text",
+  content: "Find “cached tokens”",
+  page_url: "https://developers.openai.com/api/docs/guides/prompt-caching",
+});
+
+const countCommand = {
+  id: "count",
+  name: "Shell",
+  input: { command: "npm run check:examples" },
+};
+
+codexReporting.add("tool.started", countCommand);
+
+codexReporting.add("tool.completed", {
+  ...countCommand,
+  preview: "tail",
+  content:
+    "Checking the example inputs and outputs for each cache policy.\nVerified the lookup, write and expiry cases.\nAll examples passed.",
+});
+
 childLifecycle(usage, "Interrupted");
+
+// This child's tool survived, but its name and outcome were never recorded.
+childShell(audit, "cat docs/examples.md");
 
 codexReporting.add("tool.started", {
   id: "patch",
@@ -168,6 +226,7 @@ codexReporting.add("tool.completed", {
   error: false,
 });
 
+codexReporting.add("task.folder_trusted");
 codexReporting.add("agent.compacted");
 
 const visual = { visual: 1, title: "Cache accounting" };

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { Task } from "../../../../core/shared/tasks/model.ts";
-import { storedOptions } from "../../shared/settings.ts";
+import { loadProjectSettings, storedOptions } from "../../shared/settings.ts";
 import type { AppServerClient } from "../runtime/app-server-client.ts";
 import { configLayer, integrationConfig } from "./integrations.ts";
 import { trustedSkillProject } from "./project-trust.ts";
@@ -31,6 +31,8 @@ export async function readWorkspaceSkills(client: AppServerClient, task: Task) {
   const cwd = task.workspace ?? task.repository;
   const options = storedOptions.parse(task.provider_options?.codex);
 
+  const loadProject = loadProjectSettings(options, task.turn);
+
   const [{ config, layers }, { data }] = await Promise.all([
     client
       .request("config/read", { cwd, includeLayers: true })
@@ -42,17 +44,14 @@ export async function readWorkspaceSkills(client: AppServerClient, task: Task) {
 
   const projectLayers = layers.filter((layer) => layer.name.type === "project");
 
-  if (
-    !options.project_config &&
-    projectLayers.some((layer) => !layer.disabledReason)
-  ) {
+  if (!loadProject && projectLayers.some((layer) => !layer.disabledReason)) {
     throw new Error(
       "Codex still applies project configuration. Check the project's trust settings.",
     );
   }
 
   const project =
-    options.project_config &&
+    loadProject &&
     (await trustedSkillProject(cwd, projectLayers, config.projects));
 
   const overrides = [...(config.skills?.config ?? [])];

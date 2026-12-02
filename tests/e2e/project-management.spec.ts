@@ -70,9 +70,21 @@ test("rename a project and remove its approval while retaining task history and 
     project.getByRole("button", { name: `Edit project name: ${projectName}` }),
   ).toBeVisible();
 
-  await project
-    .getByRole("button", { name: `Remove ${projectName}`, exact: true })
-    .click();
+  const actions = project.getByRole("button", {
+    name: `Actions for ${projectName}`,
+    exact: true,
+  });
+
+  await actions.click();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+
+  await expect(
+    menu.getByRole("menuitem", { name: "Codex folder trust…" }),
+  ).toHaveCount(0);
+
+  const remove = menu.getByRole("menuitem", { name: "Remove project" });
+  await remove.click();
 
   const confirmation = page.getByRole("dialog", {
     name: "Remove project?",
@@ -89,11 +101,24 @@ test("rename a project and remove its approval while retaining task history and 
     )
     .toBeLessThanOrEqual(1);
 
-  await expect(
-    confirmation.getByRole("switch", {
-      name: "Also remove extension task data",
-    }),
-  ).not.toBeChecked();
+  await expect(confirmation).toContainText(
+    "Your folder, task data and provider sessions stay.",
+  );
+
+  await expect(confirmation).not.toContainText(
+    /delete|through an approved parent folder/i,
+  );
+
+  const removeData = confirmation.getByRole("switch", {
+    name: "Also remove extension task data",
+  });
+
+  await removeData.check();
+  await confirmation.getByRole("button", { name: "Cancel" }).click();
+  await expect(actions).toBeFocused();
+  await actions.press("Enter");
+  await remove.click();
+  await expect(removeData).not.toBeChecked();
 
   await confirmation
     .getByRole("button", { name: "Remove project", exact: true })
@@ -201,8 +226,10 @@ test("remove project task data, worktrees and agent sessions while preserving ch
   const project = page.getByRole("listitem").filter({ hasText: repository });
 
   await project
-    .getByRole("button", { name: "Remove repository", exact: true })
+    .getByRole("button", { name: "Actions for repository", exact: true })
     .click();
+
+  await page.getByRole("menuitem", { name: "Remove project" }).click();
 
   const confirmation = page.getByRole("dialog", {
     name: "Remove project?",

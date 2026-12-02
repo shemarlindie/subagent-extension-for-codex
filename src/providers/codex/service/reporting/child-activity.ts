@@ -1,3 +1,5 @@
+import { childAgentName } from "../../../../core/shared/events/child-agent.ts";
+import type { EventPayloadMap } from "../../../../core/shared/events/event-contract.ts";
 import { titleCase } from "../../../../core/shared/text.ts";
 import type { NativeItem } from "../runtime/native-history.ts";
 
@@ -7,27 +9,23 @@ export function childName(path: unknown) {
   return key ? titleCase(key) : undefined;
 }
 
-function lifecycleVerb(kind: unknown) {
-  switch (kind) {
-    case "started":
-      return "Started";
-    case "completed":
-      return "Finished";
-    case "interrupted":
-      return "Interrupted";
-    default:
-      return undefined;
-  }
-}
+const verbs = {
+  started: "Started",
+  completed: "Finished",
+  interrupted: "Interrupted",
+};
 
 export function childActivityTool(
   item: NativeItem,
   titles: ReadonlyMap<string, string>,
-) {
-  const verb = lifecycleVerb(item.kind);
+): EventPayloadMap["tool.started"] | undefined {
+  const kind = item.kind;
   const name = childName(item.agentPath);
 
-  if (!verb || !name || typeof item.agentThreadId !== "string") {
+  if (
+    (kind !== "started" && kind !== "completed" && kind !== "interrupted") ||
+    typeof item.agentThreadId !== "string"
+  ) {
     return undefined;
   }
 
@@ -36,10 +34,9 @@ export function childActivityTool(
 
   return {
     id: item.id,
-    child_lifecycle: true,
-    name: `${verb} ${name}`,
+    child_lifecycle: { thread_id: item.agentThreadId, kind, name },
+    name: `${verbs[kind]} ${childAgentName(item.agentThreadId, name)}`,
     input: {
-      thread_id: item.agentThreadId,
       ...(title && { title }),
       ...(started && { model: item.model, effort: item.reasoningEffort }),
     },
