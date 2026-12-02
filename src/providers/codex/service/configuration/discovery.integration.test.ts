@@ -187,6 +187,17 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
   expect(
     policy?.notes.some(({ label }) => label === "Worker availability"),
   ).toBe(false);
+
+  const linuxEnv: NodeJS.ProcessEnv = { ...env };
+  const linux = new CodexDiscovery(root, linuxEnv, "linux", "arm64");
+
+  expect((await linux.read()).readiness).toMatchObject({
+    ready: false,
+    message: expect.stringContaining("awaiting qualification"),
+  });
+
+  linuxEnv.SUBAGENT_PLATFORM_LIVE_VERIFY = "1";
+  expect((await linux.read()).readiness.ready).toBe(true);
 }, 25_000);
 
 it("detects replacement of the npm platform binary behind an unchanged launcher", async () => {

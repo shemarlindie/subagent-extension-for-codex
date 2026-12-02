@@ -1,4 +1,4 @@
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 import type { z } from "zod";
 
@@ -13,6 +13,7 @@ import {
 import type { AppServerClient } from "../runtime/app-server-client.ts";
 import { listEntries } from "../runtime/list-entries.ts";
 import type { ExecutionState } from "../runtime/task-server.ts";
+import { runtimeReads } from "./executable.ts";
 import { integrationConfig, workerIntegrations } from "./integrations.ts";
 import {
   childPolicy,
@@ -100,7 +101,7 @@ export async function threadPolicy(
   const fileSystem = {
     ...(preset.mode === "read-only" && { ":root": "deny" }),
     ":minimal": "read",
-    [dirname(state.executable)]: "read",
+    ...(await runtimeReads(state.executable)),
     [cwd]: grant,
     [join(ctx.task.repository, ".git")]: "read",
     [join(cwd, ".git")]: "read",

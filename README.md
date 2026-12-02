@@ -55,8 +55,8 @@ You need:
   `claude` to sign in. See [Claude Code CLI](docs/claude-cli.md) for how the
   extension finds it.
 - For the Codex worker, use a signed-in Codex CLI 0.172.0 or later on arm64
-  macOS. On arm64 Linux, attachments and read-only worktrees have
-  [qualification limits](docs/codex-cli.md#qualify-a-candidate-cli).
+  macOS. The Linux worker is
+  [awaiting qualification](docs/codex-cli.md#qualify-a-candidate-cli).
 - Node.js 24 or later, with npm, on the `PATH` Codex starts with. Codex
   downloads the plugin with npm.
 - Git.

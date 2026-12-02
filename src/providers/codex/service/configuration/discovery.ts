@@ -99,7 +99,7 @@ export class CodexDiscovery {
   constructor(
     private root: string,
     private env = process.env,
-    platform = process.platform,
+    private platform = process.platform,
     arch = process.arch,
   ) {
     this.cli = new CodexCli(env, platform, arch);
@@ -115,6 +115,28 @@ export class CodexDiscovery {
   }
 
   async read(options: CheckOptions = {}): Promise<Discovery> {
+    const result = await this.discover(options);
+
+    if (
+      !result.readiness.ready ||
+      this.platform !== "linux" ||
+      this.env.SUBAGENT_PLATFORM_LIVE_VERIFY === "1"
+    ) {
+      return result;
+    }
+
+    return {
+      ...result,
+      readiness: {
+        ...result.readiness,
+        ready: false,
+        message:
+          "The Linux Codex worker is awaiting qualification. Restricted tasks cannot read their attachments or read-only worktrees with the tested CLI. Use the Codex worker on arm64 macOS.",
+      },
+    };
+  }
+
+  private async discover(options: CheckOptions): Promise<Discovery> {
     const installation = await this.cli.status(options);
     const path = installation.details.executable;
     if (!installation.ready || !path) return { readiness: installation };

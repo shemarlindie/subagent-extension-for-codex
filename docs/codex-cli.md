@@ -4,10 +4,10 @@ Select **Codex** in the task form or pass `provider: "codex"` to `start_task`.
 Claude is the initial default. The form and `list_workers` show the workers
 offered by the connected service.
 
-On arm64 macOS or arm64 Linux, put Codex CLI 0.172.0 or later on the service's
-`PATH` and run `codex login` as the service user. **Settings → About** shows the
-selected executable, version and readiness. On Linux, check the
-[qualification limits](#qualify-a-candidate-cli) before starting a task.
+On arm64 macOS, put Codex CLI 0.172.0 or later on the service's `PATH` and run
+`codex login` as the service user. **Settings → About** shows the selected
+executable, version and readiness. On Linux the service reports Codex as
+unavailable pending [qualification](#qualify-a-candidate-cli).
 
 For Codex tasks, the panel shows token usage and lets you set a runtime budget.
 The service enforces that budget while connected and checks the original
@@ -24,8 +24,9 @@ Linux qualification is blocked. Restricted tasks could not read their own
 attachments, and a researcher could not read files in its worktree. Both paths
 sit below the protected service data directory. A signed-out native attachment
 control also failed on CLI 0.173.0. A researcher could read its current
-repository. The Linux runs used the native executable and Ubuntu’s bubblewrap
-AppArmor profile with unprivileged user namespace restrictions enabled.
+repository. Linux checks ran with a standalone binary and a user-local npm
+installation. Ubuntu’s bubblewrap AppArmor profile allowed the sandbox to run
+with unprivileged user namespace restrictions enabled.
 
 From the checkout, build the plugin and put the candidate CLI's directory first
 on `PATH`. Use an absolute path outside the checkout.
@@ -36,6 +37,7 @@ PATH="/absolute/path/to/candidate/bin:$PATH" SUBAGENT_PLATFORM_LIVE_VERIFY=1 \
   node scripts/verify-live-codex.mjs
 ```
 
+The opt-in flag enables the candidate in the runner's disposable Linux service.
 The runner launches the extracted package outside the checkout and makes
 signed-in calls in disposable projects. Check that the printed executable is
 your candidate. Each result records the plugin build, CLI version, requested

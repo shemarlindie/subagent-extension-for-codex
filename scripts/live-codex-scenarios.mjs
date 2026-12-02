@@ -194,9 +194,14 @@ export async function reads({ client, service, repository }) {
 export async function children(context) {
   const { client, service } = context;
 
+  const uuidCommand =
+    process.platform === "linux"
+      ? "cat /proc/sys/kernel/random/uuid"
+      : "uuidgen";
+
   const id = await start(
     context,
-    "Delegate a delayed answer\n\nSpawn exactly one native child. Tell it to run a shell command that sleeps 20 seconds and prints a fresh random UUID using Node crypto.randomUUID(), then return ONLY the UUID as its final answer. Do not wait, close the child, or run commands yourself. Immediately reply exactly ROOT_READY.",
+    `Delegate a delayed answer\n\nSpawn exactly one native child. Tell it to run \`sleep 20 && ${uuidCommand}\` in its shell, then return ONLY the UUID as its final answer. Do not wait, close the child, or run commands yourself. Immediately reply exactly ROOT_READY.`,
     "worktree",
   );
 
