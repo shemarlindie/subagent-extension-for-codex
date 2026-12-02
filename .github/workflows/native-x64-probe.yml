@@ -35,6 +35,19 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y bubblewrap
           fi
+          if ! /usr/bin/bwrap --ro-bind / / --dev /dev -- /bin/true; then
+            if ! test -f /etc/apparmor.d/bwrap; then
+              sudo tee /etc/apparmor.d/bwrap >/dev/null <<'PROFILE'
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile bwrap /usr/bin/bwrap flags=(unconfined) {
+            userns,
+            include if exists <local/bwrap>
+          }
+          PROFILE
+            fi
+            sudo apparmor_parser -r /etc/apparmor.d/bwrap
+          fi
           /usr/bin/bwrap --version
           /usr/bin/bwrap --ro-bind / / --dev /dev -- /bin/true
       - name: Exercise the native worker and extracted package
