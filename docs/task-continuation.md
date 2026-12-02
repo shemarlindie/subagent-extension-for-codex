@@ -44,13 +44,12 @@ submit a fresh copy or **Don’t resend** to skip it. Later messages wait for yo
 choice.
 
 A Codex parent can reply while its children keep working. You can send a
-follow-up or stop the task. Once all work is idle for five seconds, the service
-retires the private server. A follow-up sent during retirement waits for the
-next server.
+follow-up or stop the task. After five idle seconds, the service shuts down the
+task’s server. A follow-up sent during shutdown runs on the next server.
 
-Children do not wake the parent. If the parent was created with child agents
-enabled, ask it to use `subx_child_result` to list its children or read a
-completed child’s exact answer, even after a restart.
+A child’s reply does not wake the parent. If child agents were enabled when the
+parent was created, you can ask it to use `subx_child_result` to list its
+children or read a finished child’s exact answer, even after a restart.
 
 The Claude transcript is provider state, so copying the extension database alone
 does not preserve it.
