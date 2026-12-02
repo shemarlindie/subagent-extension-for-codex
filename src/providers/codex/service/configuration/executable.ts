@@ -18,6 +18,11 @@ import { launchSettings } from "./launch-settings.ts";
 export const minimum = "0.172.0";
 const execute = promisify(execFile);
 
+/** Linux worker launches need a checked system bubblewrap. */
+export function usesLinuxSandbox(platform: string | undefined) {
+  return platform?.startsWith("linux ") ?? false;
+}
+
 async function executable(env: NodeJS.ProcessEnv) {
   for (const directory of (env.PATH ?? "")
     .split(delimiter)
@@ -51,12 +56,16 @@ async function installedVersion(path: string, env: NodeJS.ProcessEnv) {
 }
 
 /** Resolve the native worker behind npm’s launcher or a standalone installation. */
-async function nativeExecutable(path: string, platform = process.platform) {
+async function nativeExecutable(
+  path: string,
+  platform = process.platform,
+  arch: string = process.arch,
+) {
   if (!path.endsWith("/@openai/codex/bin/codex.js")) return path;
 
   let root = dirname(dirname(path));
 
-  const name = `@openai/codex-${platform}-arm64`;
+  const name = `@openai/codex-${platform}-${arch}`;
 
   // Node caches resolved module paths in this service. The launcher starts fresh
   // and follows package-manager symlinks again after an upgrade.
@@ -74,10 +83,10 @@ async function nativeExecutable(path: string, platform = process.platform) {
     }
   }
 
+  const cpu = arch === "x64" ? "x86_64" : "aarch64";
+
   const target =
-    platform === "darwin"
-      ? "aarch64-apple-darwin"
-      : "aarch64-unknown-linux-musl";
+    platform === "darwin" ? `${cpu}-apple-darwin` : `${cpu}-unknown-linux-musl`;
 
   return join(root, "vendor", target, "bin", "codex");
 }
@@ -99,9 +108,13 @@ export async function runtimeReads(path: string) {
 }
 
 /** An npm upgrade can replace the native package while retaining its launcher. */
-async function installationIdentity(path: string, platform: NodeJS.Platform) {
+async function installationIdentity(
+  path: string,
+  platform: NodeJS.Platform,
+  arch: string,
+) {
   const launcher = await fileIdentity(path);
-  const binary = await nativeExecutable(path, platform);
+  const binary = await nativeExecutable(path, platform, arch);
   if (binary === path) return launcher;
 
   return launcher + "\0" + (await fileIdentity(binary).catch(() => "missing"));
@@ -124,14 +137,21 @@ export class CodexCli {
     try {
       if (
         !["darwin", "linux"].includes(this.platform) ||
-        this.arch !== "arm64"
+        !["arm64", "x64"].includes(this.arch)
       ) {
-        throw new Error("Codex worker checks cover arm64 macOS and Linux.");
+        throw new Error(
+          "Codex worker checks cover arm64 and x64 macOS and Linux.",
+        );
       }
 
       const path = await executable(this.env);
       details.executable = path;
-      const identity = await installationIdentity(path, this.platform);
+
+      const identity = await installationIdentity(
+        path,
+        this.platform,
+        this.arch,
+      );
 
       return await this.cache.get(
         identity,

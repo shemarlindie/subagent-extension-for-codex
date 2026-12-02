@@ -9,6 +9,7 @@ import { readOnlyRole } from "../../../core/shared/tasks/model.ts";
 import { codexDefinition } from "../shared/definition.ts";
 import { loadProjectSettings, storedOptions } from "../shared/settings.ts";
 import { CodexDiscovery } from "./configuration/discovery.ts";
+import { usesLinuxSandbox } from "./configuration/executable.ts";
 import { codexFolderTrust } from "./configuration/folder-trust.ts";
 import { launchSettings } from "./configuration/launch-settings.ts";
 import { projectTrust } from "./configuration/project-trust.ts";
@@ -72,7 +73,7 @@ export const codexRegistration = {
         return {
           ...launch,
           isolatedServiceData:
-            readiness.details.platform === "linux arm64" &&
+            usesLinuxSandbox(readiness.details.platform) &&
             (options.permission_profile !== "full-access" ||
               readOnlyRole(task.worker_profile)),
           model,

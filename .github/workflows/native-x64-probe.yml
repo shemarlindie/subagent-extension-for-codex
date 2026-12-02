@@ -1,0 +1,44 @@
+name: Native x64 worker probe
+
+on:
+  push:
+    branches: [test/native-x64-probe]
+
+permissions:
+  contents: read
+
+jobs:
+  signed-out:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+      - name: Install the pinned worker
+        run: |
+          npm install --prefix "$RUNNER_TEMP/worker" @openai/codex@0.172.0
+          echo "$RUNNER_TEMP/worker/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Check system bubblewrap
+        if: runner.os == 'Linux'
+        run: |
+          if ! test -x /usr/bin/bwrap; then
+            sudo apt-get update
+            sudo apt-get install -y bubblewrap
+          fi
+          /usr/bin/bwrap --version
+          /usr/bin/bwrap --ro-bind / / --dev /dev -- /bin/true
+      - name: Exercise the native worker and extracted package
+        run: |
+          test "$(uname -m)" = x86_64
+          test "$(node -p process.arch)" = x64
+          npx --no-install tsx scripts/probe-native-x64.mjs

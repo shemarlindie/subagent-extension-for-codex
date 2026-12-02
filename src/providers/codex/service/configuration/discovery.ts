@@ -19,7 +19,7 @@ import { checkLinuxTaskView } from "../runtime/linux-task-view.ts";
 import { listEntries } from "../runtime/list-entries.ts";
 import { within } from "../runtime/protocol-timeout.ts";
 import { withTaskServer, type LaunchSettings } from "../runtime/task-server.ts";
-import { CodexCli, minimum } from "./executable.ts";
+import { CodexCli, minimum, usesLinuxSandbox } from "./executable.ts";
 import { launchSettings } from "./launch-settings.ts";
 import { featureEntry } from "./managed-features.ts";
 import { policySummary, requirements } from "./managed-policy.ts";
@@ -139,7 +139,7 @@ export class CodexDiscovery {
       return within(
         this.readPolicy(
           client,
-          installation.details.platform === "linux arm64",
+          usesLinuxSandbox(installation.details.platform),
         ),
         timeout,
         8000,
