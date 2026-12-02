@@ -26,7 +26,6 @@ export async function setupCodex() {
   await symlink(fake, join(dir, "codex"));
   vi.stubEnv("PATH", dir + delimiter + process.env.PATH);
   vi.stubEnv("HOME", dir);
-  vi.stubEnv("SUBAGENT_PLATFORM_LIVE_VERIFY", "1");
   const mode = join(dir, "discovery-mode");
   // Use the supported worker platform with the protocol fixture on every CI host.
   const cli = new CodexCli(process.env, "darwin", "arm64");

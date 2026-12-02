@@ -14,6 +14,7 @@ import {
   turnItems,
   type NativeItem,
 } from "./native-history.ts";
+import { executionWorkspace } from "./session-root.ts";
 import type { ExecutionState } from "./task-server.ts";
 
 const spawnSource = z.object({
@@ -157,15 +158,17 @@ export class ChildAgents {
   }
 
   private async descendant(id: string) {
+    const cwd = await executionWorkspace(this.ctx.task);
+
     const threads = await listEntries(this.client, "thread/list", descendant, {
       ancestorThreadId: this.state.threadId,
       includedThreadIds: [id],
       sourceKinds: ["subAgentThreadSpawn"],
-      cwd: this.ctx.task.workspace,
+      cwd,
     });
 
     const thread = threads.find(
-      (entry) => entry.id === id && entry.cwd === this.ctx.task.workspace,
+      (entry) => entry.id === id && entry.cwd === cwd,
     );
 
     if (thread) {

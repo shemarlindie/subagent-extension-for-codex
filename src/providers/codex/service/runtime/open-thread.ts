@@ -1,4 +1,5 @@
-import { basename, relative, sep } from "node:path";
+import { realpath } from "node:fs/promises";
+import { basename, join, relative, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 import { z } from "zod";
@@ -20,7 +21,7 @@ import {
 import { childResultTool } from "./child-result.ts";
 import { listEntries } from "./list-entries.ts";
 import { threadInfo } from "./native-history.ts";
-import { setRootArchived } from "./session-root.ts";
+import { executionWorkspace, setRootArchived } from "./session-root.ts";
 import type { ExecutionState } from "./task-server.ts";
 
 const session = z.object({
@@ -93,7 +94,11 @@ async function policyForServer(
   }
 
   // An unloaded thread needs fresh scoped overrides, including on the original server.
-  return threadPolicy(client, ctx, options, dataDirectory);
+  const protectedDirectory = options.isolatedServiceData
+    ? join(await realpath(dataDirectory), "codex-workers")
+    : dataDirectory;
+
+  return threadPolicy(client, ctx, options, protectedDirectory);
 }
 
 /** Verify the native session and checkpoint its identity, effective policy and notice together. */
@@ -124,7 +129,7 @@ export async function openThread(
     modelProvider: "openai",
     approvalPolicy,
     approvalsReviewer,
-    cwd: ctx.task.workspace,
+    cwd: await executionWorkspace(ctx.task),
     developerInstructions: workerInstructions(
       ctx.task,
       "Use request_user_input when available for questions. Follow the configured Codex permission profile and native approval flow for tool execution.",

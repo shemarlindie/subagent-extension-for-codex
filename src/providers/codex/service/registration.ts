@@ -5,6 +5,7 @@ import type { CheckOptions } from "../../../core/service/features/providers/inst
 import type { ProviderRegistration } from "../../../core/service/features/providers/registration.ts";
 import { setting } from "../../../core/service/platform/service/environment.ts";
 import type { SettingsValues } from "../../../core/shared/settings/settings-schema.ts";
+import { readOnlyRole } from "../../../core/shared/tasks/model.ts";
 import { codexDefinition } from "../shared/definition.ts";
 import { loadProjectSettings, storedOptions } from "../shared/settings.ts";
 import { CodexDiscovery } from "./configuration/discovery.ts";
@@ -70,6 +71,10 @@ export const codexRegistration = {
 
         return {
           ...launch,
+          isolatedServiceData:
+            readiness.details.platform === "linux arm64" &&
+            (options.permission_profile !== "full-access" ||
+              readOnlyRole(task.worker_profile)),
           model,
           permissions: "delegated-" + randomUUID(),
         };

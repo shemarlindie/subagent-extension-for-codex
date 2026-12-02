@@ -12,6 +12,7 @@ import {
 } from "../../shared/settings.ts";
 import type { AppServerClient } from "../runtime/app-server-client.ts";
 import { listEntries } from "../runtime/list-entries.ts";
+import { executionWorkspace } from "../runtime/session-root.ts";
 import type { ExecutionState } from "../runtime/task-server.ts";
 import { runtimeReads } from "./executable.ts";
 import { integrationConfig, workerIntegrations } from "./integrations.ts";
@@ -68,14 +69,13 @@ export async function threadPolicy(
   client: AppServerClient,
   ctx: RunContext,
   state: ExecutionState["policy"],
-  data: string,
+  protectedDirectory: string,
 ) {
-  const cwd = ctx.task.workspace;
-
-  if (!cwd || !state.executable) {
+  if (!ctx.task.workspace || !state.executable) {
     throw new Error("Missing Codex workspace or executable.");
   }
 
+  const cwd = await executionWorkspace(ctx.task);
   const options = storedOptions.parse(ctx.task.provider_options?.codex);
 
   const [
@@ -107,7 +107,7 @@ export async function threadPolicy(
     [join(cwd, ".git")]: "read",
     [join(cwd, ".agents")]: "read",
     [join(cwd, ".codex")]: "read",
-    [data]: "deny",
+    [protectedDirectory]: "deny",
     [state.home]: "deny",
     [ctx.attachments]: "read",
   };

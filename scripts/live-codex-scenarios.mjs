@@ -154,7 +154,7 @@ export async function reads({ client, service, repository }) {
   const file = join(first.workspace, "qualification.txt");
   const workspaceValue = randomUUID();
   const attachmentValue = randomUUID();
-  await writeFile(file, workspaceValue, { flag: "wx" });
+  await writeFile(file, workspaceValue + "\n", { flag: "wx" });
 
   await call(client, "send_message", {
     task_id: id,
@@ -164,7 +164,7 @@ export async function reads({ client, service, repository }) {
       {
         source: "inline",
         format: "text",
-        text: attachmentValue,
+        text: attachmentValue + "\n",
         summary: "The second value for the read check.",
       },
     ],

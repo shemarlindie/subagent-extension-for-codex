@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import * as linuxView from "../runtime/linux-task-view.ts";
 import { CodexDiscovery } from "./discovery.ts";
 import { CodexCli } from "./executable.ts";
 import { launchSettings } from "./launch-settings.ts";
@@ -188,16 +189,20 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
     policy?.notes.some(({ label }) => label === "Worker availability"),
   ).toBe(false);
 
-  const linuxEnv: NodeJS.ProcessEnv = { ...env };
-  const linux = new CodexDiscovery(root, linuxEnv, "linux", "arm64");
+  const check = vi
+    .spyOn(linuxView, "checkLinuxTaskView")
+    .mockRejectedValueOnce(new Error("bubblewrap is unavailable"))
+    .mockResolvedValue(undefined);
+
+  const linux = new CodexDiscovery(root, env, "linux", "arm64");
 
   expect((await linux.read()).readiness).toMatchObject({
     ready: false,
-    message: expect.stringContaining("awaiting qualification"),
+    message: "bubblewrap is unavailable",
   });
 
-  linuxEnv.SUBAGENT_PLATFORM_LIVE_VERIFY = "1";
-  expect((await linux.read()).readiness.ready).toBe(true);
+  expect((await linux.read({ refresh: true })).readiness.ready).toBe(true);
+  expect(check).toHaveBeenCalledTimes(2);
 }, 25_000);
 
 it("detects replacement of the npm platform binary behind an unchanged launcher", async () => {

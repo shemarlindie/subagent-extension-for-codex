@@ -14,11 +14,7 @@ export const exec = promisify(execFile);
 
 /** Exercise the package through the same stdio entry the host launches. */
 export async function connect(pkg, service, cwd) {
-  const env = serviceEnv(service, {
-    SUBAGENT_PLATFORM_LIVE_VERIFY:
-      process.env.SUBAGENT_PLATFORM_LIVE_VERIFY ?? "",
-  });
-
+  const env = serviceEnv(service);
   delete env.NODE_OPTIONS;
   delete env.NODE_PATH;
 

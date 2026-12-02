@@ -15,6 +15,7 @@ import {
   NativeRequestError,
   type AppServerClient,
 } from "../runtime/app-server-client.ts";
+import { checkLinuxTaskView } from "../runtime/linux-task-view.ts";
 import { listEntries } from "../runtime/list-entries.ts";
 import { within } from "../runtime/protocol-timeout.ts";
 import { withTaskServer, type LaunchSettings } from "../runtime/task-server.ts";
@@ -99,7 +100,7 @@ export class CodexDiscovery {
   constructor(
     private root: string,
     private env = process.env,
-    private platform = process.platform,
+    platform = process.platform,
     arch = process.arch,
   ) {
     this.cli = new CodexCli(env, platform, arch);
@@ -115,28 +116,6 @@ export class CodexDiscovery {
   }
 
   async read(options: CheckOptions = {}): Promise<Discovery> {
-    const result = await this.discover(options);
-
-    if (
-      !result.readiness.ready ||
-      this.platform !== "linux" ||
-      this.env.SUBAGENT_PLATFORM_LIVE_VERIFY === "1"
-    ) {
-      return result;
-    }
-
-    return {
-      ...result,
-      readiness: {
-        ...result.readiness,
-        ready: false,
-        message:
-          "The Linux Codex worker is awaiting qualification. Restricted tasks cannot read their attachments or read-only worktrees with the tested CLI. Use the Codex worker on arm64 macOS.",
-      },
-    };
-  }
-
-  private async discover(options: CheckOptions): Promise<Discovery> {
     const installation = await this.cli.status(options);
     const path = installation.details.executable;
     if (!installation.ready || !path) return { readiness: installation };
@@ -157,7 +136,14 @@ export class CodexDiscovery {
     const probe = this.withClient(launchSettings(path, this.env), (client) => {
       connected = true;
 
-      return within(this.readPolicy(client), timeout, 8000);
+      return within(
+        this.readPolicy(
+          client,
+          installation.details.platform === "linux arm64",
+        ),
+        timeout,
+        8000,
+      );
     });
 
     const result = within(probe, timeout, 12_000).then(
@@ -251,8 +237,9 @@ export class CodexDiscovery {
     return withTaskServer(this.root, this.root, launch, read);
   }
 
-  private async readPolicy(client: AppServerClient) {
+  private async readPolicy(client: AppServerClient, linux: boolean) {
     await accountType(client);
+    if (linux) await checkLinuxTaskView(this.env);
 
     z.object({
       data: z.array(z.object({ id: z.string(), allowed: z.boolean() })),
