@@ -25,7 +25,8 @@ on `PATH`. Use an absolute path outside the checkout.
 
 ```sh
 npm run build
-PATH="/absolute/path/to/candidate/bin:$PATH" SUBAGENT_PLATFORM_LIVE_VERIFY=1 npm run verify:codex
+PATH="/absolute/path/to/candidate/bin:$PATH" SUBAGENT_PLATFORM_LIVE_VERIFY=1 \
+  node scripts/verify-live-codex.mjs
 ```
 
 The runner launches the extracted package outside the checkout and makes
@@ -34,7 +35,7 @@ your candidate. Each result records the plugin build, CLI version, requested
 model and effort, and outcome. The runner exits nonzero on the first failure,
 including when the model skips a requested action.
 
-Run all four scenarios or append one by name, such as `-- children`.
+Run all four scenarios or append a scenario name, such as `children`.
 
 - `command` checks the private socket, token usage, compaction, archive, restore
   and deletion in a Git checkout.

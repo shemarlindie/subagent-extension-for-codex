@@ -50,8 +50,7 @@
     "test:unit": "vitest run --project unit --project unit-dom",
     "test:watch": "vitest",
     "typecheck": "npm run schemas:check && npm run typecheck:source",
-    "typecheck:source": "tsc -p tsconfig.service.json && tsc -p tsconfig.panel.json && tsc -p tsconfig.test.json",
-    "verify:codex": "node scripts/verify-live-codex.mjs"
+    "typecheck:source": "tsc -p tsconfig.service.json && tsc -p tsconfig.panel.json && tsc -p tsconfig.test.json"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
