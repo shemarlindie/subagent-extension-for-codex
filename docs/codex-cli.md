@@ -4,9 +4,9 @@ Select **Codex** in the task form or pass `provider: "codex"` to `start_task`.
 Claude is the initial default. The form and `list_workers` show the workers
 offered by the connected service.
 
-On arm64 macOS or Linux, put Codex CLI 0.172.0 or later on the service's `PATH`
-and run `codex login` as the service user. **Settings → About** shows the
-executable, version and sign-in status.
+On arm64 macOS or Linux, install Codex CLI 0.172.0 or later and run
+`codex login`. Check **Settings → About** for the CLI version and sign-in
+status.
 
 Restricted Linux commands use the Codex CLI sandbox. If Ubuntu blocks
 bubblewrap, use the system package and AppArmor profile from the
