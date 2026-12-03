@@ -19,6 +19,8 @@ it("protects Linux service state even when the workspace contains the data direc
   for (const name of [
     "service.sqlite-wal",
     "service.log.1",
+    "timing.jsonl",
+    "attachments/staged",
     "admin-token",
     "codex-workers",
     "backups",
