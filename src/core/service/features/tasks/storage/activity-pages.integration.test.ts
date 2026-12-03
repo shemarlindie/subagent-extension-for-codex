@@ -237,8 +237,16 @@ test("a Codex turn keeps its delivery bounds and windows by occurrence", (t) => 
 
   write(5, day);
   endTurn(store, task, 1);
-  write(EVENT_TAIL_SIZE + 30, 2 * day);
-  write(1, 2 * day - hour);
+  // Cross a storage page before merging the late child into the window.
+  write(EVENT_TAIL_SIZE + 1030, 2 * day);
+
+  store.event(
+    task,
+    "tool.started",
+    { name: "Bash", service_turn: 2 },
+    new Date(2 * day - hour).toISOString(),
+  );
+
   endTurn(store, task, 2);
   write(3, 3 * day);
 
@@ -247,7 +255,7 @@ test("a Codex turn keeps its delivery bounds and windows by occurrence", (t) => 
     task,
     "agent.message",
     { role: "assistant", text: "late child", service_turn: 2 },
-    new Date(2 * day + 100 * 1000 + 500).toISOString(),
+    new Date(2 * day + 1100 * 1000 + 500).toISOString(),
   );
 
   const pages = new ActivityPages(store);
@@ -256,7 +264,7 @@ test("a Codex turn keeps its delivery bounds and windows by occurrence", (t) => 
 
   assert.deepEqual(second, windowTurnActivity(log, 2, true));
   assert.equal(second.events.length, EVENT_TAIL_SIZE);
-  assert.equal(second.dropped?.count, 35);
+  assert.equal(second.dropped?.count, 1035);
   // The window uses occurrence time and returns its events in delivery order.
   assert.equal(second.events.at(-2)?.type, "task.completed");
   assert.equal(second.events.at(-1)?.id, child.id);

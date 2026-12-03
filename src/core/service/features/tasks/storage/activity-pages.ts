@@ -1,8 +1,9 @@
-import { and, gt, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, lte } from "drizzle-orm";
 
 import type { Event } from "../../../../shared/events/types.ts";
 import {
   addDropped,
+  compareActivityTime,
   EVENT_TAIL_SIZE,
   TURN_CLOSE_STOPS,
   TURN_CLOSING_EVENTS,
@@ -19,7 +20,7 @@ import {
   type OccurrenceKey,
 } from "./occurrence-order.ts";
 import type { ReadWork } from "./read-metrics.ts";
-import { events } from "./schema.ts";
+import { events, serviceTurn } from "./schema.ts";
 import type { Store } from "./store.ts";
 
 /** Maximum number of tasks with a cached tally. */
@@ -69,7 +70,7 @@ export class ActivityPages {
     return this.store.reads.measure("activity_turn", (work) => {
       work.cache = "none";
 
-      const after = this.turnClose(task.id, turn - 1) ?? 0;
+      const after = turn === 1 ? 0 : (this.turnClose(task.id, turn - 1) ?? 0);
       const through = this.turnClose(task.id, turn) ?? Number.MAX_SAFE_INTEGER;
 
       const { events, dropped } = chronological(task)
@@ -150,48 +151,38 @@ export class ActivityPages {
     through: number,
     work: ReadWork,
   ): Window {
-    const { database } = this.store;
+    let visible: Event[] = [];
+    let dropped: DroppedSummary | undefined;
 
-    // Explicit ownership includes a child delivered after its root turn closed.
-    const assigned = sql`json_extract(${events.data}, '$.service_turn')`;
+    // Unassigned deliveries stay within the turn. Assigned children can arrive later.
+    for (const filter of [
+      and(lte(events.id, through), isNull(serviceTurn)),
+      eq(serviceTurn, turn),
+    ]) {
+      let cursor = after;
 
-    const range = (from: number) =>
-      and(
-        gt(events.id, from),
-        sql`(${assigned} = ${turn} or (${assigned} is null and ${events.id} <= ${through}))`,
-      );
+      for (;;) {
+        const page = matchingEvents(
+          this.store.database,
+          id,
+          and(gt(events.id, cursor), filter),
+          "id",
+        );
 
-    const start = occurrenceWindowStart(
-      database,
-      id,
-      EVENT_TAIL_SIZE,
-      range(after),
-    );
+        const last = page.at(-1);
+        if (!last) break;
+        cursor = last.id;
 
-    const { summary } = start
-      ? tallyPages(
-          undefined,
-          work,
-          (read) =>
-            matchingEvents(
-              database,
-              id,
-              and(range(read?.id ?? after), comparedTo("<", start)),
-              "id",
-            ),
-          true,
-        )
-      : {};
+        // Once displaced from the newest window, an event can be tallied permanently.
+        const ordered = visible.concat(page).sort(compareActivityTime);
+        visible = ordered.splice(-EVENT_TAIL_SIZE);
+        dropped = addDropped(dropped, ordered, true);
+      }
+    }
 
-    return {
-      events: matchingEvents(
-        database,
-        id,
-        and(range(after), start && comparedTo(">=", start)),
-        "id",
-      ),
-      ...(summary ? { dropped: summary } : {}),
-    };
+    work.tally_rows = dropped?.count ?? 0;
+
+    return { events: visible.sort((a, b) => a.id - b.id), dropped };
   }
 
   /**
