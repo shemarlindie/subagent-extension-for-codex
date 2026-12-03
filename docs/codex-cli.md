@@ -14,9 +14,6 @@ the limit while connected and checks it again after reconnecting. See
 
 ### Qualify a candidate CLI
 
-The packaged worker passed on arm64 macOS 27.0.1 and Ubuntu 24.04.4 with CLI
-0.172.0 and `gpt-6-luna` at low effort.
-
 From the checkout, build the plugin and put the candidate CLI's directory first
 on `PATH`. Use an absolute path outside the checkout.
 
