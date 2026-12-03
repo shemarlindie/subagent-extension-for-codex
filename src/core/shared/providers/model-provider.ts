@@ -41,3 +41,15 @@ export function modelProvider(value: string, catalogs: ModelCatalog[]) {
 
   return owners.length === 1 ? owners[0]?.provider : undefined;
 }
+
+/**
+ * A model as the user would type it: the bare ID when that alone names its
+ * provider, tagged otherwise.
+ */
+export function plainModel(value: string, catalogs: ModelCatalog[]) {
+  const { provider, model } = splitModel(value);
+
+  return provider && modelProvider(model, catalogs) === provider
+    ? model
+    : value;
+}

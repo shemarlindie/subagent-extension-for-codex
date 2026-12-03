@@ -2,7 +2,7 @@ import { memo, useState } from "react";
 import { useWatch, type UseFormReturn } from "react-hook-form";
 
 import {
-  modelProvider,
+  plainModel,
   taggedModel,
 } from "../../../../core/shared/providers/model-provider.ts";
 import { withEffortCap } from "../../../../core/shared/providers/policy.ts";
@@ -39,11 +39,10 @@ function modelGroups(workers: Worker[]) {
   return workers.flatMap(({ provider, models = [] }) => {
     const items = models
       .filter((model) => model.value !== "default")
-      .map((model) =>
-        modelProvider(model.value, workers) === provider
-          ? model
-          : { ...model, value: taggedModel(provider, model.value) },
-      );
+      .map((model) => ({
+        ...model,
+        value: plainModel(taggedModel(provider, model.value), workers),
+      }));
 
     return items.length
       ? [{ value: providerName(provider, workers), items }]

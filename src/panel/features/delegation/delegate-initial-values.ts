@@ -148,7 +148,8 @@ export function delegateInitialValues({
   const target = delegateTarget(dialog, scope);
   const { budget } = defaults.task;
 
-  // A draft handed over from the composer decides the starting provider.
+  // A draft's profile and model, as the composer hands them over, decide the
+  // provider whose option defaults the form starts with.
   const { provider: preferredProvider } = workerChoice(
     advancedWorker(
       {

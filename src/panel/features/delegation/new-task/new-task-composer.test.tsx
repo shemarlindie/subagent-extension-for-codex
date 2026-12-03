@@ -18,7 +18,6 @@ import type {
   Transport,
 } from "../../../app/state/types.ts";
 import type { DelegateValues } from "../delegate-values.ts";
-import { composerWorker } from "../delegation.ts";
 import { ProjectWorkerReads } from "../project-worker-reads.ts";
 import { newTaskSessionId } from "./new-task-values.ts";
 import { NewTaskView } from "./new-task-view.tsx";
@@ -112,17 +111,6 @@ function setup(
     back,
     saveProfileSetting,
   };
-}
-
-/** The worker the composer's first start runs on, placed as the loader places it. */
-function startedOn({ controller, start }: ReturnType<typeof setup>) {
-  const values = start.mock.calls[0]?.[0];
-  const { newTask, projectWorkers } = controller.getSnapshot();
-
-  return (
-    values &&
-    composerWorker(values, newTask?.defaults, projectWorkers["/repo"] ?? [])
-  );
 }
 
 test("opening the composer or choosing a project reads its latest workers", async () => {
@@ -277,7 +265,7 @@ test("a restored Codex Researcher draft shows and sends its required mode", asyn
     assert.equal(start.mock.calls[0]?.[0].permission_mode, "read-only"),
   );
 
-  assert.equal(startedOn(composer), "codex:researcher");
+  assert.equal(start.mock.calls[0]?.[1], "codex:researcher");
 });
 
 test("the profile's settings collapse into a summary that expands for editing", async () => {
@@ -409,11 +397,10 @@ test("reasoning choices save to the profile, and choosing a profile restores its
 
   await waitFor(() => assert.equal(start.mock.calls.length, 1));
 
-  expect(start.mock.calls[0]?.[0]).toMatchObject({
-    profile: "researcher",
-    model: "",
-    reasoning_effort: "low",
-  });
+  expect(start.mock.calls[0]?.slice(0, 2)).toMatchObject([
+    { model: "", reasoning_effort: "low" },
+    "claude:researcher",
+  ]);
 });
 
 test("undoing a profile choice restores the default saved when its save started", async () => {
@@ -563,7 +550,7 @@ test.for([
     );
 
     await waitFor(() => assert.equal(start.mock.calls.length, 1));
-    assert.equal(startedOn(composer), runs);
+    assert.equal(start.mock.calls[0]?.[1], runs);
   },
 );
 
@@ -822,30 +809,47 @@ test("a model moves the task to its provider, which uses that worker's saved per
     "Check it{Enter}",
   );
 
-  expect(start.mock.calls[0]?.[0]).toMatchObject({
-    profile: "implementer",
-    model: "",
-    permission_mode: "acceptEdits",
-    sandbox: "on",
-  });
+  expect(start.mock.calls[0]?.slice(0, 2)).toMatchObject([
+    { model: "", permission_mode: "acceptEdits", sandbox: "on" },
+    "claude:implementer",
+  ]);
 });
 
-test("More options hands Advanced the profile and the tagged model that place the task", async () => {
-  const composer = setup(ready, { workers: claudeAndCodex });
-  const { controller, view, user } = composer;
-  const delegate = vi.spyOn(controller, "delegate").mockResolvedValue();
+test.for([
+  { shared: false, handed: "gpt-x" },
+  { shared: true, handed: "codex:gpt-x" },
+])(
+  "More options hands Advanced the profile and a model that keeps its provider (shared: $shared)",
+  async ({ shared, handed }) => {
+    // A shared ID is one Claude lists too, so only its tag names Codex.
+    const workers = claudeAndCodex.map((worker) =>
+      shared && worker.provider === "claude"
+        ? {
+            ...worker,
+            models: [
+              ...worker.models,
+              { value: "gpt-x", displayName: "Claude GPT X", description: "" },
+            ],
+          }
+        : worker,
+    );
 
-  await user.click(view.getByRole("button", { name: /^Edit / }));
-  await pick(composer, "Model", "GPT X");
-  await user.click(view.getByRole("button", { name: "More options…" }));
+    const composer = setup(ready, { workers });
+    const { controller, view, user } = composer;
+    const delegate = vi.spyOn(controller, "delegate").mockResolvedValue();
 
-  await waitFor(() =>
-    expect(delegate.mock.calls[0]?.[0]).toMatchObject({
-      profile: "implementer",
-      model: "codex:gpt-x",
-    }),
-  );
-});
+    await user.click(view.getByRole("button", { name: /^Edit / }));
+    await pick(composer, "Model", "GPT X");
+    await user.click(view.getByRole("button", { name: "More options…" }));
+
+    await waitFor(() =>
+      expect(delegate.mock.calls[0]?.[0]).toMatchObject({
+        profile: "implementer",
+        model: handed,
+      }),
+    );
+  },
+);
 
 test("Escape in an empty composer returns to the task list", async () => {
   const { view, user, back } = setup();

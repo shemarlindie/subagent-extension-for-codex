@@ -11,6 +11,7 @@ import type {
   FolderDecision,
   TrustPrompt,
 } from "../../../../core/shared/projects/folder-trust.ts";
+import { plainModel } from "../../../../core/shared/providers/model-provider.ts";
 import { readOnlyRole } from "../../../../core/shared/tasks/model.ts";
 import {
   useController,
@@ -188,6 +189,7 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
           // Another project's checkout starts from its own HEAD.
           revision: repository === scope.repository ? values.revision : "HEAD",
         },
+        worker,
         box.current?.offsetHeight,
         attachments.files,
         decision,
@@ -223,10 +225,11 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
     const values = { ...form.getValues(), repository };
 
     // Pending defaults are placeholders, not saved choices. Let Advanced
-    // fill them from its reads instead of pinning a blank worker or effort.
+    // fill them from its reads instead of pinning a blank profile or effort.
+    // The model keeps its tag only where Advanced's suggestions do.
     const draft = {
       description: values.description,
-      model: values.model,
+      model: plainModel(values.model, project.workers),
       ...(values.repository ? { repository: values.repository } : {}),
       ...(values.profile ? { profile: values.profile } : {}),
       ...(values.reasoning_effort
