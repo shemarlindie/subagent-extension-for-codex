@@ -48,20 +48,21 @@ export function useProfileChoice<Name extends "model" | "reasoning_effort">(
 
   const read = binding?.read ?? (() => getValues(name));
 
-  // Both fields hold strings, which the generic path type can't show.
+  // User choices, so later default reads leave them alone. Both fields hold
+  // strings, which the generic path type can't show.
   const apply =
     binding?.apply ??
     ((value: string) =>
-      setValue(name, value as PathValue<DelegateValues, Name>));
+      setValue(name, value as PathValue<DelegateValues, Name>, {
+        shouldDirty: true,
+      }));
 
   const choose = (value: string) => {
     const previous = read();
     const worker = getValues("worker");
     const { profile } = workerChoice(worker);
 
-    if (binding) binding.apply(value);
-    else field.onChange(value);
-
+    apply(value);
     clearErrors("root.settings");
 
     // Saves `to` in place of `from`, failing with the reason.

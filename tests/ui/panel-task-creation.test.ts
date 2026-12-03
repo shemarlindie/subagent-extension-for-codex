@@ -76,7 +76,6 @@ test("task form keeps fractional runtime defaults and rejects cost budgets for u
 
   await enterTask(user, "Investigate failing tests");
 
-  // A model tagged with its provider moves the task to that provider.
   await pasteText(
     user,
     screen.getByLabelText("Model"),

@@ -1,6 +1,5 @@
 import { useFormContext, useWatch } from "react-hook-form";
 
-import { providerMetadata } from "../../../../../core/shared/providers/metadata.ts";
 import {
   modelProvider,
   splitModel,
@@ -10,6 +9,7 @@ import { modelName } from "../../../../../core/shared/providers/policy.ts";
 import type { ModelChoice } from "../../../../../core/shared/providers/types.ts";
 import type { Worker } from "../../../../app/state/types.ts";
 import { ChipSelect } from "../../../../shared/components/select/chip-select.tsx";
+import { providerName } from "../../../providers/provider-name.ts";
 import type { DelegateValues } from "../../delegate-values.ts";
 import { workerChoice } from "../../delegation.ts";
 import { useProfileChoice, type ChoiceBinding } from "./use-profile-choice.ts";
@@ -92,16 +92,14 @@ export function ModelChip({
 
   const value = model ? taggedModel(workerChoice(worker).provider, model) : "";
 
-  const options = workers.flatMap(({ provider, metadata, models = [] }) => {
-    const group = providerMetadata(provider, metadata)?.displayName ?? provider;
-
-    return models.map((model) => ({
+  const options = workers.flatMap(({ provider, models = [] }) =>
+    models.map((model) => ({
       value: taggedModel(provider, model.value),
       label: model.displayName,
       description: model.description,
-      group,
-    }));
-  });
+      group: providerName(provider, workers),
+    })),
+  );
 
   const custom = value && !options.some((option) => option.value === value);
 

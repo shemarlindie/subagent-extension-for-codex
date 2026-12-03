@@ -9,7 +9,11 @@ import { ChipSelect } from "../../../../shared/components/select/chip-select.tsx
 import type { Defaults } from "../../../settings/types.ts";
 import { workerProfileIconName } from "../../../tasks/list/worker-profile-icon.tsx";
 import type { DelegateValues } from "../../delegate-values.ts";
-import { profileWorker, workerChoice } from "../../delegation.ts";
+import {
+  profileWorker,
+  workerChoice,
+  workerProfiles,
+} from "../../delegation.ts";
 import { profileValues } from "../new-task-values.ts";
 
 type ProfileChipProps = {
@@ -48,8 +52,6 @@ export function ProfileChip({
     setValue("reasoning_effort", values.reasoning_effort);
   };
 
-  const profiles = [...new Set(workers.flatMap((worker) => worker.profiles))];
-
   return (
     <ChipSelect
       id="new-task-profile"
@@ -59,7 +61,7 @@ export function ProfileChip({
       loading={loading}
       disabled={disabled}
       iconOnly
-      options={profiles.map((profile) => ({
+      options={workerProfiles(workers).map((profile) => ({
         value: profile,
         label: titleCase(profile),
         icon: workerProfileIconName(profile),

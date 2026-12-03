@@ -284,23 +284,21 @@ summary to change individual choices.
 project becomes the composer's choice, and the task list keeps its project
 filter.
 
-The model menu lists every enabled provider's models under its name. Choosing
-one runs the task on that provider and resets the mode to that provider's
-default. The model and reasoning chips edit the selected profile's settings, so
-the profile starts with your last choice next time. **Default** clears the
-profile's setting and names the default it then inherits on your default
+The model menu groups models by provider, and a model runs the task on its
+provider with that provider's default mode. The model and reasoning chips edit
+the selected profile's settings, so the profile starts with your last choice
+next time. **Default** clears the profile's setting and runs on your default
 provider. A failed save shows an error below the composer, and the choice still
 applies to the task. Workspace, revision, budgets and the Bash sandbox use your
 settings defaults.
 
 **More options…** carries the draft into **Advanced task**, which adds workspace
 and revision, approval decision maker, Bash sandbox and budgets. Its model field
-suggests every provider's models and names the provider that runs the task. A
-model only one provider lists moves the task there, and so does a custom ID
-tagged with its provider, such as `codex:my-model`. The mode and sandbox apply
-to this task only. Saving them would change later tasks, including those agents
-start, so change the defaults in **Settings**. The form blocks unsupported cost
-budgets and notes that a response can exceed the cost limit.
+works the same way. To run a custom ID on a provider, tag it, as in
+`codex:my-model`. The mode and sandbox apply to this task only. Saving them
+would change later tasks, including those agents start, so change the defaults
+in **Settings**. The form blocks unsupported cost budgets and notes that a
+response can exceed the cost limit.
 
 Neither form attaches conversation text, and Advanced task does not change
 settings. The composer keeps its draft until you send it or the panel reloads.

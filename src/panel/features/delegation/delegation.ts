@@ -65,6 +65,11 @@ export function workerChoice(value: string) {
       };
 }
 
+/** Every worker profile once, since a profile runs on any provider. */
+export const workerProfiles = (workers: Worker[]) => [
+  ...new Set(workers.flatMap((worker) => worker.profiles)),
+];
+
 /**
  * A profile's `provider:profile` worker: the provider its saved model
  * belongs to, else the default provider.
