@@ -112,3 +112,65 @@ it("records the native web action when the display query is abbreviated", () => 
     });
   }
 });
+
+it("redacts and bounds MCP details before recording even full events", () => {
+  const ctx = { emit: vi.fn(), fileChanged: vi.fn(), editUnrecorded: vi.fn() };
+
+  const item = {
+    id: "lookup",
+    type: "mcpToolCall",
+    server: "cache",
+    tool: "lookup",
+    arguments: {
+      key: "storage",
+      api_key: "private-key",
+      filter: { password: "private-nested" },
+      long: "private-".repeat(300),
+    },
+    result: {
+      _meta: { private: true },
+      structuredContent: { secret: "private-result" },
+      content: [
+        { type: "image", data: "private-image" },
+        { type: "resource", resource: { text: "private-resource" } },
+        { type: "text", text: "Bearer private-token" },
+        { type: "text", text: '{"password":"private-password","count":2}' },
+        { type: "text", text: "cache hit ".repeat(250) + "private-tail" },
+      ],
+    },
+    status: "completed",
+  };
+
+  record(ctx, item, true);
+
+  expect(ctx.emit.mock.lastCall?.[1]).toEqual({
+    id: "lookup",
+    name: "cache/lookup",
+    input: { key: "storage" },
+    error: false,
+    preview: "text",
+    content:
+      ('Bearer [redacted]\n{"count":2}\n' + "cache hit ".repeat(250)).slice(
+        0,
+        1500,
+      ) + "… (truncated)",
+  });
+
+  record(
+    ctx,
+    {
+      ...item,
+      status: "failed",
+      error: {
+        message:
+          '[-32602] Invalid prompt for Bearer private-token. Details: {"password":"private"}',
+      },
+    },
+    true,
+  );
+
+  expect(ctx.emit.mock.lastCall?.[1]).toMatchObject({
+    error: true,
+    content: "[-32602] Invalid prompt for Bearer [redacted] Details: [omitted]",
+  });
+});
