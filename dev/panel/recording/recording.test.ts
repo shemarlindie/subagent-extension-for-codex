@@ -264,3 +264,120 @@ test("replacements redact decoded strings and preserve literal replacement value
   assert.equal(task.description, "Review");
   assert.deepEqual(startedEvent.data.raw_response, init);
 });
+
+test("Codex replay keeps a late child's identity and native tool times", () => {
+  const thread = "bc04e0f8-8d87-4126-ab1c-a6d668434343";
+  const nativeTurn = "21b8e676-3036-48bf-a67f-dad48ea7a24a";
+  const id = JSON.stringify([thread, nativeTurn, "private-item"]);
+
+  const agent_origin = {
+    thread_id: thread,
+    parent_thread_id: task.session_id,
+    turn_id: nativeTurn,
+  };
+
+  const timestamp = "2026-10-07T17:00:10.000Z";
+  const start = "2026-10-07T17:00:02.000Z";
+  const event = { task_id: task.id, timestamp };
+
+  const result = recordFixture(
+    {
+      ...task,
+      provider: "codex",
+      execution: {
+        turn: 2,
+        sent_before: 0,
+        owner: "private-owner",
+        deadline: null,
+      },
+    },
+    [
+      {
+        ...event,
+        id: 8,
+        type: "agent.input_required",
+        data: {
+          request: {
+            id: "request-1",
+            tool: "AskUserQuestion",
+            kind: "question",
+            input: {
+              agent_origin: {
+                ...agent_origin,
+                turn_id: "private-question-turn",
+              },
+            },
+          },
+        },
+      },
+      {
+        ...event,
+        id: 7,
+        type: "tool.completed",
+        occurred_at: "2026-10-07T17:00:04.000Z",
+        data: {
+          id,
+          agent_origin,
+          service_turn: 1,
+          started_at: start,
+          content: "sample result",
+        },
+      },
+      {
+        ...event,
+        id: 5,
+        type: "tool.started",
+        occurred_at: start,
+        data: { id, agent_origin, service_turn: 1 },
+      },
+      {
+        ...event,
+        id: 3,
+        type: "tool.completed",
+        data: {
+          id: "spawn-item",
+          name: "Started Child 68434343",
+          child_lifecycle: { thread_id: thread, kind: "started" },
+        },
+      },
+    ],
+    {
+      id: "preview-child",
+      start: "2026-10-02T11:00:10.000Z",
+      firstId: 20,
+      home,
+      host: "Someones-Mac.local",
+      username: "someone",
+    },
+  );
+
+  const [marker, opened, closed] = result.events;
+  assert.ok(marker && opened && closed);
+  const origin = opened.data.agent_origin as typeof agent_origin;
+
+  assert.deepEqual(marker.data.child_lifecycle, {
+    thread_id: origin.thread_id,
+    kind: "started",
+  });
+
+  assert.equal(marker.data.name, "Started Child " + origin.thread_id.slice(-8));
+  assert.deepEqual(closed.data.agent_origin, origin);
+  assert.equal(origin.parent_thread_id, result.task.session_id);
+  assert.equal(closed.data.service_turn, 1);
+  assert.equal(opened.data.id, closed.data.id);
+  assert.notEqual(marker.data.id, opened.data.id);
+  assert.equal(opened.occurred_at, "2026-10-02T11:00:02.000Z");
+  assert.equal(closed.occurred_at, "2026-10-02T11:00:04.000Z");
+  assert.equal(closed.data.started_at, opened.occurred_at);
+  assert.equal(closed.data.content, "sample result");
+
+  for (const value of [
+    thread,
+    nativeTurn,
+    "private-item",
+    "private-owner",
+    "private-question-turn",
+  ]) {
+    assert.ok(!JSON.stringify(result).includes(value));
+  }
+});

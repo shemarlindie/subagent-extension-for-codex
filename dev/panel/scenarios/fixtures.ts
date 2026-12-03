@@ -2,6 +2,7 @@
 import { decodedEvent } from "../../../src/core/shared/events/decode.ts";
 import type { Event } from "../../../src/core/shared/events/types.ts";
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import recordedCodexShell from "../recorded/codex-shell.json";
 import recordedCompact from "../recorded/compact.json";
 import recordedDevPlugin from "../recorded/dev-plugin.json";
 import recordedMcp from "../recorded/mcp.json";
@@ -51,12 +52,9 @@ import { wrapUpTasks, wrapUpTimelines } from "./wrap-up-scenarios.ts";
 export { previewStreamingDrafts } from "./live-scenarios.ts";
 export { PREVIEW_THREAD, previewProjects } from "./scenario-context.ts";
 
-/**
- * Tasks recorded from real Claude runs and sanitized by `npm run
- * fixture:record` (dev/panel/recording/record-fixture.ts). Their SDK messages are
- * real, so the replay test checks them like the built ones.
- */
+/** Runs exported with fixture:record. */
 const recordedFixtures = [
+  recordedCodexShell,
   recordedSteer,
   recordedStream,
   recordedResume,
