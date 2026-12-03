@@ -83,12 +83,13 @@ const modelOption = (
 /**
  * A profile's model choices: every provider's models, tagged with their
  * provider and listed under its name. A bare saved ID stays the value of the
- * option it matches, so that option shows as selected.
+ * option it matches, so that option shows as selected. One that several
+ * providers list, such as `default`, matches on `provider`, where it runs.
  */
-function profileChoices(catalogs: Catalog[], saved: string) {
+function profileChoices(catalogs: Catalog[], saved: string, provider: string) {
   const owner = splitModel(saved).provider
     ? undefined
-    : modelProvider(saved, catalogs);
+    : (modelProvider(saved, catalogs) ?? provider);
 
   const models = catalogs.find(({ provider }) => provider === owner)?.models;
 
@@ -208,7 +209,7 @@ export function modelScope(
 
   const choices = providerScope
     ? (catalog?.models ?? []).map((model) => modelOption(model, model.value))
-    : profileChoices(catalogs, saved);
+    : profileChoices(catalogs, saved, provider);
 
   return {
     modelPath,
