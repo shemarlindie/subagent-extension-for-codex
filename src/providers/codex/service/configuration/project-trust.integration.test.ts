@@ -1,4 +1,4 @@
-import { mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdtemp, realpath, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -13,17 +13,33 @@ it("resolves linked checkout trust for project settings and skills", async () =>
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const main = join(dir, "main");
   const workspace = join(dir, "linked");
+  const alias = join(dir, "alias");
+  await symlink(dir, alias, "dir");
+  const saved = join(alias, "linked");
   await copyCommittedRepository(main);
   await git(main, ["worktree", "add", "--detach", workspace]);
   const projects = { [main]: { trust_level: "trusted" } };
-  expect(await trustedSkillProject(workspace, [], projects)).toBe(true);
 
-  expect(
-    await trustedSkillProject(workspace, [], {
-      ...projects,
-      [workspace]: { trust_level: "untrusted" },
-    }),
-  ).toBe(false);
+  const override = {
+    ...projects,
+    [saved]: { trust_level: "trusted" },
+    [workspace]: { trust_level: "untrusted" },
+  };
+
+  for (const cwd of [workspace, saved]) {
+    expect(await folderDecisionSource(cwd, projects)).toEqual({
+      source: main,
+      choice: "trusted",
+    });
+
+    expect(await folderDecisionSource(cwd, override)).toEqual({
+      source: workspace,
+      choice: "untrusted",
+    });
+  }
+
+  expect(await trustedSkillProject(saved, [], projects)).toBe(true);
+  expect(await trustedSkillProject(saved, [], override)).toBe(false);
 
   expect(
     await trustedSkillProject(
@@ -32,6 +48,10 @@ it("resolves linked checkout trust for project settings and skills", async () =>
       projects,
     ),
   ).toBe(false);
+
+  const unrelated = join(dir, "unrelated");
+  await copyCommittedRepository(unrelated);
+  expect(await folderDecisionSource(unrelated, projects)).toBeUndefined();
 
   const entries = { [main]: { trust_level: "untrusted" } };
 
