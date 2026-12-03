@@ -570,10 +570,10 @@ pushes changes.
 
 Turn on **Settings > Appearance > Plan usage meter** to see the percentage used
 in the most-used quota window. In a task, the meter shows that worker's account.
-Hover or tap for each window and reset time. If a Codex refresh fails, the meter
-keeps the last reading and shows when it was read. Open the meter to refresh it.
-If no reading is available, select **Retry** under **Quota unavailable**.
-API-key accounts have no plan meter.
+Open the meter to refresh it and see each window and reset time. If a Codex
+refresh fails, the meter labels the previous percentage **last read**. Open it
+to see when it was read. If no reading is available, select **Retry**. API-key
+accounts have no plan meter.
 
 Chat and Activity show the context token counts before and after a Codex
 compaction when both are available. The context ring shows the latest response's

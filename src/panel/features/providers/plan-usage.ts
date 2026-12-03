@@ -29,11 +29,7 @@ export function planUsageState(usage: PlanUsage, now: number) {
     window.utilization > most.utilization ? window : most,
   );
 
-  return {
-    windows,
-    top,
-    warning: top.utilization >= WARNING_SHARE,
-  };
+  return { windows, top };
 }
 
 const HOUR_MS = 3_600_000;

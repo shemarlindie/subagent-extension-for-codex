@@ -39,7 +39,7 @@ export function previewPlanUsage(
         ...(codex && { durationMinutes: 300 }),
         label: codex ? "Codex 5h" : "5-hour window",
         utilization: session,
-        resetsAt: now + 132 * minute,
+        resetsAt: state === "stale" ? now - minute : now + 132 * minute,
       },
       {
         id: codex ? "codex-secondary" : "seven_day",

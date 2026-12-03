@@ -130,8 +130,13 @@ export function PlanUsageMeter() {
     );
   }
 
-  const { windows, top, warning } = planUsageState(planUsage, now);
+  const { windows, top } = planUsageState(planUsage, now);
   const time = (at: number) => formatPlanTime(at, now, host).toLowerCase();
+
+  const measuredAt = planUsage.stale ? planUsage.read_at : now;
+
+  const warn = (window: ActivityRateLimitWindow) =>
+    (!planUsage.stale && window.utilization >= WARNING_SHARE) || undefined;
 
   const readStatus = planUsage.stale
     ? "refresh failed"
@@ -140,7 +145,7 @@ export function PlanUsageMeter() {
   const reset = (window: ActivityRateLimitWindow) =>
     window.resetsAt === undefined
       ? undefined
-      : `resets ${time(window.resetsAt * 1000)}`;
+      : `${window.resetsAt * 1000 <= now ? "reset was due" : "resets"} ${time(window.resetsAt * 1000)}`;
 
   const label =
     top.utilization >= 1 &&
@@ -189,10 +194,7 @@ export function PlanUsageMeter() {
           </span>
           <span className="plan-usage-tooltip-rows">
             {windows.map((window) => (
-              <span
-                key={window.id}
-                data-warning={window.utilization >= WARNING_SHARE || undefined}
-              >
+              <span key={window.id} data-warning={warn(window)}>
                 <span>{percent(window)}%</span>
                 <span>
                   {window.label.toLowerCase()}
@@ -202,7 +204,7 @@ export function PlanUsageMeter() {
                 </span>
                 <ProgressBar
                   value={window.utilization}
-                  marker={elapsedShare(window, now)}
+                  marker={elapsedShare(window, measuredAt)}
                 />
               </span>
             ))}
@@ -214,7 +216,7 @@ export function PlanUsageMeter() {
         type="button"
         id="plan-usage"
         className="text-button plan-usage-meter"
-        data-warning={warning || undefined}
+        data-warning={warn(top)}
       >
         {/* The trigger's accessible name already says this. */}
         <span aria-hidden="true" data-long={percent(top) >= 100 || undefined}>
