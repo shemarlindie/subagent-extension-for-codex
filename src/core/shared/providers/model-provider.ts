@@ -25,12 +25,13 @@ export function splitModel(value: string) {
 
 /**
  * The provider a model belongs to: its tag, or the only catalog that lists a
- * bare ID. A bare ID that no catalog or several catalogs list, such as
- * `default`, belongs to none.
+ * bare ID. A bare ID that no catalog or several catalogs list belongs to
+ * none, and so does bare `default`, which every provider has even when its
+ * catalog is unavailable.
  */
 export function modelProvider(value: string, catalogs: ModelCatalog[]) {
   const { provider, model } = splitModel(value);
-  if (provider || !model) return provider;
+  if (provider || !model || model === "default") return provider;
 
   const owners = catalogs.filter(({ models }) =>
     models?.some(

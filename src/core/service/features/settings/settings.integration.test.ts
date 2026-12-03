@@ -641,9 +641,13 @@ test("a task runs on the provider its model or its profile's model belongs to", 
     description: "",
   });
 
+  // Claude's catalog lacks default, as when its discovery fails.
   const catalogs = [
-    { provider: "fixture", models: [choice("default"), choice("listed")] },
-    { provider: "claude", models: [choice("default"), choice("opus")] },
+    {
+      provider: "fixture",
+      models: [choice("default"), choice("listed"), choice("shared")],
+    },
+    { provider: "claude", models: [choice("opus"), choice("shared")] },
   ];
 
   const start = (args: Record<string, unknown> = {}) => {
@@ -659,7 +663,7 @@ test("a task runs on the provider its model or its profile's model belongs to", 
     "listed",
   ]);
 
-  // A bare ID several providers list runs on the default provider.
+  // Bare default belongs to no provider, even when one catalog lists it.
   assert.deepEqual(start({ worker_profile: "implementer" }), [
     "claude",
     "default",
@@ -667,7 +671,9 @@ test("a task runs on the provider its model or its profile's model belongs to", 
 
   assert.deepEqual(start({ model: "claude:opus" }), ["claude", "opus"]);
   assert.deepEqual(start({ model: "opus" }), ["claude", "opus"]);
+  // An ID no provider or several providers list runs on the default.
   assert.deepEqual(start({ model: "custom" }), ["claude", "custom"]);
+  assert.deepEqual(start({ model: "shared" }), ["claude", "shared"]);
   // A named provider skips a profile model that belongs to another.
   assert.deepEqual(start({ provider: "claude" }), ["claude", undefined]);
 
