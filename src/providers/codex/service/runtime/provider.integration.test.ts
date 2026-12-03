@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { writeFileSync } from "node:fs";
 import {
   mkdtemp,
   readdir,
@@ -151,7 +152,16 @@ it.each([
     },
     attachments: root,
     signal: controller.signal,
-    execution,
+    execution: {
+      ...execution,
+      publishRoot(output, completedAt) {
+        execution.publishRoot(output, completedAt);
+
+        if (!controller.signal.aborted) {
+          writeFileSync(join(root, "root-published"), "");
+        }
+      },
+    },
     session(id, ref) {
       ctx.task.session_id = id;
       ctx.task.session_state_ref = ref;

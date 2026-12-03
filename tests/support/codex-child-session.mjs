@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
 function expectedAnswer({ id, result, error }) {
   if (id === "human") return result?.decision === "decline";
   if (id === "unrelated") return Boolean(error);
@@ -125,18 +128,20 @@ export function childSession(root, missingHistory) {
     handle(message, reply, failHistory) {
       const { id, method, params } = message;
 
+      // Keep the child running through reconnect until the test receives the root reply.
+      if (
+        turn.status === "inProgress" &&
+        existsSync(join(process.env.CODEX_HOME, "root-published"))
+      ) {
+        turn.status = "completed";
+      }
+
       if (!method && typeof id === "string") {
         if (!expectedAnswer(message)) {
           throw new Error("Incorrect request routing for " + id);
         }
 
-        if (++requests === 6) {
-          onAnswers();
-
-          setTimeout(() => {
-            if (turn.status === "inProgress") turn.status = "completed";
-          }, 300);
-        }
+        if (++requests === 6) onAnswers();
 
         return true;
       }
