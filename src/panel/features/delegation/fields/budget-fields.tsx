@@ -42,6 +42,8 @@ function costNote(
 
 interface BudgetFieldsProps {
   form: UseFormReturn<DelegateValues>;
+  /** The `provider:profile` worker the form places the task on. */
+  worker: string;
   workers: Worker[];
   settingsReady?: boolean;
   workersReady?: boolean;
@@ -50,6 +52,7 @@ interface BudgetFieldsProps {
 
 export const BudgetFields = memo(function BudgetFields({
   form: { register, control },
+  worker,
   workers,
   settingsReady = true,
   workersReady = true,
@@ -60,9 +63,9 @@ export const BudgetFields = memo(function BudgetFields({
     name: ["costMode", "runtime", "cost"],
   });
 
-  const [worker, mode, runtimeMode, cost, runtime] = useWatch({
+  const [mode, runtimeMode, cost, runtime] = useWatch({
     control,
-    name: ["worker", "costMode", "runtimeMode", "cost", "runtime"],
+    name: ["costMode", "runtimeMode", "cost", "runtime"],
   });
 
   const provider = workers.find(

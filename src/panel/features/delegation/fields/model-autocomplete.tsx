@@ -46,8 +46,6 @@ interface ModelAutocompleteProps {
   control: Control<DelegateValues>;
   /** The suggestions, by provider. */
   groups: ModelGroup[];
-  /** Runs after each change, typed or chosen. */
-  onModelChange: (value: string) => void;
   /** The running provider's models and policy, which validate the value. */
   models: ModelChoice[];
   policy?: ProviderPolicy;
@@ -59,7 +57,6 @@ interface ModelAutocompleteProps {
 export function ModelAutocomplete({
   control,
   groups,
-  onModelChange,
   models,
   policy,
   placeholder,
@@ -83,17 +80,12 @@ export function ModelAutocomplete({
     items.some((model) => matches(model, field.value)),
   );
 
-  const change = (value: string) => {
-    field.onChange(value);
-    onModelChange(value);
-  };
-
   return (
     <>
       <Autocomplete.Root
         items={groups}
         value={field.value}
-        onValueChange={change}
+        onValueChange={field.onChange}
         itemToStringValue={(model: ModelChoice) => model.value}
         filter={matches}
         open={open && hasMatches}

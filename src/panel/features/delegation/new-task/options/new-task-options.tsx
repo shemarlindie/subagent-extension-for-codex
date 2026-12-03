@@ -34,6 +34,8 @@ type NewTaskOptionsProps = {
   newTask: NewTaskState;
   state: DelegateFormState;
   project: ReturnType<typeof useProjectWorkers>;
+  /** The `provider:profile` worker the draft runs on. */
+  worker: string;
 };
 
 type ResolvedOptions = ReturnType<typeof resolvedOptions>;
@@ -129,6 +131,7 @@ export function NewTaskOptions({
   newTask,
   state,
   project,
+  worker,
 }: NewTaskOptionsProps) {
   const busy = useSnapshot((snapshot) => snapshot.busy);
 
@@ -136,16 +139,16 @@ export function NewTaskOptions({
 
   const values = useWatch({
     control,
-    name: ["worker", "model", "reasoning_effort", "permission_mode"],
+    name: ["profile", "model", "reasoning_effort", "permission_mode"],
   });
 
-  const [worker, model, reasoning, mode] = values;
+  const [profile, model, reasoning, mode] = values;
 
   // A draft that already overrides the profile opens with its settings shown.
   // Reasoning stays blank until settings load.
   const [expanded, setExpanded] = useState(() => {
     const saved = profileValues(
-      getValues("worker"),
+      getValues("profile"),
       newTask.defaults,
       project.workers,
     );
@@ -185,7 +188,7 @@ export function NewTaskOptions({
   const fallback = resolvedOptions(
     newTask,
     { workers: project.workers },
-    `${defaultProvider}:${workerChoice(worker).profile ?? ""}`,
+    `${defaultProvider}:${profile}`,
     "",
   );
 
@@ -234,7 +237,7 @@ export function NewTaskOptions({
       <ProfileChip
         workers={state.workers}
         defaults={newTask.defaults}
-        loading={loading && !worker}
+        loading={loading && !profile}
         disabled={disabled}
       />
       {/* Direct children keep their own boxes for list motion and chip wrapping. */}
@@ -242,7 +245,6 @@ export function NewTaskOptions({
         <>
           <ModelChip
             workers={project.workers}
-            defaults={newTask.defaults}
             inherited={
               fallback.model && modelName(fallback.models, fallback.model)
             }

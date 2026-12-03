@@ -18,6 +18,7 @@ import type {
   Transport,
 } from "../../../app/state/types.ts";
 import type { DelegateValues } from "../delegate-values.ts";
+import { composerWorker } from "../delegation.ts";
 import { ProjectWorkerReads } from "../project-worker-reads.ts";
 import { newTaskSessionId } from "./new-task-values.ts";
 import { NewTaskView } from "./new-task-view.tsx";
@@ -111,6 +112,17 @@ function setup(
     back,
     saveProfileSetting,
   };
+}
+
+/** The worker the composer's first start runs on, placed as the loader places it. */
+function startedOn({ controller, start }: ReturnType<typeof setup>) {
+  const values = start.mock.calls[0]?.[0];
+  const { newTask, projectWorkers } = controller.getSnapshot();
+
+  return (
+    values &&
+    composerWorker(values, newTask?.defaults, projectWorkers["/repo"] ?? [])
+  );
 }
 
 test("opening the composer or choosing a project reads its latest workers", async () => {
@@ -209,7 +221,7 @@ test("a draft's blocked mode shows and sends as the fallback", async () => {
         },
       ],
     },
-    { worker: "claude:implementer", permission_mode: "auto" },
+    { profile: "implementer", permission_mode: "auto" },
   );
 
   assert.ok(await view.findByRole("button", { name: /^Edit .*Ask/ }));
@@ -223,13 +235,18 @@ test("a draft's blocked mode shows and sends as the fallback", async () => {
 });
 
 test("a restored Codex Researcher draft shows and sends its required mode", async () => {
-  const { view, user, start } = setup(
-    ready,
+  const composer = setup(
+    {
+      ...ready,
+      defaults: withSetting(readyDefaults, "task.provider", "codex"),
+    },
     {
       workers: [{ provider: "codex", profiles: [...roles], capabilities: {} }],
     },
-    { worker: "codex:researcher", permission_mode: "full-access" },
+    { profile: "researcher", permission_mode: "full-access" },
   );
+
+  const { view, user, start } = composer;
 
   await user.click(view.getByRole("button", { name: /^Edit .*Read only$/ }));
 
@@ -257,11 +274,10 @@ test("a restored Codex Researcher draft shows and sends its required mode", asyn
   );
 
   await waitFor(() =>
-    expect(start.mock.calls[0]?.[0]).toMatchObject({
-      worker: "codex:researcher",
-      permission_mode: "read-only",
-    }),
+    assert.equal(start.mock.calls[0]?.[0].permission_mode, "read-only"),
   );
+
+  assert.equal(startedOn(composer), "codex:researcher");
 });
 
 test("the profile's settings collapse into a summary that expands for editing", async () => {
@@ -307,7 +323,8 @@ test("the inherited permission names its saved mode and keeps its worker in the 
   expect(
     controller.session.get("newTask", newTaskSessionId()).draft,
   ).toMatchObject({
-    worker: "claude:implementer",
+    profile: "implementer",
+    model: "",
     permission_mode: "inherit",
   });
 
@@ -341,7 +358,7 @@ test("Use extension setting names the fallback for a saved mode policy blocks", 
         },
       ],
     },
-    { worker: "claude:implementer", permission_mode: "inherit" },
+    { profile: "implementer", permission_mode: "inherit" },
   );
 
   assert.ok(
@@ -370,7 +387,7 @@ test("reasoning choices save to the profile, and choosing a profile restores its
   await user.click(await view.findByRole("option", { name: "High" }));
 
   expect(saveProfileSetting.mock.calls).toEqual([
-    ["claude:implementer", "reasoning_effort", "high"],
+    ["implementer", "reasoning_effort", "high"],
   ]);
 
   await user.click(
@@ -393,7 +410,7 @@ test("reasoning choices save to the profile, and choosing a profile restores its
   await waitFor(() => assert.equal(start.mock.calls.length, 1));
 
   expect(start.mock.calls[0]?.[0]).toMatchObject({
-    worker: "claude:researcher",
+    profile: "researcher",
     model: "",
     reasoning_effort: "low",
   });
@@ -417,7 +434,7 @@ test("undoing a profile choice restores the default saved when its save started"
   await controller.undo.undo();
 
   expect(saveProfileSetting.mock.calls.at(-1)).toEqual([
-    "claude:implementer",
+    "implementer",
     "reasoning_effort",
     "default",
   ]);
@@ -532,7 +549,7 @@ test.for([
 
     await waitFor(() =>
       expect(saveProfileSetting.mock.calls.at(-1)).toEqual([
-        "claude:implementer",
+        "implementer",
         "model",
         saved.implementer,
       ]),
@@ -546,7 +563,7 @@ test.for([
     );
 
     await waitFor(() => assert.equal(start.mock.calls.length, 1));
-    expect(start.mock.calls[0]?.[0]).toMatchObject({ worker: runs });
+    assert.equal(startedOn(composer), runs);
   },
 );
 
@@ -793,7 +810,7 @@ test("a model moves the task to its provider, which uses that worker's saved per
 
   // The profile saves the model with its provider.
   expect(saveProfileSetting.mock.calls).toEqual([
-    ["claude:implementer", "model", "codex:gpt-x"],
+    ["implementer", "model", "codex:gpt-x"],
   ]);
 
   // Default returns to the default provider.
@@ -806,11 +823,28 @@ test("a model moves the task to its provider, which uses that worker's saved per
   );
 
   expect(start.mock.calls[0]?.[0]).toMatchObject({
-    worker: "claude:implementer",
+    profile: "implementer",
     model: "",
     permission_mode: "acceptEdits",
     sandbox: "on",
   });
+});
+
+test("More options hands Advanced the profile and the tagged model that place the task", async () => {
+  const composer = setup(ready, { workers: claudeAndCodex });
+  const { controller, view, user } = composer;
+  const delegate = vi.spyOn(controller, "delegate").mockResolvedValue();
+
+  await user.click(view.getByRole("button", { name: /^Edit / }));
+  await pick(composer, "Model", "GPT X");
+  await user.click(view.getByRole("button", { name: "More options…" }));
+
+  await waitFor(() =>
+    expect(delegate.mock.calls[0]?.[0]).toMatchObject({
+      profile: "implementer",
+      model: "codex:gpt-x",
+    }),
+  );
 });
 
 test("Escape in an empty composer returns to the task list", async () => {

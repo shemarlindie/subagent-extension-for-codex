@@ -36,6 +36,7 @@ import {
 } from "./delegate-initial-values.ts";
 import type { DelegateValues } from "./delegate-values.ts";
 import {
+  advancedWorker,
   projectGit,
   taskProjects,
   THREAD_TASK_NOTE,
@@ -104,9 +105,9 @@ function DelegateForm({ dialog }: DelegateFormProps) {
 
   useAsyncDefaults(form, initialValues, persistedDraft.current);
 
-  const [repository, selectedWorker] = useWatch({
+  const [repository, profile, model] = useWatch({
     control: form.control,
-    name: ["repository", "worker"],
+    name: ["repository", "profile", "model"],
   });
 
   const previous = useRef(repository);
@@ -120,6 +121,13 @@ function DelegateForm({ dialog }: DelegateFormProps) {
   const project = useProjectWorkers(
     listed ? repository : undefined,
     scope.workers,
+  );
+
+  // The provider follows the model, so the worker is never stored.
+  const selectedWorker = advancedWorker(
+    { profile, model },
+    defaults,
+    project.workers,
   );
 
   const retryCatalog = useCallback(
@@ -176,6 +184,7 @@ function DelegateForm({ dialog }: DelegateFormProps) {
         const result = await controller.tool<Task | TrustPrompt>("start_task", {
           ...startTaskArguments(
             values,
+            advancedWorker(values, defaults, project.workers),
             project.workers,
             conversation,
             projectGit(scope, values.repository),
@@ -332,13 +341,13 @@ function DelegateForm({ dialog }: DelegateFormProps) {
         note={workspaceNote({
           git,
           savedStrategy,
-          readOnly: readOnlyRole(workerChoice(selectedWorker).profile ?? ""),
+          readOnly: readOnlyRole(profile),
         })}
       />
       <ProfileField
         form={form}
+        worker={selectedWorker}
         workers={scope.workers}
-        defaults={defaults}
         loading={
           statuses.workers === "loading" ||
           (statuses.settings === "loading" && !selectedWorker)
@@ -349,6 +358,7 @@ function DelegateForm({ dialog }: DelegateFormProps) {
       <ModelFields
         retryCatalog={retryCatalog}
         form={form}
+        worker={selectedWorker}
         defaults={defaults}
         workers={project.workers}
         settingsReady={statuses.settings === "ready"}
@@ -358,6 +368,7 @@ function DelegateForm({ dialog }: DelegateFormProps) {
       />
       <ApprovalField
         form={form}
+        worker={selectedWorker}
         workers={project.workers}
         defaults={defaults}
         disabled={statuses.workers !== "ready" || statuses.settings !== "ready"}
@@ -369,6 +380,7 @@ function DelegateForm({ dialog }: DelegateFormProps) {
       />
       <BudgetFields
         form={form}
+        worker={selectedWorker}
         workers={scope.workers}
         settingsReady={statuses.settings === "ready"}
         workersReady={statuses.workers === "ready"}

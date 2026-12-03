@@ -17,7 +17,7 @@ const values: DelegateValues = {
   sandbox: "off",
   repository: "/repo/a",
   description: "Fix the flaky login test",
-  worker: "claude:implementer",
+  profile: "implementer",
   model: "",
   reasoning_effort: "default",
   revision: "HEAD",
@@ -160,7 +160,7 @@ test("a profile choice saves as its default and rolls back when saving fails", a
 
   assert.equal(
     await controller.newTasks.saveProfileSetting(
-      "claude:implementer",
+      "implementer",
       "model",
       "opus",
     ),
@@ -181,7 +181,7 @@ test("a profile choice saves as its default and rolls back when saving fails", a
 
   assert.equal(
     await controller.newTasks.saveProfileSetting(
-      "claude:implementer",
+      "implementer",
       "model",
       "haiku",
     ),
@@ -209,11 +209,7 @@ test("saved defaults keep each confirmed profile choice until a read includes it
     controller.newTasks.savedDefaults()?.models.profiles.implementer.model;
 
   const save = (value: string) =>
-    controller.newTasks.saveProfileSetting(
-      "claude:implementer",
-      "model",
-      value,
-    );
+    controller.newTasks.saveProfileSetting("implementer", "model", value);
 
   // A failed save keeps them too.
   transport.handler = (name) =>

@@ -56,7 +56,6 @@ export class DialogLoader {
 
   /** Opens the Advanced task dialog; `draft` prefills its fields. */
   openDelegate(
-    preferredWorker?: string,
     repository?: string,
     revision?: string,
     draft?: PersistedDialogDraft,
@@ -67,7 +66,6 @@ export class DialogLoader {
       kind: "delegate-loading",
       scope: state.scopeVersion,
       request: ++this.request,
-      preferredWorker,
       ...(repository ? { repository } : {}),
       ...(revision ? { revision } : {}),
       statuses: initialDelegateStatuses(state),
@@ -211,7 +209,6 @@ export class DialogLoader {
         state.projects,
         defaults,
         this.context.explicitSelection(),
-        dialog.preferredWorker,
       );
 
       this.context.patch({

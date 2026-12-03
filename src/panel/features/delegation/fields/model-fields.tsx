@@ -14,12 +14,13 @@ import { Field } from "../../../shared/forms/fields.tsx";
 import { FormSelect } from "../../../shared/forms/form-select.tsx";
 import { providerName } from "../../providers/provider-name.ts";
 import { pendingPlaceholder, type DelegateValues } from "../delegate-values.ts";
-import { taskWorker, workerChoice } from "../delegation.ts";
 import { modelDefaults, validateReasoning } from "../model-defaults.ts";
 import { ModelAutocomplete } from "./model-autocomplete.tsx";
 
 interface ModelFieldsProps {
   form: UseFormReturn<DelegateValues>;
+  /** The `provider:profile` worker the form places the task on. */
+  worker: string;
   defaults: Defaults;
   workers: Worker[];
   retryCatalog: () => Promise<void>;
@@ -52,6 +53,7 @@ function modelGroups(workers: Worker[]) {
 
 export const ModelFields = memo(function ModelFields({
   form,
+  worker,
   defaults,
   workers,
   retryCatalog,
@@ -63,9 +65,9 @@ export const ModelFields = memo(function ModelFields({
   const { control } = form;
   const [retrying, setRetrying] = useState(false);
 
-  const [worker, selectedModel, selectedEffort] = useWatch({
+  const [selectedModel, selectedEffort] = useWatch({
     control,
-    name: ["worker", "model", "reasoning_effort"],
+    name: ["model", "reasoning_effort"],
   });
 
   const resolved = modelDefaults(defaults, workers, worker, selectedModel);
@@ -76,19 +78,6 @@ export const ModelFields = memo(function ModelFields({
   function retry() {
     setRetrying(true);
     void retryCatalog().finally(() => setRetrying(false));
-  }
-
-  // The model moves the task to the provider a start would run it on.
-  function modelChanged(value: string) {
-    const current = form.getValues("worker");
-
-    const next = taskWorker(defaults, workers, {
-      profile: workerChoice(current).profile ?? "",
-      model: value.trim(),
-    });
-
-    // A user choice, so later default reads leave it alone.
-    if (next !== current) form.setValue("worker", next, { shouldDirty: true });
   }
 
   return (
@@ -102,7 +91,6 @@ export const ModelFields = memo(function ModelFields({
             <ModelAutocomplete
               control={control}
               groups={modelGroups(workers)}
-              onModelChange={modelChanged}
               models={workerInfo?.models ?? []}
               policy={workerInfo?.policy}
               placeholder={

@@ -106,7 +106,6 @@ export type SettingsLoadingDialog = {
 export type DelegateDialog = {
   kind: "delegate";
   defaults: Defaults;
-  preferredWorker?: string;
   repository?: string;
   revision: string;
   scope: number;
@@ -117,7 +116,6 @@ export type DelegateLoadingDialog = {
   kind: "delegate-loading";
   scope: number;
   request: number;
-  preferredWorker?: string;
   repository?: string;
   revision?: string;
   defaults?: Defaults;
@@ -227,7 +225,6 @@ export type PersistedDialog =
   | { kind: "settings"; draft?: PersistedDialogDraft }
   | {
       kind: "delegate";
-      preferredWorker?: string;
       repository?: string;
       revision?: string;
       draft?: PersistedDialogDraft;

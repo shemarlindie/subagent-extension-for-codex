@@ -74,14 +74,12 @@ export function persistDialog(dialog: PersistableDialog): PersistedDialog {
     case "delegate":
       return {
         kind: dialog.kind,
-        preferredWorker: dialog.preferredWorker,
         repository: dialog.repository,
         revision: dialog.revision,
       };
     case "delegate-loading":
       return {
         kind: "delegate",
-        preferredWorker: dialog.preferredWorker,
         ...(dialog.repository ? { repository: dialog.repository } : {}),
         ...(dialog.revision ? { revision: dialog.revision } : {}),
       };
@@ -132,9 +130,6 @@ function dialogReference(
     case "delegate":
       return {
         kind: value.kind,
-        ...(isString(value.preferredWorker)
-          ? { preferredWorker: value.preferredWorker }
-          : {}),
         ...(isString(value.repository) ? { repository: value.repository } : {}),
         ...(isString(value.revision) ? { revision: value.revision } : {}),
       };

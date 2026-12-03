@@ -1,6 +1,7 @@
 import {
   modelProvider,
   splitModel,
+  taggedModel,
 } from "../../../../core/shared/providers/model-provider.ts";
 import { profileModel } from "../../../../core/shared/settings/model-defaults.ts";
 import { settingAt } from "../../../../core/shared/settings/setting-path.ts";
@@ -12,11 +13,7 @@ import {
   type DelegateFormState,
 } from "../delegate-initial-values.ts";
 import type { DelegateValues } from "../delegate-values.ts";
-import {
-  taskProjects,
-  workerChoice,
-  type ProjectTargetState,
-} from "../delegation.ts";
+import { taskProjects, type ProjectTargetState } from "../delegation.ts";
 
 /** The session-memory entry that keeps the composer's draft, one per chat. */
 export function newTaskSessionId(conversation?: string) {
@@ -33,23 +30,28 @@ export function newTaskProjects(state: ProjectTargetState) {
   return taskProjects(state).filter((project) => project.kind === "repository");
 }
 
+/** A saved model tagged with its provider, or blank when that provider is disabled. */
+function enabledModel(model: string, workers: Worker[]) {
+  const owner = modelProvider(model, workers);
+  if (!owner) return model;
+
+  return workers.some(({ provider }) => provider === owner)
+    ? taggedModel(owner, splitModel(model).model)
+    : "";
+}
+
 /**
  * The model and reasoning a profile starts with in the composer: its saved
- * settings, which the composer's chips edit. Blank inherits the provider's.
- * The model comes without its provider tag, and only when it belongs to the
- * worker's provider.
+ * settings, which the composer's chips edit. The task runs on the model's
+ * provider, and a blank model runs the default provider's.
  */
 export function profileValues(
-  worker: string,
+  profile: string,
   defaults: Defaults | undefined,
   workers: Worker[],
 ): Pick<DelegateValues, "model" | "reasoning_effort"> {
-  const { provider, profile = "" } = workerChoice(worker);
-  const model = profileModel(defaults, profile);
-  const owner = modelProvider(model, workers);
-
   return {
-    model: !owner || owner === provider ? splitModel(model).model : "",
+    model: enabledModel(profileModel(defaults, profile), workers),
     reasoning_effort:
       scalarText(
         settingAt(defaults, `models.profiles.${profile}.reasoning_effort`),
@@ -83,10 +85,10 @@ export function newTaskInitialValues(
     draft: {},
   });
 
-  return newTask.statuses.settings === "ready" && values.worker
+  return newTask.statuses.settings === "ready" && values.profile
     ? {
         ...values,
-        ...profileValues(values.worker, newTask.defaults, state.workers),
+        ...profileValues(values.profile, newTask.defaults, state.workers),
       }
     : values;
 }

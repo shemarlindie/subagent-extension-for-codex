@@ -9,12 +9,11 @@ import { scalarText, titleCase } from "../../../../../core/shared/text.ts";
 import { useController } from "../../../../app/state/controller-context.tsx";
 import { quote } from "../../../../app/state/undo-history.ts";
 import type { DelegateValues } from "../../delegate-values.ts";
-import { workerChoice } from "../../delegation.ts";
 
 const SETTING_NAMES = { model: "model", reasoning_effort: "reasoning" };
 
 /** The draft fields a pick's undo can put back. */
-const DRAFT_FIELDS = ["worker", "model", "reasoning_effort"] as const;
+const DRAFT_FIELDS = ["profile", "model", "reasoning_effort"] as const;
 
 type Draft = Pick<DelegateValues, (typeof DRAFT_FIELDS)[number]>;
 
@@ -27,17 +26,15 @@ function choiceName(name: keyof typeof SETTING_NAMES, value: string) {
 
 /**
  * A profile setting's field, with `choose` for the user's picks: it sets the
- * form and saves the choice as the selected profile's default. `apply` sets
- * the form when a pick changes more than the field. A failed save shows as
- * the form's `root.settings` error.
+ * form and saves the choice as the selected profile's default. A failed save
+ * shows as the form's `root.settings` error.
  *
  * Undo saves the previous default and puts the draft back as it was before
- * the pick, while the draft still shows the pick on the same worker. A model
+ * the pick, while the draft still shows the pick on the same profile. A model
  * pick's undo also restores reasoning, which the new model may have reset.
  */
 export function useProfileChoice<Name extends "model" | "reasoning_effort">(
   name: Name,
-  apply?: (value: string) => void,
 ) {
   const controller = useController();
 
@@ -51,10 +48,10 @@ export function useProfileChoice<Name extends "model" | "reasoning_effort">(
   const restored: (keyof Draft)[] =
     name === "model" ? [...DRAFT_FIELDS] : [name];
 
-  const compared: (keyof Draft)[] = ["worker", name];
+  const compared: (keyof Draft)[] = ["profile", name];
 
   const draft = (): Draft => ({
-    worker: getValues("worker"),
+    profile: getValues("profile"),
     model: getValues("model"),
     reasoning_effort: getValues("reasoning_effort"),
   });
@@ -77,17 +74,12 @@ export function useProfileChoice<Name extends "model" | "reasoning_effort">(
 
   const choose = (value: string) => {
     const before = draft();
-    const { worker } = before;
-    const { profile } = workerChoice(worker);
+    const { profile } = before;
 
-    if (apply) {
-      apply(value);
-    } else {
-      // Both fields hold strings, which the generic path type can't show.
-      setValue(name, value as PathValue<DelegateValues, Name>, {
-        shouldDirty: true,
-      });
-    }
+    // Both fields hold strings, which the generic path type can't show.
+    setValue(name, value as PathValue<DelegateValues, Name>, {
+      shouldDirty: true,
+    });
 
     clearErrors("root.settings");
 
@@ -97,7 +89,7 @@ export function useProfileChoice<Name extends "model" | "reasoning_effort">(
     // snapshot to the other if it still shows the first.
     const save = async (to: string, from: Draft, next: Draft) => {
       const failure = await controller.newTasks.saveProfileSetting(
-        worker,
+        profile,
         name,
         to,
       );
@@ -117,7 +109,7 @@ export function useProfileChoice<Name extends "model" | "reasoning_effort">(
     const start = () => {
       saved = (profile && savedSetting(profile)) ?? saved;
 
-      return controller.newTasks.saveProfileSetting(worker, name, value);
+      return controller.newTasks.saveProfileSetting(profile, name, value);
     };
 
     const changed = DRAFT_FIELDS.some((key) => before[key] !== after[key]);

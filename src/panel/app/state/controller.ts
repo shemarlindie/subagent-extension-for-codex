@@ -423,7 +423,6 @@ export class Controller {
         this.dialogLoader.openSettings();
       } else if (!this.state.dialog && savedDialog?.kind === "delegate") {
         this.dialogLoader.openDelegate(
-          savedDialog.preferredWorker,
           savedDialog.repository,
           savedDialog.revision,
         );
@@ -1068,15 +1067,10 @@ export class Controller {
    * Opens the Advanced task dialog; `draft` prefills its fields, as when the
    * new-task composer hands its message and options over.
    */
-  async delegate(preferredWorker?: string, draft?: PersistedDialogDraft) {
+  async delegate(draft?: PersistedDialogDraft) {
     if (this.state.dialog || this.state.busy) return;
 
-    this.dialogLoader.openDelegate(
-      preferredWorker,
-      undefined,
-      undefined,
-      draft,
-    );
+    this.dialogLoader.openDelegate(undefined, undefined, draft);
   }
 
   open(dialog: OpenDialogRequest) {

@@ -6,7 +6,8 @@ export type DelegateValues = {
   sandbox: "on" | "off";
   repository: string;
   description: string;
-  worker: string;
+  /** The worker profile. The provider follows from the model. */
+  profile: string;
   model: string;
   reasoning_effort: string;
   revision: string;

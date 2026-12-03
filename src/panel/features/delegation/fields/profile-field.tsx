@@ -1,19 +1,20 @@
 import { memo } from "react";
-import { useController, useWatch, type UseFormReturn } from "react-hook-form";
+import { useController, type UseFormReturn } from "react-hook-form";
 
 import { titleCase } from "../../../../core/shared/text.ts";
-import type { Defaults, Worker } from "../../../app/state/types.ts";
+import type { Worker } from "../../../app/state/types.ts";
 import { SelectField } from "../../../shared/components/select/select-field.tsx";
 import { Field } from "../../../shared/forms/fields.tsx";
 import { FormFieldError } from "../../../shared/forms/form-field-error.tsx";
 import { workerProfileIconName } from "../../tasks/list/worker-profile-icon.tsx";
 import { pendingPlaceholder, type DelegateValues } from "../delegate-values.ts";
-import { taskWorker, workerChoice, workerProfiles } from "../delegation.ts";
+import { workerChoice, workerProfiles } from "../delegation.ts";
 
 interface ProfileFieldProps {
   form: UseFormReturn<DelegateValues>;
+  /** The `provider:profile` worker the form places the task on. */
+  worker: string;
   workers: Worker[];
-  defaults: Defaults;
   loading?: boolean;
   error?: string;
   disabled?: boolean;
@@ -26,41 +27,35 @@ interface ProfileFieldProps {
  */
 export const ProfileField = memo(function ProfileField({
   form: { control },
+  worker,
   workers,
-  defaults,
   loading = false,
   error,
   disabled = false,
 }: ProfileFieldProps) {
-  const { field } = useController({ control, name: "worker" });
-  const model = useWatch({ control, name: "model" });
-  const { provider, profile = "" } = workerChoice(field.value);
+  const { field } = useController({ control, name: "profile" });
+  const { provider } = workerChoice(worker);
 
   const readiness = workers.find(
-    (worker) => worker.provider === provider,
+    (item) => item.provider === provider,
   )?.readiness;
 
   const profiles = workerProfiles(workers);
 
-  const choose = (next: string) =>
-    field.onChange(
-      taskWorker(defaults, workers, { profile: next, model: model.trim() }),
-    );
-
   return (
-    <Field id="worker" label="Profile">
+    <Field id="profile" label="Profile">
       <SelectField
-        id="worker"
+        id="profile"
         label="Profile"
         name={field.name}
         triggerRef={field.ref}
         onBlur={field.onBlur}
-        value={profile}
-        onValueChange={choose}
+        value={field.value}
+        onValueChange={field.onChange}
         disabled={disabled || loading || !profiles.length}
         loading={loading}
         loadingLabel="Loading available profiles"
-        placeholder={!profile ? pendingPlaceholder(loading) : undefined}
+        placeholder={!field.value ? pendingPlaceholder(loading) : undefined}
         options={profiles.map((item) => ({
           value: item,
           label: titleCase(item),
@@ -76,7 +71,7 @@ export const ProfileField = memo(function ProfileField({
         }
       />
       <FormFieldError
-        id="worker-error"
+        id="profile-error"
         message={readiness?.ready === false ? readiness.message : undefined}
       />
     </Field>
