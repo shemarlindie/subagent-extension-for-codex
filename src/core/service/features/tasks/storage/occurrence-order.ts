@@ -29,12 +29,11 @@ export function occurrenceWindowStart(
   database: Database,
   id: string,
   depth: number,
-  range?: SQL,
 ): OccurrenceKey | undefined {
   return database.orm
     .select({ at: occurrence, id: events.id })
     .from(events)
-    .where(and(eq(events.task_id, id), range))
+    .where(eq(events.task_id, id))
     .orderBy(desc(occurrence), desc(events.id))
     .limit(1)
     .offset(depth - 1)

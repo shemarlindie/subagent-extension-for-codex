@@ -1,0 +1,1 @@
+CREATE INDEX `events_task_service_turn` ON `events` (`task_id`,case when json_valid(data) then json_extract(data, '$.service_turn') end,`id`) WHERE case when json_valid(data) then json_extract(data, '$.service_turn') end is not null;

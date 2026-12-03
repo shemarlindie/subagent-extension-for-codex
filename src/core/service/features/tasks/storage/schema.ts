@@ -40,6 +40,9 @@ export const tasks = sqliteTable(
   ],
 );
 
+/** Explicit turn assignment. Keep its JSON type and let the decoder identify malformed events. */
+export const serviceTurn = sql`case when json_valid(data) then json_extract(data, '$.service_turn') end`;
+
 export const events = sqliteTable(
   "events",
   {
@@ -59,6 +62,9 @@ export const events = sqliteTable(
   },
   (t) => [
     index("events_task").on(t.task_id, t.id),
+    index("events_task_service_turn")
+      .on(t.task_id, serviceTurn, t.id)
+      .where(sql`${serviceTurn} is not null`),
     index("events_task_type").on(t.task_id, t.type, t.id),
     index("events_task_chat").on(t.task_id, t.chat, t.id),
     index("events_task_occurred").on(
