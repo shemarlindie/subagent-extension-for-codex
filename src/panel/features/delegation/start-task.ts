@@ -1,4 +1,5 @@
 import type { FolderDecision } from "../../../core/shared/projects/folder-trust.ts";
+import { splitModel } from "../../../core/shared/providers/model-provider.ts";
 import type { GitState } from "../../../core/shared/tasks/model.ts";
 import type { Worker } from "../../app/state/types.ts";
 import { runsInPlace } from "../projects/selectors.ts";
@@ -51,7 +52,8 @@ export function startTaskArguments(
     description: values.description,
     provider,
     worker_profile,
-    model: values.model,
+    // The worker already follows a tagged model's provider.
+    model: splitModel(values.model).model,
     reasoning_effort: values.reasoning_effort,
     revision: strategy === "current_repo" ? "HEAD" : values.revision,
     workspace_strategy: strategy,

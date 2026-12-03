@@ -232,8 +232,8 @@ test("custom instructions save under a worker profile and stay with the tasks it
   await expect(
     page
       .getByRole("dialog")
-      .getByRole("combobox", { name: "Worker", exact: true }),
-  ).toHaveText("fixture · implementer");
+      .getByRole("combobox", { name: "Profile", exact: true }),
+  ).toHaveText("Implementer");
 
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
@@ -288,8 +288,8 @@ test("custom instructions save under a worker profile and stay with the tasks it
   const dialog = page.getByRole("dialog");
 
   await expect(
-    dialog.getByRole("combobox", { name: "Worker", exact: true }),
-  ).toHaveText("fixture · reviewer");
+    dialog.getByRole("combobox", { name: "Profile", exact: true }),
+  ).toHaveText("Reviewer");
 
   await dialog.getByLabel("Description", { exact: true }).fill("Review");
   await dialog.getByRole("button", { name: "Start task", exact: true }).click();

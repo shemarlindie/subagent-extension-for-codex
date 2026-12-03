@@ -45,9 +45,9 @@ import { ApprovalField } from "./fields/approval-field.tsx";
 import { BudgetFields } from "./fields/budget-fields.tsx";
 import { DescriptionField } from "./fields/description-field.tsx";
 import { ModelFields } from "./fields/model-fields.tsx";
+import { ProfileField } from "./fields/profile-field.tsx";
 import { ProjectField } from "./fields/project-field.tsx";
 import { RevisionField } from "./fields/revision-field.tsx";
-import { WorkerField } from "./fields/worker-field.tsx";
 import { WorkspaceField } from "./fields/workspace-field.tsx";
 import { WorkspaceNoteView } from "./fields/workspace-note-view.tsx";
 import { newTaskSessionId } from "./new-task/new-task-values.ts";
@@ -335,9 +335,10 @@ function DelegateForm({ dialog }: DelegateFormProps) {
           readOnly: readOnlyRole(workerChoice(selectedWorker).profile ?? ""),
         })}
       />
-      <WorkerField
+      <ProfileField
         form={form}
         workers={scope.workers}
+        defaults={defaults}
         loading={
           statuses.workers === "loading" ||
           (statuses.settings === "loading" && !selectedWorker)

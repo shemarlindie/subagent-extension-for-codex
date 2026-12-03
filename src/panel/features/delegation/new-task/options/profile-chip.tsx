@@ -9,6 +9,7 @@ import { ChipSelect } from "../../../../shared/components/select/chip-select.tsx
 import type { Defaults } from "../../../settings/types.ts";
 import { workerProfileIconName } from "../../../tasks/list/worker-profile-icon.tsx";
 import type { DelegateValues } from "../../delegate-values.ts";
+import { profileWorker, workerChoice } from "../../delegation.ts";
 import { profileValues } from "../new-task-values.ts";
 
 type ProfileChipProps = {
@@ -20,8 +21,9 @@ type ProfileChipProps = {
 
 /**
  * Chooses the worker profile. A profile works as a preset: choosing one
- * returns model and reasoning to that profile's saved settings, and
- * `useWorkerPermissions` returns the permission mode to its default.
+ * runs on the provider its saved model belongs to, returns model and
+ * reasoning to its saved settings, and `useWorkerPermissions` returns the
+ * permission mode to its default.
  */
 export function ProfileChip({
   workers,
@@ -35,37 +37,33 @@ export function ProfileChip({
     name: "worker",
   });
 
-  const multipleProviders = workers.length > 1;
+  const choose = (profile: string) => {
+    if (!defaults) return;
 
-  const choose = (worker: string) => {
-    const values = profileValues(worker, defaults);
+    const worker = profileWorker(profile, defaults, workers);
+    const values = profileValues(worker, defaults, workers);
 
     field.onChange(worker);
     setValue("model", values.model);
     setValue("reasoning_effort", values.reasoning_effort);
   };
 
+  const profiles = [...new Set(workers.flatMap((worker) => worker.profiles))];
+
   return (
     <ChipSelect
       id="new-task-profile"
       label="Profile"
-      value={field.value}
+      value={workerChoice(field.value).profile ?? ""}
       onValueChange={choose}
       loading={loading}
       disabled={disabled}
       iconOnly
-      options={workers.flatMap((worker) =>
-        worker.profiles.map((profile) => {
-          const label = titleCase(profile);
-
-          return {
-            value: `${worker.provider}:${profile}`,
-            label: multipleProviders ? `${worker.provider} · ${label}` : label,
-            chipLabel: label,
-            icon: workerProfileIconName(profile),
-          };
-        }),
-      )}
+      options={profiles.map((profile) => ({
+        value: profile,
+        label: titleCase(profile),
+        icon: workerProfileIconName(profile),
+      }))}
     />
   );
 }

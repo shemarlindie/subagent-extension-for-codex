@@ -1,6 +1,11 @@
+import {
+  modelProvider,
+  splitModel,
+} from "../../../../core/shared/providers/model-provider.ts";
+import { profileModel } from "../../../../core/shared/settings/model-defaults.ts";
 import { settingAt } from "../../../../core/shared/settings/setting-path.ts";
 import { scalarText } from "../../../../core/shared/text.ts";
-import type { NewTaskState } from "../../../app/state/types.ts";
+import type { NewTaskState, Worker } from "../../../app/state/types.ts";
 import type { Defaults } from "../../settings/types.ts";
 import {
   delegateInitialValues,
@@ -31,19 +36,24 @@ export function newTaskProjects(state: ProjectTargetState) {
 /**
  * The model and reasoning a profile starts with in the composer: its saved
  * settings, which the composer's chips edit. Blank inherits the provider's.
+ * The model comes without its provider tag, and only when it belongs to the
+ * worker's provider.
  */
 export function profileValues(
   worker: string,
-  defaults?: Defaults,
+  defaults: Defaults | undefined,
+  workers: Worker[],
 ): Pick<DelegateValues, "model" | "reasoning_effort"> {
-  const scope = `models.profiles.${workerChoice(worker).profile}`;
-
-  const saved = (key: string) =>
-    scalarText(settingAt(defaults, `${scope}.${key}`));
+  const { provider, profile = "" } = workerChoice(worker);
+  const model = profileModel(defaults, profile);
+  const owner = modelProvider(model, workers);
 
   return {
-    model: saved("model"),
-    reasoning_effort: saved("reasoning_effort") || "default",
+    model: !owner || owner === provider ? splitModel(model).model : "",
+    reasoning_effort:
+      scalarText(
+        settingAt(defaults, `models.profiles.${profile}.reasoning_effort`),
+      ) || "default",
   };
 }
 
@@ -74,6 +84,9 @@ export function newTaskInitialValues(
   });
 
   return newTask.statuses.settings === "ready" && values.worker
-    ? { ...values, ...profileValues(values.worker, newTask.defaults) }
+    ? {
+        ...values,
+        ...profileValues(values.worker, newTask.defaults, state.workers),
+      }
     : values;
 }

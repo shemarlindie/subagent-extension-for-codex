@@ -1,9 +1,11 @@
+import { profileProvider } from "../../../core/shared/settings/model-defaults.ts";
 import { selectedTask } from "../../app/state/selectors.ts";
 import type {
   Defaults,
   DelegateDialog,
   Project,
   Snapshot,
+  Worker,
 } from "../../app/state/types.ts";
 import { projectApproved } from "../projects/selectors.ts";
 
@@ -61,6 +63,24 @@ export function workerChoice(value: string) {
         provider: value.slice(0, separator),
         profile: value.slice(separator + 1),
       };
+}
+
+/**
+ * A profile's `provider:profile` worker: the provider its saved model
+ * belongs to, else the default provider.
+ */
+export function profileWorker(
+  profile: string,
+  defaults: Defaults,
+  workers: Worker[],
+) {
+  const enabled = workers.map(({ provider }) => provider);
+
+  const provider =
+    profileProvider(defaults, profile, workers, enabled) ??
+    defaults.task.provider;
+
+  return `${provider}:${profile}`;
 }
 
 /** Resolve defaults without treating an automatically highlighted task as project intent. */

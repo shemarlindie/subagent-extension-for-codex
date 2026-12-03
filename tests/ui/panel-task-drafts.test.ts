@@ -146,15 +146,21 @@ test("changing projects resets the revision while retaining the task draft", asy
 });
 
 test("delegation selects support keyboard choice and Escape preserves the draft dialog", async (t) => {
-  const { user, transport } = await setupDelegate(t);
+  const { user, transport } = await setupDelegate(t, (transport) => {
+    transport.workers = transport.workers.map((worker) => ({
+      ...worker,
+      profiles: ["reviewer", "researcher"],
+    }));
+  });
+
   const dialog = await screen.findByRole("dialog");
-  await enterTask(user, "Keyboard worker selection");
-  const worker = screen.getByRole("combobox", { name: "Worker" });
-  await user.click(worker);
+  await enterTask(user, "Keyboard profile selection");
+  const profile = screen.getByRole("combobox", { name: "Profile" });
+  await user.click(profile);
 
   await waitFor(() =>
     expect(document.activeElement).toBe(
-      screen.getByRole("option", { name: "claude · reviewer" }),
+      screen.getByRole("option", { name: "Reviewer" }),
     ),
   );
 
@@ -162,44 +168,45 @@ test("delegation selects support keyboard choice and Escape preserves the draft 
 
   await waitFor(() =>
     expect(document.activeElement).toBe(
-      screen.getByRole("option", { name: "fixture · reviewer" }),
+      screen.getByRole("option", { name: "Researcher" }),
     ),
   );
 
   await user.keyboard("{Enter}");
 
   await waitFor(() =>
-    assert.equal(worker.getAttribute("aria-expanded"), "false"),
+    assert.equal(profile.getAttribute("aria-expanded"), "false"),
   );
 
-  assert.match(worker.textContent ?? "", /fixture · reviewer/);
-  await user.click(worker);
+  assert.match(profile.textContent ?? "", /Researcher/);
+  await user.click(profile);
 
   await waitFor(() =>
     expect(document.activeElement).toBe(
-      screen.getByRole("option", { name: "fixture · reviewer" }),
+      screen.getByRole("option", { name: "Researcher" }),
     ),
   );
 
   await user.keyboard("{Escape}");
 
   await waitFor(() =>
-    assert.equal(worker.getAttribute("aria-expanded"), "false"),
+    assert.equal(profile.getAttribute("aria-expanded"), "false"),
   );
 
   expect(screen.getByRole("dialog")).toBe(dialog);
 
   assert.equal(
     screen.getByLabelText<HTMLTextAreaElement>("Description").value,
-    "Keyboard worker selection",
+    "Keyboard profile selection",
   );
 
   await user.click(screen.getByRole("button", { name: "Start task" }));
 
   await waitFor(() =>
     assert.equal(
-      transport.calls.find((call) => call.name === "start_task")?.args.provider,
-      "fixture",
+      transport.calls.find((call) => call.name === "start_task")?.args
+        .worker_profile,
+      "researcher",
     ),
   );
 });
@@ -303,9 +310,9 @@ test("More options preserves a pending composer draft and fills Advanced task de
   });
 
   await waitFor(() => {
-    expect(dialog.getByRole("combobox", { name: "Worker" }).textContent).toBe(
-      "claude · reviewer",
-    );
+    expect(
+      dialog.getByRole("combobox", { name: "Profile" }).textContent?.trim(),
+    ).toBe("Reviewer");
 
     expect(
       dialog.getByRole("combobox", { name: "Reasoning" }).textContent,

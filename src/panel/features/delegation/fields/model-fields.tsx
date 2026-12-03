@@ -1,6 +1,8 @@
 import { memo, useState } from "react";
 import { useWatch, type UseFormReturn } from "react-hook-form";
 
+import { providerMetadata } from "../../../../core/shared/providers/metadata.ts";
+import { modelProvider } from "../../../../core/shared/providers/model-provider.ts";
 import { withEffortCap } from "../../../../core/shared/providers/policy.ts";
 import { reasoningLevels } from "../../../../core/shared/tasks/reasoning.ts";
 import type { Defaults, Worker } from "../../../app/state/types.ts";
@@ -9,6 +11,7 @@ import { AsyncControl } from "../../../shared/forms/async-control.tsx";
 import { Field } from "../../../shared/forms/fields.tsx";
 import { FormSelect } from "../../../shared/forms/form-select.tsx";
 import { pendingPlaceholder, type DelegateValues } from "../delegate-values.ts";
+import { profileWorker, workerChoice } from "../delegation.ts";
 import { modelDefaults, validateReasoning } from "../model-defaults.ts";
 import { ModelAutocomplete } from "./model-autocomplete.tsx";
 
@@ -23,8 +26,18 @@ interface ModelFieldsProps {
   workersLoading?: boolean;
 }
 
+/** Every worker's models under its provider's name. Blank stands for Default. */
+function modelGroups(workers: Worker[]) {
+  return workers.flatMap(({ provider, metadata, models = [] }) => {
+    const items = models.filter((model) => model.value !== "default");
+    const value = providerMetadata(provider, metadata)?.displayName ?? provider;
+
+    return items.length ? [{ value, items }] : [];
+  });
+}
+
 export const ModelFields = memo(function ModelFields({
-  form: { control },
+  form,
   defaults,
   workers,
   retryCatalog,
@@ -33,6 +46,7 @@ export const ModelFields = memo(function ModelFields({
   settingsLoading = false,
   workersLoading = false,
 }: ModelFieldsProps) {
+  const { control } = form;
   const [retrying, setRetrying] = useState(false);
 
   const [worker, selectedModel, selectedEffort] = useWatch({
@@ -45,9 +59,27 @@ export const ModelFields = memo(function ModelFields({
   const { provider, model, reasoning, workerInfo, metadata, supported } =
     resolved;
 
+  const providerName =
+    providerMetadata(provider, workerInfo?.metadata)?.displayName ?? provider;
+
   function retry() {
     setRetrying(true);
     void retryCatalog().finally(() => setRetrying(false));
+  }
+
+  // A model one provider lists moves the task to it. Cleared, the task
+  // returns to the profile's provider. Other IDs keep the current one.
+  function modelChanged(value: string) {
+    const current = form.getValues("worker");
+    const { provider: running, profile = "" } = workerChoice(current);
+    const owner = modelProvider(value.trim(), workers);
+
+    const next = value.trim()
+      ? `${owner ?? running}:${profile}`
+      : profileWorker(profile, defaults, workers);
+
+    // A user choice, so later default reads leave it alone.
+    if (next !== current) form.setValue("worker", next, { shouldDirty: true });
   }
 
   return (
@@ -60,6 +92,8 @@ export const ModelFields = memo(function ModelFields({
           >
             <ModelAutocomplete
               control={control}
+              groups={modelGroups(workers)}
+              onModelChange={modelChanged}
               models={workerInfo?.models ?? []}
               policy={workerInfo?.policy}
               placeholder={
@@ -115,7 +149,8 @@ export const ModelFields = memo(function ModelFields({
         </Field>
       </div>
       <p id="model-help" className="help">
-        Leave blank to use {model || "the worker's default"}.{" "}
+        Runs on {providerName}. Leave blank to use{" "}
+        {model || "the worker's default"}.{" "}
         {workerInfo?.model_discovery_error ? (
           <>
             The model list is unavailable. Enter a model ID or alias.{" "}

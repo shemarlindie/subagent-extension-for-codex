@@ -621,35 +621,43 @@ test("a read-only profile starts in plan mode, and switching profiles resets a c
   );
 });
 
-test("switching providers uses the selected worker's saved permissions", async () => {
-  const { view, user, start } = setup(
+test("a model moves the task to its provider, which uses that worker's saved permissions", async () => {
+  const { view, user, start, saveProfileSetting } = setup(
     {
       ...ready,
       defaults: withSetting(readyDefaults, "providers.claude.sandbox", true),
     },
     {
-      workers: ["claude", "codex"].map((provider) => ({
+      workers: [
+        { provider: "claude", value: "opus", displayName: "Opus" },
+        { provider: "codex", value: "gpt-x", displayName: "GPT X" },
+      ].map(({ provider, value, displayName }) => ({
         provider,
         profiles: ["implementer"],
         capabilities: {},
+        models: [{ value, displayName, description: "" }],
       })),
     },
   );
 
-  async function choose(provider: string) {
-    await user.click(
-      view.getByRole("combobox", { name: "Profile: Implementer" }),
-    );
-
-    await user.click(
-      await view.findByRole("option", { name: `${provider} · Implementer` }),
-    );
+  async function choose(name: string | RegExp) {
+    await user.click(view.getByRole("combobox", { name: /^Model:/ }));
+    await user.click(await view.findByRole("option", { name }));
   }
 
-  await choose("codex");
-  await view.findByRole("button", { name: /· Ask for approval$/ });
-  await choose("claude");
-  await view.findByRole("button", { name: /· Accept edits$/ });
+  await user.click(view.getByRole("button", { name: /^Edit / }));
+  await choose("GPT X");
+
+  await view.findByRole("combobox", { name: "Permission mode: Ask" });
+
+  // The profile saves the model with its provider.
+  expect(saveProfileSetting.mock.calls).toEqual([
+    ["claude:implementer", "model", "codex:gpt-x"],
+  ]);
+
+  // Default returns to the default provider.
+  await choose(/^Default/);
+  await view.findByRole("combobox", { name: "Permission mode: Accept edits" });
 
   await user.type(
     view.getByRole("textbox", { name: "Task message" }),
@@ -658,6 +666,7 @@ test("switching providers uses the selected worker's saved permissions", async (
 
   expect(start.mock.calls[0]?.[0]).toMatchObject({
     worker: "claude:implementer",
+    model: "",
     permission_mode: "acceptEdits",
     sandbox: "on",
   });

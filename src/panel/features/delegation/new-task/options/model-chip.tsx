@@ -1,11 +1,25 @@
+import { useFormContext, useWatch } from "react-hook-form";
+
+import { providerMetadata } from "../../../../../core/shared/providers/metadata.ts";
+import {
+  modelProvider,
+  splitModel,
+  taggedModel,
+} from "../../../../../core/shared/providers/model-provider.ts";
 import { modelName } from "../../../../../core/shared/providers/policy.ts";
 import type { ModelChoice } from "../../../../../core/shared/providers/types.ts";
+import type { Worker } from "../../../../app/state/types.ts";
 import { ChipSelect } from "../../../../shared/components/select/chip-select.tsx";
-import { useProfileChoice } from "./use-profile-choice.ts";
+import type { DelegateValues } from "../../delegate-values.ts";
+import { workerChoice } from "../../delegation.ts";
+import { useProfileChoice, type ChoiceBinding } from "./use-profile-choice.ts";
 
 type ModelChipProps = {
-  models: ModelChoice[];
-  /** The model a blank choice inherits, from the profile or provider default. */
+  /** Every enabled worker, whose models the menu lists by provider. */
+  workers: Worker[];
+  /** The provider Default runs on. */
+  defaultProvider: string;
+  /** The model Default runs, by name. */
   inherited?: string;
   /** Why the list is shorter than usual. */
   footer?: string;
@@ -25,26 +39,77 @@ export function modelChipLabel(
 }
 
 /**
- * Chooses a discovered model, or the inherited default. Custom model IDs and
- * aliases remain available in the Advanced task dialog.
+ * The chip's choices are models tagged with their provider, and choosing one
+ * moves the task to that provider. Default clears the model and returns to
+ * the default provider.
+ */
+function useModelBinding(
+  workers: Worker[],
+  defaultProvider: string,
+): ChoiceBinding {
+  const { getValues, setValue } = useFormContext<DelegateValues>();
+
+  return {
+    read: () => {
+      const model = getValues("model");
+
+      return model
+        ? taggedModel(workerChoice(getValues("worker")).provider, model)
+        : "";
+    },
+    apply: (value) => {
+      const { provider, profile = "" } = workerChoice(getValues("worker"));
+      const { model } = splitModel(value);
+
+      const next = model
+        ? (modelProvider(value, workers) ?? provider)
+        : defaultProvider;
+
+      // User choices, so later default reads leave them alone.
+      setValue("worker", `${next}:${profile}`, { shouldDirty: true });
+      setValue("model", model, { shouldDirty: true });
+    },
+  };
+}
+
+/**
+ * Chooses a discovered model from any enabled provider, or the inherited
+ * default. Custom model IDs and aliases remain available in the Advanced
+ * task dialog.
  */
 export function ModelChip({
-  models,
+  workers,
+  defaultProvider,
   inherited,
   footer,
   loading,
   disabled,
 }: ModelChipProps) {
-  const { field, choose } = useProfileChoice("model");
+  const binding = useModelBinding(workers, defaultProvider);
+  const { choose } = useProfileChoice("model", binding);
+  const { control } = useFormContext<DelegateValues>();
+  const [worker, model] = useWatch({ control, name: ["worker", "model"] });
 
-  const custom =
-    field.value && !models.some((model) => model.value === field.value);
+  const value = model ? taggedModel(workerChoice(worker).provider, model) : "";
+
+  const options = workers.flatMap(({ provider, metadata, models = [] }) => {
+    const group = providerMetadata(provider, metadata)?.displayName ?? provider;
+
+    return models.map((model) => ({
+      value: taggedModel(provider, model.value),
+      label: model.displayName,
+      description: model.description,
+      group,
+    }));
+  });
+
+  const custom = value && !options.some((option) => option.value === value);
 
   return (
     <ChipSelect
       id="new-task-model"
       label="Model"
-      value={field.value}
+      value={value}
       onValueChange={choose}
       loading={loading}
       disabled={disabled}
@@ -52,19 +117,11 @@ export function ModelChip({
       options={[
         {
           value: "",
-          label: inherited
-            ? `Default (${modelName(models, inherited)})`
-            : "Default",
-          chipLabel: modelChipLabel(models, "", inherited),
+          label: inherited ? `Default (${inherited})` : "Default",
+          chipLabel: inherited ?? "Default model",
         },
-        ...models
-          .filter((model) => model.value !== "default")
-          .map((model) => ({
-            value: model.value,
-            label: model.displayName,
-            description: model.description,
-          })),
-        ...(custom ? [{ value: field.value, label: field.value }] : []),
+        ...options,
+        ...(custom ? [{ value, label: model }] : []),
       ]}
     />
   );

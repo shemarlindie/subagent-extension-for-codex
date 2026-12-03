@@ -9,6 +9,7 @@ import {
   setupDelegate,
   startedTask,
   test,
+  within,
 } from "./panel-test-support.ts";
 
 type Panel = Awaited<ReturnType<typeof setupDelegate>>;
@@ -60,7 +61,12 @@ test("discovered model metadata offers suggestions, and an unsupported inherited
   assert.equal(model.placeholder, "limited-model");
   await user.click(model);
 
-  const suggestion = await screen.findByRole("option", {
+  // Each provider lists its models under its name.
+  const suggestion = within(
+    await screen.findByRole("group", { name: "Claude" }),
+  ).getByRole("option", { name: /Limited model/ });
+
+  within(screen.getByRole("group", { name: "Fixture" })).getByRole("option", {
     name: /Limited model/,
   });
 
@@ -136,9 +142,11 @@ test("model selection retains unsupported effort on Claude and blocks submission
   const { user } = panel;
   await screen.findByRole("dialog");
   await enterTask(user, "Investigate effort selection");
-  await selectOption(user, "Worker", "fixture · reviewer");
+  const model = screen.getByLabelText("Model");
+  await pasteText(user, model, "fixture:fixture-model");
   await selectOption(user, "Reasoning", "none");
-  await selectOption(user, "Worker", "claude · reviewer");
+  // Clearing the model returns the task to the profile's provider.
+  await user.clear(model);
 
   assert.match(
     screen.getByRole("combobox", { name: "Reasoning" }).textContent ?? "",
@@ -176,7 +184,7 @@ test("model selection updates role and provider defaults while preserving explic
   );
 
   await pasteText(user, field, "explicit-model");
-  await selectOption(user, "Worker", "claude · researcher");
+  await selectOption(user, "Profile", "Researcher");
   assert.equal(field.placeholder, "claude-model");
   assert.equal(field.value, "explicit-model");
 
@@ -185,7 +193,9 @@ test("model selection updates role and provider defaults while preserving explic
     /Use default \(medium\)/,
   );
 
-  await selectOption(user, "Worker", "fixture · researcher");
+  // A model tagged with another provider moves the task there.
+  await user.clear(field);
+  await pasteText(user, field, "fixture:explicit-model");
   assert.equal(field.placeholder, "fixture-model");
 
   assert.match(
@@ -194,9 +204,9 @@ test("model selection updates role and provider defaults while preserving explic
   );
 
   await selectOption(user, "Reasoning", "high");
-  await selectOption(user, "Worker", "claude · reviewer");
+  await selectOption(user, "Profile", "Reviewer");
   assert.equal(field.placeholder, "review-model");
-  assert.equal(field.value, "explicit-model");
+  assert.equal(field.value, "fixture:explicit-model");
 
   assert.equal(
     screen.getByRole("combobox", { name: "Reasoning" }).textContent,
@@ -208,6 +218,7 @@ test("model selection updates role and provider defaults while preserving explic
 
   const call = await startedTask(transport);
 
+  assert.equal(call.args.provider, "fixture");
   assert.equal(call.args.model, "explicit-model");
   assert.equal(call.args.reasoning_effort, "high");
 });

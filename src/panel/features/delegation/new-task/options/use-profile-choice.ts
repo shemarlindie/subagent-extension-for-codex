@@ -4,12 +4,12 @@ import {
   type PathValue,
 } from "react-hook-form";
 
-import { titleCase } from "../../../../../core/shared/text.ts";
+import { settingAt } from "../../../../../core/shared/settings/setting-path.ts";
+import { scalarText, titleCase } from "../../../../../core/shared/text.ts";
 import { useController } from "../../../../app/state/controller-context.tsx";
 import { quote } from "../../../../app/state/undo-history.ts";
 import type { DelegateValues } from "../../delegate-values.ts";
 import { workerChoice } from "../../delegation.ts";
-import { profileValues } from "../new-task-values.ts";
 
 const SETTING_NAMES = { model: "model", reasoning_effort: "reasoning" };
 
@@ -21,13 +21,23 @@ function choiceName(name: keyof typeof SETTING_NAMES, value: string) {
 }
 
 /**
+ * How a chip's choices map onto the form, when they differ from its field:
+ * `read` gives the choice the form shows, and `apply` sets the form to one.
+ */
+export type ChoiceBinding = {
+  read: () => string;
+  apply: (value: string) => void;
+};
+
+/**
  * A profile setting's field, with `choose` for the user's picks: it sets the
- * value and saves it as the selected profile's default. A failed save shows
- * as the form's `root.settings` error. Undo saves the previous default, and
- * puts the field back while it still shows this pick.
+ * form and saves the choice as the selected profile's default. A failed save
+ * shows as the form's `root.settings` error. Undo saves the previous default,
+ * and puts the form back while it still shows this pick.
  */
 export function useProfileChoice<Name extends "model" | "reasoning_effort">(
   name: Name,
+  binding?: ChoiceBinding,
 ) {
   const controller = useController();
 
@@ -36,12 +46,22 @@ export function useProfileChoice<Name extends "model" | "reasoning_effort">(
 
   const { field } = useFieldController<DelegateValues, Name>({ name });
 
+  const read = binding?.read ?? (() => getValues(name));
+
+  // Both fields hold strings, which the generic path type can't show.
+  const apply =
+    binding?.apply ??
+    ((value: string) =>
+      setValue(name, value as PathValue<DelegateValues, Name>));
+
   const choose = (value: string) => {
-    const previous = getValues(name);
+    const previous = read();
     const worker = getValues("worker");
     const { profile } = workerChoice(worker);
 
-    field.onChange(value);
+    if (binding) binding.apply(value);
+    else field.onChange(value);
+
     clearErrors("root.settings");
 
     // Saves `to` in place of `from`, failing with the reason.
@@ -53,11 +73,7 @@ export function useProfileChoice<Name extends "model" | "reasoning_effort">(
       );
 
       if (failure) throw new Error(failure);
-
-      // Both fields hold strings, which the generic path type can't show.
-      if (getValues(name) === from) {
-        setValue(name, to as PathValue<DelegateValues, Name>);
-      }
+      if (read() === from) apply(to);
     };
 
     // An earlier save may have failed while this one waited, so undo returns
@@ -66,7 +82,15 @@ export function useProfileChoice<Name extends "model" | "reasoning_effort">(
 
     const start = () => {
       const defaults = controller.newTasks.savedDefaults();
-      if (defaults) saved = profileValues(worker, defaults)[name];
+
+      if (defaults) {
+        const setting = settingAt(
+          defaults,
+          `models.profiles.${profile}.${name}`,
+        );
+
+        saved = scalarText(setting) || (name === "model" ? "" : "default");
+      }
 
       return controller.newTasks.saveProfileSetting(worker, name, value);
     };

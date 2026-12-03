@@ -19,9 +19,35 @@ function matches(model: ModelChoice, query: string) {
   );
 }
 
+function ModelItem({ model }: { model: ModelChoice }) {
+  return (
+    <Autocomplete.Item value={model} className="autocomplete-item">
+      <span className="select-item-text">
+        <span>
+          {model.displayName}
+          {model.displayName !== model.value && (
+            <span className="model-id"> {model.value}</span>
+          )}
+        </span>
+        {model.description && (
+          <span className="select-item-description">{model.description}</span>
+        )}
+      </span>
+    </Autocomplete.Item>
+  );
+}
+
+/** Suggested models under a heading, such as a provider's name. */
+type ModelGroup = { value: string; items: ModelChoice[] };
+
 /** Discovered models are suggestions; custom model IDs and aliases remain valid. */
 interface ModelAutocompleteProps {
   control: Control<DelegateValues>;
+  /** The suggestions, by provider. */
+  groups: ModelGroup[];
+  /** Runs after each change, typed or chosen. */
+  onModelChange: (value: string) => void;
+  /** The running provider's models and policy, which validate the value. */
   models: ModelChoice[];
   policy?: ProviderPolicy;
   placeholder: string;
@@ -31,6 +57,8 @@ interface ModelAutocompleteProps {
 
 export function ModelAutocomplete({
   control,
+  groups,
+  onModelChange,
   models,
   policy,
   placeholder,
@@ -48,15 +76,23 @@ export function ModelAutocomplete({
   });
 
   const [open, setOpen] = useState(false);
+
   // An unmatched custom ID closes the menu so the rest of the form stays usable.
-  const hasMatches = models.some((model) => matches(model, field.value));
+  const hasMatches = groups.some(({ items }) =>
+    items.some((model) => matches(model, field.value)),
+  );
+
+  const change = (value: string) => {
+    field.onChange(value);
+    onModelChange(value);
+  };
 
   return (
     <>
       <Autocomplete.Root
-        items={models}
+        items={groups}
         value={field.value}
-        onValueChange={field.onChange}
+        onValueChange={change}
         itemToStringValue={(model: ModelChoice) => model.value}
         filter={matches}
         open={open && hasMatches}
@@ -77,7 +113,7 @@ export function ModelAutocomplete({
             fieldState.error ? "model-error" : undefined,
           )}
         />
-        {models.length > 0 && (
+        {groups.length > 0 && (
           <Autocomplete.Portal>
             <Autocomplete.Positioner
               className="autocomplete-positioner"
@@ -89,26 +125,21 @@ export function ModelAutocomplete({
                 className="autocomplete-popup"
               >
                 <Autocomplete.List>
-                  {(model: ModelChoice) => (
-                    <Autocomplete.Item
-                      key={model.value}
-                      value={model}
-                      className="autocomplete-item"
+                  {(group: ModelGroup) => (
+                    <Autocomplete.Group
+                      key={group.value}
+                      items={group.items}
+                      className="select-group"
                     >
-                      <span className="select-item-text">
-                        <span>
-                          {model.displayName}
-                          {model.displayName !== model.value && (
-                            <span className="model-id"> {model.value}</span>
-                          )}
-                        </span>
-                        {model.description && (
-                          <span className="select-item-description">
-                            {model.description}
-                          </span>
+                      <Autocomplete.GroupLabel className="select-group-label">
+                        {group.value}
+                      </Autocomplete.GroupLabel>
+                      <Autocomplete.Collection>
+                        {(model: ModelChoice) => (
+                          <ModelItem key={model.value} model={model} />
                         )}
-                      </span>
-                    </Autocomplete.Item>
+                      </Autocomplete.Collection>
+                    </Autocomplete.Group>
                   )}
                 </Autocomplete.List>
               </Autocomplete.Popup>
