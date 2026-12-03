@@ -10,6 +10,7 @@ import {
   type InputAuthority,
   type Task,
 } from "../../../../shared/tasks/model.ts";
+import { scalarText } from "../../../../shared/text.ts";
 import { now } from "../../../../shared/time.ts";
 import { FolderTrustRequired } from "../../providers/folder-trust.ts";
 import type { Control } from "./control.ts";
@@ -30,10 +31,15 @@ export type StartArguments = [
   interaction?: true | FolderDecision,
 ];
 
+/** The approved project folder a start request names. */
+const projectRepository = (c: StartContext, path: string) =>
+  c.projects ? c.projects.resolve(path) : c.workspaces.repository(path);
+
 /**
- * The ready providers' models, read only when the request or its profile
- * names a bare model ID whose provider they tell. A model ID belongs to the
- * same provider in every project, so the catalogs outside any project serve.
+ * The ready providers' models for the request's project, read only when the
+ * request or its profile names a bare model ID whose provider they tell. A
+ * folder that can't be resolved reads outside any project, and the start
+ * reports its error later.
  */
 async function modelCatalogs(
   c: StartContext,
@@ -43,6 +49,11 @@ async function modelCatalogs(
   if (!c.settings.needsCatalogs(owner, input)) return [];
   const settings = c.settings.values(owner);
 
+  const repository = await projectRepository(
+    c,
+    scalarText((input as { repository?: unknown }).repository),
+  ).catch(() => undefined);
+
   return Promise.all(
     [...c.providers.values()].map(async (provider) => {
       const readiness = await provider.readiness?.();
@@ -50,7 +61,9 @@ async function modelCatalogs(
       const models =
         readiness?.ready === false
           ? undefined
-          : await provider.models?.(settings).catch(() => undefined);
+          : await provider
+              .models?.(settings, repository)
+              .catch(() => undefined);
 
       return { provider: provider.id, models };
     }),
@@ -81,9 +94,7 @@ export async function startTask(
   if (readiness?.ready === false) throw new Error(readiness.message);
 
   // Before the start checks, so they follow the project's own settings.
-  const repository = c.projects
-    ? await c.projects.resolve(parsed.repository)
-    : await c.workspaces.repository(parsed.repository);
+  const repository = await projectRepository(c, parsed.repository);
 
   const {
     req: { attachments, ...req },
