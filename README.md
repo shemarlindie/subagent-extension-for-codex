@@ -35,7 +35,8 @@ And yes, some of us still use Codex.
 </picture>
 
 **Can I use my Claude Code subscription?** Yes, for individual use on your own
-computer. The worker uses your local Claude Code sign-in. See
+computer. The worker uses your local Claude Code sign-in. If you set
+`ANTHROPIC_API_KEY`, Claude Code uses that key instead. See
 [Anthropic’s usage policy](https://code.claude.com/docs/en/legal-and-compliance#usage-policy).
 
 <!-- prettier-ignore -->
@@ -48,44 +49,33 @@ computer. The worker uses your local Claude Code sign-in. See
 
 ## Install
 
-You need:
+Use the Codex desktop app with plugin marketplaces, or Codex CLI 0.162.1 or
+later. You’ll also need Git and Node.js 24 or later with npm.
 
-- For the default Claude worker, install
+Sign in to the worker you want to use.
+
+- **Claude (default).** Install
   [Claude Code](https://code.claude.com/docs/en/setup) 2.1.324 or later and run
-  `claude` to sign in. See [Claude Code CLI](docs/claude-cli.md) for how the
-  extension finds it.
-- For the Codex worker on arm64 macOS or Linux, install Codex CLI 0.172.0 or
-  later and run `codex login`. See [Codex worker](docs/codex-cli.md).
-- Node.js 24 or later, with npm, on the `PATH` Codex starts with. Codex
-  downloads the plugin with npm.
-- Git.
-- Codex CLI 0.162.1 or later, or a Codex desktop app with plugin marketplaces.
+  `claude` to sign in.
+- **Codex.** On arm64 macOS or Linux, install Codex CLI 0.172.0 or later and run
+  `codex login`.
 
-Add the marketplace, then install the plugin:
+In a Codex chat, ask _“Install the subagent-extension-for-codex plugin from the
+marketplace at github.com/shemarlindie/subagent-extension-for-codex.”_ Or run
+these commands in the CLI.
 
 ```sh
 codex plugin marketplace add shemarlindie/subagent-extension-for-codex
 codex plugin add subagent-extension-for-codex@shemarlindie
 ```
 
-After the first command, the plugin also appears in the Plugins directory of the
-Codex desktop app. You can also ask Codex to install it: _"Install the Codex
-plugin subagent-extension-for-codex from the marketplace at
-github.com/shemarlindie/subagent-extension-for-codex."_
-
-Tasks run only in approved projects. By default, starting a task from a chat
-approves its Git repository.
-
-Claude uses the host's Claude Code credentials. If `ANTHROPIC_API_KEY` is set,
-Claude Code uses it over the subscription login. By default, it also loads user,
-project and local settings, including instructions, skills, hooks and MCP
-servers. The extension doesn't manage provider credentials. Read
-[Configuration and permissions](docs/configuration.md) before changing task
-access.
+In the desktop app, you can also install the plugin from **Plugins** after
+adding the marketplace.
 
 ## Start a task
 
-Start a task in any of these ways:
+Tasks run in approved projects. By default, starting a task from a chat approves
+its Git repository.
 
 1. **Ask Codex.** Describe the work in a chat, for example _"Have Claude review
    my uncommitted changes."_ Codex starts the task and, when the host supports
@@ -96,7 +86,11 @@ Start a task in any of these ways:
 3. **Use the sidebar.** In the Codex desktop app, select **Delegated Work** in
    the sidebar to see tasks from every chat. **New task** starts one there.
 
-See [How tasks run](docs/panel-guide.md#how-tasks-run) for details.
+Claude loads your local settings, skills, hooks and MCP servers by default. See
+[Configuration and permissions](docs/configuration.md#session-restrictions) to
+change what workers can use, or
+[How tasks run](docs/panel-guide.md#how-tasks-run) for more about starting
+tasks.
 
 ## Update
 
@@ -167,8 +161,8 @@ Before working on the codebase, see [What to read](AGENTS.md#what-to-read).
 | Configure permissions, budgets and repository access   | [Configuration](docs/configuration.md)         |
 | Delegate and review work in Codex                      | [Panel guide](docs/panel-guide.md)             |
 | Diagnose service errors, authentication or performance | [Logging and diagnostics](docs/logging.md)     |
-| Select and qualify the Codex worker CLI                | [Codex worker](docs/codex-cli.md)              |
-| Diagnose Claude executable readiness                   | [Claude Code CLI](docs/claude-cli.md)          |
+| Set up the Codex worker                                | [Codex worker](docs/codex-cli.md)              |
+| Set up or troubleshoot Claude Code                     | [Claude Code CLI](docs/claude-cli.md)          |
 
 ### Develop and verify changes
 

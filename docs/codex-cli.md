@@ -1,24 +1,24 @@
 # Codex worker
 
-Select **Codex** in the task form or pass `provider: "codex"` to `start_task`.
-Claude is the initial default. The form and `list_workers` show the workers
-offered by the connected service.
-
 On arm64 macOS or Linux, install Codex CLI 0.172.0 or later and run
-`codex login`. Check **Settings → About** for the CLI version and sign-in
-status.
+`codex login`. Then select **Codex** in the task form. To start a task through
+MCP, pass `provider: "codex"` to `start_task`.
 
-Restricted Linux commands use the Codex CLI sandbox. If Ubuntu blocks
-bubblewrap, use the system package and AppArmor profile from the
-[Codex sandbox setup](https://learn.chatgpt.com/docs/sandboxing#prerequisites).
+The panel shows token usage and lets you set a time limit. The service enforces
+the limit while connected and checks it again after reconnecting. See
+[Task continuation](task-continuation.md) and
+[Session restrictions](configuration.md#session-restrictions).
 
-For Codex tasks, the panel shows token usage and lets you set a runtime budget.
-The service enforces that budget while connected and checks the original
-deadline on reconnect. See [Task continuation](task-continuation.md) for
-follow-ups and [Session restrictions](configuration.md#session-restrictions) for
-permissions.
+## Troubleshooting
 
-## Qualify a candidate CLI
+If a task won’t start, check the CLI version and sign-in status in **Settings →
+About**. If Ubuntu blocks sandboxed commands because of bubblewrap, follow the
+[Codex sandbox setup](https://learn.chatgpt.com/docs/sandboxing#prerequisites)
+for the system package and AppArmor profile.
+
+## For maintainers
+
+### Qualify a candidate CLI
 
 The packaged worker passed on arm64 macOS 27.0.1 and Ubuntu 24.04.4 with CLI
 0.172.0 and `gpt-6-luna` at low effort. Ubuntu used system bubblewrap 0.9.0.
@@ -51,7 +51,7 @@ default.
 Successful scenarios delete their native sessions. A failed run can leave files
 under `~/.codex/sessions` or `~/.codex/archived_sessions`.
 
-## Check Linux managed policy
+### Check Linux managed policy
 
 When qualifying a new minimum CLI version, run `npm run check:codex-policy` from
 the checkout with the image cached in the active Docker context. The CLI runs
