@@ -97,6 +97,12 @@ const kindOf = (message: SDKMessage) =>
     ? `system:${String(message.subtype)}`
     : String(message.type);
 
+const nonClaudeTasks = new Set(
+  previewTasks
+    .filter((task) => task.provider !== "claude")
+    .map((task) => task.id),
+);
+
 const raw = originalResponseLookup(previewEvents);
 
 test("preview project events match the current payload contracts", () => {
@@ -132,14 +138,8 @@ test("fixture events match what the provider derives from their SDK message", ()
 
   const responses = new Map<string, typeof previewEvents>();
 
-  const otherWorkers = new Set(
-    previewTasks
-      .filter((task) => task.provider !== "claude")
-      .map((task) => task.id),
-  );
-
   for (const event of previewEvents.filter(
-    (e) => providerTypes.has(e.type) && !otherWorkers.has(e.task_id),
+    (e) => providerTypes.has(e.type) && !nonClaudeTasks.has(e.task_id),
   )) {
     const ref = event.data.response_ref;
     const identity = `${event.task_id}/${typeof ref === "string" ? ref : event.id}`;
@@ -219,7 +219,9 @@ test("service events use known types and cover the service's lifecycle", () => {
 
   for (const event of previewEvents) {
     assert.ok(
-      providerTypes.has(event.type) || serviceTypes.has(event.type),
+      providerTypes.has(event.type) ||
+        serviceTypes.has(event.type) ||
+        (nonClaudeTasks.has(event.task_id) && nonClaudeTypes.has(event.type)),
       `${event.task_id}#${event.id} has unknown event type ${event.type}`,
     );
   }
