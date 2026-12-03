@@ -71,7 +71,22 @@ export class CodexPlanUsage implements PlanUsageReader {
   private started = -Infinity;
   private pending?: Promise<void>;
   private listeners = new Set<() => void>();
-  constructor(private read: () => Promise<unknown>) {}
+  private scope?: string;
+
+  constructor(
+    private read: () => Promise<{ scope: string; limits: unknown }>,
+  ) {}
+
+  /** Discard the previous account's windows as soon as the CLI reports a switch. */
+  followAccount(scope: string, noPlan: boolean) {
+    if (this.scope === scope) return;
+    const switched = this.scope !== undefined;
+    this.scope = scope;
+    if (noPlan) this.value = null;
+    else if (switched) this.value = { provider: "codex", windows: [] };
+    for (const listener of this.listeners) listener();
+  }
+
   current() {
     if (Date.now() - this.started >= 5 * 60_000) void this.refreshNow();
 
@@ -84,18 +99,23 @@ export class CodexPlanUsage implements PlanUsageReader {
     this.started = Date.now();
 
     this.pending = this.read()
-      .then((value) => (value === null ? null : accountUsage(value)))
+      .then(({ scope, limits }) => {
+        if (scope === this.scope && this.value !== null) {
+          this.value = accountUsage(limits);
+        }
+      })
       .catch((error) => {
         logError("provider.plan_usage_failed", error, { provider: "codex" });
 
-        return { provider: "codex", windows: [], read_at: Date.now() };
-      })
-      .then((value) => {
-        this.value = value;
-        for (const listener of this.listeners) listener();
+        if (this.value?.windows.length) {
+          this.value = { ...this.value, stale: true };
+        } else if (this.value === undefined) {
+          this.value = { provider: "codex", windows: [] };
+        }
       })
       .finally(() => {
         this.pending = undefined;
+        for (const listener of this.listeners) listener();
       });
 
     return this.pending;

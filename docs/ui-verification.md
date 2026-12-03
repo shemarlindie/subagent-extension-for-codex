@@ -223,8 +223,8 @@ Host settings:
 - **Automatically add chat projects** matches the user setting of that name.
 - **Claude Code unavailable** shows readiness notices in the panel and the New
   task form.
-- **Plan usage** sets the header meter's state: none, normal, close to the limit
-  or limit reached.
+- **Plan usage** sets the header meter to a usage level, a failed refresh with a
+  previous reading, unavailable quota or no plan.
 - **Managed policy (JSON)** takes discovery policies keyed by `claude` or
   `codex`. **Insert example** shows both providers. Leave it blank for neither.
 - **Added projects** lists projects you registered. They persist across reloads
