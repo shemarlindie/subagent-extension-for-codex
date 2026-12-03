@@ -457,6 +457,47 @@ test("redo after undoing to a bare saved model shows the redone model", async ()
   await view.findByRole("combobox", { name: "Model: GPT X" });
 });
 
+test("typing on a closed model chip picks a model", async () => {
+  const { view, user } = setup(ready, { workers: claudeAndCodex });
+
+  await user.click(view.getByRole("button", { name: /^Edit / }));
+  view.getByRole("combobox", { name: /^Model:/ }).focus();
+  await user.keyboard("G");
+  await view.findByRole("combobox", { name: "Model: GPT X" });
+});
+
+test("undo to a bare saved default returns the draft to the default provider", async () => {
+  const { controller, view, user, start } = setup(
+    {
+      ...ready,
+      defaults: withSetting(
+        readyDefaults,
+        "models.profiles.implementer.model",
+        "default",
+      ),
+    },
+    { workers: claudeAndCodex },
+  );
+
+  await user.click(view.getByRole("button", { name: /^Edit / }));
+  await user.click(view.getByRole("combobox", { name: /^Model:/ }));
+  await user.click(await view.findByRole("option", { name: "GPT X" }));
+  await view.findByRole("combobox", { name: "Model: GPT X" });
+  await controller.undo.undo();
+  await view.findByRole("combobox", { name: "Model: default" });
+
+  await user.type(
+    view.getByRole("textbox", { name: "Task message" }),
+    "Ship it{Enter}",
+  );
+
+  await waitFor(() => assert.equal(start.mock.calls.length, 1));
+
+  expect(start.mock.calls[0]?.[0]).toMatchObject({
+    worker: "claude:implementer",
+  });
+});
+
 test.for([
   { model: undefined, runs: /^Edit Opus 5\.5 · High reasoning · / },
   { model: "sonnet", runs: /^Edit Sonnet 5\.5 · Low reasoning · / },

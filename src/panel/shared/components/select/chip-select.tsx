@@ -1,5 +1,5 @@
 import { Select } from "@base-ui/react/select";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import { Chevron } from "../chevron.tsx";
 import { Icon, type IconName } from "../icons/icons.tsx";
@@ -67,7 +67,26 @@ export function ChipSelect({
   // a dialog it opens restores focus there.
   const actionChosen = useRef(false);
 
-  const choose = (next: string | null) => {
+  // The value Base UI holds until the latest render syncs. When the value
+  // and options change together, Base UI checks this older value, finds it
+  // gone and resets the value, with reason "none". A closed chip's typeahead
+  // uses that reason too, but starts from a listed value.
+  const committed = useRef<string | null>(null);
+
+  useEffect(() => {
+    committed.current = selected ? value : null;
+  });
+
+  const choose = (
+    next: string | null,
+    { reason }: Select.Root.ChangeEventDetails,
+  ) => {
+    const last = committed.current;
+
+    const reset =
+      last !== null && !options.some((option) => option.value === last);
+
+    if (reason === "none" && reset) return;
     if (next === SELECT_ACTION_VALUE) actionChosen.current = true;
     else onValueChange(next ?? "");
   };
