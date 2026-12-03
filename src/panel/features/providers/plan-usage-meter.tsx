@@ -11,6 +11,7 @@ import { Infotip } from "../../shared/components/infotip.tsx";
 import { LOADING_SKELETON_CONFIG } from "../../shared/components/loading-skeleton/loading-skeleton-config.ts";
 import { useLoadingSkeletonDelay } from "../../shared/components/loading-skeleton/loading-skeleton.tsx";
 import { ProgressBar } from "../../shared/components/progress-bar/progress-bar.tsx";
+import { formatUserDateTime } from "../../shared/utils/user-date-time.ts";
 import {
   elapsedShare,
   formatPlanTime,
@@ -89,19 +90,52 @@ export function PlanUsageMeter() {
     return null;
   }
 
-  if (!planUsage.windows.length) {
+  // Opening the meter and retrying share the service’s 10-second throttle.
+  const refresh = () => {
+    if (refreshing) return;
+
+    setRefreshing(true);
+    const started = Date.now();
+
+    void controller
+      .tool("app_refresh_plan_usage", { provider: planUsage.provider })
+      .catch(() => undefined)
+      .then(() => {
+        const { delay, minimumVisible } = LOADING_SKELETON_CONFIG;
+        const elapsed = Date.now() - started;
+
+        // Once shown, "refreshing" stays long enough to read.
+        const hold =
+          elapsed > delay ? Math.max(delay + minimumVisible - elapsed, 0) : 0;
+
+        setTimeout(() => setRefreshing(false), hold);
+      });
+  };
+
+  if (!planUsage.windows.length || planUsage.read_at === undefined) {
     return (
-      <span
-        className="plan-usage-meter"
-        title={`${planUsage.provider ? titleCase(planUsage.provider) : "Account"} quota unavailable`}
+      <button
+        type="button"
+        id="plan-usage"
+        className="text-button plan-usage-meter"
+        aria-label={`Quota unavailable. Retry ${planUsage.provider ?? "account"} quota`}
+        aria-busy={refreshing}
+        onClick={refresh}
       >
-        Quota unavailable
-      </span>
+        <span>Quota unavailable</span>
+        <span className="plan-usage-meter-label">
+          {showRefreshing ? "Refreshing…" : "Retry"}
+        </span>
+      </button>
     );
   }
 
   const { windows, top, warning } = planUsageState(planUsage, now);
   const time = (at: number) => formatPlanTime(at, now, host).toLowerCase();
+
+  const readStatus = planUsage.stale
+    ? "refresh failed"
+    : `updated ${time(planUsage.read_at)}`;
 
   const reset = (window: ActivityRateLimitWindow) =>
     window.resetsAt === undefined
@@ -123,33 +157,12 @@ export function PlanUsageMeter() {
     .filter(Boolean)
     .join(" ");
 
-  // Opening reads again, which the service limits to every 10 seconds.
-  const refresh = (open: boolean) => {
-    if (!open || refreshing) return;
-
-    setRefreshing(true);
-    const started = Date.now();
-
-    void controller
-      .tool("app_refresh_plan_usage", { provider: planUsage.provider })
-      .catch(() => undefined)
-      .then(() => {
-        const { delay, minimumVisible } = LOADING_SKELETON_CONFIG;
-        const elapsed = Date.now() - started;
-
-        // Once shown, "refreshing" stays long enough to read.
-        const hold =
-          elapsed > delay ? Math.max(delay + minimumVisible - elapsed, 0) : 0;
-
-        setTimeout(() => setRefreshing(false), hold);
-      });
-  };
-
   return (
     <Infotip
-      onOpenChange={refresh}
+      onOpenChange={(open) => open && refresh()}
       triggerLabel={[
         `Plan usage: ${percent(top)}% ${top.label.toLowerCase()}`,
+        planUsage.stale && "last known usage",
         reset(top),
       ]
         .filter(Boolean)
@@ -160,9 +173,18 @@ export function PlanUsageMeter() {
             <strong>{plan} usage</strong>
             <span className="muted">
               {" · "}
-              {showRefreshing
-                ? "refreshing…"
-                : `updated ${time(planUsage.read_at)}`}
+              {showRefreshing ? "refreshing…" : readStatus}
+              {planUsage.stale && (
+                <>
+                  <br />
+                  Last read{" "}
+                  {formatUserDateTime(
+                    new Date(planUsage.read_at).toISOString(),
+                    host,
+                    { second: undefined, timeZoneName: undefined },
+                  )}
+                </>
+              )}
             </span>
           </span>
           <span className="plan-usage-tooltip-rows">
@@ -199,7 +221,7 @@ export function PlanUsageMeter() {
           {percent(top)}%
         </span>
         <span aria-hidden="true" className="plan-usage-meter-label">
-          {label}
+          {planUsage.stale ? "last read" : label}
         </span>
       </button>
     </Infotip>

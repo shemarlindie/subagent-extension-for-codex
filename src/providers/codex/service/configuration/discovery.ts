@@ -11,6 +11,7 @@ import type {
   ProviderPolicy,
   ProviderReadiness,
 } from "../../../../core/shared/providers/types.ts";
+import { CodexPlanUsage } from "../reporting/plan-usage.ts";
 import {
   NativeRequestError,
   type AppServerClient,
@@ -29,15 +30,17 @@ interface Discovery {
   readiness: ProviderReadiness;
 }
 
-async function accountType(client: AppServerClient) {
-  const { account } = z
-    .object({ account: z.object({ type: z.string() }).nullable() })
-    .parse(await client.request("account/read", { refreshToken: false }));
-
-  if (!account) throw new Error("Run codex login, then recheck.");
-
-  return account.type;
-}
+const accountResponse = z.object({
+  account: z
+    .object({
+      type: z.string(),
+      email: z.string().nullish(),
+      workspaceName: z.string().nullish(),
+      planType: z.string().nullish(),
+    })
+    .nullable(),
+  userId: z.string().nullish(),
+});
 
 function upgradeInfo(path = ""): ProviderUpgradeInfo {
   if (/\/Caskroom\/codex\//.test(path)) {
@@ -88,6 +91,8 @@ function discoveryError(error: unknown) {
 
 export class CodexDiscovery {
   private cli: CodexCli;
+  private accountRequest = 0;
+  private observedRequest = 0;
   private catalog?: { scope: string; models: CachedRead<ModelChoice[]> };
   private cache?: {
     installation: ProviderReadiness;
@@ -206,16 +211,47 @@ export class CodexDiscovery {
     };
   }
 
-  async rateLimits() {
-    const { readiness } = await this.read();
-    const path = readiness.details.executable;
-    if (!readiness.ready || !path) throw new Error(readiness.message);
+  readonly planUsage = new CodexPlanUsage(() =>
+    this.withConfigClient(async (client) => {
+      const { scope, type } = await this.readAccount(client);
 
-    return this.withClient(launchSettings(path, this.env), async (client) =>
-      (await accountType(client)) === "chatgpt"
-        ? client.request("account/rateLimits/read", {})
-        : null,
+      const limits =
+        type === "chatgpt"
+          ? await client.request("account/rateLimits/read", {})
+          : null;
+
+      return { scope, limits };
+    }),
+  );
+
+  /** Readiness and quota reads can both discover an account change. */
+  private async readAccount(client: AppServerClient) {
+    const request = ++this.accountRequest;
+
+    const { account, userId } = accountResponse.parse(
+      await client.request("account/read", { refreshToken: false }),
     );
+
+    const scope = JSON.stringify([
+      account?.type,
+      userId ?? account?.email,
+      account?.workspaceName,
+      account?.planType,
+    ]);
+
+    // An older account/read can finish after a newer one on another client.
+    if (request > this.observedRequest) {
+      this.observedRequest = request;
+
+      this.planUsage.followAccount(
+        scope,
+        !!account && account.type !== "chatgpt",
+      );
+    }
+
+    if (!account) throw new Error("Run codex login, then recheck.");
+
+    return { scope, type: account.type };
   }
 
   async withConfigClient<T>(read: (client: AppServerClient) => Promise<T>) {
@@ -230,7 +266,7 @@ export class CodexDiscovery {
   }
 
   private async readPolicy(client: AppServerClient) {
-    await accountType(client);
+    await this.readAccount(client);
 
     z.object({
       data: z.array(z.object({ id: z.string(), allowed: z.boolean() })),

@@ -9,6 +9,8 @@ export interface PlanUsage {
   plan?: string;
   /** Each limit window, the shortest first. */
   windows: ActivityRateLimitWindow[];
-  /** When it was read, in epoch milliseconds. */
-  read_at: number;
+  /** When the provider last read the quota successfully, in epoch milliseconds. */
+  read_at?: number;
+  /** The latest refresh failed and the windows are from the previous reading. */
+  stale?: true;
 }

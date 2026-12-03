@@ -3,6 +3,8 @@ import type { PlanUsage } from "../../../src/core/shared/providers/plan-usage.ts
 /** The plan usage states the dev host offers. */
 export const previewPlanUsageStates = {
   none: "None",
+  unavailable: "Quota unavailable",
+  stale: "Refresh failed",
   normal: "Normal",
   close: "Getting close",
   limited: "Limit reached",
@@ -19,17 +21,16 @@ export function previewPlanUsage(
 ): PlanUsage | undefined {
   const codex = provider === "codex";
 
-  if (state === "none") {
-    return codex
-      ? { provider: "codex", read_at: Date.now(), windows: [] }
-      : undefined;
-  }
+  if (state === "none") return undefined;
+  if (state === "unavailable") return { provider, windows: [] };
 
   const now = Math.floor(Date.now() / 1000);
-  const session = { normal: 0.42, close: 0.86, limited: 1 }[state];
+  const level = state === "stale" ? "normal" : state;
+  const session = { normal: 0.42, close: 0.86, limited: 1 }[level];
 
   return {
     plan: "pro",
+    ...(state === "stale" && { stale: true }),
     provider,
     ...(codex && { refresh_on_reset: true }),
     windows: [
@@ -44,7 +45,7 @@ export function previewPlanUsage(
         id: codex ? "codex-secondary" : "seven_day",
         ...(codex && { durationMinutes: 10080 }),
         label: codex ? "Codex 7d" : "7-day window",
-        utilization: state === "normal" ? 0.18 : 0.64,
+        utilization: level === "normal" ? 0.18 : 0.64,
         resetsAt: now + 5 * 24 * 60 * minute,
       },
     ],
