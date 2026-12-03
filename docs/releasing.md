@@ -103,7 +103,7 @@ The workflow (`.github/workflows/release.yml`):
    merges made by the workflow.
 
 Pin the marketplace install checks in both CI and Release to the
-[minimum Codex worker version](development.md#run-the-service).
+[minimum Codex CLI version](codex-cli.md).
 
 ## npm publishing
 

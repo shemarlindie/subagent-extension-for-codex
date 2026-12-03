@@ -49,7 +49,7 @@ computer. The worker uses your local Claude Code sign-in. If you set
 
 ## Install
 
-Use the Codex desktop app with plugin marketplaces, or Codex CLI 0.162.1 or
+Use the Codex desktop app with plugin marketplaces, or Codex CLI 0.172.0 or
 later. You’ll also need Git and Node.js 24 or later with npm.
 
 Sign in to the worker you want to use.
