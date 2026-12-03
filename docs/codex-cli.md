@@ -47,7 +47,8 @@ under `~/.codex/sessions` or `~/.codex/archived_sessions`.
 When qualifying a new minimum CLI version, run `npm run check:codex-policy` from
 the checkout with the image cached in the active Docker context. The CLI runs
 signed out and offline, first with no policy, then with the fixture’s sandbox
-mode, approval reviewer and guardian setting.
+mode, approval reviewer and guardian setting. The probe checks each native
+response and verifies that the service parser preserves those values.
 
 To prepare the image, place the static Linux CLI 0.172.0 for the Docker host’s
 architecture in an empty directory as `codex`. Add this `Dockerfile` and build
