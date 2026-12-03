@@ -147,16 +147,17 @@ export function childChatItems(provider: string, events: Event[]) {
 
     const tool = childTool(event);
 
+    const payload = tool ?? eventPayload(event, "agent.message");
+
     const thread =
-      tool?.child_lifecycle?.thread_id ??
-      tool?.agent_origin?.thread_id ??
-      eventPayload(event, "agent.message")?.agent_origin?.thread_id;
+      tool?.child_lifecycle?.thread_id ?? payload?.agent_origin?.thread_id;
 
     if (!thread) continue;
-    const key = `child_${turn}_${thread}`;
+    const serviceTurn = payload?.service_turn ?? turn;
+    const key = `child_${serviceTurn}_${thread}`;
     const child = children.get(key);
     if (child) child.events.push(event);
-    else children.set(key, { thread, turn, events: [event] });
+    else children.set(key, { thread, turn: serviceTurn, events: [event] });
   }
 
   for (const child of children.values()) {

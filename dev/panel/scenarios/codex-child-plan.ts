@@ -12,6 +12,7 @@ export const childPlanTask: Task = {
   title: "Review reconnect behavior",
   description: "Check whether child activity survives a reconnect.",
   status: "running",
+  turn: 2,
   plan: {
     steps: [
       { content: "Identify the affected paths", status: "completed" },
@@ -29,6 +30,36 @@ export const childPlanTask: Task = {
 
 export const childPlan = new Timeline(childPlanTask.id, at(180), 38500);
 childPlan.add("task.started", { turn: 1 });
+const history = { thread_id: "preview-history", name: "History" };
+
+childPlan.add("tool.completed", {
+  id: "spawn-history",
+  child_lifecycle: { ...history, kind: "started" },
+});
+
+childPlan.reply("The history check is running.");
+
+childPlan.add("task.turn_ended", {
+  turn: 1,
+  outcome: "completed",
+  runtime_ms: 4200,
+  cost_usd: null,
+});
+
+childPlan.add("task.instruction", {
+  message_id: "preview-review-areas",
+  message: "Review the remaining areas in parallel.",
+  from: "user",
+  delivery: "queue",
+});
+
+childPlan.add("task.started", { turn: 2 });
+
+childPlan.add("tool.completed", {
+  id: "finish-history",
+  service_turn: 1,
+  child_lifecycle: { ...history, kind: "completed" },
+});
 
 for (const [name, action, outcome] of [
   ["Parser", "Reading the event contract."],

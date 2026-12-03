@@ -237,7 +237,36 @@ test("Chat replaces interleaved child entries in their own turn across increment
 
   const next = read(follow.next_cursor).items;
   assert.equal(next.length, 1);
-  assert.equal(next[0]?.kind, "child");
-  assert.equal(next[0].turn, 2);
-  assert.notEqual(next[0].id, first.id);
+  const secondTurn = next[0];
+  assert.equal(secondTurn?.kind, "child");
+  assert.equal(secondTurn.turn, 2);
+  assert.notEqual(secondTurn.id, first.id);
+
+  const cursor = read().next_cursor;
+
+  store.event(task, "agent.message", {
+    agent_origin: { ...origin, turn_id: "follow-up" },
+    service_turn: 1,
+    role: "assistant",
+    phase: "final_answer",
+    text: "Finished the earlier assignment",
+  });
+
+  store.event(task, "tool.completed", {
+    id: "late-finish",
+    service_turn: 1,
+    child_lifecycle: { thread_id: origin.thread_id, kind: "completed" },
+  });
+
+  const late = read(cursor).items;
+  assert.equal(late.length, 1);
+  assert.equal(late[0]?.kind, "child");
+  assert.equal(late[0].id, first.id);
+  assert.equal(late[0].lifecycle, "completed");
+  assert.equal(late[0].rows.at(-1)?.text, "Finished the earlier assignment");
+
+  assert.deepEqual(
+    read().items.find((item) => item.id === secondTurn.id),
+    secondTurn,
+  );
 });
