@@ -1,0 +1,38 @@
+import { mkdtemp, realpath, rm, symlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { expect, test } from "vitest";
+
+import { task } from "../../../../../dev/service/fixture-provider-test-helpers.ts";
+import { readSessionRoot } from "./session-root.ts";
+
+test("verifies a removed worktree through its linked parent directory", async (t) => {
+  const home = await realpath(await mkdtemp(join(tmpdir(), "codex-root-")));
+  t.onTestFinished(() => rm(home, { recursive: true, force: true }));
+  const linked = join(home, "linked");
+  await symlink(home, linked, "dir");
+  const id = "thread";
+  const path = join(home, "sessions", "rollout-" + id + ".jsonl");
+
+  const target = {
+    ...task(),
+    workspace_strategy: "worktree" as const,
+    workspace: join(linked, "removed"),
+    session_id: id,
+    session_state_ref: path,
+  };
+
+  const thread = { id, path, cwd: join(home, "removed"), parentThreadId: null };
+  const client = { request: async () => ({ thread }) };
+
+  await expect(readSessionRoot(client, target, home)).resolves.toMatchObject({
+    thread,
+  });
+
+  thread.cwd = join(home, "other");
+
+  await expect(readSessionRoot(client, target, home)).rejects.toThrow(
+    /different session root/,
+  );
+});

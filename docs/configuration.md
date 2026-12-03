@@ -79,12 +79,13 @@ data directory and token file on each start.
 - The panel dev host adds the token server-side through the Vite proxy without
   that check. Don't run it on a computer shared with other users.
 
-On Linux, the Codex sandbox protects the service token, database, backups, logs,
-staged uploads and worker sockets. Workspace permissions can allow reads of
-sibling worktrees or attachments. On macOS, the sandbox hides the service
-directory except for the task’s own workspace and attachments. Claude blocks
-direct reads of the token file. Scripts running outside either sandbox can read
-the file with the service user’s permissions.
+On Linux, the Codex sandbox hides backups, staged uploads and worker sockets. It
+masks matching token, database and log files when each command starts. Newly
+created files, including rotated logs, can fall outside that snapshot. Workspace
+permissions can allow reads of sibling worktrees or attachments. On macOS, the
+sandbox hides the service directory except for the task’s own workspace and
+attachments. Claude blocks direct reads of the token file. Scripts running
+outside either sandbox can read the file with the service user’s permissions.
 
 Do not paste the token into a chat or commit it. Treat any authenticated raw
 service client as a trusted administrator.
