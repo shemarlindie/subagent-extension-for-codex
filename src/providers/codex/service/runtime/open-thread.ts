@@ -20,7 +20,7 @@ import {
 import { childResultTool } from "./child-result.ts";
 import { listEntries } from "./list-entries.ts";
 import { threadInfo } from "./native-history.ts";
-import { setRootArchived } from "./session-root.ts";
+import { executionWorkspace, setRootArchived } from "./session-root.ts";
 import type { ExecutionState } from "./task-server.ts";
 
 const session = z.object({
@@ -124,7 +124,7 @@ export async function openThread(
     modelProvider: "openai",
     approvalPolicy,
     approvalsReviewer,
-    cwd: ctx.task.workspace,
+    cwd: await executionWorkspace(ctx.task),
     developerInstructions: workerInstructions(
       ctx.task,
       "Use request_user_input when available for questions. Follow the configured Codex permission profile and native approval flow for tool execution.",

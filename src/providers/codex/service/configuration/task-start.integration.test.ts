@@ -1,10 +1,74 @@
-import { readFile, realpath, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import assert from "node:assert/strict";
+import {
+  mkdir,
+  readFile,
+  realpath,
+  symlink,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
+import { dirname, join } from "node:path";
 
 import { expect, it, vi } from "vitest";
 
 import { AppServerClient } from "../runtime/app-server-client.ts";
 import { finished, setupCodex } from "./task-start-test-harness.ts";
+
+it("grants the sandbox the npm runtime containing the native worker and shell helpers", async () => {
+  const { c, store, dir, input } = await setupCodex();
+  const command = join(dir, "codex");
+  const fixture = await realpath(command);
+  const packages = join(dir, "node_modules/@openai");
+  const launcher = join(packages, "codex/bin/codex.js");
+  const platform = process.platform;
+
+  const target =
+    platform === "darwin"
+      ? "aarch64-apple-darwin"
+      : "aarch64-unknown-linux-musl";
+
+  const dependency = join(packages, `codex-${platform}-arm64`);
+  const runtime = join(dependency, "vendor", target);
+  const binary = join(runtime, "bin/codex");
+  const rg = join(runtime, "codex-path/rg");
+  await mkdir(dirname(launcher), { recursive: true });
+  await mkdir(dirname(binary), { recursive: true });
+  await mkdir(dirname(rg));
+  await writeFile(rg, "");
+  await writeFile(join(dependency, "package.json"), "{}");
+
+  await writeFile(launcher, `#!/bin/sh\nexec "${binary}" "$@"\n`, {
+    mode: 0o755,
+  });
+
+  await writeFile(binary, `#!/bin/sh\nexec "${fixture}" "$@"\n`, {
+    mode: 0o755,
+  });
+
+  await unlink(command);
+  await symlink(launcher, command);
+  const requests = vi.spyOn(AppServerClient.prototype, "request");
+  const task = await finished(store, (await c.start("alice", input)).id);
+  expect(task.status, task.error).toBe("completed");
+
+  const params = requests.mock.calls.find(
+    ([name]) => name === "thread/start",
+  )?.[1];
+
+  expect(params?.config).toMatchObject({
+    permissions: {
+      [String(params?.permissions)]: {
+        filesystem: {
+          [await realpath(dirname(binary))]: "read",
+          [await realpath(rg)]: "read",
+          [process.platform === "linux"
+            ? join(await realpath(dir), "codex-workers")
+            : await realpath(dir)]: "deny",
+        },
+      },
+    },
+  });
+});
 
 it("runs an explicit model after readiness expires during a catalog outage", async () => {
   const { c, store, provider, mode, input } = await setupCodex();
@@ -32,8 +96,6 @@ it("runs an explicit model after readiness expires during a catalog outage", asy
 });
 
 it("uses the task's saved researcher instructions across resume and reconnect", async () => {
-  // Native processes report a physical cwd, including for the generated worktree.
-  vi.stubEnv("TMPDIR", await realpath(tmpdir()));
   const { c, store, input: defaults } = await setupCodex();
   const requests = vi.spyOn(AppServerClient.prototype, "request");
 
@@ -65,7 +127,10 @@ it("uses the task's saved researcher instructions across resume and reconnect", 
   const edited = "Sign replies with the word Cedar.";
   setInstructions(original);
   const first = await completed((await c.start("alice", input)).id);
-  const prompt = paramsFor("thread/start")[0]?.developerInstructions;
+  const start = paramsFor("thread/start")[0];
+  assert.ok(first.workspace);
+  expect(start?.cwd).toBe(await realpath(first.workspace));
+  const prompt = start?.developerInstructions;
   expect(prompt).toContain("independent researcher");
   expect(prompt).toContain(first.workspace);
   expect(prompt).toContain("Never modify the primary checkout");

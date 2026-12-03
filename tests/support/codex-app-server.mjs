@@ -248,7 +248,7 @@ ws.on("connection", (client) => {
       reply({
         data: [
           {
-            cwd: thread.cwd,
+            cwd: params.cwds[0],
             skills: [
               { ...entry, enabled: mode !== "disabled skill" },
               { ...entry, name: "two" },

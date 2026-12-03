@@ -1,8 +1,8 @@
 import { execFile } from "node:child_process";
 import { constants } from "node:fs";
-import { access, realpath, stat } from "node:fs/promises";
+import { access, lstat, realpath, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { delimiter, dirname, isAbsolute, join } from "node:path";
+import { basename, delimiter, dirname, isAbsolute, join } from "node:path";
 import { promisify } from "node:util";
 
 import parseVersion from "semver/functions/parse.js";
@@ -50,10 +50,9 @@ async function installedVersion(path: string, env: NodeJS.ProcessEnv) {
   return parseVersion(/^codex-cli (\S+)$/.exec(stdout.trim())?.[1] ?? "");
 }
 
-/** npm launches a native optional dependency whose binary can change independently. */
-async function installationIdentity(path: string, platform: NodeJS.Platform) {
-  const launcher = await fileIdentity(path);
-  if (!path.endsWith("/@openai/codex/bin/codex.js")) return launcher;
+/** Resolve the native worker behind npm’s launcher or a standalone installation. */
+async function nativeExecutable(path: string, platform = process.platform) {
+  if (!path.endsWith("/@openai/codex/bin/codex.js")) return path;
 
   let root = dirname(dirname(path));
 
@@ -80,7 +79,30 @@ async function installationIdentity(path: string, platform: NodeJS.Platform) {
       ? "aarch64-apple-darwin"
       : "aarch64-unknown-linux-musl";
 
-  const binary = join(root, "vendor", target, "bin", "codex");
+  return join(root, "vendor", target, "bin", "codex");
+}
+
+/** Codex adds its bundled ripgrep to the shell PATH for both npm and standalone packages. */
+export async function runtimeReads(path: string) {
+  const bin = dirname(await realpath(await nativeExecutable(path)));
+  const reads: Record<string, "read"> = { [bin]: "read" };
+  const rg = join(bin, "..", "codex-path", "rg");
+
+  if (
+    basename(bin) === "bin" &&
+    (await lstat(rg).catch(() => undefined))?.isFile()
+  ) {
+    reads[rg] = "read";
+  }
+
+  return reads;
+}
+
+/** An npm upgrade can replace the native package while retaining its launcher. */
+async function installationIdentity(path: string, platform: NodeJS.Platform) {
+  const launcher = await fileIdentity(path);
+  const binary = await nativeExecutable(path, platform);
+  if (binary === path) return launcher;
 
   return launcher + "\0" + (await fileIdentity(binary).catch(() => "missing"));
 }

@@ -6,6 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { z } from "zod";
 
+import { isProcessRunning } from "../../../../core/service/platform/service/process-info.ts";
 import { permissionProfiles } from "../../shared/settings.ts";
 import { tokenCounts } from "../../shared/usage.ts";
 import { reportingReceipt } from "../reporting/calls.ts";
@@ -226,6 +227,7 @@ export async function waitForExit(pid: number) {
   for (;;) {
     try {
       process.kill(pid, 0);
+      if (process.platform === "linux" && !isProcessRunning(pid)) break;
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
       // The task server ran as this user. A different user's process reused its PID.

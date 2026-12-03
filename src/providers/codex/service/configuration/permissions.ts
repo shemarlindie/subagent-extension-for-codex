@@ -1,8 +1,11 @@
-import { dirname, join } from "node:path";
+import { mkdir, realpath } from "node:fs/promises";
+import { join } from "node:path";
 
 import type { z } from "zod";
 
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
+import { within } from "../../../../core/service/features/workspaces/workspace.ts";
+import { adminTokenPath } from "../../../../core/service/platform/service/token.ts";
 import type { EventPayloadMap } from "../../../../core/shared/events/event-contract.ts";
 import { readOnlyRole } from "../../../../core/shared/tasks/model.ts";
 import {
@@ -12,7 +15,9 @@ import {
 } from "../../shared/settings.ts";
 import type { AppServerClient } from "../runtime/app-server-client.ts";
 import { listEntries } from "../runtime/list-entries.ts";
+import { executionWorkspace } from "../runtime/session-root.ts";
 import type { ExecutionState } from "../runtime/task-server.ts";
+import { runtimeReads } from "./executable.ts";
 import { integrationConfig, workerIntegrations } from "./integrations.ts";
 import {
   childPolicy,
@@ -62,19 +67,51 @@ function permissionLimit(
   };
 }
 
+/** Linux hides nested read grants beneath a denied folder. Protect service state alongside task files. */
+export async function serviceFileRules(
+  data: string,
+  workspace: string,
+  platform: NodeJS.Platform,
+) {
+  if (platform !== "linux") return { [data]: "deny" };
+
+  const enclosing = within(workspace, data);
+  const backups = join(data, "backups");
+  const staged = join(data, "attachments", "staged");
+
+  // An enclosing workspace makes the service directory read-only. Codex needs
+  // existing directories to mask uploads and backups created during a command.
+  if (enclosing) {
+    await Promise.all(
+      [backups, staged].map((path) =>
+        mkdir(path, { recursive: true, mode: 0o700 }),
+      ),
+    );
+  }
+
+  return {
+    ...(enclosing && { [data]: "read" }),
+    [adminTokenPath(data) + "*"]: "deny",
+    [join(data, "service*")]: "deny",
+    [join(data, "timing.jsonl*")]: "deny",
+    [backups]: "deny",
+    [join(data, "codex-workers")]: "deny",
+    [staged]: "deny",
+  };
+}
+
 /** Resolve each new thread against its current layers. Only sanitized overrides leave this function. */
 export async function threadPolicy(
   client: AppServerClient,
   ctx: RunContext,
   state: ExecutionState["policy"],
-  data: string,
+  dataDirectory: string,
 ) {
-  const cwd = ctx.task.workspace;
-
-  if (!cwd || !state.executable) {
+  if (!ctx.task.workspace || !state.executable) {
     throw new Error("Missing Codex workspace or executable.");
   }
 
+  const cwd = await executionWorkspace(ctx.task);
   const options = storedOptions.parse(ctx.task.provider_options?.codex);
 
   const [
@@ -100,13 +137,17 @@ export async function threadPolicy(
   const fileSystem = {
     ...(preset.mode === "read-only" && { ":root": "deny" }),
     ":minimal": "read",
-    [dirname(state.executable)]: "read",
+    ...(await runtimeReads(state.executable)),
     [cwd]: grant,
     [join(ctx.task.repository, ".git")]: "read",
     [join(cwd, ".git")]: "read",
     [join(cwd, ".agents")]: "read",
     [join(cwd, ".codex")]: "read",
-    [data]: "deny",
+    ...(await serviceFileRules(
+      await realpath(dataDirectory),
+      cwd,
+      process.platform,
+    )),
     [state.home]: "deny",
     [ctx.attachments]: "read",
   };

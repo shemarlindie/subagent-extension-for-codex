@@ -1,4 +1,5 @@
-import { basename, join, relative, sep } from "node:path";
+import { realpath } from "node:fs/promises";
+import { basename, dirname, join, relative, sep } from "node:path";
 
 import { z } from "zod";
 
@@ -7,6 +8,20 @@ import type { AppServerClient } from "./app-server-client.ts";
 import { threadInfo } from "./native-history.ts";
 
 const root = threadInfo.extend({ parentThreadId: z.null() });
+
+/** The native worker and its shell use the physical working directory. */
+export function executionWorkspace(task: Task) {
+  return realpath(task.workspace ?? task.repository);
+}
+
+/** Native history can use the physical parent of an already removed managed worktree. */
+async function matchesWorkspace(task: Task, cwd: string) {
+  const saved = task.workspace ?? task.repository;
+  if (cwd === saved) return true;
+  if (!task.workspace || task.workspace_strategy !== "worktree") return false;
+
+  return cwd === join(await realpath(dirname(saved)), basename(saved));
+}
 
 /** Verifies the recorded rollout, including its native location after archive. */
 export async function readSessionRoot(
@@ -38,7 +53,7 @@ export async function readSessionRoot(
 
   if (
     thread.id !== id ||
-    thread.cwd !== (task.workspace ?? task.repository) ||
+    !(await matchesWorkspace(task, thread.cwd)) ||
     (!archived && thread.path !== ref)
   ) {
     throw new Error("Codex returned a different session root or location.");

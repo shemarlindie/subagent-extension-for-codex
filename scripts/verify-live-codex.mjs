@@ -19,10 +19,12 @@ import {
   crash,
   folder,
   model,
+  reads,
 } from "./live-codex-scenarios.mjs";
 import { stopRemainingServers } from "./live-codex-servers.mjs";
 
-const scenarios = { command, folder, children, crash };
+const shared = { command, folder, children, crash };
+const scenarios = { ...shared, reads };
 const selected = process.argv.slice(2);
 
 assert.equal(
@@ -74,7 +76,9 @@ try {
   const version = readiness.details.version;
   console.log("Candidate:", readiness.details.executable, version);
 
-  for (const scenario of selected.length ? selected : Object.keys(scenarios)) {
+  for (const scenario of selected.length
+    ? selected
+    : Object.keys(process.platform === "linux" ? scenarios : shared)) {
     const record = {
       scenario,
       platform: process.platform,

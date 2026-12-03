@@ -18,6 +18,7 @@
     "build:bundles": "npm run clean && node scripts/build-service.mjs && node scripts/build-panel.mjs",
     "check": "npm run schemas:check && node scripts/run-parallel.mjs check:source build:bundles",
     "check:claude-policy": "tsx scripts/check-claude-policy.mjs",
+    "check:codex-policy": "tsx scripts/check-codex-policy.mjs",
     "check:source": "node scripts/run-parallel.mjs format:check lint knip typecheck:source",
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "db:generate": "drizzle-kit generate",
