@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdir, realpath, rm, rmdir } from "node:fs/promises";
+import { mkdir, realpath, rmdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -12,12 +12,6 @@ import { tokenCounts } from "../../shared/usage.ts";
 import { reportingReceipt } from "../reporting/calls.ts";
 import { AppServerClient } from "./app-server-client.ts";
 import { patchFile } from "./file-approvals.ts";
-import {
-  bubblewrap,
-  linuxTaskView,
-  linuxWorkerPid,
-  type LinuxTaskFiles,
-} from "./linux-task-view.ts";
 import { within } from "./protocol-timeout.ts";
 
 export interface LaunchSettings {
@@ -43,7 +37,6 @@ export const executionState = z.object({
     permissions: z.string(),
     home: z.string(),
     executable: z.string().optional(),
-    isolatedServiceData: z.literal(true).optional(),
     effective: z
       .object({
         approvalPolicy: z.enum(["never", "on-request"]),
@@ -103,58 +96,43 @@ export class TaskServer {
     this.endpoint = join(root, z.uuid().parse(key), "worker.sock");
   }
 
-  async start(
-    settings: LaunchSettings,
-    workspace: string,
-    view?: LinuxTaskFiles,
-  ) {
+  async start(settings: LaunchSettings, workspace: string) {
     const directory = dirname(this.endpoint);
     await mkdir(dirname(directory), { recursive: true, mode: 0o700 });
     await mkdir(directory, { mode: 0o700 });
 
+    const child = spawn(
+      settings.executable,
+      ["app-server", "--listen", "unix://" + this.endpoint, ...settings.args],
+      {
+        cwd: workspace,
+        env: { ...settings.env, CODEX_HOME: settings.home },
+        detached: true,
+        stdio: "ignore",
+      },
+    );
+
+    this.child = child;
+
+    this.exited = new Promise<boolean>((resolve) =>
+      child.once("close", (code, signal) =>
+        resolve(code === 0 || signal === "SIGTERM"),
+      ),
+    );
+
     try {
-      const args = [
-        "app-server",
-        "--listen",
-        "unix://" + this.endpoint,
-        ...settings.args,
-      ];
-
-      const mounts = view
-        ? await linuxTaskView(view, workspace, this.endpoint)
-        : undefined;
-
-      const child = spawn(
-        mounts ? bubblewrap : settings.executable,
-        mounts ? [...mounts, settings.executable, ...args] : args,
-        {
-          cwd: workspace,
-          env: { ...settings.env, CODEX_HOME: settings.home },
-          detached: true,
-          stdio: mounts ? ["ignore", "ignore", "ignore", "pipe"] : "ignore",
-        },
-      );
-
-      this.child = child;
-
-      this.exited = new Promise<boolean>((resolve) =>
-        child.once("close", (code, signal) =>
-          resolve(code === 0 || signal === "SIGTERM"),
-        ),
-      );
-
       await new Promise<void>((resolve, reject) => {
         child.once("error", reject);
         child.once("spawn", resolve);
       });
-
-      if (!child.pid) throw new Error("Codex did not start.");
-
-      return mounts ? await linuxWorkerPid(child) : child.pid;
     } catch (error) {
-      await rm(directory, { recursive: true, force: true });
+      await rmdir(directory);
       throw error;
     }
+
+    if (!child.pid) throw new Error("Codex did not start.");
+
+    return child.pid;
   }
 
   async connect(pid?: number) {
@@ -195,17 +173,8 @@ export class TaskServer {
       if (
         this.child.exitCode !== null ||
         this.child.signalCode ||
-        !this.child.pid
+        !this.child.kill("SIGTERM")
       ) {
-        throw new Error("Codex exited before graceful shutdown.");
-      }
-
-      // The detached launch group also owns the native worker when bubblewrap is its parent.
-      const supervised = this.child.pid !== pid;
-
-      if (supervised) {
-        process.kill(-this.child.pid, "SIGTERM");
-      } else if (!this.child.kill("SIGTERM")) {
         throw new Error("Codex exited before graceful shutdown.");
       }
 
@@ -219,8 +188,6 @@ export class TaskServer {
           throw new Error("Codex exited unexpectedly during shutdown.");
         }
       }
-
-      if (supervised && pid) await waitForExit(pid);
     } else {
       // Only signal a reattached process after checking its private endpoint again.
       const verified = await this.connect(pid);

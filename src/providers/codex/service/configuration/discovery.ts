@@ -15,7 +15,6 @@ import {
   NativeRequestError,
   type AppServerClient,
 } from "../runtime/app-server-client.ts";
-import { checkLinuxTaskView } from "../runtime/linux-task-view.ts";
 import { listEntries } from "../runtime/list-entries.ts";
 import { within } from "../runtime/protocol-timeout.ts";
 import { withTaskServer, type LaunchSettings } from "../runtime/task-server.ts";
@@ -136,14 +135,7 @@ export class CodexDiscovery {
     const probe = this.withClient(launchSettings(path, this.env), (client) => {
       connected = true;
 
-      return within(
-        this.readPolicy(
-          client,
-          installation.details.platform === "linux arm64",
-        ),
-        timeout,
-        8000,
-      );
+      return within(this.readPolicy(client), timeout, 8000);
     });
 
     const result = within(probe, timeout, 12_000).then(
@@ -237,9 +229,8 @@ export class CodexDiscovery {
     return withTaskServer(this.root, this.root, launch, read);
   }
 
-  private async readPolicy(client: AppServerClient, linux: boolean) {
+  private async readPolicy(client: AppServerClient) {
     await accountType(client);
-    if (linux) await checkLinuxTaskView(this.env);
 
     z.object({
       data: z.array(z.object({ id: z.string(), allowed: z.boolean() })),

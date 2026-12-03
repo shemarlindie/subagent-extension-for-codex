@@ -179,7 +179,6 @@ export class CodexProvider implements Provider {
     const server = new TaskServer(this.options.socketRoot, key);
 
     const { model, permissions, home } = settings;
-    const isolatedServiceData = settings.isolatedServiceData;
 
     const state: ExecutionState = {
       owner: { key },
@@ -188,7 +187,6 @@ export class CodexProvider implements Provider {
         permissions,
         home,
         executable: settings.executable,
-        ...(isolatedServiceData && { isolatedServiceData: true }),
       },
       observed: [],
       baseline: baseline(ctx.task),
@@ -199,18 +197,7 @@ export class CodexProvider implements Provider {
     ctx.execution.save(state);
 
     const pid = await server
-      .start(
-        settings,
-        ctx.task.workspace,
-        isolatedServiceData
-          ? {
-              data: this.options.dataDirectory,
-              taskId: ctx.task.id,
-              attachments: ctx.attachments,
-              worktree: ctx.task.workspace_strategy === "worktree",
-            }
-          : undefined,
-      )
+      .start(settings, ctx.task.workspace)
       .catch((error) => {
         ctx.promptHeld();
         throw error;

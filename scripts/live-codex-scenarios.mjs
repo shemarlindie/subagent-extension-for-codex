@@ -136,7 +136,7 @@ export async function folder(context) {
   await deleteSession(context.service, task);
 }
 
-/** Verify both read-only grants below the private service directory. */
+/** Check that a researcher can read its worktree and an attachment added on a later turn. */
 export async function reads({ client, service, repository }) {
   const { id } = await call(client, "start_task", {
     provider: "codex",

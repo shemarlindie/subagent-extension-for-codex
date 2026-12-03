@@ -5,10 +5,12 @@ Claude is the initial default. The form and `list_workers` show the workers
 offered by the connected service.
 
 On arm64 macOS or Linux, put Codex CLI 0.172.0 or later on the service's `PATH`
-and run `codex login` as the service user. Linux also needs `/usr/bin/bwrap`
-with permission to create user and mount namespaces. On Ubuntu, enable the
-bubblewrap AppArmor profile. **Settings → About** shows the selected executable,
-version and readiness.
+and run `codex login` as the service user. Restricted Linux commands use the
+CLI’s native sandbox. Codex selects its own bubblewrap helper. If Ubuntu 24.04
+blocks that helper, follow the
+[Codex sandbox setup](https://learn.chatgpt.com/docs/sandboxing#prerequisites)
+for the system package and its AppArmor profile. **Settings → About** shows the
+selected executable, version and sign-in readiness.
 
 For Codex tasks, the panel shows token usage and lets you set a runtime budget.
 The service enforces that budget while connected and checks the original
@@ -21,9 +23,7 @@ permissions.
 The packaged worker was tested on arm64 macOS 27.0.1 and arm64 Ubuntu 24.04.4
 (kernel 6.8.0-117-generic) with CLI 0.172.0, ChatGPT sign-in and `gpt-6-luna` at
 low effort. Linux used system bubblewrap 0.9.0 with Ubuntu’s unprivileged user
-namespace restrictions enabled. A restricted Linux task sees its own attachments
-and worktree at their stored paths. A private mount namespace hides the rest of
-the service directory.
+namespace restrictions enabled.
 
 From the checkout, build the plugin and put the candidate CLI's directory first
 on `PATH`. Use an absolute path outside the checkout.

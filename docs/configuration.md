@@ -79,7 +79,10 @@ data directory and token file on each start.
 - The panel dev host adds the token server-side through the Vite proxy without
   that check. Don't run it on a computer shared with other users.
 
-The Codex worker sandbox restricts access to the service data directory. Claude
+On Linux, restricted Codex workers protect the service token, database and
+backups, logs, staged uploads and worker sockets. Native workspace permissions
+can allow a task to read sibling worktrees or attachments. On macOS, the sandbox
+denies the service directory and grants access to the task’s own files. Claude
 blocks direct reads of the token file. Scripts running outside either sandbox
 can read the file with the service user’s permissions.
 

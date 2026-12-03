@@ -1,5 +1,4 @@
-import { realpath } from "node:fs/promises";
-import { basename, join, relative, sep } from "node:path";
+import { basename, relative, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 import { z } from "zod";
@@ -94,11 +93,7 @@ async function policyForServer(
   }
 
   // An unloaded thread needs fresh scoped overrides, including on the original server.
-  const protectedDirectory = options.isolatedServiceData
-    ? join(await realpath(dataDirectory), "codex-workers")
-    : dataDirectory;
-
-  return threadPolicy(client, ctx, options, protectedDirectory);
+  return threadPolicy(client, ctx, options, dataDirectory);
 }
 
 /** Verify the native session and checkpoint its identity, effective policy and notice together. */

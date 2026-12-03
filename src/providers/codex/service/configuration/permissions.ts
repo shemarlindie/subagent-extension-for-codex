@@ -1,8 +1,11 @@
+import { mkdir, realpath } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { z } from "zod";
 
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
+import { within } from "../../../../core/service/features/workspaces/workspace.ts";
+import { adminTokenPath } from "../../../../core/service/platform/service/token.ts";
 import type { EventPayloadMap } from "../../../../core/shared/events/event-contract.ts";
 import { readOnlyRole } from "../../../../core/shared/tasks/model.ts";
 import {
@@ -64,12 +67,45 @@ function permissionLimit(
   };
 }
 
+/** Linux hides nested read grants beneath a denied folder. Protect service state alongside task files. */
+export async function serviceFileRules(
+  data: string,
+  workspace: string,
+  platform: NodeJS.Platform,
+) {
+  if (platform !== "linux") return { [data]: "deny" };
+
+  const enclosing = within(workspace, data);
+  const backups = join(data, "backups");
+  const staged = join(data, "attachments", "staged");
+
+  // An enclosing workspace makes the service directory read-only. Codex needs
+  // existing directories to mask uploads and backups created during a command.
+  if (enclosing) {
+    await Promise.all(
+      [backups, staged].map((path) =>
+        mkdir(path, { recursive: true, mode: 0o700 }),
+      ),
+    );
+  }
+
+  return {
+    ...(enclosing && { [data]: "read" }),
+    [adminTokenPath(data) + "*"]: "deny",
+    [join(data, "service*")]: "deny",
+    [join(data, "timing.jsonl*")]: "deny",
+    [backups]: "deny",
+    [join(data, "codex-workers")]: "deny",
+    [staged]: "deny",
+  };
+}
+
 /** Resolve each new thread against its current layers. Only sanitized overrides leave this function. */
 export async function threadPolicy(
   client: AppServerClient,
   ctx: RunContext,
   state: ExecutionState["policy"],
-  protectedDirectory: string,
+  dataDirectory: string,
 ) {
   if (!ctx.task.workspace || !state.executable) {
     throw new Error("Missing Codex workspace or executable.");
@@ -107,7 +143,11 @@ export async function threadPolicy(
     [join(cwd, ".git")]: "read",
     [join(cwd, ".agents")]: "read",
     [join(cwd, ".codex")]: "read",
-    [protectedDirectory]: "deny",
+    ...(await serviceFileRules(
+      await realpath(dataDirectory),
+      cwd,
+      process.platform,
+    )),
     [state.home]: "deny",
     [ctx.attachments]: "read",
   };
