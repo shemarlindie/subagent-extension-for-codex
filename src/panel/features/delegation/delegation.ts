@@ -1,3 +1,4 @@
+import { modelProvider } from "../../../core/shared/providers/model-provider.ts";
 import { profileProvider } from "../../../core/shared/settings/model-defaults.ts";
 import { selectedTask } from "../../app/state/selectors.ts";
 import type {
@@ -63,6 +64,16 @@ export function workerChoice(value: string) {
         provider: value.slice(0, separator),
         profile: value.slice(separator + 1),
       };
+}
+
+/**
+ * The worker a chosen model runs on: the provider the model belongs to,
+ * else the current one, with the same profile.
+ */
+export function modelWorker(worker: string, model: string, workers: Worker[]) {
+  const { provider, profile = "" } = workerChoice(worker);
+
+  return `${modelProvider(model, workers) ?? provider}:${profile}`;
 }
 
 /** Every worker profile once, since a profile runs on any provider. */

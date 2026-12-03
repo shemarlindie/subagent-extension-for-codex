@@ -1,7 +1,6 @@
 import { memo, useState } from "react";
 import { useWatch, type UseFormReturn } from "react-hook-form";
 
-import { modelProvider } from "../../../../core/shared/providers/model-provider.ts";
 import { withEffortCap } from "../../../../core/shared/providers/policy.ts";
 import { reasoningLevels } from "../../../../core/shared/tasks/reasoning.ts";
 import type { Defaults, Worker } from "../../../app/state/types.ts";
@@ -11,7 +10,7 @@ import { Field } from "../../../shared/forms/fields.tsx";
 import { FormSelect } from "../../../shared/forms/form-select.tsx";
 import { providerName } from "../../providers/provider-name.ts";
 import { pendingPlaceholder, type DelegateValues } from "../delegate-values.ts";
-import { profileWorker, workerChoice } from "../delegation.ts";
+import { modelWorker, profileWorker, workerChoice } from "../delegation.ts";
 import { modelDefaults, validateReasoning } from "../model-defaults.ts";
 import { ModelAutocomplete } from "./model-autocomplete.tsx";
 
@@ -69,12 +68,10 @@ export const ModelFields = memo(function ModelFields({
   // returns to the profile's provider. Other IDs keep the current one.
   function modelChanged(value: string) {
     const current = form.getValues("worker");
-    const { provider: running, profile = "" } = workerChoice(current);
-    const owner = modelProvider(value.trim(), workers);
 
     const next = value.trim()
-      ? `${owner ?? running}:${profile}`
-      : profileWorker(profile, defaults, workers);
+      ? modelWorker(current, value.trim(), workers)
+      : profileWorker(workerChoice(current).profile ?? "", defaults, workers);
 
     // A user choice, so later default reads leave it alone.
     if (next !== current) form.setValue("worker", next, { shouldDirty: true });

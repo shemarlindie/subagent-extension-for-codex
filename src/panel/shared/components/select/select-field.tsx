@@ -17,7 +17,7 @@ export type SelectOption = {
   icon?: IconName;
   /** Listed but not choosable, with the reason in `description`. */
   disabled?: boolean;
-  /** The heading the menu lists the option under. Consecutive options share one. */
+  /** The heading the menu lists the option under. Ungrouped options lead. */
   group?: string;
 };
 
@@ -139,20 +139,6 @@ function SelectTrigger({
   );
 }
 
-/** Options split into runs that share a group. Ungrouped runs have none. */
-function optionRuns(options: SelectOption[]) {
-  const runs: { group?: string; items: SelectOption[] }[] = [];
-
-  for (const option of options) {
-    const last = runs.at(-1);
-
-    if (last && last.group === option.group) last.items.push(option);
-    else runs.push({ group: option.group, items: [option] });
-  }
-
-  return runs;
-}
-
 function SelectItem({ option }: { option: SelectOption }) {
   return (
     <Select.Item
@@ -200,21 +186,23 @@ export function SelectOptions({ options, action, footer }: SelectOptionsProps) {
       >
         <Select.Popup className="select-popup">
           <Select.List>
-            {optionRuns(options).map(({ group, items }) =>
-              group ? (
-                <Select.Group key={group} className="select-group">
-                  <Select.GroupLabel className="select-group-label">
-                    {group}
-                  </Select.GroupLabel>
-                  {items.map((option) => (
+            {/* Ungrouped options lead, then each group in order. */}
+            {[...Map.groupBy(options, (option) => option.group ?? "")].map(
+              ([group, items]) =>
+                group ? (
+                  <Select.Group key={group} className="select-group">
+                    <Select.GroupLabel className="select-group-label">
+                      {group}
+                    </Select.GroupLabel>
+                    {items.map((option) => (
+                      <SelectItem key={option.value} option={option} />
+                    ))}
+                  </Select.Group>
+                ) : (
+                  items.map((option) => (
                     <SelectItem key={option.value} option={option} />
-                  ))}
-                </Select.Group>
-              ) : (
-                items.map((option) => (
-                  <SelectItem key={option.value} option={option} />
-                ))
-              ),
+                  ))
+                ),
             )}
             {!options.length && !action && (
               <div className="select-empty">No options available</div>

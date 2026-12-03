@@ -1,7 +1,6 @@
 import { useFormContext, useWatch } from "react-hook-form";
 
 import {
-  modelProvider,
   splitModel,
   taggedModel,
 } from "../../../../../core/shared/providers/model-provider.ts";
@@ -11,7 +10,7 @@ import type { Worker } from "../../../../app/state/types.ts";
 import { ChipSelect } from "../../../../shared/components/select/chip-select.tsx";
 import { providerName } from "../../../providers/provider-name.ts";
 import type { DelegateValues } from "../../delegate-values.ts";
-import { workerChoice } from "../../delegation.ts";
+import { modelWorker, workerChoice } from "../../delegation.ts";
 import { useProfileChoice, type ChoiceBinding } from "./use-profile-choice.ts";
 
 type ModelChipProps = {
@@ -58,15 +57,15 @@ function useModelBinding(
         : "";
     },
     apply: (value) => {
-      const { provider, profile = "" } = workerChoice(getValues("worker"));
+      const worker = getValues("worker");
       const { model } = splitModel(value);
 
       const next = model
-        ? (modelProvider(value, workers) ?? provider)
-        : defaultProvider;
+        ? modelWorker(worker, value, workers)
+        : `${defaultProvider}:${workerChoice(worker).profile ?? ""}`;
 
       // User choices, so later default reads leave them alone.
-      setValue("worker", `${next}:${profile}`, { shouldDirty: true });
+      setValue("worker", next, { shouldDirty: true });
       setValue("model", model, { shouldDirty: true });
     },
   };
