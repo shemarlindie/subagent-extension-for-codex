@@ -21,6 +21,12 @@ export function childSession(root, missingHistory, home) {
   const turn = { id: "child-turn", status: "inProgress" };
   const target = { threadId: child.id, turnId: turn.id };
 
+  const image = {
+    type: "imageView",
+    id: "image",
+    path: "/workspace/design.png",
+  };
+
   const patch = {
     type: "fileChange",
     id: "same-item",
@@ -58,6 +64,8 @@ export function childSession(root, missingHistory, home) {
       }
 
       send({ method: "turn/started", params: { threadId: child.id, turn } });
+      send({ method: "item/started", params: { ...target, item: image } });
+      send({ method: "item/completed", params: { ...target, item: image } });
       send({ method: "item/completed", params: { ...target, item: patch } });
 
       for (const tool of [
@@ -180,6 +188,7 @@ export function childSession(root, missingHistory, home) {
         }
 
         const items = [
+          image,
           patch,
           {
             ...patch,

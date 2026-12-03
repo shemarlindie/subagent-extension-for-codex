@@ -156,6 +156,16 @@ const storageStarted = new Date(
 
 childLifecycle(usage, "Started");
 childShell(storage, "cat docs/storage.md");
+
+const imageView = {
+  id: "storage-diagram",
+  name: "View image",
+  input: { path: `${codexReportingTask.workspace}/docs/cache-layout.png` },
+  agent_origin: storage,
+};
+
+codexReporting.add("tool.started", imageView);
+codexReporting.add("tool.completed", imageView);
 childMessage(storage, "The storage guide counts cached reads separately.");
 childShell(usage, "rg -n cachedInputTokens src");
 childMessage(usage, "The input total already includes cached reads.");
