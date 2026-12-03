@@ -249,16 +249,17 @@ removed global defaults are ignored, and imports list them as skipped. Task
 values come from `start_task`, the New task composer or the Advanced task
 dialog. Permission mode and session restrictions follow their own rules below.
 
-A model can name its provider, as in `codex:gpt-5.5`. A task runs on the
-provider named by its `provider`, then its model, then its profile's model, then
-the default provider. A bare ID names a provider only when one provider lists
-it, so `default` alone names none. A profile model for a provider other than the
-task's is skipped, and a task model tagged for another provider is rejected.
-Profile reasoning applies on every provider. Claude accepts `low`, `medium`,
-`high`, `xhigh` and `max`, subject to model support. When model metadata is
-known, the service rejects an unsupported level a task names before queuing, and
-skips an unsupported saved level so the runtime default applies. Otherwise the
-provider may fail the task when it runs.
+A model can name its provider, as in `codex:gpt-5.5`. A bare ID names one only
+when a single provider lists it, so `default` alone names none. A task runs on
+its `provider`, else its model's provider. A task without a model runs on its
+profile model's provider while that provider is enabled. Otherwise it runs on
+the default provider. A task model tagged for another provider is rejected, and
+a profile model for another provider is skipped. Profile reasoning applies on
+every provider. Claude accepts `low`, `medium`, `high`, `xhigh` and `max`,
+subject to model support. When model metadata is known, the service rejects an
+unsupported level a task names before queuing, and skips an unsupported saved
+level so the runtime default applies. Otherwise the provider may fail the task
+when it runs.
 
 Claude model suggestions come from the installed CLI. Discovery submits no user
 turn and turns off tools, settings-file hooks and external MCP servers. It uses

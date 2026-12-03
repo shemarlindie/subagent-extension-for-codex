@@ -295,12 +295,12 @@ applies to the task. Workspace, revision, budgets and the Bash sandbox use your
 settings defaults.
 
 **More options…** carries the draft into **Advanced task**, which adds workspace
-and revision, approval decision maker, Bash sandbox and budgets. Its model field
-works the same way. To run a custom ID on a provider, tag it, as in
-`codex:my-model`. The mode and sandbox apply to this task only. Saving them
-would change later tasks, including those agents start, so change the defaults
-in **Settings**. The form blocks unsupported cost budgets and notes that a
-response can exceed the cost limit.
+and revision, approval decision maker, Bash sandbox and budgets. Its model
+suggestions are grouped the same way, and a blank model uses the profile's. To
+run a custom ID on a provider, tag it, as in `codex:my-model`. The mode and
+sandbox apply to this task only. Saving them would change later tasks, including
+those agents start, so change the defaults in **Settings**. The form blocks
+unsupported cost budgets and notes that a response can exceed the cost limit.
 
 Neither form attaches conversation text, and Advanced task does not change
 settings. The composer keeps its draft until you send it or the panel reloads.
