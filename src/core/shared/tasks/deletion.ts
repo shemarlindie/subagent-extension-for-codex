@@ -11,7 +11,7 @@ export function taskDeletionBlocker(
     }
 
     if (task.execution) {
-      return `“${task.title}” is awaiting recovery. Retry or wait for its held turn to finish, then refresh the removal list and confirm.`;
+      return `“${task.title}” is awaiting recovery. Resolve its held turn in Chat, then refresh the removal list and confirm.`;
     }
   }
 

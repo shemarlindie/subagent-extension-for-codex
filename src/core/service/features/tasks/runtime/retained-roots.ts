@@ -11,7 +11,7 @@ import {
   recordQueueChange,
 } from "./queue.ts";
 import { endPlan } from "./task-plan.ts";
-import { rootReply, type Active } from "./turn-outcome.ts";
+import { recordRootReply, rootReply, type Active } from "./turn-outcome.ts";
 
 /** Finishes and starts root turns on an execution that still owns descendants. */
 export function retainedRoots(
@@ -45,7 +45,7 @@ export function retainedRoots(
         leaveOver(task);
         recordQueueChange(store, task, before);
 
-        store.event(task, "agent.reply", rootReply(task, active, output));
+        recordRootReply(store, task, rootReply(task, active, output));
 
         endPlan(store, task);
 
@@ -94,6 +94,7 @@ export function retainedRoots(
         execution.turn = task.turn;
         execution.sent_before = task.instructions_sent;
         delete execution.root_finished;
+        delete execution.retrying_held_turn;
         changes.clearTurn(task);
         store.event(task, "task.started", { turn: task.turn });
         deliverQueued(store, task, message);

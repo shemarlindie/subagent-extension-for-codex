@@ -578,7 +578,7 @@ server.listen(socket, () => {
 });
 
 process.on("SIGTERM", () => {
-  rmSync(alias, { force: true });
+  if (mode !== "unconfirmed shutdown") rmSync(alias, { force: true });
   rmSync(directory, { recursive: true, force: true });
   process.exit(exitCode);
 });

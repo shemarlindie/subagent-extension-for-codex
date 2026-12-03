@@ -1,6 +1,11 @@
 import type { Task } from "./model.ts";
 
 const FAILURE_MESSAGES = new Map<string, string>([
+  ["turn_reconciliation_held", "Turn held for recovery."],
+  [
+    "turn_abandonment_pending",
+    "Waiting for the task server to finish shutting down.",
+  ],
   ["command_rejected", "The worker could not run this command."],
   ["cost_budget_exhausted", "Cost limit reached."],
   ["runtime_budget_exhausted", "Runtime limit reached."],

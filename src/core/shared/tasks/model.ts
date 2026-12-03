@@ -261,6 +261,8 @@ export interface Task extends Omit<Start, "attachments"> {
     sent_before: number;
     deadline: number | null;
     runtime_expired?: true;
+    /** Keep the workspace protected if retry cannot verify the owner. */
+    retrying_held_turn?: true;
     /** The root reply and turn end are durable while descendants still own this execution. */
     root_finished?: true;
     inputs?: ExecutionInput[];

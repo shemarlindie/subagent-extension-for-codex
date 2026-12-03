@@ -88,7 +88,28 @@ export interface Active {
   done: Promise<void>;
 }
 
-export function holdReconciliation(store: Store, t: Task, error?: string) {
+/** Preserve a verified reply once, including when cleanup keeps the turn on hold. */
+export function recordRootReply(
+  store: Store,
+  t: Task,
+  reply: NonNullable<Active["reply"]>,
+) {
+  if (
+    t.execution?.retrying_held_turn &&
+    store.latestEvent(t.id, "agent.reply")?.data.turn === t.turn
+  ) {
+    return;
+  }
+
+  store.event(t, "agent.reply", reply);
+}
+
+export function holdReconciliation(
+  store: Store,
+  t: Task,
+  error?: string,
+  reply?: Active["reply"],
+) {
   t.status = "failed";
   t.retry_pending = true;
   t.queue_paused = true;
@@ -98,6 +119,7 @@ export function holdReconciliation(store: Store, t: Task, error?: string) {
   delete t.waiting_reason;
 
   store.transaction(() => {
+    if (reply && !t.execution?.root_finished) recordRootReply(store, t, reply);
     store.save(t);
     recordStatusEvent(store, t);
   });
@@ -145,7 +167,7 @@ export function recordTurnFailure(
 export function recordFinishedTurn(
   store: Store,
   t: Task,
-  a: Active,
+  a: Pick<Active, "sink" | "stopStatus" | "reply" | "costReported">,
   turn: { runtime: number; costBefore: number; costKnown: boolean },
   end: (outcome: "completed" | "interrupted" | "failed") => void,
 ) {
@@ -168,7 +190,7 @@ export function recordFinishedTurn(
   // The turn's end, what follows it and the task's new status commit together.
   store.transaction(() => {
     const published = t.execution?.root_finished;
-    if (!published && a.reply) store.event(t, "agent.reply", a.reply);
+    if (!published && a.reply) recordRootReply(store, t, a.reply);
     delete t.execution;
     delete t.next_submission_id;
     // A plan with steps left ends inside its turn, before the outcome row.
@@ -194,20 +216,28 @@ export function recordFinishedTurn(
 
 /** Ownership failures take precedence over a concurrent interrupt or deadline. */
 function executionFailure(t: Task, a: Active, error: RunError) {
-  if (error.code === "turn_reconciliation_held" && t.execution) {
+  if (error instanceof ExecutionLost && error.completedReply !== undefined) {
+    a.reply = { text: error.completedReply, turn: t.turn };
+  }
+
+  const lostOwner =
+    error.code === "execution_owner_unavailable" ||
+    error.code === "execution_lost";
+
+  if (
+    t.execution &&
+    (error.code === "turn_reconciliation_held" ||
+      (lostOwner && t.execution.retrying_held_turn))
+  ) {
     t.status = "failed";
-    t.error_code = error.code;
-    t.error = error.message;
+    t.error_code = "turn_reconciliation_held";
+    t.error = error.message || "The original execution owner is unavailable.";
 
     return true;
   }
 
   const unavailable = error.code === "execution_owner_unavailable";
-  if (!unavailable && error.code !== "execution_lost") return false;
-
-  if (error instanceof ExecutionLost && error.completedReply !== undefined) {
-    a.reply = { text: error.completedReply, turn: t.turn };
-  }
+  if (!lostOwner) return false;
 
   delete a.stopStatus;
   delete a.sendPending;

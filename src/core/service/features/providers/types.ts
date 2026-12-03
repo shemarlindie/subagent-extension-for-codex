@@ -192,6 +192,15 @@ export interface Provider {
     context: RunContext,
     state: Record<string, unknown>,
   ): Promise<TurnOutput>;
+  /**
+   * Retire a held execution after verifying ownership. Mark the shutdown request
+   * durably before signalling. Rechecks must be safe across service restarts.
+   */
+  abandon?(
+    state: Record<string, unknown>,
+    shutdownRequested: boolean,
+    requestShutdown: (signal: () => Promise<void>) => Promise<void>,
+  ): Promise<void>;
   /** Deletes the provider-side session a task ran in; one already gone is not an error. */
   deleteSession?(task: Task, expectedVersion?: string): Promise<void>;
   /** A native whole-tree delete requires a stopped execution and explicit tree consent. */

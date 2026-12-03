@@ -20,7 +20,12 @@ import { startSchema } from "../../../../core/shared/tasks/model.ts";
 import { AppServerClient } from "./app-server-client.ts";
 import { nativeInput } from "./input.ts";
 import { CodexProvider, type CodexRuntimeOptions } from "./provider.ts";
-import { executionState } from "./task-server.ts";
+import {
+  executionState,
+  requestHeldShutdown,
+  TaskServer,
+  waitForExit,
+} from "./task-server.ts";
 
 it.each([
   "activity reconnect",
@@ -43,6 +48,10 @@ it.each([
   "fail",
   "shutdown failure",
   "before spawn",
+  "abandon held turn",
+  "retry held turn",
+  "unconfirmed shutdown",
+  "already stopped",
 ])("handles native turn recovery and cleanup on %s", async (prompt) => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "codex-runtime-")));
 
@@ -216,6 +225,157 @@ it.each([
     ).rejects.toMatchObject({ code: "prompt_held" });
 
     expect(ctx.promptHeld).toHaveBeenCalledOnce();
+
+    return;
+  }
+
+  if (
+    [
+      "abandon held turn",
+      "retry held turn",
+      "unconfirmed shutdown",
+      "already stopped",
+    ].includes(prompt)
+  ) {
+    const request = AppServerClient.prototype.request;
+
+    const history = vi
+      .spyOn(AppServerClient.prototype, "request")
+      .mockImplementation(function (this: AppServerClient, method, params) {
+        if (method === "thread/turns/list") {
+          return Promise.reject(new Error("History unavailable"));
+        }
+
+        return request.call(this, method, params);
+      });
+
+    if (prompt === "unconfirmed shutdown") {
+      await writeFile(join(root, "discovery-mode"), prompt);
+    }
+
+    await expect(provider.run(ctx, "drop reply")).rejects.toMatchObject({
+      code: "turn_reconciliation_held",
+    });
+
+    const saved = executionState.parse(execution.save.mock.lastCall?.[0]);
+
+    const shutdown = vi.fn((signal: () => Promise<void>) => signal());
+    const server = new TaskServer(socketRoot, saved.owner.key);
+    const pid = saved.owner.pid;
+    if (!pid) throw new Error("Missing fixture PID");
+
+    if (prompt === "retry held turn") {
+      history.mockRestore();
+
+      ctx.task.execution = {
+        owner: "fixture",
+        turn: 1,
+        sent_before: 0,
+        deadline: null,
+        retrying_held_turn: true,
+      };
+
+      vi.spyOn(
+        TaskServer.prototype,
+        "removeSocketDirectory",
+      ).mockRejectedValueOnce(new Error("Could not confirm shutdown."));
+
+      await expect(provider.recover(ctx, saved)).rejects.toMatchObject({
+        code: "execution_lost",
+        completedReply: "reply from start 1",
+      });
+
+      const pending = executionState.parse(execution.save.mock.lastCall?.[0]);
+      expect(pending.retirement).toBe("requested");
+
+      await expect(provider.recover(ctx, pending)).resolves.toEqual({
+        reply: "reply from start 1",
+      });
+
+      const confirmed = executionState.parse(execution.save.mock.lastCall?.[0]);
+      expect(confirmed.retirement).toBe("confirmed");
+
+      await expect(provider.recover(ctx, confirmed)).resolves.toEqual({
+        reply: "reply from start 1",
+      });
+
+      await provider.abandon(confirmed, false, shutdown);
+      expect(shutdown).not.toHaveBeenCalled();
+
+      return;
+    }
+
+    if (prompt === "unconfirmed shutdown") {
+      await expect(provider.abandon(saved, false, shutdown)).rejects.toThrow(
+        /socket directory/,
+      );
+
+      await expect(provider.abandon(saved, true, shutdown)).rejects.toThrow(
+        /socket directory/,
+      );
+
+      // A competing sender that reaches the existing receipt leaves it alone.
+      await requestHeldShutdown(server.endpoint, pid);
+      expect(shutdown).toHaveBeenCalledOnce();
+
+      return;
+    }
+
+    if (prompt === "already stopped") {
+      server.verifyListener(pid);
+      process.kill(pid, "SIGTERM");
+      await waitForExit(pid);
+      await provider.abandon(saved, false, shutdown);
+      expect(shutdown).not.toHaveBeenCalled();
+
+      return;
+    }
+
+    await expect(provider.recover(ctx, saved)).rejects.toMatchObject({
+      code: "turn_reconciliation_held",
+    });
+
+    await expect(
+      provider.abandon(
+        { ...saved, owner: { ...saved.owner, pid: undefined } },
+        false,
+        shutdown,
+      ),
+    ).rejects.toThrow(/verify/);
+
+    await expect(
+      provider.abandon(
+        { ...saved, owner: { ...saved.owner, pid: process.pid } },
+        false,
+        shutdown,
+      ),
+    ).rejects.toThrow(/owner changed/);
+
+    // A refusal inside the detached sender must leave another attempt possible.
+    await expect(
+      requestHeldShutdown(server.endpoint, 2147483647),
+    ).rejects.toThrow(/saved listener/);
+
+    expect(await server.shutdownWasRequested()).toBe(false);
+
+    // The socket still reports the expected PID, but the final OS check fails.
+    const check = TaskServer.prototype.verifyListener;
+
+    vi.spyOn(TaskServer.prototype, "verifyListener")
+      .mockImplementationOnce(check)
+      .mockImplementationOnce(() => {
+        throw new Error("Listener changed");
+      });
+
+    await expect(provider.abandon(saved, false, shutdown)).rejects.toThrow(
+      /Listener changed/,
+    );
+
+    expect(shutdown).not.toHaveBeenCalled();
+    // The service stopped after recording the request and before starting the sender.
+    await provider.abandon(saved, true, shutdown);
+    expect(shutdown).toHaveBeenCalledOnce();
+    expect(await readdir(socketRoot)).toEqual([]);
 
     return;
   }
