@@ -5,7 +5,8 @@ import { join } from "node:path";
 
 import { test, vi } from "vitest";
 
-import { ExecutionLost } from "../../providers/run-error.ts";
+import { callTool } from "../../../platform/server/tools.ts";
+import { ExecutionLost, RunError } from "../../providers/run-error.ts";
 import type { RunContext } from "../../providers/types.ts";
 import { Store } from "../storage/store.ts";
 import {
@@ -226,4 +227,169 @@ test("a restored task with a foreign execution owner requires explicit cleanup",
     (await removeTaskWorktree(c, "alice", t.id)).status,
     "confirmation_required",
   );
+});
+
+test("a held turn keeps its queue and workspace through retry, shutdown failure and restart", async () => {
+  const shutdown = Promise.withResolvers<void>();
+  const started = Promise.withResolvers<void>();
+
+  const held = new RunError(
+    "turn_reconciliation_held",
+    "Codex could not identify the turn.",
+  );
+
+  const worker = Object.assign(new TestProvider(), {
+    recover: vi.fn(async () => {
+      throw held;
+    }),
+    abandon: vi.fn(
+      async (
+        _state: Record<string, unknown>,
+        pending: boolean,
+        requestShutdown: (signal: () => Promise<void>) => Promise<void>,
+      ) => {
+        if (pending) return;
+        await requestShutdown(async () => started.resolve());
+        await shutdown.promise;
+        throw new Error("Could not confirm shutdown.");
+      },
+    ),
+  });
+
+  const { c, repo, store, db } = await setup(worker);
+  const task = await c.start("alice", input(repo));
+  await until(() => store.get(task.id, "alice").status === "completed");
+  const first = eventData(store, task.id, "agent.reply");
+
+  vi.spyOn(worker, "run").mockImplementationOnce(async (ctx) => {
+    ctx.execution?.save({ native: "owner" });
+    throw held;
+  });
+
+  await c.send("alice", task.id, "Follow up", "user");
+  await until(() => store.get(task.id, "alice").retry_pending === true);
+  const turn = store.get(task.id, "alice").turn;
+  const args = { task_id: task.id, turn };
+
+  const abandon = (control: Control) =>
+    callTool(control, "alice", "app_abandon_held_turn", args, "user");
+
+  await assert.rejects(
+    callTool(c, "alice", "app_abandon_held_turn", args, "parent"),
+    /user interface/,
+  );
+
+  const saved = store.get(task.id, "alice");
+  assert.ok(saved.execution);
+  const owner = saved.execution.owner;
+  saved.execution.owner = "different service";
+  store.save(saved);
+  await assert.rejects(abandon(c), /owner/);
+  assert.equal(worker.abandon.mock.calls.length, 0);
+  saved.execution.owner = owner;
+  store.save(saved);
+
+  const retry = Promise.withResolvers<never>();
+  worker.recover.mockImplementationOnce(() => retry.promise);
+  c.resumeQueue("alice", task.id, turn);
+  await assert.rejects(abandon(c), /no longer held/);
+
+  retry.reject(
+    new ExecutionLost("Cannot confirm shutdown.", "Recovered answer"),
+  );
+
+  await until(() => !c.active.has(task.id));
+  assert.ok(store.get(task.id, "alice").execution);
+
+  worker.recover.mockRejectedValueOnce(
+    new ExecutionLost("Still awaiting shutdown.", "Recovered answer"),
+  );
+
+  c.resumeQueue("alice", task.id, turn);
+  await until(() => !c.active.has(task.id));
+
+  worker.abandon.mockImplementationOnce(async (_state, _pending, request) => {
+    await request(async () => {
+      throw new Error("Signal was refused");
+    });
+  });
+
+  await assert.rejects(abandon(c), /Signal was refused/);
+
+  assert.equal(
+    store.get(task.id, "alice").error_code,
+    "turn_reconciliation_held",
+  );
+
+  const stopping = abandon(c);
+  await started.promise;
+  await assert.rejects(abandon(c), /being abandoned/);
+  assert.throws(() => c.resumeQueue("alice", task.id, turn), /being abandoned/);
+  await c.send("alice", task.id, "Wait for me", "user");
+  shutdown.resolve();
+  await assert.rejects(stopping, /confirm shutdown/);
+  await assert.rejects(c.delete("alice", task.id), /awaiting recovery/);
+  // The native session survives the service restart.
+  vi.spyOn(worker, "close").mockResolvedValueOnce(undefined);
+  await c.close();
+  const restart = new Control(new Store(db), c.workspaces, c.providers);
+
+  try {
+    await restart.recover();
+
+    assert.throws(
+      () => restart.resumeQueue("alice", task.id, turn),
+      /being abandoned/,
+    );
+
+    await abandon(restart);
+    await assert.rejects(abandon(restart), /no longer held/);
+
+    assert.throws(
+      () => restart.resumeQueue("alice", task.id, turn),
+      /no longer awaiting retry/,
+    );
+
+    const ended = restart.store.get(task.id, "alice");
+    assert.equal(ended.status, "interrupted");
+    assert.equal(ended.execution, undefined);
+    assert.equal(ended.session_id, saved.session_id);
+
+    assert.deepEqual(
+      eventData(restart.store, task.id, "agent.reply").map((e) => e.text),
+      [...first.map((e) => e.text), "Recovered answer"],
+    );
+
+    assert.equal(ended.queue_paused, true);
+
+    assert.deepEqual(
+      ended.queue.map((m) => m.message),
+      ["Wait for me"],
+    );
+
+    assert.equal(
+      eventData(restart.store, task.id, "task.turn_ended").filter(
+        (e) => e.turn === turn,
+      ).length,
+      1,
+    );
+
+    assert.equal(
+      (await removeTaskWorktree(restart, "alice", task.id)).status,
+      "removed",
+    );
+
+    restart.resumeQueue("alice", task.id);
+
+    await until(() => restart.idle());
+    const completed = restart.store.get(task.id, "alice");
+    assert.equal(completed.status, "completed", completed.error);
+
+    assert.deepEqual(
+      restart.store.messages.list(task.id).map((m) => m.message),
+      ["Follow up", "Wait for me"],
+    );
+  } finally {
+    await restart.close();
+  }
 });

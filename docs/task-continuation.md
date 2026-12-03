@@ -37,7 +37,11 @@ The new prompt includes the original request and as much recent conversation as
 fits. Commands that need the missing session fail.
 
 Choose **Retry turn** to recheck a session Codex could not verify. If another
-client owns the session, close it first.
+client owns the session, close it first. If Codex still cannot identify the
+saved turn, choose **Abandon turn** to stop its task server. Your conversation
+stays available and the queue stays paused. Choose **Check shutdown** if the
+server needs more time. An unverified owner or an unclean exit keeps the
+workspace protected.
 
 If Chat says Codex may already have received a message, choose **Send again** to
 submit a fresh copy or **Don’t resend** to skip it. Later messages wait for your

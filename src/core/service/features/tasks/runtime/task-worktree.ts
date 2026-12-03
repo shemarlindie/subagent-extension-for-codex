@@ -7,7 +7,7 @@ export type WorktreeContext = Pick<
 >;
 
 /**
- * The worktree and branch changes in progress, at most one per task. Turns,
+ * The changes to a workspace or its execution owner in progress, at most one per task. Turns,
  * deletion and shutdown wait for them.
  */
 export class WorktreeChanges {

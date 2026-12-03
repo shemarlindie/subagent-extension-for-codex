@@ -80,6 +80,7 @@ const storedTaskSchema = z.looseObject({
       owner: z.string(),
       sent_before: z.number().int().nonnegative(),
       deadline: z.number().nullable(),
+      retrying_held_turn: z.literal(true).optional(),
       runtime_expired: z.literal(true).optional(),
       root_finished: z.literal(true).optional(),
       wrap_up: wrapUpSchema.optional(),

@@ -438,7 +438,7 @@ export class Control {
       this.drafts.clear(t.id);
 
       if (t.error_code === "turn_reconciliation_held" && t.execution) {
-        holdReconciliation(this.store, t, t.error);
+        holdReconciliation(this.store, t, t.error, a.reply);
       } else {
         recordFinishedTurn(this.store, t, a, turn, (ended) =>
           advanceAfterTurn(
@@ -1103,8 +1103,19 @@ export class Control {
     });
   }
 
-  resumeQueue(owner: string, id: string) {
+  resumeQueue(owner: string, id: string, retryTurn?: number) {
     const t = this.currentTask(owner, id);
+
+    if (
+      (this.worktreeChanges.has(id) && t.execution) ||
+      t.error_code === "turn_abandonment_pending"
+    ) {
+      throw new Error("The saved turn is being abandoned.");
+    }
+
+    if (retryTurn !== undefined && (retryTurn !== t.turn || !t.retry_pending)) {
+      throw new Error("That turn is no longer awaiting retry.");
+    }
 
     if (uncertainSteer(t)) {
       throw new Error("Resolve the earlier message first.");

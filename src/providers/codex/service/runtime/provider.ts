@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { lstat } from "node:fs/promises";
 import { dirname } from "node:path";
 
 import { z } from "zod";
@@ -24,6 +23,7 @@ import {
 } from "../../shared/settings.ts";
 import { readWorkspaceSkills } from "../configuration/workspace-skills.ts";
 import { baseline } from "../reporting/usage.ts";
+import { abandonHeldTurn } from "./abandon-held-turn.ts";
 import { ConnectionLost, type AppServerClient } from "./app-server-client.ts";
 import { ChildAgents } from "./child-agents.ts";
 import { commandList } from "./commands.ts";
@@ -36,6 +36,7 @@ import { setRootArchived } from "./session-root.ts";
 import { deleteSessionTree, sessionTree } from "./session-tree.ts";
 import { settleChildren } from "./settle-children.ts";
 import {
+  entryExists,
   executionState,
   TaskServer,
   waitForExit,
@@ -218,8 +219,50 @@ export class CodexProvider implements Provider {
     });
   }
 
+  abandon(...args: Parameters<NonNullable<Provider["abandon"]>>) {
+    return abandonHeldTurn(this.options.socketRoot, ...args);
+  }
+
   async recover(ctx: RunContext, saved: Record<string, unknown>) {
-    const state = executionState.parse(saved);
+    const parsed = executionState.safeParse(saved);
+
+    if (!parsed.success) {
+      throw new RunError(
+        "turn_reconciliation_held",
+        "Codex could not verify the saved execution.",
+      );
+    }
+
+    const state = parsed.data;
+
+    if (state.retirement) {
+      if (state.retirement === "requested") {
+        try {
+          await this.abandon(state, true, (signal) => signal());
+          state.retirement = "confirmed";
+          ctx.execution?.save(state);
+        } catch (cause) {
+          throw lostExecution(state, cause);
+        }
+      }
+
+      if (state.outcome) {
+        return terminalOutput(state.outcome, state.manualCompact);
+      }
+
+      throw lostExecution(
+        state,
+        "The original server stopped before the turn could be verified.",
+      );
+    }
+
+    if (state.dispatched && !state.owner.pid) {
+      throw new RunError(
+        "turn_reconciliation_held",
+        "Codex could not verify the saved execution owner.",
+      );
+    }
+
     const server = new TaskServer(this.options.socketRoot, state.owner.key);
 
     if (state.outcome && (!state.retained || state.retained.retiring)) {
@@ -344,6 +387,23 @@ export class CodexProvider implements Provider {
     client?: AppServerClient,
     ownershipLost = false,
   ) {
+    const retire = async () => {
+      if (!ctx.task.execution?.retrying_held_turn) {
+        await server.retire(state.owner.pid, client);
+
+        return;
+      }
+
+      await server.retire(state.owner.pid, client, async (signal) => {
+        state.retirement = "requested";
+        ctx.execution?.save(state);
+        await signal();
+      });
+
+      state.retirement = "confirmed";
+      ctx.execution?.save(state);
+    };
+
     try {
       // An interrupted root can leave children running until the server retires.
       if (
@@ -367,7 +427,7 @@ export class CodexProvider implements Provider {
             );
           }
         } catch (error) {
-          await server.retire(state.owner.pid, client);
+          await retire();
           throw error;
         }
       }
@@ -378,21 +438,10 @@ export class CodexProvider implements Provider {
           .catch(() => undefined);
       }
 
-      await server.retire(state.owner.pid, client);
+      await retire();
     } catch (cause) {
       throw lostExecution(state, cause);
     }
-  }
-}
-
-async function entryExists(path: string) {
-  try {
-    await lstat(path);
-
-    return true;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
-    throw error;
   }
 }
 

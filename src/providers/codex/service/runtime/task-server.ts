@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdir, realpath, rmdir } from "node:fs/promises";
+import { lstat, mkdir, realpath, rm, rmdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -12,6 +12,11 @@ import { tokenCounts } from "../../shared/usage.ts";
 import { reportingReceipt } from "../reporting/calls.ts";
 import { AppServerClient } from "./app-server-client.ts";
 import { patchFile } from "./file-approvals.ts";
+import {
+  requestHeldShutdown,
+  shutdownReceipt,
+  verifyListener,
+} from "./held-shutdown.ts";
 import { within } from "./protocol-timeout.ts";
 
 export interface LaunchSettings {
@@ -76,6 +81,7 @@ export const executionState = z.object({
       retiring: z.literal(true).optional(),
     })
     .optional(),
+  retirement: z.enum(["requested", "confirmed"]).optional(),
   missingHistory: z.literal(true).optional(),
   manualCompact: z.literal(true).optional(),
   promptId: z.string(),
@@ -168,7 +174,16 @@ export class TaskServer {
     }
   }
 
-  async retire(pid: number | undefined, client?: AppServerClient) {
+  /** Check that the saved PID still listens on this execution's unique socket. */
+  verifyListener(pid: number) {
+    verifyListener(this.endpoint, pid);
+  }
+
+  async retire(
+    pid: number | undefined,
+    client?: AppServerClient,
+    requestShutdown?: (signal: () => Promise<void>) => Promise<void>,
+  ) {
     if (this.child) {
       if (
         this.child.exitCode !== null ||
@@ -201,7 +216,15 @@ export class TaskServer {
           throw new Error("The Codex execution owner changed.");
         }
 
-        process.kill(info.process.id, "SIGTERM");
+        if (pid !== undefined) this.verifyListener(pid);
+
+        if (requestShutdown) {
+          await requestShutdown(() =>
+            requestHeldShutdown(this.endpoint, info.process.id),
+          );
+        } else {
+          process.kill(info.process.id, "SIGTERM");
+        }
 
         await within(
           verified.disconnected,
@@ -215,8 +238,48 @@ export class TaskServer {
     }
 
     await client?.close();
-    // The native server removes its alias during shutdown.
-    await rmdir(dirname(this.endpoint));
+    await this.removeSocketDirectory();
+  }
+
+  shutdownWasRequested() {
+    return entryExists(shutdownReceipt(this.endpoint));
+  }
+
+  /** A graceful exit unlinks the native socket alias. A crash leaves it behind. */
+  async removeSocketDirectory() {
+    if (await entryExists(this.endpoint)) {
+      throw new Error(
+        "Codex did not clear its socket directory during shutdown.",
+      );
+    }
+
+    try {
+      await rm(shutdownReceipt(this.endpoint), { force: true });
+      await rmdir(dirname(this.endpoint));
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === "ENOENT") return;
+
+      if (code === "ENOTEMPTY" || code === "EEXIST") {
+        throw new Error(
+          "Codex did not clear its socket directory during shutdown.",
+          { cause: error },
+        );
+      }
+
+      throw error;
+    }
+  }
+}
+
+export async function entryExists(path: string) {
+  try {
+    await lstat(path);
+
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw error;
   }
 }
 

@@ -611,8 +611,8 @@ copy instead.
 **Task actions** in the task heading includes handoff and deletion. **Delete
 task** removes the task's history, requests, recorded edits, worktree and local
 branch. Files in the project folder and remote branches stay intact. If a
-selected task is running, stop it. If a turn is held for recovery, retry it and
-wait for it to finish. Then refresh the removal list and confirm.
+selected task is running, stop it. If a turn is held for recovery, retry it or
+choose **Abandon turn** in Chat. Then refresh the removal list and confirm.
 
 - Turn on **Also delete the agent task** to remove provider sessions. The
   service must verify every recorded session in the selection. If session

@@ -156,7 +156,8 @@ export const ChatPanel = memo(function ChatPanel({
             pending={task.pending_steers}
             queue={task.queue}
             paused={Boolean(task.queue_paused)}
-            retry={task.retry_pending}
+            retryTurn={task.retry_pending ? task.turn : undefined}
+            recovery={task.error_code}
             steerable={composerMode(task) === "busy"}
           />
         )}
