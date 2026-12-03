@@ -20,8 +20,8 @@ import { scalarText, titleCase } from "../text.ts";
 import type { SettingOption } from "./document-contract.ts";
 import {
   modelScopePath,
-  profileProvider,
   resolveModelDefaults,
+  taskProvider,
 } from "./model-defaults.ts";
 import { settingAt } from "./setting-path.ts";
 
@@ -170,11 +170,9 @@ export function modelScope(
   const effortPath = `${scopePath}.reasoning_effort`;
   const providerScope = providers.includes(scope);
 
-  // A profile runs on the provider its model belongs to, else the default.
   const provider = providerScope
     ? scope
-    : (profileProvider(values, scope, catalogs, providers) ??
-      scalarText(settingAt(values, "task.provider")));
+    : taskProvider(values, { profile: scope }, catalogs, providers);
 
   const saved = scalarText(settingAt(values, modelPath));
   const savedEffort = scalarText(settingAt(values, effortPath), "default");

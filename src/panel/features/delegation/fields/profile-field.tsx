@@ -8,7 +8,7 @@ import { Field } from "../../../shared/forms/fields.tsx";
 import { FormFieldError } from "../../../shared/forms/form-field-error.tsx";
 import { workerProfileIconName } from "../../tasks/list/worker-profile-icon.tsx";
 import { pendingPlaceholder, type DelegateValues } from "../delegate-values.ts";
-import { profileWorker, workerChoice, workerProfiles } from "../delegation.ts";
+import { taskWorker, workerChoice, workerProfiles } from "../delegation.ts";
 
 interface ProfileFieldProps {
   form: UseFormReturn<DelegateValues>;
@@ -44,9 +44,7 @@ export const ProfileField = memo(function ProfileField({
 
   const choose = (next: string) =>
     field.onChange(
-      model.trim()
-        ? `${provider}:${next}`
-        : profileWorker(next, defaults, workers),
+      taskWorker(defaults, workers, { profile: next, model: model.trim() }),
     );
 
   return (

@@ -9,11 +9,7 @@ import { ChipSelect } from "../../../../shared/components/select/chip-select.tsx
 import type { Defaults } from "../../../settings/types.ts";
 import { workerProfileIconName } from "../../../tasks/list/worker-profile-icon.tsx";
 import type { DelegateValues } from "../../delegate-values.ts";
-import {
-  profileWorker,
-  workerChoice,
-  workerProfiles,
-} from "../../delegation.ts";
+import { taskWorker, workerChoice, workerProfiles } from "../../delegation.ts";
 import { profileValues } from "../new-task-values.ts";
 
 type ProfileChipProps = {
@@ -44,7 +40,7 @@ export function ProfileChip({
   const choose = (profile: string) => {
     if (!defaults) return;
 
-    const worker = profileWorker(profile, defaults, workers);
+    const worker = taskWorker(defaults, workers, { profile });
     const values = profileValues(worker, defaults, workers);
 
     field.onChange(worker);

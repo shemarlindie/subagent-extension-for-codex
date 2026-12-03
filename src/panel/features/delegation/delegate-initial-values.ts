@@ -9,8 +9,8 @@ import type {
 } from "../../app/state/types.ts";
 import type { DelegateValues } from "./delegate-values.ts";
 import {
-  profileWorker,
   PROJECT_TARGET_FIELDS,
+  taskWorker,
   workerChoice,
 } from "./delegation.ts";
 import { providerOptionDefaults } from "./provider-defaults.ts";
@@ -153,7 +153,9 @@ export function delegateInitialValues({
 
   const preferred =
     dialog.preferredWorker ??
-    profileWorker(defaults.task.worker_profile, defaults, scope.workers);
+    taskWorker(defaults, scope.workers, {
+      profile: defaults.task.worker_profile,
+    });
 
   const { provider: preferredProvider } = workerChoice(preferred);
 

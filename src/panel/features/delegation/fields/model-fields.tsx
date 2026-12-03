@@ -14,7 +14,7 @@ import { Field } from "../../../shared/forms/fields.tsx";
 import { FormSelect } from "../../../shared/forms/form-select.tsx";
 import { providerName } from "../../providers/provider-name.ts";
 import { pendingPlaceholder, type DelegateValues } from "../delegate-values.ts";
-import { modelWorker, profileWorker, workerChoice } from "../delegation.ts";
+import { taskWorker, workerChoice } from "../delegation.ts";
 import { modelDefaults, validateReasoning } from "../model-defaults.ts";
 import { ModelAutocomplete } from "./model-autocomplete.tsx";
 
@@ -78,14 +78,14 @@ export const ModelFields = memo(function ModelFields({
     void retryCatalog().finally(() => setRetrying(false));
   }
 
-  // A model one provider lists moves the task to it. Cleared, the task
-  // returns to the profile's provider. Other IDs keep the current one.
+  // The model moves the task to the provider a start would run it on.
   function modelChanged(value: string) {
     const current = form.getValues("worker");
 
-    const next = value.trim()
-      ? modelWorker(current, value.trim(), workers)
-      : profileWorker(workerChoice(current).profile ?? "", defaults, workers);
+    const next = taskWorker(defaults, workers, {
+      profile: workerChoice(current).profile ?? "",
+      model: value.trim(),
+    });
 
     // A user choice, so later default reads leave it alone.
     if (next !== current) form.setValue("worker", next, { shouldDirty: true });

@@ -1,5 +1,7 @@
-import { modelProvider } from "../../../core/shared/providers/model-provider.ts";
-import { profileProvider } from "../../../core/shared/settings/model-defaults.ts";
+import {
+  taskProvider,
+  type TaskTarget,
+} from "../../../core/shared/settings/model-defaults.ts";
 import { selectedTask } from "../../app/state/selectors.ts";
 import type {
   Defaults,
@@ -66,37 +68,24 @@ export function workerChoice(value: string) {
       };
 }
 
-/**
- * The worker a chosen model runs on: the provider the model belongs to,
- * else the current one, with the same profile.
- */
-export function modelWorker(worker: string, model: string, workers: Worker[]) {
-  const { provider, profile = "" } = workerChoice(worker);
-
-  return `${modelProvider(model, workers) ?? provider}:${profile}`;
-}
-
 /** Every worker profile once, since a profile runs on any provider. */
 export const workerProfiles = (workers: Worker[]) => [
   ...new Set(workers.flatMap((worker) => worker.profiles)),
 ];
 
 /**
- * A profile's `provider:profile` worker: the provider its saved model
- * belongs to, else the default provider.
+ * The `provider:profile` worker a task runs on, placed as a start places
+ * it. Every form change that can move a task between providers uses it.
  */
-export function profileWorker(
-  profile: string,
+export function taskWorker(
   defaults: Defaults,
   workers: Worker[],
+  target: TaskTarget,
 ) {
   const enabled = workers.map(({ provider }) => provider);
+  const provider = taskProvider(defaults, target, workers, enabled);
 
-  const provider =
-    profileProvider(defaults, profile, workers, enabled) ??
-    defaults.task.provider;
-
-  return `${provider}:${profile}`;
+  return `${provider}:${target.profile}`;
 }
 
 /** Resolve defaults without treating an automatically highlighted task as project intent. */

@@ -23,19 +23,37 @@ type ModelDefaultsScope = { provider?: string; profile?: string };
 export const profileModel = (values: unknown, profile: string) =>
   scalarText(settingAt(values, `${modelScopePath(profile)}.model`));
 
+/** What decides a task's provider when the task names none. */
+export type TaskTarget = {
+  profile: string;
+  /** The task's own model: tagged, bare or blank. */
+  model?: string;
+  /** Stands in for the profile's saved model while a change to it saves. */
+  profileModel?: string;
+};
+
 /**
- * The enabled provider a profile's saved model belongs to, if it names one.
- * `catalogs` identify a bare model ID.
+ * The provider a task runs on when it names none: the one its model belongs
+ * to, then, without a model, the enabled one its profile's saved model
+ * belongs to, then the default. Starts and the panel both place tasks with
+ * it. `catalogs` identify a bare model ID.
  */
-export function profileProvider(
+export function taskProvider(
   values: unknown,
-  profile: string,
+  { profile, model = "", profileModel: saved }: TaskTarget,
   catalogs: ModelCatalog[],
   enabled: readonly string[],
 ) {
-  const provider = modelProvider(profileModel(values, profile), catalogs);
+  const owner = modelProvider(model, catalogs);
+  if (owner) return owner;
 
-  return provider && enabled.includes(provider) ? provider : undefined;
+  const profileOwner = model
+    ? undefined
+    : modelProvider(saved ?? profileModel(values, profile), catalogs);
+
+  return profileOwner && enabled.includes(profileOwner)
+    ? profileOwner
+    : scalarText(settingAt(values, "task.provider"));
 }
 
 /**

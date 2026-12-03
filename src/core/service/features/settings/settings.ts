@@ -16,8 +16,8 @@ import {
 } from "../../../shared/providers/registry.ts";
 import {
   profileModel,
-  profileProvider,
   resolveModelDefaults,
+  taskProvider,
 } from "../../../shared/settings/model-defaults.ts";
 import {
   modelScope,
@@ -337,11 +337,7 @@ export class Settings {
 
     const provider =
       args.provider ??
-      (owns ||
-        (model
-          ? undefined
-          : profileProvider(defaults, profile, catalogs, this.providers())) ||
-        task.provider);
+      taskProvider(defaults, { profile, model }, catalogs, this.providers());
 
     // Task choices win. Inheritance sentinels leave the saved defaults in control.
     const saved = resolveModelDefaults(
