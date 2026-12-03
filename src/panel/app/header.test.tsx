@@ -233,16 +233,27 @@ test("the quota meter retries an unavailable reading and identifies the last suc
       provider: "codex",
       stale: true,
       read_at: new Date(2026, 10, 21, 11, 40).getTime(),
-      windows: [{ id: "codex-primary", label: "Codex 5h", utilization: 0 }],
+      refresh_on_reset: true,
+      windows: [
+        {
+          id: "codex-primary",
+          label: "Codex 5h",
+          utilization: 1,
+          resetsAt: new Date(2026, 10, 21, 12).getTime() / 1000,
+        },
+      ],
     },
     panelSettings,
   });
 
   vi.spyOn(stale.controller, "tool").mockResolvedValue({});
 
-  await stale.user.click(
-    stale.view.getByRole("button", { name: /0% codex 5h, last known usage/i }),
-  );
+  const meter = stale.view.getByRole("button", {
+    name: /100% codex 5h, last known usage, reset was due/i,
+  });
+
+  expect(meter.hasAttribute("data-warning")).toBe(false);
+  await stale.user.click(meter);
 
   expect((await stale.view.findByRole("dialog")).textContent).toMatch(
     /refresh failed.*Last read.*11:40/,

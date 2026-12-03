@@ -110,9 +110,24 @@ export class CodexDiscovery {
     this.cli = new CodexCli(env, platform, arch);
   }
 
+  /** A missing or incompatible installation has no quota to display. */
+  private async installation(options: CheckOptions) {
+    const request = ++this.accountRequest;
+    const status = await this.cli.status(options);
+
+    if (
+      !status.ready &&
+      (!status.details.executable || status.details.problem === "too_old")
+    ) {
+      this.observeAccount(request, "no compatible CLI", true);
+    }
+
+    return status;
+  }
+
   /** Folder trust and session management need only a compatible local CLI. */
   async localLaunch() {
-    const status = await this.cli.status({ retryFailed: true });
+    const status = await this.installation({ retryFailed: true });
     const path = status.details.executable;
     if (!status.ready || !path) throw new Error(status.message);
 
@@ -120,7 +135,7 @@ export class CodexDiscovery {
   }
 
   async read(options: CheckOptions = {}): Promise<Discovery> {
-    const installation = await this.cli.status(options);
+    const installation = await this.installation(options);
     const path = installation.details.executable;
     if (!installation.ready || !path) return { readiness: installation };
 
@@ -239,19 +254,16 @@ export class CodexDiscovery {
       account?.planType,
     ]);
 
-    // An older account/read can finish after a newer one on another client.
-    if (request > this.observedRequest) {
-      this.observedRequest = request;
+    this.observeAccount(request, scope, account?.type !== "chatgpt");
 
-      this.planUsage.followAccount(
-        scope,
-        !!account && account.type !== "chatgpt",
-      );
-    }
+    return { scope, type: account?.type };
+  }
 
-    if (!account) throw new Error("Run codex login, then recheck.");
-
-    return { scope, type: account.type };
+  /** Keep a later account or installation observation if calls return out of order. */
+  private observeAccount(request: number, scope: string, noPlan: boolean) {
+    if (request <= this.observedRequest) return;
+    this.observedRequest = request;
+    this.planUsage.followAccount(scope, noPlan);
   }
 
   async withConfigClient<T>(read: (client: AppServerClient) => Promise<T>) {
@@ -266,7 +278,8 @@ export class CodexDiscovery {
   }
 
   private async readPolicy(client: AppServerClient) {
-    await this.readAccount(client);
+    const { type } = await this.readAccount(client);
+    if (!type) throw new Error("Run codex login, then recheck.");
 
     z.object({
       data: z.array(z.object({ id: z.string(), allowed: z.boolean() })),
