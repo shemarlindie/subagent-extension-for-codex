@@ -157,7 +157,11 @@ export function turnActivity(
           );
         }
 
-        if (item.type === "subAgentActivity" && tool) {
+        // Image views and child lifecycle items use the same tool payload at start and completion.
+        if (
+          (item.type === "subAgentActivity" || item.type === "imageView") &&
+          tool
+        ) {
           completeNativeTool(source, item, tool, origin);
         } else if (item.type === "contextCompaction") {
           ctx.emit(
