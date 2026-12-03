@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import { minimum } from "../src/providers/codex/service/configuration/executable.ts";
+import { requirements } from "../src/providers/codex/service/configuration/managed-policy.ts";
 
 const exec = promisify(execFile);
 const docker = (...args) => exec("docker", args, { timeout: 30_000 });
@@ -54,7 +55,7 @@ async function readPolicy(container) {
     }
   }
 
-  let policy;
+  let result;
   let exit;
 
   try {
@@ -71,7 +72,7 @@ async function readPolicy(container) {
 
     assert.equal(account, null, "Expected a signed-out account");
 
-    policy = (await request(3, "configRequirements/read", {})).requirements;
+    result = await request(3, "configRequirements/read", {});
   } finally {
     proc.stdin.end();
     exit = await exited;
@@ -80,7 +81,18 @@ async function readPolicy(container) {
   if (exit instanceof Error) throw exit;
   assert.equal(exit, 0, "Docker app-server failed to exit cleanly");
 
-  return policy;
+  return result;
+}
+
+/** Expect the fixture's restrictions, or null without a system file. */
+function checkPolicy(policy, systemFile) {
+  if (systemFile) {
+    assert.deepEqual(policy?.allowedSandboxModes, ["read-only"]);
+    assert.deepEqual(policy?.allowedApprovalsReviewers, ["user"]);
+    assert.equal(policy?.featureRequirements?.guardian_approval, false);
+  } else {
+    assert.equal(policy, null);
+  }
 }
 
 const version = await docker(
@@ -113,15 +125,13 @@ for (const systemFile of [false, true]) {
       await docker("cp", fixture, id + ":/etc/codex/requirements.toml");
     }
 
-    const policy = await readPolicy(id);
+    const scenario = systemFile ? "System file" : "Empty policy";
+    console.log(scenario + ": checking native configRequirements/read");
+    const result = await readPolicy(id);
+    checkPolicy(result.requirements, systemFile);
 
-    if (systemFile) {
-      assert.deepEqual(policy.allowedSandboxModes, ["read-only"]);
-      assert.deepEqual(policy.allowedApprovalsReviewers, ["user"]);
-      assert.equal(policy.featureRequirements.guardian_approval, false);
-    } else {
-      assert.equal(policy, null);
-    }
+    console.log(scenario + ": checking service parser");
+    checkPolicy(requirements.parse(result).requirements, systemFile);
 
     console.log(
       systemFile
