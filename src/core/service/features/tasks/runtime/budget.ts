@@ -136,3 +136,10 @@ export function runtimeSpent(t: Task) {
     t.runtime_ms >= t.budget.max_runtime_minutes * 60000
   );
 }
+
+/** Set the next turn's deadline after charging all previous runtime. */
+export function runtimeDeadline(task: Task, begin: number) {
+  const remaining = remainingRuntime(task);
+
+  return Number.isFinite(remaining) ? begin + remaining : null;
+}

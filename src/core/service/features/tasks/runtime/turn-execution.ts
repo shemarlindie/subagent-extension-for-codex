@@ -3,7 +3,7 @@ import { logError } from "../../../platform/logging/logger.ts";
 import { RunError } from "../../providers/run-error.ts";
 import type { Provider, RunContext } from "../../providers/types.ts";
 import type { Store } from "../storage/store.ts";
-import { remainingRuntime } from "./budget.ts";
+import { runtimeDeadline } from "./budget.ts";
 import { measureTaskWait } from "./timing.ts";
 import type { Active } from "./turn-outcome.ts";
 import {
@@ -33,8 +33,7 @@ export async function runTaskTurn(
     a.reattached = () => arm(recovery.deadline);
   } else {
     const newSession = await startTurn(startup, t, provider, begin, signal);
-    const remaining = remainingRuntime(t);
-    const deadline = Number.isFinite(remaining) ? begin + remaining : null;
+    const deadline = runtimeDeadline(t, begin);
     arm(deadline);
 
     ({ text: prompt, command } = await turnPrompt(
@@ -138,7 +137,10 @@ export function turnDeadline(a: Active, store: Store) {
     if (deadline === null || timer || a.abort.signal.aborted) return;
 
     const wait = () => {
-      const remaining = deadline - Date.now();
+      // A retained follow-up may have committed a higher or unlimited budget.
+      const current = a.task.execution ? a.task.execution.deadline : deadline;
+      if (current === null) return;
+      const remaining = current - Date.now();
 
       if (remaining <= 0) {
         if (a.task.execution) {

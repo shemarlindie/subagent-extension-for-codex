@@ -318,8 +318,9 @@ skills in untrusted folders. Agent-started tasks also skip them in undecided
 folders, including in new worktrees.
 
 For an undecided, individually registered folder, choose **Trust folder** in
-Chat to load project settings from the next turn. **Dismiss** hides the notice
-for that task. Change saved choices in
+Chat to load project settings from the next turn. If child agents are still
+running, that turn waits for them to finish so Codex can reload its settings.
+**Dismiss** hides the notice for that task. Change saved choices in
 [Manage projects](panel-guide.md#manage-projects).
 
 Codex managed policy can override the task’s **Allow subagents** setting.

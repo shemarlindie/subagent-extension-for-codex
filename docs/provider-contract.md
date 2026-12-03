@@ -68,7 +68,8 @@ If a Codex child or its background command outlives the parent turn, save the
 parent’s reply and mark its turn complete in the same operation. While the child
 runs, the task still counts toward the concurrency limit, keeps its workspace,
 and handles the child’s permission requests. Its time limit still expires at the
-original time.
+original time. A raised runtime limit takes effect when the next root turn
+starts.
 
 A follow-up can reuse the same server after the service verifies its owner.
 Record late child activity under the parent turn that requested the work.

@@ -2,6 +2,7 @@ import type { Task } from "../../../../shared/tasks/model.ts";
 import type { Provider, RunContext } from "../../providers/types.ts";
 import type { SessionPrompts } from "../conversation/session-prompts.ts";
 import type { Store } from "../storage/store.ts";
+import { runtimeDeadline } from "./budget.ts";
 import type { Control } from "./control.ts";
 import {
   deliverQueued,
@@ -88,6 +89,7 @@ export function retainedRoots(
         task.runtime_ms += Math.max(0, start - Date.parse(task.run_started_at));
 
         task.run_started_at = new Date(start).toISOString();
+        execution.deadline = runtimeDeadline(task, start);
         task.turn++;
         execution.turn = task.turn;
         execution.sent_before = task.instructions_sent;

@@ -538,3 +538,57 @@ test("a published root retains its slot and hands off the queued message exactly
     [message.message_id],
   );
 });
+
+test.each([2, null])(
+  "a retained follow-up applies the new runtime limit (%s) at handoff",
+  async (limit) => {
+    const started = Promise.withResolvers<RunContext>();
+    const finish = Promise.withResolvers<void>();
+    const worker = Object.assign(new TestProvider(), { recover: vi.fn() });
+
+    worker.run = async (ctx) => {
+      ctx.execution?.publishRoot({ reply: "first" }, Date.now());
+      started.resolve(ctx);
+      await finish.promise;
+
+      return { reply: "second" };
+    };
+
+    const { c, repo, store } = await setup(worker);
+
+    try {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+
+      const task = await c.start("alice", {
+        ...input(repo),
+        budget: { max_runtime_minutes: 1 },
+      });
+
+      const ctx = await started.promise;
+      const original = ctx.task.execution?.deadline;
+      assert.ok(original);
+      await vi.advanceTimersByTimeAsync(30_000);
+
+      await c.send("alice", task.id, "continue", "user", {
+        budget: { max_runtime_minutes: limit },
+      });
+
+      assert.equal(ctx.task.execution?.deadline, original);
+      assert.ok(ctx.execution?.nextRoot(() => ({})));
+
+      assert.equal(
+        store.get(task.id, "alice").execution?.deadline,
+        limit === null ? null : original + 60_000,
+      );
+
+      await vi.advanceTimersByTimeAsync(30_000);
+      assert.equal(ctx.signal.aborted, false);
+      await vi.advanceTimersByTimeAsync(60_000);
+      assert.equal(ctx.signal.aborted, limit !== null);
+    } finally {
+      vi.useRealTimers();
+      finish.resolve();
+      await c.close();
+    }
+  },
+);
