@@ -67,10 +67,15 @@ export function ChipSelect({
   // a dialog it opens restores focus there.
   const actionChosen = useRef(false);
 
-  // The value Base UI holds until the latest render syncs. When the value
-  // and options change together, Base UI checks this older value, finds it
-  // gone and resets the value, with reason "none". A closed chip's typeahead
-  // uses that reason too, but starts from a listed value.
+  // Works around a Base UI 1.9 bug fixed in mui/base-ui#5903. Remove this
+  // guard after upgrading past 1.9.
+  //
+  // `committed` is the value Base UI holds until the latest render syncs.
+  // When the options drop it, Base UI 1.9 resets the value, with reason
+  // "none", even if this render's value is listed. The fix resets only a
+  // value that isn't listed, and a chip passes an unlisted value as null, so
+  // it never resets a chip. A closed chip's typeahead uses the same reason,
+  // but starts from a listed value.
   const committed = useRef<string | null>(null);
 
   useEffect(() => {
