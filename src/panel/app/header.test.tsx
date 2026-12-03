@@ -58,6 +58,7 @@ function setup(overrides: Partial<Snapshot> = {}, railCollapsed = false) {
   );
 
   return {
+    controller,
     view,
     user: userEvent.setup(),
     addProject,
@@ -198,4 +199,63 @@ test("the plan usage meter shows the most-used window that has not reset", () =>
   );
 
   expect(meter(usage(0.86, 0))?.dataset.warning).toBe("true");
+});
+
+test("the quota meter retries an unavailable reading and identifies the last successful time", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+
+  vi.setSystemTime(new Date(2026, 10, 21, 12, 30));
+  const panelSettings = { ...panelSettingsDefaults, plan_usage_meter: true };
+
+  const unavailable = setup({
+    planUsage: { provider: "codex", windows: [] },
+    panelSettings,
+  });
+
+  const tool = vi.spyOn(unavailable.controller, "tool").mockResolvedValue({});
+
+  await unavailable.user.click(
+    unavailable.view.getByRole("button", { name: /retry codex quota/i }),
+  );
+
+  expect(tool).toHaveBeenCalledWith("app_refresh_plan_usage", {
+    provider: "codex",
+  });
+
+  cleanup();
+
+  const stale = setup({
+    planUsage: {
+      provider: "codex",
+      stale: true,
+      read_at: new Date(2026, 10, 21, 11, 40).getTime(),
+      refresh_on_reset: true,
+      windows: [
+        {
+          id: "codex-primary",
+          label: "Codex 5h",
+          utilization: 1,
+          resetsAt: new Date(2026, 10, 21, 12).getTime() / 1000,
+        },
+      ],
+    },
+    panelSettings,
+  });
+
+  vi.spyOn(stale.controller, "tool").mockResolvedValue({});
+
+  const meter = stale.view.getByRole("button", {
+    name: /100% codex 5h, last known usage, reset was due/i,
+  });
+
+  expect(meter.hasAttribute("data-warning")).toBe(false);
+  await stale.user.click(meter);
+
+  expect((await stale.view.findByRole("dialog")).textContent).toMatch(
+    /refresh failed.*Last read.*11:40/,
+  );
 });

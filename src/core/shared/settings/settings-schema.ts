@@ -106,8 +106,7 @@ const panelSchema = z
       .boolean()
       .meta({
         title: "Plan usage meter",
-        description:
-          "Show how much of your Claude plan's usage limits you have used, beside Settings.",
+        description: "Show the worker account’s plan usage beside Settings.",
         keywords: ["usage", "limits", "rate limit", "quota", "header"],
       })
       .default(false),

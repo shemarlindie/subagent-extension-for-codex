@@ -13,20 +13,18 @@ import { fileURLToPath } from "node:url";
 
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { AppServerClient } from "../runtime/app-server-client.ts";
 import { CodexDiscovery } from "./discovery.ts";
 import { CodexCli } from "./executable.ts";
 import { launchSettings } from "./launch-settings.ts";
 
+const fake = fileURLToPath(
+  new URL("../../../../../tests/support/codex-app-server.mjs", import.meta.url),
+);
+
 it("isolates discovery failures and refreshes the installed CLI and paginated catalog", async () => {
   const root = await mkdtemp(join(tmpdir(), "codex-discovery-"));
   onTestFinished(() => rm(root, { recursive: true, force: true }));
-
-  const fake = fileURLToPath(
-    new URL(
-      "../../../../../tests/support/codex-app-server.mjs",
-      import.meta.url,
-    ),
-  );
 
   await symlink(fake, join(root, "codex"));
 
@@ -188,6 +186,83 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
     policy?.notes.some(({ label }) => label === "Worker availability"),
   ).toBe(false);
 }, 25_000);
+
+it("exposes quota only for the current ChatGPT workspace and ignores a late account response", async () => {
+  const root = await mkdtemp(join(tmpdir(), "codex-quota-"));
+  onTestFinished(() => rm(root, { recursive: true, force: true }));
+
+  await symlink(process.execPath, join(root, "node"));
+  const discovery = new CodexDiscovery(root, { HOME: root, PATH: root });
+  const reader = discovery.planUsage;
+  const mode = join(root, "discovery-mode");
+  const now = Date.now;
+  let offset = 0;
+  vi.spyOn(Date, "now").mockImplementation(() => now() + offset);
+
+  const select = async (value: string) => {
+    await writeFile(mode, value);
+    offset += 10_000;
+  };
+
+  await reader.refreshNow();
+  expect(reader.current()).toBeNull();
+
+  await select("old");
+  await symlink(fake, join(root, "codex"));
+  await reader.refreshNow();
+  expect(reader.current()).toBeNull();
+  await select("ready");
+  await discovery.about(true);
+  await reader.refreshNow();
+  expect(reader.current()?.windows[0]?.utilization).toBe(0.42);
+
+  // Hold the older account reply while a readiness check observes the switch.
+  await select("ready");
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const request = AppServerClient.prototype.request;
+
+  let heldAlready = false;
+
+  const rpc = vi
+    .spyOn(AppServerClient.prototype, "request")
+    .mockImplementation(async function (this: AppServerClient, method, params) {
+      const result = await request.call(this, method, params);
+
+      if (method === "account/read" && !heldAlready) {
+        heldAlready = true;
+        held.resolve();
+        await release.promise;
+      }
+
+      return result;
+    });
+
+  const pending = reader.refreshNow();
+
+  try {
+    await held.promise;
+    await select("other workspace");
+    await discovery.read({ refresh: true });
+    expect(reader.current()).toEqual({ provider: "codex", windows: [] });
+  } finally {
+    release.resolve();
+    await pending;
+  }
+
+  expect(reader.current()).toEqual({ provider: "codex", windows: [] });
+
+  for (const state of ["api-key", "signed-out"]) {
+    await select(state);
+    rpc.mockClear();
+    await reader.refreshNow();
+    expect(reader.current()).toBeNull();
+
+    expect(
+      rpc.mock.calls.some(([method]) => method === "account/rateLimits/read"),
+    ).toBe(false);
+  }
+});
 
 it("detects replacement of the npm platform binary behind an unchanged launcher", async () => {
   const root = await mkdtemp(join(tmpdir(), "codex-npm-"));

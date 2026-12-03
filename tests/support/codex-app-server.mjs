@@ -116,8 +116,23 @@ ws.on("connection", (client) => {
           error: { code: -32603, message: "Fixture connection unavailable" },
         });
       } else if (mode !== "timeout") {
-        reply({ account: mode === "signed-out" ? null : { type: "chatgpt" } });
+        const account =
+          mode === "api-key"
+            ? { type: "apiKey" }
+            : {
+                type: "chatgpt",
+                workspaceName: mode === "other workspace" ? "Team" : "Personal",
+              };
+
+        reply({
+          account: mode === "signed-out" ? null : account,
+          userId: "fixture-user",
+        });
       }
+    }
+
+    if (method === "account/rateLimits/read") {
+      reply({ rateLimits: { primary: { usedPercent: 42 } } });
     }
 
     if (method === "permissionProfile/list") {

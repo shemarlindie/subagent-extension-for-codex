@@ -152,7 +152,7 @@ export interface PlanUsageReader {
   current(settings?: SettingsValues): PlanUsage | null | undefined;
   /** Reads for a user, more often than `current` would. Resolves once read. */
   refreshNow(settings?: SettingsValues): Promise<void>;
-  /** Calls `listener` after each successful read. */
+  /** Notifies the panel when the displayed quota may have changed. */
   watch(listener: () => void): void;
 }
 

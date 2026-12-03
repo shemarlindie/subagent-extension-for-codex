@@ -12,7 +12,6 @@ import { codexFolderTrust } from "./configuration/folder-trust.ts";
 import { launchSettings } from "./configuration/launch-settings.ts";
 import { projectTrust } from "./configuration/project-trust.ts";
 import { codexTaskPolicy } from "./configuration/task-policy.ts";
-import { CodexPlanUsage } from "./reporting/plan-usage.ts";
 import { nativeInput } from "./runtime/input.ts";
 import { CodexProvider } from "./runtime/provider.ts";
 
@@ -79,7 +78,7 @@ export const codexRegistration = {
     return Object.assign(provider, {
       metadata: codexDefinition.metadata,
       folderTrust: codexFolderTrust((read) => discovery.withConfigClient(read)),
-      planUsage: new CodexPlanUsage(() => discovery.rateLimits()),
+      planUsage: discovery.planUsage,
       readiness: async (options?: CheckOptions) =>
         (await discovery.read(options)).readiness,
       policy: async () => (await discovery.read()).policy,
