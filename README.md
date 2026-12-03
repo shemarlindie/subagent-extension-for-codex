@@ -57,8 +57,8 @@ Sign in to the worker you want to use.
 - **Claude (default).** Install
   [Claude Code](https://code.claude.com/docs/en/setup) 2.1.324 or later and run
   `claude` to sign in.
-- **Codex.** On arm64 macOS or Linux, install Codex CLI 0.172.0 or later and run
-  `codex login`.
+- **Codex.** On macOS or Linux (arm64 or x64), install Codex CLI 0.172.0 or
+  later and run `codex login`.
 
 In a Codex chat, ask _“Install the subagent-extension-for-codex plugin from the
 marketplace at github.com/shemarlindie/subagent-extension-for-codex.”_ Or run

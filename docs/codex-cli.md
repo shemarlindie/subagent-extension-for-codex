@@ -1,6 +1,6 @@
 # Codex worker
 
-On arm64 macOS or Linux, install Codex CLI 0.172.0 or later and run
+On macOS or Linux (arm64 or x64), install Codex CLI 0.172.0 or later and run
 `codex login`. Then select **Codex** in the task form. To start a task through
 MCP, pass `provider: "codex"` to `start_task`. If a task won’t start, check the
 CLI version and sign-in status in **Settings → About**.

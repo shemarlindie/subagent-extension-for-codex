@@ -20,14 +20,13 @@ it("grants the sandbox the npm runtime containing the native worker and shell he
   const fixture = await realpath(command);
   const packages = join(dir, "node_modules/@openai");
   const launcher = join(packages, "codex/bin/codex.js");
-  const platform = process.platform;
+  const { platform, arch } = process;
+  const cpu = arch === "x64" ? "x86_64" : "aarch64";
 
   const target =
-    platform === "darwin"
-      ? "aarch64-apple-darwin"
-      : "aarch64-unknown-linux-musl";
+    platform === "darwin" ? `${cpu}-apple-darwin` : `${cpu}-unknown-linux-musl`;
 
-  const dependency = join(packages, `codex-${platform}-arm64`);
+  const dependency = join(packages, `codex-${platform}-${arch}`);
   const runtime = join(dependency, "vendor", target);
   const binary = join(runtime, "bin/codex");
   const rg = join(runtime, "codex-path/rg");

@@ -192,12 +192,12 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
 it("detects replacement of the npm platform binary behind an unchanged launcher", async () => {
   const root = await mkdtemp(join(tmpdir(), "codex-npm-"));
   onTestFinished(() => rm(root, { recursive: true, force: true }));
-  const cli = new CodexCli({ PATH: root }, "darwin", "arm64");
+  const cli = new CodexCli({ PATH: root }, "darwin", "x64");
   expect((await cli.status({})).message).toContain("Install Codex");
   const packages = join(root, "node_modules/@openai");
   const wrapper = join(packages, "codex/bin/codex.js");
-  const dependency = join(packages, "codex-darwin-arm64");
-  const binary = join(dependency, "vendor/aarch64-apple-darwin/bin/codex");
+  const dependency = join(packages, "codex-darwin-x64");
+  const binary = join(dependency, "vendor/x86_64-apple-darwin/bin/codex");
   await mkdir(dirname(wrapper), { recursive: true });
   const firstPackage = join(root, "package-one");
   await mkdir(firstPackage);
@@ -225,7 +225,7 @@ it("detects replacement of the npm platform binary behind an unchanged launcher"
   expect((await cli.status({})).details.problem).toBe("too_old");
   // A linked installation can repoint the platform package and keep the old files.
   const nextPackage = join(root, "package-two");
-  const nextBinary = join(nextPackage, "vendor/aarch64-apple-darwin/bin/codex");
+  const nextBinary = join(nextPackage, "vendor/x86_64-apple-darwin/bin/codex");
   await mkdir(dirname(nextBinary), { recursive: true });
   await writeFile(join(nextPackage, "package.json"), "{}");
   await writeFile(nextBinary, program, { mode: 0o755 });
