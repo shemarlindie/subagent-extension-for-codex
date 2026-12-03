@@ -66,12 +66,24 @@ test("discovered model metadata offers suggestions, and an unsupported inherited
     await screen.findByRole("group", { name: "Claude" }),
   ).getByRole("option", { name: /Limited model/ });
 
-  within(screen.getByRole("group", { name: "Fixture" })).getByRole("option", {
-    name: /Limited model/,
-  });
-
   assert.match(suggestion.textContent ?? "", /limited-model/);
   assert.match(suggestion.textContent ?? "", /SDK model/);
+
+  // An ID both providers list keeps the provider it's chosen under.
+  await user.click(
+    within(screen.getByRole("group", { name: "Fixture" })).getByRole("option", {
+      name: /Limited model/,
+    }),
+  );
+
+  assert.equal(model.value, "fixture:limited-model");
+  screen.getByText(/Runs on Fixture/);
+
+  // The tagged model's own metadata limits reasoning.
+  await user.click(screen.getByRole("combobox", { name: "Reasoning" }));
+  await screen.findByRole("option", { name: "high (unsupported by fixture)" });
+  await user.keyboard("{Escape}");
+  await user.clear(model);
   await user.keyboard("{Escape}");
   await enterTask(user, "Check discovered metadata");
   await user.click(screen.getByRole("button", { name: "Start task" }));

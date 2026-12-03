@@ -2,6 +2,7 @@ import { Autocomplete } from "@base-ui/react/autocomplete";
 import { useState } from "react";
 import { useController, type Control } from "react-hook-form";
 
+import { splitModel } from "../../../../core/shared/providers/model-provider.ts";
 import { modelAllowed } from "../../../../core/shared/providers/policy.ts";
 import type {
   ModelChoice,
@@ -70,7 +71,7 @@ export function ModelAutocomplete({
     name: "model",
     rules: {
       validate: (value) =>
-        modelAllowed(policy, models, value.trim()) ||
+        modelAllowed(policy, models, splitModel(value.trim()).model) ||
         "Managed policy doesn't allow this model.",
     },
   });

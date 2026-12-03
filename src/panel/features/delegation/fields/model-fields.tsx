@@ -1,6 +1,10 @@
 import { memo, useState } from "react";
 import { useWatch, type UseFormReturn } from "react-hook-form";
 
+import {
+  modelProvider,
+  taggedModel,
+} from "../../../../core/shared/providers/model-provider.ts";
 import { withEffortCap } from "../../../../core/shared/providers/policy.ts";
 import { reasoningLevels } from "../../../../core/shared/tasks/reasoning.ts";
 import type { Defaults, Worker } from "../../../app/state/types.ts";
@@ -25,10 +29,20 @@ interface ModelFieldsProps {
   workersLoading?: boolean;
 }
 
-/** Every worker's models under its provider's name. Blank stands for Default. */
+/**
+ * Every worker's models under its provider's name. Blank stands for Default.
+ * An ID another provider also lists is tagged, so choosing it keeps its
+ * provider.
+ */
 function modelGroups(workers: Worker[]) {
   return workers.flatMap(({ provider, models = [] }) => {
-    const items = models.filter((model) => model.value !== "default");
+    const items = models
+      .filter((model) => model.value !== "default")
+      .map((model) =>
+        modelProvider(model.value, workers) === provider
+          ? model
+          : { ...model, value: taggedModel(provider, model.value) },
+      );
 
     return items.length
       ? [{ value: providerName(provider, workers), items }]

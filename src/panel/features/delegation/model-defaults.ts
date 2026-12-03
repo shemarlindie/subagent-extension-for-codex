@@ -1,4 +1,5 @@
 import { providerMetadata } from "../../../core/shared/providers/metadata.ts";
+import { splitModel } from "../../../core/shared/providers/model-provider.ts";
 import {
   aboveEffortCap,
   effortCap,
@@ -43,8 +44,11 @@ export function modelDefaults(
   const policy = workerInfo?.policy;
   const saved = resolveModelDefaults(defaults, { provider, profile }, workers);
 
-  // Blank uses Default, including a model set by managed policy.
-  const runs = selectedModel.trim() || saved.model || "default";
+  // Blank uses Default, including a model set by managed policy. The worker
+  // already follows a tagged model's provider.
+  const runs =
+    splitModel(selectedModel.trim()).model || saved.model || "default";
+
   const models = workerInfo?.models ?? [];
   const metadata = models.find((item) => item.value === runs);
   const runtime = runtimeDefault(models);

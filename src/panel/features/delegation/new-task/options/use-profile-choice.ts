@@ -65,8 +65,13 @@ export function useProfileChoice<Name extends "model" | "reasoning_effort">(
     apply(value);
     clearErrors("root.settings");
 
-    // Saves `to` in place of `from`, failing with the reason.
-    const save = async (from: string, to: string) => {
+    // What the form shows for this pick and its undo. A saved bare model
+    // reads back tagged, so the form's own reading is the one to compare.
+    let shown = read();
+
+    // Saves `to`, failing with the reason, and shows it if the form still
+    // shows this pick.
+    const save = async (to: string) => {
       const failure = await controller.newTasks.saveProfileSetting(
         worker,
         name,
@@ -74,7 +79,9 @@ export function useProfileChoice<Name extends "model" | "reasoning_effort">(
       );
 
       if (failure) throw new Error(failure);
-      if (read() === from) apply(to);
+      if (read() !== shown) return;
+      apply(to);
+      shown = read();
     };
 
     // An earlier save may have failed while this one waited, so undo returns
@@ -103,8 +110,8 @@ export function useProfileChoice<Name extends "model" | "reasoning_effort">(
               ? undefined
               : {
                   label: `Set the ${titleCase(profile)} profile's ${SETTING_NAMES[name]} to ${quote(choiceName(name, value))}`,
-                  undo: () => save(value, saved),
-                  redo: () => save(saved, value),
+                  undo: () => save(saved),
+                  redo: () => save(value),
                 },
           )
         : start();

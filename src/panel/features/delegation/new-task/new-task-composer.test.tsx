@@ -422,6 +422,41 @@ test("undoing a profile choice restores the default saved when its save started"
   ]);
 });
 
+/** Claude and Codex workers that each list one model. */
+const claudeAndCodex = [
+  { provider: "claude", value: "opus", displayName: "Opus" },
+  { provider: "codex", value: "gpt-x", displayName: "GPT X" },
+].map(({ provider, value, displayName }) => ({
+  provider,
+  profiles: ["implementer"],
+  capabilities: {},
+  models: [{ value, displayName, description: "" }],
+}));
+
+test("redo after undoing to a bare saved model shows the redone model", async () => {
+  const { controller, view, user } = setup(
+    {
+      ...ready,
+      defaults: withSetting(
+        readyDefaults,
+        "models.profiles.implementer.model",
+        "opus",
+      ),
+    },
+    { workers: claudeAndCodex },
+  );
+
+  await user.click(view.getByRole("button", { name: /^Edit / }));
+  await user.click(view.getByRole("combobox", { name: /^Model:/ }));
+  await user.click(await view.findByRole("option", { name: "GPT X" }));
+  await view.findByRole("combobox", { name: "Model: GPT X" });
+
+  await controller.undo.undo();
+  await view.findByRole("combobox", { name: "Model: Opus" });
+  await controller.undo.redo();
+  await view.findByRole("combobox", { name: "Model: GPT X" });
+});
+
 test.for([
   { model: undefined, runs: /^Edit Opus 5\.5 · High reasoning · / },
   { model: "sonnet", runs: /^Edit Sonnet 5\.5 · Low reasoning · / },
@@ -627,17 +662,7 @@ test("a model moves the task to its provider, which uses that worker's saved per
       ...ready,
       defaults: withSetting(readyDefaults, "providers.claude.sandbox", true),
     },
-    {
-      workers: [
-        { provider: "claude", value: "opus", displayName: "Opus" },
-        { provider: "codex", value: "gpt-x", displayName: "GPT X" },
-      ].map(({ provider, value, displayName }) => ({
-        provider,
-        profiles: ["implementer"],
-        capabilities: {},
-        models: [{ value, displayName, description: "" }],
-      })),
-    },
+    { workers: claudeAndCodex },
   );
 
   async function choose(name: string | RegExp) {
