@@ -2,26 +2,20 @@
 
 On arm64 macOS or Linux, install Codex CLI 0.172.0 or later and run
 `codex login`. Then select **Codex** in the task form. To start a task through
-MCP, pass `provider: "codex"` to `start_task`.
+MCP, pass `provider: "codex"` to `start_task`. If a task won’t start, check the
+CLI version and sign-in status in **Settings → About**.
 
 The panel shows token usage and lets you set a time limit. The service enforces
 the limit while connected and checks it again after reconnecting. See
 [Task continuation](task-continuation.md) and
 [Session restrictions](configuration.md#session-restrictions).
 
-## Troubleshooting
-
-If a task won’t start, check the CLI version and sign-in status in **Settings →
-About**. If Ubuntu blocks sandboxed commands because of bubblewrap, follow the
-[Codex sandbox setup](https://learn.chatgpt.com/docs/sandboxing#prerequisites)
-for the system package and AppArmor profile.
-
 ## For maintainers
 
 ### Qualify a candidate CLI
 
 The packaged worker passed on arm64 macOS 27.0.1 and Ubuntu 24.04.4 with CLI
-0.172.0 and `gpt-6-luna` at low effort. Ubuntu used system bubblewrap 0.9.0.
+0.172.0 and `gpt-6-luna` at low effort.
 
 From the checkout, build the plugin and put the candidate CLI's directory first
 on `PATH`. Use an absolute path outside the checkout.
