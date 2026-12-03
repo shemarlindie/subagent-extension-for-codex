@@ -10,7 +10,6 @@ import {
 } from "../../../../core/service/features/tasks/runtime/control-test-harness.ts";
 import type { Store } from "../../../../core/service/features/tasks/storage/store.ts";
 import { codexRegistration } from "../registration.ts";
-import { CodexCli } from "./executable.ts";
 
 /** Run the registered Codex provider against a disposable native protocol fixture. */
 export async function setupCodex() {
@@ -27,10 +26,6 @@ export async function setupCodex() {
   vi.stubEnv("PATH", dir + delimiter + process.env.PATH);
   vi.stubEnv("HOME", dir);
   const mode = join(dir, "discovery-mode");
-  // Use the supported worker platform with the protocol fixture on every CI host.
-  const cli = new CodexCli(process.env, "darwin", "arm64");
-  const check = cli.status.bind(cli);
-  vi.spyOn(CodexCli.prototype, "status").mockImplementation(check);
   const provider = codexRegistration.create(store, dir);
   c.providers.set("codex", provider);
 

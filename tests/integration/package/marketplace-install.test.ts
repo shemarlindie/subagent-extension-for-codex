@@ -20,8 +20,9 @@ import { afterAll, beforeAll, describe, test } from "vitest";
 
 import { extractPackage } from "../../support/packed-package.ts";
 import {
-  freePort,
+  packagedService,
   serviceEnv,
+  serviceOrigin,
   stopService,
   type Service,
 } from "../../support/service.ts";
@@ -103,7 +104,7 @@ describe.skipIf(!codex)("marketplace install with the Codex CLI", () => {
     root = await realpath(await mkdtemp(join(tmpdir(), "marketplace-")));
     codexHome = join(root, "codex-home");
     await mkdir(codexHome);
-    service = { data: join(root, "data"), port: await freePort() };
+    service = await packagedService(join(root, "data"));
 
     // Codex fetches a published marketplace, so there is nothing to pack.
     if (published) return;
@@ -201,7 +202,7 @@ describe.skipIf(!codex)("marketplace install with the Codex CLI", () => {
     }
 
     const health = await (
-      await fetch(`http://127.0.0.1:${service.port}/health`)
+      await fetch(`${await serviceOrigin(service)}/health`)
     ).json();
 
     assert.equal(health.version, version);
