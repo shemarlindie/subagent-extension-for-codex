@@ -20,14 +20,20 @@ function matches(model: ModelChoice, query: string) {
   );
 }
 
+/**
+ * A suggestion, whose ID shows without the tag its group heading names, and
+ * only when it reads differently from the name.
+ */
 function ModelItem({ model }: { model: ModelChoice }) {
+  const id = splitModel(model.value).model;
+
   return (
     <Autocomplete.Item value={model} className="autocomplete-item">
       <span className="select-item-text">
         <span>
           {model.displayName}
-          {model.displayName !== model.value && (
-            <span className="model-id"> {model.value}</span>
+          {model.displayName.toLowerCase() !== id.toLowerCase() && (
+            <span className="model-id"> {id}</span>
           )}
         </span>
         {model.description && (

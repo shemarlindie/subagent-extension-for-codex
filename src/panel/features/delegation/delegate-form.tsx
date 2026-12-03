@@ -184,7 +184,7 @@ function DelegateForm({ dialog }: DelegateFormProps) {
         const result = await controller.tool<Task | TrustPrompt>("start_task", {
           ...startTaskArguments(
             values,
-            advancedWorker(values, defaults, project.workers),
+            selectedWorker,
             project.workers,
             conversation,
             projectGit(scope, values.repository),

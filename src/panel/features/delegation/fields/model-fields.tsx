@@ -1,10 +1,7 @@
 import { memo, useState } from "react";
 import { useWatch, type UseFormReturn } from "react-hook-form";
 
-import {
-  plainModel,
-  taggedModel,
-} from "../../../../core/shared/providers/model-provider.ts";
+import { taggedModel } from "../../../../core/shared/providers/model-provider.ts";
 import { withEffortCap } from "../../../../core/shared/providers/policy.ts";
 import { reasoningLevels } from "../../../../core/shared/tasks/reasoning.ts";
 import type { Defaults, Worker } from "../../../app/state/types.ts";
@@ -14,6 +11,7 @@ import { Field } from "../../../shared/forms/fields.tsx";
 import { FormSelect } from "../../../shared/forms/form-select.tsx";
 import { providerName } from "../../providers/provider-name.ts";
 import { pendingPlaceholder, type DelegateValues } from "../delegate-values.ts";
+import { advancedWorker } from "../delegation.ts";
 import { modelDefaults, validateReasoning } from "../model-defaults.ts";
 import { ModelAutocomplete } from "./model-autocomplete.tsx";
 
@@ -31,18 +29,16 @@ interface ModelFieldsProps {
 }
 
 /**
- * Every worker's models under its provider's name. Blank stands for Default.
- * An ID another provider also lists is tagged, so choosing it keeps its
- * provider.
+ * Every worker's models under its provider's name, tagged with that provider
+ * as the composer and settings save them. A provider's Default is listed too,
+ * as the composer lists it, while blank inherits the profile's model.
  */
 function modelGroups(workers: Worker[]) {
   return workers.flatMap(({ provider, models = [] }) => {
-    const items = models
-      .filter((model) => model.value !== "default")
-      .map((model) => ({
-        ...model,
-        value: plainModel(taggedModel(provider, model.value), workers),
-      }));
+    const items = models.map((model) => ({
+      ...model,
+      value: taggedModel(provider, model.value),
+    }));
 
     return items.length
       ? [{ value: providerName(provider, workers), items }]
@@ -64,15 +60,23 @@ export const ModelFields = memo(function ModelFields({
   const { control } = form;
   const [retrying, setRetrying] = useState(false);
 
-  const [selectedModel, selectedEffort] = useWatch({
+  const [profile, selectedModel, selectedEffort] = useWatch({
     control,
-    name: ["model", "reasoning_effort"],
+    name: ["profile", "model", "reasoning_effort"],
   });
 
   const resolved = modelDefaults(defaults, workers, worker, selectedModel);
 
-  const { provider, model, reasoning, workerInfo, metadata, supported } =
-    resolved;
+  const { provider, reasoning, workerInfo, metadata, supported } = resolved;
+
+  // A blank model can run on another provider than the typed one, so the
+  // placeholder and help name the model blank inherits there.
+  const inherited = modelDefaults(
+    defaults,
+    workers,
+    advancedWorker({ profile, model: "" }, defaults, workers),
+    "",
+  ).model;
 
   function retry() {
     setRetrying(true);
@@ -94,7 +98,7 @@ export const ModelFields = memo(function ModelFields({
               policy={workerInfo?.policy}
               placeholder={
                 settingsReady
-                  ? model || "Worker default"
+                  ? inherited || "Worker default"
                   : pendingPlaceholder(settingsLoading)
               }
               describedBy="model-help"
@@ -146,7 +150,7 @@ export const ModelFields = memo(function ModelFields({
       </div>
       <p id="model-help" className="help">
         Runs on {providerName(provider, workers)}. Leave blank to use{" "}
-        {model || "the worker's default"}.{" "}
+        {inherited || "the worker's default"}.{" "}
         {workerInfo?.model_discovery_error ? (
           <>
             The model list is unavailable. Enter a model ID or alias.{" "}

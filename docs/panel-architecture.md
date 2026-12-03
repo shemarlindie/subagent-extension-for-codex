@@ -117,12 +117,12 @@ Their read progress and retry logic live in
 `features/delegation/delegate-reads.ts`. Both start with the default worker
 profile from settings.
 
-The forms store the profile and model, never the provider. A tagged model such
-as `codex:gpt-5.5` names its provider. `advancedWorker` and `composerWorker` in
-`features/delegation/delegation.ts` derive the `provider:profile` worker from
-them with `taskProvider`, the rule starts use. In Advanced a blank model
-inherits the profile's saved model. In the composer the model chip edits that
-saved model, so a blank one runs the default provider.
+The forms store the profile and model, never the provider. Listed models are
+stored tagged, and a typed ID as entered. `advancedWorker` and `composerWorker`
+in `features/delegation/delegation.ts` derive the `provider:profile` worker with
+`taskProvider`, the rule starts use. In Advanced a blank model inherits the
+profile's saved model. In the composer the model chip edits that saved model, so
+blank runs the default provider.
 
 The composer's model and reasoning chips save each choice as the selected
 profile's default setting. `useProfileChoice` sets the field and calls

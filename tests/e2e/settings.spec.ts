@@ -201,8 +201,11 @@ test("advanced task options set the task's model and permission policy", async (
     .getByLabel("Description", { exact: true })
     .fill("Ask nothing [fixture:permission tool=Bash]");
 
-  await dialog.getByRole("combobox", { name: "Model", exact: true }).click();
+  const model = dialog.getByRole("combobox", { name: "Model", exact: true });
+  await model.click();
   await page.getByRole("option", { name: /Fixture Fast/ }).click();
+  // A suggestion fills in its model tagged with its provider.
+  await expect(model).toHaveValue("fixture:fixture-fast");
 
   await dialog
     .getByRole("combobox", { name: "Permission mode", exact: true })

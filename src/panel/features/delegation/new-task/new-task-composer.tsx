@@ -11,7 +11,6 @@ import type {
   FolderDecision,
   TrustPrompt,
 } from "../../../../core/shared/projects/folder-trust.ts";
-import { plainModel } from "../../../../core/shared/providers/model-provider.ts";
 import { readOnlyRole } from "../../../../core/shared/tasks/model.ts";
 import {
   useController,
@@ -226,10 +225,9 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
 
     // Pending defaults are placeholders, not saved choices. Let Advanced
     // fill them from its reads instead of pinning a blank profile or effort.
-    // The model keeps its tag only where Advanced's suggestions do.
     const draft = {
       description: values.description,
-      model: plainModel(values.model, project.workers),
+      model: values.model,
       ...(values.repository ? { repository: values.repository } : {}),
       ...(values.profile ? { profile: values.profile } : {}),
       ...(values.reasoning_effort

@@ -44,6 +44,7 @@ test("discovered model metadata offers suggestions, and an unsupported inherited
         "models.providers.claude.reasoning_effort": "high",
       },
       [
+        { value: "default", displayName: "Default", description: "" },
         {
           value: "limited-model",
           displayName: "Limited model",
@@ -61,10 +62,11 @@ test("discovered model metadata offers suggestions, and an unsupported inherited
   assert.equal(model.placeholder, "limited-model");
   await user.click(model);
 
-  // Each provider lists its models under its name.
-  const suggestion = within(
-    await screen.findByRole("group", { name: "Claude" }),
-  ).getByRole("option", { name: /Limited model/ });
+  // Each provider lists its models under its name, its Default included, as
+  // the composer lists them.
+  const claude = within(await screen.findByRole("group", { name: "Claude" }));
+  claude.getByRole("option", { name: /^Default/ });
+  const suggestion = claude.getByRole("option", { name: /Limited model/ });
 
   assert.match(suggestion.textContent ?? "", /limited-model/);
   assert.match(suggestion.textContent ?? "", /SDK model/);
@@ -77,7 +79,8 @@ test("discovered model metadata offers suggestions, and an unsupported inherited
   );
 
   assert.equal(model.value, "fixture:limited-model");
-  screen.getByText(/Runs on Fixture/);
+  // Blank still inherits the default provider's model.
+  screen.getByText(/Runs on Fixture\. Leave blank to use limited-model\./);
 
   // The tagged model's own metadata limits reasoning.
   await user.click(screen.getByRole("combobox", { name: "Reasoning" }));
@@ -208,7 +211,7 @@ test("model selection updates role and provider defaults while preserving explic
   // A model tagged with another provider moves the task there.
   await user.clear(field);
   await pasteText(user, field, "fixture:explicit-model");
-  assert.equal(field.placeholder, "fixture-model");
+  screen.getByText(/Runs on Fixture/);
 
   assert.match(
     screen.getByRole("combobox", { name: "Reasoning" }).textContent ?? "",
