@@ -4,6 +4,9 @@ import { homedir } from "node:os";
 
 import { errorCategory } from "./error-metadata.ts";
 import { JsonlWriter } from "./jsonl-writer.ts";
+import { redactText, sensitiveField, setLogSecrets } from "./redaction.ts";
+
+export { setLogSecrets };
 
 type Fields = Record<string, string | number | boolean | undefined>;
 
@@ -20,7 +23,6 @@ const context = new AsyncLocalStorage<Fields>();
 let writer: JsonlWriter | undefined;
 let threshold: Level = "info";
 let instanceId = randomUUID();
-let secrets: string[] = [];
 
 export function configureLogging(
   path: string | undefined,
@@ -33,22 +35,7 @@ export function configureLogging(
   writer = path ? new JsonlWriter(path) : undefined;
   threshold = level as Level;
   instanceId = randomUUID();
-  secrets = [];
-}
-
-/** Exact configured credentials also get removed from otherwise curated metadata. */
-export function setLogSecrets(values: (string | undefined)[]) {
-  secrets = values.filter((value): value is string => !!value);
-}
-
-function safeText(value: string) {
-  let result = value;
-
-  for (const secret of secrets) {
-    result = result.replaceAll(secret, "[redacted]");
-  }
-
-  return result.replace(/Bearer\s+[^\s]+/gi, "Bearer [redacted]").slice(0, 512);
+  setLogSecrets([]);
 }
 
 export function withLogContext<T>(
@@ -85,7 +72,7 @@ export function logEvent(level: Level, event: string, fields: Fields = {}) {
   const safe = Object.fromEntries(
     Object.entries({ ...context.getStore(), ...fields }).map(([key, value]) => {
       if (
-        /token|secret|password|authorization|cookie|prompt|body/i.test(key) &&
+        sensitiveField(key) &&
         !(
           typeof value === "number" &&
           [
@@ -99,7 +86,10 @@ export function logEvent(level: Level, event: string, fields: Fields = {}) {
         return [key, "[redacted]"];
       }
 
-      return [key, typeof value === "string" ? safeText(value) : value];
+      return [
+        key,
+        typeof value === "string" ? redactText(value).slice(0, 512) : value,
+      ];
     }),
   );
 

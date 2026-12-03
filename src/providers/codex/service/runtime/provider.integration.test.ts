@@ -596,6 +596,31 @@ it.each([
       ["agent.compacted", {}, undefined],
       ["agent.compacted", { tokens: { before: 15, after: 9 } }, undefined],
     ]);
+
+    const lookup = vi
+      .mocked(ctx.emit)
+      .mock.calls.filter(
+        ([, data]) => "name" in data && data.name === "cache/lookup",
+      );
+
+    const call = {
+      id: JSON.stringify(["child", "child-turn", "lookup"]),
+      input: { key: "missing" },
+      agent_origin: origin,
+    };
+
+    expect(lookup.map(([type, data]) => [type, data])).toMatchObject([
+      ["tool.started", call],
+      [
+        "tool.completed",
+        {
+          ...call,
+          error: true,
+          preview: "text",
+          content: "Cache key not found",
+        },
+      ],
+    ]);
   }
 
   if (prompt === "managed") {
