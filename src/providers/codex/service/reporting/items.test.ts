@@ -1,12 +1,14 @@
 import { expect, it, vi } from "vitest";
 
-import { recordNativeItem } from "./items.ts";
+import { nativeTool, recordNativeItem } from "./items.ts";
 
 it("keeps patch contents out of activity and distinguishes native hunks from incomplete paths", () => {
   const ctx = { emit: vi.fn(), fileChanged: vi.fn(), editUnrecorded: vi.fn() };
 
   const changes = [
     { path: "add", kind: { type: "add" }, diff: "new\n" },
+    { path: "future", kind: { type: "unfamiliar" }, diff: "private" },
+    { kind: { type: "unfamiliar" }, diff: "private" },
     { path: "delete", kind: { type: "delete" }, diff: "old\n" },
     {
       path: "update",
@@ -21,11 +23,10 @@ it("keeps patch contents out of activity and distinguishes native hunks from inc
     { path: "missing", kind: { type: "update" } },
   ];
 
-  recordNativeItem(
-    ctx,
-    { type: "fileChange", id: "item", status: "completed", changes },
-    false,
-  );
+  const item = { type: "fileChange", id: "item", status: "completed", changes };
+  const paths = ["add", "future", "delete", "update", "before", "missing"];
+  expect(nativeTool(item, new Map())?.input).toEqual({ path: "add", paths });
+  recordNativeItem(ctx, item, false);
 
   expect(
     ctx.fileChanged.mock.calls.map(([edit]) => [
@@ -39,12 +40,18 @@ it("keeps patch contents out of activity and distinguishes native hunks from inc
   ]);
 
   expect(ctx.editUnrecorded.mock.calls).toEqual([
+    ["future", "tool"],
     ["before", "tool"],
     ["after", "tool"],
     ["missing", "tool"],
   ]);
 
-  expect(JSON.stringify(ctx.emit.mock.calls)).not.toContain("worker line");
+  expect(ctx.emit.mock.lastCall?.[1]).toEqual({
+    id: "item",
+    name: "Apply patch",
+    error: false,
+    input: { paths },
+  });
 });
 
 it("bounds the shell preview and only records read output with full events", () => {
