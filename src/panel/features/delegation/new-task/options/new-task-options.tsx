@@ -242,7 +242,7 @@ export function NewTaskOptions({
         <>
           <ModelChip
             workers={project.workers}
-            defaultProvider={defaultProvider}
+            defaults={newTask.defaults}
             inherited={
               fallback.model && modelName(fallback.models, fallback.model)
             }

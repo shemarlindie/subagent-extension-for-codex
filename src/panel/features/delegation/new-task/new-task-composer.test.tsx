@@ -6,6 +6,7 @@ import { cleanup, render, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, onTestFinished, test, vi } from "vitest";
 
+import type { ModelChoice } from "../../../../core/shared/providers/types.ts";
 import { withSetting } from "../../../../core/shared/settings/settings-schema.ts";
 import { roles } from "../../../../core/shared/tasks/model.ts";
 import { ControllerContext } from "../../../app/state/controller-context.tsx";
@@ -428,7 +429,7 @@ const claudeAndCodex = [
   { provider: "codex", value: "gpt-x", displayName: "GPT X" },
 ].map(({ provider, value, displayName }) => ({
   provider,
-  profiles: ["implementer"],
+  profiles: ["implementer", "researcher"],
   capabilities: {},
   models: [{ value, displayName, description: "" }],
 }));
@@ -466,36 +467,110 @@ test("typing on a closed model chip picks a model", async () => {
   await view.findByRole("combobox", { name: "Model: GPT X" });
 });
 
-test("undo to a bare saved default returns the draft to the default provider", async () => {
-  const { controller, view, user, start } = setup(
-    {
-      ...ready,
-      defaults: withSetting(
-        readyDefaults,
-        "models.profiles.implementer.model",
-        "default",
-      ),
-    },
-    { workers: claudeAndCodex },
+type ComposerView = ReturnType<typeof setup>;
+
+/** Picks `name` from the composer chip whose label starts with `chip`. */
+async function pick({ view, user }: ComposerView, chip: string, name: string) {
+  await user.click(
+    view.getByRole("combobox", { name: new RegExp(`^${chip}:`) }),
   );
+
+  await user.click(await view.findByRole("option", { name }));
+}
+
+const modelChip = ({ view }: ComposerView) =>
+  view.getByRole("combobox", { name: /^Model:/ }).getAttribute("aria-label");
+
+test.for([
+  {
+    name: "a bare saved default returns to the default provider",
+    saved: { implementer: "default" },
+    workers: claudeAndCodex,
+    choice: "GPT X",
+    runs: "claude:implementer",
+  },
+  {
+    name: "a saved model whose provider is off keeps the enabled provider",
+    saved: { implementer: "codex:gpt-x" },
+    workers: claudeAndCodex.slice(0, 1),
+    choice: "Opus",
+    runs: "claude:implementer",
+  },
+  {
+    name: "a profile switched since the pick keeps its draft",
+    saved: { implementer: "opus", researcher: "codex:gpt-x" },
+    workers: claudeAndCodex,
+    choice: "GPT X",
+    between: (composer: ComposerView) =>
+      pick(composer, "Profile", "Researcher"),
+    runs: "codex:researcher",
+  },
+])(
+  "undoing a model pick: $name",
+  async ({ saved, workers, choice, between, runs }) => {
+    const defaults = Object.entries(saved).reduce(
+      (values, [profile, model]) =>
+        withSetting(values, `models.profiles.${profile}.model`, model),
+      readyDefaults,
+    );
+
+    const composer = setup({ ...ready, defaults }, { workers });
+    const { controller, view, user, start, saveProfileSetting } = composer;
+
+    await user.click(view.getByRole("button", { name: /^Edit / }));
+    let shown = modelChip(composer);
+    await pick(composer, "Model", choice);
+    await view.findByRole("combobox", { name: `Model: ${choice}` });
+
+    if (between) {
+      await between(composer);
+      shown = modelChip(composer);
+    }
+
+    // Undo saves the profile's previous model and shows the draft as it was.
+    await controller.undo.undo();
+
+    await waitFor(() =>
+      expect(saveProfileSetting.mock.calls.at(-1)).toEqual([
+        "claude:implementer",
+        "model",
+        saved.implementer,
+      ]),
+    );
+
+    await view.findByRole("combobox", { name: shown ?? "" });
+
+    await user.type(
+      view.getByRole("textbox", { name: "Task message" }),
+      "Ship it{Enter}",
+    );
+
+    await waitFor(() => assert.equal(start.mock.calls.length, 1));
+    expect(start.mock.calls[0]?.[0]).toMatchObject({ worker: runs });
+  },
+);
+
+test("undoing a model pick restores the reasoning the new model reset", async () => {
+  const workers = claudeAndCodex.map((worker) => ({
+    ...worker,
+    models: worker.models.map((model) => ({
+      ...model,
+      supportedEffortLevels: (worker.provider === "claude"
+        ? ["low", "high"]
+        : ["low"]) satisfies ModelChoice["supportedEffortLevels"],
+    })),
+  }));
+
+  const composer = setup(ready, { workers });
+  const { controller, view, user } = composer;
 
   await user.click(view.getByRole("button", { name: /^Edit / }));
-  await user.click(view.getByRole("combobox", { name: /^Model:/ }));
-  await user.click(await view.findByRole("option", { name: "GPT X" }));
-  await view.findByRole("combobox", { name: "Model: GPT X" });
+  await pick(composer, "Reasoning", "High");
+  await pick(composer, "Model", "GPT X");
+  await view.findByRole("combobox", { name: "Reasoning: Default" });
+
   await controller.undo.undo();
-  await view.findByRole("combobox", { name: "Model: default" });
-
-  await user.type(
-    view.getByRole("textbox", { name: "Task message" }),
-    "Ship it{Enter}",
-  );
-
-  await waitFor(() => assert.equal(start.mock.calls.length, 1));
-
-  expect(start.mock.calls[0]?.[0]).toMatchObject({
-    worker: "claude:implementer",
-  });
+  await view.findByRole("combobox", { name: "Reasoning: High" });
 });
 
 test.for([

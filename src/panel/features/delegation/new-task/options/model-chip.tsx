@@ -1,7 +1,6 @@
 import { useFormContext, useWatch } from "react-hook-form";
 
 import {
-  modelProvider,
   splitModel,
   taggedModel,
 } from "../../../../../core/shared/providers/model-provider.ts";
@@ -10,15 +9,16 @@ import type { ModelChoice } from "../../../../../core/shared/providers/types.ts"
 import type { Worker } from "../../../../app/state/types.ts";
 import { ChipSelect } from "../../../../shared/components/select/chip-select.tsx";
 import { providerName } from "../../../providers/provider-name.ts";
+import type { Defaults } from "../../../settings/types.ts";
 import type { DelegateValues } from "../../delegate-values.ts";
-import { workerChoice } from "../../delegation.ts";
-import { useProfileChoice, type ChoiceBinding } from "./use-profile-choice.ts";
+import { taskWorker, workerChoice } from "../../delegation.ts";
+import { useProfileChoice } from "./use-profile-choice.ts";
 
 type ModelChipProps = {
   /** Every enabled worker, whose models the menu lists by provider. */
   workers: Worker[];
-  /** The provider Default runs on. */
-  defaultProvider: string;
+  /** Saved settings, which place a choice on its provider. */
+  defaults?: Defaults;
   /** The model Default runs, by name. */
   inherited?: string;
   /** Why the list is shorter than usual. */
@@ -39,36 +39,26 @@ export function modelChipLabel(
 }
 
 /**
- * The chip's choices are models tagged with their provider, and choosing one
- * moves the task to that provider. Default clears the model and returns to
- * the default provider.
+ * Applies a chip choice: a model tagged with its provider, or Default,
+ * which clears it. The choice becomes the profile's model, so the task
+ * moves to the provider a start would then run it on.
  */
-function useModelBinding(
-  workers: Worker[],
-  defaultProvider: string,
-): ChoiceBinding {
+function useModelApply(workers: Worker[], defaults?: Defaults) {
   const { getValues, setValue } = useFormContext<DelegateValues>();
 
-  return {
-    read: () => {
-      const model = getValues("model");
+  return (value: string) => {
+    if (!defaults) return;
 
-      return model
-        ? taggedModel(workerChoice(getValues("worker")).provider, model)
-        : "";
-    },
-    apply: (value) => {
-      const { profile = "" } = workerChoice(getValues("worker"));
-      const { model } = splitModel(value);
+    const { profile = "" } = workerChoice(getValues("worker"));
 
-      // As at start, a model no provider owns runs on the default provider.
-      // That covers Default and an undo to a bare saved model.
-      const provider = modelProvider(value, workers) ?? defaultProvider;
+    const worker = taskWorker(defaults, workers, {
+      profile,
+      profileModel: value,
+    });
 
-      // User choices, so later default reads leave them alone.
-      setValue("worker", `${provider}:${profile}`, { shouldDirty: true });
-      setValue("model", model, { shouldDirty: true });
-    },
+    // User choices, so later default reads leave them alone.
+    setValue("worker", worker, { shouldDirty: true });
+    setValue("model", splitModel(value).model, { shouldDirty: true });
   };
 }
 
@@ -79,14 +69,17 @@ function useModelBinding(
  */
 export function ModelChip({
   workers,
-  defaultProvider,
+  defaults,
   inherited,
   footer,
   loading,
   disabled,
 }: ModelChipProps) {
-  const binding = useModelBinding(workers, defaultProvider);
-  const { choose } = useProfileChoice("model", binding);
+  const { choose } = useProfileChoice(
+    "model",
+    useModelApply(workers, defaults),
+  );
+
   const { control } = useFormContext<DelegateValues>();
   const [worker, model] = useWatch({ control, name: ["worker", "model"] });
 

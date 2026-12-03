@@ -13,6 +13,11 @@ import { workerChoice } from "../../delegation.ts";
 
 const SETTING_NAMES = { model: "model", reasoning_effort: "reasoning" };
 
+/** The draft fields a pick's undo can put back. */
+const DRAFT_FIELDS = ["worker", "model", "reasoning_effort"] as const;
+
+type Draft = Pick<DelegateValues, (typeof DRAFT_FIELDS)[number]>;
+
 /** A choice as a label: model IDs stay as written, and levels read "High". */
 function choiceName(name: keyof typeof SETTING_NAMES, value: string) {
   if (!value || value === "default") return "Default";
@@ -21,23 +26,18 @@ function choiceName(name: keyof typeof SETTING_NAMES, value: string) {
 }
 
 /**
- * How a chip's choices map onto the form, when they differ from its field:
- * `read` gives the choice the form shows, and `apply` sets the form to one.
- */
-export type ChoiceBinding = {
-  read: () => string;
-  apply: (value: string) => void;
-};
-
-/**
  * A profile setting's field, with `choose` for the user's picks: it sets the
- * form and saves the choice as the selected profile's default. A failed save
- * shows as the form's `root.settings` error. Undo saves the previous default,
- * and puts the form back while it still shows this pick.
+ * form and saves the choice as the selected profile's default. `apply` sets
+ * the form when a pick changes more than the field. A failed save shows as
+ * the form's `root.settings` error.
+ *
+ * Undo saves the previous default and puts the draft back as it was before
+ * the pick, while the draft still shows the pick on the same worker. A model
+ * pick's undo also restores reasoning, which the new model may have reset.
  */
 export function useProfileChoice<Name extends "model" | "reasoning_effort">(
   name: Name,
-  binding?: ChoiceBinding,
+  apply?: (value: string) => void,
 ) {
   const controller = useController();
 
@@ -46,32 +46,56 @@ export function useProfileChoice<Name extends "model" | "reasoning_effort">(
 
   const { field } = useFieldController<DelegateValues, Name>({ name });
 
-  const read = binding?.read ?? (() => getValues(name));
+  // Fields this setting's undo restores, and the ones that tell whether the
+  // draft still shows the pick.
+  const restored: (keyof Draft)[] =
+    name === "model" ? [...DRAFT_FIELDS] : [name];
 
-  // User choices, so later default reads leave them alone. Both fields hold
-  // strings, which the generic path type can't show.
-  const apply =
-    binding?.apply ??
-    ((value: string) =>
-      setValue(name, value as PathValue<DelegateValues, Name>, {
-        shouldDirty: true,
-      }));
+  const compared: (keyof Draft)[] = ["worker", name];
+
+  const draft = (): Draft => ({
+    worker: getValues("worker"),
+    model: getValues("model"),
+    reasoning_effort: getValues("reasoning_effort"),
+  });
+
+  // User choices, so later default reads leave them alone.
+  const set = (values: Partial<Draft>) => {
+    for (const [key, value] of Object.entries(values)) {
+      setValue(key as keyof Draft, value, { shouldDirty: true });
+    }
+  };
+
+  const savedSetting = (profile: string) => {
+    const defaults = controller.newTasks.savedDefaults();
+    if (!defaults) return undefined;
+
+    const setting = settingAt(defaults, `models.profiles.${profile}.${name}`);
+
+    return scalarText(setting) || (name === "model" ? "" : "default");
+  };
 
   const choose = (value: string) => {
-    const previous = read();
-    const worker = getValues("worker");
+    const before = draft();
+    const { worker } = before;
     const { profile } = workerChoice(worker);
 
-    apply(value);
+    if (apply) {
+      apply(value);
+    } else {
+      // Both fields hold strings, which the generic path type can't show.
+      setValue(name, value as PathValue<DelegateValues, Name>, {
+        shouldDirty: true,
+      });
+    }
+
     clearErrors("root.settings");
 
-    // What the form shows for this pick and its undo. A saved bare model
-    // reads back tagged, so the form's own reading is the one to compare.
-    let shown = read();
+    const after = draft();
 
-    // Saves `to`, failing with the reason, and shows it if the form still
-    // shows this pick.
-    const save = async (to: string) => {
+    // Saves `to`, failing with the reason, then moves the draft from one
+    // snapshot to the other if it still shows the first.
+    const save = async (to: string, from: Draft, next: Draft) => {
       const failure = await controller.newTasks.saveProfileSetting(
         worker,
         name,
@@ -79,39 +103,34 @@ export function useProfileChoice<Name extends "model" | "reasoning_effort">(
       );
 
       if (failure) throw new Error(failure);
-      if (read() !== shown) return;
-      apply(to);
-      shown = read();
+
+      const current = draft();
+      if (compared.some((key) => current[key] !== from[key])) return;
+
+      set(Object.fromEntries(restored.map((key) => [key, next[key]])));
     };
 
     // An earlier save may have failed while this one waited, so undo returns
     // to the default saved when this save starts.
-    let saved: string = previous;
+    let saved = (profile && savedSetting(profile)) ?? value;
 
     const start = () => {
-      const defaults = controller.newTasks.savedDefaults();
-
-      if (defaults) {
-        const setting = settingAt(
-          defaults,
-          `models.profiles.${profile}.${name}`,
-        );
-
-        saved = scalarText(setting) || (name === "model" ? "" : "default");
-      }
+      saved = (profile && savedSetting(profile)) ?? saved;
 
       return controller.newTasks.saveProfileSetting(worker, name, value);
     };
 
+    const changed = DRAFT_FIELDS.some((key) => before[key] !== after[key]);
+
     const saving =
-      profile && previous !== value
+      profile && changed
         ? controller.undo.change(start, (failure) =>
             failure || saved === value
               ? undefined
               : {
                   label: `Set the ${titleCase(profile)} profile's ${SETTING_NAMES[name]} to ${quote(choiceName(name, value))}`,
-                  undo: () => save(saved),
-                  redo: () => save(value),
+                  undo: () => save(saved, after, before),
+                  redo: () => save(value, before, after),
                 },
           )
         : start();

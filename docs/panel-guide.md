@@ -239,6 +239,8 @@ You can undo these changes:
 - Adding, renaming and removing projects. Removing a project's tasks with it and
   removing a parent folder grant can't be undone.
 - Changing the composer's model or reasoning, which saves the profile's default.
+  Undo also puts the composer back, unless its profile or that choice changed
+  since.
 - Marking a file viewed in Changes.
 
 Undo and redo always show a toast that says what changed, and name the task when
