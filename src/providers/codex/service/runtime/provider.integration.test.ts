@@ -20,7 +20,12 @@ import { startSchema } from "../../../../core/shared/tasks/model.ts";
 import { AppServerClient } from "./app-server-client.ts";
 import { nativeInput } from "./input.ts";
 import { CodexProvider, type CodexRuntimeOptions } from "./provider.ts";
-import { executionState, TaskServer, waitForExit } from "./task-server.ts";
+import {
+  executionState,
+  requestHeldShutdown,
+  TaskServer,
+  waitForExit,
+} from "./task-server.ts";
 
 it.each([
   "activity reconnect",
@@ -255,6 +260,9 @@ it.each([
     const saved = executionState.parse(execution.save.mock.lastCall?.[0]);
 
     const shutdown = vi.fn((signal: () => Promise<void>) => signal());
+    const server = new TaskServer(socketRoot, saved.owner.key);
+    const pid = saved.owner.pid;
+    if (!pid) throw new Error("Missing fixture PID");
 
     if (prompt === "retry held turn") {
       history.mockRestore();
@@ -306,15 +314,15 @@ it.each([
         /socket directory/,
       );
 
+      // A competing sender that reaches the existing receipt leaves it alone.
+      await requestHeldShutdown(server.endpoint, pid);
       expect(shutdown).toHaveBeenCalledOnce();
 
       return;
     }
 
     if (prompt === "already stopped") {
-      const pid = saved.owner.pid;
-      if (!pid) throw new Error("Missing fixture PID");
-      new TaskServer(socketRoot, saved.owner.key).verifyListener(pid);
+      server.verifyListener(pid);
       process.kill(pid, "SIGTERM");
       await waitForExit(pid);
       await provider.abandon(saved, false, shutdown);
@@ -342,6 +350,13 @@ it.each([
         shutdown,
       ),
     ).rejects.toThrow(/owner changed/);
+
+    // A refusal inside the detached sender must leave another attempt possible.
+    await expect(
+      requestHeldShutdown(server.endpoint, 2147483647),
+    ).rejects.toThrow(/saved listener/);
+
+    expect(await server.shutdownWasRequested()).toBe(false);
 
     // The socket still reports the expected PID, but the final OS check fails.
     const check = TaskServer.prototype.verifyListener;

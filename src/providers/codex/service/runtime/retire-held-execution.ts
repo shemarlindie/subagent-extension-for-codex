@@ -10,7 +10,7 @@ import {
 } from "./task-server.ts";
 
 /** Retire the verified owner of an unverifiable turn, including a shutdown interrupted by restart. */
-export async function abandonHeldTurn(
+export async function retireHeldExecution(
   socketRoot: string,
   ...[saved, shutdownRequested, requestShutdown]: Parameters<
     NonNullable<Provider["abandon"]>

@@ -23,7 +23,6 @@ import {
 } from "../../shared/settings.ts";
 import { readWorkspaceSkills } from "../configuration/workspace-skills.ts";
 import { baseline } from "../reporting/usage.ts";
-import { abandonHeldTurn } from "./abandon-held-turn.ts";
 import { ConnectionLost, type AppServerClient } from "./app-server-client.ts";
 import { ChildAgents } from "./child-agents.ts";
 import { commandList } from "./commands.ts";
@@ -32,6 +31,7 @@ import type { PatchFile } from "./file-approvals.ts";
 import { terminalOutput } from "./finish-turn.ts";
 import { runNativeTurn, type CodexTurnSettings } from "./native-turn.ts";
 import { cleanTerminals } from "./retained-execution.ts";
+import { retireHeldExecution } from "./retire-held-execution.ts";
 import { setRootArchived } from "./session-root.ts";
 import { deleteSessionTree, sessionTree } from "./session-tree.ts";
 import { settleChildren } from "./settle-children.ts";
@@ -220,7 +220,7 @@ export class CodexProvider implements Provider {
   }
 
   abandon(...args: Parameters<NonNullable<Provider["abandon"]>>) {
-    return abandonHeldTurn(this.options.socketRoot, ...args);
+    return retireHeldExecution(this.options.socketRoot, ...args);
   }
 
   async recover(ctx: RunContext, saved: Record<string, unknown>) {

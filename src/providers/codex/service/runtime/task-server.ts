@@ -1,22 +1,22 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
 import { lstat, mkdir, realpath, rm, rmdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { text } from "node:stream/consumers";
 import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 
 import { z } from "zod";
 
 import { isProcessRunning } from "../../../../core/service/platform/service/process-info.ts";
+import { packagePath } from "../../../../core/service/platform/service/runtime.ts";
 import { permissionProfiles } from "../../shared/settings.ts";
 import { tokenCounts } from "../../shared/usage.ts";
 import { reportingReceipt } from "../reporting/calls.ts";
 import { AppServerClient } from "./app-server-client.ts";
 import { patchFile } from "./file-approvals.ts";
-import {
-  requestHeldShutdown,
-  shutdownReceipt,
-  verifyListener,
-} from "./held-shutdown.ts";
+import { shutdownReceipt, verifyListener } from "./held-shutdown.ts";
 import { within } from "./protocol-timeout.ts";
 
 export interface LaunchSettings {
@@ -216,9 +216,9 @@ export class TaskServer {
           throw new Error("The Codex execution owner changed.");
         }
 
-        if (pid !== undefined) this.verifyListener(pid);
-
         if (requestShutdown) {
+          this.verifyListener(info.process.id);
+
           await requestShutdown(() =>
             requestHeldShutdown(this.endpoint, info.process.id),
           );
@@ -269,6 +269,27 @@ export class TaskServer {
 
       throw error;
     }
+  }
+}
+
+/** A detached sender can finish recording and signalling if the service exits. */
+export async function requestHeldShutdown(endpoint: string, pid: number) {
+  const entry = import.meta.url.endsWith(".ts")
+    ? fileURLToPath(new URL("./send-held-shutdown.ts", import.meta.url))
+    : packagePath("dist", "bundle", "send-held-shutdown.js");
+
+  const child = spawn(process.execPath, [entry, endpoint, String(pid)], {
+    detached: true,
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+
+  const [[code], detail] = await Promise.all([
+    once(child, "close"),
+    text(child.stderr),
+  ]);
+
+  if (code !== 0) {
+    throw new Error(detail.trim() || "Codex shutdown could not be requested.");
   }
 }
 
