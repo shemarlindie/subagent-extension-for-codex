@@ -41,7 +41,7 @@ export function modelDefaults(
   const { provider, profile } = workerChoice(worker);
   const workerInfo = workers.find((item) => item.provider === provider);
   const policy = workerInfo?.policy;
-  const saved = resolveModelDefaults(defaults, { provider, profile });
+  const saved = resolveModelDefaults(defaults, { provider, profile }, workers);
 
   // Blank uses Default, including a model set by managed policy.
   const runs = selectedModel.trim() || saved.model || "default";

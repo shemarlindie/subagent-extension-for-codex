@@ -376,7 +376,7 @@ test("settings copy as JSON and import from pasted text", async ({
     };
   };
 
-  expect(copied.format).toBe(2);
+  expect(copied.format).toBe(3);
   expect(copied.settings.task.worktree_branch_prefix).toBe("agent/");
 
   // Text that isn't an export changes nothing and says why.
@@ -605,7 +605,7 @@ test("exporting settings reports failures, then downloads the file in the browse
 
   expect(
     JSON.parse(await readFile(await download.path(), "utf8")),
-  ).toMatchObject({ format: 2 });
+  ).toMatchObject({ format: 3 });
 
   await expect(
     page.getByRole("status").filter({ hasText: "Exported" }),

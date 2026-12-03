@@ -249,10 +249,16 @@ removed global defaults are ignored, and imports list them as skipped. Task
 values come from `start_task`, the New task composer or the Advanced task
 dialog. Permission mode and session restrictions follow their own rules below.
 
-Profile defaults apply to every provider, so choose a model each provider
-accepts or override it on the task. Claude accepts `low`, `medium`, `high`,
-`xhigh` and `max`, subject to model support. When model metadata is known, the
-service rejects an unsupported level a task names before queuing, and skips an
+A profile model names its provider, such as `claude:default` or `codex:gpt-5.5`,
+and the profile's tasks run on that provider. A task's own model picks the
+provider the same way, tagged or as a bare ID that only one provider lists. A
+`provider` the task names wins: a profile model for another provider is skipped,
+and a task model tagged for another provider is rejected. Inherit, a bare ID
+that no provider or several providers list, such as `default`, and a profile
+model whose provider is disabled run on the default provider. Profile reasoning
+applies on every provider. Claude accepts `low`, `medium`, `high`, `xhigh` and
+`max`, subject to model support. When model metadata is known, the service
+rejects an unsupported level a task names before queuing, and skips an
 unsupported saved level so the runtime default applies. Otherwise the provider
 may fail the task when it runs.
 

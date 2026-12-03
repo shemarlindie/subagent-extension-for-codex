@@ -65,7 +65,7 @@ export const startSchema = z.object({
     .string()
     .regex(/^[a-z][a-z0-9_-]{0,39}$/)
     .describe(
-      "Worker provider id from list_workers; only enabled providers can run.",
+      "Worker provider id from list_workers; only enabled providers can run. Omitted, the task runs on the provider its model belongs to, then the one its profile's saved model belongs to, then the default.",
     ),
   worker_profile: z
     .enum(roles)
@@ -76,7 +76,7 @@ export const startSchema = z.object({
   model: modelNameSchema
     .optional()
     .describe(
-      "Model ID or provider alias. Blank inherits configured defaults.",
+      "Model ID or provider alias from list_workers, optionally tagged with its provider, as in codex:<model>. Blank inherits configured defaults. A model tagged with a provider other than the one passed is rejected.",
     ),
   reasoning_effort: reasoningSchema
     .optional()

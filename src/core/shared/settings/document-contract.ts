@@ -7,6 +7,8 @@ export interface SettingOption {
   description?: string;
   /** Listed but not choosable, with the reason in `description`. */
   disabled?: boolean;
+  /** The heading the menu lists the option under, such as a provider's name. */
+  group?: string;
 }
 
 export interface ModelScope {

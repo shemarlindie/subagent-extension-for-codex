@@ -210,7 +210,7 @@ test("help links to settings the panel doesn't show become plain text", () => {
   );
 });
 
-test("disabled providers' model defaults are hidden but kept, and listed models share one note", async (t) => {
+test("disabled providers' model defaults are hidden but kept, and listed models share the inheritance note", async (t) => {
   const f = await fixture(t);
   f.setProviders(["fixture", "claude"]);
 
@@ -247,17 +247,18 @@ test("disabled providers' model defaults are hidden but kept, and listed models 
 
   const models = listed(hidden).filter((path) => path.endsWith(".model"));
 
-  const note = schemaField(
-    hidden,
-    "models.profiles.reviewer.model",
-  ).description;
+  const note = String(
+    schemaField(hidden, "models.providers.fixture.model").description,
+  );
 
   assert.ok(note);
 
-  assert.deepEqual(
-    new Set(models.map((path) => schemaField(hidden, path).description)),
-    new Set([note]),
-  );
+  for (const path of models) {
+    assert.ok(
+      String(schemaField(hidden, path).description).startsWith(note),
+      path,
+    );
+  }
 
   // Enabling the provider again shows the saved value.
   f.setProviders(["fixture", "claude"]);
@@ -319,10 +320,29 @@ test("native model controls scope discovered models and derive reasoning choices
 
   assert.deepEqual(field("models.profiles.reviewer.model").enum, [
     "",
-    "claude-model",
-    "default",
+    "claude:claude-model",
+    "claude:default",
     "custom-saved-model",
   ]);
+
+  // A bare ID saved earlier stays the value of the option it matches.
+  f.settings.update("alice", {
+    set: { models: { profiles: { reviewer: { model: "claude-model" } } } },
+  });
+
+  assert.deepEqual(
+    schemaField(
+      f.settings.read("alice", catalogs),
+      "models.profiles.reviewer.model",
+    ).enum,
+    ["", "claude-model", "claude:default"],
+  );
+
+  f.settings.update("alice", {
+    set: {
+      models: { profiles: { reviewer: { model: "custom-saved-model" } } },
+    },
+  });
 
   assert.ok(
     field("models.profiles.reviewer.reasoning_effort").enum?.includes("none"),
@@ -596,6 +616,68 @@ test("effective provider and role select the matching defaults and isolate owner
     f.settings.values("bob").models.profiles.researcher.reasoning_effort,
     "default",
   );
+});
+
+test("a task runs on the provider its model or its profile's model belongs to", async (t) => {
+  const f = await fixture(t);
+  f.setProviders(["fixture", "claude"]);
+
+  f.settings.update("alice", {
+    set: {
+      task: { provider: "claude", worker_profile: "reviewer" },
+      models: {
+        profiles: {
+          reviewer: { model: "fixture:fast" },
+          researcher: { model: "listed" },
+          implementer: { model: "default" },
+        },
+      },
+    },
+  });
+
+  const choice = (value: string) => ({
+    value,
+    displayName: value,
+    description: "",
+  });
+
+  const catalogs = [
+    { provider: "fixture", models: [choice("default"), choice("listed")] },
+    { provider: "claude", models: [choice("default"), choice("opus")] },
+  ];
+
+  const start = (args: Record<string, unknown> = {}) => {
+    const input = f.settings.taskInput("alice", args, catalogs);
+
+    return [input.provider, input.model];
+  };
+
+  assert.deepEqual(start(), ["fixture", "fast"]);
+
+  assert.deepEqual(start({ worker_profile: "researcher" }), [
+    "fixture",
+    "listed",
+  ]);
+
+  // A bare ID several providers list runs on the default provider.
+  assert.deepEqual(start({ worker_profile: "implementer" }), [
+    "claude",
+    "default",
+  ]);
+
+  assert.deepEqual(start({ model: "claude:opus" }), ["claude", "opus"]);
+  assert.deepEqual(start({ model: "opus" }), ["claude", "opus"]);
+  assert.deepEqual(start({ model: "custom" }), ["claude", "custom"]);
+  // A named provider skips a profile model that belongs to another.
+  assert.deepEqual(start({ provider: "claude" }), ["claude", undefined]);
+
+  assert.throws(
+    () => start({ provider: "claude", model: "fixture:fast" }),
+    /belongs to the fixture provider/,
+  );
+
+  f.setProviders(["claude"]);
+  assert.deepEqual(start(), ["claude", undefined]);
 });
 
 test("invalid settings updates cannot partially persist other settings", async (t) => {

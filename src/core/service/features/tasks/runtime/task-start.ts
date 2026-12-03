@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { FolderDecision } from "../../../../shared/projects/folder-trust.ts";
+import type { ModelCatalog } from "../../../../shared/providers/model-provider.ts";
 import { assertSelectedProviderOptions } from "../../../../shared/providers/options.ts";
 import { REQUEST_ID } from "../../../../shared/tasks/conversation/messages.ts";
 import {
@@ -30,6 +31,33 @@ export type StartArguments = [
 ];
 
 /**
+ * The ready providers' models, read only when the request or its profile
+ * names a bare model ID whose provider they tell. A model ID belongs to the
+ * same provider in every project, so the catalogs outside any project serve.
+ */
+async function modelCatalogs(
+  c: StartContext,
+  owner: string,
+  input: unknown,
+): Promise<ModelCatalog[]> {
+  if (!c.settings.needsCatalogs(owner, input)) return [];
+  const settings = c.settings.values(owner);
+
+  return Promise.all(
+    [...c.providers.values()].map(async (provider) => {
+      const readiness = await provider.readiness?.();
+
+      const models =
+        readiness?.ready === false
+          ? undefined
+          : await provider.models?.(settings).catch(() => undefined);
+
+      return { provider: provider.id, models };
+    }),
+  );
+}
+
+/**
  * Saves a queued task for a start request, with its attachments. The guard
  * keeps a project removal that overlaps the start from missing the task.
  */
@@ -39,7 +67,11 @@ export async function startTask(
   ...[owner, input, authority = "user", interaction]: StartArguments
 ) {
   assertNoLegacyContext(input);
-  const parsed = startSchema.parse(c.settings.taskInput(owner, input));
+  const catalogs = await modelCatalogs(c, owner, input);
+
+  const parsed = startSchema.parse(
+    c.settings.taskInput(owner, input, catalogs),
+  );
 
   assertSelectedProviderOptions(parsed.provider, parsed.provider_options);
   const provider = c.providers.get(parsed.provider);
