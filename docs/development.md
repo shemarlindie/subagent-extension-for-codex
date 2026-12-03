@@ -171,16 +171,16 @@ multi-user hosting are out of scope.
 The dev host has two kinds of task fixtures:
 
 - Synthetic fixtures built with `dev/panel/scenarios/timeline.ts`.
-- Tasks recorded from real Claude runs in `dev/panel/recorded/`, which preserve
-  their SDK messages.
+- Recorded tasks in `dev/panel/recorded/`. Codex fixtures keep normalized
+  events. Claude fixtures also keep the original SDK messages.
 
 `dev/panel/scenarios/fixtures.ts` assembles both into the registry the dev host
 and replay tests use. `dev/panel/scenarios/preview-sdk-fixtures.test.ts` replays
-both through the provider.
+Claude SDK messages through the provider.
 
-Start the service with `SUBAGENT_PLATFORM_FULL_EVENTS=1` before running a task
-you want to record. The live verification scripts enable this automatically.
-Export the task from its service database:
+For Claude, start the service with `SUBAGENT_PLATFORM_FULL_EVENTS=1` before
+running the task. Codex can record with the default event settings. Export the
+task from its service database:
 
 ```bash
 npm run fixture:record -- --db <data-directory>/service.sqlite --task <task id> --name <name> --title "Recorded: <what it shows>" --start 2026-10-02T11:40:00.000Z --first-id 3400
@@ -196,11 +196,12 @@ in the `dev-thread` thread and `/demo/project` project. Import the file in
 
 The recorder replaces machine paths, identifiers and thinking signatures,
 removes local Claude configuration and private usage details, and shifts event
-IDs and times. It derives provider events again from the sanitized responses, so
-they match the current provider and can differ from the database.
+IDs and times. Codex fixtures keep the relative timing of native actions and use
+consistent aliases for tool, message and child identities. Claude events are
+derived again from the sanitized SDK responses.
 
-Captured edits populate Changes. File previews still need a fixture workspace or
-prepared content.
+Captured Claude edits populate Changes. File previews still need a fixture
+workspace or prepared content.
 
 Review the output before committing, because prompts and file contents can still
 hold private information. The recorder rejects common machine identifiers, but
