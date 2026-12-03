@@ -1,3 +1,5 @@
+import { realpath } from "node:fs/promises";
+
 import {
   git,
   gitWorkTreeRoot,
@@ -20,26 +22,28 @@ export function projectTrust(
 }
 
 type ProjectEntries =
-  Record<string, { trust_level?: string | null }> | null | undefined;
+  Partial<Record<string, { trust_level?: string | null }>> | null | undefined;
 
-/** Codex checks the checkout's own entry before the main worktree's entry. */
+/** Codex checks the checkout's physical path, its saved path, then the main worktree. */
 export async function folderDecisionSource(
   cwd: string,
   projects: ProjectEntries,
 ) {
-  const explicit = projects?.[cwd]?.trust_level;
-  if (explicit) return { choice: folderChoice.parse(explicit), source: cwd };
+  if (!projects || !Object.keys(projects).length) return;
 
-  if (
-    !projects ||
-    !Object.keys(projects).length ||
-    !(await gitWorkTreeRoot(cwd))
-  ) {
-    return;
+  const physical = await realpath(cwd).catch(() => cwd);
+  const source = [physical, cwd].find((path) => Object.hasOwn(projects, path));
+
+  if (source) {
+    const choice = projects[source]?.trust_level;
+
+    return choice ? { choice: folderChoice.parse(choice), source } : undefined;
   }
 
+  if (!(await gitWorkTreeRoot(physical))) return;
+
   const listing = await git(
-    cwd,
+    physical,
     ["worktree", "list", "--porcelain", "-z"],
     undefined,
     undefined,
@@ -50,7 +54,7 @@ export async function folderDecisionSource(
   const main = entries[0]?.slice("worktree ".length);
   const inherited = main && projects[main]?.trust_level;
 
-  if (main && inherited && entries.includes("worktree " + cwd)) {
+  if (main && inherited && entries.includes("worktree " + physical)) {
     return { choice: folderChoice.parse(inherited), source: main };
   }
 
