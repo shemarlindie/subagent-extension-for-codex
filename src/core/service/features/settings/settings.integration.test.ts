@@ -279,7 +279,7 @@ test("native model controls scope discovered models and derive reasoning choices
     set: {
       task: { provider: "claude" },
       models: {
-        profiles: { reviewer: { model: "custom-saved-model" } },
+        profiles: { reviewer: { model: "claude:custom-saved-model" } },
         providers: {
           claude: { model: "claude-model", reasoning_effort: "max" },
         },
@@ -322,7 +322,7 @@ test("native model controls scope discovered models and derive reasoning choices
     "",
     "claude:claude-model",
     "claude:default",
-    "custom-saved-model",
+    "claude:custom-saved-model",
   ]);
 
   // A bare ID saved earlier stays the value of the option it matches.
@@ -340,7 +340,9 @@ test("native model controls scope discovered models and derive reasoning choices
 
   f.settings.update("alice", {
     set: {
-      models: { profiles: { reviewer: { model: "custom-saved-model" } } },
+      models: {
+        profiles: { reviewer: { model: "claude:custom-saved-model" } },
+      },
     },
   });
 
@@ -383,8 +385,8 @@ test("native model controls scope discovered models and derive reasoning choices
   assert.equal(models.title, "Model defaults");
   assert.ok(sectionPaths(profiles).includes("models.profiles.reviewer.model"));
 
-  // Model options carry display names and keep a saved custom ID. Inherit
-  // names the provider's saved model.
+  // Model options carry display names and keep a saved custom ID, shown
+  // without its tag. Inherit names the provider's saved model.
   const scopes = profiles.rows.flatMap((row) =>
     row.kind === "models" ? row.scopes : [],
   );

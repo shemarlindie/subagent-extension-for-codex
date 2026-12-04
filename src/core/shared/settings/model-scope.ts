@@ -116,7 +116,7 @@ function profileChoices(catalogs: Catalog[], saved: string, provider: string) {
 /**
  * A scope's model menu, led by Inherit. A provider's lists its own catalog,
  * and a profile's lists every provider's. Saved choices stay selectable even
- * when no catalog lists them.
+ * when no catalog lists them, shown by their ID without a provider tag.
  */
 function modelChoices(
   choices: SettingOption[],
@@ -129,7 +129,7 @@ function modelChoices(
     { value: "", label: inherits ? `Inherit (${inherits})` : "Inherit" },
     ...choices,
     ...(saved && !choices.some((option) => option.value === saved)
-      ? [{ value: saved, label: saved }]
+      ? [{ value: saved, label: splitModel(saved).model }]
       : []),
   ];
 }
