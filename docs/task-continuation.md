@@ -31,28 +31,18 @@ Send a message in Chat, or call `send_message` from the parent agent, to start
 another turn on a completed, failed or interrupted task. A running turn also
 accepts queued messages and steers.
 
-A follow-up resumes the saved session on its original host. If Claude cannot
-resume, or Codex confirms its session is missing, Chat shows **New session**.
-The new prompt includes the original request and as much recent conversation as
-fits. Commands that need the missing session fail.
-
-Choose **Retry turn** to recheck a session Codex could not verify. If another
-client owns the session, close it first.
-
-If Chat says Codex may already have received a message, choose **Send again** to
-submit a fresh copy or **Don’t resend** to skip it. Later messages wait for your
-choice.
+A follow-up resumes the saved session on its original host. Chat shows **New
+session** if there is no saved session, Claude cannot resume, or Codex confirms
+its session is missing. The new prompt includes the original request and as much
+recent conversation as fits. Commands that need the saved session fail instead.
 
 A Codex parent can reply while its children keep working. You can send a
-follow-up or stop the task. After five idle seconds, the service shuts down the
-task’s server. A follow-up sent during shutdown runs on the next server.
+follow-up or stop the task. A follow-up sent while the task's server is shutting
+down runs after the next server starts.
 
 A child’s reply does not wake the parent. If child agents were enabled when the
 parent was created, you can ask it to use `subx_child_result` to list its
 children or read a finished child’s exact answer, even after a restart.
-
-The Claude transcript is provider state, so copying the extension database alone
-does not preserve it.
 
 A worktree removed with **Remove worktree** or by archiving is recreated on the
 next turn from the task's branch, or from its base commit if the branch was
@@ -76,10 +66,20 @@ A clean shutdown interrupts active turns. After an unexpected restart:
   service interrupts active turns past their original deadline and records the
   outcome of turns that already finished.
 
-If Codex crashes, a command may still be running. The queue stays paused until
-you choose **Retry turn**. Archiving keeps the worktree. **Remove worktree**
-keeps the branch and asks for confirmation. Discarding edits requires a second
-confirmation.
+### Resolve a held Codex turn
+
+Choose **Retry turn** to recheck a saved turn Codex could not verify. If another
+client owns the session, close it first. If Codex still cannot verify the turn,
+the queue stays paused. The extension keeps the workspace and blocks task
+deletion while the turn is held.
+
+If Chat says Codex may already have received a message, choose **Send again** to
+submit a fresh copy or **Don’t resend** to skip it. Later messages wait for your
+choice.
+
+After a Codex crash, a command may still be running. Archiving a task held for
+recovery keeps its worktree. When **Remove worktree** is available, it keeps the
+branch. Discarding edits requires a second confirmation.
 
 ## Updates and service handoff
 
@@ -117,9 +117,10 @@ budget controls in Chat to raise a limit without sending a message. A
   become finite.
 - Applying a budget without a message needs at least one changed limit.
 - Budget updates affect that task only. Settings changes apply to new tasks.
-- Runtime includes time spent waiting for input. Raising the limit during a turn
-  takes effect on the next turn. Raise or remove an exhausted runtime limit
-  before resuming the queue.
+- Runtime includes time spent waiting for input. A higher limit takes effect
+  when the next turn starts. Until then, Codex and its remaining child work keep
+  the current deadline. The service can enforce it only while connected to the
+  worker. Raise or remove an exhausted limit before resuming the queue.
 - Cost is checked at response boundaries, so the response that crosses a limit
   can exceed it. Usage from interrupted turns may be missing.
 
@@ -128,9 +129,11 @@ budget controls in Chat to raise a limit without sending a message. A
 1. Stop the service gracefully.
 2. Back up the full data directory, including the SQLite files and worktrees.
 
-Copying only a live SQLite database can miss its write-ahead log. Keep the
-Claude runtime state on the machine that owns the worktrees. Moving it to
-another machine does not ensure native session continuation.
+Copying only a live SQLite database can miss its write-ahead log. Backing up the
+data directory alone may miss native transcripts. Keep the original worker's
+session data on the machine that owns the worktrees. For Codex, keep the same
+resolved [Codex home](configuration.md#session-restrictions). A backup on
+another machine does not guarantee native session continuation.
 
 [Database](database.md) covers migrations and
 [restoring a pre-migration backup](database.md#restore-a-backup).
@@ -141,8 +144,8 @@ another machine does not ensure native session continuation.
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | Service port is in use                       | Check [Service address](configuration.md#service-address) for port selection and overrides.                                                |
 | MCP proxy cannot authenticate                | Use the same absolute data directory for the service and MCP client, or matching token and URL overrides.                                  |
-| Claude tasks cannot start                    | Read the worker's readiness message. [Claude Code CLI](claude-cli.md) explains executable selection and fixes.                             |
-| A turn starts a new session                  | Confirm the original service host and Claude state are available. See [Continue a task](#continue-a-task).                                 |
+| Worker tasks cannot start                    | Check **Settings > About**. See [Claude Code CLI](claude-cli.md) or [Codex worker](codex-cli.md).                                          |
+| A turn starts a new session                  | Check that the original host and worker session data are available. See [Continue a task](#continue-a-task).                               |
 | "A different extension service … is running" | Stop the named service, or give development its own `SUBAGENT_PLATFORM_DATA` and `PORT`.                                                   |
 | Startup refuses the database                 | See [Migration application](database.md#migration-application). If the database has a migration this build lacks, use a build that has it. |
 

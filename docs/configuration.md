@@ -1,7 +1,7 @@
 # Configuration and permissions
 
 Use this guide to configure the service, approve repositories, set task defaults
-and control what delegated Claude sessions may do.
+and control what each worker can do.
 
 - Environment variables control startup and storage.
 - Per-user settings supply defaults for new tasks. Task arguments can override
@@ -228,7 +228,9 @@ settings**.
 export. It can also change permissions and other user-only settings. Import
 skips unknown settings, invalid values and an unavailable default provider, then
 lists what it skipped. Omitted and skipped settings keep their current values.
-If the export uses a newer format, update the extension before importing it.
+Update the receiving extension before importing settings from a newer format.
+See [Settings transfer](mcp-reference.md#settings-transfer) for supported
+formats.
 
 ## Model and reasoning defaults
 
@@ -303,9 +305,9 @@ or the parent agent's mode.
 
 Reviewers and researchers always run read only in Codex. In Claude they start in
 `plan` unless the task specifies another mode. Use an implementer when you want
-Claude to request plan approval and then make changes. When
-[managed policy](#managed-policy) makes a Codex implementer read only, Chat and
-Activity explain why. Details shows both profiles when they differ.
+Claude to request plan approval and then make changes. See
+[Codex policy](#codex-policy) for when a saved profile can fall back to read
+only.
 
 **Approval decision maker** selects who answers requests the provider sends to
 the extension. You answer in the panel. A parent agent answers with
@@ -424,6 +426,14 @@ every program on the computer.
 reports. Providers without managed policy are hidden. If policy blocks a saved
 permission profile or mode, its settings row explains whether tasks fail or use
 a fallback.
+
+### Codex policy
+
+An explicit request for a blocked permission profile fails when the service
+knows the restriction. A saved **Ask for approval** or **Approve for me** choice
+can fall back to **Read only** if policy permits reads but blocks workspace
+writes. Check Chat or Activity for the reason and Details for the profile the
+turn used.
 
 ### Claude policy
 

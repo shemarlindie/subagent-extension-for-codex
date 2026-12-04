@@ -49,16 +49,16 @@ computer. The worker uses your local Claude Code sign-in. If you set
 
 ## Install
 
-Use the Codex desktop app with plugin marketplaces, or Codex CLI 0.172.0 or
-later. You’ll also need Git and Node.js 24 or later with npm.
+To host the plugin, use the Codex desktop app with marketplace support or Codex
+CLI 0.172.0 or later. Install Git and Node.js 24 or later with npm. Node.js and
+npm must be on the `PATH` Codex starts with.
 
-Sign in to the worker you want to use.
+Set up the worker you want to use:
 
 - **Claude (default).** Install
   [Claude Code](https://code.claude.com/docs/en/setup) 2.1.324 or later and run
   `claude` to sign in.
-- **Codex.** On macOS or Linux (arm64 or x64), install Codex CLI 0.172.0 or
-  later and run `codex login`.
+- **Codex.** Follow [Codex worker setup](docs/codex-cli.md).
 
 In a Codex chat, ask _“Install the subagent-extension-for-codex plugin from the
 marketplace at github.com/shemarlindie/subagent-extension-for-codex.”_ Or run
@@ -85,12 +85,6 @@ its Git repository.
    approved yet.
 3. **Use the sidebar.** In the Codex desktop app, select **Delegated Work** in
    the sidebar to see tasks from every chat. **New task** starts one there.
-
-Claude loads your local settings, skills, hooks and MCP servers by default. See
-[Configuration and permissions](docs/configuration.md#session-restrictions) to
-change what workers can use, or
-[How tasks run](docs/panel-guide.md#how-tasks-run) for more about starting
-tasks.
 
 ## Update
 
@@ -140,14 +134,14 @@ branches.
 
 ## Troubleshooting
 
-| Symptom                                        | Fix                                                                                                                                      |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `needs Node.js 24 or later` in Codex's MCP log | Install Node.js 24 or later and make it the first `node` on the `PATH` Codex starts with.                                                |
-| Tools report the service is unavailable        | Read the [service logs](docs/logging.md#diagnose-a-problem), starting with `service.jsonl` and `service.log` in the data directory.      |
-| `A different extension service … is running`   | Another service owns the data directory or port, for example a development checkout. Stop it, or give development its own data and port. |
-| `Port … is already in use`                     | Choose a free port or remove the address override. See [Service address](docs/configuration.md#service-address).                         |
-| Worker tasks can't start                       | Check the worker’s readiness in Settings → About. See [Claude Code CLI](docs/claude-cli.md) or [Codex worker](docs/codex-cli.md).        |
-| Panel shows Reconnecting… after an update      | The new service starts once the old one's running turns finish. Wait for it to reconnect.                                                |
+| Symptom                                                        | Fix                                                                                                                                      |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `needs Node.js 24 or later` in Codex's MCP log                 | Install Node.js 24 or later and make it the first `node` on the `PATH` Codex starts with.                                                |
+| Tools report the service is unavailable                        | Read the [service logs](docs/logging.md#diagnose-a-problem), starting with `service.jsonl` and `service.log` in the data directory.      |
+| `A different extension service … is running`                   | Another service owns the data directory or port, for example a development checkout. Stop it, or give development its own data and port. |
+| `Port … is already in use`                                     | Choose a free port or remove the address override. See [Service address](docs/configuration.md#service-address).                         |
+| Worker tasks can't start                                       | Check the worker’s readiness in Settings → About. See [Claude Code CLI](docs/claude-cli.md) or [Codex worker](docs/codex-cli.md).        |
+| Panel shows **Updating…** or **Reconnecting…** after an update | See [Updates and service handoff](docs/task-continuation.md#updates-and-service-handoff).                                                |
 
 ## Documentation
 

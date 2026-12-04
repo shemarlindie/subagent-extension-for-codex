@@ -56,19 +56,19 @@ queue. Claude uses native streaming input and cancels untaken messages at turn
 end, so the CLI cannot run them as an extra turn. An interrupt ends the current
 turn and keeps the session where possible.
 
-Implement `Provider.recover` for turns that can outlive the service. Before
-dispatch, save the owner and prompt ID with `RunContext.execution`. On
-reconnect, replay the original turn’s items by ID. Commit each item’s effects
-with its checkpoint. Acknowledge a steer when its client ID appears in that
-turn. Call `execution.active()` when the turn is running and
-`execution.terminal(completedAt)` with the native completion time. Retire the
-worker before releasing the workspace.
+Implement `Provider.recover` for turns that can outlive the service.
+
+1. Before dispatch, save the owner and prompt ID with `RunContext.execution`.
+2. On reconnect, replay the original turn's items by ID. Commit each item's
+   effects with its checkpoint. Acknowledge a steer when its client ID appears
+   in that turn. Call `execution.active()` when the turn is running and
+   `execution.terminal(completedAt)` with the native completion time.
+3. Retire the worker before releasing the workspace.
 
 If a Codex child or its background command outlives the parent turn, save the
-parent’s reply and mark its turn complete in the same operation. While the child
-runs, the task still counts toward the concurrency limit, keeps its workspace,
-and handles the child’s permission requests. Its time limit still expires at the
-original time. A raised runtime limit takes effect when the next root turn
+parent's reply and mark its turn complete together. While the child runs, the
+task keeps its concurrency slot and workspace, and handles the child's
+permission requests. It keeps the original deadline until the next root turn
 starts.
 
 A follow-up can reuse the same server after the service verifies its owner.
@@ -306,9 +306,9 @@ is running or awaiting recovery. This includes child sessions running under a
 service-owned Codex turn.
 
 A cleanup failure keeps the local task for retry. For Codex, retain the
-confirmed identities across restarts. Accept an already absent tree only after
-checking each identity across active and archived storage against a visible
-control.
+confirmed identities across restarts. Before treating the tree as gone, look for
+every confirmed ID across active and archived storage. Require a known session
+to appear in the same lookup so unreadable storage cannot count as deletion.
 
 The fixture definition supplies a display name and model settings scope in all
 builds. Only the development service registers its worker. See

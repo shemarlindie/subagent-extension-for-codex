@@ -70,8 +70,9 @@ embedded panel and standalone console from `dist/app.html`. `npm run dev` does
 not rebuild the panel, so follow [What reloads when](#what-reloads-when) after
 edits. Use the [panel dev host](#panel-dev-host) for UI work with Fast Refresh.
 
-Stop the service with Ctrl-C. A restart interrupts active tasks. Send a
-follow-up after the service returns to continue them.
+Ctrl-C stops the service cleanly and interrupts active turns. See
+[Reconnect after a restart](task-continuation.md#reconnect-after-a-restart) for
+recovery after an unexpected stop.
 
 Only one service can own a data directory. If Codex is open with the plugin
 enabled, its stdio proxy may already have started one. On macOS and Linux, an
