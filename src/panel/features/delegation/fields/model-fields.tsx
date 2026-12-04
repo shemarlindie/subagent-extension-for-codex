@@ -131,9 +131,7 @@ export const ModelFields = memo(function ModelFields({
               [
                 {
                   value: "default",
-                  label: reasoning
-                    ? `Use default (${reasoning})`
-                    : "Use default",
+                  label: reasoning ? `Default (${reasoning})` : "Default",
                 },
                 // Stable options preserve the draft when switching providers or correcting an effort.
                 ...reasoningLevels.map((level) => ({

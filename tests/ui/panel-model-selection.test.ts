@@ -121,7 +121,7 @@ test("runtime default model metadata blocks unsupported effort and permits nativ
   const args = await startAfterChoosingEffort(
     panel,
     /Choose a reasoning option supported by claude model default/,
-    "Use default",
+    "Default",
   );
 
   assert.equal(args.model, "");
@@ -196,7 +196,7 @@ test("model selection updates role and provider defaults while preserving explic
 
   assert.match(
     screen.getByRole("combobox", { name: "Reasoning" }).textContent ?? "",
-    /Use default \(max\)/,
+    /Default \(max\)/,
   );
 
   await pasteText(user, field, "explicit-model");
@@ -206,7 +206,7 @@ test("model selection updates role and provider defaults while preserving explic
 
   assert.match(
     screen.getByRole("combobox", { name: "Reasoning" }).textContent ?? "",
-    /Use default \(medium\)/,
+    /Default \(medium\)/,
   );
 
   // A model tagged with another provider moves the task there.
@@ -216,7 +216,7 @@ test("model selection updates role and provider defaults while preserving explic
 
   assert.match(
     screen.getByRole("combobox", { name: "Reasoning" }).textContent ?? "",
-    /Use default \(low\)/,
+    /Default \(low\)/,
   );
 
   await selectOption(user, "Reasoning", "high");
