@@ -8,7 +8,11 @@ import type { AppServerClient } from "./app-server-client.ts";
 import { NativeRequestError } from "./app-server-client.ts";
 import { listEntries } from "./list-entries.ts";
 import { within } from "./protocol-timeout.ts";
-import { readSessionRoot } from "./session-root.ts";
+import {
+  physicalRolloutPath,
+  readSessionRoot,
+  type SessionClient,
+} from "./session-root.ts";
 
 // Empty sourceKinds defaults to interactive sessions and can hide live workers.
 const filters = {
@@ -79,11 +83,8 @@ async function listBoth<T>(
 }
 
 /** Checks native parent records independently of the ancestor list's filtering. */
-export async function descendants(
-  client: Pick<AppServerClient, "request">,
-  home: string,
-  root: string,
-) {
+export async function descendants(client: SessionClient, root: string) {
+  const home = client.home;
   const rows = await listBoth(client, child, { ancestorThreadId: root });
   const parents = new Map(rows.map((row) => [row.id, row.parentThreadId]));
 
@@ -94,6 +95,7 @@ export async function descendants(
   }
 
   for (const row of rows) {
+    row.path = physicalRolloutPath(client, row.path);
     let parent: string | undefined = row.parentThreadId;
     const seen = new Set([row.id]);
 
@@ -213,16 +215,13 @@ async function confirmAbsence(
 }
 
 /** A passive read establishes identity and ancestry. Only the owning server can establish liveness. */
-export async function sessionTree(
-  client: Pick<AppServerClient, "request">,
-  task: Task,
-  home: string,
-) {
+export async function sessionTree(client: SessionClient, task: Task) {
+  const home = client.home;
   const previous = recordedTree(task);
   let root;
 
   try {
-    root = (await readSessionRoot(client, task, home)).thread;
+    root = (await readSessionRoot(client, task)).thread;
   } catch (error) {
     if (!previous || !missingThread(error, previous.root.id)) throw error;
     const archived = join(home, "archived_sessions", basename(previous.ref));
@@ -232,18 +231,21 @@ export async function sessionTree(
     }
 
     // Native cleanup can remove the root rollout before removing its indexed tree.
-    const children = await descendants(client, home, previous.root.id);
+    const children = await descendants(client, previous.root.id);
 
     const indexed = await listBoth(client, identity, {
       includedThreadIds: [previous.root.id],
     });
 
     if (
-      indexed.some(
-        (row) =>
+      indexed.some((row) => {
+        const path = physicalRolloutPath(client, row.path);
+
+        return (
           row.id !== previous.root.id ||
-          (row.path !== previous.ref && row.path !== archived),
-      )
+          (path !== previous.ref && path !== archived)
+        );
+      })
     ) {
       throw error;
     }
@@ -272,7 +274,7 @@ export async function sessionTree(
     };
   }
 
-  const children = await descendants(client, home, root.id);
+  const children = await descendants(client, root.id);
 
   if (!root.path || !task.session_state_ref) {
     throw new Error("Codex did not identify the recorded root rollout.");
@@ -329,10 +331,9 @@ async function currentTree(
 export async function deleteSessionTree(
   client: AppServerClient,
   task: Task,
-  home: string,
   expected?: string,
 ) {
-  const { tree, version } = await sessionTree(client, task, home);
+  const { tree, version } = await sessionTree(client, task);
 
   if (version !== expected) {
     throw new Error(

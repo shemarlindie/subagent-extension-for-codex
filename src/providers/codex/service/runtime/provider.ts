@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { lstat } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, isAbsolute } from "node:path";
 
 import { z } from "zod";
 
@@ -36,6 +37,7 @@ import { setRootArchived } from "./session-root.ts";
 import { deleteSessionTree, sessionTree } from "./session-tree.ts";
 import { settleChildren } from "./settle-children.ts";
 import {
+  CodexStartupError,
   executionState,
   TaskServer,
   waitForExit,
@@ -82,23 +84,38 @@ export class CodexProvider implements Provider {
   readonly sessionDeletionScope = "tree";
 
   private async withSession<T>(
-    use: (client: AppServerClient, home: string) => Promise<T>,
+    task: Task,
+    use: (client: AppServerClient) => Promise<T>,
   ) {
     const settings = await this.options.sessionLaunch();
 
-    // A clean worktree can already have been removed by task archiving.
+    const cwd = task.workspace ?? task.repository;
+
+    // Archiving can remove a clean worktree before a user manages its native session.
+    const available = existsSync(cwd);
+
+    if (
+      !available &&
+      settings.env.CODEX_HOME &&
+      !isAbsolute(settings.env.CODEX_HOME)
+    ) {
+      throw new Error(
+        `The task folder ${cwd} is gone. Restore it or restart the service with the original Codex home as an absolute CODEX_HOME.`,
+      );
+    }
+
     return withTaskServer(
       this.options.socketRoot,
-      this.options.dataDirectory,
+      available ? cwd : this.options.socketRoot,
       settings,
-      (client) => use(client, settings.home),
+      use,
     );
   }
 
   async sessionDeletionStatus(task: Task) {
     try {
-      const result = await this.withSession((client, home) =>
-        sessionTree(client, task, home),
+      const result = await this.withSession(task, (client) =>
+        sessionTree(client, task),
       );
 
       return { available: true, ...result };
@@ -120,14 +137,14 @@ export class CodexProvider implements Provider {
   }
 
   async deleteSession(task: Task, expectedVersion?: string) {
-    await this.withSession((client, home) =>
-      deleteSessionTree(client, task, home, expectedVersion),
+    await this.withSession(task, (client) =>
+      deleteSessionTree(client, task, expectedVersion),
     );
   }
 
   async setSessionArchived(task: Task, archived: boolean) {
-    await this.withSession((client, home) =>
-      setRootArchived(client, task, home, archived),
+    await this.withSession(task, (client) =>
+      setRootArchived(client, task, archived),
     );
   }
 
@@ -144,23 +161,27 @@ export class CodexProvider implements Provider {
       task.provider_options?.codex,
     );
 
+    const discover = () =>
+      withTaskServer(this.options.socketRoot, cwd, settings, async (client) => {
+        if (purpose === "suggest") {
+          client.verifyDiscoveryHome(settings.discoveryHome);
+        }
+
+        return commandList((await readWorkspaceSkills(client, task)).available);
+      });
+
+    if (purpose === "send") return discover().catch(commandReadFailed);
+
     const key = JSON.stringify([
       task.repository,
       cwd,
       settings.executable,
-      settings.home,
+      settings.discoveryHome,
       project_config,
       integrations,
     ]);
 
-    const discover = () =>
-      withTaskServer(this.options.socketRoot, cwd, settings, async (client) =>
-        commandList((await readWorkspaceSkills(client, task)).available),
-      );
-
-    if (purpose === "suggest") return this.commandCache.get(key, discover);
-
-    return discover().catch(commandReadFailed);
+    return this.commandCache.get(key, discover);
   }
 
   async run(ctx: RunContext, prompt: string) {
@@ -178,14 +199,13 @@ export class CodexProvider implements Provider {
     const key = randomUUID();
     const server = new TaskServer(this.options.socketRoot, key);
 
-    const { model, permissions, home } = settings;
+    const { model, permissions } = settings;
 
     const state: ExecutionState = {
       owner: { key },
       policy: {
         model,
         permissions,
-        home,
         executable: settings.executable,
       },
       observed: [],
@@ -270,11 +290,12 @@ export class CodexProvider implements Provider {
 
     try {
       for (let attempt = 0; attempt < 3; attempt++) {
-        try {
-          client = await server.connect(state.owner.pid);
-        } catch (cause) {
-          throw lostExecution(state, cause);
-        }
+        client = await server
+          .connect(state.owner.pid)
+          .catch((cause: unknown) => {
+            if (cause instanceof CodexStartupError) throw cause;
+            throw lostExecution(state, cause);
+          });
 
         try {
           for (;;) {

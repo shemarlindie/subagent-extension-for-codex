@@ -1,3 +1,5 @@
+import { isAbsolute } from "node:path";
+
 import { z } from "zod";
 
 import { CachedRead } from "../../../../core/service/features/providers/cached-read.ts";
@@ -17,7 +19,11 @@ import {
 } from "../runtime/app-server-client.ts";
 import { listEntries } from "../runtime/list-entries.ts";
 import { within } from "../runtime/protocol-timeout.ts";
-import { withTaskServer, type LaunchSettings } from "../runtime/task-server.ts";
+import {
+  CodexStartupError,
+  withTaskServer,
+  type LaunchSettings,
+} from "../runtime/task-server.ts";
 import { CodexCli, minimum } from "./executable.ts";
 import { launchSettings } from "./launch-settings.ts";
 import { featureEntry } from "./managed-features.ts";
@@ -25,6 +31,7 @@ import { policySummary, requirements } from "./managed-policy.ts";
 import { discoverModels } from "./model-catalog.ts";
 
 interface Discovery {
+  home?: string;
   policy?: ProviderPolicy;
   readiness: ProviderReadiness;
 }
@@ -91,6 +98,7 @@ export class CodexDiscovery {
   private catalog?: { scope: string; models: CachedRead<ModelChoice[]> };
   private cache?: {
     installation: ProviderReadiness;
+    cwd: string;
     until: number;
     retryable: boolean;
     result: Promise<Discovery>;
@@ -114,13 +122,26 @@ export class CodexDiscovery {
     return launchSettings(path, this.env);
   }
 
-  async read(options: CheckOptions = {}): Promise<Discovery> {
+  /** A relative home belongs to the directory from which the CLI starts. */
+  private discoveryCwd(workspace?: string) {
+    return workspace && this.env.CODEX_HOME && !isAbsolute(this.env.CODEX_HOME)
+      ? workspace
+      : this.root;
+  }
+
+  async read(
+    options: CheckOptions = {},
+    workspace?: string,
+  ): Promise<Discovery> {
     const installation = await this.cli.status(options);
     const path = installation.details.executable;
     if (!installation.ready || !path) return { readiness: installation };
 
+    const cwd = this.discoveryCwd(workspace);
+
     if (
       this.cache?.installation === installation &&
+      this.cache.cwd === cwd &&
       Date.now() < this.cache.until &&
       !(options.retryFailed && this.cache.retryable)
     ) {
@@ -131,53 +152,70 @@ export class CodexDiscovery {
 
     let connected = false;
     let incompatible = false;
+    let needsRecheck = false;
 
-    const probe = this.withClient(launchSettings(path, this.env), (client) => {
-      connected = true;
+    const probe = this.withClient(
+      launchSettings(path, this.env),
+      (client) => {
+        connected = true;
 
-      return within(this.readPolicy(client), timeout, 8000);
-    });
-
-    const result = within(probe, timeout, 12_000).then(
-      (policy) => ({ readiness: installation, policy }),
-      (error: unknown) => {
-        let message = discoveryError(error);
-        incompatible = protocolMismatch(error);
-
-        if (!connected || incompatible) {
-          message += " Choose Settings > About > Recheck version to retry.";
-        }
-
-        return {
-          readiness: { ready: false, details: installation.details, message },
-        };
+        return within(this.readPolicy(client), timeout, 8000).then(
+          (policy) => ({
+            readiness: installation,
+            policy,
+            home: client.home,
+          }),
+        );
       },
+      cwd,
     );
 
-    const entry = { installation, until: Infinity, result, retryable: false };
+    const result = within(probe, timeout, 12_000).catch((error: unknown) => {
+      let message = discoveryError(error);
+      incompatible = protocolMismatch(error);
+
+      needsRecheck =
+        (!connected || incompatible) && !(error instanceof CodexStartupError);
+
+      if (needsRecheck) {
+        message += " Choose Settings > About > Recheck version to retry.";
+      }
+
+      return {
+        readiness: { ready: false, details: installation.details, message },
+      };
+    });
+
+    const entry = {
+      installation,
+      cwd,
+      until: Infinity,
+      result,
+      retryable: false,
+    };
+
     this.cache = entry;
 
     void result.then(({ readiness }) => {
       entry.retryable = !readiness.ready && !incompatible;
-      // A running server can recover from a sign-in or policy read failure.
-      if (connected && !incompatible) entry.until = Date.now() + 30_000;
+
+      // A corrected configuration or renewed sign-in can recover without a CLI upgrade.
+      if (!needsRecheck) {
+        entry.until = Date.now() + 30_000;
+      }
     });
 
     return result;
   }
 
-  async models(refresh = false) {
-    const { readiness } = await this.read();
+  async models(refresh = false, workspace?: string) {
+    const { readiness, home } = await this.read({}, workspace);
     const path = readiness.details.executable;
-    if (!readiness.ready || !path) throw new Error(readiness.message);
+    if (!readiness.ready || !path || !home) throw new Error(readiness.message);
 
     const launch = launchSettings(path, this.env);
 
-    const scope = JSON.stringify([
-      path,
-      readiness.details.version,
-      launch.home,
-    ]);
+    const scope = JSON.stringify([path, readiness.details.version, home]);
 
     if (this.catalog?.scope !== scope) {
       this.catalog = {
@@ -188,7 +226,15 @@ export class CodexDiscovery {
 
     return this.catalog.models.get(
       () =>
-        this.withClient(launch, discoverModels).catch((error: unknown) => {
+        this.withClient(
+          launch,
+          (client) => {
+            client.verifyDiscoveryHome(home);
+
+            return discoverModels(client);
+          },
+          this.discoveryCwd(workspace),
+        ).catch((error: unknown) => {
           throw new Error(discoveryError(error), { cause: error });
         }),
       refresh,
@@ -218,15 +264,19 @@ export class CodexDiscovery {
     );
   }
 
-  async withConfigClient<T>(read: (client: AppServerClient) => Promise<T>) {
-    return this.withClient(await this.localLaunch(), read);
+  async withConfigClient<T>(
+    read: (client: AppServerClient) => Promise<T>,
+    cwd = this.root,
+  ) {
+    return this.withClient(await this.localLaunch(), read, cwd);
   }
 
   private async withClient<T>(
     launch: LaunchSettings,
     read: (client: AppServerClient) => Promise<T>,
+    cwd = this.root,
   ) {
-    return withTaskServer(this.root, this.root, launch, read);
+    return withTaskServer(this.root, cwd, launch, read);
   }
 
   private async readPolicy(client: AppServerClient) {

@@ -164,7 +164,10 @@ export interface Provider {
   folderTrust?: ProviderFolderTrust;
   taskPolicy: ProviderTaskPolicy;
   /** Checks the local runtime the provider launches; auth and network failures surface later. */
-  readiness?(options?: CheckOptions): Promise<ProviderReadiness>;
+  readiness?(
+    options?: CheckOptions,
+    repository?: string,
+  ): Promise<ProviderReadiness>;
   /**
    * The models a session offers. `repository` is an approved project folder
    * whose own settings apply. Without one, settings outside any project do.

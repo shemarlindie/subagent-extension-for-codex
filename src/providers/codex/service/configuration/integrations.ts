@@ -11,9 +11,6 @@ export const integrationConfig = z.object({
   mcp_servers: z
     .record(z.string(), z.object({ url: z.string().nullish() }))
     .nullish(),
-  shell_environment_policy: z
-    .object({ set: z.record(z.string(), z.string()).nullish() })
-    .nullish(),
   skills: z
     .object({
       config: z

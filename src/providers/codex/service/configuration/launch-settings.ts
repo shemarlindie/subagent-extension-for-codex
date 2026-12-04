@@ -1,9 +1,7 @@
-import { homedir } from "node:os";
-import { join } from "node:path";
-
+import { workerEnvironment } from "../../../../core/service/platform/service/environment.ts";
 import type { LaunchSettings } from "../runtime/task-server.ts";
 
-/** Worker processes inherit the local sign-in and a small environment independent of the parent host. */
+/** Use the native CLI environment for both discovery and task execution. */
 export function launchSettings(
   path: string,
   env: NodeJS.ProcessEnv,
@@ -11,12 +9,7 @@ export function launchSettings(
 ): LaunchSettings {
   return {
     executable: path,
-    home: join(env.HOME ?? homedir(), ".codex"),
-    env: Object.fromEntries(
-      ["HOME", "PATH", "LANG", "TMPDIR", "USER", "LOGNAME"].flatMap((key) =>
-        env[key] ? [[key, env[key]]] : [],
-      ),
-    ),
+    env: workerEnvironment(env),
     args: integrations
       ? []
       : [

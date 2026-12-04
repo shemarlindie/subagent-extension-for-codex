@@ -26,9 +26,12 @@ export async function workerStatus<W extends object>(
   repository?: string,
   catalog: CatalogRead = "read",
 ): Promise<W & WorkerStatus> {
-  const readiness = await provider.readiness?.({
-    retryFailed: catalog === "refresh",
-  });
+  const readiness = await provider.readiness?.(
+    {
+      retryFailed: catalog === "refresh",
+    },
+    repository,
+  );
 
   const known = readiness ? { ...worker, readiness } : worker;
 

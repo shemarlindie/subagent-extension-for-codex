@@ -60,12 +60,7 @@ export function routeRequests(
       }
 
       if (isChildLookup(params, state)) {
-        return childResult(
-          client,
-          ctx.task,
-          state.policy.home,
-          params.arguments,
-        );
+        return childResult(client, ctx.task, params.arguments);
       }
 
       return reporting.call(params);

@@ -25,6 +25,7 @@ export async function setupCodex() {
   await symlink(fake, join(dir, "codex"));
   vi.stubEnv("PATH", dir + delimiter + process.env.PATH);
   vi.stubEnv("HOME", dir);
+  vi.stubEnv("CODEX_HOME", undefined);
   const mode = join(dir, "discovery-mode");
   const provider = codexRegistration.create(store, dir);
   c.providers.set("codex", provider);

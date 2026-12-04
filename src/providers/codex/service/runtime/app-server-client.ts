@@ -1,6 +1,7 @@
 import { once } from "node:events";
 import { realpath, stat } from "node:fs/promises";
 import { connect } from "node:net";
+import { isAbsolute } from "node:path";
 
 import WebSocket from "ws";
 import { z } from "zod";
@@ -34,6 +35,9 @@ export class ConnectionLost extends Error {
 
 /** One connection to an owned server. A lost reply never replays a request. */
 export class AppServerClient {
+  /** Native spelling and physical identity of this server's home. */
+  reportedHome!: string;
+  home!: string;
   private sequence = 0;
   private incoming = new Map<string | number, AbortController>();
   private pending = new Map<
@@ -117,10 +121,16 @@ export class AppServerClient {
     try {
       await within(once(socket, "open"), "Timed out connecting to Codex.");
 
-      await client.request("initialize", {
+      const initialized = await client.request("initialize", {
         clientInfo: { name: "subagent-extension-for-codex", version: "1" },
         capabilities: { experimentalApi: true, requiredHumanApproval: true },
       });
+
+      client.reportedHome = z
+        .object({ codexHome: z.string().refine(isAbsolute) })
+        .parse(initialized).codexHome;
+
+      client.home = await realpath(client.reportedHome);
 
       socket.send(JSON.stringify({ method: "initialized" }));
 
@@ -128,6 +138,13 @@ export class AppServerClient {
     } catch (error) {
       socket.terminate();
       throw error;
+    }
+  }
+
+  /** A symlink can move between readiness and the server that populates a cache entry. */
+  verifyDiscoveryHome(expected: string) {
+    if (this.home !== expected) {
+      throw new Error("The Codex home changed during discovery. Retry.");
     }
   }
 

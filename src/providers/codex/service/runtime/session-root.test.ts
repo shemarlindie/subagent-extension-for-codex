@@ -23,16 +23,26 @@ test("verifies a removed worktree through its linked parent directory", async (t
     session_state_ref: path,
   };
 
-  const thread = { id, path, cwd: join(home, "removed"), parentThreadId: null };
-  const client = { request: async () => ({ thread }) };
+  const thread = {
+    id,
+    path: join(linked, "sessions", "rollout-" + id + ".jsonl"),
+    cwd: join(home, "removed"),
+    parentThreadId: null,
+  };
 
-  await expect(readSessionRoot(client, target, home)).resolves.toMatchObject({
-    thread,
+  const client = {
+    home,
+    reportedHome: linked,
+    request: async () => ({ thread }),
+  };
+
+  await expect(readSessionRoot(client, target)).resolves.toMatchObject({
+    thread: { ...thread, path },
   });
 
   thread.cwd = join(home, "other");
 
-  await expect(readSessionRoot(client, target, home)).rejects.toThrow(
+  await expect(readSessionRoot(client, target)).rejects.toThrow(
     /different session root/,
   );
 });

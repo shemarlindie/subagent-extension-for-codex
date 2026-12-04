@@ -114,7 +114,7 @@ for (const advanced of [false, true]) {
 
     if (!advanced) {
       await expect(prompt).toHaveAccessibleDescription(
-        "Trusted folder settings can run code automatically. Your choice also applies to other Codex sessions.",
+        "Trusted folder settings can run code automatically. Your choice also applies to other sessions using the same Codex home.",
       );
     }
 

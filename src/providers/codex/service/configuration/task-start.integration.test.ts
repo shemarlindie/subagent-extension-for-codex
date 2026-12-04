@@ -54,12 +54,15 @@ it("grants the sandbox the npm runtime containing the native worker and shell he
     ([name]) => name === "thread/start",
   )?.[1];
 
+  expect(params?.config).not.toHaveProperty("shell_environment_policy");
+
   expect(params?.config).toMatchObject({
     permissions: {
       [String(params?.permissions)]: {
         filesystem: {
           [await realpath(dirname(binary))]: "read",
           [await realpath(rg)]: "read",
+          [await realpath(join(dir, ".codex"))]: "deny",
           [process.platform === "linux"
             ? join(await realpath(dir), "codex-workers")
             : await realpath(dir)]: "deny",
@@ -67,6 +70,49 @@ it("grants the sandbox the npm runtime containing the native worker and shell he
       },
     },
   });
+});
+
+it("preserves the session and unsent input when a new worker opens another home", async () => {
+  const { c, store, provider, input, dir } = await setupCodex();
+  const first = await finished(store, (await c.start("alice", input)).id);
+  expect(first.status, first.error).toBe("completed");
+  const home = await realpath(input.repository);
+  vi.stubEnv("CODEX_HOME", home);
+
+  const requests = vi.spyOn(AppServerClient.prototype, "request");
+  await c.send("alice", first.id, "Resume this review", "user");
+  const held = await finished(store, first.id, 2);
+
+  expect(held).toMatchObject({
+    status: "failed",
+    retry_pending: true,
+    session_id: first.session_id,
+    session_state_ref: first.session_state_ref,
+  });
+
+  // Older tasks can establish the mismatch from the recorded rollout alone.
+  const older = { ...held, provider_options: undefined };
+
+  expect(await provider.sessionDeletionStatus(older)).toMatchObject({
+    available: false,
+    message: expect.stringContaining(await realpath(join(dir, ".codex"))),
+  });
+
+  expect(requests.mock.calls.map(([name]) => name)).not.toContain(
+    "thread/resume",
+  );
+
+  vi.stubEnv("CODEX_HOME", undefined);
+  c.resumeQueue("alice", first.id);
+  const resumed = await finished(store, first.id, 3);
+
+  expect(resumed).toMatchObject({
+    status: "completed",
+    session_id: first.session_id,
+  });
+
+  const turn = requests.mock.calls.find(([method]) => method === "turn/start");
+  expect(JSON.stringify(turn)).toContain("Resume this review");
 });
 
 it("runs an explicit model after readiness expires during a catalog outage", async () => {

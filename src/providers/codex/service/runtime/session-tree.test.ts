@@ -38,6 +38,8 @@ test("subtree verification follows archived parents and every cursor before it a
   );
 
   const client = {
+    home,
+    reportedHome: home,
     async request(method: string, params: Record<string, unknown>) {
       if (method === "thread/read") {
         return {
@@ -62,7 +64,7 @@ test("subtree verification follows archived parents and every cursor before it a
     },
   };
 
-  const preview = await sessionTree(client, target, home);
+  const preview = await sessionTree(client, target);
 
   expect(preview.tree.children).toEqual(
     [leaf, parent, ...siblings.map((child) => child.id)].sort(),
@@ -70,7 +72,7 @@ test("subtree verification follows archived parents and every cursor before it a
 
   nativeParent = root;
 
-  await expect(sessionTree(client, target, home)).rejects.toThrow(
+  await expect(sessionTree(client, target)).rejects.toThrow(
     /verify every child/,
   );
 });
@@ -98,6 +100,8 @@ test("a missing rollout keeps its indexed tree retryable and absence requires a 
   const other = { id: control, path: "/control" };
 
   const client = {
+    home,
+    reportedHome: home,
     async request(method: string, params: Record<string, unknown>) {
       if (method === "thread/read") {
         throw new NativeRequestError(-32600, "thread not loaded: " + root);
@@ -116,22 +120,22 @@ test("a missing rollout keeps its indexed tree retryable and absence requires a 
     },
   };
 
-  const partial = await sessionTree(client, target, home);
+  const partial = await sessionTree(client, target);
   expect(partial.tree.absent).toBeUndefined();
   expect(partial.version).not.toBe(target.session_deletion_version);
   indexed = false;
-  const absent = await sessionTree(client, target, home);
+  const absent = await sessionTree(client, target);
   expect(absent.tree.absent).toBe(true);
   expect(absent.version).not.toBe(partial.version);
   visible = false;
 
-  await expect(sessionTree(client, target, home)).rejects.toThrow(
+  await expect(sessionTree(client, target)).rejects.toThrow(
     /verify its absence/,
   );
 
   target.session_deletion_version = "unreadable";
 
-  await expect(sessionTree(client, target, home)).rejects.toThrow(
+  await expect(sessionTree(client, target)).rejects.toThrow(
     /thread not loaded/,
   );
 });
@@ -147,6 +151,8 @@ test("child lookup only reads the requested completed turn of a verified descend
   const calls: string[] = [];
 
   const client = {
+    home,
+    reportedHome: home,
     async request(method: string, params: Record<string, unknown>) {
       calls.push(method);
 
@@ -212,7 +218,7 @@ test("child lookup only reads the requested completed turn of a verified descend
   };
 
   const lookup = (args: Record<string, string>) =>
-    childResult(client, target, home, args);
+    childResult(client, target, args);
 
   expect((await lookup({ thread_id: randomUUID() })).success).toBe(false);
   expect(calls).not.toContain("thread/turns/list");

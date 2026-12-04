@@ -1,7 +1,9 @@
 import {
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
+  realpath,
   rename,
   rm,
   symlink,
@@ -37,9 +39,14 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
     CODEX_HOME: "parent-home",
   };
 
-  const launch = launchSettings(fake, env);
-  expect(launch.home).toBe(join(root, ".codex"));
-  expect(launch.env).toEqual({ PATH: env.PATH, HOME: root });
+  const launch = launchSettings(fake, {
+    ...env,
+    PORT: "1",
+    SUBAGENT_PLATFORM_TOKEN: "private",
+    SUBAGENT_EXTENSION_FOR_CODEX_DATA: "private",
+  });
+
+  expect(launch.env).toEqual(env);
 
   const discovery = new CodexDiscovery(root, env, "darwin", "arm64");
 
@@ -81,9 +88,13 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
   await writeFile(mode, "signed-out");
   const signedOut = new CodexDiscovery(root, env, "darwin", "arm64");
 
-  await expect(
-    signedOut.withConfigClient((client) => client.request("config/read", {})),
-  ).resolves.toMatchObject({ layers: [] });
+  await signedOut.withConfigClient(async (client) => {
+    expect(client.home).toBe(join(await realpath(root), "parent-home"));
+
+    await expect(client.request("config/read", {})).resolves.toMatchObject({
+      layers: [],
+    });
+  });
 
   expect(await calls()).not.toContain("account/read");
 
@@ -118,9 +129,14 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
 
   expect(result.readiness.credential_expires_at).toBeUndefined();
 
+  const beforeFailedLaunch = await readdir(root);
+
   for (const [value, message] of [
     ["incompatible", "required app-server protocol. Install Codex CLI 0.172.0"],
-    ["server launch failed", "Settings > About > Recheck version"],
+    [
+      "server launch failed",
+      "Codex exited before opening its app-server socket",
+    ],
   ] as const) {
     await writeFile(mode, value);
 
@@ -135,14 +151,11 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
       retryFailed: value === "incompatible",
     });
 
-    expect(cached.readiness.ready).toBe(false);
+    expect(cached.readiness.ready).toBe(value === "server launch failed");
     elapsed.mockRestore();
   }
 
-  expect((await discovery.read({ retryFailed: true })).readiness.ready).toBe(
-    true,
-  );
-
+  expect((await readdir(root)).sort()).toEqual(beforeFailedLaunch.sort());
   expect(await calls()).not.toContain("model/list");
   const [models] = await Promise.all([discovery.models(), discovery.models()]);
 
@@ -170,6 +183,11 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
   expect(await modelCalls()).toBe(5);
   expect(await discovery.models(true)).toEqual(models);
   expiry.mockRestore();
+
+  const project = join(root, "other-project");
+  await mkdir(project);
+  await writeFile(mode, "partial catalog");
+  expect(await discovery.models(false, project)).toEqual(partial);
 
   await writeFile(mode, "managed");
   const { readiness, policy } = await discovery.read({ refresh: true });

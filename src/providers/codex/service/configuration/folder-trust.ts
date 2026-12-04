@@ -133,6 +133,7 @@ async function write(
 
 type WithClient = <T>(
   operation: (client: Pick<AppServerClient, "request">) => Promise<T>,
+  cwd: string,
 ) => Promise<T>;
 
 export function codexFolderTrust(connect: WithClient): ProviderFolderTrust {
@@ -162,7 +163,7 @@ export function codexFolderTrust(connect: WithClient): ProviderFolderTrust {
         }
 
         return result;
-      });
+      }, workspace ?? decision.repository);
 
       outcome = result.error ? "needs_review" : "verified";
 
@@ -183,7 +184,8 @@ export function codexFolderTrust(connect: WithClient): ProviderFolderTrust {
   }
 
   return {
-    read: (repository) => connect((client) => read(client, repository)),
+    read: (repository) =>
+      connect((client) => read(client, repository), repository),
     write: save,
     trustTask: (task, check) =>
       save(

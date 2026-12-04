@@ -80,6 +80,7 @@ export const storedOptions = codexSettings.unwrap().extend({
   approval_decider: approvalDeciderSchema,
   effective: z
     .object({
+      home: z.string().optional(),
       permission_profile: z.enum(permissionProfiles),
       model: z.string().optional(),
       effort: z.string().optional(),

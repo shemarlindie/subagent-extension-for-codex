@@ -335,6 +335,11 @@ running, that turn waits for them to finish so Codex can reload its settings.
 **Dismiss** hides the notice for that task. Change saved choices in
 [Manage projects](panel-guide.md#manage-projects).
 
+Codex inherits the service environment except for `PORT` and extension-private
+variables. Commands follow your `shell_environment_policy`. If you set
+`CODEX_HOME`, use an absolute path to share one home across tasks, Settings and
+plan usage.
+
 Codex managed policy can override the task’s **Allow subagents** setting.
 
 Codex workers can view image attachments and workspace images when the image
@@ -362,7 +367,7 @@ settings. These include `CLAUDE.md`, rules, skills, hooks, permission allow and
 deny rules, MCP servers, connectors, sandbox settings and environment settings.
 A native allow or deny rule may decide a call before the extension sees it.
 
-Delegated sessions receive the service's environment variables, except `PORT`,
+Claude receives the service's environment variables, except `PORT`,
 `SUBAGENT_PLATFORM_*`, its [legacy names](#legacy-names) and `OPENAI_*`.
 `CLAUDE_CODE_ENTRYPOINT` is always `subagent-platform`, so transcripts and
 requests name the extension as the client.

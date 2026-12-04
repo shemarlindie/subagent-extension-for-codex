@@ -20,7 +20,12 @@ import {
 import { childResultTool } from "./child-result.ts";
 import { listEntries } from "./list-entries.ts";
 import { threadInfo } from "./native-history.ts";
-import { executionWorkspace, setRootArchived } from "./session-root.ts";
+import {
+  executionWorkspace,
+  physicalRolloutPath,
+  setRootArchived,
+  verifySessionHome,
+} from "./session-root.ts";
 import type { ExecutionState } from "./task-server.ts";
 
 const session = z.object({
@@ -39,13 +44,18 @@ export const conflict =
 
 function recordSession(
   ctx: RunContext,
-  home: string,
+  client: AppServerClient,
   thread: z.infer<typeof threadInfo>,
   threadId?: string,
 ) {
-  const { id, path } = thread;
-  if (!path) throw new Error("Codex did not return a session state reference.");
-  const ref = relative(home, path);
+  const { id } = thread;
+
+  if (!thread.path) {
+    throw new Error("Codex did not return a session state reference.");
+  }
+
+  const path = physicalRolloutPath(client, thread.path);
+  const ref = relative(client.home, path);
 
   if (
     !ref.startsWith("sessions" + sep) ||
@@ -75,6 +85,8 @@ async function policyForServer(
   dataDirectory: string,
   retained: boolean,
 ) {
+  if (threadId) verifySessionHome(ctx.task, client.home);
+
   if (threadId && options.effective) {
     const loaded = await listEntries(client, "thread/loaded/list", z.string());
 
@@ -152,7 +164,7 @@ export async function openThread(
               throw error;
             }
 
-            await setRootArchived(client, ctx.task, state.policy.home, false);
+            await setRootArchived(client, ctx.task, false);
 
             return resume();
           })
@@ -188,11 +200,12 @@ export async function openThread(
     };
 
     checkpoint.save({ ...state, ...verified }, () => {
-      recordSession(ctx, state.policy.home, result.thread, threadId);
+      recordSession(ctx, client, result.thread, threadId);
 
       // A loaded thread already has its verified policy in this checkpoint.
       if (config) {
         ctx.sessionOption("effective", {
+          home: client.home,
           permission_profile: effective.mode,
           model: result.model,
           effort: result.reasoningEffort ?? undefined,
@@ -223,7 +236,7 @@ export async function openThread(
       }
 
       if (
-        threadId &&
+        ctx.task.session_state_ref &&
         error.message === "no rollout found for thread id " + threadId
       ) {
         throw new RunError(

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const folderTrustHelp =
-  "Trusted folder settings can run code automatically. Your choice also applies to other Codex sessions.";
+  "Trusted folder settings can run code automatically. Your choice also applies to other sessions using the same Codex home.";
 
 export const folderChoice = z.enum(["trusted", "untrusted"]);
 

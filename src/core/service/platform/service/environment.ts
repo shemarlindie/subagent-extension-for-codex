@@ -45,6 +45,21 @@ export function isServiceVariable(name: string, platform = process.platform) {
   return key.startsWith(prefix) || key.startsWith(legacyPrefix);
 }
 
+/** Pass host variables to workers without exposing service settings or its listener port. */
+export function workerEnvironment(
+  source: NodeJS.ProcessEnv,
+  platform = process.platform,
+) {
+  return Object.fromEntries(
+    Object.entries(source).filter(
+      ([name, value]) =>
+        value !== undefined &&
+        variableKey(name, platform) !== "PORT" &&
+        !isServiceVariable(name, platform),
+    ),
+  );
+}
+
 let defaultDirectory: string | undefined;
 
 export function dataDirectory(env: NodeJS.ProcessEnv = process.env) {

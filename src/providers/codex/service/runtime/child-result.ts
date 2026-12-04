@@ -1,9 +1,8 @@
 import { z } from "zod";
 
 import type { Task } from "../../../../core/shared/tasks/model.ts";
-import type { AppServerClient } from "./app-server-client.ts";
 import { finalAnswer, listTurns, turnItems } from "./native-history.ts";
-import { readSessionRoot } from "./session-root.ts";
+import { readSessionRoot, type SessionClient } from "./session-root.ts";
 import { descendants } from "./session-tree.ts";
 
 const query = z.strictObject({
@@ -21,14 +20,13 @@ export const childResultTool = {
 
 /** Reads a final answer only after verifying the task root and native parent chain. */
 export async function childResult(
-  client: Pick<AppServerClient, "request">,
+  client: SessionClient,
   task: Task,
-  home: string,
   input: unknown,
 ) {
   const args = query.parse(input);
-  const { thread: root } = await readSessionRoot(client, task, home);
-  const children = await descendants(client, home, root.id);
+  const { thread: root } = await readSessionRoot(client, task);
+  const children = await descendants(client, root.id);
 
   const response = (text: string, success = true) => ({
     success,
