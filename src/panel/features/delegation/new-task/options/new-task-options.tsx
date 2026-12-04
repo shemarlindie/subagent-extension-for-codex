@@ -90,10 +90,17 @@ function resolvedOptions(
  */
 function settingsSummary(
   resolved: ResolvedOptions,
+  workers: Worker[],
   { options, inheritedMode }: ReturnType<typeof useTaskPermission>,
   [model = "", reasoning = "default", permission = ""]: string[],
 ) {
-  const modelLabel = modelChipLabel(resolved.models, model, resolved.model);
+  const modelLabel = modelChipLabel(
+    resolved.models,
+    workers,
+    model,
+    resolved.model,
+  );
+
   const supportsReasoning = resolved.supported.length > 0;
   const reasoningShort = compactReasoningLabel(reasoning, resolved.reasoning);
   const reasoningText = reasoningChipLabel(reasoning, resolved.reasoning);
@@ -280,7 +287,7 @@ export function NewTaskOptions({
           .filter(Boolean)
           .join(" ")}
         expanded={expanded}
-        {...settingsSummary(resolved, permission, [
+        {...settingsSummary(resolved, project.workers, permission, [
           model,
           reasoning,
           permission.value,

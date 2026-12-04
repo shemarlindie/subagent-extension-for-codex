@@ -596,7 +596,7 @@ test.describe("when the worker lists its own Default model", () => {
     },
   });
 
-  test("undoing a provider's Default names the provider", async ({
+  test("a provider's Default names the provider", async ({
     consolePage: page,
   }) => {
     await page.getByRole("button", { name: "New task", exact: true }).click();
@@ -607,6 +607,16 @@ test.describe("when the worker lists its own Default model", () => {
       .getByRole("group", { name: "Fixture" })
       .getByRole("option", { name: "Default", exact: true })
       .click();
+
+    await expect(
+      page.getByRole("combobox", { name: "Model: Fixture Default" }),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Hide profile settings" }).click();
+
+    await expect(
+      page.getByRole("button", { name: /^Edit Fixture Default · / }),
+    ).toBeVisible();
 
     await page.keyboard.press("ControlOrMeta+z");
 

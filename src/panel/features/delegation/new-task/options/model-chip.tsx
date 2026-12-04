@@ -21,15 +21,37 @@ type ModelChipProps = {
 };
 
 /**
+ * A model's menu option, named `label` in the menu. Every provider has a
+ * Default, so the chip also names that one's provider, as in "Codex Default".
+ */
+function modelOption(value: string, label: string, workers: Worker[]) {
+  const { provider, model } = splitModel(value);
+
+  const chipLabel =
+    provider && model === "default"
+      ? `${providerName(provider, workers)} ${label}`
+      : label;
+
+  return { value, label, chipLabel };
+}
+
+/**
  * The chip's text for a model choice, tagged or bare, by name. Blank reads as
  * the inherited model.
  */
 export function modelChipLabel(
   models: ModelChoice[],
+  workers: Worker[],
   value: string,
   inherited?: string,
 ) {
-  if (value) return modelName(models, splitModel(value).model);
+  if (value) {
+    return modelOption(
+      value,
+      modelName(models, splitModel(value).model),
+      workers,
+    ).chipLabel;
+  }
 
   return inherited ? modelName(models, inherited) : "Default model";
 }
@@ -52,8 +74,11 @@ export function ModelChip({
 
   const options = workers.flatMap(({ provider, models = [] }) =>
     models.map((model) => ({
-      value: taggedModel(provider, model.value),
-      label: model.displayName,
+      ...modelOption(
+        taggedModel(provider, model.value),
+        model.displayName,
+        workers,
+      ),
       description: model.description,
       group: providerName(provider, workers),
     })),
@@ -61,18 +86,9 @@ export function ModelChip({
 
   const custom = value && !options.some((option) => option.value === value);
 
-  // The undo message names the pick. Every provider has a Default, so that
-  // one also names its provider.
-  const pick = (picked: string) => {
-    const option = options.find((item) => item.value === picked);
-
-    const name =
-      option && splitModel(picked).model === "default"
-        ? `${option.group} ${option.label}`
-        : option?.label;
-
-    choose(picked, name);
-  };
+  // The undo message names the pick as the chip does.
+  const pick = (picked: string) =>
+    choose(picked, options.find((item) => item.value === picked)?.chipLabel);
 
   return (
     <ChipSelect
@@ -90,7 +106,9 @@ export function ModelChip({
           chipLabel: inherited ?? "Default model",
         },
         ...options,
-        ...(custom ? [{ value, label: splitModel(value).model }] : []),
+        ...(custom
+          ? [modelOption(value, splitModel(value).model, workers)]
+          : []),
       ]}
     />
   );
