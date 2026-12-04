@@ -238,8 +238,8 @@ You can undo these changes:
 - Removing, clearing, editing and reordering queued messages.
 - Adding, renaming and removing projects. Removing a project's tasks with it and
   removing a parent folder grant can't be undone.
-- Changing the composer's model or reasoning. Undo restores the saved default
-  and restores the draft if you're still on that profile and choice.
+- Changing the composer's model or reasoning. Undo restores the previous
+  default. It also restores the draft if the profile and choice haven't changed.
 - Marking a file viewed in Changes.
 
 Undo and redo always show a toast that says what changed, and name the task when
@@ -289,11 +289,12 @@ filter.
 
 Pick a Codex model to run the task on Codex, even if Claude is your default.
 
-- **Composer:** Model and reasoning choices save to the selected profile. If
-  saving fails, the choice stays in your draft. **Default** in the model menu
-  clears the profile's model and uses your default provider.
-- **Advanced task:** A blank model inherits the profile's model when it applies.
-  Tag a custom model ID to choose its provider, for example `codex:my-model`.
+- **Composer:** Model and reasoning choices become profile defaults. If a save
+  fails, you can still start the draft with your choice. **Default** in the
+  model menu clears the profile's model and uses your default provider.
+- **Advanced task:** Leave the model blank to use the profile's model when it
+  applies. To choose a provider for a custom model, enter a tag like
+  `codex:my-model`.
 
 #### Task options
 

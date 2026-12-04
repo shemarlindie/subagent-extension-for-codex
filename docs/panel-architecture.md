@@ -117,17 +117,11 @@ Their read progress and retry logic live in
 `features/delegation/delegate-reads.ts`. Both start with the default worker
 profile from settings.
 
-`advancedWorker` and `composerWorker` in `features/delegation/delegation.ts`
-derive the worker with the same
-[provider rule](configuration.md#provider-selection) as task starts. Model
-suggestions supply tagged IDs; typed IDs stay as entered.
-
-- **Composer:** The draft model stands in for the profile's saved model.
-  `useProfileChoice` sets the draft and calls `saveProfileSetting` to update the
-  profile. A failed save rolls back the loaded default unless a newer choice
-  replaced it, leaves the draft intact and sets `root.settings`.
-- **Advanced task:** The draft model is a task override. A blank field leaves
-  the profile's saved model in play.
+Both forms use the
+[task start provider rule](configuration.md#provider-selection). The composer
+treats its draft model as the profile default, even if saving it fails. Advanced
+treats its model as a task override and looks up the saved profile model when
+the field is blank.
 
 The project chip's **Add project…** opens the Add project dialog marked
 `forNewTask`. After registration, the controller passes the project to

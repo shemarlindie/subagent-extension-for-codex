@@ -234,20 +234,20 @@ If the export uses a newer format, update the extension before importing it.
 
 ### Provider selection
 
-For a new task, the first applicable rule wins:
+Use the first applicable provider:
 
-1. The task specifies `provider`.
-2. The task's model identifies a provider.
-3. The task leaves its model blank and the profile's model identifies an enabled
-   provider.
-4. Use the configured default provider.
+1. The task's explicit `provider`.
+2. The provider identified by the task's model.
+3. The enabled provider identified by the profile's model, if the task leaves
+   its model blank.
+4. The configured default provider.
 
-Use a tag such as `codex:gpt-5.5` to identify a provider. An untagged ID
+Tag a model to name its provider, as in `codex:gpt-5.5`. An untagged ID
 identifies a provider only if exactly one catalog lists it. Untagged `default`
-never identifies a provider.
+names none.
 
-A task model tagged for a different provider is an error. A saved profile model
-that belongs to a different provider is skipped.
+The service rejects a task model whose tag conflicts with `provider`. It ignores
+a saved profile model that belongs to a different provider.
 
 ### Model and reasoning inheritance
 
@@ -263,11 +263,10 @@ A blank model or `default` reasoning inherits from the next scope. If no scope
 sets a value, the provider's runtime default applies. Imports skip removed
 global defaults and report them.
 
-Profile reasoning applies across providers. When model support is known, the
-service rejects unsupported reasoning set on the task before queuing. It skips
-an unsupported saved level and uses the runtime default. If support is unknown,
-the provider may reject the level at runtime. Claude supports `low`, `medium`,
-`high`, `xhigh` and `max`, depending on the model.
+A profile's reasoning level applies across providers. When the service knows the
+model can't use a level, it rejects an explicit request before queuing. If that
+level came from settings, the service uses the runtime default. When support is
+unknown, the provider can reject the level at runtime.
 
 Claude model suggestions come from the installed CLI. Discovery submits no user
 turn and turns off tools, settings-file hooks and external MCP servers. It uses
