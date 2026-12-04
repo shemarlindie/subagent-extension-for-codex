@@ -86,9 +86,6 @@ its Git repository.
 3. **Use the sidebar.** In the Codex desktop app, select **Delegated Work** in
    the sidebar to see tasks from every chat. **New task** starts one there.
 
-See [How tasks run](docs/panel-guide.md#how-tasks-run) and
-[Session restrictions](docs/configuration.md#session-restrictions).
-
 ## Update
 
 Codex checks the marketplace when it starts and installs new releases on its

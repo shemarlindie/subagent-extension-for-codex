@@ -52,10 +52,10 @@ local policy fixture while signed out and offline. It checks the reported
 sandbox mode, approval reviewer and guardian setting. It does not check whether
 that policy is enforced in a signed-in task.
 
-To prepare the image, use the CLI version set as the worker minimum. Place the
-static Linux binary for the Docker host's architecture in an empty directory as
-`codex`. Add this `Dockerfile` and build from that directory. The build command
-uses 0.172.0 as an example.
+The binary version and image tag must both match the configured worker minimum.
+Update both when raising the minimum. Place the static Linux binary for the
+Docker host's architecture in an empty directory as `codex`. Add this
+`Dockerfile` and build from that directory.
 
 ```dockerfile
 FROM scratch

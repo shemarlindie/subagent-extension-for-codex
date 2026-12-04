@@ -67,21 +67,19 @@ doesn't end a `list_messages` wait.
 
 ### Worker wrap-ups
 
-A worker can end a turn with a wrap-up, which Chat shows under its reply.
-`list_messages` and `get_message` give that reply `wrap_up`, with a `recap`, and
+`list_messages` and `get_message` return a reply's `wrap_up` with a `recap` and
 an `ask` with `actions` when the next move waits on someone. Each action is a
 `{ label }`, which the panel shows as a button that sends it. `blocked` means
-the worker can't go on until someone answers. `list_tasks` summaries add
-`reply.recap`, and `reply.ask` and `reply.blocked` when set. The parent agent
-answers an `ask` on a turn it sent with `send_message` and brings decisions that
-require user input to the user.
+the worker can't go on until someone answers. `list_tasks` summaries include
+`reply.recap` and, when set, `reply.ask` and `reply.blocked`. If you started the
+turn with `send_message`, answer the `ask`. Ask the user only when the decision
+is theirs.
 
 ### Worker visuals
 
-A worker can show visuals, such as charts and diagrams, in the panel's Chat.
-`list_messages` gives each one a message of kind `visual` whose text names its
-number and title. The code stays out. A new version of a visual keeps its
-message id and returns as a new message.
+`list_messages` returns each visual as a `visual` message. Its text contains the
+visual's number and title. The code stays in the panel. An updated visual
+arrives as a new message with the same ID.
 
 ### Attachments
 
@@ -262,19 +260,6 @@ fields and arbitrary metadata, and stores only the hash of a send request ID.
 See [Panel calls](logging.md#panel-calls) for accepted operations, fields,
 timing boundaries and delivery limits.
 
-### Settings transfer
-
-`app_export_settings` returns a JSON string in `document`. The export contains a
-`format` number, the extension `version` and the user's saved nested `settings`.
-Format 3 supports provider-tagged profile models. `app_import_settings` accepts
-format 2 and 3 with user authority and lists the dotted paths it skips.
-
-`app_save_settings_file` writes the user's settings export to a new file in the
-service computer's home folder. The panel uses it only when neither the host nor
-the browser can save the file. It accepts no destination or file contents from
-the caller and returns the saved path. See
-[Copy settings between computers](configuration.md#copy-settings-between-computers).
-
 For permissions routed to `parent_agent`, use `submit_input` with the pending
 request ID. User-routed permissions and human-only Codex commands require the
 panel's **Approve** or **Deny** buttons. The parent can answer questions. The
@@ -340,6 +325,19 @@ changed.
 The embedded app uses the authenticated MCP Apps bridge, and the standalone
 console uses HTTP and SSE. See
 [Panel network access](host-capabilities.md#panel-network-access).
+
+### Settings transfer
+
+`app_export_settings` returns a JSON string in `document`. The export contains a
+`format` number, the extension `version` and the user's saved nested `settings`.
+Format 3 supports provider-tagged profile models. `app_import_settings` accepts
+format 2 and 3 with user authority and lists the dotted paths it skips.
+
+`app_save_settings_file` writes the user's settings export to a new file in the
+service computer's home folder. The panel uses it only when neither the host nor
+the browser can save the file. It accepts no destination or file contents from
+the caller and returns the saved path. See
+[Copy settings between computers](configuration.md#copy-settings-between-computers).
 
 ## Parent delegation protocol
 
