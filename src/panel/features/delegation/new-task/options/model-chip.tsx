@@ -20,21 +20,25 @@ type ModelChipProps = {
   disabled: boolean;
 };
 
-/** The chip's text for a model choice; blank reads as the inherited model. */
+/**
+ * The chip's text for a model choice, tagged or bare, by name. Blank reads as
+ * the inherited model.
+ */
 export function modelChipLabel(
   models: ModelChoice[],
   value: string,
   inherited?: string,
 ) {
-  if (value) return modelName(models, value);
+  if (value) return modelName(models, splitModel(value).model);
 
   return inherited ? modelName(models, inherited) : "Default model";
 }
 
 /**
  * Chooses a discovered model from any enabled provider, tagged with that
- * provider, which the task then runs on. Default clears it. Custom model IDs
- * and aliases remain available in the Advanced task dialog.
+ * provider, which the task then runs on. The ungrouped Default clears it, while
+ * a provider's own Default is a model like any other. Custom model IDs and
+ * aliases remain available in the Advanced task dialog.
  */
 export function ModelChip({
   workers,
@@ -57,12 +61,25 @@ export function ModelChip({
 
   const custom = value && !options.some((option) => option.value === value);
 
+  // The undo message names the pick. Every provider has a Default, so that
+  // one also names its provider.
+  const pick = (picked: string) => {
+    const option = options.find((item) => item.value === picked);
+
+    const name =
+      option && splitModel(picked).model === "default"
+        ? `${option.group} ${option.label}`
+        : option?.label;
+
+    choose(picked, name);
+  };
+
   return (
     <ChipSelect
       id="new-task-model"
       label="Model"
       value={value}
-      onValueChange={choose}
+      onValueChange={pick}
       loading={loading}
       disabled={disabled}
       footer={footer}

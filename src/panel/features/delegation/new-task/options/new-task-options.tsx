@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 
+import { splitModel } from "../../../../../core/shared/providers/model-provider.ts";
 import {
   aboveEffortCap,
   modelAllowed,
@@ -70,7 +71,7 @@ function resolvedOptions(
 
   return {
     models,
-    modelExcluded: !modelAllowed(policy, models, model),
+    modelExcluded: !modelAllowed(policy, models, splitModel(model).model),
     workerInfo,
     reasoning: resolved?.providerReasoning,
     supported: resolved?.supported ?? [],

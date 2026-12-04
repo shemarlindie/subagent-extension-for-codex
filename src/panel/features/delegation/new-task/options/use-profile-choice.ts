@@ -4,6 +4,7 @@ import {
   type PathValue,
 } from "react-hook-form";
 
+import { splitModel } from "../../../../../core/shared/providers/model-provider.ts";
 import { settingAt } from "../../../../../core/shared/settings/setting-path.ts";
 import { scalarText, titleCase } from "../../../../../core/shared/text.ts";
 import { useController } from "../../../../app/state/controller-context.tsx";
@@ -17,11 +18,14 @@ const DRAFT_FIELDS = ["profile", "model", "reasoning_effort"] as const;
 
 type Draft = Pick<DelegateValues, (typeof DRAFT_FIELDS)[number]>;
 
-/** A choice as a label: model IDs stay as written, and levels read "High". */
+/**
+ * A choice as a label, when the chip gives none: models read as their ID,
+ * and levels read "High".
+ */
 function choiceName(name: keyof typeof SETTING_NAMES, value: string) {
   if (!value || value === "default") return "Default";
 
-  return name === "model" ? value : titleCase(value);
+  return name === "model" ? splitModel(value).model : titleCase(value);
 }
 
 /**
@@ -72,7 +76,8 @@ export function useProfileChoice<Name extends "model" | "reasoning_effort">(
     return scalarText(setting) || (name === "model" ? "" : "default");
   };
 
-  const choose = (value: string) => {
+  /** Picks `value`. `label` names it in the undo message, if given. */
+  const choose = (value: string, label?: string) => {
     const before = draft();
     const { profile } = before;
 
@@ -120,7 +125,7 @@ export function useProfileChoice<Name extends "model" | "reasoning_effort">(
             failure || saved === value
               ? undefined
               : {
-                  label: `Set the ${titleCase(profile)} profile's ${SETTING_NAMES[name]} to ${quote(choiceName(name, value))}`,
+                  label: `Set the ${titleCase(profile)} profile's ${SETTING_NAMES[name]} to ${quote(label ?? choiceName(name, value))}`,
                   undo: () => save(saved, after, before),
                   redo: () => save(value, before, after),
                 },

@@ -290,8 +290,9 @@ filter.
 Pick a Codex model to run the task on Codex, even if Claude is your default.
 
 - **Composer:** Model and reasoning choices become profile defaults. If a save
-  fails, you can still start the draft with your choice. **Default** in the
-  model menu clears the profile's model and uses your default provider.
+  fails, you can still start the draft with your choice. The **Default** at the
+  top of the model menu clears the profile's model and uses your default
+  provider. A provider's own **Default** runs that provider's default model.
 - **Advanced task:** Leave the model blank to use the profile's model when it
   applies. To choose a provider for a custom model, enter a tag like
   `codex:my-model`.

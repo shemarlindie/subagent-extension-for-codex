@@ -186,6 +186,36 @@ test("an excluded model saved for the provider reads as the default", async () =
   assert.ok(await view.findByRole("button", { name: /^Edit Default model/ }));
 });
 
+test("a tagged model the policy allows shows by name", async () => {
+  const { view, user } = setup(
+    ready,
+    {
+      workers: [
+        {
+          provider: "claude",
+          profiles: [...roles],
+          capabilities: {},
+          models: [{ value: "haiku", displayName: "Haiku", description: "" }],
+          policy: {
+            managed: true,
+            blocked: [],
+            available_models: ["haiku"],
+            available_models_match: "prefix",
+            notes: [],
+          },
+        },
+      ],
+    },
+    { profile: "implementer", model: "claude:haiku" },
+  );
+
+  await user.click(
+    await view.findByRole("button", { name: "Hide profile settings" }),
+  );
+
+  assert.ok(view.getByRole("button", { name: /^Edit Haiku · / }));
+});
+
 test("a draft's blocked mode shows and sends as the fallback", async () => {
   const { view, user, start } = setup(
     ready,
