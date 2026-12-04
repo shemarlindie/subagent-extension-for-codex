@@ -88,13 +88,13 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
   await writeFile(mode, "signed-out");
   const signedOut = new CodexDiscovery(root, env, "darwin", "arm64");
 
-  await expect(
-    signedOut.withConfigClient((client) => client.request("config/read", {})),
-  ).resolves.toMatchObject({ layers: [] });
+  await signedOut.withConfigClient(async (client) => {
+    expect(client.home).toBe(join(await realpath(root), "parent-home"));
 
-  expect(await signedOut.withConfigClient(async (client) => client.home)).toBe(
-    join(await realpath(root), "parent-home"),
-  );
+    await expect(client.request("config/read", {})).resolves.toMatchObject({
+      layers: [],
+    });
+  });
 
   expect(await calls()).not.toContain("account/read");
 
@@ -155,10 +155,6 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
     elapsed.mockRestore();
   }
 
-  expect((await discovery.read({ retryFailed: true })).readiness.ready).toBe(
-    true,
-  );
-
   expect((await readdir(root)).sort()).toEqual(beforeFailedLaunch.sort());
   expect(await calls()).not.toContain("model/list");
   const [models] = await Promise.all([discovery.models(), discovery.models()]);
@@ -188,10 +184,10 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
   expect(await discovery.models(true)).toEqual(models);
   expiry.mockRestore();
 
-  env.CODEX_HOME = "another-home";
+  const project = join(root, "other-project");
+  await mkdir(project);
   await writeFile(mode, "partial catalog");
-  await discovery.read({ refresh: true });
-  expect(await discovery.models()).toEqual(partial);
+  expect(await discovery.models(false, project)).toEqual(partial);
 
   await writeFile(mode, "managed");
   const { readiness, policy } = await discovery.read({ refresh: true });

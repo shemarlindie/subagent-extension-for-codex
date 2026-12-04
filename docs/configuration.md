@@ -335,12 +335,10 @@ running, that turn waits for them to finish so Codex can reload its settings.
 **Dismiss** hides the notice for that task. Change saved choices in
 [Manage projects](panel-guide.md#manage-projects).
 
-Codex inherits the service environment except for the listener port and
-extension-private variables. The CLI resolves `CODEX_HOME` and applies its
-native `shell_environment_policy` to commands. A relative `CODEX_HOME` resolves
-from the task or project folder. Checks outside a project, including Settings →
-About and plan usage, start in the service data directory’s `codex-workers`
-folder. Use an absolute path to share one home across these launches.
+Codex inherits the service environment except for `PORT` and extension-private
+variables. Commands follow your `shell_environment_policy`. If you set
+`CODEX_HOME`, use an absolute path to share one home across tasks, Settings and
+plan usage.
 
 Codex managed policy can override the task’s **Allow subagents** setting.
 
