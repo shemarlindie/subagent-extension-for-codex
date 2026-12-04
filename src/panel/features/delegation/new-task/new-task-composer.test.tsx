@@ -6,6 +6,7 @@ import { cleanup, render, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, onTestFinished, test, vi } from "vitest";
 
+import type { ModelChoice } from "../../../../core/shared/providers/types.ts";
 import { withSetting } from "../../../../core/shared/settings/settings-schema.ts";
 import { roles } from "../../../../core/shared/tasks/model.ts";
 import { ControllerContext } from "../../../app/state/controller-context.tsx";
@@ -144,6 +145,29 @@ test("opening the composer or choosing a project reads its latest workers", asyn
   await waitFor(() => expect(load).toHaveBeenCalledWith("/docs"));
 });
 
+test("a tagged model waits for its project's workers before starting", async () => {
+  const load = vi
+    .spyOn(ProjectWorkerReads.prototype, "load")
+    .mockResolvedValue();
+
+  onTestFinished(() => load.mockRestore());
+
+  // The tag names Codex, but only the project's workers say whether Codex is
+  // enabled there. Until they load, the task would fall back to Claude.
+  const { view, user, start } = setup(
+    ready,
+    { workers: claudeAndCodex, projectWorkers: {} },
+    { profile: "implementer", model: "codex:gpt-x" },
+  );
+
+  await user.type(
+    view.getByRole("textbox", { name: "Task message" }),
+    "Ship it{Enter}",
+  );
+
+  assert.equal(start.mock.calls.length, 0);
+});
+
 test("Shift+Enter adds a line instead of sending", async () => {
   const { view, user, start } = setup();
   const message = view.getByRole("textbox", { name: "Task message" });
@@ -185,6 +209,36 @@ test("an excluded model saved for the provider reads as the default", async () =
   assert.ok(await view.findByRole("button", { name: /^Edit Default model/ }));
 });
 
+test("a tagged model the policy allows shows by name", async () => {
+  const { view, user } = setup(
+    ready,
+    {
+      workers: [
+        {
+          provider: "claude",
+          profiles: [...roles],
+          capabilities: {},
+          models: [{ value: "haiku", displayName: "Haiku", description: "" }],
+          policy: {
+            managed: true,
+            blocked: [],
+            available_models: ["haiku"],
+            available_models_match: "prefix",
+            notes: [],
+          },
+        },
+      ],
+    },
+    { profile: "implementer", model: "claude:haiku" },
+  );
+
+  await user.click(
+    await view.findByRole("button", { name: "Hide profile settings" }),
+  );
+
+  assert.ok(view.getByRole("button", { name: /^Edit Haiku · / }));
+});
+
 test("a draft's blocked mode shows and sends as the fallback", async () => {
   const { view, user, start } = setup(
     ready,
@@ -208,7 +262,7 @@ test("a draft's blocked mode shows and sends as the fallback", async () => {
         },
       ],
     },
-    { worker: "claude:implementer", permission_mode: "auto" },
+    { profile: "implementer", permission_mode: "auto" },
   );
 
   assert.ok(await view.findByRole("button", { name: /^Edit .*Ask/ }));
@@ -222,13 +276,18 @@ test("a draft's blocked mode shows and sends as the fallback", async () => {
 });
 
 test("a restored Codex Researcher draft shows and sends its required mode", async () => {
-  const { view, user, start } = setup(
-    ready,
+  const composer = setup(
+    {
+      ...ready,
+      defaults: withSetting(readyDefaults, "task.provider", "codex"),
+    },
     {
       workers: [{ provider: "codex", profiles: [...roles], capabilities: {} }],
     },
-    { worker: "codex:researcher", permission_mode: "full-access" },
+    { profile: "researcher", permission_mode: "full-access" },
   );
+
+  const { view, user, start } = composer;
 
   await user.click(view.getByRole("button", { name: /^Edit .*Read only$/ }));
 
@@ -256,11 +315,10 @@ test("a restored Codex Researcher draft shows and sends its required mode", asyn
   );
 
   await waitFor(() =>
-    expect(start.mock.calls[0]?.[0]).toMatchObject({
-      worker: "codex:researcher",
-      permission_mode: "read-only",
-    }),
+    assert.equal(start.mock.calls[0]?.[0].permission_mode, "read-only"),
   );
+
+  assert.equal(start.mock.calls[0]?.[1], "codex:researcher");
 });
 
 test("the profile's settings collapse into a summary that expands for editing", async () => {
@@ -306,7 +364,8 @@ test("the inherited permission names its saved mode and keeps its worker in the 
   expect(
     controller.session.get("newTask", newTaskSessionId()).draft,
   ).toMatchObject({
-    worker: "claude:implementer",
+    profile: "implementer",
+    model: "",
     permission_mode: "inherit",
   });
 
@@ -340,7 +399,7 @@ test("Use extension setting names the fallback for a saved mode policy blocks", 
         },
       ],
     },
-    { worker: "claude:implementer", permission_mode: "inherit" },
+    { profile: "implementer", permission_mode: "inherit" },
   );
 
   assert.ok(
@@ -369,7 +428,7 @@ test("reasoning choices save to the profile, and choosing a profile restores its
   await user.click(await view.findByRole("option", { name: "High" }));
 
   expect(saveProfileSetting.mock.calls).toEqual([
-    ["claude:implementer", "reasoning_effort", "high"],
+    ["implementer", "reasoning_effort", "high"],
   ]);
 
   await user.click(
@@ -391,11 +450,10 @@ test("reasoning choices save to the profile, and choosing a profile restores its
 
   await waitFor(() => assert.equal(start.mock.calls.length, 1));
 
-  expect(start.mock.calls[0]?.[0]).toMatchObject({
-    worker: "claude:researcher",
-    model: "",
-    reasoning_effort: "low",
-  });
+  expect(start.mock.calls[0]?.slice(0, 2)).toMatchObject([
+    { model: "", reasoning_effort: "low" },
+    "claude:researcher",
+  ]);
 });
 
 test("undoing a profile choice restores the default saved when its save started", async () => {
@@ -416,10 +474,160 @@ test("undoing a profile choice restores the default saved when its save started"
   await controller.undo.undo();
 
   expect(saveProfileSetting.mock.calls.at(-1)).toEqual([
-    "claude:implementer",
+    "implementer",
     "reasoning_effort",
     "default",
   ]);
+});
+
+/** Claude and Codex workers that each list one model. */
+const claudeAndCodex = [
+  { provider: "claude", value: "opus", displayName: "Opus" },
+  { provider: "codex", value: "gpt-x", displayName: "GPT X" },
+].map(({ provider, value, displayName }) => ({
+  provider,
+  profiles: ["implementer", "researcher"],
+  capabilities: {},
+  models: [{ value, displayName, description: "" }],
+}));
+
+test("redo after undoing a model pick shows the redone model", async () => {
+  const { controller, view, user } = setup(
+    {
+      ...ready,
+      defaults: withSetting(
+        readyDefaults,
+        "models.profiles.implementer.model",
+        "opus",
+      ),
+    },
+    { workers: claudeAndCodex },
+  );
+
+  await user.click(view.getByRole("button", { name: /^Edit / }));
+  await user.click(view.getByRole("combobox", { name: /^Model:/ }));
+  await user.click(await view.findByRole("option", { name: "GPT X" }));
+  await view.findByRole("combobox", { name: "Model: GPT X" });
+
+  await controller.undo.undo();
+  await view.findByRole("combobox", { name: "Model: Opus" });
+  await controller.undo.redo();
+  await view.findByRole("combobox", { name: "Model: GPT X" });
+});
+
+test("typing on a closed model chip picks a model", async () => {
+  const { view, user } = setup(ready, { workers: claudeAndCodex });
+
+  await user.click(view.getByRole("button", { name: /^Edit / }));
+  view.getByRole("combobox", { name: /^Model:/ }).focus();
+  await user.keyboard("G");
+  await view.findByRole("combobox", { name: "Model: GPT X" });
+});
+
+type ComposerView = ReturnType<typeof setup>;
+
+/** Picks `name` from the composer chip whose label starts with `chip`. */
+async function pick({ view, user }: ComposerView, chip: string, name: string) {
+  await user.click(
+    view.getByRole("combobox", { name: new RegExp(`^${chip}:`) }),
+  );
+
+  await user.click(await view.findByRole("option", { name }));
+}
+
+const modelChip = ({ view }: ComposerView) =>
+  view.getByRole("combobox", { name: /^Model:/ }).getAttribute("aria-label");
+
+test.for([
+  {
+    name: "a bare saved default returns to the default provider",
+    saved: { implementer: "default" },
+    workers: claudeAndCodex,
+    choice: "GPT X",
+    runs: "claude:implementer",
+  },
+  {
+    name: "a saved model whose provider is off keeps the enabled provider",
+    saved: { implementer: "codex:gpt-x" },
+    workers: claudeAndCodex.slice(0, 1),
+    choice: "Opus",
+    runs: "claude:implementer",
+  },
+  {
+    name: "a profile switched since the pick keeps its draft",
+    saved: { implementer: "opus", researcher: "codex:gpt-x" },
+    workers: claudeAndCodex,
+    choice: "GPT X",
+    between: (composer: ComposerView) =>
+      pick(composer, "Profile", "Researcher"),
+    runs: "codex:researcher",
+  },
+])(
+  "undoing a model pick: $name",
+  async ({ saved, workers, choice, between, runs }) => {
+    const defaults = Object.entries(saved).reduce(
+      (values, [profile, model]) =>
+        withSetting(values, `models.profiles.${profile}.model`, model),
+      readyDefaults,
+    );
+
+    const composer = setup({ ...ready, defaults }, { workers });
+    const { controller, view, user, start, saveProfileSetting } = composer;
+
+    await user.click(view.getByRole("button", { name: /^Edit / }));
+    let shown = modelChip(composer);
+    await pick(composer, "Model", choice);
+    await view.findByRole("combobox", { name: `Model: ${choice}` });
+
+    if (between) {
+      await between(composer);
+      shown = modelChip(composer);
+    }
+
+    // Undo saves the profile's previous model and shows the draft as it was.
+    await controller.undo.undo();
+
+    await waitFor(() =>
+      expect(saveProfileSetting.mock.calls.at(-1)).toEqual([
+        "implementer",
+        "model",
+        saved.implementer,
+      ]),
+    );
+
+    await view.findByRole("combobox", { name: shown ?? "" });
+
+    await user.type(
+      view.getByRole("textbox", { name: "Task message" }),
+      "Ship it{Enter}",
+    );
+
+    await waitFor(() => assert.equal(start.mock.calls.length, 1));
+    assert.equal(start.mock.calls[0]?.[1], runs);
+  },
+);
+
+test("undoing a model pick restores the reasoning the new model reset", async () => {
+  const workers = claudeAndCodex.map((worker) => ({
+    ...worker,
+    models: worker.models.map((model) => ({
+      ...model,
+      supportedEffortLevels: (worker.provider === "claude"
+        ? ["low", "high"]
+        : ["low"]) satisfies ModelChoice["supportedEffortLevels"],
+    })),
+  }));
+
+  const composer = setup(ready, { workers });
+  const { controller, view, user } = composer;
+
+  await user.click(view.getByRole("button", { name: /^Edit / }));
+  await pick(composer, "Reasoning", "High");
+  await pick(composer, "Model", "GPT X");
+  await view.findByRole("combobox", { name: "Reasoning: Default" });
+
+  await controller.undo.undo();
+  await view.findByRole("combobox", { name: "Reasoning: High" });
 });
 
 test.for([
@@ -621,46 +829,60 @@ test("a read-only profile starts in plan mode, and switching profiles resets a c
   );
 });
 
-test("switching providers uses the selected worker's saved permissions", async () => {
-  const { view, user, start } = setup(
+test("a model moves the task to its provider, which uses that worker's saved permissions", async () => {
+  const { view, user, start, saveProfileSetting } = setup(
     {
       ...ready,
       defaults: withSetting(readyDefaults, "providers.claude.sandbox", true),
     },
-    {
-      workers: ["claude", "codex"].map((provider) => ({
-        provider,
-        profiles: ["implementer"],
-        capabilities: {},
-      })),
-    },
+    { workers: claudeAndCodex },
   );
 
-  async function choose(provider: string) {
-    await user.click(
-      view.getByRole("combobox", { name: "Profile: Implementer" }),
-    );
-
-    await user.click(
-      await view.findByRole("option", { name: `${provider} · Implementer` }),
-    );
+  async function choose(name: string | RegExp) {
+    await user.click(view.getByRole("combobox", { name: /^Model:/ }));
+    await user.click(await view.findByRole("option", { name }));
   }
 
-  await choose("codex");
-  await view.findByRole("button", { name: /· Ask for approval$/ });
-  await choose("claude");
-  await view.findByRole("button", { name: /· Accept edits$/ });
+  await user.click(view.getByRole("button", { name: /^Edit / }));
+  await choose("GPT X");
+
+  await view.findByRole("combobox", { name: "Permission mode: Ask" });
+
+  // The profile saves the model with its provider.
+  expect(saveProfileSetting.mock.calls).toEqual([
+    ["implementer", "model", "codex:gpt-x"],
+  ]);
+
+  // Default returns to the default provider.
+  await choose(/^Default/);
+  await view.findByRole("combobox", { name: "Permission mode: Accept edits" });
 
   await user.type(
     view.getByRole("textbox", { name: "Task message" }),
     "Check it{Enter}",
   );
 
-  expect(start.mock.calls[0]?.[0]).toMatchObject({
-    worker: "claude:implementer",
-    permission_mode: "acceptEdits",
-    sandbox: "on",
-  });
+  expect(start.mock.calls[0]?.slice(0, 2)).toMatchObject([
+    { model: "", permission_mode: "acceptEdits", sandbox: "on" },
+    "claude:implementer",
+  ]);
+});
+
+test("More options hands Advanced the profile and the tagged model that place the task", async () => {
+  const composer = setup(ready, { workers: claudeAndCodex });
+  const { controller, view, user } = composer;
+  const delegate = vi.spyOn(controller, "delegate").mockResolvedValue();
+
+  await user.click(view.getByRole("button", { name: /^Edit / }));
+  await pick(composer, "Model", "GPT X");
+  await user.click(view.getByRole("button", { name: "More options…" }));
+
+  await waitFor(() =>
+    expect(delegate.mock.calls[0]?.[0]).toMatchObject({
+      profile: "implementer",
+      model: "codex:gpt-x",
+    }),
+  );
 });
 
 test("Escape in an empty composer returns to the task list", async () => {

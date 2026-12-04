@@ -28,7 +28,7 @@ import {
   type DelegateReadResult,
 } from "../delegate-reads.ts";
 import type { DelegateValues } from "../delegate-values.ts";
-import { projectGit, workerChoice } from "../delegation.ts";
+import { projectGit } from "../delegation.ts";
 import { startTaskArguments } from "../start-task.ts";
 
 interface NewTaskLoaderContext extends DelegateReadContext {
@@ -157,9 +157,13 @@ export class NewTaskLoader {
     }
   }
 
-  /** Starts the task or returns a trust prompt or error for the composer. */
+  /**
+   * Starts the task on the `provider:profile` worker the composer placed it
+   * on, or returns a trust prompt or error for the composer.
+   */
   async start(
     values: DelegateValues,
+    worker: string,
     composerHeight?: number,
     files?: readonly DraftFile[],
     decision?: FolderDecision,
@@ -172,13 +176,16 @@ export class NewTaskLoader {
     this.context.patch({ busy: true });
     let task: Task | TrustPrompt;
 
+    const workers = state.projectWorkers[values.repository] ?? state.workers;
+
     try {
       await this.context.addChatProjectForTask(values.repository);
 
       task = await this.context.tool<Task | TrustPrompt>("start_task", {
         ...startTaskArguments(
           values,
-          state.projectWorkers[values.repository] ?? state.workers,
+          worker,
+          workers,
           state.conversation,
           projectGit(state, values.repository),
           decision,
@@ -215,11 +222,10 @@ export class NewTaskLoader {
    * choosing the profile again starts with it. Returns an error message.
    */
   async saveProfileSetting(
-    worker: string,
+    profile: string,
     field: "model" | "reasoning_effort",
     value: string,
   ): Promise<string | undefined> {
-    const { profile } = workerChoice(worker);
     if (!profile) return undefined;
 
     const path = `models.profiles.${profile}.${field}`;

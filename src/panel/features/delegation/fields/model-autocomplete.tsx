@@ -2,11 +2,16 @@ import { Autocomplete } from "@base-ui/react/autocomplete";
 import { useState } from "react";
 import { useController, type Control } from "react-hook-form";
 
+import { splitModel } from "../../../../core/shared/providers/model-provider.ts";
 import { modelAllowed } from "../../../../core/shared/providers/policy.ts";
 import type {
   ModelChoice,
   ProviderPolicy,
 } from "../../../../core/shared/providers/types.ts";
+import {
+  MODEL_ID_TOO_LONG,
+  modelIdFits,
+} from "../../../../core/shared/tasks/model.ts";
 import { FormFieldError } from "../../../shared/forms/form-field-error.tsx";
 import { descriptionIds } from "../../../shared/utils/description-ids.ts";
 import type { DelegateValues } from "../delegate-values.ts";
@@ -19,9 +24,39 @@ function matches(model: ModelChoice, query: string) {
   );
 }
 
+/**
+ * A suggestion, whose ID shows without the tag its group heading names, and
+ * only when it reads differently from the name.
+ */
+function ModelItem({ model }: { model: ModelChoice }) {
+  const id = splitModel(model.value).model;
+
+  return (
+    <Autocomplete.Item value={model} className="autocomplete-item">
+      <span className="select-item-text">
+        <span>
+          {model.displayName}
+          {model.displayName.toLowerCase() !== id.toLowerCase() && (
+            <span className="model-id"> {id}</span>
+          )}
+        </span>
+        {model.description && (
+          <span className="select-item-description">{model.description}</span>
+        )}
+      </span>
+    </Autocomplete.Item>
+  );
+}
+
+/** Suggested models under a heading, such as a provider's name. */
+type ModelGroup = { value: string; items: ModelChoice[] };
+
 /** Discovered models are suggestions; custom model IDs and aliases remain valid. */
 interface ModelAutocompleteProps {
   control: Control<DelegateValues>;
+  /** The suggestions, by provider. */
+  groups: ModelGroup[];
+  /** The running provider's models and policy, which validate the value. */
   models: ModelChoice[];
   policy?: ProviderPolicy;
   placeholder: string;
@@ -31,6 +66,7 @@ interface ModelAutocompleteProps {
 
 export function ModelAutocomplete({
   control,
+  groups,
   models,
   policy,
   placeholder,
@@ -41,20 +77,28 @@ export function ModelAutocomplete({
     control,
     name: "model",
     rules: {
-      validate: (value) =>
-        modelAllowed(policy, models, value.trim()) ||
-        "Managed policy doesn't allow this model.",
+      validate: (value) => {
+        if (!modelIdFits(value)) return MODEL_ID_TOO_LONG;
+
+        return (
+          modelAllowed(policy, models, splitModel(value.trim()).model) ||
+          "Managed policy doesn't allow this model."
+        );
+      },
     },
   });
 
   const [open, setOpen] = useState(false);
+
   // An unmatched custom ID closes the menu so the rest of the form stays usable.
-  const hasMatches = models.some((model) => matches(model, field.value));
+  const hasMatches = groups.some(({ items }) =>
+    items.some((model) => matches(model, field.value)),
+  );
 
   return (
     <>
       <Autocomplete.Root
-        items={models}
+        items={groups}
         value={field.value}
         onValueChange={field.onChange}
         itemToStringValue={(model: ModelChoice) => model.value}
@@ -68,7 +112,6 @@ export function ModelAutocomplete({
           name={field.name}
           ref={field.ref}
           onBlur={field.onBlur}
-          maxLength={200}
           placeholder={placeholder}
           disabled={disabled}
           aria-invalid={fieldState.invalid || undefined}
@@ -77,7 +120,7 @@ export function ModelAutocomplete({
             fieldState.error ? "model-error" : undefined,
           )}
         />
-        {models.length > 0 && (
+        {groups.length > 0 && (
           <Autocomplete.Portal>
             <Autocomplete.Positioner
               className="autocomplete-positioner"
@@ -89,26 +132,21 @@ export function ModelAutocomplete({
                 className="autocomplete-popup"
               >
                 <Autocomplete.List>
-                  {(model: ModelChoice) => (
-                    <Autocomplete.Item
-                      key={model.value}
-                      value={model}
-                      className="autocomplete-item"
+                  {(group: ModelGroup) => (
+                    <Autocomplete.Group
+                      key={group.value}
+                      items={group.items}
+                      className="select-group"
                     >
-                      <span className="select-item-text">
-                        <span>
-                          {model.displayName}
-                          {model.displayName !== model.value && (
-                            <span className="model-id"> {model.value}</span>
-                          )}
-                        </span>
-                        {model.description && (
-                          <span className="select-item-description">
-                            {model.description}
-                          </span>
+                      <Autocomplete.GroupLabel className="select-group-label">
+                        {group.value}
+                      </Autocomplete.GroupLabel>
+                      <Autocomplete.Collection>
+                        {(model: ModelChoice) => (
+                          <ModelItem key={model.value} model={model} />
                         )}
-                      </span>
-                    </Autocomplete.Item>
+                      </Autocomplete.Collection>
+                    </Autocomplete.Group>
                   )}
                 </Autocomplete.List>
               </Autocomplete.Popup>

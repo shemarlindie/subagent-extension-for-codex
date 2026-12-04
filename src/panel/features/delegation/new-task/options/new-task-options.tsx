@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 
+import { splitModel } from "../../../../../core/shared/providers/model-provider.ts";
 import {
   aboveEffortCap,
   modelAllowed,
+  modelName,
   MODELS_LIMITED,
 } from "../../../../../core/shared/providers/policy.ts";
 import { useSnapshot } from "../../../../app/state/controller-context.tsx";
@@ -15,6 +17,7 @@ import type {
 import { useAutoList } from "../../../../shared/components/motion/auto-list.ts";
 import type { DelegateFormState } from "../../delegate-initial-values.ts";
 import type { DelegateValues } from "../../delegate-values.ts";
+import { workerChoice } from "../../delegation.ts";
 import { modelDefaults } from "../../model-defaults.ts";
 import { compactPermissionLabel } from "../../permission-label.ts";
 import { compactReasoningLabel } from "../../setting-labels.ts";
@@ -32,17 +35,21 @@ type NewTaskOptionsProps = {
   newTask: NewTaskState;
   state: DelegateFormState;
   project: ReturnType<typeof useProjectWorkers>;
+  /** The `provider:profile` worker the draft runs on. */
+  worker: string;
 };
 
 type ResolvedOptions = ReturnType<typeof resolvedOptions>;
 
-/** Why the model list is shorter than usual, if it is. */
-function modelsFooter(workerInfo: Worker | undefined) {
-  if (workerInfo?.model_discovery_error) {
-    return "Couldn't load the model list. Use More options to enter a model ID.";
+/** Why the model list, which lists every worker's models, is shorter than usual. */
+function modelsFooter(workers: Worker[]) {
+  if (workers.some((worker) => worker.model_discovery_error)) {
+    return "Couldn't load every model list. Use More options to enter a model ID.";
   }
 
-  return workerInfo?.policy?.available_models ? MODELS_LIMITED : undefined;
+  return workers.some((worker) => worker.policy?.available_models)
+    ? MODELS_LIMITED
+    : undefined;
 }
 
 /** What the selected worker resolves to, once settings have loaded. */
@@ -64,12 +71,12 @@ function resolvedOptions(
 
   return {
     models,
-    modelExcluded: !modelAllowed(policy, models, model),
+    modelExcluded: !modelAllowed(policy, models, splitModel(model).model),
     workerInfo,
     reasoning: resolved?.providerReasoning,
     supported: resolved?.supported ?? [],
     cap: resolved?.cap,
-    modelsFooter: modelsFooter(workerInfo),
+    modelsFooter: modelsFooter(state.workers),
     // The model and reasoning chips edit the profile's settings, so Default
     // clears them and inherits the provider's, or the runtime default.
     model: allowed ? providerModel : runtimeModel,
@@ -83,10 +90,17 @@ function resolvedOptions(
  */
 function settingsSummary(
   resolved: ResolvedOptions,
+  workers: Worker[],
   { options, inheritedMode }: ReturnType<typeof useTaskPermission>,
   [model = "", reasoning = "default", permission = ""]: string[],
 ) {
-  const modelLabel = modelChipLabel(resolved.models, model, resolved.model);
+  const modelLabel = modelChipLabel(
+    resolved.models,
+    workers,
+    model,
+    resolved.model,
+  );
+
   const supportsReasoning = resolved.supported.length > 0;
   const reasoningShort = compactReasoningLabel(reasoning, resolved.reasoning);
   const reasoningText = reasoningChipLabel(reasoning, resolved.reasoning);
@@ -125,6 +139,7 @@ export function NewTaskOptions({
   newTask,
   state,
   project,
+  worker,
 }: NewTaskOptionsProps) {
   const busy = useSnapshot((snapshot) => snapshot.busy);
 
@@ -132,15 +147,19 @@ export function NewTaskOptions({
 
   const values = useWatch({
     control,
-    name: ["worker", "model", "reasoning_effort", "permission_mode"],
+    name: ["profile", "model", "reasoning_effort", "permission_mode"],
   });
 
-  const [worker, model, reasoning, mode] = values;
+  const [profile, model, reasoning, mode] = values;
 
   // A draft that already overrides the profile opens with its settings shown.
   // Reasoning stays blank until settings load.
   const [expanded, setExpanded] = useState(() => {
-    const saved = profileValues(getValues("worker"), newTask.defaults);
+    const saved = profileValues(
+      getValues("profile"),
+      newTask.defaults,
+      project.workers,
+    );
 
     return (
       getValues("model") !== saved.model ||
@@ -168,6 +187,18 @@ export function NewTaskOptions({
   );
 
   const { modelExcluded, cap } = resolved;
+
+  // Default returns the profile to the default provider, so it names that
+  // provider's model.
+  const defaultProvider =
+    newTask.defaults?.task.provider ?? workerChoice(worker).provider;
+
+  const fallback = resolvedOptions(
+    newTask,
+    { workers: project.workers },
+    `${defaultProvider}:${profile}`,
+    "",
+  );
 
   const permission = useTaskPermission(
     worker,
@@ -214,15 +245,17 @@ export function NewTaskOptions({
       <ProfileChip
         workers={state.workers}
         defaults={newTask.defaults}
-        loading={loading && !worker}
+        loading={loading && !profile}
         disabled={disabled}
       />
       {/* Direct children keep their own boxes for list motion and chip wrapping. */}
       {expanded && (
         <>
           <ModelChip
-            models={resolved.models}
-            inherited={resolved.model}
+            workers={project.workers}
+            inherited={
+              fallback.model && modelName(fallback.models, fallback.model)
+            }
             footer={resolved.modelsFooter}
             loading={settingsLoading}
             disabled={disabled}
@@ -254,7 +287,7 @@ export function NewTaskOptions({
           .filter(Boolean)
           .join(" ")}
         expanded={expanded}
-        {...settingsSummary(resolved, permission, [
+        {...settingsSummary(resolved, project.workers, permission, [
           model,
           reasoning,
           permission.value,

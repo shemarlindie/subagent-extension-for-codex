@@ -238,7 +238,8 @@ You can undo these changes:
 - Removing, clearing, editing and reordering queued messages.
 - Adding, renaming and removing projects. Removing a project's tasks with it and
   removing a parent folder grant can't be undone.
-- Changing the composer's model or reasoning, which saves the profile's default.
+- Changing the composer's model or reasoning. Undo restores the previous
+  default. It also restores the draft if the profile and choice haven't changed.
 - Marking a file viewed in Changes.
 
 Undo and redo always show a toast that says what changed, and name the task when
@@ -284,23 +285,29 @@ summary to change individual choices.
 project becomes the composer's choice, and the task list keeps its project
 filter.
 
-The model and reasoning chips edit the selected profile's settings, so the
-profile starts with your last choice next time. **Default** clears the profile's
-setting and names the provider default it then inherits. A failed save shows an
-error below the composer, and the choice still applies to the task. Workspace,
-revision, budgets and the Bash sandbox use your settings defaults.
+#### Choose a model
 
-**More options…** carries the draft into **Advanced task**, which adds workspace
-and revision, approval decision maker, Bash sandbox and budgets. The mode and
-sandbox apply to this task only. Saving them would change later tasks, including
-those agents start, so change the defaults in **Settings**. The form blocks
-unsupported cost budgets and notes that a response can exceed the cost limit.
+Pick a Codex model to run the task on Codex, even if Claude is your default.
 
-Neither form attaches conversation text, and Advanced task does not change
-settings. The composer keeps its draft until you send it or the panel reloads.
-Switching to another conversation closes it. Existing tasks show their starting
-profile, model, reasoning and permission mode below Chat, and later turns keep
-them.
+- **Composer:** Model and reasoning choices become profile defaults. If a save
+  fails, you can still start the draft with your choice. The **Default** at the
+  top of the model menu clears the profile's model and uses your default
+  provider. A provider's own **Default** runs that provider's default model.
+- **Advanced task:** Leave the model blank to use the profile's model when it
+  applies. To choose a provider for a custom model, enter a tag like
+  `codex:my-model`.
+
+#### Task options
+
+**More options…** carries the draft into **Advanced task**, where you can set
+the workspace, revision, approval decision maker, Bash sandbox and budgets
+without changing saved defaults. The form blocks unsupported cost budgets and
+warns that a response can exceed the limit.
+
+Neither form attaches conversation text. The composer keeps its draft until you
+send it or the panel reloads. Switching to another conversation closes it.
+Existing tasks show their starting profile, model, reasoning and permission mode
+below Chat, and later turns keep them.
 
 The service derives a title from the request. Click the inspector title to edit
 it. Enter or an outside click saves, Escape cancels, and a blank or failed save

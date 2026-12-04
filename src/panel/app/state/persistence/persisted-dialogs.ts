@@ -17,11 +17,7 @@ interface PersistedDialogsContext {
   save(): void;
   show(dialog: DialogState): void;
   openSettings(): void;
-  openDelegate(
-    preferredWorker?: string,
-    repository?: string,
-    revision?: string,
-  ): void;
+  openDelegate(repository?: string, revision?: string): void;
 }
 
 /** What forms may change: drafts, not the dialog stack the controller owns. */
@@ -179,11 +175,7 @@ export class PersistedDialogs {
       }
 
       if (saved.kind === "delegate") {
-        this.context.openDelegate(
-          saved.preferredWorker,
-          saved.repository,
-          saved.revision,
-        );
+        this.context.openDelegate(saved.repository, saved.revision);
 
         return;
       }

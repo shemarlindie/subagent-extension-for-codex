@@ -117,13 +117,11 @@ Their read progress and retry logic live in
 `features/delegation/delegate-reads.ts`. Both start with the default worker
 profile from settings.
 
-The composer's model and reasoning chips save each choice as the selected
-profile's default setting. `useProfileChoice` sets the field and calls
-`controller.newTasks.saveProfileSetting`, which updates the composer's loaded
-defaults and calls `update_settings`. A failed save restores the loaded default
-unless a later choice replaced it, and shows as the form's `root.settings`
-error. The permission mode stays per task. See
-[Configuration](configuration.md#task-defaults) for the profile settings.
+Both forms use the
+[task start provider rule](configuration.md#provider-selection). The composer
+treats its draft model as the profile default, even if saving it fails. Advanced
+treats its model as a task override and looks up the saved profile model when
+the field is blank.
 
 The project chip's **Add project…** opens the Add project dialog marked
 `forNewTask`. After registration, the controller passes the project to

@@ -36,6 +36,7 @@ import {
 } from "./delegate-initial-values.ts";
 import type { DelegateValues } from "./delegate-values.ts";
 import {
+  advancedWorker,
   projectGit,
   taskProjects,
   THREAD_TASK_NOTE,
@@ -45,9 +46,9 @@ import { ApprovalField } from "./fields/approval-field.tsx";
 import { BudgetFields } from "./fields/budget-fields.tsx";
 import { DescriptionField } from "./fields/description-field.tsx";
 import { ModelFields } from "./fields/model-fields.tsx";
+import { ProfileField } from "./fields/profile-field.tsx";
 import { ProjectField } from "./fields/project-field.tsx";
 import { RevisionField } from "./fields/revision-field.tsx";
-import { WorkerField } from "./fields/worker-field.tsx";
 import { WorkspaceField } from "./fields/workspace-field.tsx";
 import { WorkspaceNoteView } from "./fields/workspace-note-view.tsx";
 import { newTaskSessionId } from "./new-task/new-task-values.ts";
@@ -104,9 +105,9 @@ function DelegateForm({ dialog }: DelegateFormProps) {
 
   useAsyncDefaults(form, initialValues, persistedDraft.current);
 
-  const [repository, selectedWorker] = useWatch({
+  const [repository, profile, model] = useWatch({
     control: form.control,
-    name: ["repository", "worker"],
+    name: ["repository", "profile", "model"],
   });
 
   const previous = useRef(repository);
@@ -120,6 +121,13 @@ function DelegateForm({ dialog }: DelegateFormProps) {
   const project = useProjectWorkers(
     listed ? repository : undefined,
     scope.workers,
+  );
+
+  // The provider follows the model, so the worker is never stored.
+  const selectedWorker = advancedWorker(
+    { profile, model },
+    defaults,
+    project.workers,
   );
 
   const retryCatalog = useCallback(
@@ -148,8 +156,10 @@ function DelegateForm({ dialog }: DelegateFormProps) {
       (worker) => worker.provider === workerChoice(selectedWorker).provider,
     )?.readiness?.ready !== false;
 
+  // The project's models decide whether the model's provider is enabled.
   const canSubmit =
     requiredReadsReady &&
+    !project.pending &&
     !filesPending &&
     hasWorkers &&
     choices.includes(selectedWorker) &&
@@ -176,6 +186,7 @@ function DelegateForm({ dialog }: DelegateFormProps) {
         const result = await controller.tool<Task | TrustPrompt>("start_task", {
           ...startTaskArguments(
             values,
+            selectedWorker,
             project.workers,
             conversation,
             projectGit(scope, values.repository),
@@ -332,11 +343,12 @@ function DelegateForm({ dialog }: DelegateFormProps) {
         note={workspaceNote({
           git,
           savedStrategy,
-          readOnly: readOnlyRole(workerChoice(selectedWorker).profile ?? ""),
+          readOnly: readOnlyRole(profile),
         })}
       />
-      <WorkerField
+      <ProfileField
         form={form}
+        worker={selectedWorker}
         workers={scope.workers}
         loading={
           statuses.workers === "loading" ||
@@ -348,6 +360,7 @@ function DelegateForm({ dialog }: DelegateFormProps) {
       <ModelFields
         retryCatalog={retryCatalog}
         form={form}
+        worker={selectedWorker}
         defaults={defaults}
         workers={project.workers}
         settingsReady={statuses.settings === "ready"}
@@ -357,6 +370,7 @@ function DelegateForm({ dialog }: DelegateFormProps) {
       />
       <ApprovalField
         form={form}
+        worker={selectedWorker}
         workers={project.workers}
         defaults={defaults}
         disabled={statuses.workers !== "ready" || statuses.settings !== "ready"}
@@ -368,6 +382,7 @@ function DelegateForm({ dialog }: DelegateFormProps) {
       />
       <BudgetFields
         form={form}
+        worker={selectedWorker}
         workers={scope.workers}
         settingsReady={statuses.settings === "ready"}
         workersReady={statuses.workers === "ready"}

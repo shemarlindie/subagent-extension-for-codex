@@ -299,6 +299,7 @@ test("the managed default model and reasoning reach the Default entry and the po
 
   assert.deepEqual(await defaultEntry(read), {
     ...defaultCatalog[0],
+    displayName: "Default",
     resolvedModel: "claude-sonnet-5-5",
     description:
       "Use the default model (currently Sonnet) · Set by managed policy",
@@ -324,7 +325,7 @@ test("the managed default model and reasoning reach the Default entry and the po
   assert.deepEqual(policy?.model_max_effort, { "claude-sonnet-5-5": "high" });
 });
 
-test("Claude Code's own reasoning reaches an unchanged Default entry", async () => {
+test("Claude Code's own reasoning reaches the Default entry, named Default", async () => {
   const read = discovery({
     catalog: defaultCatalog,
     applied: { model: "claude-opus-5-5", effort: "medium" },
@@ -332,6 +333,7 @@ test("Claude Code's own reasoning reaches an unchanged Default entry", async () 
 
   assert.deepEqual(await defaultEntry(read), {
     ...defaultCatalog[0],
+    displayName: "Default",
     resolvedEffort: "medium",
   });
 });

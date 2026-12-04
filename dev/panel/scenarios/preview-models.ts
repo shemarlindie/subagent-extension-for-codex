@@ -8,7 +8,7 @@ const previewModels: [ModelChoice, ...ModelChoice[]] = [
   {
     value: "default",
     resolvedModel: "claude-opus-5-5",
-    displayName: "Default (recommended)",
+    displayName: "Default",
     description: "Opus 5.5 · Best for everyday, complex tasks",
     supportedEffortLevels: ["low", "medium", "high", "xhigh", "max"],
     resolvedEffort: "high",

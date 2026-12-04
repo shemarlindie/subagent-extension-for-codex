@@ -48,7 +48,7 @@ test("an export creates a private file in the home folder containing the saved d
   expect(dirname(path)).toBe(directory);
 
   expect(JSON.parse(await readFile(path, "utf8"))).toMatchObject({
-    format: 2,
+    format: 3,
     settings: {
       task: {
         worktree_branch_prefix: "exported/",

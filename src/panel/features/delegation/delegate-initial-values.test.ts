@@ -46,7 +46,7 @@ test("settings-dependent values stay blank while settings load", () => {
   assert.equal(values.repository, "/repo");
   assert.equal(values.revision, "");
   assert.equal(values.workspace_strategy, "");
-  assert.equal(values.worker, "");
+  assert.equal(values.profile, "");
   assert.equal(values.runtimeMode, "");
   assert.equal(values.costMode, "");
   assert.equal(values.reasoning_effort, "");

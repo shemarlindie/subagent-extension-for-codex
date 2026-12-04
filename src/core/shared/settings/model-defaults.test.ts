@@ -17,7 +17,11 @@ const values = {
 
 test("provider results skip the profile scope", () => {
   expect(
-    resolveModelDefaults(values, { provider: "claude", profile: "reviewer" }),
+    resolveModelDefaults(
+      values,
+      { provider: "claude", profile: "reviewer" },
+      [],
+    ),
   ).toEqual({
     model: "profile-model",
     reasoning_effort: "high",

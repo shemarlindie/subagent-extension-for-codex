@@ -187,10 +187,8 @@ Settings are grouped by what they control:
 | Claude permission mode   | `providers.claude.permission_mode`   | `auto`                                               |
 | Approval decision maker  | `approvals.decider`                  | `user`                                               |
 
-The worker profile setting applies to agent calls, the Advanced task dialog and
-the panel's **New task** composer. The composer's model and reasoning choices
-save to the selected profile's `models.profiles.<profile>` settings. See
-[Create and rename tasks](panel-guide.md#create-and-rename-tasks).
+See [Create and rename tasks](panel-guide.md#create-and-rename-tasks) for how
+the composer saves profile defaults.
 
 Agents use `get_settings` to discover fields and `update_settings` to change
 `task` and `models` defaults. An update is a nested partial of the values:
@@ -234,8 +232,26 @@ If the export uses a newer format, update the extension before importing it.
 
 ## Model and reasoning defaults
 
-The service resolves the model and reasoning separately. Each takes the first
-value set in this order:
+### Provider selection
+
+Use the first applicable provider:
+
+1. The task's explicit `provider`.
+2. The provider identified by the task's model.
+3. The enabled provider identified by the profile's model, if the task leaves
+   its model blank.
+4. The configured default provider.
+
+Tag a model to name its provider, as in `codex:gpt-5.5`. An untagged ID
+identifies a provider only if exactly one catalog lists it. Untagged `default`
+names none.
+
+The service rejects a task model whose tag conflicts with `provider`. It ignores
+a saved profile model that belongs to a different provider.
+
+### Model and reasoning inheritance
+
+Resolve each value separately, in this order:
 
 | Scope    | Model                               | Reasoning                                      |
 | -------- | ----------------------------------- | ---------------------------------------------- |
@@ -243,18 +259,14 @@ value set in this order:
 | Profile  | `models.profiles.<profile>.model`   | `models.profiles.<profile>.reasoning_effort`   |
 | Provider | `models.providers.<provider>.model` | `models.providers.<provider>.reasoning_effort` |
 
-A blank model and `default` reasoning inherit from the next scope. When every
-scope inherits, the provider runtime's default applies. Saved values from the
-removed global defaults are ignored, and imports list them as skipped. Task
-values come from `start_task`, the New task composer or the Advanced task
-dialog. Permission mode and session restrictions follow their own rules below.
+A blank model or `default` reasoning inherits from the next scope. If no scope
+sets a value, the provider's runtime default applies. Imports skip removed
+global defaults and report them.
 
-Profile defaults apply to every provider, so choose a model each provider
-accepts or override it on the task. Claude accepts `low`, `medium`, `high`,
-`xhigh` and `max`, subject to model support. When model metadata is known, the
-service rejects an unsupported level a task names before queuing, and skips an
-unsupported saved level so the runtime default applies. Otherwise the provider
-may fail the task when it runs.
+A profile's reasoning level applies across providers. When the service knows the
+model can't use a level, it rejects an explicit request before queuing. If that
+level came from settings, the service uses the runtime default. When support is
+unknown, the provider can reject the level at runtime.
 
 Claude model suggestions come from the installed CLI. Discovery submits no user
 turn and turns off tools, settings-file hooks and external MCP servers. It uses

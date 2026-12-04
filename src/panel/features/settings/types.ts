@@ -1,7 +1,5 @@
-import type {
-  ScopeInput,
-  SettingSection,
-} from "../../../core/shared/settings/settings-document.ts";
+import type { ScopeInput } from "../../../core/shared/settings/model-scope.ts";
+import type { SettingSection } from "../../../core/shared/settings/settings-document.ts";
 import type { SettingsValues } from "../../../core/shared/settings/settings-schema.ts";
 
 type ModelScopeValues = SettingsValues["models"]["providers"][string];

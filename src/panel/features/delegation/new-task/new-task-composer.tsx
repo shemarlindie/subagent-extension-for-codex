@@ -30,7 +30,7 @@ import {
   workerChoices,
 } from "../delegate-initial-values.ts";
 import type { DelegateValues } from "../delegate-values.ts";
-import { projectGit, workerChoice } from "../delegation.ts";
+import { composerWorker, projectGit, workerChoice } from "../delegation.ts";
 import { WorkspaceNoteView } from "../fields/workspace-note-view.tsx";
 import { TaskTrustPrompt } from "../task-trust-prompt.tsx";
 import {
@@ -105,7 +105,8 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
           [field]: form.getValues(field),
           // A permission choice belongs to the worker that offered it.
           ...(field === "permission_mode" && {
-            worker: form.getValues("worker"),
+            profile: form.getValues("profile"),
+            model: form.getValues("model"),
           }),
         },
       });
@@ -118,9 +119,9 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
     input.current?.focus({ preventScroll: true });
   }, []);
 
-  const [chosenRepository, worker] = useWatch({
+  const [chosenRepository, profile, model] = useWatch({
     control: form.control,
-    name: ["repository", "worker"],
+    name: ["repository", "profile", "model"],
   });
 
   // Whether there's a message, so a keystroke renders only the textarea.
@@ -133,6 +134,12 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
   // A scoped panel targets its project; the chip only shows for All projects.
   const repository = scope.repository ?? chosenRepository;
   const project = useProjectWorkers(repository, scope.workers);
+
+  const worker = composerWorker(
+    { profile, model },
+    newTask.defaults,
+    project.workers,
+  );
 
   useWorkerPermissions(
     form,
@@ -156,8 +163,10 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
 
   const actionBusy = busy || attachments.pending;
 
+  // The project's models decide whether the model's provider is enabled.
   const canSubmit =
     readsReady &&
+    !project.pending &&
     !actionBusy &&
     hasMessage &&
     Boolean(repository) &&
@@ -181,6 +190,7 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
           // Another project's checkout starts from its own HEAD.
           revision: repository === scope.repository ? values.revision : "HEAD",
         },
+        worker,
         box.current?.offsetHeight,
         attachments.files,
         decision,
@@ -216,12 +226,12 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
     const values = { ...form.getValues(), repository };
 
     // Pending defaults are placeholders, not saved choices. Let Advanced
-    // fill them from its reads instead of pinning a blank worker or effort.
+    // fill them from its reads instead of pinning a blank profile or effort.
     const draft = {
       description: values.description,
       model: values.model,
       ...(values.repository ? { repository: values.repository } : {}),
-      ...(values.worker ? { worker: values.worker } : {}),
+      ...(values.profile ? { profile: values.profile } : {}),
       ...(values.reasoning_effort
         ? { reasoning_effort: values.reasoning_effort }
         : {}),
@@ -237,9 +247,7 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
       fileErrors: undefined,
     });
 
-    controller.run(() =>
-      controller.delegate(values.worker || undefined, draft),
-    );
+    controller.run(() => controller.delegate(draft));
   };
 
   const { ref: messageRef, ...messageField } = form.register("description");
@@ -285,6 +293,7 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
                   newTask={newTask}
                   state={scope}
                   project={project}
+                  worker={worker}
                 />
                 <div className="chat-composer-actions">
                   <AttachFilesButton
@@ -322,7 +331,7 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
               note={workspaceNote({
                 git: projectGit(scope, repository),
                 savedStrategy: newTask.defaults?.task.workspace_strategy,
-                readOnly: readOnlyRole(workerChoice(worker).profile ?? ""),
+                readOnly: readOnlyRole(profile),
               })}
             />
           </div>

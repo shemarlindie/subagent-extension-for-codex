@@ -768,6 +768,37 @@ test("a reasoning level a request names above the managed cap fails, and a saved
   assert.equal((await start({})).reasoning_effort, "xhigh");
 });
 
+test("a profile's bare model runs the task on the only provider that lists it in the project", async () => {
+  const { c, repo } = await underPolicy(undefined);
+  const claude = c.providers.get("claude");
+  assert.ok(claude);
+
+  // Only the project's own settings add the model.
+  claude.models = async (_, repository) =>
+    repository === (await realpath(repo))
+      ? [{ value: "opus", displayName: "Opus", description: "" }]
+      : [];
+
+  c.providers.set("fixture", new TestProvider());
+
+  c.settings.update("alice", {
+    set: {
+      task: { provider: "fixture" },
+      models: { profiles: { implementer: { model: "opus" } } },
+    },
+  });
+
+  const { provider: _, ...request } = input(repo);
+
+  const task = await c.start("alice", {
+    ...request,
+    worker_profile: "implementer",
+  });
+
+  assert.equal(task.provider, "claude");
+  assert.equal(task.model, "opus");
+});
+
 test("failed discovery blocks no start", async () => {
   const { start } = await underPolicy(() =>
     Promise.reject(new Error("Discovery failed")),

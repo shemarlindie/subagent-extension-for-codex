@@ -6,17 +6,28 @@ import {
   type ProviderMetadata,
 } from "../../../shared/providers/metadata.ts";
 import {
+  modelProvider,
+  splitModel,
+  type ModelCatalog,
+} from "../../../shared/providers/model-provider.ts";
+import {
   providerDefinitions,
   providerSettingsFor,
 } from "../../../shared/providers/registry.ts";
-import { resolveModelDefaults } from "../../../shared/settings/model-defaults.ts";
+import {
+  profileModel,
+  resolveModelDefaults,
+  taskProvider,
+} from "../../../shared/settings/model-defaults.ts";
+import {
+  modelScope,
+  type ScopeInput,
+} from "../../../shared/settings/model-scope.ts";
 import { settingAt } from "../../../shared/settings/setting-path.ts";
 import { settingText } from "../../../shared/settings/setting-text.ts";
 import {
-  modelScope,
   settingsSections,
   unsupportedEffortWarning,
-  type ScopeInput,
 } from "../../../shared/settings/settings-document.ts";
 import {
   mergeSettings,
@@ -189,12 +200,17 @@ export class Settings {
     const modelNote =
       "Blank inherits the next default: the task's worker profile, then its provider, then the provider's own default. A model chosen for a task overrides these.";
 
+    const profileNote =
+      "A profile model names its provider, as in claude:default or codex:<model>, and the profile's tasks run on that provider.";
+
     for (const scope of [...modelProviders, ...roles]) {
       const info = modelScope(scope, scopes);
       const modelField = jsonSchemaAt(schema, info.modelPath);
       const effortField = jsonSchemaAt(schema, info.effortPath);
 
-      modelField.description = modelNote;
+      modelField.description = info.providerScope
+        ? modelNote
+        : `${modelNote} ${profileNote}`;
 
       if (info.modelChoices) {
         modelField.enum = info.modelChoices.map((option) => option.value);
@@ -267,7 +283,35 @@ export class Settings {
     return { values: this.shown(this.values(owner)) };
   }
 
-  taskInput(owner: string, input: unknown) {
+  /**
+   * Whether resolving a start request needs model catalogs: the model that
+   * decides its provider, the request's or else its profile's, is a bare ID
+   * only a catalog can place. A request that names both a provider and a
+   * model runs them as given.
+   */
+  needsCatalogs(owner: string, input: unknown) {
+    const args = z.record(z.string(), z.unknown()).parse(input);
+    const values = this.values(owner);
+    const requested = scalarText(args.model);
+    if (requested && args.provider !== undefined) return false;
+
+    const model =
+      requested ||
+      profileModel(
+        values,
+        scalarText(args.worker_profile ?? values.task.worker_profile),
+      );
+
+    return Boolean(model) && !splitModel(model).provider;
+  }
+
+  /**
+   * A start request with saved defaults filled in. The provider is the one
+   * the request names, then the one its model belongs to, then the one the
+   * profile's saved model belongs to, then the default. `catalogs` identify
+   * a bare model ID.
+   */
+  taskInput(owner: string, input: unknown, catalogs: ModelCatalog[] = []) {
     const args = z.record(z.string(), z.unknown()).parse(input);
 
     if (args.model !== undefined) {
@@ -280,12 +324,27 @@ export class Settings {
 
     const defaults = this.values(owner);
     const { task } = defaults;
+    const profile = scalarText(args.worker_profile ?? task.worker_profile);
+    const named = scalarText(args.provider);
+    const model = scalarText(args.model);
+    const owns = modelProvider(model, catalogs);
+
+    if (named && owns && owns !== named) {
+      throw new Error(
+        `Model ${model} belongs to the ${owns} provider. Leave out provider or pass provider: ${owns}.`,
+      );
+    }
+
+    const provider =
+      args.provider ??
+      taskProvider(defaults, { profile, model }, catalogs, this.providers());
 
     // Task choices win. Inheritance sentinels leave the saved defaults in control.
-    const saved = resolveModelDefaults(defaults, {
-      provider: scalarText(args.provider ?? task.provider),
-      profile: scalarText(args.worker_profile ?? task.worker_profile),
-    });
+    const saved = resolveModelDefaults(
+      defaults,
+      { provider: scalarText(provider), profile },
+      catalogs,
+    );
 
     const reasoning =
       args.reasoning_effort === "default" ? undefined : args.reasoning_effort;
@@ -295,12 +354,12 @@ export class Settings {
       ...(args.provider_options
         ? { provider_options: args.provider_options }
         : {}),
-      model: scalarText(args.model) || saved.model,
+      model: splitModel(model).model || saved.model,
       reasoning_effort: reasoning ?? saved.reasoning_effort,
       ...(args.approval_mode !== undefined
         ? { approval_mode: args.approval_mode }
         : {}),
-      provider: args.provider ?? task.provider,
+      provider,
       worker_profile: args.worker_profile ?? task.worker_profile,
       workspace_strategy: args.workspace_strategy ?? task.workspace_strategy,
       budget: {

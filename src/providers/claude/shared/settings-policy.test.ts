@@ -314,7 +314,7 @@ test("the managed default is Claude's Inherit", () => {
 
   assert.equal(
     help(all, "profile-models"),
-    "Inherit uses the task's provider default, then the managed default, Sonnet 5.5 with Low reasoning. Task choices override profile defaults.",
+    "A profile's tasks run on the provider its model belongs to. Inherit runs on the default provider and uses its provider default, then the managed default, Sonnet 5.5 with Low reasoning. Task choices override profile defaults.",
   );
 
   // Managed policy sets the model and Claude Code sets the reasoning.

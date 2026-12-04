@@ -174,7 +174,6 @@ test("malformed optional fields are omitted while the dialog draft survives", ()
   assert.deepEqual(
     parsePersistedDialog({
       kind: "delegate",
-      preferredWorker: ["claude"],
       repository: null,
       revision: 42,
       draft: { description: "Keep my unsent task" },

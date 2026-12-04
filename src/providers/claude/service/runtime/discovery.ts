@@ -108,9 +108,10 @@ function byModel(
 }
 
 /**
- * Each entry with the reasoning it runs by default, and the Default entry as
- * the model it runs. Claude Code's own description reflects a managed
- * allowlist, and misses a model that settings or policy set.
+ * Each entry with the reasoning it runs by default, and the Default entry
+ * named Default and described as the model it runs. Claude Code's own
+ * description reflects a managed allowlist, and misses a model that settings
+ * or policy set.
  */
 function withResolvedDefaults(
   models: ModelChoice[],
@@ -130,12 +131,16 @@ function withResolvedDefaults(
 
     if (choice.value !== "default") return withEffort;
 
-    if (!applied || choice.resolvedModel === applied) return withEffort;
+    // Named Default, as other providers name theirs, without Claude Code's
+    // "(recommended)".
+    const named = { ...withEffort, displayName: "Default" };
+
+    if (!applied || choice.resolvedModel === applied) return named;
 
     const match = catalogEntry(models, applied);
 
     return {
-      ...withEffort,
+      ...named,
       resolvedModel: applied,
       description: `Use the default model (currently ${match?.displayName ?? applied})${managed ? " · Set by managed policy" : ""}`,
       ...(match

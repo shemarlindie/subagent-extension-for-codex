@@ -17,7 +17,11 @@ import { type Settings } from "./settings.ts";
  * projects stay out: their paths are machine specific, and approving one
  * stays an explicit act.
  */
-const SETTINGS_FORMAT = 2;
+const SETTINGS_FORMAT = 3;
+
+// Format 3 profile models can name their provider, which older versions
+// would run as an unknown model ID. Format 2 imports as is.
+const OLDEST_FORMAT = 2;
 
 export const settingsTransferInputSchema = z.strictObject({
   document: z.string().min(1).meta({
@@ -69,7 +73,7 @@ function parseDocument(text: string) {
   }
 
   // Format 1 used flat keys from before the settings were grouped.
-  if (parsed.data.format < SETTINGS_FORMAT) {
+  if (parsed.data.format < OLDEST_FORMAT) {
     throw new Error(
       "These settings come from an older version. Export them again.",
     );

@@ -17,6 +17,8 @@ export type SelectOption = {
   icon?: IconName;
   /** Listed but not choosable, with the reason in `description`. */
   disabled?: boolean;
+  /** The heading the menu lists the option under. Ungrouped options lead. */
+  group?: string;
 };
 
 /** A command listed after a select's options, such as "Add project…". */
@@ -137,6 +139,33 @@ function SelectTrigger({
   );
 }
 
+function SelectItem({ option }: { option: SelectOption }) {
+  return (
+    <Select.Item
+      value={option.value}
+      className="select-item"
+      disabled={option.disabled}
+    >
+      <span className="select-item-content">
+        {option.icon && (
+          <Icon name={option.icon} size={10} className="select-worker-icon" />
+        )}
+        <span className="select-item-text">
+          <Select.ItemText>{option.label}</Select.ItemText>
+          {option.description && (
+            <span className="select-item-description">
+              {option.description}
+            </span>
+          )}
+        </span>
+      </span>
+      <Select.ItemIndicator className="select-check" aria-hidden="true">
+        ✓
+      </Select.ItemIndicator>
+    </Select.Item>
+  );
+}
+
 type SelectOptionsProps = {
   options: SelectOption[];
   /** Listed last. The owning select runs it when `SELECT_ACTION_VALUE` is chosen. */
@@ -157,38 +186,24 @@ export function SelectOptions({ options, action, footer }: SelectOptionsProps) {
       >
         <Select.Popup className="select-popup">
           <Select.List>
-            {options.map((option) => (
-              <Select.Item
-                key={option.value}
-                value={option.value}
-                className="select-item"
-                disabled={option.disabled}
-              >
-                <span className="select-item-content">
-                  {option.icon && (
-                    <Icon
-                      name={option.icon}
-                      size={10}
-                      className="select-worker-icon"
-                    />
-                  )}
-                  <span className="select-item-text">
-                    <Select.ItemText>{option.label}</Select.ItemText>
-                    {option.description && (
-                      <span className="select-item-description">
-                        {option.description}
-                      </span>
-                    )}
-                  </span>
-                </span>
-                <Select.ItemIndicator
-                  className="select-check"
-                  aria-hidden="true"
-                >
-                  ✓
-                </Select.ItemIndicator>
-              </Select.Item>
-            ))}
+            {/* Ungrouped options lead, then each group in order. */}
+            {[...Map.groupBy(options, (option) => option.group ?? "")].map(
+              ([group, items]) =>
+                group ? (
+                  <Select.Group key={group} className="select-group">
+                    <Select.GroupLabel className="select-group-label">
+                      {group}
+                    </Select.GroupLabel>
+                    {items.map((option) => (
+                      <SelectItem key={option.value} option={option} />
+                    ))}
+                  </Select.Group>
+                ) : (
+                  items.map((option) => (
+                    <SelectItem key={option.value} option={option} />
+                  ))
+                ),
+            )}
             {!options.length && !action && (
               <div className="select-empty">No options available</div>
             )}

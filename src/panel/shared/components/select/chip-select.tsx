@@ -1,5 +1,5 @@
 import { Select } from "@base-ui/react/select";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import { Chevron } from "../chevron.tsx";
 import { Icon, type IconName } from "../icons/icons.tsx";
@@ -67,7 +67,31 @@ export function ChipSelect({
   // a dialog it opens restores focus there.
   const actionChosen = useRef(false);
 
-  const choose = (next: string | null) => {
+  // Works around a Base UI 1.9 bug fixed in mui/base-ui#5903. Remove this
+  // guard after upgrading past 1.9.
+  //
+  // `committed` is the value Base UI holds until the latest render syncs.
+  // When the options drop it, Base UI 1.9 resets the value, with reason
+  // "none", even if this render's value is listed. The fix resets only a
+  // value that isn't listed, and a chip passes an unlisted value as null, so
+  // it never resets a chip. A closed chip's typeahead uses the same reason,
+  // but starts from a listed value.
+  const committed = useRef<string | null>(null);
+
+  useEffect(() => {
+    committed.current = selected ? value : null;
+  });
+
+  const choose = (
+    next: string | null,
+    { reason }: Select.Root.ChangeEventDetails,
+  ) => {
+    const last = committed.current;
+
+    const reset =
+      last !== null && !options.some((option) => option.value === last);
+
+    if (reason === "none" && reset) return;
     if (next === SELECT_ACTION_VALUE) actionChosen.current = true;
     else onValueChange(next ?? "");
   };

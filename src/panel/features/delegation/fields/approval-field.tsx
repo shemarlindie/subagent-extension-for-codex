@@ -12,6 +12,8 @@ import { SandboxField } from "./sandbox-field.tsx";
 
 interface ApprovalFieldProps {
   form: UseFormReturn<DelegateValues>;
+  /** The `provider:profile` worker the form places the task on. */
+  worker: string;
   workers: Worker[];
   /** Saved settings, which name the mode "Use extension setting" runs. */
   defaults?: unknown;
@@ -27,12 +29,12 @@ const fallbackPermissions = (
 
 export const ApprovalField = memo(function ApprovalField({
   form: { control, setValue },
+  worker,
   workers,
   defaults,
   disabled = false,
   loading = false,
 }: ApprovalFieldProps) {
-  const worker = useWatch({ control, name: "worker" });
   const mode = useWatch({ control, name: "permission_mode" });
   const { provider } = workerChoice(worker);
   const info = workers.find((item) => item.provider === provider);

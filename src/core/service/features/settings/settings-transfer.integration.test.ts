@@ -56,7 +56,7 @@ test("an export restores every saved default on another owner", async (t) => {
   });
 
   const { document } = exportSettings(settings, "source");
-  assert.equal(JSON.parse(document).format, 2);
+  assert.equal(JSON.parse(document).format, 3);
 
   const result = importSettings(settings, "target", { document });
 
@@ -125,7 +125,7 @@ test("an import rejects text that isn't a usable export", async (t) => {
 
   assert.throws(attempt("{"), /aren't valid JSON/);
   assert.throws(attempt('{"settings": 1}'), /isn't a settings export/);
-  assert.throws(attempt(exported({}, 3)), /Update the extension/);
+  assert.throws(attempt(exported({}, 4)), /Update the extension/);
   assert.throws(attempt(exported({ later: 1 })), /No valid settings/);
 });
 
