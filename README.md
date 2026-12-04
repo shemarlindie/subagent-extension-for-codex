@@ -58,8 +58,7 @@ Set up the worker you want to use:
 - **Claude (default).** Install
   [Claude Code](https://code.claude.com/docs/en/setup) 2.1.324 or later and run
   `claude` to sign in.
-- **Codex.** Follow [Codex worker setup](docs/codex-cli.md). Codex appears in
-  the worker list only in releases that include it.
+- **Codex.** Follow [Codex worker setup](docs/codex-cli.md).
 
 In a Codex chat, ask _“Install the subagent-extension-for-codex plugin from the
 marketplace at github.com/shemarlindie/subagent-extension-for-codex.”_ Or run
