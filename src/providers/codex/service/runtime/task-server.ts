@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdir, realpath, rmdir } from "node:fs/promises";
+import { mkdir, realpath, rm, rmdir, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -14,9 +14,10 @@ import { AppServerClient } from "./app-server-client.ts";
 import { patchFile } from "./file-approvals.ts";
 import { within } from "./protocol-timeout.ts";
 
+export class CodexStartupError extends Error {}
+
 export interface LaunchSettings {
   executable: string;
-  home: string;
   args: string[];
   env: NodeJS.ProcessEnv;
 }
@@ -35,7 +36,6 @@ export const executionState = z.object({
   policy: z.object({
     model: z.string(),
     permissions: z.string(),
-    home: z.string(),
     executable: z.string().optional(),
     effective: z
       .object({
@@ -90,6 +90,8 @@ export type ExecutionState = z.infer<typeof executionState>;
 /** The service-owned endpoint is derived from a nonce, never from worker input. */
 export class TaskServer {
   private child?: ChildProcess;
+  private connected = false;
+  private launchContext = "";
   private exited?: Promise<boolean>;
   readonly endpoint: string;
   constructor(root: string, key: string) {
@@ -101,12 +103,16 @@ export class TaskServer {
     await mkdir(dirname(directory), { recursive: true, mode: 0o700 });
     await mkdir(directory, { mode: 0o700 });
 
+    this.launchContext = settings.env.CODEX_HOME
+      ? `Check CODEX_HOME (${settings.env.CODEX_HOME}) and the CLI configuration. Launch folder: ${workspace}.`
+      : `Check the CLI configuration. Launch folder: ${workspace}.`;
+
     const child = spawn(
       settings.executable,
       ["app-server", "--listen", "unix://" + this.endpoint, ...settings.args],
       {
         cwd: workspace,
-        env: { ...settings.env, CODEX_HOME: settings.home },
+        env: settings.env,
         detached: true,
         stdio: "ignore",
       },
@@ -127,6 +133,19 @@ export class TaskServer {
       });
     } catch (error) {
       await rmdir(directory);
+
+      if (
+        ["ENOENT", "ENOTDIR"].includes(
+          (error as NodeJS.ErrnoException).code ?? "",
+        ) &&
+        !(await stat(workspace).catch(() => undefined))?.isDirectory()
+      ) {
+        throw new CodexStartupError(
+          `The Codex launch folder is missing or unavailable: ${workspace}`,
+          { cause: error },
+        );
+      }
+
       throw error;
     }
 
@@ -135,10 +154,25 @@ export class TaskServer {
     return child.pid;
   }
 
+  /** A locally launched child that exited before it could receive any task work. */
+  private get exitedBeforeConnect() {
+    return (
+      !this.connected &&
+      (this.child?.exitCode != null || !!this.child?.signalCode)
+    );
+  }
+
   async connect(pid?: number) {
     const until = Date.now() + 5000;
 
     while (!(await realpath(this.endpoint).catch(() => undefined))) {
+      if (this.exitedBeforeConnect) {
+        throw new CodexStartupError(
+          "Codex exited before opening its app-server socket. " +
+            this.launchContext,
+        );
+      }
+
       if (
         this.child?.exitCode != null ||
         this.child?.signalCode ||
@@ -161,6 +195,8 @@ export class TaskServer {
         throw new Error("Codex execution owner changed.");
       }
 
+      this.connected = true;
+
       return client;
     } catch (error) {
       await client.close();
@@ -169,6 +205,13 @@ export class TaskServer {
   }
 
   async retire(pid: number | undefined, client?: AppServerClient) {
+    if (this.exitedBeforeConnect) {
+      await rm(this.endpoint, { force: true });
+      await rmdir(dirname(this.endpoint));
+
+      return;
+    }
+
     if (this.child) {
       if (
         this.child.exitCode !== null ||

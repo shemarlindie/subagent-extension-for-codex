@@ -37,6 +37,7 @@ import type { ExecutionState, LaunchSettings } from "./task-server.ts";
 import { routeRequests } from "./turn-requests.ts";
 
 export interface CodexTurnSettings extends LaunchSettings {
+  discoveryHome: string;
   model: string;
   permissions: string;
 }

@@ -40,7 +40,7 @@ default.
   attachment on a follow-up turn.
 
 Successful scenarios delete their native sessions. A failed run can leave files
-under `~/.codex/sessions` or `~/.codex/archived_sessions`.
+under `sessions` or `archived_sessions` in the Codex home used for the run.
 
 ### Check Linux managed policy
 

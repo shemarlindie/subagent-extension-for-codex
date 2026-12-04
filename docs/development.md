@@ -211,8 +211,8 @@ shell characters, such as `--replace 'internal-name=/demo/name'`.
 
 Installed users get the plugin from the marketplace
 ([README](../README.md#install)). To run a checkout, build it, pick one
-transport and add its example to `~/.codex/config.toml`. Both transports expose
-the same task tools and MCP App.
+transport and add its example to your Codex user configuration (normally
+`~/.codex/config.toml`). Both transports expose the same task tools and MCP App.
 
 - Remove the plugin first, or Codex runs both servers.
 - Replace the existing server entry when switching transports. Do not combine

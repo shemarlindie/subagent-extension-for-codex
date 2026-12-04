@@ -12,8 +12,8 @@ import {
   InstallationCheck,
   type CheckOptions,
 } from "../../../../core/service/features/providers/installation-check.ts";
+import { workerEnvironment } from "../../../../core/service/platform/service/environment.ts";
 import type { ProviderReadiness } from "../../../../core/shared/providers/types.ts";
-import { launchSettings } from "./launch-settings.ts";
 
 export const minimum = "0.172.0";
 const execute = promisify(execFile);
@@ -154,7 +154,7 @@ export class CodexCli {
         async () => {
           const installed = await installedVersion(
             path,
-            launchSettings(path, this.env).env,
+            workerEnvironment(this.env),
           );
 
           if (!installed) {

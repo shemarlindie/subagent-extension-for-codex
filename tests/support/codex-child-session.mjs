@@ -9,7 +9,7 @@ function expectedAnswer({ id, result, error }) {
 }
 
 // Native child frames on the root subscription, with one patch missed across reconnect.
-export function childSession(root, missingHistory) {
+export function childSession(root, missingHistory, home) {
   const child = {
     id: "child",
     cwd: root.cwd,
@@ -131,7 +131,7 @@ export function childSession(root, missingHistory) {
       // Keep the child running through reconnect until the test receives the root reply.
       if (
         turn.status === "inProgress" &&
-        existsSync(join(process.env.CODEX_HOME, "root-published"))
+        existsSync(join(home, "root-published"))
       ) {
         turn.status = "completed";
       }

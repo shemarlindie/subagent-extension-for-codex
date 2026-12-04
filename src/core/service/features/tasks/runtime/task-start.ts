@@ -56,7 +56,7 @@ async function modelCatalogs(
 
   return Promise.all(
     [...c.providers.values()].map(async (provider) => {
-      const readiness = await provider.readiness?.();
+      const readiness = await provider.readiness?.(undefined, repository);
 
       const models =
         readiness?.ready === false
@@ -90,11 +90,16 @@ export async function startTask(
   const provider = c.providers.get(parsed.provider);
   if (!provider) throw new Error("Provider is not enabled");
 
-  const readiness = await provider.readiness?.({ retryFailed: true });
-  if (readiness?.ready === false) throw new Error(readiness.message);
+  const project = projectRepository(c, parsed.repository);
 
-  // Before the start checks, so they follow the project's own settings.
-  const repository = await projectRepository(c, parsed.repository);
+  // Readiness can use an approved project's environment. A missing CLI can still be diagnosed without one.
+  const readiness = await provider.readiness?.(
+    { retryFailed: true },
+    await project.catch(() => undefined),
+  );
+
+  if (readiness?.ready === false) throw new Error(readiness.message);
+  const repository = await project;
 
   const {
     req: { attachments, ...req },

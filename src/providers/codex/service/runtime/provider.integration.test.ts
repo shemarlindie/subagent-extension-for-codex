@@ -73,13 +73,13 @@ it.each([
         import.meta.url,
       ),
     ),
-    home: root,
-    env: { PATH: process.env.PATH, HOME: root },
+    env: { PATH: process.env.PATH, HOME: root, CODEX_HOME: root },
     args: [],
   };
 
   const settings = vi.fn<CodexRuntimeOptions["settings"]>(async () => ({
     ...launch,
+    discoveryHome: launch.env.CODEX_HOME,
     model: "fixture",
     permissions: "readonly",
   }));
@@ -205,7 +205,6 @@ it.each([
       provider.recover(ctx, {
         owner: { key: randomUUID() },
         policy: {
-          home: root,
           model: "fixture",
           permissions: "readonly",
         },
@@ -251,10 +250,14 @@ it.each([
       { type: "skill", name: "notebook", path: join(root, "SKILL.md") },
     ]);
 
-    expect((await provider.commands(ctx.task)).map((c) => c.name)).toEqual([
-      "compact",
-      "notebook",
+    const connections = vi.spyOn(AppServerClient, "connect");
+
+    const [suggestions] = await Promise.all([
+      provider.commands(ctx.task),
+      provider.commands(ctx.task),
     ]);
+
+    expect(suggestions.map((c) => c.name)).toEqual(["compact", "notebook"]);
 
     await writeFile(join(root, "discovery-mode"), "disabled skill");
 
@@ -262,18 +265,30 @@ it.each([
       (await provider.commands(ctx.task)).some((c) => c.name === "notebook"),
     ).toBe(true);
 
+    expect(connections).toHaveBeenCalledTimes(1);
+
     expect(
       (await provider.commands(ctx.task, "send")).some(
         (c) => c.name === "notebook",
       ),
     ).toBe(false);
 
+    launch.env.CODEX_HOME = join(root, "other-home");
+
+    expect(
+      (await provider.commands(ctx.task)).some((c) => c.name === "notebook"),
+    ).toBe(false);
+
+    launch.env.CODEX_HOME = root;
+
     // Running a turn and sending a command retry failures. Suggestions reuse them.
     expect(settings.mock.calls.map(([, retryFailed]) => retryFailed)).toEqual([
       true,
       false,
       false,
+      false,
       true,
+      false,
     ]);
 
     for (const command of ["/notebook", "/two"]) {

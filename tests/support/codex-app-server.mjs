@@ -4,6 +4,7 @@ import {
   appendFileSync,
   chmodSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -11,8 +12,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { homedir, tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
 import { WebSocketServer } from "ws";
 
@@ -39,6 +40,11 @@ if (process.argv.includes("--version")) {
 
 if (mode === "server launch failed") process.exit(1);
 
+const codexHome = resolve(process.env.CODEX_HOME || join(homedir(), ".codex"));
+
+// Materialize the disposable home so the real client can identify it across symlinks.
+mkdirSync(codexHome, { recursive: true });
+
 const alias = process.argv[process.argv.indexOf("--listen") + 1].slice(
   "unix://".length,
 );
@@ -48,10 +54,10 @@ const socket = join(directory, "s");
 const server = createServer();
 const ws = new WebSocketServer({ server });
 const thread = { id: randomUUID(), cwd: process.cwd(), turns: [] };
-thread.path = join(process.env.CODEX_HOME, "sessions", thread.id + ".jsonl");
+thread.path = join(codexHome, "sessions", thread.id + ".jsonl");
 
 const children = mode.startsWith("child")
-  ? childSession(thread, mode === "child history unavailable")
+  ? childSession(thread, mode === "child history unavailable", codexHome)
   : undefined;
 
 const itemsByTurn = new Map();
@@ -76,10 +82,7 @@ ws.on("connection", (client) => {
     const reply = (result) => send({ id, result });
 
     if (mode === "child reconnect exhausted" && method === "turn/interrupt") {
-      writeFileSync(
-        join(process.env.CODEX_HOME, "interrupted-child"),
-        params.threadId,
-      );
+      writeFileSync(join(codexHome, "interrupted-child"), params.threadId);
     }
 
     if (
@@ -99,7 +102,7 @@ ws.on("connection", (client) => {
       return;
     }
 
-    if (method === "initialize") reply({});
+    if (method === "initialize") reply({ codexHome });
 
     if (method === "thread/backgroundTerminals/list") {
       reply({ data: [], nextCursor: null });
@@ -203,7 +206,13 @@ ws.on("connection", (client) => {
         ? [{ name: { type: "user" }, version: "fixture", config }]
         : [];
 
-      reply({ config, layers });
+      reply({
+        config: {
+          shell_environment_policy: { set: { NATIVE_SETTING: "kept" } },
+          ...config,
+        },
+        layers,
+      });
     }
 
     if (method === "configRequirements/read") {
@@ -265,11 +274,7 @@ ws.on("connection", (client) => {
         thread: {
           ...thread,
           parentThreadId: null,
-          path: join(
-            process.env.CODEX_HOME,
-            "archived_sessions",
-            thread.id + ".jsonl",
-          ),
+          path: join(codexHome, "archived_sessions", thread.id + ".jsonl"),
         },
       });
     }
@@ -296,11 +301,7 @@ ws.on("connection", (client) => {
       if (params.threadId && !loaded) {
         thread.id = params.threadId;
 
-        thread.path = join(
-          process.env.CODEX_HOME,
-          "sessions",
-          thread.id + ".jsonl",
-        );
+        thread.path = join(codexHome, "sessions", thread.id + ".jsonl");
       }
 
       if (archived && method === "thread/resume") {
@@ -320,7 +321,7 @@ ws.on("connection", (client) => {
         thread: {
           ...thread,
           ...(mode === "managed invalid session" && {
-            path: join(process.env.CODEX_HOME, "invalid"),
+            path: join(codexHome, "invalid"),
           }),
           turns: [],
         },

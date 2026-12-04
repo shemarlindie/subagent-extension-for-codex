@@ -44,9 +44,14 @@ export const codexRegistration = {
       },
       sessionLaunch: () => discovery.localLaunch(),
       async settings(task, retryFailed) {
-        const { readiness } = await discovery.read({ retryFailed });
+        const cwd = task.workspace ?? task.repository;
+        const { readiness, home } = await discovery.read({ retryFailed }, cwd);
         const path = readiness.details.executable;
-        if (!readiness.ready || !path) throw new Error(readiness.message);
+
+        if (!readiness.ready || !path || !home) {
+          throw new Error(readiness.message);
+        }
+
         const options = storedOptions.parse(task.provider_options?.codex);
 
         const launch = launchSettings(path, process.env, options.integrations);
@@ -54,7 +59,7 @@ export const codexRegistration = {
         launch.args.push(
           ...projectTrust(
             task.repository,
-            task.workspace ?? task.repository,
+            cwd,
             loadProjectSettings(options, task.turn),
           ),
         );
@@ -62,7 +67,7 @@ export const codexRegistration = {
         const model =
           task.model && task.model !== "default"
             ? task.model
-            : (await discovery.models()).find(
+            : (await discovery.models(false, cwd)).find(
                 (choice) => choice.value === "default",
               )?.resolvedModel;
 
@@ -70,6 +75,7 @@ export const codexRegistration = {
 
         return {
           ...launch,
+          discoveryHome: home,
           model,
           permissions: "delegated-" + randomUUID(),
         };
@@ -78,16 +84,19 @@ export const codexRegistration = {
 
     return Object.assign(provider, {
       metadata: codexDefinition.metadata,
-      folderTrust: codexFolderTrust((read) => discovery.withConfigClient(read)),
+      folderTrust: codexFolderTrust((read, cwd) =>
+        discovery.withConfigClient(read, cwd),
+      ),
       planUsage: new CodexPlanUsage(() => discovery.rateLimits()),
-      readiness: async (options?: CheckOptions) =>
-        (await discovery.read(options)).readiness,
-      policy: async () => (await discovery.read()).policy,
+      readiness: async (options?: CheckOptions, repository?: string) =>
+        (await discovery.read(options, repository)).readiness,
+      policy: async (_settings?: SettingsValues, repository?: string) =>
+        (await discovery.read({}, repository)).policy,
       models: (
         _settings?: SettingsValues,
-        _repository?: string,
+        repository?: string,
         refresh?: boolean,
-      ) => discovery.models(refresh),
+      ) => discovery.models(refresh, repository),
       about: (refresh: boolean) => discovery.about(refresh),
     });
   },

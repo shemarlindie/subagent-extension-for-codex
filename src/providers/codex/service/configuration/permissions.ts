@@ -148,7 +148,7 @@ export async function threadPolicy(
       cwd,
       process.platform,
     )),
-    [state.home]: "deny",
+    [client.home]: "deny",
     [ctx.attachments]: "read",
   };
 
@@ -158,12 +158,6 @@ export async function threadPolicy(
     config,
     managed?.models?.newThread,
   );
-
-  if (Object.keys(config.shell_environment_policy?.set ?? {}).length) {
-    throw new Error(
-      "Remove custom shell environment assignments before running a restricted Codex worker.",
-    );
-  }
 
   const managedChildren = childPolicy(managed?.featureRequirements);
 
@@ -191,11 +185,6 @@ export async function threadPolicy(
     ...workerIntegrations(config, options.integrations),
     skills: {
       config: overrides,
-    },
-    shell_environment_policy: {
-      inherit: "core",
-      set: {},
-      include_only: ["PATH", "HOME", "LANG", "TMPDIR", "USER", "LOGNAME"],
     },
   };
 

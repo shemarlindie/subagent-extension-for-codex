@@ -8,7 +8,6 @@ import {
   unlink,
   writeFile,
 } from "node:fs/promises";
-import { homedir } from "node:os";
 import { basename, join } from "node:path";
 
 import { call, completed, panel, until } from "./live-codex-package.mjs";
@@ -76,8 +75,7 @@ async function sessionLifecycle(service, task) {
   assert.ok(basename(recorded).endsWith(task.session_id + ".jsonl"));
 
   const archivedPath = join(
-    homedir(),
-    ".codex",
+    task.provider_options.codex.effective.home,
     "archived_sessions",
     basename(recorded),
   );
