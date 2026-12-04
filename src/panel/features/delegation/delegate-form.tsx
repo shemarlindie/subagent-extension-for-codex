@@ -156,8 +156,10 @@ function DelegateForm({ dialog }: DelegateFormProps) {
       (worker) => worker.provider === workerChoice(selectedWorker).provider,
     )?.readiness?.ready !== false;
 
+  // The project's models decide whether the model's provider is enabled.
   const canSubmit =
     requiredReadsReady &&
+    !project.pending &&
     !filesPending &&
     hasWorkers &&
     choices.includes(selectedWorker) &&

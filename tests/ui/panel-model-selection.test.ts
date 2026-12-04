@@ -9,6 +9,7 @@ import {
   setupDelegate,
   startedTask,
   test,
+  waitFor,
   within,
 } from "./panel-test-support.ts";
 
@@ -236,4 +237,44 @@ test("model selection updates role and provider defaults while preserving explic
   assert.equal(call.args.provider, "fixture");
   assert.equal(call.args.model, "explicit-model");
   assert.equal(call.args.reasoning_effort, "high");
+});
+
+test("Start waits for the project's workers, which say whether the model's provider is enabled", async (t) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+
+  const panel = await setupDelegate(t, (transport) => {
+    configureModelDefaults(transport, {
+      "models.profiles.reviewer.model": "fixture:fixture-model",
+    });
+
+    // The project's read waits until the test releases it.
+    const { tool } = transport;
+
+    transport.tool = async <T>(
+      name: string,
+      args: Record<string, unknown> = {},
+    ) => {
+      if (name === "list_workers" && args.repository) await held;
+
+      return tool.call(transport, name, args) as Promise<T>;
+    };
+  });
+
+  await screen.findByRole("dialog");
+  await enterTask(panel.user, "Wait for the project's workers");
+
+  const start = screen.getByRole<HTMLButtonElement>("button", {
+    name: "Start task",
+  });
+
+  assert.equal(start.disabled, true);
+
+  // Once they load, the blank model runs on the provider of the profile's.
+  release();
+  await waitFor(() => assert.equal(start.disabled, false));
+  await panel.user.click(start);
+  const { args } = await startedTask(panel.transport);
+  assert.equal(args.provider, "fixture");
+  assert.equal(args.model, "");
 });

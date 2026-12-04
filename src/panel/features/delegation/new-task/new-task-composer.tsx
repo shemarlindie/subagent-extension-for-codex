@@ -163,8 +163,10 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
 
   const actionBusy = busy || attachments.pending;
 
+  // The project's models decide whether the model's provider is enabled.
   const canSubmit =
     readsReady &&
+    !project.pending &&
     !actionBusy &&
     hasMessage &&
     Boolean(repository) &&

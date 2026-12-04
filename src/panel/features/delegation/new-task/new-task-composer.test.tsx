@@ -145,6 +145,29 @@ test("opening the composer or choosing a project reads its latest workers", asyn
   await waitFor(() => expect(load).toHaveBeenCalledWith("/docs"));
 });
 
+test("a tagged model waits for its project's workers before starting", async () => {
+  const load = vi
+    .spyOn(ProjectWorkerReads.prototype, "load")
+    .mockResolvedValue();
+
+  onTestFinished(() => load.mockRestore());
+
+  // The tag names Codex, but only the project's workers say whether Codex is
+  // enabled there. Until they load, the task would fall back to Claude.
+  const { view, user, start } = setup(
+    ready,
+    { workers: claudeAndCodex, projectWorkers: {} },
+    { profile: "implementer", model: "codex:gpt-x" },
+  );
+
+  await user.type(
+    view.getByRole("textbox", { name: "Task message" }),
+    "Ship it{Enter}",
+  );
+
+  assert.equal(start.mock.calls.length, 0);
+});
+
 test("Shift+Enter adds a line instead of sending", async () => {
   const { view, user, start } = setup();
   const message = view.getByRole("textbox", { name: "Task message" });
