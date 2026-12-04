@@ -167,7 +167,8 @@ writes commit in one transaction, and notifications run after commit. See
 [Transactions and notifications](database.md#transactions-and-notifications).
 
 After a restart, task control reattaches recoverable turns before scheduling
-queued work.
+queued work. See
+[Reconnect after a restart](task-continuation.md#reconnect-after-a-restart).
 
 ## Workspace and permission boundaries
 

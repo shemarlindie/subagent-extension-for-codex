@@ -434,7 +434,9 @@ service rules.
   with Alt+Up and Alt+Down on a focused message. See
   [Undo and redo](#undo-and-redo) to reverse these changes.
 - A paused queue offers **Resume** and **Clear**. Sending the next message also
-  resumes it.
+  resumes an ordinary pause. For a
+  [held Codex turn](task-continuation.md#resolve-a-held-codex-turn), use **Retry
+  turn**.
 - A task holds at most 10 waiting messages, queued or steered.
 - A slash command runs in its own turn in the current session. Steering a
   command puts it at the front of the queue. It fails if the session is missing.
@@ -589,7 +591,7 @@ when it cannot read ChatGPT quota. API-key accounts have no plan meter.
 Chat and Activity show the context token counts before and after a Codex
 compaction when both are available. The context ring shows the latest response's
 token breakdown. Activity shows turn usage when both token counts are available.
-Details shows the session token total. Per-task cost is unavailable.
+Details shows the session token total. Codex does not report per-task cost.
 
 ## Pending worker updates
 
@@ -617,9 +619,10 @@ copy instead.
 
 **Task actions** in the task heading includes handoff and deletion. **Delete
 task** removes the task's history, requests, recorded edits, worktree and local
-branch. Files in the project folder and remote branches stay intact. If a
-selected task is running, stop it. If a turn is held for recovery, retry it and
-wait for it to finish. Then refresh the removal list and confirm.
+branch. Files in the project folder and remote branches stay intact. Stop
+running tasks and
+[resolve any held Codex turns](task-continuation.md#resolve-a-held-codex-turn)
+before deleting. Then refresh the removal list and confirm.
 
 - Turn on **Also delete the agent task** to remove provider sessions. The
   service must verify every recorded session in the selection. If session

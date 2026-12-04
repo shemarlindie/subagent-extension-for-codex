@@ -39,8 +39,8 @@ To delegate a task:
 
 `list_workers` caches model lists, including partial results and failures, for
 five minutes. Set `catalog` to `refresh` to retry now or `omit` for readiness
-only. Claude's list depends on the project and settings files. Codex shares its
-list across projects.
+only. Claude's catalog follows the project and its settings. Codex shares a
+catalog across projects that use the same Codex home and CLI.
 
 Start `description` with a short title line and a blank line, then the full
 worker request. The task title is the first sentence of that line, cut to 120
@@ -59,28 +59,28 @@ for one task. Only you can turn off a sandbox enabled in settings. See
 
 ### Worker plans
 
-A Claude worker can show a plan for its current turn. `get_task` returns it as
-`plan`, with each step's `content` and `status`. `list_tasks` summaries and
+A worker can show a plan for its current turn. `get_task` returns it as `plan`,
+with each step's `content` and `status`. `list_tasks` summaries and
 `list_messages` add `plan: { done, total, current?, stale? }`, where `stale`
 means a message reached the worker after its latest plan update. A plan update
 doesn't end a `list_messages` wait.
 
 ### Worker wrap-ups
 
-A Claude worker can end a turn with a wrap-up, which Chat shows under its reply.
+A worker can end a turn with a wrap-up, which Chat shows under its reply.
 `list_messages` and `get_message` give that reply `wrap_up`, with a `recap`, and
 an `ask` with `actions` when the next move waits on someone. Each action is a
 `{ label }`, which the panel shows as a button that sends it. `blocked` means
 the worker can't go on until someone answers. `list_tasks` summaries add
-`reply.recap`, and `reply.ask` and `reply.blocked` when set. Codex answers an
-`ask` on a turn it sent with `send_message`, and passes it to the user only when
-the decision is theirs.
+`reply.recap`, and `reply.ask` and `reply.blocked` when set. The parent agent
+answers an `ask` on a turn it sent with `send_message` and brings decisions that
+require user input to the user.
 
 ### Worker visuals
 
-A Claude worker can show visuals, such as charts and diagrams, in the panel's
-Chat. `list_messages` gives each one a message of kind `visual` whose text names
-its number and title. The code stays out. A new version of a visual keeps its
+A worker can show visuals, such as charts and diagrams, in the panel's Chat.
+`list_messages` gives each one a message of kind `visual` whose text names its
+number and title. The code stays out. A new version of a visual keeps its
 message id and returns as a new message.
 
 ### Attachments
@@ -90,8 +90,8 @@ message id and returns as a new message.
 `app_send_message` for a follow-up. The service snapshots them when it accepts
 the message, even one that waits, and deletes the snapshots with the task. A
 slash command can't carry attachments. See
-[Claude session restrictions](configuration.md#claude-session-restrictions) for
-worker access rules.
+[Session restrictions](configuration.md#session-restrictions) for worker access
+rules.
 
 Every attachment needs a one-sentence `summary` of at most 200 characters.
 Optionally, specify `title` (up to 60 characters) to replace the generated
@@ -262,11 +262,12 @@ fields and arbitrary metadata, and stores only the hash of a send request ID.
 See [Panel calls](logging.md#panel-calls) for accepted operations, fields,
 timing boundaries and delivery limits.
 
+### Settings transfer
+
 `app_export_settings` returns a JSON string in `document`. The export contains a
-`format` number, currently `2`, the extension `version` and the user's saved
-nested `settings`. `app_import_settings` accepts this document with user
-authority, lists skipped dotted paths and rejects other formats. The format
-number controls compatibility independently of the extension version.
+`format` number, the extension `version` and the user's saved nested `settings`.
+Format 3 supports provider-tagged profile models. `app_import_settings` accepts
+format 2 and 3 with user authority and lists the dotted paths it skips.
 
 `app_save_settings_file` writes the user's settings export to a new file in the
 service computer's home folder. The panel uses it only when neither the host nor

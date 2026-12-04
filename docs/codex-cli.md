@@ -1,14 +1,12 @@
 # Codex worker
 
-On macOS or Linux (arm64 or x64), install Codex CLI 0.172.0 or later and run
-`codex login`. Then select **Codex** in the task form. To start a task through
-MCP, pass `provider: "codex"` to `start_task`. If a task won’t start, check the
-CLI version and sign-in status in **Settings → About**.
+On macOS or Linux (arm64 or x64), install Codex CLI 0.172.0 or later on the
+service's `PATH` and run `codex login`. Select **Codex** in the task form, or
+pass `provider: "codex"` to `start_task`. If the task won't start, check the CLI
+path, version and sign-in in **Settings > About**.
 
-The panel shows token usage and lets you set a time limit. The service enforces
-the limit while connected and checks it again after reconnecting. See
-[Task continuation](task-continuation.md) and
-[Session restrictions](configuration.md#session-restrictions).
+See [Session restrictions](configuration.md#session-restrictions) and
+[Task continuation](task-continuation.md) for permissions and recovery.
 
 ## For maintainers
 
@@ -23,10 +21,14 @@ PATH="/absolute/path/to/candidate/bin:$PATH" SUBAGENT_PLATFORM_LIVE_VERIFY=1 \
   node scripts/verify-live-codex.mjs
 ```
 
-The runner extracts the package and runs signed-in tasks in disposable projects.
-Check the printed CLI path. Each result identifies the build, CLI, model and
-outcome. Append scenario names to run a subset. Linux also runs `reads` by
-default.
+The runner extracts the package and makes model calls in disposable projects
+using the candidate CLI and its signed-in Codex home. It disables project
+settings and integrations. This check does not cover those settings or desktop
+history.
+
+Check the printed CLI path. Results name the build, CLI, model and outcome.
+Append scenario names to run a subset. Linux runs `reads` by default. You can
+also select it on macOS.
 
 - `command` checks the private socket, token usage, compaction, archive, restore
   and deletion in a Git checkout.
@@ -45,13 +47,15 @@ under `sessions` or `archived_sessions` in the Codex home used for the run.
 ### Check Linux managed policy
 
 When qualifying a new minimum CLI version, run `npm run check:codex-policy` from
-the checkout with the image cached in the active Docker context. The CLI runs
-signed out and offline, first with no policy, then with the fixture’s sandbox
-mode, approval reviewer and guardian setting.
+the checkout with the image cached in the active Docker context. The CLI reads a
+local policy fixture while signed out and offline. It checks the reported
+sandbox mode, approval reviewer and guardian setting. It does not check whether
+that policy is enforced in a signed-in task.
 
-To prepare the image, place the static Linux CLI 0.172.0 for the Docker host’s
-architecture in an empty directory as `codex`. Add this `Dockerfile` and build
-from that directory.
+To prepare the image, use the CLI version set as the worker minimum. Place the
+static Linux binary for the Docker host's architecture in an empty directory as
+`codex`. Add this `Dockerfile` and build from that directory. The build command
+uses 0.172.0 as an example.
 
 ```dockerfile
 FROM scratch
