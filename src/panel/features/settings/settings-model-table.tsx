@@ -1,10 +1,16 @@
 import { Collapsible } from "@base-ui/react/collapsible";
 import { useContext, useState, type ReactNode } from "react";
+import { useFormState } from "react-hook-form";
 
 import { unsupportedEffortWarning } from "../../../core/shared/settings/settings-document.ts";
+import {
+  MODEL_ID_TOO_LONG,
+  modelIdFits,
+} from "../../../core/shared/tasks/model.ts";
 import { buttonClass } from "../../shared/components/button/button.tsx";
 import { Icon } from "../../shared/components/icons/icons.tsx";
 import { SkeletonShape } from "../../shared/components/loading-skeleton/loading-skeleton.tsx";
+import { FormFieldError } from "../../shared/forms/form-field-error.tsx";
 import { FormSelect } from "../../shared/forms/form-select.tsx";
 import { descriptionIds } from "../../shared/utils/description-ids.ts";
 import {
@@ -53,6 +59,7 @@ export function ModelTable({
   const { form } = useContext(SettingsContext);
   const search = useContext(SettingsSearchContext);
   const [opened, setOpened] = useState<Record<string, boolean>>({});
+  const { errors } = useFormState({ control });
   const query = search.active ? search.terms.join(" ") : "";
 
   const [searchExpansion, setSearchExpansion] = useState<SearchExpansion>({
@@ -84,7 +91,15 @@ export function ModelTable({
         const effortWarningId = warningId(effortName, effortWarning);
         const note = searchNotes[scope.id];
         const noteId = note ? `settings-match-${modelName}` : undefined;
-        const modelDescription = descriptionIds(noteId, modelWarningId);
+        const modelError = errors[modelName]?.message;
+        const modelErrorId = `setting-${modelName}-error`;
+
+        const modelDescription = descriptionIds(
+          noteId,
+          modelWarningId,
+          modelError && modelErrorId,
+        );
+
         const hasProfileIcon = Boolean(workerProfileIconName(scope.id));
 
         const onOpenChange = (open: boolean) => {
@@ -133,10 +148,13 @@ export function ModelTable({
               id={`setting-${modelName}`}
               type="text"
               placeholder="Inherit"
-              maxLength={200}
               aria-label={scope.model.label}
+              aria-invalid={Boolean(modelError)}
               aria-describedby={modelDescription}
-              {...register(modelName)}
+              // The limit counts the model ID, not a provider tag.
+              {...register(modelName, {
+                validate: (value) => modelIdFits(value) || MODEL_ID_TOO_LONG,
+              })}
             />
           );
         }
@@ -185,6 +203,11 @@ export function ModelTable({
                 {effortWarning}
               </p>
             )}
+            <FormFieldError
+              id={modelErrorId}
+              className="setting-error"
+              message={modelError}
+            />
           </>
         );
 

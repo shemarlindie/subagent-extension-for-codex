@@ -8,6 +8,10 @@ import type {
   ModelChoice,
   ProviderPolicy,
 } from "../../../../core/shared/providers/types.ts";
+import {
+  MODEL_ID_TOO_LONG,
+  modelIdFits,
+} from "../../../../core/shared/tasks/model.ts";
 import { FormFieldError } from "../../../shared/forms/form-field-error.tsx";
 import { descriptionIds } from "../../../shared/utils/description-ids.ts";
 import type { DelegateValues } from "../delegate-values.ts";
@@ -73,9 +77,14 @@ export function ModelAutocomplete({
     control,
     name: "model",
     rules: {
-      validate: (value) =>
-        modelAllowed(policy, models, splitModel(value.trim()).model) ||
-        "Managed policy doesn't allow this model.",
+      validate: (value) => {
+        if (!modelIdFits(value)) return MODEL_ID_TOO_LONG;
+
+        return (
+          modelAllowed(policy, models, splitModel(value.trim()).model) ||
+          "Managed policy doesn't allow this model."
+        );
+      },
     },
   });
 
@@ -103,7 +112,6 @@ export function ModelAutocomplete({
           name={field.name}
           ref={field.ref}
           onBlur={field.onBlur}
-          maxLength={200}
           placeholder={placeholder}
           disabled={disabled}
           aria-invalid={fieldState.invalid || undefined}

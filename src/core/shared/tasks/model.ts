@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { AttachmentError } from "../attachments/attachment-error.ts";
 import { panelAttachmentsSchema } from "../attachments/model.ts";
+import { splitModel } from "../providers/model-provider.ts";
 import type { TaskPlan } from "./plan.ts";
 import { reasoningLevels } from "./reasoning.ts";
 import type { WrapUp } from "./wrap-up-contract.ts";
@@ -11,7 +12,19 @@ export const roles = ["researcher", "reviewer", "implementer"] as const;
 export const readOnlyRole = (role: string) =>
   role === "researcher" || role === "reviewer";
 
-export const modelNameSchema = z.string().trim().max(200);
+const MODEL_ID_MAX_LENGTH = 200;
+
+export const MODEL_ID_TOO_LONG = `A model ID can have at most ${MODEL_ID_MAX_LENGTH} characters.`;
+
+/** Whether a model's ID fits, not counting a provider tag such as `codex:`. */
+export const modelIdFits = (value: string) =>
+  splitModel(value.trim()).model.length <= MODEL_ID_MAX_LENGTH;
+
+export const modelNameSchema = z
+  .string()
+  .trim()
+  .refine(modelIdFits, MODEL_ID_TOO_LONG);
+
 export const reasoningSchema = z.enum(["default", ...reasoningLevels]);
 
 export const approvalModes = [

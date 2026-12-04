@@ -769,6 +769,14 @@ test("invalid task selections fail before inherited defaults can hide them", asy
   }
 });
 
+test("a model's length limit counts its ID, not its provider tag", async (t) => {
+  const { settings } = await fixture(t);
+  const id = "x".repeat(200);
+  const input = settings.taskInput("alice", { model: `fixture:${id}` });
+
+  assert.equal(input.model, id);
+});
+
 test("budget switches keep the amount across edits and restart", async (t) => {
   const f = await fixture(t);
 
