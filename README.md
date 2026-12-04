@@ -6,7 +6,7 @@
   </picture>
 </p>
 
-<p align="center">Delegate to Claude or Codex without leaving your chat.</p>
+<p align="center">Delegate to Claude without leaving Codex.</p>
 
 <p align="center">
   <a href="#install">Install</a> &ensp;·&ensp;
@@ -22,8 +22,8 @@
 
 > _Prompt: Chat, build something that lets Claude keep you in line._
 
-Follow, steer and review tasks in the Delegated Work panel. A local MCP service
-runs each worker. Claude uses the
+Delegate tasks to Claude from Codex through a local MCP service, then follow,
+steer and review them in the Delegated Work panel. Claude runs through the
 [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) and the
 Claude Code harness. The Codex worker runs through the local Codex CLI.
 
