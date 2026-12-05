@@ -25,12 +25,24 @@ function jsonContainer(text: string) {
 /** A prose prefix can introduce a serialized object or inline binary content. */
 function plainText(text: string) {
   const redacted = redactText(text);
-  const opaque = redacted.search(/\{\s*\\?["']|\bdata:[\w.+/-]*;base64,/i);
+  const opaque = redacted.search(/\{\s*\\?["']|\bdata:[^\s,]*;base64,/i);
 
   return opaque < 0 ? redacted : redacted.slice(0, opaque) + "[omitted]";
 }
 
 const dataUri = /^\s*data:/i;
+
+// Node 24 exposes a primitive value's source text. TypeScript does not declare it yet.
+const parseWithSource = JSON.parse as (
+  text: string,
+  reviver: (
+    key: string,
+    value: unknown,
+    context: { source: string },
+  ) => unknown,
+) => unknown;
+
+const exactJson = JSON as JSON & { rawJSON(text: string): unknown };
 
 function scalarText(value: string) {
   return jsonContainer(value) || dataUri.test(value)
@@ -41,17 +53,24 @@ function scalarText(value: string) {
 /** Apply field redaction to small JSON results. Keep ordinary error prose readable. */
 function resultText(text: string) {
   if (dataUri.test(text)) return "[omitted]";
-  if (!jsonContainer(text)) return plainText(text);
-  if (text.length > EVENT_EXCERPT_CHARS) return "[omitted]";
+
+  if (!jsonContainer(text) || text.length > EVENT_EXCERPT_CHARS) {
+    return plainText(text);
+  }
 
   try {
-    return JSON.stringify(JSON.parse(text), (key, value: unknown) => {
-      if (omittedField(key) || redactText(key) !== key) return undefined;
+    return JSON.stringify(
+      parseWithSource(text, (key, value, { source }) => {
+        if (omittedField(key) || redactText(key) !== key) return undefined;
+        if (typeof value === "string") return scalarText(value);
 
-      return typeof value === "string" ? scalarText(value) : value;
-    });
+        // Keep identifiers beyond double precision exactly as written.
+        return typeof value === "number" ? exactJson.rawJSON(source) : value;
+      }),
+    );
   } catch {
-    return "[omitted]";
+    // Diagnostic prose can also start with a bracket.
+    return plainText(text);
   }
 }
 
@@ -65,23 +84,19 @@ function argumentsForActivity(value: unknown) {
   let size = 2;
 
   for (const [key, arg] of Object.entries(value)) {
-    if (
-      omittedField(key) ||
-      key.length > EVENT_EXCERPT_CHARS ||
-      (arg !== null && typeof arg === "object")
-    ) {
+    if (omittedField(key) || (arg !== null && typeof arg === "object")) {
       continue;
     }
-
-    if (typeof arg === "string" && arg.length > EVENT_EXCERPT_CHARS) continue;
 
     const entry: [string, unknown] = [
       redactText(key),
       typeof arg === "string" ? scalarText(arg) : arg,
     ];
 
-    size += JSON.stringify(entry).length;
-    if (size > EVENT_EXCERPT_CHARS) break;
+    // Skip an entry that does not fit so later short arguments still can.
+    const entrySize = JSON.stringify(entry).length;
+    if (size + entrySize > EVENT_EXCERPT_CHARS) continue;
+    size += entrySize;
     fields.push(entry);
   }
 

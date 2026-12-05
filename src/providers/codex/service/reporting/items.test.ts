@@ -124,8 +124,11 @@ it("redacts and bounds MCP details before recording even full events", () => {
     arguments: {
       key: "storage",
       api_key: "private-key",
+      private_key: "private-pem",
+      passphrase: "private-pass",
       filter: { password: "private-nested" },
       long: "private-".repeat(300),
+      limit: 3,
     },
     result: {
       _meta: { private: true },
@@ -134,7 +137,16 @@ it("redacts and bounds MCP details before recording even full events", () => {
         { type: "image", data: "private-image" },
         { type: "resource", resource: { text: "private-resource" } },
         { type: "text", text: "Bearer private-token" },
-        { type: "text", text: '{"password":"private-password","count":2}' },
+        {
+          type: "text",
+          text: '{"password":"private-password","private_key":"private-pem","id":9007199254740993}',
+        },
+        {
+          type: "text",
+          text: "Preview data:text/plain;charset=utf-8;base64,cHJpdmF0ZQ==",
+        },
+        { type: "text", text: "[404] /documents/example was not found" },
+        { type: "text", text: "[ERROR]: resource not found" },
         { type: "text", text: "cache hit ".repeat(250) + "private-tail" },
       ],
     },
@@ -143,17 +155,22 @@ it("redacts and bounds MCP details before recording even full events", () => {
 
   record(ctx, item, true);
 
+  const readable = [
+    "Bearer [redacted]",
+    '{"id":9007199254740993}',
+    "Preview [omitted]",
+    "[404] /documents/example was not found",
+    "[ERROR]: resource not found",
+    "cache hit ".repeat(250),
+  ].join("\n");
+
   expect(ctx.emit.mock.lastCall?.[1]).toEqual({
     id: "lookup",
     name: "cache/lookup",
-    input: { key: "storage" },
+    input: { key: "storage", limit: 3 },
     error: false,
     preview: "text",
-    content:
-      ('Bearer [redacted]\n{"count":2}\n' + "cache hit ".repeat(250)).slice(
-        0,
-        1500,
-      ) + "… (truncated)",
+    content: readable.slice(0, 1500) + "… (truncated)",
   });
 
   record(

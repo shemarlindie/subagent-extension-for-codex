@@ -6,7 +6,7 @@ export function setLogSecrets(values: (string | undefined)[]) {
 }
 
 export function sensitiveField(key: string) {
-  return /token|secret|password|authorization|cookie|prompt|body|api[_-]?key|credential/i.test(
+  return /token|secret|password|passphrase|authorization|cookie|prompt|body|(?:api|private)[_-]?key|credential/i.test(
     key,
   );
 }
