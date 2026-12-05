@@ -303,8 +303,15 @@ export class TaskActions {
     });
   }
 
-  resumeQueue(task: Task) {
-    return this.run("app_resume_queue", { task_id: task.id });
+  abandonTurn(taskId: string, turn: number) {
+    return this.run("app_abandon_held_turn", { task_id: taskId, turn });
+  }
+
+  resumeQueue(task: Task, retryTurn?: number) {
+    return this.run("app_resume_queue", {
+      task_id: task.id,
+      retry_turn: retryTurn,
+    });
   }
 
   clearQueue(task: Task) {

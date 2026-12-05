@@ -3,17 +3,22 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdir, realpath, rm, rmdir, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { text } from "node:stream/consumers";
 import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 
 import { z } from "zod";
 
+import { entryAt } from "../../../../core/service/platform/filesystem/entry-at.ts";
 import { isProcessRunning } from "../../../../core/service/platform/service/process-info.ts";
+import { packagePath } from "../../../../core/service/platform/service/runtime.ts";
 import { within } from "../../../../core/service/platform/timeout.ts";
 import { permissionProfiles } from "../../shared/settings.ts";
 import { tokenCounts } from "../../shared/usage.ts";
 import { reportingReceipt } from "../reporting/calls.ts";
 import { AppServerClient } from "./app-server-client.ts";
 import { patchFile } from "./file-approvals.ts";
+import { shutdownReceipt, verifyListener } from "./held-shutdown.ts";
 
 export class CodexStartupError extends Error {}
 
@@ -71,6 +76,7 @@ export const executionState = z.object({
       retiring: z.literal(true).optional(),
     })
     .optional(),
+  retirement: z.enum(["requested", "confirmed"]).optional(),
   missingHistory: z.literal(true).optional(),
   manualCompact: z.literal(true).optional(),
   promptId: z.string(),
@@ -178,7 +184,16 @@ export class TaskServer {
     return client;
   }
 
-  async retire(pid: number | undefined, client?: AppServerClient) {
+  /** Check that the saved PID still listens on this execution's unique socket. */
+  verifyListener(pid: number) {
+    verifyListener(this.endpoint, pid);
+  }
+
+  async retire(
+    pid: number | undefined,
+    client?: AppServerClient,
+    requestShutdown?: (signal: () => Promise<void>) => Promise<void>,
+  ) {
     if (this.exitedBeforeConnect) {
       await rm(this.endpoint, { force: true });
       await rmdir(dirname(this.endpoint));
@@ -204,7 +219,15 @@ export class TaskServer {
       const verified = await this.connect(pid);
 
       try {
-        process.kill(verified.pid, "SIGTERM");
+        if (requestShutdown) {
+          this.verifyListener(verified.pid);
+
+          await requestShutdown(() =>
+            requestHeldShutdown(this.endpoint, verified.pid),
+          );
+        } else {
+          process.kill(verified.pid, "SIGTERM");
+        }
 
         await within(
           verified.disconnected,
@@ -218,8 +241,58 @@ export class TaskServer {
     }
 
     await client?.close();
-    // The native server removes its alias during shutdown.
-    await rmdir(dirname(this.endpoint));
+    await this.removeSocketDirectory();
+  }
+
+  async shutdownWasRequested() {
+    return !!(await entryAt(shutdownReceipt(this.endpoint)));
+  }
+
+  /** A graceful exit unlinks the native socket alias. A crash leaves it behind. */
+  async removeSocketDirectory() {
+    if (await entryAt(this.endpoint)) {
+      throw new Error(
+        "Codex did not clear its socket directory during shutdown.",
+      );
+    }
+
+    try {
+      await rm(shutdownReceipt(this.endpoint), { force: true });
+      await rmdir(dirname(this.endpoint));
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === "ENOENT") return;
+
+      if (code === "ENOTEMPTY" || code === "EEXIST") {
+        throw new Error(
+          "Codex did not clear its socket directory during shutdown.",
+          { cause: error },
+        );
+      }
+
+      throw error;
+    }
+  }
+}
+
+/** A detached sender can finish recording and signalling if the service exits. */
+export async function requestHeldShutdown(endpoint: string, pid: number) {
+  const entry = import.meta.url.endsWith(".ts")
+    ? fileURLToPath(new URL("./send-held-shutdown.ts", import.meta.url))
+    : packagePath("dist", "bundle", "send-held-shutdown.js");
+
+  const child = spawn(process.execPath, [entry, endpoint, String(pid)], {
+    detached: true,
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+
+  const [[code], detail] = await Promise.all([
+    once(child, "close"),
+    text(child.stderr),
+  ]);
+
+  if (code !== 0) {
+    throw new Error(detail.trim() || "Codex shutdown could not be requested.");
   }
 }
 

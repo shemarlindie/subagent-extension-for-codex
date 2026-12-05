@@ -28,6 +28,7 @@ import type { Submission } from "./dispatch-turn.ts";
 import { terminalOutput } from "./finish-turn.ts";
 import { runNativeTurn, type CodexTurnSettings } from "./native-turn.ts";
 import { cleanTerminals } from "./retained-execution.ts";
+import { retireHeldExecution } from "./retire-held-execution.ts";
 import { setRootArchived } from "./session-root.ts";
 import { deleteSessionTree, sessionTree } from "./session-tree.ts";
 import { settleChildren } from "./settle-children.ts";
@@ -227,9 +228,51 @@ export class CodexProvider implements Provider {
     });
   }
 
+  abandon(...args: Parameters<NonNullable<Provider["abandon"]>>) {
+    return retireHeldExecution(this.options.socketRoot, ...args);
+  }
+
   async recover(ctx: RunContext, saved: Record<string, unknown>) {
     requireCheckpoint(ctx);
-    const state = executionState.parse(saved);
+    const parsed = executionState.safeParse(saved);
+
+    if (!parsed.success) {
+      throw new RunError(
+        "turn_reconciliation_held",
+        "Codex could not verify the saved execution.",
+      );
+    }
+
+    const state = parsed.data;
+
+    if (state.retirement) {
+      if (state.retirement === "requested") {
+        try {
+          await this.abandon(state, true, (signal) => signal());
+          state.retirement = "confirmed";
+          ctx.execution.save(state);
+        } catch (cause) {
+          throw lostExecution(state, cause);
+        }
+      }
+
+      if (state.outcome) {
+        return terminalOutput(state.outcome, state.manualCompact);
+      }
+
+      throw lostExecution(
+        state,
+        "The original server stopped before the turn could be verified.",
+      );
+    }
+
+    if (state.dispatched && !state.owner.pid) {
+      throw new RunError(
+        "turn_reconciliation_held",
+        "Codex could not verify the saved execution owner.",
+      );
+    }
+
     const server = new TaskServer(this.options.socketRoot, state.owner.key);
 
     if (state.outcome && (!state.retained || state.retained.retiring)) {
@@ -370,11 +413,34 @@ export class CodexProvider implements Provider {
           }
         }
       } finally {
-        await server.retire(state.owner.pid, client);
+        await this.shutDown(server, ctx, state, client);
       }
     } catch (cause) {
       throw lostExecution(state, cause);
     }
+  }
+
+  /** A held retry records its shutdown request so a restart can confirm it. */
+  private async shutDown(
+    server: TaskServer,
+    ctx: CodexContext,
+    state: ExecutionState,
+    client?: AppServerClient,
+  ) {
+    if (!ctx.task.execution?.retrying_held_turn) {
+      await server.retire(state.owner.pid, client);
+
+      return;
+    }
+
+    await server.retire(state.owner.pid, client, async (signal) => {
+      state.retirement = "requested";
+      ctx.execution.save(state);
+      await signal();
+    });
+
+    state.retirement = "confirmed";
+    ctx.execution.save(state);
   }
 }
 

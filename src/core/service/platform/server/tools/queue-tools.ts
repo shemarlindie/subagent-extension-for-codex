@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { Control } from "../../../features/tasks/runtime/control.ts";
+import { abandonHeldTurn } from "../../../features/tasks/runtime/held-turn.ts";
 import { queuedMessage, taskId, tool } from "./definition.ts";
 
 /** App-only tools for the user's changes to a task's message queue. */
@@ -39,11 +40,19 @@ export function queueTools(c: Control, owner: string) {
       schema: queuedMessage,
       run: (a) => c.removeQueued(owner, a.task_id, a.message_id, "user"),
     }),
+    app_abandon_held_turn: tool({
+      description:
+        "User interface only: stop a held turn's verified execution and keep its queue paused.",
+      schema: taskId.extend({ turn: z.number().int().positive() }),
+      run: (a) => abandonHeldTurn(c, owner, a.task_id, a.turn),
+    }),
     app_resume_queue: tool({
       description:
         "User interface only: resume a task's paused queue; an idle task starts its next queued message.",
-      schema: taskId,
-      run: (a) => c.resumeQueue(owner, a.task_id),
+      schema: taskId.extend({
+        retry_turn: z.number().int().positive().optional(),
+      }),
+      run: (a) => c.resumeQueue(owner, a.task_id, a.retry_turn),
     }),
     app_clear_queue: tool({
       description:

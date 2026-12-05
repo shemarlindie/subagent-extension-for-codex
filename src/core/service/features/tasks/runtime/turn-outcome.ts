@@ -9,7 +9,13 @@ import { clearPendingInput } from "../input/pending-input.ts";
 import type { Store } from "../storage/store.ts";
 import type { ActiveTurn } from "./active-turn.ts";
 import type { QueueCause } from "./queue-wait.ts";
-import { advanceAfterTurn, commitQueue, finishSteers } from "./queue.ts";
+import {
+  advanceAfterTurn,
+  commitQueue,
+  finishSteers,
+  queueSnapshot,
+  recordQueueChange,
+} from "./queue.ts";
 import { endPlan } from "./task-plan.ts";
 
 /**
@@ -96,6 +102,65 @@ export function recordTurnFailure(
   }
 }
 
+/** Keep a turn and its workspace on hold until the user retries or abandons it. */
+export function holdReconciliation(
+  store: Store,
+  t: Task,
+  error?: string,
+  reply?: ActiveTurn["reply"],
+) {
+  t.status = "failed";
+  t.retry_pending = true;
+  t.queue_paused = true;
+  t.error_code = "turn_reconciliation_held";
+  t.error = error;
+  clearPendingInput(t);
+
+  store.transaction(() => {
+    if (reply && !t.execution?.root_finished) recordRootReply(store, t, reply);
+    store.save(t);
+    recordStatusEvent(store, t);
+  });
+}
+
+/** End a held turn the user abandoned, once its execution has retired. */
+export function recordAbandonedTurn(store: Store, t: Task) {
+  const runtime = t.run_started_at
+    ? Math.max(0, Date.now() - Date.parse(t.run_started_at))
+    : 0;
+
+  t.runtime_ms += runtime;
+  delete t.run_started_at;
+  t.status = "interrupted";
+  t.error = "You abandoned this turn.";
+  delete t.error_code;
+  delete t.retry_pending;
+  clearPendingInput(t);
+  t.completed_at = now();
+  const before = queueSnapshot(t);
+
+  store.transaction(() => {
+    publishTurn(store, t, undefined, {
+      turn: t.turn,
+      outcome: "interrupted",
+      runtime_ms: runtime,
+      cost_usd: null,
+    });
+
+    delete t.execution;
+    delete t.next_submission_id;
+
+    // Keep messages and queue edits made during shutdown.
+    finishSteers(t);
+    if (t.queue.length) t.queue_paused = true;
+    else delete t.queue_paused;
+    recordQueueChange(store, t, before);
+
+    store.save(t);
+    recordStatusEvent(store, t);
+  });
+}
+
 /** Write the reply, turn outcome and next queue position in the same transaction. */
 export function recordFinishedTurn(
   store: Store,
@@ -110,13 +175,7 @@ export function recordFinishedTurn(
   clearPendingInput(t);
 
   if (t.error_code === "turn_reconciliation_held" && t.execution) {
-    t.retry_pending = true;
-    t.queue_paused = true;
-
-    store.transaction(() => {
-      store.save(t);
-      recordStatusEvent(store, t);
-    });
+    holdReconciliation(store, t, t.error, a.reply);
 
     return;
   }
@@ -160,20 +219,28 @@ export function recordFinishedTurn(
 
 /** Ownership failures take precedence over a concurrent interrupt or deadline. */
 function executionFailure(t: Task, a: ActiveTurn, error: RunError) {
-  if (error.code === "turn_reconciliation_held" && t.execution) {
+  if (error instanceof ExecutionLost && error.completedReply !== undefined) {
+    a.reply = { text: error.completedReply, turn: t.turn };
+  }
+
+  const lostOwner =
+    error.code === "execution_owner_unavailable" ||
+    error.code === "execution_lost";
+
+  if (
+    t.execution &&
+    (error.code === "turn_reconciliation_held" ||
+      (lostOwner && t.execution.retrying_held_turn))
+  ) {
     t.status = "failed";
-    t.error_code = error.code;
-    t.error = error.message;
+    t.error_code = "turn_reconciliation_held";
+    t.error = error.message || "The original execution owner is unavailable.";
 
     return true;
   }
 
   const unavailable = error.code === "execution_owner_unavailable";
-  if (!unavailable && error.code !== "execution_lost") return false;
-
-  if (error instanceof ExecutionLost && error.completedReply !== undefined) {
-    a.reply = { text: error.completedReply, turn: t.turn };
-  }
+  if (!lostOwner) return false;
 
   delete a.interrupt;
   t.status = "failed";
@@ -202,9 +269,25 @@ export function publishTurn(
   result: EventPayloadMap["task.turn_ended"],
 ) {
   const published = task.execution?.root_finished;
-  if (!published && reply) store.event(task, "agent.reply", reply);
+  if (!published && reply) recordRootReply(store, task, reply);
   endPlan(store, task);
   if (!published) store.event(task, "task.turn_ended", result);
+}
+
+/** Record a verified reply once, including after a held turn recorded it. */
+function recordRootReply(
+  store: Store,
+  t: Task,
+  reply: NonNullable<ActiveTurn["reply"]>,
+) {
+  if (
+    t.execution?.retrying_held_turn &&
+    store.latestEvent(t.id, "agent.reply")?.data.turn === t.turn
+  ) {
+    return;
+  }
+
+  store.event(t, "agent.reply", reply);
 }
 
 /** The public reply shared by ordinary and retained root turns. */

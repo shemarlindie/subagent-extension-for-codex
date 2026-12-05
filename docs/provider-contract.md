@@ -284,6 +284,7 @@ A provider that ends a turn before sending its prompt calls
 | `models(settings)`                     | Optional. Supplies model and effort suggestions using the requesting user's settings. Custom model IDs are still accepted.                      |
 | `policy(settings)`                     | Optional. Reports managed limits for new tasks. An absent policy means the limits are unknown. Checks continue as tasks run.                    |
 | `commands(task, purpose?)`             | Optional. Lists task commands for `"suggest"` (default) or `"send"`. Providers can cache suggestions and refresh on send.                       |
+| `abandon(…)`                           | Optional. Verifies ownership, records the shutdown request, and confirms the saved execution has stopped before releasing its workspace.        |
 | `deleteSession(task, expectedVersion)` | Optional. Removes the confirmed session resources. Rejects a changed version.                                                                   |
 | `sessionDeletionStatus(task)`          | Required for session deletion. Lists the verified resources and their version for confirmation.                                                 |
 | `setSessionArchived(task, archived)`   | Optional. Follows local archive and unarchive. The next turn waits for this hook. Failures are logged and preserve the local change.            |

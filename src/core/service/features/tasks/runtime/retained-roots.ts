@@ -80,6 +80,7 @@ export function retainedRoots(
         execution.turn = task.turn;
         execution.sent_before = task.instructions_sent;
         delete execution.root_finished;
+        delete execution.retrying_held_turn;
         changes.clearTurn(task);
         store.event(task, "task.started", { turn: task.turn });
         deliverNext(store, task);

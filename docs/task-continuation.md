@@ -73,6 +73,11 @@ client owns the session, close it first. If Codex still cannot verify the turn,
 the queue stays paused. The extension keeps the workspace and blocks task
 deletion while the turn is held.
 
+To give up on a held turn, choose **Abandon turn** to stop its task server. Your
+conversation stays available and the queue stays paused. Choose **Check
+shutdown** if the server needs more time. An unverified owner or an unclean exit
+keeps the workspace protected.
+
 If Chat says Codex may already have received a message, choose **Send again** to
 submit a fresh copy or **Don’t resend** to skip it. Later messages wait for your
 choice.

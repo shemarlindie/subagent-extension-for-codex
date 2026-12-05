@@ -38,6 +38,8 @@ const executionSchema = z.object({
   sent_before: z.number().int().nonnegative(),
   deadline: z.number().nullable(),
   runtime_expired: z.literal(true).optional(),
+  /** Keep the workspace protected if retry cannot verify the owner. */
+  retrying_held_turn: z.literal(true).optional(),
   /** The root reply is durable while descendants still own this execution. */
   root_finished: z.literal(true).optional(),
   inputs: z.array(executionInput).optional(),

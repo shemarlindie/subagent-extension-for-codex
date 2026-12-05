@@ -606,7 +606,7 @@ copy instead.
 task** removes the task's history, requests, recorded edits, worktree and local
 branch. Files in the project folder and remote branches stay intact. Stop
 running tasks and
-[resolve any held Codex turns](task-continuation.md#resolve-a-held-codex-turn)
+[retry or abandon any held Codex turns](task-continuation.md#resolve-a-held-codex-turn)
 before deleting. Then refresh the removal list and confirm.
 
 - Turn on **Also delete the agent task** to remove provider sessions. The

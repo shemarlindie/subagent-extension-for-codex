@@ -165,6 +165,10 @@ export function advanceQueue(store: Store, t: Task, busy: boolean) {
     if (busy || !deliverNext(store, t)) return false;
   }
 
+  if (t.execution && t.error_code === "turn_reconciliation_held") {
+    t.execution.retrying_held_turn = true;
+  }
+
   delete t.retry_pending;
   requeue(t);
   store.event(t, "task.queued");

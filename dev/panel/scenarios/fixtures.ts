@@ -44,7 +44,13 @@ import {
   promptCacheTasks,
   promptCacheTimelines,
 } from "./prompt-cache-scenarios.ts";
-import { uncertainDeliveryTask } from "./recovery-scenarios.ts";
+import {
+  heldTurnTask,
+  heldTurnTimeline,
+  retiringTurnTask,
+  retiringTurnTimeline,
+  uncertainDeliveryTask,
+} from "./recovery-scenarios.ts";
 import { visualTasks, visualTimelines } from "./visual-scenarios.ts";
 import { wrapUpTasks, wrapUpTimelines } from "./wrap-up-scenarios.ts";
 
@@ -115,6 +121,8 @@ export const previewTasks: Task[] = [
     codexReportingTask,
     childPlanTask,
     uncertainDeliveryTask,
+    heldTurnTask,
+    retiringTurnTask,
     attachmentTask,
     editLogTask,
     liveConversationTask,
@@ -145,6 +153,8 @@ const timelinesById = new Map(
 export const previewEvents: Event[] = [
   ...codexReporting.events,
   ...childPlan.events,
+  ...heldTurnTimeline.events,
+  ...retiringTurnTimeline.events,
   ...attachmentTimeline.events,
   ...editLogTimeline.events,
   ...liveConversationEvents,

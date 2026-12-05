@@ -1,5 +1,6 @@
 import { memo, useState, type DragEvent } from "react";
 
+import { failureMessage } from "../../../../../core/shared/tasks/failure.ts";
 import {
   useController,
   useSnapshot,
@@ -18,7 +19,8 @@ type MessageQueueProps = {
   pending: Task["pending_steers"];
   queue: Task["queue"];
   paused: boolean;
-  retry?: boolean;
+  retryTurn?: number;
+  recovery?: string;
   /** Whether the task is running a turn that queued messages can steer. */
   steerable: boolean;
 };
@@ -50,9 +52,12 @@ export const MessageQueue = memo(function MessageQueue({
   pending,
   queue,
   paused,
-  retry,
+  retryTurn,
+  recovery,
   steerable,
 }: MessageQueueProps) {
+  const retiring = recovery === "turn_abandonment_pending";
+  const held = recovery === "turn_reconciliation_held";
   const controller = useController();
   const busy = useSnapshot((state) => state.busy);
   const [error, setError] = useState<string>();
@@ -81,7 +86,9 @@ export const MessageQueue = memo(function MessageQueue({
   const interrupt = () =>
     act((task) => controller.taskActions.interruptTask(task, true));
 
-  const resume = () => act((task) => controller.taskActions.resumeQueue(task));
+  const resume = () =>
+    act((task) => controller.taskActions.resumeQueue(task, retryTurn));
+
   const clear = () => act((task) => controller.taskActions.clearQueue(task));
 
   const resolveDelivery = (messageId: string, resend: boolean) =>
@@ -126,17 +133,49 @@ export const MessageQueue = memo(function MessageQueue({
   };
 
   return (
-    <Presence show={pending.length > 0 || queue.length > 0 || Boolean(retry)}>
+    <Presence
+      show={pending.length > 0 || queue.length > 0 || Boolean(retryTurn)}
+    >
       <section className="chat-queue" aria-label="Messages not sent yet">
-        {retry && !uncertain && (
-          <Button
-            variant="text"
-            underline
-            disabled={busy}
-            onClick={() => controller.run(resume)}
-          >
-            Retry turn
-          </Button>
+        {retryTurn !== undefined && !uncertain && (
+          <div className="chat-queue-controls">
+            {retiring && (
+              <span role="status">
+                {failureMessage({ error_code: recovery })}
+              </span>
+            )}
+            {!retiring && (
+              <Button
+                variant="text"
+                underline
+                disabled={busy}
+                onClick={() => controller.run(resume)}
+              >
+                Retry turn
+              </Button>
+            )}
+            {(held || retiring) && (
+              <Button
+                variant="text"
+                underline
+                title={
+                  retiring
+                    ? "Check whether the task server has stopped"
+                    : "Stop the task server and keep queued messages paused"
+                }
+                disabled={busy}
+                onClick={() =>
+                  controller.run(() =>
+                    act(() =>
+                      controller.taskActions.abandonTurn(taskId, retryTurn),
+                    ),
+                  )
+                }
+              >
+                {retiring ? "Check shutdown" : "Abandon turn"}
+              </Button>
+            )}
+          </div>
         )}
         <Presence show={pending.length > 0}>
           <div className="chat-queue-group" data-group="steers">
@@ -172,7 +211,7 @@ export const MessageQueue = memo(function MessageQueue({
               <span>
                 {paused ? "Queue paused" : "Queued"} · {queue.length}
               </span>
-              {paused && !uncertain && !retry && (
+              {paused && !uncertain && !retryTurn && (
                 <span className="chat-queue-controls">
                   <Button
                     variant="text"

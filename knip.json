@@ -2,6 +2,7 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "src/hosts/codex/service/stdio.ts",
+    "src/providers/codex/service/runtime/send-held-shutdown.ts",
     "src/core/service/projects-cli.ts",
     "src/core/service/platform/service/node-version.ts",
     "src/panel/app/app.ts",
