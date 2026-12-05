@@ -13,6 +13,7 @@
         "subagents": true,
         "approval_decider": "user",
         "effective": {
+          "home": "/demo/codex",
           "permission_profile": "read-only",
           "model": "gpt-6-luna",
           "effort": "low",

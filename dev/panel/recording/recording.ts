@@ -14,7 +14,10 @@ import {
   type ClaudeMeasurements,
 } from "../../../src/providers/claude/service/events/normalize.ts";
 import { originalResponseLookup } from "../../../src/providers/claude/shared/responses.ts";
-import { codexRecordingIds } from "./codex-recording-ids.ts";
+import {
+  codexHomeReplacement,
+  codexRecordingIds,
+} from "./codex-recording-ids.ts";
 
 /** A recorded run, as `dev/panel/recorded/*.json` stores it. */
 export type RecordedFixture = { task: Task; events: EventEnvelope[] };
@@ -89,7 +92,12 @@ export function recordFixture(
   const replacements: [string, string][] = [
     ...(options.replace ?? []),
     [task.id, options.id],
-    ...(codex ? codexRecordingIds(sorted, task.session_id) : []),
+    ...(codex
+      ? [
+          ...codexRecordingIds(sorted, task.session_id),
+          ...codexHomeReplacement(task),
+        ]
+      : []),
     ...(task.session_id
       ? [[task.session_id, FIXTURE_SESSION] as [string, string]]
       : []),

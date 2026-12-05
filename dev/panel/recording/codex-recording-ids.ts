@@ -1,5 +1,7 @@
 import { childAgentName } from "../../../src/core/shared/events/child-agent.ts";
 import type { EventEnvelope } from "../../../src/core/shared/events/event-contract.ts";
+import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import { storedOptions } from "../../../src/providers/codex/shared/settings.ts";
 
 function fields(value: unknown): Record<string, unknown> {
   return value && typeof value === "object"
@@ -42,4 +44,12 @@ export function codexRecordingIds(events: EventEnvelope[], session?: string) {
   }
 
   return [...ids];
+}
+
+/** Codex can keep its home outside the user's home directory. */
+export function codexHomeReplacement(task: Task): [string, string][] {
+  const home = storedOptions.parse(task.provider_options?.codex).effective
+    ?.home;
+
+  return home ? [[home, "/demo/codex"]] : [];
 }

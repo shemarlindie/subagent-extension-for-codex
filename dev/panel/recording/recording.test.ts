@@ -268,6 +268,8 @@ test("replacements redact decoded strings and preserve literal replacement value
 test("Codex replay keeps a late child's identity and native tool times", () => {
   const thread = "bc04e0f8-8d87-4126-ab1c-a6d668434343";
   const nativeTurn = "21b8e676-3036-48bf-a67f-dad48ea7a24a";
+  // A home outside the user's home directory needs its own replacement.
+  const codexHome = "/Volumes/team-project/codex-config";
   const id = JSON.stringify([thread, nativeTurn, "private-item"]);
 
   const agent_origin = {
@@ -284,6 +286,16 @@ test("Codex replay keeps a late child's identity and native tool times", () => {
     {
       ...task,
       provider: "codex",
+      provider_options: {
+        codex: {
+          approval_decider: "user",
+          effective: {
+            home: codexHome,
+            permission_profile: "read-only",
+            subagents: true,
+          },
+        },
+      },
       execution: {
         turn: 2,
         sent_before: 0,
@@ -320,7 +332,7 @@ test("Codex replay keeps a late child's identity and native tool times", () => {
           agent_origin,
           service_turn: 1,
           started_at: start,
-          content: "sample result",
+          content: `sample result from ${codexHome}/config.toml`,
         },
       },
       {
@@ -369,9 +381,14 @@ test("Codex replay keeps a late child's identity and native tool times", () => {
   assert.equal(opened.occurred_at, "2026-10-02T11:00:02.000Z");
   assert.equal(closed.occurred_at, "2026-10-02T11:00:04.000Z");
   assert.equal(closed.data.started_at, opened.occurred_at);
-  assert.equal(closed.data.content, "sample result");
+
+  assert.equal(
+    closed.data.content,
+    "sample result from /demo/codex/config.toml",
+  );
 
   for (const value of [
+    codexHome,
     thread,
     nativeTurn,
     "private-item",
