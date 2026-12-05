@@ -1,4 +1,4 @@
-import { and, gt, lte, sql, type SQL } from "drizzle-orm";
+import { and, eq, gt, lte, sql, type SQL } from "drizzle-orm";
 
 import {
   TURN_CLOSE_STOPS,
@@ -7,9 +7,9 @@ import {
   type TurnActivityPage,
 } from "../../../../shared/tasks/activity/activity-tail.ts";
 import type { Task } from "../../../../shared/tasks/model.ts";
-import { ActivityWindow, type Tally } from "./activity-window.ts";
+import { ActivityWindow, mergedWindow, type Tally } from "./activity-window.ts";
 import type { ReadWork } from "./read-metrics.ts";
-import { events } from "./schema.ts";
+import { events, serviceTurn } from "./schema.ts";
 import type { Store } from "./store.ts";
 
 /** Maximum number of tasks with a cached tally. */
@@ -37,15 +37,36 @@ export class ActivityPages {
   /** Late child events carry their parent turn even after its ordinary delivery range closes. */
   turn(task: Task, turn: number): TurnActivityPage {
     return this.store.reads.measure("activity_turn", (work) => {
-      const after = this.turnClose(task.id, turn - 1) ?? 0;
+      const after = turn === 1 ? 0 : (this.turnClose(task.id, turn - 1) ?? 0);
       const through = this.turnClose(task.id, turn) ?? Number.MAX_SAFE_INTEGER;
-      const assigned = sql`json_extract(${events.data}, '$.service_turn')`;
 
-      const belongs = chronological(task)
-        ? sql`(${assigned} = ${turn} or (${assigned} is null and ${events.id} <= ${through}))`
-        : lte(events.id, through);
+      if (!chronological(task)) {
+        const belongs = lte(events.id, through);
 
-      return { turn, ...this.readWindow(task, after, work, belongs) };
+        return { turn, ...this.readWindow(task, after, work, belongs) };
+      }
+
+      work.cache = "none";
+
+      // Read unassigned deliveries by ID range and assignments by index, so later turns add no cost.
+      const window = mergedWindow(
+        this.store.database,
+        task.id,
+        after,
+        [
+          sql`${events.id} <= ${through} and ${serviceTurn} is null`,
+          eq(serviceTurn, turn),
+        ],
+        work,
+      );
+
+      work.rows = window.events.length;
+
+      return {
+        turn,
+        events: window.events,
+        ...(window.dropped && { dropped: window.dropped }),
+      };
     });
   }
 

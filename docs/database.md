@@ -29,11 +29,11 @@ before any feature reads it.
 Queries block the service's event loop while they run. Keep reads on request and
 scheduling paths indexed, so their cost grows with the rows a request needs.
 
-- When a query filters or sorts on a field of a JSON body, declare a virtual
-  generated column with `generatedAlwaysAs` and index it. `tasks` does this for
-  `status`, `created_at` and `conversation_id`. SQLite computes these columns
-  from the body, so writes need no change. A body that isn't valid JSON then
-  fails to write.
+- Index JSON fields used in filters or sorts with virtual columns declared with
+  `generatedAlwaysAs`. SQLite derives `status`, `created_at` and
+  `conversation_id` from the task body and rejects invalid JSON on write.
+- For event turn assignments, use a guarded expression index to preserve JSON
+  value types and let the reader identify malformed events.
 - Check a new or changed query's plan with `EXPLAIN QUERY PLAN` while writing
   it.
 - `PRAGMA optimize` runs at each open so the planner has statistics for new

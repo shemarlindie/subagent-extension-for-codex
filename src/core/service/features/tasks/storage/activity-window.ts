@@ -3,6 +3,7 @@ import { and, desc, eq, gt, sql, type SQL } from "drizzle-orm";
 import type { Event } from "../../../../shared/events/types.ts";
 import {
   addDropped,
+  compareActivityTime,
   EVENT_TAIL_SIZE,
   type DroppedSummary,
 } from "../../../../shared/tasks/activity/activity-tail.ts";
@@ -134,4 +135,43 @@ export class ActivityWindow {
       });
     }
   }
+}
+
+/**
+ * Keep the newest events after a delivery across disjoint ranges by occurrence
+ * time, and tally the rest. Each range pages in delivery order on its own index.
+ */
+export function mergedWindow(
+  database: Database,
+  taskId: string,
+  after: number,
+  ranges: SQL[],
+  work: ReadWork,
+) {
+  let visible: Event[] = [];
+  let dropped: DroppedSummary | undefined;
+
+  for (const range of ranges) {
+    for (let cursor = after; ;) {
+      const page = readEvents(
+        database.orm,
+        taskId,
+        and(range, gt(events.id, cursor)),
+        EVENT_PAGE_SIZE,
+      );
+
+      const last = page.at(-1);
+      if (!last) break;
+      cursor = last.id;
+
+      // Once displaced from the newest window, an event can be tallied permanently.
+      const ordered = visible.concat(page).sort(compareActivityTime);
+      visible = ordered.splice(-EVENT_TAIL_SIZE);
+      work.tally_rows += ordered.length;
+      dropped = addDropped(dropped, ordered, true);
+      if (page.length < EVENT_PAGE_SIZE) break;
+    }
+  }
+
+  return { events: visible.sort((a, b) => a.id - b.id), dropped };
 }
