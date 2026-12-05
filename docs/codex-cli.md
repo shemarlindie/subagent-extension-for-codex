@@ -49,8 +49,9 @@ under `sessions` or `archived_sessions` in the Codex home used for the run.
 When qualifying a new minimum CLI version, run `npm run check:codex-policy` from
 the checkout with the image cached in the active Docker context. The CLI reads a
 local policy fixture while signed out and offline. It checks the reported
-sandbox mode, approval reviewer and guardian setting. It does not check whether
-that policy is enforced in a signed-in task.
+sandbox mode, approval reviewer and guardian setting, and that the service
+parser preserves them. It does not check whether that policy is enforced in a
+signed-in task.
 
 The binary version and image tag must both match the configured worker minimum.
 Update both when raising the minimum. Place the static Linux binary for the
