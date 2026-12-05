@@ -6,25 +6,25 @@ import { browseProject } from "../../../features/projects/project-picker.ts";
 import type { Control } from "../../../features/tasks/runtime/control.ts";
 import { tool } from "./definition.ts";
 
-/** App-only tools for the user's registered projects. */
-export function projectTools(c: Control, owner: string) {
-  async function trustTarget(provider: string, path: string) {
-    const projects = c.projects;
+/** Resolve a registered project and provide a registration recheck for writes. */
+async function trustTarget(c: Control, provider: string, path: string) {
+  const projects = c.projects;
 
-    if (!projects) {
-      throw new Error("Project management is unavailable in this service.");
-    }
-
-    const repository = await projects.resolve(path);
-
-    const check = () => projects.assertRegisteredRepository(path, repository);
-    check();
-    const trust = c.providers.get(provider)?.folderTrust;
-    if (!trust) throw new Error("Folder trust is unavailable for this worker.");
-
-    return { repository, trust, check };
+  if (!projects) {
+    throw new Error("Project management is unavailable in this service.");
   }
 
+  const repository = await projects.resolve(path);
+  const check = () => projects.assertRegisteredRepository(path, repository);
+  check();
+  const trust = c.providers.get(provider)?.folderTrust;
+  if (!trust) throw new Error("Folder trust is unavailable for this worker.");
+
+  return { repository, trust, check };
+}
+
+/** App-only tools for the user's registered projects. */
+export function projectTools(c: Control, owner: string) {
   return {
     app_read_folder_trust: tool({
       description:
@@ -36,6 +36,7 @@ export function projectTools(c: Control, owner: string) {
       }),
       run: async (a) => {
         const { trust, repository } = await trustTarget(
+          c,
           a.provider,
           a.repository,
         );
@@ -49,6 +50,7 @@ export function projectTools(c: Control, owner: string) {
       schema: folderDecision.extend({ provider: z.string() }),
       run: async ({ provider, ...decision }) => {
         const { trust, check } = await trustTarget(
+          c,
           provider,
           decision.repository,
         );
