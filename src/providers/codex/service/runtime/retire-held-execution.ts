@@ -35,6 +35,8 @@ export async function retireHeldExecution(
         result.data.retirement === "requested" ||
         (await entryAt(directory))))
   ) {
+    // Removing the directory erases the proof of exit, so record the request first.
+    if (!shutdownRequested) await requestShutdown(async () => {});
     // A second signal could force an unclean exit while commands are draining.
     await waitForExit(pid);
     await server.removeSocketDirectory();

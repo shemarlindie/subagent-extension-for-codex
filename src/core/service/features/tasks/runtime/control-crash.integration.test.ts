@@ -287,6 +287,8 @@ test("a held turn keeps its queue and workspace through retry, shutdown failure 
   await assert.rejects(abandon(c), /owner/);
   assert.equal(worker.abandon.mock.calls.length, 0);
   saved.execution.owner = owner;
+  const wrapUp = { recap: "Ready", ask: "Ship it?", blocked: true as const };
+  saved.execution.wrap_up = wrapUp;
   store.save(saved);
 
   const retry = Promise.withResolvers<never>();
@@ -355,10 +357,15 @@ test("a held turn keeps its queue and workspace through retry, shutdown failure 
     assert.equal(ended.execution, undefined);
     assert.equal(ended.session_id, saved.session_id);
 
+    const replies = eventData(restart.store, task.id, "agent.reply");
+
     assert.deepEqual(
-      eventData(restart.store, task.id, "agent.reply").map((e) => e.text),
+      replies.map((e) => e.text),
       [...first.map((e) => e.text), "Recovered answer"],
     );
+
+    // Later retries skip the reply, so the first one keeps the saved wrap-up.
+    assert.deepEqual(replies.at(-1)?.wrap_up, wrapUp);
 
     assert.equal(ended.queue_paused, true);
 

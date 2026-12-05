@@ -286,10 +286,16 @@ it.each([
 
       const confirmed = executionState.parse(execution.save.mock.lastCall?.[0]);
       expect(confirmed.retirement).toBe("confirmed");
+      execution.terminal.mockClear();
 
       await expect(provider.recover(ctx, confirmed)).resolves.toEqual({
         reply: "reply from start 1",
       });
+
+      // Runtime stops at the saved completion, not at this later retry.
+      expect(execution.terminal).toHaveBeenCalledWith(
+        confirmed.outcome?.completedAt,
+      );
 
       await provider.abandon(confirmed, false, shutdown);
       expect(shutdown).not.toHaveBeenCalled();
@@ -318,7 +324,9 @@ it.each([
       process.kill(pid, "SIGTERM");
       await waitForExit(pid);
       await provider.abandon(saved, false, shutdown);
-      expect(shutdown).not.toHaveBeenCalled();
+      // The recorded request lets a retry finish after the directory is gone.
+      expect(shutdown).toHaveBeenCalledOnce();
+      await provider.abandon(saved, true, shutdown);
 
       return;
     }

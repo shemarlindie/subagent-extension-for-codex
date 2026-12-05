@@ -257,6 +257,8 @@ export class CodexProvider implements Provider {
       }
 
       if (state.outcome) {
+        if (!state.retained) ctx.execution.terminal(state.outcome.completedAt);
+
         return terminalOutput(state.outcome, state.manualCompact);
       }
 

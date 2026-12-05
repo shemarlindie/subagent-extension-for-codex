@@ -220,7 +220,7 @@ export function recordFinishedTurn(
 /** Ownership failures take precedence over a concurrent interrupt or deadline. */
 function executionFailure(t: Task, a: ActiveTurn, error: RunError) {
   if (error instanceof ExecutionLost && error.completedReply !== undefined) {
-    a.reply = { text: error.completedReply, turn: t.turn };
+    a.reply = rootReply(a, { reply: error.completedReply });
   }
 
   const lostOwner =
