@@ -354,6 +354,7 @@ test("Claude asks for a plain reply before the custom instructions, with no stru
 
   const prompt = (options.systemPrompt as { append: string }).append;
   assert.match(prompt, /independent researcher/);
+  assert.match(prompt, /no Git history/);
   assert.ok(prompt.includes(workspace));
   assert.match(prompt, /workspace-relative path/);
   assert.match(prompt, /AskUserQuestion/);
