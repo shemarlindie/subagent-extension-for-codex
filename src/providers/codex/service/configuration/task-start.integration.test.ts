@@ -1,76 +1,11 @@
 import assert from "node:assert/strict";
-import {
-  mkdir,
-  readFile,
-  realpath,
-  symlink,
-  unlink,
-  writeFile,
-} from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { readFile, realpath, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 
 import { expect, it, vi } from "vitest";
 
 import { AppServerClient } from "../runtime/app-server-client.ts";
 import { finished, setupCodex } from "./task-start-test-harness.ts";
-
-it("grants the sandbox the npm runtime containing the native worker and shell helpers", async () => {
-  const { c, store, dir, input } = await setupCodex();
-  const command = join(dir, "codex");
-  const fixture = await realpath(command);
-  const packages = join(dir, "node_modules/@openai");
-  const launcher = join(packages, "codex/bin/codex.js");
-  const { platform, arch } = process;
-  const cpu = arch === "x64" ? "x86_64" : "aarch64";
-
-  const target =
-    platform === "darwin" ? `${cpu}-apple-darwin` : `${cpu}-unknown-linux-musl`;
-
-  const dependency = join(packages, `codex-${platform}-${arch}`);
-  const runtime = join(dependency, "vendor", target);
-  const binary = join(runtime, "bin/codex");
-  const rg = join(runtime, "codex-path/rg");
-  await mkdir(dirname(launcher), { recursive: true });
-  await mkdir(dirname(binary), { recursive: true });
-  await mkdir(dirname(rg));
-  await writeFile(rg, "");
-  await writeFile(join(dependency, "package.json"), "{}");
-
-  await writeFile(launcher, `#!/bin/sh\nexec "${binary}" "$@"\n`, {
-    mode: 0o755,
-  });
-
-  await writeFile(binary, `#!/bin/sh\nexec "${fixture}" "$@"\n`, {
-    mode: 0o755,
-  });
-
-  await unlink(command);
-  await symlink(launcher, command);
-  const requests = vi.spyOn(AppServerClient.prototype, "request");
-  const task = await finished(store, (await c.start("alice", input)).id);
-  expect(task.status, task.error).toBe("completed");
-
-  const params = requests.mock.calls.find(
-    ([name]) => name === "thread/start",
-  )?.[1];
-
-  expect(params?.config).not.toHaveProperty("shell_environment_policy");
-
-  expect(params?.config).toMatchObject({
-    permissions: {
-      [String(params?.permissions)]: {
-        filesystem: {
-          [await realpath(dirname(binary))]: "read",
-          [await realpath(rg)]: "read",
-          [await realpath(join(dir, ".codex"))]: "deny",
-          [process.platform === "linux"
-            ? join(await realpath(dir), "codex-workers")
-            : await realpath(dir)]: "deny",
-        },
-      },
-    },
-  });
-});
 
 it("preserves the session and unsent input when a new worker opens another home", async () => {
   const { c, store, provider, input, dir } = await setupCodex();
@@ -90,10 +25,7 @@ it("preserves the session and unsent input when a new worker opens another home"
     session_state_ref: first.session_state_ref,
   });
 
-  // Older tasks can establish the mismatch from the recorded rollout alone.
-  const older = { ...held, provider_options: undefined };
-
-  expect(await provider.sessionDeletionStatus(older)).toMatchObject({
+  expect(await provider.sessionDeletionStatus(held)).toMatchObject({
     available: false,
     message: expect.stringContaining(await realpath(join(dir, ".codex"))),
   });
@@ -158,6 +90,7 @@ it("uses the task's saved researcher instructions across resume and reconnect", 
     ...defaults,
     workspace_strategy: "worktree",
     worker_profile: "researcher",
+    provider_options: { codex: { permission_profile: "ask" } },
     description: "Inspect the project",
   };
 
@@ -175,6 +108,8 @@ it("uses the task's saved researcher instructions across resume and reconnect", 
   const start = paramsFor("thread/start")[0];
   assert.ok(first.workspace);
   expect(start?.cwd).toBe(await realpath(first.workspace));
+  expect(start?.permissions).toBe(":read-only");
+  expect(start?.config).not.toHaveProperty("shell_environment_policy");
   const prompt = start?.developerInstructions;
   expect(prompt).toContain("independent researcher");
   expect(prompt).toContain(first.workspace);
@@ -191,13 +126,17 @@ it("uses the task's saved researcher instructions across resume and reconnect", 
 
   for (const task of [first, resumed]) {
     expect(task.provider_options).toMatchObject({
-      codex: { effective: { permission_profile: "read-only" } },
+      codex: {
+        permission_profile: "ask",
+        effective: { permission_profile: "read-only" },
+      },
     });
   }
 
   expect(paramsFor("thread/resume")).toEqual([
     expect.objectContaining({
       threadId: first.session_id,
+      permissions: ":read-only",
       developerInstructions: prompt,
     }),
     { threadId: first.session_id, excludeTurns: true },

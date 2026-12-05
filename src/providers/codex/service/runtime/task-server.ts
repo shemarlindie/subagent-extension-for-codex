@@ -35,8 +35,6 @@ export const executionState = z.object({
   owner,
   policy: z.object({
     model: z.string(),
-    permissions: z.string(),
-    executable: z.string().optional(),
     effective: z
       .object({
         approvalPolicy: z.enum(["never", "on-request"]),

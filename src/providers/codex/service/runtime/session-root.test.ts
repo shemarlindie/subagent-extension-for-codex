@@ -17,6 +17,7 @@ test("verifies a removed worktree through its linked parent directory", async (t
 
   const target = {
     ...task(),
+    provider_options: { codex: { effective: { home } } },
     workspace_strategy: "worktree" as const,
     workspace: join(linked, "removed"),
     session_id: id,

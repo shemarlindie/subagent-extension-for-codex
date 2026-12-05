@@ -166,7 +166,7 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
   expect(await modelCalls()).toBe(2);
   expect(models.map((m) => m.value)).toEqual(["default", "first", "second"]);
 
-  expect(models[0]?.supportedEffortLevels).toEqual(["low"]);
+  expect(models[0]?.supportedEffortLevels).toEqual(["low", "high"]);
 
   await writeFile(mode, "partial catalog");
   expect(await discovery.models()).toEqual(models);
@@ -187,7 +187,16 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
   const project = join(root, "other-project");
   await mkdir(project);
   await writeFile(mode, "partial catalog");
-  expect(await discovery.models(false, project)).toEqual(partial);
+
+  expect(
+    (await discovery.models(false, project)).map((choice) => [
+      choice.value,
+      choice.resolvedEffort,
+    ]),
+  ).toEqual([
+    ["default", "high"],
+    ["first", "high"],
+  ]);
 
   await writeFile(mode, "managed");
   const { readiness, policy } = await discovery.read({ refresh: true });
@@ -196,6 +205,10 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
     ready: true,
     details: { version: "0.180.0+build.2", minimum_version: "0.172.0" },
   });
+
+  expect((await discovery.models(false, project))[0]?.resolvedEffort).toBe(
+    "low",
+  );
 
   expect(policy?.notes).toContainEqual({
     label: "Required features",

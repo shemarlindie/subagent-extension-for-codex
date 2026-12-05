@@ -1,5 +1,6 @@
 import type { ProviderTaskPolicy } from "../../../../core/service/features/providers/task-policy.ts";
 import { optionsForProvider } from "../../../../core/shared/providers/options.ts";
+import { readOnlyRole } from "../../../../core/shared/tasks/model.ts";
 import {
   codexSettings,
   permissionProfiles,
@@ -23,8 +24,11 @@ export const codexTaskPolicy = {
 
     const mode = requested.permission_profile;
 
-    const profile =
-      !mode || mode === "inherit" ? saved.permission_profile : mode;
+    const inherited = readOnlyRole(input.worker_profile)
+      ? "read-only"
+      : saved.permission_profile;
+
+    const profile = !mode || mode === "inherit" ? inherited : mode;
 
     const decider = requested.approval_decider ?? defaults.approvals.decider;
 

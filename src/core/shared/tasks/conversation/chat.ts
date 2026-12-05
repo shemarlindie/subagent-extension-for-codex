@@ -1,3 +1,4 @@
+import type { EventPayloadMap } from "../../events/event-contract.ts";
 import { eventPayload } from "../../events/payload.ts";
 import type { Event } from "../../events/types.ts";
 import { compactionTitle } from "../compaction.ts";
@@ -71,6 +72,8 @@ export type ChatNote = {
     | "failure"
     | "limited";
   text: string;
+  /** The setting change explained by a session limit note. */
+  limit?: Omit<EventPayloadMap["agent.limited"], "reason">;
 };
 
 /** A message in Chat, with the id and event it keeps from the conversation. */
@@ -178,7 +181,12 @@ function note(e: Event): ChatNote | undefined {
   }
 
   const limited = eventPayload(e, "agent.limited");
-  if (limited) return { ...base, note: "limited", text: limited.reason };
+
+  if (limited) {
+    const { reason, ...limit } = limited;
+
+    return { ...base, note: "limited", text: reason, limit };
+  }
 
   const failed = eventPayload(e, "task.failed");
   if (failed) return failureNote(e, failed);

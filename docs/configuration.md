@@ -79,9 +79,6 @@ data directory and token file on each start.
 - The panel dev host adds the token server-side through the Vite proxy without
   that check. Don't run it on a computer shared with other users.
 
-The Codex sandbox and Claude’s file tools block direct reads of the admin token.
-A script running outside the sandbox as the service user can still read it.
-
 Do not paste the token into a chat or commit it. Treat any authenticated raw
 service client as a trusted administrator.
 
@@ -292,22 +289,20 @@ tasks. Custom instructions cannot expand permissions or sandbox access.
 | Choice           | Codex permission profile                                                                                                 | Claude permission mode                                                                                               |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
 | Ask for approval | **Ask for approval** (`ask`) allows workspace edits. The selected decision maker reviews requests for additional access. | `default` asks before edits and other actions that need permission.                                                  |
-| Automatic review | **Approve for me** (`auto`) uses Codex’s automatic reviewer for eligible requests.                                       | `auto` lets Claude Code's classifier decide.                                                                         |
-| Limit edits      | **Read only** (`read-only`) lets commands and file tools inspect the workspace and attachments without editing files.    | `plan` allows inspection and asks before edits.                                                                      |
-| Skip prompts     | **Full access** (`full-access`) removes the file and network sandbox and runs commands without approval prompts.         | `bypassPermissions` skips ordinary permission checks. Session restrictions still apply.                              |
+| Automatic review | **Approve for me** (`auto`) allows workspace edits. Codex automatically reviews eligible requests for additional access. | `auto` lets Claude Code's classifier decide.                                                                         |
+| Limit edits      | **Read only** (`read-only`)                                                                                              | `plan` allows inspection and asks before edits.                                                                      |
+| Skip prompts     | **Full access** (`full-access`)                                                                                          | `bypassPermissions` skips ordinary permission checks. Session restrictions still apply.                              |
 | Other modes      |                                                                                                                          | `acceptEdits` approves file edits automatically. `dontAsk` denies actions that would prompt and can block questions. |
 
-For a single task, set `provider_options.codex.permission_profile` or
-`provider_options.claude.permission_mode`. Omit it or use `inherit` for the
-profile or saved setting. Only you can grant more access than the saved setting.
-Claude uses the extension's mode regardless of its own `permissions.defaultMode`
-or the parent agent's mode.
+Read-only profiles use **Read only** in Codex and default to **Plan** in Claude.
+Writable profiles use the provider’s saved permissions unless you choose a
+different setting for the task.
 
-Reviewers and researchers always run read only in Codex. In Claude they start in
-`plan` unless the task specifies another mode. Use an implementer when you want
-Claude to request plan approval and then make changes. See
-[Codex policy](#codex-policy) for when a saved profile can fall back to read
-only.
+To set permissions for a single task, use
+`provider_options.codex.permission_profile` or
+`provider_options.claude.permission_mode`. Omit the option or use `inherit` to
+keep the profile’s default. See [Codex policy](#codex-policy) for managed
+restrictions.
 
 **Approval decision maker** selects who answers requests the provider sends to
 the extension. You answer in the panel. A parent agent answers with
@@ -351,16 +346,6 @@ Workers exclude the Delegated Work control plugin, its named server and desktop
 turn notifications. Desktop browser and computer-use tools are outside the
 worker’s supported tool set. Workers decline MCP sign-in challenges and forms
 that request additional information.
-
-### Codex access to the service data directory
-
-On macOS, a sandboxed task can read only its own worktree and attachments in the
-service data directory. On Linux, its workspace permissions may also allow it to
-read other tasks’ worktrees and attachments.
-
-The Linux sandbox hides backups, staged uploads and worker sockets. For token,
-database and log files, it hides matching files when each command starts. A
-running command may therefore see a log created during rotation.
 
 ### Claude session restrictions
 

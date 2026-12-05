@@ -17,6 +17,7 @@ export const uncertainDeliveryTask: Task = {
       approval_decider: "parent_agent",
       subagents: true,
       effective: {
+        home: "/demo/.codex",
         permission_profile: "read-only",
         model: "gpt-6-luna",
         effort: "low",

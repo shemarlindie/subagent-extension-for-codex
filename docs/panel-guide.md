@@ -144,12 +144,10 @@ long title to see the rest. **Details** shows the task's total runtime.
 - Choosing a task from outside the list, such as from a toast, opens its group.
 - **Show only this project** in the header's actions menu selects that project.
 
-While you view a task, a toast announces new tasks in the current scope.
-**View** opens the task. The current task, draft, reading position and focus
-stay in place until you navigate. If several other tasks arrive together, the
-toast shows the newest one. Notifications stay quiet while you compose a task,
-have a dialog open, wait for a submitted request or browse the list or another
-page.
+While you view a task, a toast announces new tasks in the current scope. If
+several tasks arrive together, the toast shows the newest one. Notifications
+stay quiet while you compose a task, have a dialog open, wait for a submitted
+request or browse the list or another page.
 
 Use the header's task list toggle to show or hide the list. Wide panels show a
 resizable list beside the inspector and remember its width and collapsed state.
@@ -238,8 +236,9 @@ You can undo these changes:
 - Removing, clearing, editing and reordering queued messages.
 - Adding, renaming and removing projects. Removing a project's tasks with it and
   removing a parent folder grant can't be undone.
-- Changing the composer's model or reasoning. Undo restores the previous
-  default. It also restores the draft if the profile and choice haven't changed.
+- Changing the composer's model or reasoning. Undo restores the previous default
+  and updates the selection in the composer if the profile and choice haven't
+  changed.
 - Marking a file viewed in Changes.
 
 Undo and redo always show a toast that says what changed, and name the task when
@@ -273,24 +272,15 @@ budgets and deleting can't be undone.
 actions** on narrow panels. In a thread panel, new tasks belong to that
 conversation.
 
-**New task** opens a draft in the inspector. Your first message becomes the
-request. Enter starts the task and Shift+Enter adds a line. Below the message,
-choose the project, profile, model, reasoning and permission mode. Selecting a
-profile resets model and reasoning to the profile's settings and the mode to its
-default. A read-only profile starts in plan mode, and other profiles use your
-saved mode. The mode you choose applies to this task only. Expand the profile
-summary to change individual choices.
-
-**Add project…** at the end of the project menu opens **Add project**. The added
-project becomes the composer's choice, and the task list keeps its project
-filter.
+Selecting a profile resets the new task’s model, reasoning and permissions to
+that profile’s defaults. A permission change applies only to the current task.
 
 #### Choose a model
 
 Pick a Codex model to run the task on Codex, even if Claude is your default.
 
 - **Composer:** Model and reasoning choices become profile defaults. If a save
-  fails, you can still start the draft with your choice. The **Default** at the
+  fails, you can still start the task with your choice. The **Default** at the
   top of the model menu clears the profile's model and uses your default
   provider. A provider's own **Default** runs that provider's default model.
 - **Advanced task:** Leave the model blank to use the profile's model when it
@@ -299,19 +289,15 @@ Pick a Codex model to run the task on Codex, even if Claude is your default.
 
 #### Task options
 
-**More options…** carries the draft into **Advanced task**, where you can set
-the workspace, revision, approval decision maker, Bash sandbox and budgets
-without changing saved defaults. The form blocks unsupported cost budgets and
-warns that a response can exceed the limit.
+**More options…** opens **Advanced task** with your message and selections,
+where you can set the workspace, revision, approval decision maker, Bash sandbox
+and budgets without changing saved defaults. The form blocks unsupported cost
+budgets and warns that a response can exceed the limit.
 
-Neither form attaches conversation text. The composer keeps its draft until you
-send it or the panel reloads. Switching to another conversation closes it.
-Existing tasks show their starting profile, model, reasoning and permission mode
-below Chat, and later turns keep them.
+Neither form attaches conversation text. Switching conversations closes the
+new-task composer.
 
-The service derives a title from the request. Click the inspector title to edit
-it. Enter or an outside click saves, Escape cancels, and a blank or failed save
-stays open.
+To rename a task, click its title in the inspector.
 
 ### Edit settings
 
@@ -413,13 +399,13 @@ downloads it in the current theme, as an HTML page or, for one sized SVG, a PNG.
 | `/` at the start of a message     | List the task's commands. Enter or Tab completes one.  |
 | Waiting for a question/permission | Messages can only be queued.                           |
 
-A failed send keeps the draft and its error. Unless the service confirms that it
-rejected the message, the error says delivery could not be confirmed. This
-covers lost responses and 30 seconds without confirmation, after which the panel
-stops waiting. The service may still accept the message. Sending the same text
-again from the same panel reuses the original request, so it can't create a
-duplicate. A late confirmation clears the unchanged draft. After a reload, check
-Chat before resending. See
+If a send fails, your message stays in the composer with the error. Unless the
+service confirms that it rejected the message, the error says delivery could not
+be confirmed. This covers lost responses and 30 seconds without confirmation,
+after which the panel stops waiting. The service may still accept the message.
+Sending the same text again from the same panel reuses the original request, so
+it can't create a duplicate. A late confirmation clears the text only if you
+haven’t edited it. After a reload, check Chat before resending. See
 [Retrying message sends](mcp-reference.md#retrying-message-sends) for the
 service rules.
 
@@ -449,8 +435,7 @@ service rules.
   **Apply** saves a higher limit without sending a message. Limits can only
   increase.
 
-You can hide the composer and keep its draft. A pending question or permission
-request collapses it.
+A pending question or permission request collapses the composer.
 
 The first run setting estimates how long the task's prompt cache stays warm. A
 reply sent before it runs out reuses the cached conversation and costs less. The

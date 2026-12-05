@@ -967,8 +967,25 @@ body[data-expanded-panel="true"]
 .run-setting-tooltip-rows > span > :first-child {
   color: var(--muted);
 }
-.run-setting-tooltip-rows + .run-setting-tooltip-note {
-  margin-top: 6px;
+.task-run-tooltip {
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin-top: 0;
+}
+.task-run-tooltip > .task-run-override-intro {
+  display: block;
+  grid-column: 1 / -1;
+  margin-block: 5px 3px;
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+.task-run-tooltip > small {
+  grid-column: 1 / -1;
+  margin-bottom: 2px;
+  color: var(--muted);
+  font-size: inherit;
+}
+.task-run-tooltip > small + span > span {
+  margin-top: 4px;
 }
 /* Token counts line up on the right. */
 .context-usage-tooltip-rows {

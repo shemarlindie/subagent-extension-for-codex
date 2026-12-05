@@ -82,7 +82,6 @@ async function policyForServer(
   ctx: RunContext,
   options: ExecutionState["policy"],
   threadId: string | undefined,
-  dataDirectory: string,
   retained: boolean,
 ) {
   if (threadId) verifySessionHome(ctx.task, client.home);
@@ -104,8 +103,8 @@ async function policyForServer(
     }
   }
 
-  // An unloaded thread needs fresh scoped overrides, including on the original server.
-  return threadPolicy(client, ctx, options, dataDirectory);
+  // An unloaded thread needs fresh task settings, including on the original server.
+  return threadPolicy(client, ctx, options);
 }
 
 /** Verify the native session and checkpoint its identity, effective policy and notice together. */
@@ -115,7 +114,6 @@ export async function openThread(
   state: ExecutionState,
   checkpoint: NonNullable<RunContext["execution"]>,
   threadId: string | undefined,
-  dataDirectory: string,
   dynamicTools: Record<string, unknown>[],
 ) {
   const { effective, config, available, limited } = await policyForServer(
@@ -123,7 +121,6 @@ export async function openThread(
     ctx,
     state.policy,
     threadId,
-    dataDirectory,
     !!state.retained,
   );
 

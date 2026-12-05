@@ -1,8 +1,8 @@
 import { execFile } from "node:child_process";
 import { constants } from "node:fs";
-import { access, lstat, realpath, stat } from "node:fs/promises";
+import { access, realpath, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { basename, delimiter, dirname, isAbsolute, join } from "node:path";
+import { delimiter, dirname, isAbsolute, join } from "node:path";
 import { promisify } from "node:util";
 
 import parseVersion from "semver/functions/parse.js";
@@ -84,22 +84,6 @@ async function nativeExecutable(
     platform === "darwin" ? `${cpu}-apple-darwin` : `${cpu}-unknown-linux-musl`;
 
   return join(root, "vendor", target, "bin", "codex");
-}
-
-/** Codex adds its bundled ripgrep to the shell PATH for both npm and standalone packages. */
-export async function runtimeReads(path: string) {
-  const bin = dirname(await realpath(await nativeExecutable(path)));
-  const reads: Record<string, "read"> = { [bin]: "read" };
-  const rg = join(bin, "..", "codex-path", "rg");
-
-  if (
-    basename(bin) === "bin" &&
-    (await lstat(rg).catch(() => undefined))?.isFile()
-  ) {
-    reads[rg] = "read";
-  }
-
-  return reads;
 }
 
 /** An npm upgrade can replace the native package while retaining its launcher. */

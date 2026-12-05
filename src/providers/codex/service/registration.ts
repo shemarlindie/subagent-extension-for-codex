@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
 import type { CheckOptions } from "../../../core/service/features/providers/installation-check.ts";
@@ -6,7 +5,11 @@ import type { ProviderRegistration } from "../../../core/service/features/provid
 import { setting } from "../../../core/service/platform/service/environment.ts";
 import type { SettingsValues } from "../../../core/shared/settings/settings-schema.ts";
 import { codexDefinition } from "../shared/definition.ts";
-import { loadProjectSettings, storedOptions } from "../shared/settings.ts";
+import {
+  codexSettings,
+  loadProjectSettings,
+  storedOptions,
+} from "../shared/settings.ts";
 import { CodexDiscovery } from "./configuration/discovery.ts";
 import { codexFolderTrust } from "./configuration/folder-trust.ts";
 import { launchSettings } from "./configuration/launch-settings.ts";
@@ -24,7 +27,6 @@ export const codexRegistration = {
 
     const provider = new CodexProvider({
       socketRoot,
-      dataDirectory: data,
       request: nativeInput,
       fullEvents: setting("FULL_EVENTS") === "1",
       taskPolicy: codexTaskPolicy,
@@ -56,18 +58,13 @@ export const codexRegistration = {
 
         const launch = launchSettings(path, process.env, options.integrations);
 
-        launch.args.push(
-          ...projectTrust(
-            task.repository,
-            cwd,
-            loadProjectSettings(options, task.turn),
-          ),
-        );
+        const projectConfig = loadProjectSettings(options, task.turn);
+        launch.args.push(...projectTrust(task.repository, cwd, projectConfig));
 
         const model =
           task.model && task.model !== "default"
             ? task.model
-            : (await discovery.models(false, cwd)).find(
+            : (await discovery.models(false, cwd, projectConfig)).find(
                 (choice) => choice.value === "default",
               )?.resolvedModel;
 
@@ -77,7 +74,6 @@ export const codexRegistration = {
           ...launch,
           discoveryHome: home,
           model,
-          permissions: "delegated-" + randomUUID(),
         };
       },
     });
@@ -93,10 +89,15 @@ export const codexRegistration = {
       policy: async (_settings?: SettingsValues, repository?: string) =>
         (await discovery.read({}, repository)).policy,
       models: (
-        _settings?: SettingsValues,
+        settings?: SettingsValues,
         repository?: string,
         refresh?: boolean,
-      ) => discovery.models(refresh, repository),
+      ) =>
+        discovery.models(
+          refresh,
+          repository,
+          codexSettings.parse(settings?.providers.codex).project_config,
+        ),
       about: (refresh: boolean) => discovery.about(refresh),
     });
   },

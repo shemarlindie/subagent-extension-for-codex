@@ -69,6 +69,19 @@ test("a model that managed policy later excludes gives way to the default, and t
   await expect(page.getByRole("note")).toContainText(limit);
   await expect(taskSettings).not.toContainText("retired-model");
 
+  const summary = taskSettings.getByRole("listitem", {
+    name: /^Worker profile/,
+  });
+
+  const tooltip = page.getByRole("tooltip");
+  await summary.focus();
+
+  await expect(
+    tooltip.getByText("retired-model", { exact: true }),
+  ).toBeVisible();
+
+  await expect(tooltip.getByText(limit, { exact: true })).toBeVisible();
+
   // Limits reach the panel with its next read of the worker.
   await page.reload();
   await page.getByRole("button", { name: "Settings", exact: true }).click();

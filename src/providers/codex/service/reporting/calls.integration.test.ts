@@ -18,7 +18,7 @@ it("rolls back a failed visual and replays the committed result after decoding t
     try {
       const state = executionState.parse({
         owner: { key: "00000000-0000-4000-8000-000000000000" },
-        policy: { model: "fixture", permissions: "read-only" },
+        policy: { model: "fixture" },
         observed: [],
         promptId: "prompt",
         dispatched: true,

@@ -86,6 +86,7 @@ it.each([
   [
     "implementer",
     "auto",
+    "auto",
     [
       {
         setting: "permission_profile",
@@ -97,11 +98,11 @@ it.each([
       },
     ],
   ],
-  ["reviewer", "auto", []],
-  ["implementer", "read-only", []],
+  ["reviewer", "auto", "read-only", []],
+  ["implementer", "read-only", "read-only", []],
 ] as const)(
   "reports a managed fallback for %s with %s only when workspace access changes",
-  async (role, profile, expectedNotices) => {
+  async (role, profile, inherited, expectedNotices) => {
     const { c, store, input, mode } = await setupCodex();
     await writeFile(mode, "managed");
 
@@ -115,7 +116,7 @@ it.each([
       status: "completed",
       provider_options: {
         codex: {
-          permission_profile: profile,
+          permission_profile: inherited,
           effective: { permission_profile: "read-only" },
         },
       },
