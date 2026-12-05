@@ -79,8 +79,6 @@ data directory and token file on each start.
 - The panel dev host adds the token server-side through the Vite proxy without
   that check. Don't run it on a computer shared with other users.
 
-Claude’s file tools block direct reads of the token.
-
 Do not paste the token into a chat or commit it. Treat any authenticated raw
 service client as a trusted administrator.
 
@@ -300,8 +298,9 @@ For a single task, set `provider_options.codex.permission_profile` or
 `provider_options.claude.permission_mode`. Omit it or use `inherit` for the
 profile or saved setting. Only you can grant more access than the saved setting.
 
-Claude uses the extension's mode regardless of its own `permissions.defaultMode`
-or the parent agent's mode.
+Delegated Codex workers use Codex’s built-in filesystem permission profiles.
+Claude workers use the extension’s permission mode regardless of their own
+`permissions.defaultMode` or the parent agent’s mode.
 
 Reviewers and researchers always run read only in Codex. In Claude they start in
 `plan` unless the task specifies another mode. Use an implementer when you want
