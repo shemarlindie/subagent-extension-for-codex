@@ -6,6 +6,7 @@ import { reasoningLevels } from "../../../../core/shared/tasks/reasoning.ts";
 import type { AppServerClient } from "../runtime/app-server-client.ts";
 import { listPages } from "../runtime/list-entries.ts";
 import { within } from "../runtime/protocol-timeout.ts";
+import { integrationConfig } from "./integrations.ts";
 
 const effort = z.enum(reasoningLevels);
 
@@ -20,7 +21,11 @@ const catalogModel = z.object({
   supportedReasoningEfforts: z.array(z.object({ reasoningEffort: z.string() })),
 });
 
-function addModel(models: ModelChoice[], model: z.infer<typeof catalogModel>) {
+function addModel(
+  models: ModelChoice[],
+  model: z.infer<typeof catalogModel>,
+  configuredEffort: string | null | undefined,
+) {
   const levels = model.supportedReasoningEfforts.flatMap((entry) => {
     const parsed = effort.safeParse(entry.reasoningEffort);
 
@@ -34,7 +39,9 @@ function addModel(models: ModelChoice[], model: z.infer<typeof catalogModel>) {
     description: model.description,
     supportsEffort: levels.length > 0,
     supportedEffortLevels: levels,
-    resolvedEffort: effort.safeParse(model.defaultReasoningEffort).data,
+    resolvedEffort: effort.safeParse(
+      configuredEffort ?? model.defaultReasoningEffort,
+    ).data,
   };
 
   if (model.isDefault) {
@@ -44,10 +51,21 @@ function addModel(models: ModelChoice[], model: z.infer<typeof catalogModel>) {
   models.push(choice);
 }
 
-export async function discoverModels(client: AppServerClient) {
+export async function discoverModels(
+  client: AppServerClient,
+  cwd: string,
+  managedEffort: string | undefined,
+) {
   const models: ModelChoice[] = [];
 
   async function readPages() {
+    const { config } = z
+      .object({
+        config: integrationConfig.pick({ model_reasoning_effort: true }),
+      })
+      .parse(await client.request("config/read", { cwd }));
+
+    const configuredEffort = managedEffort ?? config.model_reasoning_effort;
     let malformed: z.ZodError | undefined;
 
     for await (const page of listPages(client, "model/list", z.unknown())) {
@@ -59,7 +77,9 @@ export async function discoverModels(client: AppServerClient) {
           continue;
         }
 
-        if (!parsed.data.hidden) addModel(models, parsed.data);
+        if (!parsed.data.hidden) {
+          addModel(models, parsed.data, configuredEffort);
+        }
       }
     }
 

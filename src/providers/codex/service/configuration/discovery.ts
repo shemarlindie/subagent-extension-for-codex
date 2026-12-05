@@ -29,6 +29,7 @@ import { launchSettings } from "./launch-settings.ts";
 import { featureEntry } from "./managed-features.ts";
 import { policySummary, requirements } from "./managed-policy.ts";
 import { discoverModels } from "./model-catalog.ts";
+import { projectTrust } from "./project-trust.ts";
 
 interface Discovery {
   home?: string;
@@ -208,14 +209,24 @@ export class CodexDiscovery {
     return result;
   }
 
-  async models(refresh = false, workspace?: string) {
-    const { readiness, home } = await this.read({}, workspace);
+  async models(refresh = false, workspace?: string, projectConfig = true) {
+    const { readiness, home, policy } = await this.read({}, workspace);
     const path = readiness.details.executable;
     if (!readiness.ready || !path || !home) throw new Error(readiness.message);
 
     const launch = launchSettings(path, this.env);
 
-    const scope = JSON.stringify([path, readiness.details.version, home]);
+    const cwd = workspace ?? this.root;
+    launch.args.push(...projectTrust(cwd, cwd, projectConfig));
+
+    const scope = JSON.stringify([
+      path,
+      readiness.details.version,
+      home,
+      cwd,
+      projectConfig,
+      policy?.default_effort,
+    ]);
 
     if (this.catalog?.scope !== scope) {
       this.catalog = {
@@ -231,7 +242,7 @@ export class CodexDiscovery {
           (client) => {
             client.verifyDiscoveryHome(home);
 
-            return discoverModels(client);
+            return discoverModels(client, cwd, policy?.default_effort);
           },
           this.discoveryCwd(workspace),
         ).catch((error: unknown) => {

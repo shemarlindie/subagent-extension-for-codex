@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { createServer } from "node:http";
 import { homedir, tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 import { WebSocketServer } from "ws";
 
@@ -166,6 +166,7 @@ ws.on("connection", (client) => {
         defaultReasoningEffort: "low",
         supportedReasoningEfforts: [
           { reasoningEffort: "low" },
+          { reasoningEffort: "high" },
           { reasoningEffort: "unknown" },
         ],
       };
@@ -208,6 +209,9 @@ ws.on("connection", (client) => {
 
       reply({
         config: {
+          ...(basename(params.cwd ?? "") === "other-project" && {
+            model_reasoning_effort: "high",
+          }),
           shell_environment_policy: { set: { NATIVE_SETTING: "kept" } },
           ...config,
         },
