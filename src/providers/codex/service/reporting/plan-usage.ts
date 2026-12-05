@@ -109,7 +109,7 @@ export class CodexPlanUsage implements PlanUsageReader {
   }
 
   private async refresh(wait: number) {
-    // A click during the cooldown shares one retry at the next allowed time.
+    // Opening the meter during the cooldown shares one retry at the next allowed time.
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
     this.started = Date.now();
 

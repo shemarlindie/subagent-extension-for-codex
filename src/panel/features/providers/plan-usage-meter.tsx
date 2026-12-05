@@ -90,43 +90,14 @@ export function PlanUsageMeter() {
     return null;
   }
 
-  // Opening the meter and retrying share the service’s 10-second throttle.
-  const refresh = () => {
-    if (refreshing) return;
-
-    setRefreshing(true);
-    const started = Date.now();
-
-    void controller
-      .tool("app_refresh_plan_usage", { provider: planUsage.provider })
-      .catch(() => undefined)
-      .then(() => {
-        const { delay, minimumVisible } = LOADING_SKELETON_CONFIG;
-        const elapsed = Date.now() - started;
-
-        // Once shown, "refreshing" stays long enough to read.
-        const hold =
-          elapsed > delay ? Math.max(delay + minimumVisible - elapsed, 0) : 0;
-
-        setTimeout(() => setRefreshing(false), hold);
-      });
-  };
-
   if (!planUsage.windows.length || planUsage.read_at === undefined) {
     return (
-      <button
-        type="button"
-        id="plan-usage"
-        className="text-button plan-usage-meter"
-        aria-label={`Quota unavailable. Retry ${planUsage.provider ?? "account"} quota`}
-        aria-busy={refreshing}
-        onClick={refresh}
+      <span
+        className="plan-usage-meter"
+        title={`${planUsage.provider ? titleCase(planUsage.provider) : "Account"} quota unavailable`}
       >
-        <span>Quota unavailable</span>
-        <span className="plan-usage-meter-label">
-          {showRefreshing ? "Refreshing…" : "Retry"}
-        </span>
-      </button>
+        Quota unavailable
+      </span>
     );
   }
 
@@ -162,9 +133,31 @@ export function PlanUsageMeter() {
     .filter(Boolean)
     .join(" ");
 
+  // Opening reads again, which the service limits to every 10 seconds.
+  const refresh = (open: boolean) => {
+    if (!open || refreshing) return;
+
+    setRefreshing(true);
+    const started = Date.now();
+
+    void controller
+      .tool("app_refresh_plan_usage", { provider: planUsage.provider })
+      .catch(() => undefined)
+      .then(() => {
+        const { delay, minimumVisible } = LOADING_SKELETON_CONFIG;
+        const elapsed = Date.now() - started;
+
+        // Once shown, "refreshing" stays long enough to read.
+        const hold =
+          elapsed > delay ? Math.max(delay + minimumVisible - elapsed, 0) : 0;
+
+        setTimeout(() => setRefreshing(false), hold);
+      });
+  };
+
   return (
     <Infotip
-      onOpenChange={(open) => open && refresh()}
+      onOpenChange={refresh}
       triggerLabel={[
         `Plan usage: ${percent(top)}% ${top.label.toLowerCase()}`,
         planUsage.stale && "last known usage",

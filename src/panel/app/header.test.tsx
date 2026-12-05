@@ -201,7 +201,7 @@ test("the plan usage meter shows the most-used window that has not reset", () =>
   expect(meter(usage(0.86, 0))?.dataset.warning).toBe("true");
 });
 
-test("the quota meter retries an unavailable reading and identifies the last successful time", async () => {
+test("the quota meter identifies a stale reading's last successful time", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
 
   onTestFinished(() => {
@@ -210,23 +210,6 @@ test("the quota meter retries an unavailable reading and identifies the last suc
 
   vi.setSystemTime(new Date(2026, 10, 21, 12, 30));
   const panelSettings = { ...panelSettingsDefaults, plan_usage_meter: true };
-
-  const unavailable = setup({
-    planUsage: { provider: "codex", windows: [] },
-    panelSettings,
-  });
-
-  const tool = vi.spyOn(unavailable.controller, "tool").mockResolvedValue({});
-
-  await unavailable.user.click(
-    unavailable.view.getByRole("button", { name: /retry codex quota/i }),
-  );
-
-  expect(tool).toHaveBeenCalledWith("app_refresh_plan_usage", {
-    provider: "codex",
-  });
-
-  cleanup();
 
   const stale = setup({
     planUsage: {
