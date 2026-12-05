@@ -346,14 +346,14 @@ curl -s http://127.0.0.1:17317/api/tools/get_settings \
 
 ## What reloads when
 
-| Change                                 | To see it                                                               |
-| -------------------------------------- | ----------------------------------------------------------------------- |
-| `src/panel/` in the dev host           | Nothing. Fast Refresh applies it                                        |
-| `src/panel/` in Codex or the console   | `npm run build`, then reopen the panel or reload the page               |
-| Service modules and the dev entrypoint | `npm run dev` restarts automatically. Restart `npm start` after a build |
-| Shared modules                         | Refresh the panel as above. `npm run dev` restarts automatically        |
-| Tool metadata or panel resource URI    | Restart the service, then reload the MCP connection in Codex            |
-| `.env` or `vite.config.ts`             | Restart the affected processes                                          |
+| Change                               | To see it                                                               |
+| ------------------------------------ | ----------------------------------------------------------------------- |
+| `src/panel/` in the dev host         | Nothing. Fast Refresh applies it                                        |
+| `src/panel/` in Codex or the console | `npm run build`, then reopen the panel or reload the page               |
+| Service code                         | `npm run dev` restarts automatically. Restart `npm start` after a build |
+| Shared modules                       | Refresh the panel as above. `npm run dev` restarts automatically        |
+| Tool metadata or panel resource URI  | Restart the service, then reload the MCP connection in Codex            |
+| `.env` or `vite.config.ts`           | Restart the affected processes                                          |
 
 The service reads panel HTML from `dist/` on each resource request, so a rebuilt
 UI needs no restart.
