@@ -46,10 +46,13 @@ export function codexRecordingIds(events: EventEnvelope[], session?: string) {
   return [...ids];
 }
 
-/** Codex can keep its home outside the user's home directory. */
+/**
+ * Codex can keep its home outside the user's home directory. A project that is
+ * the home keeps the project mapping, which fixture views filter on.
+ */
 export function codexHomeReplacement(task: Task): [string, string][] {
   const home = storedOptions.parse(task.provider_options?.codex).effective
     ?.home;
 
-  return home ? [[home, "/demo/codex"]] : [];
+  return home && home !== task.repository ? [[home, "/demo/codex"]] : [];
 }

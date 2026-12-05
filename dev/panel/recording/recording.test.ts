@@ -398,3 +398,33 @@ test("Codex replay keeps a late child's identity and native tool times", () => {
     assert.ok(!JSON.stringify(result).includes(value));
   }
 });
+
+test("a Codex project that is also its home keeps the project path", () => {
+  const recorded = recordFixture(
+    {
+      ...task,
+      provider: "codex",
+      provider_options: {
+        codex: {
+          approval_decider: "user",
+          effective: {
+            home: repository,
+            permission_profile: "read-only",
+            subagents: true,
+          },
+        },
+      },
+    },
+    [],
+    {
+      id: "preview-home",
+      start: "2026-10-02T11:00:00.000Z",
+      firstId: 1,
+      home,
+      host: "Someones-Mac.local",
+      username: "someone",
+    },
+  );
+
+  assert.equal(recorded.task.repository, "/demo/project");
+});
