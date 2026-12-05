@@ -54,11 +54,16 @@ function scalarText(value: string) {
 function resultText(text: string) {
   if (dataUri.test(text)) return "[omitted]";
 
-  if (!jsonContainer(text) || text.length > EVENT_EXCERPT_CHARS) {
-    return plainText(text);
-  }
+  if (!jsonContainer(text)) return plainText(text);
 
   try {
+    // Redacting each value of a large result costs more than its excerpt is worth.
+    if (text.length > EVENT_EXCERPT_CHARS) {
+      JSON.parse(text);
+
+      return "[omitted]";
+    }
+
     return JSON.stringify(
       parseWithSource(text, (key, value, { source }) => {
         if (omittedField(key) || redactText(key) !== key) return undefined;
@@ -74,6 +79,15 @@ function resultText(text: string) {
   }
 }
 
+/**
+ * Containers and long text can't fit an excerpt. The client has already rounded
+ * integers beyond double precision, so they would show the wrong value.
+ */
+const skippedArgument = (arg: unknown) =>
+  (arg !== null && typeof arg === "object") ||
+  (typeof arg === "string" && arg.length > EVENT_EXCERPT_CHARS) ||
+  (Number.isInteger(arg) && !Number.isSafeInteger(arg));
+
 /** Keep small scalar arguments. Opaque containers and oversized values stay in native history. */
 function argumentsForActivity(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -84,9 +98,7 @@ function argumentsForActivity(value: unknown) {
   let size = 2;
 
   for (const [key, arg] of Object.entries(value)) {
-    if (omittedField(key) || (arg !== null && typeof arg === "object")) {
-      continue;
-    }
+    if (omittedField(key) || skippedArgument(arg)) continue;
 
     const entry: [string, unknown] = [
       redactText(key),

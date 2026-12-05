@@ -128,6 +128,7 @@ it("redacts and bounds MCP details before recording even full events", () => {
       passphrase: "private-pass",
       filter: { password: "private-nested" },
       long: "private-".repeat(300),
+      order_id: Number.MAX_SAFE_INTEGER + 2,
       limit: 3,
     },
     result: {
@@ -147,6 +148,10 @@ it("redacts and bounds MCP details before recording even full events", () => {
         },
         { type: "text", text: "[404] /documents/example was not found" },
         { type: "text", text: "[ERROR]: resource not found" },
+        {
+          type: "text",
+          text: JSON.stringify(["data:text/plain,private", "x".repeat(1500)]),
+        },
         { type: "text", text: "cache hit ".repeat(250) + "private-tail" },
       ],
     },
@@ -161,6 +166,7 @@ it("redacts and bounds MCP details before recording even full events", () => {
     "Preview [omitted]",
     "[404] /documents/example was not found",
     "[ERROR]: resource not found",
+    "[omitted]",
     "cache hit ".repeat(250),
   ].join("\n");
 
