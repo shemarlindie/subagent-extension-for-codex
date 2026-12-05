@@ -301,8 +301,8 @@ different setting for the task.
 To set permissions for a single task, use
 `provider_options.codex.permission_profile` or
 `provider_options.claude.permission_mode`. Omit the option or use `inherit` to
-keep the profile’s default. Only you can grant more access than the saved
-setting. See [Codex policy](#codex-policy) for managed restrictions.
+keep the profile’s default. See [Codex policy](#codex-policy) for managed
+restrictions.
 
 **Approval decision maker** selects who answers requests the provider sends to
 the extension. You answer in the panel. A parent agent answers with
