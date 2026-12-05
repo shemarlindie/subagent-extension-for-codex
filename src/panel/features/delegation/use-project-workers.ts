@@ -21,7 +21,7 @@ export function useProjectWorkers(
   const scope = repository ?? "";
   const loaded = useSnapshot((state) => state.projectWorkers[scope]);
 
-  // A change to either list invalidates scoped results, including pending reads.
+  // A change to either list calls for a reread and drops pending reads.
   const { projects, workers } = useSnapshot(["projects", "workers"]);
 
   useEffect(() => {

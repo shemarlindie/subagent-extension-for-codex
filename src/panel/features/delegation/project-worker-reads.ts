@@ -7,7 +7,11 @@ interface ProjectWorkerReadsContext {
   tool<T>(name: string, args?: Record<string, unknown>): Promise<T>;
 }
 
-/** The state a folder's read follows, as `patchState` clears reads on change. */
+/**
+ * The state a folder's read follows. Approving or removing a project changes
+ * what the read finds, and new global workers, such as Claude becoming ready,
+ * call for a reread. Earlier results stay until it lands, so forms stay usable.
+ */
 type ReadBasis = Pick<Snapshot, "projects" | "workers">;
 
 const current = (basis: ReadBasis, state: Snapshot) =>
