@@ -14,6 +14,18 @@ import { childActivityTool } from "./child-activity.ts";
 import { webSearchPreview } from "./web-search.ts";
 
 const change = patchFile.extend({ diff: z.string().optional() });
+const reportedChange = change.or(patchFile.pick({ path: true }));
+
+/** Keep each named patch entry, even when only its path is understood. */
+function patchEntries(changes: unknown) {
+  if (!Array.isArray(changes)) return [];
+
+  return changes.flatMap((entry: unknown) => {
+    const parsed = reportedChange.safeParse(entry);
+
+    return parsed.success ? [parsed.data] : [];
+  });
+}
 
 function recordPatch(
   ctx: Pick<RunContext, "editUnrecorded" | "fileChanged">,
@@ -80,12 +92,9 @@ export function nativeTool(
       return { id, name: "Shell", input: { command: item.command } };
 
     case "fileChange": {
-      const paths = z
-        .array(patchFile)
-        .safeParse(item.changes)
-        .data?.map((file) => file.path);
+      const paths = patchEntries(item.changes).map((file) => file.path);
 
-      return { id, name: "Apply patch", input: { path: paths?.[0], paths } };
+      return { id, name: "Apply patch", input: { path: paths[0], paths } };
     }
 
     case "mcpToolCall":
@@ -222,16 +231,21 @@ function fileChanges(
   item: NativeItem,
   fullEvents: boolean,
 ) {
-  const changes = z.array(change).safeParse(item.changes);
+  const changes = patchEntries(item.changes);
 
-  for (const file of changes.data ?? []) {
+  for (const file of changes) {
     try {
       if (item.status === "completed") {
-        recordPatch(ctx, file);
+        if ("kind" in file) recordPatch(ctx, file);
+        else ctx.editUnrecorded(file.path, "tool");
       } else if (item.status === "failed") {
         ctx.editUnrecorded(file.path, "tool");
 
-        if (file.kind.type === "update" && file.kind.move_path) {
+        if (
+          "kind" in file &&
+          file.kind.type === "update" &&
+          file.kind.move_path
+        ) {
           ctx.editUnrecorded(file.kind.move_path, "tool");
         }
       }
@@ -246,7 +260,7 @@ function fileChanges(
   }
 
   return {
-    paths: changes.data?.map((file) => file.path) ?? [],
+    paths: changes.map((file) => file.path),
     ...(fullEvents && { changes: item.changes }),
   };
 }
