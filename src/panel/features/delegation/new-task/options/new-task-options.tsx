@@ -19,13 +19,16 @@ import type { DelegateFormState } from "../../delegate-initial-values.ts";
 import type { DelegateValues } from "../../delegate-values.ts";
 import { workerChoice } from "../../delegation.ts";
 import { modelDefaults } from "../../model-defaults.ts";
-import { compactPermissionLabel } from "../../permission-label.ts";
+import {
+  compactPermissionLabel,
+  permissionChipLabel,
+} from "../../permission-label.ts";
 import { compactReasoningLabel } from "../../setting-labels.ts";
 import { useTaskPermission } from "../../task-permission.ts";
 import type { useProjectWorkers } from "../../use-project-workers.ts";
 import { newTaskProjects, profileValues } from "../new-task-values.ts";
 import { ModelChip, modelChipLabel } from "./model-chip.tsx";
-import { PermissionChip, permissionChipLabel } from "./permission-chip.tsx";
+import { PermissionChip } from "./permission-chip.tsx";
 import { ProfileChip } from "./profile-chip.tsx";
 import { ProfileSettingsToggle } from "./profile-settings-toggle.tsx";
 import { ProjectChip } from "./project-chip.tsx";

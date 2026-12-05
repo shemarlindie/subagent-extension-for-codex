@@ -85,7 +85,11 @@ export const managedPolicyTasks: Task[] = [
       codex: {
         permission_profile: "ask",
         approval_decider: "user",
-        effective: { permission_profile: "read-only", subagents: true },
+        effective: {
+          home: "/demo/.codex",
+          permission_profile: "read-only",
+          subagents: true,
+        },
       },
     },
   },

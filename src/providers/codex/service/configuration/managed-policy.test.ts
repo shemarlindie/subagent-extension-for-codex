@@ -8,37 +8,29 @@ import {
   resolvePreset,
 } from "./managed-policy.ts";
 
-it("requires the task-owned profile and one-time approvals to fit the managed limits", () => {
-  expect(resolvePreset(null, "auto", "task")).toMatchObject({
+it("requires the native profile and one-time approvals to fit the managed limits", () => {
+  expect(resolvePreset(null, "auto")).toMatchObject({
     approvalPolicy: "on-request",
     approvalsReviewer: "auto_review",
-    permissions: "task",
+    permissions: ":workspace",
   });
 
-  expect(resolvePreset(null, "full-access", "task")).toMatchObject({
+  expect(resolvePreset(null, "full-access")).toMatchObject({
     approvalPolicy: "never",
     permissions: ":danger-full-access",
   });
 
   expect(() =>
-    resolvePreset({ allowedApprovalPolicies: ["never"] }, "ask", "task"),
+    resolvePreset({ allowedApprovalPolicies: ["never"] }, "ask"),
   ).toThrow(/on-request approval policy/);
 
   expect(() =>
-    resolvePreset(
-      { allowedPermissionProfiles: { managed: true } },
-      "ask",
-      "task",
-    ),
+    resolvePreset({ allowedPermissionProfiles: { managed: true } }, "ask"),
   ).toThrow(/permission profile/);
 
-  expect(() =>
-    resolvePreset(
-      { network: { dangerouslyAllowAllUnixSockets: true } },
-      "ask",
-      "task",
-    ),
-  ).toThrow(/socket/);
+  expect(
+    resolvePreset({ allowedPermissionProfiles: { ":read-only": true } }, "ask"),
+  ).toMatchObject({ permissions: ":read-only", mode: "read-only" });
 
   const features = [
     { name: "code_mode_host", stage: "stable" },
@@ -128,7 +120,7 @@ it("requires the task-owned profile and one-time approvals to fit the managed li
       },
       {
         label: "Network",
-        detail: expect.stringContaining("prevents sandboxed workers"),
+        detail: "Codex reports managed network settings.",
       },
     ]),
   });

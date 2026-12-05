@@ -26,16 +26,6 @@ function chipText(label: string) {
   return chipWords[label] ?? label;
 }
 
-/** The chip's text for a permission mode, if the provider offers it. */
-export function permissionChipLabel(
-  options: PermissionChipProps["options"],
-  value: string,
-) {
-  const option = options?.find((candidate) => candidate.value === value);
-
-  return option?.shortLabel ?? option?.label;
-}
-
 /** Chooses the provider's native permission mode for the task. */
 export function PermissionChip({
   options,

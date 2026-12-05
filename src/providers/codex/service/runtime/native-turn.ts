@@ -39,7 +39,6 @@ import { routeRequests } from "./turn-requests.ts";
 export interface CodexTurnSettings extends LaunchSettings {
   discoveryHome: string;
   model: string;
-  permissions: string;
 }
 
 /** Subscribes before dispatch so an immediate completion cannot race the start reply. */
@@ -48,7 +47,7 @@ export async function runNativeTurn(
   ctx: RunContext,
   state: ExecutionState,
   submission: Submission,
-  hooks: Pick<CodexRuntimeOptions, "fullEvents" | "request" | "dataDirectory">,
+  hooks: Pick<CodexRuntimeOptions, "fullEvents" | "request">,
   attached: () => void,
 ) {
   const checkpoint = ctx.execution;
@@ -155,7 +154,6 @@ export async function runNativeTurn(
     state,
     checkpoint,
     resumeId,
-    hooks.dataDirectory,
     reporting.specs,
   ).catch((error: unknown) => sessionFailure(state, error));
 

@@ -81,14 +81,12 @@ it.each([
     ...launch,
     discoveryHome: launch.env.CODEX_HOME,
     model: "fixture",
-    permissions: "readonly",
   }));
 
   const provider = new CodexProvider({
     socketRoot,
     sessionLaunch: async () => launch,
     request: nativeInput,
-    dataDirectory: join(root, "service"),
     taskPolicy: executionTaskPolicy,
     capabilities: {
       interrupt: true,
@@ -178,13 +176,28 @@ it.each([
     planUpdated: vi.fn(),
     visualShown: vi.fn(),
     wrappedUp: vi.fn(),
-    sessionOption: vi.fn(),
+    sessionOption: vi.fn((key, value) => {
+      ctx.task.provider_options = {
+        codex: { ...ctx.task.provider_options?.codex, [key]: value },
+      };
+    }),
   };
 
-  if (prompt === "archived resume") {
+  function savedSession() {
     const id = randomUUID();
-    ctx.task.session_id = id;
-    ctx.task.session_state_ref = join(root, "sessions", id + ".jsonl");
+    ctx.session(id, join(root, "sessions", id + ".jsonl"));
+
+    ctx.sessionOption("effective", {
+      home: root,
+      permission_profile: "ask",
+      subagents: true,
+    });
+
+    return id;
+  }
+
+  if (prompt === "archived resume") {
+    const id = savedSession();
 
     await expect(provider.run(ctx, prompt)).resolves.toMatchObject({
       reply: "reply from start 1",
@@ -204,10 +217,7 @@ it.each([
     await expect(
       provider.recover(ctx, {
         owner: { key: randomUUID() },
-        policy: {
-          model: "fixture",
-          permissions: "readonly",
-        },
+        policy: { model: "fixture" },
         observed: [],
         promptId: randomUUID(),
         dispatched: false,
@@ -241,7 +251,7 @@ it.each([
   }
 
   if (prompt === "skills") {
-    ctx.task.session_id = randomUUID();
+    savedSession();
     ctx.command = "notebook";
     const result = await provider.run(ctx, "/notebook read this");
 
@@ -303,7 +313,7 @@ it.each([
   }
 
   if (prompt === "manual compact" || prompt === "lost compact identity") {
-    ctx.task.session_id = randomUUID();
+    savedSession();
     ctx.command = "compact";
     const run = provider.run(ctx, "/compact");
 

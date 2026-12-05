@@ -1,7 +1,10 @@
 import { useEffect } from "react";
 import type { UseFormSetValue } from "react-hook-form";
 
-import { providerMetadata } from "../../../core/shared/providers/metadata.ts";
+import {
+  providerMetadata,
+  type ProviderMetadata,
+} from "../../../core/shared/providers/metadata.ts";
 import {
   allowedPermissionMode,
   blockedReason,
@@ -16,6 +19,16 @@ import {
   withInheritedMode,
 } from "./inherited-permission.ts";
 
+/** The native mode the provider enforces for this worker role. */
+export function requiredRolePermission(
+  profile: string | undefined,
+  permissions: ProviderMetadata["nativePermissions"],
+) {
+  return permissions?.requiredReadOnlyModeHelp && readOnlyRole(profile ?? "")
+    ? permissions.readOnlyMode
+    : undefined;
+}
+
 export function taskPermission(
   worker: string,
   info: Worker | undefined,
@@ -28,10 +41,7 @@ export function taskPermission(
     info?.metadata,
   )?.nativePermissions;
 
-  const required =
-    readOnlyRole(profile ?? "") && permissions?.requiredReadOnlyModeHelp
-      ? permissions.readOnlyMode
-      : undefined;
+  const required = requiredRolePermission(profile, permissions);
 
   return {
     permissions,

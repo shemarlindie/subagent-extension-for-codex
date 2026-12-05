@@ -41,28 +41,27 @@ async function matchesWorkspace(task: Task, cwd: string) {
   return cwd === join(await realpath(dirname(saved)), basename(saved));
 }
 
-/** The saved rollout identifies its home even for tasks created before the handshake recorded it. */
+/** Check the native home recorded when the task opened its session. */
 export function verifySessionHome(task: Task, home: string) {
-  const ref = task.session_state_ref;
-
   const { effective } = optionsForProvider<z.infer<typeof storedOptions>>(
     task.provider_options,
     "codex",
   );
 
-  if (
-    (effective?.home && effective.home !== home) ||
-    (ref && !relative(home, ref).startsWith("sessions" + sep))
-  ) {
-    const boundary = ref?.lastIndexOf(sep + "sessions" + sep) ?? -1;
+  if (!effective?.home) {
+    throw new Error("The saved Codex session has no recorded home.");
+  }
 
-    const expected =
-      effective?.home ??
-      (boundary >= 0 ? ref?.slice(0, boundary) || sep : undefined);
-
+  if (effective.home !== home) {
     throw new Error(
-      `The saved session belongs to a different Codex home. Restore ${expected ?? "the original home"} and retry.`,
+      `The saved session belongs to a different Codex home. Restore ${effective.home} and retry.`,
     );
+  }
+
+  const ref = task.session_state_ref;
+
+  if (ref && !relative(home, ref).startsWith("sessions" + sep)) {
+    throw new Error("The recorded Codex session location cannot be verified.");
   }
 }
 

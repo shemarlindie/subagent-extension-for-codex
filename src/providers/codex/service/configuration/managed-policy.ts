@@ -15,13 +15,7 @@ import {
 export const requirements = z.object({
   requirements: z
     .object({
-      network: z
-        .object({
-          enabled: z.boolean().nullish(),
-          dangerouslyAllowAllUnixSockets: z.boolean().nullish(),
-          allowUnixSockets: z.array(z.string()).nullish(),
-        })
-        .nullish(),
+      network: z.object({}).nullish(),
       additionalDeveloperInstructions: z.string().nullish(),
       allowedWebSearchModes: z.array(z.string()).nullish(),
       allowedSandboxModes: z.array(z.string()).nullish(),
@@ -65,13 +59,12 @@ export function policySummary(
     if (!reason) return [];
 
     const fallback = effectiveProfile(managed, value);
-    const limited = fallback !== value && !presetBlockReason(managed, fallback);
 
     return [
       {
         value,
         reason,
-        ...(limited && { fallback }),
+        ...(fallback !== value && { fallback }),
       },
     ];
   });
@@ -106,14 +99,6 @@ function policyNotes(
       label: "Saved workspace access",
       detail:
         "A saved Ask for approval or Approve for me setting is limited to read only.",
-    });
-  }
-
-  if (managed.allowedPermissionProfiles) {
-    notes.push({
-      label: "Delegated profiles",
-      detail:
-        "Sandboxed tasks require a task-specific permission profile on the managed allowlist.",
     });
   }
 
@@ -152,43 +137,35 @@ function policyNotes(
   if (managed.network) {
     notes.push({
       label: "Network",
-      detail: conflictsWithSandbox(managed.network)
-        ? "Managed network or socket access prevents sandboxed workers from starting."
-        : "Codex reports managed network settings.",
+      detail: "Codex reports managed network settings.",
     });
   }
 
   return notes;
 }
 
-function conflictsWithSandbox(
-  network: NonNullable<NonNullable<Requirements>["network"]>,
-) {
-  return (
-    network.enabled ||
-    network.dangerouslyAllowAllUnixSockets ||
-    Boolean(network.allowUnixSockets?.length)
-  );
-}
-
 const presets = {
   "read-only": {
     sandbox: "read-only",
+    permissions: ":read-only",
     approvalPolicy: "never",
     approvalsReviewer: "user",
   },
   ask: {
     sandbox: "workspace-write",
+    permissions: ":workspace",
     approvalPolicy: "on-request",
     approvalsReviewer: "user",
   },
   auto: {
     sandbox: "workspace-write",
+    permissions: ":workspace",
     approvalPolicy: "on-request",
     approvalsReviewer: "auto_review",
   },
   "full-access": {
     sandbox: "danger-full-access",
+    permissions: ":danger-full-access",
     approvalPolicy: "never",
     approvalsReviewer: "user",
   },
@@ -219,11 +196,10 @@ function presetBlockReason(managed: Requirements, mode: PermissionProfile) {
   }
 
   if (
-    mode === "full-access" &&
     managed?.allowedPermissionProfiles &&
-    !managed.allowedPermissionProfiles[":danger-full-access"]
+    !managed.allowedPermissionProfiles[preset.permissions]
   ) {
-    return "Managed policy does not allow the Full access permission profile.";
+    return `Managed policy does not allow the ${preset.permissions} permission profile.`;
   }
 
   if (
@@ -237,9 +213,16 @@ function presetBlockReason(managed: Requirements, mode: PermissionProfile) {
 }
 
 function effectiveProfile(managed: Requirements, requested: PermissionProfile) {
-  return requested !== "full-access" &&
-    managed?.allowedSandboxModes?.includes("read-only") &&
-    !managed.allowedSandboxModes.includes(presets[requested].sandbox)
+  const sandboxModes = managed?.allowedSandboxModes;
+  const profiles = managed?.allowedPermissionProfiles;
+
+  const workspaceBlocked =
+    (sandboxModes && !sandboxModes.includes("workspace-write")) ||
+    (profiles && !profiles[":workspace"]);
+
+  return (requested === "ask" || requested === "auto") &&
+    workspaceBlocked &&
+    !presetBlockReason(managed, "read-only")
     ? "read-only"
     : requested;
 }
@@ -247,7 +230,6 @@ function effectiveProfile(managed: Requirements, requested: PermissionProfile) {
 export function resolvePreset(
   managed: Requirements,
   requested: PermissionProfile,
-  scopedProfile: string,
 ) {
   const mode = effectiveProfile(managed, requested);
 
@@ -257,29 +239,7 @@ export function resolvePreset(
     throw new Error(`Codex cannot use ${profileLabels[requested]}. ${reason}`);
   }
 
-  const permissions =
-    mode === "full-access" ? ":danger-full-access" : scopedProfile;
-
-  if (
-    managed?.allowedPermissionProfiles &&
-    !managed.allowedPermissionProfiles[permissions]
-  ) {
-    throw new Error(
-      "Managed Codex policy does not allow this task's permission profile.",
-    );
-  }
-
-  if (
-    mode !== "full-access" &&
-    managed?.network &&
-    conflictsWithSandbox(managed.network)
-  ) {
-    throw new Error(
-      "Managed network access conflicts with the worker's isolated filesystem and socket policy.",
-    );
-  }
-
-  const { approvalPolicy, approvalsReviewer } = presets[mode];
+  const { permissions, approvalPolicy, approvalsReviewer } = presets[mode];
 
   return { mode, permissions, approvalPolicy, approvalsReviewer };
 }

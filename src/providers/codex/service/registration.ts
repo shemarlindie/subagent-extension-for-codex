@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
 import type { CheckOptions } from "../../../core/service/features/providers/installation-check.ts";
@@ -24,7 +23,6 @@ export const codexRegistration = {
 
     const provider = new CodexProvider({
       socketRoot,
-      dataDirectory: data,
       request: nativeInput,
       fullEvents: setting("FULL_EVENTS") === "1",
       taskPolicy: codexTaskPolicy,
@@ -77,7 +75,6 @@ export const codexRegistration = {
           ...launch,
           discoveryHome: home,
           model,
-          permissions: "delegated-" + randomUUID(),
         };
       },
     });

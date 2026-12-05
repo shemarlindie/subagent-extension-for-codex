@@ -306,8 +306,10 @@ warns that a response can exceed the limit.
 
 Neither form attaches conversation text. The composer keeps its draft until you
 send it or the panel reloads. Switching to another conversation closes it.
-Existing tasks show their starting profile, model, reasoning and permission mode
-below Chat, and later turns keep them.
+
+Below Chat, hover over or focus the task settings to see the full values. When a
+session uses a different setting, the tooltip shows the original request and the
+reason, when known.
 
 The service derives a title from the request. Click the inspector title to edit
 it. Enter or an outside click saves, Escape cancels, and a blank or failed save

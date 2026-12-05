@@ -289,10 +289,15 @@ ws.on("connection", (client) => {
     }
 
     if (method === "thread/start" || method === "thread/resume") {
-      if (!loaded && !params.config?.permissions?.[params.permissions]) {
+      if (
+        !loaded &&
+        ![":workspace", ":read-only", ":danger-full-access"].includes(
+          params.permissions,
+        )
+      ) {
         send({
           id,
-          error: { code: -32602, message: "Missing scoped permission profile" },
+          error: { code: -32602, message: "Missing native permission profile" },
         });
 
         return;

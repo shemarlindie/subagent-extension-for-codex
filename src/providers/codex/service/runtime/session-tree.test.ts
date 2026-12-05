@@ -19,6 +19,7 @@ test("subtree verification follows archived parents and every cursor before it a
 
   const target = {
     ...task(),
+    provider_options: { codex: { effective: { home } } },
     session_id: root,
     session_state_ref: path(root),
     session_deletion_version: "unreadable",
@@ -86,6 +87,7 @@ test("a missing rollout keeps its indexed tree retryable and absence requires a 
 
   const target = {
     ...task(),
+    provider_options: { codex: { effective: { home } } },
     session_id: root,
     session_state_ref: path,
     session_deletion_version: JSON.stringify({
@@ -147,7 +149,14 @@ test("child lookup only reads the requested completed turn of a verified descend
   const pending = randomUUID();
   const home = "/codex";
   const path = (id: string) => join(home, "sessions", id + ".jsonl");
-  const target = { ...task(), session_id: root, session_state_ref: path(root) };
+
+  const target = {
+    ...task(),
+    provider_options: { codex: { effective: { home } } },
+    session_id: root,
+    session_state_ref: path(root),
+  };
+
   const calls: string[] = [];
 
   const client = {

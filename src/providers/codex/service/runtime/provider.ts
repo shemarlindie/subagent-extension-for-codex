@@ -48,7 +48,6 @@ import {
 
 export interface CodexRuntimeOptions {
   socketRoot: string;
-  dataDirectory: string;
   sessionLaunch(): Promise<LaunchSettings>;
   settings(task: Task, retryFailed: boolean): Promise<CodexTurnSettings>;
   taskPolicy: ProviderTaskPolicy;
@@ -199,15 +198,9 @@ export class CodexProvider implements Provider {
     const key = randomUUID();
     const server = new TaskServer(this.options.socketRoot, key);
 
-    const { model, permissions } = settings;
-
     const state: ExecutionState = {
       owner: { key },
-      policy: {
-        model,
-        permissions,
-        executable: settings.executable,
-      },
+      policy: { model: settings.model },
       observed: [],
       baseline: baseline(ctx.task),
       promptId: ctx.execution.submissionId ?? randomUUID(),
