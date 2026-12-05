@@ -2,6 +2,7 @@ import type {
   Defaults,
   DelegateDialogRead,
   DialogReadStatus,
+  NewTaskState,
   Project,
   Snapshot,
   Worker,
@@ -12,15 +13,6 @@ import { errorMessage } from "../../shared/utils/error-message.ts";
 export interface DelegateReadResult {
   defaults?: Defaults;
   snapshot?: Partial<Snapshot>;
-}
-
-export type DelegateReadStatuses = Record<DelegateDialogRead, DialogReadStatus>;
-
-/** The read progress a new-task form shows, with any failures by resource. */
-export interface DelegateReadState {
-  statuses: DelegateReadStatuses;
-  errors?: Partial<Record<DelegateDialogRead, string>>;
-  defaults?: Defaults;
 }
 
 export interface DelegateReadContext {
@@ -40,7 +32,7 @@ type DelegateReadUpdate = (
 /** Starting statuses: reads the snapshot already holds are ready. */
 export function initialDelegateStatuses(
   state: Pick<Snapshot, "scopeKnown" | "projectsLoaded" | "workersLoaded">,
-): DelegateReadStatuses {
+): NewTaskState["statuses"] {
   return {
     context: state.scopeKnown ? "ready" : "loading",
     settings: "loading",
@@ -52,7 +44,7 @@ export function initialDelegateStatuses(
 /** Starts the reads still loading; the panel's own refresh supplies context. */
 export function startDelegateReads(
   context: DelegateReadContext,
-  statuses: DelegateReadStatuses,
+  statuses: NewTaskState["statuses"],
   update: DelegateReadUpdate,
 ) {
   const failed = (resource: DelegateDialogRead) => (error: unknown) =>
@@ -89,7 +81,7 @@ export function startDelegateReads(
 }
 
 /** Records one read's outcome on a form's read state. */
-export function applyDelegateRead<T extends DelegateReadState>(
+export function applyDelegateRead<T extends NewTaskState>(
   current: T,
   resource: DelegateDialogRead,
   status: DialogReadStatus,
@@ -110,9 +102,7 @@ export function applyDelegateRead<T extends DelegateReadState>(
 }
 
 /** True once every read is ready and settings supplied defaults. */
-export function delegateReadsReady<T extends DelegateReadState>(
-  state: T,
-): state is T & { defaults: Defaults } {
+export function delegateReadsReady(state: NewTaskState) {
   return (
     Object.values(state.statuses).every((item) => item === "ready") &&
     Boolean(state.defaults)
@@ -120,7 +110,7 @@ export function delegateReadsReady<T extends DelegateReadState>(
 }
 
 /** Marks failed reads loading again, for a retry. */
-export function retryDelegateStatuses<T extends DelegateReadState>(state: T) {
+export function retryDelegateStatuses<T extends NewTaskState>(state: T) {
   const statuses = { ...state.statuses };
   const errors = { ...state.errors };
 

@@ -6,7 +6,7 @@ import type { ProviderCommand } from "../../../../core/shared/providers/types.ts
 import type { Task } from "../../../../core/shared/tasks/model.ts";
 import { readClaudeTaskOptions } from "../../shared/task-options.ts";
 import type { ClaudeCli } from "../configuration/executable.ts";
-import { turnlessSession } from "./session-reads.ts";
+import { withReadSession } from "./session-reads.ts";
 
 /**
  * One row per name. A name both Claude Code and a skill use runs Claude
@@ -55,27 +55,23 @@ export class ClaudeCommands {
   private async discover(cwd: string, settingsFiles: boolean) {
     const started = performance.now();
 
-    const turnless = turnlessSession(this.launch, settingsFiles, {
-      pathToClaudeCodeExecutable: await this.cli.executable(),
-      cwd,
+    const found = await withReadSession(
+      this.launch,
+      settingsFiles,
+      {
+        pathToClaudeCodeExecutable: await this.cli.executable(),
+        cwd,
+      },
+      (session) => session.supportedCommands(),
+    );
+
+    const commands = commandsByName(found);
+
+    logEvent("info", "provider.commands_read", {
+      duration_ms: performance.now() - started,
+      count: commands.length,
     });
 
-    try {
-      const commands = commandsByName(
-        await Promise.race([
-          turnless.session.supportedCommands(),
-          turnless.timeout,
-        ]),
-      );
-
-      logEvent("info", "provider.commands_read", {
-        duration_ms: performance.now() - started,
-        count: commands.length,
-      });
-
-      return commands;
-    } finally {
-      turnless.close();
-    }
+    return commands;
   }
 }

@@ -4,7 +4,10 @@ import type {
   SettingRow,
   SettingSection,
 } from "../../../core/shared/settings/document-contract.ts";
-import { settingText } from "../../../core/shared/settings/setting-text.ts";
+import {
+  settingSwitch,
+  settingText,
+} from "../../../core/shared/settings/setting-text.ts";
 import {
   claudeOverrideDefaults,
   claudePermissionModes,
@@ -12,49 +15,37 @@ import {
   permissionLabel,
 } from "./permissions.ts";
 
-const help = {
-  permission_mode:
-    "Tasks use this mode unless you choose another. Your other Claude Code settings still apply while Load settings files is on.",
-  sandbox:
-    "Turn on Claude Code's Bash sandbox for delegated tasks. When off, your Claude Code sandbox settings apply.",
-  subagents: "Delegated sessions may start subagents with the Agent tool.",
-  settings_files:
-    "Sessions load your user, project and local Claude Code settings, including instructions, skills, hooks, permission rules, sandbox settings and MCP servers. Off ignores all of them, including your deny rules and sandbox.",
-  user_mcp:
-    "Sessions may use MCP servers from your Claude Code configuration, such as project, user and plugin servers. This also requires Load settings files. Off leaves only the extension's own server.",
-};
-
-const userOnly = "Only you can change these settings.";
-
 /** Claude's settings block, saved under `providers.claude`. */
 export const claudeSettingsSchema = z
   .strictObject({
     permission_mode: claudePermissionModeSchema
       .meta({
         title: "Claude permission mode",
-        description: help.permission_mode,
+        description:
+          "Tasks use this mode unless you choose another. Your other Claude Code settings still apply while Load settings files is on.",
       })
       .default("auto"),
     // Restriction titles drop "Claude": their settings group already names it.
-    sandbox: z
-      .boolean()
-      .meta({ title: "Bash sandbox", description: help.sandbox })
-      .default(claudeOverrideDefaults.sandbox),
-    subagents: z
-      .boolean()
-      .meta({ title: "Allow subagents", description: help.subagents })
-      .default(claudeOverrideDefaults.subagents),
-    settings_files: z
-      .boolean()
-      .meta({
-        title: "Load settings files",
-        description: help.settings_files,
-      })
-      .default(claudeOverrideDefaults.settings_files),
-    user_mcp: z
-      .boolean()
-      .meta({ title: "Use MCP servers", description: help.user_mcp })
-      .default(claudeOverrideDefaults.user_mcp),
+    sandbox: settingSwitch(
+      claudeOverrideDefaults.sandbox,
+      "Bash sandbox",
+      "Turn on Claude Code's Bash sandbox for delegated tasks. When off, your Claude Code sandbox settings apply.",
+    ),
+    subagents: settingSwitch(
+      claudeOverrideDefaults.subagents,
+      "Allow subagents",
+      "Delegated sessions may start subagents with the Agent tool.",
+    ),
+    settings_files: settingSwitch(
+      claudeOverrideDefaults.settings_files,
+      "Load settings files",
+      "Sessions load your user, project and local Claude Code settings, including instructions, skills, hooks, permission rules, sandbox settings and MCP servers. Off ignores all of them, including your deny rules and sandbox.",
+    ),
+    user_mcp: settingSwitch(
+      claudeOverrideDefaults.user_mcp,
+      "Use MCP servers",
+      "Sessions may use MCP servers from your Claude Code configuration, such as project, user and plugin servers. This also requires Load settings files. Off leaves only the extension's own server.",
+    ),
   })
   .prefault({});
 
@@ -80,7 +71,7 @@ export const claudeRestrictionsSection: SettingSection = {
   id: "restrictions",
   title: "Claude session restrictions",
   help: [
-    `Limits on delegated Claude sessions, in every permission mode. ${userOnly}`,
+    "Limits on delegated Claude sessions, in every permission mode. Only you can change these settings.",
   ],
   rows: [
     { kind: "switch", ...row("sandbox") },

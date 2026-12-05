@@ -11,14 +11,13 @@ import { Field } from "../../../shared/forms/fields.tsx";
 import { FormSelect } from "../../../shared/forms/form-select.tsx";
 import { providerName } from "../../providers/provider-name.ts";
 import { pendingPlaceholder, type DelegateValues } from "../delegate-values.ts";
-import { advancedWorker } from "../delegation.ts";
+import { advancedWorker, type TaskWorker } from "../delegation.ts";
 import { modelDefaults, validateReasoning } from "../model-defaults.ts";
 import { ModelAutocomplete } from "./model-autocomplete.tsx";
 
 interface ModelFieldsProps {
   form: UseFormReturn<DelegateValues>;
-  /** The `provider:profile` worker the form places the task on. */
-  worker: string;
+  worker: TaskWorker;
   defaults: Defaults;
   workers: Worker[];
   retryCatalog: () => Promise<void>;

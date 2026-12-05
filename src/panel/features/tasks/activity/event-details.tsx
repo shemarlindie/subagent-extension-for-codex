@@ -203,27 +203,6 @@ export function EventBody({ event }: { event: Event }) {
   );
 }
 
-interface EventCardProps {
-  event: Event;
-  toolName?: string;
-  rawOnly?: boolean;
-  expandRaw?: boolean;
-}
-
-function EventCard({ event, toolName, rawOnly, expandRaw }: EventCardProps) {
-  const failed = activityFailed(event);
-
-  return (
-    <article className={`event${failed ? " activity-error" : ""}`}>
-      <div className="activity-body">
-        {!rawOnly && <strong>{eventTitle(event, failed, toolName)}</strong>}
-        {!rawOnly && <EventBody event={event} />}
-        <EventData event={event} defaultOpen={expandRaw} />
-      </div>
-    </article>
-  );
-}
-
 interface EventDetailsProps {
   events: Event[];
   rawOnly?: boolean;
@@ -252,25 +231,36 @@ export function EventDetails({
           Showing the most recent {EVENT_TAIL_SIZE} events.
         </p>
       )}
-      {events.length ? (
-        [...events].reverse().map((event, index) => {
-          const id =
-            eventPayload(event, "tool.started")?.id ??
-            eventPayload(event, "tool.completed")?.id;
+      {[...events].reverse().map((event, index) => {
+        const id = eventPayload(event, "tool.completed")?.id;
+        const failed = activityFailed(event);
 
-          return (
-            <EventCard
-              key={event.id}
-              event={event}
-              toolName={id ? toolNames.get(id) : undefined}
-              rawOnly={rawOnly}
-              expandRaw={expandNewestRaw && index === 0}
-            />
-          );
-        })
-      ) : (
-        <p className="muted">Waiting for worker activity.</p>
-      )}
+        return (
+          <article
+            key={event.id}
+            className={`event${failed ? " activity-error" : ""}`}
+          >
+            <div className="activity-body">
+              {!rawOnly && (
+                <>
+                  <strong>
+                    {eventTitle(
+                      event,
+                      failed,
+                      id ? toolNames.get(id) : undefined,
+                    )}
+                  </strong>
+                  <EventBody event={event} />
+                </>
+              )}
+              <EventData
+                event={event}
+                defaultOpen={expandNewestRaw && index === 0}
+              />
+            </div>
+          </article>
+        );
+      })}
     </>
   );
 }

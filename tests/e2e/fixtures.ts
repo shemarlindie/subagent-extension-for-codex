@@ -61,6 +61,21 @@ export async function visibleBox(locator: Locator) {
   return box;
 }
 
+/** Wait for a mounted element's own motion, including a Base UI opening transition. */
+export async function waitForMotionToFinish(locator: Locator) {
+  await expect
+    .poll(() =>
+      locator.evaluate(
+        (element) =>
+          !element.hasAttribute("data-starting-style") &&
+          element
+            .getAnimations()
+            .every((animation) => animation.playState === "finished"),
+      ),
+    )
+    .toBe(true);
+}
+
 export const test = base.extend<ConsoleFixtures>({
   fixtureProvider: [{ turnDelayMs: 0, replyPaceMs: 0 }, { option: true }],
   inProcessService: async ({ fixtureProvider }, use) => {

@@ -27,7 +27,9 @@ export function ChangedFileTreeItem({
         <TooltipWrapper label={node.path}>
           <Collapsible.Trigger className="changed-file-tree-directory">
             <Chevron size={10} />
-            <span className="changed-file-tree-name">{node.name}/</span>
+            <span className="changed-file-tree-name text-ellipsis">
+              {node.name}/
+            </span>
           </Collapsible.Trigger>
         </TooltipWrapper>
         <Collapsible.Panel>
@@ -73,7 +75,9 @@ export function ChangedFileTreeItem({
           >
             {STATUS_LETTERS[status]}
           </span>
-          <span className="changed-file-tree-name">{node.name}</span>
+          <span className="changed-file-tree-name text-ellipsis">
+            {node.name}
+          </span>
           {read && (
             <span className="changed-file-tree-viewed" aria-hidden>
               <Icon name="check" size={12} />

@@ -8,11 +8,10 @@ import {
   type SyntheticEvent,
 } from "react";
 
-import { LazyBlock } from "../../../shared/components/lazy-block/lazy-block.tsx";
 import { useAnimatedHeight } from "../../../shared/components/motion/use-animated-height.ts";
-import { chunks } from "../../../shared/utils/chunks.ts";
 import { pathLanguage } from "../file-format.ts";
 import { highlightLine } from "../highlight.ts";
+import { PreviewRows } from "../preview-rows.tsx";
 import { Progress } from "../progress.tsx";
 import {
   diffPath,
@@ -21,11 +20,6 @@ import {
   type ParsedDiffFile,
 } from "./diff-format.ts";
 import { DiffStat } from "./diff-stat.tsx";
-
-/** Rows per lazily mounted block. */
-const BLOCK_ROWS = 200;
-/** A diff row's height before it is measured: 11px text at 1.6 line height. */
-const ROW_HEIGHT = 17.6;
 
 /** The sign shown before each line of a diff. */
 const DIFF_SIGNS: Record<"add" | "del" | "normal", string> = {
@@ -109,8 +103,8 @@ export function DiffFile({
       open={open}
       onToggle={handleToggle}
     >
-      <summary>
-        <span className="diff-path">
+      <summary className="diff-heading">
+        <span className="diff-path text-ellipsis">
           {renamed ? `${file.from} → ${file.to}` : diffPath(file)}
         </span>
         {file.new && <span className="diff-tag">new</span>}
@@ -154,20 +148,14 @@ type DiffRowsProps = {
 
 /** A file's rows in blocks; only blocks near the visible area mount. */
 function DiffRows({ file, language, emptyNote }: DiffRowsProps) {
-  const blocks = useMemo(() => chunks(diffRows(file), BLOCK_ROWS), [file]);
+  const rows = useMemo(() => diffRows(file), [file]);
 
   return (
     <div className="diff-table hljs">
-      {blocks.length === 0 && <p className="help diff-empty">{emptyNote}</p>}
-      {blocks.map((rows, blockIndex) => (
-        <LazyBlock
-          key={blockIndex}
-          eager={blockIndex === 0}
-          estimate={rows.length * ROW_HEIGHT}
-        >
-          {rows.map((row, index) => renderDiffRow(row, index, language))}
-        </LazyBlock>
-      ))}
+      {rows.length === 0 && <p className="help diff-empty">{emptyNote}</p>}
+      <PreviewRows rows={rows}>
+        {(row, index) => renderDiffRow(row, index, language)}
+      </PreviewRows>
     </div>
   );
 }

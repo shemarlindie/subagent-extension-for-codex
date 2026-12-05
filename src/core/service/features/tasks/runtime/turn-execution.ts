@@ -1,43 +1,33 @@
-import type { Task } from "../../../../shared/tasks/model.ts";
-import { logError } from "../../../platform/logging/logger.ts";
 import { RunError } from "../../providers/run-error.ts";
-import type { Provider, RunContext } from "../../providers/types.ts";
-import type { Store } from "../storage/store.ts";
+import type { Provider } from "../../providers/types.ts";
+import type { ActiveTurn } from "./active-turn.ts";
 import { runtimeDeadline } from "./budget.ts";
+import type { Control } from "./control.ts";
+import { runContext } from "./run-context.ts";
 import { measureTaskWait } from "./timing.ts";
-import type { Active } from "./turn-outcome.ts";
-import {
-  startTurn,
-  turnPrompt,
-  type TurnStartupContext,
-} from "./turn-startup.ts";
+import { clearSession, startTurn, turnPrompt } from "./turn-startup.ts";
 
 /** Recovered turns retain their input cursor, edits, and original deadline. */
 export async function runTaskTurn(
-  startup: TurnStartupContext,
-  t: Task,
-  a: Active,
+  c: Control,
+  a: ActiveTurn,
   provider: Provider,
   begin: number,
-  arm: (deadline: number | null) => void,
-  context: (sentBefore: number) => RunContext,
 ) {
+  const t = a.task;
   const recovery = t.execution;
   const signal = a.abort.signal;
   let prompt = "";
   let command: string | undefined;
-  let sentBefore = t.instructions_sent;
+  const sentBefore = recovery?.sent_before ?? t.instructions_sent;
 
-  if (recovery) {
-    sentBefore = recovery.sent_before;
-    a.reattached = () => arm(recovery.deadline);
-  } else {
-    const newSession = await startTurn(startup, t, provider, begin, signal);
+  if (!recovery) {
+    const newSession = await startTurn(c, t, provider, begin, signal);
     const deadline = runtimeDeadline(t, begin);
-    arm(deadline);
+    a.armDeadline(deadline);
 
     ({ text: prompt, command } = await turnPrompt(
-      startup,
+      c,
       t,
       provider,
       newSession,
@@ -47,17 +37,17 @@ export async function runTaskTurn(
     if (provider.recover) {
       t.execution = {
         turn: t.turn,
-        owner: startup.ownerWorker,
+        owner: c.sessionOwner(t.provider),
         sent_before: sentBefore,
         deadline,
       };
     }
 
-    t.instructions_sent = startup.store.messages.count(t.id);
-    startup.store.save(t);
+    t.instructions_sent = c.store.messages.count(t.id);
+    c.store.save(t);
   }
 
-  const ctx = context(sentBefore);
+  const ctx = runContext(c, a, provider, sentBefore);
   ctx.command = command;
 
   const run = async () => {
@@ -76,41 +66,30 @@ export async function runTaskTurn(
     try {
       return await provider.run(ctx, prompt);
     } catch (error) {
+      if (!(error instanceof RunError)) throw error;
+
       // A refused command is consumed. A later message must not retry it as instructions.
-      if (
-        command &&
-        error instanceof RunError &&
-        error.code === "start_rejected"
-      ) {
+      if (command && error.code === "start_rejected") {
         throw new RunError("command_rejected", error.message);
       }
 
-      if (!(
-        error instanceof RunError &&
-        error.code === "session_missing" &&
-        provider.recover
-      )) {
-        throw error;
-      }
+      if (error.code !== "session_missing" || !provider.recover) throw error;
+
+      delete t.retry_pending;
 
       if (command) {
-        delete t.retry_pending;
-        t.instructions_sent = startup.store.messages.count(t.id);
+        t.instructions_sent = c.store.messages.count(t.id);
         throw new RunError("command_needs_session");
       }
 
-      delete t.retry_pending;
-      delete t.session_id;
-      delete t.session_state_ref;
-      delete t.session_deletion_version;
-      delete t.session_cost_usd;
-      const fallback = startup.prompts.sessionPrompt(t);
-      t.instructions_sent = startup.store.messages.count(t.id);
+      clearSession(t);
+      const fallback = c.prompts.sessionPrompt(t);
+      t.instructions_sent = c.store.messages.count(t.id);
 
-      startup.store.transaction(() => {
-        startup.store.save(t);
+      c.store.transaction(() => {
+        c.store.save(t);
 
-        startup.store.event(t, "task.session_started", {
+        c.store.event(t, "task.session_started", {
           reason: "session_unavailable",
         });
       });
@@ -123,42 +102,4 @@ export async function runTaskTurn(
     signal,
     end: () => ({ input_wait_ms: a.input.waitedMs }),
   });
-}
-
-/** Arm once per connected turn, including the first verified reattachment. */
-export function turnDeadline(a: Active, store: Store) {
-  let timer: NodeJS.Timeout | undefined;
-  a.clearDeadline = () => clearTimeout(timer);
-
-  const expire = () => a.abort.abort(new RunError("runtime_budget_exhausted"));
-  if (a.task.execution?.runtime_expired) expire();
-
-  return (deadline: number | null) => {
-    if (deadline === null || timer || a.abort.signal.aborted) return;
-
-    const wait = () => {
-      // A retained follow-up may have committed a higher or unlimited budget.
-      const current = a.task.execution ? a.task.execution.deadline : deadline;
-      if (current === null) return;
-      const remaining = current - Date.now();
-
-      if (remaining <= 0) {
-        if (a.task.execution) {
-          a.task.execution.runtime_expired = true;
-
-          try {
-            store.save(a.task);
-          } catch (error) {
-            logError("task.deadline_save_failed", error, { turn: a.task.turn });
-          }
-        }
-
-        expire();
-      } else {
-        timer = setTimeout(wait, Math.min(remaining, 2_147_483_647));
-      }
-    };
-
-    wait();
-  };
 }

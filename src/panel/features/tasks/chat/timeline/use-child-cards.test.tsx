@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useRef } from "react";
 import { createPortal } from "react-dom";
 import { expect, it, onTestFinished } from "vitest";
 
@@ -18,18 +17,16 @@ function Children({
   activeTurn: boolean;
   footer: HTMLElement;
 }) {
-  const region = useRef<HTMLDivElement>(null);
-
   const { pinned, timeline } = childTurns(
     agents,
     1,
     activeTurn ? 1 : undefined,
   );
 
-  const { live, historyCard } = useChildCards(pinned, region, footer);
+  const { live, historyCard } = useChildCards(pinned);
 
   return (
-    <div ref={region}>
+    <div>
       {timeline.map((item) => item.kind === "child" && historyCard(item))}
       {createPortal(live, footer)}
     </div>

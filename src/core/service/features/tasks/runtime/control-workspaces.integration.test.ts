@@ -474,7 +474,7 @@ test("deletion removes task data, managed Git resources and selected sessions", 
     assert.deepEqual(sessions, [t.id]);
     assert.throws(() => store.get(t.id, "alice"), /Task not found/);
 
-    assert.deepEqual(store.taskEvents(t.id, 0), []);
+    assert.equal(store.lastEventId(t.id), 0);
     assert.equal(receipts(), 0);
 
     assert.equal(existsSync(stopped.workspace), false);

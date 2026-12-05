@@ -506,6 +506,49 @@ body[data-expanded-panel="true"]
 .chat-footer > .chat-queue {
   padding-inline: var(--detail-pad, 24px);
 }
+/* Pinned progress cards and their history entries share disclosure controls. */
+.plan-card,
+.chat-child {
+  border-radius: var(--border-radius-lg);
+  background: var(--user-bubble-bg);
+  font-size: 13px;
+  line-height: 18px;
+}
+.plan-card-row,
+.chat-child-trigger {
+  display: grid;
+  align-items: center;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+:is(.plan-card-row, .chat-child-trigger, .child-roster-trigger):hover {
+  background: var(--hover);
+}
+:is(.plan-card-row, .chat-child-trigger, .child-roster-trigger):focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+:is(.plan-card-row, .chat-child-trigger)[aria-expanded="true"] {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+:is(.plan-card-row, .chat-child) .chevron {
+  transition: transform var(--motion-base) var(--ease-out);
+}
+:is(
+    .plan-card-row,
+    .chat-child-trigger,
+    .child-roster-trigger
+  )[aria-expanded="true"]
+  .chevron {
+  transform: rotate(180deg);
+}
 .chat-footer .plan-card {
   margin-inline: var(--detail-pad, 24px);
 }

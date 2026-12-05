@@ -11,7 +11,7 @@ import { applyDraftUpdate, type DraftState } from "./draft-state.ts";
 interface DraftContext {
   snapshot(): Snapshot;
   hidden(): boolean;
-  streamsDrafts(): boolean | undefined;
+  streamsDrafts(): boolean;
   patch(patch: Partial<Snapshot>): void;
   tool<T>(name: string, args: Record<string, unknown>): Promise<T>;
   run(action: () => Promise<unknown>): void;

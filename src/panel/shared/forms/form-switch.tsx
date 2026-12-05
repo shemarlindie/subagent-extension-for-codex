@@ -12,7 +12,6 @@ interface FormSwitchProps {
   describedBy?: string;
   disabled?: boolean;
   loading?: boolean;
-  decorative?: boolean;
   /** Text shown beside the switch. Clicking it toggles the switch too. */
   label?: ReactNode;
   /** The switch's name, when its label shows something else, such as its state. */
@@ -31,7 +30,6 @@ export function FormSwitch({
   describedBy,
   disabled = false,
   loading = false,
-  decorative = false,
   label,
   ariaLabel,
   title,
@@ -49,7 +47,6 @@ export function FormSwitch({
       onBlur={onBlur}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      aria-hidden={decorative || undefined}
       aria-label={ariaLabel}
       aria-labelledby={ariaLabel ? undefined : nameId}
       aria-describedby={describedBy}

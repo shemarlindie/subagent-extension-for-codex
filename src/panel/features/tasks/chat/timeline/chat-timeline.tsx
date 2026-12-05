@@ -133,8 +133,6 @@ export function ChatTimeline({
 
   const { live, historyCard } = useChildCards(
     children?.pinned ?? [],
-    historyRef,
-    agentFooter,
     animateArrivals,
   );
 

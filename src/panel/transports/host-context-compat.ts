@@ -2,10 +2,6 @@ import {
   McpUiHostStylesSchema,
   PostMessageTransport,
 } from "@modelcontextprotocol/ext-apps";
-import type {
-  Transport,
-  TransportSendOptions,
-} from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -68,46 +64,15 @@ export function filterUnsupportedHostStyleVariables(
 }
 
 /** App-side transport that makes host style additions forward-compatible. */
-export class HostContextCompatibilityTransport implements Transport {
-  private readonly transport = new PostMessageTransport(
-    window.parent,
-    window.parent,
-  );
+export class HostContextCompatibilityTransport extends PostMessageTransport {
+  override start() {
+    const receive = this.onmessage;
 
-  private messageHandler?: Transport["onmessage"];
-  onclose?: () => void;
-  onerror?: (error: Error) => void;
-  sessionId?: string;
-  setProtocolVersion?: (version: string) => void;
+    if (receive) {
+      this.onmessage = (message, extra) =>
+        receive(filterUnsupportedHostStyleVariables(message), extra);
+    }
 
-  constructor() {
-    this.transport.onclose = () => this.onclose?.();
-    this.transport.onerror = (error) => this.onerror?.(error);
-
-    this.transport.onmessage = (message, extra) =>
-      this.messageHandler?.(
-        filterUnsupportedHostStyleVariables(message),
-        extra,
-      );
-  }
-
-  get onmessage() {
-    return this.messageHandler;
-  }
-
-  set onmessage(handler: Transport["onmessage"]) {
-    this.messageHandler = handler;
-  }
-
-  async start() {
-    await this.transport.start();
-  }
-
-  async send(message: JSONRPCMessage, options?: TransportSendOptions) {
-    await this.transport.send(message, options);
-  }
-
-  async close() {
-    await this.transport.close();
+    return super.start();
   }
 }

@@ -1,51 +1,25 @@
-import { execFile } from "node:child_process";
-import { constants } from "node:fs";
-import { access, realpath, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { delimiter, dirname, isAbsolute, join } from "node:path";
-import { promisify } from "node:util";
+import { dirname, join } from "node:path";
 
 import parseVersion from "semver/functions/parse.js";
 
 import {
-  fileIdentity,
-  InstallationCheck,
+  CachedRead,
   type CheckOptions,
-} from "../../../../core/service/features/providers/installation-check.ts";
+} from "../../../../core/service/features/providers/cached-read.ts";
+import {
+  executableOnPath,
+  fileIdentity,
+  isFile,
+  versionOutput,
+} from "../../../../core/service/features/providers/executable-path.ts";
 import { workerEnvironment } from "../../../../core/service/platform/service/environment.ts";
 import type { ProviderReadiness } from "../../../../core/shared/providers/types.ts";
 
 export const minimum = "0.172.0";
-const execute = promisify(execFile);
-
-async function executable(env: NodeJS.ProcessEnv) {
-  for (const directory of (env.PATH ?? "")
-    .split(delimiter)
-    .filter(isAbsolute)) {
-    const path = join(directory, "codex");
-
-    try {
-      await access(path, constants.X_OK);
-      if ((await stat(path)).isFile()) return await realpath(path);
-    } catch {
-      // Continue the PATH search.
-    }
-  }
-
-  throw new Error(
-    `Install Codex CLI ${minimum} or later on the service's PATH, then recheck.`,
-  );
-}
 
 async function installedVersion(path: string, env: NodeJS.ProcessEnv) {
-  const stdout = await execute(path, ["--version"], {
-    env,
-    timeout: 3000,
-    maxBuffer: 4096,
-  }).then(
-    (result) => result.stdout,
-    () => "",
-  );
+  const stdout = await versionOutput(path, 3000, env).catch(() => "");
 
   return parseVersion(/^codex-cli (\S+)$/.exec(stdout.trim())?.[1] ?? "");
 }
@@ -67,12 +41,7 @@ async function nativeExecutable(
   for (const directory of createRequire(path).resolve.paths(name) ?? []) {
     const candidate = join(directory, name);
 
-    if (
-      await stat(join(candidate, "package.json")).then(
-        (file) => file.isFile(),
-        () => false,
-      )
-    ) {
+    if (await isFile(join(candidate, "package.json"))) {
       root = candidate;
       break;
     }
@@ -100,7 +69,10 @@ async function installationIdentity(
 }
 
 export class CodexCli {
-  private cache = new InstallationCheck<ProviderReadiness>();
+  private cache = CachedRead.installation<ProviderReadiness>(
+    (status) => !status.ready && !status.details.version,
+  );
+
   constructor(
     private env: NodeJS.ProcessEnv,
     private platform: NodeJS.Platform,
@@ -123,7 +95,15 @@ export class CodexCli {
         );
       }
 
-      const path = await executable(this.env);
+      const found = await executableOnPath("codex", this.env, this.platform);
+
+      if (!found) {
+        throw new Error(
+          `Install Codex CLI ${minimum} or later on the service's PATH, then recheck.`,
+        );
+      }
+
+      const { path } = found;
       details.executable = path;
 
       const identity = await installationIdentity(
@@ -133,8 +113,6 @@ export class CodexCli {
       );
 
       return await this.cache.get(
-        identity,
-        options,
         async () => {
           const installed = await installedVersion(
             path,
@@ -163,7 +141,8 @@ export class CodexCli {
 
           return { ready: true, details };
         },
-        (status) => !status.ready && !status.details.version,
+        options,
+        [identity],
       );
     } catch (error) {
       return {

@@ -14,11 +14,9 @@ import { fileURLToPath } from "node:url";
 
 import { expect, it, onTestFinished, vi } from "vitest";
 
-import { executionTaskPolicy } from "../../../../core/service/features/providers/task-policy.ts";
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import { startSchema } from "../../../../core/shared/tasks/model.ts";
 import { AppServerClient } from "./app-server-client.ts";
-import { nativeInput } from "./input.ts";
 import { CodexProvider, type CodexRuntimeOptions } from "./provider.ts";
 import { executionState } from "./task-server.ts";
 
@@ -35,6 +33,7 @@ it.each([
   "child failure",
   "child history unavailable",
   "child with missing root history",
+  "child loses published root history",
   "child reconnect exhausted",
   "skills",
   "manual compact",
@@ -86,22 +85,6 @@ it.each([
   const provider = new CodexProvider({
     socketRoot,
     sessionLaunch: async () => launch,
-    request: nativeInput,
-    taskPolicy: executionTaskPolicy,
-    capabilities: {
-      interrupt: true,
-      session_continue: true,
-      session_state_portable: false,
-      interactive_input: false,
-      worktree: true,
-      cost_budget: false,
-      runtime_budget: true,
-      token_budget: false,
-      subagents: true,
-      parallel_subagents: true,
-      dynamic_subagents: false,
-      slash_commands: false,
-    },
     settings,
   });
 
@@ -483,6 +466,14 @@ it.each([
   }
 
   expect(await readdir(socketRoot)).toEqual([]);
+
+  if (prompt === "child loses published root history") {
+    expect(
+      vi
+        .mocked(ctx.emit)
+        .mock.calls.filter(([type]) => type === "agent.completed"),
+    ).toHaveLength(1);
+  }
 
   if (prompt === "receipt") {
     expect(ctx.steerTaken).toHaveBeenCalledWith("steer");

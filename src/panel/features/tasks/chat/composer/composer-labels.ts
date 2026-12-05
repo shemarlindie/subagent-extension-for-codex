@@ -1,4 +1,3 @@
-import { pendingInputKind } from "../../../../../core/shared/tasks/model.ts";
 import type { Task } from "../../../../app/state/types.ts";
 import type { ComposerMode, SpentBudget } from "../chat-model.ts";
 
@@ -22,9 +21,7 @@ export function composerLabels(mode: ComposerMode, task?: Task) {
     };
   }
 
-  const permission =
-    task?.pending_input &&
-    pendingInputKind(task.pending_input) === "permission";
+  const permission = task?.pending_input?.kind === "permission";
 
   const inputHint = permission ? "Enter to queue" : HINTS.input;
 

@@ -33,14 +33,18 @@ export interface SettingsSearchMatch {
 export function settingsSearch(query: string) {
   const terms = normalize(query).split(/\s+/).filter(Boolean);
 
-  const matches = (text: string) =>
-    terms.every((term) => searchable(text).includes(term));
+  const matches = (text: string) => {
+    const source = searchable(text);
+
+    return terms.every((term) => source.includes(term));
+  };
 
   const fieldMatch = (
     section: SettingSection,
     fields: SearchableField[],
     label: string,
   ): SettingsSearchMatch | undefined => {
+    if (!terms.length) return { score: 0 };
     const labels = [label, ...fields.map((field) => field.label)].join(" ");
     const paths = fields.map((field) => field.path).join(" ");
 
@@ -177,15 +181,46 @@ export function settingsSearch(query: string) {
       .sort((a, b) => a.score - b.score)
       .slice(0, 1) ?? [];
 
-  const sectionMatches = (section: SettingSection) =>
-    [
-      ...policyMatch(section),
-      ...section.rows.flatMap((row) =>
+  /** Rank once for both the visible rows and the section's result count. */
+  const sectionResult = (section: SettingSection) => {
+    const matches = policyMatch(section);
+
+    const keep = (match: SettingsSearchMatch | undefined) => {
+      if (match) matches.push(match);
+
+      return match;
+    };
+
+    const rows = section.rows.map((row) => {
+      const scopes =
         row.kind === "models"
-          ? row.scopes.map((scope) => scopeMatch(section, scope))
-          : [rowMatch(section, row)],
-      ),
-    ].filter((match) => match !== undefined);
+          ? row.scopes.map((scope) => ({
+              scope,
+              match: keep(scopeMatch(section, scope)),
+            }))
+          : [];
+
+      if (terms.length) {
+        scopes.sort(
+          (a, b) => (a.match?.score ?? Infinity) - (b.match?.score ?? Infinity),
+        );
+      }
+
+      const match =
+        row.kind === "models" ? undefined : keep(rowMatch(section, row));
+
+      const score =
+        row.kind === "models"
+          ? Math.min(...scopes.map(({ match }) => match?.score ?? Infinity))
+          : (match?.score ?? Infinity);
+
+      return { row, scopes, match, score };
+    });
+
+    if (terms.length) rows.sort((a, b) => a.score - b.score);
+
+    return { rows, matches };
+  };
 
   return {
     active: terms.length > 0,
@@ -193,7 +228,7 @@ export function settingsSearch(query: string) {
     matches,
     rowMatch,
     scopeMatch,
-    sectionMatches,
+    sectionResult,
   };
 }
 

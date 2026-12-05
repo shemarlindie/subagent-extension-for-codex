@@ -7,11 +7,10 @@ import {
   useSnapshot,
 } from "../../../../app/state/controller-context.tsx";
 import type { Task } from "../../../../app/state/types.ts";
-import { Button } from "../../../../shared/components/button/button.tsx";
+import { IconButton } from "../../../../shared/components/button/icon-button.tsx";
 import { Icon } from "../../../../shared/components/icons/icons.tsx";
 import { Presence } from "../../../../shared/components/motion/presence.tsx";
 import { useAnimatedHeight } from "../../../../shared/components/motion/use-animated-height.ts";
-import { TooltipWrapper } from "../../../../shared/components/tooltip.tsx";
 import { CommandText } from "../../shared/command-text.tsx";
 
 /** A change to the queue, which resolves an error message when it fails. */
@@ -199,67 +198,52 @@ export function QueuedMessageRow({
         {!editing ? (
           <>
             {!message.recorded && steerable && (
-              <TooltipWrapper label="Steer">
-                <Button
-                  variant="ghost"
-                  className="chat-queue-icon-button"
-                  aria-label="Steer"
-                  disabled={busy}
-                  onClick={() => controller.run(steer)}
-                >
-                  <Icon name="enter" size={10} />
-                </Button>
-              </TooltipWrapper>
+              <IconButton
+                label="Steer"
+                icon="enter"
+                size={10}
+                className="chat-queue-icon-button"
+                disabled={busy}
+                onClick={() => controller.run(steer)}
+              />
             )}
             {/* A steer the worker already has keeps its text. */}
             {!message.recorded && (
-              <TooltipWrapper label="Edit">
-                <Button
-                  variant="ghost"
-                  className="chat-queue-icon-button"
-                  aria-label="Edit"
-                  disabled={busy}
-                  onClick={() => toggleEditing(message.message)}
-                >
-                  <Icon name="pencil-simple" size={10} />
-                </Button>
-              </TooltipWrapper>
-            )}
-            <TooltipWrapper label="Remove">
-              <Button
-                variant="ghost"
+              <IconButton
+                label="Edit"
+                icon="pencil-simple"
+                size={10}
                 className="chat-queue-icon-button"
-                aria-label="Remove"
                 disabled={busy}
-                onClick={() => controller.run(remove)}
-              >
-                <Icon name="close" size={10} />
-              </Button>
-            </TooltipWrapper>
+                onClick={() => toggleEditing(message.message)}
+              />
+            )}
+            <IconButton
+              label="Remove"
+              icon="close"
+              size={10}
+              className="chat-queue-icon-button"
+              disabled={busy}
+              onClick={() => controller.run(remove)}
+            />
           </>
         ) : (
           <>
-            <TooltipWrapper label="Save">
-              <Button
-                variant="ghost"
-                className="chat-queue-icon-button"
-                aria-label="Save"
-                disabled={busy}
-                onClick={() => controller.run(save)}
-              >
-                <Icon name="check" size={10} />
-              </Button>
-            </TooltipWrapper>
-            <TooltipWrapper label="Cancel">
-              <Button
-                variant="ghost"
-                className="chat-queue-icon-button"
-                aria-label="Cancel"
-                onClick={() => toggleEditing()}
-              >
-                <Icon name="minus" size={10} />
-              </Button>
-            </TooltipWrapper>
+            <IconButton
+              label="Save"
+              icon="check"
+              size={10}
+              className="chat-queue-icon-button"
+              disabled={busy}
+              onClick={() => controller.run(save)}
+            />
+            <IconButton
+              label="Cancel"
+              icon="minus"
+              size={10}
+              className="chat-queue-icon-button"
+              onClick={() => toggleEditing()}
+            />
           </>
         )}
       </div>

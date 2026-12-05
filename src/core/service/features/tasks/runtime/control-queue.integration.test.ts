@@ -336,6 +336,42 @@ test("queued messages can be reordered behind the steers the worker already has"
   await c.close();
 });
 
+test("a failed steer leaves the queued message available to its running task", async () => {
+  const checkpoint = new TurnCheckpoints(1);
+
+  const { c, store, repo } = await setup(
+    new PromptRecorder({ beforeReply: checkpoint.beforeReply }),
+  );
+
+  const task = await c.start("alice", input(repo));
+
+  try {
+    await checkpoint.ready();
+
+    const sent = await c.send("alice", task.id, "Follow up", "user", {
+      delivery: "queue",
+    });
+
+    store.database.client.exec(`
+      CREATE TEMP TRIGGER fail_queue_event BEFORE INSERT ON events
+      WHEN NEW.type = 'task.queue_changed' BEGIN SELECT RAISE(ABORT, 'queue write failed'); END
+    `);
+
+    assert.throws(
+      () => c.steerQueued("alice", task.id, sent.message_id),
+      /queue write failed/,
+    );
+
+    assert.equal(store.get(task.id, "alice").queue[0]?.id, sent.message_id);
+
+    store.database.client.exec("DROP TRIGGER fail_queue_event");
+    const retried = c.steerQueued("alice", task.id, sent.message_id);
+    assert.equal(retried.pending_steers[0]?.id, sent.message_id);
+  } finally {
+    checkpoint.release();
+  }
+});
+
 test.each([true, false])(
   "steering a queued message preserves its identity and other queue order when the provider accepts it: %s",
   async (accepted) => {

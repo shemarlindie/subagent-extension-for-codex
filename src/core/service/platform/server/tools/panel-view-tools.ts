@@ -10,7 +10,7 @@ import { pendingUpdates } from "../../../features/tasks/conversation/parent-upda
 import { waitForUpdates } from "../../../features/tasks/conversation/updates.ts";
 import type { Control } from "../../../features/tasks/runtime/control.ts";
 import { panelTaskList } from "../../panel/panel-context.ts";
-import { archivedFilter, taskId, tool } from "./definition.ts";
+import { taskId, taskListInput, tool } from "./definition.ts";
 
 /** A selected task uses its worker account. The task list shows the first account with limits. */
 function planUsageFor(c: Control, settings: SettingsValues, selected?: string) {
@@ -34,10 +34,7 @@ export function panelViewTools(c: Control, owner: string) {
     readOnly: true,
     description:
       "User interface only: { tasks, read_completed }, the tasks the panel lists, newest first. Each has its full state except the conversation, with its latest reply excerpt, live activity, draft, read state and archive time. include names tasks to list whatever the filters say. Unless include_read_completed is true, completed tasks the user has read are left out, except included ones and the newest, and read_completed counts them by repository.",
-    schema: z.object({
-      conversation_id: z.string().nullable().optional(),
-      repository: z.string().optional(),
-      archived: archivedFilter,
+    schema: taskListInput.extend({
       include: z.array(z.string()).max(10).optional(),
       include_read_completed: z.boolean().default(false),
     }),
@@ -193,15 +190,13 @@ export function panelViewTools(c: Control, owner: string) {
       run: async ({ provider }) => {
         const settings = c.settings.values(owner);
 
-        if (provider) {
-          await c.providers.get(provider)?.planUsage?.refreshNow(settings);
-
-          return {};
-        }
+        const workers = provider
+          ? [c.providers.get(provider)]
+          : [...c.providers.values()];
 
         await Promise.all(
-          [...c.providers.values()].map((p) =>
-            p.planUsage ? p.planUsage.refreshNow(settings) : Promise.resolve(),
+          workers.map(async (worker) =>
+            worker?.planUsage?.refreshNow(settings),
           ),
         );
 

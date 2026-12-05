@@ -1,4 +1,7 @@
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
+import { z } from "zod";
+
+import { claudeRateLimitLabels } from "./rate-limit-windows.ts";
 
 type RateLimitMessage = Extract<SDKMessage, { type: "rate_limit_event" }>;
 
@@ -12,49 +15,22 @@ export type ClaudeRateLimitWindowInfo = Pick<
   "status" | "rateLimitType" | "utilization" | "resetsAt"
 >;
 
-/** Validates only the current SDK fields needed to present utilization windows. */
+const rateLimitInfo = z.object({
+  status: z.enum(["allowed", "allowed_warning", "rejected"]),
+  rateLimitType: z
+    .custom<keyof typeof claudeRateLimitLabels>(
+      (value) =>
+        typeof value === "string" &&
+        Object.hasOwn(claudeRateLimitLabels, value),
+    )
+    .optional(),
+  utilization: z.number().optional(),
+  resetsAt: z.number().optional(),
+});
+
+/** Read only the SDK fields used to present a serialized rate-limit window. */
 export function decodeClaudeRateLimitWindowInfo(
   value: unknown,
 ): ClaudeRateLimitWindowInfo | undefined {
-  if (!isRecord(value)) return undefined;
-
-  const { status, rateLimitType, utilization, resetsAt } = value;
-
-  if (
-    status !== "allowed" &&
-    status !== "allowed_warning" &&
-    status !== "rejected"
-  ) {
-    return undefined;
-  }
-
-  if (
-    rateLimitType !== undefined &&
-    rateLimitType !== "five_hour" &&
-    rateLimitType !== "seven_day" &&
-    rateLimitType !== "seven_day_opus" &&
-    rateLimitType !== "seven_day_sonnet" &&
-    rateLimitType !== "seven_day_overage_included" &&
-    rateLimitType !== "overage"
-  ) {
-    return undefined;
-  }
-
-  if (
-    (utilization !== undefined && typeof utilization !== "number") ||
-    (resetsAt !== undefined && typeof resetsAt !== "number")
-  ) {
-    return undefined;
-  }
-
-  return {
-    status,
-    ...(rateLimitType !== undefined ? { rateLimitType } : {}),
-    ...(utilization !== undefined ? { utilization } : {}),
-    ...(resetsAt !== undefined ? { resetsAt } : {}),
-  };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
+  return rateLimitInfo.safeParse(value).data;
 }

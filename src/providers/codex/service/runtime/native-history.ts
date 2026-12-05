@@ -2,9 +2,13 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { z } from "zod";
 
-import type { AppServerClient } from "./app-server-client.ts";
-import { listEntries } from "./list-entries.ts";
+import { RunError } from "../../../../core/service/features/providers/run-error.ts";
+import { ConnectionLost, type AppServerClient } from "./app-server-client.ts";
+import { listEntries, listPages } from "./list-entries.ts";
 import type { ExecutionState } from "./task-server.ts";
+
+export const sessionConflict =
+  "This session is open in another Codex client. Close it there, then retry.";
 
 export const nativeItem = z.looseObject({
   id: z.string(),
@@ -90,32 +94,37 @@ export function listTurns(
   });
 }
 
-async function findTrackedTurn(
+/** Read every page before deciding that a thread is idle. */
+export async function activeTurns(client: AppServerClient, threadId: string) {
+  return (await listTurns(client, threadId)).filter(
+    (turn) => turn.status === "inProgress",
+  );
+}
+
+/** Find the server-assigned turn after a lost start reply, newest receipts first. */
+async function promptTurn(
   client: AppServerClient,
   threadId: string,
-  turns: NativeTurn[],
-  state: ExecutionState,
+  promptId: string,
 ) {
-  if (state.turnId) return turns.find((turn) => turn.id === state.turnId);
+  const entry = z.object({ turnId: z.string(), item: nativeItem });
 
-  // A lost turn/start reply leaves only the initial prompt's committed identity.
-  for (const turn of turns) {
-    const items = await turnItems(client, threadId, turn.id);
+  for await (const page of listPages(client, "thread/items/list", entry, {
+    threadId,
+    sortDirection: "desc",
+  })) {
+    const match = page.find(
+      ({ item }) => item.type === "userMessage" && item.clientId === promptId,
+    );
 
-    if (
-      items.some(
-        (item) =>
-          item.type === "userMessage" && item.clientId === state.promptId,
-      )
-    ) {
-      return turn;
-    }
+    if (match) return match.turnId;
   }
 
   return undefined;
 }
 
-export async function trackedTurn(
+/** Recover the original turn only when it is identifiable and no other turn is active. */
+export async function reconcileTurn(
   client: AppServerClient,
   threadId: string,
   state: ExecutionState,
@@ -123,9 +132,41 @@ export async function trackedTurn(
   const until = Date.now() + 5000;
 
   for (;;) {
-    const turns = await listTurns(client, threadId);
-    const found = await findTrackedTurn(client, threadId, turns, state);
-    if (found || state.turnId || Date.now() >= until) return { found, turns };
+    let turns: NativeTurn[];
+    let id: string | undefined;
+
+    try {
+      turns = await listTurns(client, threadId);
+      id = state.turnId ?? (await promptTurn(client, threadId, state.promptId));
+    } catch (error) {
+      if (error instanceof ConnectionLost) throw error;
+      throw new RunError(
+        "turn_reconciliation_held",
+        error instanceof Error
+          ? error.message
+          : "Codex could not read the original turn.",
+      );
+    }
+
+    const tracked = turns.find((turn) => turn.id === id);
+
+    if (tracked) {
+      if (
+        turns.some((turn) => turn.id !== id && turn.status === "inProgress")
+      ) {
+        throw new RunError("turn_reconciliation_held", sessionConflict);
+      }
+
+      return tracked;
+    }
+
+    if (state.turnId || Date.now() >= until) {
+      throw new RunError(
+        "turn_reconciliation_held",
+        "Codex has not confirmed the original turn.",
+      );
+    }
+
     // A lost start reply can precede the initial prompt's appearance in history.
     await delay(100);
   }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { policyFacts } from "../../../../core/shared/providers/policy.ts";
 import type { ProviderPolicy } from "../../../../core/shared/providers/types.ts";
 
 type FeatureRequirements = Record<string, boolean> | null | undefined;
@@ -76,22 +77,6 @@ function isIntegration(name: string) {
   return integrationFeatures.has(name) || name.startsWith("mcp_");
 }
 
-function requiredFeatureError(name: string, canonical: string) {
-  if (isIntegration(canonical)) {
-    return (
-      "Managed Codex feature " +
-      name +
-      " requires Use integrations in Settings."
-    );
-  }
-
-  return (
-    "Managed Codex feature " +
-    name +
-    " conflicts with the worker's restricted tool set."
-  );
-}
-
 export function scopedFeatures(
   catalog: z.infer<typeof featureEntry>[],
   features: FeatureRequirements,
@@ -127,7 +112,11 @@ export function scopedFeatures(
     }
 
     if (required && !flags[canonical]) {
-      throw new Error(requiredFeatureError(name, canonical));
+      throw new Error(
+        isIntegration(canonical)
+          ? `Managed Codex feature ${name} requires Use integrations in Settings.`
+          : `Managed Codex feature ${name} conflicts with the worker's restricted tool set.`,
+      );
     }
 
     flags[canonical] = required;
@@ -156,22 +145,19 @@ export function featureNotes(
   features: FeatureRequirements,
   catalog?: z.infer<typeof featureEntry>[],
 ) {
-  const notes: ProviderPolicy["notes"] = [];
   const entries = Object.entries(features ?? {});
-  if (!entries.length) return notes;
+  if (!entries.length) return [];
 
-  for (const enabled of [true, false]) {
-    const names = entries
+  const names = (enabled: boolean) =>
+    entries
       .filter(([, required]) => required === enabled)
-      .map(([name]) => name);
+      .map(([name]) => name)
+      .join(", ");
 
-    if (names.length) {
-      notes.push({
-        label: enabled ? "Required features" : "Disabled features",
-        detail: names.join(", "),
-      });
-    }
-  }
+  const notes = policyFacts({
+    "Required features": names(true),
+    "Disabled features": names(false),
+  });
 
   if (!catalog) {
     notes.push({

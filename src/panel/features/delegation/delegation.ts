@@ -5,7 +5,6 @@ import {
 import { selectedTask } from "../../app/state/selectors.ts";
 import type {
   Defaults,
-  DelegateDialog,
   Project,
   Snapshot,
   Worker,
@@ -57,16 +56,37 @@ export function taskProjects(
 export const projectGit = (state: ProjectTargetState, repository?: string) =>
   taskProjects(state).find((project) => project.repository === repository)?.git;
 
-/** A worker choice's `provider:profile` value; a bare provider has no profile. */
-export function workerChoice(value: string) {
-  const separator = value.indexOf(":");
+export interface TaskWorker {
+  provider: string;
+  profile: string;
+  info?: Worker;
+}
 
-  return separator < 0
-    ? { provider: value }
-    : {
-        provider: value.slice(0, separator),
-        profile: value.slice(separator + 1),
-      };
+export function workerFor(
+  provider: string,
+  profile: string,
+  workers: Worker[],
+): TaskWorker {
+  return {
+    provider,
+    profile,
+    info: workers.find((worker) => worker.provider === provider),
+  };
+}
+
+/** Global readiness is independent of a project's model catalog and policy. */
+export function taskWorkerStatus(
+  workers: Worker[],
+  { provider, profile }: TaskWorker,
+) {
+  const info = workers.find((worker) => worker.provider === provider);
+
+  return {
+    info,
+    ready:
+      Boolean(info?.profiles.includes(profile)) &&
+      info?.readiness?.ready !== false,
+  };
 }
 
 /** Every worker profile once, since a profile runs on any provider. */
@@ -75,20 +95,25 @@ export const workerProfiles = (workers: Worker[]) => [
 ];
 
 /**
- * The `provider:profile` worker a task runs on, placed as a start places
- * it. Blank until settings load and a profile is chosen.
+ * Place a task using its draft and the project’s catalog. The provider stays
+ * blank until settings load and a profile is chosen.
  */
 function taskWorker(
   defaults: Defaults | undefined,
   workers: Worker[],
   target: TaskTarget,
 ) {
-  if (!defaults || !target.profile) return "";
+  const provider =
+    defaults && target.profile
+      ? taskProvider(
+          defaults,
+          target,
+          workers,
+          workers.map((worker) => worker.provider),
+        )
+      : "";
 
-  const enabled = workers.map(({ provider }) => provider);
-  const provider = taskProvider(defaults, target, workers, enabled);
-
-  return `${provider}:${target.profile}`;
+  return workerFor(provider, target.profile, workers);
 }
 
 type DraftTarget = Pick<DelegateValues, "profile" | "model">;
@@ -114,12 +139,11 @@ export const composerWorker = (
 ) => taskWorker(defaults, workers, { profile, profileModel: model });
 
 /** Resolve defaults without treating an automatically highlighted task as project intent. */
-export function delegationDialog(
+export function delegationTarget(
   state: Snapshot,
   projects: Project[],
-  defaults: Defaults,
   explicitSelection: boolean,
-): DelegateDialog {
+) {
   projects = taskProjects(state, projects);
   const choices = projects.filter((project) => project.kind === "repository");
   const task = explicitSelection ? selectedTask(state) : undefined;
@@ -137,9 +161,6 @@ export function delegationDialog(
   const taskRevision = taskRepository ? (task?.revision ?? "HEAD") : "HEAD";
 
   return {
-    kind: "delegate",
-    defaults,
-    scope: state.scopeVersion,
     repository:
       scopedRepository ??
       taskRepository ??

@@ -7,7 +7,7 @@ import { autoRegisterChatProject } from "../../../features/projects/chat-project
 import { FolderTrustRequired } from "../../../features/providers/folder-trust.ts";
 import { aboutInfo, openDataDirectory } from "../../service/about.ts";
 import { activityTools } from "./activity-tools.ts";
-import type { agentTools } from "./agent-tools.ts";
+import { sendMessage, type agentTools } from "./agent-tools.ts";
 import { taskId, tool, type ToolContext } from "./definition.ts";
 import { panelTimingTool } from "./panel-timing-tool.ts";
 import { panelViewTools } from "./panel-view-tools.ts";
@@ -26,7 +26,7 @@ export function userTools(
   context: ToolContext,
   tools: ReturnType<typeof agentTools>,
 ) {
-  const { c, owner, hostDirectory, host } = context;
+  const { c, owner, host } = context;
 
   return {
     app_get_about: tool({
@@ -54,7 +54,7 @@ export function userTools(
       panel: false,
       description:
         "User interface only: create a task with the user-selected native permission mode.",
-      run: async (a) => {
+      run: async (a, hostDirectory) => {
         await autoRegisterChatProject(c, owner, hostDirectory, a.repository);
 
         const { folder_trust, ...input } = a;
@@ -79,20 +79,7 @@ export function userTools(
       }),
       description:
         "User interface only: send the user's message to a task, as send_message does.",
-      run: async (a) => {
-        const sent = await c.send(owner, a.task_id, a.message, "user", {
-          delivery: a.delivery,
-          budget: a.budget,
-          request_id: a.request_id,
-          attachments: a.attachments,
-        });
-
-        return {
-          message_id: sent.message_id,
-          state: sent.state,
-          status: sent.task.status,
-        };
-      },
+      run: (a) => sendMessage(context, "user", a),
     }),
     app_list_commands: tool({
       readOnly: true,

@@ -63,13 +63,17 @@ export function modelAllowed(
  * falling back to the ID for undiscovered models.
  */
 export function modelName(models: readonly ModelChoice[], value: string) {
-  const match =
+  return catalogEntry(models, value)?.displayName ?? value;
+}
+
+/** Prefer a catalog ID to an alias that resolves to the same model. */
+export function catalogEntry(models: readonly ModelChoice[], value: string) {
+  return (
     models.find((model) => model.value === value) ??
     models.find(
       (model) => model.value !== "default" && model.resolvedModel === value,
-    );
-
-  return match?.displayName ?? value;
+    )
+  );
 }
 
 /**
@@ -115,10 +119,8 @@ export function effortCap(policy: ProviderPolicy | undefined, model: string) {
  * The reasoning a model ID runs when nothing else sets it, if managed policy sets it.
  * A model's own default replaces the top-level one.
  */
-export const managedEffort = (
-  policy: ProviderPolicy | undefined,
-  model: string,
-) => modelEntry(policy?.model_default_effort, model) ?? policy?.default_effort;
+const managedEffort = (policy: ProviderPolicy | undefined, model: string) =>
+  modelEntry(policy?.model_default_effort, model) ?? policy?.default_effort;
 
 const rank = (level: string) =>
   reasoningLevels.indexOf(level as (typeof reasoningLevels)[number]);
@@ -140,6 +142,30 @@ export function withEffortCap<O extends { value: string }>(
       ? { ...option, disabled: true, description: effortCapReason(cap) }
       : option,
   );
+}
+
+/** Reasoning choices and defaults for the model that will actually run. */
+export function modelReasoning(
+  models: ModelChoice[],
+  value: string,
+  policy?: ProviderPolicy,
+) {
+  const metadata = models.find((choice) => choice.value === value);
+  const id = metadata?.resolvedModel ?? value;
+
+  const levels: readonly string[] | undefined =
+    metadata?.supportsEffort === false ? [] : metadata?.supportedEffortLevels;
+
+  const allows = (level?: string) =>
+    level && (!levels || levels.includes(level)) ? level : undefined;
+
+  return {
+    metadata,
+    levels,
+    allows,
+    preferred: allows(metadata?.resolvedEffort ?? managedEffort(policy, id)),
+    cap: effortCap(policy, id),
+  };
 }
 
 /** Why policy rules out a permission mode, if it does. */
@@ -165,3 +191,12 @@ export const allowedPermissionMode = (
   policy: ProviderPolicy | undefined,
   mode: string,
 ) => policy?.blocked.find((entry) => entry.value === mode)?.fallback ?? mode;
+
+/** Visible facts about managed policy, in the order the provider describes them. */
+export function policyFacts(
+  details: Record<string, string | false | undefined | null>,
+) {
+  return Object.entries(details).flatMap(([label, detail]) =>
+    detail ? [{ label, detail }] : [],
+  );
+}

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { Task } from "../../../../core/shared/tasks/model.ts";
+import { toolResponse } from "../reporting/calls.ts";
 import { finalAnswer, listTurns, turnItems } from "./native-history.ts";
 import { readSessionRoot, type SessionClient } from "./session-root.ts";
 import { descendants } from "./session-tree.ts";
@@ -28,13 +29,8 @@ export async function childResult(
   const { thread: root } = await readSessionRoot(client, task);
   const children = await descendants(client, root.id);
 
-  const response = (text: string, success = true) => ({
-    success,
-    contentItems: [{ type: "inputText", text }],
-  });
-
   if (!args.thread_id && !args.turn_id) {
-    return response(
+    return toolResponse(
       JSON.stringify(
         children.map(({ id, parent }) => ({
           thread_id: id,
@@ -45,7 +41,7 @@ export async function childResult(
   }
 
   const child = children.find(({ id }) => id === args.thread_id);
-  if (!child) return response("Unknown child for this task.", false);
+  if (!child) return toolResponse("Unknown child for this task.", false);
   const turns = await listTurns(client, child.id);
 
   const turn = args.turn_id
@@ -53,7 +49,7 @@ export async function childResult(
     : turns[0];
 
   if (!turn || turn.status !== "completed") {
-    return response(
+    return toolResponse(
       turn ? "Child turn is " + turn.status + "." : "Child turn unavailable.",
       false,
     );
@@ -61,5 +57,5 @@ export async function childResult(
 
   const items = await turnItems(client, child.id, turn.id);
 
-  return response(finalAnswer(items));
+  return toolResponse(finalAnswer(items));
 }

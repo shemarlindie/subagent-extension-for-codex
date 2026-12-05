@@ -1,9 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useMemo } from "react";
 
 import {
   isBinaryFormat,
-  type AttachmentPage,
   type MessageAttachment,
 } from "../../../core/shared/attachments/model.ts";
 import {
@@ -15,10 +13,11 @@ import { LoadingSpinner } from "../../shared/components/loading-spinner/loading-
 import { StepNav } from "../../shared/components/step-nav/step-nav.tsx";
 import { defineDialog } from "../../shared/dialogs/dialog-definition.ts";
 import { fileFormat } from "../file-preview/file-format.ts";
+import { FilePreviewHeading } from "../file-preview/file-preview-heading.tsx";
 import { FilePreviewOptions } from "../file-preview/file-preview-options.tsx";
 import { FilePreview } from "../file-preview/file-preview.tsx";
 import { FileToolbar } from "../file-preview/file-toolbar.tsx";
-import { usePreviewHeading } from "../file-preview/use-preview-heading.ts";
+import { usePreviewRead } from "../file-preview/use-preview-read.ts";
 import type { Task } from "../tasks/types.ts";
 import {
   attachmentFile,
@@ -26,48 +25,6 @@ import {
   attachmentOrigin,
   displayTitle,
 } from "./attachment-display.ts";
-import { readAttachment } from "./read-attachment.ts";
-
-type Read = { position: number } & (
-  | { status: "ready"; page: AttachmentPage }
-  | { status: "error"; message: string }
-);
-
-/**
- * Reads the whole attachment at `position` in message `messageId`. Returns
- * nothing until that read settles, so a step never shows the previous
- * attachment's content.
- */
-function useAttachment(task: Task, messageId: string, position: number) {
-  const controller = useController();
-  const [read, setRead] = useState<Read>();
-
-  useEffect(() => {
-    // Closing the dialog or stepping away stops reading further pages.
-    const reading = new AbortController();
-    const { signal } = reading;
-
-    readAttachment(
-      task.id,
-      { message_id: messageId, position },
-      (args) => controller.tool<AttachmentPage>("app_get_attachment", args),
-      signal,
-    ).then(
-      (page) => !signal.aborted && setRead({ position, status: "ready", page }),
-      (error: unknown) =>
-        !signal.aborted &&
-        setRead({
-          position,
-          status: "error",
-          message: error instanceof Error ? error.message : String(error),
-        }),
-    );
-
-    return () => reading.abort();
-  }, [controller, task.id, messageId, position]);
-
-  return read?.position === position ? read : undefined;
-}
 
 type AttachmentProps = { attachment: MessageAttachment };
 
@@ -130,31 +87,25 @@ type AttachmentPreviewProps = {
 
 /** The attachment's file row and summary, then its content in a file viewer. */
 function AttachmentPreview({ task, attachment }: AttachmentPreviewProps) {
-  const read = useAttachment(task, attachment.message_id, attachment.position);
+  const args = useMemo(
+    () => ({
+      task_id: task.id,
+      message_id: attachment.message_id,
+      position: attachment.position,
+    }),
+    [task.id, attachment.message_id, attachment.position],
+  );
+
+  const last = usePreviewRead("app_get_attachment", args);
+  const read = last?.args === args ? last : undefined;
   const page = read?.status === "ready" ? read.page : undefined;
-  const controller = useController();
 
   const wrapLines = useSnapshot(
     (state) => state.panelSettings.attachment_wrap_lines,
   );
 
-  const root = useRef<HTMLDivElement>(null);
-  const optionsTarget = usePreviewHeading(root);
-
   return (
-    <div className="attachment-preview" ref={root} aria-busy={!read}>
-      {/* Shown in every state, so the heading's controls never shift. */}
-      {attachment.format !== "image" &&
-        optionsTarget &&
-        createPortal(
-          <FilePreviewOptions
-            wrapLines={wrapLines}
-            onWrapLinesChange={(value) =>
-              void controller.panelSettings.set("attachment_wrap_lines", value)
-            }
-          />,
-          optionsTarget,
-        )}
+    <div className="attachment-preview" aria-busy={!read}>
       {page?.state === "present" ? (
         <FilePreview
           file={attachmentFile(page.attachment, page.content ?? "")}
@@ -200,18 +151,13 @@ type AttachmentNavProps = {
 function AttachmentNav({ attachment, attachments }: AttachmentNavProps) {
   const controller = useController();
 
-  const showAt = (index: number) => {
-    const next = attachments[index];
-    if (next) controller.showAttachment(next);
-  };
-
   return (
     <StepNav
       label="Attachments"
       noun="attachment"
       index={attachments.findIndex((a) => a.position === attachment.position)}
-      count={attachments.length}
-      onStep={showAt}
+      items={attachments}
+      onStep={(next) => controller.showAttachment(next)}
     />
   );
 }
@@ -225,13 +171,15 @@ export const attachmentDialog = defineDialog<"attachment">({
       <AttachmentPreview task={task} attachment={attachment} />
     ),
   headingActions: ({ attachment, attachments }) => (
-    <div className="file-preview-heading-actions">
+    <FilePreviewHeading>
       {/* A lone attachment has nowhere to step to. */}
       {attachments.length > 1 && (
         <AttachmentNav attachment={attachment} attachments={attachments} />
       )}
-      <span className="file-preview-options-target" data-file-preview-options />
-    </div>
+      {!isBinaryFormat(attachment.format) && (
+        <FilePreviewOptions setting="attachment_wrap_lines" />
+      )}
+    </FilePreviewHeading>
   ),
 });
 

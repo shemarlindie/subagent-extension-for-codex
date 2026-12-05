@@ -30,14 +30,11 @@ import { ActivityAttachments } from "./activity-attachments.tsx";
 import { ActivityContent } from "./activity-content.tsx";
 import { ActivityTime } from "./activity-time.tsx";
 import {
+  activityMessages,
   rateLimitStats,
-  streamContent,
   summaryIsParentMessage,
   summaryIsResponse,
-  thinkingOnly,
   turnStats,
-  userMessageText,
-  visibleMessageContent,
 } from "./activity-utils.ts";
 import { EventBody, EventDetails } from "./event-details.tsx";
 import { TimelineDot, TimelineItem } from "./timeline.tsx";
@@ -142,17 +139,17 @@ function GroupCard({
 
   const plan = eventPayload(group.events[0], "agent.plan");
 
-  const userMessages = group.events.flatMap((event) => {
-    const text = userMessageText(event);
+  const { users, visible, hasResponse, onlyThinking } = activityMessages(
+    group.events,
+  );
 
-    return text === undefined ? [] : [{ id: event.id, text }];
-  });
+  const quietThinking = conversational && onlyThinking;
 
   // Messages, replies and event/status rows with a summary show their text above;
   // tools and operations keep the structured debug body for their input and output.
   const showsOwnText =
     conversational ||
-    userMessages.length > 0 ||
+    users.length > 0 ||
     preview !== undefined ||
     ((group.kind === "event" || group.kind === "status") &&
       group.summary !== undefined);
@@ -164,42 +161,6 @@ function GroupCard({
   const responseSummary =
     group.summary !== undefined &&
     summaryIsResponse(group.events, group.summary);
-
-  const contentEvents = group.events.filter(
-    (event) => event.type === "agent.message" || event.type === "agent.content",
-  );
-
-  const hasResponseEvent = contentEvents.some((event) => {
-    const message = eventPayload(event, "agent.message");
-
-    return message !== undefined && message.phase === undefined;
-  });
-
-  const visibleContent = contentEvents.flatMap((event) => {
-    const message =
-      eventPayload(event, "agent.message") ??
-      eventPayload(event, "agent.content");
-
-    const content = visibleMessageContent(event, hasResponseEvent);
-
-    return content.length
-      ? [
-          {
-            id: event.id,
-            content,
-            markdown: !hasResponseEvent && message?.role !== "user",
-          },
-        ]
-      : [];
-  });
-
-  const streamedContent = contentEvents.length
-    ? []
-    : streamContent(group.events);
-
-  // Thinking-only messages read as a quiet "Thinking" row, not an assistant reply.
-  // Their text is mostly empty, so it is only shown through the debug view.
-  const quietThinking = conversational && thinkingOnly(contentEvents);
 
   // The heading and the debug toggle's label name the row the same way.
   // A finished thinking row states its duration in place of "Thinking…".
@@ -297,7 +258,7 @@ function GroupCard({
           </Collapsible.Trigger>
         </TooltipWrapper>
       </div>
-      {userMessages.map((message) => (
+      {users.map((message) => (
         <div key={message.id} className="chat-message" data-from="user">
           <MessageText className="chat-bubble" text={message.text} />
         </div>
@@ -305,7 +266,7 @@ function GroupCard({
       {group.summary &&
         group.summary !==
           (preview && eventPayload(preview, "tool.completed")?.content) &&
-        userMessages.length === 0 &&
+        users.length === 0 &&
         (parentMessage || responseSummary ? (
           // The worker's response and the parent agent's messages are written
           // in Markdown, and the parent's commands stand out.
@@ -347,26 +308,20 @@ function GroupCard({
           {text}
         </p>
       ))}
-      {hasResponseEvent && !quietThinking && (
+      {hasResponse && !quietThinking && (
         <p className="activity-group-secondary">Started a response...</p>
       )}
-      {conversational &&
-        !quietThinking &&
-        (visibleContent.length > 0 || streamedContent.length > 0) && (
-          <div className="activity-body">
-            {visibleContent.length ? (
-              visibleContent.map((item) => (
-                <ActivityContent
-                  key={item.id}
-                  content={item.content}
-                  markdown={item.markdown}
-                />
-              ))
-            ) : (
-              <ActivityContent content={streamedContent} markdown />
-            )}
-          </div>
-        )}
+      {conversational && !quietThinking && visible.length > 0 && (
+        <div className="activity-body">
+          {visible.map((item) => (
+            <ActivityContent
+              key={item.id}
+              content={item.content}
+              markdown={item.markdown}
+            />
+          ))}
+        </div>
+      )}
       {/* Always mounted so the toggle's aria-controls resolves while closed. */}
       <Collapsible.Panel
         keepMounted

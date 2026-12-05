@@ -163,7 +163,7 @@ export async function startedTask(transport: FakeTransport) {
 export class FakeTransport implements Transport {
   embedded = true;
   /** Set when a test sends drafts through `events.draft`. */
-  streamsDrafts = false;
+  watch?: () => void;
   events!: TransportEvents;
   tasks = [task()];
   /** The events a view's Activity windows and tallies. */
@@ -308,7 +308,6 @@ export class FakeTransport implements Transport {
     this.messages.push(message);
   }
 
-  watch() {}
   dispose() {}
 }
 

@@ -236,10 +236,23 @@ for (const kind of ["settings", "delegate"] as const) {
     );
 
     t.onTestFinished(() => controller.dispose());
+
+    function assertReading() {
+      const dialog = controller.getSnapshot().dialog;
+      assert.equal(dialog?.kind, kind);
+
+      const status =
+        dialog?.kind === "settings"
+          ? dialog.status
+          : dialog?.kind === "delegate" && dialog.statuses.settings;
+
+      assert.equal(status, "loading");
+    }
+
     const starting = controller.start();
     await flush();
 
-    assert.equal(controller.getSnapshot().dialog?.kind, `${kind}-loading`);
+    assertReading();
     assert.deepEqual(controller.dialogs.draft(kind), draft);
     firstRead.reject(new Error("Settings unavailable"));
     await starting;
@@ -247,16 +260,17 @@ for (const kind of ["settings", "delegate"] as const) {
 
     const failed = controller.getSnapshot().dialog;
 
-    if (failed?.kind === "settings-loading") {
+    if (failed?.kind === "settings") {
       assert.equal(failed.status, "error");
     } else {
-      assert.ok(failed?.kind === "delegate-loading");
+      assert.ok(failed?.kind === "delegate");
       assert.equal(failed.statuses.settings, "error");
     }
 
     controller.dialogs.saveField(kind, field, "Edited while unavailable");
-    controller.dialogLoader.retry();
-    assert.equal(controller.getSnapshot().dialog?.kind, `${kind}-loading`);
+    if (failed?.kind === "settings") void controller.panelSettings.open();
+    else controller.newTasks.retry(failed.request);
+    assertReading();
     retryRead.resolve({ sections: [], values: defaults });
     await flush();
 

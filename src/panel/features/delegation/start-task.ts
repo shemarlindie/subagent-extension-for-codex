@@ -4,17 +4,17 @@ import type { GitState } from "../../../core/shared/tasks/model.ts";
 import type { Worker } from "../../app/state/types.ts";
 import { runsInPlace } from "../projects/selectors.ts";
 import type { DelegateValues } from "./delegate-values.ts";
-import { workerChoice } from "./delegation.ts";
+import { workerFor } from "./delegation.ts";
 import { taskPermission } from "./task-permission.ts";
 
 /**
  * The `start_task` arguments for a new task's form values and the
- * `provider:profile` worker its form placed it on. A project with no commit
+ * provider its form placed it on. A project with no commit
  * runs in place, whatever worktree default the form started from.
  */
 export function startTaskArguments(
   values: DelegateValues,
-  taskWorker: string,
+  provider: string,
   workers: Worker[],
   conversation: string | undefined,
   git?: GitState,
@@ -24,14 +24,8 @@ export function startTaskArguments(
     ? "current_repo"
     : values.workspace_strategy;
 
-  const { provider, profile: worker_profile } = workerChoice(taskWorker);
-  const worker = workers.find((item) => item.provider === provider);
-
-  const { permissions, value } = taskPermission(
-    taskWorker,
-    worker,
-    values.permission_mode,
-  );
+  const worker = workerFor(provider, values.profile, workers);
+  const { permissions, value } = taskPermission(worker, values.permission_mode);
 
   const nativeOptions = permissions
     ? {
@@ -53,7 +47,7 @@ export function startTaskArguments(
     repository: values.repository,
     description: values.description,
     provider,
-    worker_profile,
+    worker_profile: values.profile,
     // The worker already follows a tagged model's provider.
     model: splitModel(values.model).model,
     reasoning_effort: values.reasoning_effort,

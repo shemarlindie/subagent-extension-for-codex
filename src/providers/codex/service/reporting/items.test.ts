@@ -1,6 +1,14 @@
 import { expect, it, vi } from "vitest";
 
-import { recordNativeItem } from "./items.ts";
+import { nativeTool, recordNativeItem } from "./items.ts";
+
+function record(
+  ctx: Parameters<typeof recordNativeItem>[0],
+  item: Parameters<typeof nativeTool>[0],
+  fullEvents: boolean,
+) {
+  recordNativeItem(ctx, item, fullEvents, nativeTool(item, new Map()));
+}
 
 it("keeps patch contents out of activity and distinguishes native hunks from incomplete paths", () => {
   const ctx = { emit: vi.fn(), fileChanged: vi.fn(), editUnrecorded: vi.fn() };
@@ -21,7 +29,7 @@ it("keeps patch contents out of activity and distinguishes native hunks from inc
     { path: "missing", kind: { type: "update" } },
   ];
 
-  recordNativeItem(
+  record(
     ctx,
     { type: "fileChange", id: "item", status: "completed", changes },
     false,
@@ -59,9 +67,9 @@ it("bounds the shell preview and only records read output with full events", () 
     aggregatedOutput: "prefix😀" + "x".repeat(1489) + "end marker",
   };
 
-  recordNativeItem(ctx, item, false);
+  record(ctx, item, false);
   expect(ctx.emit.mock.lastCall?.[1]).not.toHaveProperty("content");
-  recordNativeItem(ctx, item, true);
+  record(ctx, item, true);
 
   expect(ctx.emit.mock.lastCall?.[1]).toMatchObject({
     content: item.aggregatedOutput,
@@ -69,11 +77,7 @@ it("bounds the shell preview and only records read output with full events", () 
 
   expect(ctx.emit.mock.lastCall?.[1]).not.toHaveProperty("preview");
 
-  recordNativeItem(
-    ctx,
-    { ...item, commandActions: [{ type: "unknown" }] },
-    false,
-  );
+  record(ctx, { ...item, commandActions: [{ type: "unknown" }] }, false);
 
   expect(ctx.emit.mock.lastCall?.[1]).toMatchObject({
     preview: "tail",
@@ -98,7 +102,7 @@ it("records the native web action when the display query is abbreviated", () => 
       "Open page · https://example.com/",
     ],
   ] as const) {
-    recordNativeItem(ctx, { ...item, action }, true);
+    record(ctx, { ...item, action }, true);
 
     expect(ctx.emit.mock.lastCall?.[1]).toEqual({
       id: "search",

@@ -1,7 +1,8 @@
-import { lstat, realpath } from "node:fs/promises";
+import { realpath } from "node:fs/promises";
 import { join, parse, resolve, sep } from "node:path";
 
 import type { PathSymlink } from "../../../shared/filesystem/path-contract.ts";
+import { entryAt } from "./entry-at.ts";
 
 /** Identifies links in the original path, including parents of missing files. */
 export async function pathSymlinks(path: string): Promise<PathSymlink[]> {
@@ -12,14 +13,8 @@ export async function pathSymlinks(path: string): Promise<PathSymlink[]> {
 
   for (const part of absolute.slice(root.length).split(sep)) {
     current = join(current, part);
-    let entry;
-
-    try {
-      entry = await lstat(current);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") break;
-      throw error;
-    }
+    const entry = await entryAt(current);
+    if (!entry) break;
 
     if (entry.isSymbolicLink()) {
       links.push({ path: current, target: await realpath(current) });

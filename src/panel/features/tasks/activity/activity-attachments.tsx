@@ -50,7 +50,7 @@ export function ActivityAttachments({
               <div className="activity-attachment-details">
                 <Button
                   variant="text"
-                  className="activity-attachment-title"
+                  className="activity-attachment-title text-ellipsis"
                   onClick={() => void open(attachment)}
                 >
                   {displayTitle(attachment)}

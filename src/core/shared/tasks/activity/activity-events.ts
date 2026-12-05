@@ -221,8 +221,8 @@ function toolTarget(input: Record<string, unknown>) {
 }
 
 export function toolTitle(events: ActivityGroup["events"]) {
-  const start = events.find((e) => eventPayload(e, "tool.started"));
-  const started = start ? eventPayload(start, "tool.started") : undefined;
+  // A new start always opens a new group.
+  const started = eventPayload(events[0], "tool.started");
   const last = lastEvent(events);
   const completed = eventPayload(last, "tool.completed");
   const tool = { ...completed, ...started };

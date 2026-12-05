@@ -1,5 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
+import type { DraftUpdate } from "../../../../shared/tasks/conversation/drafts.ts";
+import { busyStatuses } from "../../../../shared/tasks/model.ts";
 import type { Store } from "../storage/store.ts";
 import type { Drafts } from "./drafts.ts";
 
@@ -74,8 +76,6 @@ export class UpdateWaits {
  */
 type ViewReader<V> = () => Promise<() => V>;
 
-const RUNNING = ["queued", "starting", "running", "waiting"];
-
 /**
  * Waits for something the panel should show: the owner's revision differs
  * from `after`, the draft target's draft grew, became another message or
@@ -105,24 +105,37 @@ export async function waitForUpdates<V>(
     if (changedOwner === undefined || changedOwner === owner) changed.abort();
   };
 
-  // Listen before reading, so a change between the two can't be missed.
+  const onDraft = (update: DraftUpdate, draftOwner: string) => {
+    if (
+      owner === draftOwner &&
+      known?.task_id === update.task_id &&
+      drafts.differs(update.task_id, known)
+    ) {
+      changed.abort();
+    }
+  };
+
+  // Both owner changes and updates to the selected draft end the same wait.
+  if (known) store.bus.on("draft", onDraft);
   store.bus.on("change", onChange);
   const release = waits.hold(owner, request, changed);
 
   try {
-    const waitMs = after === store.revision(owner) ? wait_ms : 0;
-
-    if (!known) {
-      await sleep(waitMs, undefined, { signal: changed.signal }).catch(
-        () => {}, // A change or a replacement ended the wait.
+    if (
+      wait_ms > 0 &&
+      after === store.revision(owner) &&
+      (!known ||
+        (store.find(known.task_id, owner) &&
+          !drafts.differs(known.task_id, known)))
+    ) {
+      await sleep(wait_ms, undefined, { signal: changed.signal }).catch(
+        () => {},
       );
-    } else if (store.find(known.task_id, owner)) {
-      // A turn's end commits events, which change the revision and end this.
-      await drafts.wait(known.task_id, known, waitMs, changed.signal);
     }
   } finally {
     release();
     store.bus.off("change", onChange);
+    if (known) store.bus.off("draft", onDraft);
   }
 
   const readView = await view?.();
@@ -140,7 +153,7 @@ export async function waitForUpdates<V>(
   return {
     revision,
     draft: (task && drafts.get(task.id)) ?? null,
-    running: task ? RUNNING.includes(task.status) : false,
+    running: task ? busyStatuses.includes(task.status) : false,
     ...(readView && !draftOnly && { view: readView() }),
   };
 }

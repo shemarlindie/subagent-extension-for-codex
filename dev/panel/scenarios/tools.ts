@@ -1,4 +1,4 @@
-import "../../register-providers.ts";
+import "../../../src/providers/register.ts";
 
 import type { ProviderPolicy } from "../../../src/core/shared/providers/types.ts";
 import {

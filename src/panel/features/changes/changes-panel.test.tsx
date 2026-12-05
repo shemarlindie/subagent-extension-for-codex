@@ -170,7 +170,7 @@ test("keeps the Changes header and content placeholders together through the fir
       view.container.querySelector(".changes-header-skeleton"),
     ).not.toBeNull();
 
-    expect(view.container.querySelector(".diff-file")).not.toBeNull();
+    expect(view.container.querySelector("details.diff-file")).not.toBeNull();
 
     act(() => {
       vi.advanceTimersByTime(MOTION.loadingCrossfade - 1);
@@ -235,7 +235,7 @@ test("a collapsed file stays collapsed through loading, failure, recovery and a 
 
   assert.equal(view.getAllByRole("progressbar").length, 1);
   assert.equal(view.getByRole("status").textContent, "Refreshing changes…");
-  expect(view.container.querySelector(".diff-file")).toBe(file);
+  expect(view.container.querySelector("details.diff-file")).toBe(file);
   assert.equal(file.open, false);
 
   assert.equal(
@@ -254,7 +254,7 @@ test("a collapsed file stays collapsed through loading, failure, recovery and a 
 
   assert.match(view.getByRole("alert").textContent ?? "", /last.*loaded/i);
   expect(view.queryByRole("progressbar")).toBeNull();
-  expect(view.container.querySelector(".diff-file")).toBe(file);
+  expect(view.container.querySelector("details.diff-file")).toBe(file);
   assert.equal(file.open, false);
 
   assert.equal(
@@ -273,7 +273,7 @@ test("a collapsed file stays collapsed through loading, failure, recovery and a 
 
   update({ ...loaded, data: { ...data } });
 
-  expect(view.container.querySelector(".diff-file")).toBe(file);
+  expect(view.container.querySelector("details.diff-file")).toBe(file);
   assert.equal(file.open, false);
   expect(view.queryByRole("alert")).toBeNull();
   assert.equal(view.getByRole("status").textContent, "");
@@ -298,13 +298,13 @@ test("switching scopes hides old results and a failed initial read stops loading
 
   update({ ...loaded, scope: "turn", loading: true, data: undefined });
 
-  expect(view.container.querySelector(".diff-file")).toBeNull();
+  expect(view.container.querySelector("details.diff-file")).toBeNull();
 
   update({ ...loaded, scope: "turn", data: undefined, error: "Read failed" });
 
   expect(view.queryByRole("progressbar")).toBeNull();
   assert.equal(view.getByRole("alert").textContent, "Read failed");
-  expect(view.container.querySelector(".diff-file")).toBeNull();
+  expect(view.container.querySelector("details.diff-file")).toBeNull();
   assert.equal(view.getByRole("status").textContent, "");
 });
 

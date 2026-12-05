@@ -4,7 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import type { Task } from "../../src/core/shared/tasks/model.ts";
 import { scrollChatUp, send, startTask } from "./console-actions.ts";
-import { expect, test } from "./fixtures.ts";
+import { expect, test, waitForMotionToFinish } from "./fixtures.ts";
 import { streamingTest } from "./streaming-fixtures.ts";
 
 test.use({ reducedMotion: "no-preference" });
@@ -256,22 +256,13 @@ test("collapsing the composer retains bottom following or the reader's place", a
     exact: true,
   });
 
-  const settleComposer = () =>
-    page
-      .locator(".chat-composer")
-      .evaluate((element) =>
-        Promise.all(
-          element
-            .getAnimations()
-            .map((animation) => animation.finished.catch(() => undefined)),
-        ),
-      );
+  const composerContainer = page.locator(".chat-composer");
 
   await page
     .getByRole("button", { name: "Hide composer", exact: true })
     .click();
 
-  await settleComposer();
+  await waitForMotionToFinish(composerContainer);
   await expect.poll(() => distanceFromEnd(history)).toBeLessThanOrEqual(2);
   await expect(latest).toBeHidden();
 
@@ -279,7 +270,7 @@ test("collapsing the composer retains bottom following or the reader's place", a
     .getByRole("button", { name: "Show composer (draft)", exact: true })
     .click();
 
-  await settleComposer();
+  await waitForMotionToFinish(composerContainer);
   await expect(composer).toBeVisible();
   await expect.poll(() => distanceFromEnd(history)).toBeLessThanOrEqual(2);
   await expect(latest).toBeHidden();
@@ -292,7 +283,7 @@ test("collapsing the composer retains bottom following or the reader's place", a
     .getByRole("button", { name: "Hide composer", exact: true })
     .click();
 
-  await settleComposer();
+  await waitForMotionToFinish(composerContainer);
 
   await expect(
     page.getByRole("button", { name: "Show composer (draft)", exact: true }),

@@ -9,7 +9,11 @@ export class CommandCache {
     let read = this.reads.get(key);
 
     if (!read) {
-      read = new CachedRead("provider.commands_failed", 30_000);
+      read = new CachedRead({
+        failureEvent: "provider.commands_failed",
+        failureTtl: 30_000,
+      });
+
       this.reads.set(key, read);
     }
 

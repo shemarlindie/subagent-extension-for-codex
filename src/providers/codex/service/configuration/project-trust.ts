@@ -32,33 +32,29 @@ export async function folderDecisionSource(
   if (!projects || !Object.keys(projects).length) return;
 
   const physical = await realpath(cwd).catch(() => cwd);
-  const source = [physical, cwd].find((path) => Object.hasOwn(projects, path));
+  let source = [physical, cwd].find((path) => Object.hasOwn(projects, path));
 
-  if (source) {
-    const choice = projects[source]?.trust_level;
+  if (!source && (await gitWorkTreeRoot(physical))) {
+    const listing = await git(
+      physical,
+      ["worktree", "list", "--porcelain", "-z"],
+      undefined,
+      undefined,
+      5000,
+    );
 
-    return choice ? { choice: folderChoice.parse(choice), source } : undefined;
+    const paths = listing
+      .split("\0\0")
+      .map((entry) => entry.split("\0", 1)[0]?.slice("worktree ".length));
+
+    if (paths.includes(physical)) source = paths[0];
   }
 
-  if (!(await gitWorkTreeRoot(physical))) return;
+  const choice = source && projects[source]?.trust_level;
 
-  const listing = await git(
-    physical,
-    ["worktree", "list", "--porcelain", "-z"],
-    undefined,
-    undefined,
-    5000,
-  );
-
-  const entries = listing.split("\0\0").map((entry) => entry.split("\0", 1)[0]);
-  const main = entries[0]?.slice("worktree ".length);
-  const inherited = main && projects[main]?.trust_level;
-
-  if (main && inherited && entries.includes("worktree " + physical)) {
-    return { choice: folderChoice.parse(inherited), source: main };
-  }
-
-  return undefined;
+  return source && choice
+    ? { choice: folderChoice.parse(choice), source }
+    : undefined;
 }
 
 /** A skill-only checkout has no project config layer to report its trust. */

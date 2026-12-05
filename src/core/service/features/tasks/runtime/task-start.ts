@@ -12,6 +12,7 @@ import {
 } from "../../../../shared/tasks/model.ts";
 import { scalarText } from "../../../../shared/text.ts";
 import { now } from "../../../../shared/time.ts";
+import { projectRepository } from "../../projects/projects.ts";
 import { FolderTrustRequired } from "../../providers/folder-trust.ts";
 import type { Control } from "./control.ts";
 import { logStartLimited } from "./execution-logging.ts";
@@ -30,10 +31,6 @@ export type StartArguments = [
   authority?: InputAuthority,
   interaction?: true | FolderDecision,
 ];
-
-/** The approved project folder a start request names. */
-const projectRepository = (c: StartContext, path: string) =>
-  c.projects ? c.projects.resolve(path) : c.workspaces.repository(path);
 
 /**
  * The ready providers' models for the request's project, read only when the

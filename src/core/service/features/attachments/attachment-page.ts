@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import { createHash } from "node:crypto";
 import type { BigIntStats } from "node:fs";
 import { open, type FileHandle } from "node:fs/promises";
@@ -16,68 +17,41 @@ import {
 } from "../../../shared/changes/changes.ts";
 import { OPEN_FLAGS } from "./project-file.ts";
 
-/**
- * Where a page of UTF-8 bytes can end without splitting a character: `end`,
- * or the start of a character the page would cut short.
- */
-function characterBoundary(bytes: Uint8Array, end: number) {
-  let start = end;
-
-  // Continuation bytes are 10xxxxxx; a character has at most three.
-  while (end - start < 3) {
-    const byte = bytes[start - 1];
-    if (byte === undefined || (byte & 0xc0) !== 0x80) break;
-    start--;
-  }
-
-  const lead = bytes[start - 1];
-  if (lead === undefined || lead < 0xc0) return end;
-  // A lead byte's leading 1 bits give its character's length.
-  const length = 2 + Number(lead >= 0xe0) + Number(lead >= 0xf0);
-
-  return start - 1 + length <= end ? end : start - 1;
-}
-
 /** One version of a stored file, recognized without reading its content. */
 const revisionOf = (info: BigIntStats) =>
   createHash("sha256")
     .update(`${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}`)
     .digest("hex");
 
-/** Reads `length` bytes at `offset`, or undefined when the file is shorter. */
-async function readRange(file: FileHandle, offset: number, length: number) {
-  const bytes = Buffer.alloc(length);
-  const { bytesRead } = await file.read(bytes, 0, length, offset);
+/** Validate the whole first read. Follow-up pages read only their requested range. */
+function validContent(content: Buffer, attachment: MessageAttachment) {
+  if (!isBinaryFormat(attachment.format)) return isUtf8(content);
 
-  return bytesRead === length ? bytes : undefined;
+  return (
+    attachment.bytes === content.length &&
+    fileMime(content, attachment.path ?? attachment.title) ===
+      attachment.mime_type
+  );
 }
 
-/** Whether the whole file still holds what was stored: its format, or UTF-8 text. */
-async function validContent(
-  file: FileHandle,
-  size: number,
-  attachment: MessageAttachment,
-) {
-  // One byte more shows a file that grew after the size was read.
-  const bytes = Buffer.alloc(size + 1);
-  const { bytesRead } = await file.read(bytes, 0, bytes.length, 0);
-  if (bytesRead !== size) return false;
-  const content = bytes.subarray(0, size);
+/** Encode complete characters only. The next read starts at the first unconsumed byte. */
+function encodePage(bytes: Buffer, binary: boolean, more: boolean) {
+  if (binary) {
+    return { content: bytes.toString("base64"), consumed: bytes.length };
+  }
 
   try {
-    if (isBinaryFormat(attachment.format)) {
-      return (
-        attachment.bytes === size &&
-        fileMime(content, attachment.path ?? attachment.title) ===
-          attachment.mime_type
-      );
-    }
+    const content = new TextDecoder("utf-8", {
+      fatal: true,
+      ignoreBOM: true,
+    }).decode(bytes, { stream: more });
 
-    new TextDecoder("utf-8", { fatal: true }).decode(content);
-
-    return true;
+    return {
+      content,
+      consumed: more ? Buffer.byteLength(content) : bytes.length,
+    };
   } catch {
-    return false;
+    throw new Error("Invalid file cursor");
   }
 }
 
@@ -117,47 +91,39 @@ export async function attachmentPage(
       throw new Error("The attachment changed while it was read");
     }
 
-    if (!page && !(await validContent(file, size, attachment))) {
-      return unavailable;
-    }
-
     const offset = page?.offset ?? 0;
     if (offset > size) throw new Error("Invalid file cursor");
     const binary = isBinaryFormat(attachment.format);
 
-    // Full binary pages end on a base64 group so their strings can be joined.
-    const end = Math.min(
-      offset +
-        (binary
-          ? ATTACHMENT_PAGE_BYTES - (ATTACHMENT_PAGE_BYTES % 3)
-          : ATTACHMENT_PAGE_BYTES),
-      size,
+    // Full binary pages end on a base64 group so the panel can join their strings.
+    const pageSize = binary
+      ? ATTACHMENT_PAGE_BYTES - (ATTACHMENT_PAGE_BYTES % 3)
+      : ATTACHMENT_PAGE_BYTES;
+
+    const length = Math.min(pageSize, size - offset);
+    // Read one extra byte on the first page to detect growth since stat.
+    const buffer = Buffer.alloc(page ? length : size + 1);
+    const { bytesRead } = await file.read(buffer, 0, buffer.length, offset);
+
+    if (
+      !page &&
+      (bytesRead !== size ||
+        !validContent(buffer.subarray(0, size), attachment))
+    ) {
+      return unavailable;
+    }
+
+    if (bytesRead < length) {
+      throw new Error("The attachment changed while it was read");
+    }
+
+    const { content, consumed } = encodePage(
+      buffer.subarray(0, length),
+      binary,
+      offset + length < size,
     );
 
-    const bytes = await readRange(file, offset, end - offset);
-    if (!bytes) throw new Error("The attachment changed while it was read");
-
-    const stop =
-      binary || end === size
-        ? end
-        : offset + characterBoundary(bytes, bytes.length);
-
-    const chunk = bytes.subarray(0, stop - offset);
-    let content: string;
-
-    if (binary) {
-      content = chunk.toString("base64");
-    } else {
-      try {
-        content = new TextDecoder("utf-8", {
-          fatal: true,
-          ignoreBOM: true,
-        }).decode(chunk);
-      } catch {
-        // A cursor from this function starts on a whole character.
-        throw new Error("Invalid file cursor");
-      }
-    }
+    const stop = offset + consumed;
 
     return {
       attachment,

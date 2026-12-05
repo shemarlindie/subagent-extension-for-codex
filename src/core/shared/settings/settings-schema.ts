@@ -15,7 +15,7 @@ import {
 } from "../tasks/model.ts";
 import { titleCase } from "../text.ts";
 import { settingAt } from "./setting-path.ts";
-import { settingMeta, unwrapped } from "./setting-text.ts";
+import { settingMeta, settingSwitch, unwrapped } from "./setting-text.ts";
 
 /** Characters a branch prefix may use; Git checks the whole branch name. */
 export const branchPrefixPattern = "[\\w./-]*";
@@ -24,7 +24,7 @@ export const branchPrefixPattern = "[\\w./-]*";
  * Plain help shared by a setting's row and its schema description, so agents
  * and the panel read the same text. Options are named by their display labels.
  */
-export const settingHelp = {
+const settingHelp = {
   auto_register_chat:
     "When a chat starts a task, register the chat's local Git root from host directory metadata, never from task paths. Turning this off keeps projects already registered.",
   decider:
@@ -94,39 +94,28 @@ const profileSettings = (label: string) =>
 // `userOnly` subtrees change only with the user's authority.
 const panelSchema = z
   .strictObject({
-    row_icons: z
-      .boolean()
-      .meta({
-        title: "Worker icons in task list",
-        description: "Show each task's worker profile icon before its title.",
-        keywords: ["profile", "researcher", "reviewer", "implementer", "row"],
-      })
-      .default(false),
-    plan_usage_meter: z
-      .boolean()
-      .meta({
-        title: "Plan usage meter",
-        description:
-          "Show how much of your Claude plan's usage limits you have used, beside Settings.",
-        keywords: ["usage", "limits", "rate limit", "quota", "header"],
-      })
-      .default(false),
-    attachment_wrap_lines: z
-      .boolean()
-      .meta({
-        title: "Wrap lines in attachment previews",
-        description:
-          "Wrap long lines instead of scrolling sideways. Set from the preview's options menu.",
-      })
-      .default(false),
-    changes_wrap_lines: z
-      .boolean()
-      .meta({
-        title: "Wrap lines in Changes previews",
-        description:
-          "Wrap long lines in changed files and diffs instead of scrolling sideways. Set from the preview's options menu.",
-      })
-      .default(false),
+    row_icons: settingSwitch(
+      false,
+      "Worker icons in task list",
+      "Show each task's worker profile icon before its title.",
+      ["profile", "researcher", "reviewer", "implementer", "row"],
+    ),
+    plan_usage_meter: settingSwitch(
+      false,
+      "Plan usage meter",
+      "Show how much of your Claude plan's usage limits you have used, beside Settings.",
+      ["usage", "limits", "rate limit", "quota", "header"],
+    ),
+    attachment_wrap_lines: settingSwitch(
+      false,
+      "Wrap lines in attachment previews",
+      "Wrap long lines instead of scrolling sideways. Set from the preview's options menu.",
+    ),
+    changes_wrap_lines: settingSwitch(
+      false,
+      "Wrap lines in Changes previews",
+      "Wrap long lines in changed files and diffs instead of scrolling sideways. Set from the preview's options menu.",
+    ),
   })
   .meta({ userOnly: true })
   .prefault({});

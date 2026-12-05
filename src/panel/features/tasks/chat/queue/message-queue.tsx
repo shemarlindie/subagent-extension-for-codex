@@ -61,7 +61,6 @@ export const MessageQueue = memo(function MessageQueue({
   const first = queue.filter((message) => message.recorded).length;
   const uncertain = queue.find((message) => message.submission === "uncertain");
   const reorderable = queue.length - first > 1;
-  const positions = new Map(queue.map((message, index) => [message.id, index]));
   // Rows fade in when added, out when sent or removed, and slide when reordered.
   const [pendingList] = useAutoList<HTMLUListElement>();
   const { ref: queueList, arrival } = useQueueScroll(queue);
@@ -84,6 +83,13 @@ export const MessageQueue = memo(function MessageQueue({
 
   const resume = () => act((task) => controller.taskActions.resumeQueue(task));
   const clear = () => act((task) => controller.taskActions.clearQueue(task));
+
+  const resolveDelivery = (messageId: string, resend: boolean) =>
+    controller.run(() =>
+      act((task) =>
+        controller.taskActions.resolveDelivery(task, messageId, resend),
+      ),
+    );
 
   const drop = () => {
     if (!drag || drag.over === undefined) return setDrag(undefined);
@@ -194,9 +200,8 @@ export const MessageQueue = memo(function MessageQueue({
                 onDragOver={dragOverQueue}
                 onDrop={dropOnQueue}
               >
-                {queue.map((message) => {
+                {queue.map((message, index) => {
                   const key = message.id;
-                  const index = positions.get(key) ?? -1;
 
                   return (
                     <li key={key}>
@@ -206,16 +211,7 @@ export const MessageQueue = memo(function MessageQueue({
                           busy={busy}
                           resolve={
                             message.id === uncertain?.id
-                              ? (resend) =>
-                                  controller.run(() =>
-                                    act((task) =>
-                                      controller.taskActions.resolveDelivery(
-                                        task,
-                                        key,
-                                        resend,
-                                      ),
-                                    ),
-                                  )
+                              ? (resend) => resolveDelivery(key, resend)
                               : undefined
                           }
                         />

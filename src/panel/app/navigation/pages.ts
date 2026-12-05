@@ -42,7 +42,7 @@ type NavigationState = {
 export function isSettingsPageDialog(dialog?: {
   kind: string;
 }): dialog is SettingsPageDialog {
-  return dialog?.kind === "settings" || dialog?.kind === "settings-loading";
+  return dialog?.kind === "settings";
 }
 
 export function canNavigate(state: NavigationState, page: PageId): boolean {

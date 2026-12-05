@@ -3,13 +3,16 @@ import {
   checkWaitingLimit,
   WAITING_MESSAGE_LIMIT,
 } from "../../../../shared/tasks/conversation/waiting-limit.ts";
-import type {
-  QueuedMessage,
-  Sender,
-  Task,
-  TaskMessage,
+import {
+  busyStatuses,
+  type QueuedMessage,
+  type Sender,
+  type Task,
+  type TaskMessage,
 } from "../../../../shared/tasks/model.ts";
 import type { Store } from "../storage/store.ts";
+import { runtimeSpent } from "./budget.ts";
+import type { QueueCause } from "./queue-wait.ts";
 
 /** The queue as `task.queue_changed` records it. */
 export function queueSnapshot(t: Task) {
@@ -38,35 +41,48 @@ export function recordQueueChange(
   }
 }
 
-/**
- * Saves a task whose queue changed since `before`, with anything `record`
- * changes or adds, then the queue change, in one transaction.
- */
-export function commitQueue(
-  store: Store,
-  t: Task,
-  before: QueueSnapshot,
-  record?: () => void,
-) {
-  store.transaction(() => {
-    record?.();
+/** Commit a queue mutation and its visible change, joining any send or outcome transaction. */
+export function commitQueue(store: Store, t: Task, change: () => void) {
+  const before = queueSnapshot(t);
+
+  store.taskTransaction(t, () => {
+    change();
     store.save(t);
     recordQueueChange(store, t, before);
   });
 }
 
-/** Moves the steers a turn didn't take to the front of the queue. */
-export function leaveOver(t: Task) {
+/**
+ * Move unconsumed steers to the front of the queue. Interrupt-and-send takes text
+ * messages now, or one command if there is no text. Unconfirmed delivery pauses both.
+ */
+export function finishSteers(t: Task, sendNow = false, commands = false) {
+  let held = t.pending_steers;
+  let taken: TaskMessage[] = [];
+
+  if (held.some((message) => message.submission === "attempted")) {
+    t.queue_paused = true;
+  } else if (sendNow) {
+    const groups = Object.groupBy(held, (message) =>
+      commands && slashCommand(message.message) ? "commands" : "text",
+    );
+
+    held = groups.commands ?? [];
+    taken = groups.text ?? held.splice(0, 1);
+  }
+
   t.queue.unshift(
-    ...t.pending_steers.map((m): QueuedMessage => ({
-      ...m,
-      submission: m.submission === "attempted" ? "uncertain" : undefined,
+    ...held.map((message): QueuedMessage => ({
+      ...message,
+      submission: message.submission === "attempted" ? "uncertain" : undefined,
       delivery: "steer",
       recorded: true,
     })),
   );
 
   t.pending_steers = [];
+
+  return taken;
 }
 
 /**
@@ -95,33 +111,14 @@ export function queueSent(
   m: TaskMessage,
   delivery: QueuedMessage["delivery"],
 ) {
-  const before = queueSnapshot(t);
-
-  if (delivery === "queue") {
-    t.queue.push({ ...m, delivery });
-  } else {
-    holdSteer(t, m);
-    recordMessage(store, t, m, delivery);
-  }
-
-  store.save(t);
-  recordQueueChange(store, t, before);
-}
-
-/**
- * Takes the pending steers that interrupt and send starts the next turn with.
- * A command needs a turn of its own, so it waits at the front of the queue
- * unless it's all there is.
- */
-export function takeSteers(t: Task, commands: boolean) {
-  const runs = (m: TaskMessage) => commands && !!slashCommand(m.message);
-  const held = t.pending_steers.filter(runs);
-  const messages = t.pending_steers.filter((m) => !runs(m));
-  const taken = messages.length ? messages : held.splice(0, 1);
-  t.pending_steers = held;
-  leaveOver(t);
-
-  return taken;
+  commitQueue(store, t, () => {
+    if (delivery === "queue") {
+      t.queue.push({ ...m, delivery });
+    } else {
+      holdSteer(t, m);
+      recordMessage(store, t, m, delivery);
+    }
+  });
 }
 
 export function recordMessage(
@@ -139,10 +136,14 @@ export function recordMessage(
 }
 
 /** Records a queued message as sent, for the turn it starts. */
-export function deliverQueued(store: Store, t: Task, m: QueuedMessage) {
+export function deliverNext(store: Store, t: Task) {
+  const m = t.queue.shift();
+  if (!m) return;
   t.next_submission_id = t.steer_decisions?.[m.id]?.submission_id;
   if (!m.recorded) recordMessage(store, t, m, m.delivery);
-  store.messages.add(t.id, { id: m.id, message: m.message, from: m.from });
+  store.messages.add(t.id, m);
+
+  return m;
 }
 
 /** Marks a task as having its next turn ready to start. */
@@ -161,10 +162,7 @@ export function advanceQueue(store: Store, t: Task, busy: boolean) {
     !t.retry_pending ||
     (t.error_code === "execution_lost" && t.queue.length)
   ) {
-    if (busy) return false;
-    const next = t.queue.shift();
-    if (!next) return false;
-    deliverQueued(store, t, next);
+    if (busy || !deliverNext(store, t)) return false;
   }
 
   delete t.retry_pending;
@@ -172,6 +170,34 @@ export function advanceQueue(store: Store, t: Task, busy: boolean) {
   store.event(t, "task.queued");
 
   return true;
+}
+
+/** Advance eligible messages in the same transaction as their previous turn's outcome. */
+export function advanceAfterTurn(
+  store: Store,
+  t: Task,
+  sendPending: boolean | undefined,
+  runsCommands: boolean,
+  queued: (cause: QueueCause) => void,
+) {
+  const before = queueSnapshot(t);
+
+  const spent = runtimeSpent(t);
+  if (spent) t.queue_paused = true;
+  const taken = finishSteers(t, sendPending && !spent, runsCommands);
+
+  if (taken.length) {
+    store.messages.add(t.id, ...taken);
+    requeue(t);
+    queued("interrupt_send");
+  } else if (t.status !== "completed") {
+    if (t.queue.length) t.queue_paused = true;
+  } else if (!t.queue_paused && deliverNext(store, t)) {
+    requeue(t);
+    queued("queued_message");
+  }
+
+  recordQueueChange(store, t, before);
 }
 
 function queuedMessage(t: Task, messageId: string) {
@@ -192,10 +218,10 @@ export function joinsUnsent(
   message: string,
   commands: boolean,
 ) {
+  if (!commands) return true;
   const unsent = store.messages.list(t.id, t.instructions_sent);
 
   return (
-    !commands ||
     (!unsent.length && t.turn > 0) ||
     ![message, ...unsent.map((m) => m.message)].some(slashCommand)
   );
@@ -212,7 +238,7 @@ export function steerQueuedMessage(
   active: boolean,
   commands: boolean,
 ) {
-  if (!["queued", "starting", "running", "waiting"].includes(t.status)) {
+  if (!busyStatuses.includes(t.status)) {
     throw new Error("Steer a queued message while the task is busy.");
   }
 
@@ -232,8 +258,6 @@ export function steerQueuedMessage(
     return;
   }
 
-  const before = queueSnapshot(t);
-
   const m: TaskMessage = {
     id: message.id,
     message: message.message,
@@ -241,12 +265,13 @@ export function steerQueuedMessage(
   };
 
   const held = !active && !joinsUnsent(store, t, m.message, commands);
-  t.queue = t.queue.filter((item) => item.id !== messageId);
-  if (active) t.pending_steers.push(m);
-  if (held) holdSteer(t, m);
-  if (!t.queue.length && !t.retry_pending) delete t.queue_paused;
 
-  commitQueue(store, t, before, () => {
+  commitQueue(store, t, () => {
+    t.queue = t.queue.filter((item) => item.id !== messageId);
+    if (active) t.pending_steers.push(m);
+    if (held) holdSteer(t, m);
+    if (!t.queue.length && !t.retry_pending) delete t.queue_paused;
+
     if (!active && !held) store.messages.add(t.id, m);
     recordMessage(store, t, m, "steer");
   });
@@ -267,9 +292,9 @@ export function editQueuedMessage(
     throw new Error("A steer the worker already has can't be edited.");
   }
 
-  const before = queueSnapshot(t);
-  m.message = message;
-  commitQueue(store, t, before);
+  commitQueue(store, t, () => {
+    m.message = message;
+  });
 }
 
 /**
@@ -288,65 +313,42 @@ export function moveQueuedMessage(
     throw new Error("A steer the worker already has stays at the front.");
   }
 
-  const before = queueSnapshot(t);
-  const rest = t.queue.filter((q) => q !== m);
-  const first = rest.filter((q) => q.recorded).length;
-  rest.splice(Math.min(Math.max(index, first), rest.length), 0, m);
-  t.queue = rest;
-  commitQueue(store, t, before);
+  commitQueue(store, t, () => {
+    const rest = t.queue.filter((q) => q !== m);
+    const first = rest.filter((q) => q.recorded).length;
+    rest.splice(Math.min(Math.max(index, first), rest.length), 0, m);
+    t.queue = rest;
+  });
 }
 
-/**
- * Removes a queued message before it's sent. The parent agent can remove
- * only messages it queued.
- */
-export function removeQueuedMessage(
-  store: Store,
-  t: Task,
-  messageId: string,
-  by: Sender,
-) {
-  const m = queuedMessage(t, messageId);
-
-  if (m.submission === "uncertain") {
-    throw new Error("Resolve the message's delivery first.");
-  }
-
-  if (by === "parent" && m.from !== "parent") {
-    throw new Error("The parent agent can remove only messages it queued.");
-  }
-
-  const before = queueSnapshot(t);
-  t.queue = t.queue.filter((q) => q !== m);
-  if (!t.queue.length && !t.retry_pending) delete t.queue_paused;
-  keepRemoved(t, [m]);
-
-  commitQueue(store, t, before, () =>
-    store.event(t, "task.message_removed", { message_id: m.id }),
-  );
-}
-
-/** Removes the listed queued messages, or every one without a list. */
+/** Removes selected waiting messages. A parent can remove only its own messages. */
 export function clearQueuedMessages(
   store: Store,
   t: Task,
-  messageIds?: readonly string[],
+  ids?: string | readonly string[],
+  by?: Sender,
 ) {
-  const before = queueSnapshot(t);
-
-  const removed = messageIds
-    ? t.queue.filter((m) => messageIds.includes(m.id))
-    : t.queue;
+  let removed = t.queue;
+  if (typeof ids === "string") removed = [queuedMessage(t, ids)];
+  else if (ids) removed = t.queue.filter((m) => ids.includes(m.id));
 
   if (removed.some((m) => m.submission === "uncertain")) {
     throw new Error("Resolve the message's delivery first.");
   }
 
-  t.queue = t.queue.filter((m) => !removed.includes(m));
-  if (!t.queue.length && !t.retry_pending) delete t.queue_paused;
-  keepRemoved(t, removed);
+  if (by === "parent" && removed.some((m) => m.from !== "parent")) {
+    throw new Error("The parent agent can remove only messages it queued.");
+  }
 
-  commitQueue(store, t, before, () => {
+  commitQueue(store, t, () => {
+    t.queue = t.queue.filter((m) => !removed.includes(m));
+    if (!t.queue.length && !t.retry_pending) delete t.queue_paused;
+
+    // Keep one full queue for undo.
+    t.removed_queue = [...(t.removed_queue ?? []), ...removed].slice(
+      -WAITING_MESSAGE_LIMIT,
+    );
+
     for (const m of removed) {
       store.event(t, "task.message_removed", { message_id: m.id });
     }
@@ -355,16 +357,6 @@ export function clearQueuedMessages(
 
 /** Where a removed queued message goes back. */
 export type QueuePlacement = { message_id: string; index: number };
-
-/**
- * Keeps removed queued messages for undo, dropping the oldest past the limit.
- * A full queue cleared at once still fits.
- */
-function keepRemoved(t: Task, removed: readonly QueuedMessage[]) {
-  t.removed_queue = [...(t.removed_queue ?? []), ...removed].slice(
-    -WAITING_MESSAGE_LIMIT,
-  );
-}
 
 /**
  * Puts removed queued messages back at their places, with the identity,
@@ -389,25 +381,26 @@ export function restoreQueuedMessages(
   if (!restoring.length) return false;
 
   checkWaitingLimit(t, restoring.length);
-  const before = queueSnapshot(t);
 
-  for (const { message_id: id, index } of restoring) {
-    const m = removed.get(id);
-    if (!m) continue;
-    removed.delete(id);
-    const first = t.queue.filter((q) => q.recorded).length;
+  commitQueue(store, t, () => {
+    for (const { message_id: id, index } of restoring) {
+      const m = removed.get(id);
+      if (!m) continue;
+      removed.delete(id);
+      const first = t.queue.filter((q) => q.recorded).length;
 
-    // Steers the worker already has lead the queue.
-    const at = m.recorded
-      ? Math.min(index, first)
-      : Math.min(Math.max(index, first), t.queue.length);
+      // Steers the worker already has lead the queue.
+      const at = m.recorded
+        ? Math.min(index, first)
+        : Math.min(Math.max(index, first), t.queue.length);
 
-    t.queue.splice(at, 0, m);
-  }
+      t.queue.splice(at, 0, m);
+    }
 
-  t.removed_queue = [...removed.values()];
-  if (!busy) t.queue_paused = true;
-  commitQueue(store, t, before, record);
+    t.removed_queue = [...removed.values()];
+    if (!busy) t.queue_paused = true;
+    record?.();
+  });
 
   return true;
 }

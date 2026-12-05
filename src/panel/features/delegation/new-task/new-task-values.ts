@@ -77,8 +77,9 @@ export function newTaskInitialValues(
 
   const values = delegateInitialValues({
     dialog: {
-      kind: "delegate-loading",
+      kind: "delegate",
       ...newTask,
+      revision: state.scopeKnown ? state.revision : "HEAD",
       ...(repository ? { repository } : {}),
     },
     scope: state,

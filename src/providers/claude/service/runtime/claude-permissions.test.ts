@@ -13,7 +13,7 @@ import {
   claudeOverrideDefaults,
   resolveClaudePolicy,
 } from "../../shared/permissions.ts";
-import { adminTokenRule } from "../configuration/admin-token.ts";
+import { adminTokenRule } from "../configuration/file-access.ts";
 import { claudeTaskPolicy } from "../configuration/task-policy.ts";
 import {
   askPermission,

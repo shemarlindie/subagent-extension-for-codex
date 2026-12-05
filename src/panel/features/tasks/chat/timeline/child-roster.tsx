@@ -37,8 +37,10 @@ export function ChildRoster({
               aria-label={`${child.name} ${childStatus(child, true)}`}
               className="child-roster-trigger"
             >
-              <span className="chat-child-name">{child.name}</span>
-              <span className="chat-child-status">
+              <span className="chat-child-name text-ellipsis">
+                {child.name}
+              </span>
+              <span className="chat-child-status text-ellipsis">
                 {childStatus(child, true)}
               </span>
               <Chevron size={9} />

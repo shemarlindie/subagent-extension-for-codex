@@ -1,7 +1,6 @@
 import {
-  isUnread,
   READ_EVENTS,
-  type ReadMark,
+  type ReadState,
 } from "../../../src/core/shared/tasks/conversation/unread.ts";
 import { previewEvents, previewTasks } from "./fixtures.ts";
 
@@ -24,7 +23,7 @@ const INITIALLY_UNREAD = new Set([
 
 const PARTLY_READ = "preview-long-chat";
 
-const marks = new Map<string, ReadMark>();
+const marks = new Map<string, ReadState>();
 
 const taskEvents = (taskId: string) =>
   previewEvents.filter((event) => event.task_id === taskId);
@@ -55,15 +54,14 @@ function markFor(taskId: string) {
 export function previewReadState(taskId: string) {
   const mark = markFor(taskId);
 
-  return { unread: previewUnread(taskId), through: mark.through };
-}
-
-function previewUnread(taskId: string) {
   const latest =
     taskEvents(taskId).findLast((event) => READ_EVENTS.includes(event.type))
       ?.id ?? 0;
 
-  return isUnread(latest, markFor(taskId));
+  return {
+    unread: mark.unread || latest > mark.through,
+    through: mark.through,
+  };
 }
 
 function markRead(taskId: string, through = newest(taskId)) {

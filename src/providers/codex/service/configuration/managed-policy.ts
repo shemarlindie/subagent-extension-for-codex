@@ -1,11 +1,13 @@
 import { z } from "zod";
 
+import { policyFacts } from "../../../../core/shared/providers/policy.ts";
 import type { ProviderPolicy } from "../../../../core/shared/providers/types.ts";
 import {
   permissionProfiles,
   profileLabels,
   type PermissionProfile,
 } from "../../shared/settings.ts";
+import type { AppServerClient } from "../runtime/app-server-client.ts";
 import {
   childPolicy,
   featureNotes,
@@ -46,6 +48,12 @@ export const requirements = z.object({
 
 type Requirements = z.infer<typeof requirements>["requirements"];
 
+export async function readRequirements(client: AppServerClient) {
+  const result = await client.request("configRequirements/read", {});
+
+  return requirements.parse(result).requirements;
+}
+
 export function policySummary(
   managed: Requirements,
   features?: z.infer<typeof featureEntry>[],
@@ -69,6 +77,9 @@ export function policySummary(
     ];
   });
 
+  const required = managed.autoReview?.requiredOnModels;
+  const ignored = managed.autoReview?.ignoreRules;
+
   return {
     managed: true,
     subagents: childPolicy(managed.featureRequirements),
@@ -78,133 +89,78 @@ export function policySummary(
       : undefined,
     default_effort: defaults?.modelReasoningEffort ?? undefined,
     notes: [
-      ...policyNotes(
-        managed,
-        blocked.some((entry) => entry.fallback),
-      ),
+      ...policyFacts({
+        "Saved workspace access":
+          blocked.some((entry) => entry.fallback) &&
+          "A saved Ask for approval or Approve for me setting is limited to read only.",
+        "Default service tier": defaults?.serviceTier,
+        "Automatic review":
+          !!required?.length && `Required for ${required.join(", ")}.`,
+        "Automatic review rules":
+          !!ignored?.length &&
+          `Command allow rules are ignored for ${ignored.join(", ")}.`,
+        Instructions:
+          managed.additionalDeveloperInstructions &&
+          "Codex reports additional managed developer instructions.",
+        "Allowed web search modes":
+          managed.allowedWebSearchModes &&
+          (managed.allowedWebSearchModes.join(", ") || "None"),
+        Network: managed.network && "Codex reports managed network settings.",
+      }),
       ...featureNotes(managed.featureRequirements, features),
     ],
   };
 }
 
-function policyNotes(
-  managed: NonNullable<Requirements>,
-  savedWorkspaceLimited: boolean,
-) {
-  const defaults = managed.models?.newThread;
-  const notes: ProviderPolicy["notes"] = [];
+/** Build the native preset once for both managed-policy checks and thread creation. */
+function nativePreset(mode: PermissionProfile) {
+  const workspace = mode === "ask" || mode === "auto";
 
-  if (savedWorkspaceLimited) {
-    notes.push({
-      label: "Saved workspace access",
-      detail:
-        "A saved Ask for approval or Approve for me setting is limited to read only.",
-    });
-  }
+  const sandbox = {
+    ask: "workspace-write",
+    auto: "workspace-write",
+    "full-access": "danger-full-access",
+    "read-only": "read-only",
+  }[mode];
 
-  if (defaults?.serviceTier) {
-    notes.push({ label: "Default service tier", detail: defaults.serviceTier });
-  }
-
-  if (managed.autoReview?.requiredOnModels?.length) {
-    notes.push({
-      label: "Automatic review",
-      detail: `Required for ${managed.autoReview.requiredOnModels.join(", ")}.`,
-    });
-  }
-
-  if (managed.autoReview?.ignoreRules?.length) {
-    notes.push({
-      label: "Automatic review rules",
-      detail: `Command allow rules are ignored for ${managed.autoReview.ignoreRules.join(", ")}.`,
-    });
-  }
-
-  if (managed.additionalDeveloperInstructions) {
-    notes.push({
-      label: "Instructions",
-      detail: "Codex reports additional managed developer instructions.",
-    });
-  }
-
-  if (managed.allowedWebSearchModes) {
-    notes.push({
-      label: "Allowed web search modes",
-      detail: managed.allowedWebSearchModes.join(", ") || "None",
-    });
-  }
-
-  if (managed.network) {
-    notes.push({
-      label: "Network",
-      detail: "Codex reports managed network settings.",
-    });
-  }
-
-  return notes;
+  return {
+    sandbox,
+    permissions: workspace ? ":workspace" : `:${sandbox}`,
+    approvalPolicy: workspace ? "on-request" : "never",
+    approvalsReviewer: mode === "auto" ? "auto_review" : "user",
+  } as const;
 }
 
-const presets = {
-  "read-only": {
-    sandbox: "read-only",
-    permissions: ":read-only",
-    approvalPolicy: "never",
-    approvalsReviewer: "user",
-  },
-  ask: {
-    sandbox: "workspace-write",
-    permissions: ":workspace",
-    approvalPolicy: "on-request",
-    approvalsReviewer: "user",
-  },
-  auto: {
-    sandbox: "workspace-write",
-    permissions: ":workspace",
-    approvalPolicy: "on-request",
-    approvalsReviewer: "auto_review",
-  },
-  "full-access": {
-    sandbox: "danger-full-access",
-    permissions: ":danger-full-access",
-    approvalPolicy: "never",
-    approvalsReviewer: "user",
-  },
-} as const;
-
 function presetBlockReason(managed: Requirements, mode: PermissionProfile) {
-  const preset = presets[mode];
+  if (!managed) return;
 
-  if (
-    managed?.allowedSandboxModes &&
-    !managed.allowedSandboxModes.includes(preset.sandbox)
-  ) {
-    return `Managed policy does not allow the ${preset.sandbox} sandbox mode.`;
+  const { sandbox, approvalsReviewer, approvalPolicy, permissions } =
+    nativePreset(mode);
+
+  if (managed.allowedSandboxModes?.includes(sandbox) === false) {
+    return `Managed policy does not allow the ${sandbox} sandbox mode.`;
   }
 
   if (
-    managed?.allowedApprovalsReviewers &&
-    !managed.allowedApprovalsReviewers.includes(preset.approvalsReviewer)
+    managed.allowedApprovalsReviewers?.includes(approvalsReviewer) === false
   ) {
-    return `Managed policy does not list the ${preset.approvalsReviewer} reviewer required by this preset.`;
+    return `Managed policy does not list the ${approvalsReviewer} reviewer required by this preset.`;
+  }
+
+  if (managed.allowedApprovalPolicies?.includes(approvalPolicy) === false) {
+    return `Managed policy does not allow the ${approvalPolicy} approval policy.`;
   }
 
   if (
-    managed?.allowedApprovalPolicies &&
-    !managed.allowedApprovalPolicies.includes(preset.approvalPolicy)
+    managed.allowedPermissionProfiles &&
+    !managed.allowedPermissionProfiles[permissions]
   ) {
-    return `Managed policy does not allow the ${preset.approvalPolicy} approval policy.`;
-  }
-
-  if (
-    managed?.allowedPermissionProfiles &&
-    !managed.allowedPermissionProfiles[preset.permissions]
-  ) {
-    return `Managed policy does not allow the ${preset.permissions} permission profile.`;
+    return `Managed policy does not allow the ${permissions} permission profile.`;
   }
 
   if (
     mode === "auto" &&
-    managed?.featureRequirements?.guardian_approval === false
+    managed.featureRequirements?.guardian_approval === false
   ) {
     return "Managed policy disables guardian_approval, which Approve for me requires.";
   }
@@ -239,7 +195,7 @@ export function resolvePreset(
     throw new Error(`Codex cannot use ${profileLabels[requested]}. ${reason}`);
   }
 
-  const { permissions, approvalPolicy, approvalsReviewer } = presets[mode];
+  const { permissions, approvalPolicy, approvalsReviewer } = nativePreset(mode);
 
   return { mode, permissions, approvalPolicy, approvalsReviewer };
 }

@@ -81,6 +81,17 @@ ws.on("connection", (client) => {
     const send = (value) => client.send(JSON.stringify(value));
     const reply = (result) => send({ id, result });
 
+    if (
+      mode === "child loses published root history" &&
+      !droppedChildRead &&
+      existsSync(join(codexHome, "root-published"))
+    ) {
+      droppedChildRead = true;
+      client.terminate();
+
+      return;
+    }
+
     if (mode === "child reconnect exhausted" && method === "turn/interrupt") {
       writeFileSync(join(codexHome, "interrupted-child"), params.threadId);
     }
@@ -542,7 +553,10 @@ ws.on("connection", (client) => {
     }
 
     if (method === "thread/items/list") {
-      if (mode === "child with missing root history") {
+      if (
+        mode === "child with missing root history" ||
+        (mode === "child loses published root history" && droppedChildRead)
+      ) {
         send({
           id,
           error: { code: -32603, message: "Root history unavailable" },
@@ -570,15 +584,22 @@ ws.on("connection", (client) => {
       }
 
       const i = Number(params.cursor ?? 0);
-      const items = itemsByTurn.get(params.turnId);
+
+      const items = params.turnId
+        ? itemsByTurn
+            .get(params.turnId)
+            .map((item) => ({ turnId: params.turnId, item }))
+        : [...itemsByTurn].flatMap(([turnId, list]) =>
+            list.map((item) => ({ turnId, item })),
+          );
+
+      if (params.sortDirection === "desc") items.reverse();
 
       reply({
-        data: [{ turnId: params.turnId, item: items[i] }],
+        data: items.slice(i, i + 1),
         nextCursor: i + 1 < items.length ? String(i + 1) : null,
       });
     }
-
-    if (method === "thread/unsubscribe") reply({ status: "unsubscribed" });
   });
 });
 

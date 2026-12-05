@@ -64,11 +64,6 @@
       "count": 1
     }
   },
-  "src/panel/features/settings/settings-form.tsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/panel/features/tasks/activity/activity-content.tsx": {
     "complexity": {
       "count": 1
@@ -104,22 +99,12 @@
       "count": 1
     }
   },
-  "src/panel/features/tasks/inspector/task-details.tsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/panel/features/tasks/inspector/task-inspector.tsx": {
     "complexity": {
       "count": 1
     }
   },
   "src/panel/shared/components/loading-skeleton/loading-swap.tsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/panel/shared/components/select/lookup-field.tsx": {
     "complexity": {
       "count": 1
     }

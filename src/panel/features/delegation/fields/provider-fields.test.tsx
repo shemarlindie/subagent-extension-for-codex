@@ -25,14 +25,13 @@ function ProviderFields({ worker }: { worker: Worker }) {
     <>
       <ApprovalField
         form={form}
-        worker={`${worker.provider}:reviewer`}
-        workers={[worker]}
+        worker={{
+          provider: worker.provider,
+          profile: "reviewer",
+          info: worker,
+        }}
       />
-      <BudgetFields
-        form={form}
-        worker={`${worker.provider}:reviewer`}
-        workers={[worker]}
-      />
+      <BudgetFields form={form} provider={worker} />
     </>
   );
 }
@@ -72,8 +71,11 @@ test("a blocked mode left in the form becomes the mode that would run", async (t
     return (
       <ApprovalField
         form={form}
-        worker={`${worker.provider}:reviewer`}
-        workers={[worker]}
+        worker={{
+          provider: worker.provider,
+          profile: "reviewer",
+          info: worker,
+        }}
       />
     );
   }
@@ -165,8 +167,7 @@ test("Use extension setting names the mode a read-only profile runs", (t) => {
     return (
       <ApprovalField
         form={form}
-        worker="claude:reviewer"
-        workers={[{ provider: "claude", profiles: [], capabilities: {} }]}
+        worker={{ provider: "claude", profile: "reviewer" }}
         defaults={{}}
       />
     );
@@ -224,8 +225,10 @@ test("provider option defaults read the provider's permission and sandbox settin
 
   assert.deepEqual(
     providerOptionDefaults(
-      "new-built-in",
-      { displayName: "New built-in", nativePermissions },
+      {
+        provider: "new-built-in",
+        info: { metadata: { displayName: "New built-in", nativePermissions } },
+      },
       settings,
     ),
     {
@@ -239,13 +242,17 @@ test("provider option defaults read the provider's permission and sandbox settin
   // those without a sandbox leave it off.
   assert.deepEqual(
     providerOptionDefaults(
-      "new-built-in",
       {
-        displayName: "New built-in",
-        nativePermissions: {
-          ...nativePermissions,
-          approvalDecider: false,
-          sandbox: undefined,
+        provider: "new-built-in",
+        info: {
+          metadata: {
+            displayName: "New built-in",
+            nativePermissions: {
+              ...nativePermissions,
+              approvalDecider: false,
+              sandbox: undefined,
+            },
+          },
         },
       },
       settings,
@@ -268,15 +275,7 @@ test("known budget selections stay visible while workers finish loading", (t) =>
       },
     });
 
-    return (
-      <BudgetFields
-        form={form}
-        worker="claude:reviewer"
-        workers={[]}
-        settingsReady
-        workersReady={false}
-      />
-    );
+    return <BudgetFields form={form} settingsReady workersReady={false} />;
   }
 
   const view = render(<Fields />);

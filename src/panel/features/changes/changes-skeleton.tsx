@@ -13,14 +13,11 @@ export function ChangesSkeleton() {
       label="Reading changes"
       announce={false}
       blockScroll
-      className="changes-skeleton"
+      className="changes-skeleton diff-view"
     >
       {FILES.map((width, index) => (
-        <div
-          className={`changes-skeleton-file${index === 0 ? " changes-skeleton-file-open" : ""}`}
-          key={`${width}-${index}`}
-        >
-          <div className="changes-skeleton-heading">
+        <div className="diff-file" key={`${width}-${index}`}>
+          <div className="diff-heading changes-skeleton-heading">
             <SkeletonShape className="changes-skeleton-chevron" />
             <SkeletonShape
               className={`changes-skeleton-path changes-skeleton-path-${width}`}
@@ -48,7 +45,7 @@ export function ChangesHeaderSkeleton() {
     <LoadingSkeleton label="Loading changes">
       <div className="changes-header changes-header-skeleton">
         <div className="changes-toolbar">
-          <div className="changes-skeleton-toolbar-summary">
+          <div className="changes-summary-row">
             <SkeletonShape className="changes-skeleton-summary-line" />
             <SkeletonShape className="changes-skeleton-summary-line changes-skeleton-summary-line-short" />
           </div>

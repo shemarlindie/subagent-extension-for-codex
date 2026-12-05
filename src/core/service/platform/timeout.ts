@@ -1,8 +1,9 @@
-/** Bound native control requests and retirement even when a worker stops answering. */
+/** Bound an operation and release its timer when it settles. */
 export async function within<T>(
   operation: Promise<T>,
   message: string,
   ms = 10_000,
+  onTimeout?: () => void,
 ) {
   let timer: NodeJS.Timeout | undefined;
 
@@ -10,7 +11,10 @@ export async function within<T>(
     return await Promise.race([
       operation,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error(message)), ms);
+        timer = setTimeout(() => {
+          onTimeout?.();
+          reject(new Error(message));
+        }, ms);
       }),
     ]);
   } finally {

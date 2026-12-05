@@ -1,6 +1,7 @@
 import type { MessageAttachment } from "../../../core/shared/attachments/model.ts";
 import { panelLoadOperation } from "../../../core/shared/tasks/panel-timing.ts";
 import { ChangeLoader } from "../../features/changes/change-loader.ts";
+import { delegateReadsReady } from "../../features/delegation/delegate-reads.ts";
 import {
   NewTaskLoader,
   rescopedNewTask,
@@ -9,7 +10,7 @@ import { newTaskSessionId } from "../../features/delegation/new-task/new-task-va
 import { ProjectWorkerReads } from "../../features/delegation/project-worker-reads.ts";
 import { ProjectActions } from "../../features/projects/project-actions.ts";
 import { workersStale } from "../../features/providers/worker-freshness.ts";
-import { PanelSettingsSaver } from "../../features/settings/panel-settings-saver.ts";
+import { PanelSettingsActions } from "../../features/settings/panel-settings-actions.ts";
 import { DraftFollower } from "../../features/tasks/chat/drafts/draft-follower.ts";
 import {
   handoffMessage,
@@ -29,7 +30,6 @@ import {
   type PageId,
 } from "../navigation/pages.ts";
 import { CONNECTION, type ConnectionLabel } from "./connection.ts";
-import { DialogLoader } from "./dialog-loader.ts";
 import { initialState } from "./initial-state.ts";
 import {
   browserEnvironment,
@@ -86,14 +86,19 @@ import {
   type RefreshOutcome,
 } from "./view-refresh.ts";
 
-/** How long a quiet panel waits before refreshing anyway, for writes the service can't announce. */
+function formReadsReady(dialog: DialogState) {
+  if (dialog.kind === "settings") return dialog.status === "ready";
+
+  return dialog.kind !== "delegate" || delegateReadsReady(dialog);
+}
+
+/** How long a quiet panel waits before refreshing for writes the service can't announce. */
 const FALLBACK_REFRESH_MS = 30_000;
 
 /** Ends the first-read placeholders when the panel can't read tasks. */
 const READS_STOPPED = {
   taskListLoading: false,
-  chatHistoryLoading: undefined,
-  activityHistoryLoading: undefined,
+  loadingTaskHistory: undefined,
 } satisfies Partial<Snapshot>;
 
 /** Owns async lifecycles and reviewed scope; components own presentation and drafts. */
@@ -107,12 +112,12 @@ export class Controller {
   };
 
   readonly timing: TimingReporter = new TimingReporter(this.stateContext);
-  readonly panelSettings = new PanelSettingsSaver(this.stateContext);
+  readonly panelSettings = new PanelSettingsActions(this.stateContext);
 
   private draftFollower = new DraftFollower({
     ...this.stateContext,
     hidden: () => this.environment.hidden(),
-    streamsDrafts: () => this.transport.streamsDrafts,
+    streamsDrafts: () => this.transport.watch !== undefined,
     run: (action) => this.run(action),
     refresh: () => this.refresh(),
     retarget: () => this.updates.retarget(),
@@ -189,16 +194,11 @@ export class Controller {
     refresh: () => this.run(() => this.refresh()),
   };
 
-  readonly dialogLoader = new DialogLoader({
+  readonly newTasks = new NewTaskLoader({
     ...this.formContext,
     seedDraft: (dialog, draft) =>
       this.persistedDialogs.seed(dialog, draft, false),
     explicitSelection: () => this.selection.explicit,
-  });
-
-  /** The new-task composer: opening, its reads and starting the task. */
-  readonly newTasks = new NewTaskLoader({
-    ...this.formContext,
     addChatProjectForTask: (repository) =>
       this.projects.addChatProjectForTask(repository),
     leaveSelection: () => this.selection.leave(false),
@@ -293,8 +293,8 @@ export class Controller {
         },
         save: () => this.saveViewState(),
         show: (dialog) => this.patch({ dialog, formError: "" }),
-        openSettings: () => this.dialogLoader.openSettings(),
-        openDelegate: (...args) => this.dialogLoader.openDelegate(...args),
+        openSettings: () => void this.panelSettings.open(),
+        openDelegate: (...args) => this.newTasks.openDelegate(...args),
       },
       viewState?.initial,
     );
@@ -314,8 +314,7 @@ export class Controller {
       search: this.restoredView.search ?? initial.search,
       tab: this.restoredView.tab ?? initial.tab,
       selected: restoredSelection,
-      chatHistoryLoading: restoredSelection,
-      activityHistoryLoading: restoredSelection,
+      loadingTaskHistory: restoredSelection,
     };
   }
 
@@ -420,9 +419,9 @@ export class Controller {
       const savedDialog = this.persistedDialogs.latest();
 
       if (!this.state.dialog && savedDialog?.kind === "settings") {
-        this.dialogLoader.openSettings();
+        void this.panelSettings.open();
       } else if (!this.state.dialog && savedDialog?.kind === "delegate") {
-        this.dialogLoader.openDelegate(
+        this.newTasks.openDelegate(
           savedDialog.repository,
           savedDialog.revision,
         );
@@ -430,27 +429,19 @@ export class Controller {
 
       await this.refresh();
       if (this.isDisposed()) return;
-      this.transport.watch();
-      this.followUpdates();
-      this.schedule();
+      this.transport.watch?.();
     } catch (error) {
       if (!this.state.connected) {
         this.patch({ connection: CONNECTION.failed, ...READS_STOPPED });
-      } else {
-        // Keep following changes when the first host read fails transiently.
-        this.followUpdates();
-        this.schedule();
       }
 
       this.report(error);
     }
-  }
 
-  /** Waits for service changes where the transport doesn't stream them. */
-  private followUpdates() {
-    if (!this.transport.streamsChanges) {
-      this.updates.follow(this.views.revision);
-    }
+    // A transient first read can recover through the event stream's fallback or a held wait.
+    if (this.isDisposed() || !this.state.connected) return;
+    if (this.transport.watch) this.schedule();
+    else this.updates.follow(this.views.revision);
   }
 
   /**
@@ -461,7 +452,7 @@ export class Controller {
    */
   private schedule() {
     clearTimeout(this.timer);
-    if (this.disposed || !this.transport.streamsChanges) return;
+    if (this.disposed || !this.transport.watch) return;
 
     this.timer = setTimeout(
       () => this.run(() => this.fallbackRefresh()),
@@ -509,12 +500,11 @@ export class Controller {
       loginRequired: false,
       error: "",
       taskListLoading: true,
-      chatHistoryLoading: this.state.selected,
-      activityHistoryLoading: this.state.selected,
+      loadingTaskHistory: this.state.selected,
     });
 
     await this.refresh();
-    this.transport.watch();
+    this.transport.watch?.();
   }
 
   async tool<T>(
@@ -605,9 +595,9 @@ export class Controller {
     const { updating = false, settings, plan_usage } = view;
     this.patch({ updating, panelSettings: settings, planUsage: plan_usage });
 
-    const projectUpdate = this.reconcileProjects(view.projects);
+    const removedProjects = this.reconcileProjects(view.projects);
 
-    if (this.state.conversation && projectUpdate.removed) {
+    if (this.state.conversation && removedProjects) {
       const scope = this.state.scopeVersion;
 
       const context = await this.tool<PanelData>("get_panel_context", {
@@ -696,7 +686,7 @@ export class Controller {
       this.invalidateScope({}, true);
     }
 
-    return { removed: removed.length > 0, reset: Boolean(reset) };
+    return removed.length > 0;
   }
 
   /** Restores the URL's project only after confirming it is still approved. */
@@ -704,16 +694,12 @@ export class Controller {
     const repository = this.restoredView?.repository;
 
     if (
-      !repository ||
-      repository === this.state.repository ||
-      !projects.some((project) => project.repository === repository)
+      repository &&
+      repository !== this.state.repository &&
+      projects.some((project) => project.repository === repository)
     ) {
-      return false;
+      this.invalidateScope({ repository, revision: "HEAD" });
     }
-
-    this.invalidateScope({ repository, revision: "HEAD" });
-
-    return true;
   }
 
   /**
@@ -787,20 +773,16 @@ export class Controller {
       taskListLoading: false,
       selected,
       // Keep each first history read pending across polls until it succeeds.
-      chatHistoryLoading:
+      loadingTaskHistory:
         selected === previousSelected
-          ? this.state.chatHistoryLoading
-          : selected,
-      activityHistoryLoading:
-        selected === previousSelected
-          ? this.state.activityHistoryLoading
+          ? this.state.loadingTaskHistory
           : selected,
       filter,
       search,
       tab,
     });
 
-    this.newTasks.restore(composing);
+    if (composing) this.newTasks.open();
     // The default filter can turn out to be Done or All.
     this.loadReadCompleted();
 
@@ -855,7 +837,7 @@ export class Controller {
     const currentDialog = this.state.dialog;
 
     const resolvingInitialDelegateScope =
-      currentDialog?.kind === "delegate-loading" && !this.state.scopeKnown;
+      currentDialog?.kind === "delegate" && !this.state.scopeKnown;
 
     const scopeSafeDialog =
       isSettingsPageDialog(currentDialog) || resolvingInitialDelegateScope
@@ -991,7 +973,6 @@ export class Controller {
 
   /** Records the panel context read for the forms waiting on it. */
   private contextRead(status: "ready" | "error", error?: unknown) {
-    this.dialogLoader.contextRead(status, error);
     this.newTasks.contextRead(status, error);
   }
 
@@ -1042,7 +1023,7 @@ export class Controller {
 
     this.navigate("settings");
     if (this.state.page !== "settings") return;
-    this.dialogLoader.openSettings();
+    void this.panelSettings.open();
   }
 
   ensureSettingsLoaded() {
@@ -1055,7 +1036,7 @@ export class Controller {
       return;
     }
 
-    this.dialogLoader.openSettings();
+    void this.panelSettings.open();
   }
 
   backFromSettings() {
@@ -1070,7 +1051,7 @@ export class Controller {
   async delegate(draft?: PersistedDialogDraft) {
     if (this.state.dialog || this.state.busy) return;
 
-    this.dialogLoader.openDelegate(undefined, undefined, draft);
+    this.newTasks.openDelegate(undefined, undefined, draft);
   }
 
   open(dialog: OpenDialogRequest) {
@@ -1169,14 +1150,7 @@ export class Controller {
     const dialog = this.state.dialog;
     if (!dialog || this.state.busy || this.disposed) return false;
 
-    // Loading forms may render before their dependencies, but cannot submit
-    // until those reads have produced the values the request depends on.
-    if (
-      dialog.kind === "settings-loading" ||
-      dialog.kind === "delegate-loading"
-    ) {
-      return false;
-    }
+    if (!formReadsReady(dialog)) return false;
 
     if (dialog.scope !== this.state.scopeVersion) {
       this.patch({

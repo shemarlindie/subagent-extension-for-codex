@@ -25,7 +25,7 @@ import { TurnCheckpoints } from "../../features/tasks/runtime/turn-checkpoints-t
 import { Store } from "../../features/tasks/storage/store.ts";
 import { Workspaces } from "../../features/workspaces/workspace.ts";
 import { withLogContext } from "../logging/logger.ts";
-import { callTool, definitions, isUserTool } from "./tools.ts";
+import { callTool, definitions } from "./tools.ts";
 
 async function setup(provider: Provider = fixtureProvider()) {
   const dir = await mkdtemp(join(tmpdir(), "conversation-tools-"));
@@ -107,14 +107,14 @@ type Messages = {
 };
 
 test("tool names mark app-only tools and fit the host name budget", async () => {
-  const names = Object.keys(definitions({} as Control, "alice"));
+  const tools = definitions({} as Control, "alice");
 
-  for (const name of names) {
-    assert.equal(isUserTool(name), name.startsWith("app_"), name);
+  for (const [name, d] of Object.entries(tools)) {
+    assert.equal(!!d.userOnly, name.startsWith("app_"), name);
 
     // Hosts qualify names as mcp__subagent-extension-for-codex__<tool> (31
     // characters) within a 64-character function-name limit.
-    if (!isUserTool(name)) assert.ok(name.length <= 33, name);
+    if (!d.userOnly) assert.ok(name.length <= 33, name);
   }
 
   await expect(
@@ -551,7 +551,7 @@ test("undo restores removed queued messages with their identity, and never start
 
     // Messages queued again bring an archived task back to the lists.
     await user("app_set_tasks_archived", { task_ids: [t.id], archived: true });
-    const archived = () => c.archive.times("alice", {}).has(t.id);
+    const archived = () => !!c.store.find(t.id, "alice", "only");
     expect(archived()).toBe(true);
 
     await user("app_restore_queued_messages", {

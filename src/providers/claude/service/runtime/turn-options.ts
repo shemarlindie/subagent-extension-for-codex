@@ -11,16 +11,13 @@ import { workerInstructions } from "../../../../core/service/features/providers/
 import { readOnlyRole } from "../../../../core/shared/tasks/model.ts";
 import { type ClaudePolicy } from "../../shared/permissions.ts";
 import { readClaudeTaskOptions } from "../../shared/task-options.ts";
+import { claudeEnvironment } from "../configuration/execution-environment.ts";
 import {
   adminTokenRule,
-  claudeAdminToken,
-  touchesAdminToken,
-} from "../configuration/admin-token.ts";
-import {
   attachmentRules,
-  editsAttachment,
-} from "../configuration/attachment-access.ts";
-import { claudeEnvironment } from "../configuration/execution-environment.ts";
+  claudeAdminToken,
+  deniedFileAccess,
+} from "../configuration/file-access.ts";
 import { recordClaudeFileEdits } from "./file-edits.ts";
 import { isWorkerTool, workerToolNames } from "./worker-tool-names.ts";
 import {
@@ -174,27 +171,15 @@ export async function claudeTurnOptions(
                 return denied("Only the main worker uses the panel tools");
               }
 
-              const toolInput = input.tool_input as Record<string, unknown>;
-
-              if (
-                await touchesAdminToken(
-                  adminToken,
-                  input.tool_name,
-                  toolInput,
-                  workspace,
-                )
-              ) {
-                return denied("The admin token is off limits");
-              }
-
-              return (await editsAttachment(
+              const reason = await deniedFileAccess(
+                adminToken,
                 attachments,
                 input.tool_name,
-                toolInput,
+                input.tool_input as Record<string, unknown>,
                 workspace,
-              ))
-                ? denied("Task attachments are read-only")
-                : {};
+              );
+
+              return reason ? denied(reason) : {};
             },
           ],
         },
@@ -204,23 +189,22 @@ export async function claudeTurnOptions(
       // A policy that keeps only managed rules drops the allow rule.
       if (isWorkerTool(tool)) return { behavior: "allow", updatedInput: input };
 
-      if (tool === "AskUserQuestion") {
-        const answer = await c.input(tool, input, signal);
+      const answer = await c.input(tool, input, signal);
+      const question = tool === "AskUserQuestion";
 
-        return answer.approved
-          ? { behavior: "allow", updatedInput: { ...input, ...answer.input } }
-          : { behavior: "deny", message: answer.message ?? "User declined" };
+      if (!answer.approved) {
+        return {
+          behavior: "deny",
+          message:
+            answer.message ??
+            (question ? "User declined" : defaultDenialMessage(tool)),
+        };
       }
 
-      // Calls not already approved by settings or the permission mode ask the task's approver.
-      const answer = await c.input(tool, input, signal);
-
-      return answer.approved
-        ? { behavior: "allow", updatedInput: input }
-        : {
-            behavior: "deny",
-            message: answer.message ?? defaultDenialMessage(tool),
-          };
+      return {
+        behavior: "allow",
+        updatedInput: question ? { ...input, ...answer.input } : input,
+      };
     },
   };
 }

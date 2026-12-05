@@ -1,10 +1,10 @@
 import { Dialog } from "@base-ui/react/dialog";
 
 import { useSnapshot } from "../../app/state/controller-context.tsx";
-import type { DialogState } from "../../app/state/types.ts";
+import type { ModalDialog } from "./dialog-definition.ts";
 import { dialogDefinition } from "./dialog-registry.ts";
 
-type DialogSubtitleProps = { dialog: DialogState };
+type DialogSubtitleProps = { dialog: ModalDialog };
 
 /** The definition's subtitle, which Base UI links as the dialog's description. */
 export function DialogSubtitle({ dialog }: DialogSubtitleProps) {

@@ -1,12 +1,6 @@
 import { useMemo } from "react";
 
-import { LazyBlock } from "../../../shared/components/lazy-block/lazy-block.tsx";
-import { chunks } from "../../../shared/utils/chunks.ts";
-
-/** Rows per lazily mounted table body. */
-const BLOCK_ROWS = 200;
-/** A row's height before it is measured: 12px text, padding and border. */
-const ROW_HEIGHT = 27;
+import { PreviewRows } from "../preview-rows.tsx";
 
 type TableViewProps = {
   /** The header row first. */
@@ -19,7 +13,6 @@ type TableViewProps = {
  */
 export function TableView({ rows }: TableViewProps) {
   const head = rows[0] ?? [];
-  const blocks = useMemo(() => chunks(rows.slice(1), BLOCK_ROWS), [rows]);
 
   // Ragged rows keep every cell; columns past the header have no name.
   const columns = useMemo(
@@ -41,22 +34,15 @@ export function TableView({ rows }: TableViewProps) {
             ))}
           </tr>
         </thead>
-        {blocks.map((block, blockIndex) => (
-          <LazyBlock
-            key={blockIndex}
-            as="tbody"
-            eager={blockIndex === 0}
-            estimate={block.length * ROW_HEIGHT}
-          >
-            {block.map((row, rowIndex) => (
-              <tr key={rowIndex}>
-                {columns.map((_, index) => (
-                  <td key={index}>{row[index] ?? ""}</td>
-                ))}
-              </tr>
-            ))}
-          </LazyBlock>
-        ))}
+        <PreviewRows rows={rows} tableBody>
+          {(row, rowIndex) => (
+            <tr key={rowIndex}>
+              {columns.map((_, index) => (
+                <td key={index}>{row[index] ?? ""}</td>
+              ))}
+            </tr>
+          )}
+        </PreviewRows>
       </table>
     </div>
   );

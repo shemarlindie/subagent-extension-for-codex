@@ -7,8 +7,6 @@ import type { EventEnvelope } from "./event-contract.ts";
 import type { EventType, EventView } from "./event-types.ts";
 import type { DecodedEvent, Event } from "./types.ts";
 
-const knownEventTypes = new Set(Object.keys(eventPayloadMapSchema.shape));
-
 /**
  * Validate the fields understood by this build and retain the original event
  * data separately. Invalid known payloads and unknown event names remain opaque.
@@ -18,19 +16,14 @@ export function decodeEventView(type: string, data: unknown): EventView {
     throw new Error("Event data must be an object");
   }
 
-  if (!knownEventTypes.has(type)) {
-    return {
-      kind: "opaque",
-      type,
-      data: data as Record<string, unknown>,
-    };
-  }
-
   const eventType = type as EventType;
-  const schema = eventPayloadMapSchema.shape[eventType];
-  const parsed = schema.safeParse(data);
 
-  if (!parsed.success) {
+  // Reject inherited properties as well as event types unknown to this version.
+  const parsed =
+    Object.hasOwn(eventPayloadMapSchema.shape, eventType) &&
+    eventPayloadMapSchema.shape[eventType].safeParse(data);
+
+  if (!parsed || !parsed.success) {
     return { kind: "opaque", type, data: data as Record<string, unknown> };
   }
 
@@ -69,9 +62,5 @@ export function decodeEventEnvelope(input: unknown): DecodedEvent {
     throw new Error("The service returned an invalid event envelope");
   }
 
-  return decodedEvent({
-    ...parsed.data,
-    // Keep all JSON fields so opaque and extension payloads remain inspectable.
-    data: parsed.data.data,
-  });
+  return decodedEvent(parsed.data);
 }

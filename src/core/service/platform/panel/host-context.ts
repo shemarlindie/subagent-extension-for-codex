@@ -3,7 +3,10 @@ import { isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { GitState } from "../../../shared/tasks/model.ts";
-import { assertPlainFolderAllowed } from "../../features/projects/projects.ts";
+import {
+  assertPlainFolderAllowed,
+  projectRepository,
+} from "../../features/projects/projects.ts";
 import type { Control } from "../../features/tasks/runtime/control.ts";
 import { gitState, gitWorkTreeRoot } from "../../features/workspaces/git.ts";
 import { within } from "../../features/workspaces/workspace.ts";
@@ -21,9 +24,7 @@ export async function withHostRepository(
     const candidate = await hostProjectCandidate(c, directory);
     if (!candidate) return args;
 
-    const repository = c.projects
-      ? await c.projects.resolve(candidate.repository)
-      : await c.workspaces.repository(candidate.repository);
+    const repository = await projectRepository(c, candidate.repository);
 
     return { ...args, repository };
   } catch {

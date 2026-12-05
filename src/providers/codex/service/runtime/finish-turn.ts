@@ -1,12 +1,6 @@
 import { RunError } from "../../../../core/service/features/providers/run-error.ts";
-import type { RunContext } from "../../../../core/service/features/providers/types.ts";
-import type { turnActivity } from "../reporting/activity.ts";
 import { turnUsage } from "../reporting/usage.ts";
-import {
-  ConnectionLost,
-  NativeRequestError,
-  type AppServerClient,
-} from "./app-server-client.ts";
+import { ConnectionLost, NativeRequestError } from "./app-server-client.ts";
 import type { ChildAgents } from "./child-agents.ts";
 import {
   finalAnswer,
@@ -17,21 +11,17 @@ import {
 import { awaitRetirement, ownedWork } from "./retained-execution.ts";
 import { settleChildren } from "./settle-children.ts";
 import type { ExecutionState } from "./task-server.ts";
+import { updateTurn, type ConnectedTurn } from "./turn-context.ts";
 
 /** Publish a completed root and retain its original owner while native work drains. */
 export async function finishNativeTurn(
-  client: AppServerClient,
-  ctx: RunContext,
-  state: ExecutionState,
+  run: ConnectedTurn,
   native: NativeTurn,
   children: ChildAgents,
-  activity: ReturnType<typeof turnActivity>,
+  threadId: string,
 ) {
+  const { client, ctx, state } = run;
   const checkpoint = ctx.execution;
-
-  if (!state.threadId || !checkpoint) {
-    throw new Error("Missing execution checkpoint.");
-  }
 
   // Native completion timestamps have second precision. Duration preserves short turns.
   const completedAt =
@@ -43,69 +33,56 @@ export async function finishNativeTurn(
       ),
     ) || Date.now();
 
-  const successful = native.status === "completed" && !ctx.signal.aborted;
+  const retain =
+    native.status === "completed" &&
+    !ctx.signal.aborted &&
+    !!state.policy.effective?.subagents &&
+    (state.retained !== undefined || (await ownedWork(client, threadId, true)));
 
-  if (
-    successful &&
-    state.policy.effective?.subagents &&
-    (state.retained || (await ownedWork(client, state.threadId, true)))
-  ) {
+  if (retain) {
     state.retained ??= { rootTurns: {}, children: [] };
     state.retained.rootTurns[native.id] = ctx.task.turn;
     checkpoint.active();
   } else {
     checkpoint.terminal(completedAt);
-    await settleChildren(client, state.threadId);
+    await settleChildren(client, threadId);
   }
 
-  const items = await readFinalItems(
-    client,
-    ctx,
-    state,
-    native,
-    completedAt,
-    children,
-    activity,
-  );
+  const turn = { ...run, native, children, completedAt };
 
-  await children.replay(items, activity);
-
+  // Root history and receipts were committed with the saved outcome. A retained
+  // reconnect only needs to replay child activity and verify retirement.
   const outcome =
-    state.outcome ??
-    recordOutcome(ctx, state, native, items, activity, completedAt, successful);
+    state.outcome ?? (await recordOutcome(turn, threadId, retain));
 
   const output = terminalOutput(outcome, state.manualCompact);
 
-  if (successful && state.retained) {
-    return (
-      (await awaitRetirement(client, ctx, state, (retiring) =>
-        children.replayRetained(activity, retiring),
-      )) ?? output
-    );
-  }
+  if (!retain) return output;
 
-  return output;
+  return (await awaitRetirement(run, children.replayRetained)) ?? output;
 }
 
-async function readFinalItems(
-  client: AppServerClient,
-  ctx: RunContext,
-  state: ExecutionState,
-  native: NativeTurn,
-  completedAt: number,
-  children: ChildAgents,
-  activity: ReturnType<typeof turnActivity>,
+interface FinishedTurn extends ConnectedTurn {
+  native: NativeTurn;
+  children: ChildAgents;
+  completedAt: number;
+}
+
+async function recordOutcome(
+  turn: FinishedTurn,
+  threadId: string,
+  retain: boolean,
 ) {
-  if (!state.threadId) throw new Error("Missing thread.");
+  const { client, ctx, state, native, children, completedAt } = turn;
+  let items: NativeItem[] | undefined;
 
   try {
-    return await turnItems(client, state.threadId, native.id);
+    items = await turnItems(client, threadId, native.id);
   } catch (error) {
     if (error instanceof ConnectionLost) throw error;
-    await settleChildren(client, state.threadId);
-    // Known children may still have recoverable edits.
+    await settleChildren(client, threadId);
     children.missingHistory();
-    await children.replay([], activity);
+    await children.replay([]);
 
     if (
       !(error instanceof NativeRequestError) ||
@@ -113,80 +90,39 @@ async function readFinalItems(
     ) {
       throw error;
     }
-
-    // The owner proved the turn ended. Leave attempted steers for a user decision.
-    state.outcome = {
-      status: "failed",
-      completedAt,
-      reply: "",
-      error:
-        native.error?.message ??
-        "Codex finished, but its final history could not be read.",
-    };
-
-    saveOutcome(ctx, state, native);
-
-    throw new RunError("turn_failed", state.outcome.error);
   }
-}
 
-function recordOutcome(
-  ctx: RunContext,
-  state: ExecutionState,
-  native: NativeTurn,
-  items: NativeItem[],
-  activity: ReturnType<typeof turnActivity>,
-  completedAt: number,
-  successful: boolean,
-) {
-  const checkpoint = ctx.execution;
-  if (!checkpoint) throw new Error("Missing execution checkpoint.");
-  for (const item of items) activity.completed(item);
+  if (items) {
+    await children.replay(items);
+    for (const item of items) children.activity.completed(item);
 
-  for (const pending of [...ctx.task.pending_steers]) {
-    checkpoint.rejected(pending.id);
+    for (const pending of [...ctx.task.pending_steers]) {
+      ctx.execution.rejected(pending.id);
+    }
   }
 
   const unconfirmed =
+    items &&
     state.manualCompact &&
     native.status === "completed" &&
     !items.some((item) => item.type === "contextCompaction");
 
-  state.outcome = {
-    status: unconfirmed ? "failed" : native.status,
+  const failure = unconfirmed
+    ? "Codex finished without confirming compaction."
+    : native.error?.message;
+
+  const outcome = {
+    status: unconfirmed || !items ? "failed" : native.status,
     completedAt,
-    error: unconfirmed
-      ? "Codex finished without confirming compaction."
-      : native.error?.message,
-    reply: finalAnswer(items),
+    error:
+      failure ??
+      (items
+        ? undefined
+        : "Codex finished, but its final history could not be read."),
+    reply: items ? finalAnswer(items) : "",
   };
 
-  const outcome = state.outcome;
-
-  const publish =
-    state.retained && successful && outcome.status === "completed"
-      ? () =>
-          checkpoint.publishRoot(
-            terminalOutput(outcome, state.manualCompact),
-            completedAt,
-          )
-      : undefined;
-
-  saveOutcome(ctx, state, native, publish);
-
-  return outcome;
-}
-
-function saveOutcome(
-  ctx: RunContext,
-  state: ExecutionState,
-  native: NativeTurn,
-  publish?: () => void,
-) {
-  const checkpoint = ctx.execution;
-  if (!checkpoint) throw new Error("Missing execution checkpoint.");
-
-  checkpoint.save(state, () => {
+  updateTurn(turn, { outcome }, () => {
     if (state.usage) {
       ctx.sessionOption("token_usage", {
         thread_id: state.threadId,
@@ -198,11 +134,18 @@ function saveOutcome(
     ctx.emit("agent.completed", {
       duration_ms: native.durationMs ?? undefined,
       usage: turnUsage(state),
-      is_error: state.outcome?.status === "failed",
+      is_error: outcome.status === "failed",
     });
 
-    publish?.();
+    if (retain && outcome.status === "completed") {
+      ctx.execution.publishRoot(
+        terminalOutput(outcome, state.manualCompact),
+        completedAt,
+      );
+    }
   });
+
+  return outcome;
 }
 
 export function terminalOutput(

@@ -4,7 +4,7 @@
 import { serve } from "../../src/core/service/platform/service/serve.ts";
 import { codexHost } from "../../src/hosts/codex/service/host.ts";
 
-import "../register-providers.ts";
+import "../../src/providers/register.ts";
 
 import { fixtureDefinition } from "../../src/providers/fixture/shared/definition.ts";
 import {

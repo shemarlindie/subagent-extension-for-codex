@@ -5,17 +5,10 @@ import { logEvent } from "../../../../core/service/platform/logging/logger.ts";
 import type { PromptCache } from "../../../../core/shared/providers/session-reports.ts";
 import { readClaudeTaskOptions } from "../../shared/task-options.ts";
 
-type MessageStart = Extract<
+type CacheUsage = Extract<
   SDKPartialAssistantMessage["event"],
   { type: "message_start" }
->;
-
-type CacheUsage = Partial<
-  Pick<
-    MessageStart["message"]["usage"],
-    "cache_creation" | "cache_read_input_tokens"
-  >
->;
+>["message"]["usage"];
 
 /**
  * Records a main request's start and the TTL its cache writes name. Every read

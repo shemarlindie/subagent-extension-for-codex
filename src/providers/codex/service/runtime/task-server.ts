@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
 import { mkdir, realpath, rm, rmdir, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -7,12 +8,12 @@ import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 
 import { isProcessRunning } from "../../../../core/service/platform/service/process-info.ts";
+import { within } from "../../../../core/service/platform/timeout.ts";
 import { permissionProfiles } from "../../shared/settings.ts";
 import { tokenCounts } from "../../shared/usage.ts";
 import { reportingReceipt } from "../reporting/calls.ts";
 import { AppServerClient } from "./app-server-client.ts";
 import { patchFile } from "./file-approvals.ts";
-import { within } from "./protocol-timeout.ts";
 
 export class CodexStartupError extends Error {}
 
@@ -21,10 +22,6 @@ export interface LaunchSettings {
   args: string[];
   env: NodeJS.ProcessEnv;
 }
-
-const diagnostics = z.object({
-  process: z.object({ id: z.number().int().positive() }),
-});
 
 const owner = z.object({
   key: z.uuid(),
@@ -88,9 +85,8 @@ export type ExecutionState = z.infer<typeof executionState>;
 /** The service-owned endpoint is derived from a nonce, never from worker input. */
 export class TaskServer {
   private child?: ChildProcess;
-  private connected = false;
-  private launchContext = "";
-  private exited?: Promise<boolean>;
+  /** Present until the first verified connection to a locally launched server. */
+  private pendingLaunch?: string;
   readonly endpoint: string;
   constructor(root: string, key: string) {
     this.endpoint = join(root, z.uuid().parse(key), "worker.sock");
@@ -101,7 +97,7 @@ export class TaskServer {
     await mkdir(dirname(directory), { recursive: true, mode: 0o700 });
     await mkdir(directory, { mode: 0o700 });
 
-    this.launchContext = settings.env.CODEX_HOME
+    this.pendingLaunch = settings.env.CODEX_HOME
       ? `Check CODEX_HOME (${settings.env.CODEX_HOME}) and the CLI configuration. Launch folder: ${workspace}.`
       : `Check the CLI configuration. Launch folder: ${workspace}.`;
 
@@ -118,17 +114,8 @@ export class TaskServer {
 
     this.child = child;
 
-    this.exited = new Promise<boolean>((resolve) =>
-      child.once("close", (code, signal) =>
-        resolve(code === 0 || signal === "SIGTERM"),
-      ),
-    );
-
     try {
-      await new Promise<void>((resolve, reject) => {
-        child.once("error", reject);
-        child.once("spawn", resolve);
-      });
+      await once(child, "spawn");
     } catch (error) {
       await rmdir(directory);
 
@@ -155,7 +142,7 @@ export class TaskServer {
   /** A locally launched child that exited before it could receive any task work. */
   private get exitedBeforeConnect() {
     return (
-      !this.connected &&
+      this.pendingLaunch !== undefined &&
       (this.child?.exitCode != null || !!this.child?.signalCode)
     );
   }
@@ -163,11 +150,14 @@ export class TaskServer {
   async connect(pid?: number) {
     const until = Date.now() + 5000;
 
-    while (!(await realpath(this.endpoint).catch(() => undefined))) {
+    // The advertised alias may exceed the OS socket path limit.
+    let physical: string | undefined;
+
+    while (!(physical = await realpath(this.endpoint).catch(() => undefined))) {
       if (this.exitedBeforeConnect) {
         throw new CodexStartupError(
           "Codex exited before opening its app-server socket. " +
-            this.launchContext,
+            this.pendingLaunch,
         );
       }
 
@@ -182,24 +172,10 @@ export class TaskServer {
       await delay(25);
     }
 
-    const client = await AppServerClient.connect(this.endpoint);
+    const client = await AppServerClient.connect(physical, pid);
+    this.pendingLaunch = undefined;
 
-    try {
-      const info = diagnostics.parse(
-        await client.request("server/diagnostics", {}),
-      );
-
-      if (pid !== undefined && info.process.id !== pid) {
-        throw new Error("Codex execution owner changed.");
-      }
-
-      this.connected = true;
-
-      return client;
-    } catch (error) {
-      await client.close();
-      throw error;
-    }
+    return client;
   }
 
   async retire(pid: number | undefined, client?: AppServerClient) {
@@ -211,45 +187,31 @@ export class TaskServer {
     }
 
     if (this.child) {
-      if (
-        this.child.exitCode !== null ||
-        this.child.signalCode ||
-        !this.child.kill("SIGTERM")
-      ) {
+      if (!this.child.kill("SIGTERM")) {
         throw new Error("Codex exited before graceful shutdown.");
       }
 
-      if (this.exited) {
-        const graceful = await within(
-          this.exited,
-          "Codex did not exit after shutdown.",
-        );
+      const [code, signal] = await within(
+        once(this.child, "close"),
+        "Codex did not exit after shutdown.",
+      );
 
-        if (!graceful) {
-          throw new Error("Codex exited unexpectedly during shutdown.");
-        }
+      if (code !== 0 && signal !== "SIGTERM") {
+        throw new Error("Codex exited unexpectedly during shutdown.");
       }
     } else {
       // Only signal a reattached process after checking its private endpoint again.
       const verified = await this.connect(pid);
 
       try {
-        const info = diagnostics.parse(
-          await verified.request("server/diagnostics", {}),
-        );
-
-        if (pid !== undefined && info.process.id !== pid) {
-          throw new Error("The Codex execution owner changed.");
-        }
-
-        process.kill(info.process.id, "SIGTERM");
+        process.kill(verified.pid, "SIGTERM");
 
         await within(
           verified.disconnected,
           "Codex did not close after shutdown.",
         );
 
-        await waitForExit(info.process.id);
+        await waitForExit(verified.pid);
       } finally {
         await verified.close();
       }

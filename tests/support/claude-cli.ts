@@ -7,9 +7,11 @@ export const fakeClaudePath = "/test/bin/claude";
 export const readyClaudeCli: Pick<ClaudeCli, "status" | "executable"> = {
   status: async () => ({
     ready: true,
-    path: fakeClaudePath,
-    version: "2.1.324",
-    supported: "2.1.324+",
+    details: {
+      executable: fakeClaudePath,
+      version: "2.1.324",
+      supported_versions: "2.1.324+",
+    },
   }),
   executable: async () => fakeClaudePath,
 };

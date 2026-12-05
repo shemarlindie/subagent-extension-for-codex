@@ -415,12 +415,8 @@
 }
 /* A title reads as the row's subject, above the text button's muted color. */
 .activity-attachment-list .activity-attachment-title {
-  min-width: 0;
   max-width: 100%;
   color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .activity-attachment-title:hover {
   text-decoration: underline;

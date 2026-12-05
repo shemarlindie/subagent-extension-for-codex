@@ -81,15 +81,8 @@ export class TaskDetailLoader {
       events: events.events,
       droppedEvents: events.dropped,
       activityCursor: events.cursor,
-      activityHistoryLoading:
-        current.activityHistoryLoading === id
-          ? undefined
-          : current.activityHistoryLoading,
+      loadingTaskHistory: undefined,
       chat: mergeChat(current.chat, id, chat),
-      chatHistoryLoading:
-        current.chatHistoryLoading === id
-          ? undefined
-          : current.chatHistoryLoading,
     });
 
     this.context.drafts.show(draftRead);

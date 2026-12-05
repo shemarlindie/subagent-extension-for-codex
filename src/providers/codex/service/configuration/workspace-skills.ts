@@ -81,5 +81,5 @@ export async function readWorkspaceSkills(client: AppServerClient, task: Task) {
     }
   }
 
-  return { config, overrides, available };
+  return { config, overrides, available, options };
 }

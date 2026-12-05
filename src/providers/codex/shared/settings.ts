@@ -1,7 +1,10 @@
 import { z } from "zod";
 
 import { contextUsageSchema } from "../../../core/shared/providers/session-reports.ts";
-import { settingText } from "../../../core/shared/settings/setting-text.ts";
+import {
+  settingSwitch,
+  settingText,
+} from "../../../core/shared/settings/setting-text.ts";
 import { approvalDeciderSchema } from "../../../core/shared/tasks/model.ts";
 import { sessionTokens } from "./usage.ts";
 
@@ -42,29 +45,21 @@ const permissionProfile = z.enum(permissionProfiles).meta({
 export const codexSettings = z
   .strictObject({
     permission_profile: permissionProfile.default("ask"),
-    project_config: z
-      .boolean()
-      .meta({
-        title: "Load project settings",
-        description: "Load configuration and skills from trusted projects.",
-      })
-      .default(true),
-    integrations: z
-      .boolean()
-      .meta({
-        title: "Use integrations",
-        description:
-          "Load your Codex skills, MCP servers, apps, plugins and trusted hooks.",
-      })
-      .default(true),
-    subagents: z
-      .boolean()
-      .meta({
-        title: "Allow subagents",
-        description:
-          "Let Codex delegate work to native child agents within the task’s permissions.",
-      })
-      .default(true),
+    project_config: settingSwitch(
+      true,
+      "Load project settings",
+      "Load configuration and skills from trusted projects.",
+    ),
+    integrations: settingSwitch(
+      true,
+      "Use integrations",
+      "Load your Codex skills, MCP servers, apps, plugins and trusted hooks.",
+    ),
+    subagents: settingSwitch(
+      true,
+      "Allow subagents",
+      "Let Codex delegate work to native child agents within the task’s permissions.",
+    ),
   })
   .prefault({});
 

@@ -56,7 +56,6 @@ export function ProjectArchiveItems({ repository }: ProjectArchiveItemsProps) {
   return (
     <>
       <Menu.Item
-        className="menu-item"
         data-action="archive-completed"
         disabled={!completed(stopped).length && !unloaded}
         onClick={() => archive(completed)}
@@ -64,7 +63,6 @@ export function ProjectArchiveItems({ repository }: ProjectArchiveItemsProps) {
         Archive completed
       </Menu.Item>
       <Menu.Item
-        className="menu-item"
         data-action="archive-all"
         disabled={!stopped.length && !unloaded}
         onClick={() => archive((tasks) => tasks)}

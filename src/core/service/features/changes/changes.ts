@@ -199,9 +199,7 @@ export class Changes extends ChangeStore {
   ): Promise<ChangedFileContent> {
     if (
       !path ||
-      ![...this.rows(task, "task"), ...this.rows(task, "turn")].some(
-        (row) => row.path === path,
-      )
+      (!this.row(task, "task", path) && !this.row(task, "turn", path))
     ) {
       throw new Error(`${path} is not among this task's changes.`);
     }

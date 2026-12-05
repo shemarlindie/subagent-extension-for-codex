@@ -1,8 +1,4 @@
-import {
-  MODELS_LIMITED,
-  runtimeDefault,
-  WORKER_DEFAULTS_HELP,
-} from "../providers/policy.ts";
+import { runtimeDefault, WORKER_DEFAULTS_HELP } from "../providers/policy.ts";
 import {
   providerDefinitions,
   providerSettingsFor,
@@ -12,13 +8,12 @@ import { scalarText, titleCase } from "../text.ts";
 import { settingSectionSchema } from "./document-contract.generated.ts";
 import type {
   HelpPart,
-  ModelScope,
   SettingOption,
   SettingRow,
   SettingSection,
 } from "./document-contract.ts";
 import { modelScopePath } from "./model-defaults.ts";
-import { modelScope, type ScopeInput } from "./model-scope.ts";
+import { modelScopes, type ScopeInput } from "./model-scope.ts";
 import { settingAt } from "./setting-path.ts";
 import { settingText } from "./setting-text.ts";
 import {
@@ -62,7 +57,10 @@ const options = (labels: Record<string, string>): SettingOption[] =>
   Object.entries(labels).map(([value, label]) => ({ value, label }));
 
 /** The dialog's sections, in display order. */
-export function settingsSections(input: ScopeInput): SettingSection[] {
+export function settingsSections(
+  input: ScopeInput,
+  scopes = modelScopes(input),
+): SettingSection[] {
   const { values, providers } = input;
   const enabledSettings = providerSettingsFor(providers);
 
@@ -86,45 +84,6 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
   const policyGroups = policies.flatMap(({ title, presentation, policy }) =>
     policy.managed ? [{ title, ...presentation.describe(policy) }] : [],
   );
-
-  const scopeRow = (scope: string, label: string): ModelScope => {
-    const info = modelScope(scope, input);
-
-    // A provider's menu lists its own catalog. Profile menus list every
-    // provider's models, so any allowlist shortens them.
-    const modelsLimited = input.catalogs.some(
-      ({ provider, policy }) =>
-        policy?.available_models && (!info.providerScope || provider === scope),
-    );
-
-    return {
-      id: scope,
-      label,
-      model: {
-        path: info.modelPath,
-        label: `${label} model`,
-        options: info.modelChoices,
-        ...(modelsLimited ? { footer: MODELS_LIMITED } : {}),
-        ...(info.modelExcluded
-          ? {
-              warning:
-                "Managed policy doesn't allow this model. New tasks use the default.",
-            }
-          : {}),
-      },
-      effort: {
-        path: info.effortPath,
-        label: `${label} reasoning`,
-        options: info.effortChoices,
-        unsupported: info.unsupported,
-        ...(info.effortLowered
-          ? {
-              warning: `Managed policy doesn't allow this level. New tasks use ${titleCase(info.effortLowered)}.`,
-            }
-          : {}),
-      },
-    };
-  };
 
   // Each model section explains inheritance from its own rows' side and links
   // to the other section's exact setting; the defaults stand in for "the
@@ -256,11 +215,9 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
       rows: [
         {
           kind: "models",
-          scopes: [
-            ...(input.modelProviders ?? providers).map((provider) =>
-              scopeRow(provider, titleCase(provider)),
-            ),
-          ],
+          scopes: scopes
+            .filter((info) => info.providerScope)
+            .map(({ row }) => row),
         },
       ],
     },
@@ -271,13 +228,15 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
       rows: [
         {
           kind: "models",
-          scopes: roles.map((role) => ({
-            ...scopeRow(role, titleCase(role)),
-            instructions: {
-              ...described(`profiles.${role}.instructions`),
-              maxLength: profileInstructionsMaxLength,
-            },
-          })),
+          scopes: scopes
+            .filter((info) => !info.providerScope)
+            .map(({ row }) => ({
+              ...row,
+              instructions: {
+                ...described(`profiles.${row.id}.instructions`),
+                maxLength: profileInstructionsMaxLength,
+              },
+            })),
         },
       ],
     },

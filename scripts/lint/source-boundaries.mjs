@@ -13,6 +13,10 @@ function sourceLocation(path) {
     return { owner: "main", runtime: "service" };
   }
 
+  if (path === "src/providers/register.ts") {
+    return { owner: "providers/register", runtime: "shared" };
+  }
+
   if (path.startsWith("src/panel/")) {
     return { owner: "panel", runtime: "panel" };
   }
@@ -30,7 +34,8 @@ function canImportOwner(from, to) {
 
   return (
     from === "main" ||
-    (from.startsWith("hosts/") && to.startsWith("providers/"))
+    ((from.startsWith("hosts/") || from === "providers/register") &&
+      to.startsWith("providers/"))
   );
 }
 

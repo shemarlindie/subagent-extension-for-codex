@@ -2,38 +2,24 @@ import {
   ExecutionLost,
   RunError,
 } from "../../../../core/service/features/providers/run-error.ts";
-import type { RunContext } from "../../../../core/service/features/providers/types.ts";
-import type { ChildAgentOrigin } from "../../../../core/shared/events/types.ts";
+import { within } from "../../../../core/service/platform/timeout.ts";
 import { slashCommand } from "../../../../core/shared/tasks/conversation/commands.ts";
-import {
-  readWorkspaceSkills,
-  type WorkspaceSkill,
-} from "../configuration/workspace-skills.ts";
 import { nativeReporting } from "../reporting/calls.ts";
-import {
-  AppServerClient,
-  ConnectionLost,
-  NativeRequestError,
-} from "./app-server-client.ts";
-import { ChildAgents } from "./child-agents.ts";
+import { ConnectionLost, NativeRequestError } from "./app-server-client.ts";
+import { childAgents } from "./child-agents.ts";
 import { textInput } from "./commands.ts";
-import {
-  dispatchTurn,
-  reconcileTurn,
-  type Submission,
-} from "./dispatch-turn.ts";
+import { dispatchTurn, type Submission } from "./dispatch-turn.ts";
 import { trackPatch } from "./file-approvals.ts";
 import { finishNativeTurn } from "./finish-turn.ts";
 import {
-  nativeItem,
   nativeTurn,
+  reconcileTurn,
   turnItems,
   type NativeTurn,
 } from "./native-history.ts";
 import { openThread } from "./open-thread.ts";
-import { within } from "./protocol-timeout.ts";
-import type { CodexRuntimeOptions } from "./provider.ts";
 import type { ExecutionState, LaunchSettings } from "./task-server.ts";
+import { updateTurn, type ConnectedTurn } from "./turn-context.ts";
 import { routeRequests } from "./turn-requests.ts";
 
 export interface CodexTurnSettings extends LaunchSettings {
@@ -43,87 +29,72 @@ export interface CodexTurnSettings extends LaunchSettings {
 
 /** Subscribes before dispatch so an immediate completion cannot race the start reply. */
 export async function runNativeTurn(
-  client: AppServerClient,
-  ctx: RunContext,
-  state: ExecutionState,
+  run: ConnectedTurn,
   submission: Submission,
-  hooks: Pick<CodexRuntimeOptions, "fullEvents" | "request">,
+  fullEvents: boolean,
   attached: () => void,
 ) {
+  const { client, ctx, state } = run;
   const checkpoint = ctx.execution;
-  if (!checkpoint) throw new Error("Missing execution checkpoint.");
   // Notifications can be missed while disconnected. Wait for a fresh cumulative read.
   if (state.dispatched) delete state.usage;
   const finished = Promise.withResolvers<NativeTurn>();
   void finished.promise.catch(() => {});
 
-  verifyCompactionIdentity(state);
+  // A compact has no user-message ID to recover if its turn/started receipt was lost.
+  if (state.dispatched && state.manualCompact && !state.turnId) {
+    throw new RunError(
+      "turn_failed",
+      "Codex could not confirm the compaction turn. Check its session before trying again.",
+    );
+  }
 
   const compactStarted = Promise.withResolvers<NativeTurn>();
-  const early = new Map<string, NativeTurn>();
+  let terminal: NativeTurn | undefined;
 
   const identified = Promise.withResolvers<string>();
 
   const reporting = nativeReporting(ctx, state);
-  const children = new ChildAgents(client, state, ctx);
+  const children = childAgents(run, fullEvents);
 
-  routeRequests(
-    client,
-    ctx,
-    state,
-    children,
-    identified.promise,
-    reporting,
-    hooks.request,
-  );
+  routeRequests(run, children, identified.promise, reporting);
 
-  const activity = children.activity(!!hooks.fullEvents);
+  const pending: [string, Record<string, unknown>][] = [];
 
-  const earlyActivity: [string, Record<string, unknown>][] = [];
+  function observeRoot(method: string, params: Record<string, unknown>) {
+    if (method === "turn/completed") {
+      const turn = nativeTurn.parse(params.turn);
 
-  function notify(
-    method: string,
-    params: Record<string, unknown>,
-    origin?: ChildAgentOrigin,
-  ) {
-    if (method === "item/completed" && typeof params.threadId === "string") {
-      const item = nativeItem.parse(params.item);
-      children.lifecycle(params.threadId, item);
-      activity.completed(item, origin);
-
-      return;
+      if (turn.id === state.turnId) {
+        terminal = turn;
+        finished.resolve(turn);
+      }
+    } else if (params.turnId === state.turnId) {
+      children.observe(method, params);
     }
-
-    activity.notify(method, params, origin);
   }
 
   client.onNotification = (method, params) => {
     if (typeof params.threadId !== "string") return;
 
-    if (params.threadId !== state.threadId) {
-      children.notify(method, params, notify);
-
-      return;
-    }
+    const root = params.threadId === state.threadId;
+    if (!root && !state.policy.effective?.subagents) return;
 
     // A child can finish on an earlier root turn while a follow-up owns the subscription.
     if (
+      root &&
       method === "item/completed" &&
       typeof params.turnId === "string" &&
       params.turnId !== state.turnId &&
       state.retained?.rootTurns[params.turnId]
     ) {
-      const item = nativeItem.parse(params.item);
-
-      if (item.type === "subAgentActivity") {
-        children.lifecycle(params.threadId, item);
-        activity.completed(item, undefined, params.turnId);
-      }
+      children.observe(method, params, undefined, params.turnId);
 
       return;
     }
 
     if (trackPatch(state, method, params)) checkpoint.save(state);
+    if (!root) return children.notify(params.threadId, method, params);
 
     if (
       method === "turn/started" &&
@@ -132,61 +103,36 @@ export async function runNativeTurn(
       !state.turnId
     ) {
       const turn = nativeTurn.parse(params.turn);
-      state.turnId = turn.id;
-      checkpoint.save(state);
+      updateTurn(run, { turnId: turn.id });
       compactStarted.resolve(turn);
-    } else if (method === "turn/completed") {
-      const turn = nativeTurn.parse(params.turn);
-      early.set(turn.id, turn);
-      if (turn.id === state.turnId) finished.resolve(turn);
-    } else if (params.turnId && params.turnId === state.turnId) {
-      notify(method, params);
-    } else if (!state.turnId && params.turnId) {
-      earlyActivity.push([method, params]);
+    } else if (method === "turn/completed" || params.turnId) {
+      if (state.turnId) observeRoot(method, params);
+      else pending.push([method, params]);
     }
   };
 
   const resumeId = state.threadId ?? ctx.task.session_id;
 
-  const { thread, available } = await openThread(
-    client,
-    ctx,
-    state,
-    checkpoint,
-    resumeId,
-    reporting.specs,
-  ).catch((error: unknown) => sessionFailure(state, error));
+  const thread = await openThread(run, resumeId, reporting.specs).catch(
+    (error: unknown) => sessionFailure(state, error),
+  );
 
-  await resolveSubmissionSkills(client, ctx, submission, available);
   const recovering = state.dispatched;
   if (state.retained) await children.reconnect();
 
   let native = recovering
     ? await reconcileTurn(client, thread.id, state)
-    : await dispatchTurn(
-        client,
-        { id: thread.id, continuing: !!resumeId },
-        state,
-        submission,
-        ctx.signal,
-        (next) => checkpoint.save(next),
-        compactStarted.promise,
-      );
+    : await dispatchTurn(run, thread, submission, compactStarted.promise);
 
   identified.resolve(native.id);
-  state.turnId = native.id;
-  checkpoint.save(state);
   const turnId = native.id;
+  if (state.turnId !== turnId) updateTurn(run, { turnId });
 
-  for (const [method, params] of earlyActivity) {
-    if (params.turnId === turnId) notify(method, params);
-  }
-
-  earlyActivity.length = 0;
+  for (const [method, params] of pending.splice(0)) observeRoot(method, params);
   const target = { threadId: thread.id, turnId };
   if (recovering && !state.retained) await children.reconnect();
 
-  native = early.get(turnId) ?? native;
+  native = terminal ?? native;
 
   if (native.status === "inProgress") {
     attached();
@@ -230,7 +176,7 @@ export async function runNativeTurn(
         // Keep unsent steers in order until reconciliation settles the head.
         if (
           ctx.signal.aborted ||
-          early.has(turnId) ||
+          terminal ||
           !checkpoint.submitting(steer.id)
         ) {
           return true;
@@ -252,29 +198,24 @@ export async function runNativeTurn(
         return true;
       });
 
-      native =
-        early.get(turnId) ??
-        (await Promise.race([
-          finished.promise,
-          client.disconnected.then((error) => {
-            throw error;
-          }),
-        ]));
+      native = await client.untilDisconnect(finished.promise);
     } finally {
       ctx.signal.removeEventListener("abort", interrupt);
       checkpoint.closeSteers();
     }
   }
 
-  return finishNativeTurn(client, ctx, state, native, children, activity);
+  return finishNativeTurn(run, native, children, thread.id);
 }
 
 function sessionFailure(state: ExecutionState, error: unknown): never {
-  if (state.retained && !(error instanceof ConnectionLost)) {
+  if (error instanceof ConnectionLost) throw error;
+
+  if (state.retained) {
     throw new ExecutionLost("Codex could not verify the retained session.");
   }
 
-  if (state.dispatched && !(error instanceof ConnectionLost)) {
+  if (state.dispatched) {
     throw new RunError(
       "turn_reconciliation_held",
       error instanceof Error
@@ -284,27 +225,4 @@ function sessionFailure(state: ExecutionState, error: unknown): never {
   }
 
   throw error;
-}
-
-async function resolveSubmissionSkills(
-  client: AppServerClient,
-  ctx: RunContext,
-  submission: Submission,
-  available?: WorkspaceSkill[],
-) {
-  if (available) {
-    submission.skills = available;
-  } else if (submission.command && submission.command !== "compact") {
-    submission.skills = (await readWorkspaceSkills(client, ctx.task)).available;
-  }
-}
-
-function verifyCompactionIdentity(state: ExecutionState) {
-  // A compact has no user-message ID to recover if its turn/started receipt was lost.
-  if (state.dispatched && state.manualCompact && !state.turnId) {
-    throw new RunError(
-      "turn_failed",
-      "Codex could not confirm the compaction turn. Check its session before trying again.",
-    );
-  }
 }

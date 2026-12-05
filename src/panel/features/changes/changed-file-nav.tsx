@@ -18,23 +18,14 @@ export function ChangedFileNav({ task, path }: ChangedFileNavProps) {
   const controller = useController();
   const changes = useSnapshot((state) => state.changes);
   const files = (changes?.task === task.id && changes.data?.files) || [];
-  const index = files.findIndex((file) => file.path === path);
-
-  // Opened from a reload before the changes were read, or the file is gone.
-  if (index < 0) return null;
-
-  const showAt = (position: number) => {
-    const next = files[position];
-    if (next) controller.showChangedFile(next.path);
-  };
 
   return (
     <StepNav
       label="Changed files"
       noun="file"
-      index={index}
-      count={files.length}
-      onStep={showAt}
+      index={files.findIndex((file) => file.path === path)}
+      items={files}
+      onStep={(file) => controller.showChangedFile(file.path)}
     />
   );
 }

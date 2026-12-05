@@ -1,48 +1,21 @@
-import type { z } from "zod";
-
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import type { EventPayloadMap } from "../../../../core/shared/events/event-contract.ts";
 import { readOnlyRole } from "../../../../core/shared/tasks/model.ts";
 import {
   profileLabels,
-  storedOptions,
   type PermissionProfile,
 } from "../../shared/settings.ts";
 import type { AppServerClient } from "../runtime/app-server-client.ts";
 import { listEntries } from "../runtime/list-entries.ts";
 import type { ExecutionState } from "../runtime/task-server.ts";
-import { integrationConfig, workerIntegrations } from "./integrations.ts";
+import { workerIntegrations } from "./integrations.ts";
 import {
   childPolicy,
   featureEntry,
   scopedFeatures,
 } from "./managed-features.ts";
-import { requirements, resolvePreset } from "./managed-policy.ts";
+import { readRequirements, resolvePreset } from "./managed-policy.ts";
 import { readWorkspaceSkills } from "./workspace-skills.ts";
-
-function modelSettings(
-  task: RunContext["task"],
-  catalogModel: string,
-  config: z.infer<typeof integrationConfig>,
-  defaults:
-    | { model?: string | null; modelReasoningEffort?: string | null }
-    | null
-    | undefined,
-) {
-  const model =
-    task.model && task.model !== "default"
-      ? catalogModel
-      : (defaults?.model ?? config.model ?? catalogModel);
-
-  const effort =
-    !task.reasoning_effort || task.reasoning_effort === "default"
-      ? (defaults?.modelReasoningEffort ??
-        config.model_reasoning_effort ??
-        undefined)
-      : task.reasoning_effort;
-
-  return { model, effort };
-}
 
 /** Report a managed reduction once until the task regains its requested access. */
 function permissionLimit(
@@ -60,38 +33,41 @@ function permissionLimit(
   };
 }
 
+const explicit = (value: string | undefined) =>
+  value && value !== "default" ? value : undefined;
+
 /** Resolve each new thread against its current layers. Only sanitized overrides leave this function. */
 export async function threadPolicy(
   client: AppServerClient,
   ctx: RunContext,
   state: ExecutionState["policy"],
 ) {
-  const options = storedOptions.parse(ctx.task.provider_options?.codex);
+  const { task } = ctx;
 
-  const [
-    { config, overrides, available },
-    { requirements: managed },
-    features,
-  ] = await Promise.all([
-    readWorkspaceSkills(client, ctx.task),
-    client
-      .request("configRequirements/read", {})
-      .then((value) => requirements.parse(value)),
-    listEntries(client, "experimentalFeature/list", featureEntry),
-  ]);
+  const [{ config, overrides, available, options }, managed, features] =
+    await Promise.all([
+      readWorkspaceSkills(client, task),
+      readRequirements(client),
+      listEntries(client, "experimentalFeature/list", featureEntry),
+    ]);
 
-  const requested = readOnlyRole(ctx.task.worker_profile)
+  const requested = readOnlyRole(task.worker_profile)
     ? "read-only"
     : options.permission_profile;
 
   const preset = resolvePreset(managed, requested);
 
-  const { model, effort } = modelSettings(
-    ctx.task,
-    state.model,
-    config,
-    managed?.models?.newThread,
-  );
+  const defaults = managed?.models?.newThread;
+
+  const model = explicit(task.model)
+    ? state.model
+    : (defaults?.model ?? config.model ?? state.model);
+
+  const effort =
+    explicit(task.reasoning_effort) ??
+    defaults?.modelReasoningEffort ??
+    config.model_reasoning_effort ??
+    undefined;
 
   const managedChildren = childPolicy(managed?.featureRequirements);
 

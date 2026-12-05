@@ -28,18 +28,11 @@ export const claudeMetadata = {
     formTitle: "Claude permission mode",
     formHelp:
       'Claude Code\'s permission mode. "Use extension setting" uses your saved default.',
-    options: [
-      {
-        value: "inherit",
-        label: permissionLabel("inherit"),
-        shortLabel: permissionModeName("inherit"),
-      },
-      ...claudePermissionModes.map((value) => ({
-        value,
-        label: permissionLabel(value),
-        shortLabel: permissionModeName(value),
-      })),
-    ],
+    options: (["inherit", ...claudePermissionModes] as const).map((value) => ({
+      value,
+      label: permissionLabel(value),
+      shortLabel: permissionModeName(value),
+    })),
     help: 'Claude Code\'s permission mode. "Use extension setting" uses your saved default.',
     approvalDecider: true,
     approvalDeciderHelp:

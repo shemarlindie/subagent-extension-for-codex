@@ -103,23 +103,9 @@ export function ProjectArchive({
       if (failure) throw failure.error;
     });
 
-  const remove = (
-    deleteAgentTasks: boolean,
-    confirmation: string,
-    reload: () => void,
-  ) =>
+  const remove = (deleteReviewed: () => Promise<void>) =>
     act(async () => {
-      await controller
-        .tool("app_delete_tasks", {
-          task_ids: targets.map((task) => task.id),
-          delete_agent_task: deleteAgentTasks,
-          confirmation,
-        })
-        .catch((error: unknown) => {
-          reload();
-          throw error;
-        });
-
+      await deleteReviewed();
       setConfirming(false);
       await controller.refresh();
     });

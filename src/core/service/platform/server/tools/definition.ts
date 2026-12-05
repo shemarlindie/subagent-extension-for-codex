@@ -11,13 +11,20 @@ import { archivedFilters } from "../../../features/tasks/storage/task-rows.ts";
 import type { HostAdapter } from "../../host/host-adapter.ts";
 
 export const taskId = z.object({ task_id: z.string() });
+export const deletionConfirmation = z.string().regex(/^[0-9a-f]{64}$/);
 
-export const archivedFilter = z
+const archivedFilter = z
   .enum(archivedFilters)
   .default("exclude")
   .describe(
     "exclude (default) leaves archived tasks out, include lists them too and only lists just them. Archived tasks carry archived_at.",
   );
+
+export const taskListInput = z.object({
+  conversation_id: z.string().nullable().optional(),
+  repository: z.string().optional(),
+  archived: archivedFilter,
+});
 
 export const queuedMessage = taskId.extend({ message_id: z.string().max(200) });
 
@@ -55,6 +62,8 @@ type Tool<S extends z.ZodType, R> = {
   outputSchema?: z.ZodType;
   /** Only reads state, so the proxy may safely send it twice. */
   readOnly?: boolean;
+  /** Only trusted user interfaces may call this tool. */
+  userOnly?: boolean;
   destructive?: boolean;
   openWorld?: boolean;
   /** Returns a task and opens the panel inline beside the chat. */
@@ -64,7 +73,7 @@ type Tool<S extends z.ZodType, R> = {
    * the host directory for `panel`. See withConversation.
    */
   conversation?: ConversationHints;
-  run(args: z.output<S>): R;
+  run(args: z.output<S>, hostDirectory?: string): R;
 };
 
 export type ConversationHints = "chat" | "panel";
@@ -79,8 +88,6 @@ export interface ToolContext {
   c: Control;
   owner: string;
   authority: InputAuthority;
-  /** The calling chat's directory hint, which never grants access. */
-  hostDirectory?: string;
   /** Adds the host's own tools to the user tools. */
   host?: HostAdapter;
 }

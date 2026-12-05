@@ -53,6 +53,14 @@ export interface ProviderReadiness {
   credential_expires_at?: string;
 }
 
+/** Discovery details included when a task worker is checked. */
+export type WorkerStatus = {
+  readiness?: ProviderReadiness;
+  models?: ModelChoice[];
+  policy?: ProviderPolicy;
+  model_discovery_error?: string;
+};
+
 export type {
   SessionDeletionResource,
   SessionDeletionStatus,

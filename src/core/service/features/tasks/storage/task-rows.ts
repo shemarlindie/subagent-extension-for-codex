@@ -1,12 +1,17 @@
-import { and, eq, inArray, max, not, or, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  eq,
+  inArray,
+  isNotNull,
+  max,
+  not,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
-import type { Event } from "../../../../shared/events/types.ts";
-import {
-  isUnread,
-  READ_EVENTS,
-  type ReadState,
-} from "../../../../shared/tasks/conversation/unread.ts";
+import { READ_EVENTS } from "../../../../shared/tasks/conversation/unread.ts";
 import type { Task } from "../../../../shared/tasks/model.ts";
 import type { Database } from "../../../platform/database/database.ts";
 import { eventColumns } from "./event-records.ts";
@@ -31,38 +36,37 @@ export interface TaskFilters {
 /** A task the user archived. */
 const archived = sql`exists (select 1 from ${taskArchive} where ${taskArchive.task_id} = ${tasks.id})`;
 
-const readEventTypes = sql.join(
-  READ_EVENTS.map((type) => sql`${type}`),
-  sql`, `,
-);
-
 /**
  * The latest turn's reply ended with a blocked wrap-up, as `blockedOnUser`
  * decides, so the task waits on the user's answer.
  */
 const blocked = sql`coalesce((select json_extract(reply.data, '$.wrap_up.blocked') = 1 and json_extract(reply.data, '$.turn') = json_extract(${tasks.body}, '$.turn') from ${events} reply where reply.task_id = ${tasks.id} and reply.type = 'agent.reply' order by reply.id desc limit 1), 0)`;
 
-/**
- * A completed task the owner has read, as `isUnread` decides: no
- * `READ_EVENTS` event after its read mark, and not marked unread. One blocked
- * on the user still needs attention, so it doesn't count.
- */
-const readCompleted = sql<number>`${tasks.status} = 'completed' and not ${blocked} and coalesce((select max(read_event.id) from ${events} read_event where read_event.task_id = ${tasks.id} and read_event.type in (${readEventTypes})), 0) <= coalesce((select iif(${taskRead.unread}, -1, ${taskRead.through}) from ${taskRead} where ${taskRead.task_id} = ${tasks.id}), 0)`;
+const through = sql<number>`coalesce(${taskRead.through}, 0)`;
+
+/** Both list filtering and per-task indicators use the same read mark. */
+function unread(orm: Database["orm"]) {
+  return sql<number>`coalesce(${taskRead.unread}, 0) or coalesce(${newestEvent(orm, READ_EVENTS)}, 0) > ${through}`;
+}
+
+/** Stored canonical repository path, also used when checking all owners for project removal. */
+export const taskRepository = sql<string>`json_extract(${tasks.body}, '$.repository')`;
 
 /** The condition for an owner's tasks that match `filters`. */
-export function taskFilters(owner: string, filters: TaskFilters) {
+export function taskFilters(
+  owner: string,
+  filters: TaskFilters,
+  archivedRow = archived,
+) {
   const matching = and(
     filters.conversation === undefined
       ? undefined
       : eq(tasks.conversation_id, filters.conversation),
     filters.repository === undefined
       ? undefined
-      : eq(
-          sql`json_extract(${tasks.body}, '$.repository')`,
-          filters.repository,
-        ),
-    filters.archived === "only" ? archived : undefined,
-    filters.archived === "exclude" ? not(archived) : undefined,
+      : eq(taskRepository, filters.repository),
+    filters.archived === "only" ? archivedRow : undefined,
+    filters.archived === "exclude" ? not(archivedRow) : undefined,
     filters.ids === undefined ? undefined : inArray(tasks.id, [...filters.ids]),
   );
 
@@ -86,10 +90,14 @@ export function readCompletedFlags(
   return orm
     .select({
       id: tasks.id,
-      repository: sql<string>`json_extract(${tasks.body}, '$.repository')`,
-      readCompleted: sql<number>`${readCompleted}`.mapWith(Boolean),
+      repository: taskRepository,
+      readCompleted:
+        sql<number>`${tasks.status} = 'completed' and not ${blocked} and not (${unread(orm)})`.mapWith(
+          Boolean,
+        ),
     })
     .from(tasks)
+    .leftJoin(taskRead, eq(taskRead.task_id, tasks.id))
     .where(where)
     .orderBy(order)
     .all();
@@ -155,61 +163,38 @@ function newestEvent(orm: Database["orm"], types: readonly string[]) {
   return sql<number | null>`(${id})`;
 }
 
-/** What the owner has read of each task matching `where`, by task id. */
-export function readStates(
+/** The persisted read mark and any later event that makes a task unread. */
+export function readFields(orm: Database["orm"]) {
+  return { through, unread: unread(orm).mapWith(Boolean) };
+}
+
+/** Fetch the task, latest reply, archive time and optional read mark in one owner-scoped query. */
+export function listEntries(
   orm: Database["orm"],
-  where: SQL | undefined,
-): Map<string, ReadState> {
-  const rows = orm
+  owner: string,
+  filters: TaskFilters,
+  order: SQL,
+  withRead: boolean,
+) {
+  return orm
     .select({
       id: tasks.id,
-      through: taskRead.through,
-      unread: taskRead.unread,
-      latest: newestEvent(orm, READ_EVENTS),
+      body: tasks.body,
+      reply: eventColumns,
+      archivedAt: taskArchive.archived_at,
+      ...(withRead && { read: readFields(orm) }),
     })
     .from(tasks)
+    .leftJoin(taskArchive, eq(taskArchive.task_id, tasks.id))
+    .leftJoin(events, eq(events.id, newestEvent(orm, ["agent.reply"])))
     .leftJoin(taskRead, eq(taskRead.task_id, tasks.id))
-    .where(where)
-    .all();
-
-  return new Map(
-    rows.map((row) => {
-      const mark =
-        row.through === null
-          ? undefined
-          : { through: row.through, unread: Boolean(row.unread) };
-
-      return [
-        row.id,
-        {
-          unread: isUnread(row.latest ?? 0, mark),
-          through: mark?.through ?? 0,
-        },
-      ];
-    }),
-  );
-}
-
-/** What the owner has read of one task. */
-export function taskReadState(orm: Database["orm"], id: string) {
-  const state = readStates(orm, eq(tasks.id, id)).get(id);
-  if (!state) throw new Error("Task not found");
-
-  return state;
-}
-
-/** Each matching task's newest event of a type, by task id. */
-export function latestEvents(
-  orm: Database["orm"],
-  where: SQL | undefined,
-  type: string,
-): Map<string, Event> {
-  const rows = orm
-    .select(eventColumns)
-    .from(tasks)
-    .innerJoin(events, eq(events.id, newestEvent(orm, [type])))
-    .where(where)
-    .all();
-
-  return new Map(rows.map((row) => [row.task_id, decodeEvent(row)]));
+    .where(taskFilters(owner, filters, isNotNull(taskArchive.task_id)))
+    .orderBy(order)
+    .all()
+    .map(({ id, body, reply, archivedAt, read }) => ({
+      task: decodeTask(id, body),
+      reply: reply ? decodeEvent(reply) : undefined,
+      archivedAt: archivedAt ?? undefined,
+      read,
+    }));
 }

@@ -6,9 +6,8 @@ import {
 } from "../../../../shared/tasks/archive.ts";
 import type { Task } from "../../../../shared/tasks/model.ts";
 import { now } from "../../../../shared/time.ts";
-import { taskArchive, tasks } from "./schema.ts";
+import { taskArchive } from "./schema.ts";
 import type { Store } from "./store.ts";
-import { taskFilters, type TaskFilters } from "./task-rows.ts";
 
 /**
  * Which tasks the user archived, and when. Archiving changes only what the
@@ -19,18 +18,6 @@ export class ArchiveStore {
 
   private get orm() {
     return this.store.database.orm;
-  }
-
-  /** When each of an owner's archived tasks matching `filters` was archived, by task id. */
-  times(owner: string, filters: TaskFilters): Map<string, string> {
-    const rows = this.orm
-      .select({ id: taskArchive.task_id, at: taskArchive.archived_at })
-      .from(taskArchive)
-      .innerJoin(tasks, eq(tasks.id, taskArchive.task_id))
-      .where(taskFilters(owner, filters))
-      .all();
-
-    return new Map(rows.map((row) => [row.id, row.at]));
   }
 
   /** Archives a task, keeping the time of an earlier archive. */
@@ -59,20 +46,23 @@ export class ArchiveStore {
    * skips tasks that could still need the user (see `archivable`).
    */
   setArchived(owner: string, ids: string[], archived: boolean): ArchiveResult {
-    const listed = ids.map((id) => this.store.get(id, owner));
-    const skipped = archived ? listed.filter((t) => !archivable(t)) : [];
-    const changed = listed.filter((t) => !skipped.includes(t));
+    return this.store.transaction(() => {
+      const result: ArchiveResult = { task_ids: [], skipped: [] };
 
-    this.store.transaction(() => {
-      for (const t of changed) {
+      for (const id of ids) {
+        const t = this.store.get(id, owner);
+
+        if (archived && !archivable(t)) {
+          result.skipped.push(id);
+          continue;
+        }
+
         if (archived) this.archive(t);
         else this.unarchive(t);
+        result.task_ids.push(id);
       }
-    });
 
-    return {
-      task_ids: changed.map((t) => t.id),
-      skipped: skipped.map((t) => t.id),
-    };
+      return result;
+    });
   }
 }

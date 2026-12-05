@@ -5,7 +5,6 @@ import { test } from "vitest";
 import {
   changes,
   editCount,
-  rowForm,
   sectionsForm,
   type SettingRow,
   type SettingSection,
@@ -106,7 +105,7 @@ test("form state holds strings, and a limit that is off keeps its amount", () =>
   });
 
   assert.deepEqual(
-    rowForm(budget, {
+    sectionsForm([{ ...taskSection, rows: [budget] }], {
       task: { budget: { max_cost_usd: { enabled: true, amount: 3 } } },
     }),
     { [field.costOn]: "true", [field.cost]: "3" },

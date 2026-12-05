@@ -2,6 +2,7 @@ import type {
   ChatItem,
   ChatMessage,
 } from "../../../../core/shared/tasks/conversation/chat.ts";
+import { busyStatuses } from "../../../../core/shared/tasks/model.ts";
 import type { Task } from "../../../app/state/types.ts";
 import { completeParagraphs } from "./drafts/complete-paragraphs.ts";
 import type { DraftState } from "./drafts/draft-state.ts";
@@ -16,9 +17,6 @@ export type ChildStart = {
 
 export type TimelineItem = ChatItem | ChildStart;
 
-/** Statuses in which a turn is running, starting or about to. */
-const BUSY = ["queued", "starting", "running", "waiting"];
-
 /**
  * What the composer can do for a task: start its next turn, steer or
  * queue into a running one, or only queue while the worker waits for input.
@@ -28,7 +26,7 @@ export type ComposerMode = "idle" | "busy" | "input";
 export function composerMode(task: Task): ComposerMode {
   if (task.pending_input) return "input";
 
-  return BUSY.includes(task.status) ? "busy" : "idle";
+  return busyStatuses.includes(task.status) ? "busy" : "idle";
 }
 
 /** A budget the task has used up, with the amounts used and allowed. */

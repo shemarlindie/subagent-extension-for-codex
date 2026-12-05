@@ -2,22 +2,17 @@ import { settingsDefaults } from "../../../core/shared/settings/settings-schema.
 import { scalarText } from "../../../core/shared/text.ts";
 import type {
   DelegateDialog,
-  DelegateLoadingDialog,
-  DialogReadStatus,
   PersistedDialogDraft,
   Snapshot,
-  Worker,
 } from "../../app/state/types.ts";
+import { delegateReadsReady } from "./delegate-reads.ts";
 import type { DelegateValues } from "./delegate-values.ts";
 import {
   advancedWorker,
   PROJECT_TARGET_FIELDS,
-  workerChoice,
   workerProfiles,
 } from "./delegation.ts";
 import { providerOptionDefaults } from "./provider-defaults.ts";
-
-export type DelegateFormDialog = DelegateDialog | DelegateLoadingDialog;
 
 /** The snapshot fields that decide a new task's worker and target. */
 const DELEGATE_SCOPE_FIELDS = [
@@ -46,46 +41,18 @@ export type DelegateFormState = Pick<
 // Keep untouched fields stable while the dialog waits for its settings.
 let fallbackDefaults: ReturnType<typeof settingsDefaults> | undefined;
 
-const READY = {
-  context: "ready",
-  settings: "ready",
-  projects: "ready",
-  workers: "ready",
-} satisfies Record<
-  "context" | "settings" | "projects" | "workers",
-  DialogReadStatus
->;
-
-/** The dialog's read statuses, errors and defaults; a loaded dialog has every read. */
-export function delegateReads(dialog: DelegateFormDialog) {
-  const loading = dialog.kind === "delegate-loading";
-
-  return {
-    loading,
-    statuses: loading ? dialog.statuses : READY,
-    errors: loading ? dialog.errors : undefined,
-    message: loading ? dialog.message : undefined,
-    defaults:
-      dialog.kind === "delegate"
-        ? dialog.defaults
-        : (dialog.defaults ?? (fallbackDefaults ??= settingsDefaults(""))),
-  };
-}
-
-/** Every `provider:profile` worker choice. */
-export function workerChoices(workers: Worker[]) {
-  return workers.flatMap((worker) =>
-    worker.profiles.map((profile) => `${worker.provider}:${profile}`),
-  );
+/** Keep settings-dependent fields blank until their read succeeds. */
+export function formDefaults(dialog: DelegateDialog) {
+  return dialog.defaults ?? (fallbackDefaults ??= settingsDefaults(""));
 }
 
 /** The project and revision a new task targets: the dialog's, then the panel scope's. */
-export function delegateTarget(
-  dialog: DelegateFormDialog,
-  scope: DelegateScope,
-) {
-  if (dialog.kind === "delegate") {
-    return { repository: dialog.repository, revision: dialog.revision };
+export function delegateTarget(dialog: DelegateDialog, scope: DelegateScope) {
+  if (delegateReadsReady(dialog)) {
+    return {
+      repository: dialog.repository,
+      revision: dialog.revision ?? "HEAD",
+    };
   }
 
   return {
@@ -128,7 +95,7 @@ function draftAmount(draft: PersistedDialogDraft, key: "runtime" | "cost") {
 }
 
 interface DelegateInitialValuesInput {
-  dialog: DelegateFormDialog;
+  dialog: DelegateDialog;
   scope: DelegateScope;
   draft: PersistedDialogDraft;
 }
@@ -142,7 +109,8 @@ export function delegateInitialValues({
   scope,
   draft,
 }: DelegateInitialValuesInput): DelegateValues {
-  const { statuses, defaults } = delegateReads(dialog);
+  const { statuses } = dialog;
+  const defaults = formDefaults(dialog);
   const settingsReady = statuses.settings === "ready";
   const contextReady = statuses.context === "ready";
   const target = delegateTarget(dialog, scope);
@@ -150,27 +118,20 @@ export function delegateInitialValues({
 
   // A draft's profile and model, as the composer hands them over, decide the
   // provider whose option defaults the form starts with.
-  const { provider: preferredProvider } = workerChoice(
-    advancedWorker(
-      {
-        profile: scalarText(draft.profile) || defaults.task.worker_profile,
-        model: scalarText(draft.model),
-      },
-      defaults,
-      scope.workers,
-    ),
-  );
-
-  const preferredInfo = scope.workers.find(
-    (worker) => worker.provider === preferredProvider,
+  const { provider, info } = advancedWorker(
+    {
+      profile: scalarText(draft.profile) || defaults.task.worker_profile,
+      model: scalarText(draft.model),
+    },
+    defaults,
+    scope.workers,
   );
 
   const strategy = settingsReady ? defaults.task.workspace_strategy : "";
 
   return {
     ...providerOptionDefaults(
-      preferredProvider,
-      preferredInfo?.metadata,
+      { provider, info: { metadata: info?.metadata } },
       defaults,
     ),
     repository: target.repository ?? "",

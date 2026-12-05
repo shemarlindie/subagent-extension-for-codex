@@ -7,11 +7,14 @@ import { withSetting } from "../../../../core/shared/settings/settings-schema.ts
 import { titleCase } from "../../../../core/shared/text.ts";
 import type { TaskSessionState } from "../../../app/state/session/session-state.ts";
 import type {
+  DelegateDialog,
   DelegateDialogRead,
   DialogReadStatus,
   NewTaskState,
+  PersistedDialogDraft,
   Snapshot,
   Task,
+  Worker,
 } from "../../../app/state/types.ts";
 import { errorMessage } from "../../../shared/utils/error-message.ts";
 import {
@@ -21,6 +24,7 @@ import {
 import type { Defaults } from "../../settings/types.ts";
 import {
   applyDelegateRead,
+  delegateReadsReady,
   initialDelegateStatuses,
   retryDelegateStatuses,
   startDelegateReads,
@@ -28,11 +32,13 @@ import {
   type DelegateReadResult,
 } from "../delegate-reads.ts";
 import type { DelegateValues } from "../delegate-values.ts";
-import { projectGit } from "../delegation.ts";
+import { delegationTarget, projectGit } from "../delegation.ts";
 import { startTaskArguments } from "../start-task.ts";
 
 interface NewTaskLoaderContext extends DelegateReadContext {
   snapshot(): Snapshot;
+  seedDraft(dialog: DelegateDialog, draft: PersistedDialogDraft): void;
+  explicitSelection(): boolean;
   closed(): boolean;
   patch(patch: Partial<Snapshot>): void;
   tool<T>(name: string, args?: Record<string, unknown>): Promise<T>;
@@ -61,8 +67,7 @@ export function rescopedNewTask(
 }
 
 /**
- * Owns the new-task composer's state: the reads its options need, retries,
- * and starting the task. Each opening or retry gets a request number, so a
+ * Owns the composer and Advanced form reads, retries, and task starts. Each opening or retry gets a request number, so a
  * late read for an older one is dropped.
  */
 export class NewTaskLoader {
@@ -95,48 +100,87 @@ export class NewTaskLoader {
     this.load(newTask);
   }
 
-  /** Reopens a URL-restored composer after its initial scope has resolved. */
-  restore(composing?: boolean) {
-    if (composing) this.open();
-  }
+  /** Open Advanced with its own draft and reads, including when the composer remains behind it. */
+  openDelegate(
+    repository?: string,
+    revision?: string,
+    draft?: PersistedDialogDraft,
+  ) {
+    const state = this.context.snapshot();
 
-  retry() {
-    const newTask = this.context.snapshot().newTask;
-    if (!newTask) return;
-
-    const retryContext = newTask.statuses.context === "error";
-
-    const retry = {
-      ...retryDelegateStatuses(newTask),
+    const dialog: DelegateDialog = {
+      kind: "delegate",
+      scope: state.scopeVersion,
       request: ++this.request,
+      ...(repository && { repository }),
+      ...(revision && { revision }),
+      statuses: initialDelegateStatuses(state),
     };
 
-    this.context.patch({ newTask: retry });
-    this.load(retry);
-    if (retryContext) this.context.refresh();
+    if (draft) this.context.seedDraft(dialog, draft);
+    this.context.patch({ dialog, formError: "" });
+    this.load(dialog);
   }
 
-  /** Records one read for the open composer. */
-  update(
+  /** Retry the failed dependencies on the form that issued the request. */
+  retry(request: number) {
+    const form = this.form(request);
+    if (!form) return;
+    const retry = { ...retryDelegateStatuses(form), request: ++this.request };
+
+    this.context.patch(
+      "kind" in retry ? { dialog: retry } : { newTask: retry },
+    );
+
+    this.load(retry);
+    if (form.statuses.context === "error") this.context.refresh();
+  }
+
+  private form(request: number) {
+    const { dialog, newTask } = this.context.snapshot();
+    if (this.context.closed()) return undefined;
+
+    if (dialog?.kind === "delegate" && dialog.request === request) {
+      return dialog;
+    }
+
+    return newTask?.request === request ? newTask : undefined;
+  }
+
+  private update(
     request: number,
     resource: DelegateDialogRead,
     status: DialogReadStatus,
     result?: DelegateReadResult,
     error?: unknown,
   ) {
-    const current = this.context.snapshot().newTask;
+    const current = this.form(request);
+    if (!current) return;
+    const form = applyDelegateRead(current, resource, status, result, error);
 
-    if (this.context.closed() || current?.request !== request) return;
+    if ("kind" in form) {
+      if (delegateReadsReady(form)) {
+        const settled = { ...this.context.snapshot(), ...result?.snapshot };
 
-    if (result?.defaults) {
-      this.loadedDefaults = result.defaults;
-      if (this.readIncludesSaves) this.savedSettings.clear();
+        const target = delegationTarget(
+          settled,
+          settled.projects,
+          this.context.explicitSelection(),
+        );
+
+        form.repository ??= target.repository;
+        form.revision ??= target.revision;
+      }
+
+      this.context.patch({ ...result?.snapshot, dialog: form });
+    } else {
+      if (result?.defaults) {
+        this.loadedDefaults = result.defaults;
+        if (this.readIncludesSaves) this.savedSettings.clear();
+      }
+
+      this.context.patch({ ...result?.snapshot, newTask: form });
     }
-
-    this.context.patch({
-      ...result?.snapshot,
-      newTask: applyDelegateRead(current, resource, status, result, error),
-    });
   }
 
   /** Hands a project added from the project chip to the open composer. */
@@ -150,20 +194,52 @@ export class NewTaskLoader {
 
   /** Records the panel context read, which the controller's refresh owns. */
   contextRead(status: DialogReadStatus, error?: unknown) {
-    const current = this.context.snapshot().newTask;
+    const { newTask, dialog } = this.context.snapshot();
 
-    if (current && current.statuses.context !== "ready") {
-      this.update(current.request, "context", status, undefined, error);
+    for (const form of [
+      newTask,
+      dialog?.kind === "delegate" ? dialog : undefined,
+    ]) {
+      if (form && form.statuses.context !== "ready") {
+        this.update(form.request, "context", status, undefined, error);
+      }
     }
   }
 
+  /** Register the chat project and send the same start request from either task form. */
+  async requestTask(
+    values: DelegateValues,
+    provider: string,
+    files?: readonly DraftFile[],
+    decision?: FolderDecision,
+    workers?: Worker[],
+  ) {
+    const state = this.context.snapshot();
+
+    const choices =
+      workers ?? state.projectWorkers[values.repository] ?? state.workers;
+
+    await this.context.addChatProjectForTask(values.repository);
+
+    return this.context.tool<Task | TrustPrompt>("start_task", {
+      ...startTaskArguments(
+        values,
+        provider,
+        choices,
+        state.conversation,
+        projectGit(state, values.repository),
+        decision,
+      ),
+      ...uploadArguments(files),
+    });
+  }
+
   /**
-   * Starts the task on the `provider:profile` worker the composer placed it
-   * on, or returns a trust prompt or error for the composer.
+   * Start on the provider chosen by the composer, or return its trust prompt or error.
    */
   async start(
     values: DelegateValues,
-    worker: string,
+    provider: string,
     composerHeight?: number,
     files?: readonly DraftFile[],
     decision?: FolderDecision,
@@ -176,22 +252,8 @@ export class NewTaskLoader {
     this.context.patch({ busy: true });
     let task: Task | TrustPrompt;
 
-    const workers = state.projectWorkers[values.repository] ?? state.workers;
-
     try {
-      await this.context.addChatProjectForTask(values.repository);
-
-      task = await this.context.tool<Task | TrustPrompt>("start_task", {
-        ...startTaskArguments(
-          values,
-          worker,
-          workers,
-          state.conversation,
-          projectGit(state, values.repository),
-          decision,
-        ),
-        ...uploadArguments(files),
-      });
+      task = await this.requestTask(values, provider, files, decision);
     } catch (error) {
       return errorMessage(error);
     } finally {
@@ -283,13 +345,13 @@ export class NewTaskLoader {
     return defaults;
   }
 
-  private load({ request, statuses }: NewTaskState) {
+  private load(form: NewTaskState | DelegateDialog) {
     // A read that starts while no profile save runs includes every save so
     // far. One that starts during a save can miss it.
-    this.readIncludesSaves = !this.savesRunning;
+    if (!("kind" in form)) this.readIncludesSaves = !this.savesRunning;
 
-    startDelegateReads(this.context, statuses, (...update) =>
-      this.update(request, ...update),
+    startDelegateReads(this.context, form.statuses, (...update) =>
+      this.update(form.request, ...update),
     );
   }
 }

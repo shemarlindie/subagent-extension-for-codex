@@ -318,7 +318,10 @@ test("a restored Codex Researcher draft shows and sends its required mode", asyn
     assert.equal(start.mock.calls[0]?.[0].permission_mode, "read-only"),
   );
 
-  assert.equal(start.mock.calls[0]?.[1], "codex:researcher");
+  expect(start.mock.calls[0]?.slice(0, 2)).toMatchObject([
+    { profile: "researcher" },
+    "codex",
+  ]);
 });
 
 test("the profile's settings collapse into a summary that expands for editing", async () => {
@@ -451,8 +454,8 @@ test("reasoning choices save to the profile, and choosing a profile restores its
   await waitFor(() => assert.equal(start.mock.calls.length, 1));
 
   expect(start.mock.calls[0]?.slice(0, 2)).toMatchObject([
-    { model: "", reasoning_effort: "low" },
-    "claude:researcher",
+    { model: "", reasoning_effort: "low", profile: "researcher" },
+    "claude",
   ]);
 });
 
@@ -544,14 +547,16 @@ test.for([
     saved: { implementer: "default" },
     workers: claudeAndCodex,
     choice: "GPT X",
-    runs: "claude:implementer",
+    provider: "claude",
+    profile: "implementer",
   },
   {
     name: "a saved model whose provider is off keeps the enabled provider",
     saved: { implementer: "codex:gpt-x" },
     workers: claudeAndCodex.slice(0, 1),
     choice: "Opus",
-    runs: "claude:implementer",
+    provider: "claude",
+    profile: "implementer",
   },
   {
     name: "a profile switched since the pick keeps its draft",
@@ -560,11 +565,12 @@ test.for([
     choice: "GPT X",
     between: (composer: ComposerView) =>
       pick(composer, "Profile", "Researcher"),
-    runs: "codex:researcher",
+    provider: "codex",
+    profile: "researcher",
   },
 ])(
   "undoing a model pick: $name",
-  async ({ saved, workers, choice, between, runs }) => {
+  async ({ saved, workers, choice, between, provider, profile }) => {
     const defaults = Object.entries(saved).reduce(
       (values, [profile, model]) =>
         withSetting(values, `models.profiles.${profile}.model`, model),
@@ -603,7 +609,11 @@ test.for([
     );
 
     await waitFor(() => assert.equal(start.mock.calls.length, 1));
-    assert.equal(start.mock.calls[0]?.[1], runs);
+
+    expect(start.mock.calls[0]?.slice(0, 2)).toMatchObject([
+      { profile },
+      provider,
+    ]);
   },
 );
 
@@ -863,8 +873,13 @@ test("a model moves the task to its provider, which uses that worker's saved per
   );
 
   expect(start.mock.calls[0]?.slice(0, 2)).toMatchObject([
-    { model: "", permission_mode: "acceptEdits", sandbox: "on" },
-    "claude:implementer",
+    {
+      profile: "implementer",
+      model: "",
+      permission_mode: "acceptEdits",
+      sandbox: "on",
+    },
+    "claude",
   ]);
 });
 

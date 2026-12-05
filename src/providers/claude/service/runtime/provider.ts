@@ -1,4 +1,5 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, type UUID } from "node:crypto";
+import { PassThrough } from "node:stream";
 
 import {
   archiveSession,
@@ -9,7 +10,7 @@ import {
   type SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 
-import type { CheckOptions } from "../../../../core/service/features/providers/installation-check.ts";
+import type { CheckOptions } from "../../../../core/service/features/providers/cached-read.ts";
 import { RunError } from "../../../../core/service/features/providers/run-error.ts";
 import {
   type Provider,
@@ -30,13 +31,12 @@ import type { SettingsReader } from "../configuration/session-settings.ts";
 import { claudeTaskPolicy } from "../configuration/task-policy.ts";
 import {
   claudeMessageNormalizer,
-  localCommandOutput,
+  type ClaudeMeasurements,
 } from "../events/normalize.ts";
 import { ClaudeCommands } from "./command-discovery.ts";
 import { contextUsageRecorder } from "./context-usage.ts";
 import { ClaudeDiscovery } from "./discovery.ts";
 import { recordEffectiveSettings } from "./effective-settings.ts";
-import { Inbox } from "./inbox.ts";
 import { ClaudePlanUsage } from "./plan-usage.ts";
 import { recordPromptCache } from "./prompt-cache.ts";
 import {
@@ -53,7 +53,7 @@ import { claudeTurnOptions } from "./turn-options.ts";
  */
 type SteerableQuery = Omit<Query, "interrupt"> & {
   interrupt(options?: { cancelQueued?: boolean }): Promise<unknown>;
-  cancelAsyncMessage?(uuid: string): Promise<boolean>;
+  cancelAsyncMessage(uuid: string): Promise<boolean>;
 } & SettingsReader;
 
 /**
@@ -111,25 +111,9 @@ export class ClaudeAgentProvider implements Provider {
   async readiness(options?: CheckOptions): Promise<ProviderReadiness> {
     const status = await this.cli.status(options);
 
-    const details = {
-      ...(!status.ready ? { problem: status.problem } : {}),
-      ...(status.path ? { executable: status.path } : {}),
-      ...(status.version ? { version: status.version } : {}),
-      supported_versions: status.supported,
-    };
-
-    const credential = this.credentialExpiresAt
-      ? { credential_expires_at: this.credentialExpiresAt }
-      : {};
-
-    return status.ready
-      ? { ready: true, details, ...credential }
-      : {
-          ready: false,
-          message: status.message,
-          details,
-          ...credential,
-        };
+    return this.credentialExpiresAt
+      ? { ...status, credential_expires_at: this.credentialExpiresAt }
+      : status;
   }
 
   async deleteSession(task: Task, expectedVersion?: string) {
@@ -189,8 +173,8 @@ export class ClaudeAgentProvider implements Provider {
     );
 
     const status = await this.cli.status();
-    if (!status.ready) throw new Error(status.message);
-    const { path, version } = status;
+    const { executable: path, version } = status.details;
+    if (!status.ready || !path) throw new Error(status.message);
     const key = JSON.stringify([path, version, repository, settings_files]);
 
     let discovery = this.discoveries.get(key);
@@ -221,7 +205,19 @@ export class ClaudeAgentProvider implements Provider {
     );
 
     // Streaming input mode, so steers can follow the prompt while it runs.
-    const inbox = new Inbox<SDKUserMessage>();
+    const inbox = new PassThrough({ objectMode: true });
+
+    const send = (text: string, uuid: UUID, priority?: "next") => {
+      inbox.write({
+        type: "user",
+        message: { role: "user", content: text },
+        session_id: "",
+        parent_tool_use_id: null,
+        uuid,
+        ...(priority && { priority }),
+      } satisfies SDKUserMessage);
+    };
+
     const promptId = randomUUID();
 
     const normalize = claudeMessageNormalizer(this.fullEvents);
@@ -242,7 +238,7 @@ export class ClaudeAgentProvider implements Provider {
           }),
       ),
       options,
-    }) as unknown as SteerableQuery & AsyncIterable<SDKMessage>;
+    }) as SteerableQuery;
 
     const contextUsage = contextUsageRecorder(c, stream);
 
@@ -279,9 +275,9 @@ export class ClaudeAgentProvider implements Provider {
     const withdraw = async () => {
       ending = true;
 
-      for (const uuid of [...steers.keys()]) {
+      for (const uuid of steers.keys()) {
         const withdrawn = await stream
-          .cancelAsyncMessage?.(uuid)
+          .cancelAsyncMessage(uuid)
           .catch(() => false);
 
         if (withdrawn) steers.delete(uuid);
@@ -289,10 +285,9 @@ export class ClaudeAgentProvider implements Provider {
       }
     };
 
-    let reply: string | undefined;
+    let output: TurnOutput | undefined;
     // What a command that ran in Claude Code printed, since its result.
     let localOutput: string | undefined;
-    let commandOutput = false;
     // The main worker's message being streamed.
     let streaming: string | undefined;
     // A steer the CLI runs as its own turn starts again, in whatever mode
@@ -309,13 +304,7 @@ export class ClaudeAgentProvider implements Provider {
         c.promptHeld();
         inbox.end();
       } else {
-        inbox.push({
-          type: "user",
-          message: { role: "user", content: prompt },
-          parent_tool_use_id: null,
-          session_id: "",
-          uuid: promptId,
-        });
+        send(prompt, promptId);
 
         c.acceptSteers((steer) => {
           // The CLI would hold a command until the turn ends, then run it
@@ -327,20 +316,15 @@ export class ClaudeAgentProvider implements Provider {
           const uuid = randomUUID();
           steers.set(uuid, steer.id);
 
-          inbox.push({
-            type: "user",
-            message: { role: "user", content: steer.text },
-            parent_tool_use_id: null,
-            session_id: "",
-            priority: "next",
-            uuid,
-          });
+          send(steer.text, uuid, "next");
 
           return true;
         });
       }
 
-      for await (const m of stream) {
+      for await (const m of stream as AsyncIterable<
+        SDKMessage | CommandLifecycle
+      >) {
         if (firstEvent) {
           firstEvent = false;
 
@@ -362,8 +346,8 @@ export class ClaudeAgentProvider implements Provider {
           c.session(sessionId, sessionRef);
         }
 
-        if ((m as { type: string }).type === "command_lifecycle") {
-          const { command_uuid, state } = m as unknown as CommandLifecycle;
+        if (m.type === "command_lifecycle") {
+          const { command_uuid, state } = m;
           if (command_uuid === promptId) promptWaiting = state === "queued";
           const id = steers.get(command_uuid);
 
@@ -380,37 +364,33 @@ export class ClaudeAgentProvider implements Provider {
         if (m.type === "stream_event") {
           // The main worker's text streams as deltas; other frames are
           // left out, and the finished message follows.
-          if (m.parent_tool_use_id === null) {
-            if (m.event.type === "message_start") {
-              streaming = m.event.message.id;
-              recordPromptCache(c, "message_start", m.event.message.usage);
-            } else if (
-              m.event.type === "content_block_delta" &&
-              m.event.delta.type === "text_delta" &&
-              streaming
-            ) {
-              if (firstText && m.event.delta.text) {
-                firstText = false;
+          if (m.parent_tool_use_id !== null) continue;
+          const { event } = m;
 
-                logger.logEvent("info", "provider.first_text", {
-                  duration_ms: performance.now() - launched,
-                });
-              }
+          if (event.type === "message_start") {
+            streaming = event.message.id;
+            recordPromptCache(c, "message_start", event.message.usage);
+          } else if (
+            event.type === "content_block_delta" &&
+            event.delta.type === "text_delta" &&
+            streaming
+          ) {
+            if (firstText && event.delta.text) {
+              firstText = false;
 
-              c.delta(streaming, m.event.delta.text);
-            } else if (m.event.type === "message_delta") {
-              // The CLI has the response's usage from here on.
-              contextUsage.measure();
+              logger.logEvent("info", "provider.first_text", {
+                duration_ms: performance.now() - launched,
+              });
             }
-          }
 
-          const stop =
-            m.parent_tool_use_id === null &&
-            m.event.type === "message_delta" &&
-            m.event.delta.stop_reason;
+            c.delta(streaming, event.delta.text);
+          } else if (event.type === "message_delta") {
+            contextUsage.measure();
+            const stop = event.delta.stop_reason;
 
-          if (stop && stop !== "tool_use" && stop !== "pause_turn") {
-            await withdraw();
+            if (stop && stop !== "tool_use" && stop !== "pause_turn") {
+              await withdraw();
+            }
           }
 
           continue;
@@ -430,21 +410,16 @@ export class ClaudeAgentProvider implements Provider {
 
         // Compaction's own request emits no stream events. Its note shows the
         // context size after it, as the context usage meter does.
+        let measured: ClaudeMeasurements | undefined;
+
         if (m.type === "system" && m.subtype === "compact_boundary") {
           recordPromptCache(c, "compact_boundary");
           const usage = await contextUsage.measureNow();
-
-          normalize(
-            c,
-            m,
-            usage && { context_tokens_after: usage.total_tokens },
-          );
-        } else {
-          normalize(c, m);
+          if (usage) measured = { context_tokens_after: usage.total_tokens };
         }
 
+        localOutput = normalize(c, m, measured) ?? localOutput;
         this.planUsage.fromMessage(m, Boolean(options.settingSources?.length));
-        localOutput = localCommandOutput(m) ?? localOutput;
 
         if (m.type === "system" && m.subtype === "init" && !started) {
           started = true;
@@ -505,8 +480,11 @@ export class ClaudeAgentProvider implements Provider {
         }
 
         // A command such as /compact gives its output and an empty result.
-        commandOutput = !m.result && localOutput !== undefined;
-        reply = m.result || localOutput || "";
+        output =
+          !m.result && localOutput !== undefined
+            ? { reply: localOutput, commandOutput: true }
+            : { reply: m.result || "" };
+
         localOutput = undefined;
 
         if (continuing) {
@@ -523,9 +501,9 @@ export class ClaudeAgentProvider implements Provider {
         break;
       }
 
-      if (reply === undefined) throw new Error("Claude ended without a result");
+      if (!output) throw new Error("Claude ended without a result");
 
-      return commandOutput ? { reply, commandOutput } : { reply };
+      return output;
     } finally {
       clearTimeout(fallback);
       c.signal.removeEventListener("abort", interrupt);

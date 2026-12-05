@@ -20,7 +20,7 @@ import {
   taskProvider,
 } from "../../../shared/settings/model-defaults.ts";
 import {
-  modelScope,
+  modelScopes,
   type ScopeInput,
 } from "../../../shared/settings/model-scope.ts";
 import { settingAt } from "../../../shared/settings/setting-path.ts";
@@ -42,7 +42,6 @@ import {
 import {
   modelNameSchema,
   reasoningSchema,
-  roles,
   type InputAuthority,
 } from "../../../shared/tasks/model.ts";
 import { scalarText } from "../../../shared/text.ts";
@@ -70,6 +69,12 @@ function jsonSchemaAt(schema: JsonSchema, path: string) {
   if (!node) throw new Error(`The settings schema has no ${path}.`);
 
   return node;
+}
+
+function enabledEntries<T>(record: Record<string, T>, ids: string[]) {
+  return Object.fromEntries(
+    Object.entries(record).filter(([id]) => ids.includes(id)),
+  );
 }
 
 /** A task budget from a saved limit: its amount when on, otherwise no limit. */
@@ -137,37 +142,31 @@ export class Settings {
     return values;
   }
 
-  // Enabled providers with model defaults. The others stay saved but hidden.
-  private modelProviders(): string[] {
-    return providerDefinitions()
-      .map(({ id }) => id)
-      .filter((provider) => this.providers().includes(provider));
+  /** A fixture worker can show another provider’s settings alongside its own model defaults. */
+  private groups(providers = this.providers()) {
+    return {
+      options: providerSettingsFor(providers).map(({ id }) => id),
+      models: providerDefinitions()
+        .map(({ id }) => id)
+        .filter((id) => providers.includes(id)),
+    };
   }
 
-  private shown(values: SettingsValues) {
-    const shown = this.modelProviders();
-
-    const owners = providerSettingsFor(this.providers()).map(({ id }) => id);
-
+  private shown(values: SettingsValues, groups = this.groups()) {
     return {
       ...values,
-      providers: Object.fromEntries(
-        Object.entries(values.providers).filter(([id]) => owners.includes(id)),
-      ),
+      providers: enabledEntries(values.providers, groups.options),
       models: {
         ...values.models,
-        providers: Object.fromEntries(
-          Object.entries(values.models.providers).filter(([provider]) =>
-            shown.includes(provider),
-          ),
-        ),
+        providers: enabledEntries(values.models.providers, groups.models),
       },
     };
   }
 
   read(owner: string, catalogs: ScopeInput["catalogs"] = []) {
     const providers = this.providers();
-    const modelProviders = this.modelProviders();
+    const groups = this.groups(providers);
+    const modelProviders = groups.models;
 
     catalogs = catalogs
       .filter((catalog) => providers.includes(catalog.provider))
@@ -178,22 +177,22 @@ export class Settings {
     jsonSchemaAt(schema, "task.provider").enum = providers;
     const providerModels = jsonSchemaAt(schema, "models.providers");
     const providerSettings = jsonSchemaAt(schema, "providers");
-    const owners = providerSettingsFor(providers).map(({ id }) => id);
 
-    for (const { id: provider } of providerDefinitions()) {
-      if (!owners.includes(provider)) {
-        delete providerSettings.properties?.[provider];
-      }
+    providerSettings.properties = enabledEntries(
+      providerSettings.properties ?? {},
+      groups.options,
+    );
 
-      if (!modelProviders.includes(provider)) {
-        delete providerModels.properties?.[provider];
-      }
-    }
+    providerModels.properties = enabledEntries(
+      providerModels.properties ?? {},
+      modelProviders,
+    );
 
-    const values = this.shown(this.values(owner));
+    const values = this.shown(this.values(owner), groups);
     const scopes = { values, providers, catalogs, modelProviders };
 
-    const sections = settingsSections(scopes);
+    const resolved = modelScopes(scopes);
+    const sections = settingsSections(scopes, resolved);
 
     // Agents read choices and notes from the schema; the panel reads sections,
     // whose intros explain the same chain from each section's side.
@@ -203,20 +202,19 @@ export class Settings {
     const profileNote =
       "A profile model names its provider, as in claude:default or codex:<model>, and the profile's tasks run on that provider.";
 
-    for (const scope of [...modelProviders, ...roles]) {
-      const info = modelScope(scope, scopes);
-      const modelField = jsonSchemaAt(schema, info.modelPath);
-      const effortField = jsonSchemaAt(schema, info.effortPath);
+    for (const info of resolved) {
+      const modelField = jsonSchemaAt(schema, info.row.model.path);
+      const effortField = jsonSchemaAt(schema, info.row.effort.path);
 
       modelField.description = info.providerScope
         ? modelNote
         : `${modelNote} ${profileNote}`;
 
-      if (info.modelChoices) {
-        modelField.enum = info.modelChoices.map((option) => option.value);
+      if (info.row.model.options) {
+        modelField.enum = info.row.model.options.map((option) => option.value);
       }
 
-      effortField.enum = info.effortChoices.map((option) => option.value);
+      effortField.enum = info.row.effort.options.map((option) => option.value);
 
       effortField.description = [
         "Inherit uses the next level, like models.",
@@ -224,7 +222,7 @@ export class Settings {
           ? "Reasoning support is unknown. The provider checks it when a task starts."
           : `Supported reasoning for ${info.provider} model ${info.effectiveModel}: ${info.levels.length ? info.levels.join(", ") : "provider runtime default only"}.`,
         !info.providerScope && "Applies to every provider.",
-        info.unsupported && unsupportedEffortWarning,
+        info.row.effort.unsupported && unsupportedEffortWarning,
       ]
         .filter(Boolean)
         .join(" ");
@@ -233,7 +231,7 @@ export class Settings {
     return settingsReadOutputSchema.parse({
       schema,
       values,
-      defaults: this.shown(this.defaults()),
+      defaults: this.shown(this.defaults(), groups),
       sections,
       section_input: { providers, modelProviders, catalogs },
     });
@@ -349,16 +347,9 @@ export class Settings {
     const reasoning =
       args.reasoning_effort === "default" ? undefined : args.reasoning_effort;
 
-    return {
-      ...args,
-      ...(args.provider_options
-        ? { provider_options: args.provider_options }
-        : {}),
+    return Object.assign({}, args, {
       model: splitModel(model).model || saved.model,
       reasoning_effort: reasoning ?? saved.reasoning_effort,
-      ...(args.approval_mode !== undefined
-        ? { approval_mode: args.approval_mode }
-        : {}),
       provider,
       worker_profile: args.worker_profile ?? task.worker_profile,
       workspace_strategy: args.workspace_strategy ?? task.workspace_strategy,
@@ -367,6 +358,6 @@ export class Settings {
         max_cost_usd: limit(task.budget.max_cost_usd),
         ...z.record(z.string(), z.unknown()).parse(args.budget ?? {}),
       },
-    };
+    });
   }
 }

@@ -1,8 +1,6 @@
 import { useController } from "../../../../app/state/controller-context.tsx";
 import { findTask } from "../../../../app/state/selectors.ts";
-import { Button } from "../../../../shared/components/button/button.tsx";
-import { Icon } from "../../../../shared/components/icons/icons.tsx";
-import { TooltipWrapper } from "../../../../shared/components/tooltip.tsx";
+import { IconButton } from "../../../../shared/components/button/icon-button.tsx";
 
 type MarkUnreadButtonProps = {
   taskId: string;
@@ -26,15 +24,12 @@ export function MarkUnreadButton({ taskId, eventId }: MarkUnreadButtonProps) {
   };
 
   return (
-    <TooltipWrapper label={label}>
-      <Button
-        variant="ghost"
-        className="file-action file-copy-inline"
-        aria-label={label}
-        onClick={markUnread}
-      >
-        <Icon name="eye-off" size={10} />
-      </Button>
-    </TooltipWrapper>
+    <IconButton
+      label={label}
+      icon="eye-off"
+      size={10}
+      className="file-action file-copy-inline"
+      onClick={markUnread}
+    />
   );
 }

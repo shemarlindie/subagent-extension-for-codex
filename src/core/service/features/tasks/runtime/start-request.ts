@@ -1,3 +1,4 @@
+import type { ModelChoice } from "../../../../shared/providers/types.ts";
 import type { SettingsValues } from "../../../../shared/settings/settings-schema.ts";
 import {
   readOnlyRole,
@@ -9,8 +10,11 @@ import { logEvent } from "../../../platform/logging/logger.ts";
 import type { Provider } from "../../providers/types.ts";
 import { gitState, WORKTREE_NEEDS_GIT } from "../../workspaces/git.ts";
 import { validateBudgets } from "./budget.ts";
-import { assertModelEffort, modelRejectingEffort } from "./model-effort.ts";
-import { checkStartPolicy, type Requested } from "./policy-check.ts";
+import {
+  checkStartPolicy,
+  modelRejectingEffort,
+  type Requested,
+} from "./policy-check.ts";
 import { generateTaskTitle } from "./task-title.ts";
 
 /**
@@ -28,22 +32,36 @@ export async function resolveStart(
   requested: Requested,
   repository: string,
 ) {
+  let models: Promise<ModelChoice[]> | undefined;
+
+  const catalog = () =>
+    (models ??=
+      provider.models?.(defaults, repository).catch(() => []) ??
+      Promise.resolve([]));
+
   const {
     model,
     reasoning_effort: fitted,
     limited,
-  } = await checkStartPolicy(provider, input, defaults, requested, repository);
+  } = await checkStartPolicy(
+    provider,
+    input,
+    defaults,
+    requested,
+    repository,
+    catalog,
+  );
 
-  // A saved effort the model can't run gives way, since nobody asked for it
-  // just now. One the request names fails below.
-  const rejecting =
-    !requested.effort &&
-    (await modelRejectingEffort(
-      provider,
-      { model, reasoning_effort: fitted },
-      defaults,
-      repository,
-    ));
+  const unsupported = async (
+    model: string | undefined,
+    effort: string | undefined,
+  ) =>
+    effort && effort !== "default"
+      ? modelRejectingEffort(await catalog(), model, effort)
+      : undefined;
+
+  // Skip an unsupported saved effort. A requested effort is checked against the final model below.
+  const rejecting = !requested.effort && (await unsupported(model, fitted));
 
   if (rejecting) {
     logEvent("info", "task.saved_effort_skipped", {
@@ -76,10 +94,16 @@ export async function resolveStart(
     ...(instructions ? { profile_instructions: instructions } : {}),
   };
 
-  if (!req.title) throw new Error("Task title is required");
   if (!req.description) throw new Error("Task description is required");
 
-  await assertModelEffort(provider, req, defaults, repository);
+  const rejected = await unsupported(req.model, req.reasoning_effort);
+
+  if (rejected) {
+    throw new Error(
+      `Model ${rejected} does not support ${req.reasoning_effort} reasoning`,
+    );
+  }
+
   validateBudgets(provider, req);
 
   if (req.workspace_strategy === "current_repo" && req.revision !== "HEAD") {

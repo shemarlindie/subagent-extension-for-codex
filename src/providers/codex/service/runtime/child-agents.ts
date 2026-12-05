@@ -1,21 +1,21 @@
 import { z } from "zod";
 
-import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import { logError } from "../../../../core/service/platform/logging/logger.ts";
 import type { ChildAgentOrigin } from "../../../../core/shared/events/types.ts";
 import { turnActivity } from "../reporting/activity.ts";
 import { childName } from "../reporting/child-activity.ts";
-import { ConnectionLost, type AppServerClient } from "./app-server-client.ts";
-import { trackPatch } from "./file-approvals.ts";
+import { ConnectionLost } from "./app-server-client.ts";
 import { listEntries } from "./list-entries.ts";
 import {
   listTurns,
+  nativeItem,
   nativeTurn,
   turnItems,
   type NativeItem,
+  type NativeTurn,
 } from "./native-history.ts";
 import { executionWorkspace } from "./session-root.ts";
-import type { ExecutionState } from "./task-server.ts";
+import { updateTurn, type ConnectedTurn } from "./turn-context.ts";
 
 const spawnSource = z.object({
   subAgent: z.object({
@@ -31,137 +31,117 @@ const descendant = z.object({
   source: z.unknown(),
 });
 
+export type ChildAgents = ReturnType<typeof childAgents>;
+
 /** Matches child events on the root subscription to their native thread and turn. */
-export class ChildAgents {
-  readonly titles = new Map<string, string>();
-  private sources = new Map<
+export function childAgents(
+  { client, ctx, state }: ConnectedTurn,
+  fullEvents: boolean,
+) {
+  const titles = new Map<string, string>();
+
+  const sources = new Map<
     string,
     Pick<ChildAgentOrigin, "parent_thread_id" | "name">
   >();
 
-  private historyChanged = false;
+  let historyChanged = false;
 
-  private turns = new Map<string, Map<string, string>>();
+  const turns = new Map<string, string>();
 
-  constructor(
-    private client: AppServerClient,
-    private state: ExecutionState,
-    private ctx: RunContext,
-  ) {}
+  const key = (thread: string, turn: string) => JSON.stringify([thread, turn]);
 
-  activity(fullEvents: boolean) {
-    return turnActivity(
-      this.ctx,
-      this.state,
-      fullEvents,
-      this.titles,
-      (origin) => this.rootTurn(origin),
-    );
-  }
+  const activity = turnActivity(ctx, state, fullEvents, titles, (origin) =>
+    turns.get(key(origin.thread_id, origin.turn_id)),
+  );
 
   /** Records a child's identity from a spawn event on its parent thread. */
-  lifecycle(threadId: string, item: NativeItem) {
-    if (item.type === "subAgentActivity" && item.kind !== "started") {
-      this.historyChanged = true;
-    }
+  function lifecycle(threadId: string, item: NativeItem) {
+    if (item.type !== "subAgentActivity") return;
 
-    if (
-      item.type === "subAgentActivity" &&
-      item.kind === "started" &&
-      typeof item.agentThreadId === "string"
-    ) {
-      this.sources.set(item.agentThreadId, {
+    if (item.kind !== "started") {
+      historyChanged = true;
+    } else if (typeof item.agentThreadId === "string") {
+      sources.set(item.agentThreadId, {
         parent_thread_id: threadId,
         name: childName(item.agentPath),
       });
     }
   }
 
-  /** Forwards live activity to the observer once both the child and its turn are known. */
-  notify(
+  /** Route root and child activity after checking which turn owns the event. */
+  function observe(
     method: string,
     params: Record<string, unknown>,
-    observe: (
-      method: string,
-      params: Record<string, unknown>,
-      origin: ChildAgentOrigin,
-    ) => void,
+    origin?: ChildAgentOrigin,
+    earlierRoot?: string,
   ) {
-    const threadId = params.threadId;
-
-    if (
-      typeof threadId !== "string" ||
-      !this.state.policy.effective?.subagents
-    ) {
-      return;
-    }
-
-    if (method === "turn/completed") this.historyChanged = true;
-    if (method === "turn/started") this.started(threadId, params.turn);
-
-    if (trackPatch(this.state, method, params)) {
-      this.ctx.execution?.save(this.state);
-    }
-
-    const origin = this.origin(threadId, params.turnId);
-    if (origin) observe(method, params, origin);
-  }
-
-  private started(threadId: string, value: unknown) {
-    const turn = nativeTurn.parse(value);
-
-    if (turn.rootTurnId && this.ownsRootTurn(turn.rootTurnId)) {
-      this.remember(threadId, turn.id, turn.rootTurnId);
+    if (method === "item/completed" && typeof params.threadId === "string") {
+      const item = nativeItem.parse(params.item);
+      if (earlierRoot && item.type !== "subAgentActivity") return;
+      lifecycle(params.threadId, item);
+      activity.completed(item, origin, earlierRoot);
+    } else {
+      activity.notify(method, params, origin);
     }
   }
 
-  private remember(threadId: string, turnId: string, rootTurn: string) {
-    const turns = this.turns.get(threadId) ?? new Map<string, string>();
-    turns.set(turnId, rootTurn);
-    this.turns.set(threadId, turns);
-  }
-
-  rootTurn(origin: ChildAgentOrigin) {
-    return this.turns.get(origin.thread_id)?.get(origin.turn_id);
-  }
-
-  private origin(
+  /** Forward live child activity only once the thread and its root turn are known. */
+  function notify(
     threadId: string,
-    turnId: unknown,
-  ): ChildAgentOrigin | undefined {
-    const source = this.sources.get(threadId);
+    method: string,
+    params: Record<string, unknown>,
+  ) {
+    if (method === "turn/completed") historyChanged = true;
 
-    if (
-      !source ||
-      typeof turnId !== "string" ||
-      !this.turns.get(threadId)?.has(turnId)
-    ) {
-      return undefined;
+    if (method === "turn/started") {
+      trackTurn(threadId, nativeTurn.parse(params.turn));
     }
 
-    return { thread_id: threadId, turn_id: turnId, ...source };
+    const turnId = params.turnId;
+    const source = sources.get(threadId);
+
+    if (
+      source &&
+      typeof turnId === "string" &&
+      turns.has(key(threadId, turnId))
+    ) {
+      observe(method, params, {
+        ...source,
+        thread_id: threadId,
+        turn_id: turnId,
+      });
+    }
+  }
+
+  /** A native child turn belongs to its explicit root, including one already published. */
+  function trackTurn(threadId: string, turn: NativeTurn) {
+    const root = turn.rootTurnId;
+
+    if (!root || (root !== state.turnId && !state.retained?.rootTurns[root])) {
+      return false;
+    }
+
+    turns.set(key(threadId, turn.id), root);
+
+    return true;
   }
 
   /** Returns the origin of a live child turn after verifying its ancestry and workspace. */
-  async admit(threadId: string, turnId: string) {
-    if (!this.state.policy.effective?.subagents) return undefined;
-    if (!(await this.descendant(threadId))) return undefined;
-    const turns = await this.ownedTurns(threadId);
+  async function admit(threadId: string, turnId: string) {
+    if (!state.policy.effective?.subagents) return undefined;
+    const turns = await readChild(threadId);
 
-    if (
-      !turns.some((turn) => turn.id === turnId && turn.status === "inProgress")
-    ) {
-      return undefined;
-    }
-
-    return this.origin(threadId, turnId);
+    return turns?.find(
+      ({ turn }) => turn.id === turnId && turn.status === "inProgress",
+    )?.origin;
   }
 
-  private async descendant(id: string) {
-    const cwd = await executionWorkspace(this.ctx.task);
+  async function readChild(id: string) {
+    const cwd = await executionWorkspace(ctx.task);
 
-    const threads = await listEntries(this.client, "thread/list", descendant, {
-      ancestorThreadId: this.state.threadId,
+    const threads = await listEntries(client, "thread/list", descendant, {
+      ancestorThreadId: state.threadId,
       includedThreadIds: [id],
       sourceKinds: ["subAgentThreadSpawn"],
       cwd,
@@ -171,38 +151,40 @@ export class ChildAgents {
       (entry) => entry.id === id && entry.cwd === cwd,
     );
 
-    if (thread) {
-      const spawn = spawnSource.safeParse(thread.source).data?.subAgent
-        .thread_spawn;
+    if (!thread) return undefined;
 
-      this.sources.set(id, {
-        parent_thread_id: thread.parentThreadId,
-        name: childName(spawn?.agent_path) ?? this.sources.get(id)?.name,
-      });
+    const spawn = spawnSource.safeParse(thread.source).data?.subAgent
+      .thread_spawn;
 
-      if (thread.name) this.titles.set(id, thread.name);
+    const source = {
+      parent_thread_id: thread.parentThreadId,
+      name: childName(spawn?.agent_path) ?? sources.get(id)?.name,
+    };
+
+    sources.set(id, source);
+    if (thread.name) titles.set(id, thread.name);
+    const retained = state.retained;
+
+    if (retained && !retained.children.includes(id)) {
+      retained.children.push(id);
+      ctx.execution.save(state);
     }
 
-    return thread;
-  }
-
-  private async loaded() {
-    const ids = await listEntries(
-      this.client,
-      "thread/loaded/list",
-      z.string(),
-    );
-
-    return ids.filter((id) => id !== this.state.threadId);
+    return (await listTurns(client, id))
+      .filter((turn) => trackTurn(id, turn))
+      .map((turn) => ({
+        turn,
+        origin: { ...source, thread_id: id, turn_id: turn.id },
+      }));
   }
 
   /** Rebuilds child and turn identities for live notifications after reconnecting. */
-  async reconnect() {
-    if (!this.state.policy.effective?.subagents) return;
+  async function reconnect() {
+    if (!state.policy.effective?.subagents) return;
 
     try {
-      for (const id of await this.loaded()) {
-        if (await this.descendant(id)) await this.ownedTurns(id);
+      for (const id of await client.loadedThreads()) {
+        if (id !== state.threadId) await readChild(id);
       }
     } catch (error) {
       // Replay can recover missed events. Requests verify ownership separately.
@@ -211,48 +193,27 @@ export class ChildAgents {
   }
 
   /** Recovers activity from descendants of the current root turn, including closed children. */
-  async replay(
-    rootItems: NativeItem[],
-    activity: ReturnType<typeof turnActivity>,
-  ) {
-    if (!this.state.policy.effective?.subagents) return;
-    const loaded = await this.readForReplay(this.loaded());
+  async function replay(rootItems: NativeItem[]) {
+    if (!state.policy.effective?.subagents) return;
+    const loaded = await readForReplay(client.loadedThreads());
 
     const pending = new Set([
       ...(loaded ?? []),
-      ...this.sources.keys(),
-      ...(this.state.retained?.children ?? []),
+      ...sources.keys(),
+      ...(state.retained?.children ?? []),
     ]);
 
     collectChildren(rootItems, pending);
 
     // Each child's history can add more descendants to this set during iteration.
     for (const id of pending) {
-      const thread = await this.readForReplay(this.descendant(id));
-      if (!thread) continue;
+      if (id === state.threadId) continue;
+      const turns = await readForReplay(readChild(id));
 
-      const turns = await this.readForReplay(this.ownedTurns(id));
-
-      const retained = this.state.retained;
-
-      if (retained && !retained.children.includes(id)) {
-        retained.children.push(id);
-        this.ctx.execution?.save(this.state);
-      }
-
-      for (const turn of turns ?? []) {
+      for (const { turn, origin } of turns ?? []) {
         if (turn.status === "inProgress") continue;
 
-        const origin = {
-          thread_id: id,
-          parent_thread_id: thread.parentThreadId,
-          name: this.sources.get(id)?.name,
-          turn_id: turn.id,
-        };
-
-        const items = await this.readForReplay(
-          turnItems(this.client, id, turn.id),
-        );
+        const items = await readForReplay(turnItems(client, id, turn.id));
 
         if (!items) continue;
         collectChildren(items, pending);
@@ -262,31 +223,30 @@ export class ChildAgents {
   }
 
   /** Recover late lifecycle rows and terminal child items even if the original socket missed them. */
-  async replayRetained(
-    activity: ReturnType<typeof turnActivity>,
-    retiring: boolean,
-  ) {
-    const { retained, threadId } = this.state;
-    if (!retained || !threadId || !(retiring || this.historyChanged)) return;
-    this.historyChanged = false;
+  async function replayRetained(retiring: boolean) {
+    const { retained, threadId } = state;
+    if (!retained || !threadId || !(retiring || historyChanged)) return;
+    historyChanged = false;
     const roots: NativeItem[] = [];
 
     for (const rootTurn of Object.keys(retained.rootTurns)) {
-      const items = await this.readForReplay(
-        turnItems(this.client, threadId, rootTurn),
-      );
+      const items = await readForReplay(turnItems(client, threadId, rootTurn));
 
       for (const item of items ?? []) {
-        if (item.type !== "subAgentActivity") continue;
+        if (item.type === "subAgentActivity") {
+          activity.completed(item, undefined, rootTurn);
+        } else if (item.type !== "collabAgentToolCall") {
+          continue;
+        }
+
         roots.push(item);
-        activity.completed(item, undefined, rootTurn);
       }
     }
 
-    await this.replay(roots, activity);
+    await replay(roots);
   }
 
-  private async readForReplay<T>(read: Promise<T>) {
+  async function readForReplay<T>(read: Promise<T>) {
     try {
       return await read;
     } catch (error) {
@@ -294,34 +254,34 @@ export class ChildAgents {
 
       logError("provider.child_history_failed", error, {
         provider: "codex",
-        task_id: this.ctx.task.id,
+        task_id: ctx.task.id,
       });
 
-      this.missingHistory();
+      missingHistory();
 
       return undefined;
     }
   }
 
   /** A missing root or child history can hide edits. Record the gap once per turn. */
-  missingHistory() {
-    if (this.state.missingHistory) return;
-    this.state.missingHistory = true;
-    this.ctx.execution?.save(this.state, () => this.ctx.editUnrecorded());
+  function missingHistory() {
+    if (state.missingHistory) return;
+
+    updateTurn({ ctx, state }, { missingHistory: true }, () =>
+      ctx.editUnrecorded(),
+    );
   }
 
-  private ownsRootTurn(id: string) {
-    return id === this.state.turnId || this.state.retained?.rootTurns[id];
-  }
-
-  private async ownedTurns(threadId: string) {
-    return (await listTurns(this.client, threadId)).filter((turn) => {
-      if (!turn.rootTurnId || !this.ownsRootTurn(turn.rootTurnId)) return false;
-      this.remember(threadId, turn.id, turn.rootTurnId);
-
-      return true;
-    });
-  }
+  return {
+    activity,
+    observe,
+    notify,
+    admit,
+    reconnect,
+    replay,
+    replayRetained,
+    missingHistory,
+  };
 }
 
 function collectChildren(items: NativeItem[], ids: Set<string>) {

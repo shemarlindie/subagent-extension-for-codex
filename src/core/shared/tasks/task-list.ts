@@ -113,18 +113,16 @@ export function taskSummary(
   };
 }
 
-/**
- * Fields the panel's list leaves out. Undefined fields drop out of the sent
- * result, which costs less than copying each task without them.
- */
-const unsent = {
-  context: undefined,
+/** Internal queue, recovery and deletion state omitted from every public task. */
+export const privateTaskFields = {
   removed_queue: undefined,
   execution: undefined,
   session_deletion_version: undefined,
   steer_decisions: undefined,
   next_submission_id: undefined,
 };
+
+const panelOnlyOmissions = { ...privateTaskFields, context: undefined };
 
 /** Activity summaries are derived for the list, never persisted as task state. */
 export function panelTask(
@@ -139,7 +137,7 @@ export function panelTask(
 
   return {
     ...task,
-    ...unsent,
+    ...panelOnlyOmissions,
     ...(task.status === "running"
       ? { live_activity: currentActivityStatus(events, task) }
       : {}),

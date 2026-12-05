@@ -6,6 +6,7 @@ import {
   type RefObject,
 } from "react";
 
+import { MenuPopup } from "../../../shared/components/menu-popup.tsx";
 import type {
   SelectionAction,
   useTaskSelection,
@@ -81,41 +82,27 @@ export function TaskSelectionMenu({
   return (
     <ContextMenu.Root disabled={!ids || blocked} onOpenChange={joinRow}>
       <ContextMenu.Trigger render={render}>{children}</ContextMenu.Trigger>
-      <ContextMenu.Portal>
-        <ContextMenu.Positioner className="menu-positioner">
-          <ContextMenu.Popup className="menu-popup" finalFocus={finalFocus}>
-            <ContextMenu.Item
-              className="menu-item"
-              disabled={!archiveCount}
-              onClick={() => act("archive")}
-            >
-              Archive{archiveCount ? ` (${archiveCount})` : ""}
-            </ContextMenu.Item>
-            <ContextMenu.Item
-              className="menu-item"
-              disabled={!readCount}
-              onClick={() => act("read")}
-            >
-              Mark read{readCount ? ` (${readCount})` : ""}
-            </ContextMenu.Item>
-            <ContextMenu.Item
-              className="menu-item"
-              disabled={!unreadCount}
-              onClick={() => act("unread")}
-            >
-              Mark unread{unreadCount ? ` (${unreadCount})` : ""}
-            </ContextMenu.Item>
-            <ContextMenu.Separator className="menu-separator" />
-            <ContextMenu.Item
-              className="menu-item"
-              disabled={!shown}
-              onClick={() => toggleShown(!allShownSelected)}
-            >
-              {allShownSelected ? "Deselect shown" : "Select all shown"}
-            </ContextMenu.Item>
-          </ContextMenu.Popup>
-        </ContextMenu.Positioner>
-      </ContextMenu.Portal>
+      <MenuPopup contextMenu finalFocus={finalFocus}>
+        <ContextMenu.Item
+          disabled={!archiveCount}
+          onClick={() => act("archive")}
+        >
+          Archive{archiveCount ? ` (${archiveCount})` : ""}
+        </ContextMenu.Item>
+        <ContextMenu.Item disabled={!readCount} onClick={() => act("read")}>
+          Mark read{readCount ? ` (${readCount})` : ""}
+        </ContextMenu.Item>
+        <ContextMenu.Item disabled={!unreadCount} onClick={() => act("unread")}>
+          Mark unread{unreadCount ? ` (${unreadCount})` : ""}
+        </ContextMenu.Item>
+        <ContextMenu.Separator />
+        <ContextMenu.Item
+          disabled={!shown}
+          onClick={() => toggleShown(!allShownSelected)}
+        >
+          {allShownSelected ? "Deselect shown" : "Select all shown"}
+        </ContextMenu.Item>
+      </MenuPopup>
     </ContextMenu.Root>
   );
 }

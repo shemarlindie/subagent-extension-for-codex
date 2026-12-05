@@ -66,7 +66,7 @@ test("a block mounts its rows in view and keeps its measured height out of view"
     createElement(
       "div",
       { style: { overflowY: "auto" } },
-      createElement(LazyBlock, { estimate: 40, children: "rows" }),
+      createElement(LazyBlock, { estimate: 40, children: () => "rows" }),
     ),
   );
 
@@ -102,7 +102,7 @@ test("a batch of observer entries leaves a block in its latest state", (t) => {
     createElement(
       "div",
       { style: { overflowY: "auto" } },
-      createElement(LazyBlock, { estimate: 40, children: "rows" }),
+      createElement(LazyBlock, { estimate: 40, children: () => "rows" }),
     ),
   );
 
@@ -185,7 +185,7 @@ test("after a resize changes which box scrolls, blocks watch the new one", (t) =
   t.onTestFinished(() => outer.element.remove());
   inner.overflow(true);
 
-  render(createElement(LazyBlock, { estimate: 40, children: "rows" }), {
+  render(createElement(LazyBlock, { estimate: 40, children: () => "rows" }), {
     container: inner.element,
   });
 
@@ -264,7 +264,7 @@ test("a scroll area changing size, without a window resize, also re-finds it", (
   inner.overflow(true);
 
   const view = render(
-    createElement(LazyBlock, { estimate: 40, children: "rows" }),
+    createElement(LazyBlock, { estimate: 40, children: () => "rows" }),
     { container: inner.element },
   );
 

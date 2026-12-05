@@ -24,17 +24,9 @@ export const permissionModeSchema = z.enum([
 
 export type PermissionMode = z.infer<typeof permissionModeSchema>;
 
-export type ClaudeOverrides = {
-  /** Runs Bash in Claude Code's sandbox. Off leaves it to Claude Code settings. */
-  sandbox: boolean;
-  subagents: boolean;
-  settings_files: boolean;
-  user_mcp: boolean;
-};
-
 // Other Claude Code configuration loads by default; the extension owns the
 // session's native permission mode.
-export const claudeOverrideDefaults: ClaudeOverrides = {
+export const claudeOverrideDefaults: ClaudePolicy = {
   sandbox: false,
   subagents: true,
   settings_files: true,
@@ -79,7 +71,7 @@ function shortPermissionLabel(label: string) {
   return name === "Default" && detail ? titleCase(detail) : name;
 }
 
-const permissionRank: Partial<Record<ClaudePermissionMode, number>> = {
+const permissionRank: Record<ClaudePermissionMode, number> = {
   plan: 0,
   dontAsk: 1,
   default: 2,
@@ -113,16 +105,7 @@ export function exceedsPermission(
   requested: ClaudePermissionMode,
   baseline: ClaudePermissionMode,
 ) {
-  if (requested === baseline) return false;
-
-  const requestedRank = permissionRank[requested];
-  const baselineRank = permissionRank[baseline];
-
-  // An SDK mode without an explicit rank has unknown policy; fail closed when
-  // comparing it with a different mode until its behavior is reviewed.
-  if (requestedRank === undefined || baselineRank === undefined) return true;
-
-  return requestedRank > baselineRank;
+  return permissionRank[requested] > permissionRank[baseline];
 }
 
 export const claudePolicySchema = z.object({
@@ -138,11 +121,6 @@ export type ClaudePolicy = z.infer<typeof claudePolicySchema>;
 
 /** The settings a task keeps, with the sandbox it asked for, if any. */
 export const resolveClaudePolicy = (
-  overrides: ClaudeOverrides,
+  overrides: ClaudePolicy,
   sandbox = overrides.sandbox,
-): ClaudePolicy => ({
-  sandbox,
-  subagents: overrides.subagents,
-  settings_files: overrides.settings_files,
-  user_mcp: overrides.user_mcp,
-});
+): ClaudePolicy => claudePolicySchema.parse({ ...overrides, sandbox });

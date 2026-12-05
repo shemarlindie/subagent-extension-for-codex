@@ -94,7 +94,7 @@ function PendingUpdatesForm() {
                     disabled={busy}
                     onCheckedChange={(value) => check(taskIds, value)}
                   />
-                  <span className="pending-update-title">{task.title}</span>
+                  <span className="text-ellipsis">{task.title}</span>
                   <span className="pending-update-count">
                     {task.updates.length}
                   </span>
@@ -118,7 +118,7 @@ function PendingUpdatesForm() {
                         >
                           {UPDATE_LABELS[update.kind]}
                         </span>
-                        <span className="pending-update-text">
+                        <span className="pending-update-text text-ellipsis">
                           {update.text}
                         </span>
                         <time dateTime={update.timestamp}>

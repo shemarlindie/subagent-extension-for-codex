@@ -6,7 +6,7 @@ import { test, type TestContext } from "vitest";
 import { startSchema, type Task } from "../../../../shared/tasks/model.ts";
 import { Store } from "../storage/store.ts";
 import { Drafts } from "./drafts.ts";
-import { UpdateWaits, waitForUpdates } from "./updates.ts";
+import { UpdateWaits, waitForUpdates, type UpdateRequest } from "./updates.ts";
 
 /** Holds update waits that last until a change or a replacement ends them. */
 function replacementHarness(t: TestContext) {
@@ -17,7 +17,8 @@ function replacementHarness(t: TestContext) {
 
   return {
     store,
-    wait: (owner: string, ids: { wait_id?: string; replaces?: string }) =>
+    drafts,
+    wait: (owner: string, ids: Partial<UpdateRequest>) =>
       waitForUpdates(store, drafts, waits, owner, {
         after: store.revision(owner),
         wait_ms: 20000,
@@ -63,10 +64,7 @@ test("a replacement leaves another owner's wait with the same id held", async (t
   await Promise.all([bobs, alices]);
 });
 
-test("a view and its revision include a write that lands while the view waits for projects", async (t) => {
-  const store = new Store(":memory:");
-  t.onTestFinished(() => store.close());
-
+function completedTask(store: Store) {
   const task: Task = {
     ...startSchema.parse({
       provider: "claude",
@@ -88,6 +86,50 @@ test("a view and its revision include a write that lands while the view waits fo
   };
 
   store.save(task);
+
+  return task;
+}
+
+test("draft-only changes and wait replacement both release an update wait", async (t) => {
+  const { store, drafts, wait } = replacementHarness(t);
+  const task = completedTask(store);
+  const draft = { task_id: task.id, message_id: "m", after_length: 2 };
+  drafts.append("alice", task.id, "m", "Hi");
+
+  const growing = wait("alice", { draft });
+  assert.ok(await holds(growing));
+  drafts.append("alice", task.id, "m", "!");
+  const grown = await growing;
+  assert.ok("draft" in grown && grown.draft?.text === "Hi!");
+
+  const current = { ...draft, after_length: 3 };
+  const clearing = wait("alice", { draft: current });
+  assert.ok(await holds(clearing));
+  drafts.clear(task.id);
+  const cleared = await clearing;
+  assert.ok("draft" in cleared && cleared.draft === null);
+
+  // An early replacement must also release a draft wait that otherwise has nothing to read.
+  await wait("alice", { replaces: "old", wait_ms: 0 });
+
+  assert.equal(
+    await holds(
+      wait("alice", {
+        wait_id: "old",
+        draft: { task_id: task.id, after_length: 0 },
+      }),
+    ),
+    false,
+  );
+
+  assert.equal(store.bus.listenerCount("draft"), 0);
+});
+
+test("a view and its revision include a write that lands while the view waits for projects", async (t) => {
+  const store = new Store(":memory:");
+  t.onTestFinished(() => store.close());
+
+  const task = completedTask(store);
 
   const read = await waitForUpdates(
     store,

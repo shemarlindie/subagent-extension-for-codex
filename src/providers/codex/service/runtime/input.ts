@@ -7,7 +7,7 @@ import {
   storedOptions,
   type PermissionProfile,
 } from "../../shared/settings.ts";
-import type { CodexRuntimeOptions } from "./provider.ts";
+import type { PatchFile } from "./file-approvals.ts";
 
 const questions = z.array(
   z.object({
@@ -79,23 +79,47 @@ function interactiveProfile(mode: PermissionProfile) {
 }
 
 /** Bind the decision to the native request so reconnects reuse the same answer. */
-export const nativeInput: NonNullable<CodexRuntimeOptions["request"]> = async (
-  ctx,
-  method,
-  params,
-  id,
-  signal,
-  mode,
-  files,
-) => {
+export async function nativeInput(
+  ctx: RunContext,
+  method: string,
+  params: Record<string, unknown>,
+  id: string | number,
+  signal: AbortSignal,
+  mode: PermissionProfile,
+  files?: PatchFile[],
+) {
   const fingerprint = createHash("sha256")
     .update(JSON.stringify([id, method, params, files]))
     .digest("hex");
 
   const key = JSON.stringify(id) + "/" + fingerprint;
 
+  const approve: Approve = async (
+    tool,
+    input,
+    description,
+    human,
+    formMessage,
+  ) => {
+    const options = storedOptions.parse(ctx.task.provider_options?.codex);
+
+    const { approved } = await ctx.input(
+      tool,
+      input,
+      signal,
+      {
+        description,
+        formMessage,
+        approveLabel: "Approve once",
+      },
+      { key, required_decider: human ? "user" : options.approval_decider },
+    );
+
+    return approved;
+  };
+
   if (method === "mcpServer/elicitation/request") {
-    return approveMcpTool(ctx, params, key, signal);
+    return approveMcpTool(approve, params);
   }
 
   if (method === "item/tool/requestUserInput") {
@@ -112,41 +136,40 @@ export const nativeInput: NonNullable<CodexRuntimeOptions["request"]> = async (
       return { decision: "decline" };
     }
 
-    const options = storedOptions.parse(ctx.task.provider_options?.codex);
-
     const targets = files.map(({ kind, path }) =>
       kind.type === "update" && kind.move_path
         ? "move " + path + " to " + kind.move_path
         : kind.type + " " + path,
     );
 
-    const response = await ctx.input(
+    const approved = await approve(
       "Codex file change",
-      {
-        files,
-        reason: params.reason,
-      },
-      signal,
-      { description: targets.join(", "), approveLabel: "Approve once" },
-      { key, required_decider: options.approval_decider },
+      { files, reason: params.reason },
+      targets.join(", "),
     );
 
-    return { decision: response.approved ? "accept" : "decline" };
+    return { decision: approved ? "accept" : "decline" };
   }
 
   if (method !== "item/commandExecution/requestApproval") {
     throw new Error("Unsupported native request.");
   }
 
-  return approveCommand(ctx, params, key, signal, mode);
-};
+  return approveCommand(approve, params, mode);
+}
+
+type Approve = (
+  tool: string,
+  input: Record<string, unknown>,
+  description: string,
+  human?: boolean,
+  formMessage?: string,
+) => Promise<boolean>;
 
 /** Only native one-time tool confirmations fit a task permission request. */
 async function approveMcpTool(
-  ctx: RunContext,
+  approve: Approve,
   params: Record<string, unknown>,
-  key: string,
-  signal: AbortSignal,
 ) {
   const confirmation = z
     .object({
@@ -171,9 +194,8 @@ async function approveMcpTool(
 
   if (!confirmation.success) return { action: "decline", content: null };
   const { serverName, message, _meta } = confirmation.data;
-  const options = storedOptions.parse(ctx.task.provider_options?.codex);
 
-  const response = await ctx.input(
+  const approved = await approve(
     "Codex MCP tool",
     {
       server: serverName,
@@ -182,30 +204,20 @@ async function approveMcpTool(
         arguments: _meta.tool_params_display,
       }),
     },
-    signal,
-    { description: message, approveLabel: "Approve once" },
-    {
-      key,
-      required_decider: _meta.codex_sensitive_action
-        ? "user"
-        : options.approval_decider,
-    },
+    message,
+    !!_meta.codex_sensitive_action,
   );
 
-  return response.approved
+  return approved
     ? { action: "accept", content: {} }
     : { action: "decline", content: null };
 }
 
 async function approveCommand(
-  ctx: RunContext,
+  approve: Approve,
   params: Record<string, unknown>,
-  key: string,
-  signal: AbortSignal,
   mode: PermissionProfile,
 ) {
-  const options = storedOptions.parse(ctx.task.provider_options?.codex);
-
   const command = z
     .object({
       kind: z.enum(["command", "humanCommand", "writeStdin"]),
@@ -237,10 +249,7 @@ async function approveCommand(
     return { decision: denied };
   }
 
-  const decider =
-    command.kind === "humanCommand" ? "user" : options.approval_decider;
-
-  const response = await ctx.input(
+  const approved = await approve(
     "Codex command",
     {
       command: command.command,
@@ -253,18 +262,11 @@ async function approveCommand(
         permissions: params.additionalPermissions,
       }),
     },
-    signal,
-    {
-      description:
-        command.command ??
-        "Allow network access to " + command.networkApprovalContext?.host + "?",
-      approveLabel: "Approve once",
-      ...(denied === "cancel" && {
-        formMessage: "Denying this request stops the turn.",
-      }),
-    },
-    { key, required_decider: decider },
+    command.command ??
+      "Allow network access to " + command.networkApprovalContext?.host + "?",
+    command.kind === "humanCommand",
+    denied === "cancel" ? "Denying this request stops the turn." : undefined,
   );
 
-  return { decision: response.approved ? "accept" : denied };
+  return { decision: approved ? "accept" : denied };
 }

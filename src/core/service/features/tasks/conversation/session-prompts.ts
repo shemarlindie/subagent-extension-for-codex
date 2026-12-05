@@ -78,13 +78,17 @@ export class SessionPrompts {
    */
   sessionPrompt(t: Task) {
     const attached = this.byMessage(t);
-    const attachments = this.attachmentList(t, attached.get(REQUEST_ID));
+
+    const request = this.withAttachments(
+      t,
+      [t.description, ...(t.context ?? [])].join("\n\n"),
+      attached.get(REQUEST_ID),
+    );
+
     const transcript = t.turn > 1 ? this.transcript(t, attached) : "";
 
     return [
-      t.description,
-      ...(t.context ?? []),
-      ...(attachments ? [attachments] : []),
+      request,
       ...(transcript ? [transcript] : []),
       ...this.unsent(t, attached),
     ].join("\n\n");
@@ -92,38 +96,27 @@ export class SessionPrompts {
 
   /** The task's attachments by the message they came with. */
   private byMessage(t: Task) {
-    const attached = new Map<string, TaskAttachment[]>();
-
-    for (const a of this.attachments.list(t.id)) {
-      attached.set(a.message_id, [...(attached.get(a.message_id) ?? []), a]);
-    }
-
-    return attached;
+    return Map.groupBy(this.attachments.list(t.id), (item) => item.message_id);
   }
 
-  /** Attachments, each with its summary, size and file. */
-  private attachmentList(t: Task, attachments: TaskAttachment[] = []) {
-    if (!attachments.length) return "";
+  /** Append each attachment's summary, size and file to its message. */
+  private withAttachments(
+    t: Task,
+    message: string,
+    attachments: TaskAttachment[] = [],
+  ) {
+    if (!attachments.length) return message;
     const folder = this.attachments.folder(t.id);
 
     return [
+      message,
+      "",
       "Attachments, read them as needed:",
       ...attachments.map(
         (a) =>
           `- ${a.title} (${attachmentSize(a)}): ${a.summary}\n  ${join(folder, a.file)}`,
       ),
     ].join("\n");
-  }
-
-  /** A message's text, then the list of its attachments. */
-  private withAttachments(
-    t: Task,
-    message: string,
-    attachments?: TaskAttachment[],
-  ) {
-    const list = this.attachmentList(t, attachments);
-
-    return list ? `${message}\n\n${list}` : message;
   }
 
   /** A steer as the worker receives it, with its attachments listed. */
@@ -136,10 +129,14 @@ export class SessionPrompts {
   }
 
   /** The messages the worker's session hasn't received, in order. */
-  private unsent(t: Task, attached = this.byMessage(t)) {
-    return this.store.messages
-      .list(t.id, t.instructions_sent)
-      .map((m) => this.withAttachments(t, m.message, attached.get(m.id)));
+  private unsent(
+    t: Task,
+    attached: Map<string, TaskAttachment[]>,
+    messages = this.store.messages.list(t.id, t.instructions_sent),
+  ) {
+    return messages.map((m) =>
+      this.withAttachments(t, m.message, attached.get(m.id)),
+    );
   }
 
   /**
@@ -147,21 +144,30 @@ export class SessionPrompts {
    * which needs the whole prompt to itself. Commands carry no attachments, so
    * this reads the raw text.
    */
-  unsentCommand(t: Task, provider: Provider) {
-    const [m, ...rest] = this.store.messages.list(t.id, t.instructions_sent);
+  unsentCommand(
+    t: Task,
+    provider: Provider,
+    messages = this.store.messages.list(t.id, t.instructions_sent),
+  ) {
+    const [first, second] = messages;
+    if (!provider.capabilities.slash_commands || !first || second) return;
+    const text = first.message;
+    const command = slashCommand(text);
 
-    if (!provider.capabilities.slash_commands || !m || rest.length) return;
-
-    const command = slashCommand(m.message);
-
-    return command ? { text: m.message, command } : undefined;
+    return command ? { text, command } : undefined;
   }
 
-  /** A resumed session's prompt: only the messages it hasn't received. */
-  resumedPrompt(t: Task) {
-    const unsent = this.unsent(t);
+  /** A resumed turn carries its command or the messages this session hasn't received. */
+  resumedInput(t: Task, provider: Provider) {
+    const messages = this.store.messages.list(t.id, t.instructions_sent);
+    const command = this.unsentCommand(t, provider, messages);
+    if (command) return command;
+    const unsent = this.unsent(t, this.byMessage(t), messages);
 
-    return unsent.length ? unsent.join("\n\n") : "Continue the task.";
+    return {
+      text: unsent.length ? unsent.join("\n\n") : "Continue the task.",
+      command: undefined,
+    };
   }
 
   /**

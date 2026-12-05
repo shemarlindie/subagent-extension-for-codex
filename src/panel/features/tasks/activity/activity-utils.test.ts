@@ -4,7 +4,11 @@ import { test } from "vitest";
 
 import { decodedEvent } from "../../../../core/shared/events/decode.ts";
 import type { Event } from "../../../app/state/types.ts";
-import { responsePreview, thinkingOnly, turnStats } from "./activity-utils.ts";
+import {
+  activityMessages,
+  responsePreview,
+  turnStats,
+} from "./activity-utils.ts";
 
 const completed = (data: Record<string, unknown>): Event =>
   decodedEvent({
@@ -54,5 +58,5 @@ test("thinking-only groups accept an array of thinking blocks", () => {
     },
   });
 
-  assert.equal(thinkingOnly([event]), true);
+  assert.equal(activityMessages([event]).onlyThinking, true);
 });

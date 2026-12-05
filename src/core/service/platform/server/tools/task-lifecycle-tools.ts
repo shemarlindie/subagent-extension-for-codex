@@ -7,7 +7,9 @@ import {
   deleteTaskBranch,
   removeTaskWorktree,
 } from "../../../features/tasks/runtime/task-worktree.ts";
-import { taskId, tool } from "./definition.ts";
+import { deletionConfirmation, taskId, tool } from "./definition.ts";
+
+const taskIds = z.array(z.string()).min(1).max(1000);
 
 /**
  * App-only tools for how the user keeps tasks: titles, read state, archive,
@@ -71,7 +73,7 @@ export function taskLifecycleTools(c: Control, owner: string) {
       description:
         "User interface only: record that the user has read every reply, outcome and request of these tasks so far.",
       schema: z.strictObject({
-        task_ids: z.array(z.string()).min(1).max(1000),
+        task_ids: taskIds,
       }),
       run: (a) => {
         const marked = a.task_ids.map((id) => c.store.get(id, owner));
@@ -87,7 +89,7 @@ export function taskLifecycleTools(c: Control, owner: string) {
       description:
         "User interface only: archive or unarchive tasks. Archived tasks leave the panel's task lists until unarchived or sent a message. Archiving skips tasks that haven't stopped or that have a pending request or queued messages, and then removes archived tasks' worktrees that have no uncommitted changes in the background, keeping their branches. Returns task_ids, the tasks changed, and skipped.",
       schema: z.strictObject({
-        task_ids: z.array(z.string()).min(1).max(1000),
+        task_ids: taskIds,
         archived: z.boolean(),
       }),
       run: (a) => setTasksArchived(c, owner, a.task_ids, a.archived).result,
@@ -99,7 +101,7 @@ export function taskLifecycleTools(c: Control, owner: string) {
       // Keep an object root so the MCP SDK preserves the tool's input metadata.
       schema: z
         .strictObject({
-          task_ids: z.array(z.string()).min(1).max(1000).optional(),
+          task_ids: taskIds.optional(),
           repository: z.string().min(1).max(maxPathLength).optional(),
           delete_agent_task: z.boolean().default(false),
         })
@@ -120,9 +122,9 @@ export function taskLifecycleTools(c: Control, owner: string) {
       description:
         "User interface only: delete the reviewed resources. Pass the confirmation from app_preview_task_deletion with the same task IDs and delete_agent_task choice. Refresh the preview if resources change. Stop running tasks before deleting them. This can't be undone.",
       schema: z.strictObject({
-        task_ids: z.array(z.string()).min(1).max(1000),
+        task_ids: taskIds,
         delete_agent_task: z.boolean().default(false),
-        confirmation: z.string().regex(/^[0-9a-f]{64}$/),
+        confirmation: deletionConfirmation,
       }),
       run: (a) =>
         c.delete(owner, a.task_ids, a.delete_agent_task, a.confirmation),

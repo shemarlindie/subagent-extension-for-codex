@@ -1,21 +1,24 @@
-import type { ProviderMetadata } from "../../../core/shared/providers/metadata.ts";
 import {
   providerMetadata,
   readOnlyPermissionMode,
 } from "../../../core/shared/providers/metadata.ts";
 import { allowedPermissionMode } from "../../../core/shared/providers/policy.ts";
-import type { ProviderPolicy } from "../../../core/shared/providers/types.ts";
 import { settingAt } from "../../../core/shared/settings/setting-path.ts";
 import { readOnlyRole } from "../../../core/shared/tasks/model.ts";
 import { scalarText } from "../../../core/shared/text.ts";
+import type { Worker } from "../../app/state/types.ts";
+
+type PermissionWorker = {
+  provider: string;
+  profile?: string;
+  info?: Pick<Worker, "metadata" | "policy">;
+};
 
 export function providerOptionDefaults(
-  provider: string,
-  metadata: ProviderMetadata | undefined,
+  { provider, profile, info }: PermissionWorker,
   settings: unknown,
-  policy?: ProviderPolicy,
-  profile?: string,
 ) {
+  const metadata = info?.metadata;
   const permissions = providerMetadata(provider, metadata)?.nativePermissions;
 
   const savedMode = permissions
@@ -26,7 +29,7 @@ export function providerOptionDefaults(
     readOnlyRole(profile ?? "") && readOnlyPermissionMode(provider, metadata);
 
   return {
-    permission_mode: roleMode || allowedPermissionMode(policy, savedMode),
+    permission_mode: roleMode || allowedPermissionMode(info?.policy, savedMode),
     sandbox:
       permissions?.sandbox &&
       settingAt(settings, permissions.sandbox.setting) === true

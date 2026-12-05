@@ -1,3 +1,4 @@
+import { busyStatuses } from "../../../core/shared/tasks/model.ts";
 import {
   useController,
   useSnapshot,
@@ -16,9 +17,6 @@ type WorktreeActionsProps = {
   task: Task;
   changes?: WorktreeRead;
 };
-
-/** States in which a task is running or about to, so its worktree is in use. */
-const ACTIVE = ["queued", "starting", "running", "waiting"];
 
 /**
  * Remove worktree, then Delete local branch once it is gone, for a worktree task.
@@ -39,7 +37,7 @@ export function WorktreeActions({ task, changes }: WorktreeActionsProps) {
 
   if (task.branch_deleted) return null;
 
-  const running = ACTIVE.includes(task.status);
+  const running = busyStatuses.includes(task.status);
   const disabled = busy || running || changes.loading || Boolean(changes.error);
 
   return (

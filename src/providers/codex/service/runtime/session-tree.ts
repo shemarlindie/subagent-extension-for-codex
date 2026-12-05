@@ -1,13 +1,13 @@
-import { lstat } from "node:fs/promises";
 import { basename, dirname, join, relative, sep } from "node:path";
 
 import { z } from "zod";
 
+import { entryAt } from "../../../../core/service/platform/filesystem/entry-at.ts";
+import { within } from "../../../../core/service/platform/timeout.ts";
 import type { Task } from "../../../../core/shared/tasks/model.ts";
 import type { AppServerClient } from "./app-server-client.ts";
 import { NativeRequestError } from "./app-server-client.ts";
 import { listEntries } from "./list-entries.ts";
-import { within } from "./protocol-timeout.ts";
 import {
   physicalRolloutPath,
   readSessionRoot,
@@ -126,18 +126,10 @@ export async function descendants(client: SessionClient, root: string) {
     .sort((a, b) => a.id.localeCompare(b.id));
 }
 
-async function missingFile(path: string) {
-  try {
-    await lstat(path);
-
-    return false;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return true;
-    throw error;
-  }
-}
-
-function missingThread(error: unknown, id: string) {
+function missingThread(
+  error: unknown,
+  id: string,
+): error is NativeRequestError {
   return (
     error instanceof NativeRequestError &&
     error.code === -32600 &&
@@ -151,8 +143,7 @@ function missingThread(error: unknown, id: string) {
 
 /** Requires positive visibility from the same ID-scoped query before accepting absence. */
 async function confirmAbsence(
-  client: Pick<AppServerClient, "request">,
-  home: string,
+  client: SessionClient,
   missing: Receipt["root"][],
   control?: string,
 ) {
@@ -203,9 +194,9 @@ async function confirmAbsence(
       }
 
       if (
-        !(await missingFile(row.path)) ||
-        !(await missingFile(
-          join(home, "archived_sessions", basename(row.path)),
+        (await entryAt(row.path)) ||
+        (await entryAt(
+          join(client.home, "archived_sessions", basename(row.path)),
         ))
       ) {
         throw new Error("A confirmed Codex rollout still exists.");
@@ -216,113 +207,63 @@ async function confirmAbsence(
 
 /** A passive read establishes identity and ancestry. Only the owning server can establish liveness. */
 export async function sessionTree(client: SessionClient, task: Task) {
-  const home = client.home;
   const previous = recordedTree(task);
-  let root;
 
-  try {
-    root = (await readSessionRoot(client, task)).thread;
-  } catch (error) {
-    if (!previous || !missingThread(error, previous.root.id)) throw error;
-    const archived = join(home, "archived_sessions", basename(previous.ref));
+  const { root, ref, error } = await readSessionRoot(client, task)
+    .then(({ thread, ref }) => ({
+      root: { id: thread.id, path: thread.path },
+      ref,
+      error: undefined,
+    }))
+    .catch((error: unknown) => {
+      if (!previous || !missingThread(error, previous.root.id)) throw error;
 
-    if (!(await missingFile(previous.ref)) || !(await missingFile(archived))) {
-      throw error;
-    }
-
-    // Native cleanup can remove the root rollout before removing its indexed tree.
-    const children = await descendants(client, previous.root.id);
-
-    const indexed = await listBoth(client, identity, {
-      includedThreadIds: [previous.root.id],
+      return { ...previous, error };
     });
 
-    if (
-      indexed.some((row) => {
-        const path = physicalRolloutPath(client, row.path);
+  const archived = join(client.home, "archived_sessions", basename(ref));
+  if (error && ((await entryAt(ref)) || (await entryAt(archived)))) throw error;
 
-        return (
-          row.id !== previous.root.id ||
-          (path !== previous.ref && path !== archived)
-        );
-      })
-    ) {
-      throw error;
+  let children = await descendants(client, root.id);
+  let absent: true | undefined;
+
+  if (error) {
+    // Native cleanup can remove the root rollout before clearing its index.
+    const indexed = await listBoth(client, identity, {
+      includedThreadIds: [root.id],
+    });
+
+    for (const row of indexed) {
+      const path = physicalRolloutPath(client, row.path);
+
+      if (row.id !== root.id || (path !== ref && path !== archived)) {
+        throw error;
+      }
     }
 
-    if (children.length || indexed.length) {
-      return currentTree(
-        client,
-        home,
-        previous.root,
-        previous.ref,
-        children,
-        previous,
-        true,
-      );
-    }
-
-    await confirmAbsence(client, home, [previous.root, ...previous.children]);
-
-    return {
-      tree: {
-        root: previous.root.id,
-        children: previous.children.map((x) => x.id),
-        absent: true as const,
-      },
-      version: JSON.stringify({ ...previous, absent: true }),
-    };
+    if (!indexed.length && !children.length) absent = true;
   }
 
-  const children = await descendants(client, root.id);
-
-  if (!root.path || !task.session_state_ref) {
-    throw new Error("Codex did not identify the recorded root rollout.");
-  }
-
-  return currentTree(
-    client,
-    home,
-    { id: root.id, path: root.path },
-    task.session_state_ref,
-    children,
-    previous,
-    false,
-  );
-}
-
-async function currentTree(
-  client: Pick<AppServerClient, "request">,
-  home: string,
-  root: Receipt["root"],
-  ref: string,
-  children: Receipt["children"],
-  previous: Receipt | undefined,
-  rootRolloutMissing: boolean,
-) {
   const present = new Set(children.map((row) => row.id));
-  const missing = previous?.children.filter((row) => !present.has(row.id));
 
-  if (missing?.length) {
-    await confirmAbsence(
-      client,
-      home,
-      missing,
-      rootRolloutMissing ? undefined : root.id,
-    );
+  const missing =
+    previous?.children.filter((row) => !present.has(row.id)) ?? [];
+
+  if (absent) {
+    await confirmAbsence(client, [root, ...missing]);
+    children = missing;
+  } else if (missing.length) {
+    await confirmAbsence(client, missing, error ? undefined : root.id);
   }
 
   return {
-    tree: {
-      root: root.id,
-      children: children.map((row) => row.id),
-      absent: undefined,
-    },
+    tree: { root: root.id, children: children.map((row) => row.id), absent },
     version: JSON.stringify({
       root,
       ref,
       children,
-      ...(rootRolloutMissing ? { rootRolloutMissing: true } : {}),
+      rootRolloutMissing: error && !absent ? true : undefined,
+      absent,
     }),
   };
 }

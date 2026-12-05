@@ -33,6 +33,7 @@ test("task forms submit each worker's permission fallback and preserve blocks wi
   for (const { provider, mode, fallback, expected } of forms) {
     const input = startTaskArguments(
       {
+        profile: "implementer",
         permission_mode: mode,
         approval_decider: "user",
         sandbox: "on",
@@ -40,7 +41,7 @@ test("task forms submit each worker's permission fallback and preserve blocks wi
         runtimeMode: "none",
         costMode: "none",
       } as DelegateValues,
-      `${provider}:implementer`,
+      provider,
       [
         {
           provider,

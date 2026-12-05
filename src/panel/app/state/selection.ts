@@ -20,8 +20,7 @@ export function selectionPatch(
     activityCursor: 0,
     activityFocus: undefined,
     chat: undefined,
-    chatHistoryLoading: selected,
-    activityHistoryLoading: selected,
+    loadingTaskHistory: selected,
     draft: undefined,
   } satisfies Partial<Snapshot>;
 }

@@ -58,15 +58,17 @@ const modelChoice = {
 
 // Every scenario runs the installed CLI the service would pick, passed to the SDK as pathToClaudeCodeExecutable.
 const cli = new ClaudeCli();
-const executable = await cli.status();
+const status = await cli.status();
 
-if (!executable.ready) {
-  console.error(executable.message);
+if (!status.ready) {
+  console.error(status.message);
   process.exit(1);
 }
 
+const { version, executable, supported_versions } = status.details;
+
 console.log(
-  `Claude Code ${executable.version} at ${executable.path} (supported ${executable.supported})`,
+  `Claude Code ${version} at ${executable} (supported ${supported_versions})`,
 );
 
 console.log(
