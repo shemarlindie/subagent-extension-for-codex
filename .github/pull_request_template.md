@@ -25,7 +25,7 @@
 
 ## How you checked it
 
-<!-- Describe checks CI doesn't run, such as browser checks against fixtures or live Claude checks. -->
+<!-- Describe checks CI doesn't run, such as browser checks against fixtures or live Claude checks. Leave out CI results, which GitHub shows on the pull request. -->
 
 ## Notes for review
 
