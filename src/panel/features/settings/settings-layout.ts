@@ -23,86 +23,70 @@ export type Values = Record<string, string>;
  */
 export const fieldName = (path: string) => path.replaceAll(".", "-");
 
-/** A budget row's on/off state and amount are settings under its path. */
-const budgetPaths = (path: string) => ({
-  enabled: `${path}.enabled`,
-  amount: `${path}.amount`,
-});
-
-/**
- * A row's form field, and a budget's on/off switch. A budget's amount is its
- * field, and its switch sits beside it.
- */
-export function rowFieldNames(row: Exclude<SettingRow, { kind: "models" }>) {
-  if (row.kind !== "budget") return { name: fieldName(row.path) };
-
-  const { enabled, amount } = budgetPaths(row.path);
-
-  return { name: fieldName(amount), enabledName: fieldName(enabled) };
-}
-
-/** The setting paths a model scope edits. */
-const scopePaths = (scope: ModelScope) => [
-  scope.model.path,
-  scope.effort.path,
-  ...(scope.instructions ? [scope.instructions.path] : []),
-];
-
-/** The setting paths a row edits. */
-function rowPaths(row: SettingRow): string[] {
-  if (row.kind === "models") return row.scopes.flatMap(scopePaths);
+/** Each group counts as one edit: a row, one budget, or one model scope. */
+function fieldGroups(row: SettingRow): {
+  path: string;
+  kind?: "switch" | "amount" | "effort";
+}[][] {
+  if (row.kind === "models") {
+    return row.scopes.map(({ model, effort, instructions }) => [
+      model,
+      { path: effort.path, kind: "effort" },
+      ...(instructions ? [instructions] : []),
+    ]);
+  }
 
   if (row.kind === "budget") {
-    const { enabled, amount } = budgetPaths(row.path);
-
-    return [enabled, amount];
+    return [
+      [
+        { path: `${row.path}.enabled`, kind: "switch" },
+        { path: `${row.path}.amount`, kind: "amount" },
+      ],
+    ];
   }
 
-  return [row.path];
+  return [
+    [{ path: row.path, kind: row.kind === "switch" ? "switch" : undefined }],
+  ];
 }
 
-/** The settings a section edits, by path. */
+/** A budget's switch sits beside its amount input. */
+export function rowFieldNames(row: Exclude<SettingRow, { kind: "models" }>) {
+  return row.kind === "budget"
+    ? {
+        name: fieldName(`${row.path}.amount`),
+        enabledName: fieldName(`${row.path}.enabled`),
+      }
+    : { name: fieldName(row.path) };
+}
+
 export const sectionPaths = (section: SettingSection) =>
-  section.rows.flatMap(rowPaths);
+  section.rows.flatMap((row) =>
+    fieldGroups(row)
+      .flat()
+      .map(({ path }) => path),
+  );
 
-/** A row's form entries for the given nested setting values. */
-export function rowForm(row: SettingRow, values: unknown): Values {
-  const text = (path: string, fallback = "") =>
-    scalarText(settingAt(values, path), fallback);
+/** Convert service values to the flat strings that settings forms persist. */
+export function sectionsForm(
+  sections: SettingSection[],
+  values: unknown,
+): Values {
+  const form: Values = {};
 
-  switch (row.kind) {
-    case "models":
-      return Object.fromEntries(
-        row.scopes.flatMap((scope) =>
-          scopePaths(scope).map((path) => [
-            fieldName(path),
-            text(path, path === scope.effort.path ? "default" : ""),
-          ]),
-        ),
-      );
+  for (const row of sections.flatMap((section) => section.rows)) {
+    for (const { path, kind } of fieldGroups(row).flat()) {
+      const value = settingAt(values, path);
 
-    case "budget":
-      return Object.fromEntries(
-        rowPaths(row).map((path) => [fieldName(path), text(path)]),
-      );
-
-    case "switch":
-      return {
-        [fieldName(row.path)]: String(settingAt(values, row.path) === true),
-      };
-    case "select":
-    case "text":
-      return { [fieldName(row.path)]: text(row.path) };
+      form[fieldName(path)] =
+        row.kind === "switch"
+          ? String(value === true)
+          : scalarText(value, kind === "effort" ? "default" : "");
+    }
   }
-}
 
-export const sectionsForm = (sections: SettingSection[], values: unknown) =>
-  Object.assign(
-    {},
-    ...sections.flatMap((section) =>
-      section.rows.map((row) => rowForm(row, values)),
-    ),
-  ) as Values;
+  return form;
+}
 
 /** Whether any of the given form entries differ from `form`. */
 export const differs = (entries: Values, form: Values) =>
@@ -120,25 +104,22 @@ export function editedValues(
   initial: Values,
 ) {
   for (const row of sections.flatMap((section) => section.rows)) {
-    for (const path of rowPaths(row)) {
+    for (const { path, kind } of fieldGroups(row).flat()) {
       const name = fieldName(path);
       const value = form[name];
 
       if (value === undefined || value === initial[name]) continue;
 
-      if (row.kind === "budget") {
-        if (path.endsWith(".amount")) {
-          if (value !== "") values = withSetting(values, path, Number(value));
-        } else {
-          values = withSetting(values, path, value === "true");
-        }
-      } else {
-        values = withSetting(
-          values,
-          path,
-          row.kind === "switch" ? value === "true" : value,
-        );
+      let edited: string | number | boolean = value;
+
+      if (kind === "amount") {
+        if (value === "") continue;
+        edited = Number(value);
+      } else if (kind === "switch") {
+        edited = value === "true";
       }
+
+      values = withSetting(values, path, edited);
     }
   }
 
@@ -159,11 +140,11 @@ export function editCount(
   initial: Values,
 ) {
   return section.rows
-    .flatMap((row) =>
-      row.kind === "models" ? row.scopes.map(scopePaths) : [rowPaths(row)],
-    )
-    .filter((paths) =>
-      paths.some((path) => form[fieldName(path)] !== initial[fieldName(path)]),
+    .flatMap(fieldGroups)
+    .filter((group) =>
+      group.some(
+        ({ path }) => form[fieldName(path)] !== initial[fieldName(path)],
+      ),
     ).length;
 }
 

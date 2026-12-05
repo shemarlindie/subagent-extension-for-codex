@@ -11,11 +11,7 @@
 }
 .select-value {
   flex: 1;
-  min-width: 0;
-  overflow: hidden;
   text-align: left;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 .select-value-content,
 .select-item-content {
@@ -27,10 +23,6 @@
 .select-value-label {
   display: block;
   flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .select-value-text[data-has-description="true"] .select-value-label {
   flex: 0 1 auto;
@@ -47,13 +39,9 @@
 }
 .select-value-description {
   flex: 1;
-  min-width: 0;
-  overflow: hidden;
   color: var(--muted);
   font-size: 11px;
   text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .select-worker-icon,
 .setting-profile-icon {
@@ -105,7 +93,7 @@
 }
 .select-item,
 .autocomplete-item,
-.menu-item {
+:where(.menu-popup) [role^="menuitem"] {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -118,10 +106,10 @@
 }
 .select-item[data-highlighted],
 .autocomplete-item[data-highlighted],
-.menu-item[data-highlighted] {
+:where(.menu-popup) [role^="menuitem"][data-highlighted] {
   background: var(--hover);
 }
-.menu-item[data-disabled] {
+:where(.menu-popup) [role^="menuitem"][data-disabled] {
   opacity: 0.4;
 }
 .select-check {
@@ -140,7 +128,7 @@
   color: var(--muted);
 }
 .select-separator,
-.menu-separator {
+:where(.menu-popup) [role="separator"] {
   height: 1px;
   margin: 4px 6px;
   background: var(--line);

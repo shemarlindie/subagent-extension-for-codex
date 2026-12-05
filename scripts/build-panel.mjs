@@ -58,10 +58,15 @@ async function inlineImports(file) {
     },
   });
 
-  const chunks = [result]
-    .flat()
-    .flatMap((bundle) => bundle.output)
-    .filter((file) => file.type === "chunk");
+  const files = [result].flat().flatMap((bundle) => bundle.output);
+
+  if (files.some((file) => file.fileName.endsWith(".css"))) {
+    throw new Error(
+      "Import panel styles from src/panel/styles/app.css so the packaged panel includes them.",
+    );
+  }
+
+  const chunks = files.filter((file) => file.type === "chunk");
 
   if (chunks.length !== 1) {
     throw new Error(`Expected one bundle chunk, got ${chunks.length}`);

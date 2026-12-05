@@ -2,6 +2,7 @@ import type { Settings } from "@anthropic-ai/claude-agent-sdk";
 
 import { errorCategory } from "../../../../core/service/platform/logging/error-metadata.ts";
 import { logEvent } from "../../../../core/service/platform/logging/logger.ts";
+import { within } from "../../../../core/service/platform/timeout.ts";
 import type { ClaudePermissionMode } from "../../shared/permissions.ts";
 
 /**
@@ -23,18 +24,10 @@ export type SettingsReader = { getSettings?(): Promise<SessionSettings> };
 
 /** A session's own settings, or nothing when it can't report them in time. */
 export async function readSessionSettings(session: SettingsReader) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  if (!session.getSettings) return;
 
   try {
-    return await Promise.race([
-      session.getSettings?.(),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error("Timed out")),
-          READ_TIMEOUT_MS,
-        );
-      }),
-    ]);
+    return await within(session.getSettings(), "Timed out", READ_TIMEOUT_MS);
   } catch (error) {
     // A warning, as a refused start also lands here and reports its own cause.
     logEvent("warn", "provider.settings_read_failed", {
@@ -43,8 +36,6 @@ export async function readSessionSettings(session: SettingsReader) {
     });
 
     return undefined;
-  } finally {
-    clearTimeout(timer);
   }
 }
 

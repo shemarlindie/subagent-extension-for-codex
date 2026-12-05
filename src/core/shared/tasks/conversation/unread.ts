@@ -12,12 +12,5 @@ export const READ_EVENTS = [
   "agent.input_required",
 ];
 
-/** What the user has read of a task: its events through `through`, unless they marked it unread. */
-export type ReadMark = { through: number; unread: boolean };
-
 /** Whether a task has something unread, and the newest event the user had read. */
 export type ReadState = { unread: boolean; through: number };
-
-/** Whether a task whose newest `READ_EVENTS` event is `latest` has something the user hasn't read. */
-export const isUnread = (latest: number, mark?: ReadMark) =>
-  Boolean(mark?.unread) || latest > (mark?.through ?? 0);

@@ -6,18 +6,19 @@ import {
 } from "../providers/model-provider.ts";
 import {
   aboveEffortCap,
-  effortCap,
-  managedEffort,
+  catalogEntry,
   modelAllowed,
   modelName,
-  resolvedModel,
+  modelReasoning,
+  MODELS_LIMITED,
   runtimeDefault,
   withEffortCap,
 } from "../providers/policy.ts";
 import type { ModelChoice, ProviderPolicy } from "../providers/types.ts";
+import { roles } from "../tasks/model.ts";
 import { reasoningLevels } from "../tasks/reasoning.ts";
 import { scalarText, titleCase } from "../text.ts";
-import type { SettingOption } from "./document-contract.ts";
+import type { ModelScope, SettingOption } from "./document-contract.ts";
 import {
   modelScopePath,
   resolveModelDefaults,
@@ -36,37 +37,6 @@ export interface ScopeInput {
   providers: string[];
   catalogs: Catalog[];
   modelProviders?: string[];
-}
-
-/**
- * What a scope's Inherit lands on: a profile's provider setting, then the
- * runtime default. Reasoning falls back to `modelEffort`, the level the model
- * the scope runs has by default, and only a level the model supports.
- */
-function inherited(
-  values: unknown,
-  scope: { provider: string; providerScope: boolean },
-  catalog: Catalog | undefined,
-  modelEffort: string | undefined,
-  levels: readonly string[] | undefined,
-) {
-  // Provider scopes inherit the runtime default.
-  const parent = resolveModelDefaults(
-    values,
-    scope.providerScope ? {} : { provider: scope.provider },
-    [],
-  );
-
-  const models = catalog?.models ?? [];
-  const runtime = runtimeDefault(models);
-
-  const fits = (level: string | undefined) =>
-    level && (!levels || levels.includes(level)) ? level : undefined;
-
-  return {
-    model: parent.model ? modelName(models, parent.model) : runtime.model,
-    effort: fits(parent.reasoning_effort) ?? fits(modelEffort),
-  };
 }
 
 const modelOption = (
@@ -93,11 +63,7 @@ function profileChoices(catalogs: Catalog[], saved: string, provider: string) {
 
   const models = catalogs.find(({ provider }) => provider === owner)?.models;
 
-  const match =
-    models?.find((model) => model.value === saved) ??
-    models?.find(
-      (model) => model.value !== "default" && model.resolvedModel === saved,
-    );
+  const match = catalogEntry(models ?? [], saved);
 
   return catalogs.flatMap(({ provider, models = [] }) => {
     const group =
@@ -135,33 +101,10 @@ function modelChoices(
 }
 
 /**
- * Whether managed policy excludes a saved model. A profile model that belongs
- * to another provider doesn't apply here, so this provider's policy can't
- * exclude it.
- */
-function savedModelExcluded(
-  saved: string,
-  provider: string,
-  catalog: Catalog | undefined,
-  catalogs: Catalog[],
-) {
-  const owner = modelProvider(saved, catalogs);
-
-  return (
-    (!owner || owner === provider) &&
-    !modelAllowed(
-      catalog?.policy,
-      catalog?.models ?? [],
-      splitModel(saved).model,
-    )
-  );
-}
-
-/**
  * One model/effort scope: its choices, and the effort levels its effective
  * model supports (undefined when unknown).
  */
-export function modelScope(
+function modelScope(
   scope: string,
   { values, providers, catalogs }: ScopeInput,
 ) {
@@ -186,40 +129,62 @@ export function modelScope(
   const effectiveModel =
     resolveModelDefaults(values, chain, catalogs).model ?? "default";
 
-  const metadata = catalog?.models?.find(
-    (model) => model.value === effectiveModel,
+  const models = catalog?.models ?? [];
+
+  const { levels, preferred, allows, cap } = modelReasoning(
+    models,
+    effectiveModel,
+    catalog?.policy,
   );
 
-  const levels =
-    metadata?.supportsEffort === false ? [] : metadata?.supportedEffortLevels;
+  // Profile scopes inherit their provider setting. Provider scopes inherit the runtime.
+  const parent = providerScope
+    ? undefined
+    : resolveModelDefaults(values, { provider }, []);
 
-  const runs = resolvedModel(catalog?.models ?? [], effectiveModel);
-  const cap = effortCap(catalog?.policy, runs);
+  const inheritModel = parent?.model
+    ? modelName(models, parent.model)
+    : runtimeDefault(models).model;
 
-  // The model's own default includes the managed default, which covers an unlisted model.
-  const inherits = inherited(
-    values,
-    { provider, providerScope },
-    catalog,
-    metadata?.resolvedEffort ?? managedEffort(catalog?.policy, runs),
-    levels,
-  );
+  const inheritEffort = allows(parent?.reasoning_effort) ?? preferred;
+  const owner = modelProvider(saved, catalogs);
 
   const choices = providerScope
-    ? (catalog?.models ?? []).map((model) => modelOption(model, model.value))
+    ? models.map((model) => modelOption(model, model.value))
     : profileChoices(catalogs, saved, provider);
 
-  return {
-    modelPath,
-    effortPath,
-    provider,
-    providerScope,
-    effectiveModel,
-    levels,
-    modelChoices: modelChoices(choices, saved, inherits.model),
-    modelExcluded: savedModelExcluded(saved, provider, catalog, catalogs),
-    ...effortScope(levels, providerScope, savedEffort, cap, inherits.effort),
+  const label = titleCase(scope);
+
+  const limited = catalogs.some(
+    ({ provider, policy }) =>
+      policy?.available_models && (!providerScope || provider === scope),
+  );
+
+  const excluded =
+    (!owner || owner === provider) &&
+    !modelAllowed(catalog?.policy, models, splitModel(saved).model);
+
+  const row: ModelScope = {
+    id: scope,
+    label,
+    model: {
+      path: modelPath,
+      label: `${label} model`,
+      options: modelChoices(choices, saved, inheritModel),
+      ...(limited && { footer: MODELS_LIMITED }),
+      ...(excluded && {
+        warning:
+          "Managed policy doesn't allow this model. New tasks use the default.",
+      }),
+    },
+    effort: {
+      path: effortPath,
+      label: `${label} reasoning`,
+      ...effortScope(levels, providerScope, savedEffort, cap, inheritEffort),
+    },
   };
+
+  return { row, providerScope, provider, effectiveModel, levels };
 }
 
 /**
@@ -250,7 +215,7 @@ function effortScope(
     !levels.includes(savedEffort);
 
   return {
-    effortChoices: withEffortCap(
+    options: withEffortCap(
       [
         {
           value: "default",
@@ -262,8 +227,18 @@ function effortScope(
     ),
     // Claude Code lowers a saved effort above the cap. A start skips one the
     // model can't run, so only that warning applies.
-    effortLowered:
-      !unsupported && aboveEffortCap(savedEffort, cap) ? cap : undefined,
+    ...(!unsupported &&
+      cap &&
+      aboveEffortCap(savedEffort, cap) && {
+        warning: `Managed policy doesn't allow this level. New tasks use ${titleCase(cap)}.`,
+      }),
     unsupported,
   };
+}
+
+/** Resolve each scope once for both the settings form and the writable schema. */
+export function modelScopes(input: ScopeInput) {
+  return [...(input.modelProviders ?? input.providers), ...roles].map((scope) =>
+    modelScope(scope, input),
+  );
 }

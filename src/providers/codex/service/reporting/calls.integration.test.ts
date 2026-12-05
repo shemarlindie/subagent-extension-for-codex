@@ -7,6 +7,7 @@ import {
   until,
 } from "../../../../core/service/features/tasks/runtime/control-test-harness.ts";
 import { executionState } from "../runtime/task-server.ts";
+import { requireCheckpoint } from "../runtime/turn-context.ts";
 import { nativeReporting } from "./calls.ts";
 
 it("rolls back a failed visual and replays the committed result after decoding the checkpoint", async () => {
@@ -30,6 +31,7 @@ it("rolls back a failed visual and replays the committed result after decoding t
         arguments: { title: "Marker", code: "<svg/>" },
       };
 
+      requireCheckpoint(ctx);
       const reporting = nativeReporting(ctx, state);
 
       store.database.client.exec(

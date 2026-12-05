@@ -1,9 +1,6 @@
 import type { EventEmitter } from "node:events";
 
-import type {
-  Draft,
-  DraftUpdate,
-} from "../../../../shared/tasks/conversation/drafts.ts";
+import type { Draft } from "../../../../shared/tasks/conversation/drafts.ts";
 
 /** The draft a reader has: its message, and how much of its text. */
 type KnownDraft = { message_id?: string; length: number };
@@ -78,38 +75,5 @@ export class Drafts {
       ? draft.message_id !== known.message_id ||
           draft.text.length > known.length
       : known.message_id !== undefined;
-  }
-
-  /**
-   * Waits until a task's draft `differs` from what the reader has, `wake`
-   * aborts, or `waitMs` passes.
-   */
-  async wait(
-    taskId: string,
-    known: KnownDraft,
-    waitMs: number,
-    wake?: AbortSignal,
-  ) {
-    const changed = () => this.differs(taskId, known);
-    if (changed() || wake?.aborted || waitMs <= 0) return;
-
-    let resolve!: () => void;
-    const woken = new Promise<void>((done) => (resolve = done));
-
-    const onDraft = (update: DraftUpdate) => {
-      if (update.task_id === taskId && changed()) resolve();
-    };
-
-    this.bus.on("draft", onDraft);
-    wake?.addEventListener("abort", resolve);
-    const timer = setTimeout(resolve, waitMs);
-
-    try {
-      await woken;
-    } finally {
-      clearTimeout(timer);
-      this.bus.off("draft", onDraft);
-      wake?.removeEventListener("abort", resolve);
-    }
   }
 }

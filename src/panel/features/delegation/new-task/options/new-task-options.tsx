@@ -9,15 +9,11 @@ import {
   MODELS_LIMITED,
 } from "../../../../../core/shared/providers/policy.ts";
 import { useSnapshot } from "../../../../app/state/controller-context.tsx";
-import type {
-  NewTaskState,
-  Snapshot,
-  Worker,
-} from "../../../../app/state/types.ts";
+import type { NewTaskState, Worker } from "../../../../app/state/types.ts";
 import { useAutoList } from "../../../../shared/components/motion/auto-list.ts";
 import type { DelegateFormState } from "../../delegate-initial-values.ts";
 import type { DelegateValues } from "../../delegate-values.ts";
-import { workerChoice } from "../../delegation.ts";
+import { workerFor, type TaskWorker } from "../../delegation.ts";
 import { modelDefaults } from "../../model-defaults.ts";
 import {
   compactPermissionLabel,
@@ -38,8 +34,7 @@ type NewTaskOptionsProps = {
   newTask: NewTaskState;
   state: DelegateFormState;
   project: ReturnType<typeof useProjectWorkers>;
-  /** The `provider:profile` worker the draft runs on. */
-  worker: string;
+  worker: TaskWorker;
 };
 
 type ResolvedOptions = ReturnType<typeof resolvedOptions>;
@@ -58,12 +53,12 @@ function modelsFooter(workers: Worker[]) {
 /** What the selected worker resolves to, once settings have loaded. */
 function resolvedOptions(
   newTask: NewTaskState,
-  state: Pick<Snapshot, "workers">,
-  worker: string,
+  workers: Worker[],
+  worker: TaskWorker,
   model: string,
 ) {
   const resolved = newTask.defaults
-    ? modelDefaults(newTask.defaults, state.workers, worker, model)
+    ? modelDefaults(newTask.defaults, workers, worker, model)
     : undefined;
 
   const { workerInfo, providerModel, runtimeModel } = resolved ?? {};
@@ -75,11 +70,10 @@ function resolvedOptions(
   return {
     models,
     modelExcluded: !modelAllowed(policy, models, splitModel(model).model),
-    workerInfo,
     reasoning: resolved?.providerReasoning,
     supported: resolved?.supported ?? [],
     cap: resolved?.cap,
-    modelsFooter: modelsFooter(state.workers),
+    modelsFooter: modelsFooter(workers),
     // The model and reasoning chips edit the profile's settings, so Default
     // clears them and inherits the provider's, or the runtime default.
     model: allowed ? providerModel : runtimeModel,
@@ -182,30 +176,23 @@ export function NewTaskOptions({
   const disabled =
     busy || statuses.settings !== "ready" || statuses.workers !== "ready";
 
-  const resolved = resolvedOptions(
-    newTask,
-    { workers: project.workers },
-    worker,
-    model,
-  );
+  const resolved = resolvedOptions(newTask, project.workers, worker, model);
 
   const { modelExcluded, cap } = resolved;
 
   // Default returns the profile to the default provider, so it names that
   // provider's model.
-  const defaultProvider =
-    newTask.defaults?.task.provider ?? workerChoice(worker).provider;
+  const defaultProvider = newTask.defaults?.task.provider ?? worker.provider;
 
   const fallback = resolvedOptions(
     newTask,
-    { workers: project.workers },
-    `${defaultProvider}:${profile}`,
+    project.workers,
+    workerFor(defaultProvider, profile, project.workers),
     "",
   );
 
   const permission = useTaskPermission(
     worker,
-    resolved.workerInfo,
     mode,
     setValue,
     newTask.defaults,

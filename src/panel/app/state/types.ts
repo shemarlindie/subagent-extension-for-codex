@@ -27,6 +27,7 @@ import type { Filter, Tab, Task } from "../../features/tasks/types.ts";
 import type { HostState } from "../../transports/types.ts";
 import type { PageId } from "../navigation/pages.ts";
 import type { ConnectionLabel } from "./connection.ts";
+import type { PersistedDialog } from "./persistence/dialog-persistence.ts";
 import type { ComposerDraftPersistence } from "./session/session-state.ts";
 import type { UndoNotice } from "./undo-history.ts";
 
@@ -59,13 +60,16 @@ export type DialogReadStatus = "loading" | "ready" | "error";
 export type DelegateDialogRead =
   "context" | "settings" | "projects" | "workers";
 
-/** The new-task composer's reads; present while the user composes a task. */
-export type NewTaskState = {
+/** Both new-task forms track independent reads for each opening or retry. */
+type TaskFormReads = {
   scope: number;
   request: number;
   statuses: Record<DelegateDialogRead, DialogReadStatus>;
   errors?: Partial<Record<DelegateDialogRead, string>>;
   defaults?: Defaults;
+};
+
+export type NewTaskState = TaskFormReads & {
   /** A project added from the composer's project chip, for the chip to select. */
   addedProject?: string;
 };
@@ -86,42 +90,21 @@ export type ProjectDialog = {
   scope: number;
 };
 
-/** The settings form. It uses dialog persistence for its page form, not DialogHost. */
-type SettingsDialog = {
+/** Settings is a page. Its state participates in draft persistence like a dialog. */
+export type SettingsPageDialog = {
   kind: "settings";
-  settings: SettingsDocument;
-  scope: number;
-};
-
-/** The settings page while its settings read loads or after it fails. */
-export type SettingsLoadingDialog = {
-  kind: "settings-loading";
   scope: number;
   request: number;
   status: DialogReadStatus;
+  settings?: SettingsDocument;
   error?: string;
 };
 
-/** The Advanced task dialog, which starts a task with explicit options. */
-export type DelegateDialog = {
+/** Advanced task keeps its identity while project, worker and settings reads complete. */
+export type DelegateDialog = TaskFormReads & {
   kind: "delegate";
-  defaults: Defaults;
-  repository?: string;
-  revision: string;
-  scope: number;
-};
-
-/** The Advanced task dialog while its reads load, or after one fails. */
-export type DelegateLoadingDialog = {
-  kind: "delegate-loading";
-  scope: number;
-  request: number;
   repository?: string;
   revision?: string;
-  defaults?: Defaults;
-  statuses: Record<DelegateDialogRead, DialogReadStatus>;
-  errors?: Partial<Record<DelegateDialogRead, string>>;
-  message?: string;
 };
 
 /** Answers the task's pending request for input. */
@@ -180,10 +163,8 @@ export type WorktreeDialog = {
 export type DialogState =
   | RemoveProjectDialog
   | ProjectDialog
-  | SettingsDialog
-  | SettingsLoadingDialog
+  | SettingsPageDialog
   | DelegateDialog
-  | DelegateLoadingDialog
   | RespondDialog
   | HandoffDialog
   | PendingUpdatesDialog
@@ -192,9 +173,6 @@ export type DialogState =
   | AttachmentDialog
   | DraftAttachmentDialog
   | WorktreeDialog;
-
-/** The settings page's dialog, loaded or still loading. */
-export type SettingsPageDialog = SettingsDialog | SettingsLoadingDialog;
 
 type Unscoped<D> = D extends DialogState ? Omit<D, "scope"> : never;
 
@@ -211,52 +189,6 @@ export type OpenDialogRequest = Unscoped<
 >;
 
 /** Form edits are JSON-safe values keyed by each form's field names. */
-export type PersistedDialogDraft = Record<string, unknown>;
-
-/** Local dialog descriptors; server-owned task and settings data is reloaded. */
-export type PersistedDialog =
-  | { kind: "remove-project"; repository: string; draft?: PersistedDialogDraft }
-  | {
-      kind: "project";
-      repository?: string;
-      forNewTask?: boolean;
-      draft?: PersistedDialogDraft;
-    }
-  | { kind: "settings"; draft?: PersistedDialogDraft }
-  | {
-      kind: "delegate";
-      repository?: string;
-      revision?: string;
-      draft?: PersistedDialogDraft;
-    }
-  | {
-      kind: "respond";
-      taskId: string;
-      requestId?: string;
-      draft?: PersistedDialogDraft;
-    }
-  | {
-      kind: "handoff";
-      taskId: string;
-      target?: HandoffTarget;
-      draft?: PersistedDialogDraft;
-    }
-  | { kind: "pending-updates"; draft?: PersistedDialogDraft }
-  | { kind: "delete"; taskId: string; draft?: PersistedDialogDraft }
-  | {
-      kind: "file";
-      taskId: string;
-      path: string;
-      draft?: PersistedDialogDraft;
-    }
-  | {
-      kind: "worktree";
-      action: "remove" | "delete-branch";
-      taskId: string;
-      files?: string[];
-      draft?: PersistedDialogDraft;
-    };
-
 /**
  * The "New" divider's position for the open task after the user marks it: the
  * read point just before the message they marked unread from, or no `through`
@@ -291,10 +223,8 @@ export type Snapshot = {
   activityFocus?: ActivityFocus;
   /** The selected task's Chat, read alongside its events. */
   chat?: ChatState;
-  /** The selected task's initial Chat history read is pending. */
-  chatHistoryLoading?: string;
-  /** The selected task's initial Activity history read is pending. */
-  activityHistoryLoading?: string;
+  /** The selected task whose first Chat and Activity view is pending. */
+  loadingTaskHistory?: string;
   /** The current scope's first task-list read is still pending. */
   taskListLoading: boolean;
   /** The complete paragraphs of the selected task's message being written. */
@@ -405,3 +335,8 @@ export type {
   Tab,
   Task,
 } from "../../features/tasks/types.ts";
+
+export type {
+  PersistedDialog,
+  PersistedDialogDraft,
+} from "./persistence/dialog-persistence.ts";

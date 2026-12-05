@@ -1,30 +1,13 @@
-import type { SettingsValues } from "../../../../shared/settings/settings-schema.ts";
 import type { Task } from "../../../../shared/tasks/model.ts";
 import { now } from "../../../../shared/time.ts";
-import type { Changes } from "../../changes/changes.ts";
-import type { Projects } from "../../projects/projects.ts";
 import { RunError } from "../../providers/run-error.ts";
 import type { Provider } from "../../providers/types.ts";
 import { gitState } from "../../workspaces/git.ts";
-import type { Workspaces } from "../../workspaces/workspace.ts";
-import type { SessionPrompts } from "../conversation/session-prompts.ts";
-import type { Store } from "../storage/store.ts";
 import { worktreeClaimed } from "../storage/task-rows.ts";
+import type { Control } from "./control.ts";
 import { logStartLimited } from "./execution-logging.ts";
 import { limitTurnModel } from "./policy-check.ts";
 import { measureTaskWait } from "./timing.ts";
-
-/** What readying a turn reads and writes. */
-export interface TurnStartupContext {
-  store: Store;
-  workspaces: Workspaces;
-  changes: Changes;
-  prompts: SessionPrompts;
-  projects?: Projects;
-  ownerWorker: string;
-  settings(owner: string): SettingsValues;
-  branchPrefix(owner: string): string;
-}
 
 /**
  * Readies a turn up to the provider run and records each step's timing:
@@ -32,7 +15,7 @@ export interface TurnStartupContext {
  * marks the turn running. Resolves with why a new session started, if one did.
  */
 export async function startTurn(
-  c: TurnStartupContext,
+  c: Control,
   t: Task,
   provider: Provider,
   begin: number,
@@ -40,7 +23,7 @@ export async function startTurn(
 ) {
   const timing = { task_id: t.id, turn: t.turn };
   const { projects } = c;
-  const limited = await limitTurnModel(provider, t, c.settings(t.owner));
+  const limited = await limitTurnModel(provider, t, c.settings.values(t.owner));
 
   if (limited) {
     c.store.event(t, "agent.limited", limited);
@@ -64,7 +47,7 @@ export async function startTurn(
   );
 
   c.store.save(t);
-  if (signal.aborted) throw signal.reason;
+  signal.throwIfAborted();
 
   return measureTaskWait(
     "session_selection",
@@ -82,7 +65,7 @@ export async function startTurn(
 
 /** The turn's prompt: a new session's whole context, or only what's unsent. */
 export function turnPrompt(
-  c: TurnStartupContext,
+  c: Control,
   t: Task,
   provider: Provider,
   newSession: string | undefined,
@@ -94,10 +77,7 @@ export function turnPrompt(
     async () =>
       newSession
         ? { text: c.prompts.sessionPrompt(t), command: undefined }
-        : (c.prompts.unsentCommand(t, provider) ?? {
-            text: c.prompts.resumedPrompt(t),
-            command: undefined,
-          }),
+        : c.prompts.resumedInput(t, provider),
     { signal },
   );
 }
@@ -106,12 +86,14 @@ export function turnPrompt(
  * Readies the task's workspace for a turn: creates it on the first turn,
  * recreates a removed worktree, and clears the latest-turn edits.
  */
-async function prepareWorkspace(c: TurnStartupContext, t: Task) {
+async function prepareWorkspace(c: Control, t: Task) {
   let action: "created" | "recreated" | "reused" = "reused";
 
   if (!t.workspace) {
-    await c.workspaces.create(t, c.branchPrefix(t.owner), (branch, path) =>
-      worktreeClaimed(c.store.database.orm, branch, path),
+    await c.workspaces.create(
+      t,
+      c.settings.values(t.owner).task.worktree_branch_prefix,
+      (branch, path) => worktreeClaimed(c.store.database.orm, branch, path),
     );
 
     c.store.save(t);
@@ -147,7 +129,7 @@ async function prepareWorkspace(c: TurnStartupContext, t: Task) {
  * one can't continue. Resolves with why a new session started, if one did.
  */
 async function beginTurn(
-  c: TurnStartupContext,
+  c: Control,
   t: Task,
   provider: Provider,
   begin: number,
@@ -155,7 +137,7 @@ async function beginTurn(
   const newSession = await c.prompts.newSessionReason(
     t,
     provider,
-    c.ownerWorker,
+    c.sessionOwner(t.provider),
   );
 
   // A new session would run the command without the conversation.
@@ -165,18 +147,12 @@ async function beginTurn(
     throw new RunError("command_needs_session");
   }
 
-  if (newSession) {
-    // The session can't continue, so this turn starts another.
-    delete t.session_id;
-    delete t.session_state_ref;
-    delete t.session_deletion_version;
-    delete t.session_cost_usd;
-  }
+  if (newSession) clearSession(t);
 
   t.status = "running";
   t.started_at ??= now();
   t.run_started_at = new Date(begin).toISOString();
-  t.session_owner = c.ownerWorker;
+  t.session_owner = c.sessionOwner(t.provider);
 
   c.store.transaction(() => {
     if (newSession && t.turn > 1) {
@@ -188,4 +164,12 @@ async function beginTurn(
   });
 
   return newSession;
+}
+
+/** Release metadata bound to the session that cannot continue. */
+export function clearSession(t: Task) {
+  delete t.session_id;
+  delete t.session_state_ref;
+  delete t.session_deletion_version;
+  delete t.session_cost_usd;
 }

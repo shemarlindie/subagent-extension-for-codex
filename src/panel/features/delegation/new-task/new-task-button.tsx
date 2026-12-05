@@ -6,6 +6,7 @@ import {
   buttonClass,
 } from "../../../shared/components/button/button.tsx";
 import { Chevron } from "../../../shared/components/chevron.tsx";
+import { MenuPopup } from "../../../shared/components/menu-popup.tsx";
 
 type NewTaskButtonProps = { disabled: boolean };
 
@@ -36,27 +37,19 @@ export function NewTaskButton({ disabled }: NewTaskButtonProps) {
         >
           <Chevron />
         </Menu.Trigger>
-        <Menu.Portal>
-          <Menu.Positioner
-            className="menu-positioner"
-            align="end"
-            sideOffset={4}
+        <MenuPopup>
+          <Menu.Item
+            className="new-task-menu-item"
+            onClick={() => controller.run(() => controller.delegate())}
           >
-            <Menu.Popup className="menu-popup">
-              <Menu.Item
-                className="menu-item new-task-menu-item"
-                onClick={() => controller.run(() => controller.delegate())}
-              >
-                <span className="select-item-text">
-                  <span>Advanced task…</span>
-                  <span className="select-item-description">
-                    Workspace, permissions and budgets
-                  </span>
-                </span>
-              </Menu.Item>
-            </Menu.Popup>
-          </Menu.Positioner>
-        </Menu.Portal>
+            <span className="select-item-text">
+              <span>Advanced task…</span>
+              <span className="select-item-description">
+                Workspace, permissions and budgets
+              </span>
+            </span>
+          </Menu.Item>
+        </MenuPopup>
       </Menu.Root>
     </div>
   );

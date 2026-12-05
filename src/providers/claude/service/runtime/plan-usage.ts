@@ -18,7 +18,7 @@ import { claudeOverrideDefaults } from "../../shared/permissions.ts";
 import { claudeRateLimitLabels } from "../../shared/rate-limit-windows.ts";
 import { claudeSettingsSchema } from "../../shared/settings.ts";
 import type { ClaudeCli } from "../configuration/executable.ts";
-import { turnlessSession } from "./session-reads.ts";
+import { withReadSession } from "./session-reads.ts";
 
 /** The least time between reads, which also spaces retries after a failure. */
 export const PLAN_USAGE_INTERVAL_MS = 30_000;
@@ -31,8 +31,6 @@ const PLAN_USAGE_STALE_MS = 5 * 60_000;
 
 /** The windows a rate limit event's undocumented `unifiedWindows` carries. */
 const EVENT_WINDOWS = ["five_hour", "seven_day"] as const;
-
-type Limits = NonNullable<SDKControlGetUsageResponse["rate_limits"]>;
 
 type Window = { utilization: number | null; resets_at: string | null };
 
@@ -50,10 +48,19 @@ export function claudePlanUsage(
   const limits = usage.rate_limits;
   if (!limits) throw new Error("Claude Code couldn't fetch plan usage");
 
+  const fixed = limits.model_scoped
+    ? EVENT_WINDOWS
+    : ([...EVENT_WINDOWS, "seven_day_opus", "seven_day_sonnet"] as const);
+
   const windows = [
-    toWindow("five_hour", claudeRateLimitLabels.five_hour, limits.five_hour),
-    toWindow("seven_day", claudeRateLimitLabels.seven_day, limits.seven_day),
-    ...modelWindows(limits),
+    ...fixed.map((id) => toWindow(id, claudeRateLimitLabels[id], limits[id])),
+    ...(limits.model_scoped ?? []).map((model) =>
+      toWindow(
+        `seven_day_${model.display_name.toLowerCase()}`,
+        `7-day ${model.display_name} window`,
+        model,
+      ),
+    ),
   ].filter((window) => window !== undefined);
 
   if (!windows.length) return null;
@@ -64,32 +71,6 @@ export function claudePlanUsage(
     windows,
     read_at: readAt,
   };
-}
-
-/** Per-model weekly windows, from `model_scoped` when the CLI reports it. */
-function modelWindows(limits: Limits) {
-  if (!limits.model_scoped) {
-    return [
-      toWindow(
-        "seven_day_opus",
-        claudeRateLimitLabels.seven_day_opus,
-        limits.seven_day_opus,
-      ),
-      toWindow(
-        "seven_day_sonnet",
-        claudeRateLimitLabels.seven_day_sonnet,
-        limits.seven_day_sonnet,
-      ),
-    ];
-  }
-
-  return limits.model_scoped.map((model) =>
-    toWindow(
-      `seven_day_${model.display_name.toLowerCase()}`,
-      `7-day ${model.display_name} window`,
-      model,
-    ),
-  );
 }
 
 function toWindow(
@@ -345,23 +326,19 @@ export class ClaudePlanUsage implements PlanUsageReader {
   }
 
   private async read() {
-    const turnless = turnlessSession(this.launch, this.settingsFiles, {
-      pathToClaudeCodeExecutable: await this.cli.executable(),
-      // Outside any project, as plan usage belongs to the account.
-      cwd: tmpdir(),
-    });
+    const usage = await withReadSession(
+      this.launch,
+      this.settingsFiles,
+      {
+        pathToClaudeCodeExecutable: await this.cli.executable(),
+        cwd: tmpdir(),
+      },
+      (session) =>
+        session.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({
+          skipBehaviors: true,
+        }),
+    );
 
-    try {
-      const usage = await Promise.race([
-        turnless.session.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET(
-          { skipBehaviors: true },
-        ),
-        turnless.timeout,
-      ]);
-
-      return claudePlanUsage(usage);
-    } finally {
-      turnless.close();
-    }
+    return claudePlanUsage(usage);
   }
 }

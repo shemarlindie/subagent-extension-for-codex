@@ -15,16 +15,26 @@ import {
 } from "./activity-events.ts";
 import { groupActivity } from "./activity-timeline.ts";
 
+const statusEvents = new Set([
+  "task.failed",
+  "task.completed",
+  "task.interrupted",
+  "agent.completed",
+  "agent.input_required",
+  "agent.input_submitted",
+  "task.started",
+  "agent.turn_started",
+  ...thinking,
+]);
+
 /** Authoritative task state takes precedence over a retained tail's stale progress. */
 export function currentActivityStatus(
   events: Event[],
   task?: TaskView,
 ): { text: string; state: ActivityState } {
   if (task) {
-    if (task.status === "failed") return { text: "Failed", state: "failed" };
-
-    if (task.status === "completed") {
-      return { text: "Completed", state: "completed" };
+    if (task.status === "failed" || task.status === "completed") {
+      return { text: sentence(task.status), state: task.status };
     }
 
     if (task.status === "interrupted") {
@@ -55,23 +65,16 @@ export function currentActivityStatus(
 
   const latest = sorted.findLast((e) => {
     const kind = activityKind(e);
+    // With a task snapshot, only its pending request can still need an answer.
+    if (task && kind === "agent.input_required") return false;
     // Routine thinking updates must not hide live work or an earlier status change.
     if (active && thinkingSignal(e)) return false;
 
+    const presentation = activityPresentation(e);
+
     return (
-      [
-        "task.failed",
-        "task.completed",
-        "task.interrupted",
-        "agent.completed",
-        "agent.input_required",
-        "agent.input_submitted",
-        "task.started",
-        "agent.turn_started",
-        ...thinking,
-      ].includes(kind) ||
-      (activityPresentation(e).liveStatus ??
-        !!activityPresentation(e).statusTitle)
+      statusEvents.has(kind) ||
+      (presentation.liveStatus ?? !!presentation.statusTitle)
     );
   });
 
@@ -129,11 +132,10 @@ export function currentActivityStatus(
       };
     }
 
-    if (presentation.statusState) {
-      return { text: statusTitle(latest), state: presentation.statusState };
-    }
-
-    return { text: statusTitle(latest), state: "running" };
+    return {
+      text: statusTitle(latest),
+      state: presentation.statusState ?? "running",
+    };
   }
 
   if (active) {

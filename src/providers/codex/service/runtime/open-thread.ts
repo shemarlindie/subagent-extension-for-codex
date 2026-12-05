@@ -1,5 +1,4 @@
 import { basename, relative, sep } from "node:path";
-import { isDeepStrictEqual } from "node:util";
 
 import { z } from "zod";
 
@@ -7,7 +6,6 @@ import {
   ExecutionLost,
   RunError,
 } from "../../../../core/service/features/providers/run-error.ts";
-import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import { workerInstructions } from "../../../../core/service/features/providers/worker-instructions.ts";
 import { logEvent } from "../../../../core/service/platform/logging/logger.ts";
 import { optionsForProvider } from "../../../../core/shared/providers/options.ts";
@@ -18,15 +16,18 @@ import {
   type AppServerClient,
 } from "./app-server-client.ts";
 import { childResultTool } from "./child-result.ts";
-import { listEntries } from "./list-entries.ts";
-import { threadInfo } from "./native-history.ts";
+import { sessionConflict, threadInfo } from "./native-history.ts";
 import {
   executionWorkspace,
   physicalRolloutPath,
   setRootArchived,
   verifySessionHome,
 } from "./session-root.ts";
-import type { ExecutionState } from "./task-server.ts";
+import {
+  updateTurn,
+  type CodexContext,
+  type ConnectedTurn,
+} from "./turn-context.ts";
 
 const session = z.object({
   thread: threadInfo,
@@ -39,11 +40,8 @@ const session = z.object({
   approvalsReviewer: z.string(),
 });
 
-export const conflict =
-  "This session is open in another Codex client. Close it there, then retry.";
-
 function recordSession(
-  ctx: RunContext,
+  ctx: CodexContext,
   client: AppServerClient,
   thread: z.infer<typeof threadInfo>,
   threadId?: string,
@@ -78,171 +76,163 @@ function recordSession(
 }
 
 async function policyForServer(
-  client: AppServerClient,
-  ctx: RunContext,
-  options: ExecutionState["policy"],
-  threadId: string | undefined,
-  retained: boolean,
+  { client, ctx, state }: ConnectedTurn,
+  threadId?: string,
 ) {
   if (threadId) verifySessionHome(ctx.task, client.home);
+  const { effective } = state.policy;
 
-  if (threadId && options.effective) {
-    const loaded = await listEntries(client, "thread/loaded/list", z.string());
-
-    if (retained && !loaded.includes(threadId)) {
-      throw new ExecutionLost("Codex no longer owns the retained root.");
-    }
-
-    if (loaded.includes(threadId)) {
-      return {
-        effective: options.effective,
-        config: undefined,
-        available: undefined,
-        limited: undefined,
-      };
-    }
+  if (
+    threadId &&
+    effective &&
+    (await client.loadedThreads()).includes(threadId)
+  ) {
+    return { effective };
   }
 
-  // An unloaded thread needs fresh task settings, including on the original server.
-  return threadPolicy(client, ctx, options);
+  if (state.retained) {
+    throw new ExecutionLost("Codex no longer owns the retained root.");
+  }
+
+  // An unloaded thread needs current task settings, including on the original server.
+  const fresh = await threadPolicy(client, ctx, state.policy);
+
+  return { effective: fresh.effective, fresh };
 }
 
 /** Verify the native session and checkpoint its identity, effective policy and notice together. */
 export async function openThread(
-  client: AppServerClient,
-  ctx: RunContext,
-  state: ExecutionState,
-  checkpoint: NonNullable<RunContext["execution"]>,
+  run: ConnectedTurn,
   threadId: string | undefined,
   dynamicTools: Record<string, unknown>[],
 ) {
-  const { effective, config, available, limited } = await policyForServer(
-    client,
-    ctx,
-    state.policy,
-    threadId,
-    !!state.retained,
-  );
+  const { client, ctx, state } = run;
 
+  const { effective, fresh } = await policyForServer(run, threadId);
   const { permissions, approvalsReviewer, model, approvalPolicy } = effective;
+  const cwd = await executionWorkspace(ctx.task);
 
-  const params = {
-    model,
-    permissions,
-    config,
-    modelProvider: "openai",
-    approvalPolicy,
-    approvalsReviewer,
-    cwd: await executionWorkspace(ctx.task),
-    developerInstructions: workerInstructions(
-      ctx.task,
-      "Use request_user_input when available for questions. Follow the configured Codex permission profile and native approval flow for tool execution.",
-      codexReportingPrompt,
-    ),
-    threadId,
-  };
+  const params = fresh
+    ? {
+        model,
+        permissions,
+        config: fresh.config,
+        modelProvider: "openai",
+        approvalPolicy,
+        approvalsReviewer,
+        cwd,
+        developerInstructions: workerInstructions(
+          ctx.task,
+          "Use request_user_input when available for questions. Follow the configured Codex permission profile and native approval flow for tool execution.",
+          codexReportingPrompt,
+        ),
+      }
+    : {};
 
   const resume = () =>
     client.request("thread/resume", {
-      ...(config ? params : { threadId }),
+      ...params,
+      threadId,
       excludeTurns: true,
     });
 
-  try {
-    const result = session.parse(
-      threadId
-        ? await resume().catch(async (error: unknown) => {
-            if (
-              !(error instanceof NativeRequestError) ||
-              error.code !== -32600 ||
-              !error.message.startsWith(`session ${threadId} is archived`) ||
-              threadId !== ctx.task.session_id
-            ) {
-              throw error;
-            }
+  const opened = threadId
+    ? resume().catch(async (error: unknown) => {
+        if (
+          !(error instanceof NativeRequestError) ||
+          error.code !== -32600 ||
+          !error.message.startsWith(`session ${threadId} is archived`) ||
+          threadId !== ctx.task.session_id
+        ) {
+          throw error;
+        }
 
-            await setRootArchived(client, ctx.task, false);
+        await setRootArchived(client, ctx.task, false);
 
-            return resume();
-          })
-        : await client.request("thread/start", {
-            ...params,
-            dynamicTools: effective.subagents
-              ? [...dynamicTools, childResultTool]
-              : dynamicTools,
-          }),
-    );
-
-    if (result.approvalsReviewer !== approvalsReviewer) {
-      throw new Error(
-        "Codex selected a different approval reviewer. Check the managed policy for this model.",
-      );
-    }
-
-    if (
-      result.cwd !== params.cwd ||
-      result.thread.cwd !== params.cwd ||
-      result.model !== model ||
-      (effective.effort && result.reasoningEffort !== effective.effort) ||
-      result.activePermissionProfile.id !== permissions ||
-      !isDeepStrictEqual(result.approvalPolicy, params.approvalPolicy) ||
-      (threadId && result.thread.id !== threadId)
-    ) {
-      throw new Error("Codex returned different effective task settings.");
-    }
-
-    const verified = {
-      threadId: result.thread.id,
-      policy: { ...state.policy, effective },
-    };
-
-    checkpoint.save({ ...state, ...verified }, () => {
-      recordSession(ctx, client, result.thread, threadId);
-
-      // A loaded thread already has its verified policy in this checkpoint.
-      if (config) {
-        ctx.sessionOption("effective", {
-          home: client.home,
-          permission_profile: effective.mode,
-          model: result.model,
-          effort: result.reasoningEffort ?? undefined,
-          subagents: effective.subagents,
-        });
-
-        if (limited) ctx.emit("agent.limited", limited);
-      }
-    });
-
-    Object.assign(state, verified);
-
-    if (limited) {
-      const { setting, requested, effective } = limited;
-
-      logEvent("info", "provider.settings_limited", {
-        setting,
-        requested,
-        effective,
+        return resume();
+      })
+    : client.request("thread/start", {
+        ...params,
+        dynamicTools: effective.subagents
+          ? [...dynamicTools, childResultTool]
+          : dynamicTools,
       });
-    }
 
-    return { thread: result.thread, available };
-  } catch (error) {
-    if (error instanceof NativeRequestError && error.code === -32600) {
-      if (error.message.includes("already has an active writer")) {
-        throw new RunError("session_busy", conflict);
+  const result = session.parse(
+    await opened.catch((error: unknown) => {
+      if (error instanceof NativeRequestError && error.code === -32600) {
+        if (error.message.includes("already has an active writer")) {
+          throw new RunError("session_busy", sessionConflict);
+        }
+
+        if (
+          ctx.task.session_state_ref &&
+          error.message === "no rollout found for thread id " + threadId
+        ) {
+          throw new RunError(
+            "session_missing",
+            "The saved Codex session is missing.",
+          );
+        }
       }
 
-      if (
-        ctx.task.session_state_ref &&
-        error.message === "no rollout found for thread id " + threadId
-      ) {
-        throw new RunError(
-          "session_missing",
-          "The saved Codex session is missing.",
-        );
-      }
-    }
+      throw error;
+    }),
+  );
 
-    throw error;
+  if (result.approvalsReviewer !== approvalsReviewer) {
+    throw new Error(
+      "Codex selected a different approval reviewer. Check the managed policy for this model.",
+    );
   }
+
+  if (
+    result.cwd !== cwd ||
+    result.thread.cwd !== cwd ||
+    result.model !== model ||
+    (effective.effort && result.reasoningEffort !== effective.effort) ||
+    result.activePermissionProfile.id !== permissions ||
+    result.approvalPolicy !== approvalPolicy ||
+    (threadId && result.thread.id !== threadId)
+  ) {
+    throw new Error("Codex returned different effective task settings.");
+  }
+
+  const verified = {
+    threadId: result.thread.id,
+    policy: { ...state.policy, effective },
+  };
+
+  updateTurn(run, verified, () => {
+    recordSession(ctx, client, result.thread, threadId);
+
+    // A loaded thread already has its verified policy in this checkpoint.
+    if (fresh) {
+      ctx.sessionOption("effective", {
+        home: client.home,
+        permission_profile: effective.mode,
+        model: result.model,
+        effort: result.reasoningEffort ?? undefined,
+        subagents: effective.subagents,
+      });
+
+      if (fresh.limited) ctx.emit("agent.limited", fresh.limited);
+    }
+  });
+
+  if (fresh?.limited) {
+    const { setting, requested, effective } = fresh.limited;
+
+    logEvent("info", "provider.settings_limited", {
+      setting,
+      requested,
+      effective,
+    });
+  }
+
+  return {
+    id: result.thread.id,
+    continuing: !!threadId,
+    available: fresh?.available,
+  };
 }

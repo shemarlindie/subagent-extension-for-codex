@@ -1,4 +1,4 @@
-import "../../dev/register-providers.ts";
+import "../../src/providers/register.ts";
 
 // The built console and real HTTP/task/storage layers, with no model calls.
 import { mkdtemp, realpath, rm } from "node:fs/promises";

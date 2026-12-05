@@ -2,7 +2,6 @@ import type { Settings } from "@anthropic-ai/claude-agent-sdk";
 
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import { logEvent } from "../../../../core/service/platform/logging/logger.ts";
-import type { EventPayloadMap } from "../../../../core/shared/events/event-contract.ts";
 import {
   FAMILY_ALIASES,
   flexibleModel,
@@ -132,26 +131,19 @@ export async function recordEffectiveSettings(
     settings?.applied?.effort,
   );
 
-  const changed = EFFECTIVE_KEYS.filter((key) => after[key] !== before?.[key]);
-  if (!changed.length) return;
+  if (EFFECTIVE_KEYS.every((key) => after[key] === before?.[key])) return;
   c.sessionOption("effective", after);
-
-  const fresh = (key: (typeof EFFECTIVE_KEYS)[number]) =>
-    changed.includes(key) ? after[key] : undefined;
-
-  // Only an explicit choice Claude Code changed is worth a notice.
-  const newMode = fresh("permission_mode");
-  const newModel = flexibleModel(model) ? undefined : fresh("model");
-
-  const newEffort =
-    !effort || effort === "default" ? undefined : fresh("effort");
-
-  if (!newMode && !newModel && !newEffort) return;
 
   const policy = policySettings(settings);
 
-  const report = (limit: EventPayloadMap["agent.limited"]) => {
-    const { setting, requested, effective } = limit;
+  function report<R extends string>(
+    key: keyof ClaudeEffectiveSettings,
+    requested: R | undefined,
+    why: (requested: R, effective: string, policy?: Settings) => string,
+  ) {
+    const effective = after[key];
+    if (!effective || !requested || effective === before?.[key]) return;
+    const setting = key === "effort" ? "reasoning_effort" : key;
 
     logEvent("info", "provider.settings_limited", {
       setting,
@@ -159,33 +151,15 @@ export async function recordEffectiveSettings(
       effective,
     });
 
-    c.emit("agent.limited", limit);
-  };
-
-  if (newMode) {
-    report({
-      setting: "permission_mode",
-      requested: options.permission_mode,
-      effective: newMode,
-      reason: modeReason(options.permission_mode, newMode, policy),
+    c.emit("agent.limited", {
+      setting,
+      requested,
+      effective,
+      reason: why(requested, effective, policy),
     });
   }
 
-  if (newModel && model) {
-    report({
-      setting: "model",
-      requested: model,
-      effective: newModel,
-      reason: modelReason(model, newModel, policy),
-    });
-  }
-
-  if (newEffort && effort) {
-    report({
-      setting: "reasoning_effort",
-      requested: effort,
-      effective: newEffort,
-      reason: effortReason(effort, newEffort, policy),
-    });
-  }
+  report("permission_mode", options.permission_mode, modeReason);
+  if (!flexibleModel(model)) report("model", model, modelReason);
+  if (effort !== "default") report("effort", effort, effortReason);
 }

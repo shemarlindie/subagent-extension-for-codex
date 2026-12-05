@@ -104,10 +104,10 @@ Oxlint also checks production imports by owner and runtime.
   Other production modules cannot import the entrypoint.
 
 The service entrypoint, panel entrypoint and Codex stdio proxy register the
-browser-safe provider definitions before reading settings or tool schemas.
-Claude comes first and supplies the default worker. The fixture definition keeps
-its model settings available. Each service entrypoint chooses which workers to
-construct through its runtime registrations.
+browser-safe definitions through `src/providers/register.ts` before reading
+settings or tool schemas. Claude comes first and supplies the default worker.
+The fixture definition keeps its model settings available. Each service
+entrypoint chooses which workers to construct through its runtime registrations.
 
 Service code runs in Node. Panel and shared modules cannot import service code
 or Node built-ins. Shared modules cannot import database or Claude SDK runtime

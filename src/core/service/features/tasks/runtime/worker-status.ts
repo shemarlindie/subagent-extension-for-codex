@@ -1,31 +1,27 @@
-import type {
-  ModelChoice,
-  ProviderPolicy,
-  ProviderReadiness,
-} from "../../../../shared/providers/types.ts";
+import type { WorkerStatus } from "../../../../shared/providers/types.ts";
 import type { SettingsValues } from "../../../../shared/settings/settings-schema.ts";
+import { roles } from "../../../../shared/tasks/model.ts";
 import type { Provider } from "../../providers/types.ts";
 
 export type CatalogRead = "read" | "omit" | "refresh";
 
-type WorkerStatus = {
-  readiness?: ProviderReadiness;
-  models?: ModelChoice[];
-  policy?: ProviderPolicy;
-  model_discovery_error?: string;
-};
+export const worker = (p: Provider) => ({
+  provider: p.id,
+  capabilities: p.capabilities,
+  metadata: p.metadata,
+  profiles: [...roles],
+});
 
 /**
  * A worker with what its provider reports now: readiness, and the models and
  * policy in `repository`, an approved project folder, or outside any project.
  */
-export async function workerStatus<W extends object>(
-  worker: W,
+export async function workerStatus(
   provider: Provider,
   settings: SettingsValues,
   repository?: string,
   catalog: CatalogRead = "read",
-): Promise<W & WorkerStatus> {
+): Promise<ReturnType<typeof worker> & WorkerStatus> {
   const readiness = await provider.readiness?.(
     {
       retryFailed: catalog === "refresh",
@@ -33,7 +29,7 @@ export async function workerStatus<W extends object>(
     repository,
   );
 
-  const known = readiness ? { ...worker, readiness } : worker;
+  const known = { ...worker(provider), ...(readiness && { readiness }) };
 
   // Model discovery launches the runtime, so it waits until that is ready.
   if (catalog === "omit" || !provider.models || readiness?.ready === false) {

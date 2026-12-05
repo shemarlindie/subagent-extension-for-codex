@@ -166,19 +166,24 @@ test("list state gives each listed task its own read state and latest reply", (t
   });
 
   const ids = ["read", "replied", "marked"];
+  const rows = store.list("alice", {}, true);
 
   assert.deepEqual(
-    store.readStates("alice", {}),
+    new Map(rows.map(({ task, read }) => [task.id, read])),
     new Map(ids.map((id) => [id, store.readState(id)])),
   );
 
   assert.deepEqual(
-    [...store.readStates("alice", { conversation: "one" }).keys()],
+    store.list("alice", { conversation: "one" }).map(({ task }) => task.id),
     ["replied"],
   );
 
   assert.deepEqual(
-    store.latestEvents("alice", "agent.reply", {}),
+    new Map(
+      rows
+        .filter(({ reply }) => reply)
+        .map(({ task, reply }) => [task.id, reply]),
+    ),
     new Map([["replied", store.latestEvent("replied", "agent.reply")]]),
   );
 });

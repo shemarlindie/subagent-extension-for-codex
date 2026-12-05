@@ -35,10 +35,6 @@ export type TransportEvents = {
 
 export interface Transport {
   embedded: boolean;
-  /** Revisions arrive as the service changes; otherwise the panel waits for them. */
-  streamsChanges?: boolean;
-  /** Drafts arrive as they're written; otherwise the panel reads them. */
-  streamsDrafts?: boolean;
   connect(events: TransportEvents): Promise<void>;
   /** `signal` ends the call here. The service may still run it. */
   tool<T>(
@@ -46,7 +42,8 @@ export interface Transport {
     args?: Record<string, unknown>,
     signal?: AbortSignal,
   ): Promise<T>;
-  watch(): void;
+  /** Subscribes to revision and draft events. Other transports use update waits. */
+  watch?(): void;
   dispose(): void;
   /** Sends a user message to the host chat, which may queue it during an active turn. */
   send?(message: string): Promise<void>;

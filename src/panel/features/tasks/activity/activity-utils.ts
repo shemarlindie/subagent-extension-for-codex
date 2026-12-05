@@ -1,3 +1,4 @@
+import type { EventPayloadMap } from "../../../../core/shared/events/event-contract.ts";
 import { eventPayload } from "../../../../core/shared/events/payload.ts";
 import { activityPresentation } from "../../../../core/shared/providers/activity/presentation.ts";
 import type {
@@ -5,6 +6,7 @@ import type {
   ActivityContentBlock,
   ActivityRateLimitWindow,
 } from "../../../../core/shared/providers/activity/types.ts";
+import type { ActivityGroup } from "../../../../core/shared/tasks/activity/activity-events.ts";
 import { compactionTitle } from "../../../../core/shared/tasks/compaction.ts";
 import { formatCount } from "../../../../core/shared/text.ts";
 import type { Event } from "../../../app/state/types.ts";
@@ -28,39 +30,19 @@ export const label = (key: string) => {
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
-function isTextContent(
+const isText = (
   block: ActivityContent,
-): block is Extract<ActivityContentBlock, { type: "text" }> {
-  return typeof block !== "string" && block.type === "text";
-}
+): block is string | { type: "text"; text: string } =>
+  typeof block === "string" || block.type === "text";
 
-/** User-authored text stays literal, like its Chat bubble. */
-export function userMessageText(event: Event): string | undefined {
-  const instruction = eventPayload(event, "task.instruction");
-
-  if (instruction) {
-    return instruction.from === "user" ? instruction.message : undefined;
-  }
-
-  const message =
-    eventPayload(event, "agent.message") ??
-    eventPayload(event, "agent.content");
-
-  if (!message || message.role !== "user") return undefined;
-
+function literalMessage(
+  message: EventPayloadMap["agent.content"],
+  blocks: ActivityContent[],
+) {
   if (message.text !== undefined) return message.text;
-  const content = message.content;
-  if (typeof content === "string") return content;
 
-  if (!Array.isArray(content) && isTextContent(content)) {
-    return content.text;
-  }
-
-  if (
-    Array.isArray(content) &&
-    content.every((block) => typeof block === "string" || isTextContent(block))
-  ) {
-    return content
+  if (blocks.every(isText)) {
+    return blocks
       .map((block) => (typeof block === "string" ? block : block.text))
       .join("\n");
   }
@@ -68,38 +50,100 @@ export function userMessageText(event: Event): string | undefined {
   return undefined;
 }
 
-/** Message text is inspected from typed content; attachments and thinking stay visible. */
-export function visibleMessageContent(event: Event, hideResponseText: boolean) {
-  if (userMessageText(event) !== undefined) return [];
-
+/** Read each message once, including the typed content behind a literal user bubble. */
+function activityMessage(event: Event) {
   const message =
     eventPayload(event, "agent.message") ??
     eventPayload(event, "agent.content");
 
-  const content: ActivityContent | ActivityContent[] | undefined =
-    message?.content ?? message?.text;
+  const content = message?.content ?? message?.text ?? [];
+  const blocks = Array.isArray(content) ? content : [content];
 
-  let blocks: ActivityContent[];
-  if (content === undefined) blocks = [];
-  else if (Array.isArray(content)) blocks = content;
-  else blocks = [content];
+  const text =
+    message?.role === "user" ? literalMessage(message, blocks) : undefined;
 
-  if (
-    message?.role === "user" ||
-    (!hideResponseText &&
-      (event.type !== "agent.message" ||
-        eventPayload(event, "agent.message")?.phase !== undefined))
-  ) {
-    return blocks;
+  const thinking =
+    blocks.length > 0 &&
+    blocks.every(
+      (block) => typeof block !== "string" && block.type === "thinking",
+    );
+
+  return { blocks, text, thinking, user: message?.role === "user" };
+}
+
+/** Build the user bubbles and worker content displayed by one Activity group. */
+export function activityMessages(events: ActivityGroup["events"]) {
+  const users: { id: number; text: string }[] = [];
+
+  const visible: {
+    id: number;
+    content: ActivityContent[];
+    markdown: boolean;
+  }[] = [];
+
+  const hasResponse = events.some(
+    ({ view }) =>
+      view.kind === "known" &&
+      view.type === "agent.message" &&
+      view.data.phase === undefined,
+  );
+
+  let hasMessage = false;
+  let onlyThinking = true;
+
+  for (const event of events) {
+    const { id, type } = event;
+
+    if (type !== "agent.message" && type !== "agent.content") {
+      const instruction = eventPayload(event, "task.instruction");
+
+      if (instruction?.from === "user") {
+        users.push({ id, text: instruction.message });
+      }
+
+      continue;
+    }
+
+    hasMessage = true;
+
+    const { blocks, text, thinking, user } = activityMessage(event);
+    onlyThinking &&= thinking;
+
+    if (text !== undefined) {
+      users.push({ id, text });
+      continue;
+    }
+
+    // A response envelope already shows the worker's prose in its summary.
+    const hideText = hasResponse && !user;
+
+    const content = hideText
+      ? blocks.filter((block) => !isText(block))
+      : blocks;
+
+    if (content.length) {
+      visible.push({
+        id,
+        content,
+        markdown: !hasResponse && !user,
+      });
+    }
   }
 
-  return blocks.filter((block) => {
-    const type = record(block).type;
+  if (!hasMessage) {
+    const content = streamContent(events);
 
-    return (
-      typeof block !== "string" && type !== "text" && type !== "text_delta"
-    );
-  });
+    if (content.length) {
+      visible.push({ id: events[0].id, content, markdown: true });
+    }
+  }
+
+  return {
+    users,
+    visible,
+    hasResponse,
+    onlyThinking: hasMessage && onlyThinking,
+  };
 }
 
 export function formatActivityTime(
@@ -152,7 +196,7 @@ export function eventTitle(event: Event, failed: boolean, toolName?: string) {
 }
 
 /** Rebuilds visible content blocks from provider-normalized stream updates. */
-export function streamContent(events: Event[]) {
+function streamContent(events: Event[]) {
   const blocks = new Map<number, ActivityContentBlock>();
 
   for (const event of events) {
@@ -203,35 +247,6 @@ export function streamContent(events: Event[]) {
   }
 
   return [...blocks.values()];
-}
-
-function isThinkingBlock(block: unknown) {
-  const type = record(block).type;
-
-  return type === "thinking" || type === "redacted_thinking";
-}
-
-/** True when every message in the group holds only thinking blocks. */
-export function thinkingOnly(events: Event[]) {
-  return (
-    events.length > 0 &&
-    events.every((event) => {
-      // The provider emits one content block per event; accept arrays too.
-      const message =
-        eventPayload(event, "agent.message") ??
-        eventPayload(event, "agent.content");
-
-      const content = message?.content ?? message?.text;
-
-      let blocks: unknown[];
-
-      if (content === undefined) blocks = [];
-      else if (Array.isArray(content)) blocks = content;
-      else blocks = [content];
-
-      return blocks.length > 0 && blocks.every(isThinkingBlock);
-    })
-  );
 }
 
 /**

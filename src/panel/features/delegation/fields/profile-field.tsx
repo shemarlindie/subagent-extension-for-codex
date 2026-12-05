@@ -8,12 +8,11 @@ import { Field } from "../../../shared/forms/fields.tsx";
 import { FormFieldError } from "../../../shared/forms/form-field-error.tsx";
 import { workerProfileIconName } from "../../tasks/list/worker-profile-icon.tsx";
 import { pendingPlaceholder, type DelegateValues } from "../delegate-values.ts";
-import { workerChoice, workerProfiles } from "../delegation.ts";
+import { workerProfiles } from "../delegation.ts";
 
 interface ProfileFieldProps {
   form: UseFormReturn<DelegateValues>;
-  /** The `provider:profile` worker the form places the task on. */
-  worker: string;
+  readiness?: Worker["readiness"];
   workers: Worker[];
   loading?: boolean;
   error?: string;
@@ -27,19 +26,13 @@ interface ProfileFieldProps {
  */
 export const ProfileField = memo(function ProfileField({
   form: { control },
-  worker,
+  readiness,
   workers,
   loading = false,
   error,
   disabled = false,
 }: ProfileFieldProps) {
   const { field } = useController({ control, name: "profile" });
-  const { provider } = workerChoice(worker);
-
-  const readiness = workers.find(
-    (item) => item.provider === provider,
-  )?.readiness;
-
   const profiles = workerProfiles(workers);
 
   return (

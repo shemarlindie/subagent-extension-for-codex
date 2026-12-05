@@ -5,7 +5,13 @@ import { panelAttachmentsSchema } from "../attachments/model.ts";
 import { splitModel } from "../providers/model-provider.ts";
 import type { TaskPlan } from "./plan.ts";
 import { reasoningLevels } from "./reasoning.ts";
-import type { WrapUp } from "./wrap-up-contract.ts";
+import type { TurnState } from "./turn-state.ts";
+
+export type {
+  ExecutionInput,
+  TaskMessage,
+  QueuedMessage,
+} from "./turn-state.ts";
 
 export const roles = ["researcher", "reviewer", "implementer"] as const;
 
@@ -150,17 +156,24 @@ export function assertNoLegacyContext(input: unknown) {
   }
 }
 
-export const statuses = [
+const activeTurnStatuses = [
   "queued",
   "starting",
   "running",
   "waiting",
+] as const;
+
+export const statuses = [
+  ...activeTurnStatuses,
   "interrupted",
   "completed",
   "failed",
 ] as const;
 
 type Status = (typeof statuses)[number];
+
+/** A turn is running or ready to start. */
+export const busyStatuses: readonly Status[] = activeTurnStatuses;
 
 /** Who sent a message: the user through the panel, or the parent agent. */
 export type Sender = InputAuthority;
@@ -188,26 +201,6 @@ export const budgetRaiseSchema = z
 
 export type BudgetRaise = z.infer<typeof budgetRaiseSchema>;
 
-/** A message after the first, with the id it keeps from when it's sent. */
-export interface TaskMessage {
-  /** A native submission awaiting proof of receipt or terminal absence. */
-  submission?: "attempted" | "absent" | "uncertain";
-  attachment_titles?: string[];
-  id: string;
-  message: string;
-  from: Sender;
-}
-
-/** A message waiting in the task's queue for a turn of its own. */
-export interface QueuedMessage extends TaskMessage {
-  delivery: Delivery;
-  /**
-   * Its `task.instruction` is already recorded: a steer the turn ended
-   * without taking, moved to the queue.
-   */
-  recorded?: boolean;
-}
-
 export interface InputPresentation {
   description: string;
   approveLabel: string;
@@ -216,23 +209,11 @@ export interface InputPresentation {
   formApproveLabel?: string;
 }
 
-/** A replayable input belongs to one provider execution and keeps its service identity. */
-export interface ExecutionInput {
-  key: string;
-  id: string;
-  required_decider: "user" | "parent_agent";
-  answer?: {
-    approved: boolean;
-    input?: Record<string, unknown>;
-    message?: string;
-  };
-}
-
 /** What Git can do for a folder. */
 export type GitState = "ready" | "no_commits" | "none";
 
 /** Attachments live in their own table, so the task body never holds them. */
-export interface Task extends Omit<Start, "attachments"> {
+export interface Task extends Omit<Start, "attachments">, TurnState {
   title: string;
   /** Excerpts from tasks started before attachments. New tasks have none. */
   context?: string[];
@@ -241,12 +222,6 @@ export interface Task extends Omit<Start, "attachments"> {
   /** Who started the task, and so sent its first message. */
   created_by: Sender;
   status: Status;
-  /** Limits raised after this turn stopped at a budget. */
-  budget_raised_for_turn?: {
-    turn: number;
-    cost?: true;
-    runtime?: true;
-  };
   waiting_reason?: string;
   created_at: string;
   updated_at: string;
@@ -267,24 +242,6 @@ export interface Task extends Omit<Start, "attachments"> {
   /** The task worktree branch. */
   branch?: string;
 
-  /** Private checkpoint for the current service turn. */
-  execution?: {
-    turn: number;
-    owner: string;
-    sent_before: number;
-    deadline: number | null;
-    runtime_expired?: true;
-    /** The root reply and turn end are durable while descendants still own this execution. */
-    root_finished?: true;
-    inputs?: ExecutionInput[];
-    wrap_up?: WrapUp;
-    state?: Record<string, unknown>;
-  };
-  /** A user decision keyed by the original message ID. */
-  steer_decisions?: Record<string, { resend: boolean; submission_id?: string }>;
-  next_submission_id?: string;
-  /** Input held until the user retries the original prompt or reattaches its turn. */
-  retry_pending?: true;
   /** A headless start found no native trust decision for this folder. */
   folder_trust_pending?: true;
   session_id?: string;
@@ -309,41 +266,14 @@ export interface Task extends Omit<Start, "attachments"> {
     required_decider?: "user" | "parent_agent";
     input: Record<string, unknown>;
   };
-  /** A copy of its profile's custom instructions when the task started. */
-  profile_instructions?: string;
-  /**
-   * How many of the task's stored messages the worker's session has received;
-   * a resumed session gets only the rest.
-   */
-  instructions_sent: number;
-  /**
-   * Steers sent into the running turn that it hasn't taken yet. One the turn
-   * ends without taking moves to the front of the queue.
-   */
-  pending_steers: TaskMessage[];
-  /** Messages that each start a turn of their own, in order. */
-  queue: QueuedMessage[];
   /** An interrupt or failure paused the queue; the next message sent resumes it. */
   queue_paused?: boolean;
-  /**
-   * The latest messages removed from the queue, newest last, kept for the
-   * user's undo. Task reads leave them out.
-   */
-  removed_queue?: QueuedMessage[];
   /** The worker's plan for the running turn. */
   plan?: TaskPlan;
   /** How many visuals the worker has shown, which numbers the next one. */
   visuals?: number;
-  /** The number of turns started, the current one included. */
-  turn: number;
-  /** Sum of the finished turns' run times. */
-  runtime_ms: number;
   cost_usd?: number;
 }
 
 /** A task without its context, as the panel lists it. */
 export type TaskView = Omit<Task, "context">;
-
-export function pendingInputKind(input: { kind: "question" | "permission" }) {
-  return input.kind;
-}

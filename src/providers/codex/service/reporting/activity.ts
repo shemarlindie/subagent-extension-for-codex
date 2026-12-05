@@ -9,19 +9,19 @@ import {
   type NativeItem,
 } from "../runtime/native-history.ts";
 import type { ExecutionState } from "../runtime/task-server.ts";
-import { completeNativeTool, nativeTool, recordNativeItem } from "./items.ts";
+import { updateTurn, type CodexContext } from "../runtime/turn-context.ts";
+import { nativeTool, recordNativeItem } from "./items.ts";
 import { recordUsage } from "./usage.ts";
 
 /** Keep the same item identity for live activity and the final history reconciliation. */
 export function turnActivity(
-  ctx: RunContext,
+  ctx: CodexContext,
   state: ExecutionState,
   fullEvents: boolean,
   titles: ReadonlyMap<string, string>,
   rootOfChild: (origin: ChildAgentOrigin) => string | undefined,
 ) {
-  const checkpoint = ctx.execution;
-  if (!checkpoint) throw new Error("Missing execution checkpoint.");
+  const run = { ctx, state };
 
   const previous = optionsForProvider(
     ctx.task.provider_options,
@@ -56,129 +56,109 @@ export function turnActivity(
       ? rootOfChild(origin)
       : (rootTurn ?? state.turnId);
 
-    const turn = nativeRoot && state.retained?.rootTurns[nativeRoot];
+    const turn = nativeRoot ? state.retained?.rootTurns[nativeRoot] : undefined;
 
-    if (
-      !turn ||
-      (turn === ctx.task.turn && !ctx.task.execution?.root_finished)
-    ) {
-      return ctx;
-    }
+    const serviceTurn =
+      turn === ctx.task.turn && !ctx.task.execution?.root_finished
+        ? undefined
+        : turn;
+
+    if (!origin && !serviceTurn) return ctx;
 
     return {
       ...ctx,
       emit: (type, data, at) =>
-        ctx.emit(type, { ...data, service_turn: turn }, at),
-      fileChanged: (edit) => ctx.fileChanged(edit, turn),
-      editUnrecorded: (path, source) => ctx.editUnrecorded(path, source, turn),
+        ctx.emit(
+          type,
+          {
+            ...data,
+            ...(origin && { agent_origin: origin }),
+            ...(serviceTurn && { service_turn: serviceTurn }),
+          },
+          at,
+        ),
+      fileChanged: (edit) => ctx.fileChanged(edit, serviceTurn),
+      editUnrecorded: (path, source) =>
+        ctx.editUnrecorded(path, source, serviceTurn),
     };
   }
 
-  const started = (native: NativeItem, origin?: ChildAgentOrigin) => {
-    const item = { ...native, id: itemKey(native.id, origin) };
-
-    if (item.type === "contextCompaction") {
-      if (origin) return;
-      const cumulative = (state.usage ?? state.baseline)?.totalTokens;
-
-      compacting =
-        contextTokens !== undefined && cumulative !== undefined
-          ? { id: item.id, before: contextTokens, cumulative }
-          : undefined;
-
-      return;
-    }
-
-    const tool = nativeTool(item, titles);
-
-    if (
-      !tool ||
-      state.started?.includes(item.id) ||
-      state.observed.includes(item.id)
-    ) {
-      return;
-    }
-
-    const ids = [...(state.started ?? []), item.id];
-
-    checkpoint.save({ ...state, started: ids }, () =>
-      sourceContext(origin).emit(
-        "tool.started",
-        {
-          ...tool,
-          ...(origin && { agent_origin: origin }),
-        },
-        nativeTime(item.startedAtMs),
-      ),
-    );
-
-    state.started = ids;
-  };
-
-  const completed = (
+  function observe(
     native: NativeItem,
+    completed: boolean,
     origin?: ChildAgentOrigin,
     rootTurn?: string,
-  ) => {
+  ) {
     const item = { ...native, id: itemKey(native.id, origin, rootTurn) };
-
-    if (origin && item.type === "contextCompaction") return;
-
-    if (!origin && item.type === "userMessage" && item.clientId) {
-      ctx.steerTaken(item.clientId);
-    }
+    const compaction = item.type === "contextCompaction";
+    if (compaction && origin) return;
 
     if (state.observed.includes(item.id)) return;
-    const observed = [...state.observed, item.id];
-    const remaining = state.started?.filter((id) => id !== item.id);
+    const tool = nativeTool(item, titles);
+    const start = tool && !state.started?.includes(item.id);
+    if (!completed && !start) return;
 
     const counts =
-      item.type === "contextCompaction" && state.compaction?.id === item.id
+      compaction && state.compaction?.id === item.id
         ? state.compaction.tokens
         : undefined;
 
-    const compaction = counts ? undefined : state.compaction;
-
-    checkpoint.save(
-      { ...state, observed, started: remaining, compaction },
-      () => {
-        const source = sourceContext(origin, rootTurn);
-        const tool = nativeTool(item, titles);
-
-        // Replay can recover a completed tool whose live start was missed.
-        if (tool && !state.started?.includes(item.id)) {
-          source.emit(
-            "tool.started",
-            {
-              ...tool,
-              ...(origin && { agent_origin: origin }),
-            },
-            nativeTime(item.startedAtMs ?? item.completedAtMs),
-          );
+    const changes = completed
+      ? {
+          observed: [...state.observed, item.id],
+          started: state.started?.filter((id) => id !== item.id),
+          compaction: counts ? undefined : state.compaction,
         }
+      : { started: [...(state.started ?? []), item.id] };
 
-        if (item.type === "subAgentActivity" && tool) {
-          completeNativeTool(source, item, tool, origin);
-        } else if (item.type === "contextCompaction") {
-          ctx.emit(
-            "agent.compacted",
-            counts ? { tokens: counts } : {},
-            nativeTime(item.completedAtMs),
-          );
-        } else {
-          recordNativeItem(source, item, fullEvents, origin);
-        }
-      },
-    );
+    updateTurn(run, changes, () => {
+      const source = sourceContext(origin, rootTurn);
 
-    if (compacting?.id === item.id) compacting = undefined;
-    state.compaction = compaction;
-    state.observed = observed;
-    state.started = remaining;
-  };
+      if (start) {
+        source.emit(
+          "tool.started",
+          tool,
+          nativeTime(
+            item.startedAtMs ?? (completed ? item.completedAtMs : undefined),
+          ),
+        );
+      }
+
+      if (!completed) return;
+
+      if (compaction) {
+        ctx.emit(
+          "agent.compacted",
+          counts ? { tokens: counts } : {},
+          nativeTime(item.completedAtMs),
+        );
+      } else {
+        recordNativeItem(source, item, fullEvents, tool, !!origin);
+      }
+    });
+
+    if (completed && compacting?.id === item.id) compacting = undefined;
+  }
+
+  function started(item: NativeItem, origin?: ChildAgentOrigin) {
+    if (item.type !== "contextCompaction") return observe(item, false, origin);
+    if (origin) return;
+    const cumulative = (state.usage ?? state.baseline)?.totalTokens;
+
+    compacting =
+      contextTokens !== undefined && cumulative !== undefined
+        ? { id: itemKey(item.id), before: contextTokens, cumulative }
+        : undefined;
+  }
 
   return {
-    completed,
+    completed(item: NativeItem, origin?: ChildAgentOrigin, rootTurn?: string) {
+      if (!origin && item.type === "userMessage" && item.clientId) {
+        ctx.steerTaken(item.clientId);
+      }
+
+      observe(item, true, origin, rootTurn);
+    },
     notify(
       method: string,
       params: Record<string, unknown>,

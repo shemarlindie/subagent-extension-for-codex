@@ -120,14 +120,18 @@ describe("settings search matching", () => {
     };
 
     for (const query of ["policy", "hooks", "opus", "Codex", "Claude hooks"]) {
-      expect(settingsSearch(query).sectionMatches(policy)).toHaveLength(1);
+      expect(settingsSearch(query).sectionResult(policy).matches).toHaveLength(
+        1,
+      );
     }
 
-    expect(settingsSearch("runtime").sectionMatches(policy)).toHaveLength(0);
+    expect(
+      settingsSearch("runtime").sectionResult(policy).matches,
+    ).toHaveLength(0);
 
-    expect(settingsSearch("Codex hooks").sectionMatches(policy)).toHaveLength(
-      0,
-    );
+    expect(
+      settingsSearch("Codex hooks").sectionResult(policy).matches,
+    ).toHaveLength(0);
   });
 
   it("keeps instructions closed for model and profile name queries", () => {

@@ -3,7 +3,6 @@ import { createHash } from "node:crypto";
 import type { StructuredPatchHunk as Hunk } from "diff";
 import { and, asc, eq } from "drizzle-orm";
 import { createSelectSchema } from "drizzle-orm/zod";
-import { z } from "zod";
 
 import type { ChangeScope } from "../../../shared/changes/changes.ts";
 import type { Task } from "../../../shared/tasks/model.ts";
@@ -11,18 +10,9 @@ import { checkStored, decodeStored } from "../../platform/database/decode.ts";
 import type { FileEdit } from "../providers/types.ts";
 import type { Store } from "../tasks/storage/store.ts";
 import { composeHunks } from "./compose.ts";
+import { hunksSchema } from "./hunks.ts";
 import { changePath } from "./paths.ts";
 import { fileChanges } from "./schema.ts";
-
-const hunksSchema = z.array(
-  z.object({
-    oldStart: z.number().int().nonnegative(),
-    oldLines: z.number().int().nonnegative(),
-    newStart: z.number().int().nonnegative(),
-    newLines: z.number().int().nonnegative(),
-    lines: z.array(z.string()),
-  }),
-);
 
 const rowSchema = createSelectSchema(fileChanges);
 

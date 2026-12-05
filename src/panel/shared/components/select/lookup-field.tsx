@@ -1,34 +1,23 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { useRef, useState } from "react";
 
-import { Chevron } from "../chevron.tsx";
-import { Icon } from "../icons/icons.tsx";
-import { LoadingSpinner } from "../loading-spinner/loading-spinner.tsx";
 import { matchesLookupOption } from "./lookup-matching.ts";
 import {
   SELECT_ACTION_VALUE,
-  selectTriggerClass,
   type SelectAction,
   type SelectFieldProps,
 } from "./select-field.tsx";
+import { SelectItem } from "./select-item.tsx";
+import { SelectTrigger } from "./select-trigger.tsx";
 
-type LookupFieldProps = SelectFieldProps &
-  (
-    | {
-        multiple?: false;
-        value: string;
-        onValueChange: (value: string) => void;
-        /** Listed last, whatever the search, and run once the list closes. */
-        action?: SelectAction;
-      }
-    | {
-        multiple: true;
-        value: string[];
-        onValueChange: (value: string[]) => void;
-      }
-  );
+type LookupFieldProps = SelectFieldProps & {
+  value: string;
+  onValueChange: (value: string) => void;
+  /** Listed last, whatever the search, and run once the list closes. */
+  action?: SelectAction;
+};
 
-/** Search stays separate from the selected values, including multi-selection. */
+/** A single selection with a separate search input in its popup. */
 export function LookupField(props: LookupFieldProps) {
   const [query, setQuery] = useState("");
 
@@ -36,18 +25,7 @@ export function LookupField(props: LookupFieldProps) {
     props.options.map((option) => [option.value, option]),
   );
 
-  const values = new Set(props.multiple ? props.value : [props.value]);
-  const selected = props.options.filter((option) => values.has(option.value));
-
-  const label = selected.map((option) => option.label).join(", ");
-
-  const description =
-    !props.multiple && selected[0]?.showDescriptionInValue
-      ? selected[0].description
-      : undefined;
-
-  const action = props.multiple ? undefined : props.action;
-
+  const { action } = props;
   const itemsLabel = props.itemsLabel ?? "options";
 
   const emptyMessage = props.options.length
@@ -62,7 +40,7 @@ export function LookupField(props: LookupFieldProps) {
 
   const choose = (value: string | null) => {
     if (value === SELECT_ACTION_VALUE) actionChosen.current = true;
-    else if (!props.multiple) props.onValueChange(value ?? "");
+    else props.onValueChange(value ?? "");
   };
 
   const rootProps = {
@@ -89,57 +67,13 @@ export function LookupField(props: LookupFieldProps) {
       ),
   };
 
-  const content = (
-    <>
-      <Combobox.Trigger
-        id={props.id}
-        ref={props.triggerRef}
-        className={selectTriggerClass(props.appearance)}
-        aria-label={props.label}
-        aria-required={props.required || undefined}
-        aria-invalid={props.invalid || undefined}
-        aria-describedby={props.describedBy}
-        aria-busy={props.loading || undefined}
-        onBlur={props.onBlur}
-      >
-        <span
-          className="select-value"
-          data-placeholder={!selected.length || undefined}
-        >
-          <span className="select-value-content">
-            {!props.multiple && selected[0]?.icon && (
-              <Icon
-                name={selected[0].icon}
-                size={10}
-                className="select-worker-icon"
-              />
-            )}
-            <span
-              className="select-value-text"
-              data-has-description={description ? "true" : undefined}
-            >
-              <span className="select-value-label">
-                {label || props.placeholder}
-              </span>
-              {description && (
-                <span className="select-value-description">{description}</span>
-              )}
-            </span>
-          </span>
-        </span>
-        <span className="select-icon">
-          {props.loading ? (
-            <LoadingSpinner className="select-loading-spinner" />
-          ) : (
-            <Chevron />
-          )}
-        </span>
-      </Combobox.Trigger>
-      {props.loading && (
-        <span className="visually-hidden" role="status">
-          {props.loadingLabel ?? `Loading ${props.label.toLowerCase()}`}
-        </span>
-      )}
+  return (
+    <Combobox.Root<string>
+      {...rootProps}
+      value={props.value === "" && !items.includes("") ? null : props.value}
+      onValueChange={choose}
+    >
+      <SelectTrigger {...props} searchable />
       <Combobox.Portal>
         <Combobox.Positioner
           className="select-positioner"
@@ -170,21 +104,11 @@ export function LookupField(props: LookupFieldProps) {
                       role="presentation"
                     >
                       <Combobox.Separator className="select-separator" />
-                      <Combobox.Item
-                        value={value}
-                        className="select-item select-action"
-                      >
-                        <span className="select-item-content">
-                          {action.icon && (
-                            <Icon
-                              name={action.icon}
-                              size={10}
-                              className="select-worker-icon"
-                            />
-                          )}
-                          <span>{action.label}</span>
-                        </span>
-                      </Combobox.Item>
+                      <SelectItem
+                        option={{ ...action, value }}
+                        searchable
+                        action
+                      />
                     </div>
                   );
                 }
@@ -192,60 +116,15 @@ export function LookupField(props: LookupFieldProps) {
                 const option = optionByValue.get(value);
 
                 return (
-                  <Combobox.Item
-                    key={value}
-                    value={value}
-                    className="select-item"
-                  >
-                    <span className="select-item-content">
-                      {option?.icon && (
-                        <Icon
-                          name={option.icon}
-                          size={10}
-                          className="select-worker-icon"
-                        />
-                      )}
-                      <span className="select-item-text">
-                        <span>{option?.label}</span>
-                        {option?.description && (
-                          <span className="select-item-description">
-                            {option.description}
-                          </span>
-                        )}
-                      </span>
-                    </span>
-                    <Combobox.ItemIndicator
-                      className="select-check"
-                      aria-hidden="true"
-                    >
-                      ✓
-                    </Combobox.ItemIndicator>
-                  </Combobox.Item>
+                  option && (
+                    <SelectItem key={value} option={option} searchable />
+                  )
                 );
               }}
             </Combobox.List>
           </Combobox.Popup>
         </Combobox.Positioner>
       </Combobox.Portal>
-    </>
-  );
-
-  return props.multiple ? (
-    <Combobox.Root<string, true>
-      {...rootProps}
-      multiple
-      value={props.value}
-      onValueChange={props.onValueChange}
-    >
-      {content}
-    </Combobox.Root>
-  ) : (
-    <Combobox.Root<string>
-      {...rootProps}
-      value={props.value === "" && !items.includes("") ? null : props.value}
-      onValueChange={choose}
-    >
-      {content}
     </Combobox.Root>
   );
 }

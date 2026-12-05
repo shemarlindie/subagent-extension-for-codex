@@ -26,14 +26,6 @@
   display: grid;
   gap: 8px;
 }
-.changes-skeleton-toolbar-summary {
-  grid-area: summary;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  min-height: 18px;
-}
 .changes-skeleton-summary-line {
   width: min(34%, 150px);
   height: 8px;
@@ -95,14 +87,10 @@
 }
 .changes-summary {
   flex: 1;
-  min-width: 0;
   color: var(--muted);
   font-size: 11px;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .changes-viewed {
   flex: none;
@@ -132,25 +120,10 @@
 .changes-content[data-preserve-empty-height="true"] {
   min-height: 480px;
 }
-.changes-skeleton {
-  display: grid;
-  gap: 10px;
-}
-.changes-skeleton-file {
-  min-width: 0;
-  overflow: clip;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
 .changes-skeleton-heading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   min-height: 38px;
-  padding: 7px 10px;
-  background: var(--surface);
 }
-.changes-skeleton-file-open .changes-skeleton-heading {
+.changes-skeleton > :first-child .changes-skeleton-heading {
   border-bottom: 1px solid var(--line);
 }
 .changes-skeleton-chevron {
@@ -495,12 +468,6 @@ body[data-expanded-panel="true"]
   margin: 0;
   padding: 0;
   list-style: none;
-}
-.changed-file-tree-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .changed-file-tree .changed-file-tree-directory {
   color: var(--muted);

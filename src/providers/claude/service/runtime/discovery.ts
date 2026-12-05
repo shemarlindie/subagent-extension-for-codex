@@ -20,7 +20,7 @@ import {
   claudeOverrideDefaults,
   claudePermissionModes,
   MODE_DISABLED_BY_POLICY,
-  type ClaudeOverrides,
+  type ClaudePolicy,
 } from "../../shared/permissions.ts";
 import {
   policySettings,
@@ -30,7 +30,7 @@ import {
   type SettingsReader,
 } from "../configuration/session-settings.ts";
 import { otherPolicyKeys, policyNotes } from "./policy-notes.ts";
-import { turnlessSession } from "./session-reads.ts";
+import { withReadSession } from "./session-reads.ts";
 
 type Discovered = { models: ModelChoice[]; policy?: ProviderPolicy };
 
@@ -94,17 +94,13 @@ const catalogEntry = (models: ModelChoice[], model: string) =>
   );
 
 /** Each model's own reasoning default or cap, by model name, when policy sets any. */
-function byModel(
-  policy: Settings,
-  setting: "effortLevel" | "maxEffortLevel",
-  field: "model_default_effort" | "model_max_effort",
-) {
+function byModel(policy: Settings, setting: "effortLevel" | "maxEffortLevel") {
   const levels = Object.entries(policy.modelSettings ?? {}).flatMap(
     ([model, settings]) =>
       settings[setting] ? [[model, settings[setting]]] : [],
   );
 
-  return levels.length ? { [field]: Object.fromEntries(levels) } : {};
+  return levels.length ? Object.fromEntries(levels) : undefined;
 }
 
 /**
@@ -173,30 +169,25 @@ async function policyFrom(
 
   return {
     managed: true,
-    ...(source ? { source } : {}),
+    source,
     blocked: modes,
-    ...(policy.availableModels
-      ? {
-          available_models: policy.availableModels,
-          available_models_match: policy.availableModelsMatch ?? "prefix",
-        }
-      : {}),
-    ...(policy.model && applied
-      ? {
-          default_model: {
+    available_models: policy.availableModels,
+    available_models_match: policy.availableModels
+      ? (policy.availableModelsMatch ?? "prefix")
+      : undefined,
+    default_model:
+      policy.model && applied
+        ? {
             id: applied.model,
             name:
               catalogEntry(models, applied.model)?.displayName ?? applied.model,
-          },
-        }
-      : {}),
-    ...(policy.effortLevel ? { default_effort: policy.effortLevel } : {}),
-    ...byModel(policy, "effortLevel", "model_default_effort"),
-    ...(policy.maxEffortLevel ? { max_effort: policy.maxEffortLevel } : {}),
-    ...byModel(policy, "maxEffortLevel", "model_max_effort"),
-    ...(policy.permissions?.denyInsteadOfPrompting
-      ? { prompts_denied: true }
-      : {}),
+          }
+        : undefined,
+    default_effort: policy.effortLevel || undefined,
+    model_default_effort: byModel(policy, "effortLevel"),
+    max_effort: policy.maxEffortLevel || undefined,
+    model_max_effort: byModel(policy, "maxEffortLevel"),
+    prompts_denied: policy.permissions?.denyInsteadOfPrompting || undefined,
     notes: policyNotes(policy),
   };
 }
@@ -284,17 +275,19 @@ async function readPolicy(
 
 /** Read models and policy in a turnless session with the task's settings and folder. */
 export class ClaudeDiscovery {
-  private catalog = new CachedRead<Discovered>("provider.discovery_failed");
+  private catalog = new CachedRead<Discovered>({
+    failureEvent: "provider.discovery_failed",
+  });
 
-  private settingsPolicy = new CachedRead<ProviderPolicy | undefined>(
-    "provider.policy_read_failed",
-  );
+  private settingsPolicy = new CachedRead<ProviderPolicy | undefined>({
+    failureEvent: "provider.policy_read_failed",
+  });
 
   constructor(
     private launch: typeof query,
     private executable: string,
     private configuration: Pick<
-      ClaudeOverrides,
+      ClaudePolicy,
       "settings_files"
     > = claudeOverrideDefaults,
     private resolve: typeof resolveSettings = resolveSettings,
@@ -302,7 +295,8 @@ export class ClaudeDiscovery {
   ) {}
 
   async models(refresh = false) {
-    return (await this.catalog.get(() => this.discover(true), refresh)).models;
+    return (await this.catalog.get(() => this.discover(true), { refresh }))
+      .models;
   }
 
   async policy() {
@@ -320,7 +314,9 @@ export class ClaudeDiscovery {
   private async discover(includeModels: boolean) {
     const started = performance.now();
 
-    const turnless = turnlessSession(
+    let models: ModelChoice[] | undefined;
+
+    return withReadSession<Discovered>(
       this.launch,
       this.configuration.settings_files,
       {
@@ -334,33 +330,29 @@ export class ClaudeDiscovery {
           message: "Model discovery cannot execute tools",
         }),
       },
-    );
+      async (session) => {
+        models = includeModels ? await session.supportedModels() : [];
 
-    const { session, timeout } = turnless;
+        const { settings, efforts, policy } = await readPolicy(
+          session,
+          models,
+          this.resolve,
+          !!this.cwd,
+          started,
+        );
 
-    try {
-      const models = includeModels
-        ? await Promise.race([session.supportedModels(), timeout])
-        : [];
-
-      // Models stay useful without it, and tasks are still checked as they run.
-      const read = await Promise.race([
-        readPolicy(session, models, this.resolve, !!this.cwd, started),
-        timeout,
-      ]).catch((error: unknown) => {
+        return {
+          models: withResolvedDefaults(models, settings, efforts),
+          policy,
+        };
+      },
+      (error) => {
+        // A policy timeout still leaves a usable catalog if supportedModels answered.
+        if (!models) throw error;
         logError("provider.policy_read_failed", error);
 
-        return undefined;
-      });
-
-      const policy = read?.policy;
-
-      return {
-        models: withResolvedDefaults(models, read?.settings, read?.efforts),
-        ...(policy ? { policy } : {}),
-      };
-    } finally {
-      turnless.close();
-    }
+        return { models: withResolvedDefaults(models, undefined) };
+      },
+    );
   }
 }

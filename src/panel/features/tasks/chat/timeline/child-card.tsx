@@ -60,12 +60,14 @@ export function ChildCard({
     >
       <Collapsible.Trigger className="chat-child-trigger">
         <Icon name={icon} size={16} />
-        <span className="chat-child-name">{title}</span>
-        <span className="chat-child-status" title={status}>
+        <span className="chat-child-name text-ellipsis">{title}</span>
+        <span className="chat-child-status text-ellipsis" title={status}>
           {status}
         </span>
         <Chevron size={9} />
-        {preview && <span className="chat-child-latest">{preview}</span>}
+        {preview && (
+          <span className="chat-child-latest text-ellipsis">{preview}</span>
+        )}
       </Collapsible.Trigger>
       <Collapsible.Panel className="collapse-panel">
         {children}

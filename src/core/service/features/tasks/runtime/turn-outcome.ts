@@ -1,24 +1,15 @@
 import type { EventPayloadMap } from "../../../../shared/events/event-contract.ts";
 import { providerMetadata } from "../../../../shared/providers/metadata.ts";
 import type { Task } from "../../../../shared/tasks/model.ts";
-import type { WrapUp } from "../../../../shared/tasks/wrap-up-contract.ts";
 import { now } from "../../../../shared/time.ts";
 import { logError } from "../../../platform/logging/logger.ts";
 import { ExecutionLost, RunError } from "../../providers/run-error.ts";
-import type { Steer, TurnOutput } from "../../providers/types.ts";
-import type { PendingInput } from "../input/pending-input.ts";
+import type { Provider, TurnOutput } from "../../providers/types.ts";
+import { clearPendingInput } from "../input/pending-input.ts";
 import type { Store } from "../storage/store.ts";
-import { runtimeSpent } from "./budget.ts";
+import type { ActiveTurn } from "./active-turn.ts";
 import type { QueueCause } from "./queue-wait.ts";
-import {
-  commitQueue,
-  deliverQueued,
-  leaveOver,
-  queueSnapshot,
-  recordQueueChange,
-  requeue,
-  takeSteers,
-} from "./queue.ts";
+import { advanceAfterTurn, commitQueue, finishSteers } from "./queue.ts";
 import { endPlan } from "./task-plan.ts";
 
 /**
@@ -28,16 +19,15 @@ import { endPlan } from "./task-plan.ts";
  */
 export function interruptLostTurn(store: Store, t: Task) {
   t.status = "interrupted";
-  delete t.pending_input;
-  delete t.waiting_reason;
+  clearPendingInput(t);
   t.error = "Service restarted; send a message to continue.";
   delete t.error_code;
   t.completed_at = now();
-  const queue = queueSnapshot(t);
-  leaveOver(t);
-  if (t.queue.length) t.queue_paused = true;
 
-  commitQueue(store, t, queue, () => {
+  commitQueue(store, t, () => {
+    finishSteers(t);
+    if (t.queue.length) t.queue_paused = true;
+
     endPlan(store, t);
     store.event(t, "task.interrupted", { reason: "service_restart" });
   });
@@ -45,81 +35,46 @@ export function interruptLostTurn(store: Store, t: Task) {
 
 /** The payload of a task's status event once its turn has ended. */
 function recordStatusEvent(store: Store, t: Task) {
-  if (t.status === "queued") return store.event(t, "task.queued");
-
-  if (t.status === "completed") {
-    return store.event(t, "task.completed");
+  if (t.status === "queued" || t.status === "completed") {
+    return store.event(t, `task.${t.status}`);
   }
 
-  if (t.status === "failed") {
-    return store.event(t, "task.failed", {
-      ...(t.error ? { error: t.error } : {}),
-      ...(t.error_code ? { error_code: t.error_code } : {}),
-    });
-  }
-
-  if (t.status === "interrupted") {
-    return store.event(t, "task.interrupted", {
-      ...(t.error ? { error: t.error } : {}),
+  if (t.status === "interrupted" || t.status === "failed") {
+    return store.event(t, `task.${t.status}`, {
+      ...(t.error && { error: t.error }),
+      ...(t.status === "failed" &&
+        t.error_code && { error_code: t.error_code }),
     });
   }
 
   throw new Error(`Cannot record a turn outcome for task status ${t.status}`);
 }
 
-export interface Active {
-  /** The task as the turn holds it; changes while it runs go here. */
-  task: Task;
-  input: PendingInput;
-  stopStatus?: "interrupted";
-  /** Interrupt and send now: the pending steers start the next turn. */
-  sendPending?: boolean;
-  /** Where the provider takes steers, once it registers. */
-  sink?: (steer: Steer) => boolean;
-  /** The worker's wrap-up, for the turn's reply. */
-  wrapUp?: WrapUp;
-  reconciled?: () => void;
-  reattached?: () => void;
-  nativeCompletedAt?: number;
-  clearDeadline?: () => void;
-  costReported?: true;
-  reply?: EventPayloadMap["agent.reply"];
-  abort: AbortController;
-  done: Promise<void>;
-}
-
-export function holdReconciliation(store: Store, t: Task, error?: string) {
-  t.status = "failed";
-  t.retry_pending = true;
-  t.queue_paused = true;
-  t.error_code = "turn_reconciliation_held";
-  t.error = error;
-  delete t.pending_input;
-  delete t.waiting_reason;
-
-  store.transaction(() => {
-    store.save(t);
-    recordStatusEvent(store, t);
-  });
-}
-
 export function recordTurnFailure(
   store: Store,
-  t: Task,
-  a: Active,
+  a: ActiveTurn,
   caught: unknown,
   recoverable: boolean,
 ) {
+  const t = a.task;
   if (caught instanceof RunError && executionFailure(t, a, caught)) return;
 
   const signal = a.abort.signal;
   const error: unknown = signal.aborted ? signal.reason : caught;
 
-  if (!a.stopStatus && !signal.aborted) {
+  if (!a.interrupt && !signal.aborted) {
     logError("task.execution_failed", error, { turn: t.turn });
   }
 
-  if (a.stopStatus || t.status === "interrupted") return;
+  if (a.interrupt) {
+    t.status = "interrupted";
+    delete t.error;
+    delete t.error_code;
+
+    return;
+  }
+
+  if (t.status === "interrupted") return;
   t.status = "failed";
 
   t.error ??=
@@ -144,56 +99,67 @@ export function recordTurnFailure(
 /** Write the reply, turn outcome and next queue position in the same transaction. */
 export function recordFinishedTurn(
   store: Store,
-  t: Task,
-  a: Active,
-  turn: { runtime: number; costBefore: number; costKnown: boolean },
-  end: (outcome: "completed" | "interrupted" | "failed") => void,
+  a: ActiveTurn,
+  begin: number,
+  costBefore: number,
+  provider: Provider | undefined,
+  queued: (cause: QueueCause) => void,
 ) {
-  t.runtime_ms += turn.runtime;
+  const t = a.task;
+
+  clearPendingInput(t);
+
+  if (t.error_code === "turn_reconciliation_held" && t.execution) {
+    t.retry_pending = true;
+    t.queue_paused = true;
+
+    store.transaction(() => {
+      store.save(t);
+      recordStatusEvent(store, t);
+    });
+
+    return;
+  }
+
+  const runtime = finishedRuntime(t, a, begin);
+  t.runtime_ms += runtime;
   delete t.run_started_at;
   delete a.sink;
 
-  if (a.stopStatus) {
-    t.status = a.stopStatus;
-    delete t.error;
-    delete t.error_code;
-  }
-
-  delete t.pending_input;
-  delete t.waiting_reason;
   t.completed_at = now();
 
   const outcome = t.status as "completed" | "failed" | "interrupted";
 
   // The turn's end, what follows it and the task's new status commit together.
   store.transaction(() => {
-    const published = t.execution?.root_finished;
-    if (!published && a.reply) store.event(t, "agent.reply", a.reply);
+    publishTurn(store, t, a.reply, {
+      turn: t.turn,
+      outcome,
+      runtime_ms: runtime,
+      cost_usd:
+        provider?.capabilities.cost_budget || a.costReported
+          ? (t.cost_usd ?? 0) - costBefore
+          : null,
+    });
+
     delete t.execution;
     delete t.next_submission_id;
-    // A plan with steps left ends inside its turn, before the outcome row.
-    endPlan(store, t);
 
-    if (!published) {
-      store.event(t, "task.turn_ended", {
-        turn: t.turn,
-        outcome,
-        runtime_ms: turn.runtime,
-        cost_usd:
-          turn.costKnown || a.costReported
-            ? (t.cost_usd ?? 0) - turn.costBefore
-            : null,
-      });
-    }
+    advanceAfterTurn(
+      store,
+      t,
+      a.interrupt === "send",
+      !!provider?.capabilities.slash_commands,
+      queued,
+    );
 
-    end(outcome);
     store.save(t);
     recordStatusEvent(store, t);
   });
 }
 
 /** Ownership failures take precedence over a concurrent interrupt or deadline. */
-function executionFailure(t: Task, a: Active, error: RunError) {
+function executionFailure(t: Task, a: ActiveTurn, error: RunError) {
   if (error.code === "turn_reconciliation_held" && t.execution) {
     t.status = "failed";
     t.error_code = error.code;
@@ -209,8 +175,7 @@ function executionFailure(t: Task, a: Active, error: RunError) {
     a.reply = { text: error.completedReply, turn: t.turn };
   }
 
-  delete a.stopStatus;
-  delete a.sendPending;
+  delete a.interrupt;
   t.status = "failed";
   t.queue_paused = true;
   t.retry_pending = true;
@@ -229,60 +194,31 @@ function executionFailure(t: Task, a: Active, error: RunError) {
   return true;
 }
 
-/** Advance eligible messages in the same transaction as their previous turn's outcome. */
-export function advanceAfterTurn(
+/** Publish a root once, ending its pinned plan before the turn outcome. */
+export function publishTurn(
   store: Store,
-  t: Task,
-  outcome: "completed" | "failed" | "interrupted",
-  sendPending: boolean | undefined,
-  runsCommands: boolean,
-  queued: (cause: QueueCause) => void,
+  task: Task,
+  reply: ActiveTurn["reply"],
+  result: EventPayloadMap["task.turn_ended"],
 ) {
-  const before = queueSnapshot(t);
-
-  if (
-    runtimeSpent(t) ||
-    t.pending_steers.some((m) => m.submission === "attempted")
-  ) {
-    t.queue_paused = true;
-    sendPending = false;
-  }
-
-  if (sendPending && t.pending_steers.length) {
-    store.messages.add(t.id, ...takeSteers(t, runsCommands));
-    requeue(t);
-    queued("interrupt_send");
-  } else {
-    leaveOver(t);
-
-    if (outcome !== "completed") {
-      if (t.queue.length) t.queue_paused = true;
-    } else if (!t.queue_paused) {
-      const next = t.queue.shift();
-
-      if (next) {
-        deliverQueued(store, t, next);
-        requeue(t);
-        queued("queued_message");
-      }
-    }
-  }
-
-  recordQueueChange(store, t, before);
+  const published = task.execution?.root_finished;
+  if (!published && reply) store.event(task, "agent.reply", reply);
+  endPlan(store, task);
+  if (!published) store.event(task, "task.turn_ended", result);
 }
 
 /** The public reply shared by ordinary and retained root turns. */
-export function rootReply(task: Task, active: Active, output: TurnOutput) {
+export function rootReply(active: ActiveTurn, output: TurnOutput) {
   return {
     text: output.reply,
-    turn: task.turn,
-    wrap_up: active.wrapUp,
+    turn: active.task.turn,
+    wrap_up: (active.task.execution ?? active).wrap_up,
     command_output: output.commandOutput,
   };
 }
 
 /** Charge retained work through release, or through the original deadline on timeout. */
-export function finishedRuntime(task: Task, active: Active, begin: number) {
+function finishedRuntime(task: Task, active: ActiveTurn, begin: number) {
   const start = task.run_started_at ? Date.parse(task.run_started_at) : begin;
 
   const deadline =

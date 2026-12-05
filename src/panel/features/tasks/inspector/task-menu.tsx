@@ -7,6 +7,7 @@ import {
 import type { Task } from "../../../app/state/types.ts";
 import { buttonClass } from "../../../shared/components/button/button.tsx";
 import { Icon } from "../../../shared/components/icons/icons.tsx";
+import { MenuPopup } from "../../../shared/components/menu-popup.tsx";
 import { TooltipWrapper } from "../../../shared/components/tooltip.tsx";
 import { canToggleArchive } from "../archive/archive-actions.ts";
 
@@ -51,43 +52,35 @@ export function TaskMenu({ task }: TaskMenuProps) {
           <Icon name="more-circle" size={14} />
         </Menu.Trigger>
       </TooltipWrapper>
-      <Menu.Portal>
-        <Menu.Positioner className="menu-positioner" align="end" sideOffset={4}>
-          <Menu.Popup className="menu-popup">
-            <Menu.Item
-              className="menu-item"
-              data-action={task.unread ? "mark-read" : "mark-unread"}
-              onClick={toggleRead}
-            >
-              {task.unread ? "Mark read" : "Mark unread"}
-            </Menu.Item>
-            <Menu.Item
-              className="menu-item"
-              data-action={task.archived_at ? "unarchive" : "archive"}
-              disabled={!canToggleArchive(task)}
-              onClick={toggleArchive}
-            >
-              {task.archived_at ? "Unarchive" : "Archive"}
-            </Menu.Item>
-            <Menu.Item
-              className="menu-item"
-              data-action="handoff"
-              disabled={busy}
-              onClick={() => controller.open({ kind: "handoff", task })}
-            >
-              {handoffLabel}
-            </Menu.Item>
-            <Menu.Item
-              className="menu-item"
-              data-action="delete"
-              disabled={busy}
-              onClick={() => controller.open({ kind: "delete", task })}
-            >
-              Delete task
-            </Menu.Item>
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
+      <MenuPopup>
+        <Menu.Item
+          data-action={task.unread ? "mark-read" : "mark-unread"}
+          onClick={toggleRead}
+        >
+          {task.unread ? "Mark read" : "Mark unread"}
+        </Menu.Item>
+        <Menu.Item
+          data-action={task.archived_at ? "unarchive" : "archive"}
+          disabled={!canToggleArchive(task)}
+          onClick={toggleArchive}
+        >
+          {task.archived_at ? "Unarchive" : "Archive"}
+        </Menu.Item>
+        <Menu.Item
+          data-action="handoff"
+          disabled={busy}
+          onClick={() => controller.open({ kind: "handoff", task })}
+        >
+          {handoffLabel}
+        </Menu.Item>
+        <Menu.Item
+          data-action="delete"
+          disabled={busy}
+          onClick={() => controller.open({ kind: "delete", task })}
+        >
+          Delete task
+        </Menu.Item>
+      </MenuPopup>
     </Menu.Root>
   );
 }

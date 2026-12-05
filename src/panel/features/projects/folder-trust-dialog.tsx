@@ -4,17 +4,16 @@ import { useRef } from "react";
 import {
   folderTrustHelp,
   type FolderDecision,
-  type FolderTrust,
+  type TrustPrompt,
 } from "../../../core/shared/projects/folder-trust.ts";
 import { Button } from "../../shared/components/button/button.tsx";
 import { FolderTrustStatus } from "./folder-trust-status.tsx";
 
 interface FolderTrustDialogProps {
-  repository: string;
-  state?: FolderTrust;
-  starting?: boolean;
+  /** Present in Manage projects while the folder is being read. Task starts supply a prompt. */
+  repository?: string;
+  prompt?: Partial<TrustPrompt>;
   busy: boolean;
-  error?: string;
   onChoose: (decision: FolderDecision) => void;
   onCancel: () => void;
   onRetry?: () => void;
@@ -23,16 +22,20 @@ interface FolderTrustDialogProps {
 
 export function FolderTrustDialog({
   repository,
-  state,
-  starting,
+  prompt,
   busy,
-  error,
   onChoose,
   onCancel,
   onRetry,
   restoreFocus,
 }: FolderTrustDialogProps) {
   const cancel = useRef<HTMLButtonElement>(null);
+
+  const state = prompt?.folder_trust;
+  const error = prompt?.error;
+  const starting = repository === undefined;
+  const path = repository ?? state?.repository;
+  if (!path) return null;
 
   const labels = {
     trusted: starting ? "Trust folder and start" : "Trust folder",
@@ -56,7 +59,7 @@ export function FolderTrustDialog({
           <Dialog.Title>
             {starting ? "Trust this folder in Codex?" : "Codex folder trust"}
           </Dialog.Title>
-          <code className="managed-project-path">{repository}</code>
+          <code className="managed-project-path">{path}</code>
           {state && (!starting || error) && <FolderTrustStatus state={state} />}
           <Dialog.Description>{folderTrustHelp}</Dialog.Description>
           {error && (

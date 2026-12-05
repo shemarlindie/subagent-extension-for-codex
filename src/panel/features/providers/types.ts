@@ -1,18 +1,12 @@
 import type { ProviderMetadata } from "../../../core/shared/providers/metadata.ts";
 import type {
   Capabilities,
-  ModelChoice,
-  ProviderPolicy,
-  ProviderReadiness,
+  WorkerStatus,
 } from "../../../core/shared/providers/types.ts";
 
-export type Worker = {
+export type Worker = WorkerStatus & {
   provider: string;
   metadata?: ProviderMetadata;
   profiles: string[];
-  models?: ModelChoice[];
-  model_discovery_error?: string;
-  policy?: ProviderPolicy;
-  readiness?: ProviderReadiness;
   capabilities: Partial<Capabilities>;
 };

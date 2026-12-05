@@ -1,21 +1,18 @@
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
-import type { nativeReporting } from "../reporting/calls.ts";
-import type { AppServerClient } from "./app-server-client.ts";
+import { toolResponse, type nativeReporting } from "../reporting/calls.ts";
 import type { ChildAgents } from "./child-agents.ts";
 import { childResult, childResultTool } from "./child-result.ts";
+import { nativeInput } from "./input.ts";
 import { nativeItemKey } from "./native-history.ts";
-import type { CodexRuntimeOptions } from "./provider.ts";
 import type { ExecutionState } from "./task-server.ts";
+import type { ConnectedTurn } from "./turn-context.ts";
 
 /** Routes requests through the owning task and reserves panel reporting for its root turn. */
 export function routeRequests(
-  client: AppServerClient,
-  ctx: RunContext,
-  state: ExecutionState,
+  { client, ctx, state }: ConnectedTurn,
   children: ChildAgents,
   identified: Promise<string>,
   reporting: ReturnType<typeof nativeReporting>,
-  request: CodexRuntimeOptions["request"],
 ) {
   client.onRequest = async (method, params, id, signal) => {
     const { threadId, turnId } = params;
@@ -48,15 +45,10 @@ export function routeRequests(
 
     if (method === "item/tool/call") {
       if (origin) {
-        return {
-          success: false,
-          contentItems: [
-            {
-              type: "inputText",
-              text: "Only the root agent can use panel reporting tools.",
-            },
-          ],
-        };
+        return toolResponse(
+          "Only the root agent can use panel reporting tools.",
+          false,
+        );
       }
 
       if (isChildLookup(params, state)) {
@@ -67,7 +59,7 @@ export function routeRequests(
     }
 
     const effective = state.policy.effective;
-    if (!request || !effective) throw new Error("Unsupported native request.");
+    if (!effective) throw new Error("Unsupported native request.");
 
     const source: RunContext = origin
       ? {
@@ -77,7 +69,7 @@ export function routeRequests(
         }
       : ctx;
 
-    return request(
+    return nativeInput(
       source,
       method,
       params,

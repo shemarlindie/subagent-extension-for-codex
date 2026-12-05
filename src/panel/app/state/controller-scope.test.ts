@@ -280,7 +280,7 @@ test("opening data selects the default task before the task-list read returns", 
   const snapshot = controller.getSnapshot();
   assert.equal(snapshot.taskListLoading, false);
   assert.equal(snapshot.selected, "waiting");
-  assert.equal(snapshot.chatHistoryLoading, "waiting");
+  assert.equal(snapshot.loadingTaskHistory, "waiting");
 
   listRead.resolve({ tasks: [done, waiting] });
   await flush();

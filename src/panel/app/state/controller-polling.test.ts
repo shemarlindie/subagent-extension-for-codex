@@ -112,7 +112,7 @@ for (const phase of ["connect", "read", "poll"] as const) {
     const gate = deferred<void>();
     if (phase === "connect") transport.connectGate = gate.promise;
     // The console's fallback refresh polls.
-    if (phase === "poll") transport.streamsChanges = true;
+    if (phase === "poll") transport.streamUpdates();
 
     if (phase === "read") {
       transport.handler = (name) =>
@@ -212,7 +212,7 @@ test("the fallback refresh skips hidden panels and waits for a pending refresh",
 
   const { controller, transport, environment } = setup();
   t.onTestFinished(() => controller.dispose());
-  transport.streamsChanges = true;
+  transport.streamUpdates();
   await controller.start();
   let hidden = true;
   environment.hidden = () => hidden;
@@ -254,7 +254,7 @@ test("the fallback refresh reports tool failures then retries successfully", asy
 
   const { controller, transport } = setup();
   t.onTestFinished(() => controller.dispose());
-  transport.streamsChanges = true;
+  transport.streamUpdates();
   await controller.start();
   let fails = true;
 
@@ -421,7 +421,7 @@ test("each completed refresh restarts the fallback wait", async (t) => {
 
   const { controller, transport } = setup();
   t.onTestFinished(() => controller.dispose());
-  transport.streamsChanges = true;
+  transport.streamUpdates();
   await controller.start();
 
   const reads = () =>

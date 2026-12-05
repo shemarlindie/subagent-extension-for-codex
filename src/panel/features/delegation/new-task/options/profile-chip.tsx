@@ -22,7 +22,7 @@ type ProfileChipProps = {
 /**
  * Chooses the worker profile. A profile works as a preset: choosing one
  * returns model and reasoning to its saved settings, so the task runs on the
- * provider of its saved model, and `useWorkerPermissions` returns the
+ * provider of its saved model, and `useTaskWorker` returns the
  * permission mode to its default.
  */
 export function ProfileChip({

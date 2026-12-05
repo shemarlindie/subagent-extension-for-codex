@@ -2,11 +2,10 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import type { Worker } from "../../app/state/types.ts";
+import type { DelegateDialog, Worker } from "../../app/state/types.ts";
 import {
   delegateInitialValues,
   delegateTarget,
-  type DelegateFormDialog,
 } from "./delegate-initial-values.ts";
 
 const workers: Worker[] = [
@@ -24,8 +23,8 @@ const scope = {
   revision: "main",
 };
 
-const loading: DelegateFormDialog = {
-  kind: "delegate-loading",
+const loading: DelegateDialog = {
+  kind: "delegate",
   scope: 1,
   request: 1,
   statuses: {

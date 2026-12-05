@@ -24,8 +24,8 @@ import type {
 } from "../../../shared/tasks/model.ts";
 import type { PlanStep } from "../../../shared/tasks/plan-contract.ts";
 import type { WrapUp } from "../../../shared/tasks/wrap-up-contract.ts";
+import type { CheckOptions } from "./cached-read.ts";
 import type { ProviderFolderTrust } from "./folder-trust.ts";
-import type { CheckOptions } from "./installation-check.ts";
 import type { ProviderTaskPolicy } from "./task-policy.ts";
 
 /** A message sent into a running turn. */

@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
+import { readPreviewPages } from "../file-preview/use-preview-read.ts";
 import type { Task } from "../tasks/types.ts";
-import { changesKey, changesStale, readChangedFile } from "./read-changes.ts";
+import { changesKey, changesStale } from "./read-changes.ts";
 
 test("changes reload for another task or a new status or turn, not mid-read", () => {
   const task = { id: "one", status: "running", turn: 1 } as Task;
@@ -40,9 +41,9 @@ test("a changed file's parts are joined; a deleted file has no content", async (
   ];
 
   assert.deepEqual(
-    await readChangedFile("task", "a", async (args) => {
-      const part = parts[Number(args.cursor ?? 0)];
-      assert.ok(part, `no part for cursor ${String(args.cursor)}`);
+    await readPreviewPages(async (cursor) => {
+      const part = parts[Number(cursor ?? 0)];
+      assert.ok(part, `no part for cursor ${String(cursor)}`);
 
       return part;
     }),
@@ -50,7 +51,7 @@ test("a changed file's parts are joined; a deleted file has no content", async (
   );
 
   assert.deepEqual(
-    await readChangedFile("task", "b", async () => ({
+    await readPreviewPages(async () => ({
       path: "b",
       state: "deleted",
       size: 0,

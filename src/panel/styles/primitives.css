@@ -43,6 +43,12 @@
 .tooltip-popup-rich {
   padding: 8px;
 }
+.text-ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .grow {
   flex: 1;
 }

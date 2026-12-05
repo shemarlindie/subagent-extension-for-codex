@@ -9,6 +9,7 @@ import type {
 import { useController } from "../../app/state/controller-context.tsx";
 import { buttonClass } from "../../shared/components/button/button.tsx";
 import { Icon } from "../../shared/components/icons/icons.tsx";
+import { MenuPopup } from "../../shared/components/menu-popup.tsx";
 import { errorMessage } from "../../shared/utils/error-message.ts";
 import { FolderTrustDialog } from "./folder-trust-dialog.tsx";
 import { projectDisplayName } from "./selectors.ts";
@@ -29,16 +30,14 @@ export function ProjectActionsMenu({
   const { repository } = project;
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const [state, setState] = useState<FolderTrust>();
-  const [error, setError] = useState<string>();
+  const [prompt, setPrompt] = useState<Partial<TrustPrompt>>();
   const [saving, setSaving] = useState(false);
   const request = useRef(0);
 
   async function read() {
     const current = ++request.current;
     setOpen(true);
-    setState(undefined);
-    setError(undefined);
+    setPrompt(undefined);
 
     try {
       const result = await controller.tool<FolderTrust>(
@@ -46,9 +45,11 @@ export function ProjectActionsMenu({
         { provider: "codex", repository },
       );
 
-      if (request.current === current) setState(result);
+      if (request.current === current) setPrompt({ folder_trust: result });
     } catch (failure) {
-      if (request.current === current) setError(errorMessage(failure));
+      if (request.current === current) {
+        setPrompt({ error: errorMessage(failure) });
+      }
     }
   }
 
@@ -59,7 +60,7 @@ export function ProjectActionsMenu({
 
   async function save(decision: FolderDecision) {
     setSaving(true);
-    setError(undefined);
+    setPrompt((current) => ({ folder_trust: current?.folder_trust }));
 
     try {
       const result = await controller.tool<TrustPrompt>(
@@ -67,12 +68,10 @@ export function ProjectActionsMenu({
         { provider: "codex", ...decision },
       );
 
-      setState(result.folder_trust);
-      if (result.error) setError(result.error);
+      if (result.error) setPrompt(result);
       else setOpen(false);
     } catch (failure) {
-      setState(undefined);
-      setError(errorMessage(failure));
+      setPrompt({ error: errorMessage(failure) });
     } finally {
       setSaving(false);
     }
@@ -90,33 +89,21 @@ export function ProjectActionsMenu({
         >
           <Icon name="more-horizontal" size={16} />
         </Menu.Trigger>
-        <Menu.Portal>
-          <Menu.Positioner
-            align="end"
-            sideOffset={2}
-            className="menu-positioner"
-          >
-            <Menu.Popup className="menu-popup">
-              {hasCodex && project.kind === "repository" && (
-                <Menu.Item className="menu-item" onClick={() => void read()}>
-                  Codex folder trust…
-                </Menu.Item>
-              )}
-              <Menu.Item
-                className="menu-item"
-                onClick={() => controller.projects.remove(project)}
-              >
-                Remove project
-              </Menu.Item>
-            </Menu.Popup>
-          </Menu.Positioner>
-        </Menu.Portal>
+        <MenuPopup sideOffset={2}>
+          {hasCodex && project.kind === "repository" && (
+            <Menu.Item onClick={() => void read()}>
+              Codex folder trust…
+            </Menu.Item>
+          )}
+          <Menu.Item onClick={() => controller.projects.remove(project)}>
+            Remove project
+          </Menu.Item>
+        </MenuPopup>
       </Menu.Root>
       {open && (
         <FolderTrustDialog
           repository={repository}
-          state={state}
-          error={error}
+          prompt={prompt}
           busy={saving}
           onCancel={close}
           onRetry={() => void read()}

@@ -83,8 +83,7 @@ const viewReads: Record<string, string> = {
 
 export class FakeTransport implements Transport {
   embedded = true;
-  streamsChanges?: boolean;
-  streamsDrafts?: boolean;
+  watch?: () => void;
   send?: Transport["send"];
   events!: TransportEvents;
   calls: { name: string; args: Record<string, unknown> }[] = [];
@@ -168,8 +167,8 @@ export class FakeTransport implements Transport {
     this.shared.push(data);
   }
 
-  watch() {
-    this.watches++;
+  streamUpdates() {
+    this.watch = () => this.watches++;
   }
 
   dispose() {

@@ -55,7 +55,7 @@ export function TaskGroup({
           <Accordion.Trigger
             className={buttonClass("ghost", { className: "task-group-toggle" })}
           >
-            <span className="task-group-name" id={id} title={name}>
+            <span className="text-ellipsis" id={id} title={name}>
               {name}
             </span>
             <span className="task-group-count">

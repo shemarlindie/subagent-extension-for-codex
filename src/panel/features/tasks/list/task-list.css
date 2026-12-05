@@ -287,10 +287,6 @@
 }
 .row-ask {
   flex-basis: 100%;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   color: var(--muted);
   font-size: 11px;
 }
@@ -358,12 +354,6 @@
   color: var(--muted);
   font-weight: 600;
   text-align: start;
-}
-.task-group-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .task-group-count {
   flex: none;

@@ -1,11 +1,11 @@
 import { z } from "zod";
 
 import { logError } from "../../../../core/service/platform/logging/logger.ts";
+import { within } from "../../../../core/service/platform/timeout.ts";
 import type { ModelChoice } from "../../../../core/shared/providers/types.ts";
 import { reasoningLevels } from "../../../../core/shared/tasks/reasoning.ts";
 import type { AppServerClient } from "../runtime/app-server-client.ts";
 import { listPages } from "../runtime/list-entries.ts";
-import { within } from "../runtime/protocol-timeout.ts";
 import { integrationConfig } from "./integrations.ts";
 
 const effort = z.enum(reasoningLevels);

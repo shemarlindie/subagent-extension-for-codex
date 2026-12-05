@@ -6,14 +6,8 @@ import { dataDirectory } from "../../../../core/service/platform/service/environ
 import { adminTokenPath } from "../../../../core/service/platform/service/token.ts";
 import { scalarText } from "../../../../core/shared/text.ts";
 
-/** File tools that name a single file. */
-const fileTools = ["Read", "Edit", "Write", "NotebookEdit"];
-/** Search tools that name a folder, which may hold the token. */
+const writeTools = ["Edit", "Write", "NotebookEdit"];
 const searchTools = ["Grep", "Glob"];
-
-/** The path a file or search tool names. Search tools default to the workspace. */
-export const toolPath = (input: Record<string, unknown>, workspace: string) =>
-  scalarText(input.file_path ?? input.notebook_path ?? input.path, workspace);
 
 /**
  * The admin token's real path. With it, a worker could ask the service for a
@@ -32,7 +26,7 @@ export function adminTokenRule(token: string) {
 }
 
 /** An absolute path as a rule writes it. */
-export function rulePath(path: string) {
+function rulePath(path: string) {
   const posix = path
     .replace(/^([A-Za-z]):/, (_, drive: string) => `/${drive.toLowerCase()}`)
     .replaceAll("\\", "/");
@@ -41,7 +35,7 @@ export function rulePath(path: string) {
 }
 
 /** A path with symlinks resolved. A new file resolves through its folder. */
-export async function actualPath(path: string) {
+async function actualPath(path: string) {
   try {
     return await realpath(path);
   } catch {
@@ -53,23 +47,39 @@ export async function actualPath(path: string) {
   }
 }
 
-/**
- * Whether a file tool targets the token, or a search tool covers a folder
- * that holds it. Managed policy can drop the deny rule, so the task's hook checks
- * this too.
- */
-export async function touchesAdminToken(
+/** Managed policy can drop deny rules. Check the native file tool's resolved target once. */
+export async function deniedFileAccess(
   token: string,
+  attachments: string,
   tool: string,
   input: Record<string, unknown>,
   workspace: string,
 ) {
-  const single = fileTools.includes(tool);
-  if (!single && !searchTools.includes(tool)) return false;
+  const writes = writeTools.includes(tool);
+  const search = searchTools.includes(tool);
+  if (tool !== "Read" && !writes && !search) return;
 
-  const target = await actualPath(
-    resolve(workspace, toolPath(input, workspace)),
+  const path = scalarText(
+    input.file_path ?? input.notebook_path ?? input.path,
+    workspace,
   );
 
-  return single ? target === token : within(target, token);
+  const target = await actualPath(resolve(workspace, path));
+
+  if (search ? within(target, token) : target === token) {
+    return "The admin token is off limits";
+  }
+
+  if (writes && within(attachments, target)) {
+    return "Task attachments are read-only";
+  }
+
+  return undefined;
+}
+
+/** Claude Code's sandbox applies the Edit rule to every program. */
+export function attachmentRules(folder: string) {
+  const files = `${rulePath(folder)}/**`;
+
+  return [`Edit(${files})`, `Write(${files})`];
 }

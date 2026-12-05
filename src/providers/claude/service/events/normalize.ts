@@ -13,6 +13,7 @@ import {
   claudeActivityContent,
   claudeActivityPresentation,
 } from "./activity.ts";
+import { record } from "./content.ts";
 
 const fileTools = new Set(["Read", "Write", "Edit", "NotebookEdit"]);
 
@@ -31,7 +32,7 @@ type ToolResultBlock = Extract<
 >;
 
 /** What a command that ran in Claude Code printed, from its replayed message. */
-export function localCommandOutput(m: SDKMessage) {
+function localCommandOutput(m: SDKMessage) {
   if (m.type !== "user" || !("isReplay" in m)) return undefined;
   const content = m.message.content;
 
@@ -136,18 +137,23 @@ function normalizeClaudeMessage(
   const responseRef = fullEvents ? globalThis.crypto.randomUUID() : undefined;
   let recorded = false;
 
-  const originalResponseFields = () => {
-    if (!responseRef) return {};
-
-    const fields = {
-      response_ref: responseRef,
-      ...(!recorded ? { raw_response: m } : {}),
+  function present<T extends object>(type: string, fields: T) {
+    const payload = {
+      ...fields,
+      ...(responseRef && { response_ref: responseRef }),
+      ...(responseRef && !recorded && { raw_response: m }),
     };
 
     recorded = true;
 
-    return fields;
-  };
+    const activity = claudeActivityPresentation({
+      type,
+      data: payload,
+      rawResponse: m,
+    });
+
+    return { ...payload, activity };
+  }
 
   // Whether the message also becomes activity: when it's empty or failed, or
   // under full events when its blocks recorded nothing, as worker tool blocks
@@ -170,33 +176,17 @@ function normalizeClaudeMessage(
           }
         : {};
 
-    const payload = { ...messageFields, ...data, ...originalResponseFields() };
-
-    const activity = claudeActivityPresentation({
-      type,
-      data: payload,
-      rawResponse: m,
-    });
-
-    c.emit(type, { ...payload, activity });
+    c.emit(type, present(type, { ...messageFields, ...data }));
   };
 
-  // `message` can be a system message that stands in for `m`, such as a
-  // command's output in place of its replayed user message.
+  // A synthetic SDK message can supply the visible event's fields.
   const emitActivity = (message: object) => {
-    const payload = {
-      ...normalizedClaudeFields(message),
-      ...measured,
-      ...originalResponseFields(),
-    };
+    const type = "claude.activity";
 
-    const activity = claudeActivityPresentation({
-      type: "claude.activity",
-      data: payload,
-      rawResponse: m,
-    });
-
-    c.emitOpaque("claude.activity", { ...payload, activity });
+    c.emitOpaque(
+      type,
+      present(type, { ...normalizedClaudeFields(message), ...measured }),
+    );
   };
 
   // An assistant message's text block repeats its text, so only user content
@@ -225,6 +215,8 @@ function normalizeClaudeMessage(
 
   if (standIn) {
     emitActivity(standIn);
+
+    return standIn.content;
   } else if (m.type === "assistant" || m.type === "user") {
     const content = m.message.content;
 
@@ -270,6 +262,8 @@ function normalizeClaudeMessage(
   } else {
     emitActivity(m);
   }
+
+  return undefined;
 }
 
 /** File tool input keeps its paths and options, without file contents. */
@@ -279,7 +273,7 @@ function storedToolInput(
   value: unknown,
   fileToolIds: Set<string> | undefined,
 ) {
-  const input = isRecord(value) ? value : {};
+  const input = record(value);
   if (!fileToolIds || !fileTools.has(name)) return input;
 
   fileToolIds.add(id);
@@ -287,8 +281,4 @@ function storedToolInput(
   return Object.fromEntries(
     Object.entries(input).filter(([key]) => !fileContentFields.has(key)),
   );
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
 }

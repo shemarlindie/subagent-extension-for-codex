@@ -2,8 +2,34 @@
 import { cleanup, render, within } from "@testing-library/react";
 import { expect, onTestFinished, test } from "vitest";
 
-import type { TaskSessionDeletionTarget } from "../../../../core/shared/tasks/deletion-contract.ts";
+import type {
+  TaskDeletionPreview,
+  TaskSessionDeletionTarget,
+} from "../../../../core/shared/tasks/deletion-contract.ts";
 import { TaskDeletionDetails } from "./task-deletion-details.tsx";
+
+function removalDetails(tasks: TaskDeletionPreview["tasks"]) {
+  const preview = {
+    tasks,
+    includeSession: true,
+    sessionDeletion: { available: true },
+  };
+
+  return render(
+    <TaskDeletionDetails
+      review={{
+        preview,
+        includeSession: true,
+        checking: false,
+        confirmation: undefined,
+        error: undefined,
+        reload: () => {},
+      }}
+      disabled={false}
+      onIncludeSession={() => {}}
+    />,
+  );
+}
 
 test.each([
   { provider: "claude", id: "transcript", resources: [] },
@@ -18,26 +44,15 @@ test.each([
   (session) => {
     onTestFinished(cleanup);
 
-    const view = render(
-      <TaskDeletionDetails
-        preview={{
-          includeSession: true,
-          sessionDeletion: { available: true },
-          tasks: [
-            {
-              id: "task",
-              title: "Example",
-              repository: "/repo",
-              branch: "task/example",
-              session,
-            },
-          ],
-        }}
-        checking={false}
-        disabled={false}
-        onRefresh={() => {}}
-      />,
-    );
+    const view = removalDetails([
+      {
+        id: "task",
+        title: "Example",
+        repository: "/repo",
+        branch: "task/example",
+        session,
+      },
+    ]);
 
     const counts = within(view.getByRole("list", { name: "Will be removed" }));
 
@@ -90,18 +105,7 @@ test("mixed retry keeps whole-tree consent for the remaining live tree", () => {
     },
   }));
 
-  const view = render(
-    <TaskDeletionDetails
-      preview={{
-        tasks,
-        includeSession: true,
-        sessionDeletion: { available: true },
-      }}
-      checking={false}
-      disabled={false}
-      onRefresh={() => {}}
-    />,
-  );
+  const view = removalDetails(tasks);
 
   const counts = within(view.getByRole("list", { name: "Will be removed" }));
   expect(counts.getByText("1 session tree")).toBeTruthy();

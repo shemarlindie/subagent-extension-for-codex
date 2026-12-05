@@ -17,7 +17,7 @@ import { serviceIdentity } from "../service/identity.ts";
 import { Auth } from "./auth.ts";
 import { mcp } from "./mcp.ts";
 import { authRejectionLogger, requestLogging } from "./request-logging.ts";
-import { callTool, isUserTool } from "./tools.ts";
+import { callTool } from "./tools.ts";
 
 /**
  * The host directory a stdio proxy forwards. Malformed values are ignored.
@@ -314,10 +314,6 @@ export function application(
       // app-only tool visibility; console users authenticate with a session cookie.
       const userRoute = req.path.startsWith("/api/user-tools/");
 
-      if (userRoute && !isUserTool(String(req.params.name), host)) {
-        throw new Error("Unknown user tool");
-      }
-
       const result = await callTool(
         c,
         res.locals.owner,
@@ -328,6 +324,7 @@ export function application(
           : "parent",
         bearer(req) ? hostDirectory(req.headers) : undefined,
         host,
+        userRoute,
       );
 
       res.json({ result });

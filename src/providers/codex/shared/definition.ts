@@ -1,5 +1,6 @@
 import { optionsForProvider } from "../../../core/shared/providers/options.ts";
 import {
+  policyFacts,
   withBlockedOptions,
   WORKER_DEFAULTS_HELP,
 } from "../../../core/shared/providers/policy.ts";
@@ -87,17 +88,11 @@ export const codexDefinition = {
       describe: (policy) => ({
         description: "Codex reports these managed requirements.",
         facts: [
-          ...(policy.default_model
-            ? [{ label: "Default model", detail: policy.default_model.name }]
-            : []),
-          ...(policy.default_effort
-            ? [
-                {
-                  label: "Default reasoning",
-                  detail: titleCase(policy.default_effort),
-                },
-              ]
-            : []),
+          ...policyFacts({
+            "Default model": policy.default_model?.name,
+            "Default reasoning":
+              policy.default_effort && titleCase(policy.default_effort),
+          }),
           ...policy.blocked.map(({ value, reason }) => ({
             label:
               profileChoices.find((choice) => choice.value === value)?.label ??

@@ -45,6 +45,17 @@ test("choose and drop request files, then paste and preview a follow-up image", 
     /archive\.zip/,
   ]);
 
+  await attachments.getByRole("button", { name: /^notes\.txt/ }).click();
+  const previous = dialog.getByRole("button", { name: "Previous attachment" });
+  const options = dialog.getByRole("button", { name: "File preview options" });
+  await expect(options).toBeVisible();
+  const position = await previous.boundingBox();
+  await previous.click();
+  await expect(dialog).toHaveAccessibleName("archive.zip");
+  await expect(options).toHaveCount(0);
+  expect(await previous.boundingBox()).toEqual(position);
+  await page.keyboard.press("Escape");
+
   const followUp = page.getByRole("textbox", { name: "Message", exact: true });
   await followUp.fill("Check the screenshot");
 

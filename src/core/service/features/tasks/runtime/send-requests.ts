@@ -56,7 +56,7 @@ export class SendRequests {
     // Ownership remains mandatory even when replaying a receipt. A missing
     // task stays unmarked: deletion also removes the receipts of sends it
     // accepted, so their absence proves nothing.
-    this.store.get(taskId, owner);
+    const task = this.store.get(taskId, owner);
     const requestId = options.request_id;
     if (requestId === undefined) return send(() => {});
 
@@ -95,11 +95,10 @@ export class SendRequests {
       eq(sendReceipts.request_id, requestId),
     );
 
-    const receipt = this.store.database.orm
-      .select()
-      .from(sendReceipts)
-      .where(where)
-      .get();
+    const readReceipt = () =>
+      this.store.database.orm.select().from(sendReceipts).where(where).get();
+
+    const receipt = readReceipt();
 
     const pending = this.pending.get(key);
     const previous = receipt?.fingerprint ?? pending?.fingerprint;
@@ -118,7 +117,7 @@ export class SendRequests {
         throw new Error(`Invalid stored send receipt for task ${taskId}`);
       }
 
-      return { task: this.store.get(taskId, owner), message_id, state };
+      return { task, message_id, state };
     }
 
     if (pending) return pending.result;
@@ -151,13 +150,7 @@ export class SendRequests {
       .catch((error: unknown) => {
         // A send can fail after acceptance while waiting for shutdown. Only a
         // successful lookup with no receipt establishes that retry state can go.
-        const accepted = this.store.database.orm
-          .select({ request_id: sendReceipts.request_id })
-          .from(sendReceipts)
-          .where(where)
-          .get();
-
-        throw accepted ? error : rejection(error);
+        throw readReceipt() ? error : rejection(error);
       })
       .finally(() => {
         this.pending.delete(key);

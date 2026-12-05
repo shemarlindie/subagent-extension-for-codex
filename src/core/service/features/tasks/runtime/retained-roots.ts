@@ -1,28 +1,26 @@
-import type { Task } from "../../../../shared/tasks/model.ts";
 import type { Provider, RunContext } from "../../providers/types.ts";
-import type { SessionPrompts } from "../conversation/session-prompts.ts";
-import type { Store } from "../storage/store.ts";
+import type { ActiveTurn } from "./active-turn.ts";
 import { runtimeDeadline } from "./budget.ts";
 import type { Control } from "./control.ts";
 import {
-  deliverQueued,
-  leaveOver,
+  deliverNext,
+  finishSteers,
   queueSnapshot,
   recordQueueChange,
 } from "./queue.ts";
-import { endPlan } from "./task-plan.ts";
-import { rootReply, type Active } from "./turn-outcome.ts";
+import { publishTurn, rootReply } from "./turn-outcome.ts";
 
 /** Finishes and starts root turns on an execution that still owns descendants. */
 export function retainedRoots(
-  control: Pick<Control, "store" | "changes" | "stopped" | "drafts">,
-  prompts: SessionPrompts,
+  control: Pick<
+    Control,
+    "store" | "changes" | "stopped" | "drafts" | "prompts"
+  >,
   provider: Provider,
-  task: Task,
-  active: Active,
-  transaction: Store["transaction"],
+  active: ActiveTurn,
 ): Pick<NonNullable<RunContext["execution"]>, "publishRoot" | "nextRoot"> {
-  const { store, changes } = control;
+  const { store, changes, prompts } = control;
+  const { task } = active;
 
   return {
     publishRoot(output, completedAt) {
@@ -31,25 +29,13 @@ export function retainedRoots(
       const start = task.run_started_at;
       if (!start) throw new Error("Missing start time for the retained turn.");
 
-      store.recordEffect(() => {
+      store.taskTransaction(task, () => {
         const before = queueSnapshot(task);
 
-        if (
-          task.pending_steers.some(
-            (message) => message.submission === "attempted",
-          )
-        ) {
-          task.queue_paused = true;
-        }
-
-        leaveOver(task);
+        finishSteers(task);
         recordQueueChange(store, task, before);
 
-        store.event(task, "agent.reply", rootReply(task, active, output));
-
-        endPlan(store, task);
-
-        store.event(task, "task.turn_ended", {
+        publishTurn(store, task, rootReply(active, output), {
           turn: task.turn,
           outcome: "completed",
           runtime_ms: Math.max(0, completedAt - Date.parse(start)),
@@ -59,28 +45,28 @@ export function retainedRoots(
         store.database.afterCommit(() => control.drafts.clear(task.id));
         execution.root_finished = true;
         delete execution.wrap_up;
-        delete active.wrapUp;
         store.save(task);
       });
     },
     nextRoot(prepare) {
       const execution = task.execution;
 
+      const next = task.queue[0];
+
       if (
         !execution?.root_finished ||
         control.stopped ||
         task.queue_paused ||
-        !task.queue.length ||
+        !next ||
         active.abort.signal.aborted
       ) {
         return;
       }
 
-      return transaction(() => {
+      return store.taskTransaction(task, () => {
         const before = queueSnapshot(task);
-        const message = task.queue.shift();
 
-        if (!message || !task.run_started_at) {
+        if (!task.run_started_at) {
           throw new Error("Missing retained turn or follow-up.");
         }
 
@@ -96,14 +82,12 @@ export function retainedRoots(
         delete execution.root_finished;
         changes.clearTurn(task);
         store.event(task, "task.started", { turn: task.turn });
-        deliverQueued(store, task, message);
+        deliverNext(store, task);
 
-        const submission = prompts.unsentCommand(task, provider) ?? {
-          text: prompts.resumedPrompt(task),
-        };
+        const submission = prompts.resumedInput(task, provider);
 
         task.instructions_sent = store.messages.count(task.id);
-        const state = prepare(task.next_submission_id ?? message.id);
+        const state = prepare(task.next_submission_id ?? next.id);
         execution.state = state;
         recordQueueChange(store, task, before);
         store.save(task);

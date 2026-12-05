@@ -1,6 +1,11 @@
 import { DEFAULT_PAGE, parsePage } from "./navigation/pages.ts";
 import { browserComposerDrafts } from "./state/persistence/browser-composer-drafts.ts";
 import {
+  deferredSave,
+  readString,
+  writeString,
+} from "./state/persistence/browser-storage.ts";
+import {
   parsePersistedDialogs,
   persistedDialogId,
   persistedDialogIds,
@@ -29,8 +34,6 @@ const DIALOG_STORAGE_KEY = "subagent-extension-for-codex.dialog.v1";
 
 const SETTINGS_SECTION_STORAGE_KEY =
   "subagent-extension-for-codex.settings-section.v1";
-
-const INPUT_PERSISTENCE_DEBOUNCE_MS = 250;
 
 const filters: Filter[] = [
   "all",
@@ -146,48 +149,6 @@ function readDialogs(storage?: Storage): PersistedDialog[] {
   }
 }
 
-function writeDialogs(
-  storage: Storage | undefined,
-  dialogs: PersistedDialog[],
-) {
-  if (!storage) return;
-
-  try {
-    if (dialogs.length) {
-      storage.setItem(DIALOG_STORAGE_KEY, JSON.stringify(dialogs));
-    } else {
-      storage.removeItem(DIALOG_STORAGE_KEY);
-    }
-  } catch {
-    // Storage can be disabled or full; persistence must not break the UI.
-  }
-}
-
-function readLastSettingsSection(storage?: Storage) {
-  if (!storage) return undefined;
-
-  try {
-    const section = storage.getItem(SETTINGS_SECTION_STORAGE_KEY);
-
-    return section && section.length <= 100 ? section : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function writeLastSettingsSection(
-  storage: Storage | undefined,
-  section: string,
-) {
-  if (!storage) return;
-
-  try {
-    storage.setItem(SETTINGS_SECTION_STORAGE_KEY, section);
-  } catch {
-    // Storage can be disabled or full; persistence must not break the UI.
-  }
-}
-
 function dialogStackIdentity(dialogs: PersistedDialog[]) {
   return JSON.stringify(dialogs.map(({ draft: _draft, ...dialog }) => dialog));
 }
@@ -198,43 +159,30 @@ export function browserUiState(win: Window = window): UiStatePersistence {
   const composerDrafts = browserComposerDrafts(storage);
 
   let persistedDialogs = readDialogs(storage);
-  let persistedSettingsSection = readLastSettingsSection(storage);
-  let pendingDialogs: PersistedDialog[] | undefined;
-  let pendingSearch: string | undefined;
-  let dialogTimer: ReturnType<typeof setTimeout> | undefined;
-  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  const section = readString(storage, SETTINGS_SECTION_STORAGE_KEY);
+  let persistedSettingsSection =
+    section && section.length <= 100 ? section : undefined;
+  const searchSave = deferredSave();
+  const dialogSave = deferredSave();
   let persistedSearch =
     new URL(win.location.href).searchParams.get(keys.search) ?? "";
 
-  const flushSearch = () => {
-    clearTimeout(searchTimer);
-    searchTimer = undefined;
-
-    if (pendingSearch === undefined) return;
-
+  const saveSearch = (search: string) => {
     const url = new URL(win.location.href);
-    if (pendingSearch) url.searchParams.set(keys.search, pendingSearch);
+    if (search) url.searchParams.set(keys.search, search);
     else url.searchParams.delete(keys.search);
-    persistedSearch = pendingSearch;
-    pendingSearch = undefined;
+    persistedSearch = search;
     replaceUrl(win, url);
   };
 
-  const flushDialogs = () => {
-    clearTimeout(dialogTimer);
-    dialogTimer = undefined;
+  const saveDialogs = (dialogs: PersistedDialog[]) => {
+    persistedDialogs = dialogs;
 
-    if (!pendingDialogs) return;
-
-    persistedDialogs = pendingDialogs;
-    pendingDialogs = undefined;
-    writeDialogs(storage, persistedDialogs);
-  };
-
-  const flush = () => {
-    flushSearch();
-    flushDialogs();
-    composerDrafts.flush();
+    writeString(
+      storage,
+      DIALOG_STORAGE_KEY,
+      dialogs.length ? JSON.stringify(dialogs) : undefined,
+    );
   };
 
   return {
@@ -269,20 +217,18 @@ export function browserUiState(win: Window = window): UiStatePersistence {
         state.lastSettingsSection !== persistedSettingsSection
       ) {
         persistedSettingsSection = state.lastSettingsSection;
-        writeLastSettingsSection(storage, persistedSettingsSection);
+
+        writeString(
+          storage,
+          SETTINGS_SECTION_STORAGE_KEY,
+          persistedSettingsSection,
+        );
       }
 
       // Filtering stays live; only the URL write waits for typing to pause.
-      if (search !== persistedSearch) {
-        pendingSearch = search;
-        clearTimeout(searchTimer);
-
-        searchTimer = setTimeout(flushSearch, INPUT_PERSISTENCE_DEBOUNCE_MS);
-      } else {
-        clearTimeout(searchTimer);
-        searchTimer = undefined;
-        pendingSearch = undefined;
-      }
+      searchSave.schedule(
+        search !== persistedSearch ? () => saveSearch(search) : undefined,
+      );
 
       const url = write(
         new URL(win.location.href),
@@ -293,32 +239,23 @@ export function browserUiState(win: Window = window): UiStatePersistence {
 
       replaceUrl(win, url);
 
-      const nextIdentity = dialogStackIdentity(dialogs);
-      const currentIdentity = dialogStackIdentity(persistedDialogs);
+      if (
+        dialogStackIdentity(dialogs) !== dialogStackIdentity(persistedDialogs)
+      ) {
+        dialogSave.schedule();
+        saveDialogs(dialogs);
+      } else {
+        const changed =
+          JSON.stringify(dialogs) !== JSON.stringify(persistedDialogs);
 
-      if (nextIdentity !== currentIdentity) {
-        clearTimeout(dialogTimer);
-        dialogTimer = undefined;
-        pendingDialogs = undefined;
-        persistedDialogs = dialogs;
-        writeDialogs(storage, persistedDialogs);
-
-        return;
+        dialogSave.schedule(changed ? () => saveDialogs(dialogs) : undefined);
       }
-
-      if (JSON.stringify(dialogs) === JSON.stringify(persistedDialogs)) {
-        clearTimeout(dialogTimer);
-        dialogTimer = undefined;
-        pendingDialogs = undefined;
-
-        return;
-      }
-
-      pendingDialogs = dialogs;
-      clearTimeout(dialogTimer);
-      dialogTimer = setTimeout(flushDialogs, INPUT_PERSISTENCE_DEBOUNCE_MS);
     },
-    flush,
+    flush() {
+      searchSave.flush();
+      dialogSave.flush();
+      composerDrafts.flush();
+    },
   };
 }
 

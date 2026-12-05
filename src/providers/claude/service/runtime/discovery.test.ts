@@ -102,6 +102,39 @@ test("discovery outlasts Claude Code's wait for a hung managed policy fetch", as
   assert.deepEqual(await read, models);
 });
 
+test("a policy deadline preserves the catalog and closes the stalled session", async () => {
+  vi.useFakeTimers();
+
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+
+  const pending = Promise.withResolvers<never>();
+  const close = vi.fn();
+  let signal: AbortSignal | undefined;
+
+  const launch = ({ options }: Parameters<typeof query>[0]) => {
+    signal = options?.abortController?.signal;
+
+    return {
+      supportedModels: async () => models,
+      getSettings: () => pending.promise,
+      close,
+    };
+  };
+
+  const catalog = new ClaudeDiscovery(
+    launch as unknown as typeof query,
+    fakeClaudePath,
+  ).models();
+
+  await vi.advanceTimersByTimeAsync(45_000);
+  assert.deepEqual(await catalog, models);
+  assert.equal(close.mock.calls.length, 1);
+  assert.equal(signal?.aborted, true);
+  pending.reject(new Error("Query closed after timeout"));
+});
+
 test("modes policy turns off are blocked, naming managed policy", async () => {
   const policy = await discovery({ policy: managedPolicy }).policy();
 

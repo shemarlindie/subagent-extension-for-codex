@@ -1,6 +1,6 @@
 import { structuredPatch, type StructuredPatchHunk as Hunk } from "diff";
-import { z } from "zod";
 
+import { hunksSchema } from "../../../../core/service/features/changes/hunks.ts";
 import type {
   FileEdit,
   RunContext,
@@ -11,16 +11,6 @@ interface FileEdits {
   edits: FileEdit[];
   unrecorded: (string | undefined)[];
 }
-
-const hunksSchema = z.array(
-  z.object({
-    oldStart: z.number().int().nonnegative(),
-    oldLines: z.number().int().nonnegative(),
-    newStart: z.number().int().nonnegative(),
-    newLines: z.number().int().nonnegative(),
-    lines: z.array(z.string()),
-  }),
-);
 
 function record(value: unknown): Record<string, unknown> | undefined {
   if (value && typeof value === "object" && !Array.isArray(value)) {
@@ -74,8 +64,7 @@ function toolEdit(
   }
 
   const filePath = path(response.filePath);
-  const patch = hunksSchema.safeParse(response.structuredPatch);
-  let hunks = patch.success ? patch.data : undefined;
+  let hunks = hunksSchema.safeParse(response.structuredPatch).data;
 
   const created =
     tool === "Write"
@@ -104,30 +93,22 @@ function commandEdits(result: FileEdits, response: Record<string, unknown>) {
     return;
   }
 
-  const handled = new Set<string>();
+  const changed: unknown[] = Array.isArray(diff.changedFiles)
+    ? diff.changedFiles
+    : [];
 
-  if (Array.isArray(diff.files)) {
-    for (const value of diff.files) {
-      const file = record(value);
-      const filePath = path(file?.filePath);
-      if (filePath) handled.add(filePath);
-      const hunks = hunksSchema.safeParse(file?.hunks);
+  const missing = new Set(changed.flatMap((value) => path(value) ?? []));
 
-      add(result, filePath, hunks.success ? hunks.data : undefined, {
-        source: "command",
-        ...(file?.created === true ? { created: true } : {}),
-        ...(file?.deleted === true ? { deleted: true } : {}),
-      });
-    }
-  }
+  for (const raw of Array.isArray(diff.files) ? diff.files : []) {
+    const file = record(raw);
+    const filePath = path(file?.filePath);
+    if (filePath) missing.delete(filePath);
 
-  const missing = new Set<string>();
-
-  if (Array.isArray(diff.changedFiles)) {
-    for (const value of diff.changedFiles) {
-      const filePath = path(value);
-      if (filePath && !handled.has(filePath)) missing.add(filePath);
-    }
+    add(result, filePath, hunksSchema.safeParse(file?.hunks).data, {
+      source: "command",
+      ...(file?.created === true && { created: true }),
+      ...(file?.deleted === true && { deleted: true }),
+    });
   }
 
   result.unrecorded.push(...missing);

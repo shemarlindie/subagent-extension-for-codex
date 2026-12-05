@@ -6,7 +6,8 @@ import { isAbsolute } from "node:path";
 import WebSocket from "ws";
 import { z } from "zod";
 
-import { within } from "./protocol-timeout.ts";
+import { within } from "../../../../core/service/platform/timeout.ts";
+import { listEntries } from "./list-entries.ts";
 
 const frame = z.object({
   id: z.union([z.number(), z.string()]).optional(),
@@ -97,9 +98,8 @@ export class AppServerClient {
     });
   }
 
-  static async connect(endpoint: string) {
-    // Codex advertises an alias which can exceed the platform's sockaddr limit.
-    const physical = await realpath(endpoint);
+  /** Connect to the physical socket and verify its server before sending task requests. */
+  static async connect(physical: string, expectedPid?: number) {
     const info = await stat(physical);
 
     if (
@@ -134,11 +134,39 @@ export class AppServerClient {
 
       socket.send(JSON.stringify({ method: "initialized" }));
 
-      return client;
+      const pid = await client.processId();
+
+      if (expectedPid !== undefined && pid !== expectedPid) {
+        throw new Error("Codex execution owner changed.");
+      }
+
+      return Object.assign(client, { pid });
     } catch (error) {
       socket.terminate();
       throw error;
     }
+  }
+
+  loadedThreads() {
+    return listEntries(this, "thread/loaded/list", z.string());
+  }
+
+  async processId() {
+    const { process } = z
+      .object({ process: z.object({ id: z.number().int().positive() }) })
+      .parse(await this.request("server/diagnostics", {}));
+
+    return process.id;
+  }
+
+  /** A confirmed terminal turn wins if the peer disconnects afterwards. */
+  untilDisconnect<T>(result: Promise<T>) {
+    return Promise.race([
+      result,
+      this.disconnected.then((error) => {
+        throw error;
+      }),
+    ]);
   }
 
   /** A symlink can move between readiness and the server that populates a cache entry. */

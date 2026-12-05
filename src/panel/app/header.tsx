@@ -7,6 +7,7 @@ import { PlanUsageMeter } from "../features/providers/plan-usage-meter.tsx";
 import { PendingUpdatesIndicator } from "../features/tasks/pending-updates/pending-updates-indicator.tsx";
 import { Button, buttonClass } from "../shared/components/button/button.tsx";
 import { Icon } from "../shared/components/icons/icons.tsx";
+import { MenuPopup } from "../shared/components/menu-popup.tsx";
 import { TooltipWrapper } from "../shared/components/tooltip.tsx";
 import { HeaderStatus } from "./header-status.tsx";
 import { useController, useSnapshot } from "./state/controller-context.tsx";
@@ -130,46 +131,28 @@ export function Header({ taskRail }: HeaderProps) {
               <Icon name="more-horizontal" size={14} />
             </Menu.Trigger>
           </TooltipWrapper>
-          <Menu.Portal>
-            <Menu.Positioner
-              className="menu-positioner"
-              align="end"
-              sideOffset={4}
+          <MenuPopup finalFocus={menuFinalFocus}>
+            {projectCandidate && (
+              <Menu.Item
+                disabled={!connected || !scopeKnown || busy}
+                onClick={() => controller.projects.add()}
+              >
+                Allow tasks here
+              </Menu.Item>
+            )}
+            <Menu.Item disabled={blocked} onClick={openNewTask}>
+              New task
+            </Menu.Item>
+            <Menu.Item
+              disabled={blocked}
+              onClick={() => controller.run(() => controller.delegate())}
             >
-              <Menu.Popup className="menu-popup" finalFocus={menuFinalFocus}>
-                {projectCandidate && (
-                  <Menu.Item
-                    className="menu-item"
-                    disabled={!connected || !scopeKnown || busy}
-                    onClick={() => controller.projects.add()}
-                  >
-                    Allow tasks here
-                  </Menu.Item>
-                )}
-                <Menu.Item
-                  className="menu-item"
-                  disabled={blocked}
-                  onClick={openNewTask}
-                >
-                  New task
-                </Menu.Item>
-                <Menu.Item
-                  className="menu-item"
-                  disabled={blocked}
-                  onClick={() => controller.run(() => controller.delegate())}
-                >
-                  Advanced task…
-                </Menu.Item>
-                <Menu.Item
-                  className="menu-item"
-                  disabled={blocked}
-                  onClick={settings}
-                >
-                  Settings
-                </Menu.Item>
-              </Menu.Popup>
-            </Menu.Positioner>
-          </Menu.Portal>
+              Advanced task…
+            </Menu.Item>
+            <Menu.Item disabled={blocked} onClick={settings}>
+              Settings
+            </Menu.Item>
+          </MenuPopup>
         </Menu.Root>
         <NewTaskButton disabled={blocked} />
       </div>

@@ -4,16 +4,19 @@ import { maxPathLength } from "../../../../shared/filesystem/path-limit.ts";
 import { folderDecision } from "../../../../shared/projects/folder-trust.ts";
 import { browseProject } from "../../../features/projects/project-picker.ts";
 import type { Control } from "../../../features/tasks/runtime/control.ts";
-import { tool } from "./definition.ts";
+import { deletionConfirmation, tool } from "./definition.ts";
 
-/** Resolve a registered project and provide a registration recheck for writes. */
-async function trustTarget(c: Control, provider: string, path: string) {
-  const projects = c.projects;
-
-  if (!projects) {
+function projectManager(c: Control) {
+  if (!c.projects) {
     throw new Error("Project management is unavailable in this service.");
   }
 
+  return c.projects;
+}
+
+/** Resolve a registered project and provide a registration recheck for writes. */
+async function trustTarget(c: Control, provider: string, path: string) {
+  const projects = projectManager(c);
   const repository = await projects.resolve(path);
   const check = () => projects.assertRegisteredRepository(path, repository);
   check();
@@ -95,13 +98,7 @@ export function projectTools(c: Control, owner: string) {
         repository: z.string().min(1).max(maxPathLength),
         name: z.string().trim().min(1).max(200),
       }),
-      run: (a) => {
-        if (!c.projects) {
-          throw new Error("Project management is unavailable in this service.");
-        }
-
-        return c.projects.rename(a.repository, a.name);
-      },
+      run: (a) => projectManager(c).rename(a.repository, a.name),
     }),
     app_remove_project: tool({
       description:
@@ -111,10 +108,7 @@ export function projectTools(c: Control, owner: string) {
           repository: z.string().min(1).max(maxPathLength),
           delete_tasks: z.boolean().default(false),
           delete_agent_task: z.boolean().default(false),
-          confirmation: z
-            .string()
-            .regex(/^[0-9a-f]{64}$/)
-            .optional(),
+          confirmation: deletionConfirmation.optional(),
         })
         .refine(
           (a) => !a.delete_tasks || !!a.confirmation,
@@ -124,19 +118,14 @@ export function projectTools(c: Control, owner: string) {
           (a) => a.delete_tasks || !a.delete_agent_task,
           "Provider sessions are removed only with project task data.",
         ),
-      run: (a) => {
-        if (!c.projects) {
-          throw new Error("Project management is unavailable in this service.");
-        }
-
-        return c.removeProject(
+      run: (a) =>
+        c.removeProject(
           owner,
           a.repository,
           a.delete_tasks,
           a.confirmation,
           a.delete_agent_task,
-        );
-      },
+        ),
     }),
   };
 }

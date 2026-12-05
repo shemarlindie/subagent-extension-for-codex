@@ -22,7 +22,7 @@ import { ReportingInputError } from "./reporting-input-error.ts";
 import { visualGuide, visualKinds } from "./visual-guide.ts";
 
 const text = (value: string, isError?: true) => ({
-  content: [{ type: "text" as const, text: value }],
+  text: value,
   ...(isError ? { isError } : {}),
 });
 
@@ -37,14 +37,21 @@ function report<Shape extends z.ZodRawShape>(
   return {
     name,
     description,
-    shape,
     schema,
     call(this: void, input: unknown) {
       const parsed = schema.safeParse(input);
 
-      return parsed.success
-        ? handle(parsed.data)
-        : text(z.prettifyError(parsed.error), true);
+      if (!parsed.success) return text(z.prettifyError(parsed.error), true);
+
+      try {
+        return handle(parsed.data);
+      } catch (error) {
+        if (error instanceof ReportingInputError) {
+          return text(error.message, true);
+        }
+
+        throw error;
+      }
     },
   };
 }
@@ -99,17 +106,7 @@ export function reportingTools(c: RunContext) {
         replaces: z.number().int().optional(),
       },
       ({ title, code, replaces }) => {
-        let visual: number;
-
-        try {
-          visual = c.visualShown(title, code, replaces);
-        } catch (error) {
-          if (error instanceof ReportingInputError) {
-            return text(error.message, true);
-          }
-
-          throw error;
-        }
+        const visual = c.visualShown(title, code, replaces);
 
         logEvent("debug", "provider.visual_shown", {
           visual,
@@ -175,24 +172,11 @@ export function reportingTools(c: RunContext) {
           .describe("True when your work can't go on until the user answers.")
           .optional(),
       },
-      ({ recap, ask, actions, blocked }) => {
-        try {
-          c.wrappedUp({
-            recap,
-            ...(ask === undefined ? {} : { ask }),
-            ...(actions ? { actions } : {}),
-            ...(blocked ? { blocked } : {}),
-          });
-        } catch (error) {
-          if (error instanceof ReportingInputError) {
-            return text(error.message, true);
-          }
-
-          throw error;
-        }
+      ({ blocked, ...wrapUp }) => {
+        c.wrappedUp(blocked ? { ...wrapUp, blocked } : wrapUp);
 
         logEvent("debug", "provider.wrapped_up", {
-          ask: ask !== undefined,
+          ask: wrapUp.ask !== undefined,
           blocked: blocked === true,
         });
 

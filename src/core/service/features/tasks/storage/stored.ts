@@ -4,14 +4,14 @@ import { z } from "zod";
 import { decodedEvent } from "../../../../shared/events/decode.ts";
 import type { EventEnvelope } from "../../../../shared/events/event-contract.ts";
 import {
+  approvalDeciderSchema,
   approvalModeSchema,
-  deliveries,
   providerOptionsSchema,
   roles,
   statuses,
   type Task,
 } from "../../../../shared/tasks/model.ts";
-import { wrapUpSchema } from "../../../../shared/tasks/wrap-up-contract.generated.ts";
+import { turnStateSchema } from "../../../../shared/tasks/turn-state.ts";
 import {
   checkStored,
   decodeStored,
@@ -31,19 +31,6 @@ const eventDataSchema = z.record(z.string(), z.unknown());
 // unchanged, and nothing is defaulted.
 
 const sender = z.enum(["user", "parent"]);
-
-const message = z.looseObject({
-  id: z.string(),
-  message: z.string(),
-  from: sender,
-  submission: z.enum(["attempted", "absent", "uncertain"]).optional(),
-  attachment_titles: z.array(z.string()).optional(),
-});
-
-const queuedMessage = message.extend({
-  delivery: z.enum(deliveries),
-  recorded: z.boolean().optional(),
-});
 
 const storedTaskSchema = z.looseObject({
   id: z.string().min(1),
@@ -65,51 +52,8 @@ const storedTaskSchema = z.looseObject({
     max_cost_usd: z.number().nullable(),
     max_tokens: z.number().optional(),
   }),
-  budget_raised_for_turn: z
-    .looseObject({
-      turn: z.number().int().nonnegative(),
-      cost: z.literal(true).optional(),
-      runtime: z.literal(true).optional(),
-    })
-    .optional(),
   created_by: sender,
   status: z.enum(statuses),
-  execution: z
-    .object({
-      turn: z.number().int().positive(),
-      owner: z.string(),
-      sent_before: z.number().int().nonnegative(),
-      deadline: z.number().nullable(),
-      runtime_expired: z.literal(true).optional(),
-      root_finished: z.literal(true).optional(),
-      wrap_up: wrapUpSchema.optional(),
-      inputs: z
-        .array(
-          z.object({
-            key: z.string(),
-            id: z.string(),
-            required_decider: z.enum(["user", "parent_agent"]),
-            answer: z
-              .object({
-                approved: z.boolean(),
-                input: z.record(z.string(), z.unknown()).optional(),
-                message: z.string().optional(),
-              })
-              .optional(),
-          }),
-        )
-        .optional(),
-      state: z.record(z.string(), z.unknown()).optional(),
-    })
-    .optional(),
-  steer_decisions: z
-    .record(
-      z.string(),
-      z.object({ resend: z.boolean(), submission_id: z.string().optional() }),
-    )
-    .optional(),
-  retry_pending: z.literal(true).optional(),
-  next_submission_id: z.string().optional(),
   error_code: z.string().optional(),
   created_at: z.string(),
   updated_at: z.string(),
@@ -118,17 +62,11 @@ const storedTaskSchema = z.looseObject({
       id: z.string(),
       tool: z.string(),
       kind: z.enum(["question", "permission"]),
-      required_decider: z.enum(["user", "parent_agent"]).optional(),
+      required_decider: approvalDeciderSchema.optional(),
       input: z.record(z.string(), z.unknown()),
     })
     .optional(),
-  profile_instructions: z.string().optional(),
-  instructions_sent: z.number().int().nonnegative(),
-  pending_steers: z.array(message),
-  queue: z.array(queuedMessage),
-  removed_queue: z.array(queuedMessage).optional(),
-  turn: z.number().int().nonnegative(),
-  runtime_ms: z.number().nonnegative(),
+  ...turnStateSchema.shape,
 });
 
 /** A stored task body, named by its row's id when malformed. */

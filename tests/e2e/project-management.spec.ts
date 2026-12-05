@@ -356,6 +356,11 @@ test("add a project from the new-task composer, keeping the list scope, and star
 
   const message = page.getByRole("textbox", { name: "Task message" });
   await message.fill("Work in the added project");
+
+  await expect(
+    page.getByRole("button", { name: "Start task", exact: true }),
+  ).toBeEnabled();
+
   await message.press("Enter");
 
   // Opening the started task scopes the list to its project.

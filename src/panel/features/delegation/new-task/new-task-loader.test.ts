@@ -54,7 +54,7 @@ test("a failed start keeps the composer and its draft and returns the error", as
   });
 
   assert.equal(
-    await controller.newTasks.start(values, "claude:implementer"),
+    await controller.newTasks.start(values, "claude"),
     "Repository is not approved",
   );
 
@@ -84,10 +84,7 @@ test("a thread's composer starts the task in that conversation and clears only i
   controller.session.update("newTask", newTaskSessionId(), { draft });
   controller.session.update("newTask", newTaskSessionId("chat-1"), { draft });
 
-  assert.equal(
-    await controller.newTasks.start(values, "claude:implementer"),
-    undefined,
-  );
+  assert.equal(await controller.newTasks.start(values, "claude"), undefined);
 
   const start = transport.calls.find((call) => call.name === "start_task");
   assert.equal(start?.args.conversation_id, "chat-1");
@@ -111,7 +108,7 @@ test("a task that starts after the scope changes is not selected", async (t) => 
   controller.newTasks.open();
   await flush();
 
-  const starting = controller.newTasks.start(values, "claude:implementer");
+  const starting = controller.newTasks.start(values, "claude");
   await flush();
 
   controller.applyScope(

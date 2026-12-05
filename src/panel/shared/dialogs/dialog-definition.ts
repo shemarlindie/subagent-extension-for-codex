@@ -1,8 +1,13 @@
 import type { ReactNode } from "react";
 
-import type { DialogState, Snapshot } from "../../app/state/types.ts";
+import type {
+  DialogState,
+  SettingsPageDialog,
+  Snapshot,
+} from "../../app/state/types.ts";
 
-export type DialogKind = DialogState["kind"];
+export type ModalDialog = Exclude<DialogState, SettingsPageDialog>;
+export type DialogKind = ModalDialog["kind"];
 
 type DialogOf<K extends DialogKind> = Extract<DialogState, { kind: K }>;
 

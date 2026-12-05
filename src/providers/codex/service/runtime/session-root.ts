@@ -83,20 +83,20 @@ export async function readSessionRoot(client: SessionClient, task: Task) {
     }),
   );
 
-  if (thread.path) thread.path = physicalRolloutPath(client, thread.path);
+  const path = thread.path && physicalRolloutPath(client, thread.path);
 
-  const archived =
-    thread.path === join(home, "archived_sessions", basename(ref));
+  const archived = path === join(home, "archived_sessions", basename(ref));
 
   if (
+    !path ||
     thread.id !== id ||
     !(await matchesWorkspace(task, thread.cwd)) ||
-    (!archived && thread.path !== ref)
+    (!archived && path !== ref)
   ) {
     throw new Error("Codex returned a different session root or location.");
   }
 
-  return { thread, archived };
+  return { thread: { ...thread, path }, archived, ref };
 }
 
 /** Changes archive state only for the verified task root. Codex handles its children. */

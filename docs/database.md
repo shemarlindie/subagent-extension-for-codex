@@ -106,10 +106,10 @@ whose task the restored database doesn't have.
 
 ## Transactions and notifications
 
-Write a task change and its events in one `store.transaction(() => …)` so they
-commit together. Transactions are synchronous and don't nest. Run Git, provider
-and network work before opening one, and have event-writing helpers use the open
-transaction.
+Write a task change and its events in one transaction. Use
+`store.taskTransaction(task, write)` when changing a running task. It joins an
+open transaction and restores the live task if SQLite rolls back. Run Git,
+provider and network work before opening a transaction.
 
 Listeners on `store.bus` hear an event only after its transaction commits, in
 order, and never hear one that rolled back. If a listener throws, the service

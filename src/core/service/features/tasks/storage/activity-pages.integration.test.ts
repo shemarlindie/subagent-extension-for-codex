@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { test, vi, type TestContext } from "vitest";
+import { expect, test, vi, type TestContext } from "vitest";
 
 import { type Event } from "../../../../shared/events/types.ts";
 import {
@@ -9,6 +9,7 @@ import {
   windowTurnActivity,
 } from "../../../../shared/tasks/activity/activity-tail.ts";
 import { startSchema, type Task } from "../../../../shared/tasks/model.ts";
+import * as logging from "../../../platform/logging/logger.ts";
 import { ActivityPages } from "./activity-pages.ts";
 import type { ReadWork } from "./read-metrics.ts";
 import { Store } from "./store.ts";
@@ -73,7 +74,7 @@ function everything(store: Store, id: string) {
   const all: Event[] = [];
 
   for (let after = 0; ;) {
-    const page = store.taskEvents(id, after);
+    const page = store.events(id, "alice", after);
     const last = page.at(-1);
     if (!last) return all;
 
@@ -120,12 +121,16 @@ test("a poll with nothing new does not count the history again", (t) => {
   const first = pages.page(task, 0);
   const cursor = first.events.at(-1)?.id;
   assert.ok(cursor);
-  const read = vi.spyOn(store, "taskEvents");
+  const log = vi.spyOn(logging, "logEvent");
 
   const again = pages.page(task, cursor);
 
-  // One probe for events past the tally, and one read of the window.
-  assert.equal(read.mock.calls.length, 2);
+  expect(log).toHaveBeenCalledWith(
+    "debug",
+    "storage.read",
+    expect.objectContaining({ tally_rows: 0, cache: "hit" }),
+  );
+
   assert.deepEqual(again.dropped, first.dropped);
   assert.deepEqual(again.events, []);
 });

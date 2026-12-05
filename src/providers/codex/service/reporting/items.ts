@@ -4,7 +4,6 @@ import { z } from "zod";
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import { logError } from "../../../../core/service/platform/logging/logger.ts";
 import type { EventPayloadMap } from "../../../../core/shared/events/event-contract.ts";
-import type { ChildAgentOrigin } from "../../../../core/shared/events/types.ts";
 import {
   EVENT_EXCERPT_CHARS,
   replyExcerpt,
@@ -28,46 +27,36 @@ function recordPatch(
     return;
   }
 
-  if (diff === undefined) {
-    ctx.editUnrecorded(path, "tool");
+  let hunks: StructuredPatchHunk[] | undefined;
 
-    return;
-  }
-
-  if (kind.type !== "update") {
+  if (diff !== undefined && kind.type === "update") {
+    try {
+      hunks = parsePatch(diff)[0]?.hunks;
+    } catch {
+      // A malformed native hunk still identifies the affected path.
+    }
+  } else if (diff !== undefined) {
     const created = kind.type === "add";
 
-    const { hunks } = structuredPatch(
+    hunks = structuredPatch(
       path,
       path,
       created ? "" : diff,
       created ? diff : "",
-    );
-
-    if (hunks.length) {
-      ctx.fileChanged({
-        path,
-        hunks,
-        source: "tool",
-        ...(created ? { created: true } : { deleted: true }),
-      });
-    } else {
-      ctx.editUnrecorded(path, "tool");
-    }
-
-    return;
+    ).hunks;
   }
 
-  let hunks: StructuredPatchHunk[] | undefined;
-
-  try {
-    hunks = parsePatch(diff).at(0)?.hunks;
-  } catch {
-    // A malformed native hunk still identifies the affected path.
+  if (hunks?.length) {
+    ctx.fileChanged({
+      path,
+      hunks,
+      source: "tool",
+      ...(kind.type === "add" && { created: true }),
+      ...(kind.type === "delete" && { deleted: true }),
+    });
+  } else {
+    ctx.editUnrecorded(path, "tool");
   }
-
-  if (hunks?.length) ctx.fileChanged({ path, hunks, source: "tool" });
-  else ctx.editUnrecorded(path, "tool");
 }
 
 const knownRead = z
@@ -109,17 +98,15 @@ export function nativeTool(
   }
 }
 
-export function completeNativeTool(
+function completeNativeTool(
   ctx: Pick<RunContext, "emit">,
   item: NativeItem,
   tool: EventPayloadMap["tool.completed"],
-  origin?: ChildAgentOrigin,
 ) {
   ctx.emit(
     "tool.completed",
     {
       ...tool,
-      ...(origin && { agent_origin: origin }),
       ...(item.startedAtMs != null && {
         started_at: nativeTime(item.startedAtMs),
       }),
@@ -128,23 +115,22 @@ export function completeNativeTool(
   );
 }
 
+/** Emit a native message or the terminal payload of its matching tool. */
 export function recordNativeItem(
   ctx: Pick<RunContext, "emit" | "editUnrecorded" | "fileChanged">,
   item: NativeItem,
   fullEvents: boolean,
-  origin?: ChildAgentOrigin,
+  tool: ReturnType<typeof nativeTool>,
+  child = false,
 ) {
-  const source = origin && { agent_origin: origin };
-
   if (
     item.type === "agentMessage" &&
-    (origin || item.phase !== "final_answer") &&
+    (child || item.phase !== "final_answer") &&
     item.text
   ) {
     ctx.emit(
       "agent.message",
       {
-        ...source,
         role: "assistant",
         phase: item.phase === "final_answer" ? "final_answer" : "commentary",
         message_id: item.id,
@@ -152,55 +138,65 @@ export function recordNativeItem(
       },
       nativeTime(item.startedAtMs ?? item.completedAtMs),
     );
-  } else if (item.type === "reasoning") {
-    // Only summary holds text the worker intended to show.
-    const parts = z.array(z.string()).safeParse(item.summary).data;
 
-    const summary = parts
-      ?.map((part) => part.trim())
+    return;
+  }
+
+  if (item.type === "reasoning") {
+    const summary = z
+      .array(z.string())
+      .safeParse(item.summary)
+      .data?.map((part) => part.trim())
       .filter(Boolean)
       .join("\n\n");
 
     if (summary) {
-      completeNativeTool(
-        ctx,
-        item,
-        {
-          id: item.id,
-          name: "Reasoning summary",
-          preview: "markdown",
-          content: replyExcerpt(summary),
-        },
-        origin,
-      );
+      completeNativeTool(ctx, item, {
+        id: item.id,
+        name: "Reasoning summary",
+        preview: "markdown",
+        content: replyExcerpt(summary),
+      });
     }
-  } else if (item.type === "webSearch") {
-    completeNativeTool(
-      ctx,
-      item,
-      {
-        id: item.id,
-        name: "Web search",
-        ...webSearchPreview(item),
-      },
-      origin,
-    );
-  } else if (item.type === "fileChange") {
-    recordFileChange(ctx, item, fullEvents, origin);
-  } else if (item.type === "commandExecution") {
-    recordCommand(ctx, item, fullEvents, origin);
-  } else if (item.type === "mcpToolCall") {
-    completeNativeTool(
-      ctx,
-      item,
-      {
-        id: item.id,
-        name: typeof item.tool === "string" ? item.tool : "MCP tool",
-        error: item.status !== "completed",
-      },
-      origin,
-    );
+
+    return;
   }
+
+  if (!tool) return;
+  const payload: EventPayloadMap["tool.completed"] = { ...tool };
+
+  switch (item.type) {
+    case "webSearch":
+      Object.assign(payload, webSearchPreview(item));
+      break;
+    case "fileChange":
+      payload.input = fileChanges(ctx, item, fullEvents);
+      payload.error = item.status !== "completed";
+      break;
+
+    case "commandExecution": {
+      const readOnly = knownRead.safeParse(item.commandActions).success;
+
+      // An unclassified shell command can edit even when it exits unsuccessfully.
+      if (item.status !== "declined" && !readOnly) {
+        ctx.editUnrecorded(undefined, "command");
+      }
+
+      Object.assign(
+        payload,
+        commandOutput(item.aggregatedOutput, readOnly, fullEvents),
+      );
+
+      payload.error = item.status !== "completed";
+      break;
+    }
+
+    case "mcpToolCall":
+      payload.error = item.status !== "completed";
+      break;
+  }
+
+  completeNativeTool(ctx, item, payload);
 }
 
 /** Keep read output in full-event diagnostics and show the last lines of other commands. */
@@ -221,38 +217,10 @@ function commandOutput(
   return { content, ...(content.trim() && { preview: "tail" as const }) };
 }
 
-function recordCommand(
-  ctx: Pick<RunContext, "emit" | "editUnrecorded">,
+function fileChanges(
+  ctx: Pick<RunContext, "editUnrecorded" | "fileChanged">,
   item: NativeItem,
   fullEvents: boolean,
-  origin?: ChildAgentOrigin,
-) {
-  const readOnly = knownRead.safeParse(item.commandActions).success;
-
-  // An unclassified shell command can change files even when it exits unsuccessfully.
-  if (item.status !== "declined" && !readOnly) {
-    ctx.editUnrecorded(undefined, "command");
-  }
-
-  completeNativeTool(
-    ctx,
-    item,
-    {
-      id: item.id,
-      name: "Shell",
-      error: item.status !== "completed",
-      input: { command: item.command },
-      ...commandOutput(item.aggregatedOutput, readOnly, fullEvents),
-    },
-    origin,
-  );
-}
-
-function recordFileChange(
-  ctx: Pick<RunContext, "emit" | "editUnrecorded" | "fileChanged">,
-  item: NativeItem,
-  fullEvents: boolean,
-  origin?: ChildAgentOrigin,
 ) {
   const changes = z.array(change).safeParse(item.changes);
 
@@ -277,18 +245,8 @@ function recordFileChange(
     }
   }
 
-  completeNativeTool(
-    ctx,
-    item,
-    {
-      id: item.id,
-      name: "Apply patch",
-      error: item.status !== "completed",
-      input: {
-        paths: changes.data?.map((file) => file.path) ?? [],
-        ...(fullEvents && { changes: item.changes }),
-      },
-    },
-    origin,
-  );
+  return {
+    paths: changes.data?.map((file) => file.path) ?? [],
+    ...(fullEvents && { changes: item.changes }),
+  };
 }

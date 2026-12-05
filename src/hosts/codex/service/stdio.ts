@@ -11,12 +11,11 @@ import { delegationPanel } from "../../../core/service/platform/panel/panel.ts";
 import { productGlyphIcons } from "../../../core/service/platform/server/product-glyph.ts";
 import {
   definitions,
-  isUserTool,
+  toolError,
   toolRegistration,
   toolStructuredContent,
   withConversation,
 } from "../../../core/service/platform/server/tools.ts";
-import type { AnyTool } from "../../../core/service/platform/server/tools/definition.ts";
 import { connectService } from "../../../core/service/platform/service/launcher.ts";
 import {
   installRoot,
@@ -27,10 +26,9 @@ import {
   holdPresence,
   serviceClient,
 } from "../../../core/service/platform/service/service-client.ts";
-import { registerProviders } from "../../../core/shared/providers/registry.ts";
-import { claudeDefinition } from "../../../providers/claude/shared/definition.ts";
-import { codexDefinition } from "../../../providers/codex/shared/definition.ts";
-import { fixtureDefinition } from "../../../providers/fixture/shared/definition.ts";
+
+import "../../../providers/register.ts";
+
 import { codexHost } from "./host.ts";
 import {
   composerMentionsEnabled,
@@ -41,8 +39,6 @@ import {
   searchAgentMentions,
 } from "./mentions.ts";
 
-registerProviders([claudeDefinition, codexDefinition, fixtureDefinition]);
-
 const service = serviceClient(async () => {
   const connection = await connectService();
   holdPresence(connection);
@@ -51,18 +47,7 @@ const service = serviceClient(async () => {
 });
 
 // Definitions supply schemas only; the proxy forwards calls to the service.
-const tools: Record<string, AnyTool> = definitions(
-  {} as Control,
-  "local",
-  "parent",
-  undefined,
-  codexHost,
-);
-
-/** Read-only tools, which the proxy may safely send twice. */
-function readOnly(name: string) {
-  return tools[name]?.readOnly === true;
-}
+const tools = definitions({} as Control, "local", "parent", codexHost);
 
 /** Forwards a tool call to the service's tool API. */
 function postService(
@@ -72,9 +57,9 @@ function postService(
   headers: Record<string, string> = {},
 ) {
   return service.post(
-    `${isUserTool(name, codexHost) ? "user-tools" : "tools"}/${name}`,
+    `${tools[name]?.userOnly ? "user-tools" : "tools"}/${name}`,
     body,
-    { timeout, headers, readOnly: readOnly(name) },
+    { timeout, headers, readOnly: tools[name]?.readOnly === true },
   );
 }
 
@@ -125,10 +110,14 @@ function hostDirectoryHeaders(directory?: string): Record<string, string> {
   return { "X-Host-Directory": value, "X-Codex-Host-Directory": value };
 }
 
-async function serviceTool(name: string, args: Record<string, unknown>) {
+async function serviceTool(
+  name: string,
+  args: Record<string, unknown>,
+  fallback = "Service request failed",
+) {
   const response = await postService(name, args, 30000);
   const body = await response.json();
-  if (!response.ok) throw new Error(body.error ?? "Service request failed");
+  if (!response.ok) throw new Error(body.error ?? fallback);
 
   return body.result;
 }
@@ -170,7 +159,7 @@ for (const [name, d] of Object.entries(tools)) {
 
   server.registerTool(
     name,
-    toolRegistration(name, d, codexHost),
+    toolRegistration(d, codexHost),
     async (
       args,
       extra: { _meta?: Record<string, unknown> },
@@ -198,15 +187,10 @@ for (const [name, d] of Object.entries(tools)) {
         if (!response.ok) {
           fail(`HTTP ${response.status}`);
 
-          return {
-            isError: true,
-            ...(body.send_rejected === true
-              ? { _meta: { send_rejected: true } }
-              : {}),
-            content: [
-              { type: "text", text: body.error ?? "Service request failed" },
-            ],
-          };
+          return toolError(
+            body.error ?? "Service request failed",
+            body.send_rejected === true,
+          );
         }
 
         return {
@@ -217,15 +201,9 @@ for (const [name, d] of Object.entries(tools)) {
       } catch (error) {
         fail(error instanceof Error ? error.name : "NonError");
 
-        return {
-          isError: true,
-          content: [
-            {
-              type: "text",
-              text: `Subagent extension service unavailable: ${String(error)}`,
-            },
-          ],
-        };
+        return toolError(
+          `Subagent extension service unavailable: ${String(error)}`,
+        );
       }
     },
   );
@@ -235,17 +213,7 @@ const panel = delegationPanel(
   codexHost.panel,
   packagePath("dist/app.html"),
   undefined,
-  async (args) => {
-    const response = await postService("get_panel_context", args, 30000);
-
-    const body = await response.json();
-
-    if (!response.ok) {
-      throw new Error(body.error ?? "Panel context unavailable");
-    }
-
-    return body.result;
-  },
+  (args) => serviceTool("get_panel_context", args, "Panel context unavailable"),
 );
 
 server.registerTool(
@@ -257,10 +225,7 @@ server.registerTool(
         withConversation("panel", args, readHints(codexHost, extra._meta)),
       );
     } catch (error) {
-      return {
-        isError: true,
-        content: [{ type: "text", text: String(error) }],
-      };
+      return toolError(String(error));
     }
   },
 );
@@ -274,10 +239,7 @@ server.registerTool(
     try {
       return await panel.global.open();
     } catch (error) {
-      return {
-        isError: true,
-        content: [{ type: "text", text: String(error) }],
-      };
+      return toolError(String(error));
     }
   },
 );

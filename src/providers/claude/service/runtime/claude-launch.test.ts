@@ -429,11 +429,13 @@ test("an unsupported Claude CLI fails the turn and model discovery without launc
     {
       status: async () => ({
         ready: false,
-        problem: "too_old",
         message,
-        path: "/bin/claude",
-        version: "2.0.0",
-        supported: "2.1.324+",
+        details: {
+          problem: "too_old",
+          executable: "/bin/claude",
+          version: "2.0.0",
+          supported_versions: "2.1.324+",
+        },
       }),
       executable: async (options) => {
         assert.equal(options?.retryFailed, true);

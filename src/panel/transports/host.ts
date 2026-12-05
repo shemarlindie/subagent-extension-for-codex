@@ -80,7 +80,7 @@ export class HostTransport implements Transport {
     await this.app.connect(
       typeof window === "undefined"
         ? undefined
-        : new HostContextCompatibilityTransport(),
+        : new HostContextCompatibilityTransport(window.parent, window.parent),
     );
 
     if (this.disposed) return;
@@ -163,7 +163,6 @@ export class HostTransport implements Transport {
       : (body as T);
   }
 
-  watch() {}
   dispose() {
     this.disposed = true;
   }

@@ -202,8 +202,7 @@ export class TaskSelection {
     return {
       selected,
       ...(selected ? { tab: this.tabOf(selected) } : {}),
-      chatHistoryLoading: selected,
-      activityHistoryLoading: selected,
+      loadingTaskHistory: selected,
     };
   }
 

@@ -3,7 +3,8 @@ import { isAbsolute } from "node:path";
 import { z } from "zod";
 
 import { CachedRead } from "../../../../core/service/features/providers/cached-read.ts";
-import type { CheckOptions } from "../../../../core/service/features/providers/installation-check.ts";
+import type { CheckOptions } from "../../../../core/service/features/providers/cached-read.ts";
+import { within } from "../../../../core/service/platform/timeout.ts";
 import type {
   ProviderAbout,
   ProviderUpgradeInfo,
@@ -18,16 +19,11 @@ import {
   type AppServerClient,
 } from "../runtime/app-server-client.ts";
 import { listEntries } from "../runtime/list-entries.ts";
-import { within } from "../runtime/protocol-timeout.ts";
-import {
-  CodexStartupError,
-  withTaskServer,
-  type LaunchSettings,
-} from "../runtime/task-server.ts";
+import { CodexStartupError, withTaskServer } from "../runtime/task-server.ts";
 import { CodexCli, minimum } from "./executable.ts";
 import { launchSettings } from "./launch-settings.ts";
 import { featureEntry } from "./managed-features.ts";
-import { policySummary, requirements } from "./managed-policy.ts";
+import { policySummary, readRequirements } from "./managed-policy.ts";
 import { discoverModels } from "./model-catalog.ts";
 import { projectTrust } from "./project-trust.ts";
 
@@ -96,14 +92,18 @@ function discoveryError(error: unknown) {
 
 export class CodexDiscovery {
   private cli: CodexCli;
-  private catalog?: { scope: string; models: CachedRead<ModelChoice[]> };
-  private cache?: {
-    installation: ProviderReadiness;
-    cwd: string;
-    until: number;
-    retryable: boolean;
-    result: Promise<Discovery>;
-  };
+  private catalog = new CachedRead<ModelChoice[]>({
+    failureEvent: "provider.discovery_failed",
+  });
+
+  private policy = new CachedRead<{
+    value: Discovery;
+    needsRecheck?: boolean;
+    retryable?: boolean;
+  }>({
+    ttl: (result) => (result.needsRecheck ? Infinity : 30_000),
+    retryable: (result) => !!result.retryable,
+  });
 
   constructor(
     private root: string,
@@ -140,115 +140,95 @@ export class CodexDiscovery {
 
     const cwd = this.discoveryCwd(workspace);
 
-    if (
-      this.cache?.installation === installation &&
-      this.cache.cwd === cwd &&
-      Date.now() < this.cache.until &&
-      !(options.retryFailed && this.cache.retryable)
-    ) {
-      return this.cache.result;
-    }
-
-    const timeout = "Codex discovery timed out. Check your connection.";
-
-    let connected = false;
-    let incompatible = false;
-    let needsRecheck = false;
-
-    const probe = this.withClient(
-      launchSettings(path, this.env),
-      (client) => {
-        connected = true;
-
-        return within(this.readPolicy(client), timeout, 8000).then(
-          (policy) => ({
-            readiness: installation,
-            policy,
-            home: client.home,
-          }),
-        );
-      },
-      cwd,
+    const result = await this.policy.get(
+      () => this.probe(installation, path, cwd),
+      options,
+      [installation, cwd],
     );
 
-    const result = within(probe, timeout, 12_000).catch((error: unknown) => {
-      let message = discoveryError(error);
-      incompatible = protocolMismatch(error);
+    return result.value;
+  }
 
-      needsRecheck =
-        (!connected || incompatible) && !(error instanceof CodexStartupError);
+  /** Task and catalog reads need the signed-in installation and its verified home. */
+  async ready(options: CheckOptions = {}, workspace?: string) {
+    const { readiness, home, policy } = await this.read(options, workspace);
+    const { executable: path, version } = readiness.details;
+    if (!readiness.ready || !path || !home) throw new Error(readiness.message);
 
-      if (needsRecheck) {
-        message += " Choose Settings > About > Recheck version to retry.";
-      }
+    return { path, version, home, policy };
+  }
+
+  private async probe(
+    installation: ProviderReadiness,
+    path: string,
+    cwd: string,
+  ) {
+    const timeout = "Codex discovery timed out. Check your connection.";
+
+    const progress = { connected: false };
+
+    const probe = withTaskServer(
+      this.root,
+      cwd,
+      launchSettings(path, this.env),
+      async (client) => {
+        progress.connected = true;
+
+        const policy = await within(this.readPolicy(client), timeout, 8000);
+
+        return { readiness: installation, policy, home: client.home };
+      },
+    );
+
+    try {
+      return { value: await within(probe, timeout, 12_000) };
+    } catch (error) {
+      const incompatible = protocolMismatch(error);
+
+      const needsRecheck =
+        (!progress.connected || incompatible) &&
+        !(error instanceof CodexStartupError);
+
+      const message =
+        discoveryError(error) +
+        (needsRecheck
+          ? " Choose Settings > About > Recheck version to retry."
+          : "");
 
       return {
-        readiness: { ready: false, details: installation.details, message },
+        value: {
+          readiness: { ready: false, details: installation.details, message },
+        },
+        needsRecheck,
+        retryable: !incompatible,
       };
-    });
-
-    const entry = {
-      installation,
-      cwd,
-      until: Infinity,
-      result,
-      retryable: false,
-    };
-
-    this.cache = entry;
-
-    void result.then(({ readiness }) => {
-      entry.retryable = !readiness.ready && !incompatible;
-
-      // A corrected configuration or renewed sign-in can recover without a CLI upgrade.
-      if (!needsRecheck) {
-        entry.until = Date.now() + 30_000;
-      }
-    });
-
-    return result;
+    }
   }
 
   async models(refresh = false, workspace?: string, projectConfig = true) {
-    const { readiness, home, policy } = await this.read({}, workspace);
-    const path = readiness.details.executable;
-    if (!readiness.ready || !path || !home) throw new Error(readiness.message);
+    const { path, version, home, policy } = await this.ready({}, workspace);
 
     const launch = launchSettings(path, this.env);
 
     const cwd = workspace ?? this.root;
     launch.args.push(...projectTrust(cwd, cwd, projectConfig));
 
-    const scope = JSON.stringify([
-      path,
-      readiness.details.version,
-      home,
-      cwd,
-      projectConfig,
-      policy?.default_effort,
-    ]);
-
-    if (this.catalog?.scope !== scope) {
-      this.catalog = {
-        scope,
-        models: new CachedRead("provider.discovery_failed"),
-      };
-    }
-
-    return this.catalog.models.get(
+    return this.catalog.get(
       () =>
-        this.withClient(
+        withTaskServer(
+          this.root,
+          this.discoveryCwd(workspace),
           launch,
           (client) => {
             client.verifyDiscoveryHome(home);
 
             return discoverModels(client, cwd, policy?.default_effort);
           },
-          this.discoveryCwd(workspace),
         ).catch((error: unknown) => {
           throw new Error(discoveryError(error), { cause: error });
         }),
-      refresh,
+      { refresh },
+      [path, version, home, cwd, projectConfig, policy?.default_effort],
     );
   }
 
@@ -264,14 +244,16 @@ export class CodexDiscovery {
   }
 
   async rateLimits() {
-    const { readiness } = await this.read();
-    const path = readiness.details.executable;
-    if (!readiness.ready || !path) throw new Error(readiness.message);
+    const { path } = await this.ready();
 
-    return this.withClient(launchSettings(path, this.env), async (client) =>
-      (await accountType(client)) === "chatgpt"
-        ? client.request("account/rateLimits/read", {})
-        : null,
+    return withTaskServer(
+      this.root,
+      this.root,
+      launchSettings(path, this.env),
+      async (client) =>
+        (await accountType(client)) === "chatgpt"
+          ? client.request("account/rateLimits/read", {})
+          : null,
     );
   }
 
@@ -279,15 +261,7 @@ export class CodexDiscovery {
     read: (client: AppServerClient) => Promise<T>,
     cwd = this.root,
   ) {
-    return this.withClient(await this.localLaunch(), read, cwd);
-  }
-
-  private async withClient<T>(
-    launch: LaunchSettings,
-    read: (client: AppServerClient) => Promise<T>,
-    cwd = this.root,
-  ) {
-    return withTaskServer(this.root, cwd, launch, read);
+    return withTaskServer(this.root, cwd, await this.localLaunch(), read);
   }
 
   private async readPolicy(client: AppServerClient) {
@@ -297,9 +271,7 @@ export class CodexDiscovery {
       data: z.array(z.object({ id: z.string(), allowed: z.boolean() })),
     }).parse(await client.request("permissionProfile/list", { limit: 1 }));
 
-    const { requirements: managed } = requirements.parse(
-      await client.request("configRequirements/read", {}),
-    );
+    const managed = await readRequirements(client);
 
     const features = Object.keys(managed?.featureRequirements ?? {}).length
       ? await within(

@@ -7,6 +7,7 @@ import {
   readFileSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { dataDirectory, setting } from "./environment.ts";
 import { challengeHeader, newChallenge, provesToken } from "./health-proof.ts";
@@ -20,7 +21,7 @@ import { rotateStartupLog } from "./log-rotation.ts";
 import { freeLoopbackPort, PortInUseError } from "./port.ts";
 import { isProcessRunning } from "./process-info.ts";
 import { defaultPort, packagePath } from "./runtime.ts";
-import type { ServiceConnection } from "./service-client.ts";
+import { postServiceApi, type ServiceConnection } from "./service-client.ts";
 
 /** A service that is starting or stopping, which the launcher waits for. */
 class ServiceTransitionError extends Error {}
@@ -81,23 +82,21 @@ export async function connectService(): Promise<ServiceConnection> {
   // off a port another program holds.
   const pinned = Boolean(explicit || process.env.PORT || configuredOrigin);
 
-  let origin =
+  const readMetadata = () =>
+    JSON.parse(readFileSync(join(data, "service.json"), "utf8"));
+
+  let discoveredOrigin =
     explicit ??
     configuredOrigin ??
     `http://127.0.0.1:${process.env.PORT ?? defaultPort}`;
 
   if (!pinned) {
     try {
-      origin = JSON.parse(
-        readFileSync(join(data, "service.json"), "utf8"),
-      ).origin;
+      discoveredOrigin = readMetadata().origin;
     } catch {}
   }
 
-  let discoveredOrigin = origin;
-  let url = loopbackUrl(origin);
-
-  origin = url.origin;
+  let url = loopbackUrl(discoveredOrigin);
 
   const token = () =>
     setting("TOKEN") ?? readFileSync(join(data, "admin-token"), "utf8").trim();
@@ -107,6 +106,7 @@ export async function connectService(): Promise<ServiceConnection> {
     new PortInUseError(Number(url.port || 80), { cause });
 
   const probe = async () => {
+    const { origin } = url;
     // The service must prove it holds the token before a request carries it.
     const challenge = newChallenge();
     const signal = AbortSignal.timeout(1000);
@@ -156,17 +156,12 @@ export async function connectService(): Promise<ServiceConnection> {
       );
     }
 
-    const auth = await fetch(`${origin}/api/tools/list_projects`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token()}`,
-        "Content-Type": "application/json",
-        "X-Subagent-Extension-For-Codex": "1",
-      },
-      body: "{}",
-      signal: AbortSignal.timeout(1000),
-      redirect: "error",
-    });
+    const auth = await postServiceApi(
+      { origin, token: token() },
+      "tools/list_projects",
+      {},
+      { timeout: 1000 },
+    );
 
     if (!auth.ok) {
       throw new Error(
@@ -182,11 +177,9 @@ export async function connectService(): Promise<ServiceConnection> {
     let root: string | undefined;
 
     try {
-      const metadata = JSON.parse(
-        readFileSync(join(data, "service.json"), "utf8"),
-      );
+      const metadata = readMetadata();
 
-      if (new URL(metadata.origin).origin === origin) {
+      if (new URL(metadata.origin).origin === url.origin) {
         root = metadata.installRoot;
       }
     } catch {}
@@ -201,6 +194,7 @@ export async function connectService(): Promise<ServiceConnection> {
   };
 
   const waitForExit = async () => {
+    const { origin } = url;
     const deadline = Date.now() + replacementTimeout;
 
     while (Date.now() < deadline) {
@@ -213,7 +207,7 @@ export async function connectService(): Promise<ServiceConnection> {
         if (refused(error)) return;
       }
 
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await delay(500);
     }
 
     throw new Error(
@@ -246,49 +240,36 @@ export async function connectService(): Promise<ServiceConnection> {
       `http://127.0.0.1:${await freeLoopbackPort(defaultPort, Number(url.port))}`,
     );
 
-    origin = url.origin;
-
     return true;
   };
 
   let needsLaunch = false;
 
   try {
-    const found = await probe();
-    const decision = handoff(running(found.health), serviceIdentity(), origin);
+    const { health, ...found } = await probe();
+    const decision = handoff(running(health), serviceIdentity(), found.origin);
 
     if (decision.action === "refuse") throw new Error(decision.message);
 
-    if (decision.action === "use") {
-      return { origin: found.origin, token: found.token };
-    }
+    if (decision.action === "use") return found;
 
     // An older or uninstalled plugin service hands over once its turns end.
-    const drain = await fetch(`${origin}/api/service/drain`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${found.token}`,
-        "Content-Type": "application/json",
-        "X-Subagent-Extension-For-Codex": "1",
-      },
-      body: "{}",
-      signal: AbortSignal.timeout(5000),
-      redirect: "error",
-    });
+    const drain = await postServiceApi(
+      found,
+      "service/drain",
+      {},
+      { timeout: 5000 },
+    );
 
     if (!drain.ok) {
       throw new Error(
-        `The previous extension service at ${origin} refused to hand over (${drain.status}); stop it and try again.`,
+        `The previous extension service at ${found.origin} refused to hand over (${drain.status}); stop it and try again.`,
       );
     }
 
     // A compatible service keeps serving until it exits.
     if (decision.forward) {
-      return {
-        origin: found.origin,
-        token: found.token,
-        draining: waitForExit,
-      };
+      return { ...found, draining: waitForExit };
     }
 
     await waitForExit();
@@ -343,7 +324,7 @@ export async function connectService(): Promise<ServiceConnection> {
               }
             : {}),
           PORT: url.port || "80",
-          SUBAGENT_PLATFORM_ORIGIN: origin,
+          SUBAGENT_PLATFORM_ORIGIN: url.origin,
           [launcherEnv]: "stdio",
         },
       },
@@ -369,19 +350,16 @@ export async function connectService(): Promise<ServiceConnection> {
 
   while (Date.now() < deadline) {
     if (spawnError) throw spawnError;
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await delay(100);
 
     if (!pinned) {
       try {
-        const nextOrigin = JSON.parse(
-          readFileSync(join(data, "service.json"), "utf8"),
-        ).origin;
+        const nextOrigin = readMetadata().origin;
 
         // A concurrent launch can win the lease on another port. Follow its
         // new metadata without restoring the stale origin we relocated from.
         if (nextOrigin !== discoveredOrigin) {
           url = loopbackUrl(nextOrigin);
-          origin = url.origin;
           discoveredOrigin = nextOrigin;
         }
       } catch {}

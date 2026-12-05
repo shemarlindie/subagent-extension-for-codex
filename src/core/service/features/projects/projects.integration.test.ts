@@ -17,7 +17,7 @@ import { test, vi } from "vitest";
 import { FixtureProvider } from "../../../../../dev/service/fixture-provider.ts";
 import { until } from "../../../../../tests/support/until.ts";
 import { taskDeletionPreviewSchema } from "../../../shared/tasks/deletion-contract.generated.ts";
-import { callTool, isUserTool } from "../../platform/server/tools.ts";
+import { callTool } from "../../platform/server/tools.ts";
 import { Control } from "../tasks/runtime/control.ts";
 import { Store } from "../tasks/storage/store.ts";
 import { git } from "../workspaces/git.ts";
@@ -309,8 +309,6 @@ test("project registration requires user authority and grants live persistent ac
   const control = new Control(f.store, f.workspaces, new Map());
   control.projects = f.projects;
   const tool = "app_register_project";
-  assert.equal(isUserTool(tool), true);
-  assert.equal(isUserTool("app_browse_project"), true);
 
   await assert.rejects(
     callTool(control, "owner", tool, { repository }),

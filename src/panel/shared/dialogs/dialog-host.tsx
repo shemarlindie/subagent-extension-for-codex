@@ -53,14 +53,10 @@ export function DialogHost({ suspended = false }: { suspended?: boolean }) {
     const previous = previousKind.current;
     previousKind.current = currentDialog?.kind;
 
-    const continuingAsyncForm =
-      previous === "delegate-loading" && currentDialog?.kind === "delegate";
-
     if (
       !currentDialog ||
       !previous ||
       currentDialog.kind === previous ||
-      continuingAsyncForm ||
       suspended
     ) {
       return;

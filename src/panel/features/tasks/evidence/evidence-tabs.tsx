@@ -36,8 +36,7 @@ export function EvidenceTabs({ task, taskId }: EvidenceTabsProps) {
     activityFocus,
     events,
     droppedEvents,
-    activityHistoryLoading,
-    chatHistoryLoading,
+    loadingTaskHistory,
     chat,
     host,
   } = useSnapshot([
@@ -46,8 +45,7 @@ export function EvidenceTabs({ task, taskId }: EvidenceTabsProps) {
     "activityFocus",
     "events",
     "droppedEvents",
-    "activityHistoryLoading",
-    "chatHistoryLoading",
+    "loadingTaskHistory",
     "chat",
     "host",
   ]);
@@ -88,7 +86,7 @@ export function EvidenceTabs({ task, taskId }: EvidenceTabsProps) {
 
   const activityLoading =
     !task ||
-    (activityHistoryLoading === task.id &&
+    (loadingTaskHistory === task.id &&
       !events.some((event) => event.task_id === task.id));
 
   const activityBusy = activityLoading || range === "loading";
@@ -180,7 +178,7 @@ export function EvidenceTabs({ task, taskId }: EvidenceTabsProps) {
         value="chat"
         className="chat-panel"
         keepMounted
-        aria-busy={!task || chatHistoryLoading === task.id || undefined}
+        aria-busy={!task || loadingTaskHistory === task.id || undefined}
       >
         <FileLinkContext value={openFile}>
           <ChatPanel task={task} taskId={taskId} />

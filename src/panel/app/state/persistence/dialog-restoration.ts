@@ -1,4 +1,3 @@
-import { pendingInputKind } from "../../../../core/shared/tasks/model.ts";
 import type { DialogState, PersistedDialog, Snapshot, Task } from "../types.ts";
 
 // Settings and delegation restore through their loaders, which own async reads.
@@ -43,8 +42,7 @@ export function restoreDialog(
   switch (saved.kind) {
     case "respond":
       if (
-        !task.pending_input ||
-        pendingInputKind(task.pending_input) === "question" ||
+        task.pending_input?.kind !== "permission" ||
         (saved.requestId && task.pending_input.id !== saved.requestId)
       ) {
         return;

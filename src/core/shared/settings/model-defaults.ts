@@ -67,34 +67,31 @@ export function resolveModelDefaults(
   { provider, profile }: ModelDefaultsScope,
   catalogs: ModelCatalog[],
 ) {
-  const saved = (scope: string | undefined, key: string) =>
-    scope === undefined
-      ? ""
-      : scalarText(settingAt(values, `${modelScopePath(scope)}.${key}`));
+  function read(scope?: string) {
+    const path = scope && modelScopePath(scope);
+    const value = path && scalarText(settingAt(values, path + ".model"));
 
-  const fits = (value: string) => {
-    const owner = modelProvider(value, catalogs);
+    const effort =
+      path && scalarText(settingAt(values, path + ".reasoning_effort"));
 
-    return !owner || owner === provider;
-  };
+    const owner = value && modelProvider(value, catalogs);
 
-  const model = (...scopes: (string | undefined)[]) => {
-    const value = scopes
-      .map((scope) => saved(scope, "model"))
-      .find((item) => item && fits(item));
+    return {
+      model:
+        value && (!owner || owner === provider)
+          ? splitModel(value).model
+          : undefined,
+      effort: effort && effort !== "default" ? effort : undefined,
+    };
+  }
 
-    return value && splitModel(value).model;
-  };
-
-  const effort = (...scopes: (string | undefined)[]) =>
-    scopes
-      .map((scope) => saved(scope, "reasoning_effort"))
-      .find((value) => value && value !== "default");
+  const defaults = read(provider);
+  const override = read(profile);
 
   return {
-    model: model(profile, provider),
-    reasoning_effort: effort(profile, provider),
-    providerModel: model(provider),
-    providerReasoning: effort(provider),
+    model: override.model ?? defaults.model,
+    reasoning_effort: override.effort ?? defaults.effort,
+    providerModel: defaults.model,
+    providerReasoning: defaults.effort,
   };
 }

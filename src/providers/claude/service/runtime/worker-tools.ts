@@ -56,10 +56,21 @@ export function workerMcpServers(c: RunContext) {
     name: WORKER_SERVER,
     // Loaded from the start, so the worker needn't search for it first.
     alwaysLoad: true,
-    tools: reportingTools(c).map(({ name, description, shape, call }) =>
-      tool(name, description, shape, async (input) => call(input), {
-        annotations: { readOnlyHint: true },
-      }),
+    tools: reportingTools(c).map(({ name, description, schema, call }) =>
+      tool(
+        name,
+        description,
+        schema.shape,
+        async (input) => {
+          const { text, isError } = call(input);
+
+          return {
+            content: [{ type: "text", text }],
+            ...(isError && { isError }),
+          };
+        },
+        { annotations: { readOnlyHint: true } },
+      ),
     ),
   });
 

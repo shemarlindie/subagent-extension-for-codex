@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { lstat } from "node:fs/promises";
 import { dirname, isAbsolute } from "node:path";
 
 import { z } from "zod";
@@ -10,26 +9,22 @@ import {
   ExecutionLost,
   RunError,
 } from "../../../../core/service/features/providers/run-error.ts";
-import type { ProviderTaskPolicy } from "../../../../core/service/features/providers/task-policy.ts";
 import type {
   Provider,
   RunContext,
   TurnOutput,
 } from "../../../../core/service/features/providers/types.ts";
+import { entryAt } from "../../../../core/service/platform/filesystem/entry-at.ts";
 import { logError } from "../../../../core/service/platform/logging/logger.ts";
-import type { Capabilities } from "../../../../core/shared/providers/types.ts";
 import type { Task } from "../../../../core/shared/tasks/model.ts";
-import {
-  storedOptions,
-  type PermissionProfile,
-} from "../../shared/settings.ts";
+import { storedOptions } from "../../shared/settings.ts";
+import { codexTaskPolicy } from "../configuration/task-policy.ts";
 import { readWorkspaceSkills } from "../configuration/workspace-skills.ts";
 import { baseline } from "../reporting/usage.ts";
 import { ConnectionLost, type AppServerClient } from "./app-server-client.ts";
-import { ChildAgents } from "./child-agents.ts";
+import { childAgents } from "./child-agents.ts";
 import { commandList } from "./commands.ts";
 import type { Submission } from "./dispatch-turn.ts";
-import type { PatchFile } from "./file-approvals.ts";
 import { terminalOutput } from "./finish-turn.ts";
 import { runNativeTurn, type CodexTurnSettings } from "./native-turn.ts";
 import { cleanTerminals } from "./retained-execution.ts";
@@ -45,24 +40,13 @@ import {
   type ExecutionState,
   type LaunchSettings,
 } from "./task-server.ts";
+import { requireCheckpoint, type CodexContext } from "./turn-context.ts";
 
 export interface CodexRuntimeOptions {
   socketRoot: string;
   sessionLaunch(): Promise<LaunchSettings>;
   settings(task: Task, retryFailed: boolean): Promise<CodexTurnSettings>;
-  taskPolicy: ProviderTaskPolicy;
-  capabilities: Capabilities;
   fullEvents?: boolean;
-  request?(
-    this: void,
-    ctx: RunContext,
-    method: string,
-    params: Record<string, unknown>,
-    id: string | number,
-    signal: AbortSignal,
-    mode: PermissionProfile,
-    files?: PatchFile[],
-  ): Promise<unknown>;
 }
 
 function commandReadFailed(error: unknown): never {
@@ -73,12 +57,23 @@ function commandReadFailed(error: unknown): never {
 export class CodexProvider implements Provider {
   private commandCache = new CommandCache();
   readonly id = "codex";
-  readonly taskPolicy;
-  readonly capabilities;
-  constructor(private options: CodexRuntimeOptions) {
-    this.taskPolicy = options.taskPolicy;
-    this.capabilities = options.capabilities;
-  }
+  readonly taskPolicy = codexTaskPolicy;
+  readonly capabilities = {
+    interrupt: true,
+    session_continue: true,
+    session_state_portable: false,
+    interactive_input: true,
+    worktree: true,
+    cost_budget: false,
+    runtime_budget: true,
+    token_budget: false,
+    subagents: true,
+    parallel_subagents: true,
+    dynamic_subagents: false,
+    slash_commands: true,
+  };
+
+  constructor(private options: CodexRuntimeOptions) {}
 
   readonly sessionDeletionScope = "tree";
 
@@ -184,16 +179,20 @@ export class CodexProvider implements Provider {
   }
 
   async run(ctx: RunContext, prompt: string) {
-    if (!ctx.execution || !ctx.task.workspace) {
+    requireCheckpoint(ctx);
+
+    if (!ctx.task.workspace) {
       throw new Error("Missing task execution context.");
     }
 
+    const holdPrompt = (error: unknown): never => {
+      ctx.promptHeld();
+      throw error;
+    };
+
     const settings = await this.options
       .settings(ctx.task, true)
-      .catch((error) => {
-        ctx.promptHeld();
-        throw error;
-      });
+      .catch(holdPrompt);
 
     const key = randomUUID();
     const server = new TaskServer(this.options.socketRoot, key);
@@ -211,10 +210,7 @@ export class CodexProvider implements Provider {
 
     const pid = await server
       .start(settings, ctx.task.workspace)
-      .catch((error) => {
-        ctx.promptHeld();
-        throw error;
-      });
+      .catch(holdPrompt);
 
     state.owner.pid = pid;
 
@@ -232,20 +228,18 @@ export class CodexProvider implements Provider {
   }
 
   async recover(ctx: RunContext, saved: Record<string, unknown>) {
+    requireCheckpoint(ctx);
     const state = executionState.parse(saved);
     const server = new TaskServer(this.options.socketRoot, state.owner.key);
 
     if (state.outcome && (!state.retained || state.retained.retiring)) {
       // Codex removes the advertised alias on graceful exit. A dangling alias
       // after a hard exit still requires the crash hold.
-      if (!state.retained) ctx.execution?.terminal(state.outcome.completedAt);
+      if (!state.retained) ctx.execution.terminal(state.outcome.completedAt);
 
-      if (await entryExists(server.endpoint)) {
+      if (await entryAt(server.endpoint)) {
         await this.retire(server, ctx, state);
-      } else if (
-        state.owner.pid &&
-        (await entryExists(dirname(server.endpoint)))
-      ) {
+      } else if (state.owner.pid && (await entryAt(dirname(server.endpoint)))) {
         // A removed directory is the service's durable receipt that retirement finished.
         await waitForExit(state.owner.pid).catch((cause) => {
           throw lostExecution(state, cause);
@@ -258,7 +252,7 @@ export class CodexProvider implements Provider {
     if (!state.dispatched) {
       ctx.promptHeld();
 
-      if (state.retained || (await entryExists(dirname(server.endpoint)))) {
+      if (state.retained || (await entryAt(dirname(server.endpoint)))) {
         await this.retire(server, ctx, state);
       }
 
@@ -273,7 +267,7 @@ export class CodexProvider implements Provider {
 
   private async execute(
     server: TaskServer,
-    ctx: RunContext,
+    ctx: CodexContext,
     state: ExecutionState,
     submission: Submission,
   ): Promise<TurnOutput> {
@@ -282,8 +276,10 @@ export class CodexProvider implements Provider {
     let ownershipLost = false;
 
     try {
-      for (let attempt = 0; attempt < 3; attempt++) {
-        client = await server
+      let disconnects = 0;
+
+      while (disconnects < 3) {
+        client ??= await server
           .connect(state.owner.pid)
           .catch((cause: unknown) => {
             if (cause instanceof CodexStartupError) throw cause;
@@ -291,26 +287,23 @@ export class CodexProvider implements Provider {
           });
 
         try {
-          for (;;) {
-            const result = await runNativeTurn(
-              client,
-              ctx,
-              state,
-              submission,
-              this.options,
-              () => {
-                attempt = 0;
-              },
-            );
+          const result = await runNativeTurn(
+            { client, ctx, state },
+            submission,
+            !!this.options.fullEvents,
+            () => {
+              disconnects = 0;
+            },
+          );
 
-            if (!("submission" in result)) return result;
-            state = result.state;
-            submission = result.submission;
-          }
+          if (!("submission" in result)) return result;
+          state = result.state;
+          submission = result.submission;
         } catch (error) {
           if (!(error instanceof ConnectionLost)) throw error;
           await client.close();
           client = undefined;
+          disconnects++;
         }
       }
 
@@ -319,28 +312,22 @@ export class CodexProvider implements Provider {
         "Codex repeatedly lost its connection.",
       );
     } catch (error) {
-      const rejected =
-        error instanceof RunError && error.code === "start_rejected";
-
-      if (!state.dispatched && !rejected) {
-        ctx.promptHeld();
-      }
-
+      const code = error instanceof RunError ? error.code : undefined;
+      if (!state.dispatched && code !== "start_rejected") ctx.promptHeld();
       ownershipLost = error instanceof ExecutionLost;
 
-      held =
-        state.dispatched &&
-        error instanceof RunError &&
-        error.code === "turn_reconciliation_held";
-
-      // Unattended children still need their deadline and workspace owner. Stop this
-      // verified server if its retained turn can no longer be reconciled.
-      if (held && state.retained) {
-        held = false;
-        throw lostExecution(state, error);
+      if (state.dispatched && code === "turn_reconciliation_held") {
+        // Retained children still need a deadline. Retire their verified server.
+        if (state.retained) throw lostExecution(state, error);
+        held = true;
       }
 
-      if (state.retained && submission.command && rejected) {
+      if (
+        state.retained &&
+        submission.command &&
+        error instanceof RunError &&
+        code === "start_rejected"
+      ) {
         throw new RunError("command_rejected", error.message);
       }
 
@@ -353,60 +340,41 @@ export class CodexProvider implements Provider {
 
   private async retire(
     server: TaskServer,
-    ctx: RunContext,
+    ctx: CodexContext,
     state: ExecutionState,
     client?: AppServerClient,
     ownershipLost = false,
   ) {
-    try {
-      // An interrupted root can leave children running until the server retires.
-      if (
-        !ownershipLost &&
-        (state.dispatched || state.retained) &&
-        state.threadId &&
-        (state.outcome?.status !== "completed" || state.retained)
-      ) {
-        client ??= await server.connect(state.owner.pid);
+    // An interrupted root can leave children running until the server retires.
+    const root =
+      !ownershipLost &&
+      (state.retained ||
+        (state.dispatched && state.outcome?.status !== "completed")) &&
+      state.threadId;
 
-        try {
-          await settleChildren(client, state.threadId);
+    try {
+      if (root) client ??= await server.connect(state.owner.pid);
+
+      try {
+        if (root && client) {
+          await settleChildren(client, root);
           if (state.policy.effective?.subagents) await cleanTerminals(client);
 
           if (state.retained && !state.retained.retiring) {
-            const children = new ChildAgents(client, state, ctx);
-
-            await children.replayRetained(
-              children.activity(!!this.options.fullEvents),
-              true,
+            const children = childAgents(
+              { client, ctx, state },
+              !!this.options.fullEvents,
             );
+
+            await children.replayRetained(true);
           }
-        } catch (error) {
-          await server.retire(state.owner.pid, client);
-          throw error;
         }
+      } finally {
+        await server.retire(state.owner.pid, client);
       }
-
-      if (state.threadId && client) {
-        await client
-          .request("thread/unsubscribe", { threadId: state.threadId })
-          .catch(() => undefined);
-      }
-
-      await server.retire(state.owner.pid, client);
     } catch (cause) {
       throw lostExecution(state, cause);
     }
-  }
-}
-
-async function entryExists(path: string) {
-  try {
-    await lstat(path);
-
-    return true;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
-    throw error;
   }
 }
 

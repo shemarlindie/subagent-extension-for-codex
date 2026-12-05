@@ -4,6 +4,7 @@ import type { RunContext } from "../../../../core/service/features/providers/typ
 import { optionsForProvider } from "../../../../core/shared/providers/options.ts";
 import { sessionTokens, tokenCounts } from "../../shared/usage.ts";
 import type { ExecutionState } from "../runtime/task-server.ts";
+import { updateTurn, type CodexContext } from "../runtime/turn-context.ts";
 
 const notification = z.object({
   last: tokenCounts,
@@ -39,13 +40,13 @@ export function baseline(
 }
 
 export function recordUsage(
-  ctx: RunContext,
+  ctx: CodexContext,
   state: ExecutionState,
   value: unknown,
   compacting?: { id: string; before: number; cumulative: number },
 ) {
   const data = notification.safeParse(value).data;
-  if (!data || !state.threadId || !ctx.execution) return;
+  if (!data || !state.threadId) return;
   const { last, total, modelContextWindow } = data;
   const thread_id = state.threadId;
 
@@ -58,7 +59,7 @@ export function recordUsage(
         }
       : state.compaction;
 
-  ctx.execution.save({ ...state, usage: total, compaction }, () => {
+  updateTurn({ ctx, state }, { usage: total, compaction }, () => {
     ctx.sessionOption("token_usage", { thread_id, total });
 
     if (modelContextWindow) {
@@ -89,9 +90,6 @@ export function recordUsage(
       ctx.sessionOption("context_usage", undefined);
     }
   });
-
-  state.usage = total;
-  state.compaction = compaction;
 
   return last.totalTokens;
 }

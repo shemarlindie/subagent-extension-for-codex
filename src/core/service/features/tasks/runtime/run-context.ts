@@ -2,59 +2,35 @@ import type { EventPayloadMap } from "../../../../shared/events/event-contract.t
 import type { EventType } from "../../../../shared/events/event-types.ts";
 import { eventPayload } from "../../../../shared/events/payload.ts";
 import { withSessionOption } from "../../../../shared/providers/options.ts";
-import type { Task, TaskMessage } from "../../../../shared/tasks/model.ts";
 import type { Provider, RunContext } from "../../providers/types.ts";
-import type { SessionPrompts } from "../conversation/session-prompts.ts";
+import type { ActiveTurn } from "./active-turn.ts";
 import type { Control } from "./control.ts";
 import { retainedRoots } from "./retained-roots.ts";
 import { rejectedSteer, submittingSteer } from "./steer-delivery.ts";
 import { markPlanStale, planRecorder } from "./task-plan.ts";
 import { visualRecorder } from "./task-visual.ts";
 import { wrapUpRecorder } from "./task-wrap-up.ts";
-import type { Active } from "./turn-outcome.ts";
 
 /** What the provider calls back into while the turn runs. */
 export function runContext(
-  c: Pick<
-    Control,
-    "stopped" | "changes" | "store" | "drafts" | "sessionOwner" | "attachments"
-  >,
-  t: Task,
-  a: Active,
-  prompts: SessionPrompts,
+  c: Control,
+  a: ActiveTurn,
   provider: Provider,
   sentBefore: number,
-  deliver: (steer: TaskMessage) => void,
 ): RunContext {
+  const t = a.task;
   const planUpdated = planRecorder(c.store, t);
-
-  function transaction<T>(write: () => T): T {
-    try {
-      return c.store.transaction(write);
-    } catch (error) {
-      // Restore the live task after a reporting or handoff transaction rolls back.
-      const saved = c.store.get(t.id, t.owner);
-
-      for (const key of Object.keys(t) as (keyof Task)[]) {
-        if (!(key in saved)) delete t[key];
-      }
-
-      Object.assign(t, saved);
-      a.wrapUp = saved.execution?.wrap_up;
-      throw error;
-    }
-  }
 
   return {
     task: t,
     execution: t.execution && {
-      ...retainedRoots(c, prompts, provider, t, a, transaction),
+      ...retainedRoots(c, provider, a),
       submissionId: t.next_submission_id,
       save(state, record) {
         const current = t.execution;
         if (!current) throw new Error("The task turn already ended.");
 
-        transaction(() => {
+        c.store.taskTransaction(t, () => {
           record?.();
           current.state = state;
           c.store.save(t);
@@ -62,20 +38,12 @@ export function runContext(
       },
       submitting: (id) => submittingSteer(c.store, t, id),
       rejected: (id) => rejectedSteer(c.store, t, id),
-      active: () => {
-        if (t.status === "starting") {
-          t.status = "running";
-          c.store.save(t);
-        }
-
-        a.reattached?.();
-        a.reconciled?.();
-      },
+      active: () => a.connected(),
       closeSteers: () => {
         delete a.sink;
       },
       terminal: (completedAt) => {
-        a.clearDeadline?.();
+        a.clearDeadline();
         a.nativeCompletedAt = completedAt;
       },
     },
@@ -93,22 +61,23 @@ export function runContext(
 
       // Steers sent before the provider was ready go now.
       for (const steer of [...t.pending_steers]) {
-        deliver(steer);
+        a.deliver(steer);
       }
     },
     steerTaken: (id) => {
-      const taken = t.pending_steers.find((m) => m.id === id);
+      const index = t.pending_steers.findIndex((m) => m.id === id);
+      const taken = t.pending_steers[index];
       if (!taken) return;
-      t.pending_steers.splice(t.pending_steers.indexOf(taken), 1);
 
-      c.store.recordEffect(() => {
+      c.store.taskTransaction(t, () => {
+        t.pending_steers.splice(index, 1);
         // The session has it now, like the turn's prompt.
         c.store.messages.add(t.id, taken);
         t.instructions_sent = c.store.messages.count(t.id);
         markPlanStale(t.plan);
         // The work goes on, so the worker wraps up again when done.
-        delete a.wrapUp;
         if (t.execution) delete t.execution.wrap_up;
+        else c.store.database.afterCommit(() => delete a.wrap_up);
         c.store.save(t);
         c.store.event(t, "task.steer_taken", { message_id: id });
       });
@@ -116,7 +85,11 @@ export function runContext(
       const next = t.pending_steers[0];
 
       if (t.execution && next && !next.submission) {
-        queueMicrotask(() => deliver(next));
+        c.store.database.afterCommit(() =>
+          queueMicrotask(() => {
+            if (t.pending_steers[0]?.id === next.id) a.deliver(next);
+          }),
+        );
       }
     },
     planUpdated,
@@ -131,10 +104,7 @@ export function runContext(
       const event = c.store.recordEffect(() => {
         const event = c.store.event(t, type, data, occurredAt);
 
-        const completed =
-          event.view.kind === "known" && event.view.type === "agent.completed"
-            ? event.view.data
-            : undefined;
+        const completed = eventPayload(event, "agent.completed");
 
         if (typeof completed?.cost_usd === "number") {
           a.costReported = true;
@@ -166,9 +136,7 @@ export function runContext(
       }
     },
     emitOpaque: (type, data) => {
-      c.store.recordEffect(() => {
-        c.store.eventOpaque(t, type, data);
-      });
+      c.store.eventOpaque(t, type, data);
     },
     session: (id, ref) => {
       if (t.session_id !== id || (ref && ref !== t.session_state_ref)) {

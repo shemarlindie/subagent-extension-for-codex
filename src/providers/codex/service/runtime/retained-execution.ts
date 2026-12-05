@@ -3,15 +3,22 @@ import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 
 import { ExecutionLost } from "../../../../core/service/features/providers/run-error.ts";
-import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import { optionsForProvider } from "../../../../core/shared/providers/options.ts";
 import { baseline } from "../reporting/usage.ts";
 import type { AppServerClient } from "./app-server-client.ts";
 import { listEntries } from "./list-entries.ts";
-import { listTurns } from "./native-history.ts";
+import { activeTurns } from "./native-history.ts";
 import type { ExecutionState } from "./task-server.ts";
+import type { ConnectedTurn } from "./turn-context.ts";
 
-const terminal = z.object({ processId: z.string() });
+function terminals(client: AppServerClient, threadId: string) {
+  return listEntries(
+    client,
+    "thread/backgroundTerminals/list",
+    z.object({ processId: z.string() }),
+    { threadId },
+  );
+}
 
 /** Inspect all loaded threads on the task-private server, including commands left by a finished turn. */
 export async function ownedWork(
@@ -19,7 +26,7 @@ export async function ownedWork(
   root: string,
   childrenOnly = false,
 ) {
-  const loaded = await listEntries(client, "thread/loaded/list", z.string());
+  const loaded = await client.loadedThreads();
 
   if (!loaded.includes(root)) {
     throw new ExecutionLost("The original root is no longer loaded.");
@@ -28,23 +35,8 @@ export async function ownedWork(
   for (const threadId of loaded) {
     if (childrenOnly && threadId === root) continue;
 
-    if (
-      (await listTurns(client, threadId)).some(
-        (turn) => turn.status === "inProgress",
-      )
-    ) {
-      return true;
-    }
-
-    if (
-      (
-        await listEntries(client, "thread/backgroundTerminals/list", terminal, {
-          threadId,
-        })
-      ).length
-    ) {
-      return true;
-    }
+    if ((await activeTurns(client, threadId)).length) return true;
+    if ((await terminals(client, threadId)).length) return true;
   }
 
   return client.awaitingResponse;
@@ -52,15 +44,13 @@ export async function ownedWork(
 
 /** Keep ownership across follow-ups and recheck native work before committing to retirement. */
 export async function awaitRetirement(
-  client: AppServerClient,
-  ctx: RunContext,
-  state: ExecutionState,
+  { client, ctx, state }: ConnectedTurn,
   replay: (retiring: boolean) => Promise<void>,
 ) {
   const { retained, threadId } = state;
   const checkpoint = ctx.execution;
 
-  if (!retained || !threadId || !checkpoint) {
+  if (!retained || !threadId) {
     throw new Error("Missing retained execution.");
   }
 
@@ -80,11 +70,7 @@ export async function awaitRetirement(
     await replay(retiring);
 
     if (retiring) {
-      const info = z
-        .object({ process: z.object({ id: z.number() }) })
-        .parse(await client.request("server/diagnostics", {}));
-
-      if (info.process.id !== state.owner.pid) {
+      if ((await client.processId()) !== state.owner.pid) {
         throw new ExecutionLost("Codex execution owner changed.");
       }
 
@@ -136,20 +122,11 @@ export async function awaitRetirement(
 
 /** Stop commands that can still write after their native turn has ended. */
 export async function cleanTerminals(client: AppServerClient) {
-  for (const threadId of await listEntries(
-    client,
-    "thread/loaded/list",
-    z.string(),
-  )) {
-    const read = () =>
-      listEntries(client, "thread/backgroundTerminals/list", terminal, {
-        threadId,
-      });
-
-    if (!(await read()).length) continue;
+  for (const threadId of await client.loadedThreads()) {
+    if (!(await terminals(client, threadId)).length) continue;
     await client.request("thread/backgroundTerminals/clean", { threadId });
 
-    if ((await read()).length) {
+    if ((await terminals(client, threadId)).length) {
       throw new ExecutionLost("Codex still has an active background terminal.");
     }
   }

@@ -1,5 +1,6 @@
 import {
   blockedReason,
+  policyFacts,
   withBlockedOptions,
   WORKER_DEFAULTS_HELP,
 } from "../../../core/shared/providers/policy.ts";
@@ -93,47 +94,29 @@ const SOURCE_HELP = {
 };
 
 /** What the panel shows about managed policy. */
-function policyFacts(policy: ProviderPolicy) {
+function managedFacts(policy: ProviderPolicy) {
   const modes = policy.blocked
     .filter(({ reason }) => reason === MODE_DISABLED_BY_POLICY)
     .map(({ value }) => permissionModeName(value));
 
-  const reasoning = defaultReasoning(policy);
-  const limit = reasoningLimit(policy);
+  const models = policy.available_models;
 
   return [
-    ...(policy.default_model
-      ? [{ label: "Default model", detail: `${policy.default_model.name}.` }]
-      : []),
-    ...(reasoning ? [{ label: "Default reasoning", detail: reasoning }] : []),
-    ...(modes.length
-      ? [
-          {
-            label: "Permission modes",
-            detail: `Turned off: ${modes.join(", ")}.`,
-          },
-        ]
-      : []),
-    ...(policy.available_models
-      ? [
-          {
-            label: "Models",
-            detail: policy.available_models.length
-              ? `Limited to ${policy.available_models.join(", ")}.`
-              : "Limited to the default model.",
-          },
-        ]
-      : []),
-    ...(limit ? [{ label: "Reasoning", detail: limit }] : []),
-    ...(policy.prompts_denied
-      ? [
-          {
-            label: "Approvals",
-            detail:
-              "Tool calls that would ask for approval are denied, and Claude can't ask questions.",
-          },
-        ]
-      : []),
+    ...policyFacts({
+      "Default model": policy.default_model && `${policy.default_model.name}.`,
+      "Default reasoning": defaultReasoning(policy),
+      "Permission modes":
+        modes.length > 0 && `Turned off: ${modes.join(", ")}.`,
+      Models:
+        models &&
+        (models.length
+          ? `Limited to ${models.join(", ")}.`
+          : "Limited to the default model."),
+      Reasoning: reasoningLimit(policy),
+      Approvals:
+        policy.prompts_denied &&
+        "Tool calls that would ask for approval are denied, and Claude can't ask questions.",
+    }),
     ...policy.notes,
   ];
 }
@@ -180,6 +163,6 @@ export function describePolicy(policy: ProviderPolicy) {
     description: policy.source
       ? SOURCE_HELP[policy.source]
       : "Claude Code reports managed policy.",
-    facts: policyFacts(policy),
+    facts: managedFacts(policy),
   };
 }

@@ -372,14 +372,9 @@ export class Workspaces {
 
   /** Whether a worktree task's branch still exists. */
   async branchExists(t: Task) {
-    return git(t.repository, [
-      "rev-parse",
-      "--verify",
-      "--quiet",
-      `refs/heads/${t.branch}`,
-    ]).then(
-      () => true,
-      () => false,
+    return (
+      !!t.branch &&
+      !!(await branchTip(t.repository, t.branch).catch(() => undefined))
     );
   }
 }

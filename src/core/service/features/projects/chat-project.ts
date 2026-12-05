@@ -6,26 +6,11 @@ import {
 } from "../../platform/panel/host-context.ts";
 import type { Control } from "../tasks/runtime/control.ts";
 import { gitRepositoryRoot } from "../workspaces/git.ts";
-
-async function gitRoot(path: string) {
-  try {
-    return await gitRepositoryRoot(path);
-  } catch {
-    return undefined;
-  }
-}
+import { projectRepository } from "./projects.ts";
 
 /** True when an existing grant, including an approved parent, covers the root. */
 async function isApproved(c: Control, root: string) {
-  try {
-    await (c.projects
-      ? c.projects.resolve(root)
-      : c.workspaces.repository(root));
-
-    return true;
-  } catch {
-    return false;
-  }
+  return !!(await projectRepository(c, root).catch(() => undefined));
 }
 
 /**
@@ -55,7 +40,8 @@ export async function autoRegisterChatProject(
 
     if (
       repository !== undefined &&
-      (!isAbsolute(repository) || (await gitRoot(repository)) !== root)
+      (!isAbsolute(repository) ||
+        (await gitRepositoryRoot(repository)) !== root)
     ) {
       return undefined;
     }

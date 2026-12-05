@@ -6,7 +6,6 @@ import {
 } from "react-hook-form";
 
 import {
-  MultiSelectField,
   SelectField,
   type SelectFieldProps,
 } from "../components/select/select-field.tsx";
@@ -18,12 +17,9 @@ export function FormSelect<T extends FieldValues, N extends FieldPath<T>>({
   name,
   control,
   rules,
-  multiple,
   ...props
 }: UseControllerProps<T, N> &
-  Omit<SelectFieldProps, "name" | "invalid" | "triggerRef" | "onBlur"> & {
-    multiple?: boolean;
-  }) {
+  Omit<SelectFieldProps, "name" | "invalid" | "triggerRef" | "onBlur">) {
   const { field, fieldState } = useController({ name, control, rules });
 
   const errorId = `${props.id}-error`;
@@ -42,19 +38,11 @@ export function FormSelect<T extends FieldValues, N extends FieldPath<T>>({
 
   return (
     <>
-      {multiple ? (
-        <MultiSelectField
-          {...shared}
-          value={field.value ?? []}
-          onValueChange={field.onChange}
-        />
-      ) : (
-        <SelectField
-          {...shared}
-          value={field.value ?? ""}
-          onValueChange={field.onChange}
-        />
-      )}
+      <SelectField
+        {...shared}
+        value={field.value ?? ""}
+        onValueChange={field.onChange}
+      />
       <FormFieldError
         id={errorId}
         message={

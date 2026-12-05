@@ -2,10 +2,9 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { settingsDefaults } from "../../../core/shared/settings/settings-schema.ts";
 import { Controller } from "../../app/state/controller.ts";
 import type { Transport } from "../../app/state/types.ts";
-import { delegationDialog } from "./delegation.ts";
+import { delegationTarget } from "./delegation.ts";
 
 test("New task does not reuse a revoked scoped repository", () => {
   const controller = new Controller({
@@ -22,10 +21,9 @@ test("New task does not reuse a revoked scoped repository", () => {
       ],
     };
 
-    const dialog = delegationDialog(
+    const dialog = delegationTarget(
       state,
       [{ repository: "/remaining", kind: "repository" }],
-      settingsDefaults("claude"),
       false,
     );
 

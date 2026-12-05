@@ -1,18 +1,10 @@
-import {
-  useCallback,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type RefObject,
-} from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import type { ChatChild } from "../../../../../core/shared/tasks/conversation/child-chat.ts";
 import { ChildCard } from "./child-card.tsx";
 import { ChildHistory } from "./child-history.tsx";
 import { ChildRoster } from "./child-roster.tsx";
 import { childPreview, childStatus, groupStatus } from "./child-turns.ts";
-
-import "./chat-child-row.css";
 
 const childIcons = {
   Running: "child-agent",
@@ -23,12 +15,7 @@ const childIcons = {
 } as const;
 
 /** Share disclosure state and keyboard focus as children move between Chat and the footer. */
-export function useChildCards(
-  pinned: ChatChild[],
-  region: RefObject<HTMLDivElement | null>,
-  footer: HTMLElement | null,
-  arriving = false,
-) {
+export function useChildCards(pinned: ChatChild[], arriving = false) {
   const [expanded, setExpanded] = useState<string[]>([]);
   const [openTurn, setOpenTurn] = useState<number>();
   const rosterOpen = openTurn !== undefined && openTurn === pinned[0]?.turn;
@@ -40,14 +27,18 @@ export function useChildCards(
     pinned.some((child) => child.id === id),
   );
 
+  const disclosures = useRef(new Map<string | null, HTMLElement>());
   const firstPinned = useRef<string>(undefined);
   const restore = useRef<string | null | undefined>(undefined);
 
   // React replaces a disclosure when it moves between the roster and history.
   const watchFocus = useCallback((node: HTMLElement | null) => {
     if (!node) return;
+    const id = node.dataset.agent ?? null;
+    disclosures.current.set(id, node);
 
     return () => {
+      if (disclosures.current.get(id) === node) disclosures.current.delete(id);
       const element = document.activeElement;
 
       if (element instanceof HTMLElement && node.contains(element)) {
@@ -65,28 +56,17 @@ export function useChildCards(
     restore.current = undefined;
     if (document.activeElement !== document.body) return;
 
-    const buttons = [
-      ...(region.current?.querySelectorAll<HTMLButtonElement>(
-        ".chat-child-trigger",
-      ) ?? []),
-      ...(footer?.querySelectorAll<HTMLButtonElement>(
-        ".chat-child-trigger, .child-roster-trigger",
-      ) ?? []),
-    ];
+    // A roster heading follows the remaining pinned child or its first history card.
+    const mounted = disclosures.current;
 
-    const triggerFor = (id: string | null | undefined) =>
-      id
-        ? buttons.find(
-            (button) =>
-              button.closest<HTMLElement>("[data-agent]")?.dataset.agent === id,
-          )
-        : undefined;
+    const target =
+      mounted.get(previous) ??
+      mounted.get(null) ??
+      mounted.get(pinned[0]?.id ?? groupChild ?? null);
 
-    (
-      triggerFor(previous) ??
-      footer?.querySelector<HTMLButtonElement>(".chat-child-trigger") ??
-      triggerFor(groupChild)
-    )?.focus({ preventScroll: true });
+    target
+      ?.querySelector<HTMLElement>("button")
+      ?.focus({ preventScroll: true });
   });
 
   function selectPinned(id?: string) {

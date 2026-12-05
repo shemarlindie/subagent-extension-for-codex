@@ -1,16 +1,13 @@
 import { setTimeout as delay } from "node:timers/promises";
 
-import { z } from "zod";
-
 import { ExecutionLost } from "../../../../core/service/features/providers/run-error.ts";
+import { within } from "../../../../core/service/platform/timeout.ts";
 import {
   ConnectionLost,
   NativeRequestError,
   type AppServerClient,
 } from "./app-server-client.ts";
-import { listEntries } from "./list-entries.ts";
-import { listTurns } from "./native-history.ts";
-import { within } from "./protocol-timeout.ts";
+import { activeTurns } from "./native-history.ts";
 
 /**
  * Interrupts active children on this execution’s private server. Resolves when
@@ -30,17 +27,14 @@ export async function settleChildren(client: AppServerClient, root: string) {
     for (;;) {
       if (Date.now() >= until) throw new Error(timeout);
 
-      const loaded = await bounded(
-        listEntries(client, "thread/loaded/list", z.string()),
-      );
+      const loaded = await bounded(client.loadedThreads());
 
       const children = loaded.filter((id) => id !== root);
       if (!children.length) return;
       let active = false;
 
       for (const threadId of children) {
-        for (const turn of await bounded(listTurns(client, threadId))) {
-          if (turn.status !== "inProgress") continue;
+        for (const turn of await bounded(activeTurns(client, threadId))) {
           active = true;
           const key = JSON.stringify([threadId, turn.id]);
           if (interrupted.has(key)) continue;

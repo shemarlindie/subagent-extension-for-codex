@@ -7,8 +7,8 @@ import {
   reportingPrompt,
 } from "../../../../core/service/features/providers/reporting/prompt.ts";
 import { reportingTools } from "../../../../core/service/features/providers/reporting/worker-tools.ts";
-import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import type { ExecutionState } from "../runtime/task-server.ts";
+import { updateTurn, type CodexContext } from "../runtime/turn-context.ts";
 
 const response = z.object({
   success: z.boolean(),
@@ -19,21 +19,17 @@ const response = z.object({
 
 export const reportingReceipt = z.object({ fingerprint: z.string(), response });
 
+/** A text result for a native dynamic tool call. */
+export function toolResponse(text: string, success = true) {
+  return { success, contentItems: [{ type: "inputText" as const, text }] };
+}
+
 const toolName = (name: string) => "subx_" + name;
 
 export const codexReportingPrompt =
   "When your panel reporting tools are available, follow these instructions.\n" +
   reportingPrompt(toolName) +
   `\nBefore showing a visual, use ${toolName("visual_guide")}. After context compaction, read the current panel plan with an empty ${toolName("update_plan")} call before continuing it.`;
-
-function isEmptyObject(value: unknown) {
-  return (
-    value !== null &&
-    typeof value === "object" &&
-    !Array.isArray(value) &&
-    Object.keys(value).length === 0
-  );
-}
 
 function sortedFields(_key: string, value: unknown): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
@@ -46,7 +42,7 @@ function sortedFields(_key: string, value: unknown): unknown {
   );
 }
 
-export function nativeReporting(ctx: RunContext, state: ExecutionState) {
+export function nativeReporting(ctx: CodexContext, state: ExecutionState) {
   const tools = reportingTools(ctx);
 
   const specs = tools.map((tool) => ({
@@ -63,12 +59,10 @@ export function nativeReporting(ctx: RunContext, state: ExecutionState) {
   return {
     specs,
     call(params: Record<string, unknown>) {
-      const checkpoint = ctx.execution;
       const tool = tools.find((t) => toolName(t.name) === params.tool);
 
       if (
         !tool ||
-        !checkpoint ||
         params.namespace != null ||
         typeof params.callId !== "string"
       ) {
@@ -93,36 +87,23 @@ export function nativeReporting(ctx: RunContext, state: ExecutionState) {
       }
 
       const reports = { ...state.reports };
-      const next = { ...state, reports };
 
-      checkpoint.save(next, () => {
-        const result =
-          tool.name === "update_plan" && isEmptyObject(params.arguments)
+      updateTurn({ ctx, state }, { reports }, () => {
+        const { text, isError } =
+          tool.name === "update_plan" &&
+          z.strictObject({}).safeParse(params.arguments).success
             ? {
-                content: [
-                  {
-                    text:
-                      numberedPlan(ctx.task.plan?.steps ?? []) ||
-                      "No panel plan.",
-                  },
-                ],
+                text:
+                  numberedPlan(ctx.task.plan?.steps ?? []) || "No panel plan.",
                 isError: false,
               }
             : tool.call(params.arguments);
 
         reports[key] = {
           fingerprint,
-          response: {
-            success: !result.isError,
-            contentItems: result.content.map(({ text }) => ({
-              type: "inputText",
-              text,
-            })),
-          },
+          response: toolResponse(text, !isError),
         };
       });
-
-      state.reports = reports;
 
       return reports[key]?.response;
     },

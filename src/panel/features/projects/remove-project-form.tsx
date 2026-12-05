@@ -1,4 +1,3 @@
-import { Switch } from "@base-ui/react/switch";
 import { useLayoutEffect, useState, type SubmitEvent } from "react";
 
 import {
@@ -8,7 +7,7 @@ import {
 import type { RemoveProjectDialog } from "../../app/state/types.ts";
 import { defineDialog } from "../../shared/dialogs/dialog-definition.ts";
 import { FormFooter } from "../../shared/forms/form-footer.tsx";
-import { AgentTaskDeletionOption } from "../tasks/controls/agent-task-deletion-option.tsx";
+import { DeletionOption } from "../tasks/controls/deletion-option.tsx";
 import { TaskDeletionDetails } from "../tasks/controls/task-deletion-details.tsx";
 import { useTaskDeletionPreview } from "../tasks/controls/use-task-deletion-preview.ts";
 import { projectApproved } from "./selectors.ts";
@@ -94,45 +93,19 @@ function RemoveProjectForm({ dialog }: RemoveProjectFormProps) {
           </p>
         </>
       )}
-      <div className="delete-option">
-        <div className="delete-option-text">
-          <span id="remove-project-tasks-label">
-            Also remove extension task data
-          </span>
-          <span id="remove-project-tasks-help" className="form-note">
-            Across all chats, including worktrees and uncommitted files. This
-            can't be undone.
-          </span>
-        </div>
-        <Switch.Root
-          className="switch"
-          checked={removeTasks}
-          disabled={busy}
-          onCheckedChange={toggleRemoveTasks}
-          aria-labelledby="remove-project-tasks-label"
-          aria-describedby="remove-project-tasks-help"
-        >
-          <Switch.Thumb className="switch-thumb" />
-        </Switch.Root>
-      </div>
+      <DeletionOption
+        label="Also remove extension task data"
+        help="Across all chats, including worktrees and uncommitted files. This can't be undone."
+        checked={removeTasks}
+        disabled={busy}
+        onCheckedChange={toggleRemoveTasks}
+      />
       {removeTasks && (
-        <>
-          <AgentTaskDeletionOption
-            id="remove-project-agent-tasks"
-            label="Also delete the agent tasks"
-            checked={deleteAgentTasks}
-            busy={busy}
-            sessionDeletion={deletion.preview?.sessionDeletion}
-            onCheckedChange={setDeleteAgentTasks}
-          />
-          <TaskDeletionDetails
-            preview={deletion.preview}
-            checking={deletion.checking}
-            error={deletion.error}
-            disabled={busy}
-            onRefresh={deletion.reload}
-          />
-        </>
+        <TaskDeletionDetails
+          review={deletion}
+          disabled={busy}
+          onIncludeSession={setDeleteAgentTasks}
+        />
       )}
       <p className="form-note">
         {hasParentRegistration &&
@@ -144,7 +117,7 @@ function RemoveProjectForm({ dialog }: RemoveProjectFormProps) {
       <FormFooter
         variant="danger"
         label={removeTasks ? "Remove project and tasks" : "Remove project"}
-        disabled={removeTasks && (deletion.checking || !deletion.confirmation)}
+        disabled={removeTasks && !deletion.confirmation}
       />
     </form>
   );

@@ -25,7 +25,6 @@ import {
   parseClaudeVersion,
   validateClaudeCli,
   type ClaudeCliEnvironment,
-  type ClaudeCliStatus,
 } from "./executable.ts";
 
 let root: string;
@@ -181,19 +180,19 @@ test("validation accepts the minimum and newer releases but rejects older versio
   for (const version of [claudeCliSupport.minimum, "3.0.0"]) {
     const status = await check(version);
     assert.equal(status.ready, true, version);
-    assert.equal(status.version, version);
+    assert.equal(status.details.version, version);
   }
 
   const old = await check("2.1.323");
   assert.equal(old.ready, false);
-  assert.equal(!old.ready && old.problem, "too_old");
+  assert.equal(!old.ready && old.details.problem, "too_old");
 });
 
 test("prerelease, malformed, failing and hanging CLIs are rejected", async () => {
-  const problem = async (status: Promise<ClaudeCliStatus>) => {
+  const problem = async (status: ReturnType<ClaudeCli["status"]>) => {
     const result = await status;
 
-    return result.ready ? "ready" : result.problem;
+    return result.ready ? "ready" : result.details.problem;
   };
 
   assert.equal(
@@ -231,8 +230,8 @@ test("prerelease, malformed, failing and hanging CLIs are rejected", async () =>
   await writeFile(hanging, "#!/bin/sh\nexec sleep 5\n");
   await chmod(hanging, 0o755);
   const timedOut = await validateClaudeCli(hanging, 200);
-  assert.equal(!timedOut.ready && timedOut.problem, "unlaunchable");
-  assert.match(!timedOut.ready ? timedOut.message : "", /did not finish/);
+  assert.equal(timedOut.details.problem, "unlaunchable");
+  assert.match(timedOut.message ?? "", /did not finish/);
 });
 
 test("validation is reused until the binary is replaced", async () => {
@@ -291,11 +290,13 @@ test("an unsupported CLI reports its path, version and the supported range", asy
     { ...status, message: undefined },
     {
       ready: false,
-      problem: "too_old",
       message: undefined,
-      path,
-      version: "2.0.0",
-      supported: `${claudeCliSupport.minimum}+`,
+      details: {
+        problem: "too_old",
+        executable: path,
+        version: "2.0.0",
+        supported_versions: `${claudeCliSupport.minimum}+`,
+      },
     },
   );
 });

@@ -1,9 +1,9 @@
-import { useEffect, useRef } from "react";
-import type { UseFormReturn } from "react-hook-form";
+import { useEffect, useMemo, useRef } from "react";
+import { useWatch, type UseFormReturn } from "react-hook-form";
 
-import type { Worker } from "../../app/state/types.ts";
+import type { Defaults, Worker } from "../../app/state/types.ts";
 import type { DelegateValues } from "./delegate-values.ts";
-import { workerChoice } from "./delegation.ts";
+import type { advancedWorker } from "./delegation.ts";
 import { providerOptionDefaults } from "./provider-defaults.ts";
 
 /**
@@ -31,36 +31,45 @@ export function useAsyncDefaults(
   });
 }
 
-/** Apply the selected worker's permission defaults while preserving edits to its draft. */
-export function useWorkerPermissions(
+/** Resolve each form's model placement, then apply worker defaults while preserving its draft. */
+export function useTaskWorker(
   form: UseFormReturn<DelegateValues>,
-  worker: string,
-  defaults: unknown,
+  defaults: Defaults | undefined,
   workers: Worker[],
   saved: Partial<DelegateValues>,
+  place: typeof advancedWorker,
 ) {
+  const [profile, model] = useWatch({
+    control: form.control,
+    name: ["profile", "model"],
+  });
+
+  const worker = useMemo(
+    () => place({ profile, model }, defaults, workers),
+    [place, profile, model, defaults, workers],
+  );
+
   const previousWorker = useRef(worker);
-  const { provider, profile } = workerChoice(worker);
-  const info = workers.find((item) => item.provider === provider);
+  const { provider } = worker;
 
   const { permission_mode: mode, sandbox } = providerOptionDefaults(
-    provider,
-    info?.metadata,
+    worker,
     defaults,
-    info?.policy,
-    profile,
   );
 
   useEffect(() => {
     // A blank worker is a placeholder until settings load, not a profile.
-    const switched =
-      previousWorker.current !== "" && previousWorker.current !== worker;
+    const previous = previousWorker.current;
 
     const changedProvider =
-      switched && workerChoice(previousWorker.current).provider !== provider;
+      previous.provider !== "" && previous.provider !== provider;
+
+    const switched =
+      changedProvider ||
+      (previous.provider !== "" && previous.profile !== profile);
 
     previousWorker.current = worker;
-    if (!worker) return;
+    if (!provider) return;
 
     const sandboxField = form.getFieldState("sandbox");
 
@@ -86,4 +95,6 @@ export function useWorkerPermissions(
       form.setValue("permission_mode", mode, { shouldDirty: false });
     }
   });
+
+  return worker;
 }

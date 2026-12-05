@@ -6,16 +6,16 @@ import {
   effortCap,
   effortCapReason,
   modelAllowed,
+  modelReasoning,
   resolvedModel,
 } from "../../../../shared/providers/policy.ts";
-import type { ProviderPolicy } from "../../../../shared/providers/types.ts";
+import type { ModelChoice } from "../../../../shared/providers/types.ts";
 import type { SettingsValues } from "../../../../shared/settings/settings-schema.ts";
 import type { Start, Task } from "../../../../shared/tasks/model.ts";
 import { labelFromKey, withFinalPeriod } from "../../../../shared/text.ts";
 import { PolicyRejectedError } from "../../../platform/logging/error-metadata.ts";
 import { logEvent } from "../../../platform/logging/logger.ts";
 import type { Provider } from "../../providers/types.ts";
-import { modelRejectingEffort } from "./model-effort.ts";
 
 const MODEL_NOT_ALLOWED = "Managed policy doesn't allow this model.";
 
@@ -48,22 +48,16 @@ function explicitMode(provider: Provider, input: Start) {
 /** Which choices a start request makes itself, as opposed to saved defaults. */
 export type Requested = { model: boolean; effort: boolean };
 
-/** Catalog aliases are needed only for an allowlist or a model-specific effort cap. */
-async function modelsForPolicy(
-  provider: Provider,
-  defaults: SettingsValues,
-  repository: string,
-  policy: ProviderPolicy | undefined,
-  { model }: Start,
-  requested: Requested,
+/** Unknown models and unknown effort levels defer to the provider. */
+export function modelRejectingEffort(
+  models: ModelChoice[],
+  model: string | undefined,
+  effort: string | undefined,
 ) {
-  const needsModels =
-    (model && policy?.available_models) ||
-    (requested.effort && policy?.model_max_effort);
+  if (!effort || effort === "default") return undefined;
+  const { metadata, allows } = modelReasoning(models, model || "default");
 
-  return needsModels
-    ? ((await provider.models?.(defaults, repository).catch(() => [])) ?? [])
-    : [];
+  return allows(effort) ? undefined : metadata?.value;
 }
 
 /**
@@ -81,6 +75,7 @@ export async function checkStartPolicy(
   defaults: SettingsValues,
   requested: Requested,
   repository: string,
+  catalog: () => Promise<ModelChoice[]>,
 ): Promise<
   Pick<Start, "model" | "reasoning_effort"> & {
     limited?: EventPayloadMap["agent.limited"];
@@ -89,16 +84,15 @@ export async function checkStartPolicy(
   const mode = explicitMode(provider, input);
   const { model, reasoning_effort } = input;
 
-  if (
-    !provider.policy ||
-    (!mode && !model && (!reasoning_effort || reasoning_effort === "default"))
-  ) {
+  if (!provider.policy || (!mode && !model && !effortRequested(input))) {
     return { model, reasoning_effort };
   }
 
   const policy = await provider
     .policy(defaults, repository)
     .catch(() => undefined);
+
+  if (!policy) return { model, reasoning_effort };
 
   const reason = mode && blockedReason(policy, mode.value);
 
@@ -122,14 +116,11 @@ export async function checkStartPolicy(
     );
   }
 
-  const models = await modelsForPolicy(
-    provider,
-    defaults,
-    repository,
-    policy,
-    input,
-    requested,
-  );
+  const needsCatalog =
+    (model && policy.available_models) ||
+    (requested.effort && policy.model_max_effort);
+
+  const models = needsCatalog ? await catalog() : [];
 
   const excluded = !!model && !modelAllowed(policy, models, model);
 
@@ -180,7 +171,7 @@ export async function limitTurnModel(
   const limited = modelLimit(t.model);
   delete t.model;
 
-  if (await modelRejectingEffort(provider, t, defaults, repository)) {
+  if (modelRejectingEffort(models, t.model, t.reasoning_effort)) {
     delete t.reasoning_effort;
   }
 

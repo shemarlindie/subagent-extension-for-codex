@@ -1,4 +1,4 @@
-import "../../register-providers.ts";
+import "../../../src/providers/register.ts";
 
 import { settingsSections } from "../../../src/core/shared/settings/settings-document.ts";
 import {

@@ -1,20 +1,17 @@
 import { memo } from "react";
 import { useWatch, type UseFormReturn } from "react-hook-form";
 
-import type { Worker } from "../../../app/state/types.ts";
 import { Presence } from "../../../shared/components/motion/presence.tsx";
 import { Field } from "../../../shared/forms/fields.tsx";
 import { FormSelect } from "../../../shared/forms/form-select.tsx";
 import type { DelegateValues } from "../delegate-values.ts";
-import { workerChoice } from "../delegation.ts";
+import type { TaskWorker } from "../delegation.ts";
 import { useTaskPermission } from "../task-permission.ts";
 import { SandboxField } from "./sandbox-field.tsx";
 
 interface ApprovalFieldProps {
   form: UseFormReturn<DelegateValues>;
-  /** The `provider:profile` worker the form places the task on. */
-  worker: string;
-  workers: Worker[];
+  worker: TaskWorker;
   /** Saved settings, which name the mode "Use extension setting" runs. */
   defaults?: unknown;
   disabled?: boolean;
@@ -30,19 +27,15 @@ const fallbackPermissions = (
 export const ApprovalField = memo(function ApprovalField({
   form: { control, setValue },
   worker,
-  workers,
   defaults,
   disabled = false,
   loading = false,
 }: ApprovalFieldProps) {
   const mode = useWatch({ control, name: "permission_mode" });
-  const { provider } = workerChoice(worker);
-  const info = workers.find((item) => item.provider === provider);
-
-  const unresolved = loading && !info;
+  const unresolved = loading && !worker.info;
 
   const { permissions, options, requiredLabel, help, blocked } =
-    useTaskPermission(worker, info, mode, setValue, defaults);
+    useTaskPermission(worker, mode, setValue, defaults);
 
   return (
     <>
