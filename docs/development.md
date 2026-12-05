@@ -196,9 +196,7 @@ in the `dev-thread` thread and `/demo/project` project. Import the file in
 
 The recorder replaces machine paths, identifiers and thinking signatures,
 removes local Claude configuration and private usage details, and shifts event
-IDs and times. Codex fixtures keep the relative timing of native actions and use
-consistent aliases for tool, message and child identities. Claude events are
-derived again from the sanitized SDK responses.
+IDs and times. Claude events are derived again from the sanitized SDK responses.
 
 Captured Claude edits populate Changes. File previews still need a fixture
 workspace or prepared content.
