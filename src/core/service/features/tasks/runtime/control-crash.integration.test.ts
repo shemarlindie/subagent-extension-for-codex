@@ -45,7 +45,7 @@ test.each(["empty", "interrupt and send"])(
       await crash.promise;
       throw new ExecutionLost(
         "Process exited",
-        mode === "empty" ? "Verified terminal reply" : undefined,
+        mode === "empty" ? { reply: "Verified terminal reply" } : undefined,
       );
     });
 
@@ -239,7 +239,7 @@ test("a held turn keeps its queue and workspace through retry, shutdown failure 
   );
 
   const worker = Object.assign(new TestProvider(), {
-    recover: vi.fn(async () => {
+    recover: vi.fn(async (_ctx: RunContext): Promise<never> => {
       throw held;
     }),
     abandon: vi.fn(
@@ -292,19 +292,31 @@ test("a held turn keeps its queue and workspace through retry, shutdown failure 
   store.save(saved);
 
   const retry = Promise.withResolvers<never>();
-  worker.recover.mockImplementationOnce(() => retry.promise);
+  const completedAt = Date.parse(saved.run_started_at ?? "") + 1000;
+
+  worker.recover.mockImplementationOnce((ctx) => {
+    ctx.execution?.terminal(completedAt);
+
+    return retry.promise;
+  });
+
   c.resumeQueue("alice", task.id, turn);
   await assert.rejects(abandon(c), /no longer held/);
 
   retry.reject(
-    new ExecutionLost("Cannot confirm shutdown.", "Recovered answer"),
+    new ExecutionLost("Cannot confirm shutdown.", {
+      reply: "Recovered answer",
+      commandOutput: true,
+    }),
   );
 
   await until(() => !c.active.has(task.id));
   assert.ok(store.get(task.id, "alice").execution);
 
   worker.recover.mockRejectedValueOnce(
-    new ExecutionLost("Still awaiting shutdown.", "Recovered answer"),
+    new ExecutionLost("Still awaiting shutdown.", {
+      reply: "Recovered answer",
+    }),
   );
 
   c.resumeQueue("alice", task.id, turn);
@@ -364,8 +376,10 @@ test("a held turn keeps its queue and workspace through retry, shutdown failure 
       [...first.map((e) => e.text), "Recovered answer"],
     );
 
-    // Later retries skip the reply, so the first one keeps the saved wrap-up.
+    // Later retries skip the reply, so the first one keeps the saved wrap-up
+    // and command output flag.
     assert.deepEqual(replies.at(-1)?.wrap_up, wrapUp);
+    assert.equal(replies.at(-1)?.command_output, true);
 
     assert.equal(ended.queue_paused, true);
 
@@ -374,11 +388,12 @@ test("a held turn keeps its queue and workspace through retry, shutdown failure 
       ["Wait for me"],
     );
 
-    assert.equal(
-      eventData(restart.store, task.id, "task.turn_ended").filter(
-        (e) => e.turn === turn,
-      ).length,
-      1,
+    // Abandoning charges through the verified completion, not the click.
+    assert.deepEqual(
+      eventData(restart.store, task.id, "task.turn_ended")
+        .filter((e) => e.turn === turn)
+        .map((e) => e.runtime_ms),
+      [1000],
     );
 
     assert.equal(

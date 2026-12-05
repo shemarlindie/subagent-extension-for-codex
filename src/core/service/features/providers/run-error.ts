@@ -1,3 +1,5 @@
+import type { TurnOutput } from "./types.ts";
+
 /** A turn failure with a code and optional raw provider details. */
 export class RunError extends Error {
   override name = "RunError";
@@ -14,7 +16,7 @@ export class RunError extends Error {
 export class ExecutionLost extends RunError {
   constructor(
     details: string,
-    readonly completedReply?: string,
+    readonly completed?: TurnOutput,
   ) {
     super("execution_lost", details);
   }

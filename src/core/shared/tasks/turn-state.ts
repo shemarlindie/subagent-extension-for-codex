@@ -42,6 +42,8 @@ const executionSchema = z.object({
   retrying_held_turn: z.literal(true).optional(),
   /** The root reply is durable while descendants still own this execution. */
   root_finished: z.literal(true).optional(),
+  /** When the native turn finished, so abandoning it charges no later time. */
+  completed_at: z.number().optional(),
   inputs: z.array(executionInput).optional(),
   wrap_up: wrapUpSchema.optional(),
   state: z.record(z.string(), z.unknown()).optional(),

@@ -449,6 +449,8 @@ export class CodexProvider implements Provider {
 function lostExecution(state: ExecutionState, cause: unknown) {
   return new ExecutionLost(
     String(cause),
-    state.outcome?.status === "completed" ? state.outcome.reply : undefined,
+    state.outcome?.status === "completed"
+      ? terminalOutput(state.outcome, state.manualCompact)
+      : undefined,
   );
 }

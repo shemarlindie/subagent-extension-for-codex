@@ -125,8 +125,10 @@ export function holdReconciliation(
 
 /** End a held turn the user abandoned, once its execution has retired. */
 export function recordAbandonedTurn(store: Store, t: Task) {
+  const end = t.execution?.completed_at ?? Date.now();
+
   const runtime = t.run_started_at
-    ? Math.max(0, Date.now() - Date.parse(t.run_started_at))
+    ? Math.max(0, end - Date.parse(t.run_started_at))
     : 0;
 
   t.runtime_ms += runtime;
@@ -219,8 +221,8 @@ export function recordFinishedTurn(
 
 /** Ownership failures take precedence over a concurrent interrupt or deadline. */
 function executionFailure(t: Task, a: ActiveTurn, error: RunError) {
-  if (error instanceof ExecutionLost && error.completedReply !== undefined) {
-    a.reply = rootReply(a, { reply: error.completedReply });
+  if (error instanceof ExecutionLost && error.completed) {
+    a.reply = rootReply(a, error.completed);
   }
 
   const lostOwner =

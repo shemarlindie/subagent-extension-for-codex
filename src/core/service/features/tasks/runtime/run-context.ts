@@ -45,6 +45,8 @@ export function runContext(
       terminal: (completedAt) => {
         a.clearDeadline();
         a.nativeCompletedAt = completedAt;
+        // A turn held after this point is saved with it.
+        if (t.execution) t.execution.completed_at = completedAt;
       },
     },
     attachments: c.attachments.folder(t.id),

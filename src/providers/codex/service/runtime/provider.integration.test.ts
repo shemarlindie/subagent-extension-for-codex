@@ -274,7 +274,7 @@ it.each([
 
       await expect(provider.recover(ctx, saved)).rejects.toMatchObject({
         code: "execution_lost",
-        completedReply: "reply from start 1",
+        completed: { reply: "reply from start 1" },
       });
 
       const pending = executionState.parse(execution.save.mock.lastCall?.[0]);
@@ -602,7 +602,7 @@ it.each([
   if (prompt === "shutdown failure") {
     await expect(run).rejects.toMatchObject({
       code: "execution_lost",
-      completedReply: "reply from start 1",
+      completed: { reply: "reply from start 1" },
     });
 
     expect(execution.terminal).toHaveBeenCalledOnce();
