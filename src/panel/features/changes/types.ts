@@ -19,7 +19,9 @@ export type {
 
 /** app_remove_worktree's result: removed, or kept for its changes. */
 export type WorktreeRemoval =
-  { status: "removed" } | { status: "uncommitted"; files: string[] };
+  | { status: "removed" }
+  | { status: "confirmation_required"; warning: string; crash_turn: number }
+  | { status: "uncommitted"; files: string[]; changes_version?: string };
 
 /** The selected task's change list, read while the Changes tab is open. */
 export type ChangesState = {

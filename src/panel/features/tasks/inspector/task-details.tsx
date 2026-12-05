@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
 
 import { providerTaskFacts } from "../../../../core/shared/providers/presentation.ts";
-import { profileLabel } from "../../../app/state/selectors.ts";
+import { labelFromKey } from "../../../../core/shared/text.ts";
 import type { Task } from "../../../app/state/types.ts";
 import { SkeletonShape } from "../../../shared/components/loading-skeleton/loading-skeleton.tsx";
 import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap.tsx";
@@ -100,7 +100,7 @@ export function TaskDetails({ task, counts, preferences }: TaskDetailsProps) {
         Created: taskDate(task.created_at, preferences),
         "Latest activity": taskDate(task.updated_at, preferences),
         Description: task.description,
-        Worker: `${task.provider} · ${profileLabel(task.worker_profile)}`,
+        Worker: `${task.provider} · ${labelFromKey(task.worker_profile)}`,
         ...providerTaskFacts(task),
         Model: task.model || "Worker default",
         Reasoning: task.reasoning_effort || "Worker default",

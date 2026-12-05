@@ -29,6 +29,8 @@ import {
 } from "../../../platform/database/database.ts";
 import { chatEvents } from "./chat-events.ts";
 import {
+  EVENT_PAGE_SIZE,
+  eventAtDepth,
   eventColumns,
   insertEvent,
   readOriginalResponse,
@@ -51,9 +53,6 @@ import {
 } from "./task-rows.ts";
 
 const newest = desc(tasks.created_at);
-
-/** The 1,000-event page that event reads return at most. */
-const PAGE = 1000;
 
 /**
  * Task and event persistence, and the bus that announces committed changes:
@@ -90,6 +89,11 @@ export class Store {
 
   private get orm() {
     return this.database.orm;
+  }
+
+  /** A native item and its recorded effects share a recovery checkpoint. */
+  recordEffect<T>(write: () => T): T {
+    return this.saved ? write() : this.transaction(write);
   }
 
   /**
@@ -276,12 +280,12 @@ export class Store {
     t: Task,
     type: K,
     ...args: HasNoPayload<EventPayloadMap[K]> extends true
-      ? [data?: D]
-      : [data: D]
+      ? [data?: D, occurredAt?: string]
+      : [data: D, occurredAt?: string]
   ): Event {
     const data = (args[0] ?? {}) as Record<string, unknown>;
 
-    return this.writeEvent(t, type, data);
+    return this.writeEvent(t, type, data, args[1]);
   }
 
   /** Records a provider-owned event through the explicit opaque extension path. */
@@ -293,17 +297,27 @@ export class Store {
     return this.writeEvent(t, type, data);
   }
 
+  /** Records receipt time separately from the optional native UTC timestamp. */
   private writeEvent(
     t: Task,
     type: string,
     data: Record<string, unknown>,
+    occurredAt?: string,
   ): Event {
     // An event and the rows `insertEvent` adds for it commit together.
     if (!this.saved) {
-      return this.transaction(() => this.writeEvent(t, type, data));
+      return this.transaction(() => this.writeEvent(t, type, data, occurredAt));
     }
 
-    const e = insertEvent(this.database, this.eventStorage, t.id, type, data);
+    const e = insertEvent(
+      this.database,
+      this.eventStorage,
+      t.id,
+      type,
+      data,
+      occurredAt,
+    );
+
     this.database.afterCommit(() => this.publish("event", e, t.owner));
     this.markChanged(t.owner);
 
@@ -323,7 +337,7 @@ export class Store {
       .from(events)
       .where(and(eq(events.task_id, id), gt(events.id, after)))
       .orderBy(events.id)
-      .limit(PAGE)
+      .limit(EVENT_PAGE_SIZE)
       .all()
       .map(decodeEvent);
   }
@@ -341,16 +355,7 @@ export class Store {
    * `depth` is at least 1: the query offsets by `depth - 1`.
    */
   eventWindowStart(id: string, depth: number): number {
-    return (
-      this.orm
-        .select({ id: events.id })
-        .from(events)
-        .where(eq(events.task_id, id))
-        .orderBy(desc(events.id))
-        .limit(1)
-        .offset(depth - 1)
-        .get()?.id ?? 0
-    );
+    return eventAtDepth(this.database, eq(events.task_id, id), depth) ?? 0;
   }
 
   /**
@@ -364,22 +369,13 @@ export class Store {
     through: number,
     depth: number,
   ): number {
-    return (
-      this.orm
-        .select({ id: events.id })
-        .from(events)
-        .where(
-          and(
-            eq(events.task_id, id),
-            gt(events.id, after),
-            lte(events.id, through),
-          ),
-        )
-        .orderBy(desc(events.id))
-        .limit(1)
-        .offset(depth - 1)
-        .get()?.id ?? after + 1
+    const range = and(
+      eq(events.task_id, id),
+      gt(events.id, after),
+      lte(events.id, through),
     );
+
+    return eventAtDepth(this.database, range, depth) ?? after + 1;
   }
 
   /**
@@ -491,7 +487,7 @@ export class Store {
         ),
       )
       .orderBy(events.id)
-      .limit(PAGE)
+      .limit(EVENT_PAGE_SIZE)
       .all()
       .map(decodeEvent);
   }

@@ -171,7 +171,7 @@ export class Controller {
   );
 
   private readWorkers = sharedRequest(() =>
-    this.tool<Worker[]>("list_workers"),
+    this.tool<Worker[]>("list_workers", { catalog: "omit" }),
   );
 
   readonly projectWorkerReads = new ProjectWorkerReads(this.stateContext);
@@ -423,7 +423,6 @@ export class Controller {
         this.dialogLoader.openSettings();
       } else if (!this.state.dialog && savedDialog?.kind === "delegate") {
         this.dialogLoader.openDelegate(
-          savedDialog.preferredWorker,
           savedDialog.repository,
           savedDialog.revision,
         );
@@ -718,8 +717,7 @@ export class Controller {
   }
 
   /**
-   * Reads workers apart from the task list, which model discovery can hold
-   * up for as long as Claude Code waits on a hung org policy fetch.
+   * Reads worker readiness without holding up the task list.
    */
   private async refreshWorkers(version: number) {
     const workers = await this.readWorkers();
@@ -1069,15 +1067,10 @@ export class Controller {
    * Opens the Advanced task dialog; `draft` prefills its fields, as when the
    * new-task composer hands its message and options over.
    */
-  async delegate(preferredWorker?: string, draft?: PersistedDialogDraft) {
+  async delegate(draft?: PersistedDialogDraft) {
     if (this.state.dialog || this.state.busy) return;
 
-    this.dialogLoader.openDelegate(
-      preferredWorker,
-      undefined,
-      undefined,
-      draft,
-    );
+    this.dialogLoader.openDelegate(undefined, undefined, draft);
   }
 
   open(dialog: OpenDialogRequest) {
@@ -1166,9 +1159,9 @@ export class Controller {
     this.closeDialog();
   }
 
-  /** All mutations/messages are bound to the scope visible when the dialog opened. */
+  /** Run in the dialog’s original scope. A multi-step form returns false to keep it open. */
   async submit(
-    operation: () => Promise<Task | void>,
+    operation: () => Promise<Task | void | false>,
     selectReturned = false,
     afterSuccess?: () => void,
     closeOnSuccess = true,
@@ -1210,7 +1203,7 @@ export class Controller {
       if (task && selectReturned) this.selectStarted(task);
 
       afterSuccess?.();
-      if (closeOnSuccess) this.closeDialog();
+      if (closeOnSuccess && task !== false) this.closeDialog();
       succeeded = true;
     } catch (error) {
       this.patch({ formError: errorMessage(error) });

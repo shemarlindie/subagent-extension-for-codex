@@ -7,7 +7,6 @@ import type { ProviderPolicy } from "../../../src/core/shared/providers/types.ts
 import { SendRejectedError } from "../../../src/core/shared/tasks/conversation/send-errors.ts";
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
 import type { PreviewPlanUsageState } from "../scenarios/plan-usage.ts";
-import { previewOrgPolicy } from "../scenarios/preview-models.ts";
 import { previewTool, type PreviewOptions } from "../scenarios/tools.ts";
 import { saveSettings } from "../scenarios/view-tools.ts";
 
@@ -31,8 +30,8 @@ export type Settings = {
   claudeUnavailable: boolean;
   /** Fixtures only; the live service reports the user's own sign-in. */
   claudeSignInEnding: boolean;
-  /** Fixtures only, as JSON; the live service asks Claude Code. */
-  orgPolicy: string;
+  /** Fixtures only, as JSON; the live service asks each provider. */
+  managedPolicy: string;
   /** Fixtures only; the live service reads the account's plan usage. */
   planUsage: PreviewPlanUsageState;
   /** Fixtures only; lets the preview simulate successful budget updates. */
@@ -122,15 +121,6 @@ export function settingsFrom(defaults: Settings, stored: string | null) {
       Object.entries(parsed).filter(([key]) => Object.hasOwn(defaults, key)),
     ) as Partial<Settings>;
 
-    // Earlier hosts saved only the policy's source, which applied the fixture
-    // policy. Keep it applying, as JSON.
-    if (saved.orgPolicy === "device" || saved.orgPolicy === "console") {
-      saved.orgPolicy = orgPolicyJson({
-        ...previewOrgPolicy,
-        source: saved.orgPolicy,
-      });
-    }
-
     return { ...defaults, ...saved };
   } catch {
     return defaults;
@@ -148,20 +138,29 @@ export function parseStyles(text: string): Record<string, string> | undefined {
   }
 }
 
-export const orgPolicyJson = (policy: ProviderPolicy) =>
-  JSON.stringify(policy, null, 2);
-
-/**
- * The org policy JSON as a policy, or undefined when blank or invalid. Fields
- * the panel reads unchecked are filled in, so a partial policy works.
- */
-export function parseOrgPolicy(text: string): ProviderPolicy | undefined {
+export function parseManagedPolicies(
+  text: string,
+): PreviewOptions["managedPolicy"] {
   try {
-    const value: unknown = JSON.parse(text);
+    const input: unknown = JSON.parse(text);
 
-    return typeof value === "object" && value !== null && !Array.isArray(value)
-      ? { managed: true, blocked: [], notes: [], ...value }
-      : undefined;
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+      return undefined;
+    }
+
+    const result: Partial<Record<"claude" | "codex", ProviderPolicy>> = {};
+
+    for (const [provider, value] of Object.entries(input)) {
+      if (provider !== "claude" && provider !== "codex") return undefined;
+
+      if (!value || typeof value !== "object" || Array.isArray(value)) {
+        return undefined;
+      }
+
+      result[provider] = { managed: true, blocked: [], notes: [], ...value };
+    }
+
+    return result;
   } catch {
     return undefined;
   }

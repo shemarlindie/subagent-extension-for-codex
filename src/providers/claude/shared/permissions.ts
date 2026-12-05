@@ -53,8 +53,8 @@ const permissionLabels: Partial<
   bypassPermissions: "Bypass permission prompts",
 };
 
-/** The reason a mode is blocked when org policy turned it off. */
-export const MODE_TURNED_OFF_BY_ORG = "Turned off by your organization";
+/** The reason a mode is blocked when managed policy turned it off. */
+export const MODE_DISABLED_BY_POLICY = "Disabled by managed policy";
 
 export function permissionLabel(mode: ClaudePermissionMode | "inherit") {
   return permissionLabels[mode] ?? mode;

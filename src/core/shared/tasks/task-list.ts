@@ -117,7 +117,14 @@ export function taskSummary(
  * Fields the panel's list leaves out. Undefined fields drop out of the sent
  * result, which costs less than copying each task without them.
  */
-const unsent = { context: undefined, removed_queue: undefined };
+const unsent = {
+  context: undefined,
+  removed_queue: undefined,
+  execution: undefined,
+  session_deletion_version: undefined,
+  steer_decisions: undefined,
+  next_submission_id: undefined,
+};
 
 /** Activity summaries are derived for the list, never persisted as task state. */
 export function panelTask(

@@ -36,9 +36,8 @@ service overrides.
 
 ## When the version is checked
 
-The service runs `claude --version` before it opens a session and caches the
-result for five minutes. Replacing or updating the executable triggers a new
-check. Running sessions keep their process.
+The service checks the version on first use, when the executable changes, or
+when you choose **Recheck version**.
 
 ### Upgrade guidance
 
@@ -58,9 +57,8 @@ inside `node_modules` does not establish the original package manager, global
 prefix or release channel.
 
 Wait for delegated turns to finish, run the command in a terminal, then choose
-**Recheck version**. Recheck bypasses the version cache and refreshes the
-selected executable and guidance. The panel does not check for available
-releases or run upgrade commands.
+**Recheck version** to refresh the upgrade guidance. The panel does not check
+for available releases or run upgrade commands.
 
 ## When the CLI isn't ready
 
@@ -76,15 +74,16 @@ reports the selected executable, its version and the supported range.
 | not a Claude Code release version   | Install a release. Prereleases aren't supported.                                                        |
 | `SUBAGENT_PLATFORM_CLAUDE_PATH` ... | Fix or unset the override.                                                                              |
 
-After a fix, the panel picks it up within about a minute, or you can call
-`list_workers` again. The service caches a failed check for about 30 seconds.
-Restart the service after changing its environment.
+After fixing a launch failure, choose **Recheck version** in the panel. Calling
+`start_task` also retries the check. Restart the service after changing its
+environment.
 
 A ready CLI can still fail when it starts a session, for example on
 authentication or the network. Model discovery and task execution report those
-failures when they happen. When [org policy](configuration.md#org-policy) makes
-Claude Code refuse to start, such as with a sign-in pin, the task shows the
-CLI's own text, which names the fix, and the service log keeps its reason code.
+failures when they happen. When
+[managed policy](configuration.md#managed-policy) makes Claude Code refuse to
+start, such as with a sign-in pin, the task shows the CLI's own text, which
+names the fix, and the service log keeps its reason code.
 
 ## Sign-in expiry
 

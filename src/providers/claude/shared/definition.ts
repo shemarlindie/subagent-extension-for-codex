@@ -1,7 +1,7 @@
 import type { ProviderDefinition } from "../../../core/shared/providers/registry.ts";
 import { claudeMetadata } from "./metadata.ts";
 import { claudeTaskFacts } from "./presentation.ts";
-import { inheritHelp, withClaudePolicy } from "./settings-policy.ts";
+import { approvalRow, describePolicy, inheritHelp } from "./settings-policy.ts";
 import {
   claudeApprovalRows,
   claudeRestrictionsSection,
@@ -16,6 +16,6 @@ export const claudeDefinition = {
     schema: claudeSettingsSchema,
     approvalRows: claudeApprovalRows,
     restrictionSection: claudeRestrictionsSection,
-    policy: { apply: withClaudePolicy, inheritHelp },
+    policy: { settingRow: approvalRow, describe: describePolicy, inheritHelp },
   },
 } satisfies ProviderDefinition;

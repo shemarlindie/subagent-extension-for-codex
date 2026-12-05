@@ -17,7 +17,7 @@ import {
   toolRegistration,
   toolStructuredContent,
   withConversation,
-  withoutRemovedQueue,
+  withoutPrivateTaskState,
 } from "./tools.ts";
 import type { AnyTool } from "./tools/definition.ts";
 
@@ -66,7 +66,7 @@ export function mcp(
           const definition = current[name];
           if (!definition) throw new Error(`Unknown tool: ${name}`);
 
-          const result = withoutRemovedQueue(
+          const result = withoutPrivateTaskState(
             await observeTool(
               name,
               () =>

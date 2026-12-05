@@ -13,6 +13,7 @@ export function initialState(): Snapshot {
     projects: [],
     projectsLoaded: false,
     events: [],
+    activityCursor: 0,
     taskListLoading: true,
     revision: "HEAD",
     filter: null,

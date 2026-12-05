@@ -15,7 +15,7 @@ const taskTurnEndedPayloadSchema = z.object({
     z.literal("interrupted"),
   ]),
   runtime_ms: z.number(),
-  cost_usd: z.number(),
+  cost_usd: z.number().nullable(),
 });
 
 const taskInstructionPayloadSchema = z.object({
@@ -98,6 +98,7 @@ export const taskEventPayloadMapSchema = z.object({
   "task.control_requested": taskControlRequestedPayloadSchema,
   "task.steer_taken": taskSteerTakenPayloadSchema,
   "task.message_removed": taskMessageRemovedPayloadSchema,
+  "task.folder_trusted": emptyEventPayloadSchema,
   "task.queued": emptyEventPayloadSchema,
   "task.completed": taskStatusPayloadSchema,
 });

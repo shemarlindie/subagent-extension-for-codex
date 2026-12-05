@@ -267,6 +267,16 @@
   opacity: 0.65;
   cursor: wait;
 }
+.settings-policy-group + .settings-policy-group {
+  margin-block-start: 20px;
+}
+.settings-policy-group h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.settings-policy-group > .help {
+  margin: 4px 0 8px;
+}
 .settings-facts {
   margin: 0;
 }
@@ -351,6 +361,16 @@
   margin: 0;
   font-size: 12px;
 }
+.setting-switch-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+.setting-secondary-label {
+  color: var(--muted);
+  font-size: 11px;
+}
 .setting-profile-label {
   display: inline-flex;
   align-items: center;
@@ -423,9 +443,6 @@ input[type="number"]::-webkit-inner-spin-button {
 .model-table-row > .help {
   grid-column: 1 / -1;
   margin: 0;
-}
-.help.warn {
-  color: var(--warn);
 }
 /* A profile's name opens its instructions, which span the row below. */
 .model-table-row > .profile-instructions {

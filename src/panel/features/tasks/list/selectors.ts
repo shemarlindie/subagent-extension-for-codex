@@ -31,8 +31,6 @@ const DEFAULT_FILTERS = FILTERS.filter((filter) => filter !== "unread");
 export const terminal = (task: Task) =>
   ["completed", "failed"].includes(task.status) || stopped(task);
 
-export const profileLabel = (profile: string) => profile.replaceAll("_", " ");
-
 /**
  * The one status filter a task lands in besides All. The yellow dot means
  * Needs attention, a stop you asked for counts as Done, and any other failure

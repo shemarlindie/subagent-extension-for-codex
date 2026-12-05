@@ -1,11 +1,17 @@
+import {
+  taskProvider,
+  type TaskTarget,
+} from "../../../core/shared/settings/model-defaults.ts";
 import { selectedTask } from "../../app/state/selectors.ts";
 import type {
   Defaults,
   DelegateDialog,
   Project,
   Snapshot,
+  Worker,
 } from "../../app/state/types.ts";
 import { projectApproved } from "../projects/selectors.ts";
+import type { DelegateValues } from "./delegate-values.ts";
 
 /** Says where a thread panel's new task goes. Hosts don't share the thread's name. */
 export const THREAD_TASK_NOTE =
@@ -63,13 +69,56 @@ export function workerChoice(value: string) {
       };
 }
 
+/** Every worker profile once, since a profile runs on any provider. */
+export const workerProfiles = (workers: Worker[]) => [
+  ...new Set(workers.flatMap((worker) => worker.profiles)),
+];
+
+/**
+ * The `provider:profile` worker a task runs on, placed as a start places
+ * it. Blank until settings load and a profile is chosen.
+ */
+function taskWorker(
+  defaults: Defaults | undefined,
+  workers: Worker[],
+  target: TaskTarget,
+) {
+  if (!defaults || !target.profile) return "";
+
+  const enabled = workers.map(({ provider }) => provider);
+  const provider = taskProvider(defaults, target, workers, enabled);
+
+  return `${provider}:${target.profile}`;
+}
+
+type DraftTarget = Pick<DelegateValues, "profile" | "model">;
+
+/**
+ * The worker an Advanced dialog draft runs on. Its model is the task's own,
+ * so a blank one inherits the profile's saved model.
+ */
+export const advancedWorker = (
+  { profile, model }: DraftTarget,
+  defaults: Defaults | undefined,
+  workers: Worker[],
+) => taskWorker(defaults, workers, { profile, model: model.trim() });
+
+/**
+ * The worker a composer draft runs on. Its chips edit the profile's model,
+ * so the draft's model stands in for the saved one, saved or not.
+ */
+export const composerWorker = (
+  { profile, model }: DraftTarget,
+  defaults: Defaults | undefined,
+  workers: Worker[],
+) => taskWorker(defaults, workers, { profile, profileModel: model });
+
 /** Resolve defaults without treating an automatically highlighted task as project intent. */
 export function delegationDialog(
   state: Snapshot,
   projects: Project[],
   defaults: Defaults,
   explicitSelection: boolean,
-  preferredWorker?: string,
 ): DelegateDialog {
   projects = taskProjects(state, projects);
   const choices = projects.filter((project) => project.kind === "repository");
@@ -90,7 +139,6 @@ export function delegationDialog(
   return {
     kind: "delegate",
     defaults,
-    preferredWorker,
     scope: state.scopeVersion,
     repository:
       scopedRepository ??

@@ -27,7 +27,7 @@ import {
 } from "./activity-ui-test-harness.ts";
 import { EventList as GroupedEventList } from "./event-list.tsx";
 
-test("latest group is last and fresh progress moves an older tool to the end without resetting inspection", (t) => {
+test("tool progress keeps the row at its start and preserves open inspection", (t) => {
   t.onTestFinished(cleanup);
 
   const started = event(
@@ -76,10 +76,9 @@ test("latest group is last and fresh progress moves an older tool to the end wit
     createElement(GroupedEventList, { events: [started, newer, progress] }),
   );
 
-  const [prepended, moved] = groups();
-  expect(moved, "The updated group moves without remounting").toBe(tool);
-  assert.ok(prepended);
-  assert.match(prepended.textContent ?? "", /Started a response\.\.\./);
+  const [updated, message] = groups();
+  expect(updated).toBe(tool);
+  expect(message).toBe(starting);
 
   expect(
     Array.from(tool.querySelectorAll("details.activity-raw")),

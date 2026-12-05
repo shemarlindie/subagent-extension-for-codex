@@ -55,7 +55,7 @@ export async function actualPath(path: string) {
 
 /**
  * Whether a file tool targets the token, or a search tool covers a folder
- * that holds it. Org policy can drop the deny rule, so the task's hook checks
+ * that holds it. Managed policy can drop the deny rule, so the task's hook checks
  * this too.
  */
 export async function touchesAdminToken(

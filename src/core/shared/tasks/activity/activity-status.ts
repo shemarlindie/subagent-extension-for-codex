@@ -140,7 +140,7 @@ export function currentActivityStatus(
     return {
       text:
         active.kind === "tool"
-          ? `Running ${active.title}${active.summary ? ` · ${active.summary}` : ""}`
+          ? `Running ${[active.title, active.childAgent, active.summary].filter(Boolean).join(" · ")}`
           : active.title,
       state: "running",
     };

@@ -16,6 +16,7 @@ const searchable = (text: string) =>
 type SearchableField = {
   path: string;
   label: string;
+  secondaryLabel?: string;
   help?: HelpPart[];
   keywords?: string[];
   options?: { value: string; label: string; description?: string }[];
@@ -42,7 +43,11 @@ export function settingsSearch(query: string) {
   ): SettingsSearchMatch | undefined => {
     const labels = [label, ...fields.map((field) => field.label)].join(" ");
     const paths = fields.map((field) => field.path).join(" ");
-    const help = fields.map((field) => helpText(field.help)).join(" ");
+
+    const help = fields
+      .flatMap((field) => [helpText(field.help), field.secondaryLabel])
+      .join(" ");
+
     const options = fields.flatMap((field) => field.options ?? []);
     const keywords = fields.flatMap((field) => field.keywords ?? []);
     const context = `${section.title} ${helpText(section.help)}`;
@@ -150,20 +155,31 @@ export function settingsSearch(query: string) {
       row.label,
     );
 
-  // Read-only facts have no setting path, and the section counts as one result.
-  const factsMatch = (
-    section: SettingSection,
-    facts: NonNullable<SettingSection["facts"]>,
-  ) =>
-    fieldMatch(
-      section,
-      facts.map(({ label, detail }) => ({ path: "", label, help: [detail] })),
-      section.title,
-    );
+  // Count the policy section once and match all terms within the same provider.
+  const policyMatch = (section: SettingSection) =>
+    section.policyGroups
+      ?.flatMap(({ title, description, facts }) => {
+        const match = fieldMatch(
+          section,
+          [
+            { path: "", label: title, help: [description] },
+            ...facts.map(({ label, detail }) => ({
+              path: "",
+              label,
+              help: [detail],
+            })),
+          ],
+          section.title,
+        );
+
+        return match ? [match] : [];
+      })
+      .sort((a, b) => a.score - b.score)
+      .slice(0, 1) ?? [];
 
   const sectionMatches = (section: SettingSection) =>
     [
-      ...(section.facts ? [factsMatch(section, section.facts)] : []),
+      ...policyMatch(section),
       ...section.rows.flatMap((row) =>
         row.kind === "models"
           ? row.scopes.map((scope) => scopeMatch(section, scope))

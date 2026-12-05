@@ -27,9 +27,10 @@ export function AgentTaskDeletionOption({
       <div className="delete-option-text">
         <span id={`${id}-label`}>{label}</span>
         <span id={`${id}-help`} className="form-note">
-          {sessionDeletion?.available
-            ? "Deletes the recorded session files shown below."
-            : (sessionDeletion?.message ?? "Checking session files…")}
+          {sessionDeletion
+            ? (sessionDeletion.message ??
+              "Includes any remaining provider sessions.")
+            : "Checking session files…"}
         </span>
       </div>
       <Switch.Root

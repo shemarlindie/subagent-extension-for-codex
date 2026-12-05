@@ -6,6 +6,7 @@ import {
   activityFailed,
   activityKind,
   boundaries,
+  childLabel,
   compactionSummary,
   eventRowState,
   eventRowTitle,
@@ -22,6 +23,7 @@ import {
   type ActivityGroup,
   type ActivityGroupState,
 } from "./activity-events.ts";
+import { compareActivityTime } from "./activity-tail.ts";
 
 /**
  * Startup, ordinary Claude status changes and Claude's info lines keep their
@@ -80,6 +82,27 @@ export function thinkingSpan(
   }
 
   return undefined;
+}
+
+/** Place a grouped operation at its start even when a later update changes its state. */
+export function activityRows(events: Event[], codex: boolean) {
+  const rows = groupActivity(events).map((group) => {
+    const first = group.events[0];
+    const last = lastEvent(group.events);
+    const operation = group.kind === "tool" || group.kind === "operation";
+    const anchor = operation ? first : last;
+
+    const nativeStart =
+      operation && eventPayload(last, "tool.completed")?.started_at;
+
+    const timestamp = codex
+      ? nativeStart || anchor.occurred_at || anchor.timestamp
+      : first.timestamp;
+
+    return { group, id: anchor.id, timestamp };
+  });
+
+  return rows.sort(codex ? compareActivityTime : (a, b) => a.id - b.id);
 }
 
 /** Presentation only: every event remains in exactly one inspectable group. */
@@ -231,6 +254,10 @@ export function groupActivity(events: Event[]): ActivityGroup[] {
     ) {
       const nativeId = presentation.messageId;
 
+      const childAgent = childLabel(message?.agent_origin);
+      const author = message?.role === "user" ? "You" : "Assistant";
+      const title = childAgent ? "Message" : author;
+
       const id = nativeId ? `${e.task_id}:${nativeId}` : undefined;
       const existing = id ? messages.get(id) : undefined;
       let group: ActivityGroup;
@@ -240,17 +267,14 @@ export function groupActivity(events: Event[]): ActivityGroup[] {
         existing.events.push(e);
         existing.kind = "message";
         existing.state = "completed";
-        existing.title = message?.role === "user" ? "You" : "Assistant";
+        existing.title = title;
       } else {
-        group = add(
-          e,
-          "message",
-          message?.role === "user" ? "You" : "Assistant",
-          "completed",
-        );
+        group = add(e, "message", title, "completed");
 
         if (id) messages.set(id, group);
       }
+
+      group.childAgent ??= childAgent;
 
       // A thinking marker immediately before an assistant message is
       // redundant when that message already contains its own thinking disclosure.

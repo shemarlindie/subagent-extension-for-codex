@@ -9,6 +9,7 @@ import { slashCommand } from "../../../../shared/tasks/conversation/commands.ts"
 import { REQUEST_ID } from "../../../../shared/tasks/conversation/messages.ts";
 import type { Task, TaskMessage } from "../../../../shared/tasks/model.ts";
 import type { Attachments } from "../../attachments/attachments.ts";
+import { RunError } from "../../providers/run-error.ts";
 import type { Provider } from "../../providers/types.ts";
 import type { Store } from "../storage/store.ts";
 
@@ -46,12 +47,25 @@ export class SessionPrompts {
     if (!t.session_id) return "no_session";
 
     if (t.session_owner !== ownerWorker || !t.session_state_ref) {
+      if (provider.recover) {
+        throw new Error(
+          "The saved session owner or state reference could not be verified.",
+        );
+      }
+
       return "session_unavailable";
     }
 
     try {
       await provider.taskPolicy.validateSession?.(t);
-    } catch {
+    } catch (error) {
+      if (
+        provider.recover &&
+        !(error instanceof RunError && error.code === "session_missing")
+      ) {
+        throw error;
+      }
+
       return "session_unavailable";
     }
 
@@ -63,34 +77,17 @@ export class SessionPrompts {
    * earlier conversation, then the messages the worker hasn't received.
    */
   sessionPrompt(t: Task) {
-    const workspaceContext = this.workspaceContext(t);
     const attached = this.byMessage(t);
     const attachments = this.attachmentList(t, attached.get(REQUEST_ID));
     const transcript = t.turn > 1 ? this.transcript(t, attached) : "";
 
     return [
       t.description,
-      ...(workspaceContext ? [workspaceContext] : []),
       ...(t.context ?? []),
       ...(attachments ? [attachments] : []),
       ...(transcript ? [transcript] : []),
       ...this.unsent(t, attached),
     ].join("\n\n");
-  }
-
-  /** What a new session needs to know about working in the project folder. */
-  private workspaceContext(t: Task) {
-    if (t.workspace_strategy !== "current_repo") return "";
-
-    if (t.no_git) {
-      return "This task runs directly in a folder with no Git history. Write profiles edit its files directly, and those edits can't be undone with Git. Preserve unrelated files.";
-    }
-
-    if (!t.base_commit) {
-      return "This task runs directly in a Git repository that had no commits when the task started. Write profiles edit its files directly, and those edits may not be recoverable from Git. Preserve unrelated files.";
-    }
-
-    return "This task runs in the current repository, including staged, unstaged and untracked files. Write profiles edit this checkout directly. Preserve unrelated uncommitted changes.";
   }
 
   /** The task's attachments by the message they came with. */
@@ -153,28 +150,18 @@ export class SessionPrompts {
   unsentCommand(t: Task, provider: Provider) {
     const [m, ...rest] = this.store.messages.list(t.id, t.instructions_sent);
 
-    return provider.capabilities.slash_commands &&
-      m !== undefined &&
-      !rest.length &&
-      slashCommand(m.message)
-      ? m.message
-      : undefined;
+    if (!provider.capabilities.slash_commands || !m || rest.length) return;
+
+    const command = slashCommand(m.message);
+
+    return command ? { text: m.message, command } : undefined;
   }
 
   /** A resumed session's prompt: only the messages it hasn't received. */
-  resumedPrompt(t: Task, provider: Provider) {
-    const command = this.unsentCommand(t, provider);
-    if (command) return command;
+  resumedPrompt(t: Task) {
     const unsent = this.unsent(t);
 
-    return [
-      ...(t.workspace_strategy === "current_repo"
-        ? [
-            `Note: this ${t.no_git ? "folder" : "checkout"} is shared, so it may have changed since your last turn, including edits by the user.`,
-          ]
-        : []),
-      ...(unsent.length ? unsent : ["Continue the task."]),
-    ].join("\n\n");
+    return unsent.length ? unsent.join("\n\n") : "Continue the task.";
   }
 
   /**

@@ -144,16 +144,17 @@ export class ChangeStore {
       .run();
   }
 
-  record(task: Task, edit: FileEdit) {
+  record(task: Task, edit: FileEdit, turn = task.turn) {
     if (!edit.hunks.length || !task.workspace) return;
     const path = changePath(task.workspace, edit.path);
-    if (path !== undefined) this.write(task, path, edit);
+    if (path !== undefined) this.write(task, turn, path, edit);
   }
 
   unrecorded(
     task: Task,
     path?: string,
     source: FileEdit["source"] = "command",
+    turn = task.turn,
   ) {
     if (!task.workspace) return;
 
@@ -161,18 +162,20 @@ export class ChangeStore {
       path === undefined ? "" : changePath(task.workspace, path);
 
     if (normalized !== undefined) {
-      this.write(task, normalized, undefined, source);
+      this.write(task, turn, normalized, undefined, source);
     }
   }
 
   private write(
     task: Task,
+    turn: number,
     path: string,
     edit?: FileEdit,
     source?: FileEdit["source"],
   ) {
-    this.store.transaction(() => {
+    this.store.recordEffect(() => {
       for (const scope of ["task", "turn"] as const) {
+        if (scope === "turn" && turn !== task.turn) continue;
         this.revisions.delete(scopeKey(task, scope));
         const where = rowWhere(task, scope, path);
         const merged = mergeRow(this.row(task, scope, path), edit, source);

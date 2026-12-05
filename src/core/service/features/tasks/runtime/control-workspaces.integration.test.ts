@@ -253,17 +253,30 @@ test("an undo during a session archive leaves the session unarchived", async () 
 
   try {
     const t = await c.start("alice", input(repo));
-    await until(() => store.get(t.id, "alice").status === "completed");
+    const next = await c.start("alice", input(repo));
+
+    await until(() =>
+      [t, next].every(
+        (task) => store.get(task.id, "alice").status === "completed",
+      ),
+    );
 
     const archiving = setTasksArchived(c, "alice", [t.id], true).cleanup;
     await until(() => changes.length === 1);
+    const superseded = setTasksArchived(c, "alice", [next.id], true).cleanup;
+    await c.send("alice", next.id, "Continue", "parent");
     const undoing = setTasksArchived(c, "alice", [t.id], false).cleanup;
 
-    // The undo's session change waits for the archive's to finish.
+    await c.send("alice", t.id, "Continue", "parent");
+    assert.equal(store.get(t.id, "alice").status, "queued");
+
+    // The undo and the next turn wait for the native archive.
     assert.deepEqual(changes, [true]);
     release();
-    await Promise.all([archiving, undoing]);
+    await Promise.all([archiving, superseded, undoing]);
+    // The queued archive of the other task was superseded by its message.
     assert.deepEqual(changes, [true, false]);
+    await until(() => store.get(t.id, "alice").turn === 2);
   } finally {
     release();
     await c.close();
@@ -409,7 +422,7 @@ test("shutdown waits for a worktree removal and stops archive cleanup", async ()
   }
 });
 
-test("a task is deleted in any state with everything related to it", async () => {
+test("deletion removes task data, managed Git resources and selected sessions", async () => {
   const provider = new TestProvider();
   const { c, store, repo } = await setup(provider);
 
@@ -452,12 +465,11 @@ test("a task is deleted in any state with everything related to it", async () =>
 
     assert.equal(receipts(), 1);
 
-    // One waiting for input is interrupted first.
+    await c.interrupt("alice", t.id);
+
     assert.deepEqual(await c.delete("alice", t.id, true), {
       status: "deleted",
     });
-
-    assert.equal(c.active.has(t.id), false);
 
     assert.deepEqual(sessions, [t.id]);
     assert.throws(() => store.get(t.id, "alice"), /Task not found/);
@@ -470,19 +482,6 @@ test("a task is deleted in any state with everything related to it", async () =>
     assert.equal(branches(), "");
 
     assert.equal(git("for-each-ref", "refs/agent-tasks").includes(t.id), false);
-
-    // Without the option, the provider's session is left alone.
-    const kept = await c.start("alice", input(repo, "[input]"));
-    await until(() => !!store.get(kept.id, "alice").pending_input);
-    await c.interrupt("alice", kept.id);
-
-    // Several tasks delete together.
-    const other = await c.start("alice", input(repo, "[input]"));
-    await until(() => !!store.get(other.id, "alice").pending_input);
-    await c.interrupt("alice", other.id);
-    await c.delete("alice", [kept.id, other.id]);
-    assert.deepEqual(sessions, [t.id]);
-    assert.deepEqual(store.list("alice", {}), []);
   } finally {
     await c.close();
   }

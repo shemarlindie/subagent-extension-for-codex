@@ -89,6 +89,7 @@ function SettingSwitch({
   name,
   labelId,
   describedBy,
+  lockedValue,
   control,
   loading,
 }: {
@@ -96,6 +97,7 @@ function SettingSwitch({
   name: string;
   labelId: string;
   describedBy?: string;
+  lockedValue?: boolean;
   control: Control<Values>;
   loading: boolean;
 }) {
@@ -106,7 +108,8 @@ function SettingSwitch({
       render={({ field }) => (
         <FormSwitch
           id={id}
-          checked={field.value === "true"}
+          checked={lockedValue ?? field.value === "true"}
+          disabled={lockedValue !== undefined}
           onCheckedChange={(checked) => field.onChange(String(checked))}
           onBlur={field.onBlur}
           loading={loading}
@@ -115,6 +118,33 @@ function SettingSwitch({
         />
       )}
     />
+  );
+}
+
+function SwitchHeading({
+  row,
+  id,
+  secondaryLabelId,
+}: {
+  row: Extract<SettingRow, { kind: "switch" }>;
+  id: string;
+  secondaryLabelId?: string;
+}) {
+  return (
+    <div className="setting-switch-heading">
+      <label
+        id={`${id}-label`}
+        htmlFor={`${id}-switch`}
+        className="setting-label"
+      >
+        <SettingsSearchHighlight text={row.label} />
+      </label>
+      {row.secondaryLabel && (
+        <span className="setting-secondary-label" id={secondaryLabelId}>
+          <SettingsSearchHighlight text={row.secondaryLabel} />
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -133,12 +163,20 @@ export function SettingRowView({
   searchNoteId,
 }: SettingRowProps) {
   const { form } = useContext(SettingsContext);
-  const { name, enabledName } = rowFieldNames(row);
+  const { name, enabledName = name } = rowFieldNames(row);
   const id = `setting-${name}`;
 
+  const warning = row.kind === "select" ? row.warning : undefined;
+  const warningId = warning ? `${id}-warning` : undefined;
+
+  const secondaryLabel = row.kind === "switch" ? row.secondaryLabel : undefined;
+  const secondaryLabelId = secondaryLabel ? `${id}-secondary-label` : undefined;
+
   const describedBy = descriptionIds(
+    secondaryLabelId,
     row.help?.length ? helpId(row.path) : undefined,
     searchNoteId,
+    warningId,
   );
 
   const { errors } = useFormState({ control, name });
@@ -150,8 +188,10 @@ export function SettingRowView({
     <div className="setting-text">
       {labelElement}
       <Help id={helpId(row.path)} parts={row.help} />
-      {row.kind === "select" && row.warning && (
-        <p className="help warn">{row.warning}</p>
+      {warning && (
+        <p id={warningId} className="help warn">
+          {warning}
+        </p>
       )}
     </div>
   );
@@ -235,7 +275,7 @@ export function SettingRowView({
     );
   }
 
-  const on = enabledName !== undefined && form[enabledName] === "true";
+  const on = form[enabledName] === "true";
 
   return (
     <div className="setting-row setting-row-inline">
@@ -246,13 +286,11 @@ export function SettingRowView({
             <SettingsSearchHighlight text={row.label} />
           </span>
         ) : (
-          <label
-            id={`${id}-label`}
-            htmlFor={`${id}-switch`}
-            className="setting-label"
-          >
-            <SettingsSearchHighlight text={row.label} />
-          </label>
+          <SwitchHeading
+            row={row}
+            id={id}
+            secondaryLabelId={secondaryLabelId}
+          />
         ),
       )}
       <div className="setting-control">
@@ -278,7 +316,7 @@ export function SettingRowView({
                 {...register(name, {
                   validate: (value, all) =>
                     (value === ""
-                      ? all[enabledName ?? ""] !== "true"
+                      ? all[enabledName] !== "true"
                       : Number.isFinite(Number(value)) &&
                         Number(value) >= row.min &&
                         (row.max === undefined || Number(value) <= row.max)) ||
@@ -294,7 +332,8 @@ export function SettingRowView({
         )}
         <SettingSwitch
           id={`${id}-switch`}
-          name={enabledName ?? name}
+          name={enabledName}
+          lockedValue={row.kind === "switch" ? row.lockedValue : undefined}
           labelId={`${id}-label`}
           describedBy={describedByWithError}
           control={control}

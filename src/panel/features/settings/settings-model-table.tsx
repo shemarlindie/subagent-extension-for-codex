@@ -1,10 +1,16 @@
 import { Collapsible } from "@base-ui/react/collapsible";
 import { useContext, useState, type ReactNode } from "react";
+import { useFormState } from "react-hook-form";
 
 import { unsupportedEffortWarning } from "../../../core/shared/settings/settings-document.ts";
+import {
+  MODEL_ID_TOO_LONG,
+  modelIdFits,
+} from "../../../core/shared/tasks/model.ts";
 import { buttonClass } from "../../shared/components/button/button.tsx";
 import { Icon } from "../../shared/components/icons/icons.tsx";
 import { SkeletonShape } from "../../shared/components/loading-skeleton/loading-skeleton.tsx";
+import { FormFieldError } from "../../shared/forms/form-field-error.tsx";
 import { FormSelect } from "../../shared/forms/form-select.tsx";
 import { descriptionIds } from "../../shared/utils/description-ids.ts";
 import {
@@ -31,6 +37,10 @@ interface ModelTableProps extends SettingsControls {
   reserveProviderScope?: boolean;
 }
 
+function warningId(field: string, warning?: string) {
+  return warning ? `setting-${field}-warning` : undefined;
+}
+
 /**
  * Model and reasoning-effort defaults, one row per scope. A worker profile's
  * instructions sit collapsed under its row until its name opens them. A dot
@@ -49,6 +59,7 @@ export function ModelTable({
   const { form } = useContext(SettingsContext);
   const search = useContext(SettingsSearchContext);
   const [opened, setOpened] = useState<Record<string, boolean>>({});
+  const { errors } = useFormState({ control });
   const query = search.active ? search.terms.join(" ") : "";
 
   const [searchExpansion, setSearchExpansion] = useState<SearchExpansion>({
@@ -71,9 +82,24 @@ export function ModelTable({
       {scopes.map((scope) => {
         const modelName = fieldName(scope.model.path);
         const effortName = fieldName(scope.effort.path);
-        const warningId = `setting-${effortName}-warning`;
+        const modelWarningId = warningId(modelName, scope.model.warning);
+
+        const effortWarning = scope.effort.unsupported
+          ? unsupportedEffortWarning
+          : scope.effort.warning;
+
+        const effortWarningId = warningId(effortName, effortWarning);
         const note = searchNotes[scope.id];
         const noteId = note ? `settings-match-${modelName}` : undefined;
+        const modelError = errors[modelName]?.message;
+        const modelErrorId = `setting-${modelName}-error`;
+
+        const modelDescription = descriptionIds(
+          noteId,
+          modelWarningId,
+          modelError && modelErrorId,
+        );
+
         const hasProfileIcon = Boolean(workerProfileIconName(scope.id));
 
         const onOpenChange = (open: boolean) => {
@@ -97,7 +123,7 @@ export function ModelTable({
               name={modelName}
               id={`setting-${modelName}`}
               label={scope.model.label}
-              describedBy={noteId}
+              describedBy={modelDescription}
               options={scope.model.options ?? []}
               loading
               loadingLabel={`Loading ${scope.model.label.toLowerCase()}`}
@@ -111,7 +137,7 @@ export function ModelTable({
               name={modelName}
               id={`setting-${modelName}`}
               label={scope.model.label}
-              describedBy={noteId}
+              describedBy={modelDescription}
               options={scope.model.options}
               footer={scope.model.footer}
             />
@@ -122,10 +148,13 @@ export function ModelTable({
               id={`setting-${modelName}`}
               type="text"
               placeholder="Inherit"
-              maxLength={200}
               aria-label={scope.model.label}
-              aria-describedby={noteId}
-              {...register(modelName)}
+              aria-invalid={Boolean(modelError)}
+              aria-describedby={modelDescription}
+              // The limit counts the model ID, not a provider tag.
+              {...register(modelName, {
+                validate: (value) => modelIdFits(value) || MODEL_ID_TOO_LONG,
+              })}
             />
           );
         }
@@ -153,10 +182,7 @@ export function ModelTable({
               id={`setting-${effortName}`}
               label={scope.effort.label}
               options={scope.effort.options}
-              describedBy={descriptionIds(
-                noteId,
-                scope.effort.unsupported ? warningId : undefined,
-              )}
+              describedBy={descriptionIds(noteId, effortWarningId)}
               disabled={loading}
               loading={loading}
               loadingLabel={`Loading ${scope.effort.label.toLowerCase()}`}
@@ -167,19 +193,21 @@ export function ModelTable({
                 <SettingsSearchHighlight text={note} />
               </p>
             )}
-            {[scope.model.warning, scope.effort.warning].map(
-              (warning) =>
-                warning && (
-                  <p key={warning} className="help warn">
-                    {warning}
-                  </p>
-                ),
-            )}
-            {scope.effort.unsupported && (
-              <p id={warningId} className="help warn">
-                {unsupportedEffortWarning}
+            {scope.model.warning && (
+              <p id={modelWarningId} className="help warn">
+                {scope.model.warning}
               </p>
             )}
+            {effortWarning && (
+              <p id={effortWarningId} className="help warn">
+                {effortWarning}
+              </p>
+            )}
+            <FormFieldError
+              id={modelErrorId}
+              className="setting-error"
+              message={modelError}
+            />
           </>
         );
 

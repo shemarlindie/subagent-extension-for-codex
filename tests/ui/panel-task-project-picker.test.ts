@@ -10,7 +10,6 @@ import {
   pasteText,
   screen,
   selectedProjectPath,
-  selectOption,
   setup,
   setupDelegate,
   startedTask,
@@ -95,7 +94,7 @@ test("browsing a project inside delegation preserves the draft and starts only a
   await openAdvancedTask(user);
   const dialog = await screen.findByRole("dialog");
   await enterTask(user, "Review this new project with my draft intact");
-  await selectOption(user, "Worker", "fixture · reviewer");
+  await pasteText(user, screen.getByLabelText("Model"), "fixture:draft-model");
   const runtime = screen.getByLabelText("Runtime limit (mins)");
   await user.clear(runtime);
   await pasteText(user, runtime, "12.5");
@@ -119,10 +118,12 @@ test("browsing a project inside delegation preserves the draft and starts only a
 
   assert.equal((runtime as HTMLInputElement).value, "12.5");
 
-  assert.match(
-    within(dialog).getByRole("combobox", { name: "Worker" }).textContent ?? "",
-    /fixture/,
+  assert.equal(
+    within(dialog).getByLabelText<HTMLInputElement>("Model").value,
+    "fixture:draft-model",
   );
+
+  within(dialog).getByText(/Runs on Fixture/);
 
   assert.equal(
     transport.calls.filter((call) => call.name === "start_task").length,

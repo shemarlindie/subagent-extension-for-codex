@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 
+import type { FolderDecision } from "../../../../shared/projects/folder-trust.ts";
+import type { ModelCatalog } from "../../../../shared/providers/model-provider.ts";
 import { assertSelectedProviderOptions } from "../../../../shared/providers/options.ts";
 import { REQUEST_ID } from "../../../../shared/tasks/conversation/messages.ts";
 import {
@@ -8,7 +10,9 @@ import {
   type InputAuthority,
   type Task,
 } from "../../../../shared/tasks/model.ts";
+import { scalarText } from "../../../../shared/text.ts";
 import { now } from "../../../../shared/time.ts";
+import { FolderTrustRequired } from "../../providers/folder-trust.ts";
 import type { Control } from "./control.ts";
 import { logStartLimited } from "./execution-logging.ts";
 import { effortRequested } from "./policy-check.ts";
@@ -20,6 +24,52 @@ type StartContext = Pick<
   "store" | "settings" | "providers" | "projects" | "workspaces" | "attachments"
 >;
 
+export type StartArguments = [
+  owner: string,
+  input: unknown,
+  authority?: InputAuthority,
+  interaction?: true | FolderDecision,
+];
+
+/** The approved project folder a start request names. */
+const projectRepository = (c: StartContext, path: string) =>
+  c.projects ? c.projects.resolve(path) : c.workspaces.repository(path);
+
+/**
+ * The ready providers' models for the request's project, read only when the
+ * request or its profile names a bare model ID whose provider they tell. A
+ * folder that can't be resolved reads outside any project, and the start
+ * reports its error later.
+ */
+async function modelCatalogs(
+  c: StartContext,
+  owner: string,
+  input: unknown,
+): Promise<ModelCatalog[]> {
+  if (!c.settings.needsCatalogs(owner, input)) return [];
+  const settings = c.settings.values(owner);
+
+  const repository = await projectRepository(
+    c,
+    scalarText((input as { repository?: unknown }).repository),
+  ).catch(() => undefined);
+
+  return Promise.all(
+    [...c.providers.values()].map(async (provider) => {
+      const readiness = await provider.readiness?.(undefined, repository);
+
+      const models =
+        readiness?.ready === false
+          ? undefined
+          : await provider
+              .models?.(settings, repository)
+              .catch(() => undefined);
+
+      return { provider: provider.id, models };
+    }),
+  );
+}
+
 /**
  * Saves a queued task for a start request, with its attachments. The guard
  * keeps a project removal that overlaps the start from missing the task.
@@ -27,24 +77,29 @@ type StartContext = Pick<
 export async function startTask(
   c: StartContext,
   guard: ProjectGuard,
-  owner: string,
-  input: unknown,
-  authority: InputAuthority,
+  ...[owner, input, authority = "user", interaction]: StartArguments
 ) {
   assertNoLegacyContext(input);
-  const parsed = startSchema.parse(c.settings.taskInput(owner, input));
+  const catalogs = await modelCatalogs(c, owner, input);
+
+  const parsed = startSchema.parse(
+    c.settings.taskInput(owner, input, catalogs),
+  );
 
   assertSelectedProviderOptions(parsed.provider, parsed.provider_options);
   const provider = c.providers.get(parsed.provider);
   if (!provider) throw new Error("Provider is not enabled");
 
-  const readiness = await provider.readiness?.();
-  if (readiness?.ready === false) throw new Error(readiness.message);
+  const project = projectRepository(c, parsed.repository);
 
-  // Before the start checks, so they follow the project's own settings.
-  const repository = c.projects
-    ? await c.projects.resolve(parsed.repository)
-    : await c.workspaces.repository(parsed.repository);
+  // Readiness can use an approved project's environment. A missing CLI can still be diagnosed without one.
+  const readiness = await provider.readiness?.(
+    { retryFailed: true },
+    await project.catch(() => undefined),
+  );
+
+  if (readiness?.ready === false) throw new Error(readiness.message);
+  const repository = await project;
 
   const {
     req: { attachments, ...req },
@@ -87,6 +142,15 @@ export async function startTask(
       turn: 0,
       runtime_ms: 0,
     };
+
+    if (interaction && (!c.projects || authority !== "user")) {
+      throw new Error(
+        "Folder trust decisions require the project management interface.",
+      );
+    }
+
+    const prompt = await provider.folderTrust?.prepare(t, interaction, check);
+    if (prompt) throw new FolderTrustRequired(prompt);
 
     try {
       const snapshots = await c.attachments.prepare(

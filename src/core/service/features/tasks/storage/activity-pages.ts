@@ -1,3 +1,6 @@
+import { and, gt, sql } from "drizzle-orm";
+
+import type { Event } from "../../../../shared/events/types.ts";
 import {
   addDropped,
   EVENT_TAIL_SIZE,
@@ -7,37 +10,50 @@ import {
   type DroppedSummary,
   type TurnActivityPage,
 } from "../../../../shared/tasks/activity/activity-tail.ts";
+import type { Task } from "../../../../shared/tasks/model.ts";
+import {
+  comparedTo,
+  matchingEvents,
+  occurrenceKey,
+  occurrenceWindowStart,
+  type OccurrenceKey,
+} from "./occurrence-order.ts";
 import type { ReadWork } from "./read-metrics.ts";
+import { events } from "./schema.ts";
 import type { Store } from "./store.ts";
 
-/** How many tasks keep a tally. Each is a few counts, so this stays small. */
+/** Maximum number of tasks with a cached tally. */
 const TALLY_CACHE_SIZE = 32;
 
-/** The tally of a task's events up to `through`, the newest one it counted. */
-type Tally = { through: number; summary?: DroppedSummary };
+/** Dropped events already counted for one task. */
+type Tally = {
+  /** Last delivery checked for dropped events. */
+  through: number;
+  /** Start of the chronological window at the last count. */
+  before?: OccurrenceKey;
+  summary?: DroppedSummary;
+};
 
-/**
- * A task's activity for the panel: the newest events after a cursor, and a
- * tally of the events older than the window. Tallies
- * are kept per task and extended as the log grows, so a poll counts only the
- * events that are new, not the whole history.
- */
+type Window = Pick<ActivityPage, "events" | "dropped">;
+
+/** Codex can deliver earlier activity during recovery. */
+const chronological = (task: Task) => task.provider === "codex";
+
+/** Reads bounded Activity windows and counts earlier events. Callers verify task ownership. */
 export class ActivityPages {
   private tallies = new Map<string, Tally>();
 
   constructor(private readonly store: Store) {}
 
-  /** A task's page. The caller has checked that the task belongs to its owner. */
-  page(taskId: string, after: number): ActivityPage {
+  /**
+   * Returns new deliveries in the latest window. For Codex, pass next_cursor
+   * to the next poll even when the page contains no events.
+   */
+  page(task: Task, after: number): ActivityPage {
     return this.store.reads.measure("activity_latest", (work) => {
-      const start = this.store.eventWindowStart(taskId, EVENT_TAIL_SIZE);
-      const dropped = this.tally(taskId, start, work);
-
-      const page = {
-        // The window holds at most EVENT_TAIL_SIZE events, so one page covers it.
-        events: this.store.taskEvents(taskId, Math.max(after, start - 1)),
-        ...(dropped ? { dropped } : {}),
-      };
+      const page = chronological(task)
+        ? this.occurrencePage(task.id, after, work)
+        : this.deliveryPage(task.id, after, work);
 
       work.rows = page.events.length;
 
@@ -46,47 +62,136 @@ export class ActivityPages {
   }
 
   /**
-   * One turn's activity: the events after the previous turn closed through
-   * this turn's close, the newest EVENT_TAIL_SIZE of them with a tally of the
-   * rest. A turn that has not ended runs to the newest event.
+   * Reads the latest events in one turn. Closing events set the delivery bounds.
+   * An open turn extends through the latest delivery.
    */
-  turn(taskId: string, turn: number): TurnActivityPage {
+  turn(task: Task, turn: number): TurnActivityPage {
     return this.store.reads.measure("activity_turn", (work) => {
       work.cache = "none";
 
-      const after = this.turnClose(taskId, turn - 1) ?? 0;
-      const through = this.turnClose(taskId, turn) ?? Number.MAX_SAFE_INTEGER;
+      const after = this.turnClose(task.id, turn - 1) ?? 0;
+      const through = this.turnClose(task.id, turn) ?? Number.MAX_SAFE_INTEGER;
 
-      const start = this.store.rangeWindowStart(
-        taskId,
-        after,
-        through,
-        EVENT_TAIL_SIZE,
+      const { events, dropped } = chronological(task)
+        ? this.occurrenceRange(task.id, turn, after, through, work)
+        : this.deliveryRange(task.id, after, through, work);
+
+      work.rows = events.length;
+
+      return { turn, events, ...(dropped ? { dropped } : {}) };
+    });
+  }
+
+  private deliveryPage(id: string, after: number, work: ReadWork): Window {
+    const start = this.store.eventWindowStart(id, EVENT_TAIL_SIZE);
+    const tally = this.cachedTally(id, work);
+
+    const { summary, last } = tallyPages(tally.summary, work, (read) =>
+      this.store.taskEvents(id, read?.id ?? tally.through, start),
+    );
+
+    this.keepTally(id, { through: last?.id ?? tally.through, summary });
+
+    return {
+      events: this.store.taskEvents(id, Math.max(after, start - 1)),
+      ...(summary ? { dropped: summary } : {}),
+    };
+  }
+
+  private occurrencePage(id: string, after: number, work: ReadWork) {
+    const { database } = this.store;
+    const through = this.store.lastEventId(id);
+    const start = occurrenceWindowStart(database, id, EVENT_TAIL_SIZE);
+    const dropped = start && this.occurrenceTally(id, start, through, work);
+
+    // Use the time index to read the window, then return events in delivery order.
+    const window = matchingEvents(
+      database,
+      id,
+      and(gt(events.id, after), start && comparedTo(">=", start)),
+      "occurrence",
+    );
+
+    return {
+      events: window.sort((a, b) => a.id - b.id),
+      // A late delivery outside the window still advances the cursor.
+      next_cursor: through,
+      ...(dropped ? { dropped } : {}),
+    } satisfies ActivityPage;
+  }
+
+  private deliveryRange(
+    id: string,
+    after: number,
+    through: number,
+    work: ReadWork,
+  ): Window {
+    const start = this.store.rangeWindowStart(
+      id,
+      after,
+      through,
+      EVENT_TAIL_SIZE,
+    );
+
+    const { summary } = tallyPages(undefined, work, (read) =>
+      this.store.taskEvents(id, read?.id ?? after, start),
+    );
+
+    return {
+      events: this.store.taskEvents(id, start - 1, through + 1),
+      ...(summary ? { dropped: summary } : {}),
+    };
+  }
+
+  private occurrenceRange(
+    id: string,
+    turn: number,
+    after: number,
+    through: number,
+    work: ReadWork,
+  ): Window {
+    const { database } = this.store;
+
+    // Explicit ownership includes a child delivered after its root turn closed.
+    const assigned = sql`json_extract(${events.data}, '$.service_turn')`;
+
+    const range = (from: number) =>
+      and(
+        gt(events.id, from),
+        sql`(${assigned} = ${turn} or (${assigned} is null and ${events.id} <= ${through}))`,
       );
 
-      let dropped: DroppedSummary | undefined;
+    const start = occurrenceWindowStart(
+      database,
+      id,
+      EVENT_TAIL_SIZE,
+      range(after),
+    );
 
-      for (let cursor = after; ;) {
-        const older = this.store.taskEvents(taskId, cursor, start);
-        const last = older.at(-1);
-        if (!last) break;
+    const { summary } = start
+      ? tallyPages(
+          undefined,
+          work,
+          (read) =>
+            matchingEvents(
+              database,
+              id,
+              and(range(read?.id ?? after), comparedTo("<", start)),
+              "id",
+            ),
+          true,
+        )
+      : {};
 
-        work.tally_rows += older.length;
-        dropped = addDropped(dropped, older);
-        cursor = last.id;
-      }
-
-      const page = {
-        turn,
-        // The window holds at most EVENT_TAIL_SIZE events, so one page covers it.
-        events: this.store.taskEvents(taskId, start - 1, through + 1),
-        ...(dropped ? { dropped } : {}),
-      };
-
-      work.rows = page.events.length;
-
-      return page;
-    });
+    return {
+      events: matchingEvents(
+        database,
+        id,
+        and(range(after), start && comparedTo(">=", start)),
+        "id",
+      ),
+      ...(summary ? { dropped: summary } : {}),
+    };
   }
 
   /**
@@ -105,31 +210,94 @@ export class ActivityPages {
     return next && TURN_CLOSING_EVENTS.includes(next.type) ? next.id : ended;
   }
 
-  /** Counts the events between the last tallied one and the window's start. */
-  private tally(taskId: string, start: number, work: ReadWork) {
-    work.cache = this.tallies.has(taskId) ? "hit" : "miss";
-    let { through, summary } = this.tallies.get(taskId) ?? { through: 0 };
+  /** Updates the dropped tally through the latest delivery and window start. */
+  private occurrenceTally(
+    id: string,
+    start: OccurrenceKey,
+    through: number,
+    work: ReadWork,
+  ) {
+    const tally = this.cachedTally(id, work);
+    const { before } = tally;
 
-    for (;;) {
-      const older = this.store.taskEvents(taskId, through, start);
-      const last = older.at(-1);
-      if (!last) break;
+    // Count events displaced as the window moves forward.
+    let { summary } = tallyPages(
+      tally.summary,
+      work,
+      (read) =>
+        matchingEvents(
+          this.store.database,
+          id,
+          and(
+            read
+              ? comparedTo(">", occurrenceKey(read))
+              : before && comparedTo(">=", before),
+            comparedTo("<", start),
+          ),
+          "occurrence",
+        ),
+      true,
+    );
 
-      work.tally_rows += older.length;
-      summary = addDropped(summary, older);
-      through = last.id;
+    // A late delivery can also land before the previous window.
+    if (before) {
+      ({ summary } = tallyPages(
+        summary,
+        work,
+        (read) =>
+          matchingEvents(
+            this.store.database,
+            id,
+            and(
+              gt(events.id, read?.id ?? tally.through),
+              comparedTo("<", before),
+            ),
+            "id",
+          ),
+        true,
+      ));
     }
 
+    this.keepTally(id, { through, before: start, summary });
+
+    return summary;
+  }
+
+  private cachedTally(id: string, work: ReadWork): Tally {
+    const tally = this.tallies.get(id);
+    work.cache = tally ? "hit" : "miss";
+
+    return tally ?? { through: 0 };
+  }
+
+  private keepTally(id: string, tally: Tally) {
     // Re-inserting keeps the map ordered by last use, so the oldest is evicted.
-    this.tallies.delete(taskId);
-    this.tallies.set(taskId, { through, summary });
+    this.tallies.delete(id);
+    this.tallies.set(id, tally);
 
     const [oldest] = this.tallies.keys();
 
     if (oldest && this.tallies.size > TALLY_CACHE_SIZE) {
       this.tallies.delete(oldest);
     }
+  }
+}
 
-    return summary;
+/** Extends the tally until read returns an empty page. Resume after the last event returned. */
+function tallyPages(
+  summary: DroppedSummary | undefined,
+  work: ReadWork,
+  read: (last: Event | undefined) => Event[],
+  codex = false,
+) {
+  let last: Event | undefined;
+
+  for (;;) {
+    const page = read(last);
+    if (!page.length) return { summary, last };
+
+    work.tally_rows += page.length;
+    summary = addDropped(summary, page, codex);
+    last = page.at(-1);
   }
 }

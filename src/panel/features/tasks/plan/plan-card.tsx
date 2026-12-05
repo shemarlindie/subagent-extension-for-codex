@@ -94,7 +94,7 @@ export function PlanCard({ taskId, plan, working, onResize }: PlanCardProps) {
         </span>
       </Collapsible.Trigger>
       <Collapsible.Panel className="collapse-panel">
-        <div className="plan-card-steps">
+        <div className="plan-card-steps scroll-fade">
           <PlanSteps steps={plan.steps} state={state} />
         </div>
       </Collapsible.Panel>

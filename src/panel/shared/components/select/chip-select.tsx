@@ -1,9 +1,10 @@
 import { Select } from "@base-ui/react/select";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import { Chevron } from "../chevron.tsx";
 import { Icon, type IconName } from "../icons/icons.tsx";
 import { LoadingSpinner } from "../loading-spinner/loading-spinner.tsx";
+import { TooltipWrapper } from "../tooltip.tsx";
 import {
   SELECT_ACTION_VALUE,
   SelectOptions,
@@ -28,7 +29,7 @@ type ChipSelectProps = {
   /** Shown while no option is selected. */
   placeholder?: string;
   /** Explains a disabled chip, or adds detail to an enabled one. */
-  title?: string;
+  tooltip?: string;
   /** A command listed after the options, such as "Add project…". It runs once the menu closes. */
   action?: SelectAction;
   /** A line under the menu's options. */
@@ -54,7 +55,7 @@ export function ChipSelect({
   disabled = false,
   loading = false,
   placeholder = label,
-  title,
+  tooltip,
   action,
   footer,
   iconOnly = false,
@@ -66,7 +67,31 @@ export function ChipSelect({
   // a dialog it opens restores focus there.
   const actionChosen = useRef(false);
 
-  const choose = (next: string | null) => {
+  // Works around a Base UI 1.9 bug fixed in mui/base-ui#5903. Remove this
+  // guard after upgrading past 1.9.
+  //
+  // `committed` is the value Base UI holds until the latest render syncs.
+  // When the options drop it, Base UI 1.9 resets the value, with reason
+  // "none", even if this render's value is listed. The fix resets only a
+  // value that isn't listed, and a chip passes an unlisted value as null, so
+  // it never resets a chip. A closed chip's typeahead uses the same reason,
+  // but starts from a listed value.
+  const committed = useRef<string | null>(null);
+
+  useEffect(() => {
+    committed.current = selected ? value : null;
+  });
+
+  const choose = (
+    next: string | null,
+    { reason }: Select.Root.ChangeEventDetails,
+  ) => {
+    const last = committed.current;
+
+    const reset =
+      last !== null && !options.some((option) => option.value === last);
+
+    if (reason === "none" && reset) return;
     if (next === SELECT_ACTION_VALUE) actionChosen.current = true;
     else onValueChange(next ?? "");
   };
@@ -77,6 +102,19 @@ export function ChipSelect({
     action?.onSelect();
   };
 
+  const name = `${label}: ${loading ? "loading" : text}`;
+
+  // Only a disabled chip with an explanation needs a separate focus stop.
+  const anchor =
+    disabled && tooltip && !loading
+      ? {
+          role: "group",
+          tabIndex: 0,
+          "aria-label": name,
+          "aria-description": tooltip,
+        }
+      : { "aria-label": undefined };
+
   return (
     <Select.Root
       items={options}
@@ -85,22 +123,26 @@ export function ChipSelect({
       onValueChange={choose}
       onOpenChangeComplete={closed}
     >
-      <Select.Trigger
-        id={id}
-        className="chip-select"
-        aria-label={`${label}: ${loading ? "loading" : text}`}
-        aria-busy={loading || undefined}
-        title={title ?? `${label}: ${text}`}
-        data-placeholder={selected ? undefined : ""}
-        data-icon-only={iconOnly || undefined}
-      >
-        <ChipSelectValue
-          icon={selected?.icon}
-          text={loading ? label : text}
-          loading={loading}
-          iconOnly={iconOnly}
-        />
-      </Select.Trigger>
+      <TooltipWrapper label={tooltip ?? name}>
+        <span className="chip-tooltip-anchor" {...anchor}>
+          <Select.Trigger
+            id={id}
+            className="chip-select"
+            aria-label={name}
+            aria-busy={loading || undefined}
+            aria-description={tooltip}
+            data-placeholder={selected ? undefined : ""}
+            data-icon-only={iconOnly || undefined}
+          >
+            <ChipSelectValue
+              icon={selected?.icon}
+              text={loading ? label : text}
+              loading={loading}
+              iconOnly={iconOnly}
+            />
+          </Select.Trigger>
+        </span>
+      </TooltipWrapper>
       <SelectOptions options={options} action={action} footer={footer} />
     </Select.Root>
   );

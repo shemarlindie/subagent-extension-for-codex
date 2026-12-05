@@ -60,16 +60,21 @@ export type {
 
 /**
  * What policy limits for new tasks, in terms the panel can show. Absent means
- * nothing known, never that the organization allows everything, so tasks are
+ * nothing known, never that policy allows everything, so tasks are
  * still checked as they run.
  */
 export interface ProviderPolicy {
-  /** Whether an organization's policy applies, as opposed to local settings. */
+  /** Whether the provider reports managed settings. */
   managed: boolean;
-  /** Where the organization's policy comes from, when that can be told. */
+  /** Where the provider reports the managed policy came from. */
   source?: "console" | "device";
   /** Permission modes ruled out, each with the reason to show. */
-  blocked: { value: string; reason: string }[];
+  blocked: {
+    value: string;
+    reason: string;
+    /** The mode this worker can use when the saved choice is blocked. */
+    fallback?: string;
+  }[];
   /** The model allowlist, for checking typed model IDs. */
   available_models?: string[];
   available_models_match?: "prefix" | "exact";
@@ -83,6 +88,8 @@ export interface ProviderPolicy {
   max_effort?: string;
   /** Each model's own highest reasoning, by model name, in place of `max_effort`. */
   model_max_effort?: Record<string, string>;
+  /** How managed requirements constrain the child-agent setting. */
+  subagents?: "required" | "disabled";
   /** Approval prompts are denied without asking anyone. */
   prompts_denied?: boolean;
   /** Other active policy, as plain-language rows for Settings. */

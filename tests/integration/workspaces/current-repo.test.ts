@@ -146,15 +146,7 @@ test("current repository review prompts leave out the working tree diff", async 
         s.c.store.get(started.id, "alice").status === "completed",
     );
 
-    assert.match(receivedPrompt, /Preserve unrelated uncommitted changes/);
-
-    for (const content of [
-      "staged content",
-      "unstaged content",
-      "untracked content",
-    ]) {
-      assert.ok(!receivedPrompt.includes(content), content);
-    }
+    assert.equal(receivedPrompt, started.description);
 
     const completed = s.c.store.get(started.id, "alice");
     assert.equal(completed.workspace, s.repo);

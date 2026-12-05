@@ -2,6 +2,7 @@ import type { PathSymlink } from "../filesystem/path-contract.ts";
 import type {
   SessionDeletionResource,
   SessionDeletionStatus,
+  SessionDeletionTree,
 } from "../providers/session-deletion-contract.ts";
 
 /** @strict */
@@ -9,6 +10,7 @@ export type TaskSessionDeletionTarget = {
   provider: string;
   id: string;
   resources: SessionDeletionResource[];
+  tree?: SessionDeletionTree;
 };
 
 /** A worktree outside the managed folder. It and its local branch stay. @strict */
@@ -24,6 +26,7 @@ export type TaskDeletionTarget = {
   repository: string;
   repositorySymlinks?: PathSymlink[];
   worktree?: string;
+  worktreeWarning?: string;
   worktreeSymlinks?: PathSymlink[];
   branch?: string;
   retainedWorktree?: RetainedWorktree;
@@ -38,5 +41,7 @@ export type TaskDeletionPreview = {
   project?: string;
   includeSession: boolean;
   sessionDeletion: SessionDeletionStatus;
+  /** Why the whole selection must be kept. */
+  blocked?: string;
   confirmation?: string;
 };

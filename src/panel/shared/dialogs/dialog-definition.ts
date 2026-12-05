@@ -14,6 +14,8 @@ export interface DialogDefinition<K extends DialogKind> {
   render: (dialog: DialogOf<K>) => ReactNode;
   /** Controls beside the title, which stay mounted as the dialog's content changes. */
   headingActions?: (dialog: DialogOf<K>) => ReactNode;
+  /** Stable opener to remember when a menu item launches the dialog. */
+  trigger?: (dialog: DialogOf<K>) => HTMLElement | null;
   /** Replacement control when the original trigger was unmounted, such as a menu item. */
   restoreFocus?: () => HTMLElement | null;
   /** The element to focus on open; defaults to the first focusable one. */

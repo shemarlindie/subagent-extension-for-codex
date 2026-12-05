@@ -1,3 +1,7 @@
+import type {
+  FolderDecision,
+  TrustPrompt,
+} from "../../../../core/shared/projects/folder-trust.ts";
 import { settingAt } from "../../../../core/shared/settings/setting-path.ts";
 import { withSetting } from "../../../../core/shared/settings/settings-schema.ts";
 import { titleCase } from "../../../../core/shared/text.ts";
@@ -24,7 +28,7 @@ import {
   type DelegateReadResult,
 } from "../delegate-reads.ts";
 import type { DelegateValues } from "../delegate-values.ts";
-import { projectGit, workerChoice } from "../delegation.ts";
+import { projectGit } from "../delegation.ts";
 import { startTaskArguments } from "../start-task.ts";
 
 interface NewTaskLoaderContext extends DelegateReadContext {
@@ -154,32 +158,37 @@ export class NewTaskLoader {
   }
 
   /**
-   * Starts the task; returns an error message for the composer to show.
-   * The composer closes and the task is selected once it starts;
-   * `composerHeight` lets Chat's composer ease in from the composer's box.
+   * Starts the task on the `provider:profile` worker the composer placed it
+   * on, or returns a trust prompt or error for the composer.
    */
   async start(
     values: DelegateValues,
+    worker: string,
     composerHeight?: number,
     files?: readonly DraftFile[],
-  ): Promise<string | undefined> {
+    decision?: FolderDecision,
+  ): Promise<string | TrustPrompt | undefined> {
     const state = this.context.snapshot();
     const newTask = state.newTask;
 
     if (!newTask || state.busy || this.context.closed()) return undefined;
 
     this.context.patch({ busy: true });
-    let task: Task;
+    let task: Task | TrustPrompt;
+
+    const workers = state.projectWorkers[values.repository] ?? state.workers;
 
     try {
       await this.context.addChatProjectForTask(values.repository);
 
-      task = await this.context.tool<Task>("start_task", {
+      task = await this.context.tool<Task | TrustPrompt>("start_task", {
         ...startTaskArguments(
           values,
-          state.workers,
+          worker,
+          workers,
           state.conversation,
           projectGit(state, values.repository),
+          decision,
         ),
         ...uploadArguments(files),
       });
@@ -193,8 +202,10 @@ export class NewTaskLoader {
 
     // The composer follows global project changes, so compare its opening scope.
     if (this.context.snapshot().scopeVersion !== newTask.scope) {
-      return "The project or conversation changed while the task was starting. Find it in its original scope.";
+      return "The project or conversation changed while the task was starting. Check the original scope before retrying.";
     }
+
+    if ("folder_trust" in task) return task;
 
     // Chat's composer eases down from this box's height and takes over focus.
     await this.context.created(task, {
@@ -211,11 +222,10 @@ export class NewTaskLoader {
    * choosing the profile again starts with it. Returns an error message.
    */
   async saveProfileSetting(
-    worker: string,
+    profile: string,
     field: "model" | "reasoning_effort",
     value: string,
   ): Promise<string | undefined> {
-    const { profile } = workerChoice(worker);
     if (!profile) return undefined;
 
     const path = `models.profiles.${profile}.${field}`;

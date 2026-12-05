@@ -25,7 +25,7 @@
 Delegate tasks to Claude from Codex through a local MCP service, then follow,
 steer and review them in the Delegated Work panel. Claude runs through the
 [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) and the
-Claude Code harness.
+Claude Code harness. The Codex worker runs through the local Codex CLI.
 
 And yes, some of us still use Codex.
 
@@ -34,12 +34,10 @@ And yes, some of us still use Codex.
   <img width="1440" alt="Codex delegates a task to Claude and follows it in the Delegated Work panel" src="https://github.com/user-attachments/assets/4b2f34ec-a922-4446-8c51-9bd5b90575ba">
 </picture>
 
-**Is this allowed?** Yes, when you run it on your own computer for your own
-work. It uses your local copy of Claude Code and your own sign-in. The extension
-passes your environment to Claude Code, and it doesn't save your Claude
-credentials. Anthropic's
-[usage policy for Claude Code and the Agent SDK](https://code.claude.com/docs/en/legal-and-compliance#usage-policy)
-covers this kind of individual use.
+**Can I use my Claude Code subscription?** Yes, for individual use on your own
+computer. The worker uses your local Claude Code sign-in. If you set
+`ANTHROPIC_API_KEY`, Claude Code uses that key instead. See
+[Anthropic’s usage policy](https://code.claude.com/docs/en/legal-and-compliance#usage-policy).
 
 <!-- prettier-ignore -->
 > [!NOTE]
@@ -51,41 +49,33 @@ covers this kind of individual use.
 
 ## Install
 
-You need:
+To host the plugin, use the Codex desktop app with marketplace support or Codex
+CLI 0.172.0 or later. Install Git and Node.js 24 or later with npm. Node.js and
+npm must be on the `PATH` Codex starts with.
 
-- [Claude Code](https://code.claude.com/docs/en/setup) 2.1.324 or later, signed
-  in. Run `claude` once and complete sign-in. See
-  [Claude Code CLI](docs/claude-cli.md) for how the extension finds it.
-- Node.js 24 or later, with npm, on the `PATH` Codex starts with. Codex
-  downloads the plugin with npm.
-- Git.
-- Codex CLI 0.162.1 or later, or a Codex desktop app with plugin marketplaces.
+Set up the worker you want to use:
 
-Add the marketplace, then install the plugin:
+- **Claude (default).** Install
+  [Claude Code](https://code.claude.com/docs/en/setup) 2.1.324 or later and run
+  `claude` to sign in.
+- **Codex.** Follow [Codex worker setup](docs/codex-cli.md).
+
+In a Codex chat, ask _“Install the subagent-extension-for-codex plugin from the
+marketplace at github.com/shemarlindie/subagent-extension-for-codex.”_ Or run
+these commands in the CLI.
 
 ```sh
 codex plugin marketplace add shemarlindie/subagent-extension-for-codex
 codex plugin add subagent-extension-for-codex@shemarlindie
 ```
 
-After the first command, the plugin also appears in the Plugins directory of the
-Codex desktop app. You can also ask Codex to install it: _"Install the Codex
-plugin subagent-extension-for-codex from the marketplace at
-github.com/shemarlindie/subagent-extension-for-codex."_
-
-Tasks run only in approved projects. By default, starting a task from a chat
-approves its Git repository.
-
-Claude uses the host's Claude Code credentials. If `ANTHROPIC_API_KEY` is set,
-Claude Code uses it over the subscription login. By default, it also loads user,
-project and local settings, including instructions, skills, hooks and MCP
-servers. The extension doesn't manage provider credentials. Read
-[Configuration and permissions](docs/configuration.md) before changing task
-access.
+In the desktop app, you can also install the plugin from **Plugins** after
+adding the marketplace.
 
 ## Start a task
 
-Start a task in any of these ways:
+Tasks run in approved projects. By default, starting a task from a chat approves
+its Git repository.
 
 1. **Ask Codex.** Describe the work in a chat, for example _"Have Claude review
    my uncommitted changes."_ Codex starts the task and, when the host supports
@@ -95,8 +85,6 @@ Start a task in any of these ways:
    approved yet.
 3. **Use the sidebar.** In the Codex desktop app, select **Delegated Work** in
    the sidebar to see tasks from every chat. **New task** starts one there.
-
-See [How tasks run](docs/panel-guide.md#how-tasks-run) for details.
 
 ## Update
 
@@ -146,14 +134,14 @@ branches.
 
 ## Troubleshooting
 
-| Symptom                                        | Fix                                                                                                                                      |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `needs Node.js 24 or later` in Codex's MCP log | Install Node.js 24 or later and make it the first `node` on the `PATH` Codex starts with.                                                |
-| Tools report the service is unavailable        | Read the [service logs](docs/logging.md#diagnose-a-problem), starting with `service.jsonl` and `service.log` in the data directory.      |
-| `A different extension service … is running`   | Another service owns the data directory or port, for example a development checkout. Stop it, or give development its own data and port. |
-| `Port … is already in use`                     | Choose a free port or remove the address override. See [Service address](docs/configuration.md#service-address).                         |
-| Claude tasks can't start                       | The panel shows a readiness message above the task list. [Claude Code CLI](docs/claude-cli.md) explains fixes.                           |
-| Panel shows Reconnecting… after an update      | The new service starts once the old one's running turns finish. Wait for it to reconnect.                                                |
+| Symptom                                                        | Fix                                                                                                                                      |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `needs Node.js 24 or later` in Codex's MCP log                 | Install Node.js 24 or later and make it the first `node` on the `PATH` Codex starts with.                                                |
+| Tools report the service is unavailable                        | Read the [service logs](docs/logging.md#diagnose-a-problem), starting with `service.jsonl` and `service.log` in the data directory.      |
+| `A different extension service … is running`                   | Another service owns the data directory or port, for example a development checkout. Stop it, or give development its own data and port. |
+| `Port … is already in use`                                     | Choose a free port or remove the address override. See [Service address](docs/configuration.md#service-address).                         |
+| Worker tasks can't start                                       | Check the worker’s readiness in Settings → About. See [Claude Code CLI](docs/claude-cli.md) or [Codex worker](docs/codex-cli.md).        |
+| Panel shows **Updating…** or **Reconnecting…** after an update | See [Updates and service handoff](docs/task-continuation.md#updates-and-service-handoff).                                                |
 
 ## Documentation
 
@@ -167,7 +155,8 @@ Before working on the codebase, see [What to read](AGENTS.md#what-to-read).
 | Configure permissions, budgets and repository access   | [Configuration](docs/configuration.md)         |
 | Delegate and review work in Codex                      | [Panel guide](docs/panel-guide.md)             |
 | Diagnose service errors, authentication or performance | [Logging and diagnostics](docs/logging.md)     |
-| Diagnose Claude executable readiness                   | [Claude Code CLI](docs/claude-cli.md)          |
+| Set up the Codex worker                                | [Codex worker](docs/codex-cli.md)              |
+| Set up or troubleshoot Claude Code                     | [Claude Code CLI](docs/claude-cli.md)          |
 
 ### Develop and verify changes
 

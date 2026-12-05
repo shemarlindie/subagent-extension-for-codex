@@ -201,7 +201,7 @@ test("Claude command discovery reads the task's folder as its session would, kee
   );
 });
 
-test("failed Claude model discovery closes the query and retries after a short cooldown", async () => {
+test("failed Claude model discovery closes the query and retries after five minutes", async () => {
   let time = 1000;
   vi.spyOn(Date, "now").mockImplementation(() => time);
   let attempts = 0;
@@ -229,7 +229,9 @@ test("failed Claude model discovery closes the query and retries after a short c
   await assert.rejects(provider.models(), /SDK discovery failed/);
   assert.equal(attempts, 1);
   assert.equal(closes, 1);
-  time += 30000;
+  time += 299_999;
+  await assert.rejects(provider.models(), /SDK discovery failed/);
+  time++;
   const [retried] = await provider.models();
   assert.ok(retried);
   assert.equal(retried.value, "retried-model");

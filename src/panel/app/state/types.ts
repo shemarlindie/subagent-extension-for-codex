@@ -106,7 +106,6 @@ export type SettingsLoadingDialog = {
 export type DelegateDialog = {
   kind: "delegate";
   defaults: Defaults;
-  preferredWorker?: string;
   repository?: string;
   revision: string;
   scope: number;
@@ -117,7 +116,6 @@ export type DelegateLoadingDialog = {
   kind: "delegate-loading";
   scope: number;
   request: number;
-  preferredWorker?: string;
   repository?: string;
   revision?: string;
   defaults?: Defaults;
@@ -172,6 +170,9 @@ export type WorktreeDialog = {
   kind: "worktree";
   action: "remove" | "delete-branch";
   task: Task;
+  warning?: string;
+  crashTurn?: number;
+  changesVersion?: string;
   files?: string[];
   scope: number;
 };
@@ -224,7 +225,6 @@ export type PersistedDialog =
   | { kind: "settings"; draft?: PersistedDialogDraft }
   | {
       kind: "delegate";
-      preferredWorker?: string;
       repository?: string;
       revision?: string;
       draft?: PersistedDialogDraft;
@@ -286,6 +286,7 @@ export type Snapshot = {
   events: Event[];
   /** Tally of the selected task's events that fell off the front of `events`. */
   droppedEvents?: DroppedSummary;
+  activityCursor: number;
   /** A turn whose activity Chat's View activity asked to show. */
   activityFocus?: ActivityFocus;
   /** The selected task's Chat, read alongside its events. */

@@ -19,45 +19,57 @@ const current = (basis: ReadBasis, state: Snapshot) =>
  * change.
  */
 export class ProjectWorkerReads {
-  private pending = new Map<string, ReadBasis>();
+  private pending = new Map<string, ReadBasis & { refresh: boolean }>();
 
   constructor(private context: ProjectWorkerReadsContext) {}
 
   /**
    * Reads a folder's workers, unless a current read is pending. A failed read
-   * keeps what the folder showed, or the global workers, whose own read
-   * reports failures, until a form asks again.
+   * keeps the folder's previous choices. On a first failure, ready global
+   * workers without choices offer a catalog retry.
    */
-  load(repository: string) {
+  async load(repository: string, refresh = false) {
     const { pending, context } = this;
     const state = context.snapshot();
     const reading = pending.get(repository);
 
-    if (reading && current(reading, state)) return;
+    if (reading && current(reading, state) && (!refresh || reading.refresh)) {
+      return;
+    }
 
-    const basis = { projects: state.projects, workers: state.workers };
+    const basis = { projects: state.projects, workers: state.workers, refresh };
     pending.set(repository, basis);
 
-    void context
-      .tool<Worker[]>("list_workers", { repository })
-      .catch(() => undefined)
-      .then((workers) => {
-        if (pending.get(repository) !== basis) return;
-        pending.delete(repository);
+    const workers = await context
+      .tool<Worker[]>("list_workers", {
+        ...(repository && { repository }),
+        ...(refresh && { catalog: "refresh" }),
+      })
+      .catch(() => undefined);
 
-        const now = context.snapshot();
-        if (!current(basis, now)) return;
+    if (pending.get(repository) !== basis) return;
+    pending.delete(repository);
+    const now = context.snapshot();
+    if (!current(basis, now)) return;
+    const previous = now.projectWorkers[repository];
 
-        const read = workers ?? now.projectWorkers[repository] ?? now.workers;
+    const result =
+      workers ??
+      previous ??
+      now.workers.map((worker) =>
+        worker.readiness?.ready === false
+          ? worker
+          : {
+              ...worker,
+              model_discovery_error: "Could not load model choices.",
+            },
+      );
 
-        // Workers matching the global ones keep their reference, so fields
-        // switching to them don't render again.
-        context.patch({
-          projectWorkers: {
-            ...now.projectWorkers,
-            [repository]: reuseUnchanged(now.workers, read),
-          },
-        });
-      });
+    context.patch({
+      projectWorkers: {
+        ...now.projectWorkers,
+        [repository]: reuseUnchanged(previous ?? now.workers, result),
+      },
+    });
   }
 }

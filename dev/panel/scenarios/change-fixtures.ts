@@ -115,6 +115,15 @@ const pixel = Buffer.from(
 
 /** Change fixtures by preview task id. */
 export const previewChanges: Partial<Record<string, () => ChangeFixture>> = {
+  "preview-codex-reporting": () => ({
+    base: { "docs/storage.md": "# Storage\n" },
+    turns: [
+      {
+        "docs/storage.md": "# Storage\n\nInput tokens include cached reads.\n",
+      },
+    ],
+  }),
+
   // A worktree task with two turns, committed on its branch.
   "preview-interrupted": (): ChangeFixture => ({
     base: {

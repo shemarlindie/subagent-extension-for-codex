@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, type SQL } from "drizzle-orm";
 
 import { decodedEvent } from "../../../../shared/events/decode.ts";
 import { eventPayload } from "../../../../shared/events/payload.ts";
@@ -9,11 +9,14 @@ import type { Database } from "../../../platform/database/database.ts";
 import type { EventStorageMetrics } from "./event-storage-metrics.ts";
 import { events, pendingUpdates } from "./schema.ts";
 
+export const EVENT_PAGE_SIZE = 1000;
+
 export const eventColumns = {
   id: events.id,
   task_id: events.task_id,
   type: events.type,
   timestamp: events.timestamp,
+  occurred_at: events.occurred_at,
   data: events.data,
 };
 
@@ -57,6 +60,7 @@ export function insertEvent(
   taskId: string,
   type: string,
   payload: Record<string, unknown>,
+  occurredAt?: string,
 ) {
   const timestamp = now();
   const stored = splitOriginalResponse(payload);
@@ -67,6 +71,7 @@ export function insertEvent(
       task_id: taskId,
       type,
       timestamp,
+      occurred_at: occurredAt,
       data: stored.serialized,
       response_ref: stored.response?.id,
       original_response: stored.response?.body,
@@ -82,6 +87,7 @@ export function insertEvent(
     task_id: taskId,
     type,
     timestamp,
+    occurred_at: occurredAt ?? null,
     data: stored.data,
   });
 
@@ -97,4 +103,19 @@ export function insertEvent(
   }
 
   return event;
+}
+
+export function eventAtDepth(
+  database: Database,
+  filter: SQL | undefined,
+  depth: number,
+) {
+  return database.orm
+    .select({ id: events.id })
+    .from(events)
+    .where(filter)
+    .orderBy(desc(events.id))
+    .limit(1)
+    .offset(depth - 1)
+    .get()?.id;
 }

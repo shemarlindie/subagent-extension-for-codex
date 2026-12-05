@@ -1,4 +1,5 @@
 import { settingsDefaults } from "../../../core/shared/settings/settings-schema.ts";
+import { scalarText } from "../../../core/shared/text.ts";
 import type {
   DelegateDialog,
   DelegateLoadingDialog,
@@ -8,7 +9,12 @@ import type {
   Worker,
 } from "../../app/state/types.ts";
 import type { DelegateValues } from "./delegate-values.ts";
-import { PROJECT_TARGET_FIELDS, workerChoice } from "./delegation.ts";
+import {
+  advancedWorker,
+  PROJECT_TARGET_FIELDS,
+  workerChoice,
+  workerProfiles,
+} from "./delegation.ts";
 import { providerOptionDefaults } from "./provider-defaults.ts";
 
 export type DelegateFormDialog = DelegateDialog | DelegateLoadingDialog;
@@ -96,20 +102,15 @@ function startingRevision(ready: boolean, strategy: string, revision: string) {
   return strategy === "current_repo" ? "HEAD" : revision;
 }
 
-/** A new task's worker: the dialog's choice, then the default, then the first available. */
-function startingWorker(
-  choices: string[],
-  preferredWorker: string | undefined,
+/** A new task's profile: the default, then the first available. */
+function startingProfile(
+  profiles: string[],
   preferred: string,
   settingsReady: boolean,
 ) {
-  if (preferredWorker && choices.includes(preferredWorker)) {
-    return preferredWorker;
-  }
-
   if (!settingsReady) return "";
 
-  return choices.includes(preferred) ? preferred : (choices[0] ?? "");
+  return profiles.includes(preferred) ? preferred : (profiles[0] ?? "");
 }
 
 /** A budget's starting mode: blank until settings load, then limited unless turned off. */
@@ -147,13 +148,20 @@ export function delegateInitialValues({
   const target = delegateTarget(dialog, scope);
   const { budget } = defaults.task;
 
-  const preferred =
-    dialog.preferredWorker ??
-    `${defaults.task.provider}:${defaults.task.worker_profile}`;
+  // A draft's profile and model, as the composer hands them over, decide the
+  // provider whose option defaults the form starts with.
+  const { provider: preferredProvider } = workerChoice(
+    advancedWorker(
+      {
+        profile: scalarText(draft.profile) || defaults.task.worker_profile,
+        model: scalarText(draft.model),
+      },
+      defaults,
+      scope.workers,
+    ),
+  );
 
-  const { provider: preferredProvider } = workerChoice(preferred);
-
-  const preferredWorker = scope.workers.find(
+  const preferredInfo = scope.workers.find(
     (worker) => worker.provider === preferredProvider,
   );
 
@@ -162,9 +170,8 @@ export function delegateInitialValues({
   return {
     ...providerOptionDefaults(
       preferredProvider,
-      preferredWorker?.metadata,
+      preferredInfo?.metadata,
       defaults,
-      preferredWorker?.policy,
     ),
     repository: target.repository ?? "",
     revision: startingRevision(
@@ -175,10 +182,9 @@ export function delegateInitialValues({
     workspace_strategy: strategy,
     description: "",
     model: "",
-    worker: startingWorker(
-      workerChoices(scope.workers),
-      dialog.preferredWorker,
-      preferred,
+    profile: startingProfile(
+      workerProfiles(scope.workers),
+      defaults.task.worker_profile,
       settingsReady,
     ),
     runtimeMode: startingBudgetMode(

@@ -32,10 +32,11 @@ import {
 
 import type { AboutInfo } from "../../../src/core/shared/about/types.ts";
 import type { ProviderReadiness } from "../../../src/core/shared/providers/types.ts";
-import { npmCommand } from "../../support/npm.ts";
+import { extractPackage } from "../../support/packed-package.ts";
 import {
-  freePort,
+  packagedService,
   serviceEnv,
+  serviceOrigin,
   stopService,
   type Service,
 } from "../../support/service.ts";
@@ -58,7 +59,7 @@ const services: Service[] = [];
 
 /** A further packaged service with its own data directory and port. */
 async function extraService(name: string): Promise<Service> {
-  const service = { data: join(root, name), port: await freePort() };
+  const service = await packagedService(join(root, name));
   services.push(service);
 
   return service;
@@ -137,44 +138,21 @@ async function callError(client: Client, name: string, args = {}) {
   return content.text;
 }
 
-const health = () =>
-  fetch(`http://127.0.0.1:${main.port}/health`).then((response) =>
+const health = async (service = main) =>
+  fetch(`${await serviceOrigin(service)}/health`).then((response) =>
     response.json(),
   );
 
 beforeAll(async () => {
   root = await realpath(await mkdtemp(join(tmpdir(), "packed-artifact-")));
-  main = { data: join(root, "data"), port: await freePort() };
+  main = await packagedService(join(root, "data"));
   repository = join(root, "repository");
 
   // Assemble and pack the existing build (pretest builds it).
   await access(resolve("dist/main.js"));
   packedAt = Date.now();
 
-  await exec(process.execPath, [
-    "scripts/assemble-release.mjs",
-    "--host",
-    "codex",
-    "--out",
-    join(root, "release"),
-  ]);
-
-  const { stdout } = await exec(
-    ...npmCommand([
-      "pack",
-      join(root, "release/codex"),
-      "--json",
-      "--pack-destination",
-      root,
-    ]),
-    { maxBuffer: 64 * 1024 * 1024 },
-  );
-
-  const [{ filename, files }] = JSON.parse(stdout);
-  packedFiles = files.map((file: { path: string }) => file.path);
-  // A relative archive path, since GNU tar reads "C:" in a path as a remote host.
-  await exec("tar", ["-xzf", filename], { cwd: root });
-  pkg = join(root, "package");
+  ({ pkg, files: packedFiles } = await extractPackage(root));
 
   // Mention test mode must not re-enable composer mentions in the packaged proxy.
   await writeFile(join(pkg, ".env"), "SUBAGENT_PLATFORM_MENTION_TEST_MODE=1\n");
@@ -349,6 +327,15 @@ describe("packed artifact", () => {
     );
 
     try {
+      const { result: workers } = await callJson(client, "list_workers", {
+        catalog: "omit",
+      });
+
+      assert.deepEqual(
+        workers.map((worker: { provider: string }) => worker.provider),
+        ["claude", "codex"],
+      );
+
       const server = client.getServerVersion();
       assert.equal(server?.name, "subagent-extension-for-codex");
       assert.equal(server?.version, version);
@@ -383,7 +370,7 @@ describe("packed artifact", () => {
       ).trim();
 
       const response = await fetch(
-        `http://127.0.0.1:${main.port}/api/user-tools/app_get_about`,
+        `${await serviceOrigin(main)}/api/user-tools/app_get_about`,
         {
           method: "POST",
           headers: {
@@ -459,8 +446,9 @@ describe("packed artifact", () => {
 
     try {
       await callJson(client, "list_projects");
+      const previous = await serviceOrigin(main);
       await stopService(main);
-      await assert.rejects(health());
+      await assert.rejects(fetch(previous + "/health"));
 
       const { result: projects } = await callJson(client, "list_projects");
 
@@ -512,16 +500,11 @@ describe("packed artifact", () => {
 
       const service = await extraService("data-handoff");
 
-      const status = () =>
-        fetch(`http://127.0.0.1:${service.port}/health`).then((response) =>
-          response.json(),
-        );
-
       const previous = await connectStdio(service, {}, older);
 
       try {
         await callJson(previous, "list_projects");
-        assert.equal((await status()).version, "0.0.1");
+        assert.equal((await health(service)).version, "0.0.1");
       } finally {
         await previous.close();
       }
@@ -532,7 +515,7 @@ describe("packed artifact", () => {
       try {
         // The idle older service drains at once. The next call starts this version.
         await callJson(client, "list_projects");
-        const current = await status();
+        const current = await health(service);
         assert.equal(current.version, manifest.version);
         assert.equal(current.launcher, "stdio");
 
@@ -558,7 +541,7 @@ describe("packed artifact", () => {
         await callJson(client, "list_projects");
         await rm(removed, { recursive: true, force: true });
 
-        const page = await fetch(`http://127.0.0.1:${service.port}/`);
+        const page = await fetch(await serviceOrigin(service));
         assert.equal(page.status, 200);
         assert.match(await page.text(), /<html/i);
 

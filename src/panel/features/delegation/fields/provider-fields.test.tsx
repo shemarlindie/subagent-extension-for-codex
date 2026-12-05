@@ -14,7 +14,6 @@ import { BudgetFields } from "./budget-fields.tsx";
 function ProviderFields({ worker }: { worker: Worker }) {
   const form = useForm<DelegateValues>({
     defaultValues: {
-      worker: `${worker.provider}:reviewer`,
       permission_mode: "inherit",
       approval_decider: "user",
       costMode: "limited",
@@ -24,8 +23,16 @@ function ProviderFields({ worker }: { worker: Worker }) {
 
   return (
     <>
-      <ApprovalField form={form} workers={[worker]} />
-      <BudgetFields form={form} workers={[worker]} />
+      <ApprovalField
+        form={form}
+        worker={`${worker.provider}:reviewer`}
+        workers={[worker]}
+      />
+      <BudgetFields
+        form={form}
+        worker={`${worker.provider}:reviewer`}
+        workers={[worker]}
+      />
     </>
   );
 }
@@ -42,7 +49,8 @@ test("a blocked mode left in the form becomes the mode that would run", async (t
       blocked: [
         {
           value: "auto",
-          reason: "Turned off by your organization",
+          fallback: "default",
+          reason: "Disabled by managed policy",
         },
       ],
       notes: [],
@@ -54,7 +62,6 @@ test("a blocked mode left in the form becomes the mode that would run", async (t
   function Form() {
     const form = useForm<DelegateValues>({
       defaultValues: {
-        worker: "claude:reviewer",
         permission_mode: "auto",
         approval_decider: "user",
       },
@@ -62,12 +69,44 @@ test("a blocked mode left in the form becomes the mode that would run", async (t
 
     mode = form.watch("permission_mode");
 
-    return <ApprovalField form={form} workers={[worker]} />;
+    return (
+      <ApprovalField
+        form={form}
+        worker={`${worker.provider}:reviewer`}
+        workers={[worker]}
+      />
+    );
   }
 
   render(<Form />);
 
   await waitFor(() => assert.equal(mode, "default"));
+});
+
+test("a Codex Reviewer shows its required mode and any policy block", (t) => {
+  t.onTestFinished(cleanup);
+  const reason = "Managed policy disallows the read-only sandbox.";
+
+  const view = render(
+    <ProviderFields
+      worker={{
+        provider: "codex",
+        profiles: ["reviewer"],
+        capabilities: {},
+        policy: {
+          managed: true,
+          blocked: [{ value: "read-only", reason }],
+          notes: [],
+        },
+      }}
+    />,
+  );
+
+  const field = view.getByRole("combobox", { name: "Permission mode" });
+
+  assert.match(field.textContent ?? "", /Read only \(required by role\)/);
+  assert.ok(field.matches(":disabled"));
+  assert.ok(view.getByText(reason));
 });
 
 test("an unfamiliar worker supplies its native permissions and budget presentation", (t) => {
@@ -120,12 +159,13 @@ test("Use extension setting names the mode a read-only profile runs", (t) => {
 
   function Form() {
     const form = useForm<DelegateValues>({
-      defaultValues: { worker: "claude:reviewer", permission_mode: "inherit" },
+      defaultValues: { permission_mode: "inherit" },
     });
 
     return (
       <ApprovalField
         form={form}
+        worker="claude:reviewer"
         workers={[{ provider: "claude", profiles: [], capabilities: {} }]}
         defaults={{}}
       />
@@ -221,7 +261,6 @@ test("known budget selections stay visible while workers finish loading", (t) =>
     const form = useForm<DelegateValues>({
       defaultValues: {
         workspace_strategy: "worktree",
-        worker: "claude:reviewer",
         costMode: "limited",
         cost: 4,
         runtimeMode: "limited",
@@ -232,6 +271,7 @@ test("known budget selections stay visible while workers finish loading", (t) =>
     return (
       <BudgetFields
         form={form}
+        worker="claude:reviewer"
         workers={[]}
         settingsReady
         workersReady={false}

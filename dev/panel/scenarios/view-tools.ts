@@ -8,7 +8,7 @@ import type { PanelView } from "../../../src/panel/app/state/panel-view.ts";
 
 type WaitRead = { revision: string; draft?: Draft | null };
 
-type ViewParts = {
+export type ViewParts = {
   list: Record<string, unknown>;
   chat?: Record<string, unknown>;
   activity?: Record<string, unknown>;

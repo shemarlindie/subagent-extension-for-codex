@@ -1,15 +1,13 @@
 import { useEffect, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 
-import { providerMetadata } from "../../../../../core/shared/providers/metadata.ts";
+import { splitModel } from "../../../../../core/shared/providers/model-provider.ts";
 import {
   aboveEffortCap,
-  allowedPermissionMode,
   modelAllowed,
+  modelName,
   MODELS_LIMITED,
-  withBlockedOptions,
 } from "../../../../../core/shared/providers/policy.ts";
-import type { ModelChoice } from "../../../../../core/shared/providers/types.ts";
 import { useSnapshot } from "../../../../app/state/controller-context.tsx";
 import type {
   NewTaskState,
@@ -20,17 +18,17 @@ import { useAutoList } from "../../../../shared/components/motion/auto-list.ts";
 import type { DelegateFormState } from "../../delegate-initial-values.ts";
 import type { DelegateValues } from "../../delegate-values.ts";
 import { workerChoice } from "../../delegation.ts";
-import {
-  inheritedPermissionMode,
-  withInheritedMode,
-} from "../../inherited-permission.ts";
 import { modelDefaults } from "../../model-defaults.ts";
-import { compactPermissionLabel } from "../../permission-label.ts";
+import {
+  compactPermissionLabel,
+  permissionChipLabel,
+} from "../../permission-label.ts";
 import { compactReasoningLabel } from "../../setting-labels.ts";
-import { useProjectWorkers } from "../../use-project-workers.ts";
+import { useTaskPermission } from "../../task-permission.ts";
+import type { useProjectWorkers } from "../../use-project-workers.ts";
 import { newTaskProjects, profileValues } from "../new-task-values.ts";
 import { ModelChip, modelChipLabel } from "./model-chip.tsx";
-import { PermissionChip, permissionChipLabel } from "./permission-chip.tsx";
+import { PermissionChip } from "./permission-chip.tsx";
 import { ProfileChip } from "./profile-chip.tsx";
 import { ProfileSettingsToggle } from "./profile-settings-toggle.tsx";
 import { ProjectChip } from "./project-chip.tsx";
@@ -39,41 +37,22 @@ import { ReasoningChip, reasoningChipLabel } from "./reasoning-chip.tsx";
 type NewTaskOptionsProps = {
   newTask: NewTaskState;
   state: DelegateFormState;
+  project: ReturnType<typeof useProjectWorkers>;
+  /** The `provider:profile` worker the draft runs on. */
+  worker: string;
 };
 
 type ResolvedOptions = ReturnType<typeof resolvedOptions>;
 
-/** Why the model list is shorter than usual, if it is. */
-function modelsFooter(workerInfo: Worker | undefined) {
-  if (workerInfo?.model_discovery_error) {
-    return "Couldn't load the model list. Use More options to enter a model ID.";
+/** Why the model list, which lists every worker's models, is shorter than usual. */
+function modelsFooter(workers: Worker[]) {
+  if (workers.some((worker) => worker.model_discovery_error)) {
+    return "Couldn't load every model list. Use More options to enter a model ID.";
   }
 
-  return workerInfo?.policy?.available_models ? MODELS_LIMITED : undefined;
-}
-
-/**
- * The choices org policy changes: locked modes, and a saved model it
- * excludes, which gives way to the runtime default.
- */
-function policyOptions(
-  provider: string,
-  workerInfo: Worker | undefined,
-  models: ModelChoice[],
-  model: string | undefined,
-  runtimeModel: string | undefined,
-) {
-  const policy = workerInfo?.policy;
-
-  const permissions = providerMetadata(provider, workerInfo?.metadata)
-    ?.nativePermissions?.options;
-
-  const allowed = model && modelAllowed(policy, models, model);
-
-  return {
-    model: allowed ? model : runtimeModel,
-    permissions: permissions && withBlockedOptions(permissions, policy),
-  };
+  return workers.some((worker) => worker.policy?.available_models)
+    ? MODELS_LIMITED
+    : undefined;
 }
 
 /** What the selected worker resolves to, once settings have loaded. */
@@ -82,10 +61,7 @@ function resolvedOptions(
   state: Pick<Snapshot, "workers">,
   worker: string,
   model: string,
-  mode: string,
 ) {
-  const { provider } = workerChoice(worker);
-
   const resolved = newTask.defaults
     ? modelDefaults(newTask.defaults, state.workers, worker, model)
     : undefined;
@@ -94,33 +70,19 @@ function resolvedOptions(
   const models = workerInfo?.models ?? [];
   const policy = workerInfo?.policy;
 
-  const options = policyOptions(
-    provider,
-    workerInfo,
-    models,
-    providerModel,
-    runtimeModel,
-  );
-
-  const inheritedMode = inheritedPermissionMode(
-    worker,
-    newTask.defaults,
-    workerInfo,
-  );
+  const allowed = providerModel && modelAllowed(policy, models, providerModel);
 
   return {
     models,
-    modelExcluded: !modelAllowed(policy, models, model),
-    allowedMode: allowedPermissionMode(policy, mode),
+    modelExcluded: !modelAllowed(policy, models, splitModel(model).model),
+    workerInfo,
     reasoning: resolved?.providerReasoning,
     supported: resolved?.supported ?? [],
     cap: resolved?.cap,
-    modelsFooter: modelsFooter(workerInfo),
+    modelsFooter: modelsFooter(state.workers),
     // The model and reasoning chips edit the profile's settings, so Default
     // clears them and inherits the provider's, or the runtime default.
-    model: options.model,
-    permissions: withInheritedMode(options.permissions, inheritedMode),
-    inheritedMode,
+    model: allowed ? providerModel : runtimeModel,
   };
 }
 
@@ -131,18 +93,26 @@ function resolvedOptions(
  */
 function settingsSummary(
   resolved: ResolvedOptions,
+  workers: Worker[],
+  { options, inheritedMode }: ReturnType<typeof useTaskPermission>,
   [model = "", reasoning = "default", permission = ""]: string[],
 ) {
-  const modelLabel = modelChipLabel(resolved.models, model, resolved.model);
+  const modelLabel = modelChipLabel(
+    resolved.models,
+    workers,
+    model,
+    resolved.model,
+  );
+
   const supportsReasoning = resolved.supported.length > 0;
   const reasoningShort = compactReasoningLabel(reasoning, resolved.reasoning);
   const reasoningText = reasoningChipLabel(reasoning, resolved.reasoning);
-  const permissionText = permissionChipLabel(resolved.permissions, permission);
+  const permissionText = permissionChipLabel(options, permission);
 
   // The summary names the mode an inherited choice runs.
   const runs =
-    permission === "inherit" && resolved.inheritedMode
-      ? permissionChipLabel(resolved.permissions, resolved.inheritedMode)
+    permission === "inherit" && inheritedMode
+      ? permissionChipLabel(options, inheritedMode)
       : permissionText;
 
   const line = (parts: (string | false | undefined)[]) =>
@@ -168,27 +138,31 @@ function settingsSummary(
  * permission mode it sets collapse into a summary that expands for editing.
  * More options sets the sandbox.
  */
-export function NewTaskOptions({ newTask, state }: NewTaskOptionsProps) {
+export function NewTaskOptions({
+  newTask,
+  state,
+  project,
+  worker,
+}: NewTaskOptionsProps) {
   const busy = useSnapshot((snapshot) => snapshot.busy);
 
   const { control, getValues, setValue } = useFormContext<DelegateValues>();
 
   const values = useWatch({
     control,
-    name: ["worker", "model", "reasoning_effort", "permission_mode"],
+    name: ["profile", "model", "reasoning_effort", "permission_mode"],
   });
 
-  const [worker, model, reasoning, mode] = values;
-
-  // A scoped panel targets its project. Models and policy follow the project.
-  const chosenRepository = useWatch({ control, name: "repository" });
-  const repository = state.repository ?? (chosenRepository || undefined);
-  const project = useProjectWorkers(repository, state.workers);
+  const [profile, model, reasoning, mode] = values;
 
   // A draft that already overrides the profile opens with its settings shown.
   // Reasoning stays blank until settings load.
   const [expanded, setExpanded] = useState(() => {
-    const saved = profileValues(getValues("worker"), newTask.defaults);
+    const saved = profileValues(
+      getValues("profile"),
+      newTask.defaults,
+      project.workers,
+    );
 
     return (
       getValues("model") !== saved.model ||
@@ -213,10 +187,30 @@ export function NewTaskOptions({ newTask, state }: NewTaskOptionsProps) {
     { workers: project.workers },
     worker,
     model,
-    mode,
   );
 
-  const { modelExcluded, allowedMode, cap } = resolved;
+  const { modelExcluded, cap } = resolved;
+
+  // Default returns the profile to the default provider, so it names that
+  // provider's model.
+  const defaultProvider =
+    newTask.defaults?.task.provider ?? workerChoice(worker).provider;
+
+  const fallback = resolvedOptions(
+    newTask,
+    { workers: project.workers },
+    `${defaultProvider}:${profile}`,
+    "",
+  );
+
+  const permission = useTaskPermission(
+    worker,
+    resolved.workerInfo,
+    mode,
+    setValue,
+    newTask.defaults,
+  );
+
   const capped = aboveEffortCap(reasoning, cap);
 
   // A saved model policy excludes shows as what will run. Sent blank, the
@@ -227,16 +221,11 @@ export function NewTaskOptions({ newTask, state }: NewTaskOptionsProps) {
     setValue("reasoning_effort", "default");
   }, [modelExcluded, setValue]);
 
-  // A saved level above the org's cap would be sent as a choice, which fails.
+  // A saved level above the managed cap would be sent as a choice, which fails.
   // Default still runs it, lowered by Claude Code.
   useEffect(() => {
     if (capped) setValue("reasoning_effort", "default");
   }, [capped, setValue]);
-
-  // A restored draft or late policy can leave a blocked mode, which won't run.
-  useEffect(() => {
-    if (allowedMode !== mode) setValue("permission_mode", allowedMode);
-  }, [allowedMode, mode, setValue]);
 
   return (
     <div
@@ -259,15 +248,17 @@ export function NewTaskOptions({ newTask, state }: NewTaskOptionsProps) {
       <ProfileChip
         workers={state.workers}
         defaults={newTask.defaults}
-        loading={loading && !worker}
+        loading={loading && !profile}
         disabled={disabled}
       />
       {/* Direct children keep their own boxes for list motion and chip wrapping. */}
       {expanded && (
         <>
           <ModelChip
-            models={resolved.models}
-            inherited={resolved.model}
+            workers={project.workers}
+            inherited={
+              fallback.model && modelName(fallback.models, fallback.model)
+            }
             footer={resolved.modelsFooter}
             loading={settingsLoading}
             disabled={disabled}
@@ -280,22 +271,30 @@ export function NewTaskOptions({ newTask, state }: NewTaskOptionsProps) {
             disabled={disabled}
           />
           <PermissionChip
-            options={resolved.permissions}
+            options={permission.options}
             loading={settingsLoading}
-            disabled={disabled}
+            disabled={disabled || Boolean(permission.requiredLabel)}
+            tooltip={permission.requiredLabel}
           />
+          {permission.blocked && (
+            <span className="help warn">{permission.blocked}</span>
+          )}
         </>
       )}
       <ProfileSettingsToggle
         controls={[
           "new-task-model",
           "new-task-reasoning",
-          (resolved.permissions || loading) && "new-task-permission",
+          (permission.options || loading) && "new-task-permission",
         ]
           .filter(Boolean)
           .join(" ")}
         expanded={expanded}
-        {...settingsSummary(resolved, values.slice(1))}
+        {...settingsSummary(resolved, project.workers, permission, [
+          model,
+          reasoning,
+          permission.value,
+        ])}
         loading={settingsLoading}
         onToggle={() => setExpanded(!expanded)}
       />

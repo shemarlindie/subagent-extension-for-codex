@@ -7,6 +7,7 @@ import {
   isTimedPanelOperation,
   panelTimingCorrelation,
 } from "../../../../core/shared/tasks/panel-timing.ts";
+import { withFinalPeriod } from "../../../../core/shared/text.ts";
 import type { Snapshot, Task } from "../../../app/state/types.ts";
 import {
   quote,
@@ -199,7 +200,7 @@ export class TaskActions {
           return error instanceof SendRejectedError ||
             message === UNCONFIRMED_SEND
             ? message
-            : `${message.replace(/\.$/, "")}. ${UNCONFIRMED_SEND}`;
+            : `${withFinalPeriod(message)} ${UNCONFIRMED_SEND}`;
         },
         track: (call) => {
           void call.then(
@@ -292,6 +293,14 @@ export class TaskActions {
       [messageId],
       (removed) => `Removed ${quote(removed[0]?.message ?? "")} from the queue`,
     );
+  }
+
+  resolveDelivery(task: Task, messageId: string, resend: boolean) {
+    return this.run("app_resolve_steer_delivery", {
+      task_id: task.id,
+      message_id: messageId,
+      resend,
+    });
   }
 
   resumeQueue(task: Task) {

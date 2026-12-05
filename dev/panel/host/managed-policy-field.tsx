@@ -1,9 +1,9 @@
 import { useState } from "react";
 
-import { previewOrgPolicy } from "../scenarios/preview-models.ts";
-import { orgPolicyJson, parseOrgPolicy } from "./host-helpers.ts";
+import { managedPolicyExample } from "../scenarios/managed-policy-example.ts";
+import { parseManagedPolicies } from "./host-helpers.ts";
 
-const EXAMPLE = orgPolicyJson(previewOrgPolicy);
+const EXAMPLE = JSON.stringify(managedPolicyExample, null, 2);
 
 type Props = {
   value: string;
@@ -12,16 +12,16 @@ type Props = {
 };
 
 /**
- * The fixture org policy as JSON. Edits apply when the field loses focus, as
+ * The fixture managed policy as JSON. Edits apply when the field loses focus, as
  * each one starts a new panel session.
  */
-export function OrgPolicyField({ value, disabled, onChange }: Props) {
+export function ManagedPolicyField({ value, disabled, onChange }: Props) {
   const [draft, setDraft] = useState(value);
-  const invalid = draft.trim() !== "" && !parseOrgPolicy(draft);
+  const invalid = draft.trim() !== "" && !parseManagedPolicies(draft);
 
-  let hint = "The policy as discovery reports it. Leave blank for none.";
+  let hint = "Enter policies by provider. Leave blank for none.";
   if (invalid) hint = "Invalid JSON, so no policy applies.";
-  if (disabled) hint = "The live service reads your organization's policy.";
+  if (disabled) hint = "The live service reads managed policy.";
 
   const apply = (text: string) => {
     setDraft(text);
@@ -29,14 +29,14 @@ export function OrgPolicyField({ value, disabled, onChange }: Props) {
   };
 
   return (
-    <div className="org-policy-field">
+    <div className="managed-policy-field">
       <label>
-        Org policy (JSON)
+        Managed policy (JSON)
         <textarea
           rows={10}
           value={draft}
           disabled={disabled}
-          placeholder='{"default_effort": "high"}'
+          placeholder='{"codex": {"default_effort": "high"}}'
           onChange={(e) => setDraft(e.target.value)}
           onBlur={() => apply(draft)}
         />

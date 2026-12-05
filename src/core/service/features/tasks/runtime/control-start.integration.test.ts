@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { realpath } from "node:fs/promises";
 import { join } from "node:path";
 
-import { test } from "vitest";
+import { test, vi } from "vitest";
 
 import { claudeTaskPolicy } from "../../../../../providers/claude/service/configuration/task-policy.ts";
 import { claudeMetadata } from "../../../../../providers/claude/shared/metadata.ts";
@@ -33,22 +33,30 @@ test("worker discovery exposes SDK metadata and falls back when discovery fails"
     },
   ];
 
-  provider.models = async () => models;
+  const discover = vi.fn<NonNullable<Provider["models"]>>(async () => models);
+  provider.models = discover;
   const { c } = await setup(provider);
 
   try {
-    const [worker] = await c.availableWorkers("alice");
-    assert.ok(worker);
-    assert.deepEqual((worker as any).models, models);
-    assert.equal(worker.provider, "fixture");
+    await c.availableWorkers("alice", undefined, "omit");
+    assert.equal(discover.mock.calls.length, 0);
+    const [worker] = await c.availableWorkers("alice", undefined, "refresh");
+    assert.deepEqual(worker?.models, models);
+    assert.equal(discover.mock.lastCall?.[2], true);
 
     provider.models = async () => {
       throw new Error("unavailable");
     };
 
-    const fallback = (await c.availableWorkers("alice"))[0] as any;
+    const [fallback] = await c.availableWorkers("alice");
+    assert.ok(fallback);
     assert.equal(fallback.models, undefined);
-    assert.match(fallback.model_discovery_error, /Model discovery unavailable/);
+
+    assert.match(
+      fallback.model_discovery_error ?? "",
+      /Model discovery unavailable/,
+    );
+
     assert.deepEqual(fallback.profiles, worker.profiles);
     assert.deepEqual(fallback.capabilities, worker.capabilities);
   } finally {
@@ -550,12 +558,12 @@ test("a turn queued before its project is removed fails instead of running", asy
   assert.equal(store.get(queued.id, "owner").workspace, undefined);
 });
 
-const orgPolicy: ProviderPolicy = {
+const managedPolicy: ProviderPolicy = {
   managed: true,
   blocked: [
     {
       value: "bypassPermissions",
-      reason: "Turned off by your organization",
+      reason: "Disabled by managed policy",
     },
   ],
   available_models: ["haiku"],
@@ -563,7 +571,7 @@ const orgPolicy: ProviderPolicy = {
   notes: [],
 };
 
-/** A provider with Claude's options and the given org policy. */
+/** A provider with Claude's options and the given managed policy. */
 async function underPolicy(
   policy: (() => Promise<ProviderPolicy | undefined>) | undefined,
   models: ModelChoice[] = [
@@ -599,23 +607,23 @@ const bypass = {
 };
 
 test("a mode or model a request names itself fails at start when policy rules it out", async () => {
-  const { start } = await underPolicy(async () => orgPolicy);
+  const { start } = await underPolicy(async () => managedPolicy);
 
   await assert.rejects(
     start(bypass),
-    /Can't use permission mode bypassPermissions: Turned off by your organization/,
+    /Can't use permission mode bypassPermissions: Disabled by managed policy/,
   );
 
   await assert.rejects(
     start({ model: "opus" }),
-    /Your organization doesn't allow this model/,
+    /Managed policy doesn't allow this model/,
   );
 
   assert.equal((await start({ model: "haiku" })).model, "haiku");
 });
 
 test("a saved mode that became blocked still starts, as Claude Code falls back itself", async () => {
-  const { c, start } = await underPolicy(async () => orgPolicy);
+  const { c, start } = await underPolicy(async () => managedPolicy);
 
   c.settings.update("alice", {
     set: { providers: { claude: { permission_mode: "bypassPermissions" } } },
@@ -631,7 +639,7 @@ test("a saved mode that became blocked still starts, as Claude Code falls back i
 
 test("a saved effort the model can't run gives way, and one a request names fails", async () => {
   const { c, start } = await underPolicy(
-    async () => orgPolicy,
+    async () => managedPolicy,
     [
       {
         value: "default",
@@ -669,20 +677,20 @@ test("a saved effort the model can't run gives way, and one a request names fail
   );
 });
 
-test("saved Claude and profile choices override the org's runtime defaults", async () => {
+test("saved Claude and profile choices override the managed runtime defaults", async () => {
   const models: ModelChoice[] = [
     { value: "default", displayName: "Default", description: "" },
     { value: "opus", displayName: "Opus", description: "" },
   ];
 
-  const orgDefaults = {
+  const managedDefaults = {
     managed: true,
     blocked: [],
     notes: [],
     default_model: { id: "claude-sonnet-5-5", name: "Sonnet" },
   };
 
-  let policy: ProviderPolicy = orgDefaults;
+  let policy: ProviderPolicy = managedDefaults;
   const { c, start } = await underPolicy(async () => policy, models);
 
   c.settings.update("alice", {
@@ -707,7 +715,7 @@ test("saved Claude and profile choices override the org's runtime defaults", asy
     },
   });
 
-  policy = { ...orgDefaults, default_effort: "medium" };
+  policy = { ...managedDefaults, default_effort: "medium" };
   task = await start({});
   assert.equal(task.model, "opus");
   assert.ok(!task.reasoning_effort);
@@ -717,7 +725,7 @@ test("saved Claude and profile choices override the org's runtime defaults", asy
   assert.equal(task.reasoning_effort, "xhigh");
 });
 
-test("a reasoning level a request names above the org's cap fails, and a saved one starts", async () => {
+test("a reasoning level a request names above the managed cap fails, and a saved one starts", async () => {
   const { c, start } = await underPolicy(
     async () => ({
       managed: true,
@@ -744,7 +752,7 @@ test("a reasoning level a request names above the org's cap fails, and a saved o
 
   await assert.rejects(
     start({ reasoning_effort: "xhigh" }),
-    /Your organization limits reasoning to High/,
+    /Managed policy limits reasoning to High/,
   );
 
   // The model's own cap applies.
@@ -758,6 +766,37 @@ test("a reasoning level a request names above the org's cap fails, and a saved o
   });
 
   assert.equal((await start({})).reasoning_effort, "xhigh");
+});
+
+test("a profile's bare model runs the task on the only provider that lists it in the project", async () => {
+  const { c, repo } = await underPolicy(undefined);
+  const claude = c.providers.get("claude");
+  assert.ok(claude);
+
+  // Only the project's own settings add the model.
+  claude.models = async (_, repository) =>
+    repository === (await realpath(repo))
+      ? [{ value: "opus", displayName: "Opus", description: "" }]
+      : [];
+
+  c.providers.set("fixture", new TestProvider());
+
+  c.settings.update("alice", {
+    set: {
+      task: { provider: "fixture" },
+      models: { profiles: { implementer: { model: "opus" } } },
+    },
+  });
+
+  const { provider: _, ...request } = input(repo);
+
+  const task = await c.start("alice", {
+    ...request,
+    worker_profile: "implementer",
+  });
+
+  assert.equal(task.provider, "claude");
+  assert.equal(task.model, "opus");
 });
 
 test("failed discovery blocks no start", async () => {

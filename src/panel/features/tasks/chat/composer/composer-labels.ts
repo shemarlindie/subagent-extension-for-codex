@@ -14,6 +14,14 @@ const HINTS = {
 
 /** The hint under the composer, and the send button's labels, for its mode. */
 export function composerLabels(mode: ComposerMode, task?: Task) {
+  if (mode === "busy" && task?.reply && task.reply.turn === task.turn) {
+    return {
+      hint: HINTS.idle,
+      sendTooltip: "Send a follow-up (Enter)",
+      continueLabel: "Send",
+    };
+  }
+
   const permission =
     task?.pending_input &&
     pendingInputKind(task.pending_input) === "permission";

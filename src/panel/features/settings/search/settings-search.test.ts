@@ -103,24 +103,31 @@ describe("settings search matching", () => {
 
   it("finds a read-only facts section as one result", () => {
     const policy: SettingSection = {
-      id: "organization-policy",
-      title: "Organization policy",
-      facts: [
-        { label: "Hooks", detail: "Only managed hooks run." },
-        { label: "Models", detail: "Limited to opus." },
+      id: "managed-policy",
+      title: "Managed policy",
+      policyGroups: [
+        {
+          title: "Claude",
+          description: "Device policy",
+          facts: [
+            { label: "Hooks", detail: "Only managed hooks run." },
+            { label: "Models", detail: "Limited to opus." },
+          ],
+        },
+        { title: "Codex", description: "Managed", facts: [] },
       ],
       rows: [],
     };
 
-    for (const query of ["policy", "hooks", "opus"]) {
+    for (const query of ["policy", "hooks", "opus", "Codex", "Claude hooks"]) {
       expect(settingsSearch(query).sectionMatches(policy)).toHaveLength(1);
     }
 
     expect(settingsSearch("runtime").sectionMatches(policy)).toHaveLength(0);
 
-    expect(
-      settingsSearch("policy").sectionMatches({ ...policy, facts: [] }),
-    ).toHaveLength(1);
+    expect(settingsSearch("Codex hooks").sectionMatches(policy)).toHaveLength(
+      0,
+    );
   });
 
   it("keeps instructions closed for model and profile name queries", () => {

@@ -2,15 +2,29 @@ import { z } from "zod";
 
 import { AttachmentError } from "../attachments/attachment-error.ts";
 import { panelAttachmentsSchema } from "../attachments/model.ts";
+import { splitModel } from "../providers/model-provider.ts";
 import type { TaskPlan } from "./plan.ts";
 import { reasoningLevels } from "./reasoning.ts";
+import type { WrapUp } from "./wrap-up-contract.ts";
 
 export const roles = ["researcher", "reviewer", "implementer"] as const;
 
 export const readOnlyRole = (role: string) =>
   role === "researcher" || role === "reviewer";
 
-export const modelNameSchema = z.string().trim().max(200);
+const MODEL_ID_MAX_LENGTH = 200;
+
+export const MODEL_ID_TOO_LONG = `A model ID can have at most ${MODEL_ID_MAX_LENGTH} characters.`;
+
+/** Whether a model's ID fits, not counting a provider tag such as `codex:`. */
+export const modelIdFits = (value: string) =>
+  splitModel(value.trim()).model.length <= MODEL_ID_MAX_LENGTH;
+
+export const modelNameSchema = z
+  .string()
+  .trim()
+  .refine(modelIdFits, MODEL_ID_TOO_LONG);
+
 export const reasoningSchema = z.enum(["default", ...reasoningLevels]);
 
 export const approvalModes = [
@@ -53,7 +67,7 @@ export const startSchema = z.object({
   provider_options: providerOptionsSchema
     .optional()
     .describe(
-      "Provider-owned options, isolated under the selected provider ID and validated by that provider. Claude takes permission_mode, approval_decider and sandbox. sandbox true runs Bash in Claude Code's sandbox. Only the user can set it false when settings turn it on.",
+      "Provider-owned options, isolated under the selected provider ID and validated by that provider. Codex takes permission_profile and approval_decider. Claude takes permission_mode, approval_decider and sandbox. sandbox true runs Bash in Claude Code's sandbox. Only the user can set it false when settings turn it on.",
     ),
   approval_mode: approvalModeSchema
     .optional()
@@ -64,18 +78,18 @@ export const startSchema = z.object({
     .string()
     .regex(/^[a-z][a-z0-9_-]{0,39}$/)
     .describe(
-      "Worker provider id from list_workers; only enabled providers can run.",
+      "Worker provider id from list_workers; only enabled providers can run. Omitted, the task runs on the provider its model belongs to, then the one its profile's saved model belongs to, then the default.",
     ),
   worker_profile: z
     .enum(roles)
     .default("implementer")
     .describe(
-      "Reviewer and researcher start read-only unless the provider permission option selects another mode. Implementer can edit its workspace.",
+      "Codex reviewers and researchers always run read only. Claude reviewers and researchers default to plan mode.",
     ),
   model: modelNameSchema
     .optional()
     .describe(
-      "Model ID or provider alias. Blank inherits configured defaults.",
+      "Model ID or provider alias from list_workers, optionally tagged with its provider, as in codex:<model>. Blank inherits configured defaults. A model tagged with a provider other than the one passed is rejected.",
     ),
   reasoning_effort: reasoningSchema
     .optional()
@@ -176,6 +190,8 @@ export type BudgetRaise = z.infer<typeof budgetRaiseSchema>;
 
 /** A message after the first, with the id it keeps from when it's sent. */
 export interface TaskMessage {
+  /** A native submission awaiting proof of receipt or terminal absence. */
+  submission?: "attempted" | "absent" | "uncertain";
   attachment_titles?: string[];
   id: string;
   message: string;
@@ -198,6 +214,18 @@ export interface InputPresentation {
   formMessage?: string;
   formTitle?: string;
   formApproveLabel?: string;
+}
+
+/** A replayable input belongs to one provider execution and keeps its service identity. */
+export interface ExecutionInput {
+  key: string;
+  id: string;
+  required_decider: "user" | "parent_agent";
+  answer?: {
+    approved: boolean;
+    input?: Record<string, unknown>;
+    message?: string;
+  };
 }
 
 /** What Git can do for a folder. */
@@ -239,9 +267,31 @@ export interface Task extends Omit<Start, "attachments"> {
   /** The task worktree branch. */
   branch?: string;
 
+  /** Private checkpoint for the current service turn. */
+  execution?: {
+    turn: number;
+    owner: string;
+    sent_before: number;
+    deadline: number | null;
+    runtime_expired?: true;
+    /** The root reply and turn end are durable while descendants still own this execution. */
+    root_finished?: true;
+    inputs?: ExecutionInput[];
+    wrap_up?: WrapUp;
+    state?: Record<string, unknown>;
+  };
+  /** A user decision keyed by the original message ID. */
+  steer_decisions?: Record<string, { resend: boolean; submission_id?: string }>;
+  next_submission_id?: string;
+  /** Input held until the user retries the original prompt or reattaches its turn. */
+  retry_pending?: true;
+  /** A headless start found no native trust decision for this folder. */
+  folder_trust_pending?: true;
   session_id?: string;
   session_owner?: string;
   session_state_ref?: string;
+  /** Last confirmed native tree, retained across cleanup failures. */
+  session_deletion_version?: string;
   /**
    * The session's cumulative cost the provider last reported, which a
    * resumed session's next report includes.
@@ -256,6 +306,7 @@ export interface Task extends Omit<Start, "attachments"> {
     tool: string;
     kind: "question" | "permission";
     presentation?: InputPresentation;
+    required_decider?: "user" | "parent_agent";
     input: Record<string, unknown>;
   };
   /** A copy of its profile's custom instructions when the task started. */

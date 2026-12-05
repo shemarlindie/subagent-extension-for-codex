@@ -4,13 +4,14 @@ import {
   settingOptions,
   taskBase,
   timestamps,
+  worktree,
 } from "./scenario-context.ts";
 import { begin, Timeline } from "./timeline.ts";
 
 const limitedReply =
   "Removed the retry wrapper. Each edit stopped for your approval, as this task can't bypass prompts.";
 
-// Org policy turned the chosen mode off, so the task runs with the fallback.
+// Managed policy turned the chosen mode off, so the task runs with the fallback.
 const limitedTask = new Timeline("preview-policy-limited", at(120), 2600);
 begin(limitedTask, ["Read", "Edit"]);
 
@@ -19,7 +20,7 @@ limitedTask.add("agent.limited", {
   requested: "bypassPermissions",
   effective: "default",
   reason:
-    "Running with Ask for approval. Your organization turned off Bypass permission prompts.",
+    "Running with Ask for approval. Managed policy disables Bypass permission prompts.",
 });
 
 limitedTask.say(limitedReply);
@@ -32,7 +33,7 @@ limitedTask.finish(limitedReply, 1, {
 const loweredReply =
   "Mapped the three call sites that still read the legacy config.";
 
-// The org's cap lowered the reasoning the task asked for.
+// The policy cap lowered the reasoning the task asked for.
 const loweredTask = new Timeline("preview-policy-lowered", at(140), 2600);
 begin(loweredTask, ["Grep", "Read"]);
 
@@ -40,7 +41,7 @@ loweredTask.add("agent.limited", {
   setting: "reasoning_effort",
   requested: "xhigh",
   effective: "high",
-  reason: "Running with High reasoning. Your organization doesn't allow Xhigh.",
+  reason: "Running with High reasoning. Managed policy doesn't allow Xhigh.",
 });
 
 loweredTask.say(loweredReply);
@@ -50,9 +51,48 @@ loweredTask.finish(loweredReply, 1, {
   total_cost_usd: 0.07,
 });
 
-export const orgPolicyTimelines = [limitedTask, loweredTask];
+const codex = new Timeline("preview-codex-limited-ask", at(150), 39000);
+codex.add("task.started", { turn: 1 });
 
-export const orgPolicyTasks: Task[] = [
+codex.add("agent.limited", {
+  setting: "permission_profile",
+  requested: "ask",
+  effective: "read-only",
+  reason:
+    "Running with Read only. Managed policy blocks the workspace write access required by Ask for approval.",
+});
+
+codex.reply("I found the retry loop in the upload client.");
+codex.add("task.completed");
+
+export const managedPolicyTimelines = [limitedTask, loweredTask, codex];
+
+export const managedPolicyTasks: Task[] = [
+  {
+    ...taskBase,
+    ...timestamps(150, 1),
+    ...worktree(codex.taskId),
+    session_id: "preview-session-ask",
+    runtime_ms: 6000,
+    id: codex.taskId,
+    provider: "codex",
+    model: "gpt-6-luna",
+    worker_profile: "implementer",
+    title: "Inspect upload retries with Ask for approval",
+    description: "Find the upload retry loop.",
+    status: "completed",
+    provider_options: {
+      codex: {
+        permission_profile: "ask",
+        approval_decider: "user",
+        effective: {
+          home: "/demo/.codex",
+          permission_profile: "read-only",
+          subagents: true,
+        },
+      },
+    },
+  },
   {
     ...taskBase,
     id: "preview-policy-limited",

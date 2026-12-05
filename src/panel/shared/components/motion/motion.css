@@ -173,7 +173,7 @@
     background-color var(--motion-slow) ease,
     box-shadow var(--motion-slow) ease;
 }
-.timeline-dot[data-status="running"] {
+.timeline-dot[data-status="running"]:not(.timeline-child-marker) {
   animation: motion-glow-rail 2.4s ease-in-out infinite;
 }
 

@@ -33,7 +33,7 @@ export const planRecorder =
       delete t.plan;
     }
 
-    store.transaction(() => {
+    store.recordEffect(() => {
       store.save(t);
 
       if (pinned && !sameSteps(pinned.steps, steps)) {

@@ -11,6 +11,7 @@ import {
   statuses,
   type Task,
 } from "../../../../shared/tasks/model.ts";
+import { wrapUpSchema } from "../../../../shared/tasks/wrap-up-contract.generated.ts";
 import {
   checkStored,
   decodeStored,
@@ -35,6 +36,7 @@ const message = z.looseObject({
   id: z.string(),
   message: z.string(),
   from: sender,
+  submission: z.enum(["attempted", "absent", "uncertain"]).optional(),
   attachment_titles: z.array(z.string()).optional(),
 });
 
@@ -72,6 +74,42 @@ const storedTaskSchema = z.looseObject({
     .optional(),
   created_by: sender,
   status: z.enum(statuses),
+  execution: z
+    .object({
+      turn: z.number().int().positive(),
+      owner: z.string(),
+      sent_before: z.number().int().nonnegative(),
+      deadline: z.number().nullable(),
+      runtime_expired: z.literal(true).optional(),
+      root_finished: z.literal(true).optional(),
+      wrap_up: wrapUpSchema.optional(),
+      inputs: z
+        .array(
+          z.object({
+            key: z.string(),
+            id: z.string(),
+            required_decider: z.enum(["user", "parent_agent"]),
+            answer: z
+              .object({
+                approved: z.boolean(),
+                input: z.record(z.string(), z.unknown()).optional(),
+                message: z.string().optional(),
+              })
+              .optional(),
+          }),
+        )
+        .optional(),
+      state: z.record(z.string(), z.unknown()).optional(),
+    })
+    .optional(),
+  steer_decisions: z
+    .record(
+      z.string(),
+      z.object({ resend: z.boolean(), submission_id: z.string().optional() }),
+    )
+    .optional(),
+  retry_pending: z.literal(true).optional(),
+  next_submission_id: z.string().optional(),
   error_code: z.string().optional(),
   created_at: z.string(),
   updated_at: z.string(),
@@ -80,6 +118,7 @@ const storedTaskSchema = z.looseObject({
       id: z.string(),
       tool: z.string(),
       kind: z.enum(["question", "permission"]),
+      required_decider: z.enum(["user", "parent_agent"]).optional(),
       input: z.record(z.string(), z.unknown()),
     })
     .optional(),
@@ -101,7 +140,7 @@ export function decodeTask(id: string, body: string): Task {
 export function decodeEvent(
   row: Pick<
     typeof events.$inferSelect,
-    "id" | "task_id" | "type" | "timestamp" | "data"
+    "id" | "task_id" | "type" | "timestamp" | "occurred_at" | "data"
   >,
 ) {
   const stored = checkStored(eventRowSchema, row, `event ${row.id}`);

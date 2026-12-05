@@ -165,7 +165,7 @@ or [checks in Codex](../../../docs/ui-verification.md#checks-in-codex):
 
 - Native Claude permission and sandbox enforcement. The fixture simulates the
   decisions only.
-- Whether turning off **Load Claude Code settings** or **Your MCP servers**
+- Whether turning off **Load settings files** or **Use MCP servers**
   keeps settings files, hooks and outside MCP servers out of a session beyond
   the project fixture. The live `isolated` and `parity` scenarios check the
   fixture's sources only.

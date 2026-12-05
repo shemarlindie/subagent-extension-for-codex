@@ -1,5 +1,3 @@
-import { readOnlyPermissionMode } from "../../../core/shared/providers/metadata.ts";
-import { readOnlyRole } from "../../../core/shared/tasks/model.ts";
 import type { Worker } from "../../app/state/types.ts";
 import { workerChoice } from "./delegation.ts";
 import { providerOptionDefaults } from "./provider-defaults.ts";
@@ -25,18 +23,13 @@ export function inheritedPermissionMode(
 
   const { provider, profile = "" } = workerChoice(worker);
 
-  const saved = providerOptionDefaults(
+  return providerOptionDefaults(
     provider,
     info?.metadata,
     defaults,
     info?.policy,
+    profile,
   ).permission_mode;
-
-  return (
-    (readOnlyRole(profile) &&
-      readOnlyPermissionMode(provider, info?.metadata)) ||
-    saved
-  );
 }
 
 /** Names the mode on the "Use extension setting" option, once it's known. */
@@ -44,6 +37,8 @@ export const withInheritedMode = <T extends PermissionOption>(
   options: T[] | undefined,
   mode: string | undefined,
 ) => {
+  if (mode === "inherit") return options;
+
   const inherited = options?.find((option) => option.value === mode);
   const name = inherited?.shortLabel ?? inherited?.label ?? mode;
 

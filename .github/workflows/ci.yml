@@ -34,9 +34,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # The marketplace install test installs the plugin with the Codex CLI,
-      # pinned to the version the README says the install is tested with.
-      - run: npm install --global @openai/codex@0.162.1
+      # Exercise marketplace installation with the minimum Codex worker CLI.
+      - run: npm install --global @openai/codex@0.172.0
       # These steps run what npm test runs, one after another, so the checks
       # don't compete with the browser tests for the runner's 3 macOS cores.
       # Source checks give the same result on every OS, so only Ubuntu runs
@@ -88,7 +87,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm install --global @openai/codex@0.162.1
+      - run: npm install --global @openai/codex@0.172.0
       - run: npm run build
       - run: npx vitest run tests/integration/package
       - run: npx vitest run src/core/service/features/settings/settings-file.integration.test.ts

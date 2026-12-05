@@ -1,9 +1,12 @@
+import type { EventPayloadMap } from "../../events/event-contract.ts";
 import { eventPayload } from "../../events/payload.ts";
 import type { Event } from "../../events/types.ts";
+import { compactionTitle } from "../compaction.ts";
 import { failureMessage } from "../failure.ts";
 import type { Sender, Task } from "../model.ts";
 import type { PlanStep } from "../plan-contract.ts";
 import { visualId } from "../visual.ts";
+import { childChatItems, type ChatChild } from "./child-chat.ts";
 import { conversation, type ConversationMessage } from "./messages.ts";
 
 /**
@@ -12,12 +15,14 @@ import { conversation, type ConversationMessage } from "./messages.ts";
  * them moves Chat's cursor past every `READ_EVENTS` event it has shown.
  */
 export const CHAT_EVENTS = [
+  "agent.compacted",
   "task.started",
   "task.instruction",
   "agent.message",
   "agent.reply",
   "task.turn_ended",
   "task.failed",
+  "task.folder_trusted",
   "task.session_started",
   "task.worktree_recreated",
   "agent.limited",
@@ -27,13 +32,15 @@ export const CHAT_EVENTS = [
 ];
 
 /**
- * Whether Chat shows an event: one of `CHAT_EVENTS`, answers to a question,
- * or a context compaction, which Claude reports among its other activity.
+ * Whether Chat reads this event, including child tools, answers to a question
+ * and compaction markers that Claude reports among its other activity.
  * Stored events keep the answer in their `chat` column, so changing it needs
  * a migration that updates them.
  */
 export const isChatEvent = (type: string, data: Record<string, unknown>) =>
   CHAT_EVENTS.includes(type) ||
+  ((type === "tool.started" || type === "tool.completed") &&
+    (data.agent_origin !== undefined || data.child_lifecycle !== undefined)) ||
   (type === "agent.input_decision" && data.answers !== undefined) ||
   (type === "claude.activity" &&
     (data.subtype === "compact_boundary" || data.compact_result === "failed"));
@@ -47,7 +54,7 @@ export type TurnOutcome = {
   turn: number;
   outcome: "completed" | "failed" | "interrupted";
   runtime_ms: number;
-  cost_usd: number;
+  cost_usd: number | null;
   error?: string;
 };
 
@@ -57,8 +64,16 @@ export type ChatNote = {
   id: string;
   event_id: number;
   timestamp: string;
-  note: "session" | "worktree" | "compaction" | "failure" | "limited";
+  note:
+    | "folder_trust"
+    | "session"
+    | "worktree"
+    | "compaction"
+    | "failure"
+    | "limited";
   text: string;
+  /** The setting change explained by a session limit note. */
+  limit?: Omit<EventPayloadMap["agent.limited"], "reason">;
 };
 
 /** A message in Chat, with the id and event it keeps from the conversation. */
@@ -101,12 +116,13 @@ export type ChatVisual = {
 };
 
 export type ChatItem =
-  ChatMessage | TurnOutcome | ChatNote | ChatAnswers | ChatPlan | ChatVisual;
-
-/** A context compaction, which Claude reports as a system message. */
-const isCompaction = (e: Event) => {
-  return e.presentation?.kind === "compact_boundary";
-};
+  | ChatMessage
+  | TurnOutcome
+  | ChatNote
+  | ChatAnswers
+  | ChatPlan
+  | ChatVisual
+  | ChatChild;
 
 const noteFields = (e: Event) => ({
   kind: "note" as const,
@@ -129,6 +145,15 @@ function failureNote(
 
 function note(e: Event): ChatNote | undefined {
   const base = noteFields(e);
+
+  if (e.type === "task.folder_trusted") {
+    return {
+      ...base,
+      note: "folder_trust",
+      text: "Folder trusted · Project settings apply next turn",
+    };
+  }
+
   const session = eventPayload(e, "task.session_started");
 
   if (session) {
@@ -156,16 +181,23 @@ function note(e: Event): ChatNote | undefined {
   }
 
   const limited = eventPayload(e, "agent.limited");
-  if (limited) return { ...base, note: "limited", text: limited.reason };
+
+  if (limited) {
+    const { reason, ...limit } = limited;
+
+    return { ...base, note: "limited", text: reason, limit };
+  }
 
   const failed = eventPayload(e, "task.failed");
   if (failed) return failureNote(e, failed);
 
-  if (isCompaction(e)) {
+  const compacted = compactionTitle(e);
+
+  if (compacted) {
     return {
       ...base,
       note: "compaction",
-      text: e.presentation?.statusTitle ?? "Context compacted",
+      text: compacted,
     };
   }
 
@@ -249,6 +281,8 @@ export function chatItems(task: Task, events: Event[]): ChatItem[] {
   const sorted = [...events].sort((a, b) => a.id - b.id);
   const messages = conversation(task, sorted);
 
+  const children = childChatItems(task.provider, sorted);
+
   const commandReplies = new Set(
     sorted
       .filter((e) => eventPayload(e, "agent.reply")?.command_output)
@@ -329,7 +363,12 @@ export function chatItems(task: Task, events: Event[]): ChatItem[] {
         failedOutcome = undefined;
       }
 
-      const marker = note(e) ?? answered(e) ?? endedPlan(e) ?? shownVisual(e);
+      const marker =
+        children.get(e.id) ??
+        note(e) ??
+        answered(e) ??
+        endedPlan(e) ??
+        shownVisual(e);
 
       if (marker && !replacedVisual(items, marker)) {
         flush(e.id);

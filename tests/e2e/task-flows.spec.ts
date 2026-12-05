@@ -1,3 +1,4 @@
+import { fixtureModels } from "../../dev/service/fixture-provider-metadata.ts";
 import {
   askForApproval,
   openManageProjects,
@@ -581,4 +582,48 @@ test("save task defaults and reload the settings from the service", async ({
   await page.reload();
   await page.getByRole("button", { name: /^Edit / }).click();
   await expect(reasoning).toHaveText(saved);
+});
+
+test.describe("when the worker lists its own Default model", () => {
+  test.use({
+    fixtureProvider: {
+      turnDelayMs: 0,
+      replyPaceMs: 0,
+      modelChoices: [
+        { value: "default", displayName: "Default", description: "" },
+        ...fixtureModels,
+      ],
+    },
+  });
+
+  test("a provider's Default names the provider", async ({
+    consolePage: page,
+  }) => {
+    await page.getByRole("button", { name: "New task", exact: true }).click();
+    await page.getByRole("button", { name: /^Edit / }).click();
+    await page.getByRole("combobox", { name: /^Model/ }).click();
+
+    await page
+      .getByRole("group", { name: "Fixture" })
+      .getByRole("option", { name: "Default", exact: true })
+      .click();
+
+    await expect(
+      page.getByRole("combobox", { name: "Model: Fixture Default" }),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Hide profile settings" }).click();
+
+    await expect(
+      page.getByRole("button", { name: /^Edit Fixture Default · / }),
+    ).toBeVisible();
+
+    await page.keyboard.press("ControlOrMeta+z");
+
+    await expect(
+      page.getByRole("dialog", {
+        name: "Undid: Set the Implementer profile's model to “Fixture Default”",
+      }),
+    ).toBeVisible();
+  });
 });

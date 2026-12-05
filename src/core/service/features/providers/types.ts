@@ -17,9 +17,15 @@ import type {
   SessionDeletionStatus,
 } from "../../../shared/providers/types.ts";
 import type { SettingsValues } from "../../../shared/settings/settings-schema.ts";
-import type { InputPresentation, Task } from "../../../shared/tasks/model.ts";
+import type {
+  ExecutionInput,
+  InputPresentation,
+  Task,
+} from "../../../shared/tasks/model.ts";
 import type { PlanStep } from "../../../shared/tasks/plan-contract.ts";
 import type { WrapUp } from "../../../shared/tasks/wrap-up-contract.ts";
+import type { ProviderFolderTrust } from "./folder-trust.ts";
+import type { CheckOptions } from "./installation-check.ts";
 import type { ProviderTaskPolicy } from "./task-policy.ts";
 
 /** A message sent into a running turn. */
@@ -37,10 +43,33 @@ export interface FileEdit {
 }
 
 export interface RunContext {
+  /** Name of the lone command selected for a continuing session. */
+  command?: string;
+  /** Commits the provider's execution identity before native dispatch. */
+  execution?: {
+    submissionId?: string;
+    save(state: Record<string, unknown>, record?: () => void): void;
+    active(): void;
+    closeSteers(): void;
+    /** True if this steer can be submitted, false if it was previously attempted. */
+    submitting(id: string): boolean;
+    rejected(id: string): void;
+    /** Publish the successful root once while descendants retain this execution. */
+    publishRoot(output: TurnOutput, completedAt: number): void;
+    /** Atomically take the next queued message and checkpoint its native submission identity. */
+    nextRoot<T extends Record<string, unknown>>(
+      prepare: (submissionId: string) => T,
+    ): { state: T; submission: { text: string; command?: string } } | undefined;
+    terminal(completedAt: number | undefined): void;
+  };
   /** Records a tool edit durably in the task and latest turn. */
-  fileChanged(edit: FileEdit): void;
+  fileChanged(edit: FileEdit, turn?: number): void;
   /** Reports an edit whose diff could not be captured. */
-  editUnrecorded(path?: string, source?: FileEdit["source"]): void;
+  editUnrecorded(
+    path?: string,
+    source?: FileEdit["source"],
+    turn?: number,
+  ): void;
   task: Task;
   /**
    * The real path of the task's attachment folder, which the worker reads
@@ -91,12 +120,16 @@ export interface RunContext {
    * Stores a value the session reports under `provider_options.<id>.<key>`,
    * replacing the earlier one.
    */
-  sessionOption(key: SessionOptionKey, value: Record<string, unknown>): void;
+  sessionOption(
+    key: SessionOptionKey,
+    value: Record<string, unknown> | undefined,
+  ): void;
   input: (
     tool: string,
     input: Record<string, unknown>,
     signal?: AbortSignal,
     presentation?: InputPresentation,
+    replay?: Pick<ExecutionInput, "key" | "required_decider">,
   ) => Promise<{
     approved: boolean;
     input?: Record<string, unknown>;
@@ -128,9 +161,13 @@ export interface Provider {
   capabilities: Capabilities;
   metadata?: ProviderMetadata;
   about?(refresh: boolean): Promise<ProviderAbout>;
+  folderTrust?: ProviderFolderTrust;
   taskPolicy: ProviderTaskPolicy;
   /** Checks the local runtime the provider launches; auth and network failures surface later. */
-  readiness?(options?: { refresh?: boolean }): Promise<ProviderReadiness>;
+  readiness?(
+    options?: CheckOptions,
+    repository?: string,
+  ): Promise<ProviderReadiness>;
   /**
    * The models a session offers. `repository` is an approved project folder
    * whose own settings apply. Without one, settings outside any project do.
@@ -138,19 +175,30 @@ export interface Provider {
   models?(
     settings?: SettingsValues,
     repository?: string,
+    refresh?: boolean,
   ): Promise<ModelChoice[]>;
-  /** What org policy limits for new tasks. Nothing means nothing known. */
+  /** What managed policy limits for new tasks. Nothing means nothing known. */
   policy?(
     settings?: SettingsValues,
     repository?: string,
   ): Promise<ProviderPolicy | undefined>;
-  /** The slash commands the task's session offers, for suggestions. */
-  commands?(task: Task): Promise<ProviderCommand[]>;
+  /** The task’s slash commands. Providers can cache suggestions and check sends against current policy. */
+  commands?(
+    task: Task,
+    purpose?: "suggest" | "send",
+  ): Promise<ProviderCommand[]>;
   /** The signed-in account's plan usage. */
   planUsage?: PlanUsageReader;
   run(context: RunContext, prompt: string): Promise<TurnOutput>;
+  /** Reattaches an existing service turn without submitting its prompt again. */
+  recover?(
+    context: RunContext,
+    state: Record<string, unknown>,
+  ): Promise<TurnOutput>;
   /** Deletes the provider-side session a task ran in; one already gone is not an error. */
   deleteSession?(task: Task, expectedVersion?: string): Promise<void>;
+  /** A native whole-tree delete requires a stopped execution and explicit tree consent. */
+  sessionDeletionScope?: "tree";
   /** Checks whether this task's provider session has a known cleanup location. */
   sessionDeletionStatus?(task: Task): Promise<SessionDeletionStatus>;
   /** Archives or unarchives the provider-side session a task ran in. */

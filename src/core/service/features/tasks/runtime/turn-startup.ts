@@ -93,8 +93,11 @@ export function turnPrompt(
     { task_id: t.id, turn: t.turn, session: newSession ? "new" : "resumed" },
     async () =>
       newSession
-        ? c.prompts.sessionPrompt(t)
-        : c.prompts.resumedPrompt(t, provider),
+        ? { text: c.prompts.sessionPrompt(t), command: undefined }
+        : (c.prompts.unsentCommand(t, provider) ?? {
+            text: c.prompts.resumedPrompt(t),
+            command: undefined,
+          }),
     { signal },
   );
 }
@@ -166,6 +169,7 @@ async function beginTurn(
     // The session can't continue, so this turn starts another.
     delete t.session_id;
     delete t.session_state_ref;
+    delete t.session_deletion_version;
     delete t.session_cost_usd;
   }
 

@@ -31,7 +31,10 @@ export function ProjectListSkeleton() {
                   />
                 </code>
               </div>
-              <SkeletonShape className="project-skeleton-remove" />
+              <div className="toolbar">
+                <SkeletonShape className="project-skeleton-action" />
+                <SkeletonShape className="project-skeleton-action" />
+              </div>
             </div>
           </li>
         ))}

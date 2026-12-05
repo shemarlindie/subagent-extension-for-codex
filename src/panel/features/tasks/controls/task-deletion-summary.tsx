@@ -2,6 +2,7 @@ import type { TaskDeletionPreview } from "../../../../core/shared/tasks/deletion
 import { Button } from "../../../shared/components/button/button.tsx";
 import { Icon } from "../../../shared/components/icons/icons.tsx";
 import { TooltipWrapper } from "../../../shared/components/tooltip.tsx";
+import { sessionAlreadyRemoved } from "./session-already-removed.ts";
 import { TaskDeletionPath } from "./task-deletion-path.tsx";
 
 type TaskDeletionSummaryProps = {
@@ -30,12 +31,20 @@ export function TaskDeletionSummary({
     (task) => !task.session && task.sessionRecorded !== false,
   ).length;
 
+  const pendingSessions = tasks.flatMap(({ session }) =>
+    session && !sessionAlreadyRemoved(session) ? [session] : [],
+  );
+
   const counts: [number, string][] = [
     [project ? 1 : 0, "project registration"],
     [tasks.length, "task"],
     [tasks.filter((task) => task.worktree).length, "worktree"],
     [tasks.filter((task) => task.branch).length, "branch"],
-    [tasks.filter((task) => task.session).length, "provider session"],
+    [
+      pendingSessions.filter((session) => !session.tree).length,
+      "provider session",
+    ],
+    [pendingSessions.filter((session) => session.tree).length, "session tree"],
   ];
 
   return (
