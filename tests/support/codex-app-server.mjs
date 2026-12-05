@@ -135,12 +135,16 @@ ws.on("connection", (client) => {
             ? { type: "apiKey" }
             : {
                 type: "chatgpt",
-                workspaceName: mode === "other workspace" ? "Team" : "Personal",
+                workspaceName: "Team",
               };
 
         reply({
           account: mode === "signed-out" ? null : account,
           userId: "fixture-user",
+          // Workspaces with the same name differ only by ID.
+          workspaceRouting: {
+            chatgptAccountId: mode === "other workspace" ? "team-b" : "team-a",
+          },
         });
       }
     }

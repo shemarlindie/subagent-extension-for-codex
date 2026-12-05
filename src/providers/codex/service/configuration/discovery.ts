@@ -44,6 +44,7 @@ const accountResponse = z.object({
     })
     .nullable(),
   userId: z.string().nullish(),
+  workspaceRouting: z.object({ chatgptAccountId: z.string() }).nullish(),
 });
 
 function upgradeInfo(path = ""): ProviderUpgradeInfo {
@@ -285,14 +286,15 @@ export class CodexDiscovery {
   private async readAccount(client: AppServerClient, observe = true) {
     const request = ++this.accountRequest;
 
-    const { account, userId } = accountResponse.parse(
+    const { account, userId, workspaceRouting } = accountResponse.parse(
       await client.request("account/read", { refreshToken: false }),
     );
 
     const scope = JSON.stringify([
       account?.type,
       userId ?? account?.email,
-      account?.workspaceName,
+      // Workspace names can repeat, so prefer the workspace ID.
+      workspaceRouting?.chatgptAccountId ?? account?.workspaceName,
       account?.planType,
     ]);
 
