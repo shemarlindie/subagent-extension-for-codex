@@ -488,7 +488,7 @@ test("a held wait's view older than the one applied is ignored", async (t) => {
   );
 });
 
-test("a pending project read is shared, and dropped once the global workers change", async (t) => {
+test("a pending project read is shared, dropped once the global workers change, and kept until replaced", async (t) => {
   const { controller, transport } = setup();
   t.onTestFinished(() => controller.dispose());
 
@@ -532,10 +532,17 @@ test("a pending project read is shared, and dropped once the global workers chan
   await flush();
   assert.equal(projectReads(), 2);
 
-  assert.equal(
-    controller.getSnapshot().projectWorkers["/repo"]?.[0]?.readiness?.ready,
-    true,
-  );
+  const shownReady = () =>
+    controller.getSnapshot().projectWorkers["/repo"]?.[0]?.readiness?.ready;
+
+  assert.equal(shownReady(), true);
+
+  // Forms keep the folder's workers until the reread a change calls for lands.
+  transport.projects = [{ repository: "/repo", kind: "repository" }];
+  await controller.refresh();
+  await flush();
+  assert.equal(controller.getSnapshot().projects.length, 1);
+  assert.equal(shownReady(), true);
 });
 
 test("a project's workers are read each time a form asks, and a failed read keeps what it showed", async (t) => {
