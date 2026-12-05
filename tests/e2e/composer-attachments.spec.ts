@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures.ts";
+import { expect, test, waitForMotionToFinish } from "./fixtures.ts";
 
 test("choose and drop request files, then paste and preview a follow-up image", async ({
   consolePage: page,
@@ -49,14 +49,7 @@ test("choose and drop request files, then paste and preview a follow-up image", 
   const previous = dialog.getByRole("button", { name: "Previous attachment" });
   const options = dialog.getByRole("button", { name: "File preview options" });
   await expect(options).toBeVisible();
-  // Base UI applies the opening style before starting the transition.
-  await expect(dialog).not.toHaveAttribute("data-starting-style");
-
-  await dialog.evaluate(async (node) => {
-    await Promise.all(
-      node.getAnimations().map((animation) => animation.finished),
-    );
-  });
+  await waitForMotionToFinish(dialog);
 
   const position = await previous.boundingBox();
   await previous.click();

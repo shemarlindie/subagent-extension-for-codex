@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 
-import { expect, test } from "./fixtures.ts";
+import { expect, test, waitForMotionToFinish } from "./fixtures.ts";
 
 test("About loads diagnostics on demand and rechecks the CLI", async ({
   consolePage: page,
@@ -822,17 +822,9 @@ test.describe("with motion", () => {
       exact: true,
     });
 
-    await expect
-      .poll(() =>
-        page
-          .locator(".profile-instructions", { has: instructions })
-          .evaluate(
-            (panel) =>
-              !panel.hasAttribute("data-starting-style") &&
-              panel.getAnimations().length === 0,
-          ),
-      )
-      .toBe(true);
+    await waitForMotionToFinish(
+      page.locator(".profile-instructions", { has: instructions }),
+    );
 
     await instructions.fill("Preserve this draft.");
     const pageFrame = page.locator(".settings-page");
