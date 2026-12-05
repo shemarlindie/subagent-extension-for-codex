@@ -49,8 +49,15 @@ test("choose and drop request files, then paste and preview a follow-up image", 
   const previous = dialog.getByRole("button", { name: "Previous attachment" });
   const options = dialog.getByRole("button", { name: "File preview options" });
   await expect(options).toBeVisible();
-  // The opening transition scales the dialog and its controls.
-  await expect(dialog).toHaveCSS("opacity", "1");
+  // Base UI applies the opening style before starting the transition.
+  await expect(dialog).not.toHaveAttribute("data-starting-style");
+
+  await dialog.evaluate(async (node) => {
+    await Promise.all(
+      node.getAnimations().map((animation) => animation.finished),
+    );
+  });
+
   const position = await previous.boundingBox();
   await previous.click();
   await expect(dialog).toHaveAccessibleName("archive.zip");
