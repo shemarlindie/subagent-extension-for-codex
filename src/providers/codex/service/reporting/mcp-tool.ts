@@ -50,20 +50,25 @@ function scalarText(value: string) {
     : plainText(value);
 }
 
+/** Serialized structure opens a container with a string, object or array. */
+const structured = /^\s*[[{]\s*["[{]/;
+
+/**
+ * Judge large or cut-off text by its opening characters alone. Structure is
+ * omitted, and diagnostic prose that starts with a bracket stays readable.
+ */
+const unparsedText = (text: string) =>
+  structured.test(text) ? "[omitted]" : plainText(text);
+
 /** Apply field redaction to small JSON results. Keep ordinary error prose readable. */
 function resultText(text: string) {
   if (dataUri.test(text)) return "[omitted]";
-
   if (!jsonContainer(text)) return plainText(text);
 
+  // Redacting each value of a large result costs more than its excerpt is worth.
+  if (text.length > EVENT_EXCERPT_CHARS) return unparsedText(text);
+
   try {
-    // Redacting each value of a large result costs more than its excerpt is worth.
-    if (text.length > EVENT_EXCERPT_CHARS) {
-      JSON.parse(text);
-
-      return "[omitted]";
-    }
-
     return JSON.stringify(
       parseWithSource(text, (key, value, { source }) => {
         if (omittedField(key) || redactText(key) !== key) return undefined;
@@ -74,8 +79,7 @@ function resultText(text: string) {
       }),
     );
   } catch {
-    // Diagnostic prose can also start with a bracket.
-    return plainText(text);
+    return unparsedText(text);
   }
 }
 

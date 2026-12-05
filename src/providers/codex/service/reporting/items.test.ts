@@ -152,6 +152,8 @@ it("redacts and bounds MCP details before recording even full events", () => {
           type: "text",
           text: JSON.stringify(["data:text/plain,private", "x".repeat(1500)]),
         },
+        // A tool can cut its own output short.
+        { type: "text", text: '["data:text/plain,private", "cut' },
         { type: "text", text: "cache hit ".repeat(250) + "private-tail" },
       ],
     },
@@ -166,6 +168,7 @@ it("redacts and bounds MCP details before recording even full events", () => {
     "Preview [omitted]",
     "[404] /documents/example was not found",
     "[ERROR]: resource not found",
+    "[omitted]",
     "[omitted]",
     "cache hit ".repeat(250),
   ].join("\n");

@@ -491,8 +491,8 @@ changes have their own rows.
   error. Open **Debug details** for small scalar arguments. Activity omits
   credential and payload fields, nested or oversized arguments, integers too
   large to show exactly, non-text blocks, structured results and metadata. Large
-  JSON results, serialized objects in other text, embedded JSON strings and data
-  URIs show as `[omitted]`.
+  or cut-off JSON results, serialized objects in other text, embedded JSON
+  strings and data URIs show as `[omitted]`.
 - **Debug details** shows an event's readable content, metadata and event data
   JSON. Tasks run with [full events](configuration.md#environment-variables)
   also show the original Claude response. Objects and arrays below the second
