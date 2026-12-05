@@ -590,6 +590,22 @@ it.each([
       parent_thread_id: ctx.task.session_id,
     };
 
+    const image = {
+      id: JSON.stringify(["child", "child-turn", "image"]),
+      name: "View image",
+      input: { path: "/workspace/design.png" },
+      agent_origin: origin,
+    };
+
+    expect(
+      vi
+        .mocked(ctx.emit)
+        .mock.calls.filter(([, data]) => "id" in data && data.id === image.id),
+    ).toEqual([
+      ["tool.started", image, undefined],
+      ["tool.completed", image, undefined],
+    ]);
+
     const patches = vi
       .mocked(ctx.emit)
       .mock.calls.filter(

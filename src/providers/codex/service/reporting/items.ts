@@ -85,6 +85,11 @@ export function nativeTool(
     case "subAgentActivity":
       return childActivityTool(item, titles);
 
+    case "imageView":
+      if (typeof item.path !== "string") return undefined;
+
+      return { id, name: "View image", input: { path: item.path } };
+
     case "webSearch":
       return { id, name: "Web search" };
 
