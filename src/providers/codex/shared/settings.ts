@@ -27,7 +27,7 @@ export const profileChoices = Object.entries(profileLabels).map(
 );
 
 export const readOnlyHelp =
-  "Read only lets commands and file tools inspect the workspace and attachments without editing files. An authorized MCP tool can make changes through its server.";
+  "Read only lets commands and file tools inspect the workspace and attachments without editing files.";
 
 export const permissionHelp =
   "Ask for approval sends eligible requests to the selected decision maker. Approve for me uses Codex’s automatic reviewer. Full access runs commands without a sandbox and skips approval prompts for commands and MCP tools. " +

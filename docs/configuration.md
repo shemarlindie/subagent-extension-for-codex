@@ -79,8 +79,7 @@ data directory and token file on each start.
 - The panel dev host adds the token server-side through the Vite proxy without
   that check. Don't run it on a computer shared with other users.
 
-A Codex worker can read the admin token if its Codex permissions allow access to
-the token file. Claude’s file tools block direct reads of the token.
+Claude’s file tools block direct reads of the token.
 
 Do not paste the token into a chat or commit it. Treat any authenticated raw
 service client as a trusted administrator.
@@ -293,16 +292,13 @@ tasks. Custom instructions cannot expand permissions or sandbox access.
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
 | Ask for approval | **Ask for approval** (`ask`) allows workspace edits. The selected decision maker reviews requests for additional access. | `default` asks before edits and other actions that need permission.                                                  |
 | Automatic review | **Approve for me** (`auto`) allows workspace edits. Codex automatically reviews eligible requests for additional access. | `auto` lets Claude Code's classifier decide.                                                                         |
-| Limit edits      | **Read only** (`read-only`) lets commands and file tools inspect the workspace and attachments without editing files.    | `plan` allows inspection and asks before edits.                                                                      |
-| Skip prompts     | **Full access** (`full-access`) removes the file and network sandbox and runs commands without approval prompts.         | `bypassPermissions` skips ordinary permission checks. Session restrictions still apply.                              |
+| Limit edits      | **Read only** (`read-only`)                                                                                              | `plan` allows inspection and asks before edits.                                                                      |
+| Skip prompts     | **Full access** (`full-access`)                                                                                          | `bypassPermissions` skips ordinary permission checks. Session restrictions still apply.                              |
 | Other modes      |                                                                                                                          | `acceptEdits` approves file edits automatically. `dontAsk` denies actions that would prompt and can block questions. |
 
 For a single task, set `provider_options.codex.permission_profile` or
 `provider_options.claude.permission_mode`. Omit it or use `inherit` for the
 profile or saved setting. Only you can grant more access than the saved setting.
-
-Codex workers use the same built-in filesystem permissions as regular Codex
-chats.
 
 Claude uses the extension's mode regardless of its own `permissions.defaultMode`
 or the parent agent's mode.
