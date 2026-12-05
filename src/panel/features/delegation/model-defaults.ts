@@ -1,31 +1,20 @@
 import { providerMetadata } from "../../../core/shared/providers/metadata.ts";
+import { splitModel } from "../../../core/shared/providers/model-provider.ts";
 import {
   aboveEffortCap,
-  effortCap,
   effortCapReason,
-  orgEffort,
+  modelReasoning,
   runtimeDefault,
 } from "../../../core/shared/providers/policy.ts";
-import type { ModelChoice } from "../../../core/shared/providers/types.ts";
 import { resolveModelDefaults } from "../../../core/shared/settings/model-defaults.ts";
 import { reasoningLevels } from "../../../core/shared/tasks/reasoning.ts";
 import type { Defaults, Worker } from "../../app/state/types.ts";
-import { workerChoice } from "./delegation.ts";
-
-/** A saved level a start keeps. It skips one the model is known not to support. */
-function runnableLevel(metadata: ModelChoice | undefined, level?: string) {
-  const known =
-    metadata?.supportsEffort === false ? [] : metadata?.supportedEffortLevels;
-
-  return level && (!known || known.some((item) => item === level))
-    ? level
-    : undefined;
-}
+import type { TaskWorker } from "./delegation.ts";
 
 /**
  * What a worker choice inherits when its model and reasoning are left at
  * default: the profile's setting, then the provider's, then the runtime
- * default the Default entry reports, which includes an org's.
+ * default the Default entry reports, which includes managed defaults.
  * `providerModel` and `providerReasoning` skip the profile's setting. The
  * runtime model is a name, as it has no value of its own. A saved level the
  * model doesn't support is skipped. The reasoning the model that runs has by
@@ -35,47 +24,45 @@ function runnableLevel(metadata: ModelChoice | undefined, level?: string) {
 export function modelDefaults(
   defaults: Defaults,
   workers: Worker[],
-  worker: string,
+  { provider, profile, info: workerInfo }: TaskWorker,
   selectedModel: string,
 ) {
-  const { provider, profile } = workerChoice(worker);
-  const workerInfo = workers.find((item) => item.provider === provider);
   const policy = workerInfo?.policy;
-  const saved = resolveModelDefaults(defaults, { provider, profile });
+  const saved = resolveModelDefaults(defaults, { provider, profile }, workers);
 
-  // Blank runs Default, which is the org's model when it sets one.
-  const runs = selectedModel.trim() || saved.model || "default";
+  // Blank uses Default, including a model set by managed policy. The worker
+  // already follows a tagged model's provider.
+  const runs =
+    splitModel(selectedModel.trim()).model || saved.model || "default";
+
   const models = workerInfo?.models ?? [];
-  const metadata = models.find((item) => item.value === runs);
+
+  const { metadata, levels, allows, preferred, cap } = modelReasoning(
+    models,
+    runs,
+    policy,
+  );
+
   const runtime = runtimeDefault(models);
 
   const supported =
-    metadata?.supportsEffort === false
-      ? []
-      : (metadata?.supportedEffortLevels ??
-        providerMetadata(provider, workerInfo?.metadata)?.defaultEffortLevels ??
-        reasoningLevels);
+    levels ??
+    providerMetadata(provider, workerInfo?.metadata)?.defaultEffortLevels ??
+    reasoningLevels;
 
-  const model = metadata?.resolvedModel ?? runs;
-
-  // The model's own default includes the org's, which covers an unlisted model.
-  const inheritedLevel = supported.find(
-    (level) => level === (metadata?.resolvedEffort ?? orgEffort(policy, model)),
-  );
+  const inheritedLevel = supported.find((level) => level === preferred);
 
   return {
     provider,
     model: saved.model ?? runtime.model,
-    reasoning:
-      runnableLevel(metadata, saved.reasoning_effort) ?? inheritedLevel,
+    reasoning: allows(saved.reasoning_effort) ?? inheritedLevel,
     providerModel: saved.providerModel,
-    providerReasoning:
-      runnableLevel(metadata, saved.providerReasoning) ?? inheritedLevel,
+    providerReasoning: allows(saved.providerReasoning) ?? inheritedLevel,
     runtimeModel: runtime.model,
     workerInfo,
     metadata,
     supported,
-    cap: effortCap(policy, model),
+    cap,
   };
 }
 

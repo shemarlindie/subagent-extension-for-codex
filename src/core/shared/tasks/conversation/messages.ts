@@ -1,5 +1,4 @@
 import type { MessageAttachment } from "../../attachments/model.ts";
-import { eventPayload } from "../../events/payload.ts";
 import type { Event } from "../../events/types.ts";
 import type { Delivery, Sender, TaskView } from "../model.ts";
 import { visualId, visualPlaceholder } from "../visual.ts";
@@ -45,36 +44,16 @@ export type ConversationMessage = {
   wrap_up?: WrapUp;
 };
 
-/** A worker message's SDK id, so its text blocks and draft share it. */
-function workerMessageId(e: Event) {
-  return eventPayload(e, "agent.message")?.message_id ?? `evt_${e.id}`;
-}
+/** Index queued messages by their delivery state for the conversation. */
+function queueStates(task: TaskView) {
+  const waiting = new Map<string, Pick<ConversationMessage, "state">>();
+  for (const { id } of task.queue) waiting.set(id, { state: "queued" });
 
-/** Text the main worker wrote, leaving out subagents' messages. */
-function workerText(e: Event) {
-  const message = eventPayload(e, "agent.message");
-  if (!message || message.parent_tool_use_id) return undefined;
+  for (const { id } of task.pending_steers) {
+    waiting.set(id, { state: "pending_steer" });
+  }
 
-  return message.text.trim() ? message.text : undefined;
-}
-
-const same = (message: string, reply: string) => {
-  const a = message.trim();
-  const b = reply.trim();
-
-  return a === b || a.endsWith(b);
-};
-
-/** Where a sent message waits, if the running turn hasn't taken it yet. */
-function queueState(
-  id: string,
-  pending: Set<string>,
-  queued: Set<string>,
-): Pick<ConversationMessage, "state"> {
-  if (pending.has(id)) return { state: "pending_steer" };
-  if (queued.has(id)) return { state: "queued" };
-
-  return {};
+  return waiting;
 }
 
 /**
@@ -89,8 +68,7 @@ export function conversation(
   task: TaskView,
   events: Event[],
 ): [ConversationMessage, ...ConversationMessage[]] {
-  const pending = new Set(task.pending_steers.map((m) => m.id));
-  const queued = new Set(task.queue.map((m) => m.id));
+  const waiting = queueStates(task);
   let turn = 1;
 
   // The task's request always opens its conversation.
@@ -106,106 +84,74 @@ export function conversation(
     },
   ];
 
-  for (const e of [...events].sort((a, b) => a.id - b.id)) {
-    const started = eventPayload(e, "task.started");
-    if (started) turn = started.turn;
+  for (const { id: event_id, timestamp, view } of events.toSorted(
+    (a, b) => a.id - b.id,
+  )) {
+    if (view.kind !== "known") continue;
+    const position = { event_id, timestamp, turn };
 
-    const instruction = eventPayload(e, "task.instruction");
-
-    if (instruction) {
-      const id = instruction.message_id;
+    if (view.type === "task.started") {
+      turn = view.data.turn;
+    } else if (view.type === "task.instruction") {
+      const { message_id: id, from, message: text, delivery } = view.data;
 
       messages.push({
-        id,
-        event_id: e.id,
-        timestamp: e.timestamp,
-        turn,
-        from: instruction.from,
+        ...position,
         kind: "message",
-        text: instruction.message,
-        delivery: instruction.delivery,
-        ...queueState(id, pending, queued),
+        id,
+        from,
+        text,
+        delivery,
+        ...waiting.get(id),
       });
-    }
-
-    if (eventPayload(e, "agent.message")) {
-      const text = workerText(e);
-      if (text === undefined) continue;
-      const id = workerMessageId(e);
+    } else if (view.type === "agent.message") {
+      const { message_id, parent_tool_use_id, agent_origin, text } = view.data;
+      if (parent_tool_use_id || agent_origin || !text.trim()) continue;
+      const id = message_id ?? `evt_${event_id}`;
       const previous = messages.at(-1);
 
       // Text blocks of one SDK message form one message.
       if (previous?.id === id && previous.from === "worker") {
-        previous.text = `${previous.text}\n\n${text}`;
-        previous.event_id = e.id;
-        continue;
-      }
-
-      messages.push({
-        id,
-        event_id: e.id,
-        timestamp: e.timestamp,
-        turn,
-        from: "worker",
-        kind: "message",
-        text,
-      });
-    }
-
-    const visual = eventPayload(e, "agent.visual");
-
-    if (visual) {
-      const id = visualId(visual.visual);
-      const text = visualPlaceholder(visual.visual, visual.title);
-      const shown = messages.find((m) => m.id === id);
-
-      if (shown) {
-        Object.assign(shown, {
-          event_id: e.id,
-          timestamp: e.timestamp,
-          turn,
-          text,
-        });
+        previous.text += "\n\n" + text;
+        previous.event_id = event_id;
       } else {
         messages.push({
+          ...position,
           id,
-          event_id: e.id,
-          timestamp: e.timestamp,
-          turn,
           from: "worker",
-          kind: "visual",
+          kind: "message",
           text,
         });
       }
-    }
-
-    const reply = eventPayload(e, "agent.reply");
-
-    if (reply) {
-      const text = reply.text;
-      const replyTurn = reply.turn;
-      const wrapUp = reply.wrap_up ? { wrap_up: reply.wrap_up } : {};
+    } else if (view.type === "agent.visual") {
+      const { visual, title } = view.data;
+      const id = visualId(visual);
+      const update = { ...position, text: visualPlaceholder(visual, title) };
+      const shown = messages.find((m) => m.id === id);
+      if (shown) Object.assign(shown, update);
+      else messages.push({ id, from: "worker", kind: "visual", ...update });
+    } else if (view.type === "agent.reply") {
+      const { turn, text, wrap_up } = view.data;
+      const wrapUp = wrap_up ? { wrap_up } : {};
 
       const last = messages.findLast(
-        (m) =>
-          m.from === "worker" && m.kind !== "visual" && m.turn === replyTurn,
+        (m) => m.from === "worker" && m.kind !== "visual" && m.turn === turn,
       );
 
-      if (last && last.kind === "message" && same(last.text, text)) {
-        Object.assign(last, { kind: "reply", event_id: e.id, ...wrapUp });
-        continue;
+      if (last?.kind === "message" && last.text.trim().endsWith(text.trim())) {
+        Object.assign(last, { kind: "reply", event_id, ...wrapUp });
+      } else {
+        messages.push({
+          event_id,
+          timestamp,
+          turn,
+          id: `reply_${event_id}`,
+          from: "worker",
+          kind: "reply",
+          text,
+          ...wrapUp,
+        });
       }
-
-      messages.push({
-        id: `reply_${e.id}`,
-        event_id: e.id,
-        timestamp: e.timestamp,
-        turn: replyTurn,
-        from: "worker",
-        kind: "reply",
-        text,
-        ...wrapUp,
-      });
     }
   }
 

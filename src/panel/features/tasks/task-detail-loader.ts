@@ -32,7 +32,10 @@ export function detailReads(state: Snapshot) {
       task_id: id,
       after: state.chat?.task === id ? state.chat.cursor : 0,
     },
-    activity: { task_id: id, after: activityCursor(state.events, id) },
+    activity: {
+      task_id: id,
+      after: activityCursor(state.events, id, state.activityCursor),
+    },
   };
 }
 
@@ -65,7 +68,11 @@ export class TaskDetailLoader {
     if (!chat || !activity) return true;
 
     const events = mergeActivity(
-      { events: current.events, dropped: current.droppedEvents },
+      {
+        events: current.events,
+        dropped: current.droppedEvents,
+        cursor: current.activityCursor,
+      },
       id,
       activity,
     );
@@ -73,15 +80,9 @@ export class TaskDetailLoader {
     this.context.patch({
       events: events.events,
       droppedEvents: events.dropped,
-      activityHistoryLoading:
-        current.activityHistoryLoading === id
-          ? undefined
-          : current.activityHistoryLoading,
+      activityCursor: events.cursor,
+      loadingTaskHistory: undefined,
       chat: mergeChat(current.chat, id, chat),
-      chatHistoryLoading:
-        current.chatHistoryLoading === id
-          ? undefined
-          : current.chatHistoryLoading,
     });
 
     this.context.drafts.show(draftRead);

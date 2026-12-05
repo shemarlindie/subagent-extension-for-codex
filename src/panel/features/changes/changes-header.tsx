@@ -71,7 +71,7 @@ export function ChangesHeader({ task, changes }: ChangesHeaderProps) {
           </ToggleGroup>
         )}
         <div className="changes-summary-row">
-          <span className="changes-summary" title={summary}>
+          <span className="changes-summary text-ellipsis" title={summary}>
             {summary}
           </span>
           {files.length > 0 && (

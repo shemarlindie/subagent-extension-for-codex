@@ -8,7 +8,11 @@ import {
 } from "../../../../shared/tasks/conversation/messages.ts";
 import { PARENT_SUPERVISION_PROTOCOL } from "../../../../shared/tasks/conversation/parent-protocol.ts";
 import { WAITING_MESSAGE_LIMIT } from "../../../../shared/tasks/conversation/waiting-limit.ts";
-import { startSchema } from "../../../../shared/tasks/model.ts";
+import {
+  budgetRaiseSchema,
+  startSchema,
+  type InputAuthority,
+} from "../../../../shared/tasks/model.ts";
 import { replyFrom, taskSummary } from "../../../../shared/tasks/task-list.ts";
 import {
   autoRegisterChatProject,
@@ -23,26 +27,45 @@ import {
   MAX_MESSAGE_WAIT_SECONDS,
   pollMessages,
 } from "../../../features/tasks/conversation/message-poll.ts";
+import type { SendOptions } from "../../../features/tasks/runtime/send-requests.ts";
 import {
   panelContextInput,
   resolvePanelContext,
 } from "../../panel/panel-context.ts";
 import {
-  archivedFilter,
   messageInput,
   queuedMessage,
   taskId,
+  taskListInput,
   tool,
   type ToolContext,
 } from "./definition.ts";
 
+/** Both send tools report the same receipt. Each passes its authenticated sender. */
+export async function sendMessage(
+  { c, owner }: ToolContext,
+  sender: InputAuthority,
+  {
+    task_id,
+    message,
+    ...options
+  }: SendOptions & { task_id: string; message: string },
+) {
+  const { message_id, state, task } = await c.send(
+    owner,
+    task_id,
+    message,
+    sender,
+    options,
+  );
+
+  return { message_id, state, status: task.status };
+}
+
 /** Tools the parent agent calls; the panel uses some of them too. */
-export function agentTools({
-  c,
-  owner,
-  authority,
-  hostDirectory,
-}: ToolContext) {
+export function agentTools(context: ToolContext) {
+  const { c, owner, authority } = context;
+
   return {
     get_panel_context: tool({
       readOnly: true,
@@ -64,7 +87,7 @@ export function agentTools({
       description:
         "Find the current chat's project from host directory metadata: its Git root, a registered folder containing it, or the directory itself. Reports whether it is registered and its Git state. Never registers. For an unregistered project, follow next_step.",
       schema: z.strictObject({}),
-      run: () => currentChatProject(c, owner, hostDirectory),
+      run: (_, hostDirectory) => currentChatProject(c, owner, hostDirectory),
     }),
     get_settings: tool({
       readOnly: true,
@@ -98,22 +121,13 @@ export function agentTools({
             .optional(),
           budget: startSchema.shape.budget
             .unwrap()
-            .extend({
-              max_runtime_minutes: startSchema.shape.budget
-                .unwrap()
-                .shape.max_runtime_minutes.unwrap()
-                .optional(),
-              max_cost_usd: startSchema.shape.budget
-                .unwrap()
-                .shape.max_cost_usd.unwrap()
-                .optional(),
-            })
+            .extend(budgetRaiseSchema.shape)
             .optional(),
         })
         // Passes unknown keys on, so the start rejects a legacy context.
         .loose(),
       // Null opts out of host correlation; persisted tasks keep the optional string contract.
-      run: async (a) => {
+      run: async (a, hostDirectory) => {
         await autoRegisterChatProject(c, owner, hostDirectory, a.repository);
 
         return c.start(
@@ -145,11 +159,7 @@ export function agentTools({
       conversation: "chat",
       description:
         "List your tasks as summaries, newest first, optionally filtered by conversation and repository. null conversation_id means all conversations. Each summary has the task's status, turn, the kind of any pending_input, error, queued message count, plan progress (done, total and the current step) and an excerpt of its latest reply. Read a task's full state with get_task and its conversation with list_messages.",
-      schema: z.object({
-        conversation_id: z.string().nullable().optional(),
-        repository: z.string().optional(),
-        archived: archivedFilter,
-      }),
+      schema: taskListInput,
       run: (a) => {
         const filters = {
           conversation: a.conversation_id || undefined,
@@ -157,21 +167,27 @@ export function agentTools({
           archived: a.archived,
         };
 
-        const archived = c.archive.times(owner, filters);
-
-        const replies = c.store.latestEvents(owner, "agent.reply", filters);
-
         return c.store
           .list(owner, filters)
-          .map((t) => taskSummary(t, replies.get(t.id), archived.get(t.id)));
+          .map(({ task, reply, archivedAt }) =>
+            taskSummary(task, reply, archivedAt),
+          );
       },
     }),
     list_workers: tool({
       readOnly: true,
       description:
-        "List installed providers with their profiles, capabilities, readiness, models and any org policy limits. Pass the task's repository when known, so its project settings apply. An unapproved folder reads what applies outside any project. When readiness.ready is false, report readiness.message to the user instead of retrying. When policy is present, its blocked choices fail at start_task; absent policy doesn't mean everything is allowed.",
-      schema: z.object({ repository: z.string().optional() }),
-      run: (a) => c.availableWorkers(owner, a.repository),
+        "List installed providers with their profiles, capabilities, readiness, models and any managed policy limits. Pass the task's repository when known, so its project settings apply. An unapproved folder reads what applies outside any project. When readiness.ready is false, report readiness.message to the user instead of retrying. An explicitly requested blocked choice fails. A blocked saved permission can have a fallback. The worker enforces policy when it runs.",
+      schema: z.object({
+        repository: z.string().optional(),
+        catalog: z
+          .enum(["read", "omit", "refresh"])
+          .optional()
+          .describe(
+            "Use omit for readiness without models or policy, or refresh to retry model discovery now.",
+          ),
+      }),
+      run: (a) => c.availableWorkers(owner, a.repository, a.catalog),
     }),
     interrupt_task: tool({
       description:
@@ -180,22 +196,9 @@ export function agentTools({
       run: (a) => c.interrupt(owner, a.task_id, a.send_pending),
     }),
     send_message: tool({
-      description: `Send the worker a message. On an idle task (completed, failed or interrupted) it starts the next turn, resuming the session or starting a new one that carries the conversation, and recreates a removed worktree. While a turn runs, delivery decides how the message arrives. A task holds at most ${WAITING_MESSAGE_LIMIT} waiting messages, queued or pending steers, so further steers and queued messages fail until one is taken or removed. Returns message_id and state: started, pending_steer or queued. Read replies with list_messages.`,
+      description: `Send the worker a message. An idle task starts its next turn unless a retry, uncertain delivery or exhausted runtime budget holds its queue. Resolve the hold in the panel or raise the exhausted budget. New turns resume the session or start one with the conversation and recreate a removed worktree. While a turn runs, delivery decides how the message arrives. A task holds at most ${WAITING_MESSAGE_LIMIT} waiting messages, queued or pending steers, so further steers and queued messages fail until one is taken or removed. Returns message_id and state: started, pending_steer or queued. Read replies with list_messages.`,
       schema: messageInput,
-      run: async (a) => {
-        const sent = await c.send(owner, a.task_id, a.message, authority, {
-          delivery: a.delivery,
-          budget: a.budget,
-          request_id: a.request_id,
-          attachments: a.attachments,
-        });
-
-        return {
-          message_id: sent.message_id,
-          state: sent.state,
-          status: sent.task.status,
-        };
-      },
+      run: (a) => sendMessage(context, authority, a),
     }),
     remove_queued_message: tool({
       description:
@@ -205,7 +208,7 @@ export function agentTools({
     }),
     submit_input: tool({
       description:
-        "Answer pending_input with its exact request_id. Answer questions directly. Decide a permission only when it is routed to you: provider_options.claude.approval_decider is parent_agent for Claude, or approval_mode is parent_agent for other providers. Judge it against the scope the user authorized. For permissions routed to the user, show the request and direct the user to the panel's Approve or Deny buttons.",
+        "Answer pending_input using its request_id. If required_decider is user, direct the user to the panel's Approve or Deny buttons. Otherwise, answer questions directly. Decide permissions only within the user's authorized scope and when the worker's approval_decider is parent_agent.",
       schema: taskId.extend({
         request_id: z.string(),
         approved: z.boolean(),

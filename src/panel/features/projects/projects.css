@@ -41,7 +41,7 @@
   width: min(360px, 78%);
   height: 9px;
 }
-.project-skeleton-remove {
+.project-skeleton-action {
   flex: none;
   width: 24px;
   height: 24px;
@@ -103,14 +103,23 @@
 .managed-project-title:has([data-editing]) ~ * {
   display: none;
 }
-.managed-project-archive,
-.managed-project-remove {
+.managed-project-archive {
   color: var(--muted);
-}
-.managed-project-remove:hover {
-  color: var(--color-text-danger);
 }
 
 .remove-project-name {
   overflow-wrap: anywhere;
+}
+
+.folder-trust-overlay {
+  z-index: 12;
+}
+#folder-trust-dialog.dialog {
+  z-index: 13;
+  width: min(420px, calc(100vw - 32px));
+  overflow-wrap: anywhere;
+}
+.folder-trust-actions {
+  display: grid;
+  gap: 8px;
 }

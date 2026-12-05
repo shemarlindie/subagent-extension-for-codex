@@ -176,7 +176,7 @@ test("a dialog's fields render only when their props change", async (t) => {
         "DescriptionField",
         "WorkspaceField",
         "RevisionField",
-        "WorkerField",
+        "ProfileField",
         "ModelFields",
         "ApprovalField",
         "BudgetFields",

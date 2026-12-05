@@ -193,7 +193,6 @@ test("console SSE reports each stream's revisions, and disposal closes the strea
   const observed = callbacks();
   await transport.connect(observed.events);
   transport.watch();
-  assert.equal(transport.streamsChanges, true);
   assert.deepEqual(urls, ["https://console.example/api/events"]);
   const [first] = streams;
   assert.ok(first);

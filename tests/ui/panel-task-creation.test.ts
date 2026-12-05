@@ -75,8 +75,13 @@ test("task form keeps fractional runtime defaults and rejects cost budgets for u
   assert.equal(selectedProjectPath(), "/repo/a");
 
   await enterTask(user, "Investigate failing tests");
-  await selectOption(user, "Worker", "fixture · reviewer");
-  await pasteText(user, screen.getByLabelText("Model"), "selected-model");
+
+  await pasteText(
+    user,
+    screen.getByLabelText("Model"),
+    "fixture:selected-model",
+  );
+
   await selectOption(user, "Reasoning", "high");
   await user.click(screen.getByRole("switch", { name: "Cost limit" }));
   await user.click(screen.getByRole("button", { name: "Start task" }));
@@ -213,7 +218,7 @@ test("delegation starts a read-only profile in plan mode, keeps a chosen mode an
 
   await screen.findByRole("dialog");
 
-  await selectOption(user, "Worker", "claude · reviewer");
+  await selectOption(user, "Profile", "Reviewer");
 
   assert.equal(
     screen.getByRole("combobox", { name: "Permission mode" }).textContent,
@@ -221,14 +226,14 @@ test("delegation starts a read-only profile in plan mode, keeps a chosen mode an
   );
 
   // Switching profiles resets the mode: a write profile takes the saved one.
-  await selectOption(user, "Worker", "claude · implementer");
+  await selectOption(user, "Profile", "Implementer");
 
   assert.equal(
     screen.getByRole("combobox", { name: "Permission mode" }).textContent,
     "Auto — Claude Code decides",
   );
 
-  await selectOption(user, "Worker", "claude · reviewer");
+  await selectOption(user, "Profile", "Reviewer");
   await selectOption(user, "Permission mode", "Accept edits");
   await selectOption(user, "Approval decision maker", "Parent agent");
   await user.click(screen.getByRole("switch", { name: "Bash sandbox" }));

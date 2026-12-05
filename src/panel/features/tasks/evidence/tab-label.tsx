@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
+import { formatCount } from "../../../../core/shared/text.ts";
 import { MotionContent } from "../../../shared/components/motion/motion-content.tsx";
 import { Presence } from "../../../shared/components/motion/presence.tsx";
-import { formatCount } from "../../../shared/utils/format.ts";
 
 interface TabLabelProps {
   count: number;

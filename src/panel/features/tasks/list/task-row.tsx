@@ -6,14 +6,13 @@ import {
   pinnedPlan,
   planProgress,
 } from "../../../../core/shared/tasks/plan.ts";
+import { labelFromKey } from "../../../../core/shared/text.ts";
 import { useController } from "../../../app/state/controller-context.tsx";
-import { profileLabel } from "../../../app/state/selectors.ts";
 import type { Task } from "../../../app/state/types.ts";
-import { Button } from "../../../shared/components/button/button.tsx";
-import { Icon } from "../../../shared/components/icons/icons.tsx";
+import { IconButton } from "../../../shared/components/button/icon-button.tsx";
+import { MenuPopup } from "../../../shared/components/menu-popup.tsx";
 import { reducedMotion } from "../../../shared/components/motion/motion-utils.ts";
 import { Presence } from "../../../shared/components/motion/presence.tsx";
-import { TooltipWrapper } from "../../../shared/components/tooltip.tsx";
 import { composerMode } from "../chat/chat-model.ts";
 import { UnreadDot } from "../unread/unread-dot.tsx";
 import { TaskStatusIcon } from "./task-status-icon.tsx";
@@ -132,47 +131,36 @@ export const TaskRow = memo(function TaskRow({
           <TaskRowContent task={task} keepSlot={canArchive} />
         </ContextMenu.Trigger>
         {pressed === undefined && canArchive && (
-          <TooltipWrapper label="Archive task">
-            <Button
-              variant="ghost"
-              className="row-archive"
-              aria-description={task.title}
-              onClick={archive}
-            >
-              <Icon name="archive" size={12} />
-            </Button>
-          </TooltipWrapper>
+          <IconButton
+            label="Archive task"
+            icon="archive"
+            size={12}
+            className="row-archive"
+            aria-description={task.title}
+            onClick={archive}
+          />
         )}
       </div>
-      <ContextMenu.Portal>
-        <ContextMenu.Positioner className="menu-positioner">
-          <ContextMenu.Popup className="menu-popup">
-            {onActivate && (
-              <ContextMenu.Item
-                className="menu-item"
-                onClick={() => onActivate(task.id, "toggle")}
-              >
-                Select task
-              </ContextMenu.Item>
-            )}
-            <ContextMenu.Item
-              className="menu-item"
-              data-action={task.unread ? "mark-read" : "mark-unread"}
-              onClick={toggleRead}
-            >
-              {task.unread ? "Mark read" : "Mark unread"}
-            </ContextMenu.Item>
-            <ContextMenu.Item
-              className="menu-item"
-              data-action="archive"
-              disabled={!canArchive}
-              onClick={archive}
-            >
-              Archive
-            </ContextMenu.Item>
-          </ContextMenu.Popup>
-        </ContextMenu.Positioner>
-      </ContextMenu.Portal>
+      <MenuPopup contextMenu>
+        {onActivate && (
+          <ContextMenu.Item onClick={() => onActivate(task.id, "toggle")}>
+            Select task
+          </ContextMenu.Item>
+        )}
+        <ContextMenu.Item
+          data-action={task.unread ? "mark-read" : "mark-unread"}
+          onClick={toggleRead}
+        >
+          {task.unread ? "Mark read" : "Mark unread"}
+        </ContextMenu.Item>
+        <ContextMenu.Item
+          data-action="archive"
+          disabled={!canArchive}
+          onClick={archive}
+        >
+          Archive
+        </ContextMenu.Item>
+      </MenuPopup>
     </ContextMenu.Root>
   );
 });
@@ -187,7 +175,7 @@ type TaskRowContentProps = Pick<TaskRowProps, "task"> & {
 // The icon tells profiles apart, so the worker's name is for screen readers
 // only.
 function TaskRowContent({ task, keepSlot }: TaskRowContentProps) {
-  const worker = profileLabel(task.worker_profile);
+  const worker = labelFromKey(task.worker_profile);
 
   return (
     <>
@@ -224,7 +212,7 @@ function TaskRowAsk({ task }: Pick<TaskRowProps, "task">) {
 
   return (
     <Presence show={Boolean(ask)} as="span">
-      {ask && <span className="row-ask">{ask}</span>}
+      {ask && <span className="row-ask text-ellipsis">{ask}</span>}
     </Presence>
   );
 }

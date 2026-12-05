@@ -1,0 +1,5 @@
+allowed_sandbox_modes = ["read-only"]
+allowed_approvals_reviewers = ["user"]
+
+[features]
+guardian_approval = false

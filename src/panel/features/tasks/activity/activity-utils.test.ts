@@ -4,7 +4,11 @@ import { test } from "vitest";
 
 import { decodedEvent } from "../../../../core/shared/events/decode.ts";
 import type { Event } from "../../../app/state/types.ts";
-import { responsePreview, thinkingOnly, turnStats } from "./activity-utils.ts";
+import {
+  activityMessages,
+  responsePreview,
+  turnStats,
+} from "./activity-utils.ts";
 
 const completed = (data: Record<string, unknown>): Event =>
   decodedEvent({
@@ -15,19 +19,15 @@ const completed = (data: Record<string, unknown>): Event =>
     data,
   });
 
-test("a reply preview counts Unicode characters, not UTF-16 units", () => {
-  const text = "😀".repeat(101);
+test("previews keep whole Unicode characters at either end", () => {
+  const middle = "😀".repeat(99);
+  const text = "A" + middle + "Z";
 
-  assert.equal(responsePreview(text), `${"😀".repeat(100)}...`);
+  assert.equal(responsePreview(text), "A" + middle + "...");
+  assert.equal(responsePreview(text, true), "..." + middle + "Z");
 });
 
 test("turn stats count cached input from the validated payload", () => {
-  const compact = (value: number) =>
-    new Intl.NumberFormat(undefined, {
-      notation: "compact",
-      maximumFractionDigits: 1,
-    }).format(value);
-
   assert.deepEqual(
     turnStats(
       completed({
@@ -39,7 +39,7 @@ test("turn stats count cached input from the validated payload", () => {
         },
       }),
     ),
-    [`${compact(3010)} in · ${compact(0)} out tokens`],
+    ["3K in · 0 out tokens"],
   );
 });
 
@@ -58,5 +58,5 @@ test("thinking-only groups accept an array of thinking blocks", () => {
     },
   });
 
-  assert.equal(thinkingOnly([event]), true);
+  assert.equal(activityMessages([event]).onlyThinking, true);
 });

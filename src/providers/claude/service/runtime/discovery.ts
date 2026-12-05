@@ -7,6 +7,7 @@ import {
   type Settings,
 } from "@anthropic-ai/claude-agent-sdk";
 
+import { CachedRead } from "../../../../core/service/features/providers/cached-read.ts";
 import {
   logError,
   logEvent,
@@ -18,10 +19,9 @@ import type {
 import {
   claudeOverrideDefaults,
   claudePermissionModes,
-  MODE_TURNED_OFF_BY_ORG,
-  type ClaudeOverrides,
+  MODE_DISABLED_BY_POLICY,
+  type ClaudePolicy,
 } from "../../shared/permissions.ts";
-import type { ClaudeCli } from "../configuration/executable.ts";
 import {
   policySettings,
   readSessionSettings,
@@ -30,7 +30,7 @@ import {
   type SettingsReader,
 } from "../configuration/session-settings.ts";
 import { otherPolicyKeys, policyNotes } from "./policy-notes.ts";
-import { CachedRead, READ_CACHE_MS, turnlessSession } from "./session-reads.ts";
+import { withReadSession } from "./session-reads.ts";
 
 type Discovered = { models: ModelChoice[]; policy?: ProviderPolicy };
 
@@ -52,8 +52,9 @@ function blockedModes(settings: SessionSettings | undefined) {
       ? [
           {
             value,
+            fallback: "default",
             reason: settingsBlockMode(value, policy)
-              ? MODE_TURNED_OFF_BY_ORG
+              ? MODE_DISABLED_BY_POLICY
               : SETTINGS_REASON,
           },
         ]
@@ -93,23 +94,20 @@ const catalogEntry = (models: ModelChoice[], model: string) =>
   );
 
 /** Each model's own reasoning default or cap, by model name, when policy sets any. */
-function byModel(
-  policy: Settings,
-  setting: "effortLevel" | "maxEffortLevel",
-  field: "model_default_effort" | "model_max_effort",
-) {
+function byModel(policy: Settings, setting: "effortLevel" | "maxEffortLevel") {
   const levels = Object.entries(policy.modelSettings ?? {}).flatMap(
     ([model, settings]) =>
       settings[setting] ? [[model, settings[setting]]] : [],
   );
 
-  return levels.length ? { [field]: Object.fromEntries(levels) } : {};
+  return levels.length ? Object.fromEntries(levels) : undefined;
 }
 
 /**
- * Each entry with the reasoning it runs by default, and the Default entry as
- * the model it runs. Claude Code's own description follows an org's
- * allowlist, and misses a model that settings or policy set.
+ * Each entry with the reasoning it runs by default, and the Default entry
+ * named Default and described as the model it runs. Claude Code's own
+ * description reflects a managed allowlist, and misses a model that settings
+ * or policy set.
  */
 function withResolvedDefaults(
   models: ModelChoice[],
@@ -117,7 +115,7 @@ function withResolvedDefaults(
   efforts: Map<string, string> = new Map(),
 ) {
   const applied = settings?.applied?.model;
-  const org = !!policySettings(settings)?.model;
+  const managed = !!policySettings(settings)?.model;
 
   return models.map((choice) => {
     const effort =
@@ -129,14 +127,18 @@ function withResolvedDefaults(
 
     if (choice.value !== "default") return withEffort;
 
-    if (!applied || choice.resolvedModel === applied) return withEffort;
+    // Named Default, as other providers name theirs, without Claude Code's
+    // "(recommended)".
+    const named = { ...withEffort, displayName: "Default" };
+
+    if (!applied || choice.resolvedModel === applied) return named;
 
     const match = catalogEntry(models, applied);
 
     return {
-      ...withEffort,
+      ...named,
       resolvedModel: applied,
-      description: `Use the default model (currently ${match?.displayName ?? applied})${org ? " · Set by your organization" : ""}`,
+      description: `Use the default model (currently ${match?.displayName ?? applied})${managed ? " · Set by managed policy" : ""}`,
       ...(match
         ? {
             supportsEffort: match.supportsEffort,
@@ -167,37 +169,32 @@ async function policyFrom(
 
   return {
     managed: true,
-    ...(source ? { source } : {}),
+    source,
     blocked: modes,
-    ...(policy.availableModels
-      ? {
-          available_models: policy.availableModels,
-          available_models_match: policy.availableModelsMatch ?? "prefix",
-        }
-      : {}),
-    ...(policy.model && applied
-      ? {
-          default_model: {
+    available_models: policy.availableModels,
+    available_models_match: policy.availableModels
+      ? (policy.availableModelsMatch ?? "prefix")
+      : undefined,
+    default_model:
+      policy.model && applied
+        ? {
             id: applied.model,
             name:
               catalogEntry(models, applied.model)?.displayName ?? applied.model,
-          },
-        }
-      : {}),
-    ...(policy.effortLevel ? { default_effort: policy.effortLevel } : {}),
-    ...byModel(policy, "effortLevel", "model_default_effort"),
-    ...(policy.maxEffortLevel ? { max_effort: policy.maxEffortLevel } : {}),
-    ...byModel(policy, "maxEffortLevel", "model_max_effort"),
-    ...(policy.permissions?.denyInsteadOfPrompting
-      ? { prompts_denied: true }
-      : {}),
+          }
+        : undefined,
+    default_effort: policy.effortLevel || undefined,
+    model_default_effort: byModel(policy, "effortLevel"),
+    max_effort: policy.maxEffortLevel || undefined,
+    model_max_effort: byModel(policy, "maxEffortLevel"),
+    prompts_denied: policy.permissions?.denyInsteadOfPrompting || undefined,
     notes: policyNotes(policy),
   };
 }
 
 /**
  * The reasoning a model runs by default, read with the session switched to it.
- * The `model` flag switches the session itself, even over an org's model, and
+ * The `model` flag switches the session itself, even over a managed model, and
  * far faster than `setModel`.
  */
 async function effortOn(session: Query & SettingsReader, choice: ModelChoice) {
@@ -276,47 +273,54 @@ async function readPolicy(
   return { settings, efforts, policy: found };
 }
 
-/**
- * The models the installed Claude Code offers and the policy that applies, read
- * by starting the native harness without a turn. It follows the same rules as a
- * task's session in `cwd`, so its answer is what a task there would get.
- * Without a project folder it reads outside any project. Polling reads the
- * cache, and a failure is remembered briefly so a broken runtime isn't
- * relaunched on every read.
- */
+/** Read models and policy in a turnless session with the task's settings and folder. */
 export class ClaudeDiscovery {
-  private catalog = new CachedRead<Discovered>(
-    () => this.discover(),
-    "provider.discovery_failed",
-  );
+  private catalog = new CachedRead<Discovered>({
+    failureEvent: "provider.discovery_failed",
+  });
+
+  private settingsPolicy = new CachedRead<ProviderPolicy | undefined>({
+    failureEvent: "provider.policy_read_failed",
+  });
 
   constructor(
     private launch: typeof query,
-    private cli: Pick<ClaudeCli, "executable">,
+    private executable: string,
     private configuration: Pick<
-      ClaudeOverrides,
+      ClaudePolicy,
       "settings_files"
     > = claudeOverrideDefaults,
     private resolve: typeof resolveSettings = resolveSettings,
     private cwd?: string,
   ) {}
 
-  async models() {
-    return (await this.catalog.get()).models;
+  async models(refresh = false) {
+    return (await this.catalog.get(() => this.discover(true), { refresh }))
+      .models;
   }
 
   async policy() {
-    return (await this.catalog.get()).policy;
+    // A picker already reads policy alongside the models. A start only needs settings.
+    const current = this.catalog.current();
+
+    const readSettings = () =>
+      this.settingsPolicy.get(async () => (await this.discover(false)).policy);
+
+    return current
+      ? current.then((result) => result.policy, readSettings)
+      : readSettings();
   }
 
-  private async discover() {
+  private async discover(includeModels: boolean) {
     const started = performance.now();
 
-    const turnless = turnlessSession(
+    let models: ModelChoice[] | undefined;
+
+    return withReadSession<Discovered>(
       this.launch,
       this.configuration.settings_files,
       {
-        pathToClaudeCodeExecutable: await this.cli.executable(),
+        pathToClaudeCodeExecutable: this.executable,
         // Outside any project unless one is given, as a folder's own settings
         // apply only to tasks there.
         cwd: this.cwd ?? tmpdir(),
@@ -326,35 +330,29 @@ export class ClaudeDiscovery {
           message: "Model discovery cannot execute tools",
         }),
       },
-    );
+      async (session) => {
+        models = includeModels ? await session.supportedModels() : [];
 
-    const { session, timeout } = turnless;
+        const { settings, efforts, policy } = await readPolicy(
+          session,
+          models,
+          this.resolve,
+          !!this.cwd,
+          started,
+        );
 
-    try {
-      const models = await Promise.race([session.supportedModels(), timeout]);
-
-      // Models stay useful without it, and tasks are still checked as they run.
-      const read = await Promise.race([
-        readPolicy(session, models, this.resolve, !!this.cwd, started),
-        timeout,
-      ]).catch((error: unknown) => {
+        return {
+          models: withResolvedDefaults(models, settings, efforts),
+          policy,
+        };
+      },
+      (error) => {
+        // A policy timeout still leaves a usable catalog if supportedModels answered.
+        if (!models) throw error;
         logError("provider.policy_read_failed", error);
 
-        return undefined;
-      });
-
-      const policy = read?.policy;
-
-      return {
-        result: {
-          models: withResolvedDefaults(models, read?.settings, read?.efforts),
-          ...(policy ? { policy } : {}),
-        },
-        // Without settings nothing is known about policy, so it's retried soon.
-        expires: Date.now() + (read?.settings ? READ_CACHE_MS : 30000),
-      };
-    } finally {
-      turnless.close();
-    }
+        return { models: withResolvedDefaults(models, undefined) };
+      },
+    );
   }
 }

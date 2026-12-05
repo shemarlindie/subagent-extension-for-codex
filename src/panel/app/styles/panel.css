@@ -677,6 +677,9 @@ footer {
   color: var(--muted);
   margin: 6px 0;
 }
+.help.warn {
+  color: var(--warn);
+}
 .form-note {
   font-size: 12px;
   color: var(--muted);

@@ -1,6 +1,6 @@
 import type { Settings } from "@anthropic-ai/claude-agent-sdk";
 
-type Note = { label: string; detail: string };
+import { policyFacts } from "../../../../core/shared/providers/policy.ts";
 
 /**
  * Policy keys the panel already shows or applies, by dotted path. A key under
@@ -37,7 +37,7 @@ const COVERED = [
   "claudeMd",
   "alwaysThinkingEnabled",
   "fallbackModel",
-  // Tasks always pass a mode, so the org's default mode has no effect.
+  // Tasks always pass a mode, so the managed default mode has no effect.
   "permissions.defaultMode",
 ];
 
@@ -186,86 +186,57 @@ export function otherPolicyKeys(policy: Settings) {
   });
 }
 
-type Details = (policy: Settings) => (string | false | undefined)[];
+const sentences = (...parts: (string | false | undefined)[]) =>
+  parts.filter(Boolean).join(" ");
 
-/** Each row's sentences, of which those that apply are shown. */
-const NOTES: [label: string, details: Details][] = [
-  [
-    "Hooks",
-    (p) => [p.allowManagedHooksOnly && "Only your organization's hooks run."],
-  ],
-  [
-    "Permission rules",
-    ({ allowManagedPermissionRulesOnly, permissions: rules }) => [
-      allowManagedPermissionRulesOnly &&
-        "Only your organization's permission rules apply.",
-      !!(rules?.allow || rules?.deny || rules?.ask) &&
-        "Your organization allows or blocks some tools without asking.",
-    ],
-  ],
-  [
-    "File access",
-    ({ permissions }) => [
+function sandboxNotes(sandbox: Settings["sandbox"]) {
+  return sentences(
+    sandbox?.enabled && "Bash runs in the sandbox.",
+    sandbox?.failIfUnavailable && "A task stops when it can't run.",
+    sandbox?.network?.allowManagedDomainsOnly &&
+      "Only managed settings can add domains to the allowlist.",
+  );
+}
+
+function serverNotes(policy: Settings) {
+  return sentences(
+    policy.allowManagedMcpServersOnly
+      ? "Only managed settings can add servers to the allowlist."
+      : !!(policy.allowedMcpServers || policy.deniedMcpServers) &&
+          "Managed policy limits which servers run.",
+    !!policy.managedMcpServers && "Managed policy adds servers.",
+    !!policy.strictPluginOnlyCustomization &&
+      "Only plugins can add servers and other customizations.",
+  );
+}
+
+/** Describe managed settings without exposing rule text, instructions or server URLs. */
+export function policyNotes(policy: Settings) {
+  const { permissions, sandbox } = policy;
+  const others = otherPolicyKeys(policy);
+
+  return policyFacts({
+    Hooks: policy.allowManagedHooksOnly && "Only managed hooks run.",
+    "Permission rules": sentences(
+      policy.allowManagedPermissionRulesOnly &&
+        "Claude ignores permission rules from unmanaged settings files.",
+      !!(permissions?.allow || permissions?.deny || permissions?.ask) &&
+        "Managed policy sets permission rules for some tools.",
+    ),
+    "File access": sentences(
       permissions?.blockReadsOutsideWorkingDirectories &&
         "Reads outside the workspace are blocked.",
       permissions?.blockWritesOutsideWorkingDirectories &&
         "Writes outside the workspace are blocked.",
-    ],
-  ],
-  [
-    "Sandbox",
-    ({ sandbox }) => [
-      sandbox?.enabled && "Bash runs in the sandbox.",
-      sandbox?.failIfUnavailable && "A task stops when it can't run.",
-      sandbox?.network?.allowManagedDomainsOnly &&
-        "Only your organization's domains are reachable.",
-    ],
-  ],
-  [
-    "MCP servers",
-    (p) => [
-      p.allowManagedMcpServersOnly
-        ? "Only your organization's servers run."
-        : !!(p.allowedMcpServers || p.deniedMcpServers) &&
-          "Your organization limits which servers run.",
-      !!p.managedMcpServers && "Your organization adds its own servers.",
-      !!p.strictPluginOnlyCustomization &&
-        "Only plugins can add servers and other customizations.",
-    ],
-  ],
-  [
-    "Instructions",
-    (p) => [!!p.claudeMd && "Your organization adds instructions."],
-  ],
-  [
-    "Thinking",
-    (p) => [p.alwaysThinkingEnabled === false && "Extended thinking is off."],
-  ],
-  [
-    "Fallback",
-    (p) => [
-      !!p.fallbackModel?.length &&
-        "Another model runs when the chosen one is unavailable.",
-    ],
-  ],
-  [
-    "Also set",
-    (p) => {
-      const others = otherPolicyKeys(p);
-
-      return [others.length > 0 && `${others.join(", ")}.`];
-    },
-  ],
-];
-
-/**
- * Other active policy as plain-language rows. They say what applies, without
- * values that may be long or sensitive, such as rules, instructions or server
- * URLs.
- */
-export const policyNotes = (policy: Settings): Note[] =>
-  NOTES.flatMap(([label, details]) => {
-    const set = details(policy).filter(Boolean);
-
-    return set.length ? [{ label, detail: set.join(" ") }] : [];
+    ),
+    Sandbox: sandboxNotes(sandbox),
+    "MCP servers": serverNotes(policy),
+    Instructions: !!policy.claudeMd && "Managed policy supplies instructions.",
+    Thinking:
+      policy.alwaysThinkingEnabled === false && "Extended thinking is off.",
+    Fallback:
+      !!policy.fallbackModel?.length &&
+      "Another model runs when the chosen one is unavailable.",
+    "Also set": others.length > 0 && others.join(", ") + ".",
   });
+}

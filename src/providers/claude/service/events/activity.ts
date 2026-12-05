@@ -1,14 +1,13 @@
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
 import { contentText } from "../../../../core/shared/providers/activity/content-text.ts";
-import type {
-  ActivityContent,
-  ActivityPresentation,
-} from "../../../../core/shared/providers/activity/types.ts";
-import { scalarText } from "../../../../core/shared/text.ts";
+import type { ActivityPresentation } from "../../../../core/shared/providers/activity/types.ts";
+import { compactionCounts } from "../../../../core/shared/tasks/compaction.ts";
+import { formatCount, scalarText } from "../../../../core/shared/text.ts";
 import { decodeClaudeRateLimitWindowInfo } from "../../shared/events.ts";
 import { claudeRateLimitWindows } from "../../shared/rate-limit-windows.ts";
-import { decodeClaudeActivityContent, toolBlocksOnly } from "./content.ts";
+import { contentBlocks, record as object, toolBlocksOnly } from "./content.ts";
+import { sdkTitles } from "./sdk-message-coverage.ts";
 import { claudeStreamPresentation } from "./stream-presentation.ts";
 import {
   informational,
@@ -20,11 +19,6 @@ export {
   claudeActivityContent,
   decodeClaudeActivityContent,
 } from "./content.ts";
-
-const object = (v: unknown): Record<string, unknown> =>
-  v && typeof v === "object" && !Array.isArray(v)
-    ? (v as Record<string, unknown>)
-    : {};
 
 const string = (v: unknown) => (typeof v === "string" ? v : undefined);
 
@@ -90,11 +84,6 @@ const thinking = new Set([
   "agent.thinking_tokens",
 ]);
 
-const tokenCount = new Intl.NumberFormat("en", {
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
-
 /**
  * Names a compaction, with how it started and the context size before and
  * after it. Claude Code's `pre_tokens` counts the whole context, while its
@@ -113,15 +102,15 @@ function compactionTitle(raw: SDKMessage | undefined, after: unknown) {
       : "Context compacted";
 
   if (!metadata) return title;
-  const before = tokenCount.format(metadata.pre_tokens);
 
   if (typeof after === "number") {
-    return `${title} · ${before} → ${tokenCount.format(after)} tokens`;
+    return `${title} · ${compactionCounts(metadata.pre_tokens, after)}`;
   }
 
+  const before = formatCount(metadata.pre_tokens);
   if (metadata.post_tokens === undefined) return `${title} · ${before} tokens`;
 
-  return `${title} · ${before} tokens → ${tokenCount.format(metadata.post_tokens)} summary`;
+  return `${title} · ${before} tokens → ${formatCount(metadata.post_tokens)} summary`;
 }
 
 function statusTitle(e: ActivityEvent) {
@@ -201,38 +190,6 @@ function hasThinkingContent(e: ActivityEvent) {
   );
 }
 
-const sdkTitles: Record<string, string> = {
-  init: "Claude connected",
-  status: "Claude status",
-  api_retry: "Retrying API request",
-  local_command_output: "Command output",
-  compact_summary: "Compaction summary",
-  hook_started: "Hook started",
-  hook_progress: "Hook progress",
-  hook_response: "Hook finished",
-  task_started: "Background task started",
-  task_updated: "Background task updated",
-  task_progress: "Background task progress",
-  task_notification: "Background task finished",
-  session_state_changed: "Session state changed",
-  notification: "Notification",
-  files_persisted: "Files saved",
-  memory_recall: "Recalled from memory",
-  plugin_install: "Plugin installation",
-  elicitation_complete: "Input completed",
-  permission_denied: "Permission denied",
-  mirror_error: "Transcript sync failed",
-  session_writes_lost: "Session not fully saved",
-  tool_progress: "Tool running",
-  tool_use_summary: "Tool summary",
-  auth_status: "Authentication",
-  rate_limit_event: "Rate limit update",
-  prompt_suggestion: "Suggested next prompt",
-  assistant: "Claude response",
-  user: "User message",
-  stream_event: "Response streaming",
-};
-
 function failureSummary(event: ActivityEvent) {
   const d = object(event.data);
 
@@ -251,24 +208,6 @@ function failureSummary(event: ActivityEvent) {
     (value): value is string =>
       typeof value === "string" && value.trim().length > 0,
   );
-}
-
-function activityBodyContent(value: unknown): ActivityContent[] | undefined {
-  if (typeof value === "string") return [value];
-
-  if (Array.isArray(value)) {
-    const blocks: ActivityContent[] = [];
-
-    for (const item of value) {
-      const block = decodeClaudeActivityContent(item);
-      if (block === undefined) return undefined;
-      blocks.push(block);
-    }
-
-    return blocks;
-  }
-
-  return undefined;
 }
 
 /** Labels an SDK activity event, or a transcript content row. */
@@ -293,38 +232,36 @@ function activityTitle(e: ActivityEvent, key: string) {
   return undefined;
 }
 
-/** Groups tool, hook and background task progress under one operation. */
-function operationIdFor(
+/** Find the SDK operation a progress event belongs to. */
+function operationFor(
   key: string,
-  d: Record<string, unknown>,
-  toolId: string | undefined,
+  data: Record<string, unknown>,
+  hookHeartbeat: boolean,
 ) {
-  if (toolId) return `tool:${toolId}`;
+  const toolId =
+    key === "tool_progress" && !hookHeartbeat && string(data.tool_use_id);
 
-  if (key.startsWith("hook_") && d.hook_id) {
-    return `hook:${scalarText(d.hook_id)}`;
+  if (toolId) {
+    return { id: "tool:" + toolId, kind: "tool" as const, title: "Tool" };
   }
 
-  if (key.startsWith("task_") && d.task_id) {
-    return `background:${scalarText(d.task_id)}`;
+  if (key.startsWith("hook_") && data.hook_id) {
+    return {
+      id: "hook:" + scalarText(data.hook_id),
+      kind: "operation" as const,
+      title: "Hook · " + scalarText(data.hook_name, "Hook"),
+    };
+  }
+
+  if (key.startsWith("task_") && data.task_id) {
+    return {
+      id: "background:" + scalarText(data.task_id),
+      kind: "operation" as const,
+      title: "Background task",
+    };
   }
 
   return undefined;
-}
-
-/** Names the operation that a tool, hook or background task event belongs to. */
-function operationTitle(
-  key: string,
-  d: Record<string, unknown>,
-  toolId: string | undefined,
-) {
-  if (toolId) return "Tool";
-
-  if (key.startsWith("hook_")) {
-    return `Hook · ${scalarText(d.hook_name, "Hook")}`;
-  }
-
-  return "Background task";
 }
 
 /** Claude SDK details are translated at the provider boundary. */
@@ -410,39 +347,25 @@ export function claudeActivityPresentation(
   if (key === "rate_limit_event" && rateLimitInfo) {
     const windows = claudeRateLimitWindows(rateLimitInfo);
     if (windows.length) presentation.rateLimitWindows = windows;
+    if (rateLimitInfo.status === "rejected") presentation.statusState = "info";
   }
 
-  if (key === "rate_limit_event" && rateLimitInfo?.status === "rejected") {
-    presentation.statusState = "info";
-  }
+  const operation = operationFor(key, d, hookHeartbeat);
 
-  const toolId =
-    key === "tool_progress" && !hookHeartbeat
-      ? string(d.tool_use_id)
-      : undefined;
+  if (operation) {
+    const patch = object(d.patch);
+    const status = String(d.status ?? patch.status);
 
-  const operationId = operationIdFor(key, d, toolId);
-
-  if (operationId) {
     presentation.operation = {
-      id: operationId,
-      kind: toolId ? "tool" : "operation",
-      title: operationTitle(key, d, toolId),
-      summary: string(
-        d.description ?? d.summary ?? object(d.patch).description,
-      ),
+      ...operation,
+      summary: string(d.description ?? d.summary ?? patch.description),
       started: key === "hook_started" || key === "task_started",
       completed:
         key === "hook_response" ||
         key === "task_notification" ||
-        ["completed", "stopped"].includes(
-          String(d.status ?? object(d.patch).status),
-        ),
+        ["completed", "stopped"].includes(status),
       stopped:
-        d.outcome === "cancelled" ||
-        ["stopped", "killed"].includes(
-          String(d.status ?? object(d.patch).status),
-        ),
+        d.outcome === "cancelled" || ["stopped", "killed"].includes(status),
     };
   }
 
@@ -471,7 +394,7 @@ export function claudeActivityPresentation(
       contentValue = message.content ?? d.content;
     }
 
-    const content = activityBodyContent(contentValue);
+    const content = contentBlocks(contentValue);
 
     const error =
       typeof d.error === "boolean" || typeof d.error === "string"

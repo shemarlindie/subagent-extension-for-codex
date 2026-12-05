@@ -32,6 +32,7 @@ function storedEvent(
       task_id: "task-1",
       type: "task.started",
       timestamp: "2026-10-09T00:00:00.000Z",
+      occurred_at: "2026-10-08T23:59:59.000Z",
       data,
     })
     .run();

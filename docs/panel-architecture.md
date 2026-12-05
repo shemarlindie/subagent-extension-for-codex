@@ -63,12 +63,12 @@ changes. Components use these entry points:
 
 - `controller.selection` selects tasks and tabs, and leaves the selection.
 - `controller.taskActions` runs task mutations.
-- `controller.newTasks` runs the new-task composer.
+- `controller.newTasks` loads the new-task composer and Advanced task form.
 - `controller.projects` adds, renames, removes and picks projects.
 - `controller.changes` reads changes and removes worktrees, and
   `controller.taskDetails` shows a turn's activity.
-- `controller.dialogs` keeps dialog drafts, and `controller.dialogLoader`
-  retries a loading dialog's reads.
+- `controller.dialogs` keeps dialog drafts.
+- `controller.panelSettings` loads Settings and saves panel preferences.
 - `controller.submit` submits dialogs.
 - `controller.session` holds session memory.
 - `controller.undo` holds the undo history and the undo toast's notice.
@@ -117,13 +117,11 @@ Their read progress and retry logic live in
 `features/delegation/delegate-reads.ts`. Both start with the default worker
 profile from settings.
 
-The composer's model and reasoning chips save each choice as the selected
-profile's default setting. `useProfileChoice` sets the field and calls
-`controller.newTasks.saveProfileSetting`, which updates the composer's loaded
-defaults and calls `update_settings`. A failed save restores the loaded default
-unless a later choice replaced it, and shows as the form's `root.settings`
-error. The permission mode stays per task. See
-[Configuration](configuration.md#task-defaults) for the profile settings.
+Both forms use the
+[task start provider rule](configuration.md#provider-selection). The composer
+treats its draft model as the profile default, even if saving it fails. Advanced
+treats its model as a task override and looks up the saved profile model when
+the field is blank.
 
 The project chip's **Add project…** opens the Add project dialog marked
 `forNewTask`. After registration, the controller passes the project to
@@ -345,12 +343,10 @@ development host mirrors view choices into its outer URL. The production
 embedded panel has no adapter, so its view choices and dialog drafts last only
 while its controller stays mounted. `app/state/persistence/` validates and
 restores saved dialogs from the freshly loaded projects and tasks. Settings and
-Advanced task restore through `DialogLoader`, which owns their reads, errors and
-retries.
+the task forms reload their data on restore or retry.
 
 - Conversation IDs and authentication tokens are never saved as view state or
   drafts.
-- Restoring reloads server data.
 - Closing or submitting a dialog removes its saved descriptor. Settings stays
   open after saving and updates its draft baseline.
 - Changing scope invalidates outstanding reads and closes stale dialogs. The

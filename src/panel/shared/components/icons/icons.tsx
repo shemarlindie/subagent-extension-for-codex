@@ -13,6 +13,10 @@ interface IconDefinition {
 const ICON_NAMES = [
   "plus",
   "worker",
+  "child-agent",
+  "child-agent-finished",
+  "child-agent-interrupted",
+  "child-agent-unknown",
   "user-round",
   "quiet-constellation",
   "eye",

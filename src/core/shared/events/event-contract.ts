@@ -12,29 +12,51 @@ export interface EventEnvelope {
   task_id: string;
   type: string;
   timestamp: string;
+  /** Provider occurrence time, when available. */
+  occurred_at?: string | null;
   data: Record<string, unknown>;
 }
 
-interface ToolStartedPayload {
+interface OriginatedPayload {
+  /** Original service turn for child activity delivered during a later turn. */
+  service_turn?: number;
+  agent_origin?: {
+    thread_id: string;
+    turn_id: string;
+    parent_thread_id: string;
+    name?: string;
+  };
+}
+
+interface ToolStartedPayload extends OriginatedPayload {
+  child_lifecycle?: {
+    thread_id: string;
+    kind: "started" | "completed" | "interrupted";
+    name?: string;
+  };
   id?: string;
   name?: string;
   input?: Record<string, unknown>;
 }
 
-interface ToolCompletedPayload {
-  id?: string;
-  name?: string;
-  input?: Record<string, unknown>;
+interface ToolCompletedPayload extends ToolStartedPayload {
+  /** Native start time for a tool whose start event may be outside the visible window. */
+  started_at?: string;
   error?: boolean;
+  /** Show a bounded text result directly in its Activity row. */
+  preview?: "text" | "markdown" | "tail";
+  /** Page searched by a find-in-page action. */
+  page_url?: string;
   content?: string | ActivityContent[];
 }
 
-interface AgentMessageFields {
+interface AgentMessageFields extends OriginatedPayload {
   message_id?: string;
   parent_tool_use_id?: string | null;
 }
 
 interface AgentMessagePayload extends AgentMessageFields {
+  phase?: "commentary" | "final_answer";
   role: "assistant";
   text: string;
   content?: ActivityContent | ActivityContent[];
@@ -61,7 +83,8 @@ interface AgentStartedPayload {
 
 /** A session runs with something other than what the task asked for. */
 interface AgentLimitedPayload {
-  setting: "permission_mode" | "model" | "reasoning_effort";
+  setting:
+    "permission_mode" | "permission_profile" | "model" | "reasoning_effort";
   requested: string;
   effective: string;
   /** A sentence for the user, saying what the task runs with and why. */
@@ -120,6 +143,7 @@ export interface EventPayloadMap extends TaskEventPayloadMap {
   "agent.content": AgentContentPayload;
   "agent.reply": AgentReplyPayload;
   "agent.started": AgentStartedPayload;
+  "agent.compacted": { tokens?: { before: number; after: number } };
   "agent.limited": AgentLimitedPayload;
   "agent.completed": AgentCompletedPayload;
   "agent.input_required": AgentInputRequiredPayload;

@@ -163,7 +163,7 @@ export async function startedTask(transport: FakeTransport) {
 export class FakeTransport implements Transport {
   embedded = true;
   /** Set when a test sends drafts through `events.draft`. */
-  streamsDrafts = false;
+  watch?: () => void;
   events!: TransportEvents;
   tasks = [task()];
   /** The events a view's Activity windows and tallies. */
@@ -171,6 +171,19 @@ export class FakeTransport implements Transport {
   /** A view's Chat items. */
   chat: Record<string, unknown>[] = [];
   projects: Project[] = [{ repository: "/repo/a", kind: "repository" }];
+  workers = [
+    {
+      provider: "claude",
+      profiles: ["reviewer"],
+      capabilities: { cost_budget: true },
+    },
+    {
+      provider: "fixture",
+      profiles: ["reviewer"],
+      capabilities: { cost_budget: false },
+    },
+  ];
+
   calls: { name: string; args: Record<string, unknown> }[] = [];
   /**
    * The change list, which also answers app_get_change_counts, and each
@@ -267,18 +280,7 @@ export class FakeTransport implements Transport {
     const values: Record<string, unknown> = {
       get_panel_context: { panel_scope: { conversation_id: null } },
       list_projects: this.projects,
-      list_workers: [
-        {
-          provider: "claude",
-          profiles: ["reviewer"],
-          capabilities: { cost_budget: true },
-        },
-        {
-          provider: "fixture",
-          profiles: ["reviewer"],
-          capabilities: { cost_budget: false },
-        },
-      ],
+      list_workers: this.workers,
       app_list_tasks: { tasks: this.tasks },
       app_get_change_counts: changeCounts(this.changes.list),
       app_get_change_list: this.changes.list,
@@ -306,7 +308,6 @@ export class FakeTransport implements Transport {
     this.messages.push(message);
   }
 
-  watch() {}
   dispose() {}
 }
 

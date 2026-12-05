@@ -1,53 +1,61 @@
-import { useCallback, useEffect, useRef, type SubmitEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type SubmitEvent,
+} from "react";
 import { useWatch } from "react-hook-form";
 
+import type {
+  FolderDecision,
+  TrustPrompt,
+} from "../../../core/shared/projects/folder-trust.ts";
 import { readOnlyRole } from "../../../core/shared/tasks/model.ts";
 import {
   useController,
   useSnapshot,
 } from "../../app/state/controller-context.tsx";
 import { useSessionState } from "../../app/state/session/use-session-state.ts";
-import type { Snapshot, Task } from "../../app/state/types.ts";
+import type { DelegateDialog } from "../../app/state/types.ts";
 import { Button } from "../../shared/components/button/button.tsx";
 import { Presence } from "../../shared/components/motion/presence.tsx";
 import { defineDialog } from "../../shared/dialogs/dialog-definition.ts";
-import { FormFieldError } from "../../shared/forms/form-field-error.tsx";
 import { FormFooter } from "../../shared/forms/form-footer.tsx";
 import { usePersistedDialogForm } from "../../shared/forms/use-persisted-dialog-form.ts";
-import { uploadArguments } from "../attachments/draft-file.ts";
+import { FolderTrustDialog } from "../projects/folder-trust-dialog.tsx";
 import { runsInPlace } from "../projects/selectors.ts";
 import {
   DELEGATE_FORM_FIELDS,
   delegateInitialValues,
-  delegateReads,
   delegateTarget,
-  workerChoices,
-  type DelegateFormDialog,
+  formDefaults,
 } from "./delegate-initial-values.ts";
+import { delegateReadsReady } from "./delegate-reads.ts";
 import type { DelegateValues } from "./delegate-values.ts";
 import {
+  advancedWorker,
   projectGit,
   taskProjects,
+  taskWorkerStatus,
   THREAD_TASK_NOTE,
-  workerChoice,
 } from "./delegation.ts";
 import { ApprovalField } from "./fields/approval-field.tsx";
 import { BudgetFields } from "./fields/budget-fields.tsx";
 import { DescriptionField } from "./fields/description-field.tsx";
 import { ModelFields } from "./fields/model-fields.tsx";
+import { ProfileField } from "./fields/profile-field.tsx";
 import { ProjectField } from "./fields/project-field.tsx";
 import { RevisionField } from "./fields/revision-field.tsx";
-import { WorkerField } from "./fields/worker-field.tsx";
 import { WorkspaceField } from "./fields/workspace-field.tsx";
 import { WorkspaceNoteView } from "./fields/workspace-note-view.tsx";
 import { newTaskSessionId } from "./new-task/new-task-values.ts";
-import { startTaskArguments } from "./start-task.ts";
-import { useAsyncDefaults, useProfileMode } from "./use-async-defaults.ts";
+import { useAsyncDefaults, useTaskWorker } from "./use-async-defaults.ts";
 import { useProjectWorkers } from "./use-project-workers.ts";
 import { workspaceNote } from "./workspace-note.ts";
 
 interface DelegateFormProps {
-  dialog: DelegateFormDialog;
+  dialog: DelegateDialog;
 }
 
 function DelegateForm({ dialog }: DelegateFormProps) {
@@ -68,11 +76,11 @@ function DelegateForm({ dialog }: DelegateFormProps) {
     Boolean(state.files?.some((file) => !file.upload)),
   );
 
-  const { loading, statuses, errors, message, defaults } =
-    delegateReads(dialog);
+  const { statuses, errors } = dialog;
+  const loading = !delegateReadsReady(dialog);
+  const defaults = formDefaults(dialog);
 
   const persistedDraft = useRef(controller.dialogs.draft("delegate") ?? {});
-  const choices = workerChoices(scope.workers);
 
   const { repository: resolvedRepository, revision: resolvedRevision } =
     delegateTarget(dialog, scope);
@@ -90,17 +98,7 @@ function DelegateForm({ dialog }: DelegateFormProps) {
 
   useAsyncDefaults(form, initialValues, persistedDraft.current);
 
-  useProfileMode(
-    form,
-    initialValues.permission_mode,
-    scope.workers,
-    persistedDraft.current,
-  );
-
-  const [repository, selectedWorker] = useWatch({
-    control: form.control,
-    name: ["repository", "worker"],
-  });
+  const repository = useWatch({ control: form.control, name: "repository" });
 
   const previous = useRef(repository);
 
@@ -115,49 +113,57 @@ function DelegateForm({ dialog }: DelegateFormProps) {
     scope.workers,
   );
 
-  const requiredReadsReady =
-    statuses.context === "ready" &&
-    statuses.settings === "ready" &&
-    statuses.projects === "ready" &&
-    statuses.workers === "ready";
+  const retryCatalog = useCallback(
+    () => controller.projectWorkerReads.load(listed ? repository : "", true),
+    [controller, listed, repository],
+  );
 
-  const hasWorkers = choices.length > 0;
+  const selectedWorker = useTaskWorker(
+    form,
+    defaults,
+    project.workers,
+    persistedDraft.current,
+    advancedWorker,
+  );
 
-  const selectedWorkerReady =
-    scope.workers.find(
-      (worker) => worker.provider === workerChoice(selectedWorker).provider,
-    )?.readiness?.ready !== false;
+  const { ready, info } = taskWorkerStatus(scope.workers, selectedWorker);
 
   const canSubmit =
-    requiredReadsReady &&
+    ready &&
+    !loading &&
+    !project.pending &&
     !filesPending &&
-    hasWorkers &&
-    choices.includes(selectedWorker) &&
-    Boolean(selectedWorker) &&
-    Boolean(repository.trim()) &&
-    selectedWorkerReady;
+    Boolean(repository.trim());
 
-  const failedReads = (
-    Object.keys(statuses) as (keyof typeof statuses)[]
-  ).filter((resource) => statuses[resource] === "error");
+  const [prompt, setPrompt] = useState<TrustPrompt>();
 
-  const submit = form.handleSubmit((values) =>
-    controller.submit(async () => {
-      await controller.projects.addChatProjectForTask(values.repository);
+  const submit = (
+    decision?: FolderDecision,
+    event?: SubmitEvent<HTMLFormElement>,
+  ) =>
+    form.handleSubmit(async (values) => {
+      const finished = await controller.submit(async () => {
+        const { files } = controller.session.get("delegate", filesId);
 
-      const { files } = controller.session.get("delegate", filesId);
-
-      return controller.tool<Task>("start_task", {
-        ...startTaskArguments(
+        const result = await controller.newTasks.requestTask(
           values,
-          scope.workers,
-          conversation,
-          projectGit(scope, values.repository),
-        ),
-        ...uploadArguments(files),
-      });
-    }, true),
-  );
+          selectedWorker.provider,
+          files,
+          decision,
+          project.workers,
+        );
+
+        if ("folder_trust" in result) {
+          setPrompt(result);
+
+          return false;
+        }
+
+        return result;
+      }, true);
+
+      if (!finished) setPrompt(undefined);
+    })(event);
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     if (!canSubmit) {
@@ -166,7 +172,7 @@ function DelegateForm({ dialog }: DelegateFormProps) {
       return;
     }
 
-    void submit(event);
+    void submit(undefined, event);
   }
 
   // Project changes reset only project-bound defaults, preserving the task draft.
@@ -232,7 +238,7 @@ function DelegateForm({ dialog }: DelegateFormProps) {
 
   return (
     <form noValidate onSubmit={handleSubmit}>
-      <Presence show={failedReads.length > 0}>
+      <Presence show={Object.values(statuses).includes("error")}>
         <div className="form-error form-field-error" role="alert">
           <span>
             {errors?.settings
@@ -241,13 +247,12 @@ function DelegateForm({ dialog }: DelegateFormProps) {
           </span>
           <Button
             variant="text"
-            onClick={() => controller.dialogLoader.retry()}
+            onClick={() => controller.newTasks.retry(dialog.request)}
           >
             Retry loading
           </Button>
         </div>
       </Presence>
-      <FormFieldError message={message} />
       <ProjectField
         form={form}
         projects={taskProjects(scope)}
@@ -295,21 +300,24 @@ function DelegateForm({ dialog }: DelegateFormProps) {
         note={workspaceNote({
           git,
           savedStrategy,
-          readOnly: readOnlyRole(workerChoice(selectedWorker).profile ?? ""),
+          readOnly: readOnlyRole(selectedWorker.profile),
         })}
       />
-      <WorkerField
+      <ProfileField
         form={form}
+        readiness={info?.readiness}
         workers={scope.workers}
         loading={
           statuses.workers === "loading" ||
-          (statuses.settings === "loading" && !selectedWorker)
+          (statuses.settings === "loading" && !selectedWorker.provider)
         }
         error={errors?.workers}
         disabled={statuses.workers !== "ready" || statuses.settings !== "ready"}
       />
       <ModelFields
+        retryCatalog={retryCatalog}
         form={form}
+        worker={selectedWorker}
         defaults={defaults}
         workers={project.workers}
         settingsReady={statuses.settings === "ready"}
@@ -319,7 +327,7 @@ function DelegateForm({ dialog }: DelegateFormProps) {
       />
       <ApprovalField
         form={form}
-        workers={project.workers}
+        worker={selectedWorker}
         defaults={defaults}
         disabled={statuses.workers !== "ready" || statuses.settings !== "ready"}
         loading={
@@ -330,34 +338,30 @@ function DelegateForm({ dialog }: DelegateFormProps) {
       />
       <BudgetFields
         form={form}
-        workers={scope.workers}
+        provider={info}
         settingsReady={statuses.settings === "ready"}
         workersReady={statuses.workers === "ready"}
         settingsLoading={statuses.settings === "loading"}
+      />
+      <FolderTrustDialog
+        prompt={prompt}
+        busy={busy}
+        onChoose={(choice) => void submit(choice)}
+        onCancel={() => setPrompt(undefined)}
+        restoreFocus={() => document.getElementById("submit")}
       />
       <FormFooter label="Start task" disabled={!canSubmit} />
     </form>
   );
 }
 
-const threadSubtitle = (_dialog: unknown, { conversation }: Snapshot) =>
-  conversation ? THREAD_TASK_NOTE : undefined;
-
 export const delegateDialog = defineDialog<"delegate">({
   title: () => "Advanced task",
-  subtitle: threadSubtitle,
+  subtitle: (_dialog, { conversation }) =>
+    conversation ? THREAD_TASK_NOTE : undefined,
   render: (dialog) => <DelegateForm dialog={dialog} />,
-  // With a known repository the project is settled, so start on the description.
-  initialFocus: (popup, { repository }) =>
-    repository
+  initialFocus: (popup, dialog) =>
+    !delegateReadsReady(dialog) || dialog.repository
       ? (popup?.querySelector<HTMLElement>("#description") ?? null)
       : null,
-});
-
-export const delegateLoadingDialog = defineDialog<"delegate-loading">({
-  title: () => "Advanced task",
-  subtitle: threadSubtitle,
-  render: (dialog) => <DelegateForm dialog={dialog} />,
-  initialFocus: (popup) =>
-    popup?.querySelector<HTMLElement>("#description") ?? null,
 });

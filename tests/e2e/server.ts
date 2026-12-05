@@ -1,4 +1,4 @@
-import "../../dev/register-providers.ts";
+import "../../src/providers/register.ts";
 
 // The built console and real HTTP/task/storage layers, with no model calls.
 import { mkdtemp, realpath, rm } from "node:fs/promises";
@@ -6,11 +6,8 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-import {
-  FixtureProvider,
-  type FixtureProviderOptions,
-} from "../../dev/service/fixture-provider.ts";
 import { Projects } from "../../src/core/service/features/projects/projects.ts";
+import type { Provider } from "../../src/core/service/features/providers/types.ts";
 import { Control } from "../../src/core/service/features/tasks/runtime/control.ts";
 import { Store } from "../../src/core/service/features/tasks/storage/store.ts";
 import { Workspaces } from "../../src/core/service/features/workspaces/workspace.ts";
@@ -22,15 +19,13 @@ import { waitForListening } from "../support/helpers.ts";
 export const CONSOLE_TOKEN = "e2e-disposable-console-token-000000";
 
 /** Each test owns its database, settings, worker sessions and loopback port. */
-export async function startConsoleService(
-  provider: FixtureProviderOptions = {},
-) {
+export async function startConsoleService(provider: Provider) {
   const directory = await realpath(await mkdtemp(join(tmpdir(), "panel-e2e-")));
 
   const control = new Control(
     new Store(join(directory, "service.sqlite")),
     new Workspaces(join(directory, "worktrees"), []),
-    new Map([["fixture", new FixtureProvider(provider)]]),
+    new Map([[provider.id, provider]]),
   );
 
   control.projects = new Projects(control.store.database, control.workspaces);

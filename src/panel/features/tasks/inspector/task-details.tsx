@@ -1,9 +1,8 @@
-import type { ReactElement, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { providerTaskFacts } from "../../../../core/shared/providers/presentation.ts";
-import { profileLabel } from "../../../app/state/selectors.ts";
+import { labelFromKey } from "../../../../core/shared/text.ts";
 import type { Task } from "../../../app/state/types.ts";
-import { SkeletonShape } from "../../../shared/components/loading-skeleton/loading-skeleton.tsx";
 import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap.tsx";
 import { useNow } from "../../../shared/utils/use-now.ts";
 import {
@@ -23,7 +22,11 @@ import {
   ESTIMATED_COST_LABEL,
   EstimatedCostLabel,
 } from "./estimated-cost-label.tsx";
-import { TaskDetailsSkeleton } from "./task-details-skeleton.tsx";
+import { TaskDetailsMeta } from "./task-details-meta.tsx";
+import {
+  ChangesSkeleton,
+  TaskDetailsSkeleton,
+} from "./task-details-skeleton.tsx";
 
 type TaskDetailsProps = {
   task?: Task;
@@ -33,43 +36,22 @@ type TaskDetailsProps = {
   preferences?: UserDateTimePreferences;
 };
 
-type DetailsValueProps = {
-  loading: boolean;
-  children: ReactNode;
-  skeleton: ReactElement;
-  className?: string;
-};
-
-function DetailsValue({
-  loading,
-  children,
-  skeleton,
-  className,
-}: DetailsValueProps) {
-  return (
-    <LoadingSwap
-      as="span"
-      className={["task-details-value-swap", "loading-swap-inline", className]
-        .filter(Boolean)
-        .join(" ")}
-      loading={loading}
-      busy={false}
-      skeleton={skeleton}
-    >
-      {children}
-    </LoadingSwap>
-  );
-}
-
 // Facts that keep the user's line breaks.
 const multilineFacts = new Set(["Description", "Custom instructions"]);
 
 /** The changes fact: a live summary, or why there is none. */
-function changesFact(counts?: ChangeCountsState) {
-  if (counts?.error) return counts.error;
-  if (!counts?.data) return "Reading…";
-
-  return changesSummary(counts.data);
+function ChangesFact({ counts }: { counts?: ChangeCountsState }) {
+  return (
+    <LoadingSwap
+      as="span"
+      className="task-details-value-swap loading-swap-inline task-details-changes-value-swap"
+      loading={!counts?.data && !counts?.error}
+      busy={false}
+      skeleton={<ChangesSkeleton />}
+    >
+      {counts?.error || (counts?.data && changesSummary(counts.data))}
+    </LoadingSwap>
+  );
 }
 
 function taskDate(timestamp: string, preferences?: UserDateTimePreferences) {
@@ -92,7 +74,6 @@ function taskDate(timestamp: string, preferences?: UserDateTimePreferences) {
 
 export function TaskDetails({ task, counts, preferences }: TaskDetailsProps) {
   const now = useNow(Boolean(task && runtimeLive(task)));
-  const changesPending = !counts?.data && !counts?.error;
 
   const facts: Record<string, ReactNode> | undefined = task
     ? {
@@ -100,7 +81,7 @@ export function TaskDetails({ task, counts, preferences }: TaskDetailsProps) {
         Created: taskDate(task.created_at, preferences),
         "Latest activity": taskDate(task.updated_at, preferences),
         Description: task.description,
-        Worker: `${task.provider} · ${profileLabel(task.worker_profile)}`,
+        Worker: `${task.provider} · ${labelFromKey(task.worker_profile)}`,
         ...providerTaskFacts(task),
         Model: task.model || "Worker default",
         Reasoning: task.reasoning_effort || "Worker default",
@@ -109,7 +90,7 @@ export function TaskDetails({ task, counts, preferences }: TaskDetailsProps) {
           : {}),
         Workspace: task.workspace ?? "Preparing",
         ...(task.branch ? { Branch: task.branch } : {}),
-        Changes: changesFact(counts),
+        Changes: <ChangesFact counts={counts} />,
         Repository: task.repository,
         "Workspace strategy":
           task.workspace_strategy === "current_repo"
@@ -130,47 +111,16 @@ export function TaskDetails({ task, counts, preferences }: TaskDetailsProps) {
       }
     : undefined;
 
-  const skeletonFactTexts = facts
-    ? Object.fromEntries(
-        Object.entries(facts).map(([label, value]) => [
-          label,
-          typeof value === "string" || typeof value === "number"
-            ? String(value)
-            : "",
-        ]),
-      )
-    : undefined;
-
   return (
     <LoadingSwap
       className="task-details-loading-swap"
       loading={!task}
       busy={false}
-      skeleton={
-        <TaskDetailsSkeleton task={task} factTexts={skeletonFactTexts} />
-      }
+      skeleton={<TaskDetailsSkeleton task={task} facts={facts} />}
     >
       {task && facts ? (
         <div className="task-details">
-          <div className="meta">
-            <span className="task-details-meta-project">
-              {task.repository.split("/").at(-1)} ·{" "}
-              {hasRevision(task) && `${task.revision} · `}
-              {task.workspace_strategy === "current_repo"
-                ? "project folder"
-                : "isolated worktree"}
-            </span>
-            <span className="task-details-meta-runtime">
-              {task.budget.max_runtime_minutes === null
-                ? "No runtime limit"
-                : `${task.budget.max_runtime_minutes} min limit`}
-            </span>
-            <span className="task-details-meta-cost">
-              {task.budget.max_cost_usd === null
-                ? "No cost limit"
-                : `$${task.budget.max_cost_usd} budget`}
-            </span>
-          </div>
+          <TaskDetailsMeta task={task} />
           <dl className="facts">
             {Object.entries(facts).map(([label, value]) => (
               <div className="fact" key={label}>
@@ -188,23 +138,7 @@ export function TaskDetails({ task, counts, preferences }: TaskDetailsProps) {
                       : undefined
                   }
                 >
-                  {label === "Changes" ? (
-                    <DetailsValue
-                      loading={changesPending}
-                      className="task-details-changes-value-swap"
-                      skeleton={
-                        <span className="task-details-changes-skeleton">
-                          <SkeletonShape className="task-details-changes-count" />
-                          <SkeletonShape className="task-details-changes-files" />
-                          <SkeletonShape className="task-details-changes-state" />
-                        </span>
-                      }
-                    >
-                      {changesPending ? null : value}
-                    </DetailsValue>
-                  ) : (
-                    value
-                  )}
+                  {value}
                 </dd>
               </div>
             ))}

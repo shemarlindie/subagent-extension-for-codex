@@ -1,14 +1,11 @@
 import type { InputAuthority, Task } from "../../../shared/tasks/model.ts";
+import { privateTaskFields } from "../../../shared/tasks/task-list.ts";
 import type { Control } from "../../features/tasks/runtime/control.ts";
 import type { HostAdapter, HostHints } from "../host/host-adapter.ts";
 import { taskPanelContext } from "../panel/panel-context.ts";
 import { observeTool } from "./tool-logging.ts";
 import { agentTools } from "./tools/agent-tools.ts";
-import type {
-  AnyTool,
-  ConversationHints,
-  ToolContext,
-} from "./tools/definition.ts";
+import type { AnyTool, ConversationHints } from "./tools/definition.ts";
 import { userTools } from "./tools/user-tools.ts";
 
 /** Optional host conversation correlation is a UI scope, never an access grant. */
@@ -48,42 +45,22 @@ export function definitions(
   c: Control,
   owner: string,
   authority: InputAuthority = "parent",
-  hostDirectory?: string,
   host?: HostAdapter,
-) {
-  const context = { c, owner, authority, hostDirectory, host };
+): Record<string, AnyTool> {
+  const context = { c, owner, authority, host };
   const agent = agentTools(context);
 
-  return { ...agent, ...userTools(context, agent) };
-}
+  const tools: Record<string, AnyTool> = { ...agent };
 
-const userToolNames = new Map<HostAdapter | undefined, Set<string>>();
-
-/**
- * Whether a tool is one only the panel or host calls, acting for the user.
- * Listing the user tools only builds their definitions. It reads no service
- * state.
- */
-export function isUserTool(name: string, host?: HostAdapter) {
-  let names = userToolNames.get(host);
-
-  if (!names) {
-    const context: ToolContext = {
-      c: {} as Control,
-      owner: "",
-      authority: "user",
-      host,
-    };
-
-    names = new Set(Object.keys(userTools(context, agentTools(context))));
-    userToolNames.set(host, names);
+  for (const [name, d] of Object.entries(userTools(context, agent))) {
+    tools[name] = { ...d, userOnly: true };
   }
 
-  return names.has(name);
+  return tools;
 }
 
 /** A task tool's MCP registration, shared by the HTTP and stdio servers. */
-export function toolRegistration(name: string, d: AnyTool, host: HostAdapter) {
+export function toolRegistration(d: AnyTool, host: HostAdapter) {
   return {
     description: d.description,
     inputSchema: d.schema,
@@ -97,7 +74,7 @@ export function toolRegistration(name: string, d: AnyTool, host: HostAdapter) {
     _meta: {
       ...(d.panel ? host.panel.taskToolMeta : {}),
       ui: {
-        visibility: isUserTool(name, host)
+        visibility: d.userOnly
           ? (["app"] as const)
           : (["model", "app"] as const),
         ...(d.panel ? { resourceUri: host.panel.uri } : {}),
@@ -106,15 +83,26 @@ export function toolRegistration(name: string, d: AnyTool, host: HostAdapter) {
   };
 }
 
-/**
- * Leaves the queued messages the user removed out of a returned task. The
- * service keeps them only for the panel's undo, and the parent agent doesn't
- * see messages the user withdrew.
- */
-export function withoutRemovedQueue(result: unknown) {
-  return typeof result === "object" && result && "removed_queue" in result
-    ? { ...result, removed_queue: undefined }
-    : result;
+/** Omit withdrawn messages and private recovery state from tool results. */
+export function withoutPrivateTaskState(result: unknown) {
+  if (
+    result &&
+    typeof result === "object" &&
+    Object.keys(privateTaskFields).some((key) => key in result)
+  ) {
+    return { ...result, ...privateTaskFields };
+  }
+
+  return result;
+}
+
+/** Report a tool failure to the host, including a proven rejection when a send can be retried. */
+export function toolError(text: string, sendRejected = false) {
+  return {
+    isError: true,
+    ...(sendRejected && { _meta: { send_rejected: true } }),
+    content: [{ type: "text" as const, text }],
+  };
 }
 
 /**
@@ -140,27 +128,25 @@ export async function callTool(
   authority: InputAuthority = "parent",
   hostDirectory?: string,
   host?: HostAdapter,
+  userRoute = false,
 ) {
-  const defs: Record<string, AnyTool> = definitions(
-    c,
-    owner,
-    authority,
-    hostDirectory,
-    host,
-  );
-
-  const d = Object.hasOwn(defs, name) ? defs[name] : undefined;
+  const tools = definitions(c, owner, authority, host);
+  const d = Object.hasOwn(tools, name) ? tools[name] : undefined;
 
   return observeTool(
     d ? name : "unknown",
     async () => {
-      if (isUserTool(name, host) && authority !== "user") {
+      if (userRoute && !d?.userOnly) throw new Error("Unknown user tool");
+
+      if (d?.userOnly && authority !== "user") {
         throw new Error("User tools require a user interface");
       }
 
       if (!d) throw new Error("Unknown tool");
 
-      return withoutRemovedQueue(await d.run(d.schema.parse(args ?? {})));
+      return withoutPrivateTaskState(
+        await d.run(d.schema.parse(args ?? {}), hostDirectory),
+      );
     },
     d?.readOnly === true,
   );

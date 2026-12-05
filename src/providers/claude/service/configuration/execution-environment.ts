@@ -1,21 +1,7 @@
 import {
-  isServiceVariable,
   variableKey,
+  workerEnvironment,
 } from "../../../../core/service/platform/service/environment.ts";
-
-/**
- * Delegated sessions never receive the extension's own variables, including
- * its listener `PORT`, or the OpenAI variables Codex may pass.
- */
-function privateVariable(name: string, platform: NodeJS.Platform) {
-  const key = variableKey(name, platform);
-
-  return (
-    key === "PORT" ||
-    isServiceVariable(name, platform) ||
-    key.startsWith("OPENAI_")
-  );
-}
 
 /** The service environment for Claude Code, without private variables. */
 export function claudeEnvironment(
@@ -24,9 +10,8 @@ export function claudeEnvironment(
 ): NodeJS.ProcessEnv {
   return {
     ...Object.fromEntries(
-      Object.entries(source).filter(
-        ([name, value]) =>
-          value !== undefined && !privateVariable(name, platform),
+      Object.entries(workerEnvironment(source, platform)).filter(
+        ([name]) => !variableKey(name, platform).startsWith("OPENAI_"),
       ),
     ),
     // A refusal otherwise ends with stderr alone, without its reason code.

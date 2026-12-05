@@ -4,6 +4,7 @@ import { maxPathLength } from "../../../shared/filesystem/path-limit.ts";
 import type { PanelOutput } from "../../../shared/panel/panel-contract.ts";
 import type { Task } from "../../../shared/tasks/model.ts";
 import { panelTask } from "../../../shared/tasks/task-list.ts";
+import { projectRepository } from "../../features/projects/projects.ts";
 import type { Control } from "../../features/tasks/runtime/control.ts";
 import type { TaskFilters } from "../../features/tasks/storage/task-rows.ts";
 import {
@@ -70,9 +71,7 @@ export async function resolvePanelContext(
 
   if (repository) {
     try {
-      repository = c.projects
-        ? await c.projects.resolve(repository)
-        : await c.workspaces.repository(repository);
+      repository = await projectRepository(c, repository);
     } catch (error) {
       if (args.repository || target) throw error;
       // History is a default, not a requirement to keep an old checkout alive.
@@ -172,20 +171,16 @@ export function panelTaskList(
  * Chat's "New" divider without waiting for the list fetch.
  */
 export function panelTasks(c: Control, owner: string, filters: TaskFilters) {
-  const archived = c.archive.times(owner, filters);
-  const replies = c.store.latestEvents(owner, "agent.reply", filters);
-  const reads = c.store.readStates(owner, filters);
-
   return c.store
-    .list(owner, filters)
-    .map((t) =>
+    .list(owner, filters, true)
+    .map(({ task, reply, read, archivedAt }) =>
       panelTask(
-        t,
-        t.status === "running" ? c.store.recentEvents(t.id, owner) : [],
-        replies.get(t.id),
-        c.drafts.get(t.id),
-        reads.get(t.id),
-        archived.get(t.id),
+        task,
+        task.status === "running" ? c.store.recentEvents(task.id, owner) : [],
+        reply,
+        c.drafts.get(task.id),
+        read,
+        archivedAt,
       ),
     );
 }

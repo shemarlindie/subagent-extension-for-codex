@@ -9,9 +9,16 @@ export const sessionDeletionResourceSchema = z.strictObject({
   symlinks: z.array(pathSymlinkSchema).optional(),
 });
 
+export const sessionDeletionTreeSchema = z.strictObject({
+  root: z.string(),
+  children: z.array(z.string()),
+  absent: z.literal(true).optional(),
+});
+
 export const sessionDeletionStatusSchema = z.strictObject({
   available: z.boolean(),
   message: z.string().optional(),
   resources: z.array(sessionDeletionResourceSchema).optional(),
+  tree: sessionDeletionTreeSchema.optional(),
   version: z.string().optional(),
 });

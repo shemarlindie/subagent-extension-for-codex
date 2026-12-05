@@ -106,15 +106,18 @@ export function raisedBudget(
   };
 }
 
+function runtimeLeft(task: Task) {
+  return (
+    (task.budget.max_runtime_minutes ?? Infinity) * 60_000 - task.runtime_ms
+  );
+}
+
 /**
  * How long the task's next turn may run, in milliseconds. Throws when the
  * runtime or cost budget is already used up.
  */
 export function remainingRuntime(task: Task) {
-  const remaining =
-    task.budget.max_runtime_minutes === null
-      ? Infinity
-      : task.budget.max_runtime_minutes * 60000 - task.runtime_ms;
+  const remaining = runtimeLeft(task);
 
   if (remaining <= 0) {
     throw new RunError("runtime_budget_exhausted");
@@ -128,4 +131,15 @@ export function remainingRuntime(task: Task) {
   }
 
   return remaining;
+}
+
+export function runtimeSpent(t: Task) {
+  return runtimeLeft(t) <= 0;
+}
+
+/** Set the next turn's deadline after charging all previous runtime. */
+export function runtimeDeadline(task: Task, begin: number) {
+  const remaining = remainingRuntime(task);
+
+  return Number.isFinite(remaining) ? begin + remaining : null;
 }

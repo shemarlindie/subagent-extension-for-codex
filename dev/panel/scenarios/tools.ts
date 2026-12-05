@@ -1,11 +1,6 @@
-import "../../register-providers.ts";
+import "../../../src/providers/register.ts";
 
 import type { ProviderPolicy } from "../../../src/core/shared/providers/types.ts";
-import { settingsSections } from "../../../src/core/shared/settings/settings-document.ts";
-import {
-  settingsDefaults,
-  withSetting,
-} from "../../../src/core/shared/settings/settings-schema.ts";
 import {
   windowActivity,
   windowTurnActivity,
@@ -17,7 +12,7 @@ import {
 } from "../../../src/core/shared/tasks/model.ts";
 import * as taskList from "../../../src/core/shared/tasks/task-list.ts";
 import { fixtureCommands } from "../../service/fixture-provider-metadata.ts";
-import { previewAbout } from "./about.ts";
+import { previewAbout, previewCodexWorker } from "./about.ts";
 import {
   PREVIEW_ARCHIVE_TOOLS,
   previewArchivedAt,
@@ -40,6 +35,10 @@ import {
   previewClaudeUnavailable,
 } from "./preview-claude-readiness.ts";
 import { previewCatalog } from "./preview-models.ts";
+import {
+  previewSettings,
+  previewSettingsDefaults,
+} from "./preview-settings.ts";
 import { PREVIEW_QUEUE_TOOLS, previewQueueTool } from "./queue-tools.ts";
 import { previewTaskDeletion } from "./task-deletion-tools.ts";
 import { lightList, listed, newestFirst } from "./task-list-tools.ts";
@@ -48,15 +47,11 @@ import {
   previewReadState,
   previewUnreadTool,
 } from "./unread-tools.ts";
-import { withPreviewView, type ViewPart } from "./view-tools.ts";
-
-// A new user's settings with only Claude enabled, as the service reports them.
-const previewSettingsDefaults = (() => {
-  const defaults = settingsDefaults("claude");
-  const { claude } = defaults.models.providers;
-
-  return { ...defaults, models: { ...defaults.models, providers: { claude } } };
-})();
+import {
+  withPreviewView,
+  type ViewPart,
+  type ViewParts,
+} from "./view-tools.ts";
 
 /** Settings the dev host controls; the service reads them from user settings. */
 export type PreviewOptions = {
@@ -65,8 +60,8 @@ export type PreviewOptions = {
   claudeUnavailable?: boolean;
   /** Reports Claude's claude.ai sign-in ending within the warning period. */
   claudeSignInEnding?: boolean;
-  /** Applies an org policy, as discovery reports it. */
-  orgPolicy?: ProviderPolicy;
+  /** Managed policies reported by provider discovery. */
+  managedPolicy?: Partial<Record<"claude" | "codex", ProviderPolicy>>;
   /** Which plan usage the view reports. Normal when unset. */
   planUsage?: PreviewPlanUsageState;
   /** Applies budget changes to fixture tasks instead of rejecting the action. */
@@ -330,8 +325,12 @@ function previewViewPart(
   const { taskFor, eventsFor } = options.data ?? livePreview();
   const events = withoutOriginalResponses(eventsFor(args.task_id));
   const after = Number(args.after ?? 0);
-  if (part === "activity") return windowActivity(events, after);
   const task = tasksOf(options).find((task) => task.id === args.task_id);
+
+  if (part === "activity") {
+    return windowActivity(events, after, task?.provider === "codex");
+  }
+
   if (!task) return { items: [], next_cursor: 0 };
 
   const items = chatItems(taskFor(task), events).filter(
@@ -360,13 +359,16 @@ export function previewTool(
   options: PreviewOptions = {},
 ): unknown {
   if (name === "app_wait_for_updates" && args.view) {
-    const { view: _view, ...wait } = args;
+    const { view, ...wait } = args;
+    const { chat, activity } = view as ViewParts;
+    const selectedId = chat?.task_id ?? activity?.task_id;
+    const selected = tasksOf(options).find((task) => task.id === selectedId);
 
     return withPreviewView(
       args,
       previewTool(name, wait, options) as { revision: string },
       (part, partArgs) => previewViewPart(part, partArgs, options),
-      previewPlanUsage(options.planUsage),
+      previewPlanUsage(options.planUsage, selected?.provider),
     );
   }
 
@@ -509,12 +511,31 @@ export function previewTool(
     app_get_turn_activity: windowTurnActivity(
       lightEventsFor(args.task_id),
       Number(args.turn),
+      tasks.find((task) => task.id === args.task_id)?.provider === "codex",
     ),
     app_list_commands: {
       // The service leaves out the commands tasks refuse.
-      commands: fixtureCommands.filter(
-        ({ name }) => !["clear", "color", "model"].includes(name),
-      ),
+      commands:
+        tasks.find((task) => task.id === args.task_id)?.provider === "codex"
+          ? [
+              {
+                name: "compact",
+                description: "Summarize the current task conversation",
+                aliases: [],
+                argument_hint: "",
+                builtin: true,
+              },
+              {
+                name: "review-plan",
+                description: "Review the project plan against the code",
+                aliases: [],
+                argument_hint: "",
+                builtin: false,
+              },
+            ]
+          : fixtureCommands.filter(
+              ({ name }) => !["clear", "color", "model"].includes(name),
+            ),
     },
     list_workers: [
       {
@@ -524,7 +545,7 @@ export function previewTool(
         ...(options.claudeUnavailable
           ? { readiness: previewClaudeUnavailable }
           : {
-              ...previewCatalog(options.orgPolicy, args.repository),
+              ...previewCatalog(options.managedPolicy?.claude, args.repository),
               readiness: previewClaudeReadiness(options.claudeSignInEnding),
             }),
         capabilities: {
@@ -534,39 +555,10 @@ export function previewTool(
           interactive_input: true,
         },
       },
+      { ...previewCodexWorker, policy: options.managedPolicy?.codex },
     ],
     // Built with the service's own section builder, so the preview matches it.
-    get_settings: (() => {
-      const base = withSetting(
-        withSetting(
-          previewSettingsDefaults,
-          "projects.auto_register_chat",
-          options.autoRegisterChatProject ?? true,
-        ),
-        "models.providers.claude.model",
-        // Blank under a policy, so Claude inherits the org's default.
-        options.orgPolicy ? "" : "sonnet",
-      );
-
-      const values = options.orgPolicy
-        ? withSetting(base, "providers.claude.permission_mode", "auto")
-        : base;
-
-      const sectionInput = {
-        providers: ["claude"],
-        catalogs: [
-          { provider: "claude", ...previewCatalog(options.orgPolicy) },
-        ],
-      };
-
-      return {
-        schema: { type: "object", properties: {} },
-        values,
-        defaults: previewSettingsDefaults,
-        sections: settingsSections({ ...sectionInput, values }),
-        section_input: sectionInput,
-      };
-    })(),
+    get_settings: previewSettings(options),
     app_export_settings: { document: JSON.stringify(previewSettingsDefaults) },
     // Long enough to show how the panel wraps a path it can't shorten.
     app_save_settings_file: {

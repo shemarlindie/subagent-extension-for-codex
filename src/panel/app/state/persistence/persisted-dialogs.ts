@@ -17,11 +17,7 @@ interface PersistedDialogsContext {
   save(): void;
   show(dialog: DialogState): void;
   openSettings(): void;
-  openDelegate(
-    preferredWorker?: string,
-    repository?: string,
-    revision?: string,
-  ): void;
+  openDelegate(repository?: string, revision?: string): void;
 }
 
 /** What forms may change: drafts, not the dialog stack the controller owns. */
@@ -86,10 +82,13 @@ export class PersistedDialogs {
     const descriptor = persistDialog(dialog);
     const latest = this.latest();
 
-    const finishingDelegateLoad =
-      previous?.kind === "delegate-loading" && dialog.kind === "delegate";
+    // The same opening may learn its repository after the draft was seeded.
+    const sameDelegate =
+      previous?.kind === "delegate" &&
+      dialog.kind === "delegate" &&
+      previous.request === dialog.request;
 
-    if (sameDialogReference(latest, descriptor) || finishingDelegateLoad) {
+    if (sameDialogReference(latest, descriptor) || sameDelegate) {
       this.dialogs[this.dialogs.length - 1] = {
         ...descriptor,
         ...(latest?.draft ? { draft: latest.draft } : {}),
@@ -137,15 +136,7 @@ export class PersistedDialogs {
 
   saveDraft(kind: PersistedDialog["kind"], draft: PersistedDialogDraft) {
     const activeDialog = this.context.snapshot().dialog;
-    if (!activeDialog || this.context.closed()) return;
-
-    // Early form fields remain editable and persist while their reads resolve.
-    const matchesKind =
-      activeDialog.kind === kind ||
-      (kind === "settings" && activeDialog.kind === "settings-loading") ||
-      (kind === "delegate" && activeDialog.kind === "delegate-loading");
-
-    if (!matchesKind) return;
+    if (activeDialog?.kind !== kind || this.context.closed()) return;
     const descriptor = this.latest() ?? persistDialog(activeDialog);
     if (descriptor.kind !== kind) return;
     if (!this.dialogs.length) this.dialogs.push(descriptor);
@@ -179,11 +170,7 @@ export class PersistedDialogs {
       }
 
       if (saved.kind === "delegate") {
-        this.context.openDelegate(
-          saved.preferredWorker,
-          saved.repository,
-          saved.revision,
-        );
+        this.context.openDelegate(saved.repository, saved.revision);
 
         return;
       }

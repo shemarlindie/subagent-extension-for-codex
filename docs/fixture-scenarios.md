@@ -93,8 +93,8 @@ presentation only. Use the
 [live Claude checks](claude-verification.md#live-claude-checks) for native
 permission and sandbox behavior.
 
-Readiness and model discovery happen before a task runs. Configure them, and
-provider failures, with environment variables when you start the demo:
+Set these environment variables when starting the demo to simulate readiness,
+model discovery and provider failures.
 
 | Variable                                       | Values                                       |
 | ---------------------------------------------- | -------------------------------------------- |

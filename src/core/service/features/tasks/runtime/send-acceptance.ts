@@ -12,27 +12,15 @@ export function commitSend(
   write: () => void,
   requestId?: string,
 ) {
-  // Sends append messages and change lifecycle fields. Provider state and the
-  // rest of the task remain owned by the running turn. The transaction rolls
-  // back stored messages.
+  // Sends mutate the collections below in place. Keep references to worker-owned state.
   const before = {
+    ...task,
     queue: [...task.queue],
     pending_steers: [...task.pending_steers],
     budget: { ...task.budget },
-    status: task.status,
-    queue_paused: task.queue_paused,
-    error: task.error,
-    error_code: task.error_code,
-    completed_at: task.completed_at,
-    updated_at: task.updated_at,
   };
 
-  measureTaskWrite({ task_id: task.id, send_ref: sendRef(requestId) }, () => {
-    try {
-      store.transaction(write);
-    } catch (error) {
-      Object.assign(task, before);
-      throw error;
-    }
-  });
+  measureTaskWrite({ task_id: task.id, send_ref: sendRef(requestId) }, () =>
+    store.taskTransaction(task, write, before),
+  );
 }

@@ -1,10 +1,16 @@
 import { Collapsible } from "@base-ui/react/collapsible";
 import { useContext, useState, type ReactNode } from "react";
+import { useFormState } from "react-hook-form";
 
 import { unsupportedEffortWarning } from "../../../core/shared/settings/settings-document.ts";
+import {
+  MODEL_ID_TOO_LONG,
+  modelIdFits,
+} from "../../../core/shared/tasks/model.ts";
 import { buttonClass } from "../../shared/components/button/button.tsx";
 import { Icon } from "../../shared/components/icons/icons.tsx";
 import { SkeletonShape } from "../../shared/components/loading-skeleton/loading-skeleton.tsx";
+import { FormFieldError } from "../../shared/forms/form-field-error.tsx";
 import { FormSelect } from "../../shared/forms/form-select.tsx";
 import { descriptionIds } from "../../shared/utils/description-ids.ts";
 import {
@@ -13,6 +19,7 @@ import {
 } from "../tasks/list/worker-profile-icon.tsx";
 import { SettingsSearchContext } from "./search/settings-search-context.ts";
 import { SettingsSearchHighlight } from "./search/settings-search-highlight.tsx";
+import type { SettingsSearchMatch } from "./search/settings-search.ts";
 import { SettingsContext, type SettingsControls } from "./settings-fields.tsx";
 import { fieldName, type ModelScope } from "./settings-layout.ts";
 import { ProfileInstructions } from "./settings-profile-instructions.tsx";
@@ -23,12 +30,13 @@ interface SearchExpansion {
 }
 
 interface ModelTableProps extends SettingsControls {
-  scopes: ModelScope[];
-  hiddenScopes?: string[];
-  expandedScopes?: string[];
-  searchNotes?: Record<string, string | undefined>;
+  scopes: { scope: ModelScope; match?: SettingsSearchMatch }[];
   loading?: boolean;
   reserveProviderScope?: boolean;
+}
+
+function warningId(field: string, warning?: string) {
+  return warning ? `setting-${field}-warning` : undefined;
 }
 
 /**
@@ -40,15 +48,19 @@ export function ModelTable({
   scopes,
   control,
   register,
-  hiddenScopes = [],
-  expandedScopes = [],
-  searchNotes = {},
   loading = false,
   reserveProviderScope = false,
 }: ModelTableProps) {
+  const selectProps = {
+    control,
+    loading,
+    placeholder: loading ? "Loading…" : undefined,
+  };
+
   const { form } = useContext(SettingsContext);
   const search = useContext(SettingsSearchContext);
   const [opened, setOpened] = useState<Record<string, boolean>>({});
+  const { errors } = useFormState({ control });
   const query = search.active ? search.terms.join(" ") : "";
 
   const [searchExpansion, setSearchExpansion] = useState<SearchExpansion>({
@@ -61,6 +73,19 @@ export function ModelTable({
     setSearchExpansion({ query, opened: {} });
   }
 
+  const setExpanded = (id: string, open: boolean) => {
+    if (search.active) {
+      setSearchExpansion((current) => ({
+        query,
+        opened: { ...current.opened, [id]: open },
+      }));
+    } else {
+      setOpened((current) => ({ ...current, [id]: open }));
+    }
+  };
+
+  const expanded = search.active ? searchExpansion.opened : opened;
+
   return (
     <div className="model-table">
       <div className="model-table-head" aria-hidden="true">
@@ -68,52 +93,42 @@ export function ModelTable({
         <span>Model</span>
         <span>Reasoning</span>
       </div>
-      {scopes.map((scope) => {
+      {scopes.map(({ scope, match }) => {
         const modelName = fieldName(scope.model.path);
         const effortName = fieldName(scope.effort.path);
-        const warningId = `setting-${effortName}-warning`;
-        const note = searchNotes[scope.id];
-        const noteId = note ? `settings-match-${modelName}` : undefined;
-        const hasProfileIcon = Boolean(workerProfileIconName(scope.id));
+        const modelWarningId = warningId(modelName, scope.model.warning);
 
-        const onOpenChange = (open: boolean) => {
-          if (search.active) {
-            setSearchExpansion((current) => ({
-              query,
-              opened: { ...current.opened, [scope.id]: open },
-            }));
-          } else {
-            setOpened((current) => ({ ...current, [scope.id]: open }));
-          }
-        };
+        const effortWarning = scope.effort.unsupported
+          ? unsupportedEffortWarning
+          : scope.effort.warning;
+
+        const effortWarningId = warningId(effortName, effortWarning);
+        const note = match?.explanation;
+        const noteId = note ? `settings-match-${modelName}` : undefined;
+        const modelError = errors[modelName]?.message;
+        const modelErrorId = `setting-${modelName}-error`;
+
+        const modelDescription = descriptionIds(
+          noteId,
+          modelWarningId,
+          modelError && modelErrorId,
+        );
+
+        const hasProfileIcon = Boolean(workerProfileIconName(scope.id));
 
         // Without a discovered catalog the model ID is typed instead.
         let modelControl: ReactNode;
 
-        if (loading) {
+        if (loading || scope.model.options) {
           modelControl = (
             <FormSelect
-              control={control}
+              {...selectProps}
               name={modelName}
               id={`setting-${modelName}`}
               label={scope.model.label}
-              describedBy={noteId}
+              describedBy={modelDescription}
               options={scope.model.options ?? []}
-              loading
-              loadingLabel={`Loading ${scope.model.label.toLowerCase()}`}
-              placeholder="Loading…"
-            />
-          );
-        } else if (scope.model.options) {
-          modelControl = (
-            <FormSelect
-              control={control}
-              name={modelName}
-              id={`setting-${modelName}`}
-              label={scope.model.label}
-              describedBy={noteId}
-              options={scope.model.options}
-              footer={scope.model.footer}
+              footer={loading ? undefined : scope.model.footer}
             />
           );
         } else {
@@ -122,10 +137,13 @@ export function ModelTable({
               id={`setting-${modelName}`}
               type="text"
               placeholder="Inherit"
-              maxLength={200}
               aria-label={scope.model.label}
-              aria-describedby={noteId}
-              {...register(modelName)}
+              aria-invalid={Boolean(modelError)}
+              aria-describedby={modelDescription}
+              // The limit counts the model ID, not a provider tag.
+              {...register(modelName, {
+                validate: (value) => modelIdFits(value) || MODEL_ID_TOO_LONG,
+              })}
             />
           );
         }
@@ -148,38 +166,33 @@ export function ModelTable({
           <>
             {modelControl}
             <FormSelect
-              control={control}
+              {...selectProps}
               name={effortName}
               id={`setting-${effortName}`}
               label={scope.effort.label}
               options={scope.effort.options}
-              describedBy={descriptionIds(
-                noteId,
-                scope.effort.unsupported ? warningId : undefined,
-              )}
-              disabled={loading}
-              loading={loading}
-              loadingLabel={`Loading ${scope.effort.label.toLowerCase()}`}
-              placeholder={loading ? "Loading…" : undefined}
+              describedBy={descriptionIds(noteId, effortWarningId)}
             />
             {note && (
               <p id={noteId} className="settings-search-note">
                 <SettingsSearchHighlight text={note} />
               </p>
             )}
-            {[scope.model.warning, scope.effort.warning].map(
-              (warning) =>
-                warning && (
-                  <p key={warning} className="help warn">
-                    {warning}
-                  </p>
-                ),
-            )}
-            {scope.effort.unsupported && (
-              <p id={warningId} className="help warn">
-                {unsupportedEffortWarning}
+            {scope.model.warning && (
+              <p id={modelWarningId} className="help warn">
+                {scope.model.warning}
               </p>
             )}
+            {effortWarning && (
+              <p id={effortWarningId} className="help warn">
+                {effortWarning}
+              </p>
+            )}
+            <FormFieldError
+              id={modelErrorId}
+              className="setting-error"
+              message={modelError}
+            />
           </>
         );
 
@@ -187,15 +200,10 @@ export function ModelTable({
           <Collapsible.Root
             key={scope.id}
             className="model-table-row"
-            hidden={hiddenScopes.includes(scope.id)}
+            hidden={!match}
             disabled={loading}
-            open={
-              search.active
-                ? (searchExpansion.opened[scope.id] ??
-                  expandedScopes.includes(scope.id))
-                : (opened[scope.id] ?? false)
-            }
-            onOpenChange={onOpenChange}
+            open={expanded[scope.id] ?? Boolean(match?.expandInstructions)}
+            onOpenChange={(open) => setExpanded(scope.id, open)}
           >
             <Collapsible.Trigger
               className={buttonClass("ghost", {
@@ -222,11 +230,7 @@ export function ModelTable({
             />
           </Collapsible.Root>
         ) : (
-          <div
-            key={scope.id}
-            className="model-table-row"
-            hidden={hiddenScopes.includes(scope.id)}
-          >
+          <div key={scope.id} className="model-table-row" hidden={!match}>
             <span className={labelClass}>{name}</span>
             {controls}
           </div>

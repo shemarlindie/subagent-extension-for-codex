@@ -45,19 +45,22 @@ Tasks** returns to the previous task view.
 - Click a project name to rename it. Enter or an outside click saves, and Escape
   cancels. Names may repeat because paths identify projects. Rename drafts
   survive refresh and failed saves.
-- **Remove project** asks for confirmation.
+- Open **…** at the right of a row to remove a project. With Codex enabled,
+  choose **Codex folder trust…** on an individually registered project to view
+  or change its trust. Linked checkouts can override the main checkout’s choice.
 
-By default, removal deletes only the saved registration. Files, task history and
-worktrees remain. Running turns may finish, and later turns need approval again.
-Parent approvals still apply, and starting a task from the repository's chat can
-register it again. Parent approvals set in `SUBAGENT_PLATFORM_ALLOWED_ROOTS`
-return when the service restarts unless you remove them from that setting.
+By default, removal deletes only the saved registration. Files, task history,
+worktrees and Codex folder trust remain. Running turns may finish, and later
+turns need approval again. Parent approvals still apply, and starting a task
+from the repository's chat can register it again. Parent approvals set in
+`SUBAGENT_PLATFORM_ALLOWED_ROOTS` return when the service restarts unless you
+remove them from that setting.
 
-**Also remove extension task data**, off by default, stops and removes every
-task with that exact repository path across all chats. This includes
-conversations, activity, requests, and task worktrees and local branches with
-uncommitted changes. Checkout files remain. Turn on **Also delete the agent
-tasks** to remove their provider sessions too. Removing a parent approval leaves
+**Also remove extension task data** removes tasks for that exact repository
+across all chats, including their history, requests, managed worktrees and local
+branches. Deleting a worktree removes its uncommitted files. Project files stay.
+Stop running tasks before removing their data. To remove their provider sessions
+too, select **Also delete the agent tasks**. Removing a parent approval leaves
 descendant repositories' tasks in place.
 
 - Dependent tasks in the same repository are removed first.
@@ -80,10 +83,9 @@ Removing the selected project returns the task list to **All projects**.
   tasks in other folders edit them directly. Without Git, those edits can't be
   undone with Git. If your default is a worktree, the task uses the project
   folder and warns you that it isn't isolated.
-- **Permissions.** The researcher and reviewer profiles start in plan mode,
-  which asks before edits. The implementer profile follows your saved
-  [Claude permissions](configuration.md#claude-permissions). All follow your
-  [session restrictions](configuration.md#claude-session-restrictions).
+- **Permissions.** Reviewers and researchers run read only in Codex and start in
+  plan mode in Claude. See
+  [Worker permissions](configuration.md#worker-permissions).
 - **Budgets.** Runtime and cost budgets span turns. Claude checks cost after
   each response, so a response can exceed the limit. Costs are estimates at API
   list prices, and cost limits apply to these estimates. See
@@ -102,9 +104,9 @@ a built service's snapshot, or restart a service running from source.
 exact UTC timestamp. Source runs show **Not recorded**, since they have no
 build.
 
-The upgrade icon beside the CLI version expands guidance and **Recheck
-version**. See [Upgrade guidance](claude-cli.md#upgrade-guidance) for supported
-installations and fallbacks.
+Use the upgrade icon beside a CLI version for installation guidance and
+**Recheck version**. About lists the installed and minimum Codex CLI versions.
+See [Claude upgrade guidance](claude-cli.md#upgrade-guidance).
 
 ### Find and inspect tasks
 
@@ -142,12 +144,10 @@ long title to see the rest. **Details** shows the task's total runtime.
 - Choosing a task from outside the list, such as from a toast, opens its group.
 - **Show only this project** in the header's actions menu selects that project.
 
-While you view a task, a toast announces new tasks in the current scope.
-**View** opens the task. The current task, draft, reading position and focus
-stay in place until you navigate. If several other tasks arrive together, the
-toast shows the newest one. Notifications stay quiet while you compose a task,
-have a dialog open, wait for a submitted request or browse the list or another
-page.
+While you view a task, a toast announces new tasks in the current scope. If
+several tasks arrive together, the toast shows the newest one. Notifications
+stay quiet while you compose a task, have a dialog open, wait for a submitted
+request or browse the list or another page.
 
 Use the header's task list toggle to show or hide the list. Wide panels show a
 resizable list beside the inspector and remember its width and collapsed state.
@@ -204,10 +204,10 @@ Archiving also removes a task's worktree when it has no uncommitted changes,
 keeping its branch. A worktree with uncommitted changes stays. Unarchiving or
 undoing leaves a removed worktree removed, and the next message recreates it.
 
-Archiving a Claude task also archives its Claude session. Unarchiving or undoing
-unarchives it. A message that returns the task to the list unarchives it once
-its prompt reaches the session. A session that can't be archived doesn't stop
-the task archive.
+Archiving a Claude or Codex task also archives its native session. Codex
+includes spawned child sessions. Unarchiving or undoing unarchives it. A message
+that returns the task to the list restores the session when the task continues.
+A session that can't be archived doesn't stop the task archive.
 
 The **View archived tasks** icon beside a project on the Projects page lists
 that project's archived tasks from any chat, newest first. Select tasks to act
@@ -236,7 +236,9 @@ You can undo these changes:
 - Removing, clearing, editing and reordering queued messages.
 - Adding, renaming and removing projects. Removing a project's tasks with it and
   removing a parent folder grant can't be undone.
-- Changing the composer's model or reasoning, which saves the profile's default.
+- Changing the composer's model or reasoning. Undo restores the previous default
+  and updates the selection in the composer if the profile and choice haven't
+  changed.
 - Marking a file viewed in Changes.
 
 Undo and redo always show a toast that says what changed, and name the task when
@@ -270,39 +272,32 @@ budgets and deleting can't be undone.
 actions** on narrow panels. In a thread panel, new tasks belong to that
 conversation.
 
-**New task** opens a draft in the inspector. Your first message becomes the
-request. Enter starts the task and Shift+Enter adds a line. Below the message,
-choose the project, profile, model, reasoning and permission mode. Selecting a
-profile resets model and reasoning to the profile's settings and the mode to its
-default. A read-only profile starts in plan mode, and other profiles use your
-saved mode. The mode you choose applies to this task only. Expand the profile
-summary to change individual choices.
+Selecting a profile resets the new task’s model, reasoning and permissions to
+that profile’s defaults. A permission change applies only to the current task.
 
-**Add project…** at the end of the project menu opens **Add project**. The added
-project becomes the composer's choice, and the task list keeps its project
-filter.
+#### Choose a model
 
-The model and reasoning chips edit the selected profile's settings, so the
-profile starts with your last choice next time. **Default** clears the profile's
-setting and names the provider default it then inherits. A failed save shows an
-error below the composer, and the choice still applies to the task. Workspace,
-revision, budgets and the Bash sandbox use your settings defaults.
+Pick a Codex model to run the task on Codex, even if Claude is your default.
 
-**More options…** carries the draft into **Advanced task**, which adds workspace
-and revision, approval decision maker, Bash sandbox and budgets. The mode and
-sandbox apply to this task only. Saving them would change later tasks, including
-those agents start, so change the defaults in **Settings**. The form blocks
-unsupported cost budgets and notes that a response can exceed the cost limit.
+- **Composer:** Model and reasoning choices become profile defaults. If a save
+  fails, you can still start the task with your choice. The **Default** at the
+  top of the model menu clears the profile's model and uses your default
+  provider. A provider's own **Default** runs that provider's default model.
+- **Advanced task:** Leave the model blank to use the profile's model when it
+  applies. To choose a provider for a custom model, enter a tag like
+  `codex:my-model`.
 
-Neither form attaches conversation text, and Advanced task does not change
-settings. The composer keeps its draft until you send it or the panel reloads.
-Switching to another conversation closes it. Existing tasks show their starting
-profile, model, reasoning and permission mode below Chat, and later turns keep
-them.
+#### Task options
 
-The service derives a title from the request. Click the inspector title to edit
-it. Enter or an outside click saves, Escape cancels, and a blank or failed save
-stays open.
+**More options…** opens **Advanced task** with your message and selections,
+where you can set the workspace, revision, approval decision maker, Bash sandbox
+and budgets without changing saved defaults. The form blocks unsupported cost
+budgets and warns that a response can exceed the limit.
+
+Neither form attaches conversation text. Switching conversations closes the
+new-task composer.
+
+To rename a task, click its title in the inspector.
 
 ### Edit settings
 
@@ -312,15 +307,14 @@ per-section resets, validates budgets and asks before discarding unsaved edits.
 sections, and failed reads offer a retry. See [Configuration](configuration.md)
 for permission and approval defaults.
 
-**Inherit** names the model and reasoning a row lands on: a profile's Claude
-setting, then the runtime default, which Claude Code or your organization sets.
-See [Org policy](configuration.md#org-policy).
+**Inherit** shows the model or reasoning level the row will use when known. See
+[Model and reasoning defaults](configuration.md#model-and-reasoning-defaults).
 
 Search settings by section name, label, description, setting path or choice.
 Press `/` to start searching. Results appear together under section headings and
 remain editable. The count includes each setting row, profile row or About
-detail once, and **Organization policy** counts once as a whole. Matching words
-are highlighted, and choice or alias matches explain why the result appears. For
+detail once, and **Managed policy** counts once as a whole. Matching words are
+highlighted, and choice or alias matches explain why the result appears. For
 example, “timeout” finds Runtime limit and “spending” finds Cost limit.
 Searching for custom instructions opens matching instruction editors.
 
@@ -353,6 +347,12 @@ the file in Codex's viewer where
 stream a paragraph at a time, and the stored message replaces them, adding the
 last paragraph. Code blocks in Chat and Activity have a copy action in their
 header.
+
+Chat shows the name and time of each recorded Codex child launch. Active
+children stay pinned above the composer and any plan. Two or more share a card.
+Expand a child to read its tools, messages and result. Finished and interrupted
+children move into history. If the parent turn ends without a recorded outcome
+for a child, its card shows **Outcome not reported**.
 
 [Attachments](mcp-reference.md#attachments) on the request or a follow-up show
 as chips under it, with a summary on hover or focus. Chips that don't fit fold
@@ -399,13 +399,13 @@ downloads it in the current theme, as an HTML page or, for one sized SVG, a PNG.
 | `/` at the start of a message     | List the task's commands. Enter or Tab completes one.  |
 | Waiting for a question/permission | Messages can only be queued.                           |
 
-A failed send keeps the draft and its error. Unless the service confirms that it
-rejected the message, the error says delivery could not be confirmed. This
-covers lost responses and 30 seconds without confirmation, after which the panel
-stops waiting. The service may still accept the message. Sending the same text
-again from the same panel reuses the original request, so it can't create a
-duplicate. A late confirmation clears the unchanged draft. After a reload, check
-Chat before resending. See
+If a send fails, your message stays in the composer with the error. Unless the
+service confirms that it rejected the message, the error says delivery could not
+be confirmed. This covers lost responses and 30 seconds without confirmation,
+after which the panel stops waiting. The service may still accept the message.
+Sending the same text again from the same panel reuses the original request, so
+it can't create a duplicate. A late confirmation clears the text only if you
+haven’t edited it. After a reload, check Chat before resending. See
 [Retrying message sends](mcp-reference.md#retrying-message-sends) for the
 service rules.
 
@@ -420,20 +420,22 @@ service rules.
   with Alt+Up and Alt+Down on a focused message. See
   [Undo and redo](#undo-and-redo) to reverse these changes.
 - A paused queue offers **Resume** and **Clear**. Sending the next message also
-  resumes it.
+  resumes an ordinary pause. For a
+  [held Codex turn](task-continuation.md#resolve-a-held-codex-turn), use **Retry
+  turn**.
 - A task holds at most 10 waiting messages, queued or steered.
-- A message that starts with a Claude Code command, such as `/compact` or a
-  skill's `/name`, runs in a turn of its own. Sent while the task is busy, it
-  waits at the front of the queue. A command fails when the task's session can't
-  resume. Skills and plugin commands always run. Claude Code's own commands run
-  only once checked to work in a task. The rest, such as `/model`, `/clear` and
-  `/config`, are refused and left out of suggestions.
+- A slash command runs in its own turn in the current session. Steering a
+  command puts it at the front of the queue. It fails if the session is missing.
+- In Codex, use `/compact` without arguments or `/<skill-name>` with optional
+  instructions. Skills must be enabled for the workspace and have a unique name
+  that Codex hasn't reserved. Codex rechecks skills when you send.
+- Claude supports skills, plugin commands and verified built-ins. Both providers
+  omit unsupported built-ins from autocomplete.
 - When a budget runs out, Chat shows the cost and runtime limits in a warning.
   **Apply** saves a higher limit without sending a message. Limits can only
   increase.
 
-You can hide the composer and keep its draft. A pending question or permission
-request collapses it.
+A pending question or permission request collapses the composer.
 
 The first run setting estimates how long the task's prompt cache stays warm. A
 reply sent before it runs out reuses the cached conversation and costs less. The
@@ -462,15 +464,23 @@ content. Each tab remembers its own position.
 
 ## Activity timeline
 
-Activity lists events oldest first. It groups related tools, hooks, background
-work, streamed responses and routine updates, and keeps messages, failures and
-lifecycle changes separate. Progress moves an operation to the end. Stopped or
-cancelled work never appears successful.
+Codex Activity orders events by native time when available and by receipt time
+otherwise. Claude Activity follows SDK delivery order. Tool and operation rows
+stay at their start as results arrive. Activity groups related hooks, background
+work, streamed responses and routine updates. Messages, failures and lifecycle
+changes have their own rows.
 
 - Worker and parent-agent text renders as Markdown, as in Chat. Your messages
   and tool output show as written.
 - Attachments on a request or follow-up fold into a count that expands to their
   details.
+- Codex Activity shows when each child agent starts, finishes, or is
+  interrupted. Child messages and tool calls appear on branches labeled with the
+  child’s name when available.
+- Codex shows public reasoning summaries and completed web actions. Shell rows
+  show the last lines of output. Commands that read, list or search files omit
+  output by default. With full events enabled, successful reads show output in
+  **Debug details**.
 - Thinking shows elapsed time.
 - Rate-limit groups show the latest utilization and reset time for each window.
 - Turn outcomes show duration, token usage and cumulative session cost.
@@ -482,11 +492,10 @@ cancelled work never appears successful.
   also show the original Claude response. Objects and arrays below the second
   level start folded.
 
-**View activity** on a Chat outcome opens that turn. Recent turns scroll into
-view. Older turns load separately under **Showing activity for turn n** until
-you choose **Show latest activity** or another task. A turn covers the events
-after the previous turn's closing status through its own, including queued
-messages delivered as it ends.
+Choose **View activity** on a Chat outcome to jump to that turn. When Activity
+needs the turn’s history, it loads it under **Showing activity for turn n**.
+Choose **Show latest activity** to return. Each turn spans the events after the
+previous closing status through its own, including queued messages.
 
 The latest view keeps the most recent 200 events and counts earlier ones in a
 trimmed-history note. `list_events` returns the full history.
@@ -511,11 +520,11 @@ removing a worktree or deleting its branch keeps the recorded diff.
   without a diff.
 - When the service couldn't capture a command's changed paths, the tab shows
   **Some changes made by commands weren't recorded.**
-- In a folder without Git, the tab says edits made by commands may be missing
-  after any command, and `git init` records them from the next turn.
+- For Claude in a folder without Git, the tab says edits made by commands may be
+  missing after any command, and `git init` records them from the next turn.
 
-The service records Claude's edit tools and Bash commands. See
-[Recording limits](mcp-reference.md#recording-limits) for what it misses.
+See [Recording limits](mcp-reference.md#recording-limits) for the edits each
+worker can capture.
 
 ### Diffs and file previews
 
@@ -559,9 +568,15 @@ pushes changes.
 
 ## Plan usage
 
-With a Claude plan sign-in, turn on **Settings > Appearance > Plan usage meter**
-to show the most-used usage window's percentage beside **Settings**. Hover or
-tap it for every window and its reset time.
+Turn on **Settings > Appearance > Plan usage meter** to see the percentage used
+in the most-used quota window. In a task, the meter shows that worker's account.
+Hover or tap for each window and reset time. Codex shows **Quota unavailable**
+when it cannot read ChatGPT quota. API-key accounts have no plan meter.
+
+Chat and Activity show the context token counts before and after a Codex
+compaction when both are available. The context ring shows the latest response's
+token breakdown. Activity shows turn usage when both token counts are available.
+Details shows the session token total. Codex does not report per-task cost.
 
 ## Pending worker updates
 
@@ -588,21 +603,25 @@ Nothing sends until you submit. Hosts without message delivery offer the text to
 copy instead.
 
 **Task actions** in the task heading includes handoff and deletion. **Delete
-task** stops the task if it is working, queued or waiting, then removes the
-task's history, requests, recorded edits, worktree and local branch. Files in
-the project folder and remote branches stay intact.
+task** removes the task's history, requests, recorded edits, worktree and local
+branch. Files in the project folder and remote branches stay intact. Stop
+running tasks and
+[resolve any held Codex turns](task-continuation.md#resolve-a-held-codex-turn)
+before deleting. Then refresh the removal list and confirm.
 
-- **Also delete the agent task**, off by default, also removes the provider
-  session. It is unavailable when the service cannot verify where the session
-  files are. With several tasks selected, one unverified session makes it
-  unavailable for all of them, and the note names that task. Tasks without a
-  recorded session don't block it. You can still delete the extension's task
-  record and leave the provider session alone. If session cleanup fails, the
-  local task stays for retry.
+- Turn on **Also delete the agent task** to remove provider sessions. The
+  service must verify every recorded session in the selection. If session
+  cleanup fails, the local task stays for retry.
+- For Codex, review the root and listed children. Confirmation also covers
+  children added before Codex finishes deleting the tree. If the list changes
+  before the final check, review it again. If another client holds a writer,
+  release it there and retry.
 - Folder removal includes all contents. If a listed resource changes, refresh
   the removal list and review it again before deleting.
 - A worktree outside the managed worktree folder and its local branch stay.
-- A later cleanup failure can leave earlier resources removed.
+- A later cleanup failure can leave earlier resources removed. On retry, the
+  dialog labels a session the provider confirms is gone as **Provider session
+  already removed** and counts only the remaining resources.
 
 ## Transport
 

@@ -1,219 +1,252 @@
-import { createHash } from "node:crypto";
+import { hash } from "node:crypto";
 
 import type { SessionDeletionStatus } from "../../../../shared/providers/types.ts";
 import type {
   TaskDeletionPreview,
   TaskDeletionTarget,
 } from "../../../../shared/tasks/deletion-contract.ts";
+import { taskDeletionBlocker } from "../../../../shared/tasks/deletion.ts";
 import type { Task } from "../../../../shared/tasks/model.ts";
 import { pathSymlinks } from "../../../platform/filesystem/path-symlinks.ts";
 import type { Control } from "./control.ts";
 
-type DeletionContext = Pick<
-  Control,
-  "store" | "workspaces" | "providers" | "ownerWorker"
->;
+const unavailable = (message: string) => ({ available: false, message });
 
-export type DeletionVersions = { workspace: string; session?: string };
+/** The owned tasks and resources that one deletion request may review or remove. */
+export class DeletionSelection {
+  private versions = new Map<string, { workspace: string; session?: string }>();
 
-export function projectDeletionTasks(
-  c: DeletionContext,
-  owner: string,
-  repository: string,
-) {
-  const tasks = c.store.all().filter((task) => task.repository === repository);
+  constructor(
+    private c: Control,
+    private owner: string,
+    private scope: string | string[],
+    private includeSession: boolean,
+  ) {}
 
-  if (tasks.some((task) => task.owner !== owner)) {
-    throw new Error(
-      "This project has task data owned by another user. Remove those tasks first.",
-    );
+  /** A project removal selects every task belonging to the project. */
+  get project() {
+    return typeof this.scope === "string" ? this.scope : undefined;
   }
 
-  return tasks;
-}
+  private tasks(held?: Set<string>) {
+    const { c, owner, scope } = this;
 
-export async function taskDeletionPreview(
-  c: DeletionContext,
-  owner: string,
-  ids: string[],
-  includeSession: boolean,
-  project?: string,
-) {
-  const selected = project
-    ? projectDeletionTasks(c, owner, project).map((task) => task.id)
-    : ids;
+    if (Array.isArray(scope)) {
+      return [...new Set(scope)].map((id) => {
+        const task = c.store.get(id, owner);
+        if (held?.has(id)) throw new Error("Task is being deleted");
 
-  return (
-    await prepareTaskDeletion(c, owner, selected, includeSession, project)
-  ).preview;
-}
-
-/** Checks a task that has a recorded provider session. */
-async function taskSessionDeletion(
-  c: DeletionContext,
-  task: Task,
-): Promise<SessionDeletionStatus> {
-  if (task.session_owner !== c.ownerWorker) {
-    return {
-      available: false,
-      message: "The session's original host cannot be verified here.",
-    };
-  }
-
-  const provider = c.providers.get(task.provider);
-
-  if (!provider?.deleteSession || !provider.sessionDeletionStatus) {
-    return {
-      available: false,
-      message: "Provider session deletion is unavailable.",
-    };
-  }
-
-  const status = await provider.sessionDeletionStatus(task);
-
-  if (status.available && (!status.resources || !status.version)) {
-    return {
-      available: false,
-      message: "The provider did not identify the session files to remove.",
-    };
-  }
-
-  return status;
-}
-
-function sessionTarget(
-  task: Task,
-  session: SessionDeletionStatus | undefined,
-  includeSession: boolean,
-): Pick<TaskDeletionTarget, "session" | "sessionRecorded"> {
-  if (!session) return { sessionRecorded: false };
-
-  // An available session always has an id and resources.
-  if (
-    !includeSession ||
-    !session.available ||
-    !task.session_id ||
-    !session.resources
-  ) {
-    return {};
-  }
-
-  return {
-    session: {
-      provider: task.provider,
-      id: task.session_id,
-      resources: session.resources,
-    },
-  };
-}
-
-async function prepareTaskDeletion(
-  c: DeletionContext,
-  owner: string,
-  ids: string[],
-  includeSession: boolean,
-  project?: string,
-) {
-  const targets: TaskDeletionTarget[] = [];
-  const versions = new Map<string, DeletionVersions>();
-  let sessions: SessionDeletionStatus | undefined;
-
-  for (const id of [...new Set(ids)].sort()) {
-    const task = c.store.get(id, owner);
-    const workspace = await c.workspaces.deletion(task);
-    const repositorySymlinks = await pathSymlinks(task.repository);
-
-    // A task without a recorded session has nothing to remove or verify.
-    const session = task.session_id
-      ? await taskSessionDeletion(c, task)
-      : undefined;
-
-    if (session && !session.available && sessions?.available !== false) {
-      sessions = {
-        available: false,
-        message: `${session.message ?? "Session files cannot be verified."} Task: ${task.title}`,
-      };
-    } else if (session) {
-      sessions ??= { available: true };
+        return task;
+      });
     }
 
-    targets.push({
+    const tasks = c.store.all(scope);
+
+    if (tasks.some((task) => task.owner !== owner)) {
+      throw new Error(
+        "This project has task data owned by another user. Remove those tasks first.",
+      );
+    }
+
+    return tasks;
+  }
+
+  private blocker(tasks: Task[]) {
+    return taskDeletionBlocker(tasks, (task) => this.c.active.has(task.id));
+  }
+
+  /** Check the entire selection before acquiring any of its deletion holds. */
+  hold(held: Set<string>, confirmation?: string) {
+    const tasks = this.tasks(held);
+
+    const busy = this.blocker(tasks);
+
+    if (busy) throw new Error(busy);
+
+    if (
+      this.includeSession &&
+      !confirmation &&
+      tasks.some(
+        (task) =>
+          task.session_id &&
+          this.c.providers.get(task.provider)?.sessionDeletionScope === "tree",
+      )
+    ) {
+      throw new Error("Review the session tree before deleting.");
+    }
+
+    const ids = tasks.map((task) => task.id);
+
+    if (this.project !== undefined && ids.some((id) => held.has(id))) {
+      throw new Error(
+        "A project task is already being removed. Wait and retry.",
+      );
+    }
+
+    for (const id of ids) held.add(id);
+
+    return ids;
+  }
+
+  /** Discards local state only after native cleanup and managed workspace cleanup succeed. */
+  async discard(id: string) {
+    const { c } = this;
+    const task = c.store.get(id, this.owner);
+    const versions = this.versions.get(id);
+
+    if (this.includeSession && task.session_id) {
+      const provider = c.providers.get(task.provider);
+
+      if (!provider?.deleteSession) {
+        throw new Error("Provider session deletion is unavailable");
+      }
+
+      if (provider.sessionDeletionScope === "tree" && versions?.session) {
+        // A restart can retry the reviewed tree if native deletion partly succeeds.
+        task.session_deletion_version = versions.session;
+        c.store.save(task);
+      }
+
+      await provider.deleteSession(task, versions?.session);
+    }
+
+    await c.workspaces.discard(task, versions?.workspace);
+    c.store.delete(task.id, task.owner);
+  }
+
+  /** Checks a task that has a recorded provider session. */
+  private async session(task: Task): Promise<SessionDeletionStatus> {
+    const { c } = this;
+
+    if (task.session_owner !== c.sessionOwner(task.provider)) {
+      return unavailable(
+        "The session's original host cannot be verified here.",
+      );
+    }
+
+    const provider = c.providers.get(task.provider);
+
+    if (!provider?.deleteSession || !provider.sessionDeletionStatus) {
+      return unavailable("Provider session deletion is unavailable.");
+    }
+
+    const status = await provider.sessionDeletionStatus(task);
+
+    if (
+      status.available &&
+      ((!status.resources && !status.tree) ||
+        !status.version ||
+        (status.tree && status.tree.root !== task.session_id))
+    ) {
+      return unavailable(
+        "The provider did not identify the session files to remove.",
+      );
+    }
+
+    return status;
+  }
+
+  /** Inspect local ownership before asking a provider about its recorded session. */
+  private async target(task: Task, verifySession: boolean) {
+    const workspace = await this.c.workspaces.deletion(task);
+    const repositorySymlinks = await pathSymlinks(task.repository);
+
+    const session =
+      verifySession && task.session_id ? await this.session(task) : undefined;
+
+    const target: TaskDeletionTarget = {
       id: task.id,
       title: task.title,
       repository: task.repository,
       ...(repositorySymlinks.length ? { repositorySymlinks } : {}),
       worktree: workspace.worktree,
+      ...(workspace.worktree && task.error_code === "execution_lost"
+        ? { worktreeWarning: task.error }
+        : {}),
       worktreeSymlinks: workspace.worktreeSymlinks,
       branch: workspace.branch,
       ...(workspace.retained ? { retainedWorktree: workspace.retained } : {}),
-      ...sessionTarget(task, session, includeSession),
-    });
+    };
 
-    versions.set(id, {
+    if (!task.session_id) {
+      target.sessionRecorded = false;
+    } else if (this.includeSession && session?.available) {
+      target.session = {
+        provider: task.provider,
+        id: task.session_id,
+        resources: session.resources ?? [],
+        ...(session.tree && { tree: session.tree }),
+      };
+    }
+
+    this.versions.set(task.id, {
       workspace: workspace.version,
-      ...(includeSession && session ? { session: session.version } : {}),
+      session: this.includeSession ? session?.version : undefined,
     });
+
+    return { target, session };
   }
 
-  sessions ??= {
-    available: false,
-    message:
-      targets.length === 1
-        ? "This task has no recorded provider session."
-        : "No selected task has a recorded provider session.",
-  };
+  async preview(reviewed?: string) {
+    const { owner, project, includeSession } = this;
+    const targets: TaskDeletionTarget[] = [];
+    const tasks = this.tasks().sort((a, b) => (a.id < b.id ? -1 : 1));
 
-  const confirmation =
-    !includeSession || sessions.available
-      ? createHash("sha256")
-          .update(
-            JSON.stringify([
-              owner,
-              project,
-              includeSession,
-              targets,
-              [...versions],
-            ]),
-          )
-          .digest("hex")
-      : undefined;
+    const busy = this.blocker(tasks);
 
-  const preview: TaskDeletionPreview = {
-    tasks: targets,
-    ...(project ? { project } : {}),
-    includeSession,
-    sessionDeletion: sessions,
-    confirmation,
-  };
+    let sessions: SessionDeletionStatus = {
+      available: !busy && tasks.some((task) => task.session_id),
+    };
 
-  return { preview, versions };
-}
+    if (!busy && !sessions.available) {
+      sessions.message =
+        tasks.length === 1
+          ? "This task has no recorded provider session."
+          : "No selected task has a recorded provider session.";
+    }
 
-export async function confirmedTaskDeletion(
-  c: DeletionContext,
-  owner: string,
-  ids: string[],
-  includeSession: boolean,
-  confirmation: string,
-  project?: string,
-) {
-  const selected = project
-    ? projectDeletionTasks(c, owner, project).map((task) => task.id)
-    : ids;
+    // Local-only confirmation verifies local resources without opening a native session.
+    const verifySession = !busy && (!reviewed || includeSession);
 
-  const prepared = await prepareTaskDeletion(
-    c,
-    owner,
-    selected,
-    includeSession,
-    project,
-  );
+    for (const task of tasks) {
+      const { target, session } = await this.target(task, verifySession);
+      targets.push(target);
 
-  if (prepared.preview.confirmation !== confirmation) {
-    throw new Error(
-      "Deletion details changed. Review them again before deleting.",
-    );
+      if (sessions.available && session && !session.available) {
+        sessions = unavailable(
+          `${session.message ?? "Session files cannot be verified."} Task: ${task.title}`,
+        );
+      }
+    }
+
+    const identity = [
+      owner,
+      project,
+      includeSession,
+      targets,
+      [...this.versions],
+    ];
+
+    const confirmation =
+      !busy && (!includeSession || sessions.available)
+        ? hash("sha256", JSON.stringify(identity))
+        : undefined;
+
+    const preview: TaskDeletionPreview = {
+      tasks: targets,
+      ...(project ? { project } : {}),
+      includeSession,
+      sessionDeletion: sessions,
+      blocked: busy,
+      confirmation,
+    };
+
+    if (reviewed && confirmation !== reviewed) {
+      throw new Error(
+        "Deletion details changed. Review them again before deleting.",
+      );
+    }
+
+    return preview;
   }
-
-  return prepared;
 }

@@ -9,7 +9,7 @@ import type { Store } from "../storage/store.ts";
 /**
  * Worker updates pending for the parent agent in a conversation, grouped by
  * task. Tasks and their updates are newest first. `parentDecides` says
- * whether the parent may decide a task's permissions.
+ * whether the parent may answer its pending request.
  */
 export function pendingUpdates(
   store: Store,

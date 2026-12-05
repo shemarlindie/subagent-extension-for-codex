@@ -6,9 +6,6 @@ import { decodePanelToolResult } from "./event-decoding.ts";
 
 export class ConsoleTransport implements Transport {
   readonly embedded = false;
-  // Revisions and drafts arrive as `change` and `delta` events on the event stream.
-  readonly streamsChanges = true;
-  readonly streamsDrafts = true;
   private events?: TransportEvents;
   private stream?: EventSource;
   private disposed = false;

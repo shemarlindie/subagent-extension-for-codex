@@ -7,20 +7,17 @@ import type {
 } from "@anthropic-ai/claude-agent-sdk";
 
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
+import { workerInstructions } from "../../../../core/service/features/providers/worker-instructions.ts";
 import { readOnlyRole } from "../../../../core/shared/tasks/model.ts";
-import type { Task } from "../../../../core/shared/tasks/model.ts";
 import { type ClaudePolicy } from "../../shared/permissions.ts";
 import { readClaudeTaskOptions } from "../../shared/task-options.ts";
+import { claudeEnvironment } from "../configuration/execution-environment.ts";
 import {
   adminTokenRule,
-  claudeAdminToken,
-  touchesAdminToken,
-} from "../configuration/admin-token.ts";
-import {
   attachmentRules,
-  editsAttachment,
-} from "../configuration/attachment-access.ts";
-import { claudeEnvironment } from "../configuration/execution-environment.ts";
+  claudeAdminToken,
+  deniedFileAccess,
+} from "../configuration/file-access.ts";
 import { recordClaudeFileEdits } from "./file-edits.ts";
 import { isWorkerTool, workerToolNames } from "./worker-tool-names.ts";
 import {
@@ -48,43 +45,6 @@ function settingsOptions(policy: ClaudePolicy) {
   } satisfies Partial<Options>;
 }
 
-function workspaceRule(task: Task) {
-  if (task.workspace_strategy !== "current_repo") {
-    return "Never modify the primary checkout.";
-  }
-
-  return task.no_git || !task.base_commit
-    ? "This is the user's project folder, with no Git history to undo edits. Preserve unrelated files. Write profiles edit it directly."
-    : "This is the current repository. Preserve unrelated uncommitted changes. Write profiles edit the user checkout directly.";
-}
-
-/** The task's role and workspace rules, then the user's custom instructions. */
-function systemPromptAppend(c: RunContext) {
-  const rules = [
-    "Work only in the provided task workspace, apart from reading the attachments that messages list, which are read-only.",
-    "End each turn with a plain reply that says what you did, what you found and what is left.",
-    "When you mention a workspace file, link it in Markdown with its workspace-relative path and an optional :line suffix, such as [queue.ts](src/queue.ts:42).",
-    "Follow the configured native permission mode for tool execution.",
-    workspaceRule(c.task),
-  ];
-
-  const environment = `You are a delegated worker running inside Subagent Extension for Codex. Codex is the parent agent, and the user communicates through its chat and the extension panel. Task ID: ${c.task.id}. Parent conversation: ${c.task.conversation_id ?? "unavailable"}. Workspace: ${c.task.workspace}. Your replies appear in the task conversation, where Codex reads them. Use AskUserQuestion for questions and the normal permission flow for approvals.`;
-
-  const parts = [
-    environment,
-    `You are an independent ${c.task.worker_profile}. ${rules.join(" ")}`,
-    workerToolsPrompt,
-  ];
-
-  if (c.task.profile_instructions) {
-    parts.push(
-      `The user's custom instructions for the ${c.task.worker_profile} profile:\n${c.task.profile_instructions}`,
-    );
-  }
-
-  return parts.join("\n\n");
-}
-
 /** A PreToolUse denial with its reason. */
 const denied = (reason: string): HookJSONOutput => ({
   hookSpecificOutput: {
@@ -98,7 +58,7 @@ const denied = (reason: string): HookJSONOutput => ({
  * The SDK options for one turn of a task: its workspace, session, model and
  * budget, and the task's settings. The admin token is denied twice: a
  * settings rule, which the sandbox applies to every program, and a PreToolUse
- * hook for file tools, since an org can drop the rule.
+ * hook for file tools, since managed policy can drop the rule.
  *
  * The worker can read attachments as soon as they arrive. Deny rules, the
  * sandbox's write list and the hook keep the files read-only.
@@ -121,7 +81,7 @@ export async function claudeTurnOptions(
   return {
     pathToClaudeCodeExecutable: executable,
     cwd: workspace,
-    // Default is what Claude Code runs without a model, which may be the org's.
+    // Default is what Claude Code runs without a model, which may be set by managed policy.
     ...(c.task.model && c.task.model !== "default"
       ? { model: c.task.model }
       : {}),
@@ -129,7 +89,7 @@ export async function claudeTurnOptions(
       ? { effort: c.task.reasoning_effort as Options["effort"] }
       : {}),
     env: claudeEnvironment(process.env),
-    // Settings and org policy decide the rest of the sandbox.
+    // Settings and managed policy decide the rest of the sandbox.
     sandbox: {
       ...(policy.sandbox ? { enabled: true, failIfUnavailable: true } : {}),
       // An inherited sandbox also needs to protect the attachment folder.
@@ -172,7 +132,11 @@ export async function claudeTurnOptions(
     systemPrompt: {
       type: "preset",
       preset: "claude_code",
-      append: systemPromptAppend(c),
+      append: workerInstructions(
+        c.task,
+        "Use AskUserQuestion for questions and the normal permission flow for approvals. Follow the configured native permission mode for tool execution.",
+        workerToolsPrompt,
+      ),
     },
     hooks: {
       SessionStart: [{ hooks: [planReminder(c)] }],
@@ -207,27 +171,15 @@ export async function claudeTurnOptions(
                 return denied("Only the main worker uses the panel tools");
               }
 
-              const toolInput = input.tool_input as Record<string, unknown>;
-
-              if (
-                await touchesAdminToken(
-                  adminToken,
-                  input.tool_name,
-                  toolInput,
-                  workspace,
-                )
-              ) {
-                return denied("The admin token is off limits");
-              }
-
-              return (await editsAttachment(
+              const reason = await deniedFileAccess(
+                adminToken,
                 attachments,
                 input.tool_name,
-                toolInput,
+                input.tool_input as Record<string, unknown>,
                 workspace,
-              ))
-                ? denied("Task attachments are read-only")
-                : {};
+              );
+
+              return reason ? denied(reason) : {};
             },
           ],
         },
@@ -237,23 +189,22 @@ export async function claudeTurnOptions(
       // A policy that keeps only managed rules drops the allow rule.
       if (isWorkerTool(tool)) return { behavior: "allow", updatedInput: input };
 
-      if (tool === "AskUserQuestion") {
-        const answer = await c.input(tool, input, signal);
+      const answer = await c.input(tool, input, signal);
+      const question = tool === "AskUserQuestion";
 
-        return answer.approved
-          ? { behavior: "allow", updatedInput: { ...input, ...answer.input } }
-          : { behavior: "deny", message: answer.message ?? "User declined" };
+      if (!answer.approved) {
+        return {
+          behavior: "deny",
+          message:
+            answer.message ??
+            (question ? "User declined" : defaultDenialMessage(tool)),
+        };
       }
 
-      // Calls not already approved by settings or the permission mode ask the task's approver.
-      const answer = await c.input(tool, input, signal);
-
-      return answer.approved
-        ? { behavior: "allow", updatedInput: input }
-        : {
-            behavior: "deny",
-            message: answer.message ?? defaultDenialMessage(tool),
-          };
+      return {
+        behavior: "allow",
+        updatedInput: question ? { ...input, ...answer.input } : input,
+      };
     },
   };
 }

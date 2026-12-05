@@ -1,65 +1,66 @@
-// Nothing imports this module. Its exhaustive records make an SDK upgrade that
-// adds a message type, system subtype or assistant error fail typechecking, so
-// someone reviews how activity.ts presents it before adding it here.
+// Exhaustive maps require each SDK upgrade to review the new message kinds.
 import type {
   SDKAssistantMessageError,
   SDKMessage,
+  SDKPartialAssistantMessage,
+  SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 
-type SdkSystemSubtype = Exclude<
+const systemTitles = {
+  init: "Claude connected",
+  status: "Claude status",
+  api_retry: "Retrying API request",
+  compact_boundary: undefined,
+  control_request_progress: undefined,
+  model_refusal_fallback: undefined,
+  model_refusal_no_fallback: undefined,
+  local_command_output: "Command output",
+  hook_started: "Hook started",
+  hook_progress: "Hook progress",
+  hook_response: "Hook finished",
+  plugin_install: "Plugin installation",
+  task_notification: "Background task finished",
+  task_started: "Background task started",
+  task_updated: "Background task updated",
+  task_progress: "Background task progress",
+  background_tasks_changed: undefined,
+  thinking_tokens: undefined,
+  session_state_changed: "Session state changed",
+  worker_shutting_down: undefined,
+  commands_changed: undefined,
+  notification: "Notification",
+  files_persisted: "Files saved",
+  memory_recall: "Recalled from memory",
+  elicitation_complete: "Input completed",
+  permission_denied: "Permission denied",
+  mirror_error: "Transcript sync failed",
+  session_writes_lost: "Session not fully saved",
+  informational: undefined,
+} satisfies Record<
   Extract<SDKMessage, { type: "system" }>["subtype"],
-  "init"
+  string | undefined
 >;
 
-const systemSubtypes: Record<SdkSystemSubtype, true> = {
-  status: true,
-  api_retry: true,
-  compact_boundary: true,
-  control_request_progress: true,
-  model_refusal_fallback: true,
-  model_refusal_no_fallback: true,
-  local_command_output: true,
-  hook_started: true,
-  hook_progress: true,
-  hook_response: true,
-  plugin_install: true,
-  task_notification: true,
-  task_started: true,
-  task_updated: true,
-  task_progress: true,
-  background_tasks_changed: true,
-  thinking_tokens: true,
-  session_state_changed: true,
-  worker_shutting_down: true,
-  commands_changed: true,
-  notification: true,
-  files_persisted: true,
-  memory_recall: true,
-  elicitation_complete: true,
-  permission_denied: true,
-  mirror_error: true,
-  session_writes_lost: true,
-  informational: true,
+const messageTitles = {
+  assistant: "Claude response",
+  user: "User message",
+  system: undefined,
+  result: undefined,
+  stream_event: "Response streaming",
+  tool_progress: "Tool running",
+  tool_use_summary: "Tool summary",
+  auth_status: "Authentication",
+  rate_limit_event: "Rate limit update",
+  prompt_suggestion: "Suggested next prompt",
+  conversation_reset: undefined,
+} satisfies Record<SDKMessage["type"], string | undefined>;
+
+/** SDK kinds without a display title use their humanized native name. */
+export const sdkTitles: Record<string, string | undefined> = {
+  ...messageTitles,
+  ...systemTitles,
+  compact_summary: "Compaction summary",
 };
-
-void systemSubtypes;
-
-type SdkTopLevelActivity = Exclude<
-  SDKMessage["type"],
-  "assistant" | "user" | "result" | "system"
->;
-
-const topLevelActivityTypes: Record<SdkTopLevelActivity, true> = {
-  stream_event: true,
-  tool_progress: true,
-  tool_use_summary: true,
-  auth_status: true,
-  rate_limit_event: true,
-  prompt_suggestion: true,
-  conversation_reset: true,
-};
-
-void topLevelActivityTypes;
 
 const assistantErrors: Record<SDKAssistantMessageError, true> = {
   authentication_failed: true,
@@ -78,3 +79,59 @@ const assistantErrors: Record<SDKAssistantMessageError, true> = {
 };
 
 void assistantErrors;
+
+// Runtime and saved content share a decoder. Review its opaque fallbacks when the SDK changes.
+type SdkBlock =
+  | Extract<SDKMessage, { type: "assistant" }>["message"]["content"][number]
+  | Exclude<SDKUserMessage["message"]["content"], string>[number];
+
+type ToolResult = Extract<SdkBlock, { type: "tool_result" }>;
+
+type NestedBlock = Exclude<NonNullable<ToolResult["content"]>, string>[number];
+
+type StreamFrame = SDKPartialAssistantMessage["event"];
+
+type Delta = Extract<StreamFrame, { type: "content_block_delta" }>["delta"];
+
+const contentTypes: Record<(SdkBlock | NestedBlock | Delta)["type"], true> = {
+  text: true,
+  thinking: true,
+  input_json_delta: true,
+  tool_use: true,
+  tool_result: true,
+  advisor_tool_result: true,
+  bash_code_execution_tool_result: true,
+  citations_delta: true,
+  code_execution_tool_result: true,
+  compaction_delta: true,
+  compaction: true,
+  container_upload: true,
+  document: true,
+  image: true,
+  mcp_tool_result: true,
+  mcp_tool_use: true,
+  redacted_thinking: true,
+  search_result: true,
+  server_tool_use: true,
+  signature_delta: true,
+  text_delta: true,
+  text_editor_code_execution_tool_result: true,
+  thinking_delta: true,
+  tool_reference: true,
+  tool_search_tool_result: true,
+  web_fetch_tool_result: true,
+  web_search_tool_result: true,
+};
+
+void contentTypes;
+
+const streamFrames: Record<StreamFrame["type"], true> = {
+  message_start: true,
+  message_delta: true,
+  message_stop: true,
+  content_block_start: true,
+  content_block_delta: true,
+  content_block_stop: true,
+};
+
+void streamFrames;

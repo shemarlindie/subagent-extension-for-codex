@@ -11,7 +11,8 @@ provider owns and how it behaves across a task's lifecycle.
 Export a browser-safe `ProviderDefinition` from the provider's `shared` folder.
 It supplies the ID, discovery metadata, settings and task facts. Native
 permission metadata names the read-only mode for reviewer and researcher tasks
-and the short labels that the panel displays. A provider whose readiness reports
+and the short labels that the panel displays. Set `requiredReadOnlyModeHelp`
+when those roles enforce the mode. A provider whose readiness reports
 `credential_expires_at` sets `signInCommand`, which the panel shows when the
 sign-in nears its end.
 
@@ -40,9 +41,9 @@ details in `error`. Clients map the code to display text. Failures without
 details save only the code.
 
 The task conversation layer builds the prompt. A new session receives the
-original request, workspace context, the request's attachment list and bounded
-conversation history. A resumed session receives unsent messages and any
-workspace reminder. Each sent message carries the list of its attachments.
+original request, supplied context and bounded conversation history. A resumed
+session receives unsent messages. Each message lists its attachments. Workspace
+guidance belongs in the provider’s worker instructions.
 
 `RunContext.attachments` is the real path the provider exposes to the worker for
 read-only access without prompts. Task control supplies the path on every turn
@@ -54,6 +55,24 @@ worker actually consumed. Unconsumed steers return to the front of the task's
 queue. Claude uses native streaming input and cancels untaken messages at turn
 end, so the CLI cannot run them as an extra turn. An interrupt ends the current
 turn and keeps the session where possible.
+
+Implement `Provider.recover` for turns that can outlive the service.
+
+1. Before dispatch, save the owner and prompt ID with `RunContext.execution`.
+2. On reconnect, replay the original turn's items by ID. Commit each item's
+   effects with its checkpoint. Acknowledge a steer when its client ID appears
+   in that turn. Call `execution.active()` when the turn is running and
+   `execution.terminal(completedAt)` with the native completion time.
+3. Retire the worker before releasing the workspace.
+
+If a Codex child or its background command outlives the parent turn, save the
+parent's reply and mark its turn complete together. While the child runs, the
+task keeps its concurrency slot and workspace, and handles the child's
+permission requests. It keeps the original deadline until the next root turn
+starts.
+
+A follow-up can reuse the same server after the service verifies its owner.
+Record late child activity under the parent turn that requested the work.
 
 A provider reports the worker's plan with
 `RunContext.planUpdated(steps, changed?)`. Task control saves it on the task,
@@ -75,9 +94,17 @@ gives an open plan back to the worker after a compaction. Claude Code's
 `Artifact` tool is blocked, since it publishes to the signed-in claude.ai
 account outside the task.
 
+Codex identifies completed items by thread, turn and item ID. It saves each
+reporting call's result with its effect and returns that result on replay. Child
+activity carries its thread and turn IDs. The root thread supplies usage and
+compaction counts. Only the root can call panel reporting tools. After
+compaction, it reads its saved plan by calling `subx_update_plan` with no
+arguments.
+
 Text deltas are transient drafts. Completed messages and the final reply are
 durable. Report the cumulative session cost with `agent.completed`, and the
-control plane accounts for the increase across resumed turns.
+control plane accounts for the increase across resumed turns. If a provider
+without `cost_budget` reports no cost, the turn records `null`.
 
 ## Recording file edits
 
@@ -103,8 +130,8 @@ diffs immediately.
 - Steers the CLI runs as extra turns stay attributed to the current service
   turn.
 - Failed and interrupted turns keep their edits.
-- Providers must close execution at turn end so background subagents cannot keep
-  editing between turns.
+- Late child edits update the task diff. They also update the latest-turn diff
+  if no newer turn has started.
 
 The changes feature owns composition and persistence. A contradictory or missing
 edit marks that file incomplete and clears its hunks, and later edits cannot
@@ -147,25 +174,28 @@ provider identity. The policy:
 - Resolves and validates options at task creation.
 - Decides native permission requests and selects their approver.
 - Classifies questions separately. Questions stay interactive.
-- Refuses slash commands that can't safely run in a task, with the reason.
+- Refuses unsupported slash commands with a reason. An unlisted name reaches
+  `commandRefusal` with `builtin` set to `undefined`.
 
 Resolved restrictions are stored with the task, so later settings changes cannot
 broaden an existing task's authority. Native policies own their defaults. A
 provider without per-tool native permissions can use `executionTaskPolicy` for
 whole-execution approval. Presentation metadata never selects policy.
 
-A provider may validate local session state before resuming. If it rejects the
-state, or a different service worker owns the session, the task starts a fresh
-session that carries the earlier conversation in its prompt. See
-`ProviderTaskPolicy` in `src/core/service/features/providers/task-policy.ts`.
+Providers with replayable input pass a native request key and required decider
+to `RunContext.input`. The service saves the request ID and answer. On replay,
+the service restores the pending prompt or returns the saved answer.
 
-A provider with the `slash_commands` capability runs a message that starts with
-`/name` as a command, which needs a turn's whole prompt. The control plane sends
-a lone command bare on a resumed turn, and runs it after the other pending
-steers on interrupt and send. A command fails when the session can't resume,
-since a new session would run it without the conversation. The provider's steer
-sink refuses commands, and a turn waiting to start keeps them apart from its
-other messages, so they wait at the front of the queue.
+A recoverable provider reports `session_missing` only after it confirms that the
+saved session is gone. Other validation or resume failures hold the input for
+retry. See [Task continuation](task-continuation.md#continue-a-task).
+
+For providers with `slash_commands`, the control plane sets `RunContext.command`
+for a lone slash command on a resumed turn. Use that field for native dispatch.
+The steer sink refuses commands so they run in their own turn. On interrupt and
+send, pending steers run first. A missing session fails the command. If the
+provider rejects it with `start_rejected`, the service records
+`command_rejected` and leaves the command out of subsequent turns.
 
 ## Presentation and settings
 
@@ -181,8 +211,8 @@ setting.
 A provider's own settings form one block under `providers.<id>`, registered by
 its provider definition. Settings there are user-only. Metadata names the
 block's permission mode by path in `nativePermissions.permissionSetting`. A
-provider whose org policy changes the settings document also registers there how
-the policy applies to its sections and what Inherit lands on.
+provider whose managed policy changes the settings document also registers there
+how the policy applies to its sections and what Inherit lands on.
 
 Use the typed `RunContext.emit` for known project events and `emitOpaque` for
 provider-owned or future event names. Keep native decoding in the provider and
@@ -218,14 +248,15 @@ decision maker and resolved session restrictions under
 whole-execution approval. Changing the execution approval default does not
 change Claude's native defaults.
 
-A session can run with less than a task asked for, such as when org policy rules
-out its mode. Requested values stay as they were.
+A session can run with less than a task asked for, such as when managed policy
+rules out its mode. Requested values stay as they were.
 `RunContext.sessionOption(key, value)` stores what a session reports under
 `provider_options.<provider_id>.<key>`, replacing the earlier value.
 
-`effective` holds what differs from the request, and an `agent.limited` event
-gives each new difference with a sentence for the user. Claude compares the
-turn's first `init` with the request.
+Claude compares the first `init` of each turn with the request. It stores
+differences under `effective` and emits `agent.limited` for each new one. Codex
+checkpoints the verified thread settings and any new permission reduction notice
+together.
 
 `prompt_cache` holds when the session's latest main request started and how long
 its prompt cache lives. Claude refreshes it on each `message_start` that reads
@@ -251,11 +282,11 @@ A provider that ends a turn before sending its prompt calls
 | `capabilities`                         | Declares supported task features and limits. The control plane rejects unsupported budgets before execution.                                    |
 | `readiness()`                          | Optional. Checks the local runtime and can block new tasks while the worker stays visible. Authentication and network failures can still occur. |
 | `models(settings)`                     | Optional. Supplies model and effort suggestions using the requesting user's settings. Custom model IDs are still accepted.                      |
-| `policy(settings)`                     | Optional. What org policy limits for new tasks. Nothing means nothing known, never that everything is allowed, so checks continue as tasks run. |
-| `commands(task)`                       | Optional. Lists the slash commands the task's session offers. The service checks them against the task policy for suggestions and sends.        |
+| `policy(settings)`                     | Optional. Reports managed limits for new tasks. An absent policy means the limits are unknown. Checks continue as tasks run.                    |
+| `commands(task, purpose?)`             | Optional. Lists task commands for `"suggest"` (default) or `"send"`. Providers can cache suggestions and refresh on send.                       |
 | `deleteSession(task, expectedVersion)` | Optional. Removes the confirmed session resources. Rejects a changed version.                                                                   |
 | `sessionDeletionStatus(task)`          | Required for session deletion. Lists the verified resources and their version for confirmation.                                                 |
-| `setSessionArchived(task, archived)`   | Optional. Archives or unarchives the recorded session with its task, in the background. A failure is logged and never undoes the task change.   |
+| `setSessionArchived(task, archived)`   | Optional. Follows local archive and unarchive. The next turn waits for this hook. Failures are logged and preserve the local change.            |
 | `close()`                              | Optional. Releases provider resources during service shutdown.                                                                                  |
 
 When the provider creates a native session, it calls
@@ -263,11 +294,21 @@ When the provider creates a native session, it calls
 host owner and state reference. Record a state reference only after locating the
 session's data.
 
-Offer session deletion only when the provider can identify the recorded files.
-Show those files before confirmation and reject deletion if their locations or
-identities change. Remove only the confirmed resources, including data left by
-earlier failed attempts. Succeed when those resources are already absent. A
-deletion error keeps the local task resources available for retry.
+For fixed targets, list the verified files and directories and remove only those
+resources. Reject a changed location or identity. Codex deletes by verified root
+ID. Its preview lists the root and current spawned descendants and asks for
+consent to include children added before deletion finishes. Recheck the tree
+immediately before the native call. A changed preview requires another
+confirmation. The native writer check handles other clients.
+
+The service blocks task deletion for the whole selection while any selected task
+is running or awaiting recovery. This includes child sessions running under a
+service-owned Codex turn.
+
+A cleanup failure keeps the local task for retry. For Codex, retain the
+confirmed identities across restarts. Before treating the tree as gone, look for
+every confirmed ID across active and archived storage. Require a known session
+to appear in the same lookup so unreadable storage cannot count as deletion.
 
 The fixture definition supplies a display name and model settings scope in all
 builds. Only the development service registers its worker. See

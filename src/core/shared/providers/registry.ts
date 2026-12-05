@@ -1,6 +1,7 @@
 import type { z } from "zod";
 
 import type {
+  PolicyGroup,
   SettingRow,
   SettingSection,
 } from "../settings/document-contract.ts";
@@ -8,14 +9,16 @@ import type { TaskView } from "../tasks/model.ts";
 import type { ProviderMetadata } from "./metadata.ts";
 import type { ProviderPolicy } from "./types.ts";
 
-/** How a provider's org policy changes the settings document. */
+/** How a provider's managed policy changes the settings document. */
 interface ProviderSettingsPolicy {
-  /** The sections with the policy's locks, warnings and facts applied. */
-  apply: (
-    sections: SettingSection[],
-    policy: ProviderPolicy | undefined,
+  /** Facts for this provider in the shared Managed policy section. */
+  describe: (policy: ProviderPolicy) => Omit<PolicyGroup, "title">;
+  /** Apply available permission choices and warnings, including local limits. */
+  settingRow: (
+    row: SettingRow,
+    policy: ProviderPolicy,
     values: unknown,
-  ) => SettingSection[];
+  ) => SettingRow;
   /** What Inherit lands on after provider and profile settings. */
   inheritHelp: (
     policy: ProviderPolicy | undefined,
@@ -26,6 +29,8 @@ interface ProviderSettingsPolicy {
 export interface ProviderDefinition {
   id: string;
   metadata: ProviderMetadata;
+  /** A development worker may exercise another provider's settings. */
+  settingsProvider?: string;
   settings?: {
     schema: z.ZodType<Record<string, unknown>>;
     approvalRows: SettingRow[];
@@ -50,4 +55,16 @@ export function providerDefinitions() {
   }
 
   return definitions;
+}
+
+export function providerSettingsFor(providers: string[]) {
+  const definitions = providerDefinitions();
+
+  const owners = definitions
+    .filter(({ id }) => providers.includes(id))
+    .map((definition) => definition.settingsProvider ?? definition.id);
+
+  return definitions.flatMap(({ id, metadata, settings }) =>
+    settings && owners.includes(id) ? [{ id, metadata, settings }] : [],
+  );
 }

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 
-import { expect, test } from "./fixtures.ts";
+import { expect, test, waitForMotionToFinish } from "./fixtures.ts";
 
 test("About loads diagnostics on demand and rechecks the CLI", async ({
   consolePage: page,
@@ -201,8 +201,11 @@ test("advanced task options set the task's model and permission policy", async (
     .getByLabel("Description", { exact: true })
     .fill("Ask nothing [fixture:permission tool=Bash]");
 
-  await dialog.getByRole("combobox", { name: "Model", exact: true }).click();
+  const model = dialog.getByRole("combobox", { name: "Model", exact: true });
+  await model.click();
   await page.getByRole("option", { name: /Fixture Fast/ }).click();
+  // A suggestion fills in its model tagged with its provider.
+  await expect(model).toHaveValue("fixture:fixture-fast");
 
   await dialog
     .getByRole("combobox", { name: "Permission mode", exact: true })
@@ -232,8 +235,8 @@ test("custom instructions save under a worker profile and stay with the tasks it
   await expect(
     page
       .getByRole("dialog")
-      .getByRole("combobox", { name: "Worker", exact: true }),
-  ).toHaveText("fixture · implementer");
+      .getByRole("combobox", { name: "Profile", exact: true }),
+  ).toHaveText("Implementer");
 
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
@@ -288,8 +291,8 @@ test("custom instructions save under a worker profile and stay with the tasks it
   const dialog = page.getByRole("dialog");
 
   await expect(
-    dialog.getByRole("combobox", { name: "Worker", exact: true }),
-  ).toHaveText("fixture · reviewer");
+    dialog.getByRole("combobox", { name: "Profile", exact: true }),
+  ).toHaveText("Reviewer");
 
   await dialog.getByLabel("Description", { exact: true }).fill("Review");
   await dialog.getByRole("button", { name: "Start task", exact: true }).click();
@@ -376,7 +379,7 @@ test("settings copy as JSON and import from pasted text", async ({
     };
   };
 
-  expect(copied.format).toBe(2);
+  expect(copied.format).toBe(3);
   expect(copied.settings.task.worktree_branch_prefix).toBe("agent/");
 
   // Text that isn't an export changes nothing and says why.
@@ -605,7 +608,7 @@ test("exporting settings reports failures, then downloads the file in the browse
 
   expect(
     JSON.parse(await readFile(await download.path(), "utf8")),
-  ).toMatchObject({ format: 2 });
+  ).toMatchObject({ format: 3 });
 
   await expect(
     page.getByRole("status").filter({ hasText: "Exported" }),
@@ -819,17 +822,9 @@ test.describe("with motion", () => {
       exact: true,
     });
 
-    await expect
-      .poll(() =>
-        page
-          .locator(".profile-instructions", { has: instructions })
-          .evaluate(
-            (panel) =>
-              !panel.hasAttribute("data-starting-style") &&
-              panel.getAnimations().length === 0,
-          ),
-      )
-      .toBe(true);
+    await waitForMotionToFinish(
+      page.locator(".profile-instructions", { has: instructions }),
+    );
 
     await instructions.fill("Preserve this draft.");
     const pageFrame = page.locator(".settings-page");

@@ -14,6 +14,7 @@ import {
 import { useSessionState } from "../../../../app/state/session/use-session-state.ts";
 import type { Task } from "../../../../app/state/types.ts";
 import { Button } from "../../../../shared/components/button/button.tsx";
+import { IconButton } from "../../../../shared/components/button/icon-button.tsx";
 import { Icon } from "../../../../shared/components/icons/icons.tsx";
 import { LoadingSpinner } from "../../../../shared/components/loading-spinner/loading-spinner.tsx";
 import { MOTION } from "../../../../shared/components/motion/motion-utils.ts";
@@ -100,7 +101,7 @@ export function Composer({
 
   const attachments = useDraftFiles("task", sessionTaskId, disabled);
   const canContinue = !spent && !attachments.pending;
-  const commands = useTaskCommands(task?.id, sessionTaskId);
+  const commands = useTaskCommands(task, sessionTaskId);
 
   const [error] = useSessionState(
     "task",
@@ -314,18 +315,15 @@ export function Composer({
   };
 
   const stopButton = (
-    <TooltipWrapper label="Stop the turn">
-      <Button
-        variant="ghost"
-        className="chat-icon-button"
-        data-action="stop"
-        aria-label="Stop the turn"
-        disabled={disabled || busy}
-        onClick={() => controller.run(stop)}
-      >
-        <Icon name="stop-solid" size={9} />
-      </Button>
-    </TooltipWrapper>
+    <IconButton
+      label="Stop the turn"
+      icon="stop-solid"
+      size={9}
+      className="chat-icon-button"
+      data-action="stop"
+      disabled={disabled || busy}
+      onClick={() => controller.run(stop)}
+    />
   );
 
   return (
@@ -361,19 +359,16 @@ export function Composer({
         <div className="chat-composer-body motion-swap">
           <DraftAttachments attachments={attachments} disabled={disabled} />
           <div className="chat-composer-input-row">
-            <TooltipWrapper label="Hide composer">
-              <Button
-                variant="ghost"
-                className="chat-icon-button chat-composer-collapse"
-                aria-label="Hide composer"
-                aria-expanded={true}
-                aria-controls="chat-composer-body"
-                disabled={disabled}
-                onClick={() => toggle(true)}
-              >
-                <Icon name="chevron-down" size={11} />
-              </Button>
-            </TooltipWrapper>
+            <IconButton
+              label="Hide composer"
+              icon="chevron-down"
+              size={11}
+              className="chat-icon-button chat-composer-collapse"
+              aria-expanded={true}
+              aria-controls="chat-composer-body"
+              disabled={disabled}
+              onClick={() => toggle(true)}
+            />
             <div
               className="chat-composer-box"
               ref={box}

@@ -42,3 +42,16 @@ export function settingText(schema: z.ZodType) {
       : {}),
   };
 }
+
+/** A switch declares its default and its form and schema labels in one place. */
+export function settingSwitch(
+  value: boolean,
+  title: string,
+  description: string,
+  keywords?: string[],
+) {
+  return z
+    .boolean()
+    .meta({ title, description, ...(keywords && { keywords }) })
+    .default(value);
+}

@@ -14,6 +14,7 @@ const settingOptionSchema = z.object({
   label: z.string(),
   description: z.string().optional(),
   disabled: z.boolean().optional(),
+  group: z.string().optional(),
 });
 
 const settingRowBaseSchema = z.object({
@@ -31,6 +32,8 @@ const selectSettingRowSchema = settingRowBaseSchema.extend({
 
 const switchSettingRowSchema = settingRowBaseSchema.extend({
   kind: z.literal("switch"),
+  lockedValue: z.boolean().optional(),
+  secondaryLabel: z.string().optional(),
 });
 
 const textSettingRowSchema = settingRowBaseSchema.extend({
@@ -44,6 +47,17 @@ const budgetSettingRowSchema = settingRowBaseSchema.extend({
   unit: z.string(),
   min: z.number(),
   max: z.number().optional(),
+});
+
+const policyGroupSchema = z.object({
+  title: z.string(),
+  description: z.string(),
+  facts: z.array(
+    z.object({
+      label: z.string(),
+      detail: z.string(),
+    }),
+  ),
 });
 
 const proseSettingSchema = settingRowBaseSchema.extend({
@@ -87,13 +101,6 @@ export const settingSectionSchema = z.object({
   id: z.string(),
   title: z.string(),
   help: z.array(helpPartSchema).optional(),
-  facts: z
-    .array(
-      z.object({
-        label: z.string(),
-        detail: z.string(),
-      }),
-    )
-    .optional(),
+  policyGroups: z.array(policyGroupSchema).optional(),
   rows: z.array(settingRowSchema),
 });

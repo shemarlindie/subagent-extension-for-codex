@@ -5,10 +5,37 @@ import { activityFailed, activityKind } from "./activity-events.ts";
 /** How many of a task's newest events its activity shows; older ones are tallied. */
 export const EVENT_TAIL_SIZE = 200;
 
+type ActivityTime = Pick<Event, "id" | "timestamp" | "occurred_at">;
+
+/** Compare normalized UTC times, using delivery order for simultaneous events. */
+export function compareActivityTime(a: ActivityTime, b: ActivityTime) {
+  const first = a.occurred_at ?? a.timestamp;
+  const second = b.occurred_at ?? b.timestamp;
+
+  if (first < second) return -1;
+  if (first > second) return 1;
+
+  return a.id - b.id;
+}
+
+/** Grouping and turn boundaries consume the selected window in delivery order. */
+export function newestActivity(events: Event[], codex: boolean) {
+  if (!codex || events.length <= EVENT_TAIL_SIZE) {
+    return events.slice(-EVENT_TAIL_SIZE);
+  }
+
+  return events
+    .toSorted(compareActivityTime)
+    .slice(-EVENT_TAIL_SIZE)
+    .sort((a, b) => a.id - b.id);
+}
+
 /** What fell off the front of a task's activity once it outgrew the tail. */
 export type DroppedSummary = {
   task_id: string;
   count: number;
+  /** Every delivery after this ID is still in the chronological window. */
+  latestDeliveryId?: number;
   /** Timestamps of the first and last dropped event. */
   from: string;
   to: string;
@@ -26,6 +53,8 @@ export type DroppedSummary = {
  */
 export type ActivityPage = {
   events: Event[];
+  /** Latest delivered ID, including events outside the chronological window. */
+  next_cursor?: number;
   /** Absent when no event has fallen outside the window. */
   dropped?: DroppedSummary;
 };
@@ -34,17 +63,20 @@ export type ActivityPage = {
 export function addDropped(
   previous: DroppedSummary | undefined,
   dropped: Event[],
+  codex = false,
 ): DroppedSummary | undefined {
   const [first] = dropped;
   if (!first) return previous;
+
+  const firstTime = (codex && first.occurred_at) || first.timestamp;
 
   const summary: DroppedSummary = previous
     ? { ...previous, tools: { ...previous.tools } }
     : {
         task_id: first.task_id,
         count: 0,
-        from: first.timestamp,
-        to: first.timestamp,
+        from: firstTime,
+        to: firstTime,
         toolCalls: 0,
         tools: {},
         messages: 0,
@@ -54,7 +86,19 @@ export function addDropped(
 
   for (const event of dropped) {
     summary.count++;
-    summary.to = event.timestamp;
+
+    if (codex) {
+      summary.latestDeliveryId = Math.max(
+        summary.latestDeliveryId ?? 0,
+        event.id,
+      );
+
+      const time = event.occurred_at ?? event.timestamp;
+      if (time < summary.from) summary.from = time;
+      if (time > summary.to) summary.to = time;
+    } else {
+      summary.to = event.timestamp;
+    }
 
     const started = eventPayload(event, "tool.started");
 
@@ -77,17 +121,22 @@ export function addDropped(
   return summary;
 }
 
-/**
- * The page for an in-memory log: the window of its newest events after the
- * cursor, and a tally of the rest. Matches the service's reads, for fixtures.
- */
-export function windowActivity(events: Event[], after = 0): ActivityPage {
-  const start = Math.max(0, events.length - EVENT_TAIL_SIZE);
-  const dropped = addDropped(undefined, events.slice(0, start));
+/** Mirrors the service's Activity reads for fixtures. */
+export function windowActivity(
+  events: Event[],
+  after = 0,
+  codex = false,
+): ActivityPage {
+  // Choose the window before filtering so polling and reopening agree.
+  const ordered = codex ? events.toSorted(compareActivityTime) : events;
+  const start = Math.max(0, ordered.length - EVENT_TAIL_SIZE);
+  const dropped = addDropped(undefined, ordered.slice(0, start), codex);
+  const visible = ordered.slice(start).filter((event) => event.id > after);
 
   return {
-    events: events.slice(start).filter((event) => event.id > after),
-    ...(dropped ? { dropped } : {}),
+    events: codex ? visible.sort((a, b) => a.id - b.id) : visible,
+    ...(codex && { next_cursor: events.at(-1)?.id ?? 0 }),
+    ...(dropped && { dropped }),
   };
 }
 
@@ -138,16 +187,20 @@ export function turnCloseIndex(events: Event[], turn: number) {
 export function windowTurnActivity(
   events: Event[],
   turn: number,
+  codex = false,
 ): TurnActivityPage {
   const previous = turnCloseIndex(events, turn - 1);
   const end = turnCloseIndex(events, turn);
-  const range = events.slice(previous + 1, end === -1 ? undefined : end + 1);
-  const start = Math.max(0, range.length - EVENT_TAIL_SIZE);
-  const dropped = addDropped(undefined, range.slice(0, start));
 
-  return {
-    turn,
-    events: range.slice(start),
-    ...(dropped ? { dropped } : {}),
-  };
+  const range = events.filter((event, index) => {
+    if (codex && typeof event.data.service_turn === "number") {
+      return event.data.service_turn === turn;
+    }
+
+    return index > previous && (end === -1 || index <= end);
+  });
+
+  const { events: visible, dropped } = windowActivity(range, 0, codex);
+
+  return { turn, events: visible, ...(dropped && { dropped }) };
 }

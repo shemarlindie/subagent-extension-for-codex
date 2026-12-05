@@ -86,8 +86,7 @@ type LazyBlockProps = {
    * opening animations can delay that report, leaving the view blank.
    */
   eager?: boolean;
-  className?: string;
-  children: ReactNode;
+  children: () => ReactNode;
 };
 
 /**
@@ -100,7 +99,6 @@ export function LazyBlock({
   estimate,
   as = "div",
   eager = false,
-  className,
   children,
 }: LazyBlockProps) {
   const ref = useRef<HTMLElement>(null);
@@ -165,19 +163,17 @@ export function LazyBlock({
   return as === "tbody" ? (
     <tbody
       ref={ref as React.RefObject<HTMLTableSectionElement>}
-      className={className}
       data-lazy={hidden}
     >
-      {visible ? children : <tr style={{ height: height.current }} />}
+      {visible ? children() : <tr style={{ height: height.current }} />}
     </tbody>
   ) : (
     <div
       ref={ref as React.RefObject<HTMLDivElement>}
-      className={className}
       data-lazy={hidden}
       style={visible ? undefined : { height: height.current }}
     >
-      {visible && children}
+      {visible && children()}
     </div>
   );
 }

@@ -1,8 +1,10 @@
+import { childAgentName } from "../../events/child-agent.ts";
 import { eventPayload } from "../../events/payload.ts";
-import type { Event } from "../../events/types.ts";
+import type { ChildAgentOrigin, Event } from "../../events/types.ts";
 import { contentText } from "../../providers/activity/content-text.ts";
 import { activityPresentation } from "../../providers/activity/presentation.ts";
 import { scalarText } from "../../text.ts";
+import { compactionTitle } from "../compaction.ts";
 import { slashCommand } from "../conversation/commands.ts";
 import { failureMessage } from "../failure.ts";
 import type { AgentPlanPayload } from "../plan-contract.ts";
@@ -18,6 +20,8 @@ export type ActivityGroup = {
   kind: "message" | "tool" | "operation" | "status" | "stream" | "event";
   title: string;
   summary?: string;
+  childAgent?: string;
+  childLifecycle?: boolean;
   state: ActivityGroupState;
   /** A group starts with its first event and only gains events. */
   events: [Event, ...Event[]];
@@ -161,6 +165,7 @@ const eventTitles: Partial<Record<string, string>> = {
   "agent.reply": "Reply",
   "task.completed": "Task completed",
   "task.instruction": "Message",
+  "task.folder_trusted": "Folder trusted",
   "task.session_started": "New session",
   "task.worktree_recreated": "Worktree recreated",
   "task.turn_ended": "Turn ended",
@@ -205,30 +210,39 @@ export function thinkingSignal(e: Event): boolean {
   );
 }
 
+export function childLabel(origin?: ChildAgentOrigin) {
+  return origin && childAgentName(origin.thread_id, origin.name);
+}
+
+function toolTarget(input: Record<string, unknown>) {
+  return typeof input.pattern === "string"
+    ? [input.pattern, string(input.path)].filter(Boolean).join(" · ")
+    : string(input.file_path ?? input.path ?? input.command);
+}
+
 export function toolTitle(events: ActivityGroup["events"]) {
-  const start = events.find((e) => eventPayload(e, "tool.started"));
-  const started = start ? eventPayload(start, "tool.started") : undefined;
+  // A new start always opens a new group.
+  const started = eventPayload(events[0], "tool.started");
   const last = lastEvent(events);
+  const completed = eventPayload(last, "tool.completed");
+  const tool = { ...completed, ...started };
   const operation = activityPresentation(last).operation;
 
   const opaqueData = last.view.kind === "known" ? {} : last.view.data;
 
   const name =
-    started?.name ??
-    eventPayload(last, "tool.completed")?.name ??
-    string(opaqueData.tool_name) ??
-    operation?.title ??
-    "Tool";
+    tool.name ?? string(opaqueData.tool_name) ?? operation?.title ?? "Tool";
 
-  const input = started?.input ?? {};
+  const input = tool.input ?? {};
 
-  const target =
-    typeof input.pattern === "string"
-      ? [input.pattern, string(input.path)].filter(Boolean).join(" · ")
-      : string(input.file_path ?? input.path ?? input.command);
+  const target = tool.child_lifecycle
+    ? string(input.title ?? completed?.input?.title)
+    : toolTarget(input);
 
   return {
     title: name,
+    childAgent: childLabel(tool.agent_origin),
+    childLifecycle: Boolean(tool.child_lifecycle),
     summary: target?.replace(/\s+/g, " ") ?? operation?.summary,
   };
 }
@@ -284,6 +298,7 @@ export function eventRowTitle(
 
     return (
       presentationTitle ??
+      compactionTitle(e) ??
       eventTitles[key] ??
       (thinkingSignal(e) ? "Thinking…" : sentence(key))
     );

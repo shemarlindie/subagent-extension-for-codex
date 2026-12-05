@@ -12,7 +12,7 @@ import { gitState, gitWorkTreeRoot } from "../workspaces/git.ts";
 import {
   accessibleRealpath,
   within,
-  Workspaces,
+  type Workspaces,
 } from "../workspaces/workspace.ts";
 import { projectRoots } from "./schema.ts";
 
@@ -40,6 +40,14 @@ export async function assertPlainFolderAllowed(folder: string) {
   }
 }
 
+/** Resolve a registered project or, for a standalone worker, its configured roots. */
+export function projectRepository(
+  { projects, workspaces }: { projects?: Projects; workspaces: Workspaces },
+  path: string,
+) {
+  return projects ? projects.resolve(path) : workspaces.repository(path);
+}
+
 const GIT_STATE_REUSE_MS = 10_000;
 
 /** Only explicit user registration (UI/CLI) or configuration grants roots, never task arguments. */
@@ -58,10 +66,11 @@ export class Projects {
     this.refresh();
   }
 
-  refresh() {
+  private refresh() {
     const roots = this.database.orm
-      .select({ path: projectRoots.path, kind: projectRoots.kind })
+      .select()
       .from(projectRoots)
+      .orderBy(projectRoots.path)
       .all();
 
     this.workspaces.allowedRoots = roots.map((r) => r.path);
@@ -69,6 +78,8 @@ export class Projects {
     this.workspaces.exactRoots = roots
       .filter((r) => r.kind === "repository")
       .map((r) => r.path);
+
+    return roots;
   }
 
   async register(path: string, kind: "repository" | "parent" = "repository") {
@@ -108,18 +119,11 @@ export class Projects {
   }
 
   list() {
-    this.refresh();
-
-    return this.database.orm
-      .select()
-      .from(projectRoots)
-      .orderBy(projectRoots.path)
-      .all()
-      .map((r) => ({
-        repository: r.path,
-        name: r.name ?? basename(r.path),
-        kind: r.kind,
-      }));
+    return this.refresh().map((r) => ({
+      repository: r.path,
+      name: r.name ?? basename(r.path),
+      kind: r.kind,
+    }));
   }
 
   /**
@@ -219,12 +223,26 @@ export class Projects {
     return { repository };
   }
 
-  /** Rejects a folder no stored root approves. Reads the stored roots, which the CLI can change. */
+  /** Folder trust requires an individual registration at the canonical path. */
+  assertRegisteredRepository(path: string, canonical = path) {
+    if (
+      path !== canonical ||
+      !this.refresh().some(
+        (row) => row.path === path && row.kind === "repository",
+      )
+    ) {
+      throw new Error(
+        "Choose an individually registered project in Manage projects.",
+      );
+    }
+  }
+
+  /** Reads the stored roots, which the CLI can change. */
   assertApproved(actual: string) {
-    const approved = this.list().some((root) =>
+    const approved = this.refresh().some((root) =>
       root.kind === "repository"
-        ? root.repository === actual
-        : within(root.repository, actual),
+        ? root.path === actual
+        : within(root.path, actual),
     );
 
     if (!approved) {
@@ -235,7 +253,6 @@ export class Projects {
   }
 
   async resolve(path: string) {
-    this.refresh();
     if (!isAbsolute(path)) throw new Error("Use an absolute repository path");
     const actual = await realpath(path);
     this.assertApproved(actual);

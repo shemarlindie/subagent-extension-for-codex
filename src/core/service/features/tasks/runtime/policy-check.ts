@@ -6,22 +6,24 @@ import {
   effortCap,
   effortCapReason,
   modelAllowed,
+  modelReasoning,
   resolvedModel,
 } from "../../../../shared/providers/policy.ts";
+import type { ModelChoice } from "../../../../shared/providers/types.ts";
 import type { SettingsValues } from "../../../../shared/settings/settings-schema.ts";
 import type { Start, Task } from "../../../../shared/tasks/model.ts";
+import { labelFromKey, withFinalPeriod } from "../../../../shared/text.ts";
 import { PolicyRejectedError } from "../../../platform/logging/error-metadata.ts";
 import { logEvent } from "../../../platform/logging/logger.ts";
 import type { Provider } from "../../providers/types.ts";
-import { modelRejectingEffort } from "./model-effort.ts";
 
-const MODEL_NOT_ALLOWED = "Your organization doesn't allow this model.";
+const MODEL_NOT_ALLOWED = "Managed policy doesn't allow this model.";
 
 const modelLimit = (model: string): EventPayloadMap["agent.limited"] => ({
   setting: "model",
   requested: model,
   effective: "default",
-  reason: `Running with the default model. Your organization doesn't allow ${model}.`,
+  reason: `Running with the default model. Managed policy doesn't allow ${model}.`,
 });
 
 /** Whether a start request names an effort itself. `default` inherits the saved one. */
@@ -38,14 +40,28 @@ function explicitMode(provider: Provider, input: Start) {
 
   const mode = optionsForProvider(input.provider_options, provider.id)[option];
 
-  return typeof mode === "string" && mode !== "inherit" ? mode : undefined;
+  return typeof mode === "string" && mode !== "inherit"
+    ? { option, value: mode }
+    : undefined;
 }
 
 /** Which choices a start request makes itself, as opposed to saved defaults. */
 export type Requested = { model: boolean; effort: boolean };
 
+/** Unknown models and unknown effort levels defer to the provider. */
+export function modelRejectingEffort(
+  models: ModelChoice[],
+  model: string | undefined,
+  effort: string | undefined,
+) {
+  if (!effort || effort === "default") return undefined;
+  const { metadata, allows } = modelReasoning(models, model || "default");
+
+  return allows(effort) ? undefined : metadata?.value;
+}
+
 /**
- * Fits a start request to org policy. A choice the request makes itself fails
+ * Fits a start request to managed policy. A choice the request makes itself fails
  * with the reason, so whoever asked can act on it. A saved model no longer
  * allowed gives way to the default with a note, since nobody asked for it just
  * now. A saved mode needs nothing here:
@@ -59,6 +75,7 @@ export async function checkStartPolicy(
   defaults: SettingsValues,
   requested: Requested,
   repository: string,
+  catalog: () => Promise<ModelChoice[]>,
 ): Promise<
   Pick<Start, "model" | "reasoning_effort"> & {
     limited?: EventPayloadMap["agent.limited"];
@@ -67,10 +84,7 @@ export async function checkStartPolicy(
   const mode = explicitMode(provider, input);
   const { model, reasoning_effort } = input;
 
-  if (
-    !provider.policy ||
-    (!mode && !model && (!reasoning_effort || reasoning_effort === "default"))
-  ) {
+  if (!provider.policy || (!mode && !model && !effortRequested(input))) {
     return { model, reasoning_effort };
   }
 
@@ -78,7 +92,9 @@ export async function checkStartPolicy(
     .policy(defaults, repository)
     .catch(() => undefined);
 
-  const reason = mode && blockedReason(policy, mode);
+  if (!policy) return { model, reasoning_effort };
+
+  const reason = mode && blockedReason(policy, mode.value);
 
   const reject = (setting: string, value: string, why: string, text = why) => {
     logEvent("warn", "provider.policy_rejected", {
@@ -93,15 +109,18 @@ export async function checkStartPolicy(
 
   if (reason) {
     throw reject(
-      "permission_mode",
-      mode,
+      mode.option,
+      mode.value,
       reason,
-      `Can't use permission mode ${mode}: ${reason}.`,
+      `Can't use ${labelFromKey(mode.option)} ${mode.value}: ${withFinalPeriod(reason)}`,
     );
   }
 
-  const models =
-    (await provider.models?.(defaults, repository).catch(() => [])) ?? [];
+  const needsCatalog =
+    (model && policy.available_models) ||
+    (requested.effort && policy.model_max_effort);
+
+  const models = needsCatalog ? await catalog() : [];
 
   const excluded = !!model && !modelAllowed(policy, models, model);
 
@@ -142,6 +161,8 @@ export async function limitTurnModel(
     .policy(defaults, repository)
     .catch(() => undefined);
 
+  if (!policy?.available_models) return undefined;
+
   const models =
     (await provider.models?.(defaults, repository).catch(() => [])) ?? [];
 
@@ -150,7 +171,7 @@ export async function limitTurnModel(
   const limited = modelLimit(t.model);
   delete t.model;
 
-  if (await modelRejectingEffort(provider, t, defaults, repository)) {
+  if (modelRejectingEffort(models, t.model, t.reasoning_effort)) {
     delete t.reasoning_effort;
   }
 

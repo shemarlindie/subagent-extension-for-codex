@@ -276,6 +276,17 @@
   /* A faint halo in the dot's colour; opaque, so the rail stays hidden behind it. */
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--dot-color) 15%, var(--bg));
 }
+.timeline-child-marker {
+  display: inline-grid;
+  place-content: center;
+  color: var(--muted);
+  background: none;
+  box-shadow: none;
+}
+.timeline-child-marker svg {
+  background: var(--bg);
+  outline: 3px solid var(--bg);
+}
 .timeline-dot[data-status="running"] {
   --dot-color: var(--success);
 }
@@ -295,6 +306,38 @@
   padding-top: var(--group-pad);
   padding-bottom: var(--group-pad);
   border-left: 0;
+}
+.activity-group[data-child-work] {
+  --child-indent: 14px;
+  --timeline-marker-y: calc(var(--group-pad) + 9px);
+  padding-left: calc(var(--timeline-gutter) + var(--child-indent));
+}
+.activity-group[data-child-work] .timeline-dot {
+  flex-basis: 5px;
+  width: 5px;
+  height: 5px;
+  margin-left: calc(-1 * var(--timeline-gutter) - 2px);
+  box-shadow: none;
+}
+.activity-group[data-child-work] .timeline-dot[data-status="completed"] {
+  background: var(--muted);
+}
+.activity-group[data-child-work] .timeline-dot::before {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  left: calc(2px - var(--child-indent));
+  bottom: 2px;
+  width: calc(var(--child-indent) - 2px);
+  height: 6px;
+  border-bottom: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  border-bottom-left-radius: 4px;
+  /* The rail already paints the first pixel of the branch. */
+  clip-path: inset(0 0 0 1px);
+}
+.activity-child-name {
+  color: var(--muted);
 }
 .activity-group-heading {
   min-height: 28px;
@@ -372,12 +415,8 @@
 }
 /* A title reads as the row's subject, above the text button's muted color. */
 .activity-attachment-list .activity-attachment-title {
-  min-width: 0;
   max-width: 100%;
   color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .activity-attachment-title:hover {
   text-decoration: underline;

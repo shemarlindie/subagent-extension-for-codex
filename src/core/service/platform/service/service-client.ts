@@ -1,3 +1,5 @@
+import { within } from "../timeout.ts";
+
 /** Where the service listens and the token its API takes. */
 export type ServiceConnection = {
   origin: string;
@@ -16,6 +18,27 @@ export type ServiceCall = {
   /** Whether sending the call twice is harmless. */
   readOnly?: boolean;
 };
+
+/** Send an authenticated JSON request to a service that proved it holds this token. */
+export function postServiceApi(
+  { origin, token }: ServiceConnection,
+  path: string,
+  body: unknown,
+  { timeout, headers }: ServiceCall,
+) {
+  return fetch(`${origin}/api/${path}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      "X-Subagent-Extension-For-Codex": "1",
+      ...headers,
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeout),
+    redirect: "error",
+  });
+}
 
 /**
  * Whether a failed call can be sent again on a new connection. A refused
@@ -99,26 +122,6 @@ export function serviceClient(
     }
   }
 
-  /** The connection, or an error once a call has waited `connectTimeout` for it. */
-  function connected(attempt: Promise<ServiceConnection>) {
-    let timer: NodeJS.Timeout | undefined;
-
-    return Promise.race([
-      attempt,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () =>
-            reject(
-              new Error(
-                `The extension service did not start within ${connectTimeout / 1000} s`,
-              ),
-            ),
-          connectTimeout,
-        );
-      }),
-    ]).finally(() => clearTimeout(timer));
-  }
-
   /** Posts to `/api/<path>` with the service token. */
   async function post(
     path: string,
@@ -127,21 +130,15 @@ export function serviceClient(
     retry = true,
   ): Promise<Response> {
     const attempt = connection();
-    const { origin, token } = await connected(attempt);
+
+    const service = await within(
+      attempt,
+      `The extension service did not start within ${connectTimeout / 1000} s`,
+      connectTimeout,
+    );
 
     try {
-      return await fetch(`${origin}/api/${path}`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-          "X-Subagent-Extension-For-Codex": "1",
-          ...call.headers,
-        },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(call.timeout),
-        redirect: "error",
-      });
+      return await postServiceApi(service, path, body, call);
     } catch (error) {
       if (!retry || !retryable(error, call.readOnly)) throw error;
       // Drop the stale connection, unless a concurrent call already replaced it.

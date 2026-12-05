@@ -3,7 +3,6 @@ import { createHash } from "node:crypto";
 import type { StructuredPatchHunk as Hunk } from "diff";
 import { and, asc, eq } from "drizzle-orm";
 import { createSelectSchema } from "drizzle-orm/zod";
-import { z } from "zod";
 
 import type { ChangeScope } from "../../../shared/changes/changes.ts";
 import type { Task } from "../../../shared/tasks/model.ts";
@@ -11,18 +10,9 @@ import { checkStored, decodeStored } from "../../platform/database/decode.ts";
 import type { FileEdit } from "../providers/types.ts";
 import type { Store } from "../tasks/storage/store.ts";
 import { composeHunks } from "./compose.ts";
+import { hunksSchema } from "./hunks.ts";
 import { changePath } from "./paths.ts";
 import { fileChanges } from "./schema.ts";
-
-const hunksSchema = z.array(
-  z.object({
-    oldStart: z.number().int().nonnegative(),
-    oldLines: z.number().int().nonnegative(),
-    newStart: z.number().int().nonnegative(),
-    newLines: z.number().int().nonnegative(),
-    lines: z.array(z.string()),
-  }),
-);
 
 const rowSchema = createSelectSchema(fileChanges);
 
@@ -144,16 +134,17 @@ export class ChangeStore {
       .run();
   }
 
-  record(task: Task, edit: FileEdit) {
+  record(task: Task, edit: FileEdit, turn = task.turn) {
     if (!edit.hunks.length || !task.workspace) return;
     const path = changePath(task.workspace, edit.path);
-    if (path !== undefined) this.write(task, path, edit);
+    if (path !== undefined) this.write(task, turn, path, edit);
   }
 
   unrecorded(
     task: Task,
     path?: string,
     source: FileEdit["source"] = "command",
+    turn = task.turn,
   ) {
     if (!task.workspace) return;
 
@@ -161,18 +152,20 @@ export class ChangeStore {
       path === undefined ? "" : changePath(task.workspace, path);
 
     if (normalized !== undefined) {
-      this.write(task, normalized, undefined, source);
+      this.write(task, turn, normalized, undefined, source);
     }
   }
 
   private write(
     task: Task,
+    turn: number,
     path: string,
     edit?: FileEdit,
     source?: FileEdit["source"],
   ) {
-    this.store.transaction(() => {
+    this.store.recordEffect(() => {
       for (const scope of ["task", "turn"] as const) {
+        if (scope === "turn" && turn !== task.turn) continue;
         this.revisions.delete(scopeKey(task, scope));
         const where = rowWhere(task, scope, path);
         const merged = mergeRow(this.row(task, scope, path), edit, source);

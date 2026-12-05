@@ -20,9 +20,9 @@ To delegate a task:
 1. Find the chat's project with `get_current_project` and approved roots with
    `list_projects`, which reports each one's `git` state. Inspect enabled
    profiles with `list_workers`, passing the task's `repository` when known. Its
-   `policy` field reports what [org policy](configuration.md#org-policy) limits.
-   `start_task` fails with the reason when you ask for a mode or model it rules
-   out.
+   `policy` field reports what [managed policy](configuration.md#managed-policy)
+   limits. `start_task` fails with the reason when you ask for a mode or model
+   it rules out.
 2. Pass an approved root's absolute path as `repository` to `start_task`. For an
    unregistered root, the
    [task-start registration policy](configuration.md#repository-access) may
@@ -33,9 +33,14 @@ To delegate a task:
    `list_tasks` returns summaries, without archived tasks unless `archived` asks
    for them. Read a task's full state with `get_task`.
 4. Continue with `send_message`. Inspect pending input before answering it with
-   `submit_input` and its request ID. A message that starts with a Claude Code
-   command, such as `/compact`, runs it as its own turn. See
+   `submit_input` and its request ID. A supported command, such as `/compact`,
+   runs in its own turn. See
    [Steering, queues and budgets](panel-guide.md#steering-queues-and-budgets).
+
+`list_workers` caches model lists, including partial results and failures, for
+five minutes. Set `catalog` to `refresh` to retry now or `omit` for readiness
+only. Claude's catalog follows the project and its settings. Codex shares a
+catalog across projects that use the same Codex home and CLI.
 
 Start `description` with a short title line and a blank line, then the full
 worker request. The task title is the first sentence of that line, cut to 120
@@ -46,39 +51,35 @@ its existing changes. `workspace_strategy: "worktree"` starts a task branch from
 a committed revision. Follow-up turns keep the task's conversation scope and
 workspace. See [Task continuation](task-continuation.md) for recovery.
 
-Claude tasks take `provider_options.claude.permission_mode`, `approval_decider`
-and `sandbox`. Read-only profiles start in `plan` unless `permission_mode` names
-another mode. `sandbox: true` runs Bash in Claude Code's sandbox. A model can't
-raise the mode or route approvals to itself beyond the settings, or turn off a
-sandbox the settings turn on. See
-[Claude permissions](configuration.md#claude-permissions) and
-[session restrictions](configuration.md#claude-session-restrictions).
+Set per-task permissions under `provider_options.codex` or
+`provider_options.claude`. Claude also accepts `sandbox: true` to sandbox Bash
+for one task. Only you can turn off a sandbox enabled in settings. See
+[Worker permissions](configuration.md#worker-permissions) and
+[Session restrictions](configuration.md#session-restrictions).
 
 ### Worker plans
 
-A Claude worker can show a plan for its current turn. `get_task` returns it as
-`plan`, with each step's `content` and `status`. `list_tasks` summaries and
+A worker can show a plan for its current turn. `get_task` returns it as `plan`,
+with each step's `content` and `status`. `list_tasks` summaries and
 `list_messages` add `plan: { done, total, current?, stale? }`, where `stale`
 means a message reached the worker after its latest plan update. A plan update
 doesn't end a `list_messages` wait.
 
 ### Worker wrap-ups
 
-A Claude worker can end a turn with a wrap-up, which Chat shows under its reply.
-`list_messages` and `get_message` give that reply `wrap_up`, with a `recap`, and
+`list_messages` and `get_message` return a reply's `wrap_up` with a `recap` and
 an `ask` with `actions` when the next move waits on someone. Each action is a
 `{ label }`, which the panel shows as a button that sends it. `blocked` means
-the worker can't go on until someone answers. `list_tasks` summaries add
-`reply.recap`, and `reply.ask` and `reply.blocked` when set. Codex answers an
-`ask` on a turn it sent with `send_message`, and passes it to the user only when
-the decision is theirs.
+the worker can't go on until someone answers. `list_tasks` summaries include
+`reply.recap` and, when set, `reply.ask` and `reply.blocked`. If you started the
+turn with `send_message`, answer the `ask`. Ask the user only when the decision
+is theirs.
 
 ### Worker visuals
 
-A Claude worker can show visuals, such as charts and diagrams, in the panel's
-Chat. `list_messages` gives each one a message of kind `visual` whose text names
-its number and title. The code stays out. A new version of a visual keeps its
-message id and returns as a new message.
+`list_messages` returns each visual as a `visual` message. Its text contains the
+visual's number and title. The code stays in the panel. An updated visual
+arrives as a new message with the same ID.
 
 ### Attachments
 
@@ -87,8 +88,8 @@ message id and returns as a new message.
 `app_send_message` for a follow-up. The service snapshots them when it accepts
 the message, even one that waits, and deletes the snapshots with the task. A
 slash command can't carry attachments. See
-[Claude session restrictions](configuration.md#claude-session-restrictions) for
-worker access rules.
+[Session restrictions](configuration.md#session-restrictions) for worker access
+rules.
 
 Every attachment needs a one-sentence `summary` of at most 200 characters.
 Optionally, specify `title` (up to 60 characters) to replace the generated
@@ -188,18 +189,21 @@ with `app_get_file_change` when the file opens. A file read returns
 
 ### Recording limits
 
+- Codex records native patches in Git repositories and plain folders. A rename
+  marks both paths incomplete. A shell command with unknown effects marks
+  changes incomplete without naming a file.
 - Claude's edit tools and Bash commands are recorded. File-writing MCP tools and
   processes a command leaves running are not.
-- Some Git checkout commands, such as `git restore file.txt`, report that
-  changes were not recorded, without file diffs. Other Git commands can return
-  precise diffs or no edit data. Read-only commands with no edit data create no
-  warning.
+- In Claude, some Git checkout commands, such as `git restore file.txt`, report
+  that changes were not recorded, without file diffs. Other Git commands can
+  return precise diffs or no edit data. Read-only commands with no edit data
+  create no warning.
 - In a folder without Git, Claude Code reports no Bash edit data, so any command
   sets `unrecorded_commands`, even one that only read files. `Write` and `Edit`
   are still recorded. A Git repository without commits records both.
 - Highly repetitive text can produce a valid diff that is not minimal.
 - An `Edit` to an existing empty file appears as an added file.
-- Renames appear as a deletion and an addition.
+- Claude renames appear as a deletion and an addition.
 - File previews show current disk content, including later edits by others.
 
 ## App and user authority
@@ -213,11 +217,13 @@ schema. App-only tools carry user authority:
 
 | Tool                                                                      | User authority                                                             |
 | ------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `app_start_task`                                                          | Task overrides                                                             |
+| `app_start_task`                                                          | Task overrides and first-use folder trust                                  |
 | `app_submit_input`                                                        | Answers to permissions routed to the user                                  |
 | `app_update_settings`, `app_import_settings`                              | Sensitive settings                                                         |
 | `app_raise_budget`                                                        | Budget increases on existing tasks                                         |
 | `app_register_project`, `app_browse_project`                              | Direct registration and folder browsing                                    |
+| `app_trust_task_folder`                                                   | Trust an undecided project for future turns of the selected task           |
+| `app_read_folder_trust`, `app_write_folder_trust`                         | Read and change native project trust                                       |
 | `app_rename_project`, `app_remove_project`                                | [Project management](panel-guide.md#manage-projects)                       |
 | `app_set_tasks_archived`, `app_preview_task_deletion`, `app_delete_tasks` | [Archive](panel-guide.md#archive-tasks) and deletion                       |
 | `app_set_task_read`, `app_mark_tasks_read`, `app_mark_task_unread_from`   | [Read state](panel-guide.md#read-and-unread-tasks)                         |
@@ -254,22 +260,10 @@ fields and arbitrary metadata, and stores only the hash of a send request ID.
 See [Panel calls](logging.md#panel-calls) for accepted operations, fields,
 timing boundaries and delivery limits.
 
-`app_export_settings` returns a JSON string in `document`. The export contains a
-`format` number, currently `2`, the extension `version` and the user's saved
-nested `settings`. `app_import_settings` accepts this document with user
-authority, lists skipped dotted paths and rejects other formats. The format
-number controls compatibility independently of the extension version.
-
-`app_save_settings_file` writes the user's settings export to a new file in the
-service computer's home folder. The panel uses it only when neither the host nor
-the browser can save the file. It accepts no destination or file contents from
-the caller and returns the saved path. See
-[Copy settings between computers](configuration.md#copy-settings-between-computers).
-
-For Claude permissions routed to `parent_agent`, model-visible `submit_input`
-can approve or deny the exact pending request. Permissions routed to the user
-need the panel's **Approve** or **Deny** buttons. Questions accept model-visible
-answers. The service checks task ownership and the request ID for every answer.
+For permissions routed to `parent_agent`, use `submit_input` with the pending
+request ID. User-routed permissions and human-only Codex commands require the
+panel's **Approve** or **Deny** buttons. The parent can answer questions. The
+service checks ownership and the request ID for every answer.
 
 Project rename and removal use the saved canonical path, so they work after the
 directory is gone. Read points belong to the user and drive unread status and
@@ -331,6 +325,19 @@ changed.
 The embedded app uses the authenticated MCP Apps bridge, and the standalone
 console uses HTTP and SSE. See
 [Panel network access](host-capabilities.md#panel-network-access).
+
+### Settings transfer
+
+`app_export_settings` returns a JSON string in `document`. The export contains a
+`format` number, the extension `version` and the user's saved nested `settings`.
+Format 3 supports provider-tagged profile models. `app_import_settings` accepts
+format 2 and 3 with user authority and lists the dotted paths it skips.
+
+`app_save_settings_file` writes the user's settings export to a new file in the
+service computer's home folder. The panel uses it only when neither the host nor
+the browser can save the file. It accepts no destination or file contents from
+the caller and returns the saved path. See
+[Copy settings between computers](configuration.md#copy-settings-between-computers).
 
 ## Parent delegation protocol
 

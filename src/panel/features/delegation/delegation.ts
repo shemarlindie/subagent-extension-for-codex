@@ -1,11 +1,16 @@
+import {
+  taskProvider,
+  type TaskTarget,
+} from "../../../core/shared/settings/model-defaults.ts";
 import { selectedTask } from "../../app/state/selectors.ts";
 import type {
   Defaults,
-  DelegateDialog,
   Project,
   Snapshot,
+  Worker,
 } from "../../app/state/types.ts";
 import { projectApproved } from "../projects/selectors.ts";
+import type { DelegateValues } from "./delegate-values.ts";
 
 /** Says where a thread panel's new task goes. Hosts don't share the thread's name. */
 export const THREAD_TASK_NOTE =
@@ -51,26 +56,94 @@ export function taskProjects(
 export const projectGit = (state: ProjectTargetState, repository?: string) =>
   taskProjects(state).find((project) => project.repository === repository)?.git;
 
-/** A worker choice's `provider:profile` value; a bare provider has no profile. */
-export function workerChoice(value: string) {
-  const separator = value.indexOf(":");
-
-  return separator < 0
-    ? { provider: value }
-    : {
-        provider: value.slice(0, separator),
-        profile: value.slice(separator + 1),
-      };
+export interface TaskWorker {
+  provider: string;
+  profile: string;
+  info?: Worker;
 }
 
+export function workerFor(
+  provider: string,
+  profile: string,
+  workers: Worker[],
+): TaskWorker {
+  return {
+    provider,
+    profile,
+    info: workers.find((worker) => worker.provider === provider),
+  };
+}
+
+/** Global readiness is independent of a project's model catalog and policy. */
+export function taskWorkerStatus(
+  workers: Worker[],
+  { provider, profile }: TaskWorker,
+) {
+  const info = workers.find((worker) => worker.provider === provider);
+
+  return {
+    info,
+    ready:
+      Boolean(info?.profiles.includes(profile)) &&
+      info?.readiness?.ready !== false,
+  };
+}
+
+/** Every worker profile once, since a profile runs on any provider. */
+export const workerProfiles = (workers: Worker[]) => [
+  ...new Set(workers.flatMap((worker) => worker.profiles)),
+];
+
+/**
+ * Place a task using its draft and the project’s catalog. The provider stays
+ * blank until settings load and a profile is chosen.
+ */
+function taskWorker(
+  defaults: Defaults | undefined,
+  workers: Worker[],
+  target: TaskTarget,
+) {
+  const provider =
+    defaults && target.profile
+      ? taskProvider(
+          defaults,
+          target,
+          workers,
+          workers.map((worker) => worker.provider),
+        )
+      : "";
+
+  return workerFor(provider, target.profile, workers);
+}
+
+type DraftTarget = Pick<DelegateValues, "profile" | "model">;
+
+/**
+ * The worker an Advanced dialog draft runs on. Its model is the task's own,
+ * so a blank one inherits the profile's saved model.
+ */
+export const advancedWorker = (
+  { profile, model }: DraftTarget,
+  defaults: Defaults | undefined,
+  workers: Worker[],
+) => taskWorker(defaults, workers, { profile, model: model.trim() });
+
+/**
+ * The worker a composer draft runs on. Its chips edit the profile's model,
+ * so the draft's model stands in for the saved one, saved or not.
+ */
+export const composerWorker = (
+  { profile, model }: DraftTarget,
+  defaults: Defaults | undefined,
+  workers: Worker[],
+) => taskWorker(defaults, workers, { profile, profileModel: model });
+
 /** Resolve defaults without treating an automatically highlighted task as project intent. */
-export function delegationDialog(
+export function delegationTarget(
   state: Snapshot,
   projects: Project[],
-  defaults: Defaults,
   explicitSelection: boolean,
-  preferredWorker?: string,
-): DelegateDialog {
+) {
   projects = taskProjects(state, projects);
   const choices = projects.filter((project) => project.kind === "repository");
   const task = explicitSelection ? selectedTask(state) : undefined;
@@ -88,10 +161,6 @@ export function delegationDialog(
   const taskRevision = taskRepository ? (task?.revision ?? "HEAD") : "HEAD";
 
   return {
-    kind: "delegate",
-    defaults,
-    preferredWorker,
-    scope: state.scopeVersion,
     repository:
       scopedRepository ??
       taskRepository ??

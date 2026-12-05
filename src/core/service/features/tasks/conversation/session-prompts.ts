@@ -9,6 +9,7 @@ import { slashCommand } from "../../../../shared/tasks/conversation/commands.ts"
 import { REQUEST_ID } from "../../../../shared/tasks/conversation/messages.ts";
 import type { Task, TaskMessage } from "../../../../shared/tasks/model.ts";
 import type { Attachments } from "../../attachments/attachments.ts";
+import { RunError } from "../../providers/run-error.ts";
 import type { Provider } from "../../providers/types.ts";
 import type { Store } from "../storage/store.ts";
 
@@ -46,12 +47,25 @@ export class SessionPrompts {
     if (!t.session_id) return "no_session";
 
     if (t.session_owner !== ownerWorker || !t.session_state_ref) {
+      if (provider.recover) {
+        throw new Error(
+          "The saved session owner or state reference could not be verified.",
+        );
+      }
+
       return "session_unavailable";
     }
 
     try {
       await provider.taskPolicy.validateSession?.(t);
-    } catch {
+    } catch (error) {
+      if (
+        provider.recover &&
+        !(error instanceof RunError && error.code === "session_missing")
+      ) {
+        throw error;
+      }
+
       return "session_unavailable";
     }
 
@@ -63,70 +77,46 @@ export class SessionPrompts {
    * earlier conversation, then the messages the worker hasn't received.
    */
   sessionPrompt(t: Task) {
-    const workspaceContext = this.workspaceContext(t);
     const attached = this.byMessage(t);
-    const attachments = this.attachmentList(t, attached.get(REQUEST_ID));
+
+    const request = this.withAttachments(
+      t,
+      [t.description, ...(t.context ?? [])].join("\n\n"),
+      attached.get(REQUEST_ID),
+    );
+
     const transcript = t.turn > 1 ? this.transcript(t, attached) : "";
 
     return [
-      t.description,
-      ...(workspaceContext ? [workspaceContext] : []),
-      ...(t.context ?? []),
-      ...(attachments ? [attachments] : []),
+      request,
       ...(transcript ? [transcript] : []),
       ...this.unsent(t, attached),
     ].join("\n\n");
   }
 
-  /** What a new session needs to know about working in the project folder. */
-  private workspaceContext(t: Task) {
-    if (t.workspace_strategy !== "current_repo") return "";
-
-    if (t.no_git) {
-      return "This task runs directly in a folder with no Git history. Write profiles edit its files directly, and those edits can't be undone with Git. Preserve unrelated files.";
-    }
-
-    if (!t.base_commit) {
-      return "This task runs directly in a Git repository that had no commits when the task started. Write profiles edit its files directly, and those edits may not be recoverable from Git. Preserve unrelated files.";
-    }
-
-    return "This task runs in the current repository, including staged, unstaged and untracked files. Write profiles edit this checkout directly. Preserve unrelated uncommitted changes.";
-  }
-
   /** The task's attachments by the message they came with. */
   private byMessage(t: Task) {
-    const attached = new Map<string, TaskAttachment[]>();
-
-    for (const a of this.attachments.list(t.id)) {
-      attached.set(a.message_id, [...(attached.get(a.message_id) ?? []), a]);
-    }
-
-    return attached;
+    return Map.groupBy(this.attachments.list(t.id), (item) => item.message_id);
   }
 
-  /** Attachments, each with its summary, size and file. */
-  private attachmentList(t: Task, attachments: TaskAttachment[] = []) {
-    if (!attachments.length) return "";
+  /** Append each attachment's summary, size and file to its message. */
+  private withAttachments(
+    t: Task,
+    message: string,
+    attachments: TaskAttachment[] = [],
+  ) {
+    if (!attachments.length) return message;
     const folder = this.attachments.folder(t.id);
 
     return [
+      message,
+      "",
       "Attachments, read them as needed:",
       ...attachments.map(
         (a) =>
           `- ${a.title} (${attachmentSize(a)}): ${a.summary}\n  ${join(folder, a.file)}`,
       ),
     ].join("\n");
-  }
-
-  /** A message's text, then the list of its attachments. */
-  private withAttachments(
-    t: Task,
-    message: string,
-    attachments?: TaskAttachment[],
-  ) {
-    const list = this.attachmentList(t, attachments);
-
-    return list ? `${message}\n\n${list}` : message;
   }
 
   /** A steer as the worker receives it, with its attachments listed. */
@@ -139,10 +129,14 @@ export class SessionPrompts {
   }
 
   /** The messages the worker's session hasn't received, in order. */
-  private unsent(t: Task, attached = this.byMessage(t)) {
-    return this.store.messages
-      .list(t.id, t.instructions_sent)
-      .map((m) => this.withAttachments(t, m.message, attached.get(m.id)));
+  private unsent(
+    t: Task,
+    attached: Map<string, TaskAttachment[]>,
+    messages = this.store.messages.list(t.id, t.instructions_sent),
+  ) {
+    return messages.map((m) =>
+      this.withAttachments(t, m.message, attached.get(m.id)),
+    );
   }
 
   /**
@@ -150,31 +144,30 @@ export class SessionPrompts {
    * which needs the whole prompt to itself. Commands carry no attachments, so
    * this reads the raw text.
    */
-  unsentCommand(t: Task, provider: Provider) {
-    const [m, ...rest] = this.store.messages.list(t.id, t.instructions_sent);
+  unsentCommand(
+    t: Task,
+    provider: Provider,
+    messages = this.store.messages.list(t.id, t.instructions_sent),
+  ) {
+    const [first, second] = messages;
+    if (!provider.capabilities.slash_commands || !first || second) return;
+    const text = first.message;
+    const command = slashCommand(text);
 
-    return provider.capabilities.slash_commands &&
-      m !== undefined &&
-      !rest.length &&
-      slashCommand(m.message)
-      ? m.message
-      : undefined;
+    return command ? { text, command } : undefined;
   }
 
-  /** A resumed session's prompt: only the messages it hasn't received. */
-  resumedPrompt(t: Task, provider: Provider) {
-    const command = this.unsentCommand(t, provider);
+  /** A resumed turn carries its command or the messages this session hasn't received. */
+  resumedInput(t: Task, provider: Provider) {
+    const messages = this.store.messages.list(t.id, t.instructions_sent);
+    const command = this.unsentCommand(t, provider, messages);
     if (command) return command;
-    const unsent = this.unsent(t);
+    const unsent = this.unsent(t, this.byMessage(t), messages);
 
-    return [
-      ...(t.workspace_strategy === "current_repo"
-        ? [
-            `Note: this ${t.no_git ? "folder" : "checkout"} is shared, so it may have changed since your last turn, including edits by the user.`,
-          ]
-        : []),
-      ...(unsent.length ? unsent : ["Continue the task."]),
-    ].join("\n\n");
+    return {
+      text: unsent.length ? unsent.join("\n\n") : "Continue the task.",
+      command: undefined,
+    };
   }
 
   /**

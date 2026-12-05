@@ -87,7 +87,7 @@ export type Database = {
    * `fn` must be synchronous, and transactions don't nest: work that belongs
    * to an open transaction runs inside its callback.
    */
-  transaction<T>(fn: () => T): T;
+  transaction<T>(fn: () => T, onRollback?: () => void): T;
   /**
    * Runs `notify` once the open transaction commits, in the order queued, or
    * at once outside a transaction. A rollback discards it.
@@ -104,7 +104,7 @@ function transactions(client: DatabaseSync) {
   let queued: (() => void)[] | undefined;
 
   return {
-    transaction<T>(fn: () => T): T {
+    transaction<T>(fn: () => T, onRollback?: () => void): T {
       if (queued) {
         throw new Error(
           "A transaction is already open; run this work inside it",
@@ -127,6 +127,7 @@ function transactions(client: DatabaseSync) {
         client.exec("COMMIT");
       } catch (error) {
         client.exec("ROLLBACK");
+        onRollback?.();
         throw error;
       } finally {
         queued = undefined;

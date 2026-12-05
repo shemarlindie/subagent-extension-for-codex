@@ -5,7 +5,7 @@ import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { LookupField } from "./lookup-field.tsx";
-import { MultiSelectField, SelectField } from "./select-field.tsx";
+import { SelectField } from "./select-field.tsx";
 
 const alpha = {
   value: "/repos/alpha",
@@ -41,24 +41,6 @@ function SingleLookup() {
       value={value}
       onValueChange={setValue}
     />
-  );
-}
-
-function MultipleLookup() {
-  const [value, setValue] = useState(["/repos/alpha"]);
-
-  return (
-    <>
-      <MultiSelectField
-        id="dependencies"
-        label="Dependencies"
-        searchable
-        options={options}
-        value={value}
-        onValueChange={setValue}
-      />
-      <output aria-label="Selected dependencies">{value.join(",")}</output>
-    </>
   );
 }
 
@@ -113,42 +95,6 @@ test("keyboard search selects an option and returns focus to the trigger", async
   await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
   expect(trigger.textContent).toContain("Gamma project");
   await waitFor(() => expect(document.activeElement).toBe(trigger));
-});
-
-test("multiple lookup preserves selected dependencies across searches and supports removal", async () => {
-  const user = userEvent.setup({ delay: null });
-
-  render(<MultipleLookup />);
-  await user.click(screen.getByRole("combobox", { name: "Dependencies" }));
-
-  const search = await screen.findByRole("combobox", {
-    name: "Search dependencies",
-  });
-
-  await user.click(search);
-  await user.paste("Beta");
-  await user.click(screen.getByRole("option"));
-
-  expect(screen.getByLabelText("Selected dependencies").textContent).toBe(
-    "/repos/alpha,/repos/beta-service",
-  );
-
-  await user.clear(search);
-  await user.paste("Gamma");
-  await user.click(screen.getByRole("option"));
-
-  expect(screen.getByLabelText("Selected dependencies").textContent).toBe(
-    "/repos/alpha,/repos/beta-service,/repos/gamma",
-  );
-
-  await user.clear(search);
-  await user.paste("Alpha");
-  expect(screen.getByRole("option").getAttribute("aria-selected")).toBe("true");
-  await user.click(screen.getByRole("option"));
-
-  expect(screen.getByLabelText("Selected dependencies").textContent).toBe(
-    "/repos/beta-service,/repos/gamma",
-  );
 });
 
 test("lookup action stays listed while searching and runs without changing the value", async () => {

@@ -71,6 +71,11 @@ export function InlinePermissionRequest({
               {presentation.description}
             </p>
           )}
+        {presentation.formMessage && (
+          <p className="permission-request-description">
+            {presentation.formMessage}
+          </p>
+        )}
         <PermissionInputDetails input={request.input} />
         <Collapsible.Root
           className="permission-message"

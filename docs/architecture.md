@@ -18,11 +18,13 @@ stdio proxy ----------------------> shared loopback service
                            task control, projects, settings,
                            workspaces, events and SQLite
                                              |
-                                     Claude provider
-                                             |
-                                  Claude Agent SDK
-                                             |
-                                 local Claude Code CLI
+                          +------------------+------------------+
+                          |                                     |
+                    Claude provider                       Codex provider
+                          |                                     |
+                    Claude Agent SDK                      private Unix socket
+                          |                                     |
+                    Claude Code CLI                       Codex CLI app-server
 ```
 
 One local service serves every host connection for one user. A data-directory
@@ -52,20 +54,20 @@ can't exceed the host's MCP startup timeout.
 
 [Task continuation](task-continuation.md) covers startup and recovery.
 
-| Layer               | Owns                                                                                     |
-| ------------------- | ---------------------------------------------------------------------------------------- |
-| Service             | Scheduling, approval authority, workspace lifecycle, messages, durable state and results |
-| Claude provider     | Runtime configuration, event translation, session continuation, streaming and interrupts |
-| Claude Code harness | Tool use and context                                                                     |
+| Layer                           | Owns                                                                                     |
+| ------------------------------- | ---------------------------------------------------------------------------------------- |
+| Service                         | Scheduling, approval authority, workspace lifecycle, messages, durable state and results |
+| Claude and Codex providers      | Runtime configuration, event translation, session continuation, streaming and interrupts |
+| Claude Code or Codex app-server | Tool use and context                                                                     |
 
-Claude is the only production provider. Worker discovery lists its supported
-features and limits.
+`list_workers` reports each provider’s readiness, features and limits.
 
 ## Code ownership
 
 | Area                                     | Responsibility                                                               |
 | ---------------------------------------- | ---------------------------------------------------------------------------- |
 | `src/main.ts`                            | Service entrypoint                                                           |
+| `src/providers/codex`                    | Codex CLI discovery, native app-server sessions and browser-safe contracts   |
 | `src/providers/claude`                   | Claude SDK integration and browser-safe Claude contracts                     |
 | `src/hosts/codex/service`                | Codex host adapter, stdio proxy, tool instructions and mentions              |
 | `src/core/service/platform/host`         | The host adapter contract                                                    |
@@ -102,10 +104,10 @@ Oxlint also checks production imports by owner and runtime.
   Other production modules cannot import the entrypoint.
 
 The service entrypoint, panel entrypoint and Codex stdio proxy register the
-browser-safe provider definitions before reading settings or tool schemas.
-Claude comes first and supplies the default worker. The fixture definition keeps
-its model settings available. Each service entrypoint chooses which workers to
-construct through its runtime registrations.
+browser-safe definitions through `src/providers/register.ts` before reading
+settings or tool schemas. Claude comes first and supplies the default worker.
+The fixture definition keeps its model settings available. Each service
+entrypoint chooses which workers to construct through its runtime registrations.
 
 Service code runs in Node. Panel and shared modules cannot import service code
 or Node built-ins. Shared modules cannot import database or Claude SDK runtime
@@ -164,12 +166,9 @@ projects. Recorded changes store hunks without full file contents. Related
 writes commit in one transaction, and notifications run after commit. See
 [Transactions and notifications](database.md#transactions-and-notifications).
 
-On restart, in-flight turns become interrupted and need a follow-up. Queued
-tasks recover.
-
-Session continuation needs the original worker's local session state and a
-stable workspace. When native continuation is unavailable, a new session carries
-the stored conversation. See [Task continuation](task-continuation.md).
+After a restart, task control reattaches recoverable turns before scheduling
+queued work. See
+[Reconnect after a restart](task-continuation.md#reconnect-after-a-restart).
 
 ## Workspace and permission boundaries
 

@@ -5,6 +5,7 @@ import type { ChatVisual } from "../../../../../core/shared/tasks/conversation/c
 import { useController } from "../../../../app/state/controller-context.tsx";
 import { buttonClass } from "../../../../shared/components/button/button.tsx";
 import { Icon } from "../../../../shared/components/icons/icons.tsx";
+import { MenuPopup } from "../../../../shared/components/menu-popup.tsx";
 import { TooltipWrapper } from "../../../../shared/components/tooltip.tsx";
 import { copyText } from "../../../../shared/utils/copy-text.ts";
 import { errorMessage } from "../../../../shared/utils/error-message.ts";
@@ -111,38 +112,26 @@ export function VisualMenu({ item }: VisualMenuProps) {
             <Icon name={copied ? "check" : "download"} size={14} />
           </Menu.Trigger>
         </TooltipWrapper>
-        <Menu.Portal>
-          <Menu.Positioner
-            className="menu-positioner"
-            align="end"
-            sideOffset={4}
+        <MenuPopup>
+          <Menu.Item onClick={() => void copy()}>Copy code</Menu.Item>
+          <Menu.Separator />
+          <Menu.Item
+            onClick={() => void save((root) => visualPageFile(item, root))}
           >
-            <Menu.Popup className="menu-popup">
-              <Menu.Item className="menu-item" onClick={() => void copy()}>
-                Copy code
-              </Menu.Item>
-              <Menu.Separator className="menu-separator" />
-              <Menu.Item
-                className="menu-item"
-                onClick={() => void save((root) => visualPageFile(item, root))}
-              >
-                Download HTML page
-              </Menu.Item>
-              {image && (
-                <Menu.Item
-                  className="menu-item"
-                  onClick={() =>
-                    void save((root) =>
-                      visualPngFile(item, image.svg, image.size, root),
-                    )
-                  }
-                >
-                  Download PNG image
-                </Menu.Item>
-              )}
-            </Menu.Popup>
-          </Menu.Positioner>
-        </Menu.Portal>
+            Download HTML page
+          </Menu.Item>
+          {image && (
+            <Menu.Item
+              onClick={() =>
+                void save((root) =>
+                  visualPngFile(item, image.svg, image.size, root),
+                )
+              }
+            >
+              Download PNG image
+            </Menu.Item>
+          )}
+        </MenuPopup>
       </Menu.Root>
       {note?.code === item.code && (
         <p className="visual-note form-error" role="alert">

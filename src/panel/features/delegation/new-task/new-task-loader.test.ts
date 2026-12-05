@@ -17,7 +17,7 @@ const values: DelegateValues = {
   sandbox: "off",
   repository: "/repo/a",
   description: "Fix the flaky login test",
-  worker: "claude:implementer",
+  profile: "implementer",
   model: "",
   reasoning_effort: "default",
   revision: "HEAD",
@@ -54,7 +54,7 @@ test("a failed start keeps the composer and its draft and returns the error", as
   });
 
   assert.equal(
-    await controller.newTasks.start(values),
+    await controller.newTasks.start(values, "claude"),
     "Repository is not approved",
   );
 
@@ -84,7 +84,7 @@ test("a thread's composer starts the task in that conversation and clears only i
   controller.session.update("newTask", newTaskSessionId(), { draft });
   controller.session.update("newTask", newTaskSessionId("chat-1"), { draft });
 
-  assert.equal(await controller.newTasks.start(values), undefined);
+  assert.equal(await controller.newTasks.start(values, "claude"), undefined);
 
   const start = transport.calls.find((call) => call.name === "start_task");
   assert.equal(start?.args.conversation_id, "chat-1");
@@ -108,7 +108,7 @@ test("a task that starts after the scope changes is not selected", async (t) => 
   controller.newTasks.open();
   await flush();
 
-  const starting = controller.newTasks.start(values);
+  const starting = controller.newTasks.start(values, "claude");
   await flush();
 
   controller.applyScope(
@@ -118,7 +118,9 @@ test("a task that starts after the scope changes is not selected", async (t) => 
 
   gate.resolve(task("late"));
 
-  assert.match((await starting) ?? "", /changed while the task was starting/);
+  const failure = await starting;
+  assert(typeof failure === "string");
+  assert.match(failure, /changed while the task was starting/);
   assert.notEqual(controller.getSnapshot().selected, "late");
 });
 
@@ -158,7 +160,7 @@ test("a profile choice saves as its default and rolls back when saving fails", a
 
   assert.equal(
     await controller.newTasks.saveProfileSetting(
-      "claude:implementer",
+      "implementer",
       "model",
       "opus",
     ),
@@ -179,7 +181,7 @@ test("a profile choice saves as its default and rolls back when saving fails", a
 
   assert.equal(
     await controller.newTasks.saveProfileSetting(
-      "claude:implementer",
+      "implementer",
       "model",
       "haiku",
     ),
@@ -207,11 +209,7 @@ test("saved defaults keep each confirmed profile choice until a read includes it
     controller.newTasks.savedDefaults()?.models.profiles.implementer.model;
 
   const save = (value: string) =>
-    controller.newTasks.saveProfileSetting(
-      "claude:implementer",
-      "model",
-      value,
-    );
+    controller.newTasks.saveProfileSetting("implementer", "model", value);
 
   // A failed save keeps them too.
   transport.handler = (name) =>

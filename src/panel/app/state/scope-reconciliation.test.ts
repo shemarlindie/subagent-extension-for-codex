@@ -61,6 +61,13 @@ test("an open removal dialog resets the scope once its project is gone", () => {
 test("a New Task draft resets the scope when its project loses approval", () => {
   const dialog = {
     kind: "delegate" as const,
+    request: 1,
+    statuses: {
+      settings: "ready",
+      context: "ready",
+      projects: "ready",
+      workers: "ready",
+    } as const,
     defaults,
     repository: kept.repository,
     revision: "HEAD",

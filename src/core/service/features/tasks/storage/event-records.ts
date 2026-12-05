@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, type SQL } from "drizzle-orm";
 
 import { decodedEvent } from "../../../../shared/events/decode.ts";
 import { eventPayload } from "../../../../shared/events/payload.ts";
@@ -8,14 +8,37 @@ import { now } from "../../../../shared/time.ts";
 import type { Database } from "../../../platform/database/database.ts";
 import type { EventStorageMetrics } from "./event-storage-metrics.ts";
 import { events, pendingUpdates } from "./schema.ts";
+import { decodeEvent } from "./stored.ts";
+
+export const EVENT_PAGE_SIZE = 1000;
 
 export const eventColumns = {
   id: events.id,
   task_id: events.task_id,
   type: events.type,
   timestamp: events.timestamp,
+  occurred_at: events.occurred_at,
   data: events.data,
 };
+
+/** Read events for a single task. The caller verifies task ownership. */
+export function readEvents(
+  orm: Database["orm"],
+  taskId: string,
+  filter?: SQL,
+  limit?: number,
+  order: (SQL | typeof events.id)[] = [events.id],
+) {
+  const query = orm
+    .select(eventColumns)
+    .from(events)
+    .where(and(eq(events.task_id, taskId), filter))
+    .orderBy(...order);
+
+  return (limit === undefined ? query : query.limit(limit))
+    .all()
+    .map(decodeEvent);
+}
 
 /** Internal lookup. The caller must authorize the task before reading. */
 export function readOriginalResponse(
@@ -57,6 +80,7 @@ export function insertEvent(
   taskId: string,
   type: string,
   payload: Record<string, unknown>,
+  occurredAt?: string,
 ) {
   const timestamp = now();
   const stored = splitOriginalResponse(payload);
@@ -67,6 +91,7 @@ export function insertEvent(
       task_id: taskId,
       type,
       timestamp,
+      occurred_at: occurredAt,
       data: stored.serialized,
       response_ref: stored.response?.id,
       original_response: stored.response?.body,
@@ -82,6 +107,7 @@ export function insertEvent(
     task_id: taskId,
     type,
     timestamp,
+    occurred_at: occurredAt ?? null,
     data: stored.data,
   });
 

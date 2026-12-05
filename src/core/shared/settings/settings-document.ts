@@ -1,28 +1,19 @@
+import { runtimeDefault, WORKER_DEFAULTS_HELP } from "../providers/policy.ts";
 import {
-  aboveEffortCap,
-  effortCap,
-  modelAllowed,
-  modelName,
-  MODELS_LIMITED,
-  orgEffort,
-  resolvedModel,
-  runtimeDefault,
-  withEffortCap,
-  WORKER_DEFAULTS_HELP,
-} from "../providers/policy.ts";
-import { providerDefinitions } from "../providers/registry.ts";
-import { type ModelChoice, type ProviderPolicy } from "../providers/types.ts";
+  providerDefinitions,
+  providerSettingsFor,
+} from "../providers/registry.ts";
 import { roles } from "../tasks/model.ts";
-import { reasoningLevels } from "../tasks/reasoning.ts";
 import { scalarText, titleCase } from "../text.ts";
 import { settingSectionSchema } from "./document-contract.generated.ts";
 import type {
   HelpPart,
-  ModelScope,
   SettingOption,
+  SettingRow,
   SettingSection,
 } from "./document-contract.ts";
-import { modelScopePath, resolveModelDefaults } from "./model-defaults.ts";
+import { modelScopePath } from "./model-defaults.ts";
+import { modelScopes, type ScopeInput } from "./model-scope.ts";
 import { settingAt } from "./setting-path.ts";
 import { settingText } from "./setting-text.ts";
 import {
@@ -65,225 +56,34 @@ function described(path: string) {
 const options = (labels: Record<string, string>): SettingOption[] =>
   Object.entries(labels).map(([value, label]) => ({ value, label }));
 
-type Catalog = {
-  provider: string;
-  models?: ModelChoice[];
-  policy?: ProviderPolicy;
-};
-
-export interface ScopeInput {
-  values: unknown;
-  providers: string[];
-  catalogs: Catalog[];
-  modelProviders?: string[];
-}
-
-/**
- * What a scope's Inherit lands on: a profile's provider setting, then the
- * runtime default. Reasoning falls back to `modelEffort`, the level the model
- * the scope runs has by default, and only a level the model supports.
- */
-function inherited(
-  values: unknown,
-  scope: { provider: string; providerScope: boolean },
-  catalog: Catalog | undefined,
-  modelEffort: string | undefined,
-  levels: readonly string[] | undefined,
-) {
-  // Provider scopes inherit the runtime default.
-  const parent = resolveModelDefaults(
-    values,
-    scope.providerScope ? {} : { provider: scope.provider },
-  );
-
-  const models = catalog?.models ?? [];
-  const runtime = runtimeDefault(models);
-
-  const fits = (level: string | undefined) =>
-    level && (!levels || levels.includes(level)) ? level : undefined;
-
-  return {
-    model: parent.model ? modelName(models, parent.model) : runtime.model,
-    effort: fits(parent.reasoning_effort) ?? fits(modelEffort),
-  };
-}
-
-/**
- * One model/effort scope: its choices, and the effort levels its effective
- * model supports (undefined when unknown).
- */
-export function modelScope(
-  scope: string,
-  { values, providers, catalogs }: ScopeInput,
-) {
-  const scopePath = modelScopePath(scope);
-  const modelPath = `${scopePath}.model`;
-  const effortPath = `${scopePath}.reasoning_effort`;
-  const providerScope = providers.includes(scope);
-
-  const provider = providerScope
-    ? scope
-    : scalarText(settingAt(values, "task.provider"));
-
-  // Role choices apply across providers; provider scopes use their own catalog.
-  const choices = catalogs
-    .filter((catalog) => !providerScope || catalog.provider === scope)
-    .flatMap((catalog) => catalog.models ?? []);
-
-  const saved = scalarText(settingAt(values, modelPath));
-  const savedEffort = scalarText(settingAt(values, effortPath), "default");
-
-  // The model this scope's tasks run: its own, then the scopes it inherits.
-  const chain = { provider, profile: providerScope ? undefined : scope };
-
-  const catalog = catalogs.find((item) => item.provider === provider);
-
-  // Default runs the org's model, when it sets one.
-  const effectiveModel = resolveModelDefaults(values, chain).model ?? "default";
-
-  const metadata = catalog?.models?.find(
-    (model) => model.value === effectiveModel,
-  );
-
-  const levels =
-    metadata?.supportsEffort === false ? [] : metadata?.supportedEffortLevels;
-
-  const runs = resolvedModel(catalog?.models ?? [], effectiveModel);
-  const cap = effortCap(catalog?.policy, runs);
-
-  // The model's own default includes the org's, which covers an unlisted model.
-  const inherits = inherited(
-    values,
-    { provider, providerScope },
-    catalog,
-    metadata?.resolvedEffort ?? orgEffort(catalog?.policy, runs),
-    levels,
-  );
-
-  // Saved choices stay selectable even when the catalog no longer lists them.
-  const modelChoices = choices.length
-    ? [
-        {
-          value: "",
-          label: inherits.model ? `Inherit (${inherits.model})` : "Inherit",
-        },
-        ...new Map(
-          choices.map((model) => [
-            model.value,
-            {
-              value: model.value,
-              label: model.displayName,
-              description: model.description || undefined,
-            },
-          ]),
-        ).values(),
-        ...(saved && !choices.some((model) => model.value === saved)
-          ? [{ value: saved, label: saved }]
-          : []),
-      ]
-    : undefined;
-
-  return {
-    modelPath,
-    effortPath,
-    provider,
-    providerScope,
-    effectiveModel,
-    levels,
-    modelChoices,
-    modelExcluded: !modelAllowed(catalog?.policy, choices, saved),
-    ...effortScope(levels, providerScope, savedEffort, cap, inherits.effort),
-  };
-}
-
-/**
- * A scope's effort choices: a provider's offers the levels its model
- * supports, when known, and others offer all of them. Levels above the
- * org's cap are locked, and Inherit names the level it lands on.
- */
-function effortScope(
-  levels: readonly string[] | undefined,
-  providerScope: boolean,
-  savedEffort: string,
-  cap: string | undefined,
-  inherited: string | undefined,
-) {
-  const choices =
-    providerScope && levels
-      ? [
-          ...new Set([
-            ...levels,
-            ...(savedEffort === "default" ? [] : [savedEffort]),
-          ]),
-        ]
-      : [...reasoningLevels];
-
-  const unsupported =
-    levels !== undefined &&
-    savedEffort !== "default" &&
-    !levels.includes(savedEffort);
-
-  return {
-    effortChoices: withEffortCap(
-      [
-        {
-          value: "default",
-          label: inherited ? `Inherit (${titleCase(inherited)})` : "Inherit",
-        },
-        ...choices.map((level) => ({ value: level, label: level })),
-      ],
-      cap,
-    ),
-    // Claude Code lowers a saved effort above the cap. A start skips one the
-    // model can't run, so only that warning applies.
-    effortLowered:
-      !unsupported && aboveEffortCap(savedEffort, cap) ? cap : undefined,
-    unsupported,
-  };
-}
-
 /** The dialog's sections, in display order. */
-export function settingsSections(input: ScopeInput): SettingSection[] {
+export function settingsSections(
+  input: ScopeInput,
+  scopes = modelScopes(input),
+): SettingSection[] {
   const { values, providers } = input;
+  const enabledSettings = providerSettingsFor(providers);
 
-  const scopeRow = (scope: string, label: string): ModelScope => {
-    const info = modelScope(scope, input);
+  const policies = enabledSettings.flatMap(({ id, metadata, settings }) => {
+    const policy = input.catalogs.find(
+      (catalog) => catalog.provider === id,
+    )?.policy;
 
-    // A provider's menu lists its own catalog. Profile menus list every
-    // provider's models, so any allowlist shortens them.
-    const modelsLimited = input.catalogs.some(
-      ({ provider, policy }) =>
-        policy?.available_models && (!info.providerScope || provider === scope),
+    return policy
+      ? [{ title: metadata.displayName, presentation: settings.policy, policy }]
+      : [];
+  });
+
+  const applyPolicy = (row: SettingRow) =>
+    policies.reduce(
+      (current, { presentation, policy }) =>
+        presentation.settingRow(current, policy, values),
+      row,
     );
 
-    return {
-      id: scope,
-      label,
-      model: {
-        path: info.modelPath,
-        label: `${label} model`,
-        options: info.modelChoices,
-        ...(modelsLimited ? { footer: MODELS_LIMITED } : {}),
-        ...(info.modelExcluded
-          ? {
-              warning:
-                "Your organization doesn't allow this model. New tasks use the default.",
-            }
-          : {}),
-      },
-      effort: {
-        path: info.effortPath,
-        label: `${label} reasoning`,
-        options: info.effortChoices,
-        unsupported: info.unsupported,
-        ...(info.effortLowered
-          ? {
-              warning: `Your organization doesn't allow this level. New tasks use ${titleCase(info.effortLowered)}.`,
-            }
-          : {}),
-      },
-    };
-  };
+  const policyGroups = policies.flatMap(({ title, presentation, policy }) =>
+    policy.managed ? [{ title, ...presentation.describe(policy) }] : [],
+  );
 
   // Each model section explains inheritance from its own rows' side and links
   // to the other section's exact setting; the defaults stand in for "the
@@ -320,7 +120,7 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
 
   const profilesHelp = withHelp(
     [
-      "Inherit uses the task's ",
+      "A profile's tasks run on the provider its model belongs to. Inherit runs on the default provider and uses its ",
       { text: "provider", setting: providerModel },
       " default, then ",
       ...inherit,
@@ -331,7 +131,7 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
 
   const userOnly = "Only you can change these settings.";
 
-  const sections: SettingSection[] = [
+  return [
     {
       id: "task",
       title: "Task defaults",
@@ -381,21 +181,32 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
       id: "approvals",
       title: "Approvals and projects",
       help: [userOnly],
-      rows: [
-        ...providerDefinitions().flatMap(
-          ({ settings }) => settings?.approvalRows ?? [],
-        ),
-        {
-          kind: "select",
-          ...described("approvals.decider"),
-          options: options({ user: "User", parent_agent: "Parent agent" }),
-        },
-        { kind: "switch", ...described("projects.auto_register_chat") },
-      ],
+      rows: (
+        [
+          ...enabledSettings.flatMap(({ settings }) => settings.approvalRows),
+          {
+            kind: "select",
+            ...described("approvals.decider"),
+            options: options({ user: "User", parent_agent: "Parent agent" }),
+          },
+          { kind: "switch", ...described("projects.auto_register_chat") },
+        ] satisfies SettingRow[]
+      ).map(applyPolicy),
     },
-    ...providerDefinitions().flatMap(({ settings }) =>
-      settings ? [settings.restrictionSection] : [],
-    ),
+    ...enabledSettings.map(({ settings: { restrictionSection } }) => ({
+      ...restrictionSection,
+      rows: restrictionSection.rows.map(applyPolicy),
+    })),
+    ...(policyGroups.length
+      ? [
+          {
+            id: "managed-policy",
+            title: "Managed policy",
+            policyGroups,
+            rows: [],
+          },
+        ]
+      : []),
     // One section per tier keeps the many model/effort pairs in two tables.
     {
       id: "models",
@@ -404,11 +215,9 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
       rows: [
         {
           kind: "models",
-          scopes: [
-            ...(input.modelProviders ?? providers).map((provider) =>
-              scopeRow(provider, titleCase(provider)),
-            ),
-          ],
+          scopes: scopes
+            .filter((info) => info.providerScope)
+            .map(({ row }) => row),
         },
       ],
     },
@@ -419,13 +228,15 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
       rows: [
         {
           kind: "models",
-          scopes: roles.map((role) => ({
-            ...scopeRow(role, titleCase(role)),
-            instructions: {
-              ...described(`profiles.${role}.instructions`),
-              maxLength: profileInstructionsMaxLength,
-            },
-          })),
+          scopes: scopes
+            .filter((info) => !info.providerScope)
+            .map(({ row }) => ({
+              ...row,
+              instructions: {
+                ...described(`profiles.${row.id}.instructions`),
+                maxLength: profileInstructionsMaxLength,
+              },
+            })),
         },
       ],
     },
@@ -438,12 +249,4 @@ export function settingsSections(input: ScopeInput): SettingSection[] {
       ],
     },
   ];
-
-  return input.catalogs.reduce(
-    (applied, { provider, policy }) =>
-      providerDefinitions()
-        .find(({ id }) => id === provider)
-        ?.settings?.policy.apply(applied, policy, values) ?? applied,
-    sections,
-  );
 }

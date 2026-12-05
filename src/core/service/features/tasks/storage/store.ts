@@ -8,10 +8,9 @@ import {
   eq,
   gt,
   inArray,
-  lt,
-  lte,
   max,
   sql,
+  type SQL,
 } from "drizzle-orm";
 
 import type { EventPayloadMap } from "../../../../shared/events/event-contract.ts";
@@ -29,8 +28,9 @@ import {
 } from "../../../platform/database/database.ts";
 import { chatEvents } from "./chat-events.ts";
 import {
-  eventColumns,
+  EVENT_PAGE_SIZE,
   insertEvent,
+  readEvents,
   readOriginalResponse,
 } from "./event-records.ts";
 import { EventStorageMetrics } from "./event-storage-metrics.ts";
@@ -39,21 +39,17 @@ import { clearEndedRequests } from "./pending-update-store.ts";
 import { publishListeners } from "./publish-listeners.ts";
 import { ReadMetrics } from "./read-metrics.ts";
 import { events, taskRead, tasks } from "./schema.ts";
-import { decodeEvent } from "./stored.ts";
 import {
-  latestEvents,
+  listEntries,
   readCompletedFlags,
-  readStates,
+  readFields,
   readTasks,
   taskFilters,
-  taskReadState,
+  taskRepository,
   type TaskFilters,
 } from "./task-rows.ts";
 
 const newest = desc(tasks.created_at);
-
-/** The 1,000-event page that event reads return at most. */
-const PAGE = 1000;
 
 /**
  * Task and event persistence, and the bus that announces committed changes:
@@ -69,8 +65,8 @@ export class Store {
   readonly reads = new ReadMetrics();
   private readonly eventStorage = new EventStorageMetrics();
 
-  /** The tasks saved in the open transaction, with the `updated_at` to restore on rollback. */
-  private saved?: [Task, string][];
+  /** Restore live task objects if their database transaction rolls back. */
+  private rollback?: (() => void)[];
   /** The owners whose tasks the open transaction changed. */
   private changed?: Set<string>;
   /** Distinguishes this process's revisions from a restarted service's. */
@@ -92,35 +88,55 @@ export class Store {
     return this.database.orm;
   }
 
+  /** A native item and its recorded effects share a recovery checkpoint. */
+  recordEffect<T>(write: () => T): T {
+    return this.rollback ? write() : this.transaction(write);
+  }
+
+  /** A nested task change rolls back with its outer write. A snapshot can preserve unsaved fields. */
+  taskTransaction<T>(task: Task, write: () => T, before?: Task): T {
+    if (!this.rollback) {
+      return this.transaction(() => this.taskTransaction(task, write, before));
+    }
+
+    this.rollback.push(() => {
+      const saved = before ?? this.get(task.id, task.owner);
+
+      for (const key of Object.keys(task) as (keyof Task)[]) {
+        if (!(key in saved)) delete task[key];
+      }
+
+      Object.assign(task, saved);
+    });
+
+    return write();
+  }
+
   /**
    * Runs `fn` in one transaction, so the task state and events it writes
    * commit together. Listeners hear its events only after the commit; on a
    * rollback they hear nothing, and saved tasks get back their `updated_at`.
    */
   transaction<T>(fn: () => T): T {
-    if (this.saved) {
-      throw new Error("A transaction is already open; run this work inside it");
-    }
+    const rollback: (() => void)[] = [];
 
-    const saved: [Task, string][] = [];
-
-    try {
-      return this.database.transaction(() => {
-        this.saved = saved;
+    return this.database.transaction(
+      () => {
+        this.rollback = rollback;
         this.changed = new Set();
 
         try {
           return fn();
         } finally {
-          // Closed before the commit's listeners run, so they can open their own.
-          this.saved = undefined;
+          // Close before commit notifications, so listeners can open their own transaction.
+          this.rollback = undefined;
           this.changed = undefined;
         }
-      });
-    } catch (error) {
-      for (const [t, updated] of saved.reverse()) t.updated_at = updated;
-      throw error;
-    }
+      },
+      () => {
+        for (const restore of rollback.reverse()) restore();
+      },
+    );
   }
 
   /**
@@ -129,26 +145,25 @@ export class Store {
    */
   save(t: Task): void {
     // The task and its request cleanup commit together.
-    if (!this.saved) return this.transaction(() => this.save(t));
+    if (!this.rollback) return this.transaction(() => this.save(t));
 
-    const updated = t.updated_at;
-    t.updated_at = now();
-    const body = JSON.stringify(t);
+    const updated_at = now();
+    const body = JSON.stringify({ ...t, updated_at });
 
-    try {
-      this.orm
-        .insert(tasks)
-        .values({ id: t.id, owner: t.owner, body })
-        .onConflictDoUpdate({ target: tasks.id, set: { body } })
-        .run();
+    this.orm
+      .insert(tasks)
+      .values({ id: t.id, owner: t.owner, body })
+      .onConflictDoUpdate({ target: tasks.id, set: { body } })
+      .run();
 
-      clearEndedRequests(this.orm, t);
-    } catch (error) {
-      t.updated_at = updated;
-      throw error;
-    }
+    clearEndedRequests(this.orm, t);
+    const previous = t.updated_at;
 
-    this.saved.push([t, updated]);
+    this.rollback.push(() => {
+      t.updated_at = previous;
+    });
+
+    t.updated_at = updated_at;
     this.markChanged(t.owner);
   }
 
@@ -158,13 +173,12 @@ export class Store {
    * their space to the file system.
    */
   delete(id: string, owner: string) {
-    this.get(id, owner);
-
-    this.orm
+    const removed = this.orm
       .delete(tasks)
       .where(and(eq(tasks.id, id), eq(tasks.owner, owner)))
       .run();
 
+    if (!removed.changes) throw new Error("Task not found");
     this.database.client.exec("PRAGMA incremental_vacuum");
 
     this.markChanged(owner);
@@ -215,13 +229,10 @@ export class Store {
     return `${this.bootId}:${count}`;
   }
 
-  /**
-   * An owner's tasks, newest first, in a conversation or repository when
-   * given.
-   */
-  list(owner: string, filters: TaskFilters): Task[] {
+  /** Metadata for task lists. Panel rows also carry their read marks. */
+  list(owner: string, filters: TaskFilters, withRead = false) {
     return this.reads.rows("task_list", () =>
-      readTasks(this.orm, taskFilters(owner, filters), newest),
+      listEntries(this.orm, owner, filters, newest, withRead),
     );
   }
 
@@ -233,9 +244,13 @@ export class Store {
     return readCompletedFlags(this.orm, taskFilters(owner, filters), newest);
   }
 
-  /** Every owner's tasks, newest first. */
-  all(): Task[] {
-    return readTasks(this.orm, undefined, newest);
+  /** Every owner's tasks, optionally for one project, newest first. */
+  all(repository?: string): Task[] {
+    return readTasks(
+      this.orm,
+      repository === undefined ? undefined : eq(taskRepository, repository),
+      newest,
+    );
   }
 
   /** An owner's newest task in a conversation. */
@@ -265,10 +280,14 @@ export class Store {
   }
 
   /** An owner's task, or undefined when it has none with this id. */
-  find(id: string, owner: string): Task | undefined {
+  find(
+    id: string,
+    owner: string,
+    archived?: TaskFilters["archived"],
+  ): Task | undefined {
     return readTasks(
       this.orm,
-      and(eq(tasks.id, id), eq(tasks.owner, owner)),
+      and(eq(tasks.id, id), taskFilters(owner, { archived })),
     )[0];
   }
 
@@ -276,12 +295,12 @@ export class Store {
     t: Task,
     type: K,
     ...args: HasNoPayload<EventPayloadMap[K]> extends true
-      ? [data?: D]
-      : [data: D]
+      ? [data?: D, occurredAt?: string]
+      : [data: D, occurredAt?: string]
   ): Event {
     const data = (args[0] ?? {}) as Record<string, unknown>;
 
-    return this.writeEvent(t, type, data);
+    return this.writeEvent(t, type, data, args[1]);
   }
 
   /** Records a provider-owned event through the explicit opaque extension path. */
@@ -293,17 +312,27 @@ export class Store {
     return this.writeEvent(t, type, data);
   }
 
+  /** Records receipt time separately from the optional native UTC timestamp. */
   private writeEvent(
     t: Task,
     type: string,
     data: Record<string, unknown>,
+    occurredAt?: string,
   ): Event {
     // An event and the rows `insertEvent` adds for it commit together.
-    if (!this.saved) {
-      return this.transaction(() => this.writeEvent(t, type, data));
+    if (!this.rollback) {
+      return this.transaction(() => this.writeEvent(t, type, data, occurredAt));
     }
 
-    const e = insertEvent(this.database, this.eventStorage, t.id, type, data);
+    const e = insertEvent(
+      this.database,
+      this.eventStorage,
+      t.id,
+      type,
+      data,
+      occurredAt,
+    );
+
     this.database.afterCommit(() => this.publish("event", e, t.owner));
     this.markChanged(t.owner);
 
@@ -318,14 +347,7 @@ export class Store {
   events(id: string, owner: string, after = 0): Event[] {
     this.get(id, owner);
 
-    return this.orm
-      .select(eventColumns)
-      .from(events)
-      .where(and(eq(events.task_id, id), gt(events.id, after)))
-      .orderBy(events.id)
-      .limit(PAGE)
-      .all()
-      .map(decodeEvent);
+    return readEvents(this.orm, id, gt(events.id, after), EVENT_PAGE_SIZE);
   }
 
   /** Resolves an original response after checking task ownership. */
@@ -336,63 +358,20 @@ export class Store {
   }
 
   /**
-   * The id of a task's event `depth` places from its newest, so the newest
-   * `depth` events are those from it on; 0 when there are fewer than that.
-   * `depth` is at least 1: the query offsets by `depth - 1`.
-   */
-  eventWindowStart(id: string, depth: number): number {
-    return (
-      this.orm
-        .select({ id: events.id })
-        .from(events)
-        .where(eq(events.task_id, id))
-        .orderBy(desc(events.id))
-        .limit(1)
-        .offset(depth - 1)
-        .get()?.id ?? 0
-    );
-  }
-
-  /**
-   * The id of the `depth`th newest of a task's events after `after` and
-   * through `through`, so those events from it on are the newest `depth`;
-   * `after + 1` when there are fewer than that.
-   */
-  rangeWindowStart(
-    id: string,
-    after: number,
-    through: number,
-    depth: number,
-  ): number {
-    return (
-      this.orm
-        .select({ id: events.id })
-        .from(events)
-        .where(
-          and(
-            eq(events.task_id, id),
-            gt(events.id, after),
-            lte(events.id, through),
-          ),
-        )
-        .orderBy(desc(events.id))
-        .limit(1)
-        .offset(depth - 1)
-        .get()?.id ?? after + 1
-    );
-  }
-
-  /**
    * What the owner has read of a task: whether it has a reply, outcome or
    * request they haven't read, and the newest event they had read.
    */
   readState(id: string): ReadState {
-    return taskReadState(this.orm, id);
-  }
+    const state = this.orm
+      .select(readFields(this.orm))
+      .from(tasks)
+      .leftJoin(taskRead, eq(taskRead.task_id, tasks.id))
+      .where(eq(tasks.id, id))
+      .get();
 
-  /** The read state of each of an owner's tasks matching `filters`, by id. */
-  readStates(owner: string, filters: TaskFilters): Map<string, ReadState> {
-    return readStates(this.orm, taskFilters(owner, filters));
+    if (!state) throw new Error("Task not found");
+
+    return state;
   }
 
   /**
@@ -404,38 +383,33 @@ export class Store {
     const newest = this.lastEventId(t.id);
     const read = Math.min(through ?? newest, newest);
 
-    this.orm
-      .insert(taskRead)
-      .values({ task_id: t.id, through: read, unread: false })
-      .onConflictDoUpdate({
-        target: taskRead.task_id,
-        set: { through: sql`max(${taskRead.through}, ${read})`, unread: false },
-      })
-      .run();
-
-    this.markChanged(t.owner);
+    this.mark(t, read, false, sql`max(${taskRead.through}, ${read})`);
   }
 
-  /** Marks a task unread from event `from` on; unlike `markRead`, it can move the read point back. */
+  /** Marks a task unread from this event, even when it moves the read point back. */
   markUnreadFrom(t: Task, from: number) {
     const through = Math.min(from - 1, this.lastEventId(t.id));
-    const mark = { through, unread: false };
-
-    this.orm
-      .insert(taskRead)
-      .values({ task_id: t.id, ...mark })
-      .onConflictDoUpdate({ target: taskRead.task_id, set: mark })
-      .run();
-
-    this.markChanged(t.owner);
+    this.mark(t, through, false, through);
   }
 
-  /** Marks a task unread until the owner next sees it. */
+  /** Marks a task unread while keeping its existing read position. */
   markUnread(t: Task) {
+    this.mark(t, 0, true);
+  }
+
+  private mark(
+    t: Task,
+    through: number,
+    unread: boolean,
+    updateThrough?: number | SQL,
+  ) {
     this.orm
       .insert(taskRead)
-      .values({ task_id: t.id, through: 0, unread: true })
-      .onConflictDoUpdate({ target: taskRead.task_id, set: { unread: true } })
+      .values({ task_id: t.id, through, unread })
+      .onConflictDoUpdate({
+        target: taskRead.task_id,
+        set: { through: updateThrough, unread },
+      })
       .run();
 
     this.markChanged(t.owner);
@@ -475,39 +449,12 @@ export class Store {
       .get();
   }
 
-  /**
-   * A task's events after `after`, and before `before` when given, a page at a
-   * time. Internal: callers check the task's owner first.
-   */
-  taskEvents(id: string, after: number, before?: number): Event[] {
-    return this.orm
-      .select(eventColumns)
-      .from(events)
-      .where(
-        and(
-          eq(events.task_id, id),
-          gt(events.id, after),
-          before === undefined ? undefined : lt(events.id, before),
-        ),
-      )
-      .orderBy(events.id)
-      .limit(PAGE)
-      .all()
-      .map(decodeEvent);
-  }
-
   recentEvents(id: string, owner: string): Event[] {
     this.get(id, owner);
 
-    return this.orm
-      .select(eventColumns)
-      .from(events)
-      .where(eq(events.task_id, id))
-      .orderBy(desc(events.id))
-      .limit(200)
-      .all()
-      .reverse()
-      .map(decodeEvent);
+    return readEvents(this.orm, id, undefined, 200, [
+      desc(events.id),
+    ]).reverse();
   }
 
   /** The id of the latest event, or of a task's latest one; 0 before any. */
@@ -523,31 +470,14 @@ export class Store {
 
   /** A task's latest event of a type, such as its latest `agent.reply`. */
   latestEvent(id: string, type: string): Event | undefined {
-    const row = this.orm
-      .select(eventColumns)
-      .from(events)
-      .where(and(eq(events.task_id, id), eq(events.type, type)))
-      .orderBy(desc(events.id))
-      .limit(1)
-      .get();
-
-    return row && decodeEvent(row);
-  }
-
-  /** The latest event of `type` in each of an owner's tasks matching `filters`. */
-  latestEvents(owner: string, type: string, filters: TaskFilters) {
-    return latestEvents(this.orm, taskFilters(owner, filters), type);
+    return readEvents(this.orm, id, eq(events.type, type), 1, [
+      desc(events.id),
+    ])[0];
   }
 
   /** Every event of the given types for a task, in order, with no page limit. */
   eventsOfTypes(id: string, types: string[]): Event[] {
-    return this.orm
-      .select(eventColumns)
-      .from(events)
-      .where(and(eq(events.task_id, id), inArray(events.type, types)))
-      .orderBy(events.id)
-      .all()
-      .map(decodeEvent);
+    return readEvents(this.orm, id, inArray(events.type, types));
   }
 
   /** The events Chat shows, in order, or none when none is newer than `after`. */

@@ -5,6 +5,7 @@ import type {
   Task,
 } from "../../app/state/types.ts";
 import { errorMessage } from "../../shared/utils/error-message.ts";
+import { sharedRequest } from "../../shared/utils/shared-request.ts";
 import { parseFileDiff } from "./changed-files.ts";
 import { changesKey, changesStale } from "./read-changes.ts";
 import type {
@@ -36,7 +37,7 @@ export class ChangeLoader {
   constructor(private context: ChangeLoaderContext) {}
 
   /** The list reload shared by diff reads that find their list stale together. */
-  private staleReload?: Promise<void>;
+  private reloadStaleList = sharedRequest(() => this.loadChanges());
 
   /** Reads the selected task's change totals when its status or turn has moved on. */
   async loadCountsIfStale() {
@@ -219,11 +220,7 @@ export class ChangeLoader {
           this.currentDiffs(diffs) &&
           selectedTask(this.context.snapshot())?.id === diffs.task
         ) {
-          this.staleReload ??= this.loadChanges().finally(() => {
-            this.staleReload = undefined;
-          });
-
-          await this.staleReload;
+          await this.reloadStaleList();
         }
 
         diff = {
@@ -259,12 +256,14 @@ export class ChangeLoader {
       this.context.patch({ busy: false });
     }
 
-    if (result.status === "uncommitted") {
+    if (result.status !== "removed") {
       this.context.open({
         kind: "worktree",
         action: "remove",
         task,
-        files: result.files,
+        ...(result.status === "confirmation_required"
+          ? { warning: result.warning, crashTurn: result.crash_turn }
+          : { files: result.files, changesVersion: result.changes_version }),
       });
 
       return;

@@ -5,12 +5,14 @@ import { pathSymlinkSchema } from "../filesystem/path-contract.generated.ts";
 import {
   sessionDeletionResourceSchema,
   sessionDeletionStatusSchema,
+  sessionDeletionTreeSchema,
 } from "../providers/session-deletion-contract.generated.ts";
 
 const taskSessionDeletionTargetSchema = z.strictObject({
   provider: z.string(),
   id: z.string(),
   resources: z.array(sessionDeletionResourceSchema),
+  tree: sessionDeletionTreeSchema.optional(),
 });
 
 const retainedWorktreeSchema = z.strictObject({
@@ -24,6 +26,7 @@ const taskDeletionTargetSchema = z.strictObject({
   repository: z.string(),
   repositorySymlinks: z.array(pathSymlinkSchema).optional(),
   worktree: z.string().optional(),
+  worktreeWarning: z.string().optional(),
   worktreeSymlinks: z.array(pathSymlinkSchema).optional(),
   branch: z.string().optional(),
   retainedWorktree: retainedWorktreeSchema.optional(),
@@ -36,5 +39,6 @@ export const taskDeletionPreviewSchema = z.strictObject({
   project: z.string().optional(),
   includeSession: z.boolean(),
   sessionDeletion: sessionDeletionStatusSchema,
+  blocked: z.string().optional(),
   confirmation: z.string().optional(),
 });

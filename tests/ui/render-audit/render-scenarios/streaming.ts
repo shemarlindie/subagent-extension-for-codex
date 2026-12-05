@@ -20,7 +20,7 @@ async function stream({ transport }: Mounted, offset: number, text: string) {
 
 /** A reply in progress, with one finished paragraph and one open. */
 async function startReply(mounted: Mounted) {
-  mounted.transport.streamsDrafts = true;
+  mounted.transport.watch = () => {};
   await stream(mounted, 0, STARTED);
 }
 

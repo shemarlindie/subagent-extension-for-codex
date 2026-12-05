@@ -6,54 +6,43 @@ import {
   SkeletonShape,
   SkeletonTextFrame,
 } from "../../../shared/components/loading-skeleton/loading-skeleton.tsx";
-import { hasRevision } from "../task-workspace.ts";
+import { TaskDetailsMeta } from "./task-details-meta.tsx";
 
-const FACTS = [
-  { label: "Task ID", labelSize: "small", valueKind: "short" },
-  { label: "Created", labelSize: "small", valueKind: "long" },
-  { label: "Latest activity", labelSize: "medium", valueKind: "long" },
-  { label: "Description", labelSize: "short", valueKind: "description" },
-  { label: "Worker", labelSize: "small", valueKind: "medium" },
-  { label: "Permission mode", labelSize: "medium", valueKind: "medium" },
-  { label: "Permission source", labelSize: "medium", valueKind: "medium" },
-  {
-    label: "Approval decision maker",
-    labelSize: "long",
-    valueKind: "medium",
-  },
-  { label: "Model", labelSize: "small", valueKind: "medium" },
-  { label: "Reasoning", labelSize: "medium", valueKind: "medium" },
-  { label: "Workspace", labelSize: "small", valueKind: "long" },
-  { label: "Changes", labelSize: "small", valueKind: "changes" },
-  { label: "Repository", labelSize: "small", valueKind: "long" },
-  { label: "Workspace strategy", labelSize: "medium", valueKind: "medium" },
-  { label: "Base commit", labelSize: "small", valueKind: "medium" },
-  { label: "Session", labelSize: "small", valueKind: "medium" },
-  { label: "Turns", labelSize: "small", valueKind: "short" },
-  { label: "Runtime used", labelSize: "medium", valueKind: "short" },
-  { label: "Estimated cost", labelSize: "medium", valueKind: "short" },
-] as const;
+type FactKind = "short" | "medium" | "long" | "description" | "changes";
 
-type FactKind = (typeof FACTS)[number]["valueKind"];
-
-type FactText = Record<string, string>;
-
-const FACT_LAYOUT: Record<
+/** Reserve the usual facts while the task loads, then mirror its actual labels. */
+const factLayout: Record<
   string,
-  { labelSize: (typeof FACTS)[number]["labelSize"]; valueKind: FactKind }
-> = Object.fromEntries(
-  FACTS.map(({ label, labelSize, valueKind }) => [
-    label,
-    { labelSize, valueKind },
-  ]),
-);
+  readonly [labelSize: string, valueKind: FactKind]
+> = {
+  "Task ID": ["small", "short"],
+  Created: ["small", "long"],
+  "Latest activity": ["medium", "long"],
+  Description: ["short", "description"],
+  Worker: ["small", "medium"],
+  "Permission mode": ["medium", "medium"],
+  "Permission source": ["medium", "medium"],
+  "Approval decision maker": ["long", "medium"],
+  Model: ["small", "medium"],
+  Reasoning: ["medium", "medium"],
+  Workspace: ["small", "long"],
+  Changes: ["small", "changes"],
+  Repository: ["small", "long"],
+  "Workspace strategy": ["medium", "medium"],
+  "Base commit": ["small", "medium"],
+  Session: ["small", "medium"],
+  Turns: ["small", "short"],
+  "Runtime used": ["medium", "short"],
+  "Estimated cost": ["medium", "short"],
+};
 
-function factLayout(label: string) {
+export function ChangesSkeleton() {
   return (
-    FACT_LAYOUT[label] ?? {
-      labelSize: label.length > 20 ? "long" : "medium",
-      valueKind: "medium" as const,
-    }
+    <span className="task-details-changes-skeleton">
+      <SkeletonShape className="task-details-changes-count" />
+      <SkeletonShape className="task-details-changes-files" />
+      <SkeletonShape className="task-details-changes-state" />
+    </span>
   );
 }
 
@@ -73,13 +62,7 @@ function factValue(kind: FactKind, text?: string): ReactNode {
   }
 
   if (kind === "changes") {
-    return (
-      <span className="task-details-changes-skeleton">
-        <SkeletonShape className="task-details-changes-count" />
-        <SkeletonShape className="task-details-changes-files" />
-        <SkeletonShape className="task-details-changes-state" />
-      </span>
-    );
+    return <ChangesSkeleton />;
   }
 
   return (
@@ -92,79 +75,51 @@ function factValue(kind: FactKind, text?: string): ReactNode {
 
 type TaskDetailsSkeletonProps = {
   task?: Task;
-  factTexts?: FactText;
+  facts?: Record<string, ReactNode>;
 };
 
 /** Mirrors the Details metadata row and facts grid while task data is pending. */
-export function TaskDetailsSkeleton({
-  task,
-  factTexts,
-}: TaskDetailsSkeletonProps) {
-  const facts = factTexts
-    ? Object.entries(factTexts).map(([label, text]) => ({
-        label,
-        text,
-        ...factLayout(label),
-      }))
-    : FACTS.map((fact) => ({ ...fact, text: undefined }));
-
-  const projectText = task
-    ? `${task.repository.split("/").at(-1) ?? ""} · ${hasRevision(task) ? `${task.revision} · ` : ""}${task.workspace_strategy === "current_repo" ? "project folder" : "isolated worktree"}`
-    : "repository · revision · isolated worktree";
-
-  const runtimeText =
-    task?.budget.max_runtime_minutes === null
-      ? "No runtime limit"
-      : `${task?.budget.max_runtime_minutes ?? 20} min limit`;
-
-  const costText =
-    task?.budget.max_cost_usd === null
-      ? "No cost limit"
-      : `$${task?.budget.max_cost_usd ?? 10} budget`;
-
+export function TaskDetailsSkeleton({ task, facts }: TaskDetailsSkeletonProps) {
   return (
     <LoadingSkeleton
       label="Loading task details"
       className="task-details task-details-skeleton"
     >
-      <div className="meta">
-        <span className="task-details-meta-project">
-          <SkeletonShape
-            className="task-details-skeleton-meta-project"
-            measureText={projectText}
-          />
-        </span>
-        <span className="task-details-meta-runtime">
-          <SkeletonShape
-            className="task-details-skeleton-meta-limit"
-            measureText={runtimeText}
-          />
-        </span>
-        <span className="task-details-meta-cost">
-          <SkeletonShape
-            className="task-details-skeleton-meta-limit"
-            measureText={costText}
-          />
-        </span>
-      </div>
+      <TaskDetailsMeta task={task} loading />
       <dl className="facts">
-        {facts.map(({ label, labelSize, valueKind, text }) => (
-          <div className="fact" key={label}>
-            <dt>
-              <SkeletonShape
-                className={`task-details-skeleton-label task-details-skeleton-label-${labelSize}`}
-                measureText={label}
-              />
-            </dt>
-            <dd
-              className={
-                valueKind === "description" ? "task-fact-multiline" : undefined
-              }
-            >
-              {factValue(valueKind, text)}
-            </dd>
-          </div>
-        ))}
+        {Object.keys(facts ?? factLayout).map((label) => {
+          const [labelSize, valueKind] = factLayout[label] ?? [
+            label.length > 20 ? "long" : "medium",
+            "medium",
+          ];
+
+          const value = facts?.[label];
+
+          const text =
+            typeof value === "number" || typeof value === "string"
+              ? String(value)
+              : facts && "";
+
+          return (
+            <div className="fact" key={label}>
+              <dt>
+                <SkeletonShape
+                  className={`task-details-skeleton-label task-details-skeleton-label-${labelSize}`}
+                  measureText={label}
+                />
+              </dt>
+              <dd
+                className={
+                  valueKind === "description"
+                    ? "task-fact-multiline"
+                    : undefined
+                }
+              >
+                {factValue(valueKind, text)}
+              </dd>
+            </div>
+          );
+        })}
       </dl>
     </LoadingSkeleton>
   );

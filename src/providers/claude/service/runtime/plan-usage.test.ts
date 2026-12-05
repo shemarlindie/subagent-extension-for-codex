@@ -50,6 +50,7 @@ afterEach(() => {
 
 test("plan usage lists each window as a fraction, preferring per-model rows", () => {
   assert.deepEqual(claudePlanUsage(usage(42), 5), {
+    provider: "claude",
     plan: "pro",
     windows: [
       {

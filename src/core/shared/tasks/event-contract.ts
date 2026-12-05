@@ -8,7 +8,7 @@ interface TaskTurnEndedPayload {
   turn: number;
   outcome: "completed" | "failed" | "interrupted";
   runtime_ms: number;
-  cost_usd: number;
+  cost_usd: number | null;
 }
 
 interface TaskInstructionPayload {
@@ -86,6 +86,7 @@ export interface TaskEventPayloadMap {
   "task.control_requested": TaskControlRequestedPayload;
   "task.steer_taken": TaskSteerTakenPayload;
   "task.message_removed": TaskMessageRemovedPayload;
+  "task.folder_trusted": EmptyEventPayload;
   "task.queued": EmptyEventPayload;
   "task.completed": TaskStatusPayload;
 }

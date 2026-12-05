@@ -134,11 +134,14 @@ test("settings reveals an invalid budget in another section and saves typed mode
   await user.click(screen.getByRole("tab", { name: /^Models/ }));
   assert.equal(budgetsTab.getAttribute("aria-selected"), "false");
 
-  // A model without discovered choices is typed.
+  // A model without discovered choices is typed. Its tag doesn't count
+  // toward the ID's length limit.
+  const typed = `codex:${"x".repeat(200)}`;
+
   await pasteText(
     user,
     screen.getByRole("textbox", { name: "Researcher model" }),
-    "custom-id",
+    typed,
   );
 
   // An invalid field switches to its section and receives focus.
@@ -161,7 +164,7 @@ test("settings reveals an invalid budget in another section and saves typed mode
     {
       set: {
         task: { budget: { max_cost_usd: { enabled: true, amount: 8 } } },
-        models: { profiles: { researcher: { model: "custom-id" } } },
+        models: { profiles: { researcher: { model: typed } } },
       },
     },
   );

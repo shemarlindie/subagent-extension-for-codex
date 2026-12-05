@@ -13,6 +13,7 @@ type PermissionChipProps = {
   }[];
   loading: boolean;
   disabled: boolean;
+  tooltip?: string;
 };
 
 // The chip shortens the longest modes, and its menu keeps their full names.
@@ -25,21 +26,12 @@ function chipText(label: string) {
   return chipWords[label] ?? label;
 }
 
-/** The chip's text for a permission mode, if the provider offers it. */
-export function permissionChipLabel(
-  options: PermissionChipProps["options"],
-  value: string,
-) {
-  const option = options?.find((candidate) => candidate.value === value);
-
-  return option?.shortLabel ?? option?.label;
-}
-
 /** Chooses the provider's native permission mode for the task. */
 export function PermissionChip({
   options,
   loading,
   disabled,
+  tooltip,
 }: PermissionChipProps) {
   const { field } = useFieldController<DelegateValues, "permission_mode">({
     name: "permission_mode",
@@ -55,6 +47,7 @@ export function PermissionChip({
       onValueChange={field.onChange}
       loading={loading}
       disabled={disabled}
+      tooltip={tooltip}
       options={(options ?? []).map((option) => ({
         ...option,
         chipLabel: chipText(option.shortLabel ?? option.label),

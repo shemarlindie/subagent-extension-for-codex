@@ -42,13 +42,11 @@ test("a default selection shows history loading until its details arrive", async
   // The first view had no selection, so the list chose one to read.
   assert.equal(controller.getSnapshot().taskListLoading, false);
   assert.equal(controller.getSnapshot().selected, selected.id);
-  assert.equal(controller.getSnapshot().chatHistoryLoading, selected.id);
-  assert.equal(controller.getSnapshot().activityHistoryLoading, selected.id);
+  assert.equal(controller.getSnapshot().loadingTaskHistory, selected.id);
 
   details.resolve();
   await starting;
-  assert.equal(controller.getSnapshot().chatHistoryLoading, undefined);
-  assert.equal(controller.getSnapshot().activityHistoryLoading, undefined);
+  assert.equal(controller.getSnapshot().loadingTaskHistory, undefined);
 });
 
 test("returning to a task rejects chat and activity from its previous selection", async (t) => {
@@ -403,7 +401,7 @@ test("showing a hidden panel on a running task's Chat moves the held update wait
 test("a draft cleared while a view is in flight stays until a later view's Chat holds its message", async (t) => {
   const { controller, transport } = setup(true);
   t.onTestFinished(() => controller.dispose());
-  transport.streamsDrafts = true;
+  transport.streamUpdates();
   transport.tasks = [task("a")];
   await controller.start();
 
@@ -446,7 +444,7 @@ test.for(["stored", "never stored"] as const)(
   async (outcome, t) => {
     const { controller, transport } = setup(true);
     t.onTestFinished(() => controller.dispose());
-    transport.streamsDrafts = true;
+    transport.streamUpdates();
 
     transport.tasks = [
       { ...task("a"), draft: { message_id: "listed", text: "Complete reply" } },

@@ -11,6 +11,8 @@ import recordedStream from "../recorded/stream.json";
 import type { RecordedFixture } from "../recording/recording.ts";
 import { activityTasks, activityTimelines } from "./activity-scenarios.ts";
 import { attachmentTask, attachmentTimeline } from "./attachment-scenarios.ts";
+import { childPlan, childPlanTask } from "./codex-child-plan.ts";
+import { codexReporting, codexReportingTask } from "./codex-reporting.ts";
 import {
   contextUsageTasks,
   contextUsageTimelines,
@@ -32,13 +34,17 @@ import {
   statusTasks,
   statusTimelines,
 } from "./live-scenarios.ts";
-import { orgPolicyTasks, orgPolicyTimelines } from "./org-policy-scenarios.ts";
+import {
+  managedPolicyTasks,
+  managedPolicyTimelines,
+} from "./managed-policy-scenarios.ts";
 import { planTasks, planTimelines } from "./plan-scenarios.ts";
 import { projectTasks } from "./project-scenarios.ts";
 import {
   promptCacheTasks,
   promptCacheTimelines,
 } from "./prompt-cache-scenarios.ts";
+import { uncertainDeliveryTask } from "./recovery-scenarios.ts";
 import { visualTasks, visualTimelines } from "./visual-scenarios.ts";
 import { wrapUpTasks, wrapUpTimelines } from "./wrap-up-scenarios.ts";
 
@@ -106,13 +112,16 @@ export const previewTasks: Task[] = [
 ]
   .map((id) => byId(tasksById, id))
   .concat(
+    codexReportingTask,
+    childPlanTask,
+    uncertainDeliveryTask,
     attachmentTask,
     editLogTask,
     liveConversationTask,
     statusTasks,
     recordedFixtures.map((recorded) => recorded.task),
     projectTasks,
-    orgPolicyTasks,
+    managedPolicyTasks,
     promptCacheTasks,
     contextUsageTasks,
     planTasks,
@@ -127,13 +136,15 @@ const timelinesById = new Map(
     ...inputTimelines,
     ...conversationTimelines,
     ...liveTimelines,
-    ...orgPolicyTimelines,
+    ...managedPolicyTimelines,
     ...promptCacheTimelines,
     ...contextUsageTimelines,
   ].map((timeline) => [timeline.taskId, timeline]),
 );
 
 export const previewEvents: Event[] = [
+  ...codexReporting.events,
+  ...childPlan.events,
   ...attachmentTimeline.events,
   ...editLogTimeline.events,
   ...liveConversationEvents,
@@ -161,6 +172,7 @@ export const previewEvents: Event[] = [
     "preview-long-chat",
     "preview-live-streaming",
     "preview-live-fast-streaming",
+    "preview-codex-limited-ask",
     "preview-policy-limited",
     "preview-policy-lowered",
     "preview-cache-countdown",

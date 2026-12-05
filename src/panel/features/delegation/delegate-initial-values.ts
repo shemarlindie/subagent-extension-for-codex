@@ -1,17 +1,18 @@
 import { settingsDefaults } from "../../../core/shared/settings/settings-schema.ts";
+import { scalarText } from "../../../core/shared/text.ts";
 import type {
   DelegateDialog,
-  DelegateLoadingDialog,
-  DialogReadStatus,
   PersistedDialogDraft,
   Snapshot,
-  Worker,
 } from "../../app/state/types.ts";
+import { delegateReadsReady } from "./delegate-reads.ts";
 import type { DelegateValues } from "./delegate-values.ts";
-import { PROJECT_TARGET_FIELDS, workerChoice } from "./delegation.ts";
+import {
+  advancedWorker,
+  PROJECT_TARGET_FIELDS,
+  workerProfiles,
+} from "./delegation.ts";
 import { providerOptionDefaults } from "./provider-defaults.ts";
-
-export type DelegateFormDialog = DelegateDialog | DelegateLoadingDialog;
 
 /** The snapshot fields that decide a new task's worker and target. */
 const DELEGATE_SCOPE_FIELDS = [
@@ -40,46 +41,18 @@ export type DelegateFormState = Pick<
 // Keep untouched fields stable while the dialog waits for its settings.
 let fallbackDefaults: ReturnType<typeof settingsDefaults> | undefined;
 
-const READY = {
-  context: "ready",
-  settings: "ready",
-  projects: "ready",
-  workers: "ready",
-} satisfies Record<
-  "context" | "settings" | "projects" | "workers",
-  DialogReadStatus
->;
-
-/** The dialog's read statuses, errors and defaults; a loaded dialog has every read. */
-export function delegateReads(dialog: DelegateFormDialog) {
-  const loading = dialog.kind === "delegate-loading";
-
-  return {
-    loading,
-    statuses: loading ? dialog.statuses : READY,
-    errors: loading ? dialog.errors : undefined,
-    message: loading ? dialog.message : undefined,
-    defaults:
-      dialog.kind === "delegate"
-        ? dialog.defaults
-        : (dialog.defaults ?? (fallbackDefaults ??= settingsDefaults(""))),
-  };
-}
-
-/** Every `provider:profile` worker choice. */
-export function workerChoices(workers: Worker[]) {
-  return workers.flatMap((worker) =>
-    worker.profiles.map((profile) => `${worker.provider}:${profile}`),
-  );
+/** Keep settings-dependent fields blank until their read succeeds. */
+export function formDefaults(dialog: DelegateDialog) {
+  return dialog.defaults ?? (fallbackDefaults ??= settingsDefaults(""));
 }
 
 /** The project and revision a new task targets: the dialog's, then the panel scope's. */
-export function delegateTarget(
-  dialog: DelegateFormDialog,
-  scope: DelegateScope,
-) {
-  if (dialog.kind === "delegate") {
-    return { repository: dialog.repository, revision: dialog.revision };
+export function delegateTarget(dialog: DelegateDialog, scope: DelegateScope) {
+  if (delegateReadsReady(dialog)) {
+    return {
+      repository: dialog.repository,
+      revision: dialog.revision ?? "HEAD",
+    };
   }
 
   return {
@@ -96,20 +69,15 @@ function startingRevision(ready: boolean, strategy: string, revision: string) {
   return strategy === "current_repo" ? "HEAD" : revision;
 }
 
-/** A new task's worker: the dialog's choice, then the default, then the first available. */
-function startingWorker(
-  choices: string[],
-  preferredWorker: string | undefined,
+/** A new task's profile: the default, then the first available. */
+function startingProfile(
+  profiles: string[],
   preferred: string,
   settingsReady: boolean,
 ) {
-  if (preferredWorker && choices.includes(preferredWorker)) {
-    return preferredWorker;
-  }
-
   if (!settingsReady) return "";
 
-  return choices.includes(preferred) ? preferred : (choices[0] ?? "");
+  return profiles.includes(preferred) ? preferred : (profiles[0] ?? "");
 }
 
 /** A budget's starting mode: blank until settings load, then limited unless turned off. */
@@ -127,7 +95,7 @@ function draftAmount(draft: PersistedDialogDraft, key: "runtime" | "cost") {
 }
 
 interface DelegateInitialValuesInput {
-  dialog: DelegateFormDialog;
+  dialog: DelegateDialog;
   scope: DelegateScope;
   draft: PersistedDialogDraft;
 }
@@ -141,30 +109,30 @@ export function delegateInitialValues({
   scope,
   draft,
 }: DelegateInitialValuesInput): DelegateValues {
-  const { statuses, defaults } = delegateReads(dialog);
+  const { statuses } = dialog;
+  const defaults = formDefaults(dialog);
   const settingsReady = statuses.settings === "ready";
   const contextReady = statuses.context === "ready";
   const target = delegateTarget(dialog, scope);
   const { budget } = defaults.task;
 
-  const preferred =
-    dialog.preferredWorker ??
-    `${defaults.task.provider}:${defaults.task.worker_profile}`;
-
-  const { provider: preferredProvider } = workerChoice(preferred);
-
-  const preferredWorker = scope.workers.find(
-    (worker) => worker.provider === preferredProvider,
+  // A draft's profile and model, as the composer hands them over, decide the
+  // provider whose option defaults the form starts with.
+  const { provider, info } = advancedWorker(
+    {
+      profile: scalarText(draft.profile) || defaults.task.worker_profile,
+      model: scalarText(draft.model),
+    },
+    defaults,
+    scope.workers,
   );
 
   const strategy = settingsReady ? defaults.task.workspace_strategy : "";
 
   return {
     ...providerOptionDefaults(
-      preferredProvider,
-      preferredWorker?.metadata,
+      { provider, info: { metadata: info?.metadata } },
       defaults,
-      preferredWorker?.policy,
     ),
     repository: target.repository ?? "",
     revision: startingRevision(
@@ -175,10 +143,9 @@ export function delegateInitialValues({
     workspace_strategy: strategy,
     description: "",
     model: "",
-    worker: startingWorker(
-      workerChoices(scope.workers),
-      dialog.preferredWorker,
-      preferred,
+    profile: startingProfile(
+      workerProfiles(scope.workers),
+      defaults.task.worker_profile,
       settingsReady,
     ),
     runtimeMode: startingBudgetMode(

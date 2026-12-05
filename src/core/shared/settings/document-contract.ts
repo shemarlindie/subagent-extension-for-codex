@@ -7,6 +7,8 @@ export interface SettingOption {
   description?: string;
   /** Listed but not choosable, with the reason in `description`. */
   disabled?: boolean;
+  /** The heading the menu lists the option under, such as a provider's name. */
+  group?: string;
 }
 
 export interface ModelScope {
@@ -53,12 +55,15 @@ interface SettingRowBase {
 export interface SelectSettingRow extends SettingRowBase {
   kind: "select";
   options: SettingOption[];
-  /** The saved choice won't apply, and why. It stays saved. */
+  /** An explanation when the selected value conflicts with policy. */
   warning?: string;
 }
 
 export interface SwitchSettingRow extends SettingRowBase {
   kind: "switch";
+  /** Display this policy value while keeping the saved preference. */
+  lockedValue?: boolean;
+  secondaryLabel?: string;
 }
 
 export interface TextSettingRow extends SettingRowBase {
@@ -89,12 +94,18 @@ export type SettingRow =
   | BudgetSettingRow
   | ModelsSettingRow;
 
+/** Read-only policy details reported by one provider. */
+export interface PolicyGroup {
+  title: string;
+  description: string;
+  facts: { label: string; detail: string }[];
+}
+
 /** A settings dialog section. */
 export interface SettingSection {
   id: string;
   title: string;
   help?: HelpPart[];
-  /** Read-only facts shown instead of settings. */
-  facts?: { label: string; detail: string }[];
+  policyGroups?: PolicyGroup[];
   rows: SettingRow[];
 }

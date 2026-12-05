@@ -1,18 +1,22 @@
 import { Menu } from "@base-ui/react/menu";
 
+import {
+  useController,
+  useSnapshot,
+} from "../../app/state/controller-context.tsx";
 import { buttonClass } from "../../shared/components/button/button.tsx";
 import { Icon } from "../../shared/components/icons/icons.tsx";
+import { MenuPopup } from "../../shared/components/menu-popup.tsx";
 import { TooltipWrapper } from "../../shared/components/tooltip.tsx";
 
 type FilePreviewOptionsProps = {
-  wrapLines: boolean;
-  onWrapLinesChange: (wrapLines: boolean) => void;
+  setting: "attachment_wrap_lines" | "changes_wrap_lines";
 };
 
-export function FilePreviewOptions({
-  wrapLines,
-  onWrapLinesChange,
-}: FilePreviewOptionsProps) {
+export function FilePreviewOptions({ setting }: FilePreviewOptionsProps) {
+  const controller = useController();
+  const wrapLines = useSnapshot((state) => state.panelSettings[setting]);
+
   return (
     <Menu.Root>
       <TooltipWrapper label="File preview options">
@@ -25,25 +29,22 @@ export function FilePreviewOptions({
           <Icon name="more-vertical" size={14} />
         </Menu.Trigger>
       </TooltipWrapper>
-      <Menu.Portal>
-        <Menu.Positioner className="menu-positioner" align="end" sideOffset={4}>
-          <Menu.Popup className="menu-popup">
-            <Menu.CheckboxItem
-              className="menu-item"
-              checked={wrapLines}
-              onCheckedChange={onWrapLinesChange}
-            >
-              Wrap lines
-              <Menu.CheckboxItemIndicator
-                className="file-preview-option-check"
-                keepMounted
-              >
-                <Icon name="check" size={14} />
-              </Menu.CheckboxItemIndicator>
-            </Menu.CheckboxItem>
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
+      <MenuPopup>
+        <Menu.CheckboxItem
+          checked={wrapLines}
+          onCheckedChange={(value) =>
+            void controller.panelSettings.set(setting, value)
+          }
+        >
+          Wrap lines
+          <Menu.CheckboxItemIndicator
+            className="file-preview-option-check"
+            keepMounted
+          >
+            <Icon name="check" size={14} />
+          </Menu.CheckboxItemIndicator>
+        </Menu.CheckboxItem>
+      </MenuPopup>
     </Menu.Root>
   );
 }

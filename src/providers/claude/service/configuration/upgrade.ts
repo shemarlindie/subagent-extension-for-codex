@@ -1,22 +1,12 @@
 import { constants } from "node:fs";
-import { access, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
+import { isFile } from "../../../../core/service/features/providers/executable-path.ts";
 import type { ProviderUpgradeInfo } from "../../../../core/shared/about/types.ts";
 import { locateClaudeCli, type ClaudeCliEnvironment } from "./executable.ts";
 
 const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
-
-async function executable(path: string) {
-  try {
-    await access(path, constants.X_OK);
-
-    return (await stat(path)).isFile();
-  } catch {
-    return false;
-  }
-}
 
 /** Inspect local paths only. Never invoke a package manager or an updater. */
 export async function claudeUpgradeInfo(
@@ -68,7 +58,7 @@ export async function claudeUpgradeInfo(
       return { installation, note: pinned };
     }
 
-    if (!(await executable(manager))) {
+    if (!(await isFile(manager, constants.X_OK))) {
       return {
         installation,
         note: "The matching Homebrew executable is unavailable. Restore Homebrew for this prefix, or use its installation guidance.",

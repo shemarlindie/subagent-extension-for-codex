@@ -1,0 +1,107 @@
+import { z } from "zod";
+
+import type { PlanUsageReader } from "../../../../core/service/features/providers/types.ts";
+import { logError } from "../../../../core/service/platform/logging/logger.ts";
+import type { ActivityRateLimitWindow } from "../../../../core/shared/providers/activity/types.ts";
+import type { PlanUsage } from "../../../../core/shared/providers/plan-usage.ts";
+
+const window = z.object({
+  usedPercent: z.number().nonnegative(),
+  windowDurationMins: z.number().positive().nullish(),
+  resetsAt: z.number().nullish(),
+});
+
+const bucket = z.object({
+  limitName: z.string().nullish(),
+  planType: z.string().nullish(),
+  primary: window.nullish(),
+  secondary: window.nullish(),
+});
+
+const limits = z.object({
+  rateLimits: bucket,
+  rateLimitsByLimitId: z.record(z.string(), bucket).nullish(),
+});
+
+function period(minutes: number | null | undefined) {
+  if (!minutes) return undefined;
+  if (minutes % 1440 === 0) return minutes / 1440 + "d";
+  if (minutes % 60 === 0) return minutes / 60 + "h";
+
+  return minutes + "m";
+}
+
+function accountUsage(value: unknown): PlanUsage {
+  const data = limits.parse(value);
+  const entries = Object.entries(data.rateLimitsByLimitId ?? {});
+  if (!entries.length) entries.push(["codex", data.rateLimits]);
+  const windows: ActivityRateLimitWindow[] = [];
+
+  for (const [id, group] of entries) {
+    for (const name of ["primary", "secondary"] as const) {
+      const window = group[name];
+      if (!window) continue;
+      const length = period(window.windowDurationMins);
+
+      windows.push({
+        id: id + "-" + name,
+        label: [group.limitName ?? id, length ?? name].join(" "),
+        utilization: window.usedPercent / 100,
+        durationMinutes: window.windowDurationMins ?? undefined,
+        ...(window.resetsAt != null && { resetsAt: window.resetsAt }),
+      });
+    }
+  }
+
+  return {
+    provider: "codex",
+    refresh_on_reset: true,
+    plan: data.rateLimits.planType ?? undefined,
+    windows: windows.sort(
+      (a, b) =>
+        (a.durationMinutes ?? Infinity) - (b.durationMinutes ?? Infinity),
+    ),
+    read_at: Date.now(),
+  };
+}
+
+/** The account read is independent of task execution and never starts a model turn. */
+export class CodexPlanUsage implements PlanUsageReader {
+  private value?: PlanUsage | null;
+  private started = -Infinity;
+  private pending?: Promise<void>;
+  private listeners = new Set<() => void>();
+  constructor(private read: () => Promise<unknown>) {}
+  current() {
+    if (Date.now() - this.started >= 5 * 60_000) void this.refreshNow();
+
+    return this.value;
+  }
+
+  refreshNow() {
+    if (this.pending) return this.pending;
+    if (Date.now() - this.started < 10000) return Promise.resolve();
+    this.started = Date.now();
+
+    this.pending = this.read()
+      .then((value) => (value === null ? null : accountUsage(value)))
+      .catch((error) => {
+        logError("provider.plan_usage_failed", error, { provider: "codex" });
+
+        return { provider: "codex", windows: [], read_at: Date.now() };
+      })
+      .then((value) => {
+        this.value = value;
+        for (const listener of this.listeners) listener();
+      })
+      .finally(() => {
+        this.pending = undefined;
+      });
+
+    return this.pending;
+  }
+
+  watch(listener: () => void) {
+    this.listeners.add(listener);
+  }
+}

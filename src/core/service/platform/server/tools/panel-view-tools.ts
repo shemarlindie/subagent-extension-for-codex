@@ -10,13 +10,15 @@ import { pendingUpdates } from "../../../features/tasks/conversation/parent-upda
 import { waitForUpdates } from "../../../features/tasks/conversation/updates.ts";
 import type { Control } from "../../../features/tasks/runtime/control.ts";
 import { panelTaskList } from "../../panel/panel-context.ts";
-import { archivedFilter, taskId, tool } from "./definition.ts";
+import { taskId, taskListInput, tool } from "./definition.ts";
 
-/** The account's plan usage from the first provider that reports it. */
-function planUsageFor(c: Control, settings: SettingsValues) {
+/** A selected task uses its worker account. The task list shows the first account with limits. */
+function planUsageFor(c: Control, settings: SettingsValues, selected?: string) {
+  if (selected) return c.providers.get(selected)?.planUsage?.current(settings);
+
   for (const provider of c.providers.values()) {
     const usage = provider.planUsage?.current(settings);
-    if (usage) return usage;
+    if (usage?.windows.length) return usage;
   }
 
   return undefined;
@@ -32,10 +34,7 @@ export function panelViewTools(c: Control, owner: string) {
     readOnly: true,
     description:
       "User interface only: { tasks, read_completed }, the tasks the panel lists, newest first. Each has its full state except the conversation, with its latest reply excerpt, live activity, draft, read state and archive time. include names tasks to list whatever the filters say. Unless include_read_completed is true, completed tasks the user has read are left out, except included ones and the newest, and read_completed counts them by repository.",
-    schema: z.object({
-      conversation_id: z.string().nullable().optional(),
-      repository: z.string().optional(),
-      archived: archivedFilter,
+    schema: taskListInput.extend({
       include: z.array(z.string()).max(10).optional(),
       include_read_completed: z.boolean().default(false),
     }),
@@ -83,7 +82,12 @@ export function panelViewTools(c: Control, owner: string) {
 
         // Hidden, it stays unread so views don't start reads.
         const planUsage =
-          settings.panel.plan_usage_meter && planUsageFor(c, settings);
+          settings.panel.plan_usage_meter &&
+          planUsageFor(
+            c,
+            settings,
+            chatTask?.provider ?? activityTask?.provider,
+          );
 
         const read = {
           settings: settings.panel,
@@ -96,16 +100,14 @@ export function panelViewTools(c: Control, owner: string) {
             }),
           ...(activity &&
             activityTask && {
-              activity: c.activity.page(activityTask.id, activity.after),
+              activity: c.activity.page(activityTask, activity.after),
             }),
           ...(pending && {
             pending: {
               tasks: pendingUpdates(
                 c.store,
                 c.pendingUpdates,
-                (t) =>
-                  c.providers.get(t.provider)?.taskPolicy.parentMayApprove(t) ??
-                  false,
+                (t) => c.parentMayAnswer(t),
                 owner,
                 pending.conversation_id,
               ),
@@ -184,13 +186,17 @@ export function panelViewTools(c: Control, owner: string) {
       readOnly: true,
       description:
         "User interface only: reads the account's plan usage again unless a read started in the last 10 seconds, and returns once it ends. The new value arrives with the next app_wait_for_updates view.",
-      schema: z.strictObject({}),
-      run: async () => {
+      schema: z.strictObject({ provider: z.string().optional() }),
+      run: async ({ provider }) => {
         const settings = c.settings.values(owner);
 
+        const workers = provider
+          ? [c.providers.get(provider)]
+          : [...c.providers.values()];
+
         await Promise.all(
-          [...c.providers.values()].map((p) =>
-            p.planUsage ? p.planUsage.refreshNow(settings) : Promise.resolve(),
+          workers.map(async (worker) =>
+            worker?.planUsage?.refreshNow(settings),
           ),
         );
 
@@ -199,7 +205,7 @@ export function panelViewTools(c: Control, owner: string) {
     }),
     app_wait_for_updates: tool({
       readOnly: true,
-      description: `User interface only: waits for something the panel should show. It returns the owner's current revision as soon as it differs from after, and with a draft target, as soon as that task's draft grows past after_length, becomes another message or clears; otherwise after wait_ms (at most ${MAX_UPDATE_WAIT_MS}). A wait with replaces ends the owner's wait whose wait_id it names at once, or that wait as soon as it arrives within 30 seconds. Without after, or with wait_ms 0, it returns at once, so it also reads a draft. A revision is boot:count, and the count only grows within a boot. With view, it also returns view as of the returned revision, with built_at in epoch milliseconds and json_bytes, the UTF-8 size of its other fields as JSON. Its settings are the owner's panel settings, values.panel in get_settings. plan_usage, present when the plan_usage_meter panel setting is on and a read found plan limits, is the account's plan usage: { plan, windows: [{ id, label, utilization as a fraction, resetsAt in Unix seconds }], read_at in epoch milliseconds }. Its projects are as list_projects returns them, and its list takes app_list_tasks arguments and returns that shape. chat { items, next_cursor } is a task's Chat after a cursor: its messages, an outcome row for each turn's end, and notes for a new session, a recreated worktree and compaction. Cursor 0 also returns the request, and messages carry their attachments. An item read again replaces the earlier one with its id. activity { events, dropped } holds a task's newest Activity events after a cursor, with a tally of the older events outside the window. pending { tasks } lists the worker updates Codex hasn't seen in a conversation, grouped by task and newest first: turn replies, failures, budget stops and requests Codex may answer, leaving out archived tasks. updating is true while a newer service waits for running turns to end before it takes over. The wait leaves view out when only the draft changed, and leaves out chat and activity for a task the owner doesn't have.`,
+      description: `User interface only: waits for something the panel should show. It returns the owner's current revision as soon as it differs from after, and with a draft target, as soon as that task's draft grows past after_length, becomes another message or clears; otherwise after wait_ms (at most ${MAX_UPDATE_WAIT_MS}). A wait with replaces ends the owner's wait whose wait_id it names at once, or that wait as soon as it arrives within 30 seconds. Without after, or with wait_ms 0, it returns at once, so it also reads a draft. A revision is boot:count, and the count only grows within a boot. With view, it also returns view as of the returned revision, with built_at in epoch milliseconds and json_bytes, the UTF-8 size of its other fields as JSON. Its settings are the owner's panel settings, values.panel in get_settings. plan_usage, present when the plan_usage_meter panel setting is on and a provider reported its account usage, contains { provider, plan, windows: [{ id, label, utilization as a fraction, resetsAt in Unix seconds }], read_at in epoch milliseconds }. An empty windows list means quota is unavailable. Its projects are as list_projects returns them, and its list takes app_list_tasks arguments and returns that shape. chat { items, next_cursor } is a task's Chat after a cursor: its messages, an outcome row for each turn's end, and notes for a new session, a recreated worktree and compaction. Cursor 0 also returns the request, and messages carry their attachments. An item read again replaces the earlier one with its id. activity { events, dropped } holds a task's newest Activity events after a cursor, with a tally of the older events outside the window. pending { tasks } lists the worker updates Codex hasn't seen in a conversation, grouped by task and newest first: turn replies, failures, budget stops and requests Codex may answer, leaving out archived tasks. updating is true while a newer service waits for running turns to end before it takes over. The wait leaves view out when only the draft changed, and leaves out chat and activity for a task the owner doesn't have.`,
       schema: z.strictObject({
         after: z.string().max(200).optional(),
         draft: taskId

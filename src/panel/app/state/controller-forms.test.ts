@@ -16,13 +16,19 @@ test("settings opens before its read and keeps its section across scope changes"
   t.onTestFinished(() => controller.dispose());
   await controller.start();
 
+  function assertSettingsStatus(expected: string) {
+    const dialog = controller.getSnapshot().dialog;
+    assert.ok(dialog?.kind === "settings");
+    assert.equal(dialog.status, expected);
+  }
+
   const settingsRead = deferred<{ sections: never[]; values: Defaults }>();
 
   transport.handler = (name) =>
     name === "get_settings" ? settingsRead.promise : undefined;
 
   await controller.settings();
-  assert.equal(controller.getSnapshot().dialog?.kind, "settings-loading");
+  assertSettingsStatus("loading");
 
   controller.dialogs.saveSettingsSection("models");
 
@@ -31,12 +37,12 @@ test("settings opens before its read and keeps its section across scope changes"
     false,
   );
 
-  assert.equal(controller.getSnapshot().dialog?.kind, "settings-loading");
+  assertSettingsStatus("loading");
 
   settingsRead.resolve({ sections: [], values: defaults });
   await flush();
 
-  assert.equal(controller.getSnapshot().dialog?.kind, "settings");
+  assertSettingsStatus("ready");
   assert.equal(controller.dialogs.lastSettingsSection(), "models");
   assert.equal(controller.dialogs.draft("settings"), undefined);
 });
@@ -52,7 +58,9 @@ test("delegation project lookup discarded when conversation changes", async (t) 
 
   const opening = controller.delegate();
   await flush();
-  assert.equal(controller.getSnapshot().dialog?.kind, "delegate-loading");
+  const loading = controller.getSnapshot().dialog;
+  assert.ok(loading?.kind === "delegate");
+  assert.equal(loading.statuses.settings, "loading");
   controller.dialogs.saveField("delegate", "description", "Keep this draft");
 
   assert.equal(

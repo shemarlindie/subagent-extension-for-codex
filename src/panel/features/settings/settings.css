@@ -1,16 +1,3 @@
-/*
- * Settings pages and handoff dialogs keep the maximum height; their forms fill
- * it and keep the footer at the bottom.
- */
-#dialog.dialog:has(.settings-form),
-#dialog.dialog:has(.handoff-form) {
-  display: flex;
-  flex-direction: column;
-  height: calc(100dvh - 40px);
-}
-#dialog.dialog:has(.settings-form) {
-  overflow: clip;
-}
 .page-frame.settings-page {
   --settings-search-top: calc(var(--settings-heading-height, 54px) + 12px);
   --settings-tabs-top: calc(
@@ -34,15 +21,10 @@
   flex: none;
   width: 100%;
 }
-.settings-page .settings-form {
-  flex: none;
-  min-height: auto;
-  width: 100%;
-}
 .settings-form {
   container-type: inline-size;
-  flex: 1 1 0;
-  min-height: 0;
+  width: 100%;
+  flex: none;
   display: flex;
   flex-direction: column;
 }
@@ -51,28 +33,9 @@
   margin: 0;
   padding: 0;
   min-width: 0;
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: none;
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
-  margin-inline-end: calc(-1 * var(--dialog-pad));
-  padding-inline-end: var(--dialog-pad);
-}
-#dialog.dialog:has(.settings-form) form > footer {
-  position: static;
-  flex: none;
-  margin-top: 0;
-}
-.settings-page .settings-form-body {
-  flex: none;
-  min-height: auto;
-  overflow: visible;
-  margin-inline-end: 0;
-  padding-inline-end: 0;
-}
-.settings-form-footer {
-  padding-top: 12px;
 }
 .settings-transfer {
   display: flex;
@@ -247,9 +210,6 @@
   align-items: center;
   color: var(--accent);
 }
-.settings-loading-rows {
-  min-width: 0;
-}
 .settings-model-loading-control {
   width: 100%;
   height: 30px;
@@ -266,6 +226,16 @@
   color: var(--muted);
   opacity: 0.65;
   cursor: wait;
+}
+.settings-policy-group + .settings-policy-group {
+  margin-block-start: 20px;
+}
+.settings-policy-group h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.settings-policy-group > .help {
+  margin: 4px 0 8px;
 }
 .settings-facts {
   margin: 0;
@@ -292,6 +262,11 @@
 .setting-reset {
   flex: none;
   font-size: 11px;
+}
+#dialog.dialog:has(.handoff-form) {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 40px);
 }
 .handoff-form {
   flex: 1 0 auto;
@@ -350,6 +325,16 @@
   display: block;
   margin: 0;
   font-size: 12px;
+}
+.setting-switch-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+.setting-secondary-label {
+  color: var(--muted);
+  font-size: 11px;
 }
 .setting-profile-label {
   display: inline-flex;
@@ -423,9 +408,6 @@ input[type="number"]::-webkit-inner-spin-button {
 .model-table-row > .help {
   grid-column: 1 / -1;
   margin: 0;
-}
-.help.warn {
-  color: var(--warn);
 }
 /* A profile's name opens its instructions, which span the row below. */
 .model-table-row > .profile-instructions {

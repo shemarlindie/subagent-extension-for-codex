@@ -1,8 +1,5 @@
-import { registerProviders } from "../../core/shared/providers/registry.ts";
-import { claudeDefinition } from "../../providers/claude/shared/definition.ts";
-import { fixtureDefinition } from "../../providers/fixture/shared/definition.ts";
-import { mount } from "./bootstrap.tsx";
+import "../../providers/register.ts";
 
-registerProviders([claudeDefinition, fixtureDefinition]);
+import { mount } from "./bootstrap.tsx";
 
 mount();

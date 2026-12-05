@@ -1,9 +1,9 @@
 import { optionsForProvider } from "../../../../../core/shared/providers/options.ts";
 import { contextUsageSchema } from "../../../../../core/shared/providers/session-reports.ts";
+import { formatCount } from "../../../../../core/shared/text.ts";
 import type { Task } from "../../../../app/state/types.ts";
 import { ProgressRing } from "../../../../shared/components/progress-ring/progress-ring.tsx";
 import { TooltipWrapper } from "../../../../shared/components/tooltip.tsx";
-import { formatCount } from "../../../../shared/utils/format.ts";
 
 type ContextUsageMeterProps = { task: Task };
 
@@ -29,13 +29,13 @@ export function ContextUsageMeter({ task }: ContextUsageMeterProps) {
   const share = usage.total_tokens / usage.window_tokens;
   const used = percent(usage.total_tokens, usage.window_tokens);
   const status = `Context window ${used}% full`;
-  const count = `${formatCount(usage.total_tokens)} of ${formatCount(usage.window_tokens)} tokens used`;
+  let note = `${formatCount(usage.total_tokens)} of ${formatCount(usage.window_tokens)} tokens used.`;
 
-  const compaction = usage.auto_compact_tokens
-    ? `Auto-compacts at ${percent(usage.auto_compact_tokens, usage.window_tokens)}%`
-    : "Auto-compact is off";
-
-  const note = `${count}. ${compaction}.`;
+  if (usage.auto_compact_tokens === undefined) {
+    note += " Auto-compact is off.";
+  } else if (usage.auto_compact_tokens !== null) {
+    note += ` Auto-compacts at ${percent(usage.auto_compact_tokens, usage.window_tokens)}%.`;
+  }
 
   const categories = usage.categories.toSorted((a, b) => b.tokens - a.tokens);
 

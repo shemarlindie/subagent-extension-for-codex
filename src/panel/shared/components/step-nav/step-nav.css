@@ -16,10 +16,13 @@
   rotate: -90deg;
 }
 .step-nav-position {
-  /* Room for "999 / 999", so stepping doesn't move the buttons. */
-  min-width: 9ch;
+  padding-inline-start: 8px;
   margin-right: 2px;
   color: var(--muted);
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+/* The current position keeps the width of the total while stepping. */
+.step-nav-position > span {
+  display: inline-block;
 }

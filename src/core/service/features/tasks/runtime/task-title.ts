@@ -1,11 +1,6 @@
 /** Generate a compact heading without changing the worker's full request. */
 export function generateTaskTitle(description: string): string {
-  const firstLine =
-    description
-      .trim()
-      .split(/\r?\n/)
-      .find((line) => line.trim()) ?? "";
-
+  const [firstLine = ""] = description.trim().split(/\r?\n/, 1);
   const text = firstLine.replace(/\s+/g, " ").trim();
   const sentence = text.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? text;
   if (sentence.length <= 120) return sentence || "Untitled task";

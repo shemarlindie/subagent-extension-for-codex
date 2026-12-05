@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { currentActivityStatus } from "./activity-status.ts";
 import { event, sdk, task } from "./activity-timeline-test-harness.ts";
 
-test("thinking updates preserve an input request while a tool is still running", () => {
+test("a withdrawn input request stops masking the running tool", () => {
   const events = [
     event(1, "tool.started", { id: "read", name: "Read" }),
     event(2, "agent.input_required", {
@@ -18,6 +18,11 @@ test("thinking updates preserve an input request while a tool is still running",
     text: "Needs input · Read",
     state: "info",
   });
+
+  assert.equal(
+    currentActivityStatus(events, task("running")).text,
+    "Running Read",
+  );
 });
 
 for (const status of [

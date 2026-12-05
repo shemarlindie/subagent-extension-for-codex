@@ -4,13 +4,14 @@ import { z } from "zod";
 import { decodedEvent } from "../../../../shared/events/decode.ts";
 import type { EventEnvelope } from "../../../../shared/events/event-contract.ts";
 import {
+  approvalDeciderSchema,
   approvalModeSchema,
-  deliveries,
   providerOptionsSchema,
   roles,
   statuses,
   type Task,
 } from "../../../../shared/tasks/model.ts";
+import { turnStateSchema } from "../../../../shared/tasks/turn-state.ts";
 import {
   checkStored,
   decodeStored,
@@ -30,18 +31,6 @@ const eventDataSchema = z.record(z.string(), z.unknown());
 // unchanged, and nothing is defaulted.
 
 const sender = z.enum(["user", "parent"]);
-
-const message = z.looseObject({
-  id: z.string(),
-  message: z.string(),
-  from: sender,
-  attachment_titles: z.array(z.string()).optional(),
-});
-
-const queuedMessage = message.extend({
-  delivery: z.enum(deliveries),
-  recorded: z.boolean().optional(),
-});
 
 const storedTaskSchema = z.looseObject({
   id: z.string().min(1),
@@ -63,13 +52,6 @@ const storedTaskSchema = z.looseObject({
     max_cost_usd: z.number().nullable(),
     max_tokens: z.number().optional(),
   }),
-  budget_raised_for_turn: z
-    .looseObject({
-      turn: z.number().int().nonnegative(),
-      cost: z.literal(true).optional(),
-      runtime: z.literal(true).optional(),
-    })
-    .optional(),
   created_by: sender,
   status: z.enum(statuses),
   error_code: z.string().optional(),
@@ -80,16 +62,11 @@ const storedTaskSchema = z.looseObject({
       id: z.string(),
       tool: z.string(),
       kind: z.enum(["question", "permission"]),
+      required_decider: approvalDeciderSchema.optional(),
       input: z.record(z.string(), z.unknown()),
     })
     .optional(),
-  profile_instructions: z.string().optional(),
-  instructions_sent: z.number().int().nonnegative(),
-  pending_steers: z.array(message),
-  queue: z.array(queuedMessage),
-  removed_queue: z.array(queuedMessage).optional(),
-  turn: z.number().int().nonnegative(),
-  runtime_ms: z.number().nonnegative(),
+  ...turnStateSchema.shape,
 });
 
 /** A stored task body, named by its row's id when malformed. */
@@ -101,7 +78,7 @@ export function decodeTask(id: string, body: string): Task {
 export function decodeEvent(
   row: Pick<
     typeof events.$inferSelect,
-    "id" | "task_id" | "type" | "timestamp" | "data"
+    "id" | "task_id" | "type" | "timestamp" | "occurred_at" | "data"
   >,
 ) {
   const stored = checkStored(eventRowSchema, row, `event ${row.id}`);

@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 
 import { z } from "zod";
 
-import type { InputAuthority, Task } from "../../../../shared/tasks/model.ts";
+import type {
+  ExecutionInput,
+  InputAuthority,
+  Task,
+} from "../../../../shared/tasks/model.ts";
 import type { ProviderTaskPolicy } from "../../providers/task-policy.ts";
 import type { RunContext } from "../../providers/types.ts";
 import {
@@ -14,32 +18,53 @@ import type { Store } from "../storage/store.ts";
 
 type InputResponse = Awaited<ReturnType<RunContext["input"]>>;
 
+/** Release the input shown to the user. Native replay receipts live on the execution. */
+export function clearPendingInput(task: Task) {
+  delete task.pending_input;
+  delete task.waiting_reason;
+}
+
 /** A question's answers, keyed by question, as Claude's AskUserQuestion takes them. */
 const questionAnswers = z.record(z.string(), z.string());
 
 /** Cancel a queued input without letting later requests bypass its predecessor. */
 async function waitForInputSlot(previous: Promise<void>, signal: AbortSignal) {
-  await new Promise<void>((resolve, reject) => {
-    const aborted = () => {
-      signal.removeEventListener("abort", aborted);
-      reject(new Error("Input interrupted"));
-    };
+  const interrupted = Promise.withResolvers<never>();
+  const abort = () => interrupted.reject(new Error("Input interrupted"));
+  if (signal.aborted) abort();
+  signal.addEventListener("abort", abort, { once: true });
 
-    signal.addEventListener("abort", aborted, { once: true });
-    if (signal.aborted) aborted();
+  try {
+    await Promise.race([previous, interrupted.promise]);
+  } finally {
+    signal.removeEventListener("abort", abort);
+  }
+}
 
-    void previous.then(() => {
-      signal.removeEventListener("abort", aborted);
-      if (signal.aborted) reject(new Error("Input interrupted"));
-      else resolve();
-    });
-  });
+type Replay = Pick<ExecutionInput, "key" | "required_decider">;
+
+function findReceipt(task: Task, replay?: Replay) {
+  if (!replay) return;
+
+  const receipt = task.execution?.inputs?.find(
+    (input) => input.key === replay.key,
+  );
+
+  if (receipt && receipt.required_decider !== replay.required_decider) {
+    throw new Error("Native request changed its approval authority.");
+  }
+
+  return receipt;
 }
 
 /** Serializes a turn's pending requests and resumes the worker when answered. */
 export class PendingInput {
-  private tail?: Promise<void>;
-  private resolveInput?: (response: InputResponse) => void;
+  private tail = Promise.resolve();
+  private resolveInput?: (
+    response: InputResponse,
+    authority: InputAuthority,
+  ) => void;
+
   /** Finished user waits; serialization keeps them from overlapping. */
   private waited = 0;
   private waitingSince?: number;
@@ -62,40 +87,29 @@ export class PendingInput {
     private abortSignal: AbortSignal,
   ) {}
 
-  get waiting() {
-    return !!this.resolveInput;
-  }
-
   /** Records who decided the request, with a question's answers, and resumes the worker. */
   submit(response: InputResponse, authority: InputAuthority) {
-    const request = this.task.pending_input;
-
-    if (!this.resolveInput || !request) {
+    if (!this.resolveInput) {
       throw new Error("No active input request");
     }
 
-    // Chat shows the answers to a question.
-    const answers =
-      request.kind === "question" && response.approved
-        ? questionAnswers.safeParse(response.input?.answers).data
-        : undefined;
-
-    this.store.event(this.task, "agent.input_decision", {
-      request_id: request.id,
-      approved: response.approved,
-      authority,
-      ...(answers ? { answers } : {}),
-    });
-
-    this.resolveInput(response);
+    this.resolveInput(response, authority);
   }
 
-  request: RunContext["input"] = async (tool, input, signal, presentation) => {
+  request: RunContext["input"] = async (
+    tool,
+    input,
+    signal,
+    presentation,
+    replay,
+  ) => {
     const t = this.task;
 
-    if (this.abortSignal.aborted || signal?.aborted) {
-      throw new Error("Input interrupted");
-    }
+    const inputSignal = signal
+      ? AbortSignal.any([this.abortSignal, signal])
+      : this.abortSignal;
+
+    if (inputSignal.aborted) throw new Error("Input interrupted");
 
     const policy = this.policy;
     if (!policy) throw new Error("Provider is not enabled");
@@ -121,16 +135,12 @@ export class PendingInput {
       };
     }
 
-    const previous = this.tail ?? Promise.resolve();
-    let release!: () => void;
+    const answer = findReceipt(t, replay)?.answer;
+    if (answer) return answer;
 
-    const released = new Promise<void>((resolve) => (release = resolve));
-
-    this.tail = previous.then(() => released);
-
-    const inputSignal = signal
-      ? AbortSignal.any([this.abortSignal, signal])
-      : this.abortSignal;
+    const previous = this.tail;
+    const slot = Promise.withResolvers<void>();
+    this.tail = previous.then(() => slot.promise);
 
     const requested = performance.now();
     // Only the request holding the slot owns the shared waiting clock.
@@ -139,74 +149,116 @@ export class PendingInput {
 
     try {
       await waitForInputSlot(previous, inputSignal);
-      if (inputSignal.aborted) throw new Error("Input interrupted");
-      t.status = "waiting";
+      inputSignal.throwIfAborted();
+      const receipt = findReceipt(t, replay);
+      if (receipt?.answer) return receipt.answer;
 
-      t.waiting_reason =
-        kind === "question" ? "waiting_for_user" : "waiting_for_permission";
+      const id = receipt?.id ?? randomUUID();
 
-      t.pending_input = {
-        id: randomUUID(),
-        tool,
-        kind,
-        input,
-        ...(presentation ? { presentation } : {}),
-      };
+      this.store.taskTransaction(t, () => {
+        if (replay && !receipt) {
+          if (!t.execution) {
+            throw new Error("Missing execution for native input.");
+          }
 
-      this.store.transaction(() => {
+          (t.execution.inputs ??= []).push({ ...replay, id });
+        }
+
+        t.status = "waiting";
+
+        t.waiting_reason =
+          kind === "question" ? "waiting_for_user" : "waiting_for_permission";
+
+        t.pending_input = {
+          id,
+          ...(replay && { required_decider: replay.required_decider }),
+          tool,
+          kind,
+          input,
+          ...(presentation && { presentation }),
+        };
+
         this.store.save(t);
 
-        this.store.event(t, "agent.input_required", {
-          request: t.pending_input,
-        });
+        if (!receipt) {
+          this.store.event(t, "agent.input_required", {
+            request: t.pending_input,
+          });
+        }
       });
 
       shown = this.waitingSince = performance.now();
 
-      const response = await new Promise<InputResponse>((resolve, reject) => {
-        const onAbort = () => {
-          this.resolveInput = undefined;
-          this.abortSignal.removeEventListener("abort", onAbort);
-          signal?.removeEventListener("abort", onAbort);
-          reject(new Error("Input interrupted"));
-        };
+      const response = await new Promise<InputResponse | undefined>(
+        (resolve) => {
+          const onAbort = () => {
+            this.resolveInput = undefined;
+            resolve(undefined);
+          };
 
-        this.abortSignal.addEventListener("abort", onAbort, {
-          once: true,
-        });
+          this.resolveInput = (response, authority) => {
+            this.saveDecision(response, authority);
+            inputSignal.removeEventListener("abort", onAbort);
+            this.resolveInput = undefined;
+            resolve(response);
+          };
 
-        signal?.addEventListener("abort", onAbort, { once: true });
+          if (inputSignal.aborted) onAbort();
+          else inputSignal.addEventListener("abort", onAbort, { once: true });
+        },
+      );
 
-        this.resolveInput = (r) => {
-          this.abortSignal.removeEventListener("abort", onAbort);
-          signal?.removeEventListener("abort", onAbort);
-          this.resolveInput = undefined;
-          delete t.pending_input;
-          delete t.waiting_reason;
-          t.status = "running";
+      if (response) return response;
 
-          this.store.transaction(() => {
-            this.store.save(t);
+      if (t.pending_input?.id === id) {
+        clearPendingInput(t);
+        t.status = "running";
+        this.store.save(t);
+      }
 
-            this.store.event(t, "agent.input_submitted", {
-              approved: r.approved,
-            });
-          });
-
-          resolve(r);
-        };
-      });
-
-      return response;
+      throw new Error("Input interrupted");
     } catch (error) {
       outcome = timingOutcome(error, inputSignal);
       throw error;
     } finally {
       if (shown !== undefined) this.waitingSince = undefined;
-      release();
+      slot.resolve();
       this.recordWait(kind, outcome, requested, shown);
     }
   };
+
+  private saveDecision(response: InputResponse, authority: InputAuthority) {
+    const t = this.task;
+    const request = t.pending_input;
+    if (!request) throw new Error("No active input request");
+
+    const answers =
+      request.kind === "question" && response.approved
+        ? questionAnswers.safeParse(response.input?.answers).data
+        : undefined;
+
+    this.store.taskTransaction(t, () => {
+      const receipt = t.execution?.inputs?.find(
+        (input) => input.id === request.id,
+      );
+
+      if (receipt) receipt.answer = response;
+      clearPendingInput(t);
+      t.status = "running";
+      this.store.save(t);
+
+      this.store.event(t, "agent.input_decision", {
+        request_id: request.id,
+        approved: response.approved,
+        authority,
+        ...(answers && { answers }),
+      });
+
+      this.store.event(t, "agent.input_submitted", {
+        approved: response.approved,
+      });
+    });
+  }
 
   /**
    * Records one request's wait for the user, from when it was shown, and how

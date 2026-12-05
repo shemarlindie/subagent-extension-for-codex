@@ -23,11 +23,11 @@ export async function checkCommand(
 
   // A supported built-in runs without the list. Any other name could be an
   // alias of a refused command.
-  if (!provider.taskPolicy.commandRefusal(name, true)) return;
+  if (!provider.taskPolicy.commandRefusal(name, true, message)) return;
   let commands;
 
   try {
-    commands = (await provider.commands?.(t)) ?? [];
+    commands = (await provider.commands?.(t, "send")) ?? [];
   } catch {
     // Discovery already logs the failure.
     throw new Error(
@@ -42,7 +42,8 @@ export async function checkCommand(
 
   const reason = provider.taskPolicy.commandRefusal(
     command?.name ?? name,
-    command?.builtin ?? false,
+    command?.builtin,
+    message,
   );
 
   if (reason) throw new Error(`/${name} can't run in a task. ${reason}`);

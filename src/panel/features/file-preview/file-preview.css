@@ -70,10 +70,6 @@
   margin-right: 6px;
 }
 .file-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-family: var(--font-mono);
 }
 
@@ -186,12 +182,14 @@
   /* Not being a scroller, it would otherwise widen to fit its longest line. */
   min-width: 0;
 }
-.diff-file > summary {
+.diff-heading {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 7px 10px;
   background: var(--surface);
+}
+.diff-file > summary {
   cursor: pointer;
   font-size: 12px;
 }
@@ -200,10 +198,6 @@
 }
 .diff-path {
   flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-family: var(--font-mono);
 }
 .diff-tag {
@@ -488,13 +482,10 @@
   align-items: center;
   gap: 8px;
 }
-.file-preview-options-target {
-  display: flex;
-}
-@media (max-width: 640px) {
-  .file-preview-heading-actions .step-nav-position {
-    min-width: 6ch;
-  }
+/* Keep the arrows under the pointer when a file has no options menu. */
+.file-preview-heading-actions:has(> .step-nav) {
+  display: grid;
+  grid-template-columns: auto 28px;
 }
 .file-preview-toolbar {
   position: sticky;

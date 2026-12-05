@@ -1,9 +1,9 @@
 import { memo } from "react";
 
-import type { DialogState } from "../../app/state/types.ts";
+import type { ModalDialog } from "./dialog-definition.ts";
 import { dialogDefinition } from "./dialog-registry.ts";
 
-type DialogContentProps = { dialog: DialogState };
+type DialogContentProps = { dialog: ModalDialog };
 
 /**
  * A dialog's form, which renders only when its dialog changes. The host also

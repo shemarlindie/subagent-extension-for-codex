@@ -1,12 +1,20 @@
-import { execFile } from "node:child_process";
-import { constants } from "node:fs";
-import { access, realpath, stat } from "node:fs/promises";
+import { realpath } from "node:fs/promises";
 import { isAbsolute, join, win32 } from "node:path";
-import { promisify } from "node:util";
 
 import compareVersions from "semver/functions/compare.js";
 
+import {
+  CachedRead,
+  type CheckOptions,
+} from "../../../../core/service/features/providers/cached-read.ts";
+import {
+  executableOnPath,
+  fileIdentity,
+  isFile,
+  versionOutput,
+} from "../../../../core/service/features/providers/executable-path.ts";
 import { setting } from "../../../../core/service/platform/service/environment.ts";
+import type { ProviderReadiness } from "../../../../core/shared/providers/types.ts";
 
 /**
  * Supported minimum Claude Code release and bundled Agent SDK version.
@@ -24,27 +32,10 @@ export const claudePathVariable = "SUBAGENT_PLATFORM_CLAUDE_PATH";
 
 const supportedRange = `${claudeCliSupport.minimum}+`;
 const setupDocs = "https://code.claude.com/docs/en/setup";
-/** How long a validated executable is trusted before `--version` runs again. */
-const FRESH_MS = 5 * 60 * 1000;
-/** A failed check, which may be transient like a timeout, is retried sooner. */
-const FAILED_FRESH_MS = 30 * 1000;
 const VERSION_TIMEOUT_MS = 10_000;
-const VERSION_OUTPUT_BYTES = 4096;
-const execFileAsync = promisify(execFile);
 
 type ClaudeCliProblem =
   "missing" | "invalid_override" | "unlaunchable" | "unrecognized" | "too_old";
-
-export type ClaudeCliStatus =
-  | { ready: true; path: string; version: string; supported: string }
-  | {
-      ready: false;
-      problem: ClaudeCliProblem;
-      message: string;
-      path?: string;
-      version?: string;
-      supported: string;
-    };
 
 /** Where the service looks for Claude Code. */
 export type ClaudeCliEnvironment = {
@@ -59,55 +50,22 @@ type Located =
       message: string;
     };
 
-type CacheEntry = {
-  identity: string;
-  expires: number;
-  status: Promise<ClaudeCliStatus>;
-};
-
 const failure = (
   problem: ClaudeCliProblem,
   message: string,
-  facts: { path?: string; version?: string } = {},
-): ClaudeCliStatus => ({
+  facts: Record<string, string> = {},
+): ProviderReadiness => ({
   ready: false,
-  problem,
   message,
-  ...facts,
-  supported: supportedRange,
+  details: { problem, ...facts, supported_versions: supportedRange },
 });
-
-/** Whether a regular file (following symlinks) exists with the given access. */
-async function isFile(path: string, mode = constants.F_OK) {
-  try {
-    await access(path, mode);
-
-    return (await stat(path)).isFile();
-  } catch {
-    return false;
-  }
-}
-
-/** The PATH variable, whose name Windows treats case-insensitively. */
-function pathVariable({ env, platform }: ClaudeCliEnvironment) {
-  if (platform !== "win32") return env.PATH ?? "";
-  const name = Object.keys(env).find((key) => key.toUpperCase() === "PATH");
-
-  return name ? (env[name] ?? "") : "";
-}
 
 /**
  * The executable a PATH directory provides. npm on Windows installs
  * `claude.cmd`, `claude.ps1` and `claude` launchers that run the package's
  * `bin/claude.exe`; that binary runs without a shell.
  */
-async function inDirectory(directory: string, platform: NodeJS.Platform) {
-  if (platform !== "win32") {
-    const candidate = join(directory, "claude");
-
-    return (await isFile(candidate, constants.X_OK)) ? candidate : undefined;
-  }
-
+async function windowsLauncher(directory: string) {
   const native = join(directory, "claude.exe");
   if (await isFile(native)) return native;
 
@@ -162,18 +120,14 @@ export async function locateClaudeCli(
     }
   }
 
-  const separator = environment.platform === "win32" ? ";" : ":";
+  const found = await executableOnPath(
+    "claude",
+    environment.env,
+    environment.platform,
+    windowsLauncher,
+  );
 
-  for (const directory of pathVariable(environment).split(separator)) {
-    // Relative entries would resolve against the service's working directory.
-    if (!directory || !absolute(directory)) continue;
-    const found = await inDirectory(directory, environment.platform);
-    if (!found) continue;
-
-    try {
-      return { path: await realpath(found), launcher: found };
-    } catch {}
-  }
+  if (found) return found;
 
   return {
     problem: "missing",
@@ -184,17 +138,6 @@ export async function locateClaudeCli(
 /** A strict `X.Y.Z (Claude Code)` version line; prereleases don't match. */
 export function parseClaudeVersion(output: string) {
   return /^(\d+\.\d+\.\d+) \(Claude Code\)$/.exec(output.trim())?.[1];
-}
-
-/** The version line `--version` prints, read without a shell and within bounds. */
-async function versionOutput(path: string, timeout: number) {
-  const { stdout } = await execFileAsync(path, ["--version"], {
-    timeout,
-    maxBuffer: VERSION_OUTPUT_BYTES,
-    windowsHide: true,
-  });
-
-  return stdout;
 }
 
 /** Explains why `--version` could not run: a timeout, or the error it raised. */
@@ -210,7 +153,7 @@ function unlaunchableReason(error: unknown, timeout: number) {
 export async function validateClaudeCli(
   path: string,
   timeout = VERSION_TIMEOUT_MS,
-): Promise<ClaudeCliStatus> {
+): Promise<ProviderReadiness> {
   let output: string;
 
   try {
@@ -221,7 +164,7 @@ export async function validateClaudeCli(
     return failure(
       "unlaunchable",
       `Claude Code at ${path} could not be run: ${reason}. Reinstall it from ${setupDocs}, or set ${claudePathVariable} to a working copy.`,
-      { path },
+      { executable: path },
     );
   }
 
@@ -231,7 +174,7 @@ export async function validateClaudeCli(
     return failure(
       "unrecognized",
       `${path} --version printed "${output.trim().slice(0, 200)}", not a Claude Code release version. Install a supported release (${supportedRange}); prereleases aren't supported.`,
-      { path },
+      { executable: path },
     );
   }
 
@@ -239,21 +182,26 @@ export async function validateClaudeCli(
     return failure(
       "too_old",
       `Claude Code ${version} at ${path} is older than the supported ${supportedRange}. Update it using its original installer (see ${setupDocs}), or set ${claudePathVariable} to a supported copy.`,
-      { path, version },
+      { executable: path, version },
     );
   }
 
-  return { ready: true, path, version, supported: supportedRange };
+  return {
+    ready: true,
+    details: { executable: path, version, supported_versions: supportedRange },
+  };
 }
 
 /**
  * The installed Claude Code CLI, validated before each new session. The
- * result is reused while the resolved file is unchanged and fresh; an update
+ * result is reused while the resolved file is unchanged; an update
  * that replaces the binary is validated again. Running sessions keep their
  * subprocess.
  */
 export class ClaudeCli {
-  private cache?: CacheEntry;
+  private cache = CachedRead.installation<ProviderReadiness>(
+    (status) => !status.ready && status.details.problem !== "too_old",
+  );
 
   constructor(
     private environment: () => ClaudeCliEnvironment = () => ({
@@ -262,10 +210,10 @@ export class ClaudeCli {
     }),
     private validate: (
       path: string,
-    ) => Promise<ClaudeCliStatus> = validateClaudeCli,
+    ) => Promise<ProviderReadiness> = validateClaudeCli,
   ) {}
 
-  async status({ refresh = false } = {}): Promise<ClaudeCliStatus> {
+  async status(options: CheckOptions = {}): Promise<ProviderReadiness> {
     const located = await locateClaudeCli(this.environment());
 
     if (!("path" in located)) {
@@ -275,45 +223,26 @@ export class ClaudeCli {
     let identity: string;
 
     try {
-      const file = await stat(located.path);
-      identity = [located.path, file.dev, file.ino, file.mtimeMs].join("\0");
+      identity = await fileIdentity(located.path);
     } catch (error) {
       return failure(
         "unlaunchable",
         `Claude Code at ${located.path} could not be read: ${error instanceof Error ? error.message : String(error)}.`,
-        { path: located.path },
+        { executable: located.path },
       );
     }
 
-    const now = Date.now();
-
-    if (
-      !refresh &&
-      this.cache?.identity === identity &&
-      this.cache.expires > now
-    ) {
-      return this.cache.status;
-    }
-
-    const status = this.validate(located.path);
-    const entry = { identity, expires: now + FRESH_MS, status };
-    this.cache = entry;
-
-    // Shorten a failure's lifetime once it is known.
-    const shorten = () => {
-      entry.expires = now + FAILED_FRESH_MS;
-    };
-
-    status.then((result) => !result.ready && shorten(), shorten);
-
-    return status;
+    return this.cache.get(() => this.validate(located.path), options, [
+      identity,
+    ]);
   }
 
   /** The validated executable's path; throws the readiness message when unsupported. */
-  async executable(): Promise<string> {
-    const status = await this.status();
-    if (!status.ready) throw new Error(status.message);
+  async executable(options: CheckOptions = {}): Promise<string> {
+    const status = await this.status(options);
+    const path = status.details.executable;
+    if (!status.ready || !path) throw new Error(status.message);
 
-    return status.path;
+    return path;
   }
 }

@@ -11,6 +11,7 @@ import { composerMode } from "../../../src/panel/features/tasks/chat/chat-model.
 /** Queue tools the browser fixtures answer by changing the task in memory. */
 export const PREVIEW_QUEUE_TOOLS = [
   "app_send_message",
+  "app_resolve_steer_delivery",
   "app_steer_queued_message",
   "app_edit_queued_message",
   "app_move_queued_message",
@@ -97,6 +98,16 @@ export function previewQueueTool(
 
   const message = task.queue.find((m) => m.id === args.message_id);
   if (!message) throw new Error("That message is no longer queued.");
+
+  if (
+    name === "app_resolve_steer_delivery" &&
+    message.submission === "uncertain"
+  ) {
+    if (args.resend) delete message.submission;
+    else task.queue = task.queue.filter((m) => m.id !== message.id);
+
+    return task;
+  }
 
   if (name === "app_steer_queued_message") {
     if (message.recorded) {

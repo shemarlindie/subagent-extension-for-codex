@@ -8,6 +8,7 @@ import {
   logError,
   logEvent,
 } from "../../../../core/service/platform/logging/logger.ts";
+import { within } from "../../../../core/service/platform/timeout.ts";
 import type { ContextUsage } from "../../../../core/shared/providers/session-reports.ts";
 
 /** How long a turn waits for a measurement still running. */
@@ -85,24 +86,16 @@ export function contextUsageRecorder(
   const wait = async () => {
     if (!running) return undefined;
 
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timedOut = Symbol("timed out");
+    try {
+      return await within(running, "Claude context usage timed out", SETTLE_MS);
+    } catch {
+      // measure() handles read errors, so only the deadline can reach here.
+      dropped = started;
+      running = undefined;
+      logEvent("warn", "provider.context_usage_timeout");
 
-    const result = await Promise.race([
-      running,
-      new Promise<typeof timedOut>((resolve) => {
-        timer = setTimeout(() => resolve(timedOut), SETTLE_MS);
-      }),
-    ]);
-
-    clearTimeout(timer);
-    if (result !== timedOut) return result;
-
-    dropped = started;
-    running = undefined;
-    logEvent("warn", "provider.context_usage_timeout");
-
-    return undefined;
+      return undefined;
+    }
   };
 
   /** Measures now and waits briefly for the record it stores. */

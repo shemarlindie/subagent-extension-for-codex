@@ -10,12 +10,17 @@ import { composerMode } from "./chat-model.ts";
 
 type ChatProgressProps = {
   task?: Task;
+  agentFooterRef: (node: HTMLDivElement | null) => void;
   /** Called after the plan card changes size. */
   onPlanResize?: () => void;
 };
 
 /** The worker's plan and what it is doing now, above the composer. */
-export function ChatProgress({ task, onPlanResize }: ChatProgressProps) {
+export function ChatProgress({
+  task,
+  agentFooterRef,
+  onPlanResize,
+}: ChatProgressProps) {
   const { events } = useSnapshot(["events"]);
 
   let status: ReturnType<typeof rowStatus> | undefined;
@@ -39,19 +44,22 @@ export function ChatProgress({ task, onPlanResize }: ChatProgressProps) {
 
   return (
     <>
-      {/* Keyed so switching tasks swaps the card instead of animating it. */}
-      {task && (
-        <Presence key={task.id} show={Boolean(plan)}>
-          {plan && (
-            <PlanCard
-              taskId={task.id}
-              plan={plan}
-              working={working}
-              onResize={onPlanResize}
-            />
-          )}
-        </Presence>
-      )}
+      <div className="chat-progress-cards">
+        <div className="chat-agent-slot" ref={agentFooterRef} />
+        {/* Keyed so switching tasks swaps the card instead of animating it. */}
+        {task && (
+          <Presence key={task.id} show={Boolean(plan)}>
+            {plan && (
+              <PlanCard
+                taskId={task.id}
+                plan={plan}
+                working={working}
+                onResize={onPlanResize}
+              />
+            )}
+          </Presence>
+        )}
+      </div>
       <div className="chat-working" role="status" aria-atomic="true">
         {status && (
           <>

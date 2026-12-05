@@ -7,6 +7,10 @@ import {
 } from "react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 
+import type {
+  FolderDecision,
+  TrustPrompt,
+} from "../../../../core/shared/projects/folder-trust.ts";
 import { readOnlyRole } from "../../../../core/shared/tasks/model.ts";
 import {
   useController,
@@ -14,21 +18,19 @@ import {
 } from "../../../app/state/controller-context.tsx";
 import type { NewTaskState } from "../../../app/state/types.ts";
 import { Button } from "../../../shared/components/button/button.tsx";
-import { Icon } from "../../../shared/components/icons/icons.tsx";
-import { TooltipWrapper } from "../../../shared/components/tooltip.tsx";
+import { IconButton } from "../../../shared/components/button/icon-button.tsx";
 import { FormFieldError } from "../../../shared/forms/form-field-error.tsx";
 import { FormFieldHint } from "../../../shared/forms/form-field-hint.tsx";
 import { AttachFilesButton } from "../../attachments/attach-files-button.tsx";
 import { DraftAttachments } from "../../attachments/draft-attachments.tsx";
 import { useDraftFiles } from "../../attachments/use-draft-files.ts";
-import {
-  DELEGATE_FORM_FIELDS,
-  workerChoices,
-} from "../delegate-initial-values.ts";
+import { FolderTrustDialog } from "../../projects/folder-trust-dialog.tsx";
+import { DELEGATE_FORM_FIELDS } from "../delegate-initial-values.ts";
 import type { DelegateValues } from "../delegate-values.ts";
-import { projectGit, workerChoice } from "../delegation.ts";
+import { composerWorker, projectGit, taskWorkerStatus } from "../delegation.ts";
 import { WorkspaceNoteView } from "../fields/workspace-note-view.tsx";
-import { useAsyncDefaults, useProfileMode } from "../use-async-defaults.ts";
+import { useAsyncDefaults, useTaskWorker } from "../use-async-defaults.ts";
+import { useProjectWorkers } from "../use-project-workers.ts";
 import { workspaceNote } from "../workspace-note.ts";
 import { newTaskInitialValues, newTaskSessionId } from "./new-task-values.ts";
 import { NewTaskOptions } from "./options/new-task-options.tsx";
@@ -82,13 +84,6 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
 
   useAsyncDefaults(form, initialValues, savedAtMount);
 
-  useProfileMode(
-    form,
-    initialValues.permission_mode,
-    scope.workers,
-    savedAtMount,
-  );
-
   // Keep the message and changed options in session memory until sent.
   useEffect(() => {
     const subscription = form.watch((_values, { name }) => {
@@ -101,6 +96,11 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
         draft: {
           ...session.get("newTask", sessionId).draft,
           [field]: form.getValues(field),
+          // A permission choice belongs to the worker that offered it.
+          ...(field === "permission_mode" && {
+            profile: form.getValues("profile"),
+            model: form.getValues("model"),
+          }),
         },
       });
     });
@@ -112,9 +112,9 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
     input.current?.focus({ preventScroll: true });
   }, []);
 
-  const [chosenRepository, worker] = useWatch({
+  const chosenRepository = useWatch({
     control: form.control,
-    name: ["repository", "worker"],
+    name: "repository",
   });
 
   // Whether there's a message, so a keystroke renders only the textarea.
@@ -126,49 +126,68 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
 
   // A scoped panel targets its project; the chip only shows for All projects.
   const repository = scope.repository ?? chosenRepository;
+  const project = useProjectWorkers(repository, scope.workers);
+
+  const worker = useTaskWorker(
+    form,
+    newTask.defaults,
+    project.workers,
+    savedAtMount,
+    composerWorker,
+  );
 
   const { statuses, errors } = newTask;
 
-  const readsReady = Object.values(statuses).every(
-    (status) => status === "ready",
-  );
-
-  const failed = Object.values(statuses).some((status) => status === "error");
-
-  const readiness = scope.workers.find(
-    (item) => item.provider === workerChoice(worker).provider,
-  )?.readiness;
+  const reads = Object.values(statuses);
+  const { ready, info } = taskWorkerStatus(scope.workers, worker);
+  const readiness = info?.readiness;
 
   const actionBusy = busy || attachments.pending;
 
+  // The project's models decide whether the model's provider is enabled.
   const canSubmit =
-    readsReady &&
+    ready &&
+    reads.every((status) => status === "ready") &&
+    !project.pending &&
     !actionBusy &&
     hasMessage &&
-    Boolean(repository) &&
-    workerChoices(scope.workers).includes(worker) &&
-    readiness?.ready !== false;
+    Boolean(repository);
 
-  const submit = form.handleSubmit(async (values) => {
-    const failure = await controller.newTasks.start(
-      {
-        ...values,
-        repository,
-        description: values.description.trim(),
-        // Another project's checkout starts from its own HEAD.
-        revision: repository === scope.repository ? values.revision : "HEAD",
-      },
-      box.current?.offsetHeight,
-      attachments.files,
-    );
+  const [prompt, setPrompt] = useState<TrustPrompt>();
 
-    // On success the composer closes and the controller clears its draft.
-    if (failure) setError(failure);
-  });
+  const submit = (
+    decision?: FolderDecision,
+    event?: SubmitEvent<HTMLFormElement>,
+  ) =>
+    form.handleSubmit(async (values) => {
+      setError(undefined);
+
+      const failure = await controller.newTasks.start(
+        {
+          ...values,
+          repository,
+          description: values.description.trim(),
+          // Another project's checkout starts from its own HEAD.
+          revision: repository === scope.repository ? values.revision : "HEAD",
+        },
+        worker.provider,
+        box.current?.offsetHeight,
+        attachments.files,
+        decision,
+      );
+
+      // On success the composer closes and the controller clears its draft.
+      if (typeof failure === "string") {
+        setPrompt(undefined);
+        setError(failure);
+      } else if (failure) {
+        setPrompt(failure);
+      }
+    })(event);
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (canSubmit) void submit(event);
+    if (canSubmit) void submit(undefined, event);
   }
 
   const keys = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -187,12 +206,12 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
     const values = { ...form.getValues(), repository };
 
     // Pending defaults are placeholders, not saved choices. Let Advanced
-    // fill them from its reads instead of pinning a blank worker or effort.
+    // fill them from its reads instead of pinning a blank profile or effort.
     const draft = {
       description: values.description,
       model: values.model,
       ...(values.repository ? { repository: values.repository } : {}),
-      ...(values.worker ? { worker: values.worker } : {}),
+      ...(values.profile ? { profile: values.profile } : {}),
       ...(values.reasoning_effort
         ? { reasoning_effort: values.reasoning_effort }
         : {}),
@@ -208,9 +227,7 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
       fileErrors: undefined,
     });
 
-    controller.run(() =>
-      controller.delegate(values.worker || undefined, draft),
-    );
+    controller.run(() => controller.delegate(draft));
   };
 
   const { ref: messageRef, ...messageField } = form.register("description");
@@ -252,7 +269,12 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
                 onKeyDown={keys}
               />
               <div className="new-task-box-footer">
-                <NewTaskOptions newTask={newTask} state={scope} />
+                <NewTaskOptions
+                  newTask={newTask}
+                  state={scope}
+                  project={project}
+                  worker={worker}
+                />
                 <div className="chat-composer-actions">
                   <AttachFilesButton
                     disabled={busy}
@@ -266,17 +288,16 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
                   >
                     More options…
                   </Button>
-                  <TooltipWrapper label="Start task (Enter)">
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      className="chat-icon-button"
-                      aria-label="Start task"
-                      disabled={!canSubmit}
-                    >
-                      <Icon name="enter" size={12} />
-                    </Button>
-                  </TooltipWrapper>
+                  <IconButton
+                    label="Start task (Enter)"
+                    icon="enter"
+                    size={12}
+                    type="submit"
+                    variant="primary"
+                    className="chat-icon-button"
+                    aria-label="Start task"
+                    disabled={!canSubmit}
+                  />
                 </div>
               </div>
             </div>
@@ -289,18 +310,21 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
               note={workspaceNote({
                 git: projectGit(scope, repository),
                 savedStrategy: newTask.defaults?.task.workspace_strategy,
-                readOnly: readOnlyRole(workerChoice(worker).profile ?? ""),
+                readOnly: readOnlyRole(worker.profile),
               })}
             />
           </div>
         </div>
-        {failed && (
+        {reads.includes("error") && (
           <div
             className="form-error chat-error chat-composer-field-feedback new-task-error"
             role="alert"
           >
             <span>{readFailure(errors)}</span>
-            <Button variant="text" onClick={() => controller.newTasks.retry()}>
+            <Button
+              variant="text"
+              onClick={() => controller.newTasks.retry(newTask.request)}
+            >
               Retry loading
             </Button>
           </div>
@@ -314,6 +338,13 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
           }
         />
       </form>
+      <FolderTrustDialog
+        prompt={prompt}
+        busy={busy}
+        onChoose={(choice) => void submit(choice)}
+        onCancel={() => setPrompt(undefined)}
+        restoreFocus={() => document.getElementById("new-task-message")}
+      />
     </FormProvider>
   );
 }

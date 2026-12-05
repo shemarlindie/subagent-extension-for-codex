@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import type { EventPayloadMap } from "../../../../core/shared/events/event-contract.ts";
 import { eventPayload } from "../../../../core/shared/events/payload.ts";
 import { activityPresentation } from "../../../../core/shared/providers/activity/presentation.ts";
 import {
@@ -54,14 +55,28 @@ function EventData({ event, defaultOpen }: EventDataProps) {
   );
 }
 
-function ReplyResult({ text }: { text: string }) {
+function ResultPreview({
+  text,
+  format = "markdown",
+  pageUrl,
+}: {
+  text: string;
+  format?: NonNullable<EventPayloadMap["tool.completed"]["preview"]>;
+  pageUrl?: string;
+}) {
   const [expanded, setExpanded] = useState(false);
-  const preview = responsePreview(text);
+  const preview = responsePreview(text, format === "tail");
   const shortened = preview !== text;
 
   return (
     <>
-      <ActivityContent content={expanded ? text : preview} markdown />
+      <ActivityContent
+        content={expanded ? text : preview}
+        markdown={format === "markdown"}
+      />
+      {pageUrl && (
+        <p className="activity-text activity-group-secondary">{pageUrl}</p>
+      )}
       {shortened && (
         <Button
           variant="text"
@@ -96,7 +111,7 @@ export function EventBody({ event }: { event: Event }) {
   const preview = replyText(event) ?? compactionSummary(event);
 
   if (preview !== undefined) {
-    return <ReplyResult text={preview} />;
+    return <ResultPreview text={preview} />;
   }
 
   const toolStarted = eventPayload(event, "tool.started");
@@ -108,6 +123,16 @@ export function EventBody({ event }: { event: Event }) {
   const toolCompleted = eventPayload(event, "tool.completed");
 
   if (toolCompleted) {
+    if (toolCompleted.preview && typeof toolCompleted.content === "string") {
+      return (
+        <ResultPreview
+          text={toolCompleted.content}
+          format={toolCompleted.preview}
+          pageUrl={toolCompleted.page_url}
+        />
+      );
+    }
+
     return <ActivityContent content={toolCompleted.content} />;
   }
 
@@ -178,27 +203,6 @@ export function EventBody({ event }: { event: Event }) {
   );
 }
 
-interface EventCardProps {
-  event: Event;
-  toolName?: string;
-  rawOnly?: boolean;
-  expandRaw?: boolean;
-}
-
-function EventCard({ event, toolName, rawOnly, expandRaw }: EventCardProps) {
-  const failed = activityFailed(event);
-
-  return (
-    <article className={`event${failed ? " activity-error" : ""}`}>
-      <div className="activity-body">
-        {!rawOnly && <strong>{eventTitle(event, failed, toolName)}</strong>}
-        {!rawOnly && <EventBody event={event} />}
-        <EventData event={event} defaultOpen={expandRaw} />
-      </div>
-    </article>
-  );
-}
-
 interface EventDetailsProps {
   events: Event[];
   rawOnly?: boolean;
@@ -227,25 +231,36 @@ export function EventDetails({
           Showing the most recent {EVENT_TAIL_SIZE} events.
         </p>
       )}
-      {events.length ? (
-        [...events].reverse().map((event, index) => {
-          const id =
-            eventPayload(event, "tool.started")?.id ??
-            eventPayload(event, "tool.completed")?.id;
+      {[...events].reverse().map((event, index) => {
+        const id = eventPayload(event, "tool.completed")?.id;
+        const failed = activityFailed(event);
 
-          return (
-            <EventCard
-              key={event.id}
-              event={event}
-              toolName={id ? toolNames.get(id) : undefined}
-              rawOnly={rawOnly}
-              expandRaw={expandNewestRaw && index === 0}
-            />
-          );
-        })
-      ) : (
-        <p className="muted">Waiting for worker activity.</p>
-      )}
+        return (
+          <article
+            key={event.id}
+            className={`event${failed ? " activity-error" : ""}`}
+          >
+            <div className="activity-body">
+              {!rawOnly && (
+                <>
+                  <strong>
+                    {eventTitle(
+                      event,
+                      failed,
+                      id ? toolNames.get(id) : undefined,
+                    )}
+                  </strong>
+                  <EventBody event={event} />
+                </>
+              )}
+              <EventData
+                event={event}
+                defaultOpen={expandNewestRaw && index === 0}
+              />
+            </div>
+          </article>
+        );
+      })}
     </>
   );
 }

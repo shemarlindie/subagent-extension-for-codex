@@ -2,12 +2,20 @@ import type {
   ChatItem,
   ChatMessage,
 } from "../../../../core/shared/tasks/conversation/chat.ts";
+import { busyStatuses } from "../../../../core/shared/tasks/model.ts";
 import type { Task } from "../../../app/state/types.ts";
 import { completeParagraphs } from "./drafts/complete-paragraphs.ts";
 import type { DraftState } from "./drafts/draft-state.ts";
 
-/** Statuses in which a turn is running, starting or about to. */
-const BUSY = ["queued", "starting", "running", "waiting"];
+export type ChildStart = {
+  kind: "child-start";
+  id: string;
+  name: string;
+  event_id: number;
+  timestamp: string;
+};
+
+export type TimelineItem = ChatItem | ChildStart;
 
 /**
  * What the composer can do for a task: start its next turn, steer or
@@ -18,7 +26,7 @@ export type ComposerMode = "idle" | "busy" | "input";
 export function composerMode(task: Task): ComposerMode {
   if (task.pending_input) return "input";
 
-  return BUSY.includes(task.status) ? "busy" : "idle";
+  return busyStatuses.includes(task.status) ? "busy" : "idle";
 }
 
 /** A budget the task has used up, with the amounts used and allowed. */
@@ -74,7 +82,10 @@ export const formatCost = (usd: number) =>
   `$${usd < 0.01 && usd > 0 ? usd.toFixed(3) : usd.toFixed(2)}`;
 
 /** Keeps an adjacent outcome with the worker response from the same turn. */
-export function responseOutcome(message?: ChatItem, outcome?: ChatItem) {
+export function responseOutcome(
+  message?: TimelineItem,
+  outcome?: TimelineItem,
+) {
   return message?.kind === "message" &&
     message.message.from === "worker" &&
     outcome?.kind === "outcome" &&

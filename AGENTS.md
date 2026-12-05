@@ -32,6 +32,8 @@ check it.
 - Claude executable selection, readiness or SDK/CLI upgrades:
   [Claude Code CLI](docs/claude-cli.md) and
   [version qualification](docs/claude-verification.md#qualifying-claude-code-versions).
+- Codex worker readiness or CLI qualification:
+  [Codex worker](docs/codex-cli.md).
 - Settings, budgets or repository access: relevant
   [Configuration](docs/configuration.md) sections.
 - MCP tools, user authority or panel inputs:
@@ -58,6 +60,9 @@ check it.
   docs and plans. Check the condition itself, and confirm a case can occur
   before you handle it. Within the affected area, simplify over-engineered code
   and remove duplication, obsolete code and needless indirection.
+- Use docstrings to explain what a function or type does and what callers need
+  to know. Use short inline comments where they help readers follow the main
+  steps. Add detail when a decision or constraint needs explaining.
 - Reuse existing components, logic, styles and infrastructure where
   responsibilities align. Keep distinct behavior and presentation where the
   domain requires them. Add an abstraction only when it removes real duplication

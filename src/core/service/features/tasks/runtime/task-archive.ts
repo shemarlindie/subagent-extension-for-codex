@@ -1,13 +1,7 @@
 import { logError } from "../../../platform/logging/logger.ts";
 import type { Control } from "./control.ts";
-import { removeTaskWorktree, type WorktreeContext } from "./task-worktree.ts";
+import { removeTaskWorktree } from "./task-worktree.ts";
 import { recordTaskTiming } from "./timing.ts";
-
-type ArchiveContext = Pick<
-  Control,
-  "archive" | "stopped" | "providers" | "ownerWorker" | "sessionArchiving"
-> &
-  WorktreeContext;
 
 /**
  * Archives or unarchives tasks, then their provider sessions in the
@@ -16,7 +10,7 @@ type ArchiveContext = Pick<
  * change finishes, fails or is skipped.
  */
 export function setTasksArchived(
-  c: ArchiveContext,
+  c: Control,
   owner: string,
   ids: string[],
   archived: boolean,
@@ -24,9 +18,13 @@ export function setTasksArchived(
   const result = c.archive.setArchived(owner, ids, archived);
 
   // Session changes run in request order, so an undo is applied last.
-  const sessions = (c.sessionArchiving = c.sessionArchiving.then(() =>
-    archiveSessions(c, owner, result.task_ids, archived),
-  ));
+  const sessions = Promise.all(
+    result.task_ids.map((id) =>
+      c.sessionArchiving
+        .enqueue(id, () => archiveSession(c, owner, id, archived))
+        .then(() => c.schedule()),
+    ),
+  );
 
   const cleanup = archived
     ? sessions.then(() => removeWorktrees(c, owner, result.task_ids))
@@ -36,37 +34,35 @@ export function setTasksArchived(
 }
 
 /**
- * Archives or unarchives the tasks' provider sessions one at a time, until
- * shutdown. Nothing awaits it in production, so failures are logged and never
- * thrown.
+ * Archives or unarchives one recorded provider session. Failures leave the local archive state intact.
  */
-async function archiveSessions(
-  c: ArchiveContext,
+async function archiveSession(
+  c: Control,
   owner: string,
-  ids: string[],
+  id: string,
   archived: boolean,
 ) {
-  for (const id of ids) {
-    if (c.stopped) break;
+  if (c.stopped) return;
 
-    try {
-      const t = c.store.find(id, owner);
-      const provider = t && c.providers.get(t.provider);
+  try {
+    const t = c.store.find(id, owner, archived ? "only" : "exclude");
+    const provider = t && c.providers.get(t.provider);
 
-      // Only a session recorded on this host can be found here.
-      if (
-        !t?.session_id ||
-        !t.session_state_ref ||
-        t.session_owner !== c.ownerWorker ||
-        !provider?.setSessionArchived
-      ) {
-        continue;
-      }
-
-      await provider.setSessionArchived(t, archived);
-    } catch (error) {
-      logError("task.archive_session_failed", error, { task_id: id });
+    // Only a session recorded on this host can be found here.
+    if (
+      !t?.session_id ||
+      t.execution ||
+      t.error_code === "execution_lost" ||
+      !t.session_state_ref ||
+      t.session_owner !== c.sessionOwner(t.provider) ||
+      !provider?.setSessionArchived
+    ) {
+      return;
     }
+
+    await provider.setSessionArchived(t, archived);
+  } catch (error) {
+    logError("task.archive_session_failed", error, { task_id: id });
   }
 }
 
@@ -74,11 +70,7 @@ async function archiveSessions(
  * Removes the tasks' clean worktrees one at a time, until shutdown. Nothing
  * awaits it in production, so each task's failure is logged and never thrown.
  */
-async function removeWorktrees(
-  c: ArchiveContext,
-  owner: string,
-  ids: string[],
-) {
+async function removeWorktrees(c: Control, owner: string, ids: string[]) {
   const started = performance.now();
   let worktrees = 0;
   let removed = 0;
@@ -94,6 +86,8 @@ async function removeWorktrees(
       if (
         t?.workspace_strategy !== "worktree" ||
         !t.workspace ||
+        t.execution ||
+        t.error_code === "execution_lost" ||
         t.workspace_removed ||
         c.worktreeChanges.has(id)
       ) {

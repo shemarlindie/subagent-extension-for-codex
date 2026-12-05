@@ -1,9 +1,8 @@
-import { and, eq, max } from "drizzle-orm";
+import { and, eq, inArray, max } from "drizzle-orm";
 
 import type { Database } from "../../../platform/database/database.ts";
-import { eventColumns } from "./event-records.ts";
+import { readEvents } from "./event-records.ts";
 import { events } from "./schema.ts";
-import { decodeEvent } from "./stored.ts";
 
 /**
  * The events Chat shows, in order, or only those of `types`. Every Chat item
@@ -17,24 +16,17 @@ export function chatEvents(
   after = 0,
   types?: readonly string[],
 ) {
-  const chat = and(eq(events.task_id, id), eq(events.chat, true));
+  const chat = eq(events.chat, true);
 
   if (after > 0) {
     const newest = orm
       .select({ id: max(events.id) })
       .from(events)
-      .where(chat)
+      .where(and(eq(events.task_id, id), chat))
       .get();
 
     if ((newest?.id ?? 0) <= after) return [];
   }
 
-  return orm
-    .select(eventColumns)
-    .from(events)
-    .where(chat)
-    .orderBy(events.id)
-    .all()
-    .filter((row) => !types || types.includes(row.type))
-    .map(decodeEvent);
+  return readEvents(orm, id, and(chat, types && inArray(events.type, types)));
 }

@@ -1,4 +1,3 @@
-import { pendingInputKind } from "../../../../../core/shared/tasks/model.ts";
 import type { Task } from "../../../../app/state/types.ts";
 import type { ComposerMode, SpentBudget } from "../chat-model.ts";
 
@@ -14,9 +13,15 @@ const HINTS = {
 
 /** The hint under the composer, and the send button's labels, for its mode. */
 export function composerLabels(mode: ComposerMode, task?: Task) {
-  const permission =
-    task?.pending_input &&
-    pendingInputKind(task.pending_input) === "permission";
+  if (mode === "busy" && task?.reply && task.reply.turn === task.turn) {
+    return {
+      hint: HINTS.idle,
+      sendTooltip: "Send a follow-up (Enter)",
+      continueLabel: "Send",
+    };
+  }
+
+  const permission = task?.pending_input?.kind === "permission";
 
   const inputHint = permission ? "Enter to queue" : HINTS.input;
 

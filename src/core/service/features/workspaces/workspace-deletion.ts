@@ -3,6 +3,7 @@ import { lstat, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 
 import type { Task } from "../../../shared/tasks/model.ts";
+import { entryAt } from "../../platform/filesystem/entry-at.ts";
 import { pathSymlinks } from "../../platform/filesystem/path-symlinks.ts";
 import { git, gitRepositoryRoot } from "./git.ts";
 
@@ -29,7 +30,7 @@ export async function workspaceDeletion(task: Task, managedRoot: string) {
 
   const expectedPath = resolve(task.workspace);
 
-  const entry = await worktreeEntry(task.workspace);
+  const entry = await entryAt(task.workspace);
   const repository = await realpath(task.repository);
   const repositoryIdentity = await lstat(repository);
   const repositoryCommon = await commonDirectory(repository);
@@ -131,13 +132,4 @@ async function commonDirectory(path: string) {
   const common = (await git(path, ["rev-parse", "--git-common-dir"])).trim();
 
   return realpath(resolve(path, common));
-}
-
-async function worktreeEntry(path: string) {
-  try {
-    return await lstat(path);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-    throw error;
-  }
 }

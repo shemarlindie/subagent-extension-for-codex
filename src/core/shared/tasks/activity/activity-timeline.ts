@@ -6,6 +6,7 @@ import {
   activityFailed,
   activityKind,
   boundaries,
+  childLabel,
   compactionSummary,
   eventRowState,
   eventRowTitle,
@@ -22,6 +23,7 @@ import {
   type ActivityGroup,
   type ActivityGroupState,
 } from "./activity-events.ts";
+import { compareActivityTime } from "./activity-tail.ts";
 
 /**
  * Startup, ordinary Claude status changes and Claude's info lines keep their
@@ -38,7 +40,7 @@ function ownsStatusRow(e: Event) {
 }
 
 function onlyThinkingSignals(group: ActivityGroup) {
-  return group.events.length > 0 && group.events.every(thinkingSignal);
+  return group.events.every(thinkingSignal);
 }
 
 /**
@@ -82,6 +84,27 @@ export function thinkingSpan(
   return undefined;
 }
 
+/** Place a grouped operation at its start even when a later update changes its state. */
+export function activityRows(events: Event[], codex: boolean) {
+  const rows = groupActivity(events).map((group) => {
+    const first = group.events[0];
+    const last = lastEvent(group.events);
+    const operation = group.kind === "tool" || group.kind === "operation";
+    const anchor = operation ? first : last;
+
+    const nativeStart =
+      operation && eventPayload(last, "tool.completed")?.started_at;
+
+    const timestamp = codex
+      ? nativeStart || anchor.occurred_at || anchor.timestamp
+      : first.timestamp;
+
+    return { group, id: anchor.id, timestamp };
+  });
+
+  return rows.sort(codex ? compareActivityTime : (a, b) => a.id - b.id);
+}
+
 /** Presentation only: every event remains in exactly one inspectable group. */
 export function groupActivity(events: Event[]): ActivityGroup[] {
   const groups: ActivityGroup[] = [];
@@ -113,17 +136,23 @@ export function groupActivity(events: Event[]): ActivityGroup[] {
   };
 
   let adjacentStatus: ActivityGroup | undefined;
-  let adjacentEvent: ActivityGroup | undefined;
-  let adjacentThinking: ActivityGroup | undefined;
+  let adjacentRow: ActivityGroup | undefined;
+
+  // Merge inspectable events in delivery order and keep the destination row in place.
+  function absorb(destination: ActivityGroup, source: ActivityGroup) {
+    groups.splice(groups.indexOf(source), 1);
+    destination.events.push(...source.events);
+    destination.events.sort((a, b) => a.id - b.id);
+  }
 
   for (const e of [...events].sort((a, b) => a.id - b.id)) {
-    const previousEvent = adjacentEvent;
-    const previousThinking = adjacentThinking;
+    const previousRow = adjacentRow;
     // Even an event absorbed into a tool or message interrupts consecutive updates.
-    adjacentEvent = undefined;
-    adjacentThinking = undefined;
+    adjacentRow = undefined;
 
     const key = activityKind(e);
+    const failed = activityFailed(e);
+    const quiet = isQuiet(e);
     const d = e.view.kind === "known" ? {} : e.view.data;
     const toolStarted = eventPayload(e, "tool.started");
     const toolCompleted = eventPayload(e, "tool.completed");
@@ -133,7 +162,7 @@ export function groupActivity(events: Event[]): ActivityGroup[] {
 
     const reply = eventPayload(e, "agent.reply");
 
-    if (!isQuiet(e) || activityFailed(e)) adjacentStatus = undefined;
+    if (!quiet || failed) adjacentStatus = undefined;
 
     if (boundaries.has(key)) {
       for (const map of [operations, streams, messages]) {
@@ -183,7 +212,7 @@ export function groupActivity(events: Event[]): ActivityGroup[] {
       const complete = e.type === "tool.completed" || operation?.completed;
       const stopped = operation?.stopped;
 
-      if (activityFailed(e)) {
+      if (failed) {
         group.state = "failed";
 
         group.summary =
@@ -225,11 +254,12 @@ export function groupActivity(events: Event[]): ActivityGroup[] {
       continue;
     }
 
-    if (
-      (e.type === "agent.message" || e.type === "agent.content") &&
-      !activityFailed(e)
-    ) {
+    if ((e.type === "agent.message" || e.type === "agent.content") && !failed) {
       const nativeId = presentation.messageId;
+
+      const childAgent = childLabel(message?.agent_origin);
+      const author = message?.role === "user" ? "You" : "Assistant";
+      const title = childAgent ? "Message" : author;
 
       const id = nativeId ? `${e.task_id}:${nativeId}` : undefined;
       const existing = id ? messages.get(id) : undefined;
@@ -240,17 +270,14 @@ export function groupActivity(events: Event[]): ActivityGroup[] {
         existing.events.push(e);
         existing.kind = "message";
         existing.state = "completed";
-        existing.title = message?.role === "user" ? "You" : "Assistant";
+        existing.title = title;
       } else {
-        group = add(
-          e,
-          "message",
-          message?.role === "user" ? "You" : "Assistant",
-          "completed",
-        );
+        group = add(e, "message", title, "completed");
 
         if (id) messages.set(id, group);
       }
+
+      group.childAgent ??= childAgent;
 
       // A thinking marker immediately before an assistant message is
       // redundant when that message already contains its own thinking disclosure.
@@ -258,16 +285,10 @@ export function groupActivity(events: Event[]): ActivityGroup[] {
       if (
         message?.role !== "user" &&
         presentation.hasThinking &&
-        previousThinking?.events[0].task_id === e.task_id &&
-        onlyThinkingSignals(previousThinking)
+        previousRow?.events[0].task_id === e.task_id &&
+        onlyThinkingSignals(previousRow)
       ) {
-        const previousIndex = groups.indexOf(previousThinking);
-
-        if (previousIndex >= 0 && previousThinking !== group) {
-          group.events.push(...previousThinking.events);
-          group.events.sort((a, b) => a.id - b.id);
-          groups.splice(previousIndex, 1);
-        }
+        absorb(group, previousRow);
       }
 
       continue;
@@ -283,29 +304,26 @@ export function groupActivity(events: Event[]): ActivityGroup[] {
       }
     }
 
-    if (isQuiet(e) && !activityFailed(e)) {
-      const previous = adjacentStatus;
+    if (quiet && !failed) {
+      const joinable = !ownsStatusRow(e) && !boundaries.has(key);
+      const first = adjacentStatus?.events[0];
 
-      // Only thinking signals can become a Thought row.
+      // Every event in a joined status row shares its first event's kind of update.
       if (
-        previous?.kind === "status" &&
-        previous.events[0].task_id === e.task_id &&
-        !ownsStatusRow(e) &&
-        !previous.events.some(ownsStatusRow) &&
-        thinkingSignal(e) === onlyThinkingSignals(previous) &&
+        joinable &&
+        first &&
+        adjacentStatus &&
+        first.task_id === e.task_id &&
+        thinkingSignal(e) === thinkingSignal(first) &&
         (key === "rate_limit_event") ===
-          (activityKind(lastEvent(previous.events)) === "rate_limit_event") &&
-        !boundaries.has(key) &&
-        !previous.events.some((event) => boundaries.has(activityKind(event)))
+          (activityKind(first) === "rate_limit_event")
       ) {
-        previous.events.push(e);
-        previous.title = statusTitle(e);
+        adjacentStatus.events.push(e);
+        adjacentStatus.title = statusTitle(e);
+        adjacentRow = adjacentStatus;
       } else {
-        adjacentStatus = add(e, "status", statusTitle(e));
-      }
-
-      if (adjacentStatus && onlyThinkingSignals(adjacentStatus)) {
-        adjacentThinking = adjacentStatus;
+        adjacentRow = add(e, "status", statusTitle(e));
+        adjacentStatus = joinable ? adjacentRow : undefined;
       }
 
       continue;
@@ -320,7 +338,7 @@ export function groupActivity(events: Event[]): ActivityGroup[] {
 
     group.summary =
       presentation.summary ??
-      (activityFailed(e) ? failureSummary(e) : undefined) ??
+      (failed ? failureSummary(e) : undefined) ??
       serviceSummary(e) ??
       eventPayload(e, "agent.completed")?.result ??
       eventPayload(e, "task.instruction")?.message ??
@@ -344,7 +362,7 @@ export function groupActivity(events: Event[]): ActivityGroup[] {
       group.summary = undefined;
     }
 
-    if (e.type === "agent.completed" && !activityFailed(e)) {
+    if (e.type === "agent.completed" && !failed) {
       completedTurns.set(e.task_id, group);
     } else if (boundaries.has(key)) {
       completedTurns.delete(e.task_id);
@@ -356,16 +374,14 @@ export function groupActivity(events: Event[]): ActivityGroup[] {
       commandOutputs.delete(e.task_id);
 
       if (output?.summary?.trim() === reply.text.trim()) {
-        groups.splice(groups.indexOf(output), 1);
-        group.events.push(...output.events);
-        group.events.sort((a, b) => a.id - b.id);
+        absorb(group, output);
       }
     }
 
     // Generic updates need matching readable summaries; SDK messages and actionable
     // transitions retain their own rows. Every raw event remains inspectable.
     if (
-      !activityFailed(e) &&
+      !failed &&
       !boundaries.has(key) &&
       key !== "assistant" &&
       key !== "user" &&
@@ -373,34 +389,32 @@ export function groupActivity(events: Event[]): ActivityGroup[] {
       key !== "agent.input_submitted"
     ) {
       if (
-        previousEvent &&
-        previousEvent.events[0].task_id === e.task_id &&
-        activityKind(previousEvent.events[0]) === key &&
-        activityPresentation(previousEvent.events[0]).title ===
+        previousRow?.kind === "event" &&
+        previousRow.events[0].task_id === e.task_id &&
+        activityKind(previousRow.events[0]) === key &&
+        activityPresentation(previousRow.events[0]).title ===
           presentation.title &&
         (thinkingSignal(e) ||
           (group.summary !== undefined &&
-            previousEvent.summary === group.summary))
+            previousRow.summary === group.summary))
       ) {
         groups.pop();
-        previousEvent.events.push(e);
-        const count = previousEvent.events.length;
+        previousRow.events.push(e);
+        const count = previousRow.events.length;
 
-        previousEvent.title = thinkingSignal(e)
+        previousRow.title = thinkingSignal(e)
           ? "Thinking…"
           : `${presentation.title ?? sentence(key)} · ${count} events`;
 
-        adjacentEvent = previousEvent;
+        adjacentRow = previousRow;
       } else {
-        adjacentEvent = group;
+        adjacentRow = group;
       }
-
-      if (onlyThinkingSignals(adjacentEvent)) adjacentThinking = adjacentEvent;
     }
 
     // The row the output ended up in, which may have taken in an equal one.
     if (key === "local_command_output") {
-      commandOutputs.set(e.task_id, adjacentEvent ?? group);
+      commandOutputs.set(e.task_id, adjacentRow ?? group);
     }
   }
 

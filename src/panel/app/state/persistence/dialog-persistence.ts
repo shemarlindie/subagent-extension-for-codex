@@ -1,9 +1,6 @@
-import type { HandoffTarget } from "../../../features/tasks/controls/handoff-message.ts";
-import type {
-  DialogState,
-  PersistedDialog,
-  PersistedDialogDraft,
-} from "../types.ts";
+import { z } from "zod";
+
+import type { DialogState } from "../types.ts";
 
 export const persistedDialogIds = [
   "remove-project",
@@ -21,197 +18,92 @@ export const persistedDialogIds = [
 
 export type PersistedDialogId = (typeof persistedDialogIds)[number];
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
+const taskId = z.string().min(1);
+const optionalText = z.string().optional().catch(undefined);
 
-function isString(value: unknown): value is string {
-  return typeof value === "string";
-}
+const handoffTarget = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("reply"), id: taskId }),
+  z.object({ kind: z.literal("file"), path: z.string().min(1) }),
+]);
 
-function handoffTargetOf(value: unknown): HandoffTarget | undefined {
-  if (!isRecord(value)) return;
+/** Only these fields identify a dialog across reloads. Server data is read again. */
+const reference = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("remove-project"),
+    repository: z.string().min(1),
+  }),
+  z.object({
+    kind: z.literal("project"),
+    repository: optionalText,
+    forNewTask: z.literal(true).optional().catch(undefined),
+  }),
+  z.object({ kind: z.literal("settings") }),
+  z.object({ kind: z.literal("pending-updates") }),
+  z.object({
+    kind: z.literal("delegate"),
+    repository: optionalText,
+    revision: optionalText,
+  }),
+  z.object({ kind: z.literal("respond"), taskId, requestId: optionalText }),
+  z.object({
+    kind: z.literal("handoff"),
+    taskId,
+    target: handoffTarget.optional(),
+  }),
+  z.object({ kind: z.literal("delete"), taskId }),
+  z.object({ kind: z.literal("file"), taskId, path: z.string() }),
+  z.object({
+    kind: z.literal("worktree"),
+    taskId,
+    action: z.enum(["remove", "delete-branch"]),
+    files: z.array(z.string()).optional(),
+  }),
+]);
 
-  if (value.kind === "reply" && isString(value.id) && value.id) {
-    return { kind: "reply", id: value.id };
-  }
+export type PersistedDialogDraft = Record<string, unknown>;
 
-  if (value.kind === "file" && isString(value.path) && value.path) {
-    return { kind: "file", path: value.path };
-  }
+export type PersistedDialog = z.output<typeof reference> & {
+  draft?: PersistedDialogDraft;
+};
 
-  return undefined;
-}
-
-function draftOf(
-  value: Record<string, unknown>,
-): PersistedDialogDraft | undefined {
-  return isRecord(value.draft) ? value.draft : undefined;
-}
-
-/** Dialogs a reload restores; a read-only attachment preview isn't one. */
 type PersistableDialog = Exclude<
   DialogState,
   { kind: "attachment" | "draft-attachment" }
 >;
 
-/** Store only stable dialog identity and user-entered draft, never server data. */
+/** Projects and tasks persist by identity. The schema selects each dialog's fields. */
 export function persistDialog(dialog: PersistableDialog): PersistedDialog {
-  switch (dialog.kind) {
-    case "remove-project":
-      return { kind: dialog.kind, repository: dialog.project.repository };
-    case "project":
-      return {
-        kind: dialog.kind,
-        repository: dialog.repository,
-        ...(dialog.forNewTask ? { forNewTask: true } : {}),
-      };
-    case "settings":
-    case "settings-loading":
-      return { kind: "settings" };
-    case "pending-updates":
-      return { kind: dialog.kind };
-    case "delegate":
-      return {
-        kind: dialog.kind,
-        preferredWorker: dialog.preferredWorker,
-        repository: dialog.repository,
-        revision: dialog.revision,
-      };
-    case "delegate-loading":
-      return {
-        kind: "delegate",
-        preferredWorker: dialog.preferredWorker,
-        ...(dialog.repository ? { repository: dialog.repository } : {}),
-        ...(dialog.revision ? { revision: dialog.revision } : {}),
-      };
-    case "respond":
-      return {
-        kind: dialog.kind,
-        taskId: dialog.task.id,
-        requestId: dialog.task.pending_input?.id,
-      };
-    case "handoff":
-      return {
-        kind: dialog.kind,
-        taskId: dialog.task.id,
-        ...(dialog.target ? { target: dialog.target } : {}),
-      };
-    case "delete":
-      return { kind: dialog.kind, taskId: dialog.task.id };
-    case "file":
-      return { kind: dialog.kind, taskId: dialog.task.id, path: dialog.path };
-    case "worktree":
-      return {
-        kind: dialog.kind,
-        action: dialog.action,
-        taskId: dialog.task.id,
-        files: dialog.files,
-      };
-  }
+  return reference.parse({
+    ...dialog,
+    ...("task" in dialog ? { taskId: dialog.task.id } : {}),
+    ...(dialog.kind === "respond"
+      ? { requestId: dialog.task.pending_input?.id }
+      : {}),
+    ...(dialog.kind === "remove-project"
+      ? { repository: dialog.project.repository }
+      : {}),
+  });
 }
 
-/** Validates dialog identity separately from its editable draft. */
-function dialogReference(
-  value: Record<string, unknown>,
-): PersistedDialog | undefined {
-  switch (value.kind) {
-    case "remove-project":
-      if (!isString(value.repository) || !value.repository) return;
-
-      return { kind: value.kind, repository: value.repository };
-    case "project":
-      return {
-        kind: value.kind,
-        ...(isString(value.repository) ? { repository: value.repository } : {}),
-        ...(value.forNewTask === true ? { forNewTask: true } : {}),
-      };
-    case "settings":
-    case "pending-updates":
-      return { kind: value.kind };
-    case "delegate":
-      return {
-        kind: value.kind,
-        ...(isString(value.preferredWorker)
-          ? { preferredWorker: value.preferredWorker }
-          : {}),
-        ...(isString(value.repository) ? { repository: value.repository } : {}),
-        ...(isString(value.revision) ? { revision: value.revision } : {}),
-      };
-
-    default: {
-      const taskId = value.taskId;
-      if (!isString(taskId) || !taskId) return;
-
-      return taskDialogReference(value, taskId);
-    }
-  }
-}
-
-/** Task-backed dialogs share one required, nonempty task identity. */
-function taskDialogReference(
-  value: Record<string, unknown>,
-  taskId: string,
-): PersistedDialog | undefined {
-  switch (value.kind) {
-    case "respond":
-      return {
-        kind: value.kind,
-        taskId,
-        ...(isString(value.requestId) ? { requestId: value.requestId } : {}),
-      };
-
-    case "handoff": {
-      const target = handoffTargetOf(value.target);
-      if (value.target !== undefined && !target) return;
-
-      return {
-        kind: value.kind,
-        taskId,
-        ...(target ? { target } : {}),
-      };
-    }
-
-    case "delete":
-      return { kind: value.kind, taskId };
-    case "file":
-      if (!isString(value.path)) return;
-
-      return {
-        kind: value.kind,
-        taskId,
-        path: value.path,
-      };
-    case "worktree":
-      if (
-        (value.action !== "remove" && value.action !== "delete-branch") ||
-        (value.files !== undefined &&
-          (!Array.isArray(value.files) || !value.files.every(isString)))
-      ) {
-        return;
-      }
-
-      return {
-        kind: value.kind,
-        taskId,
-        action: value.action,
-        ...(Array.isArray(value.files) ? { files: value.files } : {}),
-      };
-    default:
-      return;
-  }
-}
-
-/** Parse and narrow local-storage data so stale or edited values are harmless. */
+/** Restore a valid dialog even when an optional field or its saved draft is malformed. */
 export function parsePersistedDialog(
   value: unknown,
 ): PersistedDialog | undefined {
-  if (!isRecord(value)) return;
-  const dialog = dialogReference(value);
-  if (!dialog || dialog.kind === "remove-project") return dialog;
-  const draft = draftOf(value);
+  const parsed = reference.safeParse(value);
+  if (!parsed.success) return;
+  const dialog = parsed.data;
 
-  return draft ? { ...dialog, draft } : dialog;
+  // A malformed optional hint is treated like an absent one.
+  for (const [key, field] of Object.entries(dialog)) {
+    if (field === undefined) Reflect.deleteProperty(dialog, key);
+  }
+
+  if (dialog.kind === "remove-project") return dialog;
+  const draft = (value as { draft?: unknown }).draft;
+
+  return draft && typeof draft === "object" && !Array.isArray(draft)
+    ? { ...dialog, draft: draft as PersistedDialogDraft }
+    : dialog;
 }
 
 /** Keeps the saved dialog stack oldest-to-newest and rejects malformed entries. */
@@ -251,19 +143,10 @@ export function sameDialogReference(
   saved: PersistedDialog | undefined,
   current: PersistedDialog,
 ) {
-  if (!saved) return false;
-
-  const reference = (dialog: PersistedDialog) => {
-    const { draft: _draft, ...entries } = dialog;
-
-    return JSON.stringify(
-      Object.fromEntries(
-        Object.entries(entries).sort(([left], [right]) =>
-          left.localeCompare(right),
-        ),
-      ),
-    );
-  };
-
-  return reference(saved) === reference(current);
+  // Parsing strips the draft and returns fields in schema order.
+  return (
+    Boolean(saved) &&
+    JSON.stringify(reference.parse(saved)) ===
+      JSON.stringify(reference.parse(current))
+  );
 }

@@ -10,6 +10,7 @@ import { Button } from "../../../../shared/components/button/button.tsx";
 import { useAutoList } from "../../../../shared/components/motion/auto-list.ts";
 import { Presence } from "../../../../shared/components/motion/presence.tsx";
 import { QueuedMessageRow, type QueueAction } from "./queued-message-row.tsx";
+import { UncertainMessageRow } from "./uncertain-message-row.tsx";
 import { useQueueScroll } from "./use-queue-scroll.ts";
 
 type MessageQueueProps = {
@@ -17,6 +18,7 @@ type MessageQueueProps = {
   pending: Task["pending_steers"];
   queue: Task["queue"];
   paused: boolean;
+  retry?: boolean;
   /** Whether the task is running a turn that queued messages can steer. */
   steerable: boolean;
 };
@@ -48,6 +50,7 @@ export const MessageQueue = memo(function MessageQueue({
   pending,
   queue,
   paused,
+  retry,
   steerable,
 }: MessageQueueProps) {
   const controller = useController();
@@ -56,8 +59,8 @@ export const MessageQueue = memo(function MessageQueue({
   const [drag, setDrag] = useState<QueueDrag>();
   // Steers the worker already has lead the queue and stay there.
   const first = queue.filter((message) => message.recorded).length;
+  const uncertain = queue.find((message) => message.submission === "uncertain");
   const reorderable = queue.length - first > 1;
-  const positions = new Map(queue.map((message, index) => [message.id, index]));
   // Rows fade in when added, out when sent or removed, and slide when reordered.
   const [pendingList] = useAutoList<HTMLUListElement>();
   const { ref: queueList, arrival } = useQueueScroll(queue);
@@ -80,6 +83,13 @@ export const MessageQueue = memo(function MessageQueue({
 
   const resume = () => act((task) => controller.taskActions.resumeQueue(task));
   const clear = () => act((task) => controller.taskActions.clearQueue(task));
+
+  const resolveDelivery = (messageId: string, resend: boolean) =>
+    controller.run(() =>
+      act((task) =>
+        controller.taskActions.resolveDelivery(task, messageId, resend),
+      ),
+    );
 
   const drop = () => {
     if (!drag || drag.over === undefined) return setDrag(undefined);
@@ -116,8 +126,18 @@ export const MessageQueue = memo(function MessageQueue({
   };
 
   return (
-    <Presence show={pending.length > 0 || queue.length > 0}>
+    <Presence show={pending.length > 0 || queue.length > 0 || Boolean(retry)}>
       <section className="chat-queue" aria-label="Messages not sent yet">
+        {retry && !uncertain && (
+          <Button
+            variant="text"
+            underline
+            disabled={busy}
+            onClick={() => controller.run(resume)}
+          >
+            Retry turn
+          </Button>
+        )}
         <Presence show={pending.length > 0}>
           <div className="chat-queue-group" data-group="steers">
             <div className="chat-queue-header">
@@ -152,7 +172,7 @@ export const MessageQueue = memo(function MessageQueue({
               <span>
                 {paused ? "Queue paused" : "Queued"} · {queue.length}
               </span>
-              {paused && (
+              {paused && !uncertain && !retry && (
                 <span className="chat-queue-controls">
                   <Button
                     variant="text"
@@ -175,30 +195,42 @@ export const MessageQueue = memo(function MessageQueue({
             </div>
             <div className="chat-queue-scroll">
               <ul
+                className="scroll-fade"
                 ref={queueList}
                 onDragOver={dragOverQueue}
                 onDrop={dropOnQueue}
               >
-                {queue.map((message) => {
+                {queue.map((message, index) => {
                   const key = message.id;
-                  const index = positions.get(key) ?? -1;
 
                   return (
                     <li key={key}>
-                      <QueuedMessageRow
-                        message={message}
-                        front={index === 0}
-                        steerable={steerable}
-                        act={act}
-                        reorderable={reorderable}
-                        movable={reorderable && !message.recorded}
-                        dragging={drag?.id === key}
-                        dropAt={dropEdge(drag?.over, index, queue.length)}
-                        onMove={(offset) => moveRow(key, index, offset)}
-                        onDragStart={() => setDrag({ id: key })}
-                        onDragOver={(after) => dragOverRow(index, after)}
-                        onDragEnd={() => setDrag(undefined)}
-                      />
+                      {message.submission === "uncertain" ? (
+                        <UncertainMessageRow
+                          text={message.message}
+                          busy={busy}
+                          resolve={
+                            message.id === uncertain?.id
+                              ? (resend) => resolveDelivery(key, resend)
+                              : undefined
+                          }
+                        />
+                      ) : (
+                        <QueuedMessageRow
+                          message={message}
+                          front={index === 0}
+                          steerable={steerable && !uncertain}
+                          act={act}
+                          reorderable={reorderable}
+                          movable={reorderable && !message.recorded}
+                          dragging={drag?.id === key}
+                          dropAt={dropEdge(drag?.over, index, queue.length)}
+                          onMove={(offset) => moveRow(key, index, offset)}
+                          onDragStart={() => setDrag({ id: key })}
+                          onDragOver={(after) => dragOverRow(index, after)}
+                          onDragEnd={() => setDrag(undefined)}
+                        />
+                      )}
                     </li>
                   );
                 })}

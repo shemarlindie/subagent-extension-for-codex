@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
-import { lstat, readdir, realpath, rm } from "node:fs/promises";
+import { readdir, realpath, rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
+import { entryAt } from "../../../../core/service/platform/filesystem/entry-at.ts";
 import { pathSymlinks } from "../../../../core/service/platform/filesystem/path-symlinks.ts";
 import type {
   SessionDeletionResource,
@@ -70,7 +71,7 @@ export async function deleteClaudeSession(
   for (const { path, kind } of files.resources) {
     await rm(path, { force: true, recursive: kind === "directory" });
 
-    if (await sessionEntry(path)) {
+    if (await entryAt(path)) {
       throw new Error(`Claude session data remains after cleanup: ${path}`);
     }
   }
@@ -92,14 +93,11 @@ async function sessionFiles(task: SessionLocation) {
     [join(project, `${id}.jsonl`), "file"],
     [join(project, id), "directory"],
   ] as const) {
-    const data = await sessionEntry(path);
+    const data = await entryAt(path);
     identities.push([path, data?.dev, data?.ino, data?.mode]);
     if (!data) continue;
 
-    if (
-      data.isSymbolicLink() ||
-      (kind === "file" ? !data.isFile() : !data.isDirectory())
-    ) {
+    if (kind === "file" ? !data.isFile() : !data.isDirectory()) {
       throw new Error(
         "The recorded Claude session files are linked or have an unexpected type.",
       );
@@ -151,7 +149,7 @@ async function sessionProject(task: SessionLocation) {
     );
   }
 
-  const parent = await sessionEntry(project);
+  const parent = await entryAt(project);
 
   if (parent && !parent.isDirectory()) {
     throw new Error("The Claude session project folder is linked or invalid.");
@@ -171,16 +169,7 @@ async function verifySessionTree(path: string): Promise<void> {
 }
 
 async function identity(path: string) {
-  const data = await sessionEntry(path);
+  const data = await entryAt(path);
 
   return data ? [data.dev, data.ino, data.mode] : undefined;
-}
-
-async function sessionEntry(path: string) {
-  try {
-    return await lstat(path);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-    throw error;
-  }
 }

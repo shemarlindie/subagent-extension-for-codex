@@ -26,13 +26,8 @@ covers when to add one.
   observable stream. `first-reply-fixtures.ts` holds the first task before its
   reply so tests can switch tasks or disconnect before completion. Held workers
   remain interruptible during cleanup.
-- Functional flows use reduced motion. The streaming, caret, conversation-cycle,
-  arrival and Changes navigator suites explicitly enable animations to verify
-  their geometry and transitions.
-- Geometry baselines wait for finite animations to finish and compare samples
-  taken an interval apart. Reduced motion shortens entrances such as the narrow
-  task slide, but each one holds its first keyframe until the browser renders a
-  frame, which a busy runner can delay.
+- Functional flows use reduced motion by default. Before measuring an animated
+  control, call `waitForMotionToFinish` on the element that moves or fades.
 
 ## Performance
 

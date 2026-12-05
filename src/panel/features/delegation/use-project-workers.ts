@@ -9,38 +9,27 @@ import type { Worker } from "../../app/state/types.ts";
 /** Stable, so a pending read doesn't render memoized fields again. */
 const NO_WORKERS: Worker[] = [];
 
-/**
- * The workers tasks in `repository` would find, read again as the form opens.
- * Without a folder there is nothing to read, and `fallback` applies. Until the
- * first read arrives, `pending` is true and no worker is known, so nothing
- * limits choices yet. A later read keeps showing the last result.
- */
+/** Model choices and policy for a form's approved folder or the global scope. */
 export function useProjectWorkers(
   repository: string | undefined,
   fallback: Worker[],
+  enabled = true,
 ) {
   const controller = useController();
 
-  const loaded = useSnapshot((state) =>
-    repository ? state.projectWorkers[repository] : undefined,
-  );
+  // The empty scope is the catalog outside any project.
+  const scope = repository ?? "";
+  const loaded = useSnapshot((state) => state.projectWorkers[scope]);
 
-  // A project or global worker change, such as Claude becoming ready, clears
-  // the folder's record and drops a pending read. A record that was still
-  // empty looks the same, so the change itself asks again.
+  // A change to either list invalidates scoped results, including pending reads.
   const { projects, workers } = useSnapshot(["projects", "workers"]);
 
-  // Opening a form or choosing a folder reads its latest workers.
   useEffect(() => {
-    if (repository) controller.projectWorkerReads.load(repository);
-  }, [controller, repository]);
-
-  useEffect(() => {
-    if (repository && !loaded) controller.projectWorkerReads.load(repository);
-  }, [controller, repository, loaded, projects, workers]);
+    if (enabled) void controller.projectWorkerReads.load(scope);
+  }, [controller, scope, enabled, projects, workers]);
 
   return {
-    workers: loaded ?? (repository ? NO_WORKERS : fallback),
-    pending: !!repository && !loaded,
+    workers: loaded ?? (enabled && repository ? NO_WORKERS : fallback),
+    pending: enabled && !loaded,
   };
 }

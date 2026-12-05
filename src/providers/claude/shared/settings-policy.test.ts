@@ -17,12 +17,12 @@ const policy: ProviderPolicy = {
   blocked: [
     {
       value: "bypassPermissions",
-      reason: "Turned off by your organization",
+      reason: "Disabled by managed policy",
     },
   ],
   available_models: ["haiku"],
   available_models_match: "prefix",
-  notes: [{ label: "Hooks", detail: "Only your organization's hooks run." }],
+  notes: [{ label: "Hooks", detail: "Only managed hooks run." }],
 };
 
 const models = [{ value: "haiku", displayName: "Haiku", description: "" }];
@@ -60,40 +60,28 @@ const row = (all: ReturnType<typeof sections>, path: string) => {
 
 const MODE = "providers.claude.permission_mode";
 
-test("the section is absent without an organization's policy", () => {
-  const ids = (all: ReturnType<typeof sections>) => all.map(({ id }) => id);
-
-  assert.ok(!ids(sections({}, null)).includes("organization-policy"));
-
-  assert.ok(
-    !ids(sections({}, { managed: false, blocked: [], notes: [] })).includes(
-      "organization-policy",
-    ),
-  );
-});
-
 test("the section names the source and lists what's limited", () => {
-  const section = sections({}).find(({ id }) => id === "organization-policy");
+  const section = sections({}).find(({ id }) => id === "managed-policy");
 
-  assert.match(section?.help?.[0] as string, /admin console/);
+  assert.match(section?.policyGroups?.[0]?.description ?? "", /admin console/);
   assert.deepEqual(section?.rows, []);
 
   assert.equal(
     scopes(sections({})).claude?.model.footer,
-    "Your organization limits these models.",
+    "Managed policy limits these models.",
   );
 
-  assert.deepEqual(section?.facts, [
+  assert.deepEqual(section?.policyGroups?.[0]?.facts, [
     {
       label: "Permission modes",
       detail: "Turned off: Bypass permission prompts.",
     },
     { label: "Models", detail: "Limited to haiku." },
-    { label: "Hooks", detail: "Only your organization's hooks run." },
+    { label: "Hooks", detail: "Only managed hooks run." },
   ]);
 });
 
-test("the org's default model and reasoning lead the facts", () => {
+test("the managed default model and reasoning lead the facts", () => {
   const facts = sections(
     {},
     {
@@ -101,7 +89,7 @@ test("the org's default model and reasoning lead the facts", () => {
       default_model: { id: "claude-sonnet-5-5", name: "Sonnet 5.5" },
       default_effort: "low",
     },
-  ).find(({ id }) => id === "organization-policy")?.facts;
+  ).find(({ id }) => id === "managed-policy")?.policyGroups?.[0]?.facts;
 
   assert.deepEqual(facts?.slice(0, 2), [
     { label: "Default model", detail: "Sonnet 5.5." },
@@ -111,15 +99,15 @@ test("the org's default model and reasoning lead the facts", () => {
 
 test("an empty allowlist reads as the default model", () => {
   const facts = sections({}, { ...policy, available_models: [] }).find(
-    ({ id }) => id === "organization-policy",
-  )?.facts;
+    ({ id }) => id === "managed-policy",
+  )?.policyGroups?.[0]?.facts;
 
   assert.ok(
     facts?.some(({ detail }) => detail === "Limited to the default model."),
   );
 });
 
-test("a mode blocked outside policy isn't blamed on the organization", () => {
+test("a mode blocked outside policy isn't attributed to managed policy", () => {
   const all = sections(
     { providers: { claude: { permission_mode: "auto" } } },
     {
@@ -140,8 +128,10 @@ test("a mode blocked outside policy isn't blamed on the organization", () => {
 
   assert.ok(
     !all
-      .find(({ id }) => id === "organization-policy")
-      ?.facts?.some(({ label }) => label === "Permission modes"),
+      .find(({ id }) => id === "managed-policy")
+      ?.policyGroups?.[0]?.facts?.some(
+        ({ label }) => label === "Permission modes",
+      ),
   );
 });
 
@@ -150,7 +140,7 @@ test("blocked choices are locked with their reason, and others stay open", () =>
   const bypass = options.find(({ value }) => value === "bypassPermissions");
 
   assert.equal(bypass?.disabled, true);
-  assert.equal(bypass?.description, "Turned off by your organization");
+  assert.equal(bypass?.description, "Disabled by managed policy");
 
   assert.equal(
     options.find(({ value }) => value === "plan")?.disabled,
@@ -167,7 +157,7 @@ test("a saved choice now blocked warns on its row, and nothing else does", () =>
 
   assert.equal(
     row(all, MODE).warning,
-    "Your organization turned off this mode. New tasks ask for approval.",
+    "Managed policy disables this mode. New tasks ask for approval.",
   );
 
   assert.equal(row(sections({}), MODE).warning, undefined);
@@ -198,7 +188,7 @@ test("another provider's allowlist marks only profile menus", () => {
 
   assert.equal(
     all.implementer?.model.footer,
-    "Your organization limits these models.",
+    "Managed policy limits these models.",
   );
 });
 
@@ -253,7 +243,7 @@ test("a default model without reasoning levels names the reasoning apart", () =>
 
   assert.equal(
     help(all, "models"),
-    "The task's worker profile defaults override these. Inherit uses your organization's default model, Sonnet 5.5, and your organization's default reasoning, High. Task choices override all defaults.",
+    "The task's worker profile defaults override these. Inherit uses the managed default model, Sonnet 5.5, and the managed default reasoning, High. Task choices override all defaults.",
   );
 });
 
@@ -306,7 +296,7 @@ test("Inherit names Claude Code's default model and reasoning", () => {
   assert.equal(rows.reviewer?.effort.options[0]?.label, "Inherit (Low)");
 });
 
-test("the org's default is Claude's Inherit", () => {
+test("the managed default is Claude's Inherit", () => {
   const all = sections(
     {},
     {
@@ -324,10 +314,10 @@ test("the org's default is Claude's Inherit", () => {
 
   assert.equal(
     help(all, "profile-models"),
-    "Inherit uses the task's provider default, then your organization's default, Sonnet 5.5 with Low reasoning. Task choices override profile defaults.",
+    "A profile's tasks run on the provider its model belongs to. Inherit runs on the default provider and uses its provider default, then the managed default, Sonnet 5.5 with Low reasoning. Task choices override profile defaults.",
   );
 
-  // The org sets only the model, and Claude Code the reasoning.
+  // Managed policy sets the model and Claude Code sets the reasoning.
   assert.equal(
     help(
       sections(
@@ -340,11 +330,11 @@ test("the org's default is Claude's Inherit", () => {
       ),
       "models",
     ),
-    "The task's worker profile defaults override these. Inherit uses your organization's default model, Sonnet 5.5, and Claude Code's default reasoning, Medium. Task choices override all defaults.",
+    "The task's worker profile defaults override these. Inherit uses the managed default model, Sonnet 5.5, and Claude Code's default reasoning, Medium. Task choices override all defaults.",
   );
 });
 
-test("a model's own org reasoning shows where Inherit lands on it", () => {
+test("a model's managed reasoning shows where Inherit lands on it", () => {
   const perModel = { ...policy, model_default_effort: { haiku: "low" } };
   const claude = { model: "haiku", reasoning_effort: "high" };
 
@@ -373,8 +363,8 @@ test("a model's own org reasoning shows where Inherit lands on it", () => {
   assert.equal(rows.claude?.effort.options[0]?.label, "Inherit");
 
   const facts = sections({}, { ...perModel, default_effort: "medium" }).find(
-    ({ id }) => id === "organization-policy",
-  )?.facts;
+    ({ id }) => id === "managed-policy",
+  )?.policyGroups?.[0]?.facts;
 
   assert.ok(
     facts?.some(
@@ -385,7 +375,7 @@ test("a model's own org reasoning shows where Inherit lands on it", () => {
   );
 });
 
-test("the org's reasoning cap locks higher levels and warns on a saved one above it", () => {
+test("the managed reasoning cap locks higher levels and warns on a saved one above it", () => {
   const capped = { ...policy, max_effort: "high" };
 
   const all = sections(
@@ -404,20 +394,20 @@ test("the org's reasoning cap locks higher levels and warns on a saved one above
 
   assert.equal(
     claude?.effort.warning,
-    "Your organization doesn't allow this level. New tasks use High.",
+    "Managed policy doesn't allow this level. New tasks use High.",
   );
 
   assert.ok(
     all
-      .find(({ id }) => id === "organization-policy")
-      ?.facts?.some(
+      .find(({ id }) => id === "managed-policy")
+      ?.policyGroups?.[0]?.facts?.some(
         ({ label, detail }) =>
           label === "Reasoning" && detail === "Limited to High.",
       ),
   );
 });
 
-test("an org that denies approval prompts warns on the approval decider", () => {
+test("managed policy that denies approval prompts warns on the approval decider", () => {
   const all = sections({}, { ...policy, prompts_denied: true });
 
   assert.match(
@@ -427,8 +417,8 @@ test("an org that denies approval prompts warns on the approval decider", () => 
 
   assert.ok(
     all
-      .find(({ id }) => id === "organization-policy")
-      ?.facts?.some(({ label }) => label === "Approvals"),
+      .find(({ id }) => id === "managed-policy")
+      ?.policyGroups?.[0]?.facts?.some(({ label }) => label === "Approvals"),
   );
 
   assert.equal(row(sections({}), "approvals.decider").warning, undefined);

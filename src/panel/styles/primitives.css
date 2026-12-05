@@ -43,6 +43,12 @@
 .tooltip-popup-rich {
   padding: 8px;
 }
+.text-ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .grow {
   flex: 1;
 }
@@ -55,6 +61,7 @@
   background: #0008;
   z-index: 10;
 }
+#folder-trust-dialog.dialog,
 #dialog.dialog,
 #login.dialog {
   position: fixed;
@@ -115,6 +122,7 @@
   outline-offset: 0;
 }
 @media (max-width: 640px) {
+  #folder-trust-dialog.dialog,
   #dialog.dialog,
   #login.dialog {
     --dialog-pad: 18px;

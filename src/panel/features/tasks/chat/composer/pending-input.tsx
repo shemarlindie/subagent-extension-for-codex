@@ -1,6 +1,5 @@
 import { memo } from "react";
 
-import { pendingInputKind } from "../../../../../core/shared/tasks/model.ts";
 import { scalarText } from "../../../../../core/shared/text.ts";
 import {
   useController,
@@ -30,29 +29,20 @@ export const PendingInput = memo(function PendingInput({
   const busy = useSnapshot((state) => state.busy);
   const pending = task.pending_input;
 
-  const isQuestion = Boolean(
-    pending && pendingInputKind(pending) === "question",
-  );
-
-  const isPermission = Boolean(
-    pending && pendingInputKind(pending) === "permission",
-  );
-
-  const questions =
-    isQuestion && pendingQuestions(task).length
-      ? pendingQuestions(task)
-      : undefined;
+  const isQuestion = pending?.kind === "question";
+  const isPermission = pending?.kind === "permission";
+  const hasQuestions = isQuestion && pendingQuestions(task).length > 0;
 
   // Pending requests fold in and out so the messages above don't jump.
   return (
     <>
-      <Presence show={Boolean(questions)}>
+      <Presence show={hasQuestions}>
         {/* Keyed so a new request starts with fresh answers. */}
         {pending && (
           <QuestionForm key={pending.id} task={task} request={pending} />
         )}
       </Presence>
-      <Presence show={Boolean(pending && !questions && isPermission)}>
+      <Presence show={isPermission}>
         {pending && (
           <InlinePermissionRequest
             key={pending.id}
@@ -61,10 +51,10 @@ export const PendingInput = memo(function PendingInput({
           />
         )}
       </Presence>
-      <Presence show={Boolean(pending && !questions && !isPermission)}>
+      <Presence show={isQuestion && !hasQuestions}>
         <Notice>
           {/* A question without a questions list falls back to the generic review. */}
-          <strong>{isQuestion ? "Input needed" : "Permission needed"}</strong>
+          <strong>Input needed</strong>
           <NoticeText>
             {scalarText(pending?.input.description, pending?.tool)}
           </NoticeText>

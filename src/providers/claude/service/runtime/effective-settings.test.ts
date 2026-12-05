@@ -11,7 +11,7 @@ import {
 } from "./claude-test-harness.ts";
 import { modelHonored, recordEffectiveSettings } from "./effective-settings.ts";
 
-const orgPolicy = {
+const managedPolicy = {
   getSettings: async () => ({
     effective: {},
     sources: [
@@ -49,8 +49,8 @@ function limitReason(events: { type: string; data: unknown }[]) {
 test("a task that asked for a blocked mode records both modes and reports it once, even when resumed", async () => {
   const { c, events } = await bypassTask();
 
-  await recordEffectiveSettings(c, init, orgPolicy);
-  await recordEffectiveSettings(c, init, orgPolicy);
+  await recordEffectiveSettings(c, init, managedPolicy);
+  await recordEffectiveSettings(c, init, managedPolicy);
 
   assert.equal(
     readClaudeTaskOptions(c.task).permission_mode,
@@ -69,13 +69,13 @@ test("a task that asked for a blocked mode records both modes and reports it onc
         requested: "bypassPermissions",
         effective: "default",
         reason:
-          "Running with Ask for approval. Your organization turned off Bypass permission prompts.",
+          "Running with Ask for approval. Managed policy disables Bypass permission prompts.",
       },
     },
   ]);
 });
 
-test("a mode change names the organization only when policy turned that mode off", async () => {
+test("a mode change names managed policy only when policy turned that mode off", async () => {
   const { c, events } = await bypassTask();
 
   await recordEffectiveSettings(c, init, { getSettings: undefined });
@@ -89,17 +89,17 @@ test("a mode change names the organization only when policy turned that mode off
 test("a limit that lifts is cleared, and reports again if it returns", async () => {
   const { c, events } = await bypassTask();
 
-  await recordEffectiveSettings(c, init, orgPolicy);
+  await recordEffectiveSettings(c, init, managedPolicy);
 
   await recordEffectiveSettings(
     c,
     { ...init, permissionMode: "bypassPermissions" },
-    orgPolicy,
+    managedPolicy,
   );
 
   assert.deepEqual(claudeOptions(c.task).effective, {});
 
-  await recordEffectiveSettings(c, init, orgPolicy);
+  await recordEffectiveSettings(c, init, managedPolicy);
   assert.equal(limited(events).length, 2);
 });
 
@@ -128,7 +128,7 @@ test("a swapped model is reported, and an alias or a blank model isn't", async (
   await recordEffectiveSettings(
     c,
     { permissionMode: "default", model: "claude-sonnet-5-5" },
-    orgPolicy,
+    managedPolicy,
   );
 
   assert.deepEqual(claudeOptions(c.task).effective, {
@@ -139,11 +139,11 @@ test("a swapped model is reported, and an alias or a blank model isn't", async (
 
   assert.equal(
     limitReason(events),
-    "Running with claude-sonnet-5-5. Your organization doesn't allow opus.",
+    "Running with claude-sonnet-5-5. Managed policy doesn't allow opus.",
   );
 });
 
-test("reasoning the session lowers is recorded and reported, naming the org's cap when policy sets one", async () => {
+test("reasoning the session lowers is recorded and reported, naming the managed cap when policy sets one", async () => {
   const session = (policy: Settings) => ({
     getSettings: async () => ({
       effective: {},
@@ -169,8 +169,7 @@ test("reasoning the session lowers is recorded and reported, naming the org's ca
     setting: "reasoning_effort",
     requested: "xhigh",
     effective: "high",
-    reason:
-      "Running with High reasoning. Your organization doesn't allow Xhigh.",
+    reason: "Running with High reasoning. Managed policy doesn't allow Xhigh.",
   });
 
   const plain = await context();

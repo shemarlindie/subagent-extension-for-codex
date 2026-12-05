@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { afterEach, expect, test, vi } from "vitest";
 
+import * as processInfo from "../../src/core/service/platform/service/process-info.ts";
 import { stopService } from "./service.ts";
 
 let data: string;
@@ -19,12 +20,10 @@ test("waits for forced termination before returning control to cleanup", async (
   let forced = false;
   let exited = false;
 
+  vi.spyOn(processInfo, "isProcessRunning").mockImplementation(() => !exited);
+
   vi.spyOn(process, "kill").mockImplementation((_pid, signal) => {
     if (signal === "SIGKILL") forced = true;
-
-    if (signal === 0 && exited) {
-      throw Object.assign(new Error("No such process"), { code: "ESRCH" });
-    }
 
     return true;
   });

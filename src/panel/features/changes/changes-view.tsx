@@ -95,11 +95,14 @@ export function ChangesView({
 
       const diffs = diffsRef.current;
 
-      const shortfall =
+      // scrollHeight is whole pixels while the offset can be fractional, so
+      // round up or the file stops a pixel short of the top.
+      const shortfall = Math.ceil(
         container.scrollTop +
-        offset +
-        container.clientHeight -
-        container.scrollHeight;
+          offset +
+          container.clientHeight -
+          container.scrollHeight,
+      );
 
       // A file near the end can't reach the top, so it would stay under the
       // open navigator and the file above would read as current. Add space

@@ -3,6 +3,7 @@ import {
   conversation,
   MESSAGE_EVENTS,
 } from "../../../../shared/tasks/conversation/messages.ts";
+import { busyStatuses } from "../../../../shared/tasks/model.ts";
 import { planSummary } from "../../../../shared/tasks/plan.ts";
 import type { Store } from "../storage/store.ts";
 import type { Drafts } from "./drafts.ts";
@@ -17,6 +18,9 @@ const WAKE = new Set([
   "agent.reply",
   "agent.visual",
   "task.turn_ended",
+  "task.completed",
+  "task.failed",
+  "task.interrupted",
   "agent.input_required",
 ]);
 
@@ -33,47 +37,50 @@ export async function pollMessages(
   after: number,
   waitSeconds: number,
 ) {
-  store.get(id, owner);
-  let wake!: () => void;
-  const woken = new Promise<void>((resolve) => (wake = resolve));
+  let result = read(store, owner, id, after);
 
-  const onEvent = (e: Event, eventOwner: string) => {
-    if (eventOwner === owner && e.task_id === id && WAKE.has(e.type)) wake();
-  };
+  if (!result.settled && waitSeconds > 0) {
+    const { promise, resolve } = Promise.withResolvers<void>();
 
-  // Listen before reading, so an event between the two can't be missed.
-  store.bus.on("event", onEvent);
-  const timer = setTimeout(wake, waitSeconds * 1000);
+    const onEvent = (event: Event, eventOwner: string) => {
+      if (
+        eventOwner === owner &&
+        event.task_id === id &&
+        WAKE.has(event.type)
+      ) {
+        resolve();
+      }
+    };
 
-  try {
-    let result = read(store, owner, id, after);
+    // The read and subscription are synchronous, so a task event cannot fall between them.
+    store.bus.on("event", onEvent);
+    const timer = setTimeout(resolve, waitSeconds * 1000);
 
-    if (!result.settled && waitSeconds > 0) {
-      await woken;
-      result = read(store, owner, id, after);
+    try {
+      await promise;
+    } finally {
+      clearTimeout(timer);
+      store.bus.off("event", onEvent);
     }
 
-    const { task, messages } = result;
-    // A read that waited out its time shows the text written so far.
-    const draft = !result.settled ? drafts.get(id) : undefined;
-
-    return {
-      messages,
-      next_cursor: Math.max(after, store.lastEventId(id)),
-      status: task.status,
-      turn: task.turn,
-      running: ["queued", "starting", "running", "waiting"].includes(
-        task.status,
-      ),
-      pending_input: task.pending_input ?? null,
-      queued_messages: task.queue.length,
-      ...(task.plan ? { plan: planSummary(task.plan) } : {}),
-      ...(draft ? { draft } : {}),
-    };
-  } finally {
-    clearTimeout(timer);
-    store.bus.off("event", onEvent);
+    result = read(store, owner, id, after);
   }
+
+  const { task, messages } = result;
+  // A read that waited out its time shows the text written so far.
+  const draft = !result.settled ? drafts.get(id) : undefined;
+
+  return {
+    messages,
+    next_cursor: Math.max(after, store.lastEventId(id)),
+    status: task.status,
+    turn: task.turn,
+    running: busyStatuses.includes(task.status),
+    pending_input: task.pending_input ?? null,
+    queued_messages: task.queue.length,
+    ...(task.plan ? { plan: planSummary(task.plan) } : {}),
+    ...(draft ? { draft } : {}),
+  };
 }
 
 function read(store: Store, owner: string, id: string, after: number) {

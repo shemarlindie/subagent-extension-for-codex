@@ -1,5 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import {
   useController,
@@ -11,64 +10,21 @@ import { defineDialog } from "../../shared/dialogs/dialog-definition.ts";
 import { formatBytes } from "../../shared/utils/format.ts";
 import { scrollContainer } from "../../shared/utils/scroll-container.ts";
 import { DiffFile } from "../file-preview/diff/diff-file.tsx";
-import { FileBadge } from "../file-preview/file-badge.tsx";
-import {
-  fileFormat,
-  fileName,
-  type FileView,
-} from "../file-preview/file-format.ts";
+import { fileFormat, type FileView } from "../file-preview/file-format.ts";
+import { FilePreviewHeading } from "../file-preview/file-preview-heading.tsx";
 import { FilePreviewOptions } from "../file-preview/file-preview-options.tsx";
 import { FilePreview } from "../file-preview/file-preview.tsx";
+import { FileToolbar } from "../file-preview/file-toolbar.tsx";
 import { Progress } from "../file-preview/progress.tsx";
-import { usePreviewHeading } from "../file-preview/use-preview-heading.ts";
+import { usePreviewRead } from "../file-preview/use-preview-read.ts";
 import type { Task } from "../tasks/types.ts";
 import { AskFileButton } from "./ask-file-button.tsx";
 import { ChangedFileNav } from "./changed-file-nav.tsx";
 import { listedDiffs } from "./changed-files.ts";
 import { DiffReadError } from "./diff-read-error.tsx";
 import { OpenFileButton } from "./open-file-button.tsx";
-import { readChangedFile } from "./read-changes.ts";
-import type { ChangedFileContent } from "./types.ts";
 import { isViewed, nextUnviewed, useViewedFiles } from "./use-viewed-files.ts";
 import { ViewedToggle } from "./viewed-toggle.tsx";
-
-type Settled =
-  | { status: "ready"; file: ChangedFileContent }
-  | { status: "error"; message: string };
-
-/** The last file read, which stays until the next one is ready. */
-type Read = Settled & { taskId: string; path: string };
-
-/** Reads the file, every part, when the preview opens or moves to it. */
-function useChangedFile(task: Task, path: string) {
-  const controller = useController();
-  const [read, setRead] = useState<Read>();
-
-  useEffect(() => {
-    let current = true;
-
-    readChangedFile(task.id, path, (args) =>
-      controller.tool<ChangedFileContent>("get_changed_file", args),
-    ).then(
-      (file) =>
-        current && setRead({ taskId: task.id, path, status: "ready", file }),
-      (error: unknown) =>
-        current &&
-        setRead({
-          taskId: task.id,
-          path,
-          status: "error",
-          message: error instanceof Error ? error.message : String(error),
-        }),
-    );
-
-    return () => {
-      current = false;
-    };
-  }, [controller, task.id, path]);
-
-  return read?.taskId === task.id ? read : undefined;
-}
 
 /** The task's changed files, as the Changes tab last listed them. */
 function useChangedFiles(task: Task) {
@@ -136,14 +92,16 @@ type ChangedFilePreviewProps = {
  */
 export function ChangedFilePreview({ task, path }: ChangedFilePreviewProps) {
   const controller = useController();
-  const read = useChangedFile(task, path);
+  const args = useMemo(() => ({ task_id: task.id, path }), [task.id, path]);
+  const last = usePreviewRead("get_changed_file", args);
+  const read = last?.args.task_id === task.id ? last : undefined;
   // The file showing: the one asked for once read, until then the last one.
-  const shown = read?.path ?? path;
-  const loading = read?.path !== path;
+  const shown = read?.args.path ?? path;
+  const loading = read?.args.path !== path;
   const diffRead = useFileDiff(task, shown);
   const diff = diffRead?.status === "ready" ? diffRead.diff : undefined;
 
-  const file = read?.status === "ready" ? read.file : undefined;
+  const file = read?.status === "ready" ? read.page : undefined;
 
   const progress =
     loading && read ? <Progress label={`Loading ${path}`} /> : null;
@@ -156,7 +114,6 @@ export function ChangedFilePreview({ task, path }: ChangedFilePreviewProps) {
   );
 
   const root = useRef<HTMLDivElement>(null);
-  const optionsTarget = usePreviewHeading(root);
   // Viewed was used to move on, so the next file's Viewed takes focus.
   const refocusViewed = useRef(false);
 
@@ -241,16 +198,6 @@ export function ChangedFilePreview({ task, path }: ChangedFilePreviewProps) {
       data-stale={loading && Boolean(read)}
       data-initial-loading={firstRead || undefined}
     >
-      {optionsTarget &&
-        createPortal(
-          <FilePreviewOptions
-            wrapLines={wrapLines}
-            onWrapLinesChange={(value) =>
-              void controller.panelSettings.set("changes_wrap_lines", value)
-            }
-          />,
-          optionsTarget,
-        )}
       {firstRead && (
         <div
           className="file-preview-loading"
@@ -285,26 +232,21 @@ export function ChangedFilePreview({ task, path }: ChangedFilePreviewProps) {
       )}
       {!firstRead && file?.state !== "present" && (
         <div className="file-preview" data-wrap-lines={wrapLines}>
-          <div className="file-preview-toolbar">
-            {/* A loaded file's shape, so the toolbar holds its height. */}
-            <FileBadge
-              path={shown}
-              format={fileFormat({
-                path: shown,
-                content: "",
-                mime_type: file?.mime_type,
-              })}
-            />
-            <span className="file-meta">
-              <span className="file-name">{fileName(shown)}</span>
-            </span>
+          <FileToolbar
+            path={shown}
+            format={fileFormat({
+              path: shown,
+              content: "",
+              mime_type: file?.mime_type,
+            })}
+          >
             <span className="toolbar-actions">
               {openButton}
               {askButton}
               {viewedToggle}
             </span>
             {progress}
-          </div>
+          </FileToolbar>
           <div className="file-preview-body">
             {read.status === "error" && (
               <p className="form-error" role="alert">
@@ -345,9 +287,9 @@ export const changedFileDialog = defineDialog<"file">({
   render: ({ task, path }) => <ChangedFilePreview task={task} path={path} />,
   // Keep navigation mounted across files.
   headingActions: ({ task, path }) => (
-    <div className="file-preview-heading-actions">
+    <FilePreviewHeading>
       <ChangedFileNav task={task} path={path} />
-      <span className="file-preview-options-target" data-file-preview-options />
-    </div>
+      <FilePreviewOptions setting="changes_wrap_lines" />
+    </FilePreviewHeading>
   ),
 });

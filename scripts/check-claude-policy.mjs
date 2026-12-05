@@ -1,5 +1,5 @@
-// Qualifies the org policy behavior the extension builds on, without quota. It
-// plants a cached policy in a temporary config directory, so it needs no org.
+// Qualifies the managed policy behavior the extension builds on, without quota. It
+// plants a cached policy in a temporary config directory, so it runs without an organization account.
 // An eligible session sends only a fake key to the settings endpoint, which
 // refuses it, and no turn runs. Exits non-zero when anything has changed.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -119,7 +119,7 @@ if (!open) {
 
 if (failures.length) {
   console.error(
-    `\nOrg policy behavior changed. Sandboxed tasks may refuse to start, and the panel's locks may be wrong. See docs/claude-verification.md.`,
+    `\nManaged policy behavior changed. Sandboxed tasks may refuse to start, and the panel's locks may be wrong. See docs/claude-verification.md.`,
   );
 
   process.exit(1);
