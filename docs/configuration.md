@@ -294,19 +294,15 @@ tasks. Custom instructions cannot expand permissions or sandbox access.
 | Skip prompts     | **Full access** (`full-access`)                                                                                          | `bypassPermissions` skips ordinary permission checks. Session restrictions still apply.                              |
 | Other modes      |                                                                                                                          | `acceptEdits` approves file edits automatically. `dontAsk` denies actions that would prompt and can block questions. |
 
-For a single task, set `provider_options.codex.permission_profile` or
-`provider_options.claude.permission_mode`. Omit it or use `inherit` for the
-profile or saved setting. Only you can grant more access than the saved setting.
+Read-only profiles use **Read only** in Codex and default to **Plan** in Claude.
+Writable profiles use the provider’s saved permissions unless you choose a
+different setting for the task.
 
-Delegated Codex workers use Codex’s built-in filesystem permission profiles.
-Claude workers use the extension’s permission mode regardless of their own
-`permissions.defaultMode` or the parent agent’s mode.
-
-Reviewers and researchers always run read only in Codex. In Claude they start in
-`plan` unless the task specifies another mode. Use an implementer when you want
-Claude to request plan approval and then make changes. See
-[Codex policy](#codex-policy) for when a saved profile can fall back to read
-only.
+To set permissions for a single task, use
+`provider_options.codex.permission_profile` or
+`provider_options.claude.permission_mode`. Omit the option or use `inherit` to
+keep the profile’s default. Only you can grant more access than the saved
+setting. See [Codex policy](#codex-policy) for managed restrictions.
 
 **Approval decision maker** selects who answers requests the provider sends to
 the extension. You answer in the panel. A parent agent answers with
