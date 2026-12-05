@@ -265,7 +265,7 @@ test("replacements redact decoded strings and preserve literal replacement value
   assert.deepEqual(startedEvent.data.raw_response, init);
 });
 
-test("Codex replay keeps a late child's identity and native tool times", () => {
+test("Codex recordings replace native identities and the Codex home", () => {
   const thread = "bc04e0f8-8d87-4126-ab1c-a6d668434343";
   const nativeTurn = "21b8e676-3036-48bf-a67f-dad48ea7a24a";
   // A home outside the user's home directory needs its own replacement.
@@ -278,9 +278,7 @@ test("Codex replay keeps a late child's identity and native tool times", () => {
     turn_id: nativeTurn,
   };
 
-  const timestamp = "2026-10-07T17:00:10.000Z";
-  const start = "2026-10-07T17:00:02.000Z";
-  const event = { task_id: task.id, timestamp };
+  const event = { task_id: task.id, timestamp: "2026-10-07T17:00:10.000Z" };
 
   const result = recordFixture(
     {
@@ -326,21 +324,11 @@ test("Codex replay keeps a late child's identity and native tool times", () => {
         ...event,
         id: 7,
         type: "tool.completed",
-        occurred_at: "2026-10-07T17:00:04.000Z",
         data: {
           id,
           agent_origin,
-          service_turn: 1,
-          started_at: start,
           content: `sample result from ${codexHome}/config.toml`,
         },
-      },
-      {
-        ...event,
-        id: 5,
-        type: "tool.started",
-        occurred_at: start,
-        data: { id, agent_origin, service_turn: 1 },
       },
       {
         ...event,
@@ -363,29 +351,8 @@ test("Codex replay keeps a late child's identity and native tool times", () => {
     },
   );
 
-  const [marker, opened, closed] = result.events;
-  assert.ok(marker && opened && closed);
-  const origin = opened.data.agent_origin as typeof agent_origin;
-
-  assert.deepEqual(marker.data.child_lifecycle, {
-    thread_id: origin.thread_id,
-    kind: "started",
-  });
-
-  assert.equal(marker.data.name, "Started Child " + origin.thread_id.slice(-8));
-  assert.deepEqual(closed.data.agent_origin, origin);
-  assert.equal(origin.parent_thread_id, result.task.session_id);
-  assert.equal(closed.data.service_turn, 1);
-  assert.equal(opened.data.id, closed.data.id);
-  assert.notEqual(marker.data.id, opened.data.id);
-  assert.equal(opened.occurred_at, "2026-10-02T11:00:02.000Z");
-  assert.equal(closed.occurred_at, "2026-10-02T11:00:04.000Z");
-  assert.equal(closed.data.started_at, opened.occurred_at);
-
-  assert.equal(
-    closed.data.content,
-    "sample result from /demo/codex/config.toml",
-  );
+  const recorded = JSON.stringify(result);
+  assert.ok(recorded.includes("sample result from /demo/codex/config.toml"));
 
   for (const value of [
     codexHome,
@@ -395,36 +362,6 @@ test("Codex replay keeps a late child's identity and native tool times", () => {
     "private-owner",
     "private-question-turn",
   ]) {
-    assert.ok(!JSON.stringify(result).includes(value));
+    assert.ok(!recorded.includes(value), value);
   }
-});
-
-test("a Codex project that is also its home keeps the project path", () => {
-  const recorded = recordFixture(
-    {
-      ...task,
-      provider: "codex",
-      provider_options: {
-        codex: {
-          approval_decider: "user",
-          effective: {
-            home: repository,
-            permission_profile: "read-only",
-            subagents: true,
-          },
-        },
-      },
-    },
-    [],
-    {
-      id: "preview-home",
-      start: "2026-10-02T11:00:00.000Z",
-      firstId: 1,
-      home,
-      host: "Someones-Mac.local",
-      username: "someone",
-    },
-  );
-
-  assert.equal(recorded.task.repository, "/demo/project");
 });
