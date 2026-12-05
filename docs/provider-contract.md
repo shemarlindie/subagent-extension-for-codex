@@ -41,9 +41,9 @@ details in `error`. Clients map the code to display text. Failures without
 details save only the code.
 
 The task conversation layer builds the prompt. A new session receives the
-original request, workspace context, the request's attachment list and bounded
-conversation history. A resumed session receives unsent messages and any
-workspace reminder. Each sent message carries the list of its attachments.
+original request, supplied context and bounded conversation history. A resumed
+session receives unsent messages. Each message lists its attachments. Workspace
+guidance belongs in the provider’s worker instructions.
 
 `RunContext.attachments` is the real path the provider exposes to the worker for
 read-only access without prompts. Task control supplies the path on every turn

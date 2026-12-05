@@ -77,34 +77,17 @@ export class SessionPrompts {
    * earlier conversation, then the messages the worker hasn't received.
    */
   sessionPrompt(t: Task) {
-    const workspaceContext = this.workspaceContext(t);
     const attached = this.byMessage(t);
     const attachments = this.attachmentList(t, attached.get(REQUEST_ID));
     const transcript = t.turn > 1 ? this.transcript(t, attached) : "";
 
     return [
       t.description,
-      ...(workspaceContext ? [workspaceContext] : []),
       ...(t.context ?? []),
       ...(attachments ? [attachments] : []),
       ...(transcript ? [transcript] : []),
       ...this.unsent(t, attached),
     ].join("\n\n");
-  }
-
-  /** What a new session needs to know about working in the project folder. */
-  private workspaceContext(t: Task) {
-    if (t.workspace_strategy !== "current_repo") return "";
-
-    if (t.no_git) {
-      return "This task runs directly in a folder with no Git history. Write profiles edit its files directly, and those edits can't be undone with Git. Preserve unrelated files.";
-    }
-
-    if (!t.base_commit) {
-      return "This task runs directly in a Git repository that had no commits when the task started. Write profiles edit its files directly, and those edits may not be recoverable from Git. Preserve unrelated files.";
-    }
-
-    return "This task runs in the current repository, including staged, unstaged and untracked files. Write profiles edit this checkout directly. Preserve unrelated uncommitted changes.";
   }
 
   /** The task's attachments by the message they came with. */
@@ -178,14 +161,7 @@ export class SessionPrompts {
   resumedPrompt(t: Task) {
     const unsent = this.unsent(t);
 
-    return [
-      ...(t.workspace_strategy === "current_repo"
-        ? [
-            `Note: this ${t.no_git ? "folder" : "checkout"} is shared, so it may have changed since your last turn, including edits by the user.`,
-          ]
-        : []),
-      ...(unsent.length ? unsent : ["Continue the task."]),
-    ].join("\n\n");
+    return unsent.length ? unsent.join("\n\n") : "Continue the task.";
   }
 
   /**

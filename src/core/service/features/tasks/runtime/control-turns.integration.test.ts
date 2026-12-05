@@ -166,8 +166,9 @@ test("a follow-up without a resumable session starts a new one carrying the conv
 });
 
 test("a command is a resumed turn's whole prompt, and a message starting with a path isn't a command", async () => {
-  const recorder = new PromptRecorder();
-  const { c, store, repo } = await setup(recorder);
+  const provider = new TestProvider();
+  const runs = vi.spyOn(provider, "run");
+  const { c, store, repo } = await setup(provider);
 
   const t = await c.start("alice", {
     ...input(repo),
@@ -184,8 +185,15 @@ test("a command is a resumed turn's whole prompt, and a message starting with a 
   }
 
   await until(() => store.get(t.id, "alice").status === "completed");
-  assert.equal(recorder.prompts[1], "/compact keep the test plan");
-  assert.match(recorder.prompts[2] ?? "", /^Note: this checkout is shared/);
+
+  assert.deepEqual(
+    runs.mock.calls.slice(1).map(([ctx, prompt]) => [ctx.command, prompt]),
+    [
+      ["compact", "/compact keep the test plan"],
+      [undefined, "/tmp/notes.txt is broken"],
+    ],
+  );
+
   await c.close();
 });
 

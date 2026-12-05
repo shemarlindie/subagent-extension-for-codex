@@ -5,9 +5,12 @@ function workspaceRule(task: Task) {
     return "Never modify the primary checkout.";
   }
 
-  return task.no_git || !task.base_commit
-    ? "This is the user's project folder, with no Git history to undo edits. Preserve unrelated files. Write profiles edit it directly."
-    : "This is the current repository. Preserve unrelated uncommitted changes. Write profiles edit the user checkout directly.";
+  const gitContext =
+    task.no_git || !task.base_commit
+      ? "There is no Git history to restore changes from."
+      : "The checkout can include staged, unstaged and untracked files.";
+
+  return `You share this folder with the user. Edits apply directly. Check for user edits between turns. Preserve unrelated files and changes. ${gitContext}`;
 }
 
 /** Compose a worker's native instructions from the saved task, with its custom profile text last. */
