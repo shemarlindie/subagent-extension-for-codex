@@ -1,6 +1,7 @@
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
 import type { RunContext } from "../../../src/core/service/features/providers/types.ts";
+import { withoutPrivateTaskState } from "../../../src/core/service/platform/server/tools.ts";
 import type { EventEnvelope } from "../../../src/core/shared/events/event-contract.ts";
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
 // Turns a task recorded from a real run into a preview fixture: its task
@@ -13,6 +14,10 @@ import {
   type ClaudeMeasurements,
 } from "../../../src/providers/claude/service/events/normalize.ts";
 import { originalResponseLookup } from "../../../src/providers/claude/shared/responses.ts";
+import {
+  codexHomeReplacement,
+  codexRecordingIds,
+} from "./codex-recording-ids.ts";
 
 /** A recorded run, as `dev/panel/recorded/*.json` stores it. */
 export type RecordedFixture = { task: Task; events: EventEnvelope[] };
@@ -71,30 +76,28 @@ const PROVIDER_EVENTS = new Set([
 ]);
 
 /**
- * Sanitizes a recorded task and its events into a fixture:
- *
- * - paths (the repository, the workspace and its parent, the home
- *   directory), the host and user names, the task and session ids and API request ids
- *   become fixture values, including Claude's dash-encoded project paths;
- * - system/init messages lose the user's skills, plugins, MCP servers and
- *   commands, and their local paths; rate-limit events keep only their
- *   status and window, without the account's usage or overage policy;
- * - thinking blocks and streamed signature deltas use a placeholder signature;
- * - events are renumbered from `firstId` and moved to `start`;
- * - the task belongs to the preview owner, has no workspace (its Changes tab
- *   is empty), and is renamed when `title` is given.
- *
- * Provider events are derived again from the sanitized original response,
- * so they match what the provider records today.
+ * Move a task and its events onto the fixture timeline, stripping private task
+ * state, profile instructions and machine identifiers. Codex keeps normalized
+ * payloads with aliased native identities and shifted occurrence and tool start
+ * times. Claude events are rebuilt from their sanitized SDK responses.
  */
 export function recordFixture(
   task: Task,
   events: EventEnvelope[],
   options: RecordingOptions & { home: string; host: string; username: string },
 ): RecordedFixture {
+  const sorted = [...events].sort((a, b) => a.id - b.id);
+  const codex = task.provider === "codex";
+
   const replacements: [string, string][] = [
     ...(options.replace ?? []),
     [task.id, options.id],
+    ...(codex
+      ? [
+          ...codexRecordingIds(sorted, task.session_id),
+          ...codexHomeReplacement(task),
+        ]
+      : []),
     ...(task.session_id
       ? [[task.session_id, FIXTURE_SESSION] as [string, string]]
       : []),
@@ -180,23 +183,85 @@ export function recordFixture(
   const sanitize = <T>(value: T): T =>
     sanitizeValue(JSON.parse(JSON.stringify(value))) as T;
 
-  const sorted = [...events].sort((a, b) => a.id - b.id);
   const origin = Date.parse(sorted[0]?.timestamp ?? task.created_at);
   const shift = Date.parse(options.start) - origin;
 
   const moved = (time: string) =>
     new Date(Date.parse(time) + shift).toISOString();
 
-  const lookup = originalResponseLookup(sorted);
+  const claudeData = codex
+    ? undefined
+    : claudeRecordingData(sorted, options, sanitize);
+
+  const recorded = sorted.map((event, index) => {
+    let data: Record<string, unknown>;
+
+    if (claudeData) {
+      data = claudeData(event, index);
+    } else {
+      const { raw_response: _raw, response_ref: _ref, ...fields } = event.data;
+      data = sanitize(fields);
+
+      if (
+        event.type === "tool.completed" &&
+        typeof fields.started_at === "string"
+      ) {
+        data.started_at = moved(fields.started_at);
+      }
+    }
+
+    return {
+      id: options.firstId + index,
+      task_id: options.id,
+      type: event.type,
+      timestamp: moved(event.timestamp),
+      ...(event.occurred_at && { occurred_at: moved(event.occurred_at) }),
+      data,
+    };
+  });
+
+  const clean = sanitize(withoutPrivateTaskState(task)) as Task;
+  delete clean.profile_instructions;
+  if (codex && clean.session_owner) clean.session_owner = FIXTURE_HOST;
+
+  for (const field of WORKSPACE_FIELDS) delete clean[field];
+
+  return {
+    task: {
+      ...clean,
+      id: options.id,
+      owner: "preview",
+      ...(options.title ? { title: options.title } : {}),
+      ...(options.conversationId
+        ? { conversation_id: options.conversationId }
+        : {}),
+      created_at: moved(task.created_at),
+      updated_at: moved(task.updated_at),
+      ...(task.started_at ? { started_at: moved(task.started_at) } : {}),
+      ...(task.completed_at ? { completed_at: moved(task.completed_at) } : {}),
+      ...(task.run_started_at
+        ? { run_started_at: moved(task.run_started_at) }
+        : {}),
+    },
+    events: recorded,
+  };
+}
+
+/** Rebuild each group of Claude events once from its sanitized SDK message. */
+function claudeRecordingData(
+  events: EventEnvelope[],
+  options: RecordingOptions,
+  sanitize: <T>(value: T) => T,
+) {
+  const lookup = originalResponseLookup(events);
   const responseRefs = new Map<string, string>();
   const derivedEvents = new Map<string, DerivedEvent[]>();
   const normalize = claudeMessageNormalizer();
 
-  const recorded = sorted.map((event, index) => {
+  return (event: EventEnvelope, index: number) => {
     const { raw_response: _raw, response_ref: ref, ...fields } = event.data;
     const identity = typeof ref === "string" ? ref : undefined;
     const original = identity ? lookup(event) : undefined;
-    let data: Record<string, unknown>;
 
     if ((identity || PROVIDER_EVENTS.has(event.type)) && !original) {
       throw new Error(
@@ -236,47 +301,17 @@ export function recordFixture(
         );
       }
 
-      data = {
+      return {
         ...derived.data,
         response_ref: responseRefs.get(identity),
         ...(raw ? { raw_response: raw } : {}),
       };
-    } else {
-      data = sanitize(fields);
-      scrubRateLimits(data, options.start);
     }
 
-    return {
-      id: options.firstId + index,
-      task_id: options.id,
-      type: event.type,
-      timestamp: moved(event.timestamp),
-      data,
-    };
-  });
+    const data = sanitize(fields);
+    scrubRateLimits(data, options.start);
 
-  const clean = sanitize(task) as Task & Record<string, unknown>;
-
-  for (const field of WORKSPACE_FIELDS) delete clean[field];
-
-  return {
-    task: {
-      ...clean,
-      id: options.id,
-      owner: "preview",
-      ...(options.title ? { title: options.title } : {}),
-      ...(options.conversationId
-        ? { conversation_id: options.conversationId }
-        : {}),
-      created_at: moved(task.created_at),
-      updated_at: moved(task.updated_at),
-      ...(task.started_at ? { started_at: moved(task.started_at) } : {}),
-      ...(task.completed_at ? { completed_at: moved(task.completed_at) } : {}),
-      ...(task.run_started_at
-        ? { run_started_at: moved(task.run_started_at) }
-        : {}),
-    },
-    events: recorded,
+    return data;
   };
 }
 

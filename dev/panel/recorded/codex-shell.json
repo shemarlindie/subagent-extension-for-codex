@@ -1,0 +1,151 @@
+{
+  "task": {
+    "id": "preview-recorded-codex-shell",
+    "owner": "preview",
+    "title": "Recorded: read a sample file",
+    "description": "Read a sample file\n\nRun cat sample.txt once using the shell, then reply with just its contents.",
+    "provider": "codex",
+    "provider_options": {
+      "codex": {
+        "permission_profile": "ask",
+        "project_config": false,
+        "integrations": false,
+        "subagents": true,
+        "approval_decider": "user",
+        "effective": {
+          "home": "/demo/codex",
+          "permission_profile": "read-only",
+          "model": "gpt-6-luna",
+          "effort": "low",
+          "subagents": true
+        },
+        "token_usage": {
+          "thread_id": "preview-session",
+          "total": {
+            "totalTokens": 29146,
+            "inputTokens": 29103,
+            "cachedInputTokens": 0,
+            "cacheWriteInputTokens": 0,
+            "outputTokens": 43,
+            "reasoningOutputTokens": 0
+          },
+          "through_turn": 1
+        },
+        "context_usage": {
+          "total_tokens": 14591,
+          "window_tokens": 258400,
+          "auto_compact_tokens": null,
+          "categories": [
+            { "name": "Uncached input", "tokens": 14583 },
+            { "name": "Output", "tokens": 8 }
+          ]
+        }
+      }
+    },
+    "worker_profile": "researcher",
+    "repository": "/demo/project",
+    "revision": "HEAD",
+    "workspace_strategy": "current_repo",
+    "budget": { "max_runtime_minutes": 3, "max_cost_usd": null },
+    "created_by": "parent",
+    "status": "completed",
+    "created_at": "2026-10-02T11:14:59.999Z",
+    "updated_at": "2026-10-02T11:15:04.906Z",
+    "instructions_sent": 0,
+    "pending_steers": [],
+    "queue": [],
+    "turn": 1,
+    "runtime_ms": 4856,
+    "model": "gpt-6-luna",
+    "reasoning_effort": "low",
+    "started_at": "2026-10-02T11:15:00.047Z",
+    "session_owner": "preview-host",
+    "session_id": "preview-session",
+    "completed_at": "2026-10-02T11:15:04.905Z",
+    "conversation_id": "dev-thread"
+  },
+  "events": [
+    {
+      "id": 52000,
+      "task_id": "preview-recorded-codex-shell",
+      "type": "task.queued",
+      "timestamp": "2026-10-02T11:15:00.000Z",
+      "data": {}
+    },
+    {
+      "id": 52001,
+      "task_id": "preview-recorded-codex-shell",
+      "type": "task.started",
+      "timestamp": "2026-10-02T11:15:00.047Z",
+      "data": { "turn": 1 }
+    },
+    {
+      "id": 52002,
+      "task_id": "preview-recorded-codex-shell",
+      "type": "tool.started",
+      "timestamp": "2026-10-02T11:15:03.793Z",
+      "occurred_at": "2026-10-02T11:15:03.791Z",
+      "data": {
+        "id": "preview-item-00000001",
+        "name": "Shell",
+        "input": { "command": "/bin/zsh -lc 'cat sample.txt'" }
+      }
+    },
+    {
+      "id": 52003,
+      "task_id": "preview-recorded-codex-shell",
+      "type": "tool.completed",
+      "timestamp": "2026-10-02T11:15:03.794Z",
+      "occurred_at": "2026-10-02T11:15:03.791Z",
+      "data": {
+        "id": "preview-item-00000001",
+        "name": "Shell",
+        "error": false,
+        "input": { "command": "/bin/zsh -lc 'cat sample.txt'" },
+        "started_at": "2026-10-02T11:15:03.791Z"
+      }
+    },
+    {
+      "id": 52004,
+      "task_id": "preview-recorded-codex-shell",
+      "type": "agent.completed",
+      "timestamp": "2026-10-02T11:15:04.893Z",
+      "data": {
+        "duration_ms": 4567,
+        "usage": {
+          "input_tokens": 29103,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 43
+        },
+        "is_error": false
+      }
+    },
+    {
+      "id": 52005,
+      "task_id": "preview-recorded-codex-shell",
+      "type": "agent.reply",
+      "timestamp": "2026-10-02T11:15:04.905Z",
+      "data": { "text": "BLUE_CEDAR", "turn": 1 }
+    },
+    {
+      "id": 52006,
+      "task_id": "preview-recorded-codex-shell",
+      "type": "task.turn_ended",
+      "timestamp": "2026-10-02T11:15:04.906Z",
+      "data": {
+        "turn": 1,
+        "outcome": "completed",
+        "runtime_ms": 4856,
+        "cost_usd": null
+      }
+    },
+    {
+      "id": 52007,
+      "task_id": "preview-recorded-codex-shell",
+      "type": "task.completed",
+      "timestamp": "2026-10-02T11:15:04.906Z",
+      "data": {}
+    }
+  ]
+}

@@ -264,3 +264,104 @@ test("replacements redact decoded strings and preserve literal replacement value
   assert.equal(task.description, "Review");
   assert.deepEqual(startedEvent.data.raw_response, init);
 });
+
+test("Codex recordings replace native identities and the Codex home", () => {
+  const thread = "bc04e0f8-8d87-4126-ab1c-a6d668434343";
+  const nativeTurn = "21b8e676-3036-48bf-a67f-dad48ea7a24a";
+  // A home outside the user's home directory needs its own replacement.
+  const codexHome = "/Volumes/team-project/codex-config";
+  const id = JSON.stringify([thread, nativeTurn, "private-item"]);
+
+  const agent_origin = {
+    thread_id: thread,
+    parent_thread_id: task.session_id,
+    turn_id: nativeTurn,
+  };
+
+  const event = { task_id: task.id, timestamp: "2026-10-07T17:00:10.000Z" };
+
+  const result = recordFixture(
+    {
+      ...task,
+      provider: "codex",
+      provider_options: {
+        codex: {
+          approval_decider: "user",
+          effective: {
+            home: codexHome,
+            permission_profile: "read-only",
+            subagents: true,
+          },
+        },
+      },
+      execution: {
+        turn: 2,
+        sent_before: 0,
+        owner: "private-owner",
+        deadline: null,
+      },
+    },
+    [
+      {
+        ...event,
+        id: 8,
+        type: "agent.input_required",
+        data: {
+          request: {
+            id: "request-1",
+            tool: "AskUserQuestion",
+            kind: "question",
+            input: {
+              agent_origin: {
+                ...agent_origin,
+                turn_id: "private-question-turn",
+              },
+            },
+          },
+        },
+      },
+      {
+        ...event,
+        id: 7,
+        type: "tool.completed",
+        data: {
+          id,
+          agent_origin,
+          content: `sample result from ${codexHome}/config.toml`,
+        },
+      },
+      {
+        ...event,
+        id: 3,
+        type: "tool.completed",
+        data: {
+          id: "spawn-item",
+          name: "Started Child 68434343",
+          child_lifecycle: { thread_id: thread, kind: "started" },
+        },
+      },
+    ],
+    {
+      id: "preview-child",
+      start: "2026-10-02T11:00:10.000Z",
+      firstId: 20,
+      home,
+      host: "Someones-Mac.local",
+      username: "someone",
+    },
+  );
+
+  const recorded = JSON.stringify(result);
+  assert.ok(recorded.includes("sample result from /demo/codex/config.toml"));
+
+  for (const value of [
+    codexHome,
+    thread,
+    nativeTurn,
+    "private-item",
+    "private-owner",
+    "private-question-turn",
+  ]) {
+    assert.ok(!recorded.includes(value), value);
+  }
+});
