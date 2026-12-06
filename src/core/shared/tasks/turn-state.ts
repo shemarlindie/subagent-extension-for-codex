@@ -28,10 +28,10 @@ export const turnStateSchema = z.object({
     })
     .optional(),
   /**
-   * The running turn's root reply was published while its worker still runs,
-   * so a restart completes the turn.
+   * When the running turn's root reply was published while its worker still
+   * runs. A restart completes the turn and charges its runtime to this time.
    */
-  root_finished: z.literal(true).optional(),
+  root_finished_at: z.string().optional(),
   /** A user decision keyed by the original message ID. */
   steer_decisions: z
     .record(

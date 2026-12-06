@@ -24,7 +24,7 @@ export function retainedRoots(
 
   return {
     publishRoot(output, completedAt) {
-      if (task.root_finished) return;
+      if (task.root_finished_at) return;
       const start = task.run_started_at;
       if (!start) throw new Error("Missing start time for the retained turn.");
 
@@ -46,7 +46,7 @@ export function retainedRoots(
           delete active.wrap_up;
         });
 
-        task.root_finished = true;
+        task.root_finished_at = new Date(completedAt).toISOString();
         store.save(task);
       });
     },
@@ -54,7 +54,7 @@ export function retainedRoots(
       const next = task.queue[0];
 
       if (
-        !task.root_finished ||
+        !task.root_finished_at ||
         control.stopped ||
         task.queue_paused ||
         !next ||
@@ -80,7 +80,7 @@ export function retainedRoots(
         // A spent budget throws here, which leaves the message queued.
         deadline = runtimeDeadline(task, start);
         task.turn++;
-        delete task.root_finished;
+        delete task.root_finished_at;
         changes.clearTurn(task);
         store.event(task, "task.started", { turn: task.turn });
         deliverNext(store, task);

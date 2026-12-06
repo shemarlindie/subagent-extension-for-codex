@@ -574,9 +574,9 @@ test("a retained handoff after the budget is spent leaves the message queued", a
   }
 });
 
-test.each([false, true])(
-  "a restart ends a running turn at once (root reply published: %s)",
-  async (published) => {
+test.each(["running", "published", "published past its budget"])(
+  "a restart ends a %s turn at once",
+  async (state) => {
     const worker = Object.assign(new TestProvider(), {
       retainsExecution: true as const,
     });
@@ -585,23 +585,48 @@ test.each([false, true])(
     const task = await c.start("alice", input(repo));
     await until(() => store.get(task.id, "alice").status === "completed");
     const run = vi.spyOn(worker, "run");
+    const started = Date.now() - 5000;
+    const before = store.get(task.id, "alice");
+    const spent = state === "published past its budget";
 
     // The service stopped during a turn, and its worker exited with it.
     store.save({
-      ...store.get(task.id, "alice"),
+      ...before,
       status: "running",
       turn: 2,
-      run_started_at: new Date().toISOString(),
-      ...(published && { root_finished: true }),
+      run_started_at: new Date(started).toISOString(),
+      ...(state !== "running" && {
+        root_finished_at: new Date(started + 2000).toISOString(),
+      }),
+      ...(spent && {
+        budget: { ...before.budget, max_runtime_minutes: 1 },
+        runtime_ms: 59_000,
+      }),
       queue: [
         { id: "later", message: "later", from: "parent", delivery: "queue" },
       ],
     });
 
     await c.recover();
-    assert.equal(store.get(task.id, "alice").root_finished, undefined);
+    const recovered = store.get(task.id, "alice");
+    assert.equal(recovered.root_finished_at, undefined);
 
-    if (published) {
+    if (state !== "running") {
+      // The turn is charged to its published reply.
+      const charged = (spent ? 59_000 : before.runtime_ms) + 2000;
+      assert.equal(recovered.runtime_ms, charged);
+    }
+
+    if (spent) {
+      // The charge spends the budget, so the queue waits.
+      assert.equal(recovered.status, "completed");
+      assert.equal(recovered.queue_paused, true);
+      assert.equal(run.mock.calls.length, 0);
+
+      return;
+    }
+
+    if (state === "published") {
       // The completed turn's queue goes on.
       await until(() => run.mock.calls.length === 1);
       await until(() => store.get(task.id, "alice").status === "completed");

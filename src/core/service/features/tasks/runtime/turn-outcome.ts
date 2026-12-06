@@ -14,7 +14,8 @@ import { endPlan } from "./task-plan.ts";
 
 /**
  * Ends a turn the service lost when it restarted. A root whose reply was
- * published completes, and its queue goes on. Any other turn is interrupted.
+ * published completes, charged to its reply, and its queue goes on unless that
+ * spent the runtime budget. Any other turn is interrupted.
  * Steers still inside the provider were lost with it, so they wait at the
  * front of the queue, which pauses as after any interrupt.
  */
@@ -24,16 +25,23 @@ export function endLostTurn(
   runsCommands: boolean,
   queued: (cause: QueueCause) => void,
 ) {
-  const finished = t.root_finished;
+  const finished = t.root_finished_at;
   clearPendingInput(t);
   delete t.error_code;
-  delete t.root_finished;
+  delete t.root_finished_at;
   delete t.next_submission_id;
   t.completed_at = now();
 
   if (finished) {
     t.status = "completed";
     delete t.error;
+
+    if (t.run_started_at) {
+      t.runtime_ms += Math.max(
+        0,
+        Date.parse(finished) - Date.parse(t.run_started_at),
+      );
+    }
 
     store.transaction(() => {
       endPlan(store, t);
@@ -154,7 +162,7 @@ export function recordFinishedTurn(
           : null,
     });
 
-    delete t.root_finished;
+    delete t.root_finished_at;
     delete t.next_submission_id;
 
     advanceAfterTurn(
@@ -204,7 +212,7 @@ export function publishTurn(
   reply: ActiveTurn["reply"],
   result: EventPayloadMap["task.turn_ended"],
 ) {
-  const published = task.root_finished;
+  const published = task.root_finished_at;
   if (!published && reply) store.event(task, "agent.reply", reply);
   endPlan(store, task);
   if (!published) store.event(task, "task.turn_ended", result);

@@ -56,7 +56,7 @@ export function turnActivity(
     const turn = nativeRoot ? state.retained?.rootTurns[nativeRoot] : undefined;
 
     const serviceTurn =
-      turn === ctx.task.turn && !ctx.task.root_finished ? undefined : turn;
+      turn === ctx.task.turn && !ctx.task.root_finished_at ? undefined : turn;
 
     if (!origin && !serviceTurn) return ctx;
 
