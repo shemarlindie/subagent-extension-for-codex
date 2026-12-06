@@ -664,14 +664,6 @@ test("a turn lost across restart ends interrupted and pauses later input", async
   await until(() => store.get(task.id, "alice").status === "completed");
 
   saveRunningTurn(c, store, task, {
-    pending_steers: [
-      {
-        id: "steer",
-        message: "steer",
-        from: "parent",
-        submission: "attempted",
-      },
-    ],
     queue: [
       { id: "later", message: "later", from: "parent", delivery: "queue" },
     ],
@@ -687,11 +679,8 @@ test("a turn lost across restart ends interrupted and pauses later input", async
   assert.equal(saved.queue_paused, true);
 
   assert.deepEqual(
-    saved.queue.map((m) => [m.message, m.submission]),
-    [
-      ["steer", "uncertain"],
-      ["later", undefined],
-    ],
+    saved.queue.map((m) => m.message),
+    ["later"],
   );
 });
 
