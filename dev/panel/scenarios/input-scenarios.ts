@@ -132,6 +132,9 @@ const permission = lifecycle(
   ],
 );
 
+const noteBody =
+  "Session expiry regressed when the refresh token rotated during an in-flight request; the retry used the stale token.";
+
 // A Codex MCP tool call that needs one-time human approval.
 const mcpToolRequest = {
   id: "preview-mcp-tool-request",
@@ -140,6 +143,10 @@ const mcpToolRequest = {
   presentation: {
     description: "Allow the notes MCP server to run save_note?",
     approveLabel: "Approve once",
+    details: [
+      { name: "title", value: "Fixture" },
+      { name: "body", value: noteBody },
+    ],
   },
   required_decider: "user",
   input: {
@@ -147,11 +154,7 @@ const mcpToolRequest = {
     tool: "save_note",
     arguments: [
       { name: "title", value: "Fixture" },
-      {
-        name: "body",
-        value:
-          "Session expiry regressed when the refresh token rotated during an in-flight request; the retry used the stale token.",
-      },
+      { name: "body", value: noteBody },
     ],
   },
 } satisfies Task["pending_input"];

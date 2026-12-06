@@ -449,8 +449,8 @@ answers, skips and **Respond**. Several questions form a stack you can step
 through. Unsent answers survive switching tasks until reload.
 
 Permission requests show their full payload in Chat, with commands formatted as
-code. Add an optional message, then choose **Deny** or **Approve**. Requests
-default to deny.
+code. Codex MCP tool requests show one line per argument instead. Add an
+optional message, then choose **Deny** or **Approve**. Requests default to deny.
 
 ### Reading position
 

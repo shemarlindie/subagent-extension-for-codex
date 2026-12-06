@@ -1,17 +1,4 @@
-import { z } from "zod";
-
 import type { Task } from "../../../app/state/types.ts";
-
-type PermissionRequest = NonNullable<Task["pending_input"]>;
-
-// The input `approveMcpTool` stores for a Codex MCP tool confirmation.
-const mcpToolInput = z.object({
-  server: z.string(),
-  tool: z.string(),
-  arguments: z
-    .array(z.object({ name: z.string(), value: z.unknown() }))
-    .optional(),
-});
 
 function labelFor(key: string) {
   return key
@@ -76,56 +63,24 @@ function PermissionValue({
   );
 }
 
-/**
- * Shows a Codex MCP tool request compactly: server and tool only when the
- * native message does not already name them, and one `name = value` line per
- * argument.
- */
-function McpToolDetails({
-  input: { server, tool, arguments: args = [] },
-  message,
-}: {
-  input: z.infer<typeof mcpToolInput>;
-  message?: string;
-}) {
-  const named = !!message?.includes(server) && message.includes(tool);
-  if (named && !args.length) return null;
-
-  return (
-    <div className="permission-mcp-details">
-      {!named && (
-        <p className="permission-mcp-target">
-          Server <code>{server}</code> · Tool <code>{tool}</code>
-        </p>
-      )}
-      {args.length > 0 && (
-        <ul className="permission-mcp-arguments" aria-label="Arguments">
-          {args.map(({ name, value }, index) => (
-            <li key={index}>
-              <code>{name}</code> ={" "}
-              {typeof value === "string" ? value : JSON.stringify(value)}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
+/** Shows the provider's detail lines, or else every input key. */
 export function PermissionInputDetails({
-  request: { tool, input, presentation },
+  request: { input, presentation },
 }: {
-  request: PermissionRequest;
+  request: NonNullable<Task["pending_input"]>;
 }) {
-  const mcpTool = tool === "Codex MCP tool" && mcpToolInput.safeParse(input);
+  const details = presentation?.details;
 
-  if (mcpTool && mcpTool.success) {
-    return (
-      <McpToolDetails
-        input={mcpTool.data}
-        message={presentation?.description}
-      />
-    );
+  if (details) {
+    return details.length ? (
+      <ul className="permission-detail-lines" aria-label="Request details">
+        {details.map(({ name, value }, index) => (
+          <li key={index}>
+            <span className="permission-detail-name">{name}</span> = {value}
+          </li>
+        ))}
+      </ul>
+    ) : null;
   }
 
   const entries = Object.entries(input);

@@ -87,9 +87,13 @@ it("routes native approvals by profile and decider", async () => {
     const confirmation = {
       mode: "form",
       serverName: "notes",
-      message: "Save the note?",
+      message: "Allow the notes MCP server to run save_note?",
       requestedSchema: { type: "object", properties: {} },
-      _meta: { codex_approval_kind: "mcp_tool_call", tool_name: "save_note" },
+      _meta: {
+        codex_approval_kind: "mcp_tool_call",
+        tool_name: "save_note",
+        tool_params_display: [{ name: "title", value: "Fixture" }],
+      },
     };
 
     const elicit = (params: Record<string, unknown>) =>
@@ -185,6 +189,13 @@ it("routes native approvals by profile and decider", async () => {
 
     if (tool === "Codex file change") {
       expect(req.presentation?.description).toContain("/fixture/file");
+    }
+
+    // The message already names the server and tool, so only arguments show.
+    if (tool === "Codex MCP tool") {
+      expect(req.presentation?.details).toEqual([
+        { name: "title", value: "Fixture" },
+      ]);
     }
 
     c.input(

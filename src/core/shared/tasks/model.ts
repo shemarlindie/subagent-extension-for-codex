@@ -204,6 +204,8 @@ export interface InputPresentation {
   formMessage?: string;
   formTitle?: string;
   formApproveLabel?: string;
+  /** `name = value` lines the panel shows in place of the raw input. */
+  details?: { name: string; value: string }[];
 }
 
 /** What Git can do for a folder. */

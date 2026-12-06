@@ -101,33 +101,21 @@
   padding-left: 10px;
   border-left: 1px solid var(--line);
 }
-.permission-mcp-details {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-  font-size: 12px;
-  line-height: 1.5;
-}
-.permission-mcp-target {
-  margin: 0;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-.permission-mcp-target code {
-  color: var(--text);
-}
-.permission-mcp-arguments {
+.permission-detail-lines {
   display: grid;
   gap: 2px;
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
+  font-size: 12px;
+  line-height: 1.5;
 }
-.permission-mcp-arguments li {
+.permission-detail-lines li {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.permission-mcp-arguments code {
+.permission-detail-name {
   color: var(--muted);
 }
 .permission-message {

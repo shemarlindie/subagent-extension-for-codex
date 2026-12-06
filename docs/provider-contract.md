@@ -187,7 +187,8 @@ provider without per-tool native permissions can use `executionTaskPolicy` for
 whole-execution approval. Presentation metadata never selects policy.
 
 A provider can name who must answer a request by passing a required decider to
-`RunContext.input`.
+`RunContext.input`. Its presentation can also set `details`, the `name = value`
+lines the panel shows in place of the raw input.
 
 A provider with `retainsExecution` reports `session_missing` only after it
 confirms that the saved session is gone. Other validation or resume failures
