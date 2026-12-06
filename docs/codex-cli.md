@@ -41,6 +41,10 @@ also select it on macOS.
 - `reads` checks that a researcher can read a fresh worktree file and an
   attachment on a follow-up turn.
 
+The runner does not cover held turn abandonment. **Check shutdown** depends on
+the app-server refusing an ephemeral `thread/start` with “Server is draining”
+after SIGTERM while a turn runs. Confirm that by hand for a new minimum version.
+
 Successful scenarios delete their native sessions. A failed run can leave files
 under `sessions` or `archived_sessions` in the Codex home used for the run.
 

@@ -2,6 +2,11 @@ import { dirname } from "node:path";
 
 import type { Provider } from "../../../../core/service/features/providers/types.ts";
 import { entryAt } from "../../../../core/service/platform/filesystem/entry-at.ts";
+import {
+  ConnectionLost,
+  NativeRequestError,
+  type AppServerClient,
+} from "./app-server-client.ts";
 import { cleanTerminals } from "./retained-execution.ts";
 import { executionState, TaskServer, waitForExit } from "./task-server.ts";
 
@@ -27,20 +32,24 @@ export async function retireHeldExecution(
   if (result.data.retirement === "confirmed") return;
   const requested = shutdownRequested || result.data.retirement === "requested";
 
-  // Recording and signalling run without yielding, and a refused signal clears
-  // the record. A recorded request was therefore sent, so later checks only wait.
-  // Codex treats a second SIGTERM as a forced stop of any running turn.
-  if (!requested && (await entryAt(server.endpoint))) {
+  if (await entryAt(server.endpoint)) {
     const client = await server.connect(pid);
+    let signalled = false;
 
     try {
       server.verifyListener(pid);
-      await cleanTerminals(client);
+
+      // A crash can save the request before its signal is sent, and Codex
+      // treats a second SIGTERM as a forced stop of any running turn.
+      if (requested) signalled = await draining(client);
+      else await cleanTerminals(client);
     } finally {
       await client.close();
     }
 
-    await requestShutdown(async () => server.signalListener(pid));
+    if (!signalled) {
+      await requestShutdown(async () => server.signalListener(pid));
+    }
   } else if (requested || (await entryAt(dirname(server.endpoint)))) {
     // Removing the directory erases the proof of exit, so record the request first.
     if (!shutdownRequested) await requestShutdown(async () => {});
@@ -50,4 +59,23 @@ export async function retireHeldExecution(
 
   await waitForExit(pid);
   await server.removeSocketDirectory();
+}
+
+/** Codex refuses new threads once SIGTERM starts its drain, and drops connections as it exits. */
+async function draining(client: AppServerClient) {
+  try {
+    await client.request("thread/start", { ephemeral: true });
+
+    return false;
+  } catch (error) {
+    if (
+      error instanceof ConnectionLost ||
+      (error instanceof NativeRequestError &&
+        error.message.startsWith("Server is draining"))
+    ) {
+      return true;
+    }
+
+    throw error;
+  }
 }

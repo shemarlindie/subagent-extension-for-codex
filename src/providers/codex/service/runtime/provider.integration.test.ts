@@ -45,6 +45,7 @@ it.each([
   "abandon held turn",
   "retry held turn",
   "unconfirmed shutdown",
+  "draining shutdown",
   "already stopped",
 ])("handles native turn recovery and cleanup on %s", async (prompt) => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "codex-runtime-")));
@@ -221,6 +222,7 @@ it.each([
       "abandon held turn",
       "retry held turn",
       "unconfirmed shutdown",
+      "draining shutdown",
       "already stopped",
     ].includes(prompt)
   ) {
@@ -236,7 +238,7 @@ it.each([
         return request.call(this, method, params);
       });
 
-    if (prompt === "unconfirmed shutdown") {
+    if (["unconfirmed shutdown", "draining shutdown"].includes(prompt)) {
       await writeFile(join(root, "discovery-mode"), prompt);
     }
 
@@ -261,20 +263,6 @@ it.each([
         deadline: null,
         retrying_held_turn: true,
       };
-
-      vi.spyOn(TaskServer.prototype, "signalListener").mockImplementationOnce(
-        () => {
-          throw new Error("Listener changed");
-        },
-      );
-
-      await expect(provider.recover(ctx, saved)).rejects.toMatchObject({
-        code: "execution_lost",
-      });
-
-      // A refused signal records no request, so the next attempt signals again.
-      const refused = executionState.parse(execution.save.mock.lastCall?.[0]);
-      expect(refused.retirement).toBeUndefined();
 
       vi.spyOn(
         TaskServer.prototype,
@@ -319,8 +307,19 @@ it.each([
 
       // A stale alias with no listener keeps the workspace protected.
       await expect(provider.abandon(saved, true, shutdown)).rejects.toThrow(
-        /socket directory/,
+        /socket is unavailable/,
       );
+
+      return;
+    }
+
+    if (prompt === "draining shutdown") {
+      // The signal arrived before a restart, so Check shutdown waits for the drain.
+      server.verifyListener(pid);
+      process.kill(pid, "SIGTERM");
+      await provider.abandon(saved, true, shutdown);
+      expect(shutdown).not.toHaveBeenCalled();
+      expect(await readdir(socketRoot)).toEqual([]);
 
       return;
     }
@@ -370,12 +369,9 @@ it.each([
       /Listener changed/,
     );
 
-    // After a restart, a recorded request waits for the signalled server to drain.
-    const checking = provider.abandon(saved, true, shutdown);
-    server.verifyListener(pid);
-    process.kill(pid, "SIGTERM");
-    await checking;
-    expect(shutdown).toHaveBeenCalledOnce();
+    // A restart after recording but before signalling sends the missed signal.
+    await provider.abandon(saved, true, shutdown);
+    expect(shutdown).toHaveBeenCalledTimes(2);
     expect(await readdir(socketRoot)).toEqual([]);
 
     return;

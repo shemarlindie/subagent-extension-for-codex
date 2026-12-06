@@ -68,6 +68,7 @@ let droppedChildRead = false;
 let starts = 0;
 const liftOnDisconnect = mode.startsWith("managed reconnect ");
 let exitCode = 0;
+let draining = false;
 
 ws.on("connection", (client) => {
   client.on("message", (bytes) => {
@@ -301,6 +302,22 @@ ws.on("connection", (client) => {
     ) {
       archived = false;
       reply({ thread });
+    }
+
+    if (method === "thread/start" && params.ephemeral) {
+      if (draining) {
+        send({
+          id,
+          error: {
+            code: -32600,
+            message: "Server is draining; retry after reconnecting",
+          },
+        });
+      } else {
+        reply({ thread: { id: randomUUID() } });
+      }
+
+      return;
     }
 
     if (method === "thread/start" || method === "thread/resume") {
@@ -608,8 +625,15 @@ server.listen(socket, () => {
   symlinkSync(socket, alias);
 });
 
-process.on("SIGTERM", () => {
+const exit = () => {
   if (mode !== "unconfirmed shutdown") rmSync(alias, { force: true });
   rmSync(directory, { recursive: true, force: true });
   process.exit(exitCode);
+};
+
+// Like Codex, a drain lets the running turn finish and a second signal forces exit.
+process.on("SIGTERM", () => {
+  if (mode !== "draining shutdown" || draining) exit();
+  draining = true;
+  setTimeout(exit, 300);
 });

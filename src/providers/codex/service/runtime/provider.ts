@@ -438,15 +438,7 @@ export class CodexProvider implements Provider {
     await server.retire(state.owner.pid, client, async (signal) => {
       state.retirement = "requested";
       ctx.execution.save(state);
-
-      try {
-        await signal();
-      } catch (error) {
-        // A recorded request means the signal was sent, so a later check only waits.
-        delete state.retirement;
-        ctx.execution.save(state);
-        throw error;
-      }
+      await signal();
     });
 
     state.retirement = "confirmed";
