@@ -34,7 +34,7 @@
 }
 /*
  * Nested fields start each value right after its label and wrap like text.
- * Nested groups and blocks go below the label.
+ * Nested groups and blocks go below the label, and groups indent.
  */
 .value-fields .value-fields > div {
   display: block;
@@ -49,6 +49,8 @@
 }
 .value-fields .value-fields dd:has(> .value-fields, > .value-list, > pre) {
   display: block;
+}
+.value-fields .value-fields dd:has(> .value-fields, > .value-list) {
   padding-left: 12px;
 }
 .value-list {
@@ -73,6 +75,8 @@
   }
   .value-fields dd:has(> .value-fields, > .value-list, > pre) {
     display: block;
+  }
+  .value-fields dd:has(> .value-fields, > .value-list) {
     padding-left: 12px;
   }
 }

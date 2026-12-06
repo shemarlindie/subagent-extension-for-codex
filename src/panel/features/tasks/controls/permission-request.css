@@ -43,10 +43,14 @@
 .permission-details > .value-fields {
   margin: 0;
 }
-/* Commands sit in a compact card, so their blocks are tighter than Activity's. */
+/*
+ * Commands sit in a compact tinted card, so their blocks are tighter than
+ * Activity's and use the page background to stand out from the card.
+ */
 .permission-details pre {
   margin: 0;
   padding: 8px 10px;
+  background: var(--bg);
 }
 .permission-request-heading code {
   font: inherit;
