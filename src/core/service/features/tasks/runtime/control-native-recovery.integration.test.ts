@@ -469,6 +469,43 @@ test("a deadline recorded before restart retains the timeout outcome", async () 
   assert.equal(eventData(store, task.id, "task.turn_ended").length, 1);
 });
 
+test("a reply finished on time survives recovery after the deadline", async () => {
+  const recover = vi.fn(async (ctx: RunContext) => {
+    ctx.execution?.terminal(Date.now() - 100);
+    ctx.execution?.active();
+
+    return { reply: "on time" };
+  });
+
+  const { c, repo, store } = await setup(
+    Object.assign(new TestProvider(), { recover }),
+    0,
+  );
+
+  const task = await c.start("alice", input(repo));
+  task.status = "running";
+  task.turn = 1;
+  task.run_started_at = new Date(Date.now() - 200).toISOString();
+
+  task.execution = {
+    turn: 1,
+    owner: c.sessionOwner(task.provider),
+    sent_before: 0,
+    deadline: Date.now() - 20,
+    state: {},
+  };
+
+  store.save(task);
+  await c.recover();
+  await until(() => !c.active.has(task.id));
+  assert.equal(store.get(task.id, "alice").status, "completed");
+
+  assert.deepEqual(
+    eventData(store, task.id, "agent.reply").map((e) => e.text),
+    ["on time"],
+  );
+});
+
 test("a published root retains its slot and hands off the queued message exactly once", async () => {
   const worker = Object.assign(new TestProvider(), { recover: vi.fn() });
   const ready = Promise.withResolvers<void>();
