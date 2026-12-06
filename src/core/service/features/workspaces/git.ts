@@ -35,12 +35,15 @@ export async function git(
     ...(env ? { env: { ...process.env, ...env } } : {}),
   });
 
-  // Git may exit before reading its input, so writing to it fails with EPIPE.
-  // Its exit status and stderr report the command's outcome instead.
+  // Git may exit before reading its input, so writing to it fails with EPIPE,
+  // or ENOTCONN on macOS, where the pipe is a socket pair. Its exit status and
+  // stderr report the command's outcome instead.
   let stdinError: Error | undefined;
 
   run.child.stdin?.on("error", (error: NodeJS.ErrnoException) => {
-    if (error.code !== "EPIPE") stdinError = error;
+    if (error.code !== "EPIPE" && error.code !== "ENOTCONN") {
+      stdinError = error;
+    }
   });
 
   // Closed even without input, so no command waits on it.
