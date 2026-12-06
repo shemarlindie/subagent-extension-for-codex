@@ -9,7 +9,7 @@ import {
   type NativeTurn,
 } from "./native-history.ts";
 import { awaitRetirement, ownedWork } from "./retained-execution.ts";
-import { settleChildren } from "./settle-children.ts";
+import { settleTurns } from "./settle-turns.ts";
 import type { ExecutionState } from "./task-server.ts";
 import { updateTurn, type ConnectedTurn } from "./turn-context.ts";
 
@@ -45,16 +45,11 @@ export async function finishNativeTurn(
     checkpoint.active();
   } else {
     checkpoint.terminal(completedAt);
-    await settleChildren(client, threadId);
+    await settleTurns(client);
   }
 
   const turn = { ...run, native, children, completedAt };
-
-  // Root history and receipts were committed with the saved outcome. A retained
-  // reconnect only needs to replay child activity and verify retirement.
-  const outcome =
-    state.outcome ?? (await recordOutcome(turn, threadId, retain));
-
+  const outcome = await recordOutcome(turn, threadId, retain);
   const output = terminalOutput(outcome, state.manualCompact);
 
   if (!retain) return output;
@@ -80,7 +75,7 @@ async function recordOutcome(
     items = await turnItems(client, threadId, native.id);
   } catch (error) {
     if (error instanceof ConnectionLost) throw error;
-    await settleChildren(client, threadId);
+    await settleTurns(client);
     children.missingHistory();
     await children.replay([]);
 

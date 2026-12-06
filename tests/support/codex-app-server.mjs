@@ -9,7 +9,6 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
-  writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
 import { homedir, tmpdir } from "node:os";
@@ -66,7 +65,6 @@ let archived = mode === "archived resume";
 let threadSettings;
 let droppedChildRead = false;
 let starts = 0;
-const liftOnDisconnect = mode.startsWith("managed reconnect ");
 let exitCode = 0;
 
 ws.on("connection", (client) => {
@@ -92,25 +90,25 @@ ws.on("connection", (client) => {
       return;
     }
 
-    if (mode === "child reconnect exhausted" && method === "turn/interrupt") {
-      writeFileSync(join(codexHome, "interrupted-child"), params.threadId);
+    if (method === "turn/interrupt") {
+      appendFileSync(join(codexHome, "interrupted"), params.threadId + "\n");
     }
 
     if (
-      children?.handle(message, reply, () => {
-        // Lose the socket on the first read, then reject this one turn on the new connection.
-        if (!droppedChildRead) {
-          droppedChildRead = true;
-          client.terminate();
-        } else {
-          send({
-            id,
-            error: { code: -32603, message: "Child history unavailable" },
-          });
-        }
-      })
+      children?.handle(message, reply, () =>
+        send({
+          id,
+          error: { code: -32603, message: "Child history unavailable" },
+        }),
+      )
     ) {
       return;
+    }
+
+    if (method === "turn/interrupt") {
+      const turn = thread.turns.find((entry) => entry.id === params.turnId);
+      if (turn) turn.status = "interrupted";
+      reply({});
     }
 
     if (method === "initialize") reply({ codexHome });
@@ -256,12 +254,8 @@ ws.on("connection", (client) => {
         return;
       }
 
-      // The admin lifts the restriction when the fixture drops the turn's socket.
-      const restricted =
-        mode.startsWith("managed") && !(liftOnDisconnect && starts > 0);
-
       reply({
-        requirements: restricted
+        requirements: mode.startsWith("managed")
           ? {
               allowedSandboxModes: ["read-only"],
               featureRequirements: {
@@ -370,12 +364,6 @@ ws.on("connection", (client) => {
     }
 
     if (method === "thread/turns/list") {
-      if (mode === "child reconnect exhausted" && starts > 0) {
-        client.terminate();
-
-        return;
-      }
-
       const turns = thread.turns.toReversed();
       const index = Number(params.cursor ?? 0);
 
@@ -434,23 +422,9 @@ ws.on("connection", (client) => {
         },
       ]);
 
-      if (
-        (liftOnDisconnect ||
-          ["drop reply", "unloaded"].includes(params.input[0].text)) &&
-        starts === 1
-      ) {
-        loaded =
-          mode !== "managed reconnect unloaded" &&
-          params.input[0].text !== "unloaded";
-
-        // Another turn finished before recovery. The original prompt is on page two.
-        const later = { ...turn, id: randomUUID() };
-        thread.turns.push(later);
-
-        itemsByTurn.set(later.id, [
-          { type: "userMessage", id: randomUUID(), clientId: randomUUID() },
-        ]);
-
+      // Codex starts the turn, but its reply never arrives.
+      if (params.input[0].text === "drop reply") {
+        turn.status = "inProgress";
         client.terminate();
 
         return;
@@ -480,7 +454,7 @@ ws.on("connection", (client) => {
 
       const target = { threadId: thread.id, turnId: turn.id };
 
-      if (params.input[0].text === "activity reconnect") {
+      if (params.input[0].text === "activity history") {
         const search = {
           type: "webSearch",
           id: "lookup",
@@ -515,7 +489,7 @@ ws.on("connection", (client) => {
           { ...thought, id: "empty", summary: [] },
         );
 
-        client.close();
+        send({ method: "turn/completed", params: { ...target, turn } });
 
         return;
       }
@@ -548,9 +522,9 @@ ws.on("connection", (client) => {
 
           reportUsage(tokens);
 
-          // Recovery sees the measured item and an earlier compaction with no usage.
+          // History holds the measured item and an earlier compaction with no usage.
           itemsByTurn.get(turn.id).push({ ...item, id: randomUUID() }, item);
-          client.close();
+          send({ method: "turn/completed", params: { ...target, turn } });
         });
 
         return;
@@ -628,6 +602,7 @@ server.listen(socket, () => {
 });
 
 process.on("SIGTERM", () => {
+  appendFileSync(join(codexHome, "signals"), "SIGTERM\n");
   rmSync(alias, { force: true });
   rmSync(directory, { recursive: true, force: true });
   process.exit(exitCode);

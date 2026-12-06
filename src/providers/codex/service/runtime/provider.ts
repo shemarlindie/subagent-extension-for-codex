@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { dirname, isAbsolute } from "node:path";
+import { isAbsolute } from "node:path";
 
 import { z } from "zod";
 
@@ -30,17 +30,21 @@ import { runNativeTurn, type CodexTurnSettings } from "./native-turn.ts";
 import { cleanTerminals } from "./retained-execution.ts";
 import { setRootArchived } from "./session-root.ts";
 import { deleteSessionTree, sessionTree } from "./session-tree.ts";
-import { settleChildren } from "./settle-children.ts";
+import { settleTurns } from "./settle-turns.ts";
 import {
   CodexStartupError,
   executionState,
+  serverRunning,
   TaskServer,
-  waitForExit,
   withTaskServer,
   type ExecutionState,
   type LaunchSettings,
 } from "./task-server.ts";
-import { requireCheckpoint, type CodexContext } from "./turn-context.ts";
+import {
+  requireCheckpoint,
+  updateTurn,
+  type CodexContext,
+} from "./turn-context.ts";
 
 export interface CodexRuntimeOptions {
   socketRoot: string;
@@ -227,42 +231,28 @@ export class CodexProvider implements Provider {
     });
   }
 
+  /** A turn never outlives the service. Stop its server, then end the turn. */
   async recover(ctx: RunContext, saved: Record<string, unknown>) {
     requireCheckpoint(ctx);
     const state = executionState.parse(saved);
     const server = new TaskServer(this.options.socketRoot, state.owner.key);
 
-    if (state.outcome && (!state.retained || state.retained.retiring)) {
-      // Codex removes the advertised alias on graceful exit. A dangling alias
-      // after a hard exit still requires the crash hold.
-      if (!state.retained) ctx.execution.terminal(state.outcome.completedAt);
-
-      if (await entryAt(server.endpoint)) {
-        await this.retire(server, ctx, state);
-      } else if (state.owner.pid && (await entryAt(dirname(server.endpoint)))) {
-        // A removed directory is the service's durable receipt that retirement finished.
-        await waitForExit(state.owner.pid).catch((cause) => {
-          throw lostExecution(state, cause);
-        });
-      }
-
-      return terminalOutput(state.outcome, state.manualCompact);
+    if (state.outcome && !state.retained) {
+      ctx.execution.terminal(state.outcome.completedAt);
     }
 
-    if (!state.dispatched) {
-      ctx.promptHeld();
+    if (!state.dispatched) ctx.promptHeld();
 
-      if (state.retained || (await entryAt(dirname(server.endpoint)))) {
-        await this.retire(server, ctx, state);
-      }
-
-      throw new RunError(
-        "prompt_held",
-        "The service stopped before submitting the prompt.",
-      );
+    if (state.signalled || !(await entryAt(server.endpoint))) {
+      // Codex removes its alias when it exits cleanly, even on its own.
+      await server.awaitExit(state.owner.pid).catch((cause: unknown) => {
+        throw stopFailure(state, cause);
+      });
+    } else {
+      await this.retire(server, ctx, state);
     }
 
-    return this.execute(server, ctx, state, { text: "" });
+    return lostTurn(state);
   }
 
   private async execute(
@@ -272,54 +262,41 @@ export class CodexProvider implements Provider {
     submission: Submission,
   ): Promise<TurnOutput> {
     let client: AppServerClient | undefined;
-    let held = false;
     let ownershipLost = false;
+    let stopped = false;
 
     try {
-      let disconnects = 0;
+      client = await server.connect(state.owner.pid).catch((cause: unknown) => {
+        if (cause instanceof CodexStartupError) throw cause;
+        throw lostExecution(state, cause);
+      });
 
-      while (disconnects < 3) {
-        client ??= await server
-          .connect(state.owner.pid)
-          .catch((cause: unknown) => {
-            if (cause instanceof CodexStartupError) throw cause;
-            throw lostExecution(state, cause);
-          });
+      for (;;) {
+        const result = await runNativeTurn(
+          { client, ctx, state },
+          submission,
+          !!this.options.fullEvents,
+        );
 
-        try {
-          const result = await runNativeTurn(
-            { client, ctx, state },
-            submission,
-            !!this.options.fullEvents,
-            () => {
-              disconnects = 0;
-            },
-          );
-
-          if (!("submission" in result)) return result;
-          state = result.state;
-          submission = result.submission;
-        } catch (error) {
-          if (!(error instanceof ConnectionLost)) throw error;
-          await client.close();
-          client = undefined;
-          disconnects++;
-        }
+        if (!("submission" in result)) return result;
+        state = result.state;
+        submission = result.submission;
       }
-
-      throw new RunError(
-        "execution_lost",
-        "Codex repeatedly lost its connection.",
-      );
     } catch (error) {
       const code = error instanceof RunError ? error.code : undefined;
       if (!state.dispatched && code !== "start_rejected") ctx.promptHeld();
       ownershipLost = error instanceof ExecutionLost;
 
-      if (state.dispatched && code === "turn_reconciliation_held") {
-        // Retained children still need a deadline. Retire their verified server.
-        if (state.retained) throw lostExecution(state, error);
-        held = true;
+      if (error instanceof ConnectionLost) {
+        // Reconnect only to stop the server, then end the turn as lost.
+        stopped = true;
+        await client?.close();
+        await this.retire(server, ctx, state);
+
+        // Before dispatch, the prompt was held for the next turn.
+        if (!state.dispatched) throw error;
+
+        return lostTurn(state);
       }
 
       if (
@@ -333,8 +310,9 @@ export class CodexProvider implements Provider {
 
       throw error;
     } finally {
-      if (held) await client?.close();
-      else await this.retire(server, ctx, state, client, ownershipLost);
+      if (!stopped) {
+        await this.retire(server, ctx, state, client, ownershipLost);
+      }
     }
   }
 
@@ -357,7 +335,7 @@ export class CodexProvider implements Provider {
 
       try {
         if (root && client) {
-          await settleChildren(client, root);
+          await settleTurns(client);
           if (state.policy.effective?.subagents) await cleanTerminals(client);
 
           if (state.retained && !state.retained.retiring) {
@@ -370,12 +348,50 @@ export class CodexProvider implements Provider {
           }
         }
       } finally {
-        await server.retire(state.owner.pid, client);
+        await server.retire(state.owner.pid, client, () =>
+          updateTurn({ ctx, state }, { signalled: true }),
+        );
       }
     } catch (cause) {
-      throw lostExecution(state, cause);
+      throw stopFailure(state, cause);
     }
   }
+}
+
+/** A saved reply completes the turn once. Anything else ends it as interrupted. */
+function lostTurn(state: ExecutionState) {
+  if (state.outcome) return terminalOutput(state.outcome, state.manualCompact);
+
+  if (!state.dispatched) {
+    throw new RunError(
+      "prompt_held",
+      "The service stopped before submitting the prompt.",
+    );
+  }
+
+  throw new RunError(
+    "turn_lost",
+    "The service lost track of this Codex turn and stopped it. Send a message to continue.",
+  );
+}
+
+/**
+ * A signalled server that is still running keeps the execution, so a retry
+ * waits for it without a second SIGTERM. Any other failure is a crash hold.
+ */
+function stopFailure(state: ExecutionState, cause: unknown) {
+  if (
+    state.signalled &&
+    state.owner.pid !== undefined &&
+    serverRunning(state.owner.pid)
+  ) {
+    return new RunError(
+      "shutdown_unconfirmed",
+      "Codex hasn't exited since the service asked it to stop. Retry once it exits.",
+    );
+  }
+
+  return lostExecution(state, cause);
 }
 
 function lostExecution(state: ExecutionState, cause: unknown) {

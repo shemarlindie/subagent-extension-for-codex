@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 
 import { expect, it, onTestFinished } from "vitest";
 
@@ -17,7 +17,7 @@ function notices(store: Store, id: string) {
 
 it("records a new permission notice only when access falls again across a restart", async () => {
   const { c, store, input, mode, db, dir } = await setupCodex();
-  await writeFile(mode, "managed reconnect loaded");
+  await writeFile(mode, "managed");
 
   const task = await c.start("alice", input);
 
@@ -42,10 +42,6 @@ it("records a new permission notice only when access falls again across a restar
 
   expect(notices(store, task.id)).toEqual([limited]);
 
-  expect(await readFile(mode + ".calls", "utf8")).toContain(
-    "thread/loaded/list\nthread/resume",
-  );
-
   await c.close();
 
   const reopened = new Store(db);
@@ -61,7 +57,7 @@ it("records a new permission notice only when access falls again across a restar
 
   for (const [turn, policy, effective, count] of [
     [2, "managed", "read-only", 1],
-    [3, "managed reconnect unloaded", "ask", 1],
+    [3, "", "ask", 1],
     [4, "managed", "read-only", 2],
   ] as const) {
     await writeFile(mode, policy);

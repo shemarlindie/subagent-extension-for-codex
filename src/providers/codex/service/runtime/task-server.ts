@@ -7,6 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { z } from "zod";
 
+import { entryAt } from "../../../../core/service/platform/filesystem/entry-at.ts";
 import { isProcessRunning } from "../../../../core/service/platform/service/process-info.ts";
 import { within } from "../../../../core/service/platform/timeout.ts";
 import { permissionProfiles } from "../../shared/settings.ts";
@@ -78,6 +79,8 @@ export const executionState = z.object({
   turnId: z.string().optional(),
   dispatched: z.boolean(),
   dispatchedAt: z.number().optional(),
+  /** SIGTERM may have reached the server. Codex forces a stop on a second one. */
+  signalled: z.literal(true).optional(),
 });
 
 export type ExecutionState = z.infer<typeof executionState>;
@@ -178,7 +181,15 @@ export class TaskServer {
     return client;
   }
 
-  async retire(pid: number | undefined, client?: AppServerClient) {
+  /**
+   * Sends one SIGTERM to the verified server and waits for a clean exit.
+   * `signalling` runs just before the signal, so a caller can record it.
+   */
+  async retire(
+    pid: number | undefined,
+    client?: AppServerClient,
+    signalling?: () => void,
+  ) {
     if (this.exitedBeforeConnect) {
       await rm(this.endpoint, { force: true });
       await rmdir(dirname(this.endpoint));
@@ -187,6 +198,8 @@ export class TaskServer {
     }
 
     if (this.child) {
+      signalling?.();
+
       if (!this.child.kill("SIGTERM")) {
         throw new Error("Codex exited before graceful shutdown.");
       }
@@ -204,6 +217,7 @@ export class TaskServer {
       const verified = await this.connect(pid);
 
       try {
+        signalling?.();
         process.kill(verified.pid, "SIGTERM");
 
         await within(
@@ -221,23 +235,41 @@ export class TaskServer {
     // The native server removes its alias during shutdown.
     await rmdir(dirname(this.endpoint));
   }
+
+  /**
+   * Waits for a server that may already have its signal, or that exited on its
+   * own, without signalling it. A removed socket directory is the durable
+   * receipt that retirement finished.
+   */
+  async awaitExit(pid: number | undefined) {
+    const directory = dirname(this.endpoint);
+    // Another process can reuse the PID once retirement has finished.
+    if (!(await entryAt(directory))) return;
+    if (pid) await waitForExit(pid);
+    // A leftover alias means Codex did not exit cleanly, so rmdir refuses.
+    await rmdir(directory);
+  }
+}
+
+/** Whether the task server's PID still names a running process of this user. */
+export function serverRunning(pid: number) {
+  try {
+    process.kill(pid, 0);
+
+    return process.platform !== "linux" || isProcessRunning(pid);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    // The task server ran as this user. A different user's process reused its PID.
+    if (code === "ESRCH" || code === "EPERM") return false;
+    throw error;
+  }
 }
 
 /** The socket can disappear before a reattached process finishes exiting. */
-export async function waitForExit(pid: number) {
+async function waitForExit(pid: number) {
   const until = Date.now() + 10000;
 
-  for (;;) {
-    try {
-      process.kill(pid, 0);
-      if (process.platform === "linux" && !isProcessRunning(pid)) break;
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      // The task server ran as this user. A different user's process reused its PID.
-      if (code === "ESRCH" || code === "EPERM") break;
-      throw error;
-    }
-
+  while (serverRunning(pid)) {
     if (Date.now() >= until) {
       throw new Error("Codex did not exit after shutdown.");
     }

@@ -109,7 +109,7 @@ export function recordFinishedTurn(
 
   clearPendingInput(t);
 
-  if (t.error_code === "turn_reconciliation_held" && t.execution) {
+  if (t.error_code === "shutdown_unconfirmed" && t.execution) {
     t.retry_pending = true;
     t.queue_paused = true;
 
@@ -160,10 +160,20 @@ export function recordFinishedTurn(
 
 /** Ownership failures take precedence over a concurrent interrupt or deadline. */
 function executionFailure(t: Task, a: ActiveTurn, error: RunError) {
-  if (error.code === "turn_reconciliation_held" && t.execution) {
+  // The worker stays protected until a retry confirms its exit.
+  if (error.code === "shutdown_unconfirmed" && t.execution) {
     t.status = "failed";
     t.error_code = error.code;
     t.error = error.message;
+
+    return true;
+  }
+
+  // The provider stopped a turn it lost, as a restart does for Claude.
+  if (error.code === "turn_lost") {
+    t.status = "interrupted";
+    t.error = error.message;
+    delete t.error_code;
 
     return true;
   }
