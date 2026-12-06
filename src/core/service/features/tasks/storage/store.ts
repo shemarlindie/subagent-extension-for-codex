@@ -308,8 +308,9 @@ export class Store {
     t: Task,
     type: string,
     data: Record<string, unknown> = {},
+    occurredAt?: string,
   ): Event {
-    return this.writeEvent(t, type, data);
+    return this.writeEvent(t, type, data, occurredAt);
   }
 
   /** Records receipt time separately from the optional native UTC timestamp. */

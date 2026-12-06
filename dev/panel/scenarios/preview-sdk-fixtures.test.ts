@@ -166,15 +166,21 @@ test("fixture events match what the provider derives from their SDK message", ()
     const message = raw(event);
     assert.ok(message, `${event.task_id}#${event.id} has no raw_response`);
     const sdkMessage = message;
-    const derived: { type: string; data: Record<string, unknown> }[] = [];
+
+    const derived: {
+      type: string;
+      data: Record<string, unknown>;
+      occurredAt?: string;
+    }[] = [];
+
+    const emit = (
+      type: string,
+      data: Record<string, unknown>,
+      occurredAt?: string,
+    ) => derived.push({ type, data, occurredAt });
 
     normalize(
-      {
-        emit: (type: string, data: Record<string, unknown>) =>
-          derived.push({ type, data }),
-        emitOpaque: (type: string, data: Record<string, unknown>) =>
-          derived.push({ type, data }),
-      } as unknown as RunContext,
+      { emit, emitOpaque: emit } as unknown as RunContext,
       sdkMessage,
       keptMeasurements(event.data),
     );
@@ -205,6 +211,12 @@ test("fixture events match what the provider derives from their SDK message", ()
         JSON.parse(JSON.stringify(clean(candidate.type, candidate.data))),
         JSON.parse(JSON.stringify(clean(sibling.type, sibling.data))),
         `${sibling.task_id}#${sibling.id} (${sibling.type}) differs from the provider's output`,
+      );
+
+      assert.equal(
+        candidate.occurredAt,
+        sibling.occurred_at,
+        `${sibling.task_id}#${sibling.id} (${sibling.type}) native time`,
       );
 
       checked++;

@@ -216,6 +216,7 @@
       "task_id": "preview-recorded-stream",
       "type": "agent.content",
       "timestamp": "2026-10-02T11:10:02.500Z",
+      "occurred_at": "2026-10-02T11:10:02.500Z",
       "data": {
         "message_id": "msg_011CfoVNcruwuXS4AQruP8iH",
         "parent_tool_use_id": null,
@@ -272,7 +273,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "9624ff16-4370-4b30-91b3-068b726d71f3",
-          "timestamp": "2026-10-07T20:14:50.914Z",
+          "timestamp": "2026-10-02T11:10:02.500Z",
           "request_id": "req_preview_0001",
           "thinking_duration_ms": 601
         }
@@ -283,6 +284,7 @@
       "task_id": "preview-recorded-stream",
       "type": "agent.message",
       "timestamp": "2026-10-02T11:10:05.073Z",
+      "occurred_at": "2026-10-02T11:10:05.075Z",
       "data": {
         "message_id": "msg_011CfoVNcruwuXS4AQruP8iH",
         "parent_tool_use_id": null,
@@ -334,7 +336,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "eaf02963-8189-451b-98fc-d599401f4e84",
-          "timestamp": "2026-10-07T20:14:53.489Z",
+          "timestamp": "2026-10-02T11:10:05.075Z",
           "request_id": "req_preview_0001"
         }
       }

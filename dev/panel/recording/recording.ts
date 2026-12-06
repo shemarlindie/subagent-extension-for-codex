@@ -191,13 +191,14 @@ export function recordFixture(
 
   const claudeData = codex
     ? undefined
-    : claudeRecordingData(sorted, options, sanitize);
+    : claudeRecordingData(sorted, options, sanitize, moved);
 
   const recorded = sorted.map((event, index) => {
     let data: Record<string, unknown>;
+    let occurredAt = event.occurred_at ? moved(event.occurred_at) : undefined;
 
     if (claudeData) {
-      data = claudeData(event, index);
+      ({ data, occurredAt } = claudeData(event, index));
     } else {
       const { raw_response: _raw, response_ref: _ref, ...fields } = event.data;
       data = sanitize(fields);
@@ -215,7 +216,7 @@ export function recordFixture(
       task_id: options.id,
       type: event.type,
       timestamp: moved(event.timestamp),
-      ...(event.occurred_at && { occurred_at: moved(event.occurred_at) }),
+      ...(occurredAt && { occurred_at: occurredAt }),
       data,
     };
   });
@@ -247,11 +248,15 @@ export function recordFixture(
   };
 }
 
-/** Rebuild each group of Claude events once from its sanitized SDK message. */
+/**
+ * Rebuild each group of Claude events once from its sanitized SDK message,
+ * with the message's native time shifted like the events'.
+ */
 function claudeRecordingData(
   events: EventEnvelope[],
   options: RecordingOptions,
   sanitize: <T>(value: T) => T,
+  moved: (time: string) => string,
 ) {
   const lookup = originalResponseLookup(events);
   const responseRefs = new Map<string, string>();
@@ -285,6 +290,11 @@ function claudeRecordingData(
         }
 
         scrubRateLimits(raw, options.start);
+
+        if ("timestamp" in raw && raw.timestamp) {
+          raw.timestamp = moved(raw.timestamp);
+        }
+
         responseRefs.set(identity, `response-${options.firstId + index}`);
 
         derivedEvents.set(
@@ -302,20 +312,27 @@ function claudeRecordingData(
       }
 
       return {
-        ...derived.data,
-        response_ref: responseRefs.get(identity),
-        ...(raw ? { raw_response: raw } : {}),
+        data: {
+          ...derived.data,
+          response_ref: responseRefs.get(identity),
+          ...(raw ? { raw_response: raw } : {}),
+        },
+        occurredAt: derived.occurredAt,
       };
     }
 
     const data = sanitize(fields);
     scrubRateLimits(data, options.start);
 
-    return data;
+    return { data, occurredAt: undefined };
   };
 }
 
-type DerivedEvent = { type: string; data: Record<string, unknown> };
+type DerivedEvent = {
+  type: string;
+  data: Record<string, unknown>;
+  occurredAt?: string;
+};
 
 /** The events the provider derives from an original response today. */
 function derivedFrom(
@@ -325,8 +342,11 @@ function derivedFrom(
 ) {
   const events: DerivedEvent[] = [];
 
-  const emit = (type: string, data: Record<string, unknown>) =>
-    events.push({ type, data });
+  const emit = (
+    type: string,
+    data: Record<string, unknown>,
+    occurredAt?: string,
+  ) => events.push({ type, data, occurredAt });
 
   normalize(
     { emit, emitOpaque: emit } as unknown as RunContext,

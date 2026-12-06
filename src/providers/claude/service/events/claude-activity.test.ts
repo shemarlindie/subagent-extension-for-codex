@@ -762,6 +762,26 @@ test("empty or error assistant messages and user string messages remain inspecta
   }
 });
 
+test("native message times are stored as UTC and invalid ones are dropped", () => {
+  const times: (string | undefined)[] = [];
+  const record = (_: string, __: unknown, at?: string) => times.push(at);
+  const context = { emit: record, emitOpaque: record } as unknown as RunContext;
+  const normalize = claudeMessageNormalizer();
+
+  for (const timestamp of ["2026-10-07T19:45:00.5+02:00", "not a time"]) {
+    // An empty message becomes opaque activity.
+    normalize(context, assistantMessage([], "sdk-message", { timestamp }));
+    normalize(context, userMessage("Hi", { timestamp }));
+  }
+
+  assert.deepEqual(times, [
+    "2026-10-07T17:45:00.500Z",
+    "2026-10-07T17:45:00.500Z",
+    undefined,
+    undefined,
+  ]);
+});
+
 test("run emits result accounting exactly once for success and failure", async (t) => {
   const workspace = await mkdtemp(join(tmpdir(), "claude-activity-"));
   execFileSync("git", ["init", "-q", workspace]);
