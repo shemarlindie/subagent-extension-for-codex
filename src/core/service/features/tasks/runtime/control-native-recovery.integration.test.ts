@@ -56,6 +56,50 @@ test("a receipt found at turn end preserves the order of later steers", async ()
   );
 });
 
+test("a taken steer lets the next one submit in the same turn", async () => {
+  const worker = Object.assign(new TestProvider(), {
+    retainsExecution: true as const,
+  });
+
+  const submitted: string[] = [];
+  const ready = Promise.withResolvers<void>();
+  const taken = Promise.withResolvers<string>();
+  const finish = Promise.withResolvers<void>();
+
+  vi.spyOn(worker, "run").mockImplementationOnce(async (ctx) => {
+    const { execution } = ctx;
+    assert.ok(execution);
+
+    ctx.acceptSteers((steer) => {
+      if (execution.submitting(steer.id)) submitted.push(steer.id);
+
+      return true;
+    });
+
+    ready.resolve();
+    ctx.steerTaken(await taken.promise);
+    await finish.promise;
+
+    return { reply: "Done" };
+  });
+
+  const { c, repo } = await setup(worker);
+  const task = await c.start("alice", input(repo));
+  await ready.promise;
+  const first = await c.send("alice", task.id, "first", "user");
+  const second = await c.send("alice", task.id, "second", "user");
+  assert.deepEqual(submitted, [first.message_id]);
+  taken.resolve(first.message_id);
+
+  try {
+    await until(() => submitted.length === 2);
+  } finally {
+    finish.resolve();
+  }
+
+  assert.deepEqual(submitted, [first.message_id, second.message_id]);
+});
+
 test.each([true, false])(
   "uncertain steer choice survives restart (resend %s)",
   async (resend) => {
