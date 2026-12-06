@@ -75,16 +75,19 @@ export function Header({ taskRail }: HeaderProps) {
       <TaskListToggle rail={taskRail} />
       {/* The host tab or rail already shows the logo, so the title is text only. */}
       <div className="brand">
-        <span>Delegated Work</span>
-        <span className="muted" aria-hidden="true">
-          ·
-        </span>
+        {/* The Codex tab title already names the panel in a thread. */}
         {threadMode ? (
           <strong id="project-name" title={repository}>
             {projectName}
           </strong>
         ) : (
-          <ProjectScope />
+          <>
+            <span>Delegated Work</span>
+            <span className="muted" aria-hidden="true">
+              ·
+            </span>
+            <ProjectScope />
+          </>
         )}
       </div>
       <div className="toolbar">

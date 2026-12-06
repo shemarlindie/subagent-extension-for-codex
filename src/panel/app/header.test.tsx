@@ -87,10 +87,11 @@ test("connection changes announce the new status", () => {
   assert.equal(view.getByRole("status").textContent, CONNECTION.reconnecting);
 });
 
-test("thread header offers settings and new tasks without the project scope", async () => {
+test("thread header names the project and offers settings and new tasks", async () => {
   const { view, user, settings } = setup({ conversation: "chat-1" });
 
-  assert.ok(view.getByText("Delegated Work"));
+  assert.ok(view.getByText("My project"));
+  expect(view.queryByText("Delegated Work")).toBeNull();
   expect(view.queryByRole("combobox", { name: "Project scope" })).toBeNull();
   const settingsButton = view.getByRole("button", { name: "Settings" });
   assert.ok(view.getByRole("button", { name: "New task" }));
