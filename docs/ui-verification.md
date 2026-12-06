@@ -38,6 +38,24 @@ both when the change is small within the panel. Use `deviceScaleFactor: 2` for
 screenshots people will see. Add other widths or themes only where they look
 different.
 
+Collapsible panels, popups and dialogs animate as they open, so a capture right
+after a click can show them part open. For a final state, wait for content that
+identifies the view, then for the animated element's own animations to finish.
+For example, inside [`withPanel`](#recordings):
+
+```ts
+const steps = panel.locator(".plan-card .collapse-panel");
+await expect(steps.getByText("Check message order")).toBeVisible();
+await steps.evaluate((e) =>
+  Promise.all(e.getAnimations().map((a) => a.finished)),
+);
+await page.locator(".frame iframe").screenshot({ path: "plan.png" });
+```
+
+Avoid Playwright's `animations: "disabled"`. It also ends scroll-driven
+animations, so scrolling lists show their edge fades as if scrolled to the
+bottom. For an intermediate frame, use a [recording](#recordings).
+
 ## Recordings
 
 Run a scratch `.mts` script from the checkout with `npx tsx <script>.mts`.
