@@ -71,7 +71,7 @@ export const ChatMessageView = memo(function ChatMessageView({
       <MarkUnreadButton taskId={taskId} eventId={message.event_id} />
     ) : undefined;
 
-  const showUserActions = Boolean(taskId) && message.from === "user";
+  const showMessageActions = Boolean(taskId) && message.from !== "worker";
 
   return (
     <article
@@ -100,7 +100,7 @@ export const ChatMessageView = memo(function ChatMessageView({
           attachments={message.attachments}
         />
       ) : undefined}
-      {showUserActions && (
+      {showMessageActions && (
         <div className="chat-message-actions">
           <ChatMessageActions
             timestamp={message.timestamp}

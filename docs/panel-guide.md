@@ -366,8 +366,8 @@ file, up to 20 per message and 50 MiB in total. In a composer, select a chip to
 open its file before sending. The panel's own viewer previews text and images
 only. Workers open other files with their own tools.
 
-Your messages offer **Copy message** and the time sent. Actions appear on hover
-or keyboard focus, and stay visible on touch devices.
+Your messages and the parent agent's offer **Copy message** and the time sent.
+Actions appear on hover or keyboard focus, and stay visible on touch devices.
 
 Turn outcomes show duration, estimated cost and time. Their actions copy the
 response, ask Codex about it or open that turn's activity. Hover or activate a
