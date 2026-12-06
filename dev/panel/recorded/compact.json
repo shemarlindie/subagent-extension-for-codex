@@ -344,6 +344,7 @@
       "task_id": "preview-recorded-compact",
       "type": "tool.started",
       "timestamp": "2026-10-02T11:40:01.330Z",
+      "occurred_at": "2026-10-02T11:40:01.330Z",
       "data": {
         "id": "toolu_016GL7KEDKAGgDjARBKMsvUG",
         "name": "Read",
@@ -415,6 +416,7 @@
       "task_id": "preview-recorded-compact",
       "type": "tool.completed",
       "timestamp": "2026-10-02T11:40:01.355Z",
+      "occurred_at": "2026-10-02T11:40:01.358Z",
       "data": {
         "id": "toolu_016GL7KEDKAGgDjARBKMsvUG",
         "content": "File content isn't stored.",
@@ -472,6 +474,7 @@
       "task_id": "preview-recorded-compact",
       "type": "tool.started",
       "timestamp": "2026-10-02T11:40:01.697Z",
+      "occurred_at": "2026-10-02T11:40:01.699Z",
       "data": {
         "id": "toolu_01KscTpkkruTo2eBDVg9qGgp",
         "name": "Read",
@@ -578,6 +581,7 @@
       "task_id": "preview-recorded-compact",
       "type": "tool.completed",
       "timestamp": "2026-10-02T11:40:01.737Z",
+      "occurred_at": "2026-10-02T11:40:01.741Z",
       "data": {
         "id": "toolu_01KscTpkkruTo2eBDVg9qGgp",
         "content": "File content isn't stored.",

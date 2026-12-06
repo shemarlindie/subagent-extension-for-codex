@@ -122,6 +122,7 @@
       "task_id": "preview-recorded-resume",
       "type": "tool.started",
       "timestamp": "2026-10-02T11:20:04.832Z",
+      "occurred_at": "2026-10-02T11:20:04.832Z",
       "data": {
         "id": "toolu_013vk75ryikB9xQ1WqQZ8ZVy",
         "name": "AskUserQuestion",
@@ -285,6 +286,7 @@
       "task_id": "preview-recorded-resume",
       "type": "tool.completed",
       "timestamp": "2026-10-02T11:20:05.063Z",
+      "occurred_at": "2026-10-02T11:20:05.070Z",
       "data": {
         "id": "toolu_013vk75ryikB9xQ1WqQZ8ZVy",
         "error": true,
@@ -615,6 +617,7 @@
       "task_id": "preview-recorded-resume",
       "type": "tool.started",
       "timestamp": "2026-10-02T11:20:10.731Z",
+      "occurred_at": "2026-10-02T11:20:10.736Z",
       "data": {
         "id": "toolu_01TtL3VqLYbVvrFeoW1419N6",
         "name": "Read",
@@ -760,6 +763,7 @@
       "task_id": "preview-recorded-resume",
       "type": "tool.completed",
       "timestamp": "2026-10-02T11:20:10.768Z",
+      "occurred_at": "2026-10-02T11:20:10.776Z",
       "data": {
         "id": "toolu_01TtL3VqLYbVvrFeoW1419N6",
         "content": "File content isn't stored.",

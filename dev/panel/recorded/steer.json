@@ -216,6 +216,7 @@
       "task_id": "preview-recorded-steer",
       "type": "tool.started",
       "timestamp": "2026-10-02T11:00:03.033Z",
+      "occurred_at": "2026-10-02T11:00:03.033Z",
       "data": {
         "id": "toolu_019dKNR9GBmbLVaCBUcXJy4L",
         "name": "Bash",
@@ -462,6 +463,7 @@
       "task_id": "preview-recorded-steer",
       "type": "tool.completed",
       "timestamp": "2026-10-02T11:00:08.365Z",
+      "occurred_at": "2026-10-02T11:00:08.375Z",
       "data": {
         "id": "toolu_019dKNR9GBmbLVaCBUcXJy4L",
         "error": false,
@@ -548,6 +550,7 @@
       "task_id": "preview-recorded-steer",
       "type": "tool.started",
       "timestamp": "2026-10-02T11:00:09.443Z",
+      "occurred_at": "2026-10-02T11:00:09.450Z",
       "data": {
         "id": "toolu_01PLhBErZuVErEKKcLuti1uJ",
         "name": "Bash",
@@ -755,6 +758,7 @@
       "task_id": "preview-recorded-steer",
       "type": "tool.completed",
       "timestamp": "2026-10-02T11:00:14.491Z",
+      "occurred_at": "2026-10-02T11:00:14.501Z",
       "data": {
         "id": "toolu_01PLhBErZuVErEKKcLuti1uJ",
         "error": false,
@@ -1292,6 +1296,7 @@
       "task_id": "preview-recorded-steer",
       "type": "tool.started",
       "timestamp": "2026-10-02T11:00:20.094Z",
+      "occurred_at": "2026-10-02T11:00:20.096Z",
       "data": {
         "id": "toolu_01WRC1gJFU6NfaSezQ5rxHW6",
         "name": "Bash",
@@ -1369,6 +1374,7 @@
       "task_id": "preview-recorded-steer",
       "type": "tool.completed",
       "timestamp": "2026-10-02T11:00:20.100Z",
+      "occurred_at": "2026-10-02T11:00:20.109Z",
       "data": {
         "id": "toolu_01WRC1gJFU6NfaSezQ5rxHW6",
         "error": true,

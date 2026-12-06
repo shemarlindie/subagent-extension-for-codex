@@ -311,6 +311,7 @@
       "task_id": "preview-recorded-mcp",
       "type": "tool.started",
       "timestamp": "2026-10-02T11:30:03.096Z",
+      "occurred_at": "2026-10-02T11:30:03.100Z",
       "data": {
         "id": "toolu_01CbH8PdS1B4W2nbZkAAtWEp",
         "name": "Read",
@@ -451,6 +452,7 @@
       "task_id": "preview-recorded-mcp",
       "type": "tool.completed",
       "timestamp": "2026-10-02T11:30:03.125Z",
+      "occurred_at": "2026-10-02T11:30:03.131Z",
       "data": {
         "id": "toolu_01CbH8PdS1B4W2nbZkAAtWEp",
         "content": "File content isn't stored.",

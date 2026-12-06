@@ -167,19 +167,16 @@ function normalizeClaudeMessage(
     type: K,
     data: D,
   ) => {
-    const message =
-      (type === "agent.message" || type === "agent.content") &&
-      (m.type === "assistant" || m.type === "user")
-        ? m
-        : undefined;
+    const message = m.type === "assistant" || m.type === "user" ? m : undefined;
 
-    const messageFields = message
-      ? {
-          message_id:
-            message.type === "assistant" ? message.message.id : message.uuid,
-          parent_tool_use_id: message.parent_tool_use_id,
-        }
-      : {};
+    const messageFields =
+      message && (type === "agent.message" || type === "agent.content")
+        ? {
+            message_id:
+              message.type === "assistant" ? message.message.id : message.uuid,
+            parent_tool_use_id: message.parent_tool_use_id,
+          }
+        : {};
 
     // The SDK's native time is for display only, so ordering stays on IDs.
     c.emit(
