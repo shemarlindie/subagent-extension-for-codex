@@ -64,7 +64,7 @@ export const turnStateSchema = z.object({
       z.object({ resend: z.boolean(), submission_id: z.string().optional() }),
     )
     .optional(),
-  /** Input held until the user retries the original prompt or reattaches its turn. */
+  /** Input held until the user retries the original prompt or its held turn. */
   retry_pending: z.literal(true).optional(),
   next_submission_id: z.string().optional(),
   /** A copy of its profile's custom instructions when the task started. */

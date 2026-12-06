@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import {
   mkdtemp,
   readdir,
@@ -18,12 +18,16 @@ import type { RunContext } from "../../../../core/service/features/providers/typ
 import { startSchema } from "../../../../core/shared/tasks/model.ts";
 import { AppServerClient } from "./app-server-client.ts";
 import { CodexProvider, type CodexRuntimeOptions } from "./provider.ts";
-import { executionState } from "./task-server.ts";
+import { executionState, TaskServer } from "./task-server.ts";
 
 it.each([
-  "activity reconnect",
+  "activity history",
   "drop reply",
-  "unloaded",
+  "drop reply after turn list failure",
+  "drop start",
+  "turn list failure",
+  "signalled",
+  "unverified owner",
   "archived resume",
   "managed",
   "children",
@@ -34,7 +38,6 @@ it.each([
   "child history unavailable",
   "child with missing root history",
   "child loses published root history",
-  "child reconnect exhausted",
   "skills",
   "manual compact",
   "lost compact identity",
@@ -63,6 +66,10 @@ it.each([
       join(root, "discovery-mode"),
       prompt === "child failure" ? "children" : prompt,
     );
+  }
+
+  if (prompt.endsWith("turn list failure")) {
+    await writeFile(join(root, "discovery-mode"), "turn list failure");
   }
 
   const launch = {
@@ -301,7 +308,7 @@ it.each([
     const run = provider.run(ctx, "/compact");
 
     if (prompt === "lost compact identity") {
-      await expect(run).rejects.toMatchObject({ code: "turn_failed" });
+      await expect(run).rejects.toMatchObject({ code: "turn_lost" });
       expect(ctx.promptHeld).not.toHaveBeenCalled();
     } else {
       await expect(run).resolves.toEqual({ reply: "", commandOutput: true });
@@ -414,17 +421,84 @@ it.each([
     return;
   }
 
-  const run = provider.run(ctx, prompt);
+  if (prompt === "signalled") {
+    // The service saved the signal, then crashed before sending it.
+    const key = randomUUID();
+    const server = new TaskServer(socketRoot, key);
+    const pid = await server.start(launch, root);
+    await (await server.connect(pid)).close();
 
-  if (prompt === "child reconnect exhausted") {
-    await expect(run).rejects.toMatchObject({
-      code: "execution_lost",
-      message: "Codex repeatedly lost its connection.",
+    const recovery = provider.recover(ctx, {
+      owner: { key, pid },
+      policy: { model: "fixture" },
+      observed: [],
+      promptId: randomUUID(),
+      dispatched: true,
+      signalled: true,
     });
 
-    expect(await readFile(join(root, "interrupted-child"), "utf8")).toBe(
-      "child",
-    );
+    // Startup continues while recovery waits for the first signal to take effect.
+    expect(execution.active).toHaveBeenCalledOnce();
+    setTimeout(() => process.kill(pid, "SIGTERM"), 300);
+    await expect(recovery).rejects.toMatchObject({ code: "turn_lost" });
+    expect(await readFile(join(root, "signals"), "utf8")).toBe("SIGTERM\n");
+    expect(await readdir(socketRoot)).toEqual([]);
+
+    return;
+  }
+
+  if (prompt === "unverified owner") {
+    // Another process now has the saved PID, so the listener can't be verified.
+    const key = randomUUID();
+    const server = new TaskServer(socketRoot, key);
+    const pid = await server.start(launch, root);
+    onTestFinished(() => void process.kill(pid));
+    await (await server.connect(pid)).close();
+
+    await expect(
+      provider.recover(ctx, {
+        owner: { key, pid: process.pid },
+        policy: { model: "fixture" },
+        observed: [],
+        promptId: randomUUID(),
+        dispatched: true,
+      }),
+    ).rejects.toMatchObject({ code: "shutdown_unconfirmed" });
+
+    expect(existsSync(join(root, "signals"))).toBe(false);
+    expect(await readdir(socketRoot)).toHaveLength(1);
+
+    return;
+  }
+
+  const run = provider.run(ctx, prompt);
+
+  if (prompt === "drop start") {
+    // Codex never recorded the prompt, so the next turn sends it again.
+    await expect(run).rejects.toMatchObject({ code: "prompt_held" });
+    expect(ctx.promptHeld).toHaveBeenCalledOnce();
+    expect(await readFile(join(root, "signals"), "utf8")).toBe("SIGTERM\n");
+    expect(await readdir(socketRoot)).toEqual([]);
+
+    return;
+  }
+
+  if (prompt.startsWith("drop reply") || prompt === "receipt") {
+    await expect(run).rejects.toMatchObject({ code: "turn_lost" });
+    expect(ctx.steerTaken).not.toHaveBeenCalled();
+    expect(ctx.promptHeld).not.toHaveBeenCalled();
+
+    // An interrupted turn lets one SIGTERM stop the server. Without the turn
+    // list, the signal drains the turn instead.
+    expect(
+      await readFile(join(root, "interrupted"), "utf8").catch(() => ""),
+    ).toBe(prompt.endsWith("failure") ? "" : ctx.task.session_id + "\n");
+
+    expect(await readFile(join(root, "signals"), "utf8")).toBe("SIGTERM\n");
+
+    expect(execution.save.mock.lastCall?.[0]).toMatchObject({
+      signalled: true,
+    });
 
     expect(await readdir(socketRoot)).toEqual([]);
 
@@ -475,11 +549,7 @@ it.each([
     ).toHaveLength(1);
   }
 
-  if (prompt === "receipt") {
-    expect(ctx.steerTaken).toHaveBeenCalledWith("steer");
-  }
-
-  if (prompt === "activity reconnect") {
+  if (prompt === "activity history") {
     const tools = vi
       .mocked(ctx.emit)
       .mock.calls.filter(([type]) => type.startsWith("tool."));
@@ -514,6 +584,15 @@ it.each([
     expect(JSON.stringify(vi.mocked(ctx.emit).mock.calls)).not.toContain(
       "private reasoning fixture",
     );
+
+    // A restart after retirement delivers the saved reply once, even when
+    // another process now has the PID.
+    await expect(
+      provider.recover(ctx, {
+        ...saved,
+        owner: { ...saved.owner, pid: process.pid },
+      }),
+    ).resolves.toEqual({ reply: "reply from start 1" });
   }
 
   if (childMode) {
@@ -660,17 +739,5 @@ it.each([
       "effective",
       expect.objectContaining({ subagents: false }),
     );
-  }
-
-  if (prompt === "drop reply") {
-    // A service restart after retirement can see a PID that now belongs to another process.
-    const saved = executionState.parse(execution.save.mock.lastCall?.[0]);
-
-    await expect(
-      provider.recover(ctx, {
-        ...saved,
-        owner: { ...saved.owner, pid: process.pid },
-      }),
-    ).resolves.toEqual({ reply: "reply from start 1" });
   }
 });

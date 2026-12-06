@@ -72,7 +72,7 @@ it("runs an explicit model after readiness expires during a catalog outage", asy
   });
 });
 
-it("uses the task's saved researcher instructions across resume and reconnect", async () => {
+it("uses the task's saved researcher instructions across resume", async () => {
   const { c, store, input: defaults } = await setupCodex();
   const requests = vi.spyOn(AppServerClient.prototype, "request");
 
@@ -120,8 +120,8 @@ it("uses the task's saved researcher instructions across resume and reconnect", 
   expect(String(prompt).split(original)).toEqual([expect.any(String), ""]);
 
   setInstructions(edited);
-  // A fresh server resumes the thread, then the fixture drops its socket during the turn.
-  await c.send("alice", first.id, "drop reply", "user");
+  // A fresh server resumes the thread with the saved instructions.
+  await c.send("alice", first.id, "Continue", "user");
   const resumed = await completed(first.id, 2);
 
   for (const task of [first, resumed]) {
@@ -139,7 +139,6 @@ it("uses the task's saved researcher instructions across resume and reconnect", 
       permissions: ":read-only",
       developerInstructions: prompt,
     }),
-    { threadId: first.session_id, excludeTurns: true },
   ]);
 
   await completed((await c.start("alice", input)).id);

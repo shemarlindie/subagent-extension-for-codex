@@ -8,7 +8,7 @@ function expectedAnswer({ id, result, error }) {
   return result?.success === false;
 }
 
-// Native child frames on the root subscription, with one patch missed across reconnect.
+// Native child frames on the root subscription, with one patch only in history.
 export function childSession(root, missingHistory, home) {
   const child = {
     id: "child",
@@ -136,7 +136,7 @@ export function childSession(root, missingHistory, home) {
     handle(message, reply, failHistory) {
       const { id, method, params } = message;
 
-      // Keep the child running through reconnect until the test receives the root reply.
+      // Keep the child running until the test receives the root reply.
       if (
         turn.status === "inProgress" &&
         existsSync(join(home, "root-published"))

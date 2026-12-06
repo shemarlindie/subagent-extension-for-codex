@@ -42,10 +42,7 @@ export function runContext(
       closeSteers: () => {
         delete a.sink;
       },
-      terminal: (completedAt) => {
-        a.clearDeadline();
-        a.nativeCompletedAt = completedAt;
-      },
+      terminal: (completedAt) => a.finished(completedAt),
     },
     attachments: c.attachments.folder(t.id),
     fileChanged: (edit, turn) => c.changes.record(t, edit, turn),

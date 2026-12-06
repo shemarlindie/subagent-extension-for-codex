@@ -56,14 +56,17 @@ queue. Claude uses native streaming input and cancels untaken messages at turn
 end, so the CLI cannot run them as an extra turn. An interrupt ends the current
 turn and keeps the session where possible.
 
-Implement `Provider.recover` for turns that can outlive the service.
+Implement `Provider.recover` for workers that can outlive the service.
 
 1. Before dispatch, save the owner and prompt ID with `RunContext.execution`.
-2. On reconnect, replay the original turn's items by ID. Commit each item's
-   effects with its checkpoint. Acknowledge a steer when its client ID appears
-   in that turn. Call `execution.active()` when the turn is running and
-   `execution.terminal(completedAt)` with the native completion time.
-3. Retire the worker before releasing the workspace.
+2. On restart, call `execution.terminal(completedAt)` for a saved outcome, then
+   `execution.active()`, which lets startup continue. Stop the worker and its
+   turns. Return the saved outcome or throw `RunError("turn_lost")`, which shows
+   as interrupted. Handle a lost connection the same way. Call
+   `RunContext.promptHeld` for a prompt the worker never received.
+3. Retire the worker before releasing the workspace. If it is still running
+   after a failed stop, throw `RunError("shutdown_unconfirmed")`. The task keeps
+   its execution, and **Retry turn** calls `recover` again.
 
 If a Codex child or its background command outlives the parent turn, save the
 parent's reply and mark its turn complete together. While the child runs, the

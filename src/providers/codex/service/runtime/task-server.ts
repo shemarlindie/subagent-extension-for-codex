@@ -7,6 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { z } from "zod";
 
+import { entryAt } from "../../../../core/service/platform/filesystem/entry-at.ts";
 import { isProcessRunning } from "../../../../core/service/platform/service/process-info.ts";
 import { within } from "../../../../core/service/platform/timeout.ts";
 import { permissionProfiles } from "../../shared/settings.ts";
@@ -78,6 +79,8 @@ export const executionState = z.object({
   turnId: z.string().optional(),
   dispatched: z.boolean(),
   dispatchedAt: z.number().optional(),
+  /** SIGTERM may have reached the server. Codex forces a stop on a second one. */
+  signalled: z.literal(true).optional(),
 });
 
 export type ExecutionState = z.infer<typeof executionState>;
@@ -178,15 +181,28 @@ export class TaskServer {
     return client;
   }
 
-  async retire(pid: number | undefined, client?: AppServerClient) {
+  /**
+   * Stops the server with at most one SIGTERM and waits for a clean exit. A
+   * reattached server already `signalled`, or one that removed its alias, is
+   * only awaited. A removed socket directory is the durable receipt that
+   * retirement finished.
+   */
+  async retire(
+    pid: number | undefined,
+    { client, signalled, signalling }: RetireOptions = {},
+  ) {
+    const directory = dirname(this.endpoint);
+
     if (this.exitedBeforeConnect) {
       await rm(this.endpoint, { force: true });
-      await rmdir(dirname(this.endpoint));
+      await rmdir(directory);
 
       return;
     }
 
     if (this.child) {
+      signalling?.();
+
       if (!this.child.kill("SIGTERM")) {
         throw new Error("Codex exited before graceful shutdown.");
       }
@@ -199,11 +215,17 @@ export class TaskServer {
       if (code !== 0 && signal !== "SIGTERM") {
         throw new Error("Codex exited unexpectedly during shutdown.");
       }
+    } else if (signalled || !(await entryAt(this.endpoint))) {
+      // Another process can reuse the PID once retirement has finished.
+      if (!(await entryAt(directory))) return client?.close();
+      // Codex removes its alias when it exits cleanly, even on its own.
+      if (pid) await waitForExit(pid);
     } else {
       // Only signal a reattached process after checking its private endpoint again.
       const verified = await this.connect(pid);
 
       try {
+        signalling?.();
         process.kill(verified.pid, "SIGTERM");
 
         await within(
@@ -218,26 +240,38 @@ export class TaskServer {
     }
 
     await client?.close();
-    // The native server removes its alias during shutdown.
-    await rmdir(dirname(this.endpoint));
+    // A leftover alias means Codex did not exit cleanly, so rmdir refuses.
+    await rmdir(directory);
+  }
+}
+
+interface RetireOptions {
+  client?: AppServerClient;
+  /** SIGTERM may have reached the server. Codex forces a stop on a second one. */
+  signalled?: boolean;
+  /** Runs just before the signal, so a caller can record it. */
+  signalling?: () => void;
+}
+
+/** Whether the task server's PID still names a running process of this user. */
+export function serverRunning(pid: number) {
+  try {
+    process.kill(pid, 0);
+
+    return process.platform !== "linux" || isProcessRunning(pid);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    // The task server ran as this user. A different user's process reused its PID.
+    if (code === "ESRCH" || code === "EPERM") return false;
+    throw error;
   }
 }
 
 /** The socket can disappear before a reattached process finishes exiting. */
-export async function waitForExit(pid: number) {
+async function waitForExit(pid: number) {
   const until = Date.now() + 10000;
 
-  for (;;) {
-    try {
-      process.kill(pid, 0);
-      if (process.platform === "linux" && !isProcessRunning(pid)) break;
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      // The task server ran as this user. A different user's process reused its PID.
-      if (code === "ESRCH" || code === "EPERM") break;
-      throw error;
-    }
-
+  while (serverRunning(pid)) {
     if (Date.now() >= until) {
       throw new Error("Codex did not exit after shutdown.");
     }
@@ -261,6 +295,6 @@ export async function withTaskServer<T>(
 
     return await read(client);
   } finally {
-    await server.retire(pid, client);
+    await server.retire(pid, { client });
   }
 }

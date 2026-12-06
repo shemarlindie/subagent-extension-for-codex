@@ -19,6 +19,7 @@ export class ActiveTurn {
   reply?: EventPayloadMap["agent.reply"];
   costReported?: true;
   nativeCompletedAt?: number;
+  private ended = false;
   private timer?: NodeJS.Timeout;
 
   constructor(
@@ -54,9 +55,24 @@ export class ActiveTurn {
     clearTimeout(this.timer);
   }
 
+  /** A turn that finished natively is never charged a later deadline. */
+  finished(completedAt: number | undefined) {
+    this.clearDeadline();
+    this.nativeCompletedAt = completedAt;
+    this.ended = true;
+  }
+
   /** The checkpoint can extend or remove the deadline while children retain the worker. */
   armDeadline(deadline: number | null) {
-    if (deadline === null || this.timer || this.abort.signal.aborted) return;
+    if (
+      deadline === null ||
+      this.ended ||
+      this.timer ||
+      this.abort.signal.aborted
+    ) {
+      return;
+    }
+
     const t = this.task;
 
     const check = () => {

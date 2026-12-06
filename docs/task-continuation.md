@@ -58,20 +58,20 @@ exits about 15 seconds after its last Codex proxy and console disconnect and its
 tasks finish. A task waiting for input counts as unfinished. Services started
 another way run until you stop them.
 
-A clean shutdown interrupts active turns. After an unexpected restart:
+A clean shutdown interrupts active turns. After an unexpected restart, turns
+show as interrupted. Unused steers move to the front of the queue. Resume the
+queue or send a message to continue.
 
-- Claude turns show as interrupted. Unused steers move to the front of the
-  queue. Resume the queue or send a message to continue.
-- Codex turns can keep running while the service is down. On reconnect, the
-  service interrupts active turns past their original deadline and records the
-  outcome of turns that already finished.
+Codex can keep running while the service is down. On restart, or when the
+service loses its connection to a turn, it stops Codex and ends the turn as
+interrupted. A turn that already finished keeps its reply. If Codex never
+received the prompt, choose **Retry turn** to send it.
 
 ### Resolve a held Codex turn
 
-Choose **Retry turn** to recheck a saved turn Codex could not verify. If another
-client owns the session, close it first. If Codex still cannot verify the turn,
-the queue stays paused. The extension keeps the workspace and blocks task
-deletion while the turn is held.
+If Codex doesn't stop, the turn stays held and the queue stays paused. The
+extension keeps the workspace and blocks task deletion. Choose **Retry turn**
+once Codex exits.
 
 If Chat says Codex may already have received a message, choose **Send again** to
 submit a fresh copy or **Don’t resend** to skip it. Later messages wait for your

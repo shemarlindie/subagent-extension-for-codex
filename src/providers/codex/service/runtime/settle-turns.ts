@@ -10,13 +10,14 @@ import {
 import { activeTurns } from "./native-history.ts";
 
 /**
- * Interrupts active children on this execution’s private server. Resolves when
- * they have stopped so the caller can release the workspace.
+ * Interrupts active turns, root and children, on this execution’s private
+ * server. Resolves when they have stopped, so a single SIGTERM exits at once.
+ * Pass a `finished` root to skip reading its history again.
  */
-export async function settleChildren(client: AppServerClient, root: string) {
+export async function settleTurns(client: AppServerClient, finished?: string) {
   const until = Date.now() + 10_000;
   const interrupted = new Set<string>();
-  const timeout = "Codex could not confirm its child turns stopped.";
+  const timeout = "Codex could not confirm its turns stopped.";
 
   const bounded = <T>(read: Promise<T>) =>
     within(read, timeout, Math.max(0, until - Date.now()));
@@ -27,13 +28,14 @@ export async function settleChildren(client: AppServerClient, root: string) {
     for (;;) {
       if (Date.now() >= until) throw new Error(timeout);
 
-      const loaded = await bounded(client.loadedThreads());
+      const loaded = (await bounded(client.loadedThreads())).filter(
+        (id) => id !== finished,
+      );
 
-      const children = loaded.filter((id) => id !== root);
-      if (!children.length) return;
+      if (!loaded.length) return;
       let active = false;
 
-      for (const threadId of children) {
+      for (const threadId of loaded) {
         for (const turn of await bounded(activeTurns(client, threadId))) {
           active = true;
           const key = JSON.stringify([threadId, turn.id]);
@@ -44,7 +46,7 @@ export async function settleChildren(client: AppServerClient, root: string) {
               client.request("turn/interrupt", { threadId, turnId: turn.id }),
             );
           } catch (error) {
-            // The child may have finished since the list was read.
+            // The turn may have finished since the list was read.
             if (!(error instanceof NativeRequestError)) throw error;
           }
 
@@ -52,7 +54,7 @@ export async function settleChildren(client: AppServerClient, root: string) {
         }
       }
 
-      // Require two quiet passes because a sibling can wake a child already checked.
+      // Require two quiet passes because a sibling can wake a thread already checked.
       if (!active && quiet) return;
       quiet = !active;
       if (active) await delay(100);
