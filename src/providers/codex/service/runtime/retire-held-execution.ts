@@ -27,20 +27,19 @@ export async function retireHeldExecution(
   if (result.data.retirement === "confirmed") return;
   const requested = shutdownRequested || result.data.retirement === "requested";
 
-  if (await entryAt(server.endpoint)) {
-    if (!requested) {
-      const client = await server.connect(pid);
+  // Recording and signalling run without yielding, and a refused signal clears
+  // the record. A recorded request was therefore sent, so later checks only wait.
+  // Codex treats a second SIGTERM as a forced stop of any running turn.
+  if (!requested && (await entryAt(server.endpoint))) {
+    const client = await server.connect(pid);
 
-      try {
-        server.verifyListener(pid);
-        await cleanTerminals(client);
-      } finally {
-        await client.close();
-      }
+    try {
+      server.verifyListener(pid);
+      await cleanTerminals(client);
+    } finally {
+      await client.close();
     }
 
-    // A restart can interrupt the first request. Codex exits within
-    // milliseconds of SIGTERM, so signalling the verified listener again is safe.
     await requestShutdown(async () => server.signalListener(pid));
   } else if (requested || (await entryAt(dirname(server.endpoint)))) {
     // Removing the directory erases the proof of exit, so record the request first.

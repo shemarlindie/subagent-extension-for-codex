@@ -262,6 +262,20 @@ it.each([
         retrying_held_turn: true,
       };
 
+      vi.spyOn(TaskServer.prototype, "signalListener").mockImplementationOnce(
+        () => {
+          throw new Error("Listener changed");
+        },
+      );
+
+      await expect(provider.recover(ctx, saved)).rejects.toMatchObject({
+        code: "execution_lost",
+      });
+
+      // A refused signal records no request, so the next attempt signals again.
+      const refused = executionState.parse(execution.save.mock.lastCall?.[0]);
+      expect(refused.retirement).toBeUndefined();
+
       vi.spyOn(
         TaskServer.prototype,
         "removeSocketDirectory",
@@ -305,7 +319,7 @@ it.each([
 
       // A stale alias with no listener keeps the workspace protected.
       await expect(provider.abandon(saved, true, shutdown)).rejects.toThrow(
-        /saved listener/,
+        /socket directory/,
       );
 
       return;
@@ -356,9 +370,12 @@ it.each([
       /Listener changed/,
     );
 
-    // A retry after a restart signals the verified listener again.
-    await provider.abandon(saved, true, shutdown);
-    expect(shutdown).toHaveBeenCalledTimes(2);
+    // After a restart, a recorded request waits for the signalled server to drain.
+    const checking = provider.abandon(saved, true, shutdown);
+    server.verifyListener(pid);
+    process.kill(pid, "SIGTERM");
+    await checking;
+    expect(shutdown).toHaveBeenCalledOnce();
     expect(await readdir(socketRoot)).toEqual([]);
 
     return;
