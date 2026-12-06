@@ -1,7 +1,6 @@
 import type { EventPayloadMap } from "../../../../shared/events/event-contract.ts";
 import type { Task, TaskMessage } from "../../../../shared/tasks/model.ts";
 import type { WrapUp } from "../../../../shared/tasks/wrap-up-contract.ts";
-import { logError } from "../../../platform/logging/logger.ts";
 import { RunError } from "../../providers/run-error.ts";
 import type { Steer } from "../../providers/types.ts";
 import { PendingInput } from "../input/pending-input.ts";
@@ -26,7 +25,6 @@ export class ActiveTurn {
     readonly task: Task,
     private control: Control,
     readonly done: Promise<void>,
-    readonly reconciled?: () => void,
   ) {
     this.input = new PendingInput(
       task,
@@ -34,21 +32,6 @@ export class ActiveTurn {
       control.providers.get(task.provider)?.taskPolicy,
       this.abort.signal,
     );
-
-    if (task.execution?.runtime_expired) this.expire();
-  }
-
-  /** A verified connection can start enforcing the saved deadline after a restart. */
-  connected() {
-    const t = this.task;
-
-    if (t.status === "starting") {
-      t.status = "running";
-      this.control.store.save(t);
-    }
-
-    this.armDeadline(t.execution?.deadline ?? null);
-    this.reconciled?.();
   }
 
   clearDeadline() {
@@ -86,24 +69,10 @@ export class ActiveTurn {
         return;
       }
 
-      if (t.execution) {
-        t.execution.runtime_expired = true;
-
-        try {
-          this.control.store.save(t);
-        } catch (error) {
-          logError("task.deadline_save_failed", error, { turn: t.turn });
-        }
-      }
-
-      this.expire();
+      this.abort.abort(new RunError("runtime_budget_exhausted"));
     };
 
     check();
-  }
-
-  private expire() {
-    this.abort.abort(new RunError("runtime_budget_exhausted"));
   }
 
   /** Before the sink attaches, steers stay pending. A refused steer goes back to the queue. */

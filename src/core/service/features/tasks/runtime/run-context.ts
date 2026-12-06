@@ -38,7 +38,6 @@ export function runContext(
       },
       submitting: (id) => submittingSteer(c.store, t, id),
       rejected: (id) => rejectedSteer(c.store, t, id),
-      active: () => a.connected(),
       closeSteers: () => {
         delete a.sink;
       },

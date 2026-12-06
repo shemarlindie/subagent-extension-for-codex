@@ -70,10 +70,6 @@ export async function awaitRetirement(
     await replay(retiring);
 
     if (retiring) {
-      if ((await client.processId()) !== state.owner.pid) {
-        throw new ExecutionLost("Codex execution owner changed.");
-      }
-
       if (
         (await ownedWork(client, threadId)) ||
         version !== client.activityVersion
@@ -95,7 +91,6 @@ export async function awaitRetirement(
     const next =
       trustFrom !== ctx.task.turn + 1 &&
       checkpoint.nextRoot<ExecutionState>((promptId) => ({
-        owner: state.owner,
         policy: state.policy,
         threadId: state.threadId,
         baseline: baseline(ctx.task),

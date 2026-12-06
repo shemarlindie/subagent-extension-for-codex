@@ -49,7 +49,6 @@ export interface RunContext {
   execution?: {
     submissionId?: string;
     save(state: Record<string, unknown>, record?: () => void): void;
-    active(): void;
     closeSteers(): void;
     /** True if this steer can be submitted, false if it was previously attempted. */
     submitting(id: string): boolean;
@@ -189,12 +188,13 @@ export interface Provider {
   ): Promise<ProviderCommand[]>;
   /** The signed-in account's plan usage. */
   planUsage?: PlanUsageReader;
+  /**
+   * Each turn saves a checkpoint in the task while it runs
+   * (`RunContext.execution`). The provider's sessions belong to this service's
+   * data directory, and a later turn resumes one only after verifying it.
+   */
+  executionCheckpoint?: true;
   run(context: RunContext, prompt: string): Promise<TurnOutput>;
-  /** Stops the worker of a saved execution and ends its turn without resubmitting the prompt. */
-  recover?(
-    context: RunContext,
-    state: Record<string, unknown>,
-  ): Promise<TurnOutput>;
   /** Deletes the provider-side session a task ran in; one already gone is not an error. */
   deleteSession?(task: Task, expectedVersion?: string): Promise<void>;
   /** A native whole-tree delete requires a stopped execution and explicit tree consent. */

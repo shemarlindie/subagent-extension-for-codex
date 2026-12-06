@@ -33,12 +33,9 @@ const executionInput = z.object({
 });
 
 const executionSchema = z.object({
-  turn: z.number().int().positive(),
-  owner: z.string(),
   sent_before: z.number().int().nonnegative(),
   deadline: z.number().nullable(),
-  runtime_expired: z.literal(true).optional(),
-  /** The root reply is durable while descendants still own this execution. */
+  /** The root reply was published, so a restart completes the turn. */
   root_finished: z.literal(true).optional(),
   inputs: z.array(executionInput).optional(),
   wrap_up: wrapUpSchema.optional(),
@@ -55,7 +52,7 @@ export const turnStateSchema = z.object({
       runtime: z.literal(true).optional(),
     })
     .optional(),
-  /** Private checkpoint for the current service turn. */
+  /** Private checkpoint for the turn running in this service process. */
   execution: executionSchema.optional(),
   /** A user decision keyed by the original message ID. */
   steer_decisions: z

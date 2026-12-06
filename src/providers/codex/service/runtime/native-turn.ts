@@ -118,8 +118,6 @@ export async function runNativeTurn(
   native = terminal ?? native;
 
   if (native.status === "inProgress") {
-    checkpoint.active();
-
     const interrupt = () => {
       void within(
         client.request("turn/interrupt", target).then(() => finished.promise),

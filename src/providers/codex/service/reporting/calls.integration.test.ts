@@ -11,7 +11,10 @@ import { requireCheckpoint } from "../runtime/turn-context.ts";
 import { nativeReporting } from "./calls.ts";
 
 it("rolls back a failed visual and replays the committed result after decoding the checkpoint", async () => {
-  const worker = Object.assign(new TestProvider(), { recover: vi.fn() });
+  const worker = Object.assign(new TestProvider(), {
+    executionCheckpoint: true as const,
+  });
+
   const { c, store, repo } = await setup(worker);
   const finished = Promise.withResolvers<void>();
 

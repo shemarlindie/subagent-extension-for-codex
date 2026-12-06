@@ -131,10 +131,7 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
 
   for (const [value, message] of [
     ["incompatible", "required app-server protocol. Install Codex CLI 0.172.0"],
-    [
-      "server launch failed",
-      "Codex exited before opening its app-server socket",
-    ],
+    ["server launch failed", "Codex exited before its app server started"],
   ] as const) {
     await writeFile(mode, value);
 

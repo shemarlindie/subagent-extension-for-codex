@@ -3,7 +3,7 @@ import { providerMetadata } from "../../../../shared/providers/metadata.ts";
 import type { Task } from "../../../../shared/tasks/model.ts";
 import { now } from "../../../../shared/time.ts";
 import { logError } from "../../../platform/logging/logger.ts";
-import { ExecutionLost, RunError } from "../../providers/run-error.ts";
+import { RunError } from "../../providers/run-error.ts";
 import type { Provider, TurnOutput } from "../../providers/types.ts";
 import { clearPendingInput } from "../input/pending-input.ts";
 import type { Store } from "../storage/store.ts";
@@ -13,16 +13,40 @@ import { advanceAfterTurn, commitQueue, finishSteers } from "./queue.ts";
 import { endPlan } from "./task-plan.ts";
 
 /**
- * Ends a turn the service lost when it restarted. Steers still inside the
- * provider were lost with it, so they wait at the front of the queue, which
- * pauses as after any interrupt.
+ * Ends a turn the service lost when it restarted. A root whose reply was
+ * published completes, and its queue goes on. Any other turn is interrupted.
+ * Steers still inside the provider were lost with it, so they wait at the
+ * front of the queue, which pauses as after any interrupt.
  */
-export function interruptLostTurn(store: Store, t: Task) {
-  t.status = "interrupted";
+export function endLostTurn(
+  store: Store,
+  t: Task,
+  runsCommands: boolean,
+  queued: (cause: QueueCause) => void,
+) {
+  const finished = t.execution?.root_finished;
   clearPendingInput(t);
-  t.error = "Service restarted; send a message to continue.";
   delete t.error_code;
+  delete t.execution;
+  delete t.next_submission_id;
   t.completed_at = now();
+
+  if (finished) {
+    t.status = "completed";
+    delete t.error;
+
+    store.transaction(() => {
+      endPlan(store, t);
+      advanceAfterTurn(store, t, false, runsCommands, queued);
+      store.save(t);
+      recordStatusEvent(store, t);
+    });
+
+    return;
+  }
+
+  t.status = "interrupted";
+  t.error = "Service restarted; send a message to continue.";
 
   commitQueue(store, t, () => {
     finishSteers(t);
@@ -108,19 +132,6 @@ export function recordFinishedTurn(
   const t = a.task;
 
   clearPendingInput(t);
-
-  if (t.error_code === "shutdown_unconfirmed" && t.execution) {
-    t.retry_pending = true;
-    t.queue_paused = true;
-
-    store.transaction(() => {
-      store.save(t);
-      recordStatusEvent(store, t);
-    });
-
-    return;
-  }
-
   const runtime = finishedRuntime(t, a, begin);
   t.runtime_ms += runtime;
   delete t.run_started_at;
@@ -158,17 +169,8 @@ export function recordFinishedTurn(
   });
 }
 
-/** Ownership failures take precedence over a concurrent interrupt or deadline. */
+/** A lost or crashed worker takes precedence over a concurrent interrupt or deadline. */
 function executionFailure(t: Task, a: ActiveTurn, error: RunError) {
-  // The worker stays protected until a retry confirms its exit.
-  if (error.code === "shutdown_unconfirmed" && t.execution) {
-    t.status = "failed";
-    t.error_code = error.code;
-    t.error = error.message;
-
-    return true;
-  }
-
   // The provider stopped a turn it lost, as a restart does for Claude.
   if (error.code === "turn_lost") {
     t.status = "interrupted";
@@ -178,13 +180,7 @@ function executionFailure(t: Task, a: ActiveTurn, error: RunError) {
     return true;
   }
 
-  const unavailable = error.code === "execution_owner_unavailable";
-  if (!unavailable && error.code !== "execution_lost") return false;
-
-  if (error instanceof ExecutionLost && error.completedReply !== undefined) {
-    a.reply = { text: error.completedReply, turn: t.turn };
-  }
-
+  if (error.code !== "execution_lost") return false;
   delete a.interrupt;
   t.status = "failed";
   t.queue_paused = true;
@@ -195,11 +191,7 @@ function executionFailure(t: Task, a: ActiveTurn, error: RunError) {
   const location =
     t.workspace_strategy === "worktree" ? "worktree" : "repository";
 
-  const reason = unavailable
-    ? "The original execution owner is unavailable."
-    : name + " exited unexpectedly.";
-
-  t.error = `${reason} A command may still be running in this ${location}.`;
+  t.error = `${name} exited unexpectedly. A command may still be running in this ${location}.`;
 
   return true;
 }

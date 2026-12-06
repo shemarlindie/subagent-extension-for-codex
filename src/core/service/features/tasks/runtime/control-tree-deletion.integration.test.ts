@@ -174,39 +174,3 @@ test.each([false, true])(
     assert.deepEqual(c.projects.list(), []);
   },
 );
-
-test("a saved execution holds cleanup before earlier tasks are removed", async () => {
-  const { c, store, repo } = await setup();
-  const first = await c.start("alice", input(repo));
-  const held = await c.start("alice", input(repo, "Reconcile held turn"));
-  const ids = [first.id, held.id];
-
-  await until(() =>
-    ids.every((id) => store.get(id, "alice").status === "completed"),
-  );
-
-  const saved = store.get(held.id, "alice");
-  saved.status = "failed";
-
-  saved.execution = {
-    turn: saved.turn,
-    owner: c.ownerWorker,
-    deadline: null,
-    sent_before: 0,
-  };
-
-  store.save(saved);
-
-  for (const includeSession of [false, true]) {
-    const preview = await c.taskDeletionPreview("alice", ids, includeSession);
-    assert.equal(preview.confirmation, undefined);
-    assert.match(preview.blocked ?? "", /awaiting recovery/);
-
-    await assert.rejects(c.delete("alice", ids, includeSession), {
-      message: preview.blocked,
-    });
-  }
-
-  assert.ok(store.get(first.id, "alice").session_id);
-  assert.deepEqual(store.get(held.id, "alice").execution, saved.execution);
-});

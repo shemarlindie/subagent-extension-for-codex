@@ -135,12 +135,7 @@ test("cancelling shown requests clears them and lets the next request take its t
 test("failed writes allow the same native request to be shown and answered again", async () => {
   const { input, store, task } = await setup();
 
-  task.execution = {
-    turn: task.turn,
-    sent_before: 0,
-    owner: task.owner,
-    deadline: null,
-  };
+  task.execution = { sent_before: 0, deadline: null };
 
   store.save(task);
   const replay = { key: "turn:command", required_decider: "user" } as const;

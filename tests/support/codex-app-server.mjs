@@ -1,20 +1,9 @@
 #!/usr/bin/env node
 import { randomUUID } from "node:crypto";
-import {
-  appendFileSync,
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-} from "node:fs";
-import { createServer } from "node:http";
-import { homedir, tmpdir } from "node:os";
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
-
-import { WebSocketServer } from "ws";
+import { createInterface } from "node:readline";
 
 import { childSession } from "./codex-child-session.mjs";
 
@@ -44,14 +33,6 @@ const codexHome = resolve(process.env.CODEX_HOME || join(homedir(), ".codex"));
 // Materialize the disposable home so the real client can identify it across symlinks.
 mkdirSync(codexHome, { recursive: true });
 
-const alias = process.argv[process.argv.indexOf("--listen") + 1].slice(
-  "unix://".length,
-);
-
-const directory = mkdtempSync(join(tmpdir(), "native-"));
-const socket = join(directory, "s");
-const server = createServer();
-const ws = new WebSocketServer({ server });
 const thread = { id: randomUUID(), cwd: process.cwd(), turns: [] };
 thread.path = join(codexHome, "sessions", thread.id + ".jsonl");
 
@@ -63,560 +44,540 @@ const itemsByTurn = new Map();
 let loaded = false;
 let archived = mode === "archived resume";
 let threadSettings;
-let droppedChildRead = false;
 let starts = 0;
 let exitCode = 0;
 
-ws.on("connection", (client) => {
-  client.on("message", (bytes) => {
-    const message = JSON.parse(bytes.toString());
-    const { method, id, params } = message;
+// Closing stdout drops the connection while the server keeps running.
+const dropConnection = () => process.stdout.end();
 
-    if (existsSync(modeFile)) {
-      appendFileSync(modeFile + ".calls", method + "\n");
+const send = (value) => {
+  if (!process.stdout.writableEnded) {
+    process.stdout.write(JSON.stringify(value) + "\n");
+  }
+};
+
+// Codex exits once its input closes.
+const lines = createInterface({ input: process.stdin });
+lines.on("close", () => process.exit(exitCode));
+
+lines.on("line", (line) => {
+  if (process.stdout.writableEnded) return;
+  const message = JSON.parse(line);
+  const { method, id, params } = message;
+
+  if (existsSync(modeFile)) {
+    appendFileSync(modeFile + ".calls", method + "\n");
+  }
+
+  const reply = (result) => send({ id, result });
+
+  if (method === "turn/interrupt") {
+    appendFileSync(join(codexHome, "interrupted"), params.threadId + "\n");
+  }
+
+  if (
+    children?.handle(message, reply, () =>
+      send({
+        id,
+        error: { code: -32603, message: "Child history unavailable" },
+      }),
+    )
+  ) {
+    return;
+  }
+
+  if (method === "turn/interrupt") {
+    const turn = thread.turns.find((entry) => entry.id === params.turnId);
+    if (turn) turn.status = "interrupted";
+    reply({});
+  }
+
+  if (method === "initialize") reply({ codexHome });
+
+  if (method === "thread/backgroundTerminals/list") {
+    reply({ data: [], nextCursor: null });
+  }
+
+  if (method === "account/read") {
+    if (mode === "offline") {
+      send({
+        id,
+        error: { code: -32603, message: "Fixture connection unavailable" },
+      });
+    } else if (mode !== "timeout") {
+      const account =
+        mode === "api-key"
+          ? { type: "apiKey" }
+          : {
+              type: "chatgpt",
+              workspaceName: "Team",
+            };
+
+      reply({
+        account: mode === "signed-out" ? null : account,
+        userId: "fixture-user",
+        // Workspaces with the same name differ only by ID.
+        workspaceRouting: {
+          chatgptAccountId: mode === "other workspace" ? "team-b" : "team-a",
+        },
+      });
     }
+  }
 
-    const send = (value) => client.send(JSON.stringify(value));
-    const reply = (result) => send({ id, result });
+  if (method === "account/rateLimits/read") {
+    reply({ rateLimits: { primary: { usedPercent: 42 } } });
+  }
 
-    if (
-      mode === "child loses published root history" &&
-      !droppedChildRead &&
-      existsSync(join(codexHome, "root-published"))
-    ) {
-      droppedChildRead = true;
-      client.terminate();
+  if (method === "permissionProfile/list") {
+    if (mode === "unsupported") {
+      send({
+        id,
+        error: {
+          code: -32600,
+          message: "Invalid request: unknown variant `permissionProfile/list`",
+        },
+      });
 
       return;
     }
 
-    if (method === "turn/interrupt") {
-      appendFileSync(join(codexHome, "interrupted"), params.threadId + "\n");
+    reply({
+      data: [
+        mode === "incompatible" ? {} : { id: ":read-only", allowed: true },
+      ],
+    });
+  }
+
+  if (method === "model/list") {
+    const first = !params.cursor;
+
+    if (mode === "catalog outage" || (mode === "partial catalog" && !first)) {
+      send({
+        id,
+        error: { code: -32603, message: "Fixture catalog offline" },
+      });
+
+      return;
     }
 
-    if (
-      children?.handle(message, reply, () =>
-        send({
-          id,
-          error: { code: -32603, message: "Child history unavailable" },
+    const model = {
+      model: first ? "first" : "second",
+      id: first ? "first" : "second",
+      displayName: "Fixture",
+      description: "Fixture",
+      isDefault: first,
+      hidden: false,
+      defaultReasoningEffort: "low",
+      supportedReasoningEfforts: [
+        { reasoningEffort: "low" },
+        { reasoningEffort: "high" },
+        { reasoningEffort: "unknown" },
+      ],
+    };
+
+    reply({
+      data: [model, { ...model, id: "hidden", hidden: true }],
+      nextCursor: first ? "next" : null,
+    });
+  }
+
+  if (method === "experimentalFeature/list") {
+    reply({
+      data: [
+        "code_mode_host",
+        "tool_call_mcp_elicitation",
+        "multi_agent_v2",
+      ].map((name) => ({
+        name,
+        stage: "stable",
+      })),
+      nextCursor: null,
+    });
+  }
+
+  if (method === "thread/loaded/list") {
+    reply({
+      data: loaded ? [thread.id, ...(children?.loaded() ?? [])] : [],
+      nextCursor: null,
+    });
+  }
+
+  if (method === "config/read") {
+    const config = ["managed", "legacy children"].includes(mode)
+      ? { agents: { enabled: false } }
+      : {};
+
+    const layers = params.includeLayers
+      ? [{ name: { type: "user" }, version: "fixture", config }]
+      : [];
+
+    reply({
+      config: {
+        ...(basename(params.cwd ?? "") === "other-project" && {
+          model_reasoning_effort: "high",
         }),
+        shell_environment_policy: { set: { NATIVE_SETTING: "kept" } },
+        ...config,
+      },
+      layers,
+    });
+  }
+
+  if (method === "configRequirements/read") {
+    if (mode === "legacy children") {
+      reply({ requirements: { featureRequirements: { multi_agent: true } } });
+
+      return;
+    }
+
+    reply({
+      requirements: mode.startsWith("managed")
+        ? {
+            allowedSandboxModes: ["read-only"],
+            featureRequirements: {
+              code_mode_host: true,
+              multi_agent_v2: true,
+            },
+            models: {
+              newThread: {
+                model: "managed-model",
+                modelReasoningEffort: "low",
+              },
+            },
+          }
+        : null,
+    });
+  }
+
+  if (method === "skills/list") {
+    const entry = {
+      name: "notebook",
+      description: "Notebook",
+      path: join(thread.cwd, "SKILL.md"),
+      enabled: true,
+      scope: "user",
+    };
+
+    reply({
+      data: [
+        {
+          cwd: params.cwds[0],
+          skills: [
+            { ...entry, enabled: mode !== "disabled skill" },
+            { ...entry, name: "two" },
+            { ...entry, name: "two", path: entry.path + ".other" },
+            { ...entry, name: "model" },
+          ],
+        },
+      ],
+    });
+  }
+
+  if (method === "thread/read" && archived && params.threadId === thread.id) {
+    reply({
+      thread: {
+        ...thread,
+        parentThreadId: null,
+        path: join(codexHome, "archived_sessions", thread.id + ".jsonl"),
+      },
+    });
+  }
+
+  if (
+    method === "thread/unarchive" &&
+    archived &&
+    params.threadId === thread.id
+  ) {
+    archived = false;
+    reply({ thread });
+  }
+
+  if (method === "thread/start" || method === "thread/resume") {
+    if (
+      !loaded &&
+      ![":workspace", ":read-only", ":danger-full-access"].includes(
+        params.permissions,
       )
     ) {
+      send({
+        id,
+        error: { code: -32602, message: "Missing native permission profile" },
+      });
+
       return;
     }
 
-    if (method === "turn/interrupt") {
-      const turn = thread.turns.find((entry) => entry.id === params.turnId);
-      if (turn) turn.status = "interrupted";
-      reply({});
+    if (params.threadId && !loaded) {
+      thread.id = params.threadId;
+
+      thread.path = join(codexHome, "sessions", thread.id + ".jsonl");
     }
 
-    if (method === "initialize") reply({ codexHome });
-
-    if (method === "thread/backgroundTerminals/list") {
-      reply({ data: [], nextCursor: null });
-    }
-
-    if (method === "server/diagnostics") {
-      reply({ process: { id: process.pid } });
-    }
-
-    if (method === "account/read") {
-      if (mode === "offline") {
-        send({
-          id,
-          error: { code: -32603, message: "Fixture connection unavailable" },
-        });
-      } else if (mode !== "timeout") {
-        const account =
-          mode === "api-key"
-            ? { type: "apiKey" }
-            : {
-                type: "chatgpt",
-                workspaceName: "Team",
-              };
-
-        reply({
-          account: mode === "signed-out" ? null : account,
-          userId: "fixture-user",
-          // Workspaces with the same name differ only by ID.
-          workspaceRouting: {
-            chatgptAccountId: mode === "other workspace" ? "team-b" : "team-a",
-          },
-        });
-      }
-    }
-
-    if (method === "account/rateLimits/read") {
-      reply({ rateLimits: { primary: { usedPercent: 42 } } });
-    }
-
-    if (method === "permissionProfile/list") {
-      if (mode === "unsupported") {
-        send({
-          id,
-          error: {
-            code: -32600,
-            message:
-              "Invalid request: unknown variant `permissionProfile/list`",
-          },
-        });
-
-        return;
-      }
-
-      reply({
-        data: [
-          mode === "incompatible" ? {} : { id: ":read-only", allowed: true },
-        ],
-      });
-    }
-
-    if (method === "model/list") {
-      const first = !params.cursor;
-
-      if (mode === "catalog outage" || (mode === "partial catalog" && !first)) {
-        send({
-          id,
-          error: { code: -32603, message: "Fixture catalog offline" },
-        });
-
-        return;
-      }
-
-      const model = {
-        model: first ? "first" : "second",
-        id: first ? "first" : "second",
-        displayName: "Fixture",
-        description: "Fixture",
-        isDefault: first,
-        hidden: false,
-        defaultReasoningEffort: "low",
-        supportedReasoningEfforts: [
-          { reasoningEffort: "low" },
-          { reasoningEffort: "high" },
-          { reasoningEffort: "unknown" },
-        ],
-      };
-
-      reply({
-        data: [model, { ...model, id: "hidden", hidden: true }],
-        nextCursor: first ? "next" : null,
-      });
-    }
-
-    if (method === "experimentalFeature/list") {
-      reply({
-        data: [
-          "code_mode_host",
-          "tool_call_mcp_elicitation",
-          "multi_agent_v2",
-        ].map((name) => ({
-          name,
-          stage: "stable",
-        })),
-        nextCursor: null,
-      });
-    }
-
-    if (method === "thread/loaded/list") {
-      reply({
-        data: loaded ? [thread.id, ...(children?.loaded() ?? [])] : [],
-        nextCursor: null,
-      });
-    }
-
-    if (method === "config/read") {
-      const config = ["managed", "legacy children"].includes(mode)
-        ? { agents: { enabled: false } }
-        : {};
-
-      const layers = params.includeLayers
-        ? [{ name: { type: "user" }, version: "fixture", config }]
-        : [];
-
-      reply({
-        config: {
-          ...(basename(params.cwd ?? "") === "other-project" && {
-            model_reasoning_effort: "high",
-          }),
-          shell_environment_policy: { set: { NATIVE_SETTING: "kept" } },
-          ...config,
-        },
-        layers,
-      });
-    }
-
-    if (method === "configRequirements/read") {
-      if (mode === "legacy children") {
-        reply({ requirements: { featureRequirements: { multi_agent: true } } });
-
-        return;
-      }
-
-      reply({
-        requirements: mode.startsWith("managed")
-          ? {
-              allowedSandboxModes: ["read-only"],
-              featureRequirements: {
-                code_mode_host: true,
-                multi_agent_v2: true,
-              },
-              models: {
-                newThread: {
-                  model: "managed-model",
-                  modelReasoningEffort: "low",
-                },
-              },
-            }
-          : null,
-      });
-    }
-
-    if (method === "skills/list") {
-      const entry = {
-        name: "notebook",
-        description: "Notebook",
-        path: join(thread.cwd, "SKILL.md"),
-        enabled: true,
-        scope: "user",
-      };
-
-      reply({
-        data: [
-          {
-            cwd: params.cwds[0],
-            skills: [
-              { ...entry, enabled: mode !== "disabled skill" },
-              { ...entry, name: "two" },
-              { ...entry, name: "two", path: entry.path + ".other" },
-              { ...entry, name: "model" },
-            ],
-          },
-        ],
-      });
-    }
-
-    if (method === "thread/read" && archived && params.threadId === thread.id) {
-      reply({
-        thread: {
-          ...thread,
-          parentThreadId: null,
-          path: join(codexHome, "archived_sessions", thread.id + ".jsonl"),
-        },
-      });
-    }
-
-    if (
-      method === "thread/unarchive" &&
-      archived &&
-      params.threadId === thread.id
-    ) {
-      archived = false;
-      reply({ thread });
-    }
-
-    if (method === "thread/start" || method === "thread/resume") {
-      if (
-        !loaded &&
-        ![":workspace", ":read-only", ":danger-full-access"].includes(
-          params.permissions,
-        )
-      ) {
-        send({
-          id,
-          error: { code: -32602, message: "Missing native permission profile" },
-        });
-
-        return;
-      }
-
-      if (params.threadId && !loaded) {
-        thread.id = params.threadId;
-
-        thread.path = join(codexHome, "sessions", thread.id + ".jsonl");
-      }
-
-      if (archived && method === "thread/resume") {
-        send({
-          id,
-          error: { code: -32600, message: `session ${thread.id} is archived` },
-        });
-
-        return;
-      }
-
-      loaded = true;
-      if (params.config) threadSettings = params;
-
-      reply({
-        ...threadSettings,
-        thread: {
-          ...thread,
-          ...(mode === "managed invalid session" && {
-            path: join(codexHome, "invalid"),
-          }),
-          turns: [],
-        },
-        reasoningEffort: threadSettings.config?.model_reasoning_effort,
-        activePermissionProfile: { id: threadSettings.permissions },
-      });
-    }
-
-    if (method === "thread/turns/list") {
-      if (mode === "turn list failure") {
-        send({ id, error: { code: -32603, message: "Turn list unavailable" } });
-
-        return;
-      }
-
-      const turns = thread.turns.toReversed();
-      const index = Number(params.cursor ?? 0);
-
-      reply({
-        data: turns.slice(index, index + 1),
-        nextCursor: index + 1 < turns.length ? String(index + 1) : null,
-      });
-    }
-
-    if (method === "thread/compact/start") {
-      if (mode === "lost compact identity") {
-        client.terminate();
-
-        return;
-      }
-
-      const turn = { id: randomUUID(), status: "inProgress" };
-      thread.turns.push(turn);
-      const item = { id: randomUUID(), type: "contextCompaction" };
-      itemsByTurn.set(turn.id, [item]);
-      const target = { threadId: thread.id, turnId: turn.id };
-      send({ method: "turn/started", params: { ...target, turn } });
-      send({ method: "item/completed", params: { ...target, item } });
-      reply({});
-      turn.status = "completed";
-      send({ method: "turn/completed", params: { ...target, turn } });
-    }
-
-    if (method === "turn/start") {
-      // The connection drops before Codex receives the prompt.
-      if (params.input[0].text === "drop start") {
-        client.terminate();
-
-        return;
-      }
-
-      starts++;
-      if (params.input[0].text === "shutdown failure") exitCode = 2;
-      const fail = ["fail", "child failure"].includes(params.input[0].text);
-
-      const turn = {
-        id: randomUUID(),
-        status: fail ? "failed" : "completed",
-        completedAt: Date.now() / 1000,
-        error: fail ? { message: "fixture failure" } : null,
-      };
-
-      thread.turns.push(turn);
-
-      itemsByTurn.set(turn.id, [
-        {
-          type: "userMessage",
-          id: randomUUID(),
-          clientId: params.clientUserMessageId,
-        },
-        {
-          type: "agentMessage",
-          id: randomUUID(),
-          phase: "final_answer",
-          text: params.input.some((item) => item.type === "skill")
-            ? JSON.stringify(params.input)
-            : "reply from start " + starts,
-        },
-      ]);
-
-      // Codex starts the turn, but its reply never arrives.
-      if (params.input[0].text.startsWith("drop reply")) {
-        turn.status = "inProgress";
-        client.terminate();
-
-        return;
-      }
-
+    if (archived && method === "thread/resume") {
       send({
-        method: "error",
-        params: { threadId: thread.id, turnId: turn.id, willRetry: true },
+        id,
+        error: { code: -32600, message: `session ${thread.id} is archived` },
       });
 
-      reply({ turn: { ...turn, status: "inProgress" } });
-
-      if (params.input[0].text === "receipt") {
-        turn.status = "inProgress";
-
-        return;
-      }
-
-      const tokens = {
-        totalTokens: 15,
-        inputTokens: 10,
-        cachedInputTokens: 0,
-        cacheWriteInputTokens: 0,
-        outputTokens: 5,
-        reasoningOutputTokens: 0,
-      };
-
-      const target = { threadId: thread.id, turnId: turn.id };
-
-      if (params.input[0].text === "activity history") {
-        const search = {
-          type: "webSearch",
-          id: "lookup",
-          action: null,
-          query: "",
-        };
-
-        const thought = {
-          type: "reasoning",
-          id: "thought",
-          content: ["private reasoning fixture"],
-          summary: ["First public part", "Second public part"],
-        };
-
-        send({ method: "item/started", params: { ...target, item: search } });
-
-        send({
-          method: "item/completed",
-          params: { ...target, item: thought },
-        });
-
-        itemsByTurn.get(turn.id).push(
-          {
-            ...search,
-            action: {
-              type: "findInPage",
-              url: "https://example.com",
-              pattern: "policy",
-            },
-          },
-          thought,
-          { ...thought, id: "empty", summary: [] },
-        );
-
-        send({ method: "turn/completed", params: { ...target, turn } });
-
-        return;
-      }
-
-      const reportUsage = (last) =>
-        send({
-          method: "thread/tokenUsage/updated",
-          params: {
-            ...target,
-            tokenUsage: { last, total: tokens, modelContextWindow: 1000 },
-          },
-        });
-
-      reportUsage(tokens);
-
-      if (children && starts === 1) {
-        const item = { type: "contextCompaction", id: randomUUID() };
-
-        send({ method: "item/started", params: { ...target, item } });
-
-        children.start(send, turn, itemsByTurn.get(turn.id), () => {
-          children.interleave(send, tokens);
-
-          reportUsage({
-            ...tokens,
-            totalTokens: 9,
-            inputTokens: 0,
-            outputTokens: 0,
-          });
-
-          reportUsage(tokens);
-
-          // History holds the measured item and an earlier compaction with no usage.
-          itemsByTurn.get(turn.id).push({ ...item, id: randomUUID() }, item);
-          send({ method: "turn/completed", params: { ...target, turn } });
-        });
-
-        return;
-      }
-
-      send({ method: "turn/completed", params: { threadId: thread.id, turn } });
+      return;
     }
 
-    if (method === "turn/steer") {
-      itemsByTurn.get(params.expectedTurnId).push({
+    loaded = true;
+    if (params.config) threadSettings = params;
+
+    reply({
+      ...threadSettings,
+      thread: {
+        ...thread,
+        ...(mode === "managed invalid session" && {
+          path: join(codexHome, "invalid"),
+        }),
+        turns: [],
+      },
+      reasoningEffort: threadSettings.config?.model_reasoning_effort,
+      activePermissionProfile: { id: threadSettings.permissions },
+    });
+  }
+
+  if (method === "thread/turns/list") {
+    if (mode === "turn list failure") {
+      send({ id, error: { code: -32603, message: "Turn list unavailable" } });
+
+      return;
+    }
+
+    const turns = thread.turns.toReversed();
+    const index = Number(params.cursor ?? 0);
+
+    reply({
+      data: turns.slice(index, index + 1),
+      nextCursor: index + 1 < turns.length ? String(index + 1) : null,
+    });
+  }
+
+  if (method === "thread/compact/start") {
+    if (mode === "lost compact identity") {
+      dropConnection();
+
+      return;
+    }
+
+    const turn = { id: randomUUID(), status: "inProgress" };
+    thread.turns.push(turn);
+    const item = { id: randomUUID(), type: "contextCompaction" };
+    itemsByTurn.set(turn.id, [item]);
+    const target = { threadId: thread.id, turnId: turn.id };
+    send({ method: "turn/started", params: { ...target, turn } });
+    send({ method: "item/completed", params: { ...target, item } });
+    reply({});
+    turn.status = "completed";
+    send({ method: "turn/completed", params: { ...target, turn } });
+  }
+
+  if (method === "turn/start") {
+    // Codex crashes before it receives the prompt.
+    if (params.input[0].text === "drop start") process.exit(1);
+
+    starts++;
+    if (params.input[0].text === "shutdown failure") exitCode = 2;
+    const fail = ["fail", "child failure"].includes(params.input[0].text);
+
+    const turn = {
+      id: randomUUID(),
+      status: fail ? "failed" : "completed",
+      completedAt: Date.now() / 1000,
+      error: fail ? { message: "fixture failure" } : null,
+    };
+
+    thread.turns.push(turn);
+
+    itemsByTurn.set(turn.id, [
+      {
         type: "userMessage",
         id: randomUUID(),
         clientId: params.clientUserMessageId,
-      });
+      },
+      {
+        type: "agentMessage",
+        id: randomUUID(),
+        phase: "final_answer",
+        text: params.input.some((item) => item.type === "skill")
+          ? JSON.stringify(params.input)
+          : "reply from start " + starts,
+      },
+    ]);
 
-      client.terminate();
+    // Codex starts the turn, but its reply never arrives.
+    if (params.input[0].text.startsWith("drop reply")) {
+      turn.status = "inProgress";
+      dropConnection();
 
       return;
     }
 
-    if (method === "thread/items/list") {
-      if (
-        mode === "child with missing root history" ||
-        (mode === "child loses published root history" && droppedChildRead)
-      ) {
-        send({
-          id,
-          error: { code: -32603, message: "Root history unavailable" },
-        });
+    send({
+      method: "error",
+      params: { threadId: thread.id, turnId: turn.id, willRetry: true },
+    });
 
-        return;
-      }
+    reply({ turn: { ...turn, status: "inProgress" } });
 
-      const turn = thread.turns.find((entry) => entry.id === params.turnId);
+    if (params.input[0].text === "receipt") {
+      turn.status = "inProgress";
 
-      if (turn?.status === "inProgress") {
-        send({
-          id,
-          error: { code: -32603, message: "History temporarily unavailable." },
-        });
-
-        turn.status = "completed";
-
-        send({
-          method: "turn/completed",
-          params: { threadId: thread.id, turn },
-        });
-
-        return;
-      }
-
-      const i = Number(params.cursor ?? 0);
-
-      const items = params.turnId
-        ? itemsByTurn
-            .get(params.turnId)
-            .map((item) => ({ turnId: params.turnId, item }))
-        : [...itemsByTurn].flatMap(([turnId, list]) =>
-            list.map((item) => ({ turnId, item })),
-          );
-
-      if (params.sortDirection === "desc") items.reverse();
-
-      reply({
-        data: items.slice(i, i + 1),
-        nextCursor: i + 1 < items.length ? String(i + 1) : null,
-      });
+      return;
     }
-  });
-});
 
-server.listen(socket, () => {
-  chmodSync(socket, 0o600);
-  symlinkSync(socket, alias);
+    const tokens = {
+      totalTokens: 15,
+      inputTokens: 10,
+      cachedInputTokens: 0,
+      cacheWriteInputTokens: 0,
+      outputTokens: 5,
+      reasoningOutputTokens: 0,
+    };
+
+    const target = { threadId: thread.id, turnId: turn.id };
+
+    if (params.input[0].text === "activity history") {
+      const search = {
+        type: "webSearch",
+        id: "lookup",
+        action: null,
+        query: "",
+      };
+
+      const thought = {
+        type: "reasoning",
+        id: "thought",
+        content: ["private reasoning fixture"],
+        summary: ["First public part", "Second public part"],
+      };
+
+      send({ method: "item/started", params: { ...target, item: search } });
+
+      send({
+        method: "item/completed",
+        params: { ...target, item: thought },
+      });
+
+      itemsByTurn.get(turn.id).push(
+        {
+          ...search,
+          action: {
+            type: "findInPage",
+            url: "https://example.com",
+            pattern: "policy",
+          },
+        },
+        thought,
+        { ...thought, id: "empty", summary: [] },
+      );
+
+      send({ method: "turn/completed", params: { ...target, turn } });
+
+      return;
+    }
+
+    const reportUsage = (last) =>
+      send({
+        method: "thread/tokenUsage/updated",
+        params: {
+          ...target,
+          tokenUsage: { last, total: tokens, modelContextWindow: 1000 },
+        },
+      });
+
+    reportUsage(tokens);
+
+    if (children && starts === 1) {
+      const item = { type: "contextCompaction", id: randomUUID() };
+
+      send({ method: "item/started", params: { ...target, item } });
+
+      children.start(send, turn, itemsByTurn.get(turn.id), () => {
+        children.interleave(send, tokens);
+
+        reportUsage({
+          ...tokens,
+          totalTokens: 9,
+          inputTokens: 0,
+          outputTokens: 0,
+        });
+
+        reportUsage(tokens);
+
+        // History holds the measured item and an earlier compaction with no usage.
+        itemsByTurn.get(turn.id).push({ ...item, id: randomUUID() }, item);
+        send({ method: "turn/completed", params: { ...target, turn } });
+      });
+
+      return;
+    }
+
+    send({ method: "turn/completed", params: { threadId: thread.id, turn } });
+  }
+
+  if (method === "turn/steer") {
+    itemsByTurn.get(params.expectedTurnId).push({
+      type: "userMessage",
+      id: randomUUID(),
+      clientId: params.clientUserMessageId,
+    });
+
+    dropConnection();
+
+    return;
+  }
+
+  if (method === "thread/items/list") {
+    if (mode === "child with missing root history") {
+      send({
+        id,
+        error: { code: -32603, message: "Root history unavailable" },
+      });
+
+      return;
+    }
+
+    const turn = thread.turns.find((entry) => entry.id === params.turnId);
+
+    if (turn?.status === "inProgress") {
+      send({
+        id,
+        error: { code: -32603, message: "History temporarily unavailable." },
+      });
+
+      turn.status = "completed";
+
+      send({
+        method: "turn/completed",
+        params: { threadId: thread.id, turn },
+      });
+
+      return;
+    }
+
+    const i = Number(params.cursor ?? 0);
+
+    const items = params.turnId
+      ? itemsByTurn
+          .get(params.turnId)
+          .map((item) => ({ turnId: params.turnId, item }))
+      : [...itemsByTurn].flatMap(([turnId, list]) =>
+          list.map((item) => ({ turnId, item })),
+        );
+
+    if (params.sortDirection === "desc") items.reverse();
+
+    reply({
+      data: items.slice(i, i + 1),
+      nextCursor: i + 1 < items.length ? String(i + 1) : null,
+    });
+  }
 });
 
 process.on("SIGTERM", () => {
   appendFileSync(join(codexHome, "signals"), "SIGTERM\n");
-  rmSync(alias, { force: true });
-  rmSync(directory, { recursive: true, force: true });
   process.exit(exitCode);
 });

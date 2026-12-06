@@ -77,7 +77,6 @@ export function retainedRoots(
         task.run_started_at = new Date(start).toISOString();
         execution.deadline = runtimeDeadline(task, start);
         task.turn++;
-        execution.turn = task.turn;
         execution.sent_before = task.instructions_sent;
         delete execution.root_finished;
         changes.clearTurn(task);

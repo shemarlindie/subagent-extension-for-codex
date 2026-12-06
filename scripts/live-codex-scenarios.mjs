@@ -1,17 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import {
-  access,
-  readdir,
-  readFile,
-  stat,
-  unlink,
-  writeFile,
-} from "node:fs/promises";
+import { access, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 
 import { call, completed, panel, until } from "./live-codex-package.mjs";
-import { signalServer, taskServer } from "./live-codex-servers.mjs";
+import { taskServer } from "./live-codex-servers.mjs";
 
 export const model = "gpt-6-luna";
 
@@ -46,7 +39,6 @@ export async function command(context) {
     "current_repo",
   );
 
-  await until("task socket", () => taskServer(service, id));
   const first = await completed(client, id, 1);
   assert.equal(first.workspace, repository);
   assert.equal(first.reply.text.trim(), "PACKAGE_READY");
@@ -244,8 +236,7 @@ export async function children(context) {
 
   await until(
     "idle server retirement",
-    async () =>
-      (await readdir(join(service.data, "codex-workers"))).length === 0,
+    async () => !(await taskServer(service, root.workspace)),
   );
 
   const resumed = await follow(
@@ -285,12 +276,12 @@ export async function crash(context) {
   );
 
   const task = await call(client, "get_task", args);
-  const server = await taskServer(service, id);
-  assert.ok(server && task.workspace && task.branch);
+  assert.ok(task.workspace && task.branch);
+  const server = await taskServer(service, task.workspace);
+  assert.ok(server);
   const marker = join(task.workspace, "qualification.txt");
   await writeFile(marker, "keep until confirmed", { flag: "wx" });
-
-  assert.ok(signalServer(server.pid, server.endpoint, "SIGKILL"));
+  process.kill(server, "SIGKILL");
 
   const failed = await until("execution loss", async () => {
     const current = await call(client, "get_task", args);

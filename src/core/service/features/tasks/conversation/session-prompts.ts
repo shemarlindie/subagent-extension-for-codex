@@ -47,7 +47,7 @@ export class SessionPrompts {
     if (!t.session_id) return "no_session";
 
     if (t.session_owner !== ownerWorker || !t.session_state_ref) {
-      if (provider.recover) {
+      if (provider.executionCheckpoint) {
         throw new Error(
           "The saved session owner or state reference could not be verified.",
         );
@@ -60,7 +60,7 @@ export class SessionPrompts {
       await provider.taskPolicy.validateSession?.(t);
     } catch (error) {
       if (
-        provider.recover &&
+        provider.executionCheckpoint &&
         !(error instanceof RunError && error.code === "session_missing")
       ) {
         throw error;

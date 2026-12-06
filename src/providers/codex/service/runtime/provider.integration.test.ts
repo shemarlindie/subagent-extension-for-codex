@@ -1,13 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, writeFileSync } from "node:fs";
-import {
-  mkdtemp,
-  readdir,
-  readFile,
-  realpath,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,16 +11,13 @@ import type { RunContext } from "../../../../core/service/features/providers/typ
 import { startSchema } from "../../../../core/shared/tasks/model.ts";
 import { AppServerClient } from "./app-server-client.ts";
 import { CodexProvider, type CodexRuntimeOptions } from "./provider.ts";
-import { executionState, TaskServer } from "./task-server.ts";
+import { executionState } from "./task-server.ts";
 
 it.each([
   "activity history",
   "drop reply",
-  "drop reply after turn list failure",
   "drop start",
   "turn list failure",
-  "signalled",
-  "unverified owner",
   "archived resume",
   "managed",
   "children",
@@ -37,24 +27,16 @@ it.each([
   "child failure",
   "child history unavailable",
   "child with missing root history",
-  "child loses published root history",
   "skills",
   "manual compact",
   "lost compact identity",
   "receipt",
   "fail",
   "shutdown failure",
-  "before spawn",
 ])("handles native turn recovery and cleanup on %s", async (prompt) => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "codex-runtime-")));
 
   onTestFinished(() => rm(root, { recursive: true, force: true }));
-
-  const socketRoot = join(
-    root,
-    "service",
-    "long-advertised-socket-path".repeat(4),
-  );
 
   const childMode = prompt.startsWith("child");
 
@@ -68,7 +50,7 @@ it.each([
     );
   }
 
-  if (prompt.endsWith("turn list failure")) {
+  if (prompt === "turn list failure") {
     await writeFile(join(root, "discovery-mode"), "turn list failure");
   }
 
@@ -90,7 +72,7 @@ it.each([
   }));
 
   const provider = new CodexProvider({
-    socketRoot,
+    serviceFolder: root,
     sessionLaunch: async () => launch,
     settings,
   });
@@ -203,22 +185,6 @@ it.each([
     return;
   }
 
-  if (prompt === "before spawn") {
-    await expect(
-      provider.recover(ctx, {
-        owner: { key: randomUUID() },
-        policy: { model: "fixture" },
-        observed: [],
-        promptId: randomUUID(),
-        dispatched: false,
-      }),
-    ).rejects.toMatchObject({ code: "prompt_held" });
-
-    expect(ctx.promptHeld).toHaveBeenCalledOnce();
-
-    return;
-  }
-
   if (prompt === "receipt") {
     const steer = { id: "steer", text: "One more thing" };
 
@@ -318,16 +284,7 @@ it.each([
           .mocked(ctx.emit)
           .mock.calls.filter(([type]) => type === "agent.compacted"),
       ).toEqual([["agent.compacted", {}, undefined]]);
-
-      const saved = executionState.parse(execution.save.mock.lastCall?.[0]);
-
-      await expect(provider.recover(ctx, saved)).resolves.toEqual({
-        reply: "",
-        commandOutput: true,
-      });
     }
-
-    expect(await readdir(socketRoot)).toEqual([]);
 
     return;
   }
@@ -341,41 +298,27 @@ it.each([
       vi.mocked(ctx.fileChanged).mock.calls.map(([edit]) => edit.path),
     ).toEqual(["child.txt", "missed.txt"]);
 
-    expect(await readdir(socketRoot)).toEqual([]);
-
     return;
   }
 
   if (prompt === "child follow-up at expiry") {
-    const request = AppServerClient.prototype.request;
-    let admitted = false;
     let firstReplyAt = 0;
 
     execution.publishRoot.mockImplementationOnce(() => {
       firstReplyAt = performance.now();
     });
 
-    vi.spyOn(AppServerClient.prototype, "request").mockImplementation(function (
-      this: AppServerClient,
-      method,
-      params,
-    ) {
-      if (
-        method === "server/diagnostics" &&
-        firstReplyAt &&
-        ctx.task.turn === 1
-      ) {
-        expect(performance.now() - firstReplyAt).toBeGreaterThanOrEqual(5000);
-        admitted = true;
-      }
-
-      return request.call(this, method, params);
-    });
-
+    // A follow-up that arrives as the idle children expire still runs.
     execution.nextRoot.mockImplementation(
       (prepare: (id: string) => Record<string, unknown>) => {
-        if (!admitted) return;
-        admitted = false;
+        if (
+          ctx.task.turn !== 1 ||
+          !firstReplyAt ||
+          performance.now() - firstReplyAt < 5000
+        ) {
+          return;
+        }
+
         ctx.task.turn++;
 
         return {
@@ -393,8 +336,6 @@ it.each([
       { reply: "reply from start 1" },
       { reply: "reply from start 2" },
     ]);
-
-    expect(await readdir(socketRoot)).toEqual([]);
 
     return;
   }
@@ -416,57 +357,6 @@ it.each([
 
     expect(execution.publishRoot).toHaveBeenCalledOnce();
     expect(execution.nextRoot).not.toHaveBeenCalled();
-    expect(await readdir(socketRoot)).toEqual([]);
-
-    return;
-  }
-
-  if (prompt === "signalled") {
-    // The service saved the signal, then crashed before sending it.
-    const key = randomUUID();
-    const server = new TaskServer(socketRoot, key);
-    const pid = await server.start(launch, root);
-    await (await server.connect(pid)).close();
-
-    const recovery = provider.recover(ctx, {
-      owner: { key, pid },
-      policy: { model: "fixture" },
-      observed: [],
-      promptId: randomUUID(),
-      dispatched: true,
-      signalled: true,
-    });
-
-    // Startup continues while recovery waits for the first signal to take effect.
-    expect(execution.active).toHaveBeenCalledOnce();
-    setTimeout(() => process.kill(pid, "SIGTERM"), 300);
-    await expect(recovery).rejects.toMatchObject({ code: "turn_lost" });
-    expect(await readFile(join(root, "signals"), "utf8")).toBe("SIGTERM\n");
-    expect(await readdir(socketRoot)).toEqual([]);
-
-    return;
-  }
-
-  if (prompt === "unverified owner") {
-    // Another process now has the saved PID, so the listener can't be verified.
-    const key = randomUUID();
-    const server = new TaskServer(socketRoot, key);
-    const pid = await server.start(launch, root);
-    onTestFinished(() => void process.kill(pid));
-    await (await server.connect(pid)).close();
-
-    await expect(
-      provider.recover(ctx, {
-        owner: { key, pid: process.pid },
-        policy: { model: "fixture" },
-        observed: [],
-        promptId: randomUUID(),
-        dispatched: true,
-      }),
-    ).rejects.toMatchObject({ code: "shutdown_unconfirmed" });
-
-    expect(existsSync(join(root, "signals"))).toBe(false);
-    expect(await readdir(socketRoot)).toHaveLength(1);
 
     return;
   }
@@ -474,44 +364,33 @@ it.each([
   const run = provider.run(ctx, prompt);
 
   if (prompt === "drop start") {
-    // Codex never recorded the prompt, so the next turn sends it again.
-    await expect(run).rejects.toMatchObject({ code: "prompt_held" });
-    expect(ctx.promptHeld).toHaveBeenCalledOnce();
-    expect(await readFile(join(root, "signals"), "utf8")).toBe("SIGTERM\n");
-    expect(await readdir(socketRoot)).toEqual([]);
+    // Codex exited on its own, so a command may still be running.
+    await expect(run).rejects.toMatchObject({ code: "execution_lost" });
+    expect(ctx.promptHeld).not.toHaveBeenCalled();
+    expect(existsSync(join(root, "signals"))).toBe(false);
 
     return;
   }
 
-  if (prompt.startsWith("drop reply") || prompt === "receipt") {
+  if (prompt === "drop reply" || prompt === "receipt") {
+    // The service stops a server it lost contact with, then ends the turn.
     await expect(run).rejects.toMatchObject({ code: "turn_lost" });
     expect(ctx.steerTaken).not.toHaveBeenCalled();
     expect(ctx.promptHeld).not.toHaveBeenCalled();
-
-    // An interrupted turn lets one SIGTERM stop the server. Without the turn
-    // list, the signal drains the turn instead.
-    expect(
-      await readFile(join(root, "interrupted"), "utf8").catch(() => ""),
-    ).toBe(prompt.endsWith("failure") ? "" : ctx.task.session_id + "\n");
-
     expect(await readFile(join(root, "signals"), "utf8")).toBe("SIGTERM\n");
-
-    expect(execution.save.mock.lastCall?.[0]).toMatchObject({
-      signalled: true,
-    });
-
-    expect(await readdir(socketRoot)).toEqual([]);
 
     return;
   }
 
   if (prompt === "shutdown failure") {
-    await expect(run).rejects.toMatchObject({
-      code: "execution_lost",
-      completedReply: "reply from start 1",
-    });
-
+    // The reply was published before Codex failed to exit cleanly.
+    await expect(run).rejects.toMatchObject({ code: "execution_lost" });
     expect(execution.terminal).toHaveBeenCalledOnce();
+
+    expect(execution.publishRoot).toHaveBeenCalledWith(
+      { reply: "reply from start 1" },
+      expect.any(Number),
+    );
 
     return;
   }
@@ -537,16 +416,6 @@ it.each([
     }
   } else {
     expect(execution.terminal).toHaveBeenCalledOnce();
-  }
-
-  expect(await readdir(socketRoot)).toEqual([]);
-
-  if (prompt === "child loses published root history") {
-    expect(
-      vi
-        .mocked(ctx.emit)
-        .mock.calls.filter(([type]) => type === "agent.completed"),
-    ).toHaveLength(1);
   }
 
   if (prompt === "activity history") {
@@ -584,15 +453,6 @@ it.each([
     expect(JSON.stringify(vi.mocked(ctx.emit).mock.calls)).not.toContain(
       "private reasoning fixture",
     );
-
-    // A restart after retirement delivers the saved reply once, even when
-    // another process now has the PID.
-    await expect(
-      provider.recover(ctx, {
-        ...saved,
-        owner: { ...saved.owner, pid: process.pid },
-      }),
-    ).resolves.toEqual({ reply: "reply from start 1" });
   }
 
   if (childMode) {

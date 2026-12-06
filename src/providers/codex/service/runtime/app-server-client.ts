@@ -1,9 +1,8 @@
-import { once } from "node:events";
-import { realpath, stat } from "node:fs/promises";
-import { connect } from "node:net";
+import { realpath } from "node:fs/promises";
 import { isAbsolute } from "node:path";
+import { createInterface } from "node:readline";
+import type { Readable, Writable } from "node:stream";
 
-import WebSocket from "ws";
 import { z } from "zod";
 
 import { within } from "../../../../core/service/platform/timeout.ts";
@@ -34,7 +33,10 @@ export class ConnectionLost extends Error {
   }
 }
 
-/** One connection to an owned server. A lost reply never replays a request. */
+/**
+ * The connection to one task server over its stdio, one JSON message per
+ * line. A lost reply never replays a request.
+ */
 export class AppServerClient {
   /** Native spelling and physical identity of this server's home. */
   reportedHome!: string;
@@ -47,7 +49,7 @@ export class AppServerClient {
   >();
 
   private ended = Promise.withResolvers<Error>();
-  private disconnectReason: Error = new ConnectionLost();
+  private open = true;
   readonly disconnected = this.ended.promise;
   /** Native work observed since the last idle check, including short-lived requests. */
   activityVersion = 0;
@@ -64,63 +66,36 @@ export class AppServerClient {
     signal: AbortSignal,
   ) => Promise<unknown>;
 
-  private constructor(private socket: WebSocket) {
-    socket.on("error", (error: NodeJS.ErrnoException) => {
-      // Retrying the same invalid frame cannot recover the connection.
-      if (error.code?.startsWith("WS_ERR_")) this.disconnectReason = error;
-      socket.terminate();
-    });
+  private constructor(
+    private input: Writable,
+    output: Readable,
+  ) {
+    const lines = createInterface({ input: output, crlfDelay: Infinity });
 
-    socket.addEventListener("message", (event) => {
+    lines.on("line", (line) => {
+      if (!this.open) return;
+
       try {
-        if (typeof event.data !== "string") {
-          throw new Error("Expected a text frame from Codex.");
-        }
-
-        this.receive(frame.parse(JSON.parse(event.data)));
+        this.receive(frame.parse(JSON.parse(line)));
       } catch (error) {
-        this.disconnectReason =
-          error instanceof Error ? error : new Error("Invalid Codex frame.");
-
-        socket.close(4002, "Invalid protocol frame");
+        // Retrying the same invalid message cannot recover the connection.
+        this.close(
+          error instanceof Error ? error : new Error("Invalid Codex message."),
+        );
       }
     });
 
-    socket.addEventListener("close", () => {
-      for (const request of this.pending.values()) {
-        request.reject(this.disconnectReason);
-      }
-
-      for (const controller of this.incoming.values()) controller.abort();
-      this.incoming.clear();
-      this.pending.clear();
-      this.ended.resolve(this.disconnectReason);
-    });
+    // The server exited or closed its output.
+    lines.on("close", () => this.close());
+    // A write after the server exited fails with EPIPE.
+    input.on("error", () => this.close());
   }
 
-  /** Connect to the physical socket and verify its server before sending task requests. */
-  static async connect(physical: string, expectedPid?: number) {
-    const info = await stat(physical);
-
-    if (
-      !info.isSocket() ||
-      info.uid !== process.getuid?.() ||
-      (info.mode & 0o077) !== 0
-    ) {
-      throw new Error("Codex requires a user-only Unix socket.");
-    }
-
-    const socket = new WebSocket("ws://localhost/", {
-      createConnection: () => connect(physical),
-      maxPayload: 128 * 1024 * 1024,
-      perMessageDeflate: false,
-    });
-
-    const client = new AppServerClient(socket);
+  /** Initialize the server before sending task requests. */
+  static async connect(input: Writable, output: Readable) {
+    const client = new AppServerClient(input, output);
 
     try {
-      await within(once(socket, "open"), "Timed out connecting to Codex.");
-
       const initialized = await client.request("initialize", {
         clientInfo: { name: "subagent-extension-for-codex", version: "1" },
         capabilities: { experimentalApi: true, requiredHumanApproval: true },
@@ -131,32 +106,17 @@ export class AppServerClient {
         .parse(initialized).codexHome;
 
       client.home = await realpath(client.reportedHome);
+      client.send({ method: "initialized" });
 
-      socket.send(JSON.stringify({ method: "initialized" }));
-
-      const pid = await client.processId();
-
-      if (expectedPid !== undefined && pid !== expectedPid) {
-        throw new Error("Codex execution owner changed.");
-      }
-
-      return Object.assign(client, { pid });
+      return client;
     } catch (error) {
-      socket.terminate();
+      client.close();
       throw error;
     }
   }
 
   loadedThreads() {
     return listEntries(this, "thread/loaded/list", z.string());
-  }
-
-  async processId() {
-    const { process } = z
-      .object({ process: z.object({ id: z.number().int().positive() }) })
-      .parse(await this.request("server/diagnostics", {}));
-
-    return process.id;
   }
 
   /** A confirmed terminal turn wins if the peer disconnects afterwards. */
@@ -177,14 +137,11 @@ export class AppServerClient {
   }
 
   request(method: string, params: Record<string, unknown>): Promise<unknown> {
-    if (this.socket.readyState !== WebSocket.OPEN) {
-      return Promise.reject(new ConnectionLost());
-    }
-
+    if (!this.open) return Promise.reject(new ConnectionLost());
     const id = ++this.sequence;
     const request = Promise.withResolvers<unknown>();
     this.pending.set(id, request);
-    this.socket.send(JSON.stringify({ method, id, params }));
+    this.send({ method, id, params });
 
     const historyRead = [
       "thread/items/list",
@@ -204,8 +161,8 @@ export class AppServerClient {
       historyRead || treeMutation ? 60_000 : 10_000,
     ).catch((error) => {
       if (!this.pending.delete(id) || historyRead) throw error;
-      // A timed-out mutation may already be running. Reconnect and inspect history.
-      this.socket.close();
+      // A timed-out mutation may already be running, so stop using this server.
+      this.close();
       throw new ConnectionLost();
     });
   }
@@ -273,21 +230,25 @@ export class AppServerClient {
 
     this.incoming.delete(id);
 
-    if (
-      !controller.signal.aborted &&
-      this.socket.readyState === WebSocket.OPEN
-    ) {
-      this.socket.send(JSON.stringify(response));
-    }
+    if (!controller.signal.aborted && this.open) this.send(response);
   }
 
-  async close() {
-    this.socket.close();
+  private send(message: Record<string, unknown>) {
+    this.input.write(JSON.stringify(message) + "\n");
+  }
 
-    try {
-      await within(this.disconnected, "Codex did not close its connection.");
-    } finally {
-      this.socket.terminate();
-    }
+  /**
+   * Stops reading and writing, and fails what is in flight with `reason`.
+   * The server keeps running until its owner stops it.
+   */
+  close(reason: Error = new ConnectionLost()) {
+    if (!this.open) return;
+    this.open = false;
+
+    for (const request of this.pending.values()) request.reject(reason);
+    for (const controller of this.incoming.values()) controller.abort();
+    this.incoming.clear();
+    this.pending.clear();
+    this.ended.resolve(reason);
   }
 }

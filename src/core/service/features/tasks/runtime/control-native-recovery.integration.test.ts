@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 
 import { test, vi } from "vitest";
 
-import type { Task } from "../../../../shared/tasks/model.ts";
 import { callTool } from "../../../platform/server/tools.ts";
 import { RunError } from "../../providers/run-error.ts";
 import type { RunContext } from "../../providers/types.ts";
@@ -17,7 +16,10 @@ import {
 import { Control } from "./control.ts";
 
 test("a receipt found at turn end preserves the order of later steers", async () => {
-  const worker = Object.assign(new TestProvider(), { recover: vi.fn() });
+  const worker = Object.assign(new TestProvider(), {
+    executionCheckpoint: true as const,
+  });
+
   const ready = Promise.withResolvers<void>();
   const receipt = Promise.withResolvers<string>();
 
@@ -88,7 +90,7 @@ test.each([true, false])(
       });
 
     const worker = Object.assign(provider, {
-      recover: vi.fn(async () => ({ reply: "recovered" })),
+      executionCheckpoint: true as const,
     });
 
     const { c, store, repo, db } = await setup(worker, 1);
@@ -197,46 +199,6 @@ test.each([true, false])(
   },
 );
 
-test("reattached work reserves its slot and finalizes once with the original turn", async () => {
-  const hold = Promise.withResolvers<void>();
-
-  const recover = vi.fn(async (ctx: RunContext) => {
-    ctx.execution?.active();
-    await hold.promise;
-
-    return { reply: "original" };
-  });
-
-  const provider = Object.assign(new TestProvider(), { recover });
-  const { c, store, repo } = await setup(provider, 0);
-  const task = await c.start("alice", input(repo));
-  const queued = await c.start("alice", input(repo));
-
-  Object.assign(task, {
-    status: "running",
-    turn: 1,
-    run_started_at: new Date().toISOString(),
-    execution: {
-      turn: 1,
-      owner: c.sessionOwner(task.provider),
-      sent_before: 0,
-      deadline: null,
-      state: { tracked: "native" },
-    },
-  });
-
-  store.save(task);
-  c.concurrency = 1;
-  await c.recover();
-  assert.equal(store.get(queued.id, "alice").status, "queued");
-  assert.ok(c.active.has(task.id));
-  hold.resolve();
-  await until(() => store.get(queued.id, "alice").status === "completed");
-  assert.equal(recover.mock.calls.length, 1);
-  assert.equal(eventData(store, task.id, "task.turn_ended").length, 1);
-  assert.equal(store.get(task.id, "alice").turn, 1);
-});
-
 test.each([
   ["validation", "ordinary"],
   ["resume", "ordinary"],
@@ -244,7 +206,10 @@ test.each([
 ])(
   "a transient %s failure holds %s until explicit retry",
   async (stage, message) => {
-    const worker = Object.assign(new TestProvider(), { recover: vi.fn() });
+    const worker = Object.assign(new TestProvider(), {
+      executionCheckpoint: true as const,
+    });
+
     const { c, store, repo } = await setup(worker, 1);
     const task = await c.start("alice", input(repo));
     await until(() => store.get(task.id, "alice").status === "completed");
@@ -283,7 +248,10 @@ test.each([
 );
 
 test("a rejected native start leaves the input for the next follow-up", async () => {
-  const worker = Object.assign(new TestProvider(), { recover: vi.fn() });
+  const worker = Object.assign(new TestProvider(), {
+    executionCheckpoint: true as const,
+  });
+
   const { c, store, repo } = await setup(worker);
   const task = await c.start("alice", input(repo));
   await until(() => store.get(task.id, "alice").status === "completed");
@@ -305,7 +273,10 @@ test("a rejected native start leaves the input for the next follow-up", async ()
 });
 
 test("a command sent after rejected ordinary input gets its own turn", async () => {
-  const worker = Object.assign(new TestProvider(), { recover: vi.fn() });
+  const worker = Object.assign(new TestProvider(), {
+    executionCheckpoint: true as const,
+  });
+
   const { c, store, repo } = await setup(worker);
   const task = await c.start("alice", input(repo));
   await until(() => store.get(task.id, "alice").status === "completed");
@@ -332,7 +303,10 @@ test("a command sent after rejected ordinary input gets its own turn", async () 
 });
 
 test("a command rejected at dispatch stays out of the next turn", async () => {
-  const worker = Object.assign(new TestProvider(), { recover: vi.fn() });
+  const worker = Object.assign(new TestProvider(), {
+    executionCheckpoint: true as const,
+  });
+
   const { c, store, repo } = await setup(worker);
   const run = vi.spyOn(worker, "run");
 
@@ -372,7 +346,10 @@ test("a command rejected at dispatch stays out of the next turn", async () => {
 test.each(["ordinary", "/compact"])(
   "confirmed missing native history handles %s",
   async (message) => {
-    const worker = Object.assign(new TestProvider(), { recover: vi.fn() });
+    const worker = Object.assign(new TestProvider(), {
+      executionCheckpoint: true as const,
+    });
+
     const { c, store, repo } = await setup(worker);
     const task = await c.start("alice", input(repo, "Review the parser"));
     await until(() => store.get(task.id, "alice").status === "completed");
@@ -431,83 +408,11 @@ test("a budget increase on a send releases older messages in order", async () =>
   );
 });
 
-test("a deadline recorded before restart retains the timeout outcome", async () => {
-  const recover = vi.fn(async (ctx: RunContext) => {
-    assert.equal(ctx.signal.aborted, true);
-    ctx.execution?.terminal(Date.now());
-    throw new RunError("turn_interrupted");
-  });
-
-  const { c, repo, store } = await setup(
-    Object.assign(new TestProvider(), { recover }),
-    0,
-  );
-
-  const task = await c.start("alice", input(repo));
-  task.status = "running";
-  task.turn = 1;
-  task.run_started_at = new Date(Date.now() - 200).toISOString();
-
-  task.execution = {
-    turn: 1,
-    owner: c.sessionOwner(task.provider),
-    sent_before: 0,
-    deadline: Date.now() - 20,
-    runtime_expired: true,
-    state: {},
-  };
-
-  store.save(task);
-  await c.recover();
-  await until(() => !c.active.has(task.id));
-
-  assert.equal(
-    store.get(task.id, "alice").error_code,
-    "runtime_budget_exhausted",
-  );
-
-  assert.equal(eventData(store, task.id, "task.turn_ended").length, 1);
-});
-
-test("a reply finished on time survives recovery after the deadline", async () => {
-  const recover = vi.fn(async (ctx: RunContext) => {
-    ctx.execution?.terminal(Date.now() - 100);
-    ctx.execution?.active();
-
-    return { reply: "on time" };
-  });
-
-  const { c, repo, store } = await setup(
-    Object.assign(new TestProvider(), { recover }),
-    0,
-  );
-
-  const task = await c.start("alice", input(repo));
-  task.status = "running";
-  task.turn = 1;
-  task.run_started_at = new Date(Date.now() - 200).toISOString();
-
-  task.execution = {
-    turn: 1,
-    owner: c.sessionOwner(task.provider),
-    sent_before: 0,
-    deadline: Date.now() - 20,
-    state: {},
-  };
-
-  store.save(task);
-  await c.recover();
-  await until(() => !c.active.has(task.id));
-  assert.equal(store.get(task.id, "alice").status, "completed");
-
-  assert.deepEqual(
-    eventData(store, task.id, "agent.reply").map((e) => e.text),
-    ["on time"],
-  );
-});
-
 test("a published root retains its slot and hands off the queued message exactly once", async () => {
-  const worker = Object.assign(new TestProvider(), { recover: vi.fn() });
+  const worker = Object.assign(new TestProvider(), {
+    executionCheckpoint: true as const,
+  });
+
   const ready = Promise.withResolvers<void>();
   const followUp = Promise.withResolvers<void>();
 
@@ -582,7 +487,10 @@ test.each([2, null])(
   async (limit) => {
     const started = Promise.withResolvers<RunContext>();
     const finish = Promise.withResolvers<void>();
-    const worker = Object.assign(new TestProvider(), { recover: vi.fn() });
+
+    const worker = Object.assign(new TestProvider(), {
+      executionCheckpoint: true as const,
+    });
 
     worker.run = async (ctx) => {
       ctx.execution?.publishRoot({ reply: "first" }, Date.now());
@@ -631,97 +539,50 @@ test.each([2, null])(
   },
 );
 
-/** Saves `task` as a running turn the service owned before it restarted. */
-function saveRunningTurn(
-  c: Control,
-  store: Store,
-  task: Task,
-  extra: Partial<Task> = {},
-) {
-  Object.assign(task, store.get(task.id, "alice"), {
-    status: "running",
-    turn: 2,
-    run_started_at: new Date().toISOString(),
-    execution: {
+test.each([false, true])(
+  "a restart ends a running turn at once (root reply published: %s)",
+  async (published) => {
+    const worker = Object.assign(new TestProvider(), {
+      executionCheckpoint: true as const,
+    });
+
+    const { c, store, repo } = await setup(worker, 1);
+    const task = await c.start("alice", input(repo));
+    await until(() => store.get(task.id, "alice").status === "completed");
+    const run = vi.spyOn(worker, "run");
+
+    // The service stopped during a turn, and its worker exited with it.
+    store.save({
+      ...store.get(task.id, "alice"),
+      status: "running",
       turn: 2,
-      owner: c.sessionOwner(task.provider),
-      sent_before: 1,
-      deadline: null,
-      state: { tracked: "native" },
-    },
-    ...extra,
-  });
+      run_started_at: new Date().toISOString(),
+      execution: {
+        sent_before: 1,
+        deadline: null,
+        state: { tracked: "native" },
+        ...(published && { root_finished: true }),
+      },
+      queue: [
+        { id: "later", message: "later", from: "parent", delivery: "queue" },
+      ],
+    });
 
-  store.save(task);
-}
+    await c.recover();
+    assert.equal(store.get(task.id, "alice").execution, undefined);
 
-test("a turn lost across restart ends interrupted and pauses later input", async () => {
-  const lost = new RunError("turn_lost", "Codex stopped the lost turn.");
-  const recover = vi.fn().mockRejectedValue(lost);
-  const worker = Object.assign(new TestProvider(), { recover });
-  const { c, store, repo } = await setup(worker, 1);
-  const task = await c.start("alice", input(repo));
-  await until(() => store.get(task.id, "alice").status === "completed");
+    if (published) {
+      // The completed turn's queue goes on.
+      await until(() => run.mock.calls.length === 1);
+      await until(() => store.get(task.id, "alice").status === "completed");
+      assert.equal(store.messages.list(task.id).at(-1)?.message, "later");
 
-  saveRunningTurn(c, store, task, {
-    queue: [
-      { id: "later", message: "later", from: "parent", delivery: "queue" },
-    ],
-  });
+      return;
+    }
 
-  await c.recover();
-  await until(() => store.get(task.id, "alice").status === "interrupted");
-  const saved = store.get(task.id, "alice");
-  assert.equal(recover.mock.calls.length, 1);
-  assert.equal(saved.error, lost.message);
-  assert.equal(saved.error_code, undefined);
-  assert.equal(saved.execution, undefined);
-  assert.equal(saved.queue_paused, true);
-
-  assert.deepEqual(
-    saved.queue.map((m) => m.message),
-    ["later"],
-  );
-});
-
-test("an unconfirmed shutdown holds the execution until a retry confirms it", async () => {
-  const recover = vi
-    .fn()
-    .mockRejectedValueOnce(
-      new RunError("shutdown_unconfirmed", "Codex hasn't exited."),
-    )
-    .mockRejectedValueOnce(new RunError("turn_lost", "Codex stopped."));
-
-  const worker = Object.assign(new TestProvider(), { recover });
-  const { c, store, repo, db } = await setup(worker, 1);
-  const task = await c.start("alice", input(repo));
-  await until(() => store.get(task.id, "alice").status === "completed");
-  saveRunningTurn(c, store, task);
-  await c.recover();
-  await until(() => store.get(task.id, "alice").status === "failed");
-
-  assert.partialDeepStrictEqual(store.get(task.id, "alice"), {
-    error_code: "shutdown_unconfirmed",
-    retry_pending: true,
-    queue_paused: true,
-  });
-
-  await c.send("alice", task.id, "later", "user");
-  assert.throws(() => c.idleWorktreeTask("alice", task.id), /Wait until/);
-  await c.close();
-  const resumed = new Control(new Store(db), c.workspaces, c.providers, 1);
-
-  try {
-    await resumed.recover();
-    assert.ok(resumed.store.get(task.id, "alice").execution);
-    resumed.resumeQueue("alice", task.id);
-
-    await until(
-      () => resumed.store.get(task.id, "alice").status === "interrupted",
-    );
-
-    const saved = resumed.store.get(task.id, "alice");
-    assert.equal(saved.execution, undefined);
+    const saved = store.get(task.id, "alice");
+    assert.equal(saved.status, "interrupted");
+    assert.equal(saved.error, "Service restarted; send a message to continue.");
     assert.equal(saved.queue_paused, true);
 
     assert.deepEqual(
@@ -729,8 +590,6 @@ test("an unconfirmed shutdown holds the execution until a retry confirms it", as
       ["later"],
     );
 
-    assert.equal(recover.mock.calls.length, 2);
-  } finally {
-    await resumed.close();
-  }
-});
+    assert.equal(run.mock.calls.length, 0);
+  },
+);
