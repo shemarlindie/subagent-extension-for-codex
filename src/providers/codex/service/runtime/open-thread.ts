@@ -36,7 +36,8 @@ const session = z.object({
   approvalsReviewer: z.string(),
 });
 
-function recordSession(
+/** The session's rollout path, checked against the Codex home and any saved session. */
+function sessionPath(
   ctx: CodexContext,
   client: AppServerClient,
   thread: z.infer<typeof threadInfo>,
@@ -61,14 +62,38 @@ function recordSession(
     throw new Error("Codex returned an unexpected session state reference.");
   }
 
-  if (
-    !threadId &&
-    optionsForProvider(ctx.task.provider_options, "codex").context_usage
-  ) {
-    ctx.sessionOption("context_usage", undefined);
+  return path;
+}
+
+/**
+ * Stores the settings a new thread runs with and reports any new reduction.
+ * The notice goes first. If it fails to save, the stored settings still differ
+ * and the next thread reports it again.
+ */
+function recordPolicy(
+  ctx: CodexContext,
+  home: string,
+  { effective, limited }: Awaited<ReturnType<typeof threadPolicy>>,
+  result: z.infer<typeof session>,
+) {
+  if (limited) {
+    ctx.emit("agent.limited", limited);
+    const { setting, requested } = limited;
+
+    logEvent("info", "provider.settings_limited", {
+      setting,
+      requested,
+      effective: limited.effective,
+    });
   }
 
-  ctx.session(id, path);
+  ctx.sessionOption("effective", {
+    home,
+    permission_profile: effective.mode,
+    model: result.model,
+    effort: result.reasoningEffort ?? undefined,
+    subagents: effective.subagents,
+  });
 }
 
 async function policyForServer(
@@ -194,35 +219,23 @@ export async function openThread(
     throw new Error("Codex returned different effective task settings.");
   }
 
-  recordSession(ctx, client, result.thread, threadId);
-
+  const path = sessionPath(ctx, client, result.thread, threadId);
   // A loaded thread already has its verified policy in this execution.
-  if (fresh) {
-    // The notice goes first. If it fails to save, the stored settings still
-    // differ and the next thread reports it again.
-    if (fresh.limited) ctx.emit("agent.limited", fresh.limited);
+  if (fresh) recordPolicy(ctx, client.home, fresh, result);
 
-    ctx.sessionOption("effective", {
-      home: client.home,
-      permission_profile: effective.mode,
-      model: result.model,
-      effort: result.reasoningEffort ?? undefined,
-      subagents: effective.subagents,
-    });
+  // The session goes last, so a saved session always has the home that
+  // verifies it. A new thread that fails before this is replaced next time.
+  if (
+    !threadId &&
+    optionsForProvider(ctx.task.provider_options, "codex").context_usage
+  ) {
+    ctx.sessionOption("context_usage", undefined);
   }
+
+  ctx.session(result.thread.id, path);
 
   state.threadId = result.thread.id;
   state.policy = { ...state.policy, effective };
-
-  if (fresh?.limited) {
-    const { setting, requested, effective } = fresh.limited;
-
-    logEvent("info", "provider.settings_limited", {
-      setting,
-      requested,
-      effective,
-    });
-  }
 
   return {
     id: result.thread.id,
