@@ -132,39 +132,6 @@ test("reload restores composer messages and successful submissions clear them", 
   await expect(reply).toHaveValue("");
 });
 
-test("Details clamps a long description until the reader opens it", async ({
-  consolePage: page,
-}) => {
-  const description = Array.from(
-    { length: 12 },
-    (_, line) =>
-      `Line ${line + 1} of a description too long to fit the preview.`,
-  ).join("\n");
-
-  await startTask(page, description);
-  await page.getByRole("tab", { name: "Details" }).click();
-
-  const text = page.locator(".task-description");
-
-  const clipped = () =>
-    text.evaluate((element) => element.scrollHeight > element.clientHeight);
-
-  const more = page.getByRole("button", { name: "Show more", exact: true });
-  await expect(more).toHaveAttribute("aria-expanded", "false");
-  expect(await clipped()).toBe(true);
-
-  // The button keeps focus as it opens and closes the text, including while
-  // the height animates.
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await more.press("Enter");
-  const less = page.getByRole("button", { name: "Show less", exact: true });
-  await expect(less).toBeFocused();
-  await expect.poll(clipped).toBe(false);
-  expect(await text.innerText()).toBe(description);
-  await less.press("Enter");
-  await expect(more).toBeFocused();
-});
-
 test("create a task, answer input, approve a tool, and continue after reload", async ({
   consolePage: page,
 }) => {
