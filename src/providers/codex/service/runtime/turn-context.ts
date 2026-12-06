@@ -1,30 +1,64 @@
-import type { RunContext } from "../../../../core/service/features/providers/types.ts";
-import type { AppServerClient } from "./app-server-client.ts";
-import type { ExecutionState } from "./task-server.ts";
+import type { z } from "zod";
 
-/** The task service creates a checkpoint for every recoverable provider turn. */
+import type { RunContext } from "../../../../core/service/features/providers/types.ts";
+import type { PermissionProfile } from "../../shared/settings.ts";
+import type { tokenCounts } from "../../shared/usage.ts";
+import type { AppServerClient } from "./app-server-client.ts";
+import type { PatchFile } from "./file-approvals.ts";
+
+/** Codex retains its execution, so every turn gets `RunContext.execution`. */
 export type CodexContext = RunContext & {
   execution: NonNullable<RunContext["execution"]>;
 };
 
-export function requireCheckpoint(
-  ctx: RunContext,
-): asserts ctx is CodexContext {
-  if (!ctx.execution) throw new Error("Missing execution checkpoint.");
+export function requireExecution(ctx: RunContext): asserts ctx is CodexContext {
+  if (!ctx.execution) throw new Error("Missing turn execution.");
+}
+
+type TokenCounts = z.infer<typeof tokenCounts>;
+
+/** What one Codex turn tracks while its server runs. */
+export interface ExecutionState {
+  policy: {
+    model: string;
+    effective?: {
+      approvalPolicy: "never" | "on-request";
+      approvalsReviewer: "user" | "auto_review";
+      permissions: string;
+      mode: PermissionProfile;
+      model: string;
+      effort?: string;
+      subagents: boolean;
+    };
+  };
+  patches?: Record<string, PatchFile[]>;
+  usage?: TokenCounts;
+  compaction?: { id: string; tokens: { before: number; after: number } };
+  baseline?: TokenCounts;
+  started?: string[];
+  observed: string[];
+  outcome?: {
+    status: string;
+    completedAt?: number;
+    error?: string;
+    reply: string;
+  };
+  retained?: {
+    rootTurns: Record<string, number>;
+    children: string[];
+    retiring?: true;
+  };
+  missingHistory?: true;
+  manualCompact?: true;
+  promptId: string;
+  threadId?: string;
+  turnId?: string;
+  dispatched: boolean;
+  dispatchedAt?: number;
 }
 
 export interface ConnectedTurn {
   client: AppServerClient;
   ctx: CodexContext;
   state: ExecutionState;
-}
-
-/** Publish the change to the live worker only once its checkpoint and effects commit. */
-export function updateTurn(
-  { ctx, state }: Pick<ConnectedTurn, "ctx" | "state">,
-  changes: Partial<ExecutionState>,
-  record?: () => void,
-) {
-  ctx.execution.save({ ...state, ...changes }, record);
-  Object.assign(state, changes);
 }

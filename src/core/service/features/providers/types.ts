@@ -18,7 +18,7 @@ import type {
 } from "../../../shared/providers/types.ts";
 import type { SettingsValues } from "../../../shared/settings/settings-schema.ts";
 import type {
-  ExecutionInput,
+  ApprovalDecider,
   InputPresentation,
   Task,
 } from "../../../shared/tasks/model.ts";
@@ -48,18 +48,16 @@ export interface RunContext {
   /** Commits the provider's execution identity before native dispatch. */
   execution?: {
     submissionId?: string;
-    save(state: Record<string, unknown>, record?: () => void): void;
-    active(): void;
     closeSteers(): void;
     /** True if this steer can be submitted, false if it was previously attempted. */
     submitting(id: string): boolean;
     rejected(id: string): void;
     /** Publish the successful root once while descendants retain this execution. */
     publishRoot(output: TurnOutput, completedAt: number): void;
-    /** Atomically take the next queued message and checkpoint its native submission identity. */
-    nextRoot<T extends Record<string, unknown>>(
-      prepare: (submissionId: string) => T,
-    ): { state: T; submission: { text: string; command?: string } } | undefined;
+    /** Starts a turn for the next queued message and returns it with its submission ID. */
+    nextRoot():
+      | { submissionId: string; submission: { text: string; command?: string } }
+      | undefined;
     terminal(completedAt: number | undefined): void;
   };
   /** Records a tool edit durably in the task and latest turn. */
@@ -129,7 +127,8 @@ export interface RunContext {
     input: Record<string, unknown>,
     signal?: AbortSignal,
     presentation?: InputPresentation,
-    replay?: Pick<ExecutionInput, "key" | "required_decider">,
+    /** Who must answer, when the provider requires it. */
+    requiredDecider?: ApprovalDecider,
   ) => Promise<{
     approved: boolean;
     input?: Record<string, unknown>;
@@ -189,12 +188,14 @@ export interface Provider {
   ): Promise<ProviderCommand[]>;
   /** The signed-in account's plan usage. */
   planUsage?: PlanUsageReader;
+  /**
+   * The worker can keep running after its root reply, such as for child
+   * agents, and confirms each prompt and steer it receives. Each turn gets
+   * `RunContext.execution`. The provider's sessions belong to this service's
+   * data directory, and a later turn resumes one only after verifying it.
+   */
+  retainsExecution?: true;
   run(context: RunContext, prompt: string): Promise<TurnOutput>;
-  /** Stops the worker of a saved execution and ends its turn without resubmitting the prompt. */
-  recover?(
-    context: RunContext,
-    state: Record<string, unknown>,
-  ): Promise<TurnOutput>;
   /** Deletes the provider-side session a task ran in; one already gone is not an error. */
   deleteSession?(task: Task, expectedVersion?: string): Promise<void>;
   /** A native whole-tree delete requires a stopped execution and explicit tree consent. */

@@ -1,7 +1,6 @@
 import { z } from "zod";
 
-import { approvalDeciderSchema, deliveries } from "./model.ts";
-import { wrapUpSchema } from "./wrap-up-contract.generated.ts";
+import { deliveries } from "./model.ts";
 
 /** A follow-up keeps its identity and any native submission receipt when it moves between queues. */
 const taskMessageSchema = z.looseObject({
@@ -18,33 +17,6 @@ const queuedMessageSchema = taskMessageSchema.extend({
   recorded: z.boolean().optional(),
 });
 
-/** A replayable input belongs to one execution and keeps its original service identity. */
-const executionInput = z.object({
-  key: z.string(),
-  id: z.string(),
-  required_decider: approvalDeciderSchema,
-  answer: z
-    .object({
-      approved: z.boolean(),
-      input: z.record(z.string(), z.unknown()).optional(),
-      message: z.string().optional(),
-    })
-    .optional(),
-});
-
-const executionSchema = z.object({
-  turn: z.number().int().positive(),
-  owner: z.string(),
-  sent_before: z.number().int().nonnegative(),
-  deadline: z.number().nullable(),
-  runtime_expired: z.literal(true).optional(),
-  /** The root reply is durable while descendants still own this execution. */
-  root_finished: z.literal(true).optional(),
-  inputs: z.array(executionInput).optional(),
-  wrap_up: wrapUpSchema.optional(),
-  state: z.record(z.string(), z.unknown()).optional(),
-});
-
 /** State shared by the task scheduler and its stored task body. */
 export const turnStateSchema = z.object({
   /** Limits raised after this turn stopped at a budget. */
@@ -55,8 +27,11 @@ export const turnStateSchema = z.object({
       runtime: z.literal(true).optional(),
     })
     .optional(),
-  /** Private checkpoint for the current service turn. */
-  execution: executionSchema.optional(),
+  /**
+   * When the running turn's root reply was published while its worker still
+   * runs. A restart completes the turn and charges its runtime to this time.
+   */
+  root_finished_at: z.string().optional(),
   /** A user decision keyed by the original message ID. */
   steer_decisions: z
     .record(
@@ -93,6 +68,5 @@ export const turnStateSchema = z.object({
 });
 
 export type TurnState = z.infer<typeof turnStateSchema>;
-export type ExecutionInput = z.infer<typeof executionInput>;
 export type TaskMessage = z.infer<typeof taskMessageSchema>;
 export type QueuedMessage = z.infer<typeof queuedMessageSchema>;

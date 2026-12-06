@@ -16,7 +16,7 @@ export const wrapUpRecorder =
   (wrapUp) => {
     const problem = wrapUpError(wrapUp);
     if (problem) throw new ReportingInputError(problem);
-    (a.task.execution ?? a).wrap_up = wrapUp;
+    a.wrap_up = wrapUp;
     const update = planWrappedUp(a.task.plan?.steps);
     if (update) planUpdated(update.steps, update.changed);
   };

@@ -15,7 +15,7 @@ import {
   type NativeTurn,
 } from "./native-history.ts";
 import { executionWorkspace } from "./session-root.ts";
-import { updateTurn, type ConnectedTurn } from "./turn-context.ts";
+import type { ConnectedTurn } from "./turn-context.ts";
 
 const spawnSource = z.object({
   subAgent: z.object({
@@ -167,7 +167,6 @@ export function childAgents(
 
     if (retained && !retained.children.includes(id)) {
       retained.children.push(id);
-      ctx.execution.save(state);
     }
 
     return (await listTurns(client, id))
@@ -178,8 +177,8 @@ export function childAgents(
       }));
   }
 
-  /** Rebuilds child and turn identities for live notifications after reconnecting. */
-  async function reconnect() {
+  /** Learns the children a retained server already runs, for a follow-up root turn. */
+  async function adoptLoaded() {
     if (!state.policy.effective?.subagents) return;
 
     try {
@@ -222,7 +221,7 @@ export function childAgents(
     }
   }
 
-  /** Recover late lifecycle rows and terminal child items even if the original socket missed them. */
+  /** Recover late lifecycle rows and terminal child items that live notifications missed. */
   async function replayRetained(retiring: boolean) {
     const { retained, threadId } = state;
     if (!retained || !threadId || !(retiring || historyChanged)) return;
@@ -266,10 +265,8 @@ export function childAgents(
   /** A missing root or child history can hide edits. Record the gap once per turn. */
   function missingHistory() {
     if (state.missingHistory) return;
-
-    updateTurn({ ctx, state }, { missingHistory: true }, () =>
-      ctx.editUnrecorded(),
-    );
+    ctx.editUnrecorded();
+    state.missingHistory = true;
   }
 
   return {
@@ -277,7 +274,7 @@ export function childAgents(
     observe,
     notify,
     admit,
-    reconnect,
+    adoptLoaded,
     replay,
     replayRetained,
     missingHistory,

@@ -10,8 +10,8 @@ import { trackPatch } from "./file-approvals.ts";
 import { finishNativeTurn } from "./finish-turn.ts";
 import { nativeTurn, type NativeTurn } from "./native-history.ts";
 import { openThread } from "./open-thread.ts";
-import type { ExecutionState, LaunchSettings } from "./task-server.ts";
-import { updateTurn, type ConnectedTurn } from "./turn-context.ts";
+import type { LaunchSettings } from "./task-server.ts";
+import type { ConnectedTurn, ExecutionState } from "./turn-context.ts";
 import { routeRequests } from "./turn-requests.ts";
 
 export interface CodexTurnSettings extends LaunchSettings {
@@ -26,7 +26,7 @@ export async function runNativeTurn(
   fullEvents: boolean,
 ) {
   const { client, ctx, state } = run;
-  const checkpoint = ctx.execution;
+  const { execution } = ctx;
   const finished = Promise.withResolvers<NativeTurn>();
   void finished.promise.catch(() => {});
 
@@ -35,7 +35,7 @@ export async function runNativeTurn(
 
   const identified = Promise.withResolvers<string>();
 
-  const reporting = nativeReporting(ctx, state);
+  const reporting = nativeReporting(ctx);
   const children = childAgents(run, fullEvents);
 
   routeRequests(run, children, identified.promise, reporting);
@@ -74,7 +74,7 @@ export async function runNativeTurn(
       return;
     }
 
-    if (trackPatch(state, method, params)) checkpoint.save(state);
+    trackPatch(state, method, params);
     if (!root) return children.notify(params.threadId, method, params);
 
     if (
@@ -84,7 +84,7 @@ export async function runNativeTurn(
       !state.turnId
     ) {
       const turn = nativeTurn.parse(params.turn);
-      updateTurn(run, { turnId: turn.id });
+      state.turnId = turn.id;
       compactStarted.resolve(turn);
     } else if (method === "turn/completed" || params.turnId) {
       if (state.turnId) observeRoot(method, params);
@@ -99,7 +99,7 @@ export async function runNativeTurn(
   );
 
   // A follow-up on a retained server rebuilds the children it already runs.
-  if (state.retained) await children.reconnect();
+  if (state.retained) await children.adoptLoaded();
 
   let native = await dispatchTurn(
     run,
@@ -110,7 +110,7 @@ export async function runNativeTurn(
 
   identified.resolve(native.id);
   const turnId = native.id;
-  if (state.turnId !== turnId) updateTurn(run, { turnId });
+  state.turnId = turnId;
 
   for (const [method, params] of pending.splice(0)) observeRoot(method, params);
   const target = { threadId: thread.id, turnId };
@@ -118,8 +118,6 @@ export async function runNativeTurn(
   native = terminal ?? native;
 
   if (native.status === "inProgress") {
-    checkpoint.active();
-
     const interrupt = () => {
       void within(
         client.request("turn/interrupt", target).then(() => finished.promise),
@@ -136,11 +134,7 @@ export async function runNativeTurn(
         if (state.manualCompact || slashCommand(steer.text)) return false;
 
         // Keep unsent steers in order until reconciliation settles the head.
-        if (
-          ctx.signal.aborted ||
-          terminal ||
-          !checkpoint.submitting(steer.id)
-        ) {
+        if (ctx.signal.aborted || terminal || !execution.submitting(steer.id)) {
           return true;
         }
 
@@ -153,7 +147,7 @@ export async function runNativeTurn(
           })
           .catch((error) => {
             if (error instanceof NativeRequestError && error.code === -32600) {
-              checkpoint.rejected(steer.id);
+              execution.rejected(steer.id);
             }
           });
 
@@ -163,7 +157,7 @@ export async function runNativeTurn(
       native = await client.untilDisconnect(finished.promise);
     } finally {
       ctx.signal.removeEventListener("abort", interrupt);
-      checkpoint.closeSteers();
+      execution.closeSteers();
     }
   }
 

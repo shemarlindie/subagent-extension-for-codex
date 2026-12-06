@@ -84,7 +84,7 @@ export const storedOptions = codexSettings.unwrap().extend({
     .optional(),
 });
 
-/** A user grant starts at a turn boundary, including when an earlier turn reconnects. */
+/** A user grant starts at a turn boundary. */
 export function loadProjectSettings(
   options: { project_config: boolean; project_trust_from_turn?: number },
   turn: number,

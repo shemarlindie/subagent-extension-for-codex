@@ -25,7 +25,6 @@ import { checkCommand, taskCommands } from "../conversation/command-policy.ts";
 import { Drafts } from "../conversation/drafts.ts";
 import { SessionPrompts } from "../conversation/session-prompts.ts";
 import { UpdateWaits } from "../conversation/updates.ts";
-import { clearPendingInput } from "../input/pending-input.ts";
 import { ActivityPages } from "../storage/activity-pages.ts";
 import { ArchiveStore } from "../storage/archive-store.ts";
 import { PendingUpdateStore } from "../storage/pending-update-store.ts";
@@ -76,7 +75,7 @@ import { startTask, type StartArguments } from "./task-start.ts";
 import { measureTaskWait, recordTaskTiming, sendRef } from "./timing.ts";
 import { runTaskTurn } from "./turn-execution.ts";
 import {
-  interruptLostTurn,
+  endLostTurn,
   recordFinishedTurn,
   recordTurnFailure,
   rootReply,
@@ -97,7 +96,6 @@ export class Control {
   private sendRequests: SendRequests;
   /** Observes queue waits for the timing log. */
   private queueWaits = new QueueWaits();
-  private recovering = false;
   scheduling = false;
   stopped = false;
   /** Whether a newer service is taking over once running turns end. */
@@ -106,7 +104,9 @@ export class Control {
   private localOwner?: string;
   /** Native owners are local to the service data directory, across hostname changes. */
   sessionOwner(provider: string) {
-    if (!this.providers.get(provider)?.recover) return this.ownerWorker;
+    if (!this.providers.get(provider)?.retainsExecution) {
+      return this.ownerWorker;
+    }
 
     return (this.localOwner ??= executionOwner(dirname(this.workspaces.root)));
   }
@@ -164,26 +164,20 @@ export class Control {
       logError("attachments.sweep_failed", error);
     }
 
-    this.recovering = true;
-    const reconciled: Promise<void>[] = [];
-
+    // Workers exit with the service, so a turn never outlives it.
     for (const t of this.store.withStatus(busyStatuses)) {
       if (t.status === "queued") {
         this.queueWaits.queued(t.id, "recovery");
-      } else if (!t.execution) {
-        interruptLostTurn(this.store, t);
-      } else {
-        clearPendingInput(t);
-        t.status = "running";
-        this.store.save(t);
-        const ready = Promise.withResolvers<void>();
-        reconciled.push(ready.promise);
-        this.activate(t, ready.resolve);
+        continue;
       }
+
+      endLostTurn(this.store, t, this.runsCommands(t), (cause) =>
+        this.store.database.afterCommit(() =>
+          this.queueWaits.queued(t.id, cause),
+        ),
+      );
     }
 
-    await Promise.all(reconciled);
-    this.recovering = false;
     void this.schedule();
   }
 
@@ -238,7 +232,7 @@ export class Control {
   }
 
   async schedule() {
-    if (this.scheduling || this.stopped || this.recovering) return;
+    if (this.scheduling || this.stopped) return;
     this.scheduling = true;
     const scanStarted = performance.now();
     let taskCount = 0;
@@ -256,7 +250,7 @@ export class Control {
         if (this.sessionArchiving.has(t.id)) continue;
 
         t.status = "starting";
-        if (!t.execution) t.turn++;
+        t.turn++;
         this.store.save(t);
         this.activate(t);
       }
@@ -272,9 +266,9 @@ export class Control {
     }
   }
 
-  private activate(t: Task, reconciled?: () => void) {
+  private activate(t: Task) {
     const completion = Promise.withResolvers<void>();
-    const active = new ActiveTurn(t, this, completion.promise, reconciled);
+    const active = new ActiveTurn(t, this, completion.promise);
 
     this.active.set(t.id, active);
     this.queueWaits.ended(t.id, "success", t.turn);
@@ -285,11 +279,7 @@ export class Control {
   private async executeTurn(a: ActiveTurn) {
     const t = a.task;
     const finishStorage = this.store.beginEventStorage(t.id, t.turn);
-    const recovery = t.execution;
-
-    const begin =
-      recovery && t.run_started_at ? Date.parse(t.run_started_at) : Date.now();
-
+    const begin = Date.now();
     const costBefore = t.cost_usd ?? 0;
 
     const { signal } = a.abort;
@@ -297,15 +287,6 @@ export class Control {
     const worker = this.providers.get(t.provider);
 
     try {
-      if (
-        recovery &&
-        (!worker?.recover ||
-          recovery.owner !== this.sessionOwner(t.provider) ||
-          recovery.turn !== t.turn)
-      ) {
-        throw new RunError("execution_owner_unavailable");
-      }
-
       const provider = validateBudgets(worker, t);
       delete t.retry_pending;
 
@@ -315,10 +296,9 @@ export class Control {
       a.reply = rootReply(a, output);
       t.status = "completed";
     } catch (caught) {
-      recordTurnFailure(this.store, a, caught, !!worker?.recover);
+      recordTurnFailure(this.store, a, caught, !!worker?.retainsExecution);
     } finally {
       a.clearDeadline();
-      a.reconciled?.();
 
       const outcome = t.status;
 
@@ -382,7 +362,7 @@ export class Control {
   idleWorktreeTask(owner: string, id: string) {
     const t = this.mutableTask(owner, id);
 
-    if (t.execution || this.busy(t)) {
+    if (this.busy(t)) {
       throw new Error(
         "Wait until the task stops before changing its worktree.",
       );
@@ -865,19 +845,11 @@ export class Control {
   }
 
   private advanceQueue(t: Task) {
-    if (!t.execution && runtimeSpent(t)) {
+    if (runtimeSpent(t)) {
       throw new RunError(
         "runtime_budget_exhausted",
         "Raise or remove the runtime limit before resuming.",
       );
-    }
-
-    if (
-      t.execution &&
-      (t.execution.owner !== this.sessionOwner(t.provider) ||
-        !this.providers.get(t.provider)?.recover)
-    ) {
-      throw new Error("The original execution owner is unavailable.");
     }
 
     if (advanceQueue(this.store, t, this.busy(t))) {

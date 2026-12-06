@@ -8,8 +8,7 @@ import { baseline } from "../reporting/usage.ts";
 import type { AppServerClient } from "./app-server-client.ts";
 import { listEntries } from "./list-entries.ts";
 import { activeTurns } from "./native-history.ts";
-import type { ExecutionState } from "./task-server.ts";
-import type { ConnectedTurn } from "./turn-context.ts";
+import type { ConnectedTurn, ExecutionState } from "./turn-context.ts";
 
 function terminals(client: AppServerClient, threadId: string) {
   return listEntries(
@@ -48,7 +47,7 @@ export async function awaitRetirement(
   replay: (retiring: boolean) => Promise<void>,
 ) {
   const { retained, threadId } = state;
-  const checkpoint = ctx.execution;
+  const { execution } = ctx;
 
   if (!retained || !threadId) {
     throw new Error("Missing retained execution.");
@@ -70,10 +69,6 @@ export async function awaitRetirement(
     await replay(retiring);
 
     if (retiring) {
-      if ((await client.processId()) !== state.owner.pid) {
-        throw new ExecutionLost("Codex execution owner changed.");
-      }
-
       if (
         (await ownedWork(client, threadId)) ||
         version !== client.activityVersion
@@ -92,26 +87,26 @@ export async function awaitRetirement(
       "codex",
     );
 
-    const next =
-      trustFrom !== ctx.task.turn + 1 &&
-      checkpoint.nextRoot<ExecutionState>((promptId) => ({
-        owner: state.owner,
+    const next = trustFrom !== ctx.task.turn + 1 && execution.nextRoot();
+
+    if (next) {
+      const following: ExecutionState = {
         policy: state.policy,
         threadId: state.threadId,
         baseline: baseline(ctx.task),
-        promptId,
+        promptId: next.submissionId,
         dispatched: false,
         retained,
         observed: state.observed,
         started: state.started,
         patches: state.patches,
-      }));
+      };
 
-    if (next) return next;
+      return { state: following, submission: next.submission };
+    }
 
     if (retiring) {
       retained.retiring = true;
-      checkpoint.save(state);
 
       return;
     }

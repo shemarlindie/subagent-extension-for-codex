@@ -14,7 +14,7 @@ import {
   sessionConflict,
   type NativeTurn,
 } from "./native-history.ts";
-import { updateTurn, type ConnectedTurn } from "./turn-context.ts";
+import type { ConnectedTurn } from "./turn-context.ts";
 
 export interface Submission {
   text: string;
@@ -53,11 +53,9 @@ export async function dispatchTurn(
 
   ctx.signal.throwIfAborted();
 
-  updateTurn(run, {
-    dispatched: true,
-    dispatchedAt: Date.now(),
-    ...(compact && { manualCompact: true }),
-  });
+  state.dispatched = true;
+  state.dispatchedAt = Date.now();
+  if (compact) state.manualCompact = true;
 
   try {
     if (compact) {
@@ -79,7 +77,7 @@ export async function dispatchTurn(
     return z.object({ turn: nativeTurn }).parse(start).turn;
   } catch (error) {
     if (error instanceof NativeRequestError) {
-      updateTurn(run, { dispatched: false });
+      state.dispatched = false;
       throw new RunError("start_rejected", error.message);
     }
 

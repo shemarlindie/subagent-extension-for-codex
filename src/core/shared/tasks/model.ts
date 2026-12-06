@@ -7,11 +7,7 @@ import type { TaskPlan } from "./plan.ts";
 import { reasoningLevels } from "./reasoning.ts";
 import type { TurnState } from "./turn-state.ts";
 
-export type {
-  ExecutionInput,
-  TaskMessage,
-  QueuedMessage,
-} from "./turn-state.ts";
+export type { TaskMessage, QueuedMessage } from "./turn-state.ts";
 
 export const roles = ["researcher", "reviewer", "implementer"] as const;
 
@@ -45,6 +41,7 @@ export const approvalModeSchema = z.enum(approvalModes);
 
 /** Who answers permission requests a provider's native checks leave open. */
 export const approvalDeciderSchema = z.enum(["user", "parent_agent"]);
+export type ApprovalDecider = z.infer<typeof approvalDeciderSchema>;
 
 export const providerOptionsSchema = z.record(
   z.string(),
@@ -263,7 +260,7 @@ export interface Task extends Omit<Start, "attachments">, TurnState {
     tool: string;
     kind: "question" | "permission";
     presentation?: InputPresentation;
-    required_decider?: "user" | "parent_agent";
+    required_decider?: ApprovalDecider;
     input: Record<string, unknown>;
   };
   /** An interrupt or failure paused the queue; the next message sent resumes it. */

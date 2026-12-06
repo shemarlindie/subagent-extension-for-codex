@@ -132,8 +132,6 @@ export async function recordEffectiveSettings(
   );
 
   if (EFFECTIVE_KEYS.every((key) => after[key] === before?.[key])) return;
-  c.sessionOption("effective", after);
-
   const policy = policySettings(settings);
 
   function report<R extends string>(
@@ -162,4 +160,7 @@ export async function recordEffectiveSettings(
   report("permission_mode", options.permission_mode, modeReason);
   if (!flexibleModel(model)) report("model", model, modelReason);
   if (effort !== "default") report("effort", effort, effortReason);
+
+  // Stored after the notices. If one fails to save, the next session reports it again.
+  c.sessionOption("effective", after);
 }

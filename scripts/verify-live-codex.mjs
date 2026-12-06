@@ -21,7 +21,6 @@ import {
   model,
   reads,
 } from "./live-codex-scenarios.mjs";
-import { stopRemainingServers } from "./live-codex-servers.mjs";
 
 const shared = { command, folder, children, crash };
 const scenarios = { ...shared, reads };
@@ -111,8 +110,7 @@ try {
   failures.push(error);
 }
 
-// Attempt every cleanup step in order so a failing client or service cannot
-// strand a detached worker. Preserve service data if cleanup fails.
+// Attempt every cleanup step in order. Preserve service data if cleanup fails.
 const cleanupFailures = [];
 
 for (const cleanup of [
@@ -121,7 +119,6 @@ for (const cleanup of [
     stopService(service).catch((error) => {
       if (error.code !== "ENOENT") throw error;
     }),
-  () => stopRemainingServers(service),
 ]) {
   try {
     await cleanup();

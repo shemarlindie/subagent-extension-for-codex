@@ -294,12 +294,6 @@ test("Codex recordings replace native identities and the Codex home", () => {
           },
         },
       },
-      execution: {
-        turn: 2,
-        sent_before: 0,
-        owner: "private-owner",
-        deadline: null,
-      },
     },
     [
       {
@@ -359,7 +353,6 @@ test("Codex recordings replace native identities and the Codex home", () => {
     thread,
     nativeTurn,
     "private-item",
-    "private-owner",
     "private-question-turn",
   ]) {
     assert.ok(!recorded.includes(value), value);

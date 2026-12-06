@@ -1,3 +1,4 @@
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import type { CheckOptions } from "../../../core/service/features/providers/cached-read.ts";
@@ -19,11 +20,12 @@ import { CodexProvider } from "./runtime/provider.ts";
 export const codexRegistration = {
   id: codexDefinition.id,
   create(_store, data) {
-    const socketRoot = join(data, "codex-workers");
-    const discovery = new CodexDiscovery(socketRoot);
+    const serviceFolder = join(data, "codex-workers");
+    mkdirSync(serviceFolder, { recursive: true, mode: 0o700 });
+    const discovery = new CodexDiscovery(serviceFolder);
 
     const provider = new CodexProvider({
-      socketRoot,
+      serviceFolder,
       fullEvents: setting("FULL_EVENTS") === "1",
       sessionLaunch: () => discovery.localLaunch(),
       async settings(task, retryFailed) {

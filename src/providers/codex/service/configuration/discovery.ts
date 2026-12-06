@@ -189,7 +189,6 @@ export class CodexDiscovery {
     const progress = { connected: false };
 
     const probe = withTaskServer(
-      this.root,
       cwd,
       launchSettings(path, this.env),
       async (client) => {
@@ -241,16 +240,11 @@ export class CodexDiscovery {
 
     return this.catalog.get(
       () =>
-        withTaskServer(
-          this.root,
-          this.discoveryCwd(workspace),
-          launch,
-          (client) => {
-            client.verifyDiscoveryHome(home);
+        withTaskServer(this.discoveryCwd(workspace), launch, (client) => {
+          client.verifyDiscoveryHome(home);
 
-            return discoverModels(client, cwd, policy?.default_effort);
-          },
-        ).catch((error: unknown) => {
+          return discoverModels(client, cwd, policy?.default_effort);
+        }).catch((error: unknown) => {
           throw new Error(discoveryError(error), { cause: error });
         }),
       { refresh },
@@ -316,7 +310,7 @@ export class CodexDiscovery {
     read: (client: AppServerClient) => Promise<T>,
     cwd = this.root,
   ) {
-    return withTaskServer(this.root, cwd, await this.localLaunch(), read);
+    return withTaskServer(cwd, await this.localLaunch(), read);
   }
 
   private async readPolicy(client: AppServerClient, observeAccount: boolean) {

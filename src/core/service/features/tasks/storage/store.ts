@@ -88,7 +88,7 @@ export class Store {
     return this.database.orm;
   }
 
-  /** A native item and its recorded effects share a recovery checkpoint. */
+  /** Commits a write in its own transaction, or as part of the open one. */
   recordEffect<T>(write: () => T): T {
     return this.rollback ? write() : this.transaction(write);
   }

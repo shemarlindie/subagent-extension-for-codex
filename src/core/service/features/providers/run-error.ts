@@ -10,12 +10,9 @@ export class RunError extends Error {
   }
 }
 
-/** A proven native reply survives loss of the process that produced it. */
+/** The worker exited without a clean shutdown, so a command may still run. */
 export class ExecutionLost extends RunError {
-  constructor(
-    details: string,
-    readonly completedReply?: string,
-  ) {
+  constructor(details: string) {
     super("execution_lost", details);
   }
 }

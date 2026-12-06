@@ -14,9 +14,7 @@ import {
 import { codexTaskPolicy } from "../configuration/task-policy.ts";
 import { nativeInput } from "./input.ts";
 
-it("replays human decisions once and routes native approvals by profile and decider", async () => {
-  const disconnected = new AbortController();
-  const reconnect = Promise.withResolvers<void>();
+it("routes native approvals by profile and decider", async () => {
   const outcomes: unknown[] = [];
 
   const params = {
@@ -30,35 +28,20 @@ it("replays human decisions once and routes native approvals by profile and deci
 
   async function run(ctx: RunContext) {
     const request = nativeInput.bind(undefined, ctx);
-    ctx.execution?.save({ dispatched: true });
 
-    await request(
-      "item/commandExecution/requestApproval",
-      params,
-      17,
-      disconnected.signal,
-      "ask",
-    ).catch(() => undefined);
-
-    await reconnect.promise;
-
-    for (let i = 0; i < 2; i++) {
-      outcomes.push(
-        await request(
-          "item/commandExecution/requestApproval",
-          params,
-          17,
-          ctx.signal,
-          "ask",
-        ),
-      );
-    }
+    outcomes.push(
+      await request(
+        "item/commandExecution/requestApproval",
+        params,
+        ctx.signal,
+        "ask",
+      ),
+    );
 
     outcomes.push(
       await request(
         "item/permissions/requestApproval",
         { permissions: { network: { enabled: true } } },
-        18,
         ctx.signal,
         "ask",
       ),
@@ -68,7 +51,6 @@ it("replays human decisions once and routes native approvals by profile and deci
       await request(
         "item/commandExecution/requestApproval",
         { ...params, additionalPermissions: { network: { enabled: true } } },
-        19,
         ctx.signal,
         "read-only",
       ),
@@ -78,7 +60,6 @@ it("replays human decisions once and routes native approvals by profile and deci
       await request(
         "item/commandExecution/requestApproval",
         { ...params, kind: "command" },
-        20,
         ctx.signal,
         "ask",
       ),
@@ -88,7 +69,6 @@ it("replays human decisions once and routes native approvals by profile and deci
       await request(
         "item/fileChange/requestApproval",
         { itemId: "missing" },
-        21,
         ctx.signal,
         "ask",
       ),
@@ -98,7 +78,6 @@ it("replays human decisions once and routes native approvals by profile and deci
       await request(
         "item/fileChange/requestApproval",
         { itemId: "patch" },
-        22,
         ctx.signal,
         "ask",
         [{ path: "/fixture/file", kind: { type: "add" } }],
@@ -114,7 +93,7 @@ it("replays human decisions once and routes native approvals by profile and deci
     };
 
     const elicit = (params: Record<string, unknown>) =>
-      request("mcpServer/elicitation/request", params, 24, ctx.signal, "ask");
+      request("mcpServer/elicitation/request", params, ctx.signal, "ask");
 
     outcomes.push(await elicit({ ...confirmation, mode: "url" }));
 
@@ -141,7 +120,6 @@ it("replays human decisions once and routes native approvals by profile and deci
             isSecret: false,
           })),
         },
-        23,
         ctx.signal,
         "ask",
       ),
@@ -154,8 +132,8 @@ it("replays human decisions once and routes native approvals by profile and deci
     id: "codex",
     taskPolicy: codexTaskPolicy,
     capabilities: new TestProvider().capabilities,
+    retainsExecution: true,
     run,
-    recover: run,
   };
 
   const { c, repo, store } = await setup(worker);
@@ -192,17 +170,6 @@ it("replays human decisions once and routes native approvals by profile and deci
   expect(() =>
     c.input("alice", t.id, first.id, true, undefined, undefined, "parent"),
   ).toThrow(/user approval/);
-
-  disconnected.abort();
-  await until(() => !store.get(t.id, "alice").pending_input);
-  expect(() => c.input("alice", t.id, first.id, true)).toThrow(/stale/);
-  reconnect.resolve();
-  await until(() => !!store.get(t.id, "alice").pending_input);
-
-  expect(pendingInput(store, t.id)).toMatchObject({
-    id: first.id,
-    required_decider: "user",
-  });
 
   c.input("alice", t.id, first.id, true);
 
@@ -256,7 +223,6 @@ it("replays human decisions once and routes native approvals by profile and deci
   await until(() => store.get(t.id, "alice").status === "completed");
 
   expect(outcomes).toEqual([
-    { decision: "accept" },
     { decision: "accept" },
     { permissions: {}, scope: "turn" },
     { decision: "decline" },

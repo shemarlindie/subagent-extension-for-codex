@@ -136,27 +136,3 @@ it("rejects an invalid session before recording the effective profile or notice"
   expect(failed.provider_options?.codex).not.toHaveProperty("effective");
   expect(notices(store, task.id)).toEqual([]);
 });
-
-it("rolls back the verified session and effective profile when the notice cannot be stored", async () => {
-  const { c, store, input, mode } = await setupCodex();
-  await writeFile(mode, "managed");
-
-  store.database.client.exec(`
-    CREATE TEMP TRIGGER reject_notice BEFORE INSERT ON events
-    WHEN NEW.type = 'agent.limited'
-    BEGIN SELECT RAISE(ABORT, 'notice write failed'); END
-  `);
-
-  const task = await c.start("alice", input);
-
-  const failed = await finished(store, task.id);
-
-  expect(failed).toMatchObject({
-    status: "failed",
-    error: expect.stringContaining("notice write failed"),
-  });
-
-  expect(failed.session_id).toBeUndefined();
-  expect(failed.provider_options?.codex).not.toHaveProperty("effective");
-  expect(notices(store, task.id)).toEqual([]);
-});

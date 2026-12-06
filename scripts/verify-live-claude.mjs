@@ -4,6 +4,8 @@ import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import "../src/providers/register.ts";
+
 import { Control } from "../src/core/service/features/tasks/runtime/control.ts";
 import { Store } from "../src/core/service/features/tasks/storage/store.ts";
 import { Workspaces } from "../src/core/service/features/workspaces/workspace.ts";

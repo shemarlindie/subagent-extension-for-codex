@@ -16,42 +16,33 @@ export function runContext(
   c: Control,
   a: ActiveTurn,
   provider: Provider,
-  sentBefore: number,
 ): RunContext {
   const t = a.task;
   const planUpdated = planRecorder(c.store, t);
+  const retains = !!provider.retainsExecution;
 
   return {
     task: t,
-    execution: t.execution && {
-      ...retainedRoots(c, provider, a),
-      submissionId: t.next_submission_id,
-      save(state, record) {
-        const current = t.execution;
-        if (!current) throw new Error("The task turn already ended.");
-
-        c.store.taskTransaction(t, () => {
-          record?.();
-          current.state = state;
-          c.store.save(t);
-        });
-      },
-      submitting: (id) => submittingSteer(c.store, t, id),
-      rejected: (id) => rejectedSteer(c.store, t, id),
-      active: () => a.connected(),
-      closeSteers: () => {
-        delete a.sink;
-      },
-      terminal: (completedAt) => a.finished(completedAt),
-    },
+    execution: retains
+      ? {
+          ...retainedRoots(c, provider, a),
+          submissionId: t.next_submission_id,
+          submitting: (id) => submittingSteer(c.store, t, id),
+          rejected: (id) => rejectedSteer(c.store, t, id),
+          closeSteers: () => {
+            delete a.sink;
+          },
+          terminal: (completedAt) => a.finished(completedAt),
+        }
+      : undefined,
     attachments: c.attachments.folder(t.id),
     fileChanged: (edit, turn) => c.changes.record(t, edit, turn),
     editUnrecorded: (path, source, turn) =>
       c.changes.unrecorded(t, path, source, turn),
     signal: a.abort.signal,
     promptHeld: () => {
-      t.instructions_sent = t.execution?.sent_before ?? sentBefore;
-      if (t.execution) t.retry_pending = true;
+      t.instructions_sent = a.sentBefore;
+      if (retains) t.retry_pending = true;
     },
     acceptSteers: (sink) => {
       a.sink = sink;
@@ -73,15 +64,14 @@ export function runContext(
         t.instructions_sent = c.store.messages.count(t.id);
         markPlanStale(t.plan);
         // The work goes on, so the worker wraps up again when done.
-        if (t.execution) delete t.execution.wrap_up;
-        else c.store.database.afterCommit(() => delete a.wrap_up);
+        c.store.database.afterCommit(() => delete a.wrap_up);
         c.store.save(t);
         c.store.event(t, "task.steer_taken", { message_id: id });
       });
 
       const next = t.pending_steers[0];
 
-      if (t.execution && next && !next.submission) {
+      if (retains && next && !next.submission) {
         c.store.database.afterCommit(() =>
           queueMicrotask(() => {
             if (t.pending_steers[0]?.id === next.id) a.deliver(next);

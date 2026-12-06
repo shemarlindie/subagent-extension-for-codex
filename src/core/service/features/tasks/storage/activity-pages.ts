@@ -15,7 +15,7 @@ import type { Store } from "./store.ts";
 /** Maximum number of tasks with a cached tally. */
 const TALLY_CACHE_SIZE = 32;
 
-/** Codex can deliver earlier activity during recovery. */
+/** Codex can record earlier activity late, from history reads. */
 const chronological = (task: Task) => task.provider === "codex";
 
 /** Reads bounded Activity windows and counts earlier events. Callers verify task ownership. */
