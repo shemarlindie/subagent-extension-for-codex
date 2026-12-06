@@ -19,6 +19,8 @@ type MessageQueueProps = {
   queue: Task["queue"];
   paused: boolean;
   retry?: boolean;
+  /** The service is stopping a worker an earlier turn left, so the next turn waits. */
+  stopping?: boolean;
   /** Whether the task is running a turn that queued messages can steer. */
   steerable: boolean;
 };
@@ -51,6 +53,7 @@ export const MessageQueue = memo(function MessageQueue({
   queue,
   paused,
   retry,
+  stopping,
   steerable,
 }: MessageQueueProps) {
   const controller = useController();
@@ -126,9 +129,18 @@ export const MessageQueue = memo(function MessageQueue({
   };
 
   return (
-    <Presence show={pending.length > 0 || queue.length > 0 || Boolean(retry)}>
+    <Presence
+      show={
+        pending.length > 0 || queue.length > 0 || Boolean(retry || stopping)
+      }
+    >
       <section className="chat-queue" aria-label="Messages not sent yet">
-        {retry && !uncertain && (
+        {stopping && (
+          <span className="chat-queue-note" role="status">
+            Waiting for the worker to stop before the next turn.
+          </span>
+        )}
+        {retry && !uncertain && !stopping && (
           <Button
             variant="text"
             underline

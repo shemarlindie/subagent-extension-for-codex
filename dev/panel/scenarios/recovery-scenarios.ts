@@ -45,3 +45,23 @@ export const uncertainDeliveryTask: Task = {
   ],
   ...timestamps(118, 1),
 };
+
+export const stoppingWorkerTask: Task = {
+  ...uncertainDeliveryTask,
+  id: "preview-stopping-worker",
+  title: "Update the changelog",
+  description: "Update the changelog.",
+  status: "interrupted",
+  error: "Service restarted; send a message to continue.",
+  queue_paused: undefined,
+  queue: [
+    {
+      id: "next",
+      from: "user",
+      message: "Add the release date.",
+      delivery: "queue",
+    },
+  ],
+  worker: { owner: "fixture-service", sent_before: 0, state: { pid: 1 } },
+  ...timestamps(117, 1),
+};
