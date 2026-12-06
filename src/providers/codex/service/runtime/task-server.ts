@@ -3,22 +3,21 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdir, realpath, rm, rmdir, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { text } from "node:stream/consumers";
 import { setTimeout as delay } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
 
 import { z } from "zod";
 
 import { entryAt } from "../../../../core/service/platform/filesystem/entry-at.ts";
-import { isProcessRunning } from "../../../../core/service/platform/service/process-info.ts";
-import { packagePath } from "../../../../core/service/platform/service/runtime.ts";
+import {
+  inspectProcessIdentity,
+  isProcessRunning,
+} from "../../../../core/service/platform/service/process-info.ts";
 import { within } from "../../../../core/service/platform/timeout.ts";
 import { permissionProfiles } from "../../shared/settings.ts";
 import { tokenCounts } from "../../shared/usage.ts";
 import { reportingReceipt } from "../reporting/calls.ts";
 import { AppServerClient } from "./app-server-client.ts";
 import { patchFile } from "./file-approvals.ts";
-import { shutdownReceipt, verifyListener } from "./held-shutdown.ts";
 
 export class CodexStartupError extends Error {}
 
@@ -184,9 +183,26 @@ export class TaskServer {
     return client;
   }
 
-  /** Check that the saved PID still listens on this execution's unique socket. */
+  /** Match the saved PID to the private socket in its native listener arguments. */
   verifyListener(pid: number) {
-    verifyListener(this.endpoint, pid);
+    const owner = inspectProcessIdentity(pid);
+
+    if (
+      !owner ||
+      !(owner.commandLine + " ").includes(
+        " app-server --listen unix://" + this.endpoint + " ",
+      )
+    ) {
+      throw new Error(
+        "The Codex process no longer matches the saved listener.",
+      );
+    }
+  }
+
+  /** Signal a held execution's verified listener. */
+  signalListener(pid: number) {
+    this.verifyListener(pid);
+    process.kill(pid, "SIGTERM");
   }
 
   async retire(
@@ -220,11 +236,7 @@ export class TaskServer {
 
       try {
         if (requestShutdown) {
-          this.verifyListener(verified.pid);
-
-          await requestShutdown(() =>
-            requestHeldShutdown(this.endpoint, verified.pid),
-          );
+          await requestShutdown(async () => this.signalListener(verified.pid));
         } else {
           process.kill(verified.pid, "SIGTERM");
         }
@@ -244,10 +256,6 @@ export class TaskServer {
     await this.removeSocketDirectory();
   }
 
-  async shutdownWasRequested() {
-    return !!(await entryAt(shutdownReceipt(this.endpoint)));
-  }
-
   /** A graceful exit unlinks the native socket alias. A crash leaves it behind. */
   async removeSocketDirectory() {
     if (await entryAt(this.endpoint)) {
@@ -257,7 +265,6 @@ export class TaskServer {
     }
 
     try {
-      await rm(shutdownReceipt(this.endpoint), { force: true });
       await rmdir(dirname(this.endpoint));
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
@@ -272,27 +279,6 @@ export class TaskServer {
 
       throw error;
     }
-  }
-}
-
-/** A detached sender can finish recording and signalling if the service exits. */
-export async function requestHeldShutdown(endpoint: string, pid: number) {
-  const entry = import.meta.url.endsWith(".ts")
-    ? fileURLToPath(new URL("./send-held-shutdown.ts", import.meta.url))
-    : packagePath("dist", "bundle", "send-held-shutdown.js");
-
-  const child = spawn(process.execPath, [entry, endpoint, String(pid)], {
-    detached: true,
-    stdio: ["ignore", "ignore", "pipe"],
-  });
-
-  const [[code], detail] = await Promise.all([
-    once(child, "close"),
-    text(child.stderr),
-  ]);
-
-  if (code !== 0) {
-    throw new Error(detail.trim() || "Codex shutdown could not be requested.");
   }
 }
 

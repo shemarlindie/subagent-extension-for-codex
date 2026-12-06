@@ -28,11 +28,7 @@ const entries = {
 };
 
 const result = await build({
-  entryPoints: {
-    ...entries,
-    "send-held-shutdown":
-      "src/providers/codex/service/runtime/send-held-shutdown.ts",
-  },
+  entryPoints: entries,
   // Public entries in dist/ are version guards that load these bundles.
   outdir: join(outdir, "bundle"),
   entryNames: "[name]",

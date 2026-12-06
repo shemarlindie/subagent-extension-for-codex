@@ -25,37 +25,30 @@ export async function retireHeldExecution(
   const server = new TaskServer(socketRoot, key);
 
   if (result.data.retirement === "confirmed") return;
-  const directory = dirname(server.endpoint);
-  const hasSocket = await entryAt(server.endpoint);
+  const requested = shutdownRequested || result.data.retirement === "requested";
 
-  if (
-    (await server.shutdownWasRequested()) ||
-    (!hasSocket &&
-      (shutdownRequested ||
-        result.data.retirement === "requested" ||
-        (await entryAt(directory))))
-  ) {
+  if (await entryAt(server.endpoint)) {
+    if (!requested) {
+      const client = await server.connect(pid);
+
+      try {
+        server.verifyListener(pid);
+        await cleanTerminals(client);
+      } finally {
+        await client.close();
+      }
+    }
+
+    // A restart can interrupt the first request. Codex exits within
+    // milliseconds of SIGTERM, so signalling the verified listener again is safe.
+    await requestShutdown(async () => server.signalListener(pid));
+  } else if (requested || (await entryAt(dirname(server.endpoint)))) {
     // Removing the directory erases the proof of exit, so record the request first.
     if (!shutdownRequested) await requestShutdown(async () => {});
-    // A second signal could force an unclean exit while commands are draining.
-    await waitForExit(pid);
-    await server.removeSocketDirectory();
-
-    return;
-  }
-
-  if (!hasSocket) {
+  } else {
     throw new Error("Codex could not verify the original server's shutdown.");
   }
 
-  const client = await server.connect(pid);
-
-  try {
-    server.verifyListener(pid);
-    await cleanTerminals(client);
-
-    await server.retire(pid, undefined, requestShutdown);
-  } finally {
-    await client.close();
-  }
+  await waitForExit(pid);
+  await server.removeSocketDirectory();
 }

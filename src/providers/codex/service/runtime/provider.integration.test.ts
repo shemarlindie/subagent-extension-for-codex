@@ -18,12 +18,7 @@ import type { RunContext } from "../../../../core/service/features/providers/typ
 import { startSchema } from "../../../../core/shared/tasks/model.ts";
 import { AppServerClient } from "./app-server-client.ts";
 import { CodexProvider, type CodexRuntimeOptions } from "./provider.ts";
-import {
-  executionState,
-  requestHeldShutdown,
-  TaskServer,
-  waitForExit,
-} from "./task-server.ts";
+import { executionState, TaskServer, waitForExit } from "./task-server.ts";
 
 it.each([
   "activity reconnect",
@@ -308,13 +303,10 @@ it.each([
         /socket directory/,
       );
 
+      // A stale alias with no listener keeps the workspace protected.
       await expect(provider.abandon(saved, true, shutdown)).rejects.toThrow(
-        /socket directory/,
+        /saved listener/,
       );
-
-      // A competing sender that reaches the existing receipt leaves it alone.
-      await requestHeldShutdown(server.endpoint, pid);
-      expect(shutdown).toHaveBeenCalledOnce();
 
       return;
     }
@@ -351,14 +343,7 @@ it.each([
       ),
     ).rejects.toThrow(/owner changed/);
 
-    // A refusal inside the detached sender must leave another attempt possible.
-    await expect(
-      requestHeldShutdown(server.endpoint, 2147483647),
-    ).rejects.toThrow(/saved listener/);
-
-    expect(await server.shutdownWasRequested()).toBe(false);
-
-    // The socket still reports the expected PID, but the final OS check fails.
+    // The socket still reports the expected PID, but the check before the signal fails.
     const check = TaskServer.prototype.verifyListener;
 
     vi.spyOn(TaskServer.prototype, "verifyListener")
@@ -371,10 +356,9 @@ it.each([
       /Listener changed/,
     );
 
-    expect(shutdown).not.toHaveBeenCalled();
-    // The service stopped after recording the request and before starting the sender.
+    // A retry after a restart signals the verified listener again.
     await provider.abandon(saved, true, shutdown);
-    expect(shutdown).toHaveBeenCalledOnce();
+    expect(shutdown).toHaveBeenCalledTimes(2);
     expect(await readdir(socketRoot)).toEqual([]);
 
     return;
