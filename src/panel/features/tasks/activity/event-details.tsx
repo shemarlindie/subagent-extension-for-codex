@@ -206,7 +206,7 @@ export function EventBody({ event }: { event: Event }) {
 interface EventDetailsProps {
   events: Event[];
   rawOnly?: boolean;
-  /** Default for the newest disclosure; user toggles remain local to each response. */
+  /** Opens the newest entry present at mount. Later arrivals start closed. */
   expandNewestRaw?: boolean;
 }
 
@@ -216,6 +216,9 @@ export function EventDetails({
   rawOnly,
   expandNewestRaw = rawOnly,
 }: EventDetailsProps) {
+  // Fixed at mount so live arrivals do not open as they become newest.
+  const [initialNewestId] = useState(() => events.at(-1)?.id);
+
   const toolNames = new Map(
     events.flatMap((event) => {
       const tool = eventPayload(event, "tool.started");
@@ -231,7 +234,7 @@ export function EventDetails({
           Showing the most recent {EVENT_TAIL_SIZE} events.
         </p>
       )}
-      {[...events].reverse().map((event, index) => {
+      {[...events].reverse().map((event) => {
         const id = eventPayload(event, "tool.completed")?.id;
         const failed = activityFailed(event);
 
@@ -255,7 +258,7 @@ export function EventDetails({
               )}
               <EventData
                 event={event}
-                defaultOpen={expandNewestRaw && index === 0}
+                defaultOpen={expandNewestRaw && event.id === initialNewestId}
               />
             </div>
           </article>
