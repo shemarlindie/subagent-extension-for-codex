@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { providerTaskFacts } from "../../../../core/shared/providers/presentation.ts";
 import { labelFromKey } from "../../../../core/shared/text.ts";
 import type { Task } from "../../../app/state/types.ts";
+import { ClampedText } from "../../../shared/components/clamped-text/clamped-text.tsx";
 import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap.tsx";
 import { useNow } from "../../../shared/utils/use-now.ts";
 import {
@@ -80,7 +81,12 @@ export function TaskDetails({ task, counts, preferences }: TaskDetailsProps) {
         "Task ID": task.id,
         Created: taskDate(task.created_at, preferences),
         "Latest activity": taskDate(task.updated_at, preferences),
-        Description: task.description,
+        // Clamped so the facts below stay in view. Each task starts clamped.
+        Description: (
+          <ClampedText key={task.id} className="task-description">
+            {task.description}
+          </ClampedText>
+        ),
         Worker: `${task.provider} · ${labelFromKey(task.worker_profile)}`,
         ...providerTaskFacts(task),
         Model: task.model || "Worker default",

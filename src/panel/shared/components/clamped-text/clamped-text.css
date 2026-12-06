@@ -1,0 +1,9 @@
+.clamped-text-more {
+  justify-self: start;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  font-size: 11px;
+  color: var(--muted);
+  cursor: pointer;
+}
