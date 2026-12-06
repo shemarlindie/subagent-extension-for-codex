@@ -487,6 +487,9 @@ changes have their own rows.
 - File tool rows show the path and options. Successful results show "File
   content isn't stored." The **Changes** tab shows the edits, and tasks run with
   full events also show file contents.
+- Codex MCP rows show an excerpt of the result. Activity leaves out credentials,
+  payloads and large or structured values, and shows `[omitted]` where it
+  removed text.
 - **Debug details** shows an event's readable content, metadata and event data
   JSON. Tasks run with [full events](configuration.md#environment-variables)
   also show the original Claude response. Objects and arrays below the second

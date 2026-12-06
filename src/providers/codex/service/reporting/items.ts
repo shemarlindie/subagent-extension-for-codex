@@ -11,6 +11,7 @@ import {
 import { patchFile } from "../runtime/file-approvals.ts";
 import { nativeTime, type NativeItem } from "../runtime/native-history.ts";
 import { childActivityTool } from "./child-activity.ts";
+import { mcpResult, mcpTool } from "./mcp-tool.ts";
 import { webSearchPreview } from "./web-search.ts";
 
 const change = patchFile.extend({ diff: z.string().optional() });
@@ -103,10 +104,7 @@ export function nativeTool(
     }
 
     case "mcpToolCall":
-      return {
-        id,
-        name: typeof item.tool === "string" ? item.tool : "MCP tool",
-      };
+      return mcpTool(item);
     default:
       return undefined;
   }
@@ -206,6 +204,7 @@ export function recordNativeItem(
     }
 
     case "mcpToolCall":
+      Object.assign(payload, mcpResult(item));
       payload.error = item.status !== "completed";
       break;
   }

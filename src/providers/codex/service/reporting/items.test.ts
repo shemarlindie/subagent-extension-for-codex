@@ -119,3 +119,91 @@ it("records the native web action when the display query is abbreviated", () => 
     });
   }
 });
+
+it("redacts and bounds MCP details before recording even full events", () => {
+  const ctx = { emit: vi.fn(), fileChanged: vi.fn(), editUnrecorded: vi.fn() };
+
+  const item = {
+    id: "lookup",
+    type: "mcpToolCall",
+    server: "cache",
+    tool: "lookup",
+    arguments: {
+      key: "storage",
+      api_key: "private-key",
+      private_key: "private-pem",
+      passphrase: "private-pass",
+      filter: { password: "private-nested" },
+      long: "private-".repeat(300),
+      order_id: Number.MAX_SAFE_INTEGER + 2,
+      limit: 3,
+    },
+    result: {
+      _meta: { private: true },
+      structuredContent: { secret: "private-result" },
+      content: [
+        { type: "image", data: "private-image" },
+        { type: "resource", resource: { text: "private-resource" } },
+        { type: "text", text: "Bearer private-token" },
+        {
+          type: "text",
+          text: '{"password":"private-password","private_key":"private-pem","id":9007199254740993}',
+        },
+        {
+          type: "text",
+          text: "Preview data:text/plain;charset=utf-8;base64,cHJpdmF0ZQ==",
+        },
+        { type: "text", text: "[404] /documents/example was not found" },
+        { type: "text", text: "[ERROR]: resource not found" },
+        {
+          type: "text",
+          text: JSON.stringify(["data:text/plain,private", "x".repeat(1500)]),
+        },
+        // A tool can cut its own output short.
+        { type: "text", text: '["data:text/plain,private", "cut' },
+        { type: "text", text: "cache hit ".repeat(250) + "private-tail" },
+      ],
+    },
+    status: "completed",
+  };
+
+  record(ctx, item, true);
+
+  const readable = [
+    "Bearer [redacted]",
+    '{"id":9007199254740993}',
+    "Preview [omitted]",
+    "[404] /documents/example was not found",
+    "[ERROR]: resource not found",
+    "[omitted]",
+    "[omitted]",
+    "cache hit ".repeat(250),
+  ].join("\n");
+
+  expect(ctx.emit.mock.lastCall?.[1]).toEqual({
+    id: "lookup",
+    name: "cache/lookup",
+    input: { key: "storage", limit: 3 },
+    error: false,
+    preview: "text",
+    content: readable.slice(0, 1500) + "… (truncated)",
+  });
+
+  record(
+    ctx,
+    {
+      ...item,
+      status: "failed",
+      error: {
+        message:
+          '[-32602] Invalid prompt for Bearer private-token. Details: {"password":"private"}',
+      },
+    },
+    true,
+  );
+
+  expect(ctx.emit.mock.lastCall?.[1]).toMatchObject({
+    error: true,
+    content: "[-32602] Invalid prompt for Bearer [redacted] Details: [omitted]",
+  });
+});

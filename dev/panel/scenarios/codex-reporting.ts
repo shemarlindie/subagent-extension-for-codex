@@ -204,6 +204,27 @@ codexReporting.add("tool.completed", {
   page_url: "https://developers.openai.com/api/docs/guides/prompt-caching",
 });
 
+for (const [key, error, content] of [
+  ["storage", false, "Cache value found"],
+  ["missing", true, "Cache key not found"],
+] as const) {
+  const call = {
+    id: "cache-" + key,
+    name: "cache/lookup",
+    input: { key },
+    agent_origin: usage,
+  };
+
+  codexReporting.add("tool.started", call);
+
+  codexReporting.add("tool.completed", {
+    ...call,
+    error,
+    preview: "text",
+    content,
+  });
+}
+
 const countCommand = {
   id: "count",
   name: "Shell",
