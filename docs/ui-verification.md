@@ -41,7 +41,8 @@ different.
 Collapsible panels, popups and dialogs animate as they open, so a capture right
 after a click can show them part open. For a final state, wait for content that
 identifies the view, then for the animated element's own animations to finish.
-For example, inside [`withPanel`](#recordings):
+For example, with the `preview-codex-child-plan` fixture in
+[`withPanel`](#recordings):
 
 ```ts
 const steps = panel.locator(".plan-card .collapse-panel");
