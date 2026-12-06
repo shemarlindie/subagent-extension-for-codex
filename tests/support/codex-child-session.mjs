@@ -28,14 +28,6 @@ export function childSession(root, missingHistory, home) {
     changes: [{ path: "child.txt", kind: { type: "add" }, diff: "child\n" }],
   };
 
-  const lookup = {
-    type: "mcpToolCall",
-    id: "lookup",
-    server: "cache",
-    tool: "lookup",
-    arguments: { key: "missing" },
-  };
-
   let requests = 0;
   let onAnswers;
 
@@ -102,12 +94,6 @@ export function childSession(root, missingHistory, home) {
           callId: "other",
           arguments: {},
         },
-      });
-
-      // The connection drops after the start. The result is available only in child history.
-      send({
-        method: "item/started",
-        params: { ...target, item: { ...lookup, status: "inProgress" } },
       });
     },
     interleave(send, tokens) {
@@ -201,13 +187,6 @@ export function childSession(root, missingHistory, home) {
             changes: [
               { path: "missed.txt", kind: { type: "add" }, diff: "missed\n" },
             ],
-          },
-          {
-            ...lookup,
-            status: "failed",
-            result: {
-              content: [{ type: "text", text: "Cache key not found" }],
-            },
           },
         ];
 

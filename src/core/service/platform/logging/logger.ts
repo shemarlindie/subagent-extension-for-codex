@@ -6,8 +6,6 @@ import { errorCategory } from "./error-metadata.ts";
 import { JsonlWriter } from "./jsonl-writer.ts";
 import { redactText, sensitiveField, setLogSecrets } from "./redaction.ts";
 
-export { setLogSecrets };
-
 type Fields = Record<string, string | number | boolean | undefined>;
 
 type Level = "debug" | "info" | "warn" | "error";

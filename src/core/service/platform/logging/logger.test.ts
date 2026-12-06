@@ -9,9 +9,9 @@ import {
   flushLogs,
   logError,
   logEvent,
-  setLogSecrets,
   withLogContext,
 } from "./logger.ts";
+import { setLogSecrets } from "./redaction.ts";
 
 async function logFile(t: import("vitest").TestContext, level = "info") {
   const directory = await mkdtemp(join(tmpdir(), "logging-events-"));

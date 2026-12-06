@@ -12,12 +12,8 @@ import { Store } from "../../features/tasks/storage/store.ts";
 import { Workspaces } from "../../features/workspaces/workspace.ts";
 import { useIncrementalVacuum } from "../database/database.ts";
 import type { HostAdapter } from "../host/host-adapter.ts";
-import {
-  configureLogging,
-  flushLogs,
-  logEvent,
-  setLogSecrets,
-} from "../logging/logger.ts";
+import { configureLogging, flushLogs, logEvent } from "../logging/logger.ts";
+import { setLogSecrets } from "../logging/redaction.ts";
 import { startRuntimeMetrics } from "../logging/runtime-metrics.ts";
 import { application } from "../server/app.ts";
 import { Auth } from "../server/auth.ts";
