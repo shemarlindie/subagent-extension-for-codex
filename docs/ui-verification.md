@@ -39,17 +39,14 @@ screenshots people will see. Add other widths or themes only where they look
 different.
 
 Collapsible panels, popups and dialogs animate as they open, so a capture right
-after a click can show them part open. For a final state, wait for content that
-identifies the view, then for the animated element's own animations to finish.
-For example, with the `preview-codex-child-plan` fixture in
-[`withPanel`](#recordings):
+after a click can show them part open. For a final state in
+[`withPanel`](#recordings), wait for content that identifies the view, then call
+`waitForAnimations`. It waits for the panel's animations that end, and skips
+loops and scroll-driven ones:
 
 ```ts
-const steps = panel.locator(".plan-card .collapse-panel");
-await expect(steps.getByText("Check message order")).toBeVisible();
-await steps.evaluate((e) =>
-  Promise.all(e.getAnimations().map((a) => a.finished)),
-);
+await expect(panel.getByText("Check message order")).toBeVisible();
+await waitForAnimations();
 await page.locator(".frame iframe").screenshot({ path: "plan.png" });
 ```
 
