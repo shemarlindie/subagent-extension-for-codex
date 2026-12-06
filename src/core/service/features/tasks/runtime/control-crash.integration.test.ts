@@ -33,7 +33,6 @@ test.each(["empty", "interrupt and send"])(
     const crash = Promise.withResolvers<void>();
 
     run.mockImplementationOnce(async (ctx: RunContext) => {
-      ctx.execution?.save({ native: "owner" });
       ctx.session("native", "saved");
 
       ctx.signal.addEventListener("abort", () => crash.resolve(), {

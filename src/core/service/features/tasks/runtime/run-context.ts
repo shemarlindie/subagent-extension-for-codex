@@ -26,16 +26,6 @@ export function runContext(
     execution: t.execution && {
       ...retainedRoots(c, provider, a),
       submissionId: t.next_submission_id,
-      save(state, record) {
-        const current = t.execution;
-        if (!current) throw new Error("The task turn already ended.");
-
-        c.store.taskTransaction(t, () => {
-          record?.();
-          current.state = state;
-          c.store.save(t);
-        });
-      },
       submitting: (id) => submittingSteer(c.store, t, id),
       rejected: (id) => rejectedSteer(c.store, t, id),
       closeSteers: () => {
@@ -72,8 +62,7 @@ export function runContext(
         t.instructions_sent = c.store.messages.count(t.id);
         markPlanStale(t.plan);
         // The work goes on, so the worker wraps up again when done.
-        if (t.execution) delete t.execution.wrap_up;
-        else c.store.database.afterCommit(() => delete a.wrap_up);
+        c.store.database.afterCommit(() => delete a.wrap_up);
         c.store.save(t);
         c.store.event(t, "task.steer_taken", { message_id: id });
       });

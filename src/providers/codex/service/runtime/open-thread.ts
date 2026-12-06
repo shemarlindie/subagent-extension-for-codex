@@ -23,11 +23,7 @@ import {
   setRootArchived,
   verifySessionHome,
 } from "./session-root.ts";
-import {
-  updateTurn,
-  type CodexContext,
-  type ConnectedTurn,
-} from "./turn-context.ts";
+import type { CodexContext, ConnectedTurn } from "./turn-context.ts";
 
 const session = z.object({
   thread: threadInfo,
@@ -100,7 +96,7 @@ async function policyForServer(
   return { effective: fresh.effective, fresh };
 }
 
-/** Verify the native session and checkpoint its identity, effective policy and notice together. */
+/** Verify the native session and record its identity, effective policy and notice. */
 export async function openThread(
   run: ConnectedTurn,
   threadId: string | undefined,
@@ -198,27 +194,25 @@ export async function openThread(
     throw new Error("Codex returned different effective task settings.");
   }
 
-  const verified = {
-    threadId: result.thread.id,
-    policy: { ...state.policy, effective },
-  };
+  recordSession(ctx, client, result.thread, threadId);
 
-  updateTurn(run, verified, () => {
-    recordSession(ctx, client, result.thread, threadId);
+  // A loaded thread already has its verified policy in this execution.
+  if (fresh) {
+    // The notice goes first. If it fails to save, the stored settings still
+    // differ and the next thread reports it again.
+    if (fresh.limited) ctx.emit("agent.limited", fresh.limited);
 
-    // A loaded thread already has its verified policy in this checkpoint.
-    if (fresh) {
-      ctx.sessionOption("effective", {
-        home: client.home,
-        permission_profile: effective.mode,
-        model: result.model,
-        effort: result.reasoningEffort ?? undefined,
-        subagents: effective.subagents,
-      });
+    ctx.sessionOption("effective", {
+      home: client.home,
+      permission_profile: effective.mode,
+      model: result.model,
+      effort: result.reasoningEffort ?? undefined,
+      subagents: effective.subagents,
+    });
+  }
 
-      if (fresh.limited) ctx.emit("agent.limited", fresh.limited);
-    }
-  });
+  state.threadId = result.thread.id;
+  state.policy = { ...state.policy, effective };
 
   if (fresh?.limited) {
     const { setting, requested, effective } = fresh.limited;

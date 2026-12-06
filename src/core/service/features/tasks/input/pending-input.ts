@@ -2,11 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { z } from "zod";
 
-import type {
-  ExecutionInput,
-  InputAuthority,
-  Task,
-} from "../../../../shared/tasks/model.ts";
+import type { InputAuthority, Task } from "../../../../shared/tasks/model.ts";
 import type { ProviderTaskPolicy } from "../../providers/task-policy.ts";
 import type { RunContext } from "../../providers/types.ts";
 import {
@@ -18,7 +14,7 @@ import type { Store } from "../storage/store.ts";
 
 type InputResponse = Awaited<ReturnType<RunContext["input"]>>;
 
-/** Release the input shown to the user. Native replay receipts live on the execution. */
+/** Release the input shown to the user. */
 export function clearPendingInput(task: Task) {
   delete task.pending_input;
   delete task.waiting_reason;
@@ -39,22 +35,6 @@ async function waitForInputSlot(previous: Promise<void>, signal: AbortSignal) {
   } finally {
     signal.removeEventListener("abort", abort);
   }
-}
-
-type Replay = Pick<ExecutionInput, "key" | "required_decider">;
-
-function findReceipt(task: Task, replay?: Replay) {
-  if (!replay) return;
-
-  const receipt = task.execution?.inputs?.find(
-    (input) => input.key === replay.key,
-  );
-
-  if (receipt && receipt.required_decider !== replay.required_decider) {
-    throw new Error("Native request changed its approval authority.");
-  }
-
-  return receipt;
 }
 
 /** Serializes a turn's pending requests and resumes the worker when answered. */
@@ -101,7 +81,7 @@ export class PendingInput {
     input,
     signal,
     presentation,
-    replay,
+    requiredDecider,
   ) => {
     const t = this.task;
 
@@ -135,9 +115,6 @@ export class PendingInput {
       };
     }
 
-    const answer = findReceipt(t, replay)?.answer;
-    if (answer) return answer;
-
     const previous = this.tail;
     const slot = Promise.withResolvers<void>();
     this.tail = previous.then(() => slot.promise);
@@ -150,20 +127,9 @@ export class PendingInput {
     try {
       await waitForInputSlot(previous, inputSignal);
       inputSignal.throwIfAborted();
-      const receipt = findReceipt(t, replay);
-      if (receipt?.answer) return receipt.answer;
-
-      const id = receipt?.id ?? randomUUID();
+      const id = randomUUID();
 
       this.store.taskTransaction(t, () => {
-        if (replay && !receipt) {
-          if (!t.execution) {
-            throw new Error("Missing execution for native input.");
-          }
-
-          (t.execution.inputs ??= []).push({ ...replay, id });
-        }
-
         t.status = "waiting";
 
         t.waiting_reason =
@@ -171,7 +137,7 @@ export class PendingInput {
 
         t.pending_input = {
           id,
-          ...(replay && { required_decider: replay.required_decider }),
+          ...(requiredDecider && { required_decider: requiredDecider }),
           tool,
           kind,
           input,
@@ -180,11 +146,9 @@ export class PendingInput {
 
         this.store.save(t);
 
-        if (!receipt) {
-          this.store.event(t, "agent.input_required", {
-            request: t.pending_input,
-          });
-        }
+        this.store.event(t, "agent.input_required", {
+          request: t.pending_input,
+        });
       });
 
       shown = this.waitingSince = performance.now();
@@ -238,11 +202,6 @@ export class PendingInput {
         : undefined;
 
     this.store.taskTransaction(t, () => {
-      const receipt = t.execution?.inputs?.find(
-        (input) => input.id === request.id,
-      );
-
-      if (receipt) receipt.answer = response;
       clearPendingInput(t);
       t.status = "running";
       this.store.save(t);

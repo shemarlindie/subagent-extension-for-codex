@@ -39,7 +39,6 @@ import {
 } from "./task-server.ts";
 import {
   requireCheckpoint,
-  updateTurn,
   type CodexContext,
   type ConnectedTurn,
 } from "./turn-context.ts";
@@ -207,7 +206,6 @@ export class CodexProvider implements Provider {
       dispatched: false,
     };
 
-    ctx.execution.save(state);
     await server.start(settings, ctx.task.workspace).catch(holdPrompt);
 
     return this.execute(server, ctx, state, {
@@ -315,7 +313,7 @@ export class CodexProvider implements Provider {
       !state.manualCompact &&
       !(await promptReceived(client, root, state.promptId))
     ) {
-      updateTurn(run, { dispatched: false });
+      state.dispatched = false;
       ctx.promptHeld();
     }
 

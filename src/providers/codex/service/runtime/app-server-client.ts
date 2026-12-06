@@ -62,7 +62,6 @@ export class AppServerClient {
   onRequest?: (
     method: string,
     params: Record<string, unknown>,
-    id: string | number,
     signal: AbortSignal,
   ) => Promise<unknown>;
 
@@ -219,7 +218,7 @@ export class AppServerClient {
 
       response = {
         id,
-        result: await this.onRequest(method, params, id, controller.signal),
+        result: await this.onRequest(method, params, controller.signal),
       };
     } catch {
       response = {

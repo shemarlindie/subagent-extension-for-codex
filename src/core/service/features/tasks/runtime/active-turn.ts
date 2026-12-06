@@ -13,7 +13,7 @@ export class ActiveTurn {
   readonly input: PendingInput;
   interrupt?: "pause" | "send";
   sink?: (steer: Steer) => boolean;
-  /** Providers without a durable execution hold their wrap-up here. */
+  /** The worker's wrap-up for the root turn's reply. */
   wrap_up?: WrapUp;
   reply?: EventPayloadMap["agent.reply"];
   costReported?: true;

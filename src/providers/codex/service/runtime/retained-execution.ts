@@ -88,25 +88,26 @@ export async function awaitRetirement(
       "codex",
     );
 
-    const next =
-      trustFrom !== ctx.task.turn + 1 &&
-      checkpoint.nextRoot<ExecutionState>((promptId) => ({
+    const next = trustFrom !== ctx.task.turn + 1 && checkpoint.nextRoot();
+
+    if (next) {
+      const following: ExecutionState = {
         policy: state.policy,
         threadId: state.threadId,
         baseline: baseline(ctx.task),
-        promptId,
+        promptId: next.submissionId,
         dispatched: false,
         retained,
         observed: state.observed,
         started: state.started,
         patches: state.patches,
-      }));
+      };
 
-    if (next) return next;
+      return { state: following, submission: next.submission };
+    }
 
     if (retiring) {
       retained.retiring = true;
-      checkpoint.save(state);
 
       return;
     }

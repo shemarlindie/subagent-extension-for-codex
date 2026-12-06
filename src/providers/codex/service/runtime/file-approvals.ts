@@ -1,5 +1,3 @@
-import { isDeepStrictEqual } from "node:util";
-
 import { z } from "zod";
 
 import { nativeItemKey } from "./native-history.ts";
@@ -23,41 +21,30 @@ const fileItem = z.object({
   changes: z.unknown(),
 });
 
-/** Approval callbacks omit the files. Keep their names until the native patch settles, including on reconnect. */
+/** Approval callbacks omit the files. Keep their names until the native patch settles. */
 export function trackPatch(
   state: PatchState,
   method: string,
   params: Record<string, unknown>,
 ) {
   if (method === "item/fileChange/patchUpdated") {
-    return saveFiles(
-      state,
-      nativeItemKey(params.threadId, params.turnId, params.itemId),
-      params.changes,
-    );
+    const key = nativeItemKey(params.threadId, params.turnId, params.itemId);
+    saveFiles(state, key, params.changes);
+
+    return;
   }
 
-  if (method !== "item/started" && method !== "item/completed") return false;
+  if (method !== "item/started" && method !== "item/completed") return;
   const parsed = fileItem.safeParse(params.item);
-  if (!parsed.success) return false;
+  if (!parsed.success) return;
   const key = nativeItemKey(params.threadId, params.turnId, parsed.data.id);
 
-  if (method === "item/started") {
-    return saveFiles(state, key, parsed.data.changes);
-  }
-
-  if (!state.patches?.[key]) return false;
-  delete state.patches[key];
-
-  return true;
+  if (method === "item/started") saveFiles(state, key, parsed.data.changes);
+  else delete state.patches?.[key];
 }
 
 function saveFiles(state: PatchState, key: string, changes: unknown) {
   const files = z.array(patchFile).safeParse(changes);
-  const targets = files.success ? files.data : [];
-  if (isDeepStrictEqual(state.patches?.[key], targets)) return false;
   state.patches ??= {};
-  state.patches[key] = targets;
-
-  return true;
+  state.patches[key] = files.success ? files.data : [];
 }

@@ -70,7 +70,6 @@ test.each([true, false])(
         const checkpoint = ctx.execution;
         assert.ok(checkpoint);
         submissions.push(checkpoint.submissionId);
-        checkpoint.save({ started: true });
 
         if (ctx.task.turn === 1) {
           ctx.acceptSteers((steer) => {
@@ -419,33 +418,16 @@ test("a published root retains its slot and hands off the queued message exactly
   const run = vi.spyOn(worker, "run").mockImplementationOnce(async (ctx) => {
     const execution = ctx.execution;
     assert.ok(execution);
-    execution.save({ owner: "first" });
     execution.publishRoot({ reply: "first" }, Date.now());
     ready.resolve();
     await followUp.promise;
     const deadline = ctx.task.execution?.deadline;
-
-    assert.throws(
-      () =>
-        execution.nextRoot(() => {
-          throw new Error("checkpoint failed");
-        }),
-      /checkpoint failed/,
-    );
-
-    assert.equal(ctx.task.turn, 1);
     assert.equal(ctx.task.queue[0]?.message, "continue");
-
-    const next = execution.nextRoot((promptId) => ({
-      owner: "first",
-      promptId,
-    }));
-
+    const next = execution.nextRoot();
     assert.ok(next);
     assert.equal(ctx.task.execution?.deadline, deadline);
     assert.equal(ctx.task.turn, 2);
     assert.ok(next.submission.text.endsWith("continue"));
-    assert.deepEqual(ctx.task.execution?.state, next.state);
     execution.publishRoot({ reply: "second" }, Date.now());
     throw new RunError("execution_lost");
   });
@@ -520,7 +502,7 @@ test.each([2, null])(
       });
 
       assert.equal(ctx.task.execution?.deadline, original);
-      assert.ok(ctx.execution?.nextRoot(() => ({})));
+      assert.ok(ctx.execution?.nextRoot());
 
       assert.equal(
         store.get(task.id, "alice").execution?.deadline,
@@ -560,7 +542,6 @@ test.each([false, true])(
       execution: {
         sent_before: 1,
         deadline: null,
-        state: { tracked: "native" },
         ...(published && { root_finished: true }),
       },
       queue: [

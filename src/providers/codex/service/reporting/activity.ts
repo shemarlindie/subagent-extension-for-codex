@@ -9,7 +9,7 @@ import {
   type NativeItem,
 } from "../runtime/native-history.ts";
 import type { ExecutionState } from "../runtime/task-server.ts";
-import { updateTurn, type CodexContext } from "../runtime/turn-context.ts";
+import type { CodexContext } from "../runtime/turn-context.ts";
 import { nativeTool, recordNativeItem } from "./items.ts";
 import { recordUsage } from "./usage.ts";
 
@@ -21,8 +21,6 @@ export function turnActivity(
   titles: ReadonlyMap<string, string>,
   rootOfChild: (origin: ChildAgentOrigin) => string | undefined,
 ) {
-  const run = { ctx, state };
-
   const previous = optionsForProvider(
     ctx.task.provider_options,
     ctx.task.provider,
@@ -97,47 +95,44 @@ export function turnActivity(
     const tool = nativeTool(item, titles);
     const start = tool && !state.started?.includes(item.id);
     if (!completed && !start) return;
+    const source = sourceContext(origin, rootTurn);
 
+    if (start) {
+      source.emit(
+        "tool.started",
+        tool,
+        nativeTime(
+          item.startedAtMs ?? (completed ? item.completedAtMs : undefined),
+        ),
+      );
+    }
+
+    if (!completed) {
+      (state.started ??= []).push(item.id);
+
+      return;
+    }
+
+    if (compaction) compacted(item);
+    else recordNativeItem(source, item, fullEvents, tool, !!origin);
+
+    state.observed.push(item.id);
+    state.started = state.started?.filter((id) => id !== item.id);
+    if (compacting?.id === item.id) compacting = undefined;
+  }
+
+  /** Records a finished compaction with the token counts its usage update gave. */
+  function compacted(item: NativeItem) {
     const counts =
-      compaction && state.compaction?.id === item.id
-        ? state.compaction.tokens
-        : undefined;
+      state.compaction?.id === item.id ? state.compaction.tokens : undefined;
 
-    const changes = completed
-      ? {
-          observed: [...state.observed, item.id],
-          started: state.started?.filter((id) => id !== item.id),
-          compaction: counts ? undefined : state.compaction,
-        }
-      : { started: [...(state.started ?? []), item.id] };
+    ctx.emit(
+      "agent.compacted",
+      counts ? { tokens: counts } : {},
+      nativeTime(item.completedAtMs),
+    );
 
-    updateTurn(run, changes, () => {
-      const source = sourceContext(origin, rootTurn);
-
-      if (start) {
-        source.emit(
-          "tool.started",
-          tool,
-          nativeTime(
-            item.startedAtMs ?? (completed ? item.completedAtMs : undefined),
-          ),
-        );
-      }
-
-      if (!completed) return;
-
-      if (compaction) {
-        ctx.emit(
-          "agent.compacted",
-          counts ? { tokens: counts } : {},
-          nativeTime(item.completedAtMs),
-        );
-      } else {
-        recordNativeItem(source, item, fullEvents, tool, !!origin);
-      }
-    });
-
-    if (completed && compacting?.id === item.id) compacting = undefined;
+    if (counts) delete state.compaction;
   }
 
   function started(item: NativeItem, origin?: ChildAgentOrigin) {

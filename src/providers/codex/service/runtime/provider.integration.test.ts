@@ -11,7 +11,6 @@ import type { RunContext } from "../../../../core/service/features/providers/typ
 import { startSchema } from "../../../../core/shared/tasks/model.ts";
 import { AppServerClient } from "./app-server-client.ts";
 import { CodexProvider, type CodexRuntimeOptions } from "./provider.ts";
-import { executionState } from "./task-server.ts";
 
 it.each([
   "activity history",
@@ -78,13 +77,9 @@ it.each([
   });
 
   const execution = {
-    save: vi.fn((_state: Record<string, unknown>, record?: () => void) =>
-      record?.(),
-    ),
     terminal: vi.fn(),
     publishRoot: vi.fn(),
     nextRoot: vi.fn(),
-    active: vi.fn(),
     closeSteers: vi.fn(),
     submitting: vi.fn(),
     rejected: vi.fn(),
@@ -309,24 +304,22 @@ it.each([
     });
 
     // A follow-up that arrives as the idle children expire still runs.
-    execution.nextRoot.mockImplementation(
-      (prepare: (id: string) => Record<string, unknown>) => {
-        if (
-          ctx.task.turn !== 1 ||
-          !firstReplyAt ||
-          performance.now() - firstReplyAt < 5000
-        ) {
-          return;
-        }
+    execution.nextRoot.mockImplementation(() => {
+      if (
+        ctx.task.turn !== 1 ||
+        !firstReplyAt ||
+        performance.now() - firstReplyAt < 5000
+      ) {
+        return;
+      }
 
-        ctx.task.turn++;
+      ctx.task.turn++;
 
-        return {
-          state: prepare("follow-up"),
-          submission: { text: "continue" },
-        };
-      },
-    );
+      return {
+        submissionId: "follow-up",
+        submission: { text: "continue" },
+      };
+    });
 
     await expect(provider.run(ctx, prompt)).resolves.toEqual({
       reply: "reply from start 2",
@@ -423,13 +416,12 @@ it.each([
       .mocked(ctx.emit)
       .mock.calls.filter(([type]) => type.startsWith("tool."));
 
-    const saved = executionState.parse(execution.save.mock.lastCall?.[0]);
-
-    const searchId = JSON.stringify([
-      ctx.task.session_id,
-      saved.turnId,
-      "lookup",
-    ]);
+    // The item ID names the session and its native turn.
+    const searchId = expect.stringMatching(
+      new RegExp(
+        `^\\[${JSON.stringify(ctx.task.session_id)},"[\\w-]+","lookup"\\]$`,
+      ),
+    );
 
     expect(tools.map(([type, data]) => [type, data])).toMatchObject([
       ["tool.started", { id: searchId, name: "Web search" }],
@@ -493,7 +485,7 @@ it.each([
       }),
       expect.anything(),
       expect.anything(),
-      expect.objectContaining({ required_decider: "user" }),
+      "user",
     );
 
     expect(ctx.planUpdated).not.toHaveBeenCalled();

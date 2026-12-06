@@ -42,13 +42,16 @@ export function retainedRoots(
           cost_usd: null,
         });
 
-        store.database.afterCommit(() => control.drafts.clear(task.id));
+        store.database.afterCommit(() => {
+          control.drafts.clear(task.id);
+          delete active.wrap_up;
+        });
+
         execution.root_finished = true;
-        delete execution.wrap_up;
         store.save(task);
       });
     },
-    nextRoot(prepare) {
+    nextRoot() {
       const execution = task.execution;
 
       const next = task.queue[0];
@@ -86,12 +89,13 @@ export function retainedRoots(
         const submission = prompts.resumedInput(task, provider);
 
         task.instructions_sent = store.messages.count(task.id);
-        const state = prepare(task.next_submission_id ?? next.id);
-        execution.state = state;
         recordQueueChange(store, task, before);
         store.save(task);
 
-        return { state, submission };
+        return {
+          submissionId: task.next_submission_id ?? next.id,
+          submission,
+        };
       });
     },
   };

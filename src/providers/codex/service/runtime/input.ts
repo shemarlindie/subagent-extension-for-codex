@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 import { z } from "zod";
 
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
@@ -24,7 +22,6 @@ const questions = z.array(
 async function askQuestion(
   ctx: RunContext,
   requested: unknown,
-  key: string,
   signal: AbortSignal,
 ) {
   const parsed = questions.parse(requested);
@@ -52,7 +49,7 @@ async function askQuestion(
     },
     signal,
     undefined,
-    { key, required_decider: "parent_agent" },
+    "parent_agent",
   );
 
   if (!response.approved) return { answers: {} };
@@ -78,22 +75,15 @@ function interactiveProfile(mode: PermissionProfile) {
   return mode === "ask" || mode === "auto";
 }
 
-/** Bind the decision to the native request so reconnects reuse the same answer. */
+/** Asks the task's decider to answer a native request. */
 export async function nativeInput(
   ctx: RunContext,
   method: string,
   params: Record<string, unknown>,
-  id: string | number,
   signal: AbortSignal,
   mode: PermissionProfile,
   files?: PatchFile[],
 ) {
-  const fingerprint = createHash("sha256")
-    .update(JSON.stringify([id, method, params, files]))
-    .digest("hex");
-
-  const key = JSON.stringify(id) + "/" + fingerprint;
-
   const approve: Approve = async (
     tool,
     input,
@@ -112,7 +102,7 @@ export async function nativeInput(
         formMessage,
         approveLabel: "Approve once",
       },
-      { key, required_decider: human ? "user" : options.approval_decider },
+      human ? "user" : options.approval_decider,
     );
 
     return approved;
@@ -123,7 +113,7 @@ export async function nativeInput(
   }
 
   if (method === "item/tool/requestUserInput") {
-    return askQuestion(ctx, params.questions, key, signal);
+    return askQuestion(ctx, params.questions, signal);
   }
 
   if (method === "item/permissions/requestApproval") {

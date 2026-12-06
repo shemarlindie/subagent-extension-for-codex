@@ -3,14 +3,13 @@ import { once } from "node:events";
 import { stat } from "node:fs/promises";
 import type { Readable, Writable } from "node:stream";
 
-import { z } from "zod";
+import type { z } from "zod";
 
 import { within } from "../../../../core/service/platform/timeout.ts";
-import { permissionProfiles } from "../../shared/settings.ts";
-import { tokenCounts } from "../../shared/usage.ts";
-import { reportingReceipt } from "../reporting/calls.ts";
+import type { PermissionProfile } from "../../shared/settings.ts";
+import type { tokenCounts } from "../../shared/usage.ts";
 import { AppServerClient, ConnectionLost } from "./app-server-client.ts";
-import { patchFile } from "./file-approvals.ts";
+import type { PatchFile } from "./file-approvals.ts";
 
 export class CodexStartupError extends Error {}
 
@@ -20,58 +19,47 @@ export interface LaunchSettings {
   env: NodeJS.ProcessEnv;
 }
 
-export const executionState = z.object({
-  policy: z.object({
-    model: z.string(),
-    effective: z
-      .object({
-        approvalPolicy: z.enum(["never", "on-request"]),
-        approvalsReviewer: z.enum(["user", "auto_review"]),
-        permissions: z.string(),
-        mode: z.enum(permissionProfiles),
-        model: z.string(),
-        effort: z.string().optional(),
-        subagents: z.boolean(),
-      })
-      .optional(),
-  }),
-  patches: z.record(z.string(), z.array(patchFile)).optional(),
-  usage: tokenCounts.optional(),
-  compaction: z
-    .object({
-      id: z.string(),
-      tokens: z.object({ before: z.number(), after: z.number() }),
-    })
-    .optional(),
-  baseline: tokenCounts.optional(),
-  reports: z.record(z.string(), reportingReceipt).optional(),
-  started: z.array(z.string()).optional(),
-  observed: z.array(z.string()),
-  outcome: z
-    .object({
-      status: z.string(),
-      completedAt: z.number().optional(),
-      error: z.string().optional(),
-      reply: z.string(),
-    })
-    .optional(),
-  retained: z
-    .object({
-      rootTurns: z.record(z.string(), z.number().int().positive()),
-      children: z.array(z.string()),
-      retiring: z.literal(true).optional(),
-    })
-    .optional(),
-  missingHistory: z.literal(true).optional(),
-  manualCompact: z.literal(true).optional(),
-  promptId: z.string(),
-  threadId: z.string().optional(),
-  turnId: z.string().optional(),
-  dispatched: z.boolean(),
-  dispatchedAt: z.number().optional(),
-});
+type TokenCounts = z.infer<typeof tokenCounts>;
 
-export type ExecutionState = z.infer<typeof executionState>;
+/** What one Codex turn tracks while its server runs. */
+export interface ExecutionState {
+  policy: {
+    model: string;
+    effective?: {
+      approvalPolicy: "never" | "on-request";
+      approvalsReviewer: "user" | "auto_review";
+      permissions: string;
+      mode: PermissionProfile;
+      model: string;
+      effort?: string;
+      subagents: boolean;
+    };
+  };
+  patches?: Record<string, PatchFile[]>;
+  usage?: TokenCounts;
+  compaction?: { id: string; tokens: { before: number; after: number } };
+  baseline?: TokenCounts;
+  started?: string[];
+  observed: string[];
+  outcome?: {
+    status: string;
+    completedAt?: number;
+    error?: string;
+    reply: string;
+  };
+  retained?: {
+    rootTurns: Record<string, number>;
+    children: string[];
+    retiring?: true;
+  };
+  missingHistory?: true;
+  manualCompact?: true;
+  promptId: string;
+  threadId?: string;
+  turnId?: string;
+  dispatched: boolean;
+  dispatchedAt?: number;
+}
 
 /**
  * One `codex app-server` child that speaks to the service over stdio. It exits

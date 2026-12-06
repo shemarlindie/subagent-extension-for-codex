@@ -14,7 +14,7 @@ export function routeRequests(
   identified: Promise<string>,
   reporting: ReturnType<typeof nativeReporting>,
 ) {
-  client.onRequest = async (method, params, id, signal) => {
+  client.onRequest = async (method, params, signal) => {
     const { threadId, turnId } = params;
 
     if (!state.threadId || typeof threadId !== "string") {
@@ -73,7 +73,6 @@ export function routeRequests(
       source,
       method,
       params,
-      id,
       signal,
       effective.mode,
       state.patches?.[nativeItemKey(threadId, turnId, params.itemId)],

@@ -132,14 +132,9 @@ test("cancelling shown requests clears them and lets the next request take its t
   );
 });
 
-test("failed writes allow the same native request to be shown and answered again", async () => {
+test("failed writes allow a request to be shown and answered again", async () => {
   const { input, store, task } = await setup();
-
-  task.execution = { sent_before: 0, deadline: null };
-
-  store.save(task);
-  const replay = { key: "turn:command", required_decider: "user" } as const;
-  const request = () => input.request("Bash", {}, undefined, undefined, replay);
+  const request = () => input.request("Bash", {}, undefined, undefined, "user");
   const events = vi.spyOn(store, "event");
 
   const fail = () => {
@@ -148,13 +143,12 @@ test("failed writes allow the same native request to be shown and answered again
 
   events.mockImplementationOnce(fail);
   await expect(request()).rejects.toThrow("write failed");
-  expect(task.execution?.inputs).toBeUndefined();
   expect(task.pending_input).toBeUndefined();
 
   const pending = request();
   await settle();
   const id = task.pending_input?.id;
-  expect(id).toBeDefined();
+  expect(task.pending_input?.required_decider).toBe("user");
   events.mockImplementationOnce(fail);
 
   expect(() => input.submit({ approved: true }, "user")).toThrow(
@@ -162,12 +156,6 @@ test("failed writes allow the same native request to be shown and answered again
   );
 
   expect(task.pending_input?.id).toBe(id);
-  expect(task.execution?.inputs?.[0]?.answer).toBeUndefined();
   input.submit({ approved: true }, "user");
   await expect(pending).resolves.toEqual({ approved: true });
-  await expect(request()).resolves.toEqual({ approved: true });
-
-  expect(store.get(task.id, task.owner).execution?.inputs).toEqual([
-    { ...replay, id, answer: { approved: true } },
-  ]);
 });

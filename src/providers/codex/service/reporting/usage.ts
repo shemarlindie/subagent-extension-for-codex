@@ -4,7 +4,7 @@ import type { RunContext } from "../../../../core/service/features/providers/typ
 import { optionsForProvider } from "../../../../core/shared/providers/options.ts";
 import { sessionTokens, tokenCounts } from "../../shared/usage.ts";
 import type { ExecutionState } from "../runtime/task-server.ts";
-import { updateTurn, type CodexContext } from "../runtime/turn-context.ts";
+import type { CodexContext } from "../runtime/turn-context.ts";
 
 const notification = z.object({
   last: tokenCounts,
@@ -50,46 +50,45 @@ export function recordUsage(
   const { last, total, modelContextWindow } = data;
   const thread_id = state.threadId;
 
+  ctx.sessionOption("token_usage", { thread_id, total });
+
+  if (modelContextWindow) {
+    const categories = [
+      {
+        name: "Uncached input",
+        tokens:
+          last.inputTokens -
+          last.cachedInputTokens -
+          last.cacheWriteInputTokens,
+      },
+      { name: "Cached input", tokens: last.cachedInputTokens },
+      { name: "Cache writes", tokens: last.cacheWriteInputTokens },
+      {
+        name: "Output",
+        tokens: last.outputTokens - last.reasoningOutputTokens,
+      },
+      { name: "Reasoning", tokens: last.reasoningOutputTokens },
+    ].filter((row) => row.tokens > 0);
+
+    ctx.sessionOption("context_usage", {
+      total_tokens: last.totalTokens,
+      window_tokens: modelContextWindow,
+      auto_compact_tokens: null,
+      categories,
+    });
+  } else {
+    ctx.sessionOption("context_usage", undefined);
+  }
+
+  state.usage = total;
+
   // Compaction updates the context size without advancing billed session usage.
-  const compaction =
-    compacting && total.totalTokens === compacting.cumulative
-      ? {
-          id: compacting.id,
-          tokens: { before: compacting.before, after: last.totalTokens },
-        }
-      : state.compaction;
-
-  updateTurn({ ctx, state }, { usage: total, compaction }, () => {
-    ctx.sessionOption("token_usage", { thread_id, total });
-
-    if (modelContextWindow) {
-      const categories = [
-        {
-          name: "Uncached input",
-          tokens:
-            last.inputTokens -
-            last.cachedInputTokens -
-            last.cacheWriteInputTokens,
-        },
-        { name: "Cached input", tokens: last.cachedInputTokens },
-        { name: "Cache writes", tokens: last.cacheWriteInputTokens },
-        {
-          name: "Output",
-          tokens: last.outputTokens - last.reasoningOutputTokens,
-        },
-        { name: "Reasoning", tokens: last.reasoningOutputTokens },
-      ].filter((row) => row.tokens > 0);
-
-      ctx.sessionOption("context_usage", {
-        total_tokens: last.totalTokens,
-        window_tokens: modelContextWindow,
-        auto_compact_tokens: null,
-        categories,
-      });
-    } else {
-      ctx.sessionOption("context_usage", undefined);
-    }
-  });
+  if (compacting && total.totalTokens === compacting.cumulative) {
+    state.compaction = {
+      id: compacting.id,
+      tokens: { before: compacting.before, after: last.totalTokens },
+    };
+  }
 
   return last.totalTokens;
 }

@@ -214,7 +214,7 @@ export function rootReply(active: ActiveTurn, output: TurnOutput) {
   return {
     text: output.reply,
     turn: active.task.turn,
-    wrap_up: (active.task.execution ?? active).wrap_up,
+    wrap_up: active.wrap_up,
     command_output: output.commandOutput,
   };
 }

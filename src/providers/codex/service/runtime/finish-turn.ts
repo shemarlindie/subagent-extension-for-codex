@@ -11,7 +11,7 @@ import {
 import { awaitRetirement, ownedWork } from "./retained-execution.ts";
 import { settleTurns } from "./settle-turns.ts";
 import type { ExecutionState } from "./task-server.ts";
-import { updateTurn, type ConnectedTurn } from "./turn-context.ts";
+import type { ConnectedTurn } from "./turn-context.ts";
 
 /** Publish a completed root and retain its original owner while native work drains. */
 export async function finishNativeTurn(
@@ -91,52 +91,72 @@ async function recordOutcome(turn: FinishedTurn, threadId: string) {
     }
   }
 
+  const outcome = nativeOutcome(
+    native,
+    items,
+    completedAt,
+    state.manualCompact,
+  );
+
+  if (state.usage) {
+    ctx.sessionOption("token_usage", {
+      thread_id: state.threadId,
+      total: state.usage,
+      through_turn: ctx.task.turn,
+    });
+  }
+
+  ctx.emit("agent.completed", {
+    duration_ms: native.durationMs ?? undefined,
+    usage: turnUsage(state),
+    is_error: outcome.status === "failed",
+  });
+
+  // The reply shows before the server stops, which can fail, or before its
+  // children finish. A restart then completes the turn.
+  if (outcome.status === "completed" && !ctx.signal.aborted) {
+    ctx.execution.publishRoot(
+      terminalOutput(outcome, state.manualCompact),
+      completedAt,
+    );
+  }
+
+  state.outcome = outcome;
+
+  return outcome;
+}
+
+/** The turn's result from its final history, which is missing when unreadable. */
+function nativeOutcome(
+  native: NativeTurn,
+  items: NativeItem[] | undefined,
+  completedAt: number,
+  manualCompact?: true,
+): NonNullable<ExecutionState["outcome"]> {
+  if (!items) {
+    return {
+      status: "failed",
+      completedAt,
+      error:
+        native.error?.message ??
+        "Codex finished, but its final history could not be read.",
+      reply: "",
+    };
+  }
+
   const unconfirmed =
-    items &&
-    state.manualCompact &&
+    manualCompact &&
     native.status === "completed" &&
     !items.some((item) => item.type === "contextCompaction");
 
-  const failure = unconfirmed
-    ? "Codex finished without confirming compaction."
-    : native.error?.message;
-
-  const outcome = {
-    status: unconfirmed || !items ? "failed" : native.status,
+  return {
+    status: unconfirmed ? "failed" : native.status,
     completedAt,
-    error:
-      failure ??
-      (items
-        ? undefined
-        : "Codex finished, but its final history could not be read."),
-    reply: items ? finalAnswer(items) : "",
+    error: unconfirmed
+      ? "Codex finished without confirming compaction."
+      : native.error?.message,
+    reply: finalAnswer(items),
   };
-
-  updateTurn(turn, { outcome }, () => {
-    if (state.usage) {
-      ctx.sessionOption("token_usage", {
-        thread_id: state.threadId,
-        total: state.usage,
-        through_turn: ctx.task.turn,
-      });
-    }
-
-    ctx.emit("agent.completed", {
-      duration_ms: native.durationMs ?? undefined,
-      usage: turnUsage(state),
-      is_error: outcome.status === "failed",
-    });
-
-    // A published reply survives a restart, which then completes the turn.
-    if (outcome.status === "completed" && !ctx.signal.aborted) {
-      ctx.execution.publishRoot(
-        terminalOutput(outcome, state.manualCompact),
-        completedAt,
-      );
-    }
-  });
-
-  return outcome;
 }
 
 export function terminalOutput(

@@ -61,7 +61,7 @@ task control interrupts the turns that were running. Claude's CLI and Codex's
 app server are children of the service that exit when it does.
 
 A provider with `executionCheckpoint` gets `RunContext.execution` on every turn,
-where it saves its state and steer submissions. Its rules:
+which records its prompt and steer submissions. Its rules:
 
 1. Publish a completed root reply with `execution.publishRoot`. A restart then
    completes the turn instead of interrupting it.
@@ -100,12 +100,10 @@ gives an open plan back to the worker after a compaction. Claude Code's
 `Artifact` tool is blocked, since it publishes to the signed-in claude.ai
 account outside the task.
 
-Codex identifies completed items by thread, turn and item ID. It saves each
-reporting call's result with its effect and returns that result on replay. Child
-activity carries its thread and turn IDs. The root thread supplies usage and
-compaction counts. Only the root can call panel reporting tools. After
-compaction, it reads its saved plan by calling `subx_update_plan` with no
-arguments.
+Codex identifies completed items by thread, turn and item ID. Child activity
+carries its thread and turn IDs. The root thread supplies usage and compaction
+counts. Only the root can call panel reporting tools. After compaction, it reads
+its saved plan by calling `subx_update_plan` with no arguments.
 
 Text deltas are transient drafts. Completed messages and the final reply are
 durable. Report the cumulative session cost with `agent.completed`, and the
@@ -188,9 +186,8 @@ broaden an existing task's authority. Native policies own their defaults. A
 provider without per-tool native permissions can use `executionTaskPolicy` for
 whole-execution approval. Presentation metadata never selects policy.
 
-Providers with replayable input pass a native request key and required decider
-to `RunContext.input`. The service saves the request ID and answer. On replay,
-the service restores the pending prompt or returns the saved answer.
+A provider can name who must answer a request by passing a required decider to
+`RunContext.input`.
 
 A provider with `executionCheckpoint` reports `session_missing` only after it
 confirms that the saved session is gone. Other validation or resume failures
@@ -262,8 +259,8 @@ rules out its mode. Requested values stay as they were.
 
 Claude compares the first `init` of each turn with the request. It stores
 differences under `effective` and emits `agent.limited` for each new one. Codex
-checkpoints the verified thread settings and any new permission reduction notice
-together.
+stores the verified thread settings and emits any new permission reduction
+notice when a thread opens.
 
 `prompt_cache` holds when the session's latest main request started and how long
 its prompt cache lives. Claude refreshes it on each `message_start` that reads
