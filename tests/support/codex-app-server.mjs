@@ -364,6 +364,12 @@ ws.on("connection", (client) => {
     }
 
     if (method === "thread/turns/list") {
+      if (mode === "turn list failure") {
+        send({ id, error: { code: -32603, message: "Turn list unavailable" } });
+
+        return;
+      }
+
       const turns = thread.turns.toReversed();
       const index = Number(params.cursor ?? 0);
 
@@ -393,6 +399,13 @@ ws.on("connection", (client) => {
     }
 
     if (method === "turn/start") {
+      // The connection drops before Codex receives the prompt.
+      if (params.input[0].text === "drop start") {
+        client.terminate();
+
+        return;
+      }
+
       starts++;
       if (params.input[0].text === "shutdown failure") exitCode = 2;
       const fail = ["fail", "child failure"].includes(params.input[0].text);
@@ -423,7 +436,7 @@ ws.on("connection", (client) => {
       ]);
 
       // Codex starts the turn, but its reply never arrives.
-      if (params.input[0].text === "drop reply") {
+      if (params.input[0].text.startsWith("drop reply")) {
         turn.status = "inProgress";
         client.terminate();
 

@@ -45,7 +45,7 @@ export async function finishNativeTurn(
     checkpoint.active();
   } else {
     checkpoint.terminal(completedAt);
-    await settleTurns(client);
+    await settleTurns(client, threadId);
   }
 
   const turn = { ...run, native, children, completedAt };
@@ -75,7 +75,7 @@ async function recordOutcome(
     items = await turnItems(client, threadId, native.id);
   } catch (error) {
     if (error instanceof ConnectionLost) throw error;
-    await settleTurns(client);
+    await settleTurns(client, threadId);
     children.missingHistory();
     await children.replay([]);
 

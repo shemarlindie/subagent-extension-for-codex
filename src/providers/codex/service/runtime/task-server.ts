@@ -182,17 +182,20 @@ export class TaskServer {
   }
 
   /**
-   * Sends one SIGTERM to the verified server and waits for a clean exit.
-   * `signalling` runs just before the signal, so a caller can record it.
+   * Stops the server with at most one SIGTERM and waits for a clean exit. A
+   * reattached server already `signalled`, or one that removed its alias, is
+   * only awaited. A removed socket directory is the durable receipt that
+   * retirement finished.
    */
   async retire(
     pid: number | undefined,
-    client?: AppServerClient,
-    signalling?: () => void,
+    { client, signalled, signalling }: RetireOptions = {},
   ) {
+    const directory = dirname(this.endpoint);
+
     if (this.exitedBeforeConnect) {
       await rm(this.endpoint, { force: true });
-      await rmdir(dirname(this.endpoint));
+      await rmdir(directory);
 
       return;
     }
@@ -212,6 +215,11 @@ export class TaskServer {
       if (code !== 0 && signal !== "SIGTERM") {
         throw new Error("Codex exited unexpectedly during shutdown.");
       }
+    } else if (signalled || !(await entryAt(this.endpoint))) {
+      // Another process can reuse the PID once retirement has finished.
+      if (!(await entryAt(directory))) return client?.close();
+      // Codex removes its alias when it exits cleanly, even on its own.
+      if (pid) await waitForExit(pid);
     } else {
       // Only signal a reattached process after checking its private endpoint again.
       const verified = await this.connect(pid);
@@ -232,23 +240,17 @@ export class TaskServer {
     }
 
     await client?.close();
-    // The native server removes its alias during shutdown.
-    await rmdir(dirname(this.endpoint));
-  }
-
-  /**
-   * Waits for a server that may already have its signal, or that exited on its
-   * own, without signalling it. A removed socket directory is the durable
-   * receipt that retirement finished.
-   */
-  async awaitExit(pid: number | undefined) {
-    const directory = dirname(this.endpoint);
-    // Another process can reuse the PID once retirement has finished.
-    if (!(await entryAt(directory))) return;
-    if (pid) await waitForExit(pid);
     // A leftover alias means Codex did not exit cleanly, so rmdir refuses.
     await rmdir(directory);
   }
+}
+
+interface RetireOptions {
+  client?: AppServerClient;
+  /** SIGTERM may have reached the server. Codex forces a stop on a second one. */
+  signalled?: boolean;
+  /** Runs just before the signal, so a caller can record it. */
+  signalling?: () => void;
 }
 
 /** Whether the task server's PID still names a running process of this user. */
@@ -293,6 +295,6 @@ export async function withTaskServer<T>(
 
     return await read(client);
   } finally {
-    await server.retire(pid, client);
+    await server.retire(pid, { client });
   }
 }

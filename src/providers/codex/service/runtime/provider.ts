@@ -26,6 +26,7 @@ import { childAgents } from "./child-agents.ts";
 import { commandList } from "./commands.ts";
 import type { Submission } from "./dispatch-turn.ts";
 import { terminalOutput } from "./finish-turn.ts";
+import { promptReceived } from "./native-history.ts";
 import { runNativeTurn, type CodexTurnSettings } from "./native-turn.ts";
 import { cleanTerminals } from "./retained-execution.ts";
 import { setRootArchived } from "./session-root.ts";
@@ -44,6 +45,7 @@ import {
   requireCheckpoint,
   updateTurn,
   type CodexContext,
+  type ConnectedTurn,
 } from "./turn-context.ts";
 
 export interface CodexRuntimeOptions {
@@ -242,15 +244,7 @@ export class CodexProvider implements Provider {
     }
 
     if (!state.dispatched) ctx.promptHeld();
-
-    if (state.signalled || !(await entryAt(server.endpoint))) {
-      // Codex removes its alias when it exits cleanly, even on its own.
-      await server.awaitExit(state.owner.pid).catch((cause: unknown) => {
-        throw stopFailure(state, cause);
-      });
-    } else {
-      await this.retire(server, ctx, state);
-    }
+    await this.stop(server, ctx, state);
 
     return lostTurn(state);
   }
@@ -291,10 +285,7 @@ export class CodexProvider implements Provider {
         // Reconnect only to stop the server, then end the turn as lost.
         stopped = true;
         await client?.close();
-        await this.retire(server, ctx, state);
-
-        // Before dispatch, the prompt was held for the next turn.
-        if (!state.dispatched) throw error;
+        await this.stop(server, ctx, state);
 
         return lostTurn(state);
       }
@@ -311,12 +302,17 @@ export class CodexProvider implements Provider {
       throw error;
     } finally {
       if (!stopped) {
-        await this.retire(server, ctx, state, client, ownershipLost);
+        await this.stop(server, ctx, state, client, ownershipLost);
       }
     }
   }
 
-  private async retire(
+  /**
+   * Stops the server with at most one SIGTERM. Ending its turns first lets that
+   * signal exit at once and end their commands. A clean exit is what proves
+   * the workspace safe, so a failure to end the turns is only logged.
+   */
+  private async stop(
     server: TaskServer,
     ctx: CodexContext,
     state: ExecutionState,
@@ -331,29 +327,52 @@ export class CodexProvider implements Provider {
       state.threadId;
 
     try {
-      if (root) client ??= await server.connect(state.owner.pid);
-
-      try {
-        if (root && client) {
-          await settleTurns(client);
-          if (state.policy.effective?.subagents) await cleanTerminals(client);
-
-          if (state.retained && !state.retained.retiring) {
-            const children = childAgents(
-              { client, ctx, state },
-              !!this.options.fullEvents,
-            );
-
-            await children.replayRetained(true);
-          }
+      if (
+        root &&
+        !state.signalled &&
+        (client || (await entryAt(server.endpoint)))
+      ) {
+        try {
+          client ??= await server.connect(state.owner.pid);
+          await this.endTurns({ client, ctx, state }, root);
+        } catch (error) {
+          logError("provider.turn_stop_failed", error, {
+            thread_id: root,
+          });
         }
-      } finally {
-        await server.retire(state.owner.pid, client, () =>
-          updateTurn({ ctx, state }, { signalled: true }),
-        );
       }
+
+      await server.retire(state.owner.pid, {
+        client,
+        signalled: state.signalled,
+        signalling: () => updateTurn({ ctx, state }, { signalled: true }),
+      });
     } catch (cause) {
       throw stopFailure(state, cause);
+    }
+  }
+
+  /** Interrupts the server's turns and records what a lost turn left behind. */
+  private async endTurns(run: ConnectedTurn, root: string) {
+    const { client, ctx, state } = run;
+    // A root with an outcome has finished.
+    await settleTurns(client, state.outcome ? root : undefined);
+
+    // A lost start reply leaves the prompt's delivery unknown. Ask Codex.
+    if (
+      state.dispatched &&
+      !state.turnId &&
+      !state.manualCompact &&
+      !(await promptReceived(client, root, state.promptId))
+    ) {
+      updateTurn(run, { dispatched: false });
+      ctx.promptHeld();
+    }
+
+    if (state.policy.effective?.subagents) await cleanTerminals(client);
+
+    if (state.retained && !state.retained.retiring) {
+      await childAgents(run, !!this.options.fullEvents).replayRetained(true);
     }
   }
 }
@@ -365,7 +384,7 @@ function lostTurn(state: ExecutionState) {
   if (!state.dispatched) {
     throw new RunError(
       "prompt_held",
-      "The service stopped before submitting the prompt.",
+      "Codex didn't receive the prompt. Retry the turn to send it.",
     );
   }
 
@@ -376,18 +395,15 @@ function lostTurn(state: ExecutionState) {
 }
 
 /**
- * A signalled server that is still running keeps the execution, so a retry
- * waits for it without a second SIGTERM. Any other failure is a crash hold.
+ * A server still running after a failed stop keeps the execution and its
+ * workspace, so a retry checks again without a second SIGTERM. Any other
+ * failure is a crash hold.
  */
 function stopFailure(state: ExecutionState, cause: unknown) {
-  if (
-    state.signalled &&
-    state.owner.pid !== undefined &&
-    serverRunning(state.owner.pid)
-  ) {
+  if (state.owner.pid !== undefined && serverRunning(state.owner.pid)) {
     return new RunError(
       "shutdown_unconfirmed",
-      "Codex hasn't exited since the service asked it to stop. Retry once it exits.",
+      "Codex is still running, and the service couldn't confirm it stopped. Retry once it exits.",
     );
   }
 

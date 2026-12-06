@@ -12,8 +12,9 @@ import { activeTurns } from "./native-history.ts";
 /**
  * Interrupts active turns, root and children, on this execution’s private
  * server. Resolves when they have stopped, so a single SIGTERM exits at once.
+ * Pass a `finished` root to skip reading its history again.
  */
-export async function settleTurns(client: AppServerClient) {
+export async function settleTurns(client: AppServerClient, finished?: string) {
   const until = Date.now() + 10_000;
   const interrupted = new Set<string>();
   const timeout = "Codex could not confirm its turns stopped.";
@@ -27,7 +28,10 @@ export async function settleTurns(client: AppServerClient) {
     for (;;) {
       if (Date.now() >= until) throw new Error(timeout);
 
-      const loaded = await bounded(client.loadedThreads());
+      const loaded = (await bounded(client.loadedThreads())).filter(
+        (id) => id !== finished,
+      );
+
       if (!loaded.length) return;
       let active = false;
 

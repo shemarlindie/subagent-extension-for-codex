@@ -62,9 +62,10 @@ Implement `Provider.recover` for turns that can outlive the service.
 2. On reconnect, stop the worker and its turns. Return a saved terminal outcome,
    or throw `RunError("turn_lost")` so the task shows as interrupted, as after a
    Claude restart. The same applies when a running turn loses its connection.
-3. Retire the worker before releasing the workspace. While a signalled worker is
-   still running, throw `RunError("shutdown_unconfirmed")`. The task keeps its
-   execution, and **Retry turn** calls `recover` again.
+   Hold a prompt the worker never received with `RunContext.promptHeld`.
+3. Retire the worker before releasing the workspace. While a worker that failed
+   to stop is still running, throw `RunError("shutdown_unconfirmed")`. The task
+   keeps its execution, and **Retry turn** calls `recover` again.
 
 If a Codex child or its background command outlives the parent turn, save the
 parent's reply and mark its turn complete together. While the child runs, the

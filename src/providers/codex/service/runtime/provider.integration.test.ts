@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import {
   mkdtemp,
   readdir,
@@ -23,7 +23,11 @@ import { executionState, TaskServer } from "./task-server.ts";
 it.each([
   "activity history",
   "drop reply",
+  "drop reply after turn list failure",
+  "drop start",
+  "turn list failure",
   "signalled",
+  "unverified owner",
   "archived resume",
   "managed",
   "children",
@@ -62,6 +66,10 @@ it.each([
       join(root, "discovery-mode"),
       prompt === "child failure" ? "children" : prompt,
     );
+  }
+
+  if (prompt.endsWith("turn list failure")) {
+    await writeFile(join(root, "discovery-mode"), "turn list failure");
   }
 
   const launch = {
@@ -438,16 +446,52 @@ it.each([
     return;
   }
 
+  if (prompt === "unverified owner") {
+    // Another process now has the saved PID, so the listener can't be verified.
+    const key = randomUUID();
+    const server = new TaskServer(socketRoot, key);
+    const pid = await server.start(launch, root);
+    onTestFinished(() => void process.kill(pid));
+    await (await server.connect(pid)).close();
+
+    await expect(
+      provider.recover(ctx, {
+        owner: { key, pid: process.pid },
+        policy: { model: "fixture" },
+        observed: [],
+        promptId: randomUUID(),
+        dispatched: true,
+      }),
+    ).rejects.toMatchObject({ code: "shutdown_unconfirmed" });
+
+    expect(existsSync(join(root, "signals"))).toBe(false);
+    expect(await readdir(socketRoot)).toHaveLength(1);
+
+    return;
+  }
+
   const run = provider.run(ctx, prompt);
 
-  if (prompt === "drop reply" || prompt === "receipt") {
+  if (prompt === "drop start") {
+    // Codex never recorded the prompt, so the next turn sends it again.
+    await expect(run).rejects.toMatchObject({ code: "prompt_held" });
+    expect(ctx.promptHeld).toHaveBeenCalledOnce();
+    expect(await readFile(join(root, "signals"), "utf8")).toBe("SIGTERM\n");
+    expect(await readdir(socketRoot)).toEqual([]);
+
+    return;
+  }
+
+  if (prompt.startsWith("drop reply") || prompt === "receipt") {
     await expect(run).rejects.toMatchObject({ code: "turn_lost" });
     expect(ctx.steerTaken).not.toHaveBeenCalled();
+    expect(ctx.promptHeld).not.toHaveBeenCalled();
 
-    // The running turn was interrupted, so one SIGTERM stopped the server.
-    expect(await readFile(join(root, "interrupted"), "utf8")).toBe(
-      ctx.task.session_id + "\n",
-    );
+    // An interrupted turn lets one SIGTERM stop the server. Without the turn
+    // list, the signal drains the turn instead.
+    expect(
+      await readFile(join(root, "interrupted"), "utf8").catch(() => ""),
+    ).toBe(prompt.endsWith("failure") ? "" : ctx.task.session_id + "\n");
 
     expect(await readFile(join(root, "signals"), "utf8")).toBe("SIGTERM\n");
 

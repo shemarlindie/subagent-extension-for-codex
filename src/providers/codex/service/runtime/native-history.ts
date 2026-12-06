@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { AppServerClient } from "./app-server-client.ts";
-import { listEntries } from "./list-entries.ts";
+import { listEntries, listPages } from "./list-entries.ts";
 
 export const sessionConflict =
   "This session is open in another Codex client. Close it there, then retry.";
@@ -95,4 +95,28 @@ export async function activeTurns(client: AppServerClient, threadId: string) {
   return (await listTurns(client, threadId)).filter(
     (turn) => turn.status === "inProgress",
   );
+}
+
+/** Whether Codex recorded the prompt sent with this client ID, newest first. */
+export async function promptReceived(
+  client: AppServerClient,
+  threadId: string,
+  promptId: string,
+) {
+  for await (const page of listPages(
+    client,
+    "thread/items/list",
+    z.object({ item: nativeItem }),
+    { threadId, sortDirection: "desc" },
+  )) {
+    if (
+      page.some(
+        ({ item }) => item.type === "userMessage" && item.clientId === promptId,
+      )
+    ) {
+      return true;
+    }
+  }
+
+  return false;
 }
