@@ -13,14 +13,14 @@ import {
 import { captureTiming } from "./timing-test-harness.ts";
 import { sendRef } from "./timing.ts";
 
-/** Holds "Hold" turns until released or interrupted. */
+/** Holds "Hold" turns until let go or interrupted. */
 class Held extends TestProvider {
-  release?: () => void;
+  letGo?: () => void;
 
   override async run(c: RunContext, prompt: string) {
     if (c.task.description === "Hold") {
       await new Promise<void>((resolve, reject) => {
-        this.release = resolve;
+        this.letGo = resolve;
 
         c.signal.addEventListener("abort", () =>
           reject(new Error("interrupted")),
@@ -134,13 +134,13 @@ test("queue waits end once when a waiting task is interrupted or deleted", async
   const provider = new Held();
   const { c, store, repo } = await setup(provider, 1);
   const held = await c.start("alice", input(repo, "Hold"));
-  await until(() => !!provider.release);
+  await until(() => !!provider.letGo);
   const interrupted = await c.start("alice", input(repo));
   const deleted = await c.start("alice", input(repo));
 
   await c.interrupt("alice", interrupted.id);
   await c.delete("alice", deleted.id);
-  provider.release?.();
+  provider.letGo?.();
   await until(() => store.get(held.id, "alice").status === "completed");
   await c.close();
 

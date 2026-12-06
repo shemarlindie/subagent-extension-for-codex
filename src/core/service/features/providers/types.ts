@@ -49,7 +49,6 @@ export interface RunContext {
   execution?: {
     submissionId?: string;
     save(state: Record<string, unknown>, record?: () => void): void;
-    active(): void;
     closeSteers(): void;
     /** True if this steer can be submitted, false if it was previously attempted. */
     submitting(id: string): boolean;
@@ -190,11 +189,17 @@ export interface Provider {
   /** The signed-in account's plan usage. */
   planUsage?: PlanUsageReader;
   run(context: RunContext, prompt: string): Promise<TurnOutput>;
-  /** Stops the worker of a saved execution and ends its turn without resubmitting the prompt. */
-  recover?(
-    context: RunContext,
+  /**
+   * Stops a worker that a turn left running, from the state the turn saved.
+   * Safe to retry: it never signals twice, and saves the state through
+   * `save` before it signals. Throws `ExecutionLost` when the worker exited
+   * without a clean shutdown, and any other error while it may still run.
+   * Resolves whether the turn's prompt never reached the worker.
+   */
+  release?(
     state: Record<string, unknown>,
-  ): Promise<TurnOutput>;
+    save: (state: Record<string, unknown>) => void,
+  ): Promise<{ promptHeld: boolean }>;
   /** Deletes the provider-side session a task ran in; one already gone is not an error. */
   deleteSession?(task: Task, expectedVersion?: string): Promise<void>;
   /** A native whole-tree delete requires a stopped execution and explicit tree consent. */

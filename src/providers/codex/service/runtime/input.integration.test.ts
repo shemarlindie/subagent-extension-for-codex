@@ -155,7 +155,7 @@ it("replays human decisions once and routes native approvals by profile and deci
     taskPolicy: codexTaskPolicy,
     capabilities: new TestProvider().capabilities,
     run,
-    recover: run,
+    release: async () => ({ promptHeld: false }),
   };
 
   const { c, repo, store } = await setup(worker);

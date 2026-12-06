@@ -52,6 +52,7 @@ async function archiveSession(
     if (
       !t?.session_id ||
       t.execution ||
+      t.worker ||
       t.error_code === "execution_lost" ||
       !t.session_state_ref ||
       t.session_owner !== c.sessionOwner(t.provider) ||
@@ -87,6 +88,7 @@ async function removeWorktrees(c: Control, owner: string, ids: string[]) {
         t?.workspace_strategy !== "worktree" ||
         !t.workspace ||
         t.execution ||
+        t.worker ||
         t.error_code === "execution_lost" ||
         t.workspace_removed ||
         c.worktreeChanges.has(id)

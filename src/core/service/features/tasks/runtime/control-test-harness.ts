@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { structuredPatch } from "diff";
-import { onTestFinished } from "vitest";
+import { onTestFinished, vi } from "vitest";
 
 import {
   FixtureProvider,
@@ -62,6 +62,15 @@ export class TestProvider extends FixtureProvider {
   constructor(options: FixtureProviderOptions = {}) {
     super({ turnDelayMs: 0, replyPaceMs: 0, ...options });
   }
+}
+
+/** A provider whose turns save an execution, as Codex's do. Its workers stop at once. */
+export function durableProvider() {
+  return Object.assign(new TestProvider(), {
+    release: vi.fn<NonNullable<Provider["release"]>>(async () => ({
+      promptHeld: false,
+    })),
+  });
 }
 
 /** The prompt each turn of a task started with. */

@@ -37,12 +37,20 @@ const executionSchema = z.object({
   owner: z.string(),
   sent_before: z.number().int().nonnegative(),
   deadline: z.number().nullable(),
-  runtime_expired: z.literal(true).optional(),
   /** The root reply is durable while descendants still own this execution. */
   root_finished: z.literal(true).optional(),
   inputs: z.array(executionInput).optional(),
   wrap_up: wrapUpSchema.optional(),
   state: z.record(z.string(), z.unknown()).optional(),
+});
+
+/** A worker process a turn left running, which may still change the workspace. */
+const workerSchema = z.object({
+  owner: z.string(),
+  /** How many messages the session had before the lost turn's prompt. */
+  sent_before: z.number().int().nonnegative(),
+  /** The provider's saved execution state, which it stops the worker from. */
+  state: z.record(z.string(), z.unknown()),
 });
 
 /** State shared by the task scheduler and its stored task body. */
@@ -55,8 +63,13 @@ export const turnStateSchema = z.object({
       runtime: z.literal(true).optional(),
     })
     .optional(),
-  /** Private checkpoint for the current service turn. */
+  /** Private checkpoint for the turn running in this service process. */
   execution: executionSchema.optional(),
+  /**
+   * A worker the service is still stopping. New turns wait for it, and the
+   * workspace can't be changed or deleted until it stops.
+   */
+  worker: workerSchema.optional(),
   /** A user decision keyed by the original message ID. */
   steer_decisions: z
     .record(

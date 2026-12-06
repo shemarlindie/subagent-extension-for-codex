@@ -25,7 +25,6 @@ import { checkCommand, taskCommands } from "../conversation/command-policy.ts";
 import { Drafts } from "../conversation/drafts.ts";
 import { SessionPrompts } from "../conversation/session-prompts.ts";
 import { UpdateWaits } from "../conversation/updates.ts";
-import { clearPendingInput } from "../input/pending-input.ts";
 import { ActivityPages } from "../storage/activity-pages.ts";
 import { ArchiveStore } from "../storage/archive-store.ts";
 import { PendingUpdateStore } from "../storage/pending-update-store.ts";
@@ -76,11 +75,12 @@ import { startTask, type StartArguments } from "./task-start.ts";
 import { measureTaskWait, recordTaskTiming, sendRef } from "./timing.ts";
 import { runTaskTurn } from "./turn-execution.ts";
 import {
-  interruptLostTurn,
+  endLostTurn,
   recordFinishedTurn,
   recordTurnFailure,
   rootReply,
 } from "./turn-outcome.ts";
+import { WorkerReleases } from "./worker-release.ts";
 import { worker, workerStatus, type CatalogRead } from "./worker-status.ts";
 
 export class Control {
@@ -97,7 +97,8 @@ export class Control {
   private sendRequests: SendRequests;
   /** Observes queue waits for the timing log. */
   private queueWaits = new QueueWaits();
-  private recovering = false;
+  /** Stops the workers that turns left running. */
+  releases = new WorkerReleases(this);
   scheduling = false;
   stopped = false;
   /** Whether a newer service is taking over once running turns end. */
@@ -106,7 +107,7 @@ export class Control {
   private localOwner?: string;
   /** Native owners are local to the service data directory, across hostname changes. */
   sessionOwner(provider: string) {
-    if (!this.providers.get(provider)?.recover) return this.ownerWorker;
+    if (!this.providers.get(provider)?.release) return this.ownerWorker;
 
     return (this.localOwner ??= executionOwner(dirname(this.workspaces.root)));
   }
@@ -164,26 +165,21 @@ export class Control {
       logError("attachments.sweep_failed", error);
     }
 
-    this.recovering = true;
-    const reconciled: Promise<void>[] = [];
-
     for (const t of this.store.withStatus(busyStatuses)) {
       if (t.status === "queued") {
         this.queueWaits.queued(t.id, "recovery");
-      } else if (!t.execution) {
-        interruptLostTurn(this.store, t);
-      } else {
-        clearPendingInput(t);
-        t.status = "running";
-        this.store.save(t);
-        const ready = Promise.withResolvers<void>();
-        reconciled.push(ready.promise);
-        this.activate(t, ready.resolve);
+        continue;
       }
+
+      endLostTurn(this.store, t, this.runsCommands(t), (cause) =>
+        this.store.database.afterCommit(() =>
+          this.queueWaits.queued(t.id, cause),
+        ),
+      );
     }
 
-    await Promise.all(reconciled);
-    this.recovering = false;
+    // Startup doesn't wait for workers to stop. Their tasks' turns wait instead.
+    for (const t of this.store.withWorker()) this.releases.start(t);
     void this.schedule();
   }
 
@@ -238,7 +234,7 @@ export class Control {
   }
 
   async schedule() {
-    if (this.scheduling || this.stopped || this.recovering) return;
+    if (this.scheduling || this.stopped) return;
     this.scheduling = true;
     const scanStarted = performance.now();
     let taskCount = 0;
@@ -254,9 +250,11 @@ export class Control {
 
         if (this.deleting.has(t.id) || this.worktreeChanges.has(t.id)) continue;
         if (this.sessionArchiving.has(t.id)) continue;
+        // The turn waits until the service stops the worker an earlier turn left.
+        if (t.worker) continue;
 
         t.status = "starting";
-        if (!t.execution) t.turn++;
+        t.turn++;
         this.store.save(t);
         this.activate(t);
       }
@@ -272,9 +270,9 @@ export class Control {
     }
   }
 
-  private activate(t: Task, reconciled?: () => void) {
+  private activate(t: Task) {
     const completion = Promise.withResolvers<void>();
-    const active = new ActiveTurn(t, this, completion.promise, reconciled);
+    const active = new ActiveTurn(t, this, completion.promise);
 
     this.active.set(t.id, active);
     this.queueWaits.ended(t.id, "success", t.turn);
@@ -285,11 +283,7 @@ export class Control {
   private async executeTurn(a: ActiveTurn) {
     const t = a.task;
     const finishStorage = this.store.beginEventStorage(t.id, t.turn);
-    const recovery = t.execution;
-
-    const begin =
-      recovery && t.run_started_at ? Date.parse(t.run_started_at) : Date.now();
-
+    const begin = Date.now();
     const costBefore = t.cost_usd ?? 0;
 
     const { signal } = a.abort;
@@ -297,15 +291,6 @@ export class Control {
     const worker = this.providers.get(t.provider);
 
     try {
-      if (
-        recovery &&
-        (!worker?.recover ||
-          recovery.owner !== this.sessionOwner(t.provider) ||
-          recovery.turn !== t.turn)
-      ) {
-        throw new RunError("execution_owner_unavailable");
-      }
-
       const provider = validateBudgets(worker, t);
       delete t.retry_pending;
 
@@ -315,10 +300,9 @@ export class Control {
       a.reply = rootReply(a, output);
       t.status = "completed";
     } catch (caught) {
-      recordTurnFailure(this.store, a, caught, !!worker?.recover);
+      recordTurnFailure(this.store, a, caught, !!worker?.release);
     } finally {
       a.clearDeadline();
-      a.reconciled?.();
 
       const outcome = t.status;
 
@@ -334,6 +318,7 @@ export class Control {
         // Release even if recording the outcome fails. Settle metrics before the next turn.
         finishStorage(outcome, t.turn);
         this.active.delete(t.id);
+        this.releases.start(t);
         this.queueWaits.capacity(this.active.size >= this.concurrency);
         if (!this.stopped) queueMicrotask(() => void this.schedule());
       }
@@ -382,7 +367,7 @@ export class Control {
   idleWorktreeTask(owner: string, id: string) {
     const t = this.mutableTask(owner, id);
 
-    if (t.execution || this.busy(t)) {
+    if (t.worker || this.busy(t)) {
       throw new Error(
         "Wait until the task stops before changing its worktree.",
       );
@@ -872,14 +857,6 @@ export class Control {
       );
     }
 
-    if (
-      t.execution &&
-      (t.execution.owner !== this.sessionOwner(t.provider) ||
-        !this.providers.get(t.provider)?.recover)
-    ) {
-      throw new Error("The original execution owner is unavailable.");
-    }
-
     if (advanceQueue(this.store, t, this.busy(t))) {
       this.store.database.afterCommit(() => {
         this.queueWaits.queued(t.id, "resume");
@@ -962,6 +939,8 @@ export class Control {
     );
 
     await this.sessionArchiving.settle();
+
+    await this.releases.close();
 
     const providers = await Promise.allSettled(
       [...this.providers.values()].map(async (provider) => provider.close?.()),

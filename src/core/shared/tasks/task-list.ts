@@ -54,6 +54,8 @@ export type PanelTask = TaskView & {
   read_through?: number;
   /** When the user archived the task; the panel lists it only under Archived. */
   archived_at?: string;
+  /** The service is stopping a worker an earlier turn left running, so the next turn waits. */
+  stopping_worker?: true;
 };
 
 /**
@@ -117,6 +119,7 @@ export function taskSummary(
 export const privateTaskFields = {
   removed_queue: undefined,
   execution: undefined,
+  worker: undefined,
   session_deletion_version: undefined,
   steer_decisions: undefined,
   next_submission_id: undefined,
@@ -145,6 +148,7 @@ export function panelTask(
     ...(draft ? { draft } : {}),
     ...readFields(read),
     ...(archivedAt ? { archived_at: archivedAt } : {}),
+    ...(task.worker ? { stopping_worker: true as const } : {}),
     queued_messages: task.queue.length,
   };
 }

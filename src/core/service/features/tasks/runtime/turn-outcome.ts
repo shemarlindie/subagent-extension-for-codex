@@ -1,36 +1,133 @@
 import type { EventPayloadMap } from "../../../../shared/events/event-contract.ts";
 import { providerMetadata } from "../../../../shared/providers/metadata.ts";
-import type { Task } from "../../../../shared/tasks/model.ts";
+import { busyStatuses, type Task } from "../../../../shared/tasks/model.ts";
 import { now } from "../../../../shared/time.ts";
 import { logError } from "../../../platform/logging/logger.ts";
-import { ExecutionLost, RunError } from "../../providers/run-error.ts";
+import { RunError } from "../../providers/run-error.ts";
 import type { Provider, TurnOutput } from "../../providers/types.ts";
 import { clearPendingInput } from "../input/pending-input.ts";
 import type { Store } from "../storage/store.ts";
 import type { ActiveTurn } from "./active-turn.ts";
 import type { QueueCause } from "./queue-wait.ts";
-import { advanceAfterTurn, commitQueue, finishSteers } from "./queue.ts";
+import { advanceAfterTurn } from "./queue.ts";
 import { endPlan } from "./task-plan.ts";
 
 /**
- * Ends a turn the service lost when it restarted. Steers still inside the
- * provider were lost with it, so they wait at the front of the queue, which
- * pauses as after any interrupt.
+ * Ends a turn the service lost when it restarted. A root whose reply was
+ * published completes, and its queue goes on. Any other turn is interrupted.
+ * Steers still inside the provider were lost with it, so they wait at the
+ * front of the queue, which pauses as after any interrupt. A worker the turn
+ * may have left running stays locked until the service stops it.
  */
-export function interruptLostTurn(store: Store, t: Task) {
-  t.status = "interrupted";
+export function endLostTurn(
+  store: Store,
+  t: Task,
+  runsCommands: boolean,
+  queued: (cause: QueueCause) => void,
+) {
+  const execution = t.execution;
   clearPendingInput(t);
-  t.error = "Service restarted; send a message to continue.";
+  delete t.error;
   delete t.error_code;
   t.completed_at = now();
 
-  commitQueue(store, t, () => {
-    finishSteers(t);
-    if (t.queue.length) t.queue_paused = true;
+  if (execution?.root_finished) {
+    t.status = "completed";
+  } else {
+    t.status = "interrupted";
+    t.error = "Service restarted; send a message to continue.";
+  }
 
+  lockWorker(t);
+
+  store.transaction(() => {
     endPlan(store, t);
-    store.event(t, "task.interrupted", { reason: "service_restart" });
+    advanceAfterTurn(store, t, false, runsCommands, queued);
+    store.save(t);
+
+    if (t.status === "interrupted") {
+      store.event(t, "task.interrupted", { reason: "service_restart" });
+    } else {
+      recordStatusEvent(store, t);
+    }
   });
+}
+
+/**
+ * Moves a finished turn's execution into the task's worker lock, so the
+ * service can stop the worker after the turn ends. An execution without saved
+ * state never started its worker, so the prompt waits for the next turn.
+ */
+function lockWorker(t: Task) {
+  const execution = t.execution;
+  if (!execution) return;
+  delete t.execution;
+  delete t.next_submission_id;
+
+  if (!execution.state) {
+    holdLostPrompt(t, execution.sent_before);
+  } else {
+    t.worker = {
+      owner: execution.owner,
+      sent_before: execution.sent_before,
+      state: execution.state,
+    };
+  }
+}
+
+/**
+ * Clears a task's worker lock once the worker stopped. With `crash`, it
+ * exited without a clean shutdown, or this service can't stop it, and the
+ * task holds for an explicit retry.
+ */
+export function unlockWorker(
+  store: Store,
+  t: Task,
+  result: { promptHeld: boolean } | { crash: string },
+) {
+  const lock = t.worker;
+  if (!lock) return;
+  delete t.worker;
+
+  store.transaction(() => {
+    if ("crash" in result) {
+      crashHold(t, result.crash);
+      store.save(t);
+      recordStatusEvent(store, t);
+    } else {
+      if (result.promptHeld) holdLostPrompt(t, lock.sent_before);
+      store.save(t);
+    }
+  });
+}
+
+/**
+ * The worker never received a lost turn's prompt, so the next turn sends it.
+ * A task with no turn waiting to start holds it for **Retry turn**.
+ */
+function holdLostPrompt(t: Task, sentBefore: number) {
+  t.instructions_sent = sentBefore;
+  if (busyStatuses.includes(t.status)) return;
+  t.retry_pending = true;
+  const name = providerMetadata(t.provider)?.displayName ?? "The worker";
+  t.error = `${name} didn't receive the prompt. Retry the turn to send it.`;
+}
+
+/**
+ * The worker exited without a clean shutdown, so a command may still run in
+ * its workspace. The queue waits for an explicit retry, and removing the
+ * worktree needs confirmation.
+ */
+function crashHold(t: Task, reason: string) {
+  t.status = "failed";
+  t.queue_paused = true;
+  t.retry_pending = true;
+  t.error_code = "execution_lost";
+
+  const location =
+    t.workspace_strategy === "worktree" ? "worktree" : "repository";
+
+  t.error = `${reason} A command may still be running in this ${location}.`;
 }
 
 /** The payload of a task's status event once its turn has ended. */
@@ -109,18 +206,6 @@ export function recordFinishedTurn(
 
   clearPendingInput(t);
 
-  if (t.error_code === "shutdown_unconfirmed" && t.execution) {
-    t.retry_pending = true;
-    t.queue_paused = true;
-
-    store.transaction(() => {
-      store.save(t);
-      recordStatusEvent(store, t);
-    });
-
-    return;
-  }
-
   const runtime = finishedRuntime(t, a, begin);
   t.runtime_ms += runtime;
   delete t.run_started_at;
@@ -142,6 +227,7 @@ export function recordFinishedTurn(
           : null,
     });
 
+    if (a.workerRunning) lockWorker(t);
     delete t.execution;
     delete t.next_submission_id;
 
@@ -160,11 +246,18 @@ export function recordFinishedTurn(
 
 /** Ownership failures take precedence over a concurrent interrupt or deadline. */
 function executionFailure(t: Task, a: ActiveTurn, error: RunError) {
-  // The worker stays protected until a retry confirms its exit.
+  // The worker is still running, so the service stops it after the turn ends.
   if (error.code === "shutdown_unconfirmed" && t.execution) {
-    t.status = "failed";
-    t.error_code = error.code;
-    t.error = error.message;
+    a.workerRunning = true;
+    delete t.error_code;
+
+    if (t.execution.root_finished) {
+      t.status = "completed";
+      delete t.error;
+    } else {
+      t.status = "interrupted";
+      t.error = error.message;
+    }
 
     return true;
   }
@@ -178,28 +271,10 @@ function executionFailure(t: Task, a: ActiveTurn, error: RunError) {
     return true;
   }
 
-  const unavailable = error.code === "execution_owner_unavailable";
-  if (!unavailable && error.code !== "execution_lost") return false;
-
-  if (error instanceof ExecutionLost && error.completedReply !== undefined) {
-    a.reply = { text: error.completedReply, turn: t.turn };
-  }
-
+  if (error.code !== "execution_lost") return false;
   delete a.interrupt;
-  t.status = "failed";
-  t.queue_paused = true;
-  t.retry_pending = true;
-  t.error_code = "execution_lost";
   const name = providerMetadata(t.provider)?.displayName ?? "The worker";
-
-  const location =
-    t.workspace_strategy === "worktree" ? "worktree" : "repository";
-
-  const reason = unavailable
-    ? "The original execution owner is unavailable."
-    : name + " exited unexpectedly.";
-
-  t.error = `${reason} A command may still be running in this ${location}.`;
+  crashHold(t, name + " exited unexpectedly.");
 
   return true;
 }

@@ -42,14 +42,13 @@ export async function finishNativeTurn(
   if (retain) {
     state.retained ??= { rootTurns: {}, children: [] };
     state.retained.rootTurns[native.id] = ctx.task.turn;
-    checkpoint.active();
   } else {
     checkpoint.terminal(completedAt);
     await settleTurns(client, threadId);
   }
 
   const turn = { ...run, native, children, completedAt };
-  const outcome = await recordOutcome(turn, threadId, retain);
+  const outcome = await recordOutcome(turn, threadId);
   const output = terminalOutput(outcome, state.manualCompact);
 
   if (!retain) return output;
@@ -63,11 +62,7 @@ interface FinishedTurn extends ConnectedTurn {
   completedAt: number;
 }
 
-async function recordOutcome(
-  turn: FinishedTurn,
-  threadId: string,
-  retain: boolean,
-) {
+async function recordOutcome(turn: FinishedTurn, threadId: string) {
   const { client, ctx, state, native, children, completedAt } = turn;
   let items: NativeItem[] | undefined;
 
@@ -132,7 +127,8 @@ async function recordOutcome(
       is_error: outcome.status === "failed",
     });
 
-    if (retain && outcome.status === "completed") {
+    // A published reply survives a restart, so the turn never needs Codex again.
+    if (outcome.status === "completed" && !ctx.signal.aborted) {
       ctx.execution.publishRoot(
         terminalOutput(outcome, state.manualCompact),
         completedAt,

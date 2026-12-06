@@ -272,6 +272,14 @@ export class Store {
     );
   }
 
+  /** Every owner's tasks whose worker the service is still stopping. */
+  withWorker(): Task[] {
+    return readTasks(
+      this.orm,
+      sql`json_extract(${tasks.body}, '$.worker') is not null`,
+    );
+  }
+
   get(id: string, owner: string): Task {
     const task = this.find(id, owner);
     if (!task) throw new Error("Task not found");

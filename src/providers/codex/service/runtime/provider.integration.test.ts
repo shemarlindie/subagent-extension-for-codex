@@ -205,16 +205,17 @@ it.each([
 
   if (prompt === "before spawn") {
     await expect(
-      provider.recover(ctx, {
-        owner: { key: randomUUID() },
-        policy: { model: "fixture" },
-        observed: [],
-        promptId: randomUUID(),
-        dispatched: false,
-      }),
-    ).rejects.toMatchObject({ code: "prompt_held" });
-
-    expect(ctx.promptHeld).toHaveBeenCalledOnce();
+      provider.release(
+        {
+          owner: { key: randomUUID() },
+          policy: { model: "fixture" },
+          observed: [],
+          promptId: randomUUID(),
+          dispatched: false,
+        },
+        vi.fn(),
+      ),
+    ).resolves.toEqual({ promptHeld: true });
 
     return;
   }
@@ -318,13 +319,6 @@ it.each([
           .mocked(ctx.emit)
           .mock.calls.filter(([type]) => type === "agent.compacted"),
       ).toEqual([["agent.compacted", {}, undefined]]);
-
-      const saved = executionState.parse(execution.save.mock.lastCall?.[0]);
-
-      await expect(provider.recover(ctx, saved)).resolves.toEqual({
-        reply: "",
-        commandOutput: true,
-      });
     }
 
     expect(await readdir(socketRoot)).toEqual([]);
@@ -428,19 +422,24 @@ it.each([
     const pid = await server.start(launch, root);
     await (await server.connect(pid)).close();
 
-    const recovery = provider.recover(ctx, {
-      owner: { key, pid },
-      policy: { model: "fixture" },
-      observed: [],
-      promptId: randomUUID(),
-      dispatched: true,
-      signalled: true,
-    });
+    const save = vi.fn();
 
-    // Startup continues while recovery waits for the first signal to take effect.
-    expect(execution.active).toHaveBeenCalledOnce();
+    const release = provider.release(
+      {
+        owner: { key, pid },
+        policy: { model: "fixture" },
+        observed: [],
+        promptId: randomUUID(),
+        dispatched: true,
+        signalled: true,
+      },
+      save,
+    );
+
+    // The release waits for the first signal to take effect and sends none.
     setTimeout(() => process.kill(pid, "SIGTERM"), 300);
-    await expect(recovery).rejects.toMatchObject({ code: "turn_lost" });
+    await expect(release).resolves.toEqual({ promptHeld: false });
+    expect(save).not.toHaveBeenCalled();
     expect(await readFile(join(root, "signals"), "utf8")).toBe("SIGTERM\n");
     expect(await readdir(socketRoot)).toEqual([]);
 
@@ -456,13 +455,16 @@ it.each([
     await (await server.connect(pid)).close();
 
     await expect(
-      provider.recover(ctx, {
-        owner: { key, pid: process.pid },
-        policy: { model: "fixture" },
-        observed: [],
-        promptId: randomUUID(),
-        dispatched: true,
-      }),
+      provider.release(
+        {
+          owner: { key, pid: process.pid },
+          policy: { model: "fixture" },
+          observed: [],
+          promptId: randomUUID(),
+          dispatched: true,
+        },
+        vi.fn(),
+      ),
     ).rejects.toMatchObject({ code: "shutdown_unconfirmed" });
 
     expect(existsSync(join(root, "signals"))).toBe(false);
@@ -506,12 +508,14 @@ it.each([
   }
 
   if (prompt === "shutdown failure") {
-    await expect(run).rejects.toMatchObject({
-      code: "execution_lost",
-      completedReply: "reply from start 1",
-    });
-
+    await expect(run).rejects.toMatchObject({ code: "execution_lost" });
     expect(execution.terminal).toHaveBeenCalledOnce();
+
+    // The reply was published before the shutdown failed.
+    expect(execution.publishRoot).toHaveBeenCalledWith(
+      { reply: "reply from start 1" },
+      expect.any(Number),
+    );
 
     return;
   }
@@ -585,14 +589,14 @@ it.each([
       "private reasoning fixture",
     );
 
-    // A restart after retirement delivers the saved reply once, even when
-    // another process now has the PID.
+    // A release after retirement clears at once, without signalling another
+    // process that now has the PID.
     await expect(
-      provider.recover(ctx, {
-        ...saved,
-        owner: { ...saved.owner, pid: process.pid },
-      }),
-    ).resolves.toEqual({ reply: "reply from start 1" });
+      provider.release(
+        { ...saved, owner: { ...saved.owner, pid: process.pid } },
+        vi.fn(),
+      ),
+    ).resolves.toEqual({ promptHeld: false });
   }
 
   if (childMode) {

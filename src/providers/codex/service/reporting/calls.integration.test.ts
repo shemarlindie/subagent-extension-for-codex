@@ -1,9 +1,9 @@
 import { expect, it, vi } from "vitest";
 
 import {
+  durableProvider,
   input,
   setup,
-  TestProvider,
   until,
 } from "../../../../core/service/features/tasks/runtime/control-test-harness.ts";
 import { executionState } from "../runtime/task-server.ts";
@@ -11,7 +11,7 @@ import { requireCheckpoint } from "../runtime/turn-context.ts";
 import { nativeReporting } from "./calls.ts";
 
 it("rolls back a failed visual and replays the committed result after decoding the checkpoint", async () => {
-  const worker = Object.assign(new TestProvider(), { recover: vi.fn() });
+  const worker = durableProvider();
   const { c, store, repo } = await setup(worker);
   const finished = Promise.withResolvers<void>();
 

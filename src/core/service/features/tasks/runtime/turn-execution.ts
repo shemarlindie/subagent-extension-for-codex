@@ -7,7 +7,10 @@ import { runContext } from "./run-context.ts";
 import { measureTaskWait } from "./timing.ts";
 import { clearSession, startTurn, turnPrompt } from "./turn-startup.ts";
 
-/** Recovered turns retain their input cursor, edits, and original deadline. */
+/**
+ * Runs one turn. A provider that can release its worker gets an execution
+ * checkpoint, which the service saves while the turn runs.
+ */
 export async function runTaskTurn(
   c: Control,
   a: ActiveTurn,
@@ -15,54 +18,37 @@ export async function runTaskTurn(
   begin: number,
 ) {
   const t = a.task;
-  const recovery = t.execution;
   const signal = a.abort.signal;
-  let prompt = "";
-  let command: string | undefined;
-  const sentBefore = recovery?.sent_before ?? t.instructions_sent;
+  const sentBefore = t.instructions_sent;
 
-  if (!recovery) {
-    const newSession = await startTurn(c, t, provider, begin, signal);
-    const deadline = runtimeDeadline(t, begin);
-    a.armDeadline(deadline);
+  const newSession = await startTurn(c, t, provider, begin, signal);
+  const deadline = runtimeDeadline(t, begin);
+  a.armDeadline(deadline);
 
-    ({ text: prompt, command } = await turnPrompt(
-      c,
-      t,
-      provider,
-      newSession,
-      signal,
-    ));
+  const { text: prompt, command } = await turnPrompt(
+    c,
+    t,
+    provider,
+    newSession,
+    signal,
+  );
 
-    if (provider.recover) {
-      t.execution = {
-        turn: t.turn,
-        owner: c.sessionOwner(t.provider),
-        sent_before: sentBefore,
-        deadline,
-      };
-    }
-
-    t.instructions_sent = c.store.messages.count(t.id);
-    c.store.save(t);
+  if (provider.release) {
+    t.execution = {
+      turn: t.turn,
+      owner: c.sessionOwner(t.provider),
+      sent_before: sentBefore,
+      deadline,
+    };
   }
+
+  t.instructions_sent = c.store.messages.count(t.id);
+  c.store.save(t);
 
   const ctx = runContext(c, a, provider, sentBefore);
   ctx.command = command;
 
   const run = async () => {
-    if (recovery) {
-      if (!recovery.state || !provider.recover) {
-        ctx.promptHeld();
-        throw new RunError(
-          "prompt_held",
-          "The service stopped before the worker started.",
-        );
-      }
-
-      return provider.recover(ctx, recovery.state);
-    }
-
     try {
       return await provider.run(ctx, prompt);
     } catch (error) {
@@ -73,7 +59,7 @@ export async function runTaskTurn(
         throw new RunError("command_rejected", error.message);
       }
 
-      if (error.code !== "session_missing" || !provider.recover) throw error;
+      if (error.code !== "session_missing" || !provider.release) throw error;
 
       delete t.retry_pending;
 

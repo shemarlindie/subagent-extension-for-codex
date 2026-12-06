@@ -1,6 +1,6 @@
 import type { Task } from "./model.ts";
 
-/** Names the first running or held task. A Codex root stays active while its children run. */
+/** Names the first task that is running or still stopping its worker. A Codex root stays active while its children run. */
 export function taskDeletionBlocker(
   tasks: Task[],
   isActive: (task: Task) => boolean,
@@ -10,8 +10,8 @@ export function taskDeletionBlocker(
       return `“${task.title}” is running. Stop it, then refresh the removal list and confirm.`;
     }
 
-    if (task.execution) {
-      return `“${task.title}” is awaiting recovery. Retry or wait for its held turn to finish, then refresh the removal list and confirm.`;
+    if (task.worker) {
+      return `“${task.title}” is waiting for its worker to stop. Wait a moment, then refresh the removal list and confirm.`;
     }
   }
 

@@ -9,10 +9,10 @@ import { ExecutionLost } from "../../providers/run-error.ts";
 import type { RunContext } from "../../providers/types.ts";
 import { Store } from "../storage/store.ts";
 import {
+  durableProvider,
   eventData,
   input,
   setup,
-  TestProvider,
   until,
 } from "./control-test-harness.ts";
 import { Control } from "./control.ts";
@@ -22,8 +22,7 @@ import { removeTaskWorktree } from "./task-worktree.ts";
 test.each(["empty", "interrupt and send"])(
   "a crashed execution survives restart with a hold for %s",
   async (mode) => {
-    const worker = Object.assign(new TestProvider(), {
-      recover: vi.fn(),
+    const worker = Object.assign(durableProvider(), {
       setSessionArchived: vi.fn(),
     });
 
@@ -42,10 +41,15 @@ test.each(["empty", "interrupt and send"])(
 
       started.resolve();
       await crash.promise;
-      throw new ExecutionLost(
-        "Process exited",
-        mode === "empty" ? "Verified terminal reply" : undefined,
-      );
+
+      if (mode === "empty") {
+        ctx.execution?.publishRoot(
+          { reply: "Verified terminal reply" },
+          Date.now(),
+        );
+      }
+
+      throw new ExecutionLost("Process exited");
     });
 
     const { c, repo, store, db } = await setup(worker);
@@ -200,7 +204,7 @@ test.each(["clean", "newly dirty"])(
 );
 
 test("a restored task with a foreign execution owner requires explicit cleanup", async () => {
-  const worker = Object.assign(new TestProvider(), { recover: vi.fn() });
+  const worker = durableProvider();
   const { c, repo, store } = await setup(worker, 0);
   const t = await c.start("alice", input(repo));
   t.status = "running";
@@ -211,16 +215,18 @@ test("a restored task with a foreign execution owner requires explicit cleanup",
     turn: 1,
     sent_before: 0,
     deadline: null,
+    state: {},
   };
 
   store.save(t);
   await c.recover();
+  await until(() => !store.get(t.id, "alice").worker);
   const saved = store.get(t.id, "alice");
   assert.equal(saved.execution, undefined);
   assert.equal(saved.error_code, "execution_lost");
   assert.equal(saved.retry_pending, true);
   assert.equal(saved.queue_paused, true);
-  assert.equal(worker.recover.mock.calls.length, 0);
+  assert.equal(worker.release.mock.calls.length, 0);
 
   assert.equal(
     (await removeTaskWorktree(c, "alice", t.id)).status,
