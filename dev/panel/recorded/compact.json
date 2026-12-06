@@ -1439,6 +1439,7 @@
       "task_id": "preview-recorded-compact",
       "type": "claude.activity",
       "timestamp": "2026-10-02T11:40:10.715Z",
+      "occurred_at": "2026-10-02T11:40:10.675Z",
       "data": {
         "type": "system",
         "subtype": "compact_summary",
@@ -1475,6 +1476,7 @@
       "task_id": "preview-recorded-compact",
       "type": "claude.activity",
       "timestamp": "2026-10-02T11:40:10.715Z",
+      "occurred_at": "2026-10-02T11:40:10.799Z",
       "data": {
         "type": "system",
         "subtype": "local_command_output",

@@ -17,6 +17,7 @@ export type EventEmitter = <K extends EventType, D extends EventPayloadMap[K]>(
 export type OpaqueEventEmitter = (
   type: string,
   data: Record<string, unknown>,
+  occurredAt?: string,
 ) => void;
 
 /** Known typed payloads are discriminated separately from opaque events. */

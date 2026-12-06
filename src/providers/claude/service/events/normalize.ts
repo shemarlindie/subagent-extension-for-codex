@@ -134,6 +134,7 @@ function normalizeClaudeMessage(
   measured: ClaudeMeasurements | undefined,
 ) {
   const { fileToolIds, workerToolIds } = state;
+  const occurredAt = nativeTime(m);
   const responseRef = fullEvents ? globalThis.crypto.randomUUID() : undefined;
   let recorded = false;
 
@@ -167,23 +168,16 @@ function normalizeClaudeMessage(
     type: K,
     data: D,
   ) => {
-    const message = m.type === "assistant" || m.type === "user" ? m : undefined;
-
     const messageFields =
-      message && (type === "agent.message" || type === "agent.content")
+      (type === "agent.message" || type === "agent.content") &&
+      (m.type === "assistant" || m.type === "user")
         ? {
-            message_id:
-              message.type === "assistant" ? message.message.id : message.uuid,
-            parent_tool_use_id: message.parent_tool_use_id,
+            message_id: m.type === "assistant" ? m.message.id : m.uuid,
+            parent_tool_use_id: m.parent_tool_use_id,
           }
         : {};
 
-    // The SDK's native time is for display only, so ordering stays on IDs.
-    c.emit(
-      type,
-      present(type, { ...messageFields, ...data }),
-      message?.timestamp,
-    );
+    c.emit(type, present(type, { ...messageFields, ...data }), occurredAt);
   };
 
   // A synthetic SDK message can supply the visible event's fields.
@@ -193,6 +187,7 @@ function normalizeClaudeMessage(
     c.emitOpaque(
       type,
       present(type, { ...normalizedClaudeFields(message), ...measured }),
+      occurredAt,
     );
   };
 
@@ -271,6 +266,17 @@ function normalizeClaudeMessage(
   }
 
   return undefined;
+}
+
+/**
+ * The message's native time as normalized UTC, when it has a valid one. It
+ * comes from the originating host's clock, so it is stored for display and
+ * Claude ordering stays on event IDs.
+ */
+function nativeTime(m: SDKMessage) {
+  const time = "timestamp" in m ? Date.parse(String(m.timestamp)) : NaN;
+
+  return Number.isNaN(time) ? undefined : new Date(time).toISOString();
 }
 
 /** File tool input keeps its paths and options, without file contents. */

@@ -122,8 +122,8 @@ export function runContext(
         );
       }
     },
-    emitOpaque: (type, data) => {
-      c.store.eventOpaque(t, type, data);
+    emitOpaque: (type, data, occurredAt) => {
+      c.store.eventOpaque(t, type, data, occurredAt);
     },
     session: (id, ref) => {
       if (t.session_id !== id || (ref && ref !== t.session_state_ref)) {

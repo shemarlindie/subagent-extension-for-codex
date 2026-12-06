@@ -173,16 +173,14 @@ test("fixture events match what the provider derives from their SDK message", ()
       occurredAt?: string;
     }[] = [];
 
+    const emit = (
+      type: string,
+      data: Record<string, unknown>,
+      occurredAt?: string,
+    ) => derived.push({ type, data, occurredAt });
+
     normalize(
-      {
-        emit: (
-          type: string,
-          data: Record<string, unknown>,
-          occurredAt?: string,
-        ) => derived.push({ type, data, occurredAt }),
-        emitOpaque: (type: string, data: Record<string, unknown>) =>
-          derived.push({ type, data }),
-      } as unknown as RunContext,
+      { emit, emitOpaque: emit } as unknown as RunContext,
       sdkMessage,
       keptMeasurements(event.data),
     );
