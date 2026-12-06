@@ -47,7 +47,7 @@ export async function awaitRetirement(
   replay: (retiring: boolean) => Promise<void>,
 ) {
   const { retained, threadId } = state;
-  const checkpoint = ctx.execution;
+  const { execution } = ctx;
 
   if (!retained || !threadId) {
     throw new Error("Missing retained execution.");
@@ -87,7 +87,7 @@ export async function awaitRetirement(
       "codex",
     );
 
-    const next = trustFrom !== ctx.task.turn + 1 && checkpoint.nextRoot();
+    const next = trustFrom !== ctx.task.turn + 1 && execution.nextRoot();
 
     if (next) {
       const following: ExecutionState = {

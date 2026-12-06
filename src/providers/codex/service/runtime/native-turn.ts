@@ -26,7 +26,7 @@ export async function runNativeTurn(
   fullEvents: boolean,
 ) {
   const { client, ctx, state } = run;
-  const checkpoint = ctx.execution;
+  const { execution } = ctx;
   const finished = Promise.withResolvers<NativeTurn>();
   void finished.promise.catch(() => {});
 
@@ -134,11 +134,7 @@ export async function runNativeTurn(
         if (state.manualCompact || slashCommand(steer.text)) return false;
 
         // Keep unsent steers in order until reconciliation settles the head.
-        if (
-          ctx.signal.aborted ||
-          terminal ||
-          !checkpoint.submitting(steer.id)
-        ) {
+        if (ctx.signal.aborted || terminal || !execution.submitting(steer.id)) {
           return true;
         }
 
@@ -151,7 +147,7 @@ export async function runNativeTurn(
           })
           .catch((error) => {
             if (error instanceof NativeRequestError && error.code === -32600) {
-              checkpoint.rejected(steer.id);
+              execution.rejected(steer.id);
             }
           });
 
@@ -161,7 +157,7 @@ export async function runNativeTurn(
       native = await client.untilDisconnect(finished.promise);
     } finally {
       ctx.signal.removeEventListener("abort", interrupt);
-      checkpoint.closeSteers();
+      execution.closeSteers();
     }
   }
 

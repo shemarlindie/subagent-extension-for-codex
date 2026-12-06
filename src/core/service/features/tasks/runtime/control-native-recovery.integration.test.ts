@@ -17,25 +17,25 @@ import { Control } from "./control.ts";
 
 test("a receipt found at turn end preserves the order of later steers", async () => {
   const worker = Object.assign(new TestProvider(), {
-    executionCheckpoint: true as const,
+    retainsExecution: true as const,
   });
 
   const ready = Promise.withResolvers<void>();
   const receipt = Promise.withResolvers<string>();
 
   vi.spyOn(worker, "run").mockImplementationOnce(async (ctx) => {
-    const checkpoint = ctx.execution;
-    assert.ok(checkpoint);
+    const { execution } = ctx;
+    assert.ok(execution);
 
     ctx.acceptSteers((steer) => {
-      checkpoint.submitting(steer.id);
+      execution.submitting(steer.id);
 
       return true;
     });
 
     ready.resolve();
     const id = await receipt.promise;
-    checkpoint.closeSteers();
+    execution.closeSteers();
     ctx.steerTaken(id);
 
     return { reply: "Done" };
@@ -67,13 +67,13 @@ test.each([true, false])(
     const run = vi
       .spyOn(provider, "run")
       .mockImplementation(async (ctx, prompt) => {
-        const checkpoint = ctx.execution;
-        assert.ok(checkpoint);
-        submissions.push(checkpoint.submissionId);
+        const { execution } = ctx;
+        assert.ok(execution);
+        submissions.push(execution.submissionId);
 
         if (ctx.task.turn === 1) {
           ctx.acceptSteers((steer) => {
-            if (checkpoint.submitting(steer.id)) attempts.push(steer.id);
+            if (execution.submitting(steer.id)) attempts.push(steer.id);
 
             return true;
           });
@@ -89,7 +89,7 @@ test.each([true, false])(
       });
 
     const worker = Object.assign(provider, {
-      executionCheckpoint: true as const,
+      retainsExecution: true as const,
     });
 
     const { c, store, repo, db } = await setup(worker, 1);
@@ -193,7 +193,7 @@ test.each([
   "a transient %s failure holds %s until explicit retry",
   async (stage, message) => {
     const worker = Object.assign(new TestProvider(), {
-      executionCheckpoint: true as const,
+      retainsExecution: true as const,
     });
 
     const { c, store, repo } = await setup(worker, 1);
@@ -235,7 +235,7 @@ test.each([
 
 test("rejected input waits for the next follow-up, and a command gets its own turn", async () => {
   const worker = Object.assign(new TestProvider(), {
-    executionCheckpoint: true as const,
+    retainsExecution: true as const,
   });
 
   const { c, store, repo } = await setup(worker);
@@ -265,7 +265,7 @@ test("rejected input waits for the next follow-up, and a command gets its own tu
 
 test("a command rejected at dispatch stays out of the next turn", async () => {
   const worker = Object.assign(new TestProvider(), {
-    executionCheckpoint: true as const,
+    retainsExecution: true as const,
   });
 
   const { c, store, repo } = await setup(worker);
@@ -308,7 +308,7 @@ test.each(["ordinary", "/compact"])(
   "confirmed missing native history handles %s",
   async (message) => {
     const worker = Object.assign(new TestProvider(), {
-      executionCheckpoint: true as const,
+      retainsExecution: true as const,
     });
 
     const { c, store, repo } = await setup(worker);
@@ -371,7 +371,7 @@ test("a budget increase on a send releases older messages in order", async () =>
 
 test("a published root retains its slot and hands off the queued message exactly once", async () => {
   const worker = Object.assign(new TestProvider(), {
-    executionCheckpoint: true as const,
+    retainsExecution: true as const,
   });
 
   const ready = Promise.withResolvers<void>();
@@ -431,7 +431,7 @@ test.each([2, null])(
     const finish = Promise.withResolvers<void>();
 
     const worker = Object.assign(new TestProvider(), {
-      executionCheckpoint: true as const,
+      retainsExecution: true as const,
     });
 
     worker.run = async (ctx) => {
@@ -483,7 +483,7 @@ test.each([false, true])(
   "a restart ends a running turn at once (root reply published: %s)",
   async (published) => {
     const worker = Object.assign(new TestProvider(), {
-      executionCheckpoint: true as const,
+      retainsExecution: true as const,
     });
 
     const { c, store, repo } = await setup(worker, 1);

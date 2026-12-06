@@ -104,7 +104,7 @@ export class Control {
   private localOwner?: string;
   /** Native owners are local to the service data directory, across hostname changes. */
   sessionOwner(provider: string) {
-    if (!this.providers.get(provider)?.executionCheckpoint) {
+    if (!this.providers.get(provider)?.retainsExecution) {
       return this.ownerWorker;
     }
 
@@ -296,7 +296,7 @@ export class Control {
       a.reply = rootReply(a, output);
       t.status = "completed";
     } catch (caught) {
-      recordTurnFailure(this.store, a, caught, !!worker?.executionCheckpoint);
+      recordTurnFailure(this.store, a, caught, !!worker?.retainsExecution);
     } finally {
       a.clearDeadline();
 

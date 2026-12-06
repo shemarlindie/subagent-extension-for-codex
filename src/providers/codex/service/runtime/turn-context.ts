@@ -6,15 +6,13 @@ import type { tokenCounts } from "../../shared/usage.ts";
 import type { AppServerClient } from "./app-server-client.ts";
 import type { PatchFile } from "./file-approvals.ts";
 
-/** The task service gives every Codex turn an execution checkpoint. */
+/** Codex retains its execution, so every turn gets `RunContext.execution`. */
 export type CodexContext = RunContext & {
   execution: NonNullable<RunContext["execution"]>;
 };
 
-export function requireCheckpoint(
-  ctx: RunContext,
-): asserts ctx is CodexContext {
-  if (!ctx.execution) throw new Error("Missing execution checkpoint.");
+export function requireExecution(ctx: RunContext): asserts ctx is CodexContext {
+  if (!ctx.execution) throw new Error("Missing turn execution.");
 }
 
 type TokenCounts = z.infer<typeof tokenCounts>;

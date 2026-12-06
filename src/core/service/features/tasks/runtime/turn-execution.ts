@@ -7,7 +7,7 @@ import { runContext } from "./run-context.ts";
 import { measureTaskWait } from "./timing.ts";
 import { clearSession, startTurn, turnPrompt } from "./turn-startup.ts";
 
-/** Runs one turn, with an execution checkpoint for a provider that uses one. */
+/** Runs one turn. */
 export async function runTaskTurn(
   c: Control,
   a: ActiveTurn,
@@ -44,7 +44,7 @@ export async function runTaskTurn(
         throw new RunError("command_rejected", error.message);
       }
 
-      if (error.code !== "session_missing" || !provider.executionCheckpoint) {
+      if (error.code !== "session_missing" || !provider.retainsExecution) {
         throw error;
       }
 

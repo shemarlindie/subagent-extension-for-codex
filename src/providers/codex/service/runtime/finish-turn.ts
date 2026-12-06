@@ -20,7 +20,7 @@ export async function finishNativeTurn(
   threadId: string,
 ) {
   const { client, ctx, state } = run;
-  const checkpoint = ctx.execution;
+  const { execution } = ctx;
 
   // Native completion timestamps have second precision. Duration preserves short turns.
   const completedAt =
@@ -42,7 +42,7 @@ export async function finishNativeTurn(
     state.retained ??= { rootTurns: {}, children: [] };
     state.retained.rootTurns[native.id] = ctx.task.turn;
   } else {
-    checkpoint.terminal(completedAt);
+    execution.terminal(completedAt);
     await settleTurns(client, threadId);
   }
 

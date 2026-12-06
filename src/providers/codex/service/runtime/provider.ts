@@ -37,7 +37,7 @@ import {
   type LaunchSettings,
 } from "./task-server.ts";
 import {
-  requireCheckpoint,
+  requireExecution,
   type CodexContext,
   type ConnectedTurn,
   type ExecutionState,
@@ -77,7 +77,7 @@ export class CodexProvider implements Provider {
 
   constructor(private options: CodexRuntimeOptions) {}
 
-  readonly executionCheckpoint = true;
+  readonly retainsExecution = true;
   readonly sessionDeletionScope = "tree";
 
   private async withSession<T>(
@@ -181,7 +181,7 @@ export class CodexProvider implements Provider {
   }
 
   async run(ctx: RunContext, prompt: string) {
-    requireCheckpoint(ctx);
+    requireExecution(ctx);
 
     if (!ctx.task.workspace) {
       throw new Error("Missing task execution context.");

@@ -78,7 +78,7 @@ export function recordTurnFailure(
   store: Store,
   a: ActiveTurn,
   caught: unknown,
-  recoverable: boolean,
+  retainsExecution: boolean,
 ) {
   const t = a.task;
   if (caught instanceof RunError && executionFailure(t, a, caught)) return;
@@ -106,7 +106,7 @@ export function recordTurnFailure(
 
   if (error instanceof RunError) t.error_code ??= error.code;
 
-  if (!recoverable) return;
+  if (!retainsExecution) return;
 
   // A rejected start leaves its input for the next follow-up.
   if (t.error_code === "start_rejected") {

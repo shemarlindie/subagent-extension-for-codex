@@ -189,11 +189,12 @@ export interface Provider {
   /** The signed-in account's plan usage. */
   planUsage?: PlanUsageReader;
   /**
-   * Each turn saves a checkpoint in the task while it runs
-   * (`RunContext.execution`). The provider's sessions belong to this service's
+   * The worker can keep running after its root reply, such as for child
+   * agents, and confirms each prompt and steer it receives. Each turn gets
+   * `RunContext.execution`. The provider's sessions belong to this service's
    * data directory, and a later turn resumes one only after verifying it.
    */
-  executionCheckpoint?: true;
+  retainsExecution?: true;
   run(context: RunContext, prompt: string): Promise<TurnOutput>;
   /** Deletes the provider-side session a task ran in; one already gone is not an error. */
   deleteSession?(task: Task, expectedVersion?: string): Promise<void>;

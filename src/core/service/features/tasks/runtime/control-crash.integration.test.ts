@@ -23,7 +23,7 @@ test.each(["empty", "interrupt and send"])(
   "a crashed execution survives restart with a hold for %s",
   async (mode) => {
     const worker = Object.assign(new TestProvider(), {
-      executionCheckpoint: true as const,
+      retainsExecution: true as const,
       setSessionArchived: vi.fn(),
     });
 

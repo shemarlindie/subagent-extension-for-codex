@@ -19,11 +19,11 @@ export function runContext(
 ): RunContext {
   const t = a.task;
   const planUpdated = planRecorder(c.store, t);
-  const checkpoint = !!provider.executionCheckpoint;
+  const retains = !!provider.retainsExecution;
 
   return {
     task: t,
-    execution: checkpoint
+    execution: retains
       ? {
           ...retainedRoots(c, provider, a),
           submissionId: t.next_submission_id,
@@ -42,7 +42,7 @@ export function runContext(
     signal: a.abort.signal,
     promptHeld: () => {
       t.instructions_sent = a.sentBefore;
-      if (checkpoint) t.retry_pending = true;
+      if (retains) t.retry_pending = true;
     },
     acceptSteers: (sink) => {
       a.sink = sink;
@@ -71,7 +71,7 @@ export function runContext(
 
       const next = t.pending_steers[0];
 
-      if (checkpoint && next && !next.submission) {
+      if (retains && next && !next.submission) {
         c.store.database.afterCommit(() =>
           queueMicrotask(() => {
             if (t.pending_steers[0]?.id === next.id) a.deliver(next);

@@ -60,7 +60,7 @@ A worker must exit with the service, so a turn never outlives it. On restart,
 task control interrupts the turns that were running. Claude's CLI and Codex's
 app server are children of the service that exit when it does.
 
-A provider with `executionCheckpoint` gets `RunContext.execution` on every turn,
+A provider with `retainsExecution` gets `RunContext.execution` on every turn,
 which records its prompt and steer submissions. Its rules:
 
 1. Publish a completed root reply with `execution.publishRoot`. A restart then
@@ -189,7 +189,7 @@ whole-execution approval. Presentation metadata never selects policy.
 A provider can name who must answer a request by passing a required decider to
 `RunContext.input`.
 
-A provider with `executionCheckpoint` reports `session_missing` only after it
+A provider with `retainsExecution` reports `session_missing` only after it
 confirms that the saved session is gone. Other validation or resume failures
 hold the input for retry. See
 [Task continuation](task-continuation.md#continue-a-task).

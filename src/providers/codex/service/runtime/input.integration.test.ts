@@ -132,7 +132,7 @@ it("routes native approvals by profile and decider", async () => {
     id: "codex",
     taskPolicy: codexTaskPolicy,
     capabilities: new TestProvider().capabilities,
-    executionCheckpoint: true,
+    retainsExecution: true,
     run,
   };
 
