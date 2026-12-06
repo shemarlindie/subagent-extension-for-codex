@@ -216,7 +216,6 @@ export function EventDetails({
   rawOnly,
   expandNewestRaw = rawOnly,
 }: EventDetailsProps) {
-  // Fixed at mount so live arrivals do not open as they become newest.
   const [initialNewestId] = useState(() => events.at(-1)?.id);
 
   const toolNames = new Map(
