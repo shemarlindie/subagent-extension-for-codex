@@ -523,6 +523,57 @@ test.each([2, null])(
   },
 );
 
+test("a retained handoff after the budget is spent leaves the message queued", async () => {
+  const started = Promise.withResolvers<RunContext>();
+  const finish = Promise.withResolvers<void>();
+
+  const worker = Object.assign(new TestProvider(), {
+    retainsExecution: true as const,
+  });
+
+  worker.run = async (ctx) => {
+    ctx.execution?.publishRoot({ reply: "first" }, Date.now());
+    started.resolve(ctx);
+    await finish.promise;
+
+    return { reply: "done" };
+  };
+
+  const { c, repo, store } = await setup(worker);
+
+  try {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+
+    const task = await c.start("alice", {
+      ...input(repo),
+      budget: { max_runtime_minutes: 1 },
+    });
+
+    const ctx = await started.promise;
+    await c.send("alice", task.id, "continue", "user");
+    // The deadline passes before its timer runs.
+    vi.setSystemTime(Date.now() + 61_000);
+
+    assert.throws(
+      () => ctx.execution?.nextRoot(),
+      (error) =>
+        error instanceof RunError && error.code === "runtime_budget_exhausted",
+    );
+
+    const saved = store.get(task.id, "alice");
+    assert.equal(saved.turn, 1);
+
+    assert.deepEqual(
+      saved.queue.map((m) => m.message),
+      ["continue"],
+    );
+  } finally {
+    vi.useRealTimers();
+    finish.resolve();
+    await c.close();
+  }
+});
+
 test.each([false, true])(
   "a restart ends a running turn at once (root reply published: %s)",
   async (published) => {
