@@ -56,17 +56,22 @@ queue. Claude uses native streaming input and cancels untaken messages at turn
 end, so the CLI cannot run them as an extra turn. An interrupt ends the current
 turn and keeps the session where possible.
 
-Implement `Provider.recover` for workers that can outlive the service.
+Implement `Provider.release` for workers that can outlive the service.
 
-1. Before dispatch, save the owner and prompt ID with `RunContext.execution`.
-2. On restart, call `execution.terminal(completedAt)` for a saved outcome, then
-   `execution.active()`, which lets startup continue. Stop the worker and its
-   turns. Return the saved outcome or throw `RunError("turn_lost")`, which shows
-   as interrupted. Handle a lost connection the same way. Call
-   `RunContext.promptHeld` for a prompt the worker never received.
-3. Retire the worker before releasing the workspace. If it is still running
-   after a failed stop, throw `RunError("shutdown_unconfirmed")`. The task keeps
-   its execution, and **Retry turn** calls `recover` again.
+1. Before dispatch, save the worker's state with `RunContext.execution`. Publish
+   each completed root reply with `execution.publishRoot`.
+2. Turns end with the service process. On restart, core completes a turn whose
+   reply was published and interrupts any other. If the turn saved state, core
+   keeps it as a worker lock. New turns wait, and worktree changes and deletion
+   are refused.
+3. Core calls `release(state, save)` until it resolves, with backoff. It must be
+   safe to retry. Save progress such as a sent signal through `save`. Resolve
+   `{ promptHeld: true }` if the worker never received the prompt. Throw
+   `ExecutionLost` if the worker crashed, which holds the task for **Retry
+   turn**.
+4. A run that ends while its worker still runs throws
+   `RunError("shutdown_unconfirmed")`. Core ends the turn and releases the
+   worker the same way.
 
 If a Codex child or its background command outlives the parent turn, save the
 parent's reply and mark its turn complete together. While the child runs, the
@@ -305,8 +310,8 @@ immediately before the native call. A changed preview requires another
 confirmation. The native writer check handles other clients.
 
 The service blocks task deletion for the whole selection while any selected task
-is running or awaiting recovery. This includes child sessions running under a
-service-owned Codex turn.
+is running or waiting for its worker to stop. This includes child sessions
+running under a service-owned Codex turn.
 
 A cleanup failure keeps the local task for retry. For Codex, retain the
 confirmed identities across restarts. Before treating the tree as gone, look for

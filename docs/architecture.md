@@ -166,8 +166,8 @@ projects. Recorded changes store hunks without full file contents. Related
 writes commit in one transaction, and notifications run after commit. See
 [Transactions and notifications](database.md#transactions-and-notifications).
 
-After a restart, task control ends turns that outlived the service before
-scheduling queued work. See
+After a restart, task control ends turns from the previous process before
+scheduling queued work, and stops leftover workers in the background. See
 [Reconnect after a restart](task-continuation.md#reconnect-after-a-restart).
 
 ## Workspace and permission boundaries
