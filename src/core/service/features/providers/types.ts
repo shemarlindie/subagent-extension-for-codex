@@ -190,7 +190,7 @@ export interface Provider {
   /** The signed-in account's plan usage. */
   planUsage?: PlanUsageReader;
   run(context: RunContext, prompt: string): Promise<TurnOutput>;
-  /** Reattaches an existing service turn without submitting its prompt again. */
+  /** Stops the worker of a saved execution and ends its turn without resubmitting the prompt. */
   recover?(
     context: RunContext,
     state: Record<string, unknown>,
