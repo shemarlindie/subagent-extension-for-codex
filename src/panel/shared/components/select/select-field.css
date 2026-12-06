@@ -196,16 +196,6 @@ form .select-trigger {
   color: var(--muted);
   text-align: left;
 }
-.notice-more {
-  justify-self: start;
-  padding: 2px 0;
-  border: 0;
-  background: transparent;
-  font-size: 11px;
-  color: var(--muted);
-  cursor: pointer;
-}
-
 .form-error,
 .dialog .form-error {
   color: var(--warn);

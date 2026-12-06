@@ -132,3 +132,14 @@
 .estimated-cost-info {
   display: inline-flex;
 }
+.task-description {
+  margin: 0;
+}
+.task-description:not([data-open]) {
+  /* The preview runs paragraphs together. Opening restores line breaks. */
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
