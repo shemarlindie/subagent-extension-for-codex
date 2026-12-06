@@ -243,6 +243,7 @@
       "task_id": "preview-recorded-mcp",
       "type": "agent.content",
       "timestamp": "2026-10-02T11:30:02.514Z",
+      "occurred_at": "2026-10-02T11:30:02.514Z",
       "data": {
         "message_id": "msg_011CfoJMkvXozN1cdRxH11ms",
         "parent_tool_use_id": null,
@@ -299,7 +300,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "06758585-dea7-4084-9f42-3a1257a2cc2d",
-          "timestamp": "2026-10-07T17:50:23.843Z",
+          "timestamp": "2026-10-02T11:30:02.514Z",
           "request_id": "req_preview_0001",
           "thinking_duration_ms": 614
         }
@@ -369,7 +370,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "82b7093b-8ed2-43cf-b144-8dc1ef15b65e",
-          "timestamp": "2026-10-07T17:50:24.429Z",
+          "timestamp": "2026-10-02T11:30:03.100Z",
           "request_id": "req_preview_0001",
           "wire_tool_inputs": {
             "toolu_01CbH8PdS1B4W2nbZkAAtWEp": {
@@ -478,7 +479,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "bd406802-af4a-41fa-97ff-6f1e3acc71a4",
-          "timestamp": "2026-10-07T17:50:24.460Z",
+          "timestamp": "2026-10-02T11:30:03.131Z",
           "tool_use_result": {
             "type": "text",
             "file": {
@@ -528,6 +529,7 @@
       "task_id": "preview-recorded-mcp",
       "type": "agent.message",
       "timestamp": "2026-10-02T11:30:05.322Z",
+      "occurred_at": "2026-10-02T11:30:05.301Z",
       "data": {
         "message_id": "msg_011CfoJMtkaEsj3eKNxMCvXY",
         "parent_tool_use_id": null,
@@ -579,7 +581,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "df1cece5-97ee-40d1-80d9-2be0d3528fa1",
-          "timestamp": "2026-10-07T17:50:26.630Z",
+          "timestamp": "2026-10-02T11:30:05.301Z",
           "request_id": "req_preview_0002"
         }
       }

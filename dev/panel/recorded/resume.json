@@ -213,7 +213,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "1a4e311f-b9f5-42da-a7e3-b407558cfaaf",
-          "timestamp": "2026-10-07T17:32:02.256Z",
+          "timestamp": "2026-10-02T11:20:04.832Z",
           "request_id": "req_preview_0001",
           "wire_tool_inputs": {
             "toolu_013vk75ryikB9xQ1WqQZ8ZVy": {
@@ -316,7 +316,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "bc90019a-4c8a-4342-92f6-bbb51d5d5015",
-          "timestamp": "2026-10-07T17:32:02.494Z",
+          "timestamp": "2026-10-02T11:20:05.070Z",
           "tool_use_result": "User rejected tool use",
           "tool_result_meta": [
             {
@@ -332,6 +332,7 @@
       "task_id": "preview-recorded-resume",
       "type": "agent.content",
       "timestamp": "2026-10-02T11:20:05.066Z",
+      "occurred_at": "2026-10-02T11:20:05.072Z",
       "data": {
         "message_id": "021cbc20-81a0-472c-ad68-ff01bee79e13",
         "parent_tool_use_id": null,
@@ -366,7 +367,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "021cbc20-81a0-472c-ad68-ff01bee79e13",
-          "timestamp": "2026-10-07T17:32:02.496Z"
+          "timestamp": "2026-10-02T11:20:05.072Z"
         }
       }
     },
@@ -678,7 +679,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "8902332e-c4a5-4a48-8c21-ecc02d3bb37a",
-          "timestamp": "2026-10-07T17:32:08.160Z",
+          "timestamp": "2026-10-02T11:20:10.736Z",
           "request_id": "req_preview_0002",
           "wire_tool_inputs": {
             "toolu_01TtL3VqLYbVvrFeoW1419N6": {
@@ -787,7 +788,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "12ec0925-6342-4dc5-97ab-ca5f1d75edc6",
-          "timestamp": "2026-10-07T17:32:08.200Z",
+          "timestamp": "2026-10-02T11:20:10.776Z",
           "tool_use_result": {
             "type": "text",
             "file": {
@@ -868,6 +869,7 @@
       "task_id": "preview-recorded-resume",
       "type": "agent.content",
       "timestamp": "2026-10-02T11:20:16.665Z",
+      "occurred_at": "2026-10-02T11:20:16.670Z",
       "data": {
         "message_id": "msg_011CfoGy5kc2GDUdfHvjGdGV",
         "parent_tool_use_id": null,
@@ -924,7 +926,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "9e5a82a5-d596-40b7-a798-23e4c92dab08",
-          "timestamp": "2026-10-07T17:32:14.094Z",
+          "timestamp": "2026-10-02T11:20:16.670Z",
           "request_id": "req_preview_0003",
           "thinking_duration_ms": 1768
         }
@@ -935,6 +937,7 @@
       "task_id": "preview-recorded-resume",
       "type": "agent.message",
       "timestamp": "2026-10-02T11:20:16.669Z",
+      "occurred_at": "2026-10-02T11:20:16.676Z",
       "data": {
         "message_id": "msg_011CfoGy5kc2GDUdfHvjGdGV",
         "parent_tool_use_id": null,
@@ -986,7 +989,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "27690f48-37f6-4726-8bf2-f6ced2d683b5",
-          "timestamp": "2026-10-07T17:32:14.100Z",
+          "timestamp": "2026-10-02T11:20:16.676Z",
           "request_id": "req_preview_0003"
         }
       }

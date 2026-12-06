@@ -398,7 +398,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "7d6cc733-bea4-4e07-9505-f1e62f808878",
-          "timestamp": "2026-11-17T07:55:20.474Z",
+          "timestamp": "2026-10-02T11:40:01.330Z",
           "request_id": "req_preview_0001",
           "wire_tool_inputs": {
             "toolu_016GL7KEDKAGgDjARBKMsvUG": {
@@ -443,7 +443,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "d750a6c5-0e6d-40c5-af31-3b77d5184e08",
-          "timestamp": "2026-11-17T07:55:20.502Z",
+          "timestamp": "2026-10-02T11:40:01.358Z",
           "tool_use_result": {
             "type": "text",
             "file": {
@@ -526,7 +526,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "4d84eeab-8157-4438-bf64-0ae29388b892",
-          "timestamp": "2026-11-17T07:55:20.843Z",
+          "timestamp": "2026-10-02T11:40:01.699Z",
           "request_id": "req_preview_0001",
           "wire_tool_inputs": {
             "toolu_01KscTpkkruTo2eBDVg9qGgp": {
@@ -606,7 +606,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "3c50050e-7bae-4280-81c3-f4c24999f566",
-          "timestamp": "2026-11-17T07:55:20.885Z",
+          "timestamp": "2026-10-02T11:40:01.741Z",
           "tool_use_result": {
             "type": "text",
             "file": {
@@ -667,6 +667,7 @@
       "task_id": "preview-recorded-compact",
       "type": "agent.message",
       "timestamp": "2026-10-02T11:40:02.794Z",
+      "occurred_at": "2026-10-02T11:40:02.795Z",
       "data": {
         "message_id": "msg_011Ch899a5atMQ2fMVRbA5sB",
         "parent_tool_use_id": null,
@@ -719,7 +720,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "44608668-0bb5-41e8-afcc-3662d22d6922",
-          "timestamp": "2026-11-17T07:55:21.939Z",
+          "timestamp": "2026-10-02T11:40:02.795Z",
           "request_id": "req_preview_0002"
         }
       }
@@ -1459,7 +1460,7 @@
           "session_id": "preview-session",
           "parent_tool_use_id": null,
           "uuid": "dd0de821-3f69-4598-aa84-7c6b0f16d033",
-          "timestamp": "2026-11-17T07:55:29.819Z",
+          "timestamp": "2026-10-02T11:40:10.675Z",
           "isReplay": false,
           "isSynthetic": true
         }
@@ -1496,7 +1497,7 @@
           "session_id": "preview-session",
           "parent_tool_use_id": null,
           "uuid": "c0cb91c9-86a7-406a-a7e1-14ce72157fe9",
-          "timestamp": "2026-11-17T07:55:29.943Z",
+          "timestamp": "2026-10-02T11:40:10.799Z",
           "isReplay": true
         }
       }
@@ -1968,6 +1969,7 @@
       "task_id": "preview-recorded-compact",
       "type": "agent.content",
       "timestamp": "2026-10-02T11:40:13.625Z",
+      "occurred_at": "2026-10-02T11:40:13.623Z",
       "data": {
         "message_id": "msg_011Ch89APPRLxu9nc621Eok6",
         "parent_tool_use_id": null,
@@ -2022,7 +2024,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "a17240ae-f7db-4068-aa11-056713158a0b",
-          "timestamp": "2026-11-17T07:55:32.767Z",
+          "timestamp": "2026-10-02T11:40:13.623Z",
           "request_id": "req_preview_0003",
           "thinking_duration_ms": 260,
           "thinking_display": "updates",
@@ -2036,6 +2038,7 @@
       "task_id": "preview-recorded-compact",
       "type": "agent.message",
       "timestamp": "2026-10-02T11:40:13.629Z",
+      "occurred_at": "2026-10-02T11:40:13.631Z",
       "data": {
         "message_id": "msg_011Ch89APPRLxu9nc621Eok6",
         "parent_tool_use_id": null,
@@ -2083,7 +2086,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "6db00b6b-f387-413f-8909-a12309f1950c",
-          "timestamp": "2026-11-17T07:55:32.775Z",
+          "timestamp": "2026-10-02T11:40:13.631Z",
           "request_id": "req_preview_0003"
         }
       }

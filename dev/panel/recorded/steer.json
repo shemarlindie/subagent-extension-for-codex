@@ -277,7 +277,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "7124701c-b3c7-453a-ae60-edd5f0778f47",
-          "timestamp": "2026-10-07T17:44:47.273Z",
+          "timestamp": "2026-10-02T11:00:03.033Z",
           "request_id": "req_preview_0001",
           "wire_tool_inputs": {
             "toolu_019dKNR9GBmbLVaCBUcXJy4L": {
@@ -492,7 +492,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "f9802530-6cf6-48c8-b4b6-afa54545207a",
-          "timestamp": "2026-10-07T17:44:52.615Z",
+          "timestamp": "2026-10-02T11:00:08.375Z",
           "tool_use_result": {
             "stdout": "one",
             "stderr": "",
@@ -609,7 +609,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "aa8e814a-85bb-4bca-b6dd-0320b7f21dbc",
-          "timestamp": "2026-10-07T17:44:53.690Z",
+          "timestamp": "2026-10-02T11:00:09.450Z",
           "request_id": "req_preview_0002",
           "wire_tool_inputs": {
             "toolu_01PLhBErZuVErEKKcLuti1uJ": {
@@ -785,7 +785,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "d1d286c1-e272-4d22-9c49-5042e17f10d3",
-          "timestamp": "2026-10-07T17:44:58.741Z",
+          "timestamp": "2026-10-02T11:00:14.501Z",
           "tool_use_result": {
             "stdout": "two",
             "stderr": "",
@@ -832,6 +832,7 @@
       "task_id": "preview-recorded-steer",
       "type": "agent.message",
       "timestamp": "2026-10-02T11:00:16.639Z",
+      "occurred_at": "2026-10-02T11:00:16.638Z",
       "data": {
         "message_id": "msg_011CfoHwtARm95CPM56TXQ6m",
         "parent_tool_use_id": null,
@@ -883,7 +884,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "98e2e423-e9e5-42a1-9477-4a7348deac49",
-          "timestamp": "2026-10-07T17:45:00.878Z",
+          "timestamp": "2026-10-02T11:00:16.638Z",
           "request_id": "req_preview_0003"
         }
       }
@@ -1352,7 +1353,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "00b4f1f0-2c13-4b2a-9915-9a10c1f7a36f",
-          "timestamp": "2026-10-07T17:45:04.336Z",
+          "timestamp": "2026-10-02T11:00:20.096Z",
           "request_id": "req_preview_0004",
           "wire_tool_inputs": {
             "toolu_01WRC1gJFU6NfaSezQ5rxHW6": {
@@ -1399,7 +1400,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "b8495bdf-fdd2-4c0b-9d0b-91a6792922e2",
-          "timestamp": "2026-10-07T17:45:04.349Z",
+          "timestamp": "2026-10-02T11:00:20.109Z",
           "tool_use_result": "Error: Blocked: sleep 30 followed by: echo slow. To wait for a condition, use Monitor with an until-loop (e.g. `until <check>; do sleep 2; done`). To wait for a command you started, use run_in_background: true. Do not chain shorter sleeps to work around this block."
         }
       }
@@ -1527,6 +1528,7 @@
       "task_id": "preview-recorded-steer",
       "type": "agent.content",
       "timestamp": "2026-10-02T11:00:20.252Z",
+      "occurred_at": "2026-10-02T11:00:20.264Z",
       "data": {
         "message_id": "a9ec7a53-54a0-4cac-a2ec-0ea2986ffd4e",
         "parent_tool_use_id": null,
@@ -1561,7 +1563,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "a9ec7a53-54a0-4cac-a2ec-0ea2986ffd4e",
-          "timestamp": "2026-10-07T17:45:04.504Z"
+          "timestamp": "2026-10-02T11:00:20.264Z"
         }
       }
     },
@@ -1906,6 +1908,7 @@
       "task_id": "preview-recorded-steer",
       "type": "agent.message",
       "timestamp": "2026-10-02T11:00:22.824Z",
+      "occurred_at": "2026-10-02T11:00:22.832Z",
       "data": {
         "message_id": "msg_011CfoHxQnvW62fTe8TqF1P4",
         "parent_tool_use_id": null,
@@ -1957,7 +1960,7 @@
           "parent_tool_use_id": null,
           "session_id": "preview-session",
           "uuid": "217b2673-953a-414f-aefe-d753a0315cbf",
-          "timestamp": "2026-10-07T17:45:07.072Z",
+          "timestamp": "2026-10-02T11:00:22.832Z",
           "request_id": "req_preview_0005"
         }
       }

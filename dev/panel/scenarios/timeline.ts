@@ -444,8 +444,8 @@ export class Timeline {
     gapMs?: number,
     measured?: ClaudeMeasurements,
   ) {
-    const emit = (type: string, data: Data) =>
-      this.add(type, { ...data, raw_response: message }, gapMs);
+    const emit = (type: string, data: Data, occurredAt?: string) =>
+      this.add(type, { ...data, raw_response: message }, gapMs, occurredAt);
 
     this.normalize(
       { emit, emitOpaque: emit } as unknown as RunContext,

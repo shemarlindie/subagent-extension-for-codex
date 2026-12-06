@@ -167,16 +167,26 @@ function normalizeClaudeMessage(
     type: K,
     data: D,
   ) => {
-    const messageFields =
+    const message =
       (type === "agent.message" || type === "agent.content") &&
       (m.type === "assistant" || m.type === "user")
-        ? {
-            message_id: m.type === "assistant" ? m.message.id : m.uuid,
-            parent_tool_use_id: m.parent_tool_use_id,
-          }
-        : {};
+        ? m
+        : undefined;
 
-    c.emit(type, present(type, { ...messageFields, ...data }));
+    const messageFields = message
+      ? {
+          message_id:
+            message.type === "assistant" ? message.message.id : message.uuid,
+          parent_tool_use_id: message.parent_tool_use_id,
+        }
+      : {};
+
+    // The SDK's native time is for display only, so ordering stays on IDs.
+    c.emit(
+      type,
+      present(type, { ...messageFields, ...data }),
+      message?.timestamp,
+    );
   };
 
   // A synthetic SDK message can supply the visible event's fields.
