@@ -143,10 +143,7 @@ const mcpToolRequest = {
   presentation: {
     description: "Allow the notes MCP server to run save_note?",
     approveLabel: "Approve once",
-    details: [
-      { name: "title", value: "Fixture" },
-      { name: "body", value: noteBody },
-    ],
+    input: { title: "Fixture", body: noteBody },
   },
   required_decider: "user",
   input: {
@@ -165,6 +162,22 @@ const mcpTool = lifecycle(
   ["task.queued"],
   ["task.started", { turn: 1 }],
   ["agent.input_required", { request: mcpToolRequest }],
+);
+
+// The same MCP tool call from Claude, which sends the arguments as its input.
+const claudeMcpToolRequest = {
+  id: "preview-claude-mcp-tool-request",
+  tool: "mcp__notes__save_note",
+  kind: "permission",
+  input: { title: "Fixture", body: noteBody },
+} satisfies Task["pending_input"];
+
+const claudeMcpTool = lifecycle(
+  "preview-claude-mcp-tool",
+  31,
+  ["task.queued"],
+  ["task.started", { turn: 1 }],
+  ["agent.input_required", { request: claudeMcpToolRequest }],
 );
 
 export const inputTasks: Task[] = [
@@ -243,6 +256,24 @@ export const inputTasks: Task[] = [
     pending_input: mcpToolRequest,
     ...timestamps(30, 1),
   },
+  {
+    ...taskBase,
+    id: "preview-claude-mcp-tool",
+    title: "File the expiry findings",
+    description: "Record the session expiry findings in the team notes.",
+    worker_profile: "implementer",
+    provider_options: settingOptions(),
+    status: "waiting",
+    waiting_reason: "waiting_for_permission",
+    pending_input: claudeMcpToolRequest,
+    ...timestamps(31, 1),
+  },
 ];
 
-export const inputTimelines = [question, stacked, permission, mcpTool];
+export const inputTimelines = [
+  question,
+  stacked,
+  permission,
+  mcpTool,
+  claudeMcpTool,
+];

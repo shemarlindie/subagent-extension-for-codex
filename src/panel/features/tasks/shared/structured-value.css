@@ -1,0 +1,78 @@
+/*
+ * Labelled values for tool inputs and event fields in Activity and permission
+ * requests. Their wrappers set the `value-area` container that sizes the layout.
+ */
+.activity-body,
+.permission-details {
+  container: value-area / inline-size;
+}
+.value-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.value-fields {
+  margin: 8px 0;
+  font-size: 12px;
+}
+.value-fields > div {
+  display: grid;
+  grid-template-columns: minmax(80px, 140px) minmax(0, 1fr);
+  gap: 12px;
+  margin: 6px 0;
+}
+.value-fields dt {
+  color: var(--muted);
+}
+.value-fields dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.value-fields .value-fields {
+  margin: 0;
+}
+/*
+ * Nested fields start each value right after its label and wrap like text.
+ * Nested groups and blocks go below the label.
+ */
+.value-fields .value-fields > div {
+  display: block;
+  margin: 4px 0;
+}
+.value-fields .value-fields dt {
+  display: inline;
+  margin-right: 8px;
+}
+.value-fields .value-fields dd {
+  display: inline;
+}
+.value-fields .value-fields dd:has(> .value-fields, > .value-list, > pre) {
+  display: block;
+  padding-left: 12px;
+}
+.value-list {
+  margin: 0;
+  padding-left: 18px;
+}
+.value-list li + li {
+  margin-top: 6px;
+}
+/* In a narrow container, every field lays out like a nested one. */
+@container value-area (max-width: 440px) {
+  .value-fields > div {
+    display: block;
+    margin: 4px 0;
+  }
+  .value-fields dt {
+    display: inline;
+    margin-right: 8px;
+  }
+  .value-fields dd {
+    display: inline;
+  }
+  .value-fields dd:has(> .value-fields, > .value-list, > pre) {
+    display: block;
+    padding-left: 12px;
+  }
+}

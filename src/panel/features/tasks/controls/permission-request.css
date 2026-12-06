@@ -35,88 +35,21 @@
   color: var(--muted);
   font-size: 12px;
 }
-.permission-details,
-.permission-nested-details {
+.permission-details {
   display: grid;
   gap: 8px;
   min-width: 0;
+}
+.permission-details > .value-fields {
   margin: 0;
 }
-.permission-details > div,
-.permission-nested-details > div {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-.permission-details dt,
-.permission-nested-details dt {
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 600;
-}
-.permission-details dd,
-.permission-nested-details dd {
-  min-width: 0;
-  margin: 0;
-}
-.permission-value-text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: 12px;
-  line-height: 1.5;
-}
-.permission-command {
-  max-width: 100%;
+/* Commands sit in a compact card, so their blocks are tighter than Activity's. */
+.permission-details pre {
   margin: 0;
   padding: 8px 10px;
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--text);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font:
-    12px/1.5 ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace;
 }
-.permission-command code,
 .permission-request-heading code {
   font: inherit;
-}
-.permission-scalar {
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-  font-size: 12px;
-}
-.permission-value-list {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding-left: 20px;
-}
-.permission-nested-details {
-  padding-left: 10px;
-  border-left: 1px solid var(--line);
-}
-.permission-detail-lines {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 12px;
-  line-height: 1.5;
-}
-.permission-detail-lines li {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.permission-detail-name {
-  color: var(--muted);
 }
 .permission-message {
   display: grid;

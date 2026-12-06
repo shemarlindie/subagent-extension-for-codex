@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
 
-import { scalarText } from "../../../../core/shared/text.ts";
+import { fieldLabel, scalarText } from "../../../../core/shared/text.ts";
 import { CodeBlock } from "../../file-preview/code-block.tsx";
 import { MarkdownView } from "../../file-preview/markdown/markdown-view.tsx";
-import { label, MAX_ACTIVITY_DEPTH, record } from "./activity-utils.ts";
-import { ActivityValue } from "./activity-value.tsx";
-import { NestedContentOmitted } from "./nested-content-omitted.tsx";
-
-export { ActivityValue };
+import {
+  MAX_VALUE_DEPTH,
+  NestedContentOmitted,
+  StructuredValue,
+} from "../shared/structured-value.tsx";
+import { record } from "./activity-utils.ts";
 
 // A closed ``` fence: group 1 is the optional info string and group 2 the code.
 // Unclosed fences (still streaming) do not match and stay plain text.
@@ -88,7 +89,7 @@ export function ActivityContent({
   if (
     content !== null &&
     typeof content === "object" &&
-    depth > MAX_ACTIVITY_DEPTH
+    depth > MAX_VALUE_DEPTH
   ) {
     return <NestedContentOmitted />;
   }
@@ -132,7 +133,7 @@ export function ActivityContent({
         {block.citations != null && (
           <details>
             <summary>Citations</summary>
-            <ActivityValue value={block.citations} depth={depth + 1} />
+            <StructuredValue value={block.citations} depth={depth + 1} />
           </details>
         )}
       </>
@@ -173,7 +174,7 @@ export function ActivityContent({
     return (
       <section>
         <p>{scalarText(block.name, "Tool call")}</p>
-        <ActivityValue value={block.input} depth={depth + 1} />
+        <StructuredValue value={block.input} depth={depth + 1} />
       </section>
     );
   }
@@ -216,7 +217,7 @@ export function ActivityContent({
       body = <ActivityContent content={source.content} depth={depth + 1} />;
     } else {
       body = (
-        <ActivityValue
+        <StructuredValue
           value={{ source: { ...source, data: undefined } }}
           depth={depth + 1}
         />
@@ -234,7 +235,7 @@ export function ActivityContent({
   }
 
   if (!Object.keys(block).length) {
-    return <ActivityValue value={content} depth={depth} />;
+    return <StructuredValue value={content} depth={depth} />;
   }
 
   // Includes search/code results, citations, tool references and future blocks.
@@ -242,8 +243,8 @@ export function ActivityContent({
 
   return (
     <section>
-      {typeof type === "string" && <p className="muted">{label(type)}</p>}
-      <ActivityValue value={fields} depth={depth + 1} />
+      {typeof type === "string" && <p className="muted">{fieldLabel(type)}</p>}
+      <StructuredValue value={fields} depth={depth + 1} />
     </section>
   );
 }

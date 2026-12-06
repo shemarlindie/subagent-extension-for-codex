@@ -448,9 +448,10 @@ Questions appear as inline cards with single or multiple choices, custom
 answers, skips and **Respond**. Several questions form a stack you can step
 through. Unsent answers survive switching tasks until reload.
 
-Permission requests show their full payload in Chat, with commands formatted as
-code. Codex MCP tool requests show one line per argument instead. Add an
-optional message, then choose **Deny** or **Approve**. Requests default to deny.
+Permission requests show their full payload in Chat, laid out like Activity
+details, with commands formatted as code. MCP tool requests from either provider
+show one field per argument. Add an optional message, then choose **Deny** or
+**Approve**. Requests default to deny.
 
 ### Reading position
 

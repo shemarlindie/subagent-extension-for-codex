@@ -20,6 +20,13 @@ export const withFinalPeriod = (text: string) =>
 export const titleCase = (value: string) =>
   value.charAt(0).toUpperCase() + labelFromKey(value.slice(1));
 
+/** A field or event name as a label: `resetsAt` and `agent.input` read "Resets at" and "Agent input". */
+export const fieldLabel = (key: string) => {
+  const words = key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_.]/g, " ");
+
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
 const compactCount = new Intl.NumberFormat("en-US", {
   notation: "compact",
   maximumFractionDigits: 1,

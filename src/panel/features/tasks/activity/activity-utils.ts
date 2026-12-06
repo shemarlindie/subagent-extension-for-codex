@@ -8,7 +8,7 @@ import type {
 } from "../../../../core/shared/providers/activity/types.ts";
 import type { ActivityGroup } from "../../../../core/shared/tasks/activity/activity-events.ts";
 import { compactionTitle } from "../../../../core/shared/tasks/compaction.ts";
-import { formatCount } from "../../../../core/shared/text.ts";
+import { fieldLabel, formatCount } from "../../../../core/shared/text.ts";
 import type { Event } from "../../../app/state/types.ts";
 import {
   formatUserDateTime,
@@ -16,19 +16,10 @@ import {
 } from "../../../shared/utils/user-date-time.ts";
 import { formatDuration } from "../list/duration.ts";
 
-// Keep prose blocks and structured metadata within the same nesting budget.
-export const MAX_ACTIVITY_DEPTH = 6;
-
 export const record = (value: unknown): Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
-
-export const label = (key: string) => {
-  const words = key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_.]/g, " ");
-
-  return words.charAt(0).toUpperCase() + words.slice(1);
-};
 
 const isText = (
   block: ActivityContent,
@@ -192,7 +183,7 @@ export function eventTitle(event: Event, failed: boolean, toolName?: string) {
     return `Agent ${failed ? "failed" : "finished"}`;
   }
 
-  return compactionTitle(event) ?? label(event.type);
+  return compactionTitle(event) ?? fieldLabel(event.type);
 }
 
 /** Rebuilds visible content blocks from provider-normalized stream updates. */

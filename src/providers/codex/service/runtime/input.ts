@@ -174,16 +174,9 @@ async function approveMcpTool(
 
   if (!confirmation.success) return { action: "decline", content: null };
   const { serverName, message, _meta } = confirmation.data;
-  const args = _meta.tool_params_display ?? [];
 
-  // Name the server and tool only when Codex's message does not already.
-  const target =
-    message.includes(serverName) && message.includes(_meta.tool_name)
-      ? []
-      : [
-          { name: "Server", value: serverName },
-          { name: "Tool", value: _meta.tool_name },
-        ];
+  const named =
+    message.includes(serverName) && message.includes(_meta.tool_name);
 
   const approved = await approve(
     "Codex MCP tool",
@@ -196,13 +189,16 @@ async function approveMcpTool(
     },
     {
       description: message,
-      details: [
-        ...target,
-        ...args.map(({ name, value }) => ({
-          name,
-          value: typeof value === "string" ? value : JSON.stringify(value),
-        })),
-      ],
+      // Show arguments as fields, and the server and tool only when the message doesn't name them.
+      input: {
+        ...(!named && { Server: serverName, Tool: _meta.tool_name }),
+        ...Object.fromEntries(
+          (_meta.tool_params_display ?? []).map(({ name, value }) => [
+            name,
+            value,
+          ]),
+        ),
+      },
     },
     !!_meta.codex_sensitive_action,
   );

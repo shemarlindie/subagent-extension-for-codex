@@ -193,9 +193,7 @@ it("routes native approvals by profile and decider", async () => {
 
     // The message already names the server and tool, so only arguments show.
     if (tool === "Codex MCP tool") {
-      expect(req.presentation?.details).toEqual([
-        { name: "title", value: "Fixture" },
-      ]);
+      expect(req.presentation?.input).toEqual({ title: "Fixture" });
     }
 
     c.input(
