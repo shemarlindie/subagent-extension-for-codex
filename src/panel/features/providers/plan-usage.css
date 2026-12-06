@@ -12,8 +12,6 @@ header .plan-usage-meter {
 }
 header .plan-usage-meter-label {
   font-size: 8px;
-  /* A step lighter than the number, in any state. */
-  color: color-mix(in srgb, currentColor 70%, transparent);
 }
 /* Three digits shrink to stay near the label's width. */
 header .plan-usage-meter [data-long] {

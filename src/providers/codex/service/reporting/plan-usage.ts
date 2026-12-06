@@ -71,34 +71,66 @@ export class CodexPlanUsage implements PlanUsageReader {
   private started = -Infinity;
   private pending?: Promise<void>;
   private listeners = new Set<() => void>();
-  constructor(private read: () => Promise<unknown>) {}
+  private scope?: string;
+
+  constructor(
+    private read: () => Promise<{ scope: string; limits: unknown }>,
+  ) {}
+
+  /** Discard the previous account's windows as soon as the CLI reports a switch. */
+  followAccount(scope: string, noPlan: boolean) {
+    if (this.scope === scope) return;
+    const switched = this.scope !== undefined;
+    this.scope = scope;
+    if (noPlan) this.value = null;
+    else if (switched) this.value = { provider: "codex", windows: [] };
+    for (const listener of this.listeners) listener();
+  }
+
   current() {
-    if (Date.now() - this.started >= 5 * 60_000) void this.refreshNow();
+    const interval = this.needsRetry() ? 30_000 : 5 * 60_000;
+    if (Date.now() - this.started >= interval) void this.refreshNow();
 
     return this.value;
   }
 
   refreshNow() {
     if (this.pending) return this.pending;
-    if (Date.now() - this.started < 10000) return Promise.resolve();
-    this.started = Date.now();
+    const wait = this.started + 10_000 - Date.now();
+    if (wait > 0 && !this.needsRetry()) return Promise.resolve();
 
-    this.pending = this.read()
-      .then((value) => (value === null ? null : accountUsage(value)))
-      .catch((error) => {
-        logError("provider.plan_usage_failed", error, { provider: "codex" });
-
-        return { provider: "codex", windows: [], read_at: Date.now() };
-      })
-      .then((value) => {
-        this.value = value;
-        for (const listener of this.listeners) listener();
-      })
-      .finally(() => {
-        this.pending = undefined;
-      });
+    this.pending = this.refresh(wait);
 
     return this.pending;
+  }
+
+  private needsRetry() {
+    return this.value?.stale || this.value?.windows.length === 0;
+  }
+
+  private async refresh(wait: number) {
+    // Opening the meter during the cooldown shares one retry at the next allowed time.
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    this.started = Date.now();
+
+    try {
+      const { scope, limits } = await this.read();
+
+      if (scope === this.scope && this.value !== null) {
+        this.value = accountUsage(limits);
+      }
+    } catch (error) {
+      logError("provider.plan_usage_failed", error, { provider: "codex" });
+
+      if (this.value?.windows.length) {
+        this.value = { ...this.value, stale: true };
+      } else if (this.value === undefined) {
+        this.value = { provider: "codex", windows: [] };
+      }
+    } finally {
+      this.pending = undefined;
+      for (const listener of this.listeners) listener();
+    }
   }
 
   watch(listener: () => void) {

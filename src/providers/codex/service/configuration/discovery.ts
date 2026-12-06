@@ -14,6 +14,7 @@ import type {
   ProviderPolicy,
   ProviderReadiness,
 } from "../../../../core/shared/providers/types.ts";
+import { CodexPlanUsage } from "../reporting/plan-usage.ts";
 import {
   NativeRequestError,
   type AppServerClient,
@@ -33,15 +34,18 @@ interface Discovery {
   readiness: ProviderReadiness;
 }
 
-async function accountType(client: AppServerClient) {
-  const { account } = z
-    .object({ account: z.object({ type: z.string() }).nullable() })
-    .parse(await client.request("account/read", { refreshToken: false }));
-
-  if (!account) throw new Error("Run codex login, then recheck.");
-
-  return account.type;
-}
+const accountResponse = z.object({
+  account: z
+    .object({
+      type: z.string(),
+      email: z.string().nullish(),
+      workspaceName: z.string().nullish(),
+      planType: z.string().nullish(),
+    })
+    .nullable(),
+  userId: z.string().nullish(),
+  workspaceRouting: z.object({ chatgptAccountId: z.string() }).nullish(),
+});
 
 function upgradeInfo(path = ""): ProviderUpgradeInfo {
   if (/\/Caskroom\/codex\//.test(path)) {
@@ -92,6 +96,8 @@ function discoveryError(error: unknown) {
 
 export class CodexDiscovery {
   private cli: CodexCli;
+  private accountRequest = 0;
+  private observedRequest = 0;
   private catalog = new CachedRead<ModelChoice[]>({
     failureEvent: "provider.discovery_failed",
   });
@@ -114,9 +120,24 @@ export class CodexDiscovery {
     this.cli = new CodexCli(env, platform, arch);
   }
 
+  /** A missing or incompatible installation has no quota to display. */
+  private async installation(options: CheckOptions) {
+    const request = ++this.accountRequest;
+    const status = await this.cli.status(options);
+
+    if (
+      !status.ready &&
+      (!status.details.executable || status.details.problem === "too_old")
+    ) {
+      this.observeAccount(request, "no compatible CLI", true);
+    }
+
+    return status;
+  }
+
   /** Folder trust and session management need only a compatible local CLI. */
   async localLaunch() {
-    const status = await this.cli.status({ retryFailed: true });
+    const status = await this.installation({ retryFailed: true });
     const path = status.details.executable;
     if (!status.ready || !path) throw new Error(status.message);
 
@@ -134,7 +155,7 @@ export class CodexDiscovery {
     options: CheckOptions = {},
     workspace?: string,
   ): Promise<Discovery> {
-    const installation = await this.cli.status(options);
+    const installation = await this.installation(options);
     const path = installation.details.executable;
     if (!installation.ready || !path) return { readiness: installation };
 
@@ -174,7 +195,12 @@ export class CodexDiscovery {
       async (client) => {
         progress.connected = true;
 
-        const policy = await within(this.readPolicy(client), timeout, 8000);
+        // Quota reads start from the root, which may resolve a relative home differently.
+        const policy = await within(
+          this.readPolicy(client, cwd === this.root),
+          timeout,
+          8000,
+        );
 
         return { readiness: installation, policy, home: client.home };
       },
@@ -243,18 +269,47 @@ export class CodexDiscovery {
     };
   }
 
-  async rateLimits() {
-    const { path } = await this.ready();
+  readonly planUsage = new CodexPlanUsage(() =>
+    this.withConfigClient(async (client) => {
+      const { scope, type } = await this.readAccount(client);
 
-    return withTaskServer(
-      this.root,
-      this.root,
-      launchSettings(path, this.env),
-      async (client) =>
-        (await accountType(client)) === "chatgpt"
-          ? client.request("account/rateLimits/read", {})
-          : null,
+      const limits =
+        type === "chatgpt"
+          ? await client.request("account/rateLimits/read", {})
+          : null;
+
+      return { scope, limits };
+    }),
+  );
+
+  /** Readiness reads in the quota's Codex home can also discover an account change. */
+  private async readAccount(client: AppServerClient, observe = true) {
+    const request = ++this.accountRequest;
+
+    const { account, userId, workspaceRouting } = accountResponse.parse(
+      await client.request("account/read", { refreshToken: false }),
     );
+
+    const scope = JSON.stringify([
+      account?.type,
+      userId ?? account?.email,
+      // Workspace names can repeat, so prefer the workspace ID.
+      workspaceRouting?.chatgptAccountId ?? account?.workspaceName,
+      account?.planType,
+    ]);
+
+    if (observe) {
+      this.observeAccount(request, scope, account?.type !== "chatgpt");
+    }
+
+    return { scope, type: account?.type };
+  }
+
+  /** Keep a later account or installation observation if calls return out of order. */
+  private observeAccount(request: number, scope: string, noPlan: boolean) {
+    if (request <= this.observedRequest) return;
+    this.observedRequest = request;
+    this.planUsage.followAccount(scope, noPlan);
   }
 
   async withConfigClient<T>(
@@ -264,8 +319,9 @@ export class CodexDiscovery {
     return withTaskServer(this.root, cwd, await this.localLaunch(), read);
   }
 
-  private async readPolicy(client: AppServerClient) {
-    await accountType(client);
+  private async readPolicy(client: AppServerClient, observeAccount: boolean) {
+    const { type } = await this.readAccount(client, observeAccount);
+    if (!type) throw new Error("Run codex login, then recheck.");
 
     z.object({
       data: z.array(z.object({ id: z.string(), allowed: z.boolean() })),

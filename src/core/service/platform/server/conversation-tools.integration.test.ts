@@ -9,6 +9,7 @@ import { fixtureProvider } from "../../../../../dev/service/fixture-provider-tes
 import { FixtureProvider } from "../../../../../dev/service/fixture-provider.ts";
 import { copyCommittedRepository } from "../../../../../tests/support/repository-test-harness.ts";
 import { until } from "../../../../../tests/support/until.ts";
+import type { PlanUsage } from "../../../shared/providers/plan-usage.ts";
 import { panelSettingsDefaults } from "../../../shared/settings/settings-schema.ts";
 import { SendRejectedError } from "../../../shared/tasks/conversation/send-errors.ts";
 import type { Task } from "../../../shared/tasks/model.ts";
@@ -569,6 +570,52 @@ test("undo restores removed queued messages with their identity, and never start
   } finally {
     await c.close();
   }
+});
+
+test("the task list prefers measured quota and reports unavailable quota when no reading remains", async () => {
+  const { c, user } = await setup();
+  onTestFinished(() => c.close());
+
+  await user("app_update_settings", {
+    set: { panel: { plan_usage_meter: true } },
+  });
+
+  const account = (current: () => PlanUsage | null) =>
+    Object.assign(fixtureProvider(), {
+      planUsage: { current, async refreshNow() {}, watch() {} },
+    });
+
+  let reading: PlanUsage | null = null;
+
+  c.providers.set(
+    "codex",
+    account(() => reading),
+  );
+
+  const home = async () =>
+    (
+      await user<{ view: { plan_usage?: PlanUsage } }>("app_wait_for_updates", {
+        view: { list: {} },
+      })
+    ).view.plan_usage;
+
+  expect(await home()).toBeUndefined();
+
+  reading = { provider: "codex", windows: [] };
+  expect(await home()).toEqual(reading);
+
+  const measured = {
+    provider: "claude",
+    read_at: 1,
+    windows: [{ id: "five_hour", label: "5h", utilization: 0 }],
+  };
+
+  c.providers.set(
+    "claude",
+    account(() => measured),
+  );
+
+  expect(await home()).toEqual(measured);
 });
 
 test("a reply streams as a draft the panel and parent can read, and only the finished message is stored", async () => {

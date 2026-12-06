@@ -11,6 +11,7 @@ import { Infotip } from "../../shared/components/infotip.tsx";
 import { LOADING_SKELETON_CONFIG } from "../../shared/components/loading-skeleton/loading-skeleton-config.ts";
 import { useLoadingSkeletonDelay } from "../../shared/components/loading-skeleton/loading-skeleton.tsx";
 import { ProgressBar } from "../../shared/components/progress-bar/progress-bar.tsx";
+import { formatUserDateTime } from "../../shared/utils/user-date-time.ts";
 import {
   elapsedShare,
   formatPlanTime,
@@ -89,7 +90,7 @@ export function PlanUsageMeter() {
     return null;
   }
 
-  if (!planUsage.windows.length) {
+  if (!planUsage.windows.length || planUsage.read_at === undefined) {
     return (
       <span
         className="plan-usage-meter"
@@ -100,13 +101,22 @@ export function PlanUsageMeter() {
     );
   }
 
-  const { windows, top, warning } = planUsageState(planUsage, now);
+  const { windows, top } = planUsageState(planUsage, now);
   const time = (at: number) => formatPlanTime(at, now, host).toLowerCase();
+
+  const measuredAt = planUsage.stale ? planUsage.read_at : now;
+
+  const warn = (window: ActivityRateLimitWindow) =>
+    (!planUsage.stale && window.utilization >= WARNING_SHARE) || undefined;
+
+  const readStatus = planUsage.stale
+    ? "refresh failed"
+    : `updated ${time(planUsage.read_at)}`;
 
   const reset = (window: ActivityRateLimitWindow) =>
     window.resetsAt === undefined
       ? undefined
-      : `resets ${time(window.resetsAt * 1000)}`;
+      : `${window.resetsAt * 1000 <= now ? "reset was due" : "resets"} ${time(window.resetsAt * 1000)}`;
 
   const label =
     top.utilization >= 1 &&
@@ -150,6 +160,7 @@ export function PlanUsageMeter() {
       onOpenChange={refresh}
       triggerLabel={[
         `Plan usage: ${percent(top)}% ${top.label.toLowerCase()}`,
+        planUsage.stale && "last known usage",
         reset(top),
       ]
         .filter(Boolean)
@@ -160,17 +171,23 @@ export function PlanUsageMeter() {
             <strong>{plan} usage</strong>
             <span className="muted">
               {" · "}
-              {showRefreshing
-                ? "refreshing…"
-                : `updated ${time(planUsage.read_at)}`}
+              {showRefreshing ? "refreshing…" : readStatus}
+              {planUsage.stale && (
+                <>
+                  <br />
+                  Last read{" "}
+                  {formatUserDateTime(
+                    new Date(planUsage.read_at).toISOString(),
+                    host,
+                    { second: undefined, timeZoneName: undefined },
+                  )}
+                </>
+              )}
             </span>
           </span>
           <span className="plan-usage-tooltip-rows">
             {windows.map((window) => (
-              <span
-                key={window.id}
-                data-warning={window.utilization >= WARNING_SHARE || undefined}
-              >
+              <span key={window.id} data-warning={warn(window)}>
                 <span>{percent(window)}%</span>
                 <span>
                   {window.label.toLowerCase()}
@@ -180,7 +197,7 @@ export function PlanUsageMeter() {
                 </span>
                 <ProgressBar
                   value={window.utilization}
-                  marker={elapsedShare(window, now)}
+                  marker={elapsedShare(window, measuredAt)}
                 />
               </span>
             ))}
@@ -192,14 +209,14 @@ export function PlanUsageMeter() {
         type="button"
         id="plan-usage"
         className="text-button plan-usage-meter"
-        data-warning={warning || undefined}
+        data-warning={warn(top)}
       >
         {/* The trigger's accessible name already says this. */}
         <span aria-hidden="true" data-long={percent(top) >= 100 || undefined}>
           {percent(top)}%
         </span>
         <span aria-hidden="true" className="plan-usage-meter-label">
-          {label}
+          {planUsage.stale ? "last read" : label}
         </span>
       </button>
     </Infotip>

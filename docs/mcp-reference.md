@@ -298,9 +298,10 @@ the projects match `list_projects`. Chat and Activity take the selected
 `task_id` and an `after` cursor, and pending updates take a `conversation_id`.
 Only the first Chat read (cursor 0) includes the request. Messages include their
 `attachments`, without where the service stores them. The view has `plan_usage`
-when the `plan_usage_meter` panel setting is on and the provider reports usage
-windows for the signed-in plan, and `app_refresh_plan_usage` reads it again, at
-most every 10 seconds. The view has `updating: true` while the service
+when the `plan_usage_meter` panel setting is on and the provider has quota to
+show. Empty `windows` means quota is unavailable. A reading with `stale: true`
+keeps its last successful `read_at`. `app_refresh_plan_usage` reads at most once
+every 10 seconds. The view has `updating: true` while the service
 [drains for an update](task-continuation.md#updates-and-service-handoff).
 
 `app_get_attachment` reads an attachment by `task_id`, the `message_id` of the

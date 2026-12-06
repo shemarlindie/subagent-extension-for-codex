@@ -14,7 +14,6 @@ import { CodexDiscovery } from "./configuration/discovery.ts";
 import { codexFolderTrust } from "./configuration/folder-trust.ts";
 import { launchSettings } from "./configuration/launch-settings.ts";
 import { projectTrust } from "./configuration/project-trust.ts";
-import { CodexPlanUsage } from "./reporting/plan-usage.ts";
 import { CodexProvider } from "./runtime/provider.ts";
 
 export const codexRegistration = {
@@ -59,7 +58,7 @@ export const codexRegistration = {
       folderTrust: codexFolderTrust((read, cwd) =>
         discovery.withConfigClient(read, cwd),
       ),
-      planUsage: new CodexPlanUsage(() => discovery.rateLimits()),
+      planUsage: discovery.planUsage,
       readiness: async (options?: CheckOptions, repository?: string) =>
         (await discovery.read(options, repository)).readiness,
       policy: async (_settings?: SettingsValues, repository?: string) =>

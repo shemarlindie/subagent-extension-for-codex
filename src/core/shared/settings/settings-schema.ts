@@ -103,7 +103,7 @@ const panelSchema = z
     plan_usage_meter: settingSwitch(
       false,
       "Plan usage meter",
-      "Show how much of your Claude plan's usage limits you have used, beside Settings.",
+      "Show the worker account’s plan usage beside Settings.",
       ["usage", "limits", "rate limit", "quota", "header"],
     ),
     attachment_wrap_lines: settingSwitch(
