@@ -207,9 +207,14 @@ test("grouped tool activity retains individual raw inspections while progress re
 
   assert.deepEqual(expandedJson(raw), JSON.parse(JSON.stringify(started.data)));
 
-  assert.equal(
-    view.container.querySelectorAll("details.activity-raw").length,
-    3,
+  const entries = Array.from(
+    view.container.querySelectorAll<HTMLDetailsElement>("details.activity-raw"),
+  );
+
+  // Only the newest entry when Debug opened starts open. Arrivals stay closed.
+  assert.deepEqual(
+    entries.map((entry) => entry.open),
+    [false, true, true],
   );
 });
 
