@@ -238,6 +238,8 @@ export class CodexProvider implements Provider {
     requireCheckpoint(ctx);
     const state = executionState.parse(saved);
     const server = new TaskServer(this.options.socketRoot, state.owner.key);
+    // Service startup waits for this, not for a stop that can take seconds.
+    ctx.execution.active();
 
     if (state.outcome && !state.retained) {
       ctx.execution.terminal(state.outcome.completedAt);

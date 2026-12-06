@@ -437,7 +437,8 @@ it.each([
       signalled: true,
     });
 
-    // Recovery waits until the first signal finally takes effect.
+    // Startup continues while recovery waits for the first signal to take effect.
+    expect(execution.active).toHaveBeenCalledOnce();
     setTimeout(() => process.kill(pid, "SIGTERM"), 300);
     await expect(recovery).rejects.toMatchObject({ code: "turn_lost" });
     expect(await readFile(join(root, "signals"), "utf8")).toBe("SIGTERM\n");
