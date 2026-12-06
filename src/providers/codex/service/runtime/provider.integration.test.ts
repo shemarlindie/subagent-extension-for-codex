@@ -29,10 +29,10 @@ it.each([
   "skills",
   "manual compact",
   "lost compact identity",
-  "receipt",
+  "drop steer",
   "fail",
   "shutdown failure",
-])("handles native turn recovery and cleanup on %s", async (prompt) => {
+])("handles a native turn on %s", async (prompt) => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "codex-runtime-")));
 
   onTestFinished(() => rm(root, { recursive: true, force: true }));
@@ -180,7 +180,7 @@ it.each([
     return;
   }
 
-  if (prompt === "receipt") {
+  if (prompt === "drop steer") {
     const steer = { id: "steer", text: "One more thing" };
 
     ctx.acceptSteers = (sink) => {
@@ -365,7 +365,7 @@ it.each([
     return;
   }
 
-  if (prompt === "drop reply" || prompt === "receipt") {
+  if (prompt === "drop reply" || prompt === "drop steer") {
     // The service stops a server it lost contact with, then ends the turn.
     await expect(run).rejects.toMatchObject({ code: "turn_lost" });
     expect(ctx.steerTaken).not.toHaveBeenCalled();

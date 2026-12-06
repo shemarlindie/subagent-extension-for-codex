@@ -422,7 +422,7 @@ lines.on("line", (line) => {
 
     reply({ turn: { ...turn, status: "inProgress" } });
 
-    if (params.input[0].text === "receipt") {
+    if (params.input[0].text === "drop steer") {
       turn.status = "inProgress";
 
       return;

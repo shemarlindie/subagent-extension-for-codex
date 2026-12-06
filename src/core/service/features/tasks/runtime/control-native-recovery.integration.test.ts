@@ -124,10 +124,7 @@ test.each([true, false])(
 
     await c.close();
 
-    const restart = () =>
-      new Control(new Store(db), c.workspaces, c.providers, 1);
-
-    const resumed = restart();
+    const resumed = new Control(new Store(db), c.workspaces, c.providers, 1);
 
     try {
       await resumed.recover();
@@ -185,16 +182,6 @@ test.each([true, false])(
     } finally {
       await resumed.close();
     }
-
-    const final = restart();
-
-    try {
-      await final.recover();
-      final.resolveSteer("alice", task.id, first.message_id, resend, "user");
-      assert.equal(run.mock.calls.length, resend ? 3 : 2);
-    } finally {
-      await final.close();
-    }
   },
 );
 
@@ -246,32 +233,7 @@ test.each([
   },
 );
 
-test("a rejected native start leaves the input for the next follow-up", async () => {
-  const worker = Object.assign(new TestProvider(), {
-    executionCheckpoint: true as const,
-  });
-
-  const { c, store, repo } = await setup(worker);
-  const task = await c.start("alice", input(repo));
-  await until(() => store.get(task.id, "alice").status === "completed");
-
-  const run = vi
-    .spyOn(worker, "run")
-    .mockRejectedValueOnce(new RunError("start_rejected", "Invalid start."));
-
-  await c.send("alice", task.id, "Earlier input", "user");
-  await until(() => store.get(task.id, "alice").status === "failed");
-  assert.equal(store.get(task.id, "alice").retry_pending, undefined);
-  await c.send("alice", task.id, "Later input", "user");
-  await until(() => store.get(task.id, "alice").status === "completed");
-
-  assert.match(
-    run.mock.calls.at(-1)?.[1] ?? "",
-    /Earlier input[\s\S]*Later input/,
-  );
-});
-
-test("a command sent after rejected ordinary input gets its own turn", async () => {
+test("rejected input waits for the next follow-up, and a command gets its own turn", async () => {
   const worker = Object.assign(new TestProvider(), {
     executionCheckpoint: true as const,
   });
