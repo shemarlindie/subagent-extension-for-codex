@@ -22,7 +22,7 @@ stdio proxy ----------------------> shared loopback service
                           |                                     |
                     Claude provider                       Codex provider
                           |                                     |
-                    Claude Agent SDK                      private Unix socket
+                    Claude Agent SDK                      stdio JSON lines
                           |                                     |
                     Claude Code CLI                       Codex CLI app-server
 ```
@@ -166,8 +166,8 @@ projects. Recorded changes store hunks without full file contents. Related
 writes commit in one transaction, and notifications run after commit. See
 [Transactions and notifications](database.md#transactions-and-notifications).
 
-After a restart, task control ends turns that outlived the service before
-scheduling queued work. See
+Workers exit with the service. After a restart, task control ends the turns that
+were running before scheduling queued work. See
 [Reconnect after a restart](task-continuation.md#reconnect-after-a-restart).
 
 ## Workspace and permission boundaries

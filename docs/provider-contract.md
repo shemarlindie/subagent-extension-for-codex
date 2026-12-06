@@ -56,26 +56,29 @@ queue. Claude uses native streaming input and cancels untaken messages at turn
 end, so the CLI cannot run them as an extra turn. An interrupt ends the current
 turn and keeps the session where possible.
 
-Implement `Provider.recover` for workers that can outlive the service.
+A worker must exit with the service, so a turn never outlives it. On restart,
+task control interrupts the turns that were running. Claude's CLI and Codex's
+app server are children of the service that exit when it does.
 
-1. Before dispatch, save the owner and prompt ID with `RunContext.execution`.
-2. On restart, call `execution.terminal(completedAt)` for a saved outcome, then
-   `execution.active()`, which lets startup continue. Stop the worker and its
-   turns. Return the saved outcome or throw `RunError("turn_lost")`, which shows
-   as interrupted. Handle a lost connection the same way. Call
-   `RunContext.promptHeld` for a prompt the worker never received.
-3. Retire the worker before releasing the workspace. If it is still running
-   after a failed stop, throw `RunError("shutdown_unconfirmed")`. The task keeps
-   its execution, and **Retry turn** calls `recover` again.
+A provider with `executionCheckpoint` gets `RunContext.execution` on every turn,
+where it saves its state and steer submissions. Its rules:
+
+1. Publish a completed root reply with `execution.publishRoot`. A restart then
+   completes the turn instead of interrupting it.
+2. Stop the worker before the turn ends. If the provider lost contact with a
+   running worker, stop it and throw `RunError("turn_lost")`, which shows as
+   interrupted. Call `RunContext.promptHeld` for a prompt the worker never
+   received.
+3. If the worker exited on its own or didn't stop cleanly, throw
+   `ExecutionLost`. The task holds for **Retry turn** and warns that a command
+   may still be running.
 
 If a Codex child or its background command outlives the parent turn, save the
 parent's reply and mark its turn complete together. While the child runs, the
 task keeps its concurrency slot and workspace, and handles the child's
 permission requests. It keeps the original deadline until the next root turn
-starts.
-
-A follow-up can reuse the same server after the service verifies its owner.
-Record late child activity under the parent turn that requested the work.
+starts. A follow-up can reuse the same server. Record late child activity under
+the parent turn that requested the work.
 
 A provider reports the worker's plan with
 `RunContext.planUpdated(steps, changed?)`. Task control saves it on the task,
@@ -189,9 +192,10 @@ Providers with replayable input pass a native request key and required decider
 to `RunContext.input`. The service saves the request ID and answer. On replay,
 the service restores the pending prompt or returns the saved answer.
 
-A recoverable provider reports `session_missing` only after it confirms that the
-saved session is gone. Other validation or resume failures hold the input for
-retry. See [Task continuation](task-continuation.md#continue-a-task).
+A provider with `executionCheckpoint` reports `session_missing` only after it
+confirms that the saved session is gone. Other validation or resume failures
+hold the input for retry. See
+[Task continuation](task-continuation.md#continue-a-task).
 
 For providers with `slash_commands`, the control plane sets `RunContext.command`
 for a lone slash command on a resumed turn. Use that field for native dispatch.
@@ -305,8 +309,8 @@ immediately before the native call. A changed preview requires another
 confirmation. The native writer check handles other clients.
 
 The service blocks task deletion for the whole selection while any selected task
-is running or awaiting recovery. This includes child sessions running under a
-service-owned Codex turn.
+is running. This includes child sessions running under a service-owned Codex
+turn.
 
 A cleanup failure keeps the local task for retry. For Codex, retain the
 confirmed identities across restarts. Before treating the tree as gone, look for

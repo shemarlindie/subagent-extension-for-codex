@@ -62,24 +62,23 @@ A clean shutdown interrupts active turns. After an unexpected restart, turns
 show as interrupted. Unused steers move to the front of the queue. Resume the
 queue or send a message to continue.
 
-Codex can keep running while the service is down. On restart, or when the
-service loses its connection to a turn, it stops Codex and ends the turn as
-interrupted. A turn that already finished keeps its reply. If Codex never
-received the prompt, choose **Retry turn** to send it.
+Claude and Codex exit with the service, so no turn outlives it. A Codex turn
+whose reply was already published completes after the restart. When the service
+loses contact with a running Codex turn, it stops Codex and ends the turn as
+interrupted. If Codex never received the prompt, choose **Retry turn** to send
+it.
 
-### Resolve a held Codex turn
-
-If Codex doesn't stop, the turn stays held and the queue stays paused. The
-extension keeps the workspace and blocks task deletion. Choose **Retry turn**
-once Codex exits.
+### Resolve uncertain messages and Codex crashes
 
 If Chat says Codex may already have received a message, choose **Send again** to
 submit a fresh copy or **Don’t resend** to skip it. Later messages wait for your
 choice.
 
-After a Codex crash, a command may still be running. Archiving a task held for
-recovery keeps its worktree. When **Remove worktree** is available, it keeps the
-branch. Discarding edits requires a second confirmation.
+If Codex exits on its own or doesn't stop cleanly, a command may still be
+running. The task fails with that warning and the queue stays paused. Choose
+**Retry turn** to continue. Archiving the task keeps its worktree. When **Remove
+worktree** is available, it keeps the branch. Discarding edits requires a second
+confirmation.
 
 ## Updates and service handoff
 

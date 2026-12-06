@@ -30,8 +30,8 @@ Check the printed CLI path. Results name the build, CLI, model and outcome.
 Append scenario names to run a subset. Linux runs `reads` by default. You can
 also select it on macOS.
 
-- `command` checks the private socket, token usage, compaction, archive, restore
-  and deletion in a Git checkout.
+- `command` checks token usage, compaction, archive, restore and deletion in a
+  Git checkout.
 - `folder` runs a task in a non-Git folder.
 - `children` keeps a worktree while a child finishes after its parent, resumes
   the parent after server retirement, retrieves the child's answer and releases

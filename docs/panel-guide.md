@@ -421,8 +421,8 @@ service rules.
   [Undo and redo](#undo-and-redo) to reverse these changes.
 - A paused queue offers **Resume** and **Clear**. Sending the next message also
   resumes an ordinary pause. For a
-  [held Codex turn](task-continuation.md#resolve-a-held-codex-turn), use **Retry
-  turn**.
+  [Codex crash](task-continuation.md#resolve-uncertain-messages-and-codex-crashes),
+  use **Retry turn**.
 - A task holds at most 10 waiting messages, queued or steered.
 - A slash command runs in its own turn in the current session. Steering a
   command puts it at the front of the queue. It fails if the session is missing.
@@ -607,9 +607,7 @@ copy instead.
 **Task actions** in the task heading includes handoff and deletion. **Delete
 task** removes the task's history, requests, recorded edits, worktree and local
 branch. Files in the project folder and remote branches stay intact. Stop
-running tasks and
-[resolve any held Codex turns](task-continuation.md#resolve-a-held-codex-turn)
-before deleting. Then refresh the removal list and confirm.
+running tasks before deleting. Then refresh the removal list and confirm.
 
 - Turn on **Also delete the agent task** to remove provider sessions. The
   service must verify every recorded session in the selection. If session
