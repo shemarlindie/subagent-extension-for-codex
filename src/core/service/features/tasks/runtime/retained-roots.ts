@@ -24,8 +24,7 @@ export function retainedRoots(
 
   return {
     publishRoot(output, completedAt) {
-      const execution = task.execution;
-      if (!execution || execution.root_finished) return;
+      if (task.root_finished) return;
       const start = task.run_started_at;
       if (!start) throw new Error("Missing start time for the retained turn.");
 
@@ -47,17 +46,15 @@ export function retainedRoots(
           delete active.wrap_up;
         });
 
-        execution.root_finished = true;
+        task.root_finished = true;
         store.save(task);
       });
     },
     nextRoot() {
-      const execution = task.execution;
-
       const next = task.queue[0];
 
       if (
-        !execution?.root_finished ||
+        !task.root_finished ||
         control.stopped ||
         task.queue_paused ||
         !next ||
@@ -66,22 +63,21 @@ export function retainedRoots(
         return;
       }
 
-      return store.taskTransaction(task, () => {
+      const sentBefore = task.instructions_sent;
+      const start = Date.now();
+
+      const root = store.taskTransaction(task, () => {
         const before = queueSnapshot(task);
 
         if (!task.run_started_at) {
           throw new Error("Missing retained turn or follow-up.");
         }
 
-        const start = Date.now();
-
         task.runtime_ms += Math.max(0, start - Date.parse(task.run_started_at));
 
         task.run_started_at = new Date(start).toISOString();
-        execution.deadline = runtimeDeadline(task, start);
         task.turn++;
-        execution.sent_before = task.instructions_sent;
-        delete execution.root_finished;
+        delete task.root_finished;
         changes.clearTurn(task);
         store.event(task, "task.started", { turn: task.turn });
         deliverNext(store, task);
@@ -97,6 +93,12 @@ export function retainedRoots(
           submission,
         };
       });
+
+      // The new root turn's limits apply once it is saved. The armed timer reads the new deadline.
+      active.sentBefore = sentBefore;
+      active.deadline = runtimeDeadline(task, start);
+
+      return root;
     },
   };
 }

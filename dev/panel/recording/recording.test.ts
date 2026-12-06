@@ -294,10 +294,6 @@ test("Codex recordings replace native identities and the Codex home", () => {
           },
         },
       },
-      execution: {
-        sent_before: 0,
-        deadline: null,
-      },
     },
     [
       {

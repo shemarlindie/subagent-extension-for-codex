@@ -4,8 +4,7 @@ import type { ChildAgents } from "./child-agents.ts";
 import { childResult, childResultTool } from "./child-result.ts";
 import { nativeInput } from "./input.ts";
 import { nativeItemKey } from "./native-history.ts";
-import type { ExecutionState } from "./task-server.ts";
-import type { ConnectedTurn } from "./turn-context.ts";
+import type { ConnectedTurn, ExecutionState } from "./turn-context.ts";
 
 /** Routes requests through the owning task and reserves panel reporting for its root turn. */
 export function routeRequests(

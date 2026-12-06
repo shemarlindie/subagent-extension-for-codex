@@ -362,7 +362,7 @@ export class Control {
   idleWorktreeTask(owner: string, id: string) {
     const t = this.mutableTask(owner, id);
 
-    if (t.execution || this.busy(t)) {
+    if (this.busy(t)) {
       throw new Error(
         "Wait until the task stops before changing its worktree.",
       );

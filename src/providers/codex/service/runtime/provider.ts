@@ -34,13 +34,13 @@ import { settleTurns } from "./settle-turns.ts";
 import {
   TaskServer,
   withTaskServer,
-  type ExecutionState,
   type LaunchSettings,
 } from "./task-server.ts";
 import {
   requireCheckpoint,
   type CodexContext,
   type ConnectedTurn,
+  type ExecutionState,
 } from "./turn-context.ts";
 
 export interface CodexRuntimeOptions {

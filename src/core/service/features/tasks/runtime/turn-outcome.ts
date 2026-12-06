@@ -24,10 +24,10 @@ export function endLostTurn(
   runsCommands: boolean,
   queued: (cause: QueueCause) => void,
 ) {
-  const finished = t.execution?.root_finished;
+  const finished = t.root_finished;
   clearPendingInput(t);
   delete t.error_code;
-  delete t.execution;
+  delete t.root_finished;
   delete t.next_submission_id;
   t.completed_at = now();
 
@@ -106,16 +106,17 @@ export function recordTurnFailure(
 
   if (error instanceof RunError) t.error_code ??= error.code;
 
-  if (t.error_code === "start_rejected" && t.execution) {
-    t.instructions_sent = t.execution.sent_before;
+  if (!recoverable) return;
+
+  // A rejected start leaves its input for the next follow-up.
+  if (t.error_code === "start_rejected") {
+    t.instructions_sent = a.sentBefore;
+
+    return;
   }
 
-  if (
-    recoverable &&
-    !t.execution &&
-    t.session_id &&
-    t.instructions_sent < store.messages.count(t.id)
-  ) {
+  // Input the session never received waits for Retry turn.
+  if (t.session_id && t.instructions_sent < store.messages.count(t.id)) {
     t.retry_pending = true;
   }
 }
@@ -153,7 +154,7 @@ export function recordFinishedTurn(
           : null,
     });
 
-    delete t.execution;
+    delete t.root_finished;
     delete t.next_submission_id;
 
     advanceAfterTurn(
@@ -203,7 +204,7 @@ export function publishTurn(
   reply: ActiveTurn["reply"],
   result: EventPayloadMap["task.turn_ended"],
 ) {
-  const published = task.execution?.root_finished;
+  const published = task.root_finished;
   if (!published && reply) store.event(task, "agent.reply", reply);
   endPlan(store, task);
   if (!published) store.event(task, "task.turn_ended", result);
@@ -224,7 +225,7 @@ function finishedRuntime(task: Task, active: ActiveTurn, begin: number) {
   const start = task.run_started_at ? Date.parse(task.run_started_at) : begin;
 
   const deadline =
-    task.error_code === "runtime_budget_exhausted" && task.execution?.deadline;
+    task.error_code === "runtime_budget_exhausted" && active.deadline;
 
   return Math.max(
     0,

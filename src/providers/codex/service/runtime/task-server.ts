@@ -3,13 +3,8 @@ import { once } from "node:events";
 import { stat } from "node:fs/promises";
 import type { Readable, Writable } from "node:stream";
 
-import type { z } from "zod";
-
 import { within } from "../../../../core/service/platform/timeout.ts";
-import type { PermissionProfile } from "../../shared/settings.ts";
-import type { tokenCounts } from "../../shared/usage.ts";
 import { AppServerClient, ConnectionLost } from "./app-server-client.ts";
-import type { PatchFile } from "./file-approvals.ts";
 
 export class CodexStartupError extends Error {}
 
@@ -17,48 +12,6 @@ export interface LaunchSettings {
   executable: string;
   args: string[];
   env: NodeJS.ProcessEnv;
-}
-
-type TokenCounts = z.infer<typeof tokenCounts>;
-
-/** What one Codex turn tracks while its server runs. */
-export interface ExecutionState {
-  policy: {
-    model: string;
-    effective?: {
-      approvalPolicy: "never" | "on-request";
-      approvalsReviewer: "user" | "auto_review";
-      permissions: string;
-      mode: PermissionProfile;
-      model: string;
-      effort?: string;
-      subagents: boolean;
-    };
-  };
-  patches?: Record<string, PatchFile[]>;
-  usage?: TokenCounts;
-  compaction?: { id: string; tokens: { before: number; after: number } };
-  baseline?: TokenCounts;
-  started?: string[];
-  observed: string[];
-  outcome?: {
-    status: string;
-    completedAt?: number;
-    error?: string;
-    reply: string;
-  };
-  retained?: {
-    rootTurns: Record<string, number>;
-    children: string[];
-    retiring?: true;
-  };
-  missingHistory?: true;
-  manualCompact?: true;
-  promptId: string;
-  threadId?: string;
-  turnId?: string;
-  dispatched: boolean;
-  dispatchedAt?: number;
 }
 
 /**

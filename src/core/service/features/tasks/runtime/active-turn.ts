@@ -18,6 +18,10 @@ export class ActiveTurn {
   reply?: EventPayloadMap["agent.reply"];
   costReported?: true;
   nativeCompletedAt?: number;
+  /** How many stored messages the session had before the current root turn. */
+  sentBefore: number;
+  /** When the current root turn runs out of time, or null without a limit. */
+  deadline: number | null = null;
   private ended = false;
   private timer?: NodeJS.Timeout;
 
@@ -26,6 +30,8 @@ export class ActiveTurn {
     private control: Control,
     readonly done: Promise<void>,
   ) {
+    this.sentBefore = task.instructions_sent;
+
     this.input = new PendingInput(
       task,
       control.store,
@@ -45,8 +51,13 @@ export class ActiveTurn {
     this.ended = true;
   }
 
-  /** The checkpoint can extend or remove the deadline while children retain the worker. */
+  /**
+   * Aborts the turn at its deadline. The timer rereads `deadline`, which a
+   * retained root's next turn can extend or remove.
+   */
   armDeadline(deadline: number | null) {
+    this.deadline = deadline;
+
     if (
       deadline === null ||
       this.ended ||
@@ -56,10 +67,8 @@ export class ActiveTurn {
       return;
     }
 
-    const t = this.task;
-
     const check = () => {
-      const current = t.execution ? t.execution.deadline : deadline;
+      const current = this.deadline;
       if (current === null) return;
       const remaining = current - Date.now();
 

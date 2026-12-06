@@ -51,7 +51,7 @@ async function archiveSession(
     // Only a session recorded on this host can be found here.
     if (
       !t?.session_id ||
-      t.execution ||
+      c.active.has(id) ||
       t.error_code === "execution_lost" ||
       !t.session_state_ref ||
       t.session_owner !== c.sessionOwner(t.provider) ||
@@ -86,7 +86,7 @@ async function removeWorktrees(c: Control, owner: string, ids: string[]) {
       if (
         t?.workspace_strategy !== "worktree" ||
         !t.workspace ||
-        t.execution ||
+        c.active.has(id) ||
         t.error_code === "execution_lost" ||
         t.workspace_removed ||
         c.worktreeChanges.has(id)

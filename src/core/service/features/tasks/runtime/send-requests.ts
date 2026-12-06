@@ -166,7 +166,5 @@ export class SendRequests {
 export function messageDelivery(task: Task, options: SendOptions) {
   const delivery = options.delivery ?? "steer";
 
-  return task.execution?.root_finished && delivery === "steer"
-    ? "queue"
-    : delivery;
+  return task.root_finished && delivery === "steer" ? "queue" : delivery;
 }

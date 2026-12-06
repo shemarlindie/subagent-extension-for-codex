@@ -17,13 +17,6 @@ const queuedMessageSchema = taskMessageSchema.extend({
   recorded: z.boolean().optional(),
 });
 
-const executionSchema = z.object({
-  sent_before: z.number().int().nonnegative(),
-  deadline: z.number().nullable(),
-  /** The root reply was published, so a restart completes the turn. */
-  root_finished: z.literal(true).optional(),
-});
-
 /** State shared by the task scheduler and its stored task body. */
 export const turnStateSchema = z.object({
   /** Limits raised after this turn stopped at a budget. */
@@ -34,8 +27,11 @@ export const turnStateSchema = z.object({
       runtime: z.literal(true).optional(),
     })
     .optional(),
-  /** Private checkpoint for the turn running in this service process. */
-  execution: executionSchema.optional(),
+  /**
+   * The running turn's root reply was published while its worker still runs,
+   * so a restart completes the turn.
+   */
+  root_finished: z.literal(true).optional(),
   /** A user decision keyed by the original message ID. */
   steer_decisions: z
     .record(

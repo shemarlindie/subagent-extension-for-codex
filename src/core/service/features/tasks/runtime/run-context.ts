@@ -16,31 +16,33 @@ export function runContext(
   c: Control,
   a: ActiveTurn,
   provider: Provider,
-  sentBefore: number,
 ): RunContext {
   const t = a.task;
   const planUpdated = planRecorder(c.store, t);
+  const checkpoint = !!provider.executionCheckpoint;
 
   return {
     task: t,
-    execution: t.execution && {
-      ...retainedRoots(c, provider, a),
-      submissionId: t.next_submission_id,
-      submitting: (id) => submittingSteer(c.store, t, id),
-      rejected: (id) => rejectedSteer(c.store, t, id),
-      closeSteers: () => {
-        delete a.sink;
-      },
-      terminal: (completedAt) => a.finished(completedAt),
-    },
+    execution: checkpoint
+      ? {
+          ...retainedRoots(c, provider, a),
+          submissionId: t.next_submission_id,
+          submitting: (id) => submittingSteer(c.store, t, id),
+          rejected: (id) => rejectedSteer(c.store, t, id),
+          closeSteers: () => {
+            delete a.sink;
+          },
+          terminal: (completedAt) => a.finished(completedAt),
+        }
+      : undefined,
     attachments: c.attachments.folder(t.id),
     fileChanged: (edit, turn) => c.changes.record(t, edit, turn),
     editUnrecorded: (path, source, turn) =>
       c.changes.unrecorded(t, path, source, turn),
     signal: a.abort.signal,
     promptHeld: () => {
-      t.instructions_sent = t.execution?.sent_before ?? sentBefore;
-      if (t.execution) t.retry_pending = true;
+      t.instructions_sent = a.sentBefore;
+      if (checkpoint) t.retry_pending = true;
     },
     acceptSteers: (sink) => {
       a.sink = sink;
@@ -69,7 +71,7 @@ export function runContext(
 
       const next = t.pending_steers[0];
 
-      if (t.execution && next && !next.submission) {
+      if (checkpoint && next && !next.submission) {
         c.store.database.afterCommit(() =>
           queueMicrotask(() => {
             if (t.pending_steers[0]?.id === next.id) a.deliver(next);

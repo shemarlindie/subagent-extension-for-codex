@@ -10,8 +10,8 @@ import { trackPatch } from "./file-approvals.ts";
 import { finishNativeTurn } from "./finish-turn.ts";
 import { nativeTurn, type NativeTurn } from "./native-history.ts";
 import { openThread } from "./open-thread.ts";
-import type { ExecutionState, LaunchSettings } from "./task-server.ts";
-import type { ConnectedTurn } from "./turn-context.ts";
+import type { LaunchSettings } from "./task-server.ts";
+import type { ConnectedTurn, ExecutionState } from "./turn-context.ts";
 import { routeRequests } from "./turn-requests.ts";
 
 export interface CodexTurnSettings extends LaunchSettings {

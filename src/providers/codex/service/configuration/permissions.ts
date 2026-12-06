@@ -7,7 +7,7 @@ import {
 } from "../../shared/settings.ts";
 import type { AppServerClient } from "../runtime/app-server-client.ts";
 import { listEntries } from "../runtime/list-entries.ts";
-import type { ExecutionState } from "../runtime/task-server.ts";
+import type { ExecutionState } from "../runtime/turn-context.ts";
 import { workerIntegrations } from "./integrations.ts";
 import {
   childPolicy,

@@ -3,8 +3,7 @@ import { z } from "zod";
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import { optionsForProvider } from "../../../../core/shared/providers/options.ts";
 import { sessionTokens, tokenCounts } from "../../shared/usage.ts";
-import type { ExecutionState } from "../runtime/task-server.ts";
-import type { CodexContext } from "../runtime/turn-context.ts";
+import type { CodexContext, ExecutionState } from "../runtime/turn-context.ts";
 
 const notification = z.object({
   last: tokenCounts,

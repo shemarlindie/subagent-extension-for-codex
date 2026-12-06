@@ -116,7 +116,7 @@ export function taskSummary(
 /** Internal queue, recovery and deletion state omitted from every public task. */
 export const privateTaskFields = {
   removed_queue: undefined,
-  execution: undefined,
+  root_finished: undefined,
   session_deletion_version: undefined,
   steer_decisions: undefined,
   next_submission_id: undefined,

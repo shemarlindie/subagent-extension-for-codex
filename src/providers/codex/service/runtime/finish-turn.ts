@@ -10,8 +10,7 @@ import {
 } from "./native-history.ts";
 import { awaitRetirement, ownedWork } from "./retained-execution.ts";
 import { settleTurns } from "./settle-turns.ts";
-import type { ExecutionState } from "./task-server.ts";
-import type { ConnectedTurn } from "./turn-context.ts";
+import type { ConnectedTurn, ExecutionState } from "./turn-context.ts";
 
 /** Publish a completed root and retain its original owner while native work drains. */
 export async function finishNativeTurn(

@@ -7,7 +7,7 @@ import { runContext } from "./run-context.ts";
 import { measureTaskWait } from "./timing.ts";
 import { clearSession, startTurn, turnPrompt } from "./turn-startup.ts";
 
-/** Runs one turn, with an execution checkpoint for a provider that saves one. */
+/** Runs one turn, with an execution checkpoint for a provider that uses one. */
 export async function runTaskTurn(
   c: Control,
   a: ActiveTurn,
@@ -16,10 +16,8 @@ export async function runTaskTurn(
 ) {
   const t = a.task;
   const signal = a.abort.signal;
-  const sentBefore = t.instructions_sent;
   const newSession = await startTurn(c, t, provider, begin, signal);
-  const deadline = runtimeDeadline(t, begin);
-  a.armDeadline(deadline);
+  a.armDeadline(runtimeDeadline(t, begin));
 
   const { text: prompt, command } = await turnPrompt(
     c,
@@ -29,14 +27,10 @@ export async function runTaskTurn(
     signal,
   );
 
-  if (provider.executionCheckpoint) {
-    t.execution = { sent_before: sentBefore, deadline };
-  }
-
   t.instructions_sent = c.store.messages.count(t.id);
   c.store.save(t);
 
-  const ctx = runContext(c, a, provider, sentBefore);
+  const ctx = runContext(c, a, provider);
   ctx.command = command;
 
   const run = async () => {

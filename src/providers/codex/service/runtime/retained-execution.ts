@@ -8,8 +8,7 @@ import { baseline } from "../reporting/usage.ts";
 import type { AppServerClient } from "./app-server-client.ts";
 import { listEntries } from "./list-entries.ts";
 import { activeTurns } from "./native-history.ts";
-import type { ExecutionState } from "./task-server.ts";
-import type { ConnectedTurn } from "./turn-context.ts";
+import type { ConnectedTurn, ExecutionState } from "./turn-context.ts";
 
 function terminals(client: AppServerClient, threadId: string) {
   return listEntries(

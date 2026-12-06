@@ -8,8 +8,7 @@ import {
   nativeTime,
   type NativeItem,
 } from "../runtime/native-history.ts";
-import type { ExecutionState } from "../runtime/task-server.ts";
-import type { CodexContext } from "../runtime/turn-context.ts";
+import type { CodexContext, ExecutionState } from "../runtime/turn-context.ts";
 import { nativeTool, recordNativeItem } from "./items.ts";
 import { recordUsage } from "./usage.ts";
 
@@ -57,9 +56,7 @@ export function turnActivity(
     const turn = nativeRoot ? state.retained?.rootTurns[nativeRoot] : undefined;
 
     const serviceTurn =
-      turn === ctx.task.turn && !ctx.task.execution?.root_finished
-        ? undefined
-        : turn;
+      turn === ctx.task.turn && !ctx.task.root_finished ? undefined : turn;
 
     if (!origin && !serviceTurn) return ctx;
 

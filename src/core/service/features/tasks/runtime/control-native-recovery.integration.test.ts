@@ -421,11 +421,9 @@ test("a published root retains its slot and hands off the queued message exactly
     execution.publishRoot({ reply: "first" }, Date.now());
     ready.resolve();
     await followUp.promise;
-    const deadline = ctx.task.execution?.deadline;
     assert.equal(ctx.task.queue[0]?.message, "continue");
     const next = execution.nextRoot();
     assert.ok(next);
-    assert.equal(ctx.task.execution?.deadline, deadline);
     assert.equal(ctx.task.turn, 2);
     assert.ok(next.submission.text.endsWith("continue"));
     execution.publishRoot({ reply: "second" }, Date.now());
@@ -482,7 +480,7 @@ test.each([2, null])(
       return { reply: "second" };
     };
 
-    const { c, repo, store } = await setup(worker);
+    const { c, repo } = await setup(worker);
 
     try {
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
@@ -493,7 +491,8 @@ test.each([2, null])(
       });
 
       const ctx = await started.promise;
-      const original = ctx.task.execution?.deadline;
+      const active = c.active.get(task.id);
+      const original = active?.deadline;
       assert.ok(original);
       await vi.advanceTimersByTimeAsync(30_000);
 
@@ -501,13 +500,10 @@ test.each([2, null])(
         budget: { max_runtime_minutes: limit },
       });
 
-      assert.equal(ctx.task.execution?.deadline, original);
+      assert.equal(active?.deadline, original);
       assert.ok(ctx.execution?.nextRoot());
 
-      assert.equal(
-        store.get(task.id, "alice").execution?.deadline,
-        limit === null ? null : original + 60_000,
-      );
+      assert.equal(active?.deadline, limit === null ? null : original + 60_000);
 
       await vi.advanceTimersByTimeAsync(30_000);
       assert.equal(ctx.signal.aborted, false);
@@ -539,18 +535,14 @@ test.each([false, true])(
       status: "running",
       turn: 2,
       run_started_at: new Date().toISOString(),
-      execution: {
-        sent_before: 1,
-        deadline: null,
-        ...(published && { root_finished: true }),
-      },
+      ...(published && { root_finished: true }),
       queue: [
         { id: "later", message: "later", from: "parent", delivery: "queue" },
       ],
     });
 
     await c.recover();
-    assert.equal(store.get(task.id, "alice").execution, undefined);
+    assert.equal(store.get(task.id, "alice").root_finished, undefined);
 
     if (published) {
       // The completed turn's queue goes on.
