@@ -9,7 +9,8 @@ import { expect, test } from "vitest";
 import { ControllerContext } from "../../../app/state/controller-context.tsx";
 import type { Controller } from "../../../app/state/controller.ts";
 import { getElement } from "../../../shared/utils/dom-test-harness.ts";
-import { ActivityContent, ActivityValue } from "./activity-content.tsx";
+import { StructuredValue } from "../shared/structured-value.tsx";
+import { ActivityContent } from "./activity-content.tsx";
 import {
   assertAbsent,
   event,
@@ -357,7 +358,7 @@ test("metadata and content share a nesting budget without serializing omitted pa
   const metadata = wrapNested(payload, (value) => ({ nested: value }), 10000);
 
   const html = renderToStaticMarkup(
-    createElement(ActivityValue, { value: metadata }),
+    createElement(StructuredValue, { value: metadata }),
   );
 
   assert.ok(html.includes(nestedContentNotice));
@@ -377,7 +378,7 @@ test("cyclic content and metadata stop at the nesting limit", () => {
   metadata.self = metadata;
 
   const html = renderToStaticMarkup(
-    createElement(ActivityValue, { value: metadata }),
+    createElement(StructuredValue, { value: metadata }),
   );
 
   assert.ok(html.includes(nestedContentNotice));

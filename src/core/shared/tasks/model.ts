@@ -204,6 +204,8 @@ export interface InputPresentation {
   formMessage?: string;
   formTitle?: string;
   formApproveLabel?: string;
+  /** Fields the panel shows in place of the stored input, when that reads poorly. */
+  input?: Record<string, unknown>;
 }
 
 /** What Git can do for a folder. */

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
+import type { InputPresentation } from "../../../../core/shared/tasks/model.ts";
 import {
   storedOptions,
   type PermissionProfile,
@@ -84,24 +85,14 @@ export async function nativeInput(
   mode: PermissionProfile,
   files?: PatchFile[],
 ) {
-  const approve: Approve = async (
-    tool,
-    input,
-    description,
-    human,
-    formMessage,
-  ) => {
+  const approve: Approve = async (tool, input, presentation, human) => {
     const options = storedOptions.parse(ctx.task.provider_options?.codex);
 
     const { approved } = await ctx.input(
       tool,
       input,
       signal,
-      {
-        description,
-        formMessage,
-        approveLabel: "Approve once",
-      },
+      { ...presentation, approveLabel: "Approve once" },
       human ? "user" : options.approval_decider,
     );
 
@@ -135,7 +126,7 @@ export async function nativeInput(
     const approved = await approve(
       "Codex file change",
       { files, reason: params.reason },
-      targets.join(", "),
+      { description: targets.join(", ") },
     );
 
     return { decision: approved ? "accept" : "decline" };
@@ -151,9 +142,8 @@ export async function nativeInput(
 type Approve = (
   tool: string,
   input: Record<string, unknown>,
-  description: string,
+  presentation: Omit<InputPresentation, "approveLabel">,
   human?: boolean,
-  formMessage?: string,
 ) => Promise<boolean>;
 
 /** Only native one-time tool confirmations fit a task permission request. */
@@ -185,6 +175,9 @@ async function approveMcpTool(
   if (!confirmation.success) return { action: "decline", content: null };
   const { serverName, message, _meta } = confirmation.data;
 
+  const named =
+    message.includes(serverName) && message.includes(_meta.tool_name);
+
   const approved = await approve(
     "Codex MCP tool",
     {
@@ -194,7 +187,19 @@ async function approveMcpTool(
         arguments: _meta.tool_params_display,
       }),
     },
-    message,
+    {
+      description: message,
+      // Show arguments as fields, and the server and tool only when the message doesn't name them.
+      input: {
+        ...(!named && { Server: serverName, Tool: _meta.tool_name }),
+        ...Object.fromEntries(
+          (_meta.tool_params_display ?? []).map(({ name, value }) => [
+            name,
+            value,
+          ]),
+        ),
+      },
+    },
     !!_meta.codex_sensitive_action,
   );
 
@@ -252,10 +257,15 @@ async function approveCommand(
         permissions: params.additionalPermissions,
       }),
     },
-    command.command ??
-      "Allow network access to " + command.networkApprovalContext?.host + "?",
+    {
+      description:
+        command.command ??
+        "Allow network access to " + command.networkApprovalContext?.host + "?",
+      ...(denied === "cancel" && {
+        formMessage: "Denying this request stops the turn.",
+      }),
+    },
     command.kind === "humanCommand",
-    denied === "cancel" ? "Denying this request stops the turn." : undefined,
   );
 
   return { decision: approved ? "accept" : denied };

@@ -132,6 +132,54 @@ const permission = lifecycle(
   ],
 );
 
+const noteBody =
+  "Session expiry regressed when the refresh token rotated during an in-flight request; the retry used the stale token.";
+
+// A Codex MCP tool call that needs one-time human approval.
+const mcpToolRequest = {
+  id: "preview-mcp-tool-request",
+  tool: "Codex MCP tool",
+  kind: "permission",
+  presentation: {
+    description: "Allow the notes MCP server to run save_note?",
+    approveLabel: "Approve once",
+    input: { title: "Fixture", body: noteBody },
+  },
+  required_decider: "user",
+  input: {
+    server: "notes",
+    tool: "save_note",
+    arguments: [
+      { name: "title", value: "Fixture" },
+      { name: "body", value: noteBody },
+    ],
+  },
+} satisfies Task["pending_input"];
+
+const mcpTool = lifecycle(
+  "preview-mcp-tool",
+  30,
+  ["task.queued"],
+  ["task.started", { turn: 1 }],
+  ["agent.input_required", { request: mcpToolRequest }],
+);
+
+// The same MCP tool call from Claude, which sends the arguments as its input.
+const claudeMcpToolRequest = {
+  id: "preview-claude-mcp-tool-request",
+  tool: "mcp__notes__save_note",
+  kind: "permission",
+  input: { title: "Fixture", body: noteBody },
+} satisfies Task["pending_input"];
+
+const claudeMcpTool = lifecycle(
+  "preview-claude-mcp-tool",
+  31,
+  ["task.queued"],
+  ["task.started", { turn: 1 }],
+  ["agent.input_required", { request: claudeMcpToolRequest }],
+);
+
 export const inputTasks: Task[] = [
   {
     ...taskBase,
@@ -193,6 +241,39 @@ export const inputTasks: Task[] = [
     },
     ...timestamps(25, 1),
   },
+  {
+    ...taskBase,
+    id: "preview-mcp-tool",
+    provider: "codex",
+    title: "Save the expiry findings",
+    description: "Record the session expiry findings in the team notes.",
+    worker_profile: "implementer",
+    provider_options: {
+      codex: { permission_profile: "ask", approval_decider: "parent_agent" },
+    },
+    status: "waiting",
+    waiting_reason: "waiting_for_permission",
+    pending_input: mcpToolRequest,
+    ...timestamps(30, 1),
+  },
+  {
+    ...taskBase,
+    id: "preview-claude-mcp-tool",
+    title: "File the expiry findings",
+    description: "Record the session expiry findings in the team notes.",
+    worker_profile: "implementer",
+    provider_options: settingOptions(),
+    status: "waiting",
+    waiting_reason: "waiting_for_permission",
+    pending_input: claudeMcpToolRequest,
+    ...timestamps(31, 1),
+  },
 ];
 
-export const inputTimelines = [question, stacked, permission];
+export const inputTimelines = [
+  question,
+  stacked,
+  permission,
+  mcpTool,
+  claudeMcpTool,
+];

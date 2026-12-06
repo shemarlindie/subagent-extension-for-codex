@@ -8,13 +8,13 @@ import {
   compactionSummary,
   replyText,
 } from "../../../../core/shared/tasks/activity/activity-events.ts";
-import { scalarText } from "../../../../core/shared/text.ts";
+import { fieldLabel, scalarText } from "../../../../core/shared/text.ts";
 import type { Event } from "../../../app/state/types.ts";
 import { Button } from "../../../shared/components/button/button.tsx";
 import { JsonTree } from "../../../shared/components/json-tree/json-tree.tsx";
+import { StructuredValue } from "../shared/structured-value.tsx";
 import { ActivityContent } from "./activity-content.tsx";
-import { eventTitle, label, responsePreview } from "./activity-utils.ts";
-import { ActivityValue } from "./activity-value.tsx";
+import { eventTitle, responsePreview } from "./activity-utils.ts";
 import { EVENT_TAIL_SIZE } from "./event-history.ts";
 import { OriginalResponseDetails } from "./original-response-details.tsx";
 
@@ -117,7 +117,7 @@ export function EventBody({ event }: { event: Event }) {
   const toolStarted = eventPayload(event, "tool.started");
 
   if (toolStarted) {
-    return <ActivityValue value={toolStarted.input} />;
+    return <StructuredValue value={toolStarted.input} />;
   }
 
   const toolCompleted = eventPayload(event, "tool.completed");
@@ -143,11 +143,11 @@ export function EventBody({ event }: { event: Event }) {
 
     return (
       <>
-        <p className="muted">{label(stream.title ?? "Streaming")}</p>
+        <p className="muted">{fieldLabel(stream.title ?? "Streaming")}</p>
         {stream.content ? (
           <ActivityContent content={stream.content} markdown />
         ) : (
-          <ActivityValue value={stream.details} />
+          <StructuredValue value={stream.details} />
         )}
       </>
     );
@@ -188,7 +188,7 @@ export function EventBody({ event }: { event: Event }) {
       {prose.map((key) => (
         <ActivityContent key={key} content={data[key]} />
       ))}
-      <ActivityValue
+      <StructuredValue
         value={Object.fromEntries(
           Object.entries(data).filter(
             ([key]) =>

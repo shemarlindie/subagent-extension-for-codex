@@ -1,8 +1,15 @@
 import type { ReactNode } from "react";
 
-import { scalarText } from "../../../../core/shared/text.ts";
-import { label, MAX_ACTIVITY_DEPTH, record } from "./activity-utils.ts";
-import { NestedContentOmitted } from "./nested-content-omitted.tsx";
+import { fieldLabel, scalarText } from "../../../../core/shared/text.ts";
+
+// Keep prose blocks and structured metadata within the same nesting budget.
+export const MAX_VALUE_DEPTH = 6;
+
+export function NestedContentOmitted() {
+  return (
+    <span className="muted">Nested content omitted · inspect raw response</span>
+  );
+}
 
 const fieldLabels: Record<string, string> = {
   pre_tokens: "Tokens before compaction",
@@ -88,38 +95,42 @@ function FieldValue({ name, value, depth }: FieldValueProps): ReactNode {
       "stop_reason",
     ].includes(name)
   ) {
-    return <span>{label(value)}</span>;
+    return <span>{fieldLabel(value)}</span>;
   }
 
-  return <ActivityValue value={value} depth={depth} />;
+  return <StructuredValue value={value} depth={depth} />;
 }
 
-interface ActivityValueProps {
+interface StructuredValueProps {
   value: unknown;
   depth?: number;
 }
 
-/** Safe, structured fallback for new SDK fields and nested tool payloads. */
-export function ActivityValue({
+/**
+ * Shows provider data such as tool inputs and event fields as labelled values.
+ * Activity and permission requests share it, so new SDK fields and nested tool
+ * payloads render the same way in both.
+ */
+export function StructuredValue({
   value,
   depth = 0,
-}: ActivityValueProps): ReactNode {
+}: StructuredValueProps): ReactNode {
   if (value === undefined) return null;
   if (value === null) return <span className="muted">None</span>;
   if (typeof value === "boolean") return <span>{value ? "Yes" : "No"}</span>;
 
   if (typeof value !== "object") {
-    return <span className="activity-text">{scalarText(value)}</span>;
+    return <span className="value-text">{scalarText(value)}</span>;
   }
 
-  if (depth > MAX_ACTIVITY_DEPTH) return <NestedContentOmitted />;
+  if (depth > MAX_VALUE_DEPTH) return <NestedContentOmitted />;
 
   if (Array.isArray(value)) {
     return value.length ? (
-      <ul className="activity-values">
+      <ul className="value-list">
         {value.map((item, index) => (
           <li key={index}>
-            <ActivityValue value={item} depth={depth + 1} />
+            <StructuredValue value={item} depth={depth + 1} />
           </li>
         ))}
       </ul>
@@ -132,13 +143,13 @@ export function ActivityValue({
   if (!fields.length) return null;
 
   return (
-    <dl className="activity-fields">
+    <dl className="value-fields">
       {fields.map(([key, item]) => (
         <div key={key}>
-          <dt>{fieldLabels[key] ?? label(key)}</dt>
+          <dt>{fieldLabels[key] ?? fieldLabel(key)}</dt>
           <dd>
             {(["signature", "encrypted_content"].includes(key) ||
-              (key === "data" && record(value).type === "base64")) &&
+              (key === "data" && "type" in value && value.type === "base64")) &&
             typeof item === "string" ? (
               <span className="muted">
                 Encoded content · inspect raw response
