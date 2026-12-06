@@ -40,6 +40,11 @@ type PanelSession = {
    * zoomed iframe as if unzoomed, so its own clicks and hovers miss.
    */
   center: (element: Locator) => Promise<{ x: number; y: number }>;
+  /**
+   * Waits for the panel's running animations and transitions to end. Skips
+   * those that never end, such as loops and scroll-driven animations.
+   */
+  waitForAnimations: () => Promise<void>;
   record: (
     out: string,
     actions: () => Promise<unknown>,
@@ -149,6 +154,31 @@ export async function withPanel(
           y: box.y + (rect.y + rect.height / 2) * layout.scale,
         };
       },
+      waitForAnimations: () =>
+        panel.locator("body").evaluate(async () => {
+          let ending: Animation[];
+
+          do {
+            // Transitions start a frame or two after the change that causes
+            // them, such as Base UI removing a panel's starting style.
+            await new Promise(requestAnimationFrame);
+            await new Promise(requestAnimationFrame);
+
+            ending = document
+              .getAnimations()
+              .filter(
+                (animation) =>
+                  animation.playState === "running" &&
+                  animation.timeline instanceof DocumentTimeline &&
+                  animation.effect?.getComputedTiming().endTime !== Infinity,
+              );
+
+            // A removed element cancels its animations, which rejects `finished`.
+            await Promise.all(
+              ending.map((animation) => animation.finished.catch(() => {})),
+            );
+          } while (ending.length > 0);
+        }),
       record: (out, actions, options = {}) =>
         recordPanel(page, iframe, out, actions, options),
     });

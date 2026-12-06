@@ -38,6 +38,26 @@ both when the change is small within the panel. Use `deviceScaleFactor: 2` for
 screenshots people will see. Add other widths or themes only where they look
 different.
 
+Collapsible panels, popups and dialogs animate as they open, so a capture right
+after a click can show them part open. For a final state in
+[`withPanel`](#recordings), wait for content that identifies the view, then call
+`waitForAnimations`. It waits for the panel's animations that end, and skips
+loops and scroll-driven ones:
+
+```ts
+await expect(panel.getByText("Check message order")).toBeVisible();
+await waitForAnimations();
+await page.locator(".frame iframe").screenshot({ path: "plan.png" });
+```
+
+Avoid Playwright's `animations: "disabled"`. It also ends scroll-driven
+animations, so scrolling lists show their edge fades as if scrolled to the
+bottom. For an intermediate frame, use a [recording](#recordings).
+
+`waitForAnimations` waits for animations, not content. The live conversation and
+streaming fixtures in the [catalogue](#fixture-catalogue) repeat and have no
+final state, so record them instead.
+
 ## Recordings
 
 Run a scratch `.mts` script from the checkout with `npx tsx <script>.mts`.
@@ -241,7 +261,7 @@ Host settings:
 | Live: …                                      | Latest activity and clocks for thinking, tool, compaction, retry, rate limit, ordinary work, finishing, hook, background task and provider failure.                                                               |
 | Live: conversation cycle                     | Repeats a 32-second turn with thinking, two streamed replies, a long tool command, compaction and completion with a wrap-up question. The second reply uses rich Markdown. Reloads show up to three recent turns. |
 | Live: streaming reply                        | Chat draft grows over time and restarts.                                                                                                                                                                          |
-| Live: fast streaming reply                   | A long draft grows at 1,500 characters per second, for checking that pinned Chat follows smoothly.                                                                                                                |
+| Live: fast streaming reply                   | A long draft grows at 1,500 characters per second and restarts, for checking that pinned Chat follows smoothly.                                                                                                   |
 | Recorded: …                                  | Real SDK runs: steer, interrupt and send now, streamed reply, question interrupted and resumed, read-only MCP review.                                                                                             |
 | Review the session prompt change             | Request attachments of every kind: chips, overflow and expansion, each viewer, a text note labelled `.md` and a missing file. A parent follow-up with two attachments of its own.                                 |
 | Limit upload sizes                           | Parent-started turns, user and parent follow-ups, Markdown lists, tables, code, footnotes, relative links and images, HTML-like prose. Recorded changes remain after later commits.                               |
