@@ -188,7 +188,7 @@ export function panelViewTools(c: Control, owner: string) {
     app_refresh_plan_usage: tool({
       readOnly: true,
       description:
-        "User interface only: refreshes account usage at most once every 10 seconds. A Codex retry during this interval waits for the next allowed read. The new value arrives with the next app_wait_for_updates view.",
+        "User interface only: refreshes account usage at most once every 10 seconds. Refreshing stale or unavailable Codex quota during this interval waits for the next allowed read. The new value arrives with the next app_wait_for_updates view.",
       schema: z.strictObject({ provider: z.string().optional() }),
       run: async ({ provider }) => {
         const settings = c.settings.values(owner);

@@ -572,7 +572,7 @@ test("undo restores removed queued messages with their identity, and never start
   }
 });
 
-test("the task list prefers measured quota and offers retry when only unavailable quota remains", async () => {
+test("the task list prefers measured quota and reports unavailable quota when no reading remains", async () => {
   const { c, user } = await setup();
   onTestFinished(() => c.close());
 
