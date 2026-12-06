@@ -62,11 +62,10 @@ A clean shutdown interrupts active turns. After an unexpected restart, turns
 show as interrupted. Unused steers move to the front of the queue. Resume the
 queue or send a message to continue.
 
-Claude and Codex exit with the service, so no turn outlives it. A Codex turn
-whose reply was already published completes after the restart. When the service
-loses contact with a running Codex turn, it stops Codex and ends the turn as
-interrupted. If Codex never received the prompt, choose **Retry turn** to send
-it.
+Claude and Codex exit with the service. A Codex turn whose reply was already
+published completes after the restart. When the service loses contact with a
+running Codex turn, it stops Codex and interrupts the turn. If Codex never
+received the prompt, choose **Retry turn** to send it.
 
 ### Resolve uncertain messages and Codex crashes
 

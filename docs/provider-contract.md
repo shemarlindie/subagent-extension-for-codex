@@ -56,9 +56,9 @@ queue. Claude uses native streaming input and cancels untaken messages at turn
 end, so the CLI cannot run them as an extra turn. An interrupt ends the current
 turn and keeps the session where possible.
 
-A worker must exit with the service, so a turn never outlives it. On restart,
-task control interrupts the turns that were running. Claude's CLI and Codex's
-app server are children of the service that exit when it does.
+A worker must exit with the service. Claude's CLI and Codex's app server are
+child processes that exit when it does. On restart, task control ends the turns
+that were running.
 
 A provider with `retainsExecution` gets `RunContext.execution` on every turn,
 which records its prompt and steer submissions. Its rules:
