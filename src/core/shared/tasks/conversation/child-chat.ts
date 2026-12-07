@@ -24,6 +24,8 @@ export type ChatChild = {
   /** First delivery of the current terminal marker, for placement in Chat history. */
   ended_event_id?: number;
   lifecycle?: "started" | "completed" | "interrupted";
+  /** The current terminal marker reports an error. */
+  failed?: boolean;
   rows: ChildRow[];
 };
 
@@ -62,59 +64,94 @@ function childStart(events: Event[]): ChatChild["start"] {
   return undefined;
 }
 
-function childItem({ thread, turn, events }: ChildHistory): ChatChild {
+type ActivityRow = ReturnType<typeof activityRows>[number];
+
+/** The history row for a child's tool, message or reported result. */
+function childRow({ group, id, timestamp }: ActivityRow): ChildRow | undefined {
+  const first = group.events[0];
+  const tool = childTool(first);
+  const message = eventPayload(first, "agent.message");
+
+  if (tool?.child_lifecycle) {
+    // Claude reports a child's result only in its finish marker.
+    const finish = eventPayload(lastEvent(group.events), "tool.completed");
+    const text = finish?.content;
+
+    return tool.child_lifecycle.kind !== "started" && typeof text === "string"
+      ? { id, timestamp, kind: "result", text }
+      : undefined;
+  }
+
+  if (tool) {
+    const { title, summary } = toolTitle(group.events);
+
+    return {
+      id,
+      timestamp,
+      kind: "tool",
+      text: [title, summary].filter(Boolean).join(" · "),
+      ...(group.state === "failed" && { failed: true }),
+    };
+  }
+
+  return (
+    message && {
+      id,
+      timestamp,
+      kind: message.phase === "final_answer" ? "result" : "message",
+      text: message.text,
+    }
+  );
+}
+
+function childItem(
+  { thread, turn, events }: ChildHistory,
+  codex: boolean,
+): ChatChild {
   let name: string | undefined;
   let assignment: string | undefined;
-  let lifecycle: ChatChild["lifecycle"];
-  let ended: number | undefined;
+  let outcome: Pick<ChatChild, "lifecycle" | "failed" | "ended_event_id"> = {};
   let nativeTurn: string | undefined;
   const rows: ChildRow[] = [];
 
-  // Pair tool events and place recovered actions by their native start time.
-  for (const { group, id, timestamp } of activityRows(events, true)) {
+  // Pair tool events and order them as Activity does.
+  for (const row of activityRows(events, codex)) {
+    const { group, id } = row;
     const first = group.events[0];
-
     const tool = childTool(first);
-
-    const message = eventPayload(first, "agent.message");
     const marker = tool?.child_lifecycle;
-    const origin = tool?.agent_origin ?? message?.agent_origin;
+
+    const origin =
+      tool?.agent_origin ?? eventPayload(first, "agent.message")?.agent_origin;
 
     // A follow-up reuses the thread. Its first action supersedes the previous
     // turn's outcome even when the parent emits no second spawn marker.
     if (!marker && origin) {
-      if (nativeTurn && nativeTurn !== origin.turn_id) {
-        lifecycle = undefined;
-        ended = undefined;
-      }
+      if (nativeTurn && nativeTurn !== origin.turn_id) outcome = {};
 
       nativeTurn = origin.turn_id;
       name ??= origin.name;
     }
 
     if (marker) {
-      lifecycle = marker.kind;
-      ended = marker.kind === "started" ? undefined : id;
+      const finish = eventPayload(lastEvent(group.events), "tool.completed");
       name = marker.name ?? name;
-      assignment = group.summary ?? assignment;
-    } else if (tool) {
-      const { title, summary } = toolTitle(group.events);
 
-      rows.push({
-        id,
-        timestamp,
-        kind: "tool",
-        text: [title, summary].filter(Boolean).join(" · "),
-        ...(group.state === "failed" && { failed: true }),
-      });
-    } else if (message) {
-      rows.push({
-        id,
-        timestamp,
-        kind: message.phase === "final_answer" ? "result" : "message",
-        text: message.text,
-      });
+      // A failed finish's summary is its error, so only a start names the assignment.
+      if (marker.kind === "started") {
+        outcome = { lifecycle: "started" };
+        assignment = group.summary ?? assignment;
+      } else {
+        outcome = {
+          lifecycle: marker.kind,
+          ended_event_id: id,
+          ...(finish?.error && { failed: true }),
+        };
+      }
     }
+
+    const item = childRow(row);
+    if (item) rows.push(item);
   }
 
   return {
@@ -123,17 +160,18 @@ function childItem({ thread, turn, events }: ChildHistory): ChatChild {
     turn,
     event_id: lastEvent(events).id,
     name: childAgentName(thread, assignment || name),
-    lifecycle,
+    ...outcome,
     start: childStart(events),
-    ended_event_id: ended,
     rows,
   };
 }
 
-/** Group by service turn and native thread before ordering events inside each child. */
-export function childChatItems(provider: string, events: Event[]) {
+/**
+ * Group by service turn and native thread before ordering events inside each
+ * child. Codex rows follow native time and Claude rows delivery order.
+ */
+export function childChatItems(events: Event[], codex: boolean) {
   const items = new Map<number, ChatChild>();
-  if (provider !== "codex") return items;
   const children = new Map<string, ChildHistory>();
   let turn = 1;
 
@@ -161,7 +199,7 @@ export function childChatItems(provider: string, events: Event[]) {
   }
 
   for (const child of children.values()) {
-    items.set(child.events[0].id, childItem(child));
+    items.set(child.events[0].id, childItem(child, codex));
   }
 
   return items;

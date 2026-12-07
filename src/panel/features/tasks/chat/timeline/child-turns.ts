@@ -86,6 +86,7 @@ export function childTurns(
 }
 
 export function childStatus(child: ChatChild, active: boolean) {
+  if (child.failed) return "Failed";
   if (child.lifecycle === "completed") return "Finished";
   if (child.lifecycle === "interrupted") return "Interrupted";
   if (!active) return "Outcome not reported";

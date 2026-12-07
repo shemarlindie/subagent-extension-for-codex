@@ -12,6 +12,7 @@ const childIcons = {
   "Activity observed": childLifecycleIcons.started,
   Finished: childLifecycleIcons.completed,
   Interrupted: childLifecycleIcons.interrupted,
+  Failed: childLifecycleIcons.interrupted,
   "Outcome not reported": "child-agent-unknown",
 } as const;
 
