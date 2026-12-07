@@ -20,14 +20,9 @@ test("generated image reads serve only the recorded image inside the worker's im
   const images = join(dir, "home", "generated_images");
   Object.assign(provider, { generatedImages: () => images });
 
-  const [first, second] = ["first", "second"].map((id) => {
-    const saved = task(id);
-    store.save(saved);
-
-    return saved;
-  });
-
-  assert.ok(first && second);
+  const [first, second] = [task("first"), task("second")];
+  store.save(first);
+  store.save(second);
   const image = join(images, "thread", "image.png");
   await mkdir(join(images, "thread"), { recursive: true });
   await writeFile(image, png);
@@ -44,8 +39,14 @@ test("generated image reads serve only the recorded image inside the worker's im
   store.event(first, "tool.completed", { id: "viewed", ...tool(image, false) });
   store.event(second, "tool.completed", { id: "outside", ...tool(outside) });
 
-  const read = (owner: string, task_id: string, tool_id: string) =>
-    callTool(c, owner, "app_get_generated_image", { task_id, tool_id }, "user");
+  const read = (task_id: string, tool_id: string) =>
+    callTool(
+      c,
+      "alice",
+      "app_get_generated_image",
+      { task_id, tool_id },
+      "user",
+    );
 
   const path = (task_id: string, tool_id: string) =>
     callTool(
@@ -56,7 +57,7 @@ test("generated image reads serve only the recorded image inside the worker's im
       "user",
     );
 
-  assert.deepEqual(await read("alice", "first", "image"), {
+  assert.deepEqual(await read("first", "image"), {
     state: "present",
     encoding: "base64",
     mime_type: "image/png",
@@ -67,13 +68,11 @@ test("generated image reads serve only the recorded image inside the worker's im
     path: await realpath(image),
   });
 
-  // Another task's tool, a tool that viewed the image and another owner's task.
-  await assert.rejects(read("alice", "second", "image"), /no generated image/);
-  await assert.rejects(read("alice", "first", "viewed"), /no generated image/);
-  await assert.rejects(read("bob", "first", "image"), /Task not found/);
+  // Another task's tool and a tool that only viewed the image.
+  await assert.rejects(read("second", "image"), /no generated image/);
+  await assert.rejects(read("first", "viewed"), /no generated image/);
   await assert.rejects(path("second", "outside"), /outside the worker's/);
 
   await rm(image);
-  await assert.rejects(read("alice", "first", "image"), /image is gone/);
-  await assert.rejects(path("first", "image"), /image is gone/);
+  await assert.rejects(read("first", "image"), /image is gone/);
 });

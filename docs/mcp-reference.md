@@ -313,11 +313,10 @@ once the stored file's content changes. Missing or unreadable snapshots return
 `state: "unavailable"`. See [Transport](panel-guide.md#transport) for panel
 refresh behavior.
 
-`app_get_generated_image` reads, in the same pages, the PNG a worker generated,
-by `task_id` and the `tool_id` of its Activity row. It reads only the path
-recorded for that task's tool, inside the folder where the worker's provider
-saves generated images. It fails with the reason when the tool generated no
-image, or the image is gone, outside that folder or not a PNG.
+`app_get_generated_image` returns the same pages for a PNG a worker generated,
+given `task_id` and the `tool_id` of its Activity row. It reads only the path
+that tool recorded, inside the provider's generated image folder. Otherwise, or
+when the file is gone or isn't a PNG, it fails with the reason.
 
 For [hosts that open files](host-capabilities.md#opening-files),
 `app_get_attachment_path` returns the absolute path of the same attachment's
