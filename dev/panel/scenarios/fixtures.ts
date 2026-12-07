@@ -46,7 +46,11 @@ import {
   promptCacheTasks,
   promptCacheTimelines,
 } from "./prompt-cache-scenarios.ts";
-import { uncertainDeliveryTask } from "./recovery-scenarios.ts";
+import {
+  crashedWorktree,
+  crashedWorktreeTask,
+  uncertainDeliveryTask,
+} from "./recovery-scenarios.ts";
 import { visualTasks, visualTimelines } from "./visual-scenarios.ts";
 import { wrapUpTasks, wrapUpTimelines } from "./wrap-up-scenarios.ts";
 
@@ -117,6 +121,7 @@ export const previewTasks: Task[] = [
     codexReportingTask,
     childPlanTask,
     uncertainDeliveryTask,
+    crashedWorktreeTask,
     attachmentTask,
     editLogTask,
     liveConversationTask,
@@ -150,6 +155,7 @@ export const previewEvents: Event[] = [
   ...childPlan.events,
   ...attachmentTimeline.events,
   ...editLogTimeline.events,
+  ...crashedWorktree.events,
   ...liveConversationEvents,
   ...[
     "preview-audit",

@@ -100,7 +100,8 @@
   transform: rotate(-90deg);
 }
 
-.task-deletion-resources {
+.task-deletion-resources,
+.task-deletion-warning {
   padding-left: 20px;
 }
 

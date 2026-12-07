@@ -291,6 +291,23 @@ export const previewChanges: Partial<Record<string, () => ChangeFixture>> = {
     ],
   }),
 
+  // A worktree with the uncommitted edits of a turn the worker crashed in.
+  "preview-crashed-worktree": (): ChangeFixture => ({
+    base: {
+      "src/session-store.ts": "export class SessionStore {}\n",
+      "src/server.ts":
+        'import { SessionStore } from "./session-store";\n\nnew SessionStore();\n',
+    },
+    turns: [
+      {
+        "src/session-store.ts": null,
+        "src/session-registry.ts": "export class SessionRegistry {}\n",
+        "src/server.ts":
+          'import { SessionRegistry } from "./session-registry";\n\nnew SessionRegistry();\n',
+      },
+    ],
+  }),
+
   // A worktree and branch the user deleted.
   "preview-release": (): ChangeFixture => ({
     base: { "RELEASE.md": "# Release notes\n" },

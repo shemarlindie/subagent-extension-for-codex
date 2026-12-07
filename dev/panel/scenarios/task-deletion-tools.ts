@@ -58,6 +58,9 @@ export function previewTaskDeletion(
       ...(task.workspace_strategy === "worktree"
         ? { worktree: task.workspace, branch: task.branch }
         : {}),
+      ...(task.error_code === "execution_lost"
+        ? { worktreeWarning: task.error }
+        : {}),
       ...(includeSession &&
       available &&
       task.session_id === reportingSessionTree.root

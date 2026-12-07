@@ -30,9 +30,11 @@ export function failureMessage({
   error_code,
   error,
 }: Pick<Task, "error_code" | "error">): string | undefined {
-  const summary = error_code
-    ? (FAILURE_MESSAGES.get(error_code) ?? `Unexpected error: ${error_code}.`)
-    : undefined;
+  // A lost worker's saved error already explains the failure.
+  const summary =
+    error_code && error_code !== "execution_lost"
+      ? (FAILURE_MESSAGES.get(error_code) ?? `Unexpected error: ${error_code}.`)
+      : undefined;
 
   return [summary, error].filter(Boolean).join(" ") || undefined;
 }
