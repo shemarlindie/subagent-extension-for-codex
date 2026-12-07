@@ -13,6 +13,7 @@ const workerFeatures = new Set([
   "default_mode_request_user_input",
   "shell_tool",
   "view_image",
+  "image_generation",
   "unified_exec",
   "write_stdin_approval",
   "reasoning_effort_override",

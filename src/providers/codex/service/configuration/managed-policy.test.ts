@@ -45,8 +45,8 @@ it("requires the native profile and one-time approvals to fit the managed limits
   expect(scopedFeatures(features, null, false)).toMatchObject({
     code_mode_host: true,
     view_image: true,
-    image_generation: false,
-    imagegenext: false,
+    image_generation: true,
+    imagegenext: true,
     future_tool: false,
     connectors: false,
     collab: false,
