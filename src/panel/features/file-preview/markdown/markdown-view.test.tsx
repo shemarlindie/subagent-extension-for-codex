@@ -36,6 +36,18 @@ test("relative and unsafe links render as text, not broken links", () => {
   expect(screen.getByText("web").getAttribute("target")).toBe("_blank");
 });
 
+test("leaked Codex web citation markers are hidden in prose and literal in code", () => {
+  const marker = "\uE200cite\uE202turn0forecast1\uE201";
+  const { container } = render(
+    <MarkdownView
+      content={`Sunny today.${marker} Rain later.\n\n\`${marker}\`\n\nStreaming \uE200cite\uE202turn0sea`}
+    />,
+  );
+
+  const paragraphs = [...container.querySelectorAll("p")].map((p) => p.textContent);
+  expect(paragraphs).toEqual(["Sunny today. Rain later.", marker, "Streaming "]);
+});
+
 test("file links open their path without a line suffix where a view opens files", async () => {
   const openFile = vi.fn(async (_path: string) => {});
 

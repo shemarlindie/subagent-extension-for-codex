@@ -17,6 +17,14 @@ const FILE_CITATION = /:codex-file-citation\{((?:\s*[\w-]+="[^"]*")*)\s*\}/g;
 const PATH_ATTRIBUTE = /(?:^|\s)path="([^"]+)"/;
 
 /**
+ * A private-use marker such as `U+E200 cite U+E202 turn0search3 U+E201`.
+ * Codex's web tool labels results with these, and replies sometimes leak them
+ * despite instructions to cite with links. An unclosed marker runs to the end
+ * of the text, as at the end of a streaming draft.
+ */
+const PRIVATE_MARKER = /\uE200[^\uE201]*(?:\uE201|$)/g;
+
+/**
  * The text with each file citation replaced by a `cite` element that names
  * the file and carries its path in `data-path`. Undefined without one.
  */
@@ -52,7 +60,9 @@ function replaceCitations(node: MarkdownNode) {
 
   node.children = node.children.flatMap((child) => {
     if (child.type === "text") {
-      return splitCitations(child.value ?? "") ?? [child];
+      const value = (child.value ?? "").replace(PRIVATE_MARKER, "");
+
+      return splitCitations(value) ?? [{ ...child, value }];
     }
 
     replaceCitations(child);
@@ -62,8 +72,9 @@ function replaceCitations(node: MarkdownNode) {
 }
 
 /**
- * Renders Codex citation directives in prose. Code keeps them literal, since
- * its text isn't a text node.
+ * Renders Codex file citation directives in prose and hides private-use
+ * markers, which have no source to show. Code keeps both literal, since its
+ * text isn't a text node.
  */
 export function remarkCodexCitations() {
   return replaceCitations;
