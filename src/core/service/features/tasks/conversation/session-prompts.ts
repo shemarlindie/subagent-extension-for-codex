@@ -36,8 +36,9 @@ export class SessionPrompts {
 
   /**
    * Why a later turn can't resume the task's session: there is none (the
-   * task failed before it existed), or it belongs to another worker or the
-   * provider rejects it. Undefined when it can resume.
+   * task failed before it existed), it belongs to another worker, or the
+   * provider confirms it is missing. Undefined when it can resume. Other
+   * validation errors fail the turn and keep the session for a retry.
    */
   async newSessionReason(
     t: Task,
@@ -59,10 +60,7 @@ export class SessionPrompts {
     try {
       await provider.taskPolicy.validateSession?.(t);
     } catch (error) {
-      if (
-        provider.retainsExecution &&
-        !(error instanceof RunError && error.code === "session_missing")
-      ) {
+      if (!(error instanceof RunError && error.code === "session_missing")) {
         throw error;
       }
 

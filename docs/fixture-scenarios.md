@@ -27,6 +27,7 @@ package.
 | `[fixture:stream]`                                 | Show a complete streaming-message lifecycle.                           |
 | `[fixture:reply lines=40 pace=30]`                 | Add reply paragraphs and stream each word after `pace` ms.             |
 | `[fixture:session state=invalid]`                  | Make the next continuation start a fresh session.                      |
+| `[fixture:session state=unreadable]`               | Fail the next continuation's session check once, keeping the session.  |
 | `[fixture:cost usd=0.25]`                          | Add a deterministic cost to the session total.                         |
 | `[fixture:wait ms=15000]`                          | Keep a turn running for steering or interruption checks.               |
 | `[fixture:slow]` / `[fixture:late]`                | Take steers over several checkpoints, or leave them for the next turn. |

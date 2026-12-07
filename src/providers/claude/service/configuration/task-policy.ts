@@ -1,5 +1,6 @@
 import { access } from "node:fs/promises";
 
+import { RunError } from "../../../../core/service/features/providers/run-error.ts";
 import type { ProviderTaskPolicy } from "../../../../core/service/features/providers/task-policy.ts";
 import {
   optionsForProvider,
@@ -163,8 +164,20 @@ export const claudeTaskPolicy = {
   decideInput: () => undefined,
   parentMayApprove: (task) =>
     readClaudeTaskOptions(task).approval_decider === "parent_agent",
+  // Only a missing transcript starts a new session. Other errors may be
+  // temporary, so the turn fails and keeps the session.
   async validateSession(task) {
-    if (task.session_state_ref) await access(task.session_state_ref);
+    if (!task.session_state_ref) return;
+
+    await access(task.session_state_ref).catch(
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT" || error.code === "ENOTDIR") {
+          throw new RunError("session_missing", error.message);
+        }
+
+        throw error;
+      },
+    );
   },
   commandRefusal: (name, builtin) =>
     refusalReasons.get(name) ??

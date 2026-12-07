@@ -197,6 +197,27 @@ test("a command is a resumed turn's whole prompt, and a message starting with a 
   await c.close();
 });
 
+test("a session check error keeps the session, and the next follow-up resumes it with the held message", async () => {
+  const recorder = new PromptRecorder();
+  const { c, store, repo } = await setup(recorder);
+
+  const t = await c.start(
+    "alice",
+    input(repo, "[fixture:session state=unreadable]"),
+  );
+
+  await until(() => store.get(t.id, "alice").status === "completed");
+  const session = store.get(t.id, "alice").session_id;
+  await c.send("alice", t.id, "Check the lexer", "user");
+  await until(() => store.get(t.id, "alice").status === "failed");
+  await c.send("alice", t.id, "Then the parser", "user");
+  await until(() => store.get(t.id, "alice").status === "completed");
+  assert.equal(store.get(t.id, "alice").session_id, session);
+  // A resumed session gets only the messages it hasn't received.
+  assert.equal(recorder.prompts[1], "Check the lexer\n\nThen the parser");
+  await c.close();
+});
+
 test("a command fails when the session can't resume, and the next message starts a new one", async () => {
   const recorder = new PromptRecorder();
   const { c, store, repo } = await setup(recorder);

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
+import { RunError } from "../../providers/run-error.ts";
 import { type ProviderTaskPolicy } from "../../providers/task-policy.ts";
 import type { Provider } from "../../providers/types.ts";
 import {
@@ -218,7 +219,7 @@ test("a new provider owns native session continuation after a restart", async ()
     inputKind: () => "permission",
     async validateSession(task) {
       validated.push(task.session_state_ref);
-      if (!sessionValid) throw new Error("Native session unavailable");
+      if (!sessionValid) throw new RunError("session_missing");
     },
   };
 

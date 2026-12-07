@@ -32,9 +32,11 @@ another turn on a completed, failed or interrupted task. A running turn also
 accepts queued messages and steers.
 
 A follow-up resumes the saved session on its original host. Chat shows **New
-session** if there is no saved session, Claude cannot resume, or Codex confirms
-its session is missing. The new prompt includes the original request and as much
-recent conversation as fits. Commands that need the saved session fail instead.
+session** if there is no saved session, the session belongs to another host, or
+the worker confirms its session is missing. The new prompt includes the original
+request and as much recent conversation as fits. Commands that need the saved
+session fail instead. Other errors, such as an unreadable Claude transcript,
+fail the turn and keep the session and message for a retry.
 
 A Codex parent can reply while its children keep working. You can send a
 follow-up or stop the task. A follow-up sent while the task's server is shutting

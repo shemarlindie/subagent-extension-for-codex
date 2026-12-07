@@ -14,18 +14,21 @@ import {
   runFixtureActions,
   runFixtureInputs,
 } from "./fixture-run-scenarios.ts";
-import { readScenarios } from "./fixture-scenarios.ts";
+import { readScenarios, type FixtureScenarios } from "./fixture-scenarios.ts";
 
 interface FixtureSession {
   stateRef: string;
   turn: number;
   costUsd: number;
   history: Array<{ prompt: string; reply?: string }>;
+  /** Fails the next session check with a permission error. */
+  unreadable?: boolean;
 }
 
 export interface FixtureProviderRunState {
   sessions: Map<string, FixtureSession>;
-  invalidatedTasks: Set<string>;
+  /** Tasks whose session state marker already applied. */
+  sessionStateTasks: Set<string>;
 }
 
 export async function runFixtureTurn(
@@ -113,12 +116,10 @@ export async function runFixtureTurn(
     return true;
   });
 
-  const invalidateSession =
-    scenarios.invalidateSession && !state.invalidatedTasks.has(taskId);
-
-  if (invalidateSession) state.invalidatedTasks.add(taskId);
-
-  c.session(sessionId, invalidateSession ? `${stateRef}:invalid` : stateRef);
+  c.session(
+    sessionId,
+    applySessionState(state, scenarios, taskId, session, stateRef),
+  );
 
   c.emit("agent.started", {
     model: c.task.model || "fixture-default",
@@ -191,8 +192,6 @@ export async function runFixtureTurn(
     await emitFixtureReply(
       c,
       reply,
-      taskId,
-      turn,
       scenarios.replyPaceMs,
       options.beforeReplyChunk,
     );
@@ -307,15 +306,34 @@ function createFixtureReply(
   ].join("\n");
 }
 
+/**
+ * Applies a session state marker and returns the state reference to save. It
+ * applies once per task, so a new session's prompt doesn't apply it again.
+ */
+function applySessionState(
+  state: FixtureProviderRunState,
+  scenarios: FixtureScenarios,
+  taskId: string,
+  session: FixtureSession,
+  stateRef: string,
+) {
+  const { sessionState } = scenarios;
+  if (!sessionState || state.sessionStateTasks.has(taskId)) return stateRef;
+  state.sessionStateTasks.add(taskId);
+  if (sessionState === "invalid") return `${stateRef}:invalid`;
+  session.unreadable = true;
+
+  return stateRef;
+}
+
 async function emitFixtureReply(
   c: RunContext,
   reply: string,
-  taskId: string,
-  turn: number,
   paceMs: number,
   beforeChunk?: FixtureProviderOptions["beforeReplyChunk"],
 ) {
-  const messageId = `fixture_msg_${taskId}_${turn}`;
+  // The task's turn, since a new session restarts its own count.
+  const messageId = `fixture_msg_${c.task.id}_${c.task.turn}`;
 
   for (const [index, piece] of (reply.match(/\S+\s*/g) ?? []).entries()) {
     if (beforeChunk) await checkpoint(c, () => beforeChunk(c, index));

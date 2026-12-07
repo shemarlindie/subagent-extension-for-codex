@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -82,24 +82,24 @@ test("Claude preparation checks native permission, approval decider, and effort 
   }
 });
 
-test("Claude continuation validates filesystem session references without imposing that rule on other providers", async () => {
+test("Claude continuation reports only a missing transcript as a missing session", async () => {
   const dir = await mkdtemp(join(tmpdir(), "claude-policy-"));
   const path = join(dir, "session.jsonl");
 
+  const validate = () =>
+    claudeTaskPolicy.validateSession({ session_state_ref: path } as Task);
+
   try {
-    await assert.rejects(
-      claudeTaskPolicy.validateSession({ session_state_ref: path } as Task),
-      /ENOENT/,
-    );
-
+    await assert.rejects(validate(), { code: "session_missing" });
     await writeFile(path, "session");
-
-    await assert.doesNotReject(
-      claudeTaskPolicy.validateSession({ session_state_ref: path } as Task),
-    );
-
+    await assert.doesNotReject(validate());
     await assert.doesNotReject(claudeTaskPolicy.validateSession({} as Task));
+
+    // An unreadable transcript may come back, so the session is kept.
+    await chmod(dir, 0o000);
+    await assert.rejects(validate(), { code: "EACCES" });
   } finally {
+    await chmod(dir, 0o700);
     await rm(dir, { recursive: true });
   }
 });

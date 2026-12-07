@@ -1,5 +1,6 @@
 import { setTimeout } from "node:timers/promises";
 
+import { RunError } from "../../src/core/service/features/providers/run-error.ts";
 import type { ProviderTaskPolicy } from "../../src/core/service/features/providers/task-policy.ts";
 import type {
   Provider,
@@ -58,7 +59,7 @@ export class FixtureProvider implements Provider {
 
   private runState: FixtureProviderRunState = {
     sessions: new Map(),
-    invalidatedTasks: new Set(),
+    sessionStateTasks: new Set(),
   };
 
   taskPolicy: ProviderTaskPolicy;
@@ -96,8 +97,18 @@ export class FixtureProvider implements Provider {
           : undefined;
 
         if (!session || session.stateRef !== task.session_state_ref) {
-          throw new Error(
+          throw new RunError(
+            "session_missing",
             "Fixture session is unavailable in this service process",
+          );
+        }
+
+        // Like a transcript that becomes readable again, it fails only once.
+        if (session.unreadable) {
+          delete session.unreadable;
+
+          throw new Error(
+            `EACCES: permission denied, access '${task.session_state_ref}'`,
           );
         }
       },
@@ -192,13 +203,13 @@ export class FixtureProvider implements Provider {
     }
 
     if (task.session_id) this.runState.sessions.delete(task.session_id);
-    this.runState.invalidatedTasks.delete(task.id);
+    this.runState.sessionStateTasks.delete(task.id);
   }
 
   async close() {
     if (this.closeError) throw new Error("Fixture provider close failed.");
     this.runState.sessions.clear();
-    this.runState.invalidatedTasks.clear();
+    this.runState.sessionStateTasks.clear();
   }
 
   async run(c: RunContext, prompt: string): Promise<TurnOutput> {
