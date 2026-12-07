@@ -377,7 +377,8 @@ export class Control {
 
   /**
    * Deletes idle tasks, their records, managed worktrees and branches.
-   * Set `deleteAgentTask` to also remove their provider sessions.
+   * Set `deleteAgentTask` to also remove their provider sessions, which
+   * requires the confirmation from a current deletion preview.
    */
   async delete(
     owner: string,

@@ -36,7 +36,6 @@ test("an active tree keeps running and a changed tree requires fresh consent bef
     version: JSON.stringify(children),
   });
 
-  await assert.rejects(c.delete("alice", task.id, true), /Review/);
   const initial = await read();
   assert.ok(initial.confirmation);
   children.push("second");
@@ -172,5 +171,58 @@ test.each([false, true])(
 
     assert.deepEqual(store.all(), []);
     assert.deepEqual(c.projects.list(), []);
+  },
+);
+
+test.each(["task", "project"])(
+  "%s deletion refuses missing, stale or local-only consent before touching a recorded session",
+  async (kind) => {
+    const provider = new TestProvider();
+    const { c, store, repo } = await setup(provider);
+    c.projects = new Projects(store.database, c.workspaces);
+    const { repository } = await c.projects.register(repo);
+    const task = await c.start("alice", input(repository));
+    await until(() => store.get(task.id, "alice").status === "completed");
+    const status = provider.sessionDeletionStatus.bind(provider);
+    let version = "reviewed";
+
+    provider.sessionDeletionStatus = async (t) => ({
+      ...(await status(t)),
+      version,
+    });
+
+    const native = vi.spyOn(provider, "deleteSession");
+
+    const preview = (includeSession: boolean) =>
+      kind === "task"
+        ? c.taskDeletionPreview("alice", [task.id], includeSession)
+        : c.taskDeletionPreview("alice", [], includeSession, repository);
+
+    const remove = (confirmation?: string) =>
+      kind === "task"
+        ? c.delete("alice", task.id, true, confirmation)
+        : c.removeProject("alice", repository, true, confirmation, true);
+
+    const localOnly = (await preview(false)).confirmation;
+    const stale = (await preview(true)).confirmation;
+    version = "changed";
+
+    for (const [confirmation, error] of [
+      [undefined, /Review the session files/],
+      [stale, /changed/],
+      [localOnly, /changed/],
+    ] as const) {
+      await assert.rejects(remove(confirmation), error);
+    }
+
+    const kept = store.get(task.id, "alice");
+    assert.ok(kept.workspace && existsSync(kept.workspace));
+    assert.equal((await status(kept)).available, true);
+    assert.equal(c.projects.list().length, 1);
+    assert.equal(native.mock.calls.length, 0);
+
+    await remove((await preview(true)).confirmation);
+    assert.equal(native.mock.calls[0]?.[1], "changed");
+    assert.equal(store.find(task.id, "alice"), undefined);
   },
 );
