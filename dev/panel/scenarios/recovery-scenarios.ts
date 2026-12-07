@@ -1,5 +1,6 @@
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
-import { taskBase, timestamps } from "./scenario-context.ts";
+import { at, taskBase, timestamps, worktree } from "./scenario-context.ts";
+import { begin, Timeline } from "./timeline.ts";
 
 export const uncertainDeliveryTask: Task = {
   ...taskBase,
@@ -45,3 +46,42 @@ export const uncertainDeliveryTask: Task = {
   ],
   ...timestamps(118, 1),
 };
+
+const crashError =
+  "Claude exited unexpectedly. A command may still be running in this worktree.";
+
+/**
+ * The worker exited mid-turn and left uncommitted edits in its worktree. The
+ * turn is held for Retry turn, and removing the worktree or deleting the task
+ * warns first. Its repository comes from change-fixtures.ts.
+ */
+export const crashedWorktreeTask: Task = {
+  ...taskBase,
+  id: "preview-crashed-worktree",
+  title: "Rename the session store",
+  description: "Rename SessionStore to SessionRegistry and update its callers.",
+  worker_profile: "implementer",
+  ...worktree("preview-crashed-worktree"),
+  status: "failed",
+  error: crashError,
+  error_code: "execution_lost",
+  retry_pending: true,
+  queue_paused: true,
+  runtime_ms: 42000,
+  ...timestamps(120, 2),
+};
+
+const crashed = new Timeline(crashedWorktreeTask.id, at(120), 1200);
+begin(crashed, ["Read", "Edit", "Bash"]);
+crashed.toolStart("Bash", { command: "npm run build -- --watch" });
+
+crashed.add("task.turn_ended", {
+  turn: 1,
+  outcome: "failed",
+  runtime_ms: 42000,
+  cost_usd: 0.12,
+});
+
+crashed.add("task.failed", { error: crashError, error_code: "execution_lost" });
+
+export const crashedWorktreeTimeline = crashed;
