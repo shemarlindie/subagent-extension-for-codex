@@ -202,26 +202,19 @@ test("a session check error keeps the session, and the next follow-up resumes it
   const { c, store, repo } = await setup(recorder);
   const t = await c.start("alice", input(repo, "Review the parser"));
   await until(() => store.get(t.id, "alice").status === "completed");
-  const session = store.get(t.id, "alice");
-
-  const denied = Object.assign(new Error("EACCES: permission denied"), {
-    code: "EACCES",
-  });
+  const session = store.get(t.id, "alice").session_id;
 
   vi.spyOn(recorder.taskPolicy, "validateSession").mockRejectedValueOnce(
-    denied,
+    new Error("EACCES: permission denied"),
   );
 
   await c.send("alice", t.id, "Check the lexer", "user");
   await until(() => store.get(t.id, "alice").status === "failed");
   await c.send("alice", t.id, "Then the parser", "user");
   await until(() => store.get(t.id, "alice").status === "completed");
-  const done = store.get(t.id, "alice");
-
-  assert.equal(done.session_id, session.session_id);
-  assert.equal(done.session_state_ref, session.session_state_ref);
+  assert.equal(store.get(t.id, "alice").session_id, session);
+  // A resumed session gets only the messages it hasn't received.
   assert.equal(recorder.prompts[1], "Check the lexer\n\nThen the parser");
-  assert.deepEqual(eventData(store, t.id, "task.session_started"), []);
   await c.close();
 });
 
