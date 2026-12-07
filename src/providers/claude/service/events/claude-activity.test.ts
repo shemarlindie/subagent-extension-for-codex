@@ -542,6 +542,81 @@ test("file tool events keep paths and errors without file contents outside full 
   ]);
 });
 
+test("web searches show their query and reported outcome as a preview", () => {
+  const { normalize } = recorder();
+
+  normalize(
+    assistantMessage([
+      {
+        type: "tool_use",
+        id: "search",
+        name: "WebSearch",
+        input: { query: "ts 5.0 release" },
+      },
+      {
+        type: "tool_use",
+        id: "failed",
+        name: "WebSearch",
+        input: { query: "offline" },
+      },
+    ]),
+  );
+
+  normalize(
+    userMessage(
+      [{ type: "tool_result", tool_use_id: "search", content: "raw text" }],
+      {
+        tool_use_result: {
+          query: "ts 5.0 release",
+          results: [
+            {
+              tool_use_id: "srvtoolu_1",
+              content: [{ title: "Notes [beta]", url: "https://a.test/(1)" }],
+            },
+            "Released March 16, 2023.",
+          ],
+          durationSeconds: 1,
+        },
+      },
+    ),
+  );
+
+  const events = normalize(
+    userMessage(
+      [
+        {
+          type: "tool_result",
+          tool_use_id: "failed",
+          is_error: true,
+          content: "Search failed",
+        },
+      ],
+      { tool_use_result: "Error: Search failed" },
+    ),
+  );
+
+  assert.deepEqual(
+    events.map((e) => e.data),
+    [
+      { id: "search", name: "Web search", input: { query: "ts 5.0 release" } },
+      { id: "failed", name: "Web search", input: { query: "offline" } },
+      {
+        id: "search",
+        error: undefined,
+        preview: "markdown",
+        content:
+          "ts 5.0 release\n\nReleased March 16, 2023.\n\n- [Notes \\[beta\\]](<https://a.test/(1)>)",
+      },
+      {
+        id: "failed",
+        error: true,
+        preview: "markdown",
+        content: "offline\n\nSearch failed",
+      },
+    ],
+  );
+});
+
 test("worker tool calls and their results leave no tool rows", () => {
   const { normalize } = recorder();
 

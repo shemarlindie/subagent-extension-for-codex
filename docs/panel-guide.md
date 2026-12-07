@@ -483,6 +483,8 @@ changes have their own rows.
   completed web actions. Shell rows show the last lines of output. Commands that
   read, list or search files omit output by default. With full events enabled,
   successful reads show output in **Debug details**.
+- A Claude web search shows its query once it returns, then the reported summary
+  and the pages found.
 - Thinking shows elapsed time.
 - Rate-limit groups show the latest utilization and reset time for each window.
 - Turn outcomes show duration, token usage and cumulative session cost.
