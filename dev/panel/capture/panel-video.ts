@@ -49,6 +49,8 @@ type PanelSession = {
   center: (element: Locator) => Promise<{ x: number; y: number }>;
   /** Scrolls an element into view, then clicks its center with `page.mouse`. */
   click: (element: Locator) => Promise<void>;
+  /** Scrolls an element into view, then moves `page.mouse` to its center. */
+  hover: (element: Locator) => Promise<void>;
   /**
    * Waits for the panel's running animations and transitions to end. Skips
    * those that never end, such as loops and scroll-driven animations.
@@ -62,6 +64,50 @@ type PanelSession = {
     options?: RecordingOptions,
   ) => Promise<void>;
 };
+
+/** Stops waiting after `timeoutMs`, such as while a fixture streams. */
+function waitForPanelAnimations(panel: FrameLocator, timeoutMs?: number) {
+  // Page arguments drop `undefined`, so `null` means no limit.
+  return panel.locator("body").evaluate(async (_body, timeoutMs) => {
+    const deadline =
+      timeoutMs === null ? undefined : performance.now() + timeoutMs;
+
+    let ending: Animation[];
+
+    do {
+      // Transitions start a frame or two after the change that causes them,
+      // such as Base UI removing a panel's starting style.
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+
+      ending = document
+        .getAnimations()
+        .filter(
+          (animation) =>
+            animation.playState === "running" &&
+            animation.timeline instanceof DocumentTimeline &&
+            animation.effect?.getComputedTiming().endTime !== Infinity,
+        );
+
+      // A removed element cancels its animations, which rejects `finished`.
+      const finished = Promise.all(
+        ending.map((animation) => animation.finished.catch(() => {})),
+      );
+
+      await (deadline === undefined
+        ? finished
+        : Promise.race([
+            finished,
+            new Promise((resolve) =>
+              setTimeout(resolve, deadline - performance.now()),
+            ),
+          ]));
+    } while (
+      ending.length > 0 &&
+      (deadline === undefined || performance.now() < deadline)
+    );
+  }, timeoutMs ?? null);
+}
 
 async function captureTarget(
   locator: Locator,
@@ -141,13 +187,31 @@ export async function withPanel(
   await withBrowser(server, async (browser) => {
     const page = await browser.newPage({ viewport: layout.viewport });
 
+    page.on("console", (message) => {
+      if (message.type() === "error") {
+        console.error(`Console error: ${message.text()}`);
+      }
+    });
+
+    page.on("pageerror", (error) =>
+      console.error(`Page error: ${error.message}`),
+    );
+
     const iframe = page.locator(".frame iframe");
     const panel = page.frameLocator(".frame iframe");
+    const waitForAnimations = () => waitForPanelAnimations(panel);
     await page.goto(`${server.origin}${path}`);
     await applyPanelLayout(page, layout);
 
+    // Fixtures render with the first frame. Wait for fonts and entry
+    // animations, but not for a fixture that keeps streaming.
     await panel.locator("body *").first().waitFor();
-    await page.waitForTimeout(1000);
+
+    await panel
+      .locator("body")
+      .evaluate(() => document.fonts.ready.then(() => undefined));
+
+    await waitForPanelAnimations(panel, 1000);
 
     const center = async (element: Locator) => {
       const box = await iframe.boundingBox();
@@ -166,40 +230,25 @@ export async function withPanel(
       return { x: (left + right) / 2, y: (top + bottom) / 2 };
     };
 
+    const pointAt = async (element: Locator) => {
+      await scrollToCenter(element);
+
+      return center(element);
+    };
+
     await script({
       page,
       panel,
       center,
       click: async (element) => {
-        await scrollToCenter(element);
-        const { x, y } = await center(element);
+        const { x, y } = await pointAt(element);
         await page.mouse.click(x, y);
       },
-      waitForAnimations: () =>
-        panel.locator("body").evaluate(async () => {
-          let ending: Animation[];
-
-          do {
-            // Transitions start a frame or two after the change that causes
-            // them, such as Base UI removing a panel's starting style.
-            await new Promise(requestAnimationFrame);
-            await new Promise(requestAnimationFrame);
-
-            ending = document
-              .getAnimations()
-              .filter(
-                (animation) =>
-                  animation.playState === "running" &&
-                  animation.timeline instanceof DocumentTimeline &&
-                  animation.effect?.getComputedTiming().endTime !== Infinity,
-              );
-
-            // A removed element cancels its animations, which rejects `finished`.
-            await Promise.all(
-              ending.map((animation) => animation.finished.catch(() => {})),
-            );
-          } while (ending.length > 0);
-        }),
+      hover: async (element) => {
+        const { x, y } = await pointAt(element);
+        await page.mouse.move(x, y);
+      },
+      waitForAnimations,
       screenshot: (out, options = {}) =>
         screenshotPanel(page, iframe, layout.scale, out, options),
       record: (out, actions, options = {}) =>

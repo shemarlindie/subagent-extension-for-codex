@@ -52,13 +52,21 @@ npm run panel:screenshot -- "/?data=fixtures&display=fullscreen&dw_page=settings
 
 - The link is a dev host URL or path. Its params set the theme, display and
   width.
-- `--click` clicks an element and `--wait` waits until one is visible, in the
-  order given. They and `--target` take a
+- Steps run in the order given. `--click`, `--hover` and `--wait` take a
   [Playwright selector](https://playwright.dev/docs/other-locators) in the panel
-  that matches one element.
-- `--target` defaults to the whole panel. `--pad` adds CSS pixels around it.
-- The command waits for animations and grows the viewport until the target fits
-  uncovered. When a step fails, it saves the whole page as `<out>-failure.png`.
+  that matches one element. `--type` types text into the focused element, and
+  `--press` presses a key, such as `Escape`.
+- Each `--out` saves a PNG at its point in the steps. Each `--aria` saves the
+  panel's accessibility tree as text, which lists the roles and names to use in
+  selectors and is enough to check text without a screenshot.
+- `--target` sets the area of every `--out` and defaults to the whole panel.
+  `--pad` adds CSS pixels around it.
+- The command waits for animations before each pointer step and capture, and
+  grows the viewport until the target fits uncovered. A step whose element
+  doesn't appear fails after 10 seconds. The command then saves the whole page
+  and the panel's tree beside the first `--out` or `--aria` file, as
+  `<name>-failure.png` and `<name>-failure.yml`.
+- Console and page errors print as they happen.
 
 ### Screenshot scripts
 
@@ -85,11 +93,12 @@ await withPanel(
 ```
 
 - Playwright's own clicks and element screenshots miss inside the zoomed panel.
-  Use `click(locator)` and `screenshot(out, { target, pad })` instead. For
-  hovers, pass `center(locator)` to `page.mouse`.
+  Use `click(locator)`, `hover(locator)` and `screenshot(out, { target, pad })`
+  instead.
 - Collapsible panels, popups and dialogs animate as they open. Wait for content
-  that identifies the view, then call `waitForAnimations`. It waits for the
-  panel's animations that end, and skips loops and scroll-driven ones.
+  that identifies the view, then call `waitForAnimations` before a screenshot,
+  click or hover. It waits for the panel's animations that end, and skips loops
+  and scroll-driven ones.
 
 Avoid Playwright's `animations: "disabled"`. It also ends scroll-driven
 animations, so scrolling lists show their edge fades as if scrolled to the

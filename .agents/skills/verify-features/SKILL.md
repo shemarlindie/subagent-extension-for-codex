@@ -81,8 +81,9 @@ resolve the checkout's packages, so pass them what they need, such as
 
 Take screenshots with the
 [screenshot command or `withPanel`](../../../docs/ui-verification.md#screenshots).
-In other scripts, use `page.frameLocator(".frame iframe")` for panel elements.
-The host toolbar's
+The command's `--aria` output lists the panel's roles and names, so read it
+before writing selectors. In other scripts, use
+`page.frameLocator(".frame iframe")` for panel elements. The host toolbar's
 selects sit inside labels you can target with `getByLabel`, without
 `exact: true`. Pass these option values to `selectOption`, or set them in the
 link with the URL param:
