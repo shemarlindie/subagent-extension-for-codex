@@ -71,17 +71,23 @@ export const crashedWorktreeTask: Task = {
   ...timestamps(120, 2),
 };
 
-const crashed = new Timeline(crashedWorktreeTask.id, at(120), 1200);
-begin(crashed, ["Read", "Edit", "Bash"]);
-crashed.toolStart("Bash", { command: "npm run build -- --watch" });
+export const crashedWorktree = new Timeline(
+  crashedWorktreeTask.id,
+  at(120),
+  1200,
+);
 
-crashed.add("task.turn_ended", {
+begin(crashedWorktree, ["Read", "Edit", "Bash"]);
+crashedWorktree.toolStart("Bash", { command: "npm run build -- --watch" });
+
+crashedWorktree.add("task.turn_ended", {
   turn: 1,
   outcome: "failed",
   runtime_ms: 42000,
   cost_usd: 0.12,
 });
 
-crashed.add("task.failed", { error: crashError, error_code: "execution_lost" });
-
-export const crashedWorktreeTimeline = crashed;
+crashedWorktree.add("task.failed", {
+  error: crashError,
+  error_code: "execution_lost",
+});

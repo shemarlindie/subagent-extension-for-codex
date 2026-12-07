@@ -47,8 +47,8 @@ import {
   promptCacheTimelines,
 } from "./prompt-cache-scenarios.ts";
 import {
+  crashedWorktree,
   crashedWorktreeTask,
-  crashedWorktreeTimeline,
   uncertainDeliveryTask,
 } from "./recovery-scenarios.ts";
 import { visualTasks, visualTimelines } from "./visual-scenarios.ts";
@@ -155,7 +155,7 @@ export const previewEvents: Event[] = [
   ...childPlan.events,
   ...attachmentTimeline.events,
   ...editLogTimeline.events,
-  ...crashedWorktreeTimeline.events,
+  ...crashedWorktree.events,
   ...liveConversationEvents,
   ...[
     "preview-audit",
