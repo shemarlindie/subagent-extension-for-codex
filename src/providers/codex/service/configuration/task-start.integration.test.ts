@@ -114,7 +114,7 @@ it("uses the task's saved researcher instructions across resume", async () => {
   expect(prompt).toContain("independent researcher");
   expect(prompt).toContain(first.workspace);
   expect(prompt).toContain("Never modify the primary checkout");
-  expect(prompt).toMatch(/attachments[^.]*read-only/);
+  expect(prompt).toMatch(/attach[^.]*read-only/);
   expect(prompt).toContain("request_user_input");
   expect(prompt).toContain("subx_update_plan");
   expect(String(prompt).split(original)).toEqual([expect.any(String), ""]);
