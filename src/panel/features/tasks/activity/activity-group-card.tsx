@@ -25,6 +25,7 @@ import { useNow } from "../../../shared/utils/use-now.ts";
 import type { UserDateTimePreferences } from "../../../shared/utils/user-date-time.ts";
 import { formatDuration } from "../list/duration.ts";
 import { PlanSteps } from "../plan/plan-steps.tsx";
+import { childLifecycleIcons } from "../shared/child-agent-icons.ts";
 import { MessageText } from "../shared/message-text.tsx";
 import { ActivityAttachments } from "./activity-attachments.tsx";
 import { ActivityContent } from "./activity-content.tsx";
@@ -226,7 +227,9 @@ function GroupCard({
         <TimelineDot
           className={group.childLifecycle ? "timeline-child-marker" : undefined}
         >
-          {group.childLifecycle && <Icon name="child-agent" size={14} />}
+          {group.childLifecycle && (
+            <Icon name={childLifecycleIcons[group.childLifecycle]} size={14} />
+          )}
         </TimelineDot>
         {/* One line box so the smaller badge shares the title's baseline. */}
         <span className="activity-group-title">

@@ -1,6 +1,6 @@
 import type { EventPayloadMap } from "./event-contract.ts";
 
-type ChildLifecycle = NonNullable<
+export type ChildLifecycle = NonNullable<
   EventPayloadMap["tool.started"]["child_lifecycle"]
 >;
 
