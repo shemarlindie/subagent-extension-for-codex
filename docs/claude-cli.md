@@ -41,11 +41,9 @@ when you choose **Recheck version**.
 
 ### Upgrade guidance
 
-In **Settings > About**, the icon beside the Claude Code CLI version is muted
-once the CLI reaches the release the bundled Agent SDK pairs with. About offers
-a copyable command for a Homebrew cask, including `claude-code@latest`, or the
-native installer when the worker runs that installation's launcher. Other
-installations get a link to the update instructions.
+**Settings > About** offers a copyable upgrade command for a Homebrew cask,
+including `claude-code@latest`, or the native installer, when the worker runs
+that installation's launcher.
 
 ## When the CLI isn't ready
 

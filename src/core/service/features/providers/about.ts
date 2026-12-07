@@ -16,7 +16,6 @@ import { isFile, shellQuote } from "./executable-path.ts";
 export interface AboutSource {
   id: string;
   metadata: Required<Pick<ProviderMetadata, "displayName" | "cliName">>;
-  /** CLI release About recommends. */
   recommended: string;
   updateUrl: string;
   /** Receives the selected executable only when readiness read its version. */
@@ -62,7 +61,6 @@ const unidentified = {
   note: "Use the installer or package manager that provided this executable.",
 };
 
-/** Note for a command that updates the worker's installation. */
 export const runAfterTurns =
   "Run in a terminal after delegated turns finish, then recheck.";
 
