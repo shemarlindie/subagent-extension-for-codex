@@ -240,3 +240,34 @@ test("embedded hosts open external links themselves", () => {
   expect(action).toBeDefined();
   expect(openLink).toHaveBeenCalledWith("https://x.dev/");
 });
+
+test("a length limit cuts rendered text, so no Markdown syntax shows", () => {
+  const onCut = vi.fn();
+
+  const controller = {
+    report: vi.fn(),
+    transport: {},
+  } as unknown as Controller;
+
+  const text =
+    "Use a **1024×1024** icon:\n\n```ts\nconst size = 1024;\n```\n\n- [Guide](https://x.dev/)";
+
+  const view = (maxLength: number) => (
+    <ControllerContext.Provider value={controller}>
+      <MarkdownView content={text} maxLength={maxLength} onCut={onCut} />
+    </ControllerContext.Provider>
+  );
+
+  const { container, rerender } = render(view(30));
+
+  // The cut lands inside highlighted code, which still gets its text.
+  expect(container.querySelector("strong")?.textContent).toBe("1024×1024");
+  expect(container.querySelector("pre code")?.textContent).toBe("const siz...");
+  expect(container.querySelector("ul")).toBeNull();
+  expect(onCut).toHaveBeenLastCalledWith(true);
+
+  rerender(view(100));
+
+  expect(container.querySelector("a")?.textContent).toBe("Guide");
+  expect(onCut).toHaveBeenLastCalledWith(false);
+});

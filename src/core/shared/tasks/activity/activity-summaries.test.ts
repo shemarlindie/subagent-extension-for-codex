@@ -139,6 +139,30 @@ test("cancelled hooks and stopped or killed background tasks remain neutral term
   }
 });
 
+test("a search query summarizes its tool row from its start or its result", () => {
+  const groups = groupActivity([
+    event(1, "tool.started", {
+      id: "claude",
+      name: "Web search",
+      input: { query: "ts 5.0 release" },
+    }),
+    event(2, "tool.started", { id: "codex", name: "Web search" }),
+    event(3, "tool.completed", {
+      id: "codex",
+      name: "Web search",
+      input: { query: "first · second" },
+    }),
+  ]);
+
+  assert.deepEqual(
+    groups.map((group) => [group.state, group.summary]),
+    [
+      ["running", "ts 5.0 release"],
+      ["completed", "first · second"],
+    ],
+  );
+});
+
 test("late tool progress preserves a failed result summary and state", () => {
   const groups = groupActivity([
     event(1, "tool.started", {

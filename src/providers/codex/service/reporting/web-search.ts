@@ -11,21 +11,28 @@ const actionFields = z.object({
   pattern: z.string().nullish(),
 });
 
-function textPreview(text?: string | null) {
-  return text ? { preview: "text" as const, content: replyExcerpt(text) } : {};
-}
+const searched = (query?: string | null) => (query ? { input: { query } } : {});
 
-/** Build a bounded preview from the reported web action's display fields. */
-export function webSearchPreview(item: NativeItem) {
+const textPreview = (text: string) => ({
+  preview: "text" as const,
+  content: replyExcerpt(text),
+});
+
+/**
+ * Tool fields for a reported web action. A search's queries become its input,
+ * which its row shows as it does a command. Page actions get a preview. Codex
+ * reports no search results.
+ */
+export function webActionFields(item: NativeItem) {
   const action = actionFields.safeParse(item.action).data;
   const query = typeof item.query === "string" ? item.query : undefined;
 
-  if (!action) return textPreview(query);
+  if (!action) return searched(query);
 
   switch (action.type) {
     case "search":
-      return textPreview(
-        action.queries?.filter(Boolean).join("\n") || action.query || query,
+      return searched(
+        action.queries?.filter(Boolean).join(" · ") || action.query || query,
       );
     case "openPage":
       return textPreview(
@@ -39,6 +46,6 @@ export function webSearchPreview(item: NativeItem) {
         ...(action.url && { page_url: replyExcerpt(action.url) }),
       };
     default:
-      return textPreview(query);
+      return searched(query);
   }
 }

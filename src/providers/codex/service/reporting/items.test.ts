@@ -102,11 +102,14 @@ it("records the native web action when the display query is abbreviated", () => 
     raw: "private",
   };
 
-  for (const [action, content] of [
-    [{ type: "search", queries: ["first", "second"] }, "first\nsecond"],
+  for (const [action, fields] of [
+    [
+      { type: "search", queries: ["first", "second"] },
+      { input: { query: "first · second" } },
+    ],
     [
       { type: "openPage", url: "https://example.com/" },
-      "Open page · https://example.com/",
+      { preview: "text", content: "Open page · https://example.com/" },
     ],
   ] as const) {
     record(ctx, { ...item, action }, true);
@@ -114,8 +117,7 @@ it("records the native web action when the display query is abbreviated", () => 
     expect(ctx.emit.mock.lastCall?.[1]).toEqual({
       id: "search",
       name: "Web search",
-      preview: "text",
-      content,
+      ...fields,
     });
   }
 });

@@ -7,6 +7,7 @@ import type {
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import type { EventPayloadMap } from "../../../../core/shared/events/event-contract.ts";
 import type { EventType } from "../../../../core/shared/events/event-types.ts";
+import { contentText } from "../../../../core/shared/providers/activity/content-text.ts";
 import type { ActivityContent } from "../../../../core/shared/providers/activity/types.ts";
 import { normalizedClaudeFields } from "../../shared/responses.ts";
 import { isWorkerTool } from "../runtime/worker-tool-names.ts";
@@ -21,6 +22,7 @@ import {
   type ClaudeChildren,
 } from "./child-agents.ts";
 import { record } from "./content.ts";
+import { isWebSearchTool, webSearchPreview } from "./web-search.ts";
 
 const fileTools = new Set(["Read", "Write", "Edit", "NotebookEdit"]);
 
@@ -64,6 +66,7 @@ export function claudeMessageNormalizer(fullEvents = false) {
     fileToolIds: fullEvents ? undefined : new Set<string>(),
     workerToolIds: new Set<string>(),
     agentCalls: new Map(),
+    webSearchIds: new Set(),
     children: { byCall: new Map(), byTask: new Map() },
     compacted: false,
   };
@@ -93,6 +96,8 @@ type NormalizerState = {
   workerToolIds: Set<string>;
   /** Agent calls held back until their result, in case no child starts. */
   agentCalls: Map<string, EventPayloadMap["tool.started"]>;
+  /** Web search calls, whose results show as a preview. */
+  webSearchIds: Set<string>;
   children: ClaudeChildren;
   /** A compaction ran, so the next synthetic user message is its summary. */
   compacted: boolean;
@@ -150,7 +155,9 @@ function normalizeClaudeMessage(
   state: NormalizerState,
   measured: ClaudeMeasurements | undefined,
 ) {
-  const { fileToolIds, workerToolIds, agentCalls, children } = state;
+  const { fileToolIds, workerToolIds, agentCalls, webSearchIds, children } =
+    state;
+
   const origin = childOrigin(m, children);
   const occurredAt = nativeTime(m);
   const responseRef = fullEvents ? globalThis.crypto.randomUUID() : undefined;
@@ -230,6 +237,14 @@ function normalizeClaudeMessage(
       workerToolIds.add(b.id);
     } else if (isAgentTool(b.name)) {
       agentCalls.set(b.id, { id: b.id, name: b.name, input: record(b.input) });
+    } else if (isWebSearchTool(b.name)) {
+      webSearchIds.add(b.id);
+
+      emit("tool.started", {
+        id: b.id,
+        name: "Web search",
+        input: record(b.input),
+      });
     } else {
       emit("tool.started", {
         id: b.id,
@@ -252,6 +267,18 @@ function normalizeClaudeMessage(
     const content = Array.isArray(b.content)
       ? b.content.map(claudeActivityContent)
       : b.content;
+
+    if (webSearchIds.delete(id)) {
+      const output = "tool_use_result" in m ? m.tool_use_result : undefined;
+
+      emit("tool.completed", {
+        id,
+        error: b.is_error,
+        ...webSearchPreview(output, contentText(content)),
+      });
+
+      return;
+    }
 
     // A failed file tool keeps its error text.
     const fileResult = fileToolIds?.delete(id) && !b.is_error;

@@ -155,6 +155,11 @@ audit.finish(auditReply);
 const blocks = new Timeline("preview-blocks", at(90), 600);
 begin(blocks, ["Read", "WebSearch", "mcp__assets__list"]);
 
+const search = (query: string) => blocks.toolStart("WebSearch", { query });
+
+// The interrupt leaves this search without a result.
+search("icon licence audit checklist");
+
 blocks.add("task.control_requested", { status: "interrupted" }, 200);
 blocks.turnEnded(1, "interrupted", 21000, 0.18);
 blocks.add("task.interrupted", {}, 200);
@@ -247,6 +252,18 @@ blocks.assistant([
     ],
   },
 ]);
+
+const page = { title: "App icon sizes", url: "https://example.com/icons" };
+
+// Claude Code's structured result, which the row reads.
+blocks.toolDone(search("png app icon sizes"), "Web search results", false, {
+  results: [
+    { tool_use_id: "srvtoolu_preview_icons", content: [page] },
+    "Most guides recommend a **1024×1024** master icon, exported down to **512**, **256**, **128**, **64** and **32** pixels. Small sizes need simplified artwork so details stay legible.",
+  ],
+});
+
+blocks.toolDone(search("vendored icon licences"), "Search unavailable", true);
 
 blocks.sdk({
   type: "prompt_suggestion",

@@ -262,7 +262,8 @@ export function summaryIsParentMessage(events: Event[], summary: string) {
   });
 }
 
-const RESPONSE_PREVIEW_LENGTH = 100;
+/** How much of a result its row shows before **More**, in characters. */
+export const RESPONSE_PREVIEW_LENGTH = 100;
 
 /** Shorten a result for its row, keeping the final lines for command output. */
 export function responsePreview(text: string, fromEnd = false) {

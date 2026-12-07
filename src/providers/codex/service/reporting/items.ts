@@ -12,7 +12,7 @@ import { patchFile } from "../runtime/file-approvals.ts";
 import { nativeTime, type NativeItem } from "../runtime/native-history.ts";
 import { childActivityTool } from "./child-activity.ts";
 import { mcpResult, mcpTool } from "./mcp-tool.ts";
-import { webSearchPreview } from "./web-search.ts";
+import { webActionFields } from "./web-search.ts";
 
 const change = patchFile.extend({ diff: z.string().optional() });
 const reportedChange = change.or(patchFile.pick({ path: true }));
@@ -179,7 +179,7 @@ export function recordNativeItem(
 
   switch (item.type) {
     case "webSearch":
-      Object.assign(payload, webSearchPreview(item));
+      Object.assign(payload, webActionFields(item));
       break;
     case "fileChange":
       payload.input = fileChanges(ctx, item, fullEvents);

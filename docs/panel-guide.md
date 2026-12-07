@@ -479,10 +479,14 @@ changes have their own rows.
 - Activity shows when each child agent starts, finishes, or is interrupted.
   Child messages and tool calls appear on branches labeled with the child’s name
   when available. A Claude child is named by its task description.
-- Codex shows the path of each image it views, public reasoning summaries and
-  completed web actions. Shell rows show the last lines of output. Commands that
-  read, list or search files omit output by default. With full events enabled,
-  successful reads show output in **Debug details**.
+- Codex shows the path of each image it views and public reasoning summaries.
+  Shell rows show the last lines of output. Commands that read, list or search
+  files omit output by default. With full events enabled, successful reads show
+  output in **Debug details**.
+- Web search rows show the query below the title. Claude shows it while the
+  search runs, then adds the search's summary and the pages found. Codex shows
+  it once the search returns, along with each page it opens and the text it
+  looks for there.
 - Thinking shows elapsed time.
 - Rate-limit groups show the latest utilization and reset time for each window.
 - Turn outcomes show duration, token usage and cumulative session cost.
