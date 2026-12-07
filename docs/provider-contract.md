@@ -194,10 +194,10 @@ A provider can name who must answer a request by passing a required decider to
 `RunContext.input`. When the stored input reads poorly, its presentation can set
 `input`, the fields the panel shows instead.
 
-`validateSession`, and a resume by a provider with `retainsExecution`, report
-`session_missing` only after confirming that the saved session is gone. That
-starts a new session. Other validation or resume failures fail the turn and keep
-the session and its unsent input for retry. See
+`validateSession` reports `session_missing` only after confirming that the saved
+session is gone, and so does a resume by a provider with `retainsExecution`.
+That starts a new session. Other failures fail the turn and keep the session and
+its unsent input for retry. See
 [Task continuation](task-continuation.md#continue-a-task).
 
 For providers with `slash_commands`, the control plane sets `RunContext.command`
