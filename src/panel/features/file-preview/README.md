@@ -48,9 +48,7 @@ SVG content is markup.
 - **Citations.** In task views, Codex's `:codex-file-citation{path="…"}`
   directives show as links named by the file. Each opens its path in
   [hosts that open files](../../../../docs/host-capabilities.md#opening-files),
-  wherever the file is. Private-use web citation markers, which Codex replies
-  sometimes leak, are hidden because the panel has no source to show for them.
-  Code keeps both forms literal.
+  wherever the file is.
 - **Images.** Markdown images never load. Each shows its alt text with the
   source in a tooltip. A worker could otherwise send data out through a remote
   image URL, and relative paths cannot resolve.
