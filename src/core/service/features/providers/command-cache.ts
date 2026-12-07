@@ -5,10 +5,8 @@ import { CachedRead } from "./cached-read.ts";
 const MAX_KEYS = 32;
 
 /**
- * Share command discovery for tasks with the same workspace and settings. Keeps
- * the most recently read keys, so lists for removed worktrees do not
- * accumulate. A dropped key's pending discovery still resolves for callers
- * already waiting on it.
+ * Share command discovery for tasks with the same workspace and settings,
+ * keeping only the most recently read keys.
  */
 export class CommandCache {
   private reads = new Map<string, CachedRead<ProviderCommand[]>>();
