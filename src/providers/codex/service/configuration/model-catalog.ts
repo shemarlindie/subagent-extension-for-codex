@@ -21,6 +21,15 @@ const catalogModel = z.object({
   supportedReasoningEfforts: z.array(z.object({ reasoningEffort: z.string() })),
 });
 
+const versionedName = /^gpt-(\d+(?:\.\d+)*)[ -](.+)$/i;
+
+/** Shortens labels such as GPT-6.2-Sol to 6.2 Sol and keeps others verbatim. */
+function modelLabel(displayName: string) {
+  const match = versionedName.exec(displayName);
+
+  return match ? `${match[1]} ${match[2]}` : displayName;
+}
+
 function addModel(
   models: ModelChoice[],
   model: z.infer<typeof catalogModel>,
@@ -35,7 +44,7 @@ function addModel(
   const choice = {
     value: model.model,
     resolvedModel: model.model,
-    displayName: model.displayName,
+    displayName: modelLabel(model.displayName),
     description: model.description,
     supportsEffort: levels.length > 0,
     supportedEffortLevels: levels,

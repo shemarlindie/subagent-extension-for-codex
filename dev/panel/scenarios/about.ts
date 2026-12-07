@@ -66,7 +66,7 @@ export const previewAbout = (
 const luna = {
   value: "gpt-6-luna",
   resolvedModel: "gpt-6-luna",
-  displayName: "GPT-6 Luna",
+  displayName: "6 Luna",
   description: "Fixture model",
   supportsEffort: true,
   supportedEffortLevels: ["low"],

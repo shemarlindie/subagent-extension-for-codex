@@ -624,7 +624,9 @@ Test behavior and documented contracts. Skip assertions that only copy constant
 tables, property projections, CSS declarations, SVG artwork or placeholder
 markup. Skip tests for code too simple to fail in a meaningful way, such as
 getters, pass-through wrappers, one-line mappings and plain prop forwarding.
-Test them through the callers that depend on them. Derive expected results
+Test them through the callers that depend on them. Check display text that is
+obviously wrong when broken, such as a formatted label, in the browser, and test
+it only when it has many branches or variations. Derive expected results
 independently of the production helper being tested. Keep parameterized cases,
 including viewport and theme loops, only when they protect distinct rules or
 boundaries. Leave framework and standard-library behavior to their own tests.
