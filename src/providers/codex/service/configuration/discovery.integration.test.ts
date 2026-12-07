@@ -159,7 +159,12 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
       .length;
 
   expect(await modelCalls()).toBe(2);
-  expect(models.map((m) => m.value)).toEqual(["default", "first", "second"]);
+
+  expect(models.map((m) => [m.value, m.resolvedModel, m.displayName])).toEqual([
+    ["default", "first", "Default"],
+    ["first", "first", "6.2 Sol"],
+    ["second", "second", "Fixture"],
+  ]);
 
   expect(models[0]?.supportedEffortLevels).toEqual(["low", "high"]);
 
