@@ -575,7 +575,6 @@ test("worker tool calls and their results leave no tool rows", () => {
 
 test("subagents become child lifecycle markers and their events name the child", () => {
   const { normalize } = recorder();
-  const session = { uuid: "00000000-0000-4000-8000-000000000009" as const };
 
   const agent = (id: string) => ({
     type: "tool_use" as const,
@@ -595,7 +594,7 @@ test("subagents become child lifecycle markers and their events name the child",
     ({
       type: "system",
       session_id: "sdk-session",
-      ...session,
+      uuid: globalThis.crypto.randomUUID(),
       ...fields,
     }) as unknown as SDKMessage;
 
