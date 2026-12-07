@@ -183,11 +183,8 @@ export interface Provider {
     settings?: SettingsValues,
     repository?: string,
   ): Promise<ProviderPolicy | undefined>;
-  /** The task’s slash commands. Providers can cache suggestions and check sends against current policy. */
-  commands?(
-    task: Task,
-    purpose?: "suggest" | "send",
-  ): Promise<ProviderCommand[]>;
+  /** The task’s slash commands, for suggestions and send checks. Providers can cache them. */
+  commands?(task: Task): Promise<ProviderCommand[]>;
   /** The signed-in account's plan usage. */
   planUsage?: PlanUsageReader;
   /**

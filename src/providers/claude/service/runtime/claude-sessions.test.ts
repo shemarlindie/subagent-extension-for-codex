@@ -187,9 +187,6 @@ test("Claude command discovery reads the task's folder as its session would, kee
   ]);
 
   await provider.commands({ ...task, workspace: "/worktree" });
-  // Suggestions reuse the folder's list, and a send reads it again.
-  await provider.commands(task);
-  await provider.commands(task, "send");
 
   assert.deepEqual(
     launches.map(({ cwd, settingSources, tools }) => [
@@ -200,7 +197,6 @@ test("Claude command discovery reads the task's folder as its session would, kee
     [
       ["/repo", [], []],
       ["/worktree", [], []],
-      ["/repo", [], []],
     ],
   );
 });

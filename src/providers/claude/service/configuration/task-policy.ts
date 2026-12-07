@@ -179,16 +179,9 @@ export const claudeTaskPolicy = {
       },
     );
   },
-  commandRefusal: (name, builtin) => {
-    const reason = refusalReasons.get(name);
-    if (reason) return reason;
-
-    // Claude Code runs MCP prompts as commands without listing them.
-    if (name.startsWith("mcp__")) return undefined;
-    if (builtin === undefined) return "The task has no command by that name.";
-
-    return builtin && !supportedCommands.has(name)
+  commandRefusal: (name, builtin) =>
+    refusalReasons.get(name) ??
+    (builtin && !supportedCommands.has(name)
       ? "Tasks run only the Claude Code commands checked to work in them."
-      : undefined;
-  },
+      : undefined),
 } satisfies ProviderTaskPolicy;

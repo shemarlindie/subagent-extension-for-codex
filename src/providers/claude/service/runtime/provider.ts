@@ -159,8 +159,8 @@ export class ClaudeAgentProvider implements Provider {
     return (await this.discovery(settings, repository)).policy();
   }
 
-  commands(task: Task, purpose: "suggest" | "send" = "suggest") {
-    return this.commandLists.list(task, purpose);
+  commands(task: Task) {
+    return this.commandLists.list(task);
   }
 
   /**

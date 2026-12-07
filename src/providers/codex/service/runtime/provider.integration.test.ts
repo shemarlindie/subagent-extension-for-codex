@@ -229,12 +229,6 @@ it.each([
 
     expect(connections).toHaveBeenCalledTimes(1);
 
-    expect(
-      (await provider.commands(ctx.task, "send")).some(
-        (c) => c.name === "notebook",
-      ),
-    ).toBe(false);
-
     launch.env.CODEX_HOME = join(root, "other-home");
 
     expect(
@@ -243,13 +237,12 @@ it.each([
 
     launch.env.CODEX_HOME = root;
 
-    // Running a turn and sending a command retry failures. Suggestions reuse them.
+    // Running a turn retries failures. Command reads reuse them.
     expect(settings.mock.calls.map(([, retryFailed]) => retryFailed)).toEqual([
       true,
       false,
       false,
       false,
-      true,
       false,
     ]);
 

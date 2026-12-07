@@ -40,17 +40,6 @@ test("refused commands and their aliases fail on send and queued-message edit, a
     { message: /^\/reset can't run in a task/ },
   );
 
-  // A name the task doesn't list is refused, except an MCP prompt, which
-  // Claude Code runs without listing.
-  await assert.rejects(c.send("alice", t.id, "/removed-skill", "parent"), {
-    message:
-      "/removed-skill can't run in a task. The task has no command by that name.",
-  });
-
-  await c.send("alice", t.id, "/mcp__docs__summarize", "user", {
-    delivery: "queue",
-  });
-
   assert.deepEqual(
     (await c.commands("alice", t.id)).map(({ name }) => name),
     ["compact", "context", "review-plan", "usage"],
