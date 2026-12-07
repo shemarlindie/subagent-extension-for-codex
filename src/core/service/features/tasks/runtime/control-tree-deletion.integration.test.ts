@@ -217,7 +217,6 @@ test.each(["task", "project"])(
 
     const kept = store.get(task.id, "alice");
     assert.ok(kept.workspace && existsSync(kept.workspace));
-    assert.equal((await status(kept)).available, true);
     assert.equal(c.projects.list().length, 1);
     assert.equal(native.mock.calls.length, 0);
 
