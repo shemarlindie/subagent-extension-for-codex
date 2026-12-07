@@ -108,7 +108,8 @@ test("an open menu offers a PNG when the current version can draw one", async ()
 });
 
 test("a lone data URL image saves with its own bytes and format", async () => {
-  const base64 = "/9j/4AAQSkZJRgABAQ==";
+  // Wrapped, as base64 often is.
+  const base64 = "/9j/4AAQ\nSkZJRgABAQ==";
   const files: File[] = [];
 
   const { user } = renderMenu(

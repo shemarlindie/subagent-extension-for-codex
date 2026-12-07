@@ -41,11 +41,7 @@ test("a visual that isn't one SVG element XML accepts has no PNG", () => {
   }
 });
 
-test("only a lone img with a base64 raster data URL saves as an image", () => {
-  expect(
-    prepareRasterImage('<img src="data:image/png;base64,iVBO\nRw==">')?.bytes,
-  ).toEqual(new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
-
+test("an img without a base64 raster data URL has no image download", () => {
   for (const code of [
     '<img src="https://example.com/a.png">',
     '<img src="data:image/svg+xml;base64,PHN2Zy8+">',
