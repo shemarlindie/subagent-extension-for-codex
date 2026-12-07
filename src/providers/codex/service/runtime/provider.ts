@@ -144,13 +144,13 @@ export class CodexProvider implements Provider {
     );
   }
 
-  async commands(task: Task, purpose: "suggest" | "send" = "suggest") {
+  async commands(task: Task) {
     // Slash commands always start a new turn.
     task = { ...task, turn: task.turn + 1 };
     const cwd = task.workspace ?? task.repository;
 
     const settings = await this.options
-      .settings(task, purpose === "send")
+      .settings(task, false)
       .catch(commandReadFailed);
 
     const { project_config, integrations } = storedOptions.parse(
@@ -159,14 +159,10 @@ export class CodexProvider implements Provider {
 
     const discover = () =>
       withTaskServer(cwd, settings, async (client) => {
-        if (purpose === "suggest") {
-          client.verifyDiscoveryHome(settings.discoveryHome);
-        }
+        client.verifyDiscoveryHome(settings.discoveryHome);
 
         return commandList((await readWorkspaceSkills(client, task)).available);
       });
-
-    if (purpose === "send") return discover().catch(commandReadFailed);
 
     const key = JSON.stringify([
       task.repository,

@@ -294,7 +294,7 @@ instructions again, as it does after a restart before `promptSent`.
 | `readiness()`                          | Optional. Checks the local runtime and can block new tasks while the worker stays visible. Authentication and network failures can still occur. |
 | `models(settings)`                     | Optional. Supplies model and effort suggestions using the requesting user's settings. Custom model IDs are still accepted.                      |
 | `policy(settings)`                     | Optional. Reports managed limits for new tasks. An absent policy means the limits are unknown. Checks continue as tasks run.                    |
-| `commands(task, purpose?)`             | Optional. Lists task commands for `"suggest"` (default) or `"send"`. Providers can cache suggestions and refresh on send.                       |
+| `commands(task)`                       | Optional. Lists task commands for suggestions and send checks. Providers can cache the list.                                                    |
 | `deleteSession(task, expectedVersion)` | Optional. Removes the confirmed session resources. Rejects a changed version.                                                                   |
 | `sessionDeletionStatus(task)`          | Required for session deletion. Lists the verified resources and their version for confirmation.                                                 |
 | `setSessionArchived(task, archived)`   | Optional. Follows local archive and unarchive. The next turn waits for this hook. Failures are logged and preserve the local change.            |

@@ -429,9 +429,10 @@ service rules.
   command puts it at the front of the queue. It fails if the session is missing.
 - In Codex, use `/compact` without arguments or `/<skill-name>` with optional
   instructions. Skills must be enabled for the workspace and have a unique name
-  that Codex hasn't reserved. Codex rechecks skills when you send.
+  that Codex hasn't reserved.
 - Claude supports skills, plugin commands and verified built-ins. Both providers
-  omit unsupported built-ins from autocomplete.
+  omit unsupported built-ins from autocomplete. Added or removed skills can take
+  up to 5 minutes to update.
 - When a budget runs out, Chat shows the cost and runtime limits in a warning.
   **Apply** saves a higher limit without sending a message. Limits can only
   increase.
