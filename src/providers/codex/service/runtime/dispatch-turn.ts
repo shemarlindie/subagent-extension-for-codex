@@ -55,6 +55,7 @@ export async function dispatchTurn(
 
   state.dispatched = true;
   state.dispatchedAt = Date.now();
+  ctx.promptSent();
   if (compact) state.manualCompact = true;
 
   try {

@@ -88,6 +88,7 @@ export function retainedRoots(
         const submission = prompts.resumedInput(task, provider);
 
         task.instructions_sent = store.messages.count(task.id);
+        task.sent_before_turn = sentBefore;
         recordQueueChange(store, task, before);
         store.save(task);
 

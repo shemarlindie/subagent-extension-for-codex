@@ -26,6 +26,9 @@ export function endLostTurn(
   queued: (cause: QueueCause) => void,
 ) {
   const finished = t.root_finished_at;
+  // A prompt the worker never received goes with the next turn.
+  t.instructions_sent = t.sent_before_turn ?? t.instructions_sent;
+  delete t.sent_before_turn;
   clearPendingInput(t);
   delete t.error_code;
   delete t.root_finished_at;
@@ -141,6 +144,7 @@ export function recordFinishedTurn(
   const t = a.task;
 
   clearPendingInput(t);
+  delete t.sent_before_turn;
   const runtime = finishedRuntime(t, a, begin);
   t.runtime_ms += runtime;
   delete t.run_started_at;

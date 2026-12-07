@@ -99,6 +99,7 @@ async function context() {
     emitOpaque: (type) => events.push({ type }),
     session: () => {},
     sessionOption: () => {},
+    promptSent: () => {},
     promptHeld: () => {},
     input: async () => ({ approved: false }),
     acceptSteers: (s) => (sink = s),

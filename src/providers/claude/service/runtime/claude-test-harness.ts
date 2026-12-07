@@ -118,6 +118,7 @@ export async function context() {
     emitOpaque: (type, data) => events.push({ type, data }),
     session: (id, ref) => sessions.push({ id, ref }),
     sessionOption: (key, value) => setClaudeOptions(task, { [key]: value }),
+    promptSent: vi.fn(),
     promptHeld: () => assert.fail("The prompt was held"),
     input: async () => ({ approved: false, message: "User declined" }),
     acceptSteers: () => {},

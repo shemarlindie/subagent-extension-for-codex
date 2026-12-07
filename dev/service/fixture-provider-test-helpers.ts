@@ -58,6 +58,7 @@ export function context(currentTask = task()) {
     editUnrecorded: () => {},
     signal: controller.signal,
     acceptSteers: () => {},
+    promptSent: () => {},
     steerTaken: () => {},
     planUpdated: () => {},
     visualShown: () => 1,

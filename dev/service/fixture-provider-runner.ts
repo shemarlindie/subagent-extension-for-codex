@@ -67,6 +67,7 @@ export async function runFixtureTurn(
 
   session.history.push(turnRecord);
   state.sessions.set(sessionId, session);
+  c.promptSent();
 
   let completionEmitted = false;
 

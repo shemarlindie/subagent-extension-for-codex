@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { type Options, type Query } from "@anthropic-ai/claude-agent-sdk";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 
 import { readyClaudeCli } from "../../../../../tests/support/claude-cli.ts";
 import {
@@ -69,6 +69,7 @@ test("Claude SDK query uses native harness, resume, a plain reply, remaining bud
   }, readyClaudeCli);
 
   assert.deepEqual(await provider.run(c, "Review"), { reply });
+  assert.equal(vi.mocked(c.promptSent).mock.calls.length, 1);
   assert.ok(options);
   assert.equal(options.cwd, c.task.workspace);
   assert.equal(options.resume, "existing-session");
