@@ -33,8 +33,6 @@ test("project picker uses accessible options, changes scope by keyboard, and pre
   await user.type(search, "/REPO/A");
   expect(projectOptions()).toHaveLength(1);
   expect(screen.getByRole("option", { name: /^a/ })).toBeTruthy();
-  await user.keyboard("{ArrowDown}");
-
   await user.keyboard("{Enter}");
 
   await waitFor(() =>
@@ -63,8 +61,6 @@ test("project picker uses accessible options, changes scope by keyboard, and pre
   expect((reopenedSearch as HTMLInputElement).value).toBe("");
   await user.type(reopenedSearch, "All projects");
   expect(projectOptions()).toHaveLength(1);
-  await user.keyboard("{ArrowDown}");
-
   await user.keyboard("{Enter}");
 
   await waitFor(() =>

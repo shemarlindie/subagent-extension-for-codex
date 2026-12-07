@@ -91,7 +91,7 @@ test("keyboard search selects an option and returns focus to the trigger", async
 
   await waitFor(() => expect(document.activeElement).toBe(search));
   await user.type(search, "Gamma");
-  await user.keyboard("{ArrowDown}{Enter}");
+  await user.keyboard("{Enter}");
   await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
   expect(trigger.textContent).toContain("Gamma project");
   await waitFor(() => expect(document.activeElement).toBe(trigger));
@@ -150,7 +150,7 @@ test("grouped search keeps headings, matches search values and keeps the value a
     "gpt-6",
   );
 
-  await user.keyboard("{ArrowDown}{Enter}");
+  await user.keyboard("{Enter}");
   expect(onValueChange).toHaveBeenCalledExactlyOnceWith("codex:gpt-6-luna");
 });
 
