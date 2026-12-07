@@ -10,3 +10,11 @@ export type OpenFileLink = (path: string) => Promise<void>;
 export const FileLinkContext = createContext<OpenFileLink | undefined>(
   undefined,
 );
+
+/**
+ * Where file citations open: the host's viewer, given the cited path as is.
+ * Elsewhere citations show as text.
+ */
+export const FileCitationContext = createContext<OpenFileLink | undefined>(
+  undefined,
+);
