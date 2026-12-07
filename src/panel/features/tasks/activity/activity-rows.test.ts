@@ -165,7 +165,8 @@ test("a reply shows its Markdown preview outside Debug with More and Less contro
   const responseBody = () =>
     getElement(group, ".activity-body .activity-markdown");
 
-  const preview = `${"More detail. ".repeat(6)}More...`;
+  // The limit counts visible text: "Done.", "one", then the detail.
+  const preview = `${"More detail. ".repeat(7)}M...`;
 
   expect(responseBody().querySelector("strong")?.textContent).toBe("Done.");
   expect(responseBody().textContent).toContain(preview);

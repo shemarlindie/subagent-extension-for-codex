@@ -12,9 +12,14 @@ import { fieldLabel, scalarText } from "../../../../core/shared/text.ts";
 import type { Event } from "../../../app/state/types.ts";
 import { Button } from "../../../shared/components/button/button.tsx";
 import { JsonTree } from "../../../shared/components/json-tree/json-tree.tsx";
+import { MarkdownView } from "../../file-preview/markdown/markdown-view.tsx";
 import { StructuredValue } from "../shared/structured-value.tsx";
 import { ActivityContent } from "./activity-content.tsx";
-import { eventTitle, responsePreview } from "./activity-utils.ts";
+import {
+  eventTitle,
+  RESPONSE_PREVIEW_LENGTH,
+  responsePreview,
+} from "./activity-utils.ts";
 import { EVENT_TAIL_SIZE } from "./event-history.ts";
 import { OriginalResponseDetails } from "./original-response-details.tsx";
 
@@ -65,15 +70,25 @@ function ResultPreview({
   pageUrl?: string;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const preview = responsePreview(text, format === "tail");
-  const shortened = preview !== text;
+  const [cut, setCut] = useState(false);
+  const markdown = format === "markdown";
+  const preview = markdown ? text : responsePreview(text, format === "tail");
+  const shortened = markdown ? cut : preview !== text;
 
   return (
     <>
-      <ActivityContent
-        content={expanded ? text : preview}
-        markdown={format === "markdown"}
-      />
+      {markdown ? (
+        // Markdown shortens after rendering, so a cut never shows its syntax.
+        <div className="activity-markdown">
+          <MarkdownView
+            content={text}
+            maxLength={expanded ? undefined : RESPONSE_PREVIEW_LENGTH}
+            onCut={setCut}
+          />
+        </div>
+      ) : (
+        <ActivityContent content={expanded ? text : preview} markdown={false} />
+      )}
       {pageUrl && (
         <p className="activity-text activity-group-secondary">{pageUrl}</p>
       )}
