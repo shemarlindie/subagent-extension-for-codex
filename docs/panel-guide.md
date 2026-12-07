@@ -430,8 +430,9 @@ service rules.
 - In Codex, use `/compact` without arguments or `/<skill-name>` with optional
   instructions. Skills must be enabled for the workspace and have a unique name
   that Codex hasn't reserved. Codex rechecks skills when you send.
-- Claude supports skills, plugin commands and verified built-ins. Both providers
-  omit unsupported built-ins from autocomplete.
+- Claude supports skills, plugin commands, MCP prompts and verified built-ins.
+  Claude rechecks its commands when you send. Both providers omit unsupported
+  built-ins from autocomplete.
 - When a budget runs out, Chat shows the cost and runtime limits in a warning.
   **Apply** saves a higher limit without sending a message. Limits can only
   increase.
