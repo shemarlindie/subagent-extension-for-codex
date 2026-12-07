@@ -483,10 +483,10 @@ changes have their own rows.
   Shell rows show the last lines of output. Commands that read, list or search
   files omit output by default. With full events enabled, successful reads show
   output in **Debug details**.
-- Web search rows show the query below the title, as Read rows show a path.
-  Claude shows it while the search runs, then adds the summary its search wrote
-  and the pages found with their sites. Codex shows the query once the search
-  returns, and also shows each page it opens and the text it looks for there.
+- Web search rows show the query below the title. Claude shows it while the
+  search runs and adds the summary its search wrote and the pages found. Codex
+  shows it once the search returns, along with each page it opens and the text
+  it looks for there.
 - Thinking shows elapsed time.
 - Rate-limit groups show the latest utilization and reset time for each window.
 - Turn outcomes show duration, token usage and cumulative session cost.
