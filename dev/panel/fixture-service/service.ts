@@ -18,6 +18,7 @@ import { dirname, join } from "node:path";
 
 import { structuredPatch } from "diff";
 
+import type { Provider } from "../../../src/core/service/features/providers/types.ts";
 import { Control } from "../../../src/core/service/features/tasks/runtime/control.ts";
 import { Store } from "../../../src/core/service/features/tasks/storage/store.ts";
 import { Workspaces } from "../../../src/core/service/features/workspaces/workspace.ts";
@@ -31,6 +32,10 @@ import {
   type Edits,
   type Turn,
 } from "../scenarios/change-fixtures.ts";
+import {
+  codexReportingTask,
+  previewGeneratedImages,
+} from "../scenarios/codex-reporting.ts";
 import { previewEvents, previewTasks } from "../scenarios/fixtures.ts";
 import { replayRecordedEdits } from "./replay-edits.ts";
 
@@ -260,20 +265,55 @@ function seedAttachments(control: Control) {
   }
 }
 
+/**
+ * Stores the fixture images in a temporary Codex home and records their tools
+ * with paths there. One has no file, as if removed by hand.
+ */
+function seedGeneratedImages(store: Store, images: string) {
+  const task = store.get(codexReportingTask.id, codexReportingTask.owner);
+
+  for (const [id, asset] of Object.entries(previewGeneratedImages)) {
+    const path = join(images, String(task.session_id), `${id}.png`);
+
+    if (asset) {
+      mkdirSync(dirname(path), { recursive: true });
+      copyFileSync(join(attachmentFiles, asset), path);
+    }
+
+    store.event(task, "tool.completed", {
+      id,
+      name: "Generate image",
+      input: { path },
+      generated_image: true,
+    });
+  }
+}
+
 /** Seed task metadata first, leaving repositories and edit replay until requested. */
 function fixtureStore() {
   if (current) return current;
   const directory = mkdtempSync(join(tmpdir(), "panel-fixture-service-"));
   const store = new Store(join(directory, "fixtures.sqlite"));
   const workspaces = new Workspaces(join(directory, "worktrees"), []);
-  // No providers: served tools read changes and manage worktrees, and
-  // never run a task.
-  const control = new Control(store, workspaces, new Map());
+  const images = join(directory, "codex-home", "generated_images");
+
+  // Served tools read changes, attachments and generated images, and manage
+  // worktrees. They never run a task, so the Codex stand-in only names where
+  // its images are.
+  const codex = { generatedImages: () => images } as Partial<Provider>;
+
+  const control = new Control(
+    store,
+    workspaces,
+    new Map([["codex", codex as Provider]]),
+  );
+
   current = { store, control, directory, initialized: new Set() };
   (globalThis as { __fixtureStore?: FixtureStore }).__fixtureStore = current;
 
   for (const task of previewTasks) store.save(structuredClone(task));
   seedAttachments(control);
+  seedGeneratedImages(store, images);
 
   return current;
 }

@@ -203,5 +203,7 @@ export interface Provider {
   sessionDeletionStatus?(task: Task): Promise<SessionDeletionStatus>;
   /** Archives or unarchives the provider-side session a task ran in. */
   setSessionArchived?(task: Task, archived: boolean): Promise<void>;
+  /** The folder that holds the images a task's worker generated, once known. */
+  generatedImages?(task: Task): string | undefined;
   close?(): Promise<void>;
 }

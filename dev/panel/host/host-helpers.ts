@@ -213,6 +213,8 @@ export const FIXTURE_SERVICE_TOOLS: string[] = [
   "app_delete_branch",
   "app_get_attachment",
   "app_get_attachment_path",
+  "app_get_generated_image",
+  "app_get_generated_image_path",
   "app_stage_file",
   "app_get_task_file_path",
 ];

@@ -483,10 +483,12 @@ changes have their own rows.
 - Activity shows when each child agent starts, finishes, or is interrupted.
   Child messages and tool calls appear on branches labeled with the child’s name
   when available. A Claude child is named by its task description.
-- Codex shows the path of each image it views and public reasoning summaries.
-  Shell rows show the last lines of output. Commands that read, list or search
-  files omit output by default. With full events enabled, successful reads show
-  output in **Debug details**.
+- Codex shows the path of each image it views and public reasoning summaries. A
+  **Generate image** row offers **Preview**, **Download** and, where the host
+  opens files, **Open**. A failed action or generation shows its reason. Shell
+  rows show the last lines of output. Commands that read, list or search files
+  omit output by default. With full events enabled, successful reads show output
+  in **Debug details**.
 - Web search rows show the query below the title. Claude shows it while the
   search runs, then adds the search's summary and the pages found. Codex shows
   it once the search returns, along with each page it opens and the text it
@@ -623,9 +625,9 @@ running tasks before deleting. Then refresh the removal list and confirm.
   service must verify every recorded session in the selection. If session
   cleanup fails, the local task stays for retry.
 - For Codex, review the root and listed children. Confirmation also covers
-  children added before Codex finishes deleting the tree. If the list changes
-  before the final check, review it again. If another client holds a writer,
-  release it there and retry.
+  children added before Codex finishes deleting the tree. Deleting the tree also
+  removes its generated images. If the list changes before the final check,
+  review it again. If another client holds a writer, release it there and retry.
 - Folder removal includes all contents. If a listed resource changes, refresh
   the removal list and review it again before deleting.
 - A worktree outside the managed worktree folder and its local branch stay.

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { isAbsolute } from "node:path";
+import { isAbsolute, join } from "node:path";
 
 import { z } from "zod";
 
@@ -15,6 +15,7 @@ import type {
   TurnOutput,
 } from "../../../../core/service/features/providers/types.ts";
 import { logError } from "../../../../core/service/platform/logging/logger.ts";
+import { optionsForProvider } from "../../../../core/shared/providers/options.ts";
 import type { Task } from "../../../../core/shared/tasks/model.ts";
 import { storedOptions } from "../../shared/settings.ts";
 import { codexTaskPolicy } from "../configuration/task-policy.ts";
@@ -142,6 +143,16 @@ export class CodexProvider implements Provider {
     await this.withSession(task, (client) =>
       setRootArchived(client, task, archived),
     );
+  }
+
+  /** Codex saves generated images in its home, which the task records when its session opens. */
+  generatedImages(task: Task) {
+    const home = optionsForProvider<z.infer<typeof storedOptions>>(
+      task.provider_options,
+      "codex",
+    ).effective?.home;
+
+    return home && join(home, "generated_images");
   }
 
   async commands(task: Task) {

@@ -11,6 +11,7 @@ import {
 import { patchFile } from "../runtime/file-approvals.ts";
 import { nativeTime, type NativeItem } from "../runtime/native-history.ts";
 import { childActivityTool } from "./child-activity.ts";
+import { imageGenerationFields } from "./image-generation.ts";
 import { mcpResult, mcpTool } from "./mcp-tool.ts";
 import { webActionFields } from "./web-search.ts";
 
@@ -90,6 +91,9 @@ export function nativeTool(
       if (typeof item.path !== "string") return undefined;
 
       return { id, name: "View image", input: { path: item.path } };
+
+    case "imageGeneration":
+      return { id, name: "Generate image" };
 
     case "webSearch":
       return { id, name: "Web search" };
@@ -180,6 +184,9 @@ export function recordNativeItem(
   switch (item.type) {
     case "webSearch":
       Object.assign(payload, webActionFields(item));
+      break;
+    case "imageGeneration":
+      Object.assign(payload, imageGenerationFields(item));
       break;
     case "fileChange":
       payload.input = fileChanges(ctx, item, fullEvents);

@@ -323,20 +323,36 @@
 .activity-body .activity-group-secondary {
   margin: 5px 0 0;
 }
-.activity-attachments {
+.activity-attachments,
+.activity-generated-image {
   margin-top: 5px;
   font-size: 11px;
 }
-.activity-attachments-toggle {
+.activity-disclosure-toggle {
   display: inline-flex;
   align-items: center;
   gap: 4px;
 }
-.activity-attachments-toggle .chevron {
+.activity-disclosure-toggle .chevron {
   transition: transform var(--motion-base) var(--ease-out);
 }
-.activity-attachments-toggle[aria-expanded="true"] .chevron {
+.activity-disclosure-toggle[aria-expanded="true"] .chevron {
   transform: rotate(180deg);
+}
+.activity-generated-image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.activity-generated-image .file-preview {
+  margin-top: 6px;
+}
+/* Holds room for the preview's toolbar and some of the image while it loads. */
+.activity-image-loading {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  color: var(--muted);
 }
 .activity-attachment-list {
   display: flex;
