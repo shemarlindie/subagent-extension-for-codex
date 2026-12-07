@@ -43,8 +43,7 @@ details save only the code.
 The task conversation layer builds the prompt. A new session receives the
 original request, supplied context and bounded conversation history. A resumed
 session receives unsent messages. Each message links its attachments' stored
-copies by title, with their summaries. Workspace and attachment reading guidance
-belongs in the shared worker instructions.
+copies by title, with their summaries.
 
 `RunContext.attachments` is the real path the provider exposes to the worker for
 read-only access without prompts. Task control supplies the path on every turn
