@@ -8,6 +8,11 @@ path, version and sign-in in **Settings > About**.
 See [Session restrictions](configuration.md#session-restrictions) and
 [Task continuation](task-continuation.md) for permissions and recovery.
 
+## Upgrade guidance
+
+**Settings > About** offers a copyable upgrade command for a Homebrew cask or a
+global npm package when the worker runs that installation's launcher.
+
 ## For maintainers
 
 ### Qualify a candidate CLI
@@ -43,6 +48,9 @@ also select it on macOS.
 
 Successful scenarios delete their native sessions. A failed run can leave files
 under `sessions` or `archived_sessions` in the Codex home used for the run.
+
+When a newer candidate passes, set `qualified` in
+`src/providers/codex/service/configuration/executable.ts` to its version.
 
 ### Check Linux managed policy
 

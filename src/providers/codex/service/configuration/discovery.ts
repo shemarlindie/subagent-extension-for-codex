@@ -6,10 +6,6 @@ import { CachedRead } from "../../../../core/service/features/providers/cached-r
 import type { CheckOptions } from "../../../../core/service/features/providers/cached-read.ts";
 import { within } from "../../../../core/service/platform/timeout.ts";
 import type {
-  ProviderAbout,
-  ProviderUpgradeInfo,
-} from "../../../../core/shared/about/types.ts";
-import type {
   ModelChoice,
   ProviderPolicy,
   ProviderReadiness,
@@ -46,29 +42,6 @@ const accountResponse = z.object({
   userId: z.string().nullish(),
   workspaceRouting: z.object({ chatgptAccountId: z.string() }).nullish(),
 });
-
-function upgradeInfo(path = ""): ProviderUpgradeInfo {
-  if (/\/Caskroom\/codex\//.test(path)) {
-    return {
-      installation: "Homebrew",
-      command: "brew upgrade --cask codex",
-      note: "Recheck the CLI after updating the cask.",
-    };
-  }
-
-  if (path.includes("/node_modules/@openai/codex/")) {
-    return {
-      installation: "npm",
-      command: "npm install -g @openai/codex@latest",
-      note: "Recheck the CLI after updating the npm package.",
-    };
-  }
-
-  return {
-    installation: "Unknown",
-    note: `Use the original installer to install Codex CLI ${minimum} or later.`,
-  };
-}
 
 function protocolMismatch(error: unknown) {
   return (
@@ -250,17 +223,6 @@ export class CodexDiscovery {
       { refresh },
       [path, version, home, cwd, projectConfig, policy?.default_effort],
     );
-  }
-
-  async about(refresh: boolean): Promise<ProviderAbout> {
-    const { readiness } = await this.read({ refresh });
-
-    return {
-      displayName: "Codex",
-      cliName: "Codex",
-      readiness,
-      upgrade: upgradeInfo(readiness.details.executable),
-    };
   }
 
   readonly planUsage = new CodexPlanUsage(() =>

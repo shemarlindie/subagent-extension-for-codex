@@ -56,7 +56,7 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
   const mode = join(root, "discovery-mode");
 
   await writeFile(mode, "old");
-  const old = await discovery.about(true);
+  const old = await discovery.read({ refresh: true });
 
   expect(old.readiness).toMatchObject({
     ready: false,
@@ -71,11 +71,6 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
   await expect(discovery.withConfigClient(async () => true)).rejects.toThrow(
     "too old",
   );
-
-  expect(old.upgrade).toMatchObject({
-    installation: "Unknown",
-    note: expect.stringContaining("0.172.0 or later"),
-  });
 
   const calls = () => readFile(mode + ".calls", "utf8");
   const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 600_000);
@@ -246,7 +241,7 @@ it("exposes quota only for the current ChatGPT workspace and ignores a late acco
   await reader.refreshNow();
   expect(reader.current()).toBeNull();
   await select("ready");
-  await discovery.about(true);
+  await discovery.read({ refresh: true });
   await reader.refreshNow();
   expect(reader.current()?.windows[0]?.utilization).toBe(0.42);
 

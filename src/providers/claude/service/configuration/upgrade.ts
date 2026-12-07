@@ -1,15 +1,18 @@
-import { constants } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-import { isFile } from "../../../../core/service/features/providers/executable-path.ts";
+import {
+  homebrewCask,
+  pinnedLauncher,
+  runAfterTurns,
+  upgradeInfo,
+} from "../../../../core/service/features/providers/about.ts";
+import { shellQuote } from "../../../../core/service/features/providers/executable-path.ts";
 import type { ProviderUpgradeInfo } from "../../../../core/shared/about/types.ts";
 import { locateClaudeCli, type ClaudeCliEnvironment } from "./executable.ts";
 
-const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
-
-/** Inspect local paths only. Never invoke a package manager or an updater. */
-export async function claudeUpgradeInfo(
+/** Offer a command only when it updates the worker's own installation. */
+export function claudeUpgradeInfo(
   selected: string | undefined,
   environment: ClaudeCliEnvironment = {
     env: process.env,
@@ -17,87 +20,52 @@ export async function claudeUpgradeInfo(
   },
   home = homedir(),
 ): Promise<ProviderUpgradeInfo> {
-  const unknown = {
-    installation: "Unidentified",
-    note: "Use the installer or package manager that provided this executable. The service cannot determine a command that targets this installation.",
-  };
+  return upgradeInfo(
+    selected,
+    async () => {
+      const located = await locateClaudeCli(environment);
 
-  if (!selected) {
-    return {
-      ...unknown,
-      note: "Fix the CLI readiness issue, then recheck to identify its installation.",
-    };
-  }
+      return "path" in located ? located : undefined;
+    },
+    async (path, launcher) => {
+      // Commands use POSIX shell syntax.
+      if (environment.platform === "win32") return undefined;
 
-  if (environment.platform === "win32") return unknown;
+      const cask = await homebrewCask(path, launcher, "claude", {
+        "claude-code": "Homebrew (stable)",
+        "claude-code@latest": "Homebrew (latest)",
+      });
 
-  const located = await locateClaudeCli(environment);
+      if (cask) return cask;
 
-  if (!("path" in located) || located.path !== selected) {
-    return {
-      ...unknown,
-      note: "The selected executable changed while checking. Recheck its version before choosing an upgrade command.",
-    };
-  }
+      const versions = join(home, ".local", "share", "claude", "versions");
+      const native = join(home, ".local", "bin", "claude");
 
-  const pinned =
-    "This uses a custom launcher or a version-specific path. Updating may leave that path on the old version. Use the installer's launcher, update the configured path if needed, then restart the service.";
+      if (
+        dirname(path) === versions &&
+        /^\d+\.\d+\.\d+$/.test(path.slice(versions.length + 1))
+      ) {
+        if (resolve(launcher) !== native) {
+          return { installation: "Native installer", note: pinnedLauncher };
+        }
 
-  const [, prefix, cask] =
-    /^(.*)\/Caskroom\/(claude-code(?:@latest)?)\/[^/]+\/claude$/.exec(
-      selected,
-    ) ?? [];
+        return {
+          installation: "Native installer",
+          command: `${shellQuote(native)} update`,
+          note: `${runAfterTurns} Claude's updater follows its configured release channel and policy.`,
+        };
+      }
 
-  if (prefix !== undefined && cask) {
-    const manager = join(prefix, "bin", "brew");
+      if (
+        /\/node_modules\/@anthropic-ai\/claude-code(?:-[^/]+)?\//.test(path)
+      ) {
+        return {
+          installation: "Node package",
+          note: "This package may belong to a project or another package manager. Update it where it was installed, keeping its release channel.",
+        };
+      }
 
-    const installation =
-      cask === "claude-code@latest" ? "Homebrew (latest)" : "Homebrew (stable)";
-
-    if (resolve(located.launcher) !== join(prefix, "bin", "claude")) {
-      return { installation, note: pinned };
-    }
-
-    if (!(await isFile(manager, constants.X_OK))) {
-      return {
-        installation,
-        note: "The matching Homebrew executable is unavailable. Restore Homebrew for this prefix, or use its installation guidance.",
-      };
-    }
-
-    return {
-      installation,
-      command: `${quote(manager)} upgrade --cask ${cask}`,
-      note: "Run in a terminal after delegated turns finish. This keeps the installed cask and release channel.",
-    };
-  }
-
-  const versions = join(home, ".local", "share", "claude", "versions");
-  const launcher = join(home, ".local", "bin", "claude");
-
-  if (
-    dirname(selected) === versions &&
-    /^\d+\.\d+\.\d+$/.test(selected.slice(versions.length + 1))
-  ) {
-    if (resolve(located.launcher) !== launcher) {
-      return { installation: "Native installer", note: pinned };
-    }
-
-    return {
-      installation: "Native installer",
-      command: `${quote(launcher)} update`,
-      note: "Run in a terminal after delegated turns finish. Claude's updater follows its configured release channel and policy.",
-    };
-  }
-
-  if (
-    /\/node_modules\/@anthropic-ai\/claude-code(?:-[^/]+)?\//.test(selected)
-  ) {
-    return {
-      installation: "Node package",
-      note: "Use the original package manager, installation prefix and release channel. The executable path alone cannot establish whether this is a global npm install or a project dependency.",
-    };
-  }
-
-  return unknown;
+      return undefined;
+    },
+  );
 }
