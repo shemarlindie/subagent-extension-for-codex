@@ -72,7 +72,7 @@ function ResultPreview({
   const [expanded, setExpanded] = useState(false);
   const [cut, setCut] = useState(false);
   const markdown = format === "markdown";
-  const preview = markdown ? text : responsePreview(text, format === "tail");
+  const preview = responsePreview(text, format === "tail");
   const shortened = markdown ? cut : preview !== text;
 
   return (
@@ -87,7 +87,7 @@ function ResultPreview({
           />
         </div>
       ) : (
-        <ActivityContent content={expanded ? text : preview} markdown={false} />
+        <ActivityContent content={expanded ? text : preview} />
       )}
       {pageUrl && (
         <p className="activity-text activity-group-secondary">{pageUrl}</p>
