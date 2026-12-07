@@ -165,7 +165,7 @@ export function terminalOutput(
   if (outcome.status !== "completed") {
     throw new RunError(
       outcome.status === "interrupted" ? "turn_interrupted" : "turn_failed",
-      outcome.error ?? "Codex turn " + outcome.status,
+      outcome.error,
     );
   }
 

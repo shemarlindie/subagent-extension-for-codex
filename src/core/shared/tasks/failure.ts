@@ -10,6 +10,8 @@ const FAILURE_MESSAGES = new Map<string, string>([
     "Claude couldn't produce the structured reply it was asked for.",
   ],
   ["error_during_execution", "Claude stopped because of an error."],
+  ["turn_failed", "Codex stopped because of an error."],
+  ["turn_interrupted", "Codex stopped the turn before it finished."],
   [
     "command_needs_session",
     "Commands need the current session. Send a message to start a new one.",
