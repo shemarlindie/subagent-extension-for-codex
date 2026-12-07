@@ -1,4 +1,5 @@
-// Records the dev host's panel as an MP4. See docs/ui-verification.md#recordings.
+// Opens the dev host's panel for scripted screenshots and MP4 recordings. See
+// docs/ui-verification.md#screenshots and #recordings.
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -23,6 +24,12 @@ import {
   type CaptureRect,
   type OutputCanvas,
 } from "./panel-mp4.ts";
+import {
+  screenshotPanel,
+  scrollToCenter,
+  toPagePixels,
+  type ScreenshotOptions,
+} from "./panel-screenshot.ts";
 import { capturePngFrames } from "./screencast.ts";
 
 type RecordingOptions = {
@@ -40,11 +47,15 @@ type PanelSession = {
    * zoomed iframe as if unzoomed, so its own clicks and hovers miss.
    */
   center: (element: Locator) => Promise<{ x: number; y: number }>;
+  /** Scrolls an element into view, then clicks its center with `page.mouse`. */
+  click: (element: Locator) => Promise<void>;
   /**
    * Waits for the panel's running animations and transitions to end. Skips
    * those that never end, such as loops and scroll-driven animations.
    */
   waitForAnimations: () => Promise<void>;
+  /** Saves the panel, or a padded target in it, as a PNG. */
+  screenshot: (out: string, options?: ScreenshotOptions) => Promise<void>;
   record: (
     out: string,
     actions: () => Promise<unknown>,
@@ -138,21 +149,31 @@ export async function withPanel(
     await panel.locator("body *").first().waitFor();
     await page.waitForTimeout(1000);
 
+    const center = async (element: Locator) => {
+      const box = await iframe.boundingBox();
+      if (!box) throw new Error("The panel iframe has no layout box");
+
+      const rect = await element.evaluate((node) =>
+        node.getBoundingClientRect().toJSON(),
+      );
+
+      const { left, top, right, bottom } = toPagePixels(
+        box,
+        rect,
+        layout.scale,
+      );
+
+      return { x: (left + right) / 2, y: (top + bottom) / 2 };
+    };
+
     await script({
       page,
       panel,
-      center: async (element) => {
-        const box = await iframe.boundingBox();
-        if (!box) throw new Error("The panel iframe has no layout box");
-
-        const rect = await element.evaluate((node) =>
-          node.getBoundingClientRect().toJSON(),
-        );
-
-        return {
-          x: box.x + (rect.x + rect.width / 2) * layout.scale,
-          y: box.y + (rect.y + rect.height / 2) * layout.scale,
-        };
+      center,
+      click: async (element) => {
+        await scrollToCenter(element);
+        const { x, y } = await center(element);
+        await page.mouse.click(x, y);
       },
       waitForAnimations: () =>
         panel.locator("body").evaluate(async () => {
@@ -179,6 +200,8 @@ export async function withPanel(
             );
           } while (ending.length > 0);
         }),
+      screenshot: (out, options = {}) =>
+        screenshotPanel(page, iframe, layout.scale, out, options),
       record: (out, actions, options = {}) =>
         recordPanel(page, iframe, out, actions, options),
     });
