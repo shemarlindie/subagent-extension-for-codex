@@ -12,10 +12,11 @@ See [Session restrictions](configuration.md#session-restrictions) and
 
 In **Settings > About**, the icon beside the Codex CLI version is muted once the
 CLI reaches the latest qualified release. About offers a copyable command only
-when it updates the worker's own installation: a Homebrew cask linked from its
-prefix, or a global npm package. Other installations, including project
-packages, get the executable path and the official update instructions. Run the
-command after delegated turns finish, then choose **Recheck version**.
+for a Homebrew cask run from its prefix's `bin` or a global npm package, since
+the command then updates the worker's own installation. Other installations,
+including project packages, get the executable path and a link to the official
+update instructions. Run the command after delegated turns finish, then choose
+**Recheck version**.
 
 ## For maintainers
 
