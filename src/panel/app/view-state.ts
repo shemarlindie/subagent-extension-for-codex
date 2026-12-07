@@ -28,6 +28,8 @@ const keys = {
   filter: "dw_filter",
   search: "dw_search",
   tab: "dw_tab",
+  // Opens a settings section on load. The next save drops it from the URL.
+  section: "dw_section",
 } as const;
 
 const DIALOG_STORAGE_KEY = "subagent-extension-for-codex.dialog.v1";
@@ -47,6 +49,9 @@ const filters: Filter[] = [
 const tabs: Tab[] = ["chat", "changes", "activity", "details"];
 
 const dialogKey = (id: PersistedDialogId) => `dw_dlg_${id}`;
+
+const settingsSection = (value: string | null | undefined) =>
+  value && value.length <= 100 ? value : undefined;
 
 type DevHostWindow = Window & {
   __SUBAGENT_PLATFORM_DEV_UI_STATE__?: UiStatePersistence;
@@ -159,9 +164,9 @@ export function browserUiState(win: Window = window): UiStatePersistence {
   const composerDrafts = browserComposerDrafts(storage);
 
   let persistedDialogs = readDialogs(storage);
-  const section = readString(storage, SETTINGS_SECTION_STORAGE_KEY);
-  let persistedSettingsSection =
-    section && section.length <= 100 ? section : undefined;
+  let persistedSettingsSection = settingsSection(
+    readString(storage, SETTINGS_SECTION_STORAGE_KEY),
+  );
   const searchSave = deferredSave();
   const dialogSave = deferredSave();
   let persistedSearch =
@@ -200,11 +205,13 @@ export function browserUiState(win: Window = window): UiStatePersistence {
         openIds.has(persistedDialogId(dialog)),
       );
 
+      const section =
+        settingsSection(url.searchParams.get(keys.section)) ??
+        persistedSettingsSection;
+
       return {
         view: read(url),
-        ...(persistedSettingsSection
-          ? { lastSettingsSection: persistedSettingsSection }
-          : {}),
+        ...(section ? { lastSettingsSection: section } : {}),
         ...(dialogs.length ? { dialogs } : {}),
       };
     },
