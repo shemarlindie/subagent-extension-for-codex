@@ -86,10 +86,12 @@ test("Claude cleanup retries retain the task until leftover session data is remo
       /session data remains after cleanup/,
     ]) {
       const { confirmation } = await preview();
+
       await assert.rejects(
         c.delete("alice", task.id, true, confirmation),
         error,
       );
+
       const kept = store.get(task.id, "alice");
       assert.equal(kept.session_id, sessionId);
       assert.equal(kept.workspace, workspace);
