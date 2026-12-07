@@ -2,6 +2,7 @@ import { Collapsible } from "@base-ui/react/collapsible";
 import { useContext, useState, type ReactNode } from "react";
 import { useFormState } from "react-hook-form";
 
+import { splitModel } from "../../../core/shared/providers/model-provider.ts";
 import { unsupportedEffortWarning } from "../../../core/shared/settings/settings-document.ts";
 import {
   MODEL_ID_TOO_LONG,
@@ -123,11 +124,17 @@ export function ModelTable({
           modelControl = (
             <FormSelect
               {...selectProps}
+              searchable
+              itemsLabel="models"
               name={modelName}
               id={`setting-${modelName}`}
               label={scope.model.label}
               describedBy={modelDescription}
-              options={scope.model.options ?? []}
+              // Search matches a profile's tagged choices by their model ID.
+              options={(scope.model.options ?? []).map((option) => ({
+                ...option,
+                searchValue: splitModel(option.value).model,
+              }))}
               footer={loading ? undefined : scope.model.footer}
             />
           );

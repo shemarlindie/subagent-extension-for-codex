@@ -19,6 +19,8 @@ export type SelectOption = {
   disabled?: boolean;
   /** The heading the menu lists the option under. Ungrouped options lead. */
   group?: string;
+  /** What search matches in place of `value`, such as a model ID without its provider tag. */
+  searchValue?: string;
 };
 
 /** A command listed after a select's options, such as "Add project…". */

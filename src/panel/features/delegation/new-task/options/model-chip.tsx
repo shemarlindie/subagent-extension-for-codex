@@ -21,8 +21,9 @@ type ModelChipProps = {
 };
 
 /**
- * A model's menu option, named `label` in the menu. Every provider has a
- * Default, so the chip also names that one's provider, as in "Codex Default".
+ * A model's menu option, named `label` in the menu and found by its ID
+ * without the provider tag. Every provider has a Default, so the chip also
+ * names that one's provider, as in "Codex Default".
  */
 function modelOption(value: string, label: string, workers: Worker[]) {
   const { provider, model } = splitModel(value);
@@ -32,7 +33,7 @@ function modelOption(value: string, label: string, workers: Worker[]) {
       ? `${providerName(provider, workers)} ${label}`
       : label;
 
-  return { value, label, chipLabel };
+  return { value, label, chipLabel, searchValue: model };
 }
 
 /**
@@ -94,6 +95,8 @@ export function ModelChip({
     <ChipSelect
       id="new-task-model"
       label="Model"
+      searchable
+      itemsLabel="models"
       value={value}
       onValueChange={pick}
       loading={loading}
