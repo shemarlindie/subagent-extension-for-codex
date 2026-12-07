@@ -195,6 +195,22 @@ lines.on("line", (line) => {
     });
   }
 
+  if (method === "project/list") {
+    // Tests list Desktop projects in projects.json, served one per page.
+    const projectsFile = join(process.env.HOME ?? "", "projects.json");
+
+    const projects = existsSync(projectsFile)
+      ? JSON.parse(readFileSync(projectsFile, "utf8"))
+      : [];
+
+    const i = Number(params.cursor ?? 0);
+
+    reply({
+      data: projects.slice(i, i + 1),
+      nextCursor: i + 1 < projects.length ? String(i + 1) : null,
+    });
+  }
+
   if (method === "thread/loaded/list") {
     reply({
       data: loaded ? [thread.id, ...(children?.loaded() ?? [])] : [],

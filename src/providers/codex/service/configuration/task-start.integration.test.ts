@@ -47,6 +47,35 @@ it("preserves the session and unsent input when a new worker opens another home"
   expect(JSON.stringify(turn)).toContain("Resume this review");
 });
 
+it("assigns a new worktree chat to the Desktop project rooted at its repository", async () => {
+  const { c, store, dir, input } = await setupCodex();
+  const repository = await realpath(input.repository);
+
+  await writeFile(
+    join(dir, "projects.json"),
+    JSON.stringify([
+      { id: "other", roots: [{ path: dir }] },
+      { id: "repository", roots: [{ path: repository }] },
+    ]),
+  );
+
+  const requests = vi.spyOn(AppServerClient.prototype, "request");
+
+  const task = await finished(
+    store,
+    (await c.start("alice", { ...input, workspace_strategy: "worktree" })).id,
+  );
+
+  expect(task.status, task.error).toBe("completed");
+  assert.ok(task.workspace);
+  const start = requests.mock.calls.find(([name]) => name === "thread/start");
+
+  expect(start?.[1]).toMatchObject({
+    projectId: "repository",
+    cwd: await realpath(task.workspace),
+  });
+});
+
 it("runs an explicit model after readiness expires during a catalog outage", async () => {
   const { c, store, provider, mode, input } = await setupCodex();
   await writeFile(mode, "catalog outage");

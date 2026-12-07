@@ -16,6 +16,7 @@ import {
   type AppServerClient,
 } from "./app-server-client.ts";
 import { childResultTool } from "./child-result.ts";
+import { listPages } from "./list-entries.ts";
 import { sessionConflict, threadInfo } from "./native-history.ts";
 import {
   executionWorkspace,
@@ -35,6 +36,27 @@ const session = z.object({
   approvalPolicy: z.unknown(),
   approvalsReviewer: z.string(),
 });
+
+const project = z.object({
+  id: z.string(),
+  roots: z.array(z.object({ path: z.string() })),
+});
+
+/**
+ * The native project rooted at the task's repository. Codex Desktop keeps a
+ * chat with this assignment under the project when it opens the chat.
+ */
+async function projectFor(client: AppServerClient, repository: string) {
+  for await (const page of listPages(client, "project/list", project)) {
+    const match = page.find(({ roots }) =>
+      roots.some(({ path }) => path === repository),
+    );
+
+    if (match) return match.id;
+  }
+
+  return undefined;
+}
 
 /** The session's rollout path, checked against the Codex home and any saved session. */
 function sessionPath(
@@ -174,6 +196,7 @@ export async function openThread(
       })
     : client.request("thread/start", {
         ...params,
+        projectId: await projectFor(client, ctx.task.repository),
         dynamicTools: effective.subagents
           ? [...dynamicTools, childResultTool]
           : dynamicTools,
