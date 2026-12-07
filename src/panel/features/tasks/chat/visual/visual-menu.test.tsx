@@ -107,6 +107,32 @@ test("an open menu offers a PNG when the current version can draw one", async ()
   expect(await screen.findByRole("menuitem", { name: /PNG/ })).toBeTruthy();
 });
 
+test("a lone data URL image saves with its own bytes and format", async () => {
+  // Wrapped, as base64 often is.
+  const base64 = "/9j/4AAQ\nSkZJRgABAQ==";
+  const files: File[] = [];
+
+  const { user } = renderMenu(
+    async (file) => {
+      files.push(file);
+
+      return "saved";
+    },
+    { ...item, code: `<img src="data:image/jpeg;base64,${base64}" alt="">` },
+  );
+
+  await user.click(screen.getByRole("button", { name: /Download/ }));
+  await user.click(await screen.findByRole("menuitem", { name: /JPEG/ }));
+
+  const [file] = files;
+  expect(file?.name).toBe("monthly-signups.jpg");
+  expect(file?.type).toBe("image/jpeg");
+
+  expect(new Uint8Array((await file?.arrayBuffer()) ?? [])).toEqual(
+    new Uint8Array(Buffer.from(base64, "base64")),
+  );
+});
+
 test("a save that finishes after a later one leaves the later outcome in place", async () => {
   const pending: ((result: SaveResult) => void)[] = [];
 

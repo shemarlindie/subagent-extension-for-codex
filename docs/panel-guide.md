@@ -390,6 +390,7 @@ diagrams, show in Chat in the panel's theme. Each runs in a sandboxed frame
 without network access. A link you click in a visual shows below it, and opens
 outside the panel from there. The menu in a visual's corner copies its code or
 downloads it in the current theme, as an HTML page or, for one sized SVG, a PNG.
+One `img` with a PNG, JPEG, GIF or WebP data URL also downloads as that image.
 
 | Composer action                   | Behavior                                               |
 | --------------------------------- | ------------------------------------------------------ |

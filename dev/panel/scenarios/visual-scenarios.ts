@@ -1,6 +1,6 @@
 // A task whose worker shows visuals: a chart it replaces with a fixed
-// version, and a small interactive page with a link in a wrapper with a max
-// width, as the show_visual description asks.
+// version, a small interactive page with a link in a wrapper with a max
+// width, as the show_visual description asks, and a plain PNG image.
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
 import { workerToolNames } from "../../../src/providers/claude/service/runtime/worker-tool-names.ts";
 import { at, taskBase, timestamps, worktree } from "./scenario-context.ts";
@@ -78,6 +78,12 @@ show(1, "Monthly signups", chart(3.2));
 show(1, "Monthly signups", chart(0.8), 1);
 show(2, "Signup highlights", page);
 
+show(
+  3,
+  "Signup sparkline",
+  '<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAABACAYAAADRTbMSAAAAu0lEQVR42u3csQ0EIQxFQZqhMnpykxQBEjkBGZh50qZfOs8mm1wpkiRJWtXWx+njaoAFWIAFWIABA058SMCAAQMWYMCAAQMGDDgB8K1bgAEDBgwYMGDAgAEDvhL4h+9NwIABAwYMGDBgwIABpwf+4Y0EDBgwYMCAAQMGDBgwYD8esEMCdkjAtgDbAmwLsC3AgB0SsEMChgLYFmBbgG0BtgUYsEMCdkjAtgDbAmzLf3RoU0QMT97HGy693ARowPtyEK1B9QAAAABJRU5ErkJggg==" alt="Monthly signups as bars">',
+);
+
 const reply =
   "Signups doubled from January to June, with a dip in March. The chart and highlight cards are above.";
 
@@ -96,7 +102,7 @@ export const visualTasks: Task[] = [
       "Chart monthly signups from this data: Jan 120, Feb 150, Mar 90, Apr 210, May 180, Jun 240.",
     worker_profile: "researcher",
     status: "completed",
-    visuals: 2,
+    visuals: 3,
     runtime_ms: 52000,
     cost_usd: 0.09,
     completed_at: at(185),

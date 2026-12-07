@@ -1,6 +1,6 @@
 import type { ChatVisual } from "../../../../../core/shared/tasks/conversation/chat.ts";
 import { savedVisualDocument, visualThemeCss } from "./visual-document.ts";
-import { pngSize, type Size } from "./visual-image.ts";
+import { pngSize, type RasterImage, type Size } from "./visual-image.ts";
 
 type ExportedVisual = Pick<ChatVisual, "visual" | "title" | "code">;
 
@@ -10,7 +10,7 @@ type ExportedVisual = Pick<ChatVisual, "visual" | "title" | "code">;
  */
 export function visualFileName(
   { visual, title }: ExportedVisual,
-  extension: "html" | "png",
+  extension: "html" | RasterImage["extension"],
 ) {
   const slug = title
     .normalize("NFKD")
@@ -78,4 +78,12 @@ export async function visualPngFile(
   if (!png) throw new Error("Couldn't draw the PNG image.");
 
   return new File([png], visualFileName(visual, "png"), { type: "image/png" });
+}
+
+/** A raster image visual as a file with the image's own bytes. */
+export function visualRasterFile(
+  visual: ExportedVisual,
+  { bytes, extension, type }: RasterImage,
+) {
+  return new File([bytes], visualFileName(visual, extension), { type });
 }

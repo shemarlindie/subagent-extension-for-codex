@@ -10,8 +10,12 @@ import { TooltipWrapper } from "../../../../shared/components/tooltip.tsx";
 import { copyText } from "../../../../shared/utils/copy-text.ts";
 import { errorMessage } from "../../../../shared/utils/error-message.ts";
 import { writeClipboardText } from "../../../../shared/utils/write-clipboard.ts";
-import { visualPageFile, visualPngFile } from "./visual-export.ts";
-import { prepareVisualImage } from "./visual-image.ts";
+import {
+  visualPageFile,
+  visualPngFile,
+  visualRasterFile,
+} from "./visual-export.ts";
+import { prepareRasterImage, prepareVisualImage } from "./visual-image.ts";
 
 type VisualMenuProps = { item: ChatVisual };
 
@@ -19,7 +23,8 @@ type VisualMenuProps = { item: ChatVisual };
 type VersionNote = { code: string; text: string };
 
 /**
- * Copies or saves a visual. Saved files carry the panel's theme at the click.
+ * Copies or saves a visual. Saved pages and drawn PNGs carry the panel's
+ * theme at the click, and a raster image visual saves as its own image.
  * A declined save shows nothing, since a cancelled dialog looks the same.
  */
 export function VisualMenu({ item }: VisualMenuProps) {
@@ -85,12 +90,18 @@ export function VisualMenu({ item }: VisualMenuProps) {
     if (text && latest()) setNote({ code, text });
   }
 
-  // Prepared when the menu first shows a version, so the PNG item appears only
-  // when the file can be made.
+  // Prepared when the menu first shows a version, so the image items appear
+  // only when the file can be made.
   const menuCode = open ? item.code : shownCode;
 
-  const image = useMemo(
-    () => (menuCode === undefined ? undefined : prepareVisualImage(menuCode)),
+  const { image, raster } = useMemo(
+    () =>
+      menuCode === undefined
+        ? {}
+        : {
+            image: prepareVisualImage(menuCode),
+            raster: prepareRasterImage(menuCode),
+          },
     [menuCode],
   );
 
@@ -129,6 +140,13 @@ export function VisualMenu({ item }: VisualMenuProps) {
               }
             >
               Download PNG image
+            </Menu.Item>
+          )}
+          {raster && (
+            <Menu.Item
+              onClick={() => void save(() => visualRasterFile(item, raster))}
+            >
+              Download {raster.label} image
             </Menu.Item>
           )}
         </MenuPopup>
