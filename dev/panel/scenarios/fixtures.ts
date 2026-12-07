@@ -12,6 +12,7 @@ import recordedStream from "../recorded/stream.json";
 import type { RecordedFixture } from "../recording/recording.ts";
 import { activityTasks, activityTimelines } from "./activity-scenarios.ts";
 import { attachmentTask, attachmentTimeline } from "./attachment-scenarios.ts";
+import { claudeChildren, claudeChildrenTask } from "./claude-children.ts";
 import { childPlan, childPlanTask } from "./codex-child-plan.ts";
 import { codexReporting, codexReportingTask } from "./codex-reporting.ts";
 import {
@@ -112,6 +113,7 @@ export const previewTasks: Task[] = [
 ]
   .map((id) => byId(tasksById, id))
   .concat(
+    claudeChildrenTask,
     codexReportingTask,
     childPlanTask,
     uncertainDeliveryTask,
@@ -143,6 +145,7 @@ const timelinesById = new Map(
 );
 
 export const previewEvents: Event[] = [
+  ...claudeChildren.events,
   ...codexReporting.events,
   ...childPlan.events,
   ...attachmentTimeline.events,

@@ -573,6 +573,92 @@ test("worker tool calls and their results leave no tool rows", () => {
   );
 });
 
+test("subagents become child lifecycle markers and their events name the child", () => {
+  const { normalize } = recorder();
+
+  const agent = (id: string) => ({
+    type: "tool_use" as const,
+    id,
+    name: "Agent",
+    input: {},
+  });
+
+  const result = (id: string, is_error = false) => ({
+    type: "tool_result" as const,
+    tool_use_id: id,
+    content: "done",
+    is_error,
+  });
+
+  const task = (fields: Record<string, unknown>) =>
+    ({
+      type: "system",
+      session_id: "sdk-session",
+      uuid: globalThis.crypto.randomUUID(),
+      ...fields,
+    }) as unknown as SDKMessage;
+
+  normalize(assistantMessage([agent("spawn"), agent("unknown-type")]));
+
+  for (const task_type of ["local_agent", "local_bash"]) {
+    normalize(
+      task({
+        subtype: "task_started",
+        task_id: task_type,
+        tool_use_id: task_type === "local_agent" ? "spawn" : "shell",
+        description: "Check tests",
+        task_type,
+      }),
+    );
+  }
+
+  normalize(userMessage([result("spawn"), result("unknown-type", true)]));
+
+  normalize(
+    assistantMessage(
+      [{ type: "tool_use", id: "grep", name: "Grep", input: {} }],
+      "child-message",
+      { parent_tool_use_id: "spawn" },
+    ),
+  );
+
+  normalize(
+    task({
+      subtype: "task_progress",
+      task_id: "local_agent",
+      description: "Searching",
+    }),
+  );
+
+  const events = normalize(
+    task({
+      subtype: "task_notification",
+      task_id: "local_agent",
+      status: "failed",
+      summary: "Grep failed",
+    }),
+  );
+
+  assert.deepEqual(
+    events.map((e) => [
+      e.type,
+      e.data.name ?? e.data.subtype,
+      (e.data.agent_origin as { name?: string } | undefined)?.name,
+      e.data.error,
+    ]),
+    [
+      ["tool.started", "Started Check tests", undefined, undefined],
+      ["tool.completed", "Started Check tests", undefined, undefined],
+      ["claude.activity", "task_started", undefined, undefined],
+      ["tool.started", "Agent", undefined, undefined],
+      ["tool.completed", undefined, undefined, true],
+      ["tool.started", "Grep", "Check tests", undefined],
+      ["tool.started", "Finished Check tests", undefined, undefined],
+      ["tool.completed", "Finished Check tests", undefined, true],
+    ],
+  );
+});
+
 test("full events keep the originals of worker tool messages as quiet activity", () => {
   const call = assistantMessage([
     {

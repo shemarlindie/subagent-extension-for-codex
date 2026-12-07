@@ -197,11 +197,15 @@ export class Timeline {
     return this.response(message);
   }
 
-  /** One assistant message; each content block becomes its own event. */
+  /**
+   * One assistant message; each content block becomes its own event. A
+   * subagent's message names the Agent call that started it as `parent`.
+   */
   assistant(
     content: AssistantBlock[],
     id = this.messageId(),
     stop: Beta["stop_reason"] = null,
+    parent: string | null = null,
   ) {
     const message: SDKAssistantMessage = {
       type: "assistant",
@@ -218,7 +222,7 @@ export class Timeline {
         type: "message",
         usage,
       },
-      parent_tool_use_id: null,
+      parent_tool_use_id: parent,
       uuid: this.uuid(),
       session_id: SESSION,
     };
@@ -227,12 +231,16 @@ export class Timeline {
   }
 
   /** One user message; tool results become `tool.completed` events. */
-  userMessage(content: UserContent, toolResponse?: Data) {
+  userMessage(
+    content: UserContent,
+    toolResponse?: Data,
+    parent: string | null = null,
+  ) {
     const message: SDKUserMessage & { tool_use_result?: Data } = {
       type: "user",
       ...(toolResponse ? { tool_use_result: toolResponse } : {}),
       message: { role: "user", content },
-      parent_tool_use_id: null,
+      parent_tool_use_id: parent,
       uuid: this.uuid(),
       session_id: SESSION,
     };

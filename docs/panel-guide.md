@@ -476,9 +476,9 @@ changes have their own rows.
   and tool output show as written.
 - Attachments on a request or follow-up fold into a count that expands to their
   details.
-- Codex Activity shows when each child agent starts, finishes, or is
-  interrupted. Child messages and tool calls appear on branches labeled with the
-  child’s name when available.
+- Activity shows when each child agent starts, finishes, or is interrupted.
+  Child messages and tool calls appear on branches labeled with the child’s name
+  when available. A Claude child is named by its task description.
 - Codex shows the path of each image it views, public reasoning summaries and
   completed web actions. Shell rows show the last lines of output. Commands that
   read, list or search files omit output by default. With full events enabled,
