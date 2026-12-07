@@ -79,11 +79,19 @@ test("Claude cleanup retries retain the task until leftover session data is remo
     stopped.session_state_ref = transcript;
     store.save(stopped);
 
+    const preview = () => c.taskDeletionPreview("alice", [task.id], true);
+
     for (const error of [
       /leftover directory cleanup failed/,
       /session data remains after cleanup/,
     ]) {
-      await assert.rejects(c.delete("alice", task.id, true), error);
+      const { confirmation } = await preview();
+
+      await assert.rejects(
+        c.delete("alice", task.id, true, confirmation),
+        error,
+      );
+
       const kept = store.get(task.id, "alice");
       assert.equal(kept.session_id, sessionId);
       assert.equal(kept.workspace, workspace);
@@ -92,15 +100,10 @@ test("Claude cleanup retries retain the task until leftover session data is remo
       assert.equal(existsSync(transcript), false);
       assert.equal(existsSync(subagent), true);
       assert.equal(existsSync(toolResult), true);
-
-      assert.equal(
-        (await c.taskDeletionPreview("alice", [task.id], true)).sessionDeletion
-          .available,
-        true,
-      );
+      assert.equal((await preview()).sessionDeletion.available, true);
     }
 
-    await c.delete("alice", task.id, true);
+    await c.delete("alice", task.id, true, (await preview()).confirmation);
     assert.equal(existsSync(sessionDirectory), false);
     assert.equal(existsSync(workspace), false);
     assert.throws(() => store.get(task.id, "alice"), /not found/);

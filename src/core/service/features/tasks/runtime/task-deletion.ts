@@ -63,16 +63,13 @@ export class DeletionSelection {
 
     if (busy) throw new Error(busy);
 
+    // Native session deletion always needs a reviewed preview.
     if (
       this.includeSession &&
       !confirmation &&
-      tasks.some(
-        (task) =>
-          task.session_id &&
-          this.c.providers.get(task.provider)?.sessionDeletionScope === "tree",
-      )
+      tasks.some((task) => task.session_id)
     ) {
-      throw new Error("Review the session tree before deleting.");
+      throw new Error("Review the session files before deleting.");
     }
 
     const ids = tasks.map((task) => task.id);

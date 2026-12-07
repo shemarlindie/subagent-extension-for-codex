@@ -466,10 +466,10 @@ test("deletion removes task data, managed Git resources and selected sessions", 
     assert.equal(receipts(), 1);
 
     await c.interrupt("alice", t.id);
+    const preview = await c.taskDeletionPreview("alice", [t.id], true);
 
-    assert.deepEqual(await c.delete("alice", t.id, true), {
-      status: "deleted",
-    });
+    const deleted = await c.delete("alice", t.id, true, preview.confirmation);
+    assert.deepEqual(deleted, { status: "deleted" });
 
     assert.deepEqual(sessions, [t.id]);
     assert.throws(() => store.get(t.id, "alice"), /Task not found/);
@@ -561,7 +561,8 @@ test("deletion locks execution and duplicate cleanup until it finishes", async (
     const task = await c.start("alice", input(repo, "[input]"));
     await until(() => !!store.get(task.id, "alice").pending_input);
     await c.interrupt("alice", task.id);
-    const deletion = c.delete("alice", task.id, true);
+    const preview = await c.taskDeletionPreview("alice", [task.id], true);
+    const deletion = c.delete("alice", task.id, true, preview.confirmation);
     await until(() => deleting);
 
     await assert.rejects(
