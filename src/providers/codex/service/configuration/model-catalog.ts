@@ -24,7 +24,7 @@ const catalogModel = z.object({
 const versionedName = /^gpt-(\d+(?:\.\d+)*)[ -](.+)$/i;
 
 /** Shortens labels such as GPT-6.2-Sol to 6.2 Sol and keeps others verbatim. */
-export function modelLabel(displayName: string) {
+function modelLabel(displayName: string) {
   const match = versionedName.exec(displayName);
 
   return match ? `${match[1]} ${match[2]}` : displayName;

@@ -163,7 +163,7 @@ lines.on("line", (line) => {
     const model = {
       model: first ? "first" : "second",
       id: first ? "first" : "second",
-      displayName: first ? "GPT-6.2-Sol" : "Fixture",
+      displayName: "Fixture",
       description: "Fixture",
       isDefault: first,
       hidden: false,
