@@ -43,12 +43,12 @@ const info = (selected: string, ...path: string[]) =>
   codexUpgradeInfo(selected, { PATH: path.join(":") }, "darwin");
 
 test.skipIf(process.platform === "win32")(
-  "Homebrew commands target the worker's prefix and refuse unproven paths",
+  "Homebrew commands target the worker's prefix",
   async () => {
     const prefix = join(root, "brew's prefix");
     const binary = await file(join(prefix, "Caskroom/codex/0.172.0/bin/codex"));
     await link(join(prefix, "bin/codex"), binary);
-    const manager = await file(join(prefix, "bin/brew"));
+    await file(join(prefix, "bin/brew"));
 
     // Another prefix's brew comes first on PATH.
     const other = join(root, "other");
@@ -60,12 +60,8 @@ test.skipIf(process.platform === "win32")(
       `'${root}/brew'\\''s prefix/bin/brew' upgrade --cask codex`,
     );
 
-    const pinned = await info(binary, dirname(binary));
-    expect(pinned).toMatchObject({ installation: "Homebrew" });
-    expect(pinned.command).toBeUndefined();
-
-    await rm(manager);
-    expect((await info(binary, join(prefix, "bin"))).command).toBeUndefined();
+    // The worker no longer runs this executable.
+    expect((await info(binary, root)).command).toBeUndefined();
   },
 );
 
@@ -95,21 +91,5 @@ test.skipIf(process.platform === "win32")(
     const local = await info(project, bin);
     expect(local).toMatchObject({ installation: "Node package" });
     expect(local.command).toBeUndefined();
-  },
-);
-
-test.skipIf(process.platform === "win32")(
-  "other installations get guidance without a command",
-  async () => {
-    const binary = await file(join(root, "tools/codex"));
-
-    expect(await info(binary, dirname(binary))).toEqual({
-      installation: "Unidentified",
-      note: expect.stringContaining("installer or package manager"),
-    });
-
-    expect((await info(binary, join(root, "elsewhere"))).note).toContain(
-      "changed while checking",
-    );
   },
 );

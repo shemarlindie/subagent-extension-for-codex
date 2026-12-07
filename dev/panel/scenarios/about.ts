@@ -47,7 +47,7 @@ export const previewAbout = (
       upgrade: {
         installation: "Homebrew (stable)",
         command: "'/opt/homebrew/bin/brew' upgrade --cask claude-code",
-        note: "Run in a terminal after delegated turns finish. This keeps the installed cask and release channel.",
+        note: "Run in a terminal after delegated turns finish, then recheck.",
       },
     },
     codex: {

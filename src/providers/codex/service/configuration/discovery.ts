@@ -1,13 +1,10 @@
 import { isAbsolute } from "node:path";
 
-import compareVersions from "semver/functions/compare.js";
 import { z } from "zod";
 
 import { CachedRead } from "../../../../core/service/features/providers/cached-read.ts";
 import type { CheckOptions } from "../../../../core/service/features/providers/cached-read.ts";
-import { logEvent } from "../../../../core/service/platform/logging/logger.ts";
 import { within } from "../../../../core/service/platform/timeout.ts";
-import type { ProviderAbout } from "../../../../core/shared/about/types.ts";
 import type {
   ModelChoice,
   ProviderPolicy,
@@ -20,13 +17,12 @@ import {
 } from "../runtime/app-server-client.ts";
 import { listEntries } from "../runtime/list-entries.ts";
 import { CodexStartupError, withTaskServer } from "../runtime/task-server.ts";
-import { CodexCli, minimum, qualified } from "./executable.ts";
+import { CodexCli, minimum } from "./executable.ts";
 import { launchSettings } from "./launch-settings.ts";
 import { featureEntry } from "./managed-features.ts";
 import { policySummary, readRequirements } from "./managed-policy.ts";
 import { discoverModels } from "./model-catalog.ts";
 import { projectTrust } from "./project-trust.ts";
-import { codexUpgradeInfo } from "./upgrade.ts";
 
 interface Discovery {
   home?: string;
@@ -91,7 +87,7 @@ export class CodexDiscovery {
   constructor(
     private root: string,
     private env = process.env,
-    private platform = process.platform,
+    platform = process.platform,
     arch = process.arch,
   ) {
     this.cli = new CodexCli(env, platform, arch);
@@ -227,42 +223,6 @@ export class CodexDiscovery {
       { refresh },
       [path, version, home, cwd, projectConfig, policy?.default_effort],
     );
-  }
-
-  async about(refresh: boolean): Promise<ProviderAbout> {
-    const { readiness } = await this.read({ refresh });
-    const { version, executable, problem } = readiness.details;
-
-    const upgrade = await codexUpgradeInfo(
-      version ? executable : undefined,
-      this.env,
-      this.platform,
-    );
-
-    if (refresh) {
-      logEvent("info", "about.codex_rechecked", {
-        ready: readiness.ready,
-        problem,
-        version,
-        executable,
-        installation: upgrade.installation,
-      });
-    }
-
-    return {
-      displayName: "Codex",
-      cliName: "Codex",
-      readiness,
-      upgrade,
-      updateUrl:
-        "https://learn.chatgpt.com/docs/developer-commands?surface=cli#cli-codex-update",
-      recommended: version
-        ? {
-            version: qualified,
-            behind: compareVersions(version, qualified) < 0,
-          }
-        : undefined,
-    };
   }
 
   readonly planUsage = new CodexPlanUsage(() =>

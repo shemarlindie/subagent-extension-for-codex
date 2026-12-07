@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
+import { providerAbout } from "../../../core/service/features/providers/about.ts";
 import type { CheckOptions } from "../../../core/service/features/providers/cached-read.ts";
 import type { ProviderRegistration } from "../../../core/service/features/providers/registration.ts";
 import { setting } from "../../../core/service/platform/service/environment.ts";
@@ -12,9 +13,11 @@ import {
   storedOptions,
 } from "../shared/settings.ts";
 import { CodexDiscovery } from "./configuration/discovery.ts";
+import { qualified } from "./configuration/executable.ts";
 import { codexFolderTrust } from "./configuration/folder-trust.ts";
 import { launchSettings } from "./configuration/launch-settings.ts";
 import { projectTrust } from "./configuration/project-trust.ts";
+import { codexUpgradeInfo } from "./configuration/upgrade.ts";
 import { CodexProvider } from "./runtime/provider.ts";
 
 export const codexRegistration = {
@@ -75,7 +78,19 @@ export const codexRegistration = {
           repository,
           codexSettings.parse(settings?.providers.codex).project_config,
         ),
-      about: (refresh: boolean) => discovery.about(refresh),
+      about: async (refresh: boolean) =>
+        providerAbout(
+          {
+            id: codexDefinition.id,
+            metadata: codexDefinition.metadata,
+            recommended: qualified,
+            updateUrl:
+              "https://learn.chatgpt.com/docs/developer-commands?surface=cli#cli-codex-update",
+            upgrade: codexUpgradeInfo,
+          },
+          (await discovery.read({ refresh })).readiness,
+          refresh,
+        ),
     });
   },
 } satisfies ProviderRegistration;
