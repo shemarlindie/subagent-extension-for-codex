@@ -15,13 +15,26 @@ const PNG_SCALE = 2;
 const MAX_PNG_PIXELS = 4096 * 4096;
 const MAX_PNG_SIDE = 16384;
 
+/** Raster formats a visual's lone `img` can save as, by data URL media type. */
+const RASTER_FORMATS = [
+  { type: "image/png", label: "PNG", extension: "png" },
+  { type: "image/jpeg", label: "JPEG", extension: "jpg" },
+  { type: "image/gif", label: "GIF", extension: "gif" },
+  { type: "image/webp", label: "WebP", extension: "webp" },
+] as const;
+
+/** A visual's raster image, with the bytes of its data URL. */
+export type RasterImage = (typeof RASTER_FORMATS)[number] & {
+  bytes: Uint8Array<ArrayBuffer>;
+};
+
 /**
- * The visual's `svg` element when the code is that element alone. The parser
- * moves leading styles and similar tags into the head, and a whole document's
- * `html` and `body` attributes onto its own, so either means more than the
- * element.
+ * The visual's element with this tag name when the code is that element
+ * alone. The parser moves leading styles and similar tags into the head, and a
+ * whole document's `html` and `body` attributes onto its own, so either means
+ * more than the element.
  */
-function loneSvg(code: string) {
+function loneElement(code: string, name: "svg" | "img") {
   const { documentElement, head, body } = new DOMParser().parseFromString(
     code,
     "text/html",
@@ -39,9 +52,32 @@ function loneSvg(code: string) {
     body.attributes.length === 0 &&
     head.childNodes.length === 0 &&
     others.length === 0 &&
-    first?.localName === "svg"
+    first?.localName === name
     ? first
     : undefined;
+}
+
+/**
+ * The visual's image when the code is one `img` with a base64 PNG, JPEG, GIF
+ * or WebP data URL. The sandbox loads nothing else, so other sources can't
+ * show.
+ */
+export function prepareRasterImage(code: string): RasterImage | undefined {
+  const src = loneElement(code, "img")?.getAttribute("src") ?? "";
+  // Base64 is often wrapped across lines.
+  const [, type, data] = /^data:([^;,]+);base64,(.*)$/s.exec(src) ?? [];
+  const format = RASTER_FORMATS.find((each) => each.type === type);
+  if (!format || data === undefined) return undefined;
+
+  try {
+    return {
+      ...format,
+      bytes: Uint8Array.from(atob(data), (char) => char.charCodeAt(0)),
+    };
+  } catch {
+    // Not base64, so the frame shows no image either.
+    return undefined;
+  }
 }
 
 /**
@@ -105,7 +141,7 @@ function svgSize(root: SVGSVGElement): Size | undefined {
  * happens in documents outside the panel's.
  */
 export function prepareVisualImage(code: string): VisualImage | undefined {
-  const svg = loneSvg(code);
+  const svg = loneElement(code, "svg");
   if (!svg) return undefined;
   removeComments(svg);
 
