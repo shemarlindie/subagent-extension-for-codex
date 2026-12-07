@@ -21,7 +21,7 @@ const catalogModel = z.object({
   supportedReasoningEfforts: z.array(z.object({ reasoningEffort: z.string() })),
 });
 
-const versionedName = /^gpt-(\d+(?:\.\d+)*)[ -](\S.*)$/i;
+const versionedName = /^gpt-(\d+(?:\.\d+)*)[ -](.+)$/i;
 
 /** Shortens labels such as GPT-6.2-Sol to 6.2 Sol and keeps others verbatim. */
 export function modelLabel(displayName: string) {

@@ -274,9 +274,6 @@ runs in the task's approved project folder, so that project's settings apply.
 Settings show what applies outside any project. Custom model IDs work when
 discovery is unavailable, but reasoning support may then be unknown.
 
-The panel shows versioned Codex models such as GPT-6.2-Sol as 6.2 Sol. Settings
-and tasks store the model ID, which model search also matches.
-
 ## Custom instructions for worker profiles
 
 In **Settings > Worker profiles**, select a profile's name to edit its custom
