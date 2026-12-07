@@ -198,12 +198,6 @@ export class ClaudeAgentProvider implements Provider {
     // Stops the process: only when an interrupt doesn't end the turn.
     const abortController = new AbortController();
 
-    const options = await claudeTurnOptions(
-      c,
-      await this.cli.executable({ retryFailed: true }),
-      abortController,
-    );
-
     // Streaming input mode, so steers can follow the prompt while it runs.
     const inbox = new PassThrough({ objectMode: true });
 
@@ -224,21 +218,35 @@ export class ClaudeAgentProvider implements Provider {
     const launched = performance.now();
     let firstEvent = true;
     let firstText = true;
+    let options: Awaited<ReturnType<typeof claudeTurnOptions>>;
+    let stream: SteerableQuery;
 
-    const stream = this.launch({
-      prompt: messagesWithAttachmentAccess(
-        inbox,
-        options.additionalDirectories ? undefined : c.attachments,
-        (folder): Promise<void> =>
-          stream.applyFlagSettings({
-            permissions: {
-              ...options.settings.permissions,
-              additionalDirectories: [folder],
-            },
-          }),
-      ),
-      options,
-    }) as SteerableQuery;
+    try {
+      options = await claudeTurnOptions(
+        c,
+        await this.cli.executable({ retryFailed: true }),
+        abortController,
+      );
+
+      stream = this.launch({
+        prompt: messagesWithAttachmentAccess(
+          inbox,
+          options.additionalDirectories ? undefined : c.attachments,
+          (folder): Promise<void> =>
+            stream.applyFlagSettings({
+              permissions: {
+                ...options.settings.permissions,
+                additionalDirectories: [folder],
+              },
+            }),
+        ),
+        options,
+      }) as SteerableQuery;
+    } catch (error) {
+      // Claude never got the prompt, so the next turn sends it again.
+      c.promptHeld();
+      throw error;
+    }
 
     const contextUsage = contextUsageRecorder(c, stream);
 

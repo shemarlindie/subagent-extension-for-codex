@@ -280,7 +280,7 @@ test("private variables ignore case only on Windows, which reads names in any ca
   assert.deepEqual(kept("darwin"), ["Subagent_Platform_Token", "port"]);
 });
 
-test("a refusal shows Claude Code's own text, and result failures retain codes and diagnostics", async () => {
+test("a refusal shows Claude Code's own text, and result failures keep their codes, diagnostics and sent prompt", async () => {
   const run = async (result: Record<string, unknown>) => {
     const { c } = await context();
     setClaudeOptions(c.task, { permission_mode: "default" });
@@ -379,9 +379,11 @@ test("Claude asks for a plain reply before the custom instructions, with no stru
   }
 });
 
-test("Claude rejects unresolved native task state before launching a harness", async () => {
+test("Claude rejects unresolved native task state before launching a harness and holds the prompt", async () => {
   const { c } = await context();
   let launched = false;
+  let held = 0;
+  c.promptHeld = () => held++;
 
   const provider = new ClaudeAgentProvider(() => {
     launched = true;
@@ -408,10 +410,14 @@ test("Claude rejects unresolved native task state before launching a harness", a
 
     assert.equal(launched, false);
   }
+
+  assert.equal(held, 3);
 });
 
-test("an unsupported Claude CLI fails the turn and model discovery without launching", async () => {
+test("an unsupported Claude CLI fails the turn and model discovery without launching, and holds the prompt", async () => {
   const { c } = await context();
+  let held = 0;
+  c.promptHeld = () => held++;
 
   setClaudeOptions(c.task, {
     claude_policy: resolveClaudePolicy(claudeOverrideDefaults),
@@ -458,6 +464,7 @@ test("an unsupported Claude CLI fails the turn and model discovery without launc
   await assert.rejects(provider.run(c, "Implement"), { message });
   await assert.rejects(provider.models(), { message });
   assert.equal(launches, 0);
+  assert.equal(held, 1);
 });
 
 test("a turn interrupted before its prompt sends nothing and holds the prompt", async () => {
