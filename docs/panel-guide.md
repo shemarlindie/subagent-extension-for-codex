@@ -395,6 +395,9 @@ outside the panel from there. The menu in a visual's corner copies its code or
 downloads it in the current theme, as an HTML page or, for one sized SVG, a PNG.
 One `img` with a PNG, JPEG, GIF or WebP data URL also downloads as that image.
 
+An image a Codex worker generates shows open in Chat, with the actions of its
+**Generate image** row in Activity.
+
 | Composer action                   | Behavior                                               |
 | --------------------------------- | ------------------------------------------------------ |
 | Enter                             | Start an idle task's next turn, or steer during a run. |

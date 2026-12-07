@@ -40,6 +40,7 @@ export const isChatEvent = (type: string, data: Record<string, unknown>) =>
   CHAT_EVENTS.includes(type) ||
   ((type === "tool.started" || type === "tool.completed") &&
     (data.agent_origin !== undefined || data.child_lifecycle !== undefined)) ||
+  (type === "tool.completed" && data.generated_image === true) ||
   (type === "agent.input_decision" && data.answers !== undefined) ||
   (type === "claude.activity" &&
     (data.subtype === "compact_boundary" || data.compact_result === "failed"));
@@ -97,6 +98,13 @@ export type ChatVisual = ChatEvent &
     kind: "visual";
   };
 
+/** An image the worker generated, which the panel reads by its tool's ID. */
+export type ChatImage = ChatEvent & {
+  kind: "image";
+  tool_id: string;
+  path: string;
+};
+
 export type ChatItem =
   | ChatMessage
   | TurnOutcome
@@ -104,6 +112,7 @@ export type ChatItem =
   | ChatAnswers
   | ChatPlan
   | ChatVisual
+  | ChatImage
   | ChatChild;
 
 const eventFields = (e: Event) => ({
@@ -123,6 +132,16 @@ function failureNote(
     note: "failure",
     text: `Task failed: ${failureMessage(failed) ?? "Unknown error"}`,
   };
+}
+
+/** The item for an image a tool generated, at the path the tool recorded. */
+function generatedImage(e: Event): ChatImage | undefined {
+  const tool = eventPayload(e, "tool.completed");
+  const path = tool?.generated_image && tool.input?.path;
+
+  return tool?.id && typeof path === "string"
+    ? { kind: "image", ...eventFields(e), tool_id: tool.id, path }
+    : undefined;
 }
 
 function marker(
@@ -255,7 +274,8 @@ function showMessage(
 /**
  * Chat for a task, in order: its conversation (see `conversation`), answers
  * to the worker's questions, plans that left the pinned card, visuals at
- * their latest version where they were first shown, an outcome row
+ * their latest version where they were first shown, generated images, an
+ * outcome row
  * where each turn ended, with a failed turn's error, standalone task
  * failures, and small notes for a new session, worktree recreation,
  * compaction and a session limited to less than the task asked for. A
@@ -317,7 +337,7 @@ export function chatItems(task: Task, events: Event[]): ChatItem[] {
         failedOutcome = undefined;
       }
 
-      const row = children.get(e.id) ?? marker(e);
+      const row = children.get(e.id) ?? marker(e) ?? generatedImage(e);
 
       if (row && !replacedVisual(items, row)) {
         items.push(row);

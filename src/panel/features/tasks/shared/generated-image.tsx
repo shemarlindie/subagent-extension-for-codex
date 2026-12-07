@@ -17,7 +17,7 @@ import {
   readPreviewPages,
   usePreviewRead,
 } from "../../file-preview/use-preview-read.ts";
-import { useHostFileOpener } from "../shared/use-task-file-opener.ts";
+import { useHostFileOpener } from "./use-task-file-opener.ts";
 
 type ImageRead = { task_id: string; tool_id: string };
 
@@ -26,6 +26,8 @@ type GeneratedImageProps = {
   toolId: string;
   /** The path the tool recorded, which names the file. */
   path: string;
+  /** Shows the preview at first. */
+  defaultOpen?: boolean;
 };
 
 /** Reads the image while its preview is open. A failed read shows its reason. */
@@ -35,7 +37,7 @@ function ImagePreview({ read, path }: { read: ImageRead; path: string }) {
   if (!result) {
     return (
       <div
-        className="activity-image-loading"
+        className="generated-image-loading"
         role="status"
         aria-label="Loading image"
       >
@@ -64,11 +66,16 @@ function ImagePreview({ read, path }: { read: ImageRead; path: string }) {
 }
 
 /**
- * A worker's generated image: a folded preview, Download, and Open where the
- * host can open files. Reads go by tool ID, so the service decides which file
- * that is. A failed action shows its reason in the row.
+ * A worker's generated image: a preview that folds, Download, and Open where
+ * the host can open files. Reads go by tool ID, so the service decides which
+ * file that is. A failed action shows its reason in the row.
  */
-export function GeneratedImage({ taskId, toolId, path }: GeneratedImageProps) {
+export function GeneratedImage({
+  taskId,
+  toolId,
+  path,
+  defaultOpen,
+}: GeneratedImageProps) {
   const controller = useController();
   const openHostFile = useHostFileOpener();
   const [note, setNote] = useState<string>();
@@ -115,11 +122,11 @@ export function GeneratedImage({ taskId, toolId, path }: GeneratedImageProps) {
   });
 
   return (
-    <Collapsible.Root className="activity-generated-image">
-      <div className="activity-generated-image-actions">
+    <Collapsible.Root className="generated-image" defaultOpen={defaultOpen}>
+      <div className="generated-image-actions">
         <Collapsible.Trigger
           className={buttonClass("text", {
-            className: "activity-disclosure-toggle",
+            className: "disclosure-toggle",
           })}
         >
           Preview

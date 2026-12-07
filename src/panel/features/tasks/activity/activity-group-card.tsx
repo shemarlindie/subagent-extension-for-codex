@@ -26,6 +26,7 @@ import type { UserDateTimePreferences } from "../../../shared/utils/user-date-ti
 import { formatDuration } from "../list/duration.ts";
 import { PlanSteps } from "../plan/plan-steps.tsx";
 import { childLifecycleIcons } from "../shared/child-agent-icons.ts";
+import { GeneratedImage } from "../shared/generated-image.tsx";
 import { MessageText } from "../shared/message-text.tsx";
 import { ActivityAttachments } from "./activity-attachments.tsx";
 import { ActivityContent } from "./activity-content.tsx";
@@ -38,7 +39,6 @@ import {
   turnStats,
 } from "./activity-utils.ts";
 import { EventBody, EventDetails } from "./event-details.tsx";
-import { GeneratedImage } from "./generated-image.tsx";
 import { TimelineDot, TimelineItem } from "./timeline.tsx";
 
 function ThinkingClock({ start }: { start: number }) {

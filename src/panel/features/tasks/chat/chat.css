@@ -1269,3 +1269,6 @@ body[data-expanded-panel="true"]
 .visual-note {
   margin: 4px 0 0;
 }
+.chat-message[data-kind="image"] > .generated-image {
+  align-self: stretch;
+}

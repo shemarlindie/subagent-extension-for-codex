@@ -324,40 +324,9 @@
   margin: 5px 0 0;
 }
 .activity-attachments,
-.activity-generated-image {
+.activity-group .generated-image {
   margin-top: 5px;
   font-size: 11px;
-}
-.activity-disclosure-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.activity-disclosure-toggle .chevron {
-  transition: transform var(--motion-base) var(--ease-out);
-}
-.activity-disclosure-toggle[aria-expanded="true"] .chevron {
-  transform: rotate(180deg);
-}
-.activity-generated-image-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-}
-.activity-generated-image .file-preview {
-  margin-top: 6px;
-}
-/* The shared toolbar spacing uses --dialog-pad, which only dialogs set. */
-.activity-generated-image .file-preview-toolbar {
-  margin-bottom: 6px;
-  padding-bottom: 6px;
-}
-/* Holds room for the preview's toolbar and some of the image while it loads. */
-.activity-image-loading {
-  display: grid;
-  place-items: center;
-  min-height: 120px;
-  color: var(--muted);
 }
 .activity-attachment-list {
   display: flex;

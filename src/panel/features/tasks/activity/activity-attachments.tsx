@@ -35,7 +35,7 @@ export function ActivityAttachments({
     <Collapsible.Root className="activity-attachments">
       <Collapsible.Trigger
         className={buttonClass("text", {
-          className: "activity-disclosure-toggle",
+          className: "disclosure-toggle",
         })}
       >
         {attachments.length}{" "}
