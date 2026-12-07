@@ -1,3 +1,4 @@
+import { Combobox } from "@base-ui/react/combobox";
 import { Select } from "@base-ui/react/select";
 import { useEffect, useRef } from "react";
 
@@ -5,6 +6,7 @@ import { Chevron } from "../chevron.tsx";
 import { Icon, type IconName } from "../icons/icons.tsx";
 import { LoadingSpinner } from "../loading-spinner/loading-spinner.tsx";
 import { TooltipWrapper } from "../tooltip.tsx";
+import { LookupField } from "./lookup-field.tsx";
 import {
   SELECT_ACTION_VALUE,
   SelectOptions,
@@ -39,6 +41,10 @@ type ChipSelectProps = {
    * name and tooltip.
    */
   iconOnly?: boolean;
+  /** Adds a search input to the menu, as in `LookupField`. */
+  searchable?: boolean;
+  /** Plural noun for a search's empty message, such as "models". */
+  itemsLabel?: string;
 };
 
 /**
@@ -59,9 +65,10 @@ export function ChipSelect({
   action,
   footer,
   iconOnly = false,
+  searchable = false,
+  itemsLabel,
 }: ChipSelectProps) {
   const selected = options.find((option) => option.value === value);
-  const text = selected ? (selected.chipLabel ?? selected.label) : placeholder;
 
   // The action waits for the menu to close and return focus to the chip, so
   // a dialog it opens restores focus there.
@@ -102,6 +109,61 @@ export function ChipSelect({
     action?.onSelect();
   };
 
+  const trigger = (
+    <ChipSelectTrigger
+      {...{ id, label, selected, placeholder, disabled, loading, tooltip }}
+      {...{ iconOnly, searchable }}
+    />
+  );
+
+  if (searchable) {
+    return (
+      <LookupField
+        {...{ id, label, options, value, onValueChange, action, footer }}
+        {...{ disabled, loading, itemsLabel, trigger }}
+      />
+    );
+  }
+
+  return (
+    <Select.Root
+      items={options}
+      value={selected ? value : null}
+      disabled={disabled || loading}
+      onValueChange={choose}
+      onOpenChangeComplete={closed}
+    >
+      {trigger}
+      <SelectOptions options={options} action={action} footer={footer} />
+    </Select.Root>
+  );
+}
+
+type ChipSelectTriggerProps = Pick<
+  ChipSelectProps,
+  "id" | "label" | "tooltip"
+> & {
+  selected?: ChipOption;
+  placeholder: string;
+  disabled: boolean;
+  loading: boolean;
+  iconOnly: boolean;
+  searchable: boolean;
+};
+
+/** The chip, named with its value, and its tooltip. */
+function ChipSelectTrigger({
+  id,
+  label,
+  selected,
+  placeholder,
+  disabled,
+  loading,
+  tooltip,
+  iconOnly,
+  searchable,
+}: ChipSelectTriggerProps) {
+  const text = selected ? (selected.chipLabel ?? selected.label) : placeholder;
   const name = `${label}: ${loading ? "loading" : text}`;
 
   // Only a disabled chip with an explanation needs a separate focus stop.
@@ -115,36 +177,29 @@ export function ChipSelect({
         }
       : { "aria-label": undefined };
 
+  const Trigger = searchable ? Combobox.Trigger : Select.Trigger;
+
   return (
-    <Select.Root
-      items={options}
-      value={selected ? value : null}
-      disabled={disabled || loading}
-      onValueChange={choose}
-      onOpenChangeComplete={closed}
-    >
-      <TooltipWrapper label={tooltip ?? name}>
-        <span className="chip-tooltip-anchor" {...anchor}>
-          <Select.Trigger
-            id={id}
-            className="chip-select"
-            aria-label={name}
-            aria-busy={loading || undefined}
-            aria-description={tooltip}
-            data-placeholder={selected ? undefined : ""}
-            data-icon-only={iconOnly || undefined}
-          >
-            <ChipSelectValue
-              icon={selected?.icon}
-              text={loading ? label : text}
-              loading={loading}
-              iconOnly={iconOnly}
-            />
-          </Select.Trigger>
-        </span>
-      </TooltipWrapper>
-      <SelectOptions options={options} action={action} footer={footer} />
-    </Select.Root>
+    <TooltipWrapper label={tooltip ?? name}>
+      <span className="chip-tooltip-anchor" {...anchor}>
+        <Trigger
+          id={id}
+          className="chip-select"
+          aria-label={name}
+          aria-busy={loading || undefined}
+          aria-description={tooltip}
+          data-placeholder={selected ? undefined : ""}
+          data-icon-only={iconOnly || undefined}
+        >
+          <ChipSelectValue
+            icon={selected?.icon}
+            text={loading ? label : text}
+            loading={loading}
+            iconOnly={iconOnly}
+          />
+        </Trigger>
+      </span>
+    </TooltipWrapper>
   );
 }
 

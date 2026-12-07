@@ -91,10 +91,67 @@ test("keyboard search selects an option and returns focus to the trigger", async
 
   await waitFor(() => expect(document.activeElement).toBe(search));
   await user.type(search, "Gamma");
-  await user.keyboard("{ArrowDown}{Enter}");
+  await user.keyboard("{Enter}");
   await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
   expect(trigger.textContent).toContain("Gamma project");
   await waitFor(() => expect(document.activeElement).toBe(trigger));
+});
+
+test("grouped search keeps headings, matches search values and keeps the value after a dismissed search", async () => {
+  const user = userEvent.setup({ delay: null });
+  const onValueChange = vi.fn();
+
+  const tagged = (provider: string, model: string, label: string) => ({
+    value: `${provider}:${model}`,
+    searchValue: model,
+    label,
+    group: provider === "claude" ? "Claude" : "Codex",
+  });
+
+  render(
+    <LookupField
+      id="model"
+      label="Model"
+      itemsLabel="models"
+      options={[
+        { value: "", label: "Inherit" },
+        tagged("claude", "default", "Default"),
+        tagged("codex", "default", "Default"),
+        tagged("codex", "gpt-6-luna", "6 Luna"),
+      ]}
+      value=""
+      onValueChange={onValueChange}
+    />,
+  );
+
+  const trigger = screen.getByRole("combobox", { name: "Model" });
+  await user.click(trigger);
+  const search = await screen.findByRole("combobox", { name: "Search model" });
+
+  await user.type(search, "default");
+
+  expect(
+    screen.getAllByRole("group").map((group) => group.textContent),
+  ).toEqual(["ClaudeDefault", "CodexDefault"]);
+
+  // The provider tag isn't searched.
+  await user.clear(search);
+  await user.type(search, "codex");
+  expect(screen.getByText("No matching models")).toBeTruthy();
+
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+  expect(trigger.textContent).toContain("Inherit");
+  await user.click(trigger);
+  expect(await screen.findAllByRole("option")).toHaveLength(4);
+
+  await user.type(
+    screen.getByRole("combobox", { name: "Search model" }),
+    "gpt-6",
+  );
+
+  await user.keyboard("{Enter}");
+  expect(onValueChange).toHaveBeenCalledExactlyOnceWith("codex:gpt-6-luna");
 });
 
 test("lookup action stays listed while searching and runs without changing the value", async () => {

@@ -1,11 +1,12 @@
 import { Combobox } from "@base-ui/react/combobox";
-import { useRef, useState } from "react";
+import { useRef, type ReactNode } from "react";
 
 import { matchesLookupOption } from "./lookup-matching.ts";
 import {
   SELECT_ACTION_VALUE,
   type SelectAction,
   type SelectFieldProps,
+  type SelectOption,
 } from "./select-field.tsx";
 import { SelectItem } from "./select-item.tsx";
 import { SelectTrigger } from "./select-trigger.tsx";
@@ -15,12 +16,15 @@ type LookupFieldProps = SelectFieldProps & {
   onValueChange: (value: string) => void;
   /** Listed last, whatever the search, and run once the list closes. */
   action?: SelectAction;
+  /** Replaces the field's trigger, such as with a chip. It renders a `Combobox.Trigger`. */
+  trigger?: ReactNode;
 };
+
+/** Option values under a heading. The leading group, with no heading, holds ungrouped options. */
+type LookupGroup = { value: string; items: string[] };
 
 /** A single selection with a separate search input in its popup. */
 export function LookupField(props: LookupFieldProps) {
-  const [query, setQuery] = useState("");
-
   const optionByValue = new Map(
     props.options.map((option) => [option.value, option]),
   );
@@ -33,7 +37,11 @@ export function LookupField(props: LookupFieldProps) {
     : `No ${itemsLabel} available`;
 
   const items = [...optionByValue.keys()];
-  const listed = action ? [...items, SELECT_ACTION_VALUE] : items;
+  const groups = lookupGroups([...optionByValue.values()]);
+
+  const listed = action
+    ? [...groups, { value: SELECT_ACTION_VALUE, items: [SELECT_ACTION_VALUE] }]
+    : groups;
 
   // Like ChipSelect, the action waits for the list to close and return focus.
   const actionChosen = useRef(false);
@@ -47,9 +55,8 @@ export function LookupField(props: LookupFieldProps) {
     items: listed,
     name: props.name,
     disabled: props.disabled || props.loading,
-    inputValue: query,
-    onInputValueChange: setQuery,
-    onOpenChange: () => setQuery(""),
+    // Enter picks the first match without arrowing to it.
+    autoHighlight: true,
     onOpenChangeComplete: (open: boolean) => {
       if (open || !actionChosen.current) return;
       actionChosen.current = false;
@@ -73,7 +80,7 @@ export function LookupField(props: LookupFieldProps) {
       value={props.value === "" && !items.includes("") ? null : props.value}
       onValueChange={choose}
     >
-      <SelectTrigger {...props} searchable />
+      {props.trigger ?? <SelectTrigger {...props} searchable />}
       <Combobox.Portal>
         <Combobox.Positioner
           className="select-positioner"
@@ -94,18 +101,18 @@ export function LookupField(props: LookupFieldProps) {
               </Combobox.Empty>
             )}
             <Combobox.List className="lookup-list">
-              {(value: string) => {
-                if (value === SELECT_ACTION_VALUE && action) {
+              {(group: LookupGroup) => {
+                if (group.value === SELECT_ACTION_VALUE && action) {
                   return (
                     // Pinned below the scrolling options so long lists keep it in view.
                     <div
-                      key={value}
+                      key={group.value}
                       className="lookup-action"
                       role="presentation"
                     >
                       <Combobox.Separator className="select-separator" />
                       <SelectItem
-                        option={{ ...action, value }}
+                        option={{ ...action, value: SELECT_ACTION_VALUE }}
                         searchable
                         action
                       />
@@ -113,15 +120,37 @@ export function LookupField(props: LookupFieldProps) {
                   );
                 }
 
-                const option = optionByValue.get(value);
-
                 return (
-                  option && (
-                    <SelectItem key={value} option={option} searchable />
-                  )
+                  <Combobox.Group
+                    key={group.value}
+                    items={group.items}
+                    className="select-group"
+                  >
+                    {group.value && (
+                      <Combobox.GroupLabel className="select-group-label">
+                        {group.value}
+                      </Combobox.GroupLabel>
+                    )}
+                    <Combobox.Collection>
+                      {(value: string) => {
+                        const option = optionByValue.get(value);
+
+                        return (
+                          option && (
+                            <SelectItem
+                              key={value}
+                              option={option}
+                              searchable
+                            />
+                          )
+                        );
+                      }}
+                    </Combobox.Collection>
+                  </Combobox.Group>
                 );
               }}
             </Combobox.List>
+            {props.footer && <p className="select-footer">{props.footer}</p>}
           </Combobox.Popup>
         </Combobox.Positioner>
       </Combobox.Portal>
@@ -130,12 +159,25 @@ export function LookupField(props: LookupFieldProps) {
 }
 
 /**
+ * Groups option values by heading, as `SelectOptions` lists them: ungrouped
+ * options lead, then each group in order. Search hides groups with no matches.
+ */
+function lookupGroups(options: SelectOption[]): LookupGroup[] {
+  const byGroup = Map.groupBy(options, (option) => option.group ?? "");
+
+  return [...byGroup].map(([value, grouped]) => ({
+    value,
+    items: grouped.map((option) => option.value),
+  }));
+}
+
+/**
  * Combobox.Empty counts the action as a match, so it never shows beside one.
  * This copies its polite status but counts only the options.
  */
 function ActionLookupEmpty({ children }: { children: string }) {
-  const empty = Combobox.useFilteredItems<string>().every(
-    (value) => value === SELECT_ACTION_VALUE,
+  const empty = Combobox.useFilteredItems<LookupGroup>().every(
+    (group) => group.value === SELECT_ACTION_VALUE,
   );
 
   return (

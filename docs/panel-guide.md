@@ -279,6 +279,8 @@ that profile’s defaults. A permission change applies only to the current task.
 #### Choose a model
 
 Pick a Codex model to run the task on Codex, even if Claude is your default.
+Model menus in the composer and Settings search by model name, ID or
+description.
 
 - **Composer:** Model and reasoning choices become profile defaults. If a save
   fails, you can still start the task with your choice. The **Default** at the
