@@ -1,4 +1,7 @@
-import { childAgentName } from "../../events/child-agent.ts";
+import {
+  childAgentName,
+  type ChildLifecycle,
+} from "../../events/child-agent.ts";
 import { eventPayload } from "../../events/payload.ts";
 import type { ChildAgentOrigin, Event } from "../../events/types.ts";
 import { contentText } from "../../providers/activity/content-text.ts";
@@ -21,7 +24,8 @@ export type ActivityGroup = {
   title: string;
   summary?: string;
   childAgent?: string;
-  childLifecycle?: boolean;
+  /** Set on a child agent's start, finish or interruption marker. */
+  childLifecycle?: ChildLifecycle["kind"];
   state: ActivityGroupState;
   /** A group starts with its first event and only gains events. */
   events: [Event, ...Event[]];
@@ -242,7 +246,7 @@ export function toolTitle(events: ActivityGroup["events"]) {
   return {
     title: name,
     childAgent: childLabel(tool.agent_origin),
-    childLifecycle: Boolean(tool.child_lifecycle),
+    childLifecycle: tool.child_lifecycle?.kind,
     summary: target?.replace(/\s+/g, " ") ?? operation?.summary,
   };
 }

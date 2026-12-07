@@ -1,16 +1,17 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import type { ChatChild } from "../../../../../core/shared/tasks/conversation/child-chat.ts";
+import { childLifecycleIcons } from "../../shared/child-agent-icons.ts";
 import { ChildCard } from "./child-card.tsx";
 import { ChildHistory } from "./child-history.tsx";
 import { ChildRoster } from "./child-roster.tsx";
 import { childPreview, childStatus, groupStatus } from "./child-turns.ts";
 
 const childIcons = {
-  Running: "child-agent",
-  "Activity observed": "child-agent",
-  Finished: "child-agent-finished",
-  Interrupted: "child-agent-interrupted",
+  Running: childLifecycleIcons.started,
+  "Activity observed": childLifecycleIcons.started,
+  Finished: childLifecycleIcons.completed,
+  Interrupted: childLifecycleIcons.interrupted,
   "Outcome not reported": "child-agent-unknown",
 } as const;
 
