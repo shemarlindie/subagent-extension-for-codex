@@ -1,4 +1,5 @@
 import type {
+  SDKAssistantMessage,
   SDKMessage,
   SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
@@ -13,6 +14,12 @@ import {
   claudeActivityContent,
   claudeActivityPresentation,
 } from "./activity.ts";
+import {
+  childLifecycleEvent,
+  childOrigin,
+  isAgentTool,
+  type ClaudeChildren,
+} from "./child-agents.ts";
 import { record } from "./content.ts";
 
 const fileTools = new Set(["Read", "Write", "Edit", "NotebookEdit"]);
@@ -25,6 +32,11 @@ const fileContentFields = new Set([
 ]);
 
 export const fileContentOmitted = "File content isn't stored.";
+
+type ToolUseBlock = Extract<
+  SDKAssistantMessage["message"]["content"][number],
+  { type: "tool_use" }
+>;
 
 type ToolResultBlock = Extract<
   Exclude<SDKUserMessage["message"]["content"], string>[number],
@@ -51,6 +63,8 @@ export function claudeMessageNormalizer(fullEvents = false) {
   const state: NormalizerState = {
     fileToolIds: fullEvents ? undefined : new Set<string>(),
     workerToolIds: new Set<string>(),
+    agentCalls: new Map(),
+    children: { byCall: new Map(), byTask: new Map() },
     compacted: false,
   };
 
@@ -77,6 +91,9 @@ type NormalizerState = {
   fileToolIds: Set<string> | undefined;
   /** Worker tool calls, whose results are left out with them. */
   workerToolIds: Set<string>;
+  /** Agent calls held back until their result, in case no child starts. */
+  agentCalls: Map<string, EventPayloadMap["tool.started"]>;
+  children: ClaudeChildren;
   /** A compaction ran, so the next synthetic user message is its summary. */
   compacted: boolean;
 };
@@ -133,7 +150,8 @@ function normalizeClaudeMessage(
   state: NormalizerState,
   measured: ClaudeMeasurements | undefined,
 ) {
-  const { fileToolIds, workerToolIds } = state;
+  const { fileToolIds, workerToolIds, agentCalls, children } = state;
+  const origin = childOrigin(m, children);
   const occurredAt = nativeTime(m);
   const responseRef = fullEvents ? globalThis.crypto.randomUUID() : undefined;
   let recorded = false;
@@ -177,7 +195,15 @@ function normalizeClaudeMessage(
           }
         : {};
 
-    c.emit(type, present(type, { ...messageFields, ...data }), occurredAt);
+    c.emit(
+      type,
+      present(type, {
+        ...messageFields,
+        ...(origin && { agent_origin: origin }),
+        ...data,
+      }),
+      occurredAt,
+    );
   };
 
   // A synthetic SDK message can supply the visible event's fields.
@@ -198,24 +224,55 @@ function normalizeClaudeMessage(
     else emit("agent.content", { role: "user", text, content });
   };
 
+  const emitToolUse = (b: ToolUseBlock) => {
+    if (isWorkerTool(b.name)) {
+      // Worker tools show no rows. Those with events record them themselves.
+      workerToolIds.add(b.id);
+    } else if (isAgentTool(b.name)) {
+      agentCalls.set(b.id, { id: b.id, name: b.name, input: record(b.input) });
+    } else {
+      emit("tool.started", {
+        id: b.id,
+        name: b.name,
+        input: storedToolInput(b.id, b.name, b.input, fileToolIds),
+      });
+    }
+  };
+
   const emitToolResult = (b: ToolResultBlock) => {
+    const id = b.tool_use_id;
+    const agentCall = agentCalls.get(id);
+    agentCalls.delete(id);
+
+    // A started child's markers stand in for its Agent call. A call that
+    // started none shows as an ordinary tool.
+    if (workerToolIds.delete(id) || children.byCall.has(id)) return;
+    if (agentCall) emit("tool.started", agentCall);
+
     const content = Array.isArray(b.content)
       ? b.content.map(claudeActivityContent)
       : b.content;
 
     // A failed file tool keeps its error text.
-    const fileResult = fileToolIds?.delete(b.tool_use_id) && !b.is_error;
+    const fileResult = fileToolIds?.delete(id) && !b.is_error;
 
     emit("tool.completed", {
-      id: b.tool_use_id,
+      id,
       error: b.is_error,
       content: fileResult ? fileContentOmitted : content,
     });
   };
 
   const standIn = standInMessage(m, state);
+  const lifecycle = childLifecycleEvent(m, children);
 
-  if (standIn) {
+  if (lifecycle) {
+    const { error: _, content: __, ...marker } = lifecycle;
+    emit("tool.started", marker);
+    emit("tool.completed", lifecycle);
+  } else if (lifecycle === null) {
+    // The child's own rows show its progress.
+  } else if (standIn) {
     emitActivity(standIn);
 
     return standIn.content;
@@ -228,17 +285,10 @@ function normalizeClaudeMessage(
       for (const b of content) {
         if (b.type === "text") {
           emitText(b.text, claudeActivityContent(b));
-        } else if (b.type === "tool_use" && isWorkerTool(b.name)) {
-          // Worker tools show no rows. Those with events record them themselves.
-          workerToolIds.add(b.id);
         } else if (b.type === "tool_use") {
-          emit("tool.started", {
-            id: b.id,
-            name: b.name,
-            input: storedToolInput(b.id, b.name, b.input, fileToolIds),
-          });
+          emitToolUse(b);
         } else if (b.type === "tool_result") {
-          if (!workerToolIds.delete(b.tool_use_id)) emitToolResult(b);
+          emitToolResult(b);
         } else {
           emit("agent.content", {
             role: m.type,

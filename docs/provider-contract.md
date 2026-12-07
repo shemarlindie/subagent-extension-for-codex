@@ -105,6 +105,10 @@ carries its thread and turn IDs. The root thread supplies usage and compaction
 counts. Only the root can call panel reporting tools. After compaction, it reads
 its saved plan by calling `subx_update_plan` with no arguments.
 
+A Claude subagent's thread ID is the ID of the Agent call that started it, and
+its turn ID is its task run. Its task messages mark its start and outcome in
+place of the Agent call.
+
 Text deltas are transient drafts. Completed messages and the final reply are
 durable. Report the cumulative session cost with `agent.completed`, and the
 control plane accounts for the increase across resumed turns. If a provider
