@@ -66,7 +66,7 @@ export function claudeMessageNormalizer(fullEvents = false) {
     fileToolIds: fullEvents ? undefined : new Set<string>(),
     workerToolIds: new Set<string>(),
     agentCalls: new Map(),
-    webSearches: new Map(),
+    webSearchIds: new Set(),
     children: { byCall: new Map(), byTask: new Map() },
     compacted: false,
   };
@@ -96,8 +96,8 @@ type NormalizerState = {
   workerToolIds: Set<string>;
   /** Agent calls held back until their result, in case no child starts. */
   agentCalls: Map<string, EventPayloadMap["tool.started"]>;
-  /** Web search queries by call, shown with their results. */
-  webSearches: Map<string, string | undefined>;
+  /** Web search calls, whose results show as a preview. */
+  webSearchIds: Set<string>;
   children: ClaudeChildren;
   /** A compaction ran, so the next synthetic user message is its summary. */
   compacted: boolean;
@@ -155,7 +155,7 @@ function normalizeClaudeMessage(
   state: NormalizerState,
   measured: ClaudeMeasurements | undefined,
 ) {
-  const { fileToolIds, workerToolIds, agentCalls, webSearches, children } =
+  const { fileToolIds, workerToolIds, agentCalls, webSearchIds, children } =
     state;
 
   const origin = childOrigin(m, children);
@@ -238,10 +238,13 @@ function normalizeClaudeMessage(
     } else if (isAgentTool(b.name)) {
       agentCalls.set(b.id, { id: b.id, name: b.name, input: record(b.input) });
     } else if (isWebSearchTool(b.name)) {
-      const input = record(b.input);
-      const query = typeof input.query === "string" ? input.query : undefined;
-      webSearches.set(b.id, query);
-      emit("tool.started", { id: b.id, name: "Web search", input });
+      webSearchIds.add(b.id);
+
+      emit("tool.started", {
+        id: b.id,
+        name: "Web search",
+        input: record(b.input),
+      });
     } else {
       emit("tool.started", {
         id: b.id,
@@ -265,15 +268,13 @@ function normalizeClaudeMessage(
       ? b.content.map(claudeActivityContent)
       : b.content;
 
-    if (webSearches.has(id)) {
+    if (webSearchIds.delete(id)) {
       const output = "tool_use_result" in m ? m.tool_use_result : undefined;
-      const query = webSearches.get(id);
-      webSearches.delete(id);
 
       emit("tool.completed", {
         id,
         error: b.is_error,
-        ...webSearchPreview(query, output, contentText(content)),
+        ...webSearchPreview(output, contentText(content)),
       });
 
       return;

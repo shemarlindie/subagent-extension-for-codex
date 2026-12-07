@@ -542,7 +542,7 @@ test("file tool events keep paths and errors without file contents outside full 
   ]);
 });
 
-test("web searches show their query and reported outcome as a preview", () => {
+test("web searches start with their query and preview the reported outcome", () => {
   const { normalize } = recorder();
 
   normalize(
@@ -571,7 +571,9 @@ test("web searches show their query and reported outcome as a preview", () => {
           results: [
             {
               tool_use_id: "srvtoolu_1",
-              content: [{ title: "Notes [beta]", url: "https://a.test/(1)" }],
+              content: [
+                { title: "Notes [beta]", url: "https://www.a.test/(1)" },
+              ],
             },
             "Released March 16, 2023.",
           ],
@@ -605,13 +607,13 @@ test("web searches show their query and reported outcome as a preview", () => {
         error: undefined,
         preview: "markdown",
         content:
-          "ts 5.0 release\n\nReleased March 16, 2023.\n\n- [Notes \\[beta\\]](<https://a.test/(1)>)",
+          "Released March 16, 2023.\n\n- [Notes \\[beta\\]](<https://www.a.test/(1)>) · a\\.test",
       },
       {
         id: "failed",
         error: true,
         preview: "markdown",
-        content: "offline\n\nSearch failed",
+        content: "Search failed",
       },
     ],
   );

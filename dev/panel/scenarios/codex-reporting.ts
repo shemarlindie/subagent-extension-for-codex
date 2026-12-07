@@ -194,6 +194,14 @@ codexReporting.add("tool.completed", {
   content: "**Checking the example** against the published cache policy.",
 });
 
+codexReporting.add("tool.started", { id: "lookup", name: "Web search" });
+
+codexReporting.add("tool.completed", {
+  id: "lookup",
+  name: "Web search",
+  input: { query: "openai prompt caching · cached tokens usage" },
+});
+
 codexReporting.add("tool.started", { id: "search", name: "Web search" });
 
 codexReporting.add("tool.completed", {
