@@ -178,7 +178,8 @@ button {
   height: 100%;
 }
 .frame.inline {
-  height: var(--inline-frame-height);
+  /* The panel reports its content height. Add the frame's borders. */
+  height: calc(var(--inline-frame-height) + 2px);
 }
 .frame iframe {
   display: block;
