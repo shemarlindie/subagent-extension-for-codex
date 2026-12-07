@@ -349,8 +349,8 @@
 }
 /* The shared toolbar spacing uses --dialog-pad, which only dialogs set. */
 .activity-generated-image .file-preview-toolbar {
-  margin-bottom: 8px;
-  padding-bottom: 8px;
+  margin-bottom: 6px;
+  padding-bottom: 6px;
 }
 /* Holds room for the preview's toolbar and some of the image while it loads. */
 .activity-image-loading {
