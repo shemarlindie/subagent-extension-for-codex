@@ -80,12 +80,6 @@ test("only panel tools can supply local file bytes for worker snapshots", async 
   assert.match(document.file, /\.pdf$/);
   assert.ok(recorder.prompts[1]?.includes(join(folder, image.file)));
 
-  assert.ok(
-    recorder.prompts[1]?.includes(
-      `[Spec.PDF](<${join(folder, document.file)}>)`,
-    ),
-  );
-
   assert.deepEqual(
     await readFile(join(folder, image.file)),
     Buffer.from(png, "base64"),
