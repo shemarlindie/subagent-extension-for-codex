@@ -261,6 +261,28 @@ test("invalid URL choices are ignored and selected tasks suppress list mode", ()
   });
 });
 
+test("a settings section link overrides the stored section once", () => {
+  const browser = page(
+    "https://example.test/?dw_page=settings&dw_section=about",
+  );
+
+  browser.storage.setItem(
+    "subagent-extension-for-codex.settings-section.v1",
+    "models",
+  );
+
+  const uiState = browserUiState(browser.win);
+  assert.equal(uiState.initial.lastSettingsSection, "about");
+
+  uiState.save({ view: { page: "settings" }, lastSettingsSection: "about" });
+  assert.equal(new URL(browser.href).searchParams.has("dw_section"), false);
+
+  assert.equal(
+    browserUiState(browser.win).initial.lastSettingsSection,
+    "about",
+  );
+});
+
 test("an embedded dev panel shares its host's URL and local dialog storage", () => {
   const host = page("http://localhost:5317/?keep=host");
 

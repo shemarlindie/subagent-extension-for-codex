@@ -32,23 +32,73 @@ payloads and replays Claude SDK messages through the Claude provider.
 
 ## Screenshots
 
-Capture the panel, never the whole dev host page. Screenshot the iframe element
-for context or the changed element, such as a dialog or row, for detail. Use
-both when the change is small within the panel. Use `deviceScaleFactor: 2` for
-screenshots people will see. Add other widths or themes only where they look
-different.
+Capture the panel, never the whole dev host page. Screenshot the whole panel for
+context or the changed element, such as a dialog or row, for detail. Use both
+when the change is small within the panel. Screenshots people will see need 2x
+pixels, which the command and `withPanel` produce. The built-in browser pane
+captures at 1x, so use it only for checking. Add other widths or themes only
+where they look different.
 
-Collapsible panels, popups and dialogs animate as they open, so a capture right
-after a click can show them part open. For a final state in
-[`withPanel`](#recordings), wait for content that identifies the view, then call
-`waitForAnimations`. It waits for the panel's animations that end, and skips
-loops and scroll-driven ones:
+### Screenshot command
+
+For one panel state, pass a dev host link and the steps that reach the state:
+
+```sh
+npm run panel:screenshot -- "/?data=fixtures&display=fullscreen&dw_page=settings&dw_section=about" \
+  --click 'role=region[name="Codex"] >> role=button[name=/CLI upgrade/]' \
+  --wait 'role=region[name="Codex"] >> text="Upgrade"' \
+  --target 'role=region[name="Codex"]' --pad 12 --out codex.png
+```
+
+- The link is a dev host URL or path. Its params set the theme, display and
+  width.
+- Steps run in the order given. `--click`, `--hover` and `--wait` take a
+  [Playwright selector](https://playwright.dev/docs/other-locators) in the panel
+  that matches one element. `--type` types text into the focused element, and
+  `--press` presses a key, such as `Escape`.
+- Each `--out` saves a PNG at its point in the steps. Each `--aria` saves the
+  panel's accessibility tree as text, which lists the roles and names to use in
+  selectors and is enough to check text without a screenshot.
+- `--target` sets the area of every `--out` and defaults to the whole panel.
+  `--pad` adds CSS pixels around it.
+- The command waits for animations before each pointer step and capture, and
+  grows the viewport until the target fits uncovered. A step whose element
+  doesn't appear fails after 10 seconds. The command then saves the whole page
+  and the panel's tree beside the first `--out` or `--aria` file, as
+  `<name>-failure.png` and `<name>-failure.yml`.
+- Console and page errors print as they happen.
+
+### Screenshot scripts
+
+For other flows, keep a script in your scratch folder and run it from the
+checkout with `npx tsx < <script>.mts`, so it resolves the checkout's modules
+and packages:
 
 ```ts
-await expect(panel.getByText("Check message order")).toBeVisible();
-await waitForAnimations();
-await page.locator(".frame iframe").screenshot({ path: "plan.png" });
+import { expect } from "@playwright/test";
+
+import { withPanel } from "./dev/panel/capture/panel-video.ts";
+
+await withPanel(
+  "/?data=fixtures&display=fullscreen&dw_page=settings",
+  async ({ panel, click, waitForAnimations, screenshot }) => {
+    await click(panel.getByRole("tab", { name: "About" }));
+    await expect(panel.getByRole("heading", { name: "About" })).toBeVisible();
+    await waitForAnimations();
+    await screenshot("about.png", {
+      target: panel.locator(".settings-about-body"),
+    });
+  },
+);
 ```
+
+- Playwright's own clicks and element screenshots miss inside the zoomed panel.
+  Use `click(locator)`, `hover(locator)` and `screenshot(out, { target, pad })`
+  instead.
+- Collapsible panels, popups and dialogs animate as they open. Wait for content
+  that identifies the view, then call `waitForAnimations` before a screenshot,
+  click or hover. It waits for the panel's animations that end, and skips loops
+  and scroll-driven ones.
 
 Avoid Playwright's `animations: "disabled"`. It also ends scroll-driven
 animations, so scrolling lists show their edge fades as if scrolled to the
@@ -60,12 +110,12 @@ final state, so record them instead.
 
 ## Recordings
 
-Run a scratch `.mts` script from the checkout with `npx tsx <script>.mts`.
-Install Playwright Chromium and FFmpeg. For example, record a streamed reply
-from the chat timeline:
+Run a [script](#screenshot-scripts) that calls `record`. Install Playwright
+Chromium and FFmpeg. For example, record a streamed reply from the chat
+timeline:
 
 ```ts
-import { withPanel } from "<checkout>/dev/panel/capture/panel-video.ts";
+import { withPanel } from "./dev/panel/capture/panel-video.ts";
 
 await withPanel(
   "/?data=fixtures&display=fullscreen&dw_task=preview-live-conversation&dw_tab=chat",
@@ -87,8 +137,7 @@ await withPanel(
 ```
 
 - `withPanel` accepts `panelSize` and `viewport` in CSS pixels, plus `scale`
-  (default 2). For clicks inside the zoomed iframe, use `center(locator)` with
-  `page.mouse`.
+  (default 2).
 - `record` defaults to the whole panel. A `target` is a locator resolved at the
   start or a rectangle in `page.mouse` coordinates. An exact `output` uses even
   dimensions and supports `contain` (default), `cover` or `stretch`. Resize the
@@ -106,7 +155,7 @@ header with its label, an optional note, a shared caption and live readouts. For
 example, compare a variant of one file with the working tree:
 
 ```ts
-import { withComparison } from "<checkout>/dev/panel/capture/comparison.ts";
+import { withComparison } from "./dev/panel/capture/comparison.ts";
 
 await withComparison({
   sides: [
@@ -222,7 +271,9 @@ relaunches the panel. A link can also set **Data**, **Launch**, **Theme**,
 **Display** and **Width** with the `data`, `launch`, `theme`, `display` and
 `width` params, using the toolbar's values. Each load applies them and saves
 them. With the panel's `dw_*` params, one link opens a view, such as
-`/?display=fullscreen&launch=global&dw_task=<id>&dw_tab=chat`.
+`/?display=fullscreen&launch=global&dw_task=<id>&dw_tab=chat`. Add
+`dw_page=settings&dw_section=<id>` to open a Settings section, such as `about`
+or `models`.
 
 | Control                               | Use                                                                                                                                                                                                                                                                                 |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

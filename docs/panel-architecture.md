@@ -323,8 +323,9 @@ reload.
 - **Reload state:** the standalone console and the development host keep view
   choices (page, project, task, new-task view, filter, search and tab) in the
   browser URL. They keep open dialog descriptors, form drafts and the last
-  Settings section in browser storage. Unsent task and new-task composer text
-  also stays in browser storage until sent or cleared.
+  Settings section in browser storage. A `dw_section` link param overrides that
+  section once on load. Unsent task and new-task composer text also stays in
+  browser storage until sent or cleared.
 - **Task list width and collapsed project groups:** saved in browser storage
   wherever it is available. Groups expanded with **Show more** stay expanded
   while the project groups are shown.

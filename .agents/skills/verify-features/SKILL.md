@@ -64,22 +64,26 @@ holds it, ask the user before stopping that service, since it may be their own.
 ## 3. Drive it in a browser
 
 Use the project's Playwright with the Chromium that
-[Checks](../../../docs/development.md#checks) installs. Keep scripts outside
-the checkout, such as in `/tmp/verify-<area>/`, and run them from the checkout
-through standard input so they resolve its packages:
+[Checks](../../../docs/development.md#checks) installs. Keep scripts in your
+scratch folder and run them from the checkout through standard input, so they
+resolve its modules and packages:
 
 ```sh
-node --input-type=module < /tmp/verify-<area>/check.mjs
+npx tsx < <scratch>/verify-<area>/check.mts
 ```
 
-Such a script can also import `./tests/e2e/console-actions.ts`. Other modules
-in `/tmp` can't resolve the checkout's packages, so pass them what they need,
-such as `chromium`.
+Such a script can import `./tests/e2e/console-actions.ts` and
+`./dev/panel/capture/panel-video.ts`. Other modules in the scratch folder can't
+resolve the checkout's packages, so pass them what they need, such as
+`chromium`.
 
 ### Dev host
 
-The dev host embeds the panel in an iframe, so use
-`page.frameLocator("iframe").first()` for panel elements. The host toolbar's
+Take screenshots with the
+[screenshot command or `withPanel`](../../../docs/ui-verification.md#screenshots).
+The command's `--aria` output lists the panel's roles and names, so read it
+before writing selectors. In other scripts, use
+`page.frameLocator(".frame iframe")` for panel elements. The host toolbar's
 selects sit inside labels you can target with `getByLabel`, without
 `exact: true`. Pass these option values to `selectOption`, or set them in the
 link with the URL param:
@@ -132,7 +136,7 @@ Report a checklist:
 
 ```text
 | ID  | Behavior                                  | Result | Evidence                     |
-| CH1 | File tree opens a folded file's diff      | Pass   | /tmp/verify-changes/ch1.png  |
+| CH1 | File tree opens a folded file's diff      | Pass   | verify-changes/ch1.png       |
 | CH2 | Tree rows truncate at 360px               | Fail   | Name overflows its row       |
 ```
 

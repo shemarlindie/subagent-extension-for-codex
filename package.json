@@ -34,6 +34,7 @@
     "knip": "knip",
     "lint": "oxlint --type-aware && markdownlint-cli2",
     "mcp": "node --enable-source-maps dist/stdio.js",
+    "panel:screenshot": "tsx dev/panel/capture/screenshot.ts",
     "projects": "node --enable-source-maps --env-file-if-exists=.env dist/projects-cli.js",
     "release:assemble": "node scripts/assemble-release.mjs",
     "release:prepare": "node scripts/prepare-release.mjs",
