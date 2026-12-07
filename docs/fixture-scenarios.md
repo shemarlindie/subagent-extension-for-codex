@@ -27,6 +27,7 @@ package.
 | `[fixture:stream]`                                 | Show a complete streaming-message lifecycle.                           |
 | `[fixture:reply lines=40 pace=30]`                 | Add reply paragraphs and stream each word after `pace` ms.             |
 | `[fixture:session state=invalid]`                  | Make the next continuation start a fresh session.                      |
+| `[fixture:session state=unreadable]`               | Fail the next continuation's session check once, keeping the session.  |
 | `[fixture:cost usd=0.25]`                          | Add a deterministic cost to the session total.                         |
 | `[fixture:wait ms=15000]`                          | Keep a turn running for steering or interruption checks.               |
 | `[fixture:slow]` / `[fixture:late]`                | Take steers over several checkpoints, or leave them for the next turn. |
@@ -139,7 +140,7 @@ These scenarios exercise real task controls with the fake worker. See
 | Runtime budget     | Set a `0.01` minute budget and `[fixture:wait ms=60000]`. The task fails with `Runtime limit reached.`                                                                                                                        |
 | Cost budget        | Set a small cost limit and `[fixture:cost usd=0.25]`, then continue. The service rejects continuation once stored cost reaches the limit. Use `error_max_budget_usd` as a completion subtype to preview the SDK-native error. |
 | Workspace setup    | A nonexistent worktree revision fails during workspace creation. A non-`HEAD` revision for `current_repo` rejects at submission.                                                                                              |
-| Session recovery   | Complete `[fixture:session state=invalid]`, then continue. The task starts a fresh session. Restarting the demo exercises process-local session loss.                                                                         |
+| Session recovery   | Complete `[fixture:session state=invalid]`, then continue. The task starts a fresh session. Restarting the demo exercises process-local session loss. With `state=unreadable`, one continuation fails and the next resumes.   |
 | Session deletion   | Set the deletion error variable, then delete a task and its provider session. Local task/worktree data remains on failure. Restart without the variable and retry.                                                            |
 | Shutdown           | Set the close error variable and stop gracefully. Shutdown reports the provider error.                                                                                                                                        |
 

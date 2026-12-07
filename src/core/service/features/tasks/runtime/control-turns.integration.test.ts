@@ -200,14 +200,14 @@ test("a command is a resumed turn's whole prompt, and a message starting with a 
 test("a session check error keeps the session, and the next follow-up resumes it with the held message", async () => {
   const recorder = new PromptRecorder();
   const { c, store, repo } = await setup(recorder);
-  const t = await c.start("alice", input(repo, "Review the parser"));
-  await until(() => store.get(t.id, "alice").status === "completed");
-  const session = store.get(t.id, "alice").session_id;
 
-  vi.spyOn(recorder.taskPolicy, "validateSession").mockRejectedValueOnce(
-    new Error("EACCES: permission denied"),
+  const t = await c.start(
+    "alice",
+    input(repo, "[fixture:session state=unreadable]"),
   );
 
+  await until(() => store.get(t.id, "alice").status === "completed");
+  const session = store.get(t.id, "alice").session_id;
   await c.send("alice", t.id, "Check the lexer", "user");
   await until(() => store.get(t.id, "alice").status === "failed");
   await c.send("alice", t.id, "Then the parser", "user");

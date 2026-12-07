@@ -63,7 +63,8 @@ export interface FixtureScenarios {
   completionSubtype?: string;
   completionIsError: boolean;
   failStage?: string;
-  invalidateSession: boolean;
+  /** Whether the next continuation finds the session missing or unreadable. */
+  sessionState?: "invalid" | "unreadable";
   streamLifecycle: boolean;
   activities: FixtureActivityScenario[];
   streams: FixtureStreamScenario[];
@@ -88,7 +89,6 @@ const defaultScenarios = (): FixtureScenarios => ({
   slow: false,
   late: false,
   completionIsError: false,
-  invalidateSession: false,
   streamLifecycle: false,
   activities: [],
   streams: [],
@@ -258,8 +258,12 @@ export function readScenarios(
       scenarios.slow = true;
     } else if (kind === "late") {
       scenarios.late = true;
-    } else if (kind === "session" && field(args, "state") === "invalid") {
-      scenarios.invalidateSession = true;
+    } else if (kind === "session") {
+      const state = field(args, "state");
+
+      if (state === "invalid" || state === "unreadable") {
+        scenarios.sessionState = state;
+      }
     } else if (kind === "activity") {
       const type = field(args, "type");
 
