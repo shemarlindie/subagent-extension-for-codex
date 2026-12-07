@@ -139,6 +139,7 @@ it.each([
     editUnrecorded: vi.fn(),
     acceptSteers: vi.fn(),
     steerTaken: vi.fn(),
+    promptSent: vi.fn(),
     promptHeld: vi.fn(),
     planUpdated: vi.fn(),
     visualShown: vi.fn(),
@@ -370,6 +371,7 @@ it.each([
     await expect(run).rejects.toMatchObject({ code: "turn_lost" });
     expect(ctx.steerTaken).not.toHaveBeenCalled();
     expect(ctx.promptHeld).not.toHaveBeenCalled();
+    expect(ctx.promptSent).toHaveBeenCalledOnce();
     expect(await readFile(join(root, "signals"), "utf8")).toBe("SIGTERM\n");
 
     return;

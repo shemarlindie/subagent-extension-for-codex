@@ -313,6 +313,7 @@ export class ClaudeAgentProvider implements Provider {
         inbox.end();
       } else {
         send(prompt, promptId);
+        c.promptSent();
 
         c.acceptSteers((steer) => {
           // The CLI would hold a command until the turn ends, then run it

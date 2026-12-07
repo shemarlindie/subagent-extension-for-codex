@@ -28,6 +28,7 @@ export async function runTaskTurn(
   );
 
   t.instructions_sent = c.store.messages.count(t.id);
+  t.sent_before_turn = a.sentBefore;
   c.store.save(t);
 
   const ctx = runContext(c, a, provider);

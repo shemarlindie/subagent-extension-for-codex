@@ -6,6 +6,7 @@ import { structuredPatch } from "diff";
 import { test, vi } from "vitest";
 
 import type { RunContext } from "../../providers/types.ts";
+import { Store } from "../storage/store.ts";
 import {
   eventData,
   input,
@@ -15,6 +16,7 @@ import {
   TestProvider,
   until,
 } from "./control-test-harness.ts";
+import { Control } from "./control.ts";
 
 test("fixture invalid-session marker triggers the normal continuation recovery path", async () => {
   const { c, store, repo } = await setup();
@@ -335,6 +337,51 @@ test("a message whose turn never sent its prompt reaches the next turn", async (
 
   await c.close();
 });
+
+test.each([false, true])(
+  "a restart resends a message only if the worker never received it (received: %s)",
+  async (received) => {
+    const provider = new PromptRecorder();
+    const { c, store, repo, db } = await setup(provider);
+    const t = await c.start("alice", input(repo));
+    await until(() => store.get(t.id, "alice").status === "completed");
+
+    // The service stops while the turn is still running.
+    const stopped = Promise.withResolvers<void>();
+
+    vi.spyOn(provider, "run").mockImplementationOnce(async (ctx) => {
+      if (received) ctx.promptSent();
+      stopped.resolve();
+
+      return new Promise((_, reject) => {
+        ctx.signal.addEventListener("abort", () =>
+          reject(new Error("Interrupted")),
+        );
+      });
+    });
+
+    await c.send("alice", t.id, "First", "parent");
+    await stopped.promise;
+    const resumed = new Control(new Store(db), c.workspaces, c.providers);
+
+    try {
+      await resumed.recover();
+      await resumed.send("alice", t.id, "Second", "parent");
+
+      await until(
+        () => resumed.store.get(t.id, "alice").status === "completed",
+      );
+
+      const prompt = provider.prompts.at(-1) ?? "";
+      assert.equal(/First/.test(prompt), !received);
+      assert.match(prompt, /Second/);
+    } finally {
+      await resumed.close();
+      // Let the stopped service's turn end so it can close.
+      c.active.get(t.id)?.abort.abort();
+    }
+  },
+);
 
 test("a session's effective options and prompt cache are stored apart from what the task requested", async () => {
   const promptCache = { requested_at: "2026-11-14T12:00:00.000Z", ttl: "5m" };

@@ -40,6 +40,10 @@ export function runContext(
     editUnrecorded: (path, source, turn) =>
       c.changes.unrecorded(t, path, source, turn),
     signal: a.abort.signal,
+    promptSent: () => {
+      delete t.sent_before_turn;
+      c.store.save(t);
+    },
     promptHeld: () => {
       t.instructions_sent = a.sentBefore;
       if (retains) t.retry_pending = true;

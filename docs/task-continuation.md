@@ -59,8 +59,9 @@ tasks finish. A task waiting for input counts as unfinished. Services started
 another way run until you stop them.
 
 A clean shutdown interrupts active turns. After an unexpected restart, turns
-show as interrupted. Unused steers move to the front of the queue. Resume the
-queue or send a message to continue.
+show as interrupted. A message the worker hadn't received yet goes with the next
+turn. Unused steers move to the front of the queue. Resume the queue or send a
+message to continue.
 
 Claude and Codex exit with the service. A Codex turn whose reply was already
 published completes after the restart. When the service loses contact with a

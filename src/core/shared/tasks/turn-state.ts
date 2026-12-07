@@ -50,6 +50,11 @@ export const turnStateSchema = z.object({
    */
   instructions_sent: z.number().int().nonnegative(),
   /**
+   * `instructions_sent` from before the running turn, kept until the worker
+   * receives the turn's prompt. A restart before then restores it.
+   */
+  sent_before_turn: z.number().int().nonnegative().optional(),
+  /**
    * Steers sent into the running turn that it hasn't taken yet. One the turn
    * ends without taking moves to the front of the queue.
    */

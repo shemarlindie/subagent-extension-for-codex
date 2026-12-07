@@ -920,6 +920,7 @@ test("run emits result accounting exactly once for success and failure", async (
     context.session = () => {};
     context.input = async () => ({ approved: false });
     context.acceptSteers = () => {};
+    context.promptSent = () => {};
     context.steerTaken = () => {};
     context.delta = () => {};
 

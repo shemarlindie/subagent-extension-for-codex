@@ -82,6 +82,8 @@ export interface RunContext {
    * returns false when the turn can't take it any more, as it ends.
    */
   acceptSteers(sink: (steer: Steer) => boolean): void;
+  /** Reports that the worker has the turn's prompt, so a restart won't send it again. */
+  promptSent(): void;
   /** Reports that the turn ended without sending its prompt, so the next one sends it. */
   promptHeld(): void;
   /** Reports that the turn took a steer. One it never takes is left over. */

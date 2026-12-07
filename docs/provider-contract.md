@@ -281,8 +281,9 @@ total as the compaction's `context_tokens_after`. Claude Code's own
 `post_tokens` counts only the summary, so the compaction note shows `pre_tokens`
 → `context_tokens_after`.
 
-A provider that ends a turn before sending its prompt calls
-`RunContext.promptHeld`, so the next turn sends those instructions again.
+A provider calls `RunContext.promptSent` once the worker has the prompt. A turn
+that ends before then calls `RunContext.promptHeld`, so the next turn sends
+those instructions again. A restart before `promptSent` does the same.
 
 ## Provider lifecycle methods
 
