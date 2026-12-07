@@ -264,7 +264,7 @@ function showMessage(
 export function chatItems(task: Task, events: Event[]): ChatItem[] {
   const sorted = [...events].sort((a, b) => a.id - b.id);
   const [request, ...messages] = conversation(task, sorted);
-  const children = childChatItems(task.provider, sorted);
+  const children = childChatItems(sorted, task.provider === "codex");
   const compactedTurns = new Set<number>();
   const items: ChatItem[] = [chatMessage(request)];
   let turn = 1;

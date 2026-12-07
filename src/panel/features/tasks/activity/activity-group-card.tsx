@@ -228,7 +228,16 @@ function GroupCard({
           className={group.childLifecycle ? "timeline-child-marker" : undefined}
         >
           {group.childLifecycle && (
-            <Icon name={childLifecycleIcons[group.childLifecycle]} size={14} />
+            <Icon
+              name={
+                childLifecycleIcons[
+                  group.state === "failed"
+                    ? "interrupted"
+                    : group.childLifecycle
+                ]
+              }
+              size={14}
+            />
           )}
         </TimelineDot>
         {/* One line box so the smaller badge shares the title's baseline. */}

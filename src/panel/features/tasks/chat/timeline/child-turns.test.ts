@@ -7,7 +7,7 @@ import {
   task,
 } from "../../../../../core/shared/tasks/activity/activity-timeline-test-harness.ts";
 import { chatItems } from "../../../../../core/shared/tasks/conversation/chat.ts";
-import { childTurns } from "./child-turns.ts";
+import { childStatus, childTurns } from "./child-turns.ts";
 
 test("a recovered launch keeps its time and leaves earlier results and parent messages in place", () => {
   const parent = { ...task("completed"), provider: "codex" };
@@ -75,4 +75,34 @@ test("a recovered launch keeps its time and leaves earlier results and parent me
 
   const start = recovered.find((item) => item.kind === "child-start");
   assert.equal(start?.timestamp, launchTime);
+});
+
+test("a Claude child shows its finish marker's summary as its result, and an error as a failure", () => {
+  const parent = task("completed");
+
+  const finish = (id: number, thread: string, error: boolean) =>
+    event(id, "tool.completed", {
+      id: String(id),
+      child_lifecycle: { thread_id: thread, name: thread, kind: "completed" },
+      error,
+      content: `${thread} summary`,
+    });
+
+  const children = chatItems(parent, [
+    finish(1, "Changelog", false),
+    finish(2, "Tests", true),
+  ]).filter((item) => item.kind === "child");
+
+  assert.deepEqual(
+    children.map((child) => [
+      child.name,
+      childStatus(child, false),
+      child.rows.map((row) => [row.kind, row.text]),
+    ]),
+    [
+      ["Changelog", "Finished", [["result", "Changelog summary"]]],
+      // The error doesn't replace the name.
+      ["Tests", "Failed", [["result", "Tests summary"]]],
+    ],
+  );
 });

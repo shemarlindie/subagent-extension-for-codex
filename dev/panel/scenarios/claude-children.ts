@@ -133,10 +133,9 @@ t.assistant(
 
 t.say("The release script reads the version from package.json.");
 
+// Claude sends a child's result only in its finish notification.
 const changelogSummary =
   "CHANGELOG.md has a 2.4.0 entry listing both merged changes.";
-
-t.assistant([text(changelogSummary)], undefined, null, changelog);
 
 t.sdk({
   type: "system",

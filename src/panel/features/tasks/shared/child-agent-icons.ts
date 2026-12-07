@@ -3,8 +3,8 @@ import type { IconName } from "../../../shared/components/icons/icons.tsx";
 
 /**
  * The icon for each point in a child agent's lifecycle, shared by Chat child
- * cards and Activity lifecycle markers. A child that fails still shows as
- * finished, and its Activity row reports the failure.
+ * cards and Activity lifecycle markers. A child that fails, which only Claude
+ * reports, shows the interrupted icon.
  */
 export const childLifecycleIcons = {
   started: "child-agent",
