@@ -79,10 +79,10 @@ resolve the checkout's packages, so pass them what they need, such as
 
 ### Dev host
 
-For screenshots, use the
+Take screenshots with the
 [screenshot command or `withPanel`](../../../docs/ui-verification.md#screenshots).
-They capture at 2x and handle the zoomed panel. In your own browser scripts, use
-`page.frameLocator(".frame iframe")` for panel elements. The host toolbar's
+In other scripts, use `page.frameLocator(".frame iframe")` for panel elements.
+The host toolbar's
 selects sit inside labels you can target with `getByLabel`, without
 `exact: true`. Pass these option values to `selectOption`, or set them in the
 link with the URL param:

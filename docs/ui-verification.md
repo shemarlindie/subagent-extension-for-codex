@@ -52,7 +52,8 @@ npm run panel:screenshot -- "/?data=fixtures&display=fullscreen&dw_page=settings
 
 - The link is a dev host URL or path. Its params set the theme, display and
   width.
-- `--click` and `--wait` run in the order given. They and `--target` take a
+- `--click` clicks an element and `--wait` waits until one is visible, in the
+  order given. They and `--target` take a
   [Playwright selector](https://playwright.dev/docs/other-locators) in the panel
   that matches one element.
 - `--target` defaults to the whole panel. `--pad` adds CSS pixels around it.
@@ -62,8 +63,8 @@ npm run panel:screenshot -- "/?data=fixtures&display=fullscreen&dw_page=settings
 ### Screenshot scripts
 
 For other flows, keep a script in your scratch folder and run it from the
-checkout with `npx tsx < <script>.mts`. It can then import the checkout's
-modules and packages:
+checkout with `npx tsx < <script>.mts`, so it resolves the checkout's modules
+and packages:
 
 ```ts
 import { expect } from "@playwright/test";
@@ -84,8 +85,8 @@ await withPanel(
 ```
 
 - Playwright's own clicks and element screenshots miss inside the zoomed panel.
-  Use `click(locator)` and `screenshot(out, { target, pad })`, which behave like
-  the command's options. For hovers, pass `center(locator)` to `page.mouse`.
+  Use `click(locator)` and `screenshot(out, { target, pad })` instead. For
+  hovers, pass `center(locator)` to `page.mouse`.
 - Collapsible panels, popups and dialogs animate as they open. Wait for content
   that identifies the view, then call `waitForAnimations`. It waits for the
   panel's animations that end, and skips loops and scroll-driven ones.
