@@ -49,7 +49,9 @@ export function TaskDeletionTargetItem({
         {label}
       </Collapsible.Trigger>
       {task.worktreeWarning && (
-        <p className="form-note">{task.worktreeWarning}</p>
+        <p className="form-note task-deletion-warning">
+          {task.worktreeWarning}
+        </p>
       )}
       <Collapsible.Panel className="task-deletion-resources">
         {hasResources && (
