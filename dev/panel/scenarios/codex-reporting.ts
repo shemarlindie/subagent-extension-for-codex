@@ -289,8 +289,9 @@ codexReporting.add("agent.completed", {
   },
 });
 
+// Codex cites a workspace file and a PDF with no attachment record.
 codexReporting.reply(
-  "Updated the storage guide with a cached-read example.",
+  'Updated the storage guide with a cached-read example. :codex-file-citation{path="/demo/data/worktrees/preview-codex-reporting/docs/storage.md" purpose="source"} The billing export confirms the cached rate. :codex-file-citation{path="/demo/reports/billing-export.pdf" purpose="source"}',
   1,
   { recap: "The guide now explains how cached reads count toward usage." },
 );

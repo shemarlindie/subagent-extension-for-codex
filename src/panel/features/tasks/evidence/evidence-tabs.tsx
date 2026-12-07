@@ -11,7 +11,10 @@ import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading
 import { TabList } from "../../../shared/components/tabs/tab-list.tsx";
 import { useActiveTabInView } from "../../../shared/components/tabs/use-active-tab-in-view.ts";
 import { ChangesPanel } from "../../changes/changes-panel.tsx";
-import { FileLinkContext } from "../../file-preview/markdown/file-link-context.ts";
+import {
+  FileCitationContext,
+  FileLinkContext,
+} from "../../file-preview/markdown/file-link-context.ts";
 import { ActivitySkeleton } from "../activity/activity-skeleton.tsx";
 import { turnStart } from "../activity/event-history.ts";
 import { EventList } from "../activity/event-list.tsx";
@@ -19,7 +22,10 @@ import { TurnActivityBanner } from "../activity/turn-activity-banner.tsx";
 import { ChatPanel } from "../chat/chat-panel.tsx";
 import { messageAttachments } from "../chat/chat-state.ts";
 import { TaskDetails } from "../inspector/task-details.tsx";
-import { useTaskFileOpener } from "../shared/use-task-file-opener.ts";
+import {
+  useHostFileOpener,
+  useTaskFileOpener,
+} from "../shared/use-task-file-opener.ts";
 import { TabLabel } from "./tab-label.tsx";
 
 type EvidenceTabsProps = { task?: Task; taskId: string };
@@ -27,8 +33,10 @@ type EvidenceTabsProps = { task?: Task; taskId: string };
 /** Keeps one tab shell mounted while only its header or content changes with data. */
 export function EvidenceTabs({ task, taskId }: EvidenceTabsProps) {
   const controller = useController();
-  // Worker messages link files in the task workspace.
+  // Worker messages link files in the task workspace. Codex file citations can
+  // name any path, which the host's viewer opens or declines.
   const openFile = useTaskFileOpener(taskId);
+  const openCitation = useHostFileOpener();
 
   const {
     tab,
@@ -154,77 +162,81 @@ export function EvidenceTabs({ task, taskId }: EvidenceTabsProps) {
   };
 
   return (
-    <Tabs.Root
-      className="evidence"
-      value={tab}
-      onValueChange={(tab) => controller.selection.setTab(tab as Tab)}
-    >
-      <TabList ref={listRef} label="Task views">
-        <Tabs.Tab value="chat" id="tab-chat">
-          Chat
-        </Tabs.Tab>
-        <Tabs.Tab value="activity" id="tab-activity">
-          Activity
-        </Tabs.Tab>
-        <Tabs.Tab value="changes" id="tab-changes">
-          <TabLabel count={counts?.data?.files ?? 0}>Changes</TabLabel>
-        </Tabs.Tab>
-        <Tabs.Tab value="details" id="tab-details">
-          Details
-        </Tabs.Tab>
-      </TabList>
-      {/* Stays mounted so the reading position and draft survive tab switches. */}
-      <Tabs.Panel
-        value="chat"
-        className="chat-panel"
-        keepMounted
-        aria-busy={!task || loadingTaskHistory === task.id || undefined}
+    <FileCitationContext value={openCitation}>
+      <Tabs.Root
+        className="evidence"
+        value={tab}
+        onValueChange={(tab) => controller.selection.setTab(tab as Tab)}
       >
-        <FileLinkContext value={openFile}>
-          <ChatPanel task={task} taskId={taskId} />
-        </FileLinkContext>
-      </Tabs.Panel>
-      <Tabs.Panel value="changes">
-        <ChangesPanel task={task} taskId={taskId} />
-      </Tabs.Panel>
-      {/* Stays mounted so the reading position survives tab switches. */}
-      <Tabs.Panel
-        value="activity"
-        className="activity-panel"
-        keepMounted
-        aria-busy={activityBusy || undefined}
-      >
-        <FileLinkContext value={openFile}>
-          <div className="activity-content">
-            {task && focus && range && (
-              <TurnActivityBanner
-                turn={focus.turn}
-                loading={range === "loading"}
-                onShowLatest={() => controller.taskDetails.showLatest()}
-              />
-            )}
-            <LoadingSwap
-              loading={activityBusy}
-              busy={false}
-              skeleton={
-                <ActivitySkeleton announce={!(focus && range === "loading")} />
-              }
-            >
-              {renderActivityEvents()}
-            </LoadingSwap>
-          </div>
-        </FileLinkContext>
-      </Tabs.Panel>
-      <Tabs.Panel
-        value="details"
-        aria-busy={
-          (!task && tab === "details") ||
-          (task && !counts?.data && !counts?.error) ||
-          undefined
-        }
-      >
-        <TaskDetails task={task} counts={counts} preferences={host} />
-      </Tabs.Panel>
-    </Tabs.Root>
+        <TabList ref={listRef} label="Task views">
+          <Tabs.Tab value="chat" id="tab-chat">
+            Chat
+          </Tabs.Tab>
+          <Tabs.Tab value="activity" id="tab-activity">
+            Activity
+          </Tabs.Tab>
+          <Tabs.Tab value="changes" id="tab-changes">
+            <TabLabel count={counts?.data?.files ?? 0}>Changes</TabLabel>
+          </Tabs.Tab>
+          <Tabs.Tab value="details" id="tab-details">
+            Details
+          </Tabs.Tab>
+        </TabList>
+        {/* Stays mounted so the reading position and draft survive tab switches. */}
+        <Tabs.Panel
+          value="chat"
+          className="chat-panel"
+          keepMounted
+          aria-busy={!task || loadingTaskHistory === task.id || undefined}
+        >
+          <FileLinkContext value={openFile}>
+            <ChatPanel task={task} taskId={taskId} />
+          </FileLinkContext>
+        </Tabs.Panel>
+        <Tabs.Panel value="changes">
+          <ChangesPanel task={task} taskId={taskId} />
+        </Tabs.Panel>
+        {/* Stays mounted so the reading position survives tab switches. */}
+        <Tabs.Panel
+          value="activity"
+          className="activity-panel"
+          keepMounted
+          aria-busy={activityBusy || undefined}
+        >
+          <FileLinkContext value={openFile}>
+            <div className="activity-content">
+              {task && focus && range && (
+                <TurnActivityBanner
+                  turn={focus.turn}
+                  loading={range === "loading"}
+                  onShowLatest={() => controller.taskDetails.showLatest()}
+                />
+              )}
+              <LoadingSwap
+                loading={activityBusy}
+                busy={false}
+                skeleton={
+                  <ActivitySkeleton
+                    announce={!(focus && range === "loading")}
+                  />
+                }
+              >
+                {renderActivityEvents()}
+              </LoadingSwap>
+            </div>
+          </FileLinkContext>
+        </Tabs.Panel>
+        <Tabs.Panel
+          value="details"
+          aria-busy={
+            (!task && tab === "details") ||
+            (task && !counts?.data && !counts?.error) ||
+            undefined
+          }
+        >
+          <TaskDetails task={task} counts={counts} preferences={host} />
+        </Tabs.Panel>
+      </Tabs.Root>
+    </FileCitationContext>
   );
 }

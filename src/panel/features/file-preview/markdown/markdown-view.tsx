@@ -3,6 +3,8 @@ import Markdown, { type Components, type Options } from "react-markdown";
 import rehypeSlug from "rehype-slug";
 import remarkGfm from "remark-gfm";
 
+import { remarkCodexCitations } from "./codex-citations.ts";
+import { MarkdownCitation } from "./markdown-citation.tsx";
 import { MarkdownCode } from "./markdown-code.tsx";
 import { MarkdownImage } from "./markdown-image.tsx";
 import { MarkdownLink } from "./markdown-link.tsx";
@@ -27,12 +29,13 @@ type MarkdownPartProps = {
 
 const COMPONENTS: Components = {
   a: MarkdownLink,
+  cite: MarkdownCitation,
   code: MarkdownCode,
   img: MarkdownImage,
   pre: MarkdownPre,
 };
 
-const REMARK_PLUGINS = [remarkGfm];
+const REMARK_PLUGINS = [remarkGfm, remarkCodexCitations];
 
 // Chat and Activity rerender their rows as events arrive; unchanged text is
 // not parsed again.

@@ -84,6 +84,7 @@ opens files in the host's viewer through `openai/files/open`:
 
 - attachment chips open their stored file
 - worker file links in Chat and Activity open the task workspace file
+- Codex file citations open their cited path, wherever it is
 - the Changes preview's **Open** action opens the changed file
 
 Other hosts use the panel's preview for attachments, show file links as text and

@@ -45,6 +45,10 @@ SVG content is markup.
   [hosts that open files](../../../../docs/host-capabilities.md#opening-files).
   Other targets, including file links elsewhere, appear as dotted text with the
   target in a tooltip.
+- **Citations.** Codex's `:codex-file-citation{path="…"}` directives in task
+  views show as links named by the file. Each passes its path to the host's
+  viewer as is, which opens it or declines with a reason the panel shows.
+  Directives in code stay literal.
 - **Images.** Markdown images never load. Each shows its alt text with the
   source in a tooltip. A worker could otherwise send data out through a remote
   image URL, and relative paths cannot resolve.
