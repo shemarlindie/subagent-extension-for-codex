@@ -197,6 +197,34 @@ test("a command is a resumed turn's whole prompt, and a message starting with a 
   await c.close();
 });
 
+test("a session check error keeps the session, and the next follow-up resumes it with the held message", async () => {
+  const recorder = new PromptRecorder();
+  const { c, store, repo } = await setup(recorder);
+  const t = await c.start("alice", input(repo, "Review the parser"));
+  await until(() => store.get(t.id, "alice").status === "completed");
+  const session = store.get(t.id, "alice");
+
+  const denied = Object.assign(new Error("EACCES: permission denied"), {
+    code: "EACCES",
+  });
+
+  vi.spyOn(recorder.taskPolicy, "validateSession").mockRejectedValueOnce(
+    denied,
+  );
+
+  await c.send("alice", t.id, "Check the lexer", "user");
+  await until(() => store.get(t.id, "alice").status === "failed");
+  await c.send("alice", t.id, "Then the parser", "user");
+  await until(() => store.get(t.id, "alice").status === "completed");
+  const done = store.get(t.id, "alice");
+
+  assert.equal(done.session_id, session.session_id);
+  assert.equal(done.session_state_ref, session.session_state_ref);
+  assert.equal(recorder.prompts[1], "Check the lexer\n\nThen the parser");
+  assert.deepEqual(eventData(store, t.id, "task.session_started"), []);
+  await c.close();
+});
+
 test("a command fails when the session can't resume, and the next message starts a new one", async () => {
   const recorder = new PromptRecorder();
   const { c, store, repo } = await setup(recorder);

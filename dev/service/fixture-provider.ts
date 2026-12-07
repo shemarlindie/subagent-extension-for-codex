@@ -1,5 +1,6 @@
 import { setTimeout } from "node:timers/promises";
 
+import { RunError } from "../../src/core/service/features/providers/run-error.ts";
 import type { ProviderTaskPolicy } from "../../src/core/service/features/providers/task-policy.ts";
 import type {
   Provider,
@@ -96,7 +97,8 @@ export class FixtureProvider implements Provider {
           : undefined;
 
         if (!session || session.stateRef !== task.session_state_ref) {
-          throw new Error(
+          throw new RunError(
+            "session_missing",
             "Fixture session is unavailable in this service process",
           );
         }
