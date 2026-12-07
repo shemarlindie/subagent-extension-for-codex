@@ -56,7 +56,7 @@ export function LookupField(props: LookupFieldProps) {
     name: props.name,
     disabled: props.disabled || props.loading,
     // Enter picks the first match without arrowing to it.
-    autoHighlight: "always" as const,
+    autoHighlight: true,
     onOpenChangeComplete: (open: boolean) => {
       if (open || !actionChosen.current) return;
       actionChosen.current = false;
