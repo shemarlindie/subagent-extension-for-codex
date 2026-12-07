@@ -8,6 +8,15 @@ path, version and sign-in in **Settings > About**.
 See [Session restrictions](configuration.md#session-restrictions) and
 [Task continuation](task-continuation.md) for permissions and recovery.
 
+## Upgrade guidance
+
+In **Settings > About**, the icon beside the Codex CLI version is muted once the
+CLI reaches the latest qualified release. About offers a copyable command only
+when it updates the worker's own installation: a Homebrew cask linked from its
+prefix, or a global npm package. Other installations, including project
+packages, get the executable path and the official update instructions. Run the
+command after delegated turns finish, then choose **Recheck version**.
+
 ## For maintainers
 
 ### Qualify a candidate CLI
@@ -43,6 +52,9 @@ also select it on macOS.
 
 Successful scenarios delete their native sessions. A failed run can leave files
 under `sessions` or `archived_sessions` in the Codex home used for the run.
+
+When a newer candidate passes, set `qualified` in
+`src/providers/codex/service/configuration/executable.ts` to its version.
 
 ### Check Linux managed policy
 

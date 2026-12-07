@@ -2,11 +2,12 @@ import { constants } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-import { isFile } from "../../../../core/service/features/providers/executable-path.ts";
+import {
+  isFile,
+  shellQuote,
+} from "../../../../core/service/features/providers/executable-path.ts";
 import type { ProviderUpgradeInfo } from "../../../../core/shared/about/types.ts";
 import { locateClaudeCli, type ClaudeCliEnvironment } from "./executable.ts";
-
-const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
 /** Inspect local paths only. Never invoke a package manager or an updater. */
 export async function claudeUpgradeInfo(
@@ -67,7 +68,7 @@ export async function claudeUpgradeInfo(
 
     return {
       installation,
-      command: `${quote(manager)} upgrade --cask ${cask}`,
+      command: `${shellQuote(manager)} upgrade --cask ${cask}`,
       note: "Run in a terminal after delegated turns finish. This keeps the installed cask and release channel.",
     };
   }
@@ -85,7 +86,7 @@ export async function claudeUpgradeInfo(
 
     return {
       installation: "Native installer",
-      command: `${quote(launcher)} update`,
+      command: `${shellQuote(launcher)} update`,
       note: "Run in a terminal after delegated turns finish. Claude's updater follows its configured release channel and policy.",
     };
   }

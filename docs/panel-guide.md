@@ -105,8 +105,9 @@ exact UTC timestamp. Source runs show **Not recorded**, since they have no
 build.
 
 Use the upgrade icon beside a CLI version for installation guidance and
-**Recheck version**. About lists the installed and minimum Codex CLI versions.
-See [Claude upgrade guidance](claude-cli.md#upgrade-guidance).
+**Recheck version**. See
+[Claude upgrade guidance](claude-cli.md#upgrade-guidance) and
+[Codex upgrade guidance](codex-cli.md#upgrade-guidance).
 
 ### Find and inspect tasks
 

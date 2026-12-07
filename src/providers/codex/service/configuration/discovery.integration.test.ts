@@ -72,10 +72,7 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
     "too old",
   );
 
-  expect(old.upgrade).toMatchObject({
-    installation: "Unknown",
-    note: expect.stringContaining("0.172.0 or later"),
-  });
+  expect(old.recommended).toEqual({ version: "0.172.0", behind: true });
 
   const calls = () => readFile(mode + ".calls", "utf8");
   const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 600_000);
@@ -126,6 +123,11 @@ it("isolates discovery failures and refreshes the installed CLI and paginated ca
   });
 
   expect(result.readiness.credential_expires_at).toBeUndefined();
+
+  expect((await discovery.about(false)).recommended).toEqual({
+    version: "0.172.0",
+    behind: false,
+  });
 
   const beforeFailedLaunch = await readdir(root);
 

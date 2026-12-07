@@ -10,7 +10,7 @@ const previewCodexReadiness = {
   details: {
     version: "0.172.0",
     minimum_version: "0.172.0",
-    executable: "/opt/homebrew/Caskroom/codex/0.172.0/codex",
+    executable: "/opt/homebrew/Caskroom/codex/0.172.0/bin/codex",
   },
 } satisfies ProviderReadiness;
 
@@ -54,10 +54,13 @@ export const previewAbout = (
       displayName: "Codex",
       cliName: "Codex",
       readiness: previewCodexReadiness,
+      updateUrl:
+        "https://learn.chatgpt.com/docs/developer-commands?surface=cli#cli-codex-update",
+      recommended: { version: "0.172.0", behind: false },
       upgrade: {
         installation: "Homebrew",
-        command: "brew upgrade --cask codex",
-        note: "Recheck the CLI after updating the cask.",
+        command: "'/opt/homebrew/bin/brew' upgrade --cask codex",
+        note: "Run in a terminal after delegated turns finish, then recheck.",
       },
     },
   },
