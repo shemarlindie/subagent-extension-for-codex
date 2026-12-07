@@ -1,9 +1,6 @@
 import { join } from "node:path";
 
-import {
-  isBinaryFormat,
-  type TaskAttachment,
-} from "../../../../shared/attachments/model.ts";
+import type { TaskAttachment } from "../../../../shared/attachments/model.ts";
 import { eventPayload } from "../../../../shared/events/payload.ts";
 import { slashCommand } from "../../../../shared/tasks/conversation/commands.ts";
 import { REQUEST_ID } from "../../../../shared/tasks/conversation/messages.ts";
@@ -13,14 +10,8 @@ import { RunError } from "../../providers/run-error.ts";
 import type { Provider } from "../../providers/types.ts";
 import type { Store } from "../storage/store.ts";
 
-/** An attachment's size: its type and bytes, diff stats, or its line count. */
-function attachmentSize(a: TaskAttachment) {
-  if (isBinaryFormat(a.format)) return `${a.mime_type}, ${a.bytes} bytes`;
-  const lines = `${a.lines} ${a.lines === 1 ? "line" : "lines"}`;
-  if (a.source !== "diff") return lines;
-
-  return `${a.files} ${a.files === 1 ? "file" : "files"}, +${a.additions} -${a.deletions}`;
-}
+/** Escapes the characters that would end a Markdown link's text early. */
+const linkText = (text: string) => text.replace(/[[\]\\]/g, "\\$&");
 
 /** Bounds the earlier conversation a new session's prompt carries. */
 const MAX_TRANSCRIPT_CHARS = 50_000;
@@ -97,7 +88,11 @@ export class SessionPrompts {
     return Map.groupBy(this.attachments.list(t.id), (item) => item.message_id);
   }
 
-  /** Append each attachment's summary, size and file to its message. */
+  /**
+   * Append each attachment to its message as a Markdown link from its title
+   * to its stored copy, then its summary. Codex Desktop shows the link as a
+   * file chip without the path.
+   */
   private withAttachments(
     t: Task,
     message: string,
@@ -109,10 +104,9 @@ export class SessionPrompts {
     return [
       message,
       "",
-      "Attachments, read them as needed:",
       ...attachments.map(
         (a) =>
-          `- ${a.title} (${attachmentSize(a)}): ${a.summary}\n  ${join(folder, a.file)}`,
+          `Attached: [${linkText(a.title)}](<${join(folder, a.file)}>). ${a.summary}`,
       ),
     ].join("\n");
   }

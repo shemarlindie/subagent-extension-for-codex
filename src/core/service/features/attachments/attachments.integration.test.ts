@@ -430,7 +430,7 @@ test("attachments stay out of the task body, go with the task, and legacy contex
 
   assert.equal(
     recorder.prompts[0],
-    `Investigate\n\nAttachments, read them as needed:\n- Note (1 line): A decision.\n  ${join(folder, file)}`,
+    `Investigate\n\nAttached: [Note](<${join(folder, file)}>). A decision.`,
   );
 
   await c.delete("alice", t.id);
@@ -628,8 +628,8 @@ test("follow-up attachments number within their message, come from the project f
   // Each message numbers its own attachments.
   assert.equal(followUp.position, 1);
 
-  const requestList = `Attachments, read them as needed:\n- Note (1 line): A decision.\n  ${join(folder, request.file)}`;
-  const followUpList = `Attachments, read them as needed:\n- notes.md (3 lines): Notes.\n  ${join(folder, followUp.file)}`;
+  const requestList = `Attached: [Note](<${join(folder, request.file)}>). A decision.`;
+  const followUpList = `Attached: [notes.md](<${join(folder, followUp.file)}>). Notes.`;
   assert.equal(recorder.prompts[1], `Check this\n\n${followUpList}`);
 
   // A new session lists each attachment with the message it came with.
@@ -688,7 +688,7 @@ test("steers and queued messages need an approved project and carry their snapsh
 
   assert.ok(
     delivered.includes(
-      `First\n\nAttachments, read them as needed:\n- Note (1 line): A.\n  ${join(folder, first.file)}`,
+      `First\n\nAttached: [Note](<${join(folder, first.file)}>). A.`,
     ),
   );
 
