@@ -13,6 +13,7 @@ import { LoadingSpinner } from "../../../../shared/components/loading-spinner/lo
 import { useAnimatedHeight } from "../../../../shared/components/motion/use-animated-height.ts";
 import { imageSource } from "../../../file-preview/file-format.ts";
 import { usePreviewRead } from "../../../file-preview/use-preview-read.ts";
+import { useHostFileOpener } from "../../shared/use-task-file-opener.ts";
 import type { ShownVisual } from "./visual-export.ts";
 import { VisualFrame } from "./visual-frame.tsx";
 import { VisualMenu } from "./visual-menu.tsx";
@@ -75,6 +76,7 @@ export const ChatVisualRow = memo(function ChatVisualRow({
   );
 
   const result = usePreviewRead("app_get_visual", read);
+  const openFile = useHostFileOpener();
 
   const { visual, title } = item;
 
@@ -87,6 +89,7 @@ export const ChatVisualRow = memo(function ChatVisualRow({
             file: result.args.file,
             mime_type: result.page.mime_type,
             content: result.page.content ?? "",
+            path: result.page.path,
           }
         : undefined,
     [result, visual, title],
@@ -135,7 +138,7 @@ export const ChatVisualRow = memo(function ChatVisualRow({
       {shown && (
         <>
           <VisualContent shown={shown} onWidth={onWidth} />
-          <VisualMenu item={shown} />
+          <VisualMenu item={shown} openFile={openFile} />
         </>
       )}
     </article>

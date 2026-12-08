@@ -320,7 +320,8 @@ refresh behavior.
 
 `app_get_visual` returns the same pages for a shown visual, given `task_id` and
 the `file` its `agent.visual` event recorded. Pages include the visual's MIME
-type. A missing or changed file is an error.
+type and the file's absolute path, which hosts that open files use. A missing or
+changed file is an error.
 
 For [hosts that open files](host-capabilities.md#opening-files),
 `app_get_attachment_path` returns the absolute path of the same attachment's

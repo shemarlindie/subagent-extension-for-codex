@@ -9,7 +9,7 @@ import { pngSize, type RasterImage, type Size } from "./visual-image.ts";
 export type ShownVisual = Pick<
   ChatVisual,
   "visual" | "title" | "file" | "mime_type"
-> & { content: string };
+> & { content: string; path: string };
 
 type ExportedVisual = Pick<ShownVisual, "visual" | "title">;
 

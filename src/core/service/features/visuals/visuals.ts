@@ -187,7 +187,7 @@ export class Visuals {
     return visual;
   }
 
-  /** A page of a shown version, by its file name. */
+  /** A page of a shown version and its path, by its file name. */
   async page(
     taskId: string,
     file: string,
@@ -203,8 +203,10 @@ export class Visuals {
     const { mime_type, bytes } = visual;
     const image = isImageVisual(mime_type);
 
+    const path = this.path(taskId, file);
+
     const page = await filePage(
-      this.path(taskId, file),
+      path,
       {
         binary: image,
         mime_type,
@@ -220,6 +222,6 @@ export class Visuals {
       throw new AttachmentError("The visual's file is missing or changed.");
     }
 
-    return { ...page, mime_type };
+    return { ...page, mime_type, path };
   }
 }

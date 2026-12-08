@@ -18,6 +18,7 @@ const item: ShownVisual = {
   file: "2-1.svg",
   mime_type: "image/svg+xml",
   content: "<svg><text>Jan</text></svg>",
+  path: "/data/tasks/task/visuals/shown/2-1.svg",
 };
 
 /** A later version of the visual. */
@@ -27,10 +28,14 @@ const version = (content: string, file = "2-2.svg") => ({
   content,
 });
 
-/** Renders the menu with the host's save, and rerenders it with a version. */
+/**
+ * Renders the menu with the host's save and file opener, and rerenders it
+ * with a version.
+ */
 function renderMenu(
   saveFile: (file: File) => Promise<SaveResult>,
   visual: ShownVisual = item,
+  openFile?: (path: string) => Promise<void>,
 ) {
   const controller = {
     transport: { saveFile },
@@ -40,7 +45,7 @@ function renderMenu(
   const menu = (next: ShownVisual) => (
     <ControllerContext.Provider value={controller}>
       <Tooltip.Provider>
-        <VisualMenu item={next} />
+        <VisualMenu item={next} openFile={openFile} />
       </Tooltip.Provider>
     </ControllerContext.Provider>
   );
@@ -109,10 +114,12 @@ test("an open menu offers a PNG when the current version can draw one", async ()
   expect(await screen.findByRole("menuitem", { name: /PNG/ })).toBeTruthy();
 });
 
-test("an image visual and a lone data URL image save with their own bytes and format", async () => {
+test("an image visual and a lone data URL image save with their own bytes and format, and only the image visual opens", async () => {
   // Wrapped, as base64 often is.
   const base64 = "/9j/4AAQ\nSkZJRgABAQ==";
   const files: File[] = [];
+  const openFile = vi.fn(async () => {});
+  const path = "/data/tasks/task/visuals/shown/2-1.jpg";
 
   const { rerender, user } = renderMenu(
     async (file) => {
@@ -120,7 +127,14 @@ test("an image visual and a lone data URL image save with their own bytes and fo
 
       return "saved";
     },
-    { ...item, file: "2-1.jpg", mime_type: "image/jpeg", content: base64 },
+    {
+      ...item,
+      file: "2-1.jpg",
+      mime_type: "image/jpeg",
+      content: base64,
+      path,
+    },
+    openFile,
   );
 
   const saveJpeg = async () => {
@@ -132,10 +146,16 @@ test("an image visual and a lone data URL image save with their own bytes and fo
     return items;
   };
 
-  // An image visual has no code to copy or page to save.
-  expect(await saveJpeg()).toBe(1);
+  // An image visual has no code to copy or page to save, and it opens.
+  expect(await saveJpeg()).toBe(2);
+  await user.click(screen.getByRole("button", { name: /Download or open/ }));
+  await user.click(await screen.findByRole("menuitem", { name: "Open" }));
+  expect(openFile).toHaveBeenCalledWith(path);
+
+  // HTML runs only in the sandboxed frame, so it copies and saves but doesn't
+  // open.
   rerender(version(`<img src="data:image/jpeg;base64,${base64}" alt="">`));
-  await saveJpeg();
+  expect(await saveJpeg()).toBe(3);
 
   for (const file of files) {
     expect(file.name).toBe("monthly-signups.jpg");

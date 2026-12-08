@@ -10,6 +10,7 @@ import { TooltipWrapper } from "../../../../shared/components/tooltip.tsx";
 import { copyText } from "../../../../shared/utils/copy-text.ts";
 import { errorMessage } from "../../../../shared/utils/error-message.ts";
 import { writeClipboardText } from "../../../../shared/utils/write-clipboard.ts";
+import type { OpenFileLink } from "../../../file-preview/markdown/file-link-context.ts";
 import {
   visualPageFile,
   visualPngFile,
@@ -24,7 +25,11 @@ import {
   type VisualImage,
 } from "./visual-image.ts";
 
-type VisualMenuProps = { item: ShownVisual };
+type VisualMenuProps = {
+  item: ShownVisual;
+  /** Opens a file in the host's viewer, when the host can. */
+  openFile?: OpenFileLink;
+};
 
 /** A note about one version of the visual. */
 type VersionNote = { file: string; text: string };
@@ -48,10 +53,11 @@ function prepare(item: ShownVisual): Prepared {
 /**
  * Copies or saves a visual. Saved pages and drawn PNGs carry the panel's
  * theme at the click, and an image visual or a raster image in HTML saves as
- * its own image. A declined save shows nothing, since a cancelled dialog
- * looks the same.
+ * its own image. An image visual also opens in the host's viewer where the
+ * host can open files. A declined save shows nothing, since a cancelled
+ * dialog looks the same.
  */
-export function VisualMenu({ item }: VisualMenuProps) {
+export function VisualMenu({ item, openFile }: VisualMenuProps) {
   const controller = useController();
   const [open, setOpen] = useState(false);
   // The version the menu showed last, so its items stay while it closes.
@@ -128,9 +134,11 @@ export function VisualMenu({ item }: VisualMenuProps) {
     if (!next) setShown(item);
   }
 
-  const actions = isImageVisual(item.mime_type)
-    ? "Download"
-    : "Download or copy";
+  const isImage = isImageVisual(item.mime_type);
+  // HTML and SVG run only in the sandboxed frame, so only images open.
+  const openImage = isImage ? openFile : undefined;
+  let actions = "Download or copy";
+  if (isImage) actions = openImage ? "Download or open" : "Download";
 
   const label = copied ? "Copied" : actions;
 
@@ -173,6 +181,11 @@ export function VisualMenu({ item }: VisualMenuProps) {
               onClick={() => void save(() => visualRasterFile(item, raster))}
             >
               Download {raster.label} image
+            </Menu.Item>
+          )}
+          {openImage && (
+            <Menu.Item onClick={() => void openImage(item.path)}>
+              Open
             </Menu.Item>
           )}
         </MenuPopup>

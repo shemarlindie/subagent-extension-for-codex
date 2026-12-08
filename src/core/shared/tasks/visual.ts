@@ -15,8 +15,11 @@ export const visualExtensions: Record<string, VisualType> = {
 export const isImageVisual = (type: VisualType) =>
   type === "image/png" || type === "image/jpeg";
 
-/** A page of a shown visual's file, as `app_get_visual` returns it. */
-export type VisualPage = FilePage & { mime_type: VisualType };
+/**
+ * A page of a shown visual's file, as `app_get_visual` returns it, with the
+ * file's absolute path for hosts that open files.
+ */
+export type VisualPage = FilePage & { mime_type: VisualType; path: string };
 
 /** The id of a visual's Chat item and conversation message. */
 export const visualId = (visual: number) => `visual_${visual}`;
