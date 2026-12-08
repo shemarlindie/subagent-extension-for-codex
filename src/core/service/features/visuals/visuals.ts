@@ -1,6 +1,6 @@
+import { randomUUID } from "node:crypto";
 import {
   mkdirSync,
-  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -43,6 +43,19 @@ function realPath(path: string) {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The source's name without its extension, made safe for a file name. Forty
+ * characters keep the whole name under the 255-byte limit.
+ */
+function fileStem(source: string) {
+  const safe = basename(source, extname(source))
+    .replace(/[^\p{L}\p{N} ._-]+/gu, "-")
+    // A leading dot would hide the file.
+    .replace(/^[\s.]+/, "");
+
+  return [...safe].slice(0, 40).join("").trim() || "visual";
 }
 
 /** Whether the bytes are what their type says: a whole image, or UTF-8 text. */
@@ -158,12 +171,10 @@ export class Visuals {
 
     const visual = replaces ?? shownBefore + 1;
     const { published } = this.prepare(t.id);
-
-    const version =
-      readdirSync(published).filter((name) => name.startsWith(`${visual}-`))
-        .length + 1;
-
-    const file = `${visual}-${version}${storedExtension[type]}`;
+    // The version label is for people browsing the folder. The UUID keeps
+    // each file new, even when another version's file is gone.
+    const version = this.store.visualVersions(t.id, visual) + 1;
+    const file = `${fileStem(source)}--v${version}--${randomUUID()}${storedExtension[type]}`;
     const target = join(published, file);
     writeFileSync(target, bytes, { mode: 0o600, flag: "wx" });
 

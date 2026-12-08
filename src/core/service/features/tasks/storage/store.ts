@@ -4,6 +4,7 @@ import { EventEmitter } from "node:events";
 import {
   and,
   asc,
+  count,
   desc,
   eq,
   gt,
@@ -487,6 +488,23 @@ export class Store {
       ),
       1,
     )[0];
+  }
+
+  /** How many versions of a visual the task has recorded. */
+  visualVersions(id: string, visual: number): number {
+    return (
+      this.orm
+        .select({ count: count() })
+        .from(events)
+        .where(
+          and(
+            eq(events.task_id, id),
+            eq(events.type, "agent.visual"),
+            eq(sql`json_extract(${events.data}, '$.visual')`, visual),
+          ),
+        )
+        .get()?.count ?? 0
+    );
   }
 
   /** Every event of the given types for a task, in order, with no page limit. */

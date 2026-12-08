@@ -5,12 +5,24 @@ import { join } from "node:path";
 import { test } from "vitest";
 
 import { ATTACHMENT_LIMITS } from "../../../../shared/attachments/model.ts";
+import { eventPayload } from "../../../../shared/events/payload.ts";
 import { chatItems } from "../../../../shared/tasks/conversation/chat.ts";
 import type { RunContext } from "../../providers/types.ts";
 import { pollMessages } from "../conversation/message-poll.ts";
 import { input, setup, TestProvider, until } from "./control-test-harness.ts";
 
-test("a worker shows staged files as numbered visuals, whose published copies Chat and the parent read and a later staged edit leaves alone", async () => {
+/** Runs `check` with a started task's worker context, held mid-turn. */
+async function withWorker(
+  check: (
+    run: Awaited<ReturnType<typeof setup>> & {
+      ctx: RunContext;
+      taskId: string;
+      staged: (name: string) => string;
+      /** The published file the task's nth `agent.visual` event recorded. */
+      file: (index: number) => string;
+    },
+  ) => Promise<void>,
+) {
   const provider = new TestProvider();
   const run = provider.run.bind(provider);
   let context: RunContext | undefined;
@@ -24,24 +36,52 @@ test("a worker shows staged files as numbered visuals, whose published copies Ch
     return run(ctx, prompt);
   };
 
-  const { c, store, repo } = await setup(provider);
+  const harness = await setup(provider);
+  const { c, store, repo } = harness;
 
   try {
     const task = await c.start("alice", input(repo));
     await until(() => !!context);
     assert.ok(context);
     const ctx = context;
-    const { staging } = ctx.visuals;
-    const staged = (name: string) => join(staging, name);
 
+    await check({
+      ...harness,
+      ctx,
+      taskId: task.id,
+      staged: (name) => join(ctx.visuals.staging, name),
+      file: (index) => {
+        const event = store.eventsOfTypes(task.id, ["agent.visual"])[index];
+        const data = event && eventPayload(event, "agent.visual");
+        assert.ok(data && "file" in data, `No visual file ${index}.`);
+
+        return data.file;
+      },
+    });
+  } finally {
+    finish();
+    await c.close();
+  }
+}
+
+const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+
+test("a worker shows staged files as numbered visuals, whose published copies Chat and the parent read and a later staged edit leaves alone", () =>
+  withWorker(async ({ c, store, repo, ctx, taskId, staged, file }) => {
     await writeFile(staged("chart.svg"), "<svg>1</svg>");
     await writeFile(staged("cards.html"), "<div></div>");
     assert.equal(ctx.visualShown("Chart", "chart.svg"), 1);
     assert.equal(ctx.visualShown("Cards", staged("cards.html")), 2);
 
-    const cursor = store.lastEventId(task.id);
+    const cursor = store.lastEventId(taskId);
     await writeFile(staged("chart.svg"), "<svg>2</svg>");
     assert.equal(ctx.visualShown("Chart, fixed", "chart.svg", 1), 1);
+
+    // Each file is named for its source and version, with a unique suffix.
+    const [chart1, cards, chart2] = [file(0), file(1), file(2)];
+    assert.match(chart1, new RegExp(`^chart--v1--${uuid}\\.svg$`));
+    assert.match(cards, new RegExp(`^cards--v1--${uuid}\\.html$`));
+    assert.match(chart2, new RegExp(`^chart--v2--${uuid}\\.svg$`));
 
     // A refused call records nothing, so Chat below has no visual 3.
     await writeFile(staged("notes.txt"), "notes");
@@ -65,12 +105,12 @@ test("a worker shows staged files as numbered visuals, whose published copies Ch
       assert.throws(() => ctx.visualShown("Gone", path, replaces), error);
     }
 
-    assert.equal(store.get(task.id, "alice").visuals, 2);
+    assert.equal(store.get(taskId, "alice").visuals, 2);
 
     const visuals = (after = 0) =>
       chatItems(
-        store.get(task.id, "alice"),
-        store.chatEvents(task.id, after),
+        store.get(taskId, "alice"),
+        store.chatEvents(taskId, after),
       ).flatMap((item) =>
         item.kind === "visual" && item.event_id > after
           ? [[item.id, item.title, item.file, item.mime_type]]
@@ -78,32 +118,32 @@ test("a worker shows staged files as numbered visuals, whose published copies Ch
       );
 
     assert.deepEqual(visuals(), [
-      ["visual_1", "Chart, fixed", "1-2.svg", "image/svg+xml"],
-      ["visual_2", "Cards", "2-1.html", "text/html"],
+      ["visual_1", "Chart, fixed", chart2, "image/svg+xml"],
+      ["visual_2", "Cards", cards, "text/html"],
     ]);
 
     // A later read gets the new version alone, for the panel to put in place.
     assert.deepEqual(visuals(cursor), [
-      ["visual_1", "Chart, fixed", "1-2.svg", "image/svg+xml"],
+      ["visual_1", "Chart, fixed", chart2, "image/svg+xml"],
     ]);
 
     // Each version keeps the staged file as it was shown.
     await writeFile(staged("chart.svg"), "<svg>3</svg>");
-    const page = (file: string) => c.visuals.page(task.id, file);
-    assert.equal((await page("1-1.svg")).content, "<svg>1</svg>");
-    assert.equal((await page("1-2.svg")).content, "<svg>2</svg>");
-    await assert.rejects(page("3-1.svg"), /no visual with that file/);
-    await rm(c.visuals.path(task.id, "2-1.html"));
-    await assert.rejects(page("2-1.html"), /missing or changed/);
+    const page = (name: string) => c.visuals.page(taskId, name);
+    assert.equal((await page(chart1)).content, "<svg>1</svg>");
+    assert.equal((await page(chart2)).content, "<svg>2</svg>");
+    await assert.rejects(page("chart.svg"), /no visual with that file/);
+    await rm(c.visuals.path(taskId, cards));
+    await assert.rejects(page(cards), /missing or changed/);
 
-    // The parent reads a line and the published file for each visual, which a new
-    // version moves to the end.
+    // The parent reads a line and the published file for each visual, which a
+    // new version moves to the end.
     const read = await pollMessages(
       store,
       c.drafts,
       c.visuals,
       "alice",
-      task.id,
+      taskId,
       0,
       0,
     );
@@ -116,17 +156,32 @@ test("a worker shows staged files as numbered visuals, whose published copies Ch
         [
           "visual_2",
           "[Visual 2 shown in the panel: Cards]",
-          c.visuals.path(task.id, "2-1.html"),
+          c.visuals.path(taskId, cards),
         ],
         [
           "visual_1",
           "[Visual 1 shown in the panel: Chart, fixed]",
-          c.visuals.path(task.id, "1-2.svg"),
+          c.visuals.path(taskId, chart2),
         ],
       ],
     );
-  } finally {
-    finish();
-    await c.close();
-  }
-});
+  }));
+
+test("a replacement gets a new file after an earlier version's file is lost", () =>
+  withWorker(async ({ c, ctx, taskId, staged, file }) => {
+    await writeFile(staged("chart.svg"), "<svg>1</svg>");
+    ctx.visualShown("Chart", "chart.svg");
+    await writeFile(staged("chart.svg"), "<svg>2</svg>");
+    ctx.visualShown("Chart", "chart.svg", 1);
+
+    const v2 = file(1);
+    await rm(c.visuals.path(taskId, v2));
+    await writeFile(staged("chart.svg"), "<svg>3</svg>");
+    assert.equal(ctx.visualShown("Chart", "chart.svg", 1), 1);
+
+    const v3 = file(2);
+    assert.match(v3, new RegExp(`^chart--v3--${uuid}\\.svg$`));
+    const page = (name: string) => c.visuals.page(taskId, name);
+    assert.equal((await page(v3)).content, "<svg>3</svg>");
+    await assert.rejects(page(v2), /missing or changed/);
+  }));
