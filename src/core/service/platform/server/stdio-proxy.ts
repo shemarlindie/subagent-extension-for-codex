@@ -1,3 +1,4 @@
+import { getUiCapability } from "@modelcontextprotocol/ext-apps/server";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
@@ -5,9 +6,11 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { type Control } from "../../features/tasks/runtime/control.ts";
 import { readHints, type HostAdapter } from "../host/host-adapter.ts";
 import { delegationPanel } from "../panel/panel.ts";
+import { dataDirectory } from "../service/environment.ts";
 import { connectService } from "../service/launcher.ts";
 import { packagePath, packageVersion } from "../service/runtime.ts";
 import { holdPresence, serviceClient } from "../service/service-client.ts";
+import { adminTokenPath } from "../service/token.ts";
 import { productGlyphIcons } from "./product-glyph.ts";
 import {
   definitions,
@@ -182,6 +185,15 @@ export async function runStdioProxy({ host, name, extend }: StdioProxyOptions) {
     );
   }
 
+  /** Points a client that can't render the panel to the console. */
+  async function consoleMessage(taskId?: string) {
+    const url = new URL((await service.connect()).origin);
+    url.searchParams.set("host", host.id);
+    if (taskId) url.searchParams.set("dw_task", taskId);
+
+    return `This client can't show the Delegated Work panel. Give the user this address to open in a browser: ${url.href}. They sign in with the admin token saved in ${adminTokenPath(dataDirectory())}, or the SUBAGENT_PLATFORM_TOKEN value when it is set.`;
+  }
+
   const panel = delegationPanel(
     host,
     packagePath("dist/app.html"),
@@ -195,9 +207,29 @@ export async function runStdioProxy({ host, name, extend }: StdioProxyOptions) {
     panel.tool,
     async (args, extra): Promise<CallToolResult> => {
       try {
-        return await panel.open(
+        const opened = await panel.open(
           withConversation("panel", args, readHints(host, extra._meta)),
         );
+
+        if (
+          !host.panel.consoleFallback ||
+          getUiCapability(server.server.getClientCapabilities())
+        ) {
+          return opened;
+        }
+
+        // Claude Code gives the model the structured content, so the message
+        // goes there too.
+        const nextStep = await consoleMessage(args.task_id);
+
+        return {
+          ...opened,
+          content: [{ type: "text", text: nextStep }],
+          structuredContent: {
+            ...opened.structuredContent,
+            next_step: nextStep,
+          },
+        };
       } catch (error) {
         return toolError(String(error));
       }

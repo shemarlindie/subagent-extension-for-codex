@@ -4,11 +4,11 @@ import type {
 } from "@openai/mcp-extensions/server";
 
 import type { HostAdapter } from "../../../core/service/platform/host/host-adapter.ts";
+import { serverInstructions } from "../../../core/service/platform/host/instructions.ts";
 import {
   tool,
   type AnyTool,
 } from "../../../core/service/platform/server/tools/definition.ts";
-import { SERVER_INSTRUCTIONS } from "./instructions.ts";
 import {
   composerMentionsEnabled,
   mentionSearchSchema,
@@ -17,6 +17,8 @@ import {
   searchAgentMentions,
 } from "./mentions.ts";
 
+const panelTool = "open_subagent_extension_for_codex";
+
 /** Codex: directory and conversation hints, the panel's entrypoints and mentions. */
 export const codexHost: HostAdapter = {
   id: "codex",
@@ -24,7 +26,7 @@ export const codexHost: HostAdapter = {
   pluginName: "Subagent Extension for Codex",
   // Opts in to sandbox metadata, verified in the public rust-v0.160.0 source.
   capabilities: { experimental: { "codex/sandbox-state-meta": {} } },
-  instructions: SERVER_INSTRUCTIONS,
+  instructions: serverInstructions(panelTool),
   hints(meta) {
     const state = meta?.["codex/sandbox-state-meta"] as
       { sandboxCwd?: unknown } | undefined;
@@ -40,7 +42,7 @@ export const codexHost: HostAdapter = {
     };
   },
   panel: {
-    name: "open_subagent_extension_for_codex",
+    name: panelTool,
     globalName: "app_open_subagent_extension_for_codex_global",
     // Bump the URI when resource metadata or the panel's tool calls change, to
     // invalidate host caches.

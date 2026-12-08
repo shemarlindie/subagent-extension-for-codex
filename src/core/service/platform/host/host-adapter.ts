@@ -35,6 +35,11 @@ interface HostPanel {
   resourceMeta: Record<string, unknown>;
   /** Metadata for task tools that open the panel. */
   taskToolMeta: Record<string, unknown>;
+  /**
+   * When the client doesn't advertise the MCP Apps extension, the panel tool
+   * returns the console's address in place of the panel.
+   */
+  consoleFallback?: boolean;
 }
 
 /** What a host supplies to the MCP servers that serve it. */
