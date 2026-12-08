@@ -6,6 +6,7 @@ import {
   policySummary,
   requirements,
   resolvePreset,
+  workspaceRoots,
 } from "./managed-policy.ts";
 
 it("requires the native profile and one-time approvals to fit the managed limits", () => {
@@ -31,6 +32,18 @@ it("requires the native profile and one-time approvals to fit the managed limits
   expect(
     resolvePreset({ allowedPermissionProfiles: { ":read-only": true } }, "ask"),
   ).toMatchObject({ permissions: ":read-only", mode: "read-only" });
+
+  // The workspace profile writes staged visuals unless managed policy blocks it.
+  const roots = (
+    managed: Parameters<typeof resolvePreset>[0],
+    mode: "ask" | "read-only",
+  ) => workspaceRoots(resolvePreset(managed, mode), "/repo", "/staging");
+
+  expect(roots(null, "ask")).toEqual(["/repo", "/staging"]);
+
+  expect(
+    roots({ allowedSandboxModes: ["read-only"] }, "read-only"),
+  ).toBeUndefined();
 
   const features = [
     { name: "code_mode_host", stage: "stable" },

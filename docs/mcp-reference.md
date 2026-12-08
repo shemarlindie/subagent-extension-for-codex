@@ -77,9 +77,13 @@ is theirs.
 
 ### Worker visuals
 
+A worker writes an HTML, SVG, PNG or JPEG file in its task's `visuals/staging`
+folder and passes its path to `show_visual`. The service copies the file to
+`<data>/tasks/<task id>/visuals/published`, which workers can't change.
+
 `list_messages` returns each visual as a `visual` message. Its text contains the
-visual's number and title. The code stays in the panel. An updated visual
-arrives as a new message with the same ID.
+visual's number and title, and `path` is the published file, which you can read.
+An updated visual arrives as a new message with the same ID.
 
 ### Attachments
 
@@ -313,9 +317,9 @@ once the stored file's content changes. Missing or unreadable snapshots return
 `state: "unavailable"`. See [Transport](panel-guide.md#transport) for panel
 refresh behavior.
 
-`app_get_generated_image` returns the same pages for a PNG a worker generated,
-given `task_id` and the `tool_id` of its Activity row. It reads only a PNG at
-the path that tool recorded, inside the provider's generated image folder.
+`app_get_visual` returns the same pages for a published visual, given `task_id`
+and the `file` its `agent.visual` event recorded. Pages include the visual's
+MIME type and the file's absolute path. A missing or changed file is an error.
 
 For [hosts that open files](host-capabilities.md#opening-files),
 `app_get_attachment_path` returns the absolute path of the same attachment's

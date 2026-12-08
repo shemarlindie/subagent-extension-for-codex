@@ -1,11 +1,7 @@
 // @vitest-environment jsdom
 import { expect, test } from "vitest";
 
-import {
-  pngSize,
-  prepareRasterImage,
-  prepareVisualImage,
-} from "./visual-image.ts";
+import { pngSize, prepareVisualImage } from "./visual-image.ts";
 
 test("an SVG visual draws as a PNG from standalone SVG, without comments", () => {
   const image = prepareVisualImage(
@@ -38,17 +34,6 @@ test("a visual that isn't one SVG element XML accepts has no PNG", () => {
     '<svg viewBox="0 0 1 1"><rect 1a="b"/></svg>',
   ]) {
     expect(prepareVisualImage(code), code).toBeUndefined();
-  }
-});
-
-test("an img without a base64 raster data URL has no image download", () => {
-  for (const code of [
-    '<img src="https://example.com/a.png">',
-    '<img src="data:image/svg+xml;base64,PHN2Zy8+">',
-    '<img src="data:image/png,%89PNG">',
-    '<img src="data:image/png;base64,***">',
-  ]) {
-    expect(prepareRasterImage(code), code).toBeUndefined();
   }
 });
 

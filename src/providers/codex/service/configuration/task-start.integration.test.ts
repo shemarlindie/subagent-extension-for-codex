@@ -137,7 +137,12 @@ it("uses the task's saved researcher instructions across resume", async () => {
   const start = paramsFor("thread/start")[0];
   assert.ok(first.workspace);
   expect(start?.cwd).toBe(await realpath(first.workspace));
-  expect(start?.permissions).toBe(":read-only");
+  // The workspace profile writes only the task's visual staging folder.
+  const staging = [c.visuals.folders(first.id).staging];
+  expect(start?.permissions).toBe(":workspace");
+  expect(start?.approvalPolicy).toBe("never");
+  expect(start?.runtimeWorkspaceRoots).toEqual(staging);
+
   expect(start?.config).not.toHaveProperty("shell_environment_policy");
   const prompt = start?.developerInstructions;
   expect(prompt).toContain("independent researcher");
@@ -165,7 +170,8 @@ it("uses the task's saved researcher instructions across resume", async () => {
   expect(paramsFor("thread/resume")).toEqual([
     expect.objectContaining({
       threadId: first.session_id,
-      permissions: ":read-only",
+      permissions: ":workspace",
+      runtimeWorkspaceRoots: staging,
       developerInstructions: prompt,
     }),
   ]);

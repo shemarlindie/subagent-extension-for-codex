@@ -116,6 +116,10 @@ it.each([
       queue: [],
     },
     attachments: root,
+    visuals: {
+      staging: join(root, "staging"),
+      published: join(root, "published"),
+    },
     signal: controller.signal,
     execution: {
       ...execution,
@@ -143,6 +147,7 @@ it.each([
     promptHeld: vi.fn(),
     planUpdated: vi.fn(),
     visualShown: vi.fn(),
+    fileShown: vi.fn(() => 1),
     wrappedUp: vi.fn(),
     sessionOption: vi.fn((key, value) => {
       ctx.task.provider_options = {

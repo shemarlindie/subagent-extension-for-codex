@@ -95,11 +95,23 @@ export interface RunContext {
    */
   planUpdated(steps: PlanStep[], changed?: number[]): void;
   /**
-   * Shows a visual in Chat and returns its number. With `replaces`, the new
-   * version takes that visual's place and number. Throws for code over
-   * `MAX_VISUAL_CODE` or a number the task hasn't shown.
+   * The real paths of the task's visual folders, which exist when the turn
+   * starts. The worker writes visuals to `staging`, and only the service
+   * writes `published`.
    */
-  visualShown(title: string, code: string, replaces?: number): number;
+  visuals: { staging: string; published: string };
+  /**
+   * Shows the HTML, SVG, PNG or JPEG file at `path` in `visuals.staging` in
+   * Chat, and returns the visual's number. With `replaces`, the new version
+   * takes that visual's place and number. Throws a `ReportingInputError`
+   * stating the problem.
+   */
+  visualShown(title: string, path: string, replaces?: number): number;
+  /**
+   * Shows a file the provider saved outside `visuals.staging`, such as a
+   * generated image, as a new visual. See `visualShown`.
+   */
+  fileShown(title: string, path: string): number;
   /**
    * Holds the worker's wrap-up for the turn's reply and checks off the plan.
    * A later call replaces it, and a steer taken after it drops it. Throws for
@@ -203,7 +215,5 @@ export interface Provider {
   sessionDeletionStatus?(task: Task): Promise<SessionDeletionStatus>;
   /** Archives or unarchives the provider-side session a task ran in. */
   setSessionArchived?(task: Task, archived: boolean): Promise<void>;
-  /** The folder that holds the images a task's worker generated, once known. */
-  generatedImages?(task: Task): string | undefined;
   close?(): Promise<void>;
 }

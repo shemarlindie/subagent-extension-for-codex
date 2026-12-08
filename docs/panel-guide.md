@@ -388,15 +388,8 @@ sends its label as your message. Buttons show on the latest turn until you or
 Codex send the next message. A worker that can't go on until you answer marks
 the task **Needs input** until that message.
 
-[Visuals](mcp-reference.md#worker-visuals) a worker shows, such as charts and
-diagrams, show in Chat in the panel's theme. Each runs in a sandboxed frame
-without network access. A link you click in a visual shows below it, and opens
-outside the panel from there. The menu in a visual's corner copies its code or
-downloads it in the current theme, as an HTML page or, for one sized SVG, a PNG.
-One `img` with a PNG, JPEG, GIF or WebP data URL also downloads as that image.
-
-Chat shows each image a Codex worker generates in a card like a visual's. Its
-corner menu downloads the image or, where the host opens files, opens it.
+[Visuals](mcp-reference.md#worker-visuals) a worker shows, such as charts,
+diagrams and images, show in Chat in the panel's theme.
 
 | Composer action                   | Behavior                                               |
 | --------------------------------- | ------------------------------------------------------ |

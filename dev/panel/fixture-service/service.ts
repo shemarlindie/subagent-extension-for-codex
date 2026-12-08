@@ -18,12 +18,13 @@ import { dirname, join } from "node:path";
 
 import { structuredPatch } from "diff";
 
-import type { Provider } from "../../../src/core/service/features/providers/types.ts";
 import { Control } from "../../../src/core/service/features/tasks/runtime/control.ts";
 import { Store } from "../../../src/core/service/features/tasks/storage/store.ts";
 import { Workspaces } from "../../../src/core/service/features/workspaces/workspace.ts";
 import { callTool } from "../../../src/core/service/platform/server/tools.ts";
+import { eventPayload } from "../../../src/core/shared/events/payload.ts";
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import { isImageVisual } from "../../../src/core/shared/tasks/visual.ts";
 import { FIXTURE_SERVICE_TOOLS } from "../host/host-helpers.ts";
 import { previewAttachments } from "../scenarios/attachment-scenarios.ts";
 import {
@@ -32,11 +33,8 @@ import {
   type Edits,
   type Turn,
 } from "../scenarios/change-fixtures.ts";
-import {
-  codexReportingTask,
-  previewGeneratedImages,
-} from "../scenarios/codex-reporting.ts";
 import { previewEvents, previewTasks } from "../scenarios/fixtures.ts";
+import { previewVisualFiles } from "../scenarios/visual-files.ts";
 import { replayRecordedEdits } from "./replay-edits.ts";
 
 type FixtureStore = {
@@ -266,26 +264,26 @@ function seedAttachments(control: Control) {
 }
 
 /**
- * Stores the fixture images in a temporary Codex home and records their tools
- * with paths there. One has no file, as if removed by hand.
+ * Stores the fixture visuals' files in their tasks' data folders and records
+ * their versions. A version without content has no file.
  */
-function seedGeneratedImages(store: Store, images: string) {
-  const task = store.get(codexReportingTask.id, codexReportingTask.owner);
+function seedVisuals(control: Control) {
+  for (const event of previewEvents) {
+    const data = eventPayload(event, "agent.visual");
+    if (!data || !("file" in data)) continue;
+    const { file, mime_type } = data;
+    const content = previewVisualFiles.get(`${event.task_id}/${file}`);
+    control.visuals.prepare(event.task_id);
 
-  for (const [id, asset] of Object.entries(previewGeneratedImages)) {
-    const path = join(images, String(task.session_id), `${id}.png`);
-
-    if (asset) {
-      mkdirSync(dirname(path), { recursive: true });
-      copyFileSync(join(attachmentFiles, asset), path);
+    if (content !== undefined) {
+      writeFileSync(
+        control.visuals.path(event.task_id, file),
+        Buffer.from(content, isImageVisual(mime_type) ? "base64" : "utf8"),
+      );
     }
 
-    store.event(task, "tool.completed", {
-      id,
-      name: "Generate image",
-      input: { path },
-      generated_image: true,
-    });
+    const task = previewTasks.find(({ id }) => id === event.task_id);
+    if (task) control.store.event(task, "agent.visual", data);
   }
 }
 
@@ -295,25 +293,17 @@ function fixtureStore() {
   const directory = mkdtempSync(join(tmpdir(), "panel-fixture-service-"));
   const store = new Store(join(directory, "fixtures.sqlite"));
   const workspaces = new Workspaces(join(directory, "worktrees"), []);
-  const images = join(directory, "codex-home", "generated_images");
 
-  // Served tools read changes, attachments and generated images, and manage
-  // worktrees. They never run a task, so the Codex stand-in only names where
-  // its images are.
-  const codex = { generatedImages: () => images } as Partial<Provider>;
-
-  const control = new Control(
-    store,
-    workspaces,
-    new Map([["codex", codex as Provider]]),
-  );
+  // Served tools read changes, attachments and visuals, and manage worktrees.
+  // They never run a task, so they need no providers.
+  const control = new Control(store, workspaces, new Map());
 
   current = { store, control, directory, initialized: new Set() };
   (globalThis as { __fixtureStore?: FixtureStore }).__fixtureStore = current;
 
   for (const task of previewTasks) store.save(structuredClone(task));
   seedAttachments(control);
-  seedGeneratedImages(store, images);
+  seedVisuals(control);
 
   return current;
 }

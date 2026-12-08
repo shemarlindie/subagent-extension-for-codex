@@ -1,10 +1,12 @@
 // A task whose worker shows visuals: a chart it replaces with a fixed
 // version, a small interactive page with a link in a wrapper with a max
-// width, as the show_visual description asks, and a plain PNG image.
+// width, as the show_visual description asks, a PNG image, one whose file
+// is missing and an inline visual from an older version.
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
 import { workerToolNames } from "../../../src/providers/claude/service/runtime/worker-tool-names.ts";
 import { at, taskBase, timestamps, worktree } from "./scenario-context.ts";
 import { begin, Timeline } from "./timeline.ts";
+import { fileVisual, sparklinePng } from "./visual-files.ts";
 
 const TOOL = workerToolNames.find((name) => name.endsWith("show_visual")) ?? "";
 
@@ -60,29 +62,47 @@ const page = `<style>
 const visuals = new Timeline("preview-visuals", at(184), 7500);
 begin(visuals, ["Read"]);
 
-/** A worker's show_visual call, its result and the event the service records. */
-function show(visual: number, title: string, code: string, replaces?: number) {
-  const input = { title, code, ...(replaces ? { replaces } : {}) };
+/**
+ * A worker's show_visual call for a file in its staging folder, its result
+ * and the event the service records for the published copy. Without content,
+ * the published file is missing.
+ */
+function show(
+  visual: number,
+  title: string,
+  source: string,
+  content?: string,
+  replaces?: number,
+) {
+  const input = { title, path: source, ...(replaces ? { replaces } : {}) };
 
   visuals.toolDone(
     visuals.toolStart(TOOL, input),
     replaces ? `Visual ${visual} replaced.` : `Shown as visual ${visual}.`,
   );
 
-  visuals.add("agent.visual", { visual, title, code }, 50);
+  visuals.add(
+    "agent.visual",
+    fileVisual(visuals.taskId, visual, title, source, content),
+    50,
+  );
 }
 
 visuals.say("Here's the signup trend as a chart.");
 // The first version drew the bars four times too tall, so the worker fixed it.
-show(1, "Monthly signups", chart(3.2));
-show(1, "Monthly signups", chart(0.8), 1);
-show(2, "Signup highlights", page);
+show(1, "Monthly signups", "monthly-signups.svg", chart(3.2));
+show(1, "Monthly signups", "monthly-signups.svg", chart(0.8), 1);
+show(2, "Signup highlights", "signup-highlights.html", page);
+show(3, "Signup sparkline", "signup-sparkline.png", sparklinePng);
+// Its file was removed by hand, so the card shows why it can't load.
+show(4, "Signup table", "signup-table.html");
 
-show(
-  3,
-  "Signup sparkline",
-  '<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAABACAYAAADRTbMSAAAAu0lEQVR42u3csQ0EIQxFQZqhMnpykxQBEjkBGZh50qZfOs8mm1wpkiRJWtXWx+njaoAFWIAFWIABA058SMCAAQMWYMCAAQMGDDgB8K1bgAEDBgwYMGDAgAEDvhL4h+9NwIABAwYMGDBgwIABpwf+4Y0EDBgwYMCAAQMGDBgwYD8esEMCdkjAtgDbAmwLsC3AgB0SsEMChgLYFmBbgG0BtgUYsEMCdkjAtgDbAmzLf3RoU0QMT97HGy693ARowPtyEK1B9QAAAABJRU5ErkJggg==" alt="Monthly signups as bars">',
-);
+// A visual from an older version, whose code Chat no longer shows.
+visuals.add("agent.visual", {
+  visual: 5,
+  title: "Signup sources",
+  code: "<svg><text>Sources</text></svg>",
+});
 
 const reply =
   "Signups doubled from January to June, with a dip in March. The chart and highlight cards are above.";
@@ -102,7 +122,7 @@ export const visualTasks: Task[] = [
       "Chart monthly signups from this data: Jan 120, Feb 150, Mar 90, Apr 210, May 180, Jun 240.",
     worker_profile: "researcher",
     status: "completed",
-    visuals: 3,
+    visuals: 5,
     runtime_ms: 52000,
     cost_usd: 0.09,
     completed_at: at(185),

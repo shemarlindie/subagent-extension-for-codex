@@ -20,6 +20,7 @@ import { projectRepository, type Projects } from "../../projects/projects.ts";
 import { RunError } from "../../providers/run-error.ts";
 import { type Provider } from "../../providers/types.ts";
 import { Settings } from "../../settings/settings.ts";
+import { Visuals } from "../../visuals/visuals.ts";
 import { Workspaces } from "../../workspaces/workspace.ts";
 import { checkCommand, taskCommands } from "../conversation/command-policy.ts";
 import { Drafts } from "../conversation/drafts.ts";
@@ -29,6 +30,7 @@ import { ActivityPages } from "../storage/activity-pages.ts";
 import { ArchiveStore } from "../storage/archive-store.ts";
 import { PendingUpdateStore } from "../storage/pending-update-store.ts";
 import { Store } from "../storage/store.ts";
+import { TaskFolders } from "../storage/task-folders.ts";
 import { taskExists } from "../storage/task-rows.ts";
 import { ActiveTurn } from "./active-turn.ts";
 import {
@@ -121,6 +123,9 @@ export class Control {
   activity: ActivityPages;
   projects?: Projects;
   attachments: Attachments;
+  /** Each task's data folder, `<data>/tasks/<task id>`, which holds its visuals. */
+  taskData: TaskFolders;
+  visuals: Visuals;
   private projectGuard = new ProjectGuard();
   constructor(
     public store: Store,
@@ -145,6 +150,13 @@ export class Control {
       join(dirname(workspaces.root), "attachments"),
     );
 
+    this.taskData = new TaskFolders(
+      join(dirname(workspaces.root), "tasks"),
+      "task_data",
+    );
+
+    this.visuals = new Visuals(store, this.taskData);
+
     this.prompts = new SessionPrompts(store, this.attachments);
     this.drafts = new Drafts(store.bus);
     this.activity = new ActivityPages(store);
@@ -156,12 +168,18 @@ export class Control {
   }
 
   async recover() {
+    const exists = (id: string) => taskExists(this.store.database.orm, id);
+
     try {
-      await this.attachments.sweep((id) =>
-        taskExists(this.store.database.orm, id),
-      );
+      await this.attachments.sweep(exists);
     } catch (error) {
       logError("attachments.sweep_failed", error);
+    }
+
+    try {
+      await this.taskData.sweep(exists);
+    } catch (error) {
+      logError("task_data.sweep_failed", error);
     }
 
     // Workers exit with the service, so a turn never outlives it.
@@ -468,6 +486,7 @@ export class Control {
         await selection.discard(id);
         this.queueWaits.ended(id, "aborted");
         await this.attachments.discard(id);
+        await this.taskData.discard(id);
       }
 
       return finish();

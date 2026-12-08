@@ -1,7 +1,7 @@
 import { Menu } from "@base-ui/react/menu";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import type { ChatVisual } from "../../../../../core/shared/tasks/conversation/chat.ts";
+import { isImageVisual } from "../../../../../core/shared/tasks/visual.ts";
 import { useController } from "../../../../app/state/controller-context.tsx";
 import { buttonClass } from "../../../../shared/components/button/button.tsx";
 import { Icon } from "../../../../shared/components/icons/icons.tsx";
@@ -10,32 +10,56 @@ import { TooltipWrapper } from "../../../../shared/components/tooltip.tsx";
 import { copyText } from "../../../../shared/utils/copy-text.ts";
 import { errorMessage } from "../../../../shared/utils/error-message.ts";
 import { writeClipboardText } from "../../../../shared/utils/write-clipboard.ts";
+import type { OpenFileLink } from "../../../file-preview/markdown/file-link-context.ts";
 import {
   visualPageFile,
   visualPngFile,
   visualRasterFile,
+  type ShownVisual,
 } from "./visual-export.ts";
-import { prepareRasterImage, prepareVisualImage } from "./visual-image.ts";
+import {
+  base64Image,
+  prepareVisualImage,
+  type RasterImage,
+  type VisualImage,
+} from "./visual-image.ts";
 
-type VisualMenuProps = { item: ChatVisual };
+type VisualMenuProps = {
+  item: ShownVisual;
+  /** Opens a file in the host's viewer, when the host can. */
+  openFile?: OpenFileLink;
+};
 
 /** A note about one version of the visual. */
-type VersionNote = { code: string; text: string };
+type VersionNote = { file: string; text: string };
+
+/** What the menu can make from a version: its code, a drawn PNG or an image. */
+type Prepared = { text?: true; image?: VisualImage; raster?: RasterImage };
+
+/** What the menu can make from a version, prepared when it first shows it. */
+function prepare(item: ShownVisual): Prepared {
+  if (isImageVisual(item.mime_type)) {
+    return { raster: base64Image(item.mime_type, item.content) };
+  }
+
+  return { text: true, image: prepareVisualImage(item.content) };
+}
 
 /**
  * Copies or saves a visual. Saved pages and drawn PNGs carry the panel's
- * theme at the click, and a raster image visual saves as its own image.
- * A declined save shows nothing, since a cancelled dialog looks the same.
+ * theme at the click, and an image visual saves as its own image. An image
+ * visual also opens in the host's viewer where the host can open files. A
+ * declined save shows nothing, since a cancelled dialog looks the same.
  */
-export function VisualMenu({ item }: VisualMenuProps) {
+export function VisualMenu({ item, openFile }: VisualMenuProps) {
   const controller = useController();
   const [open, setOpen] = useState(false);
   // The version the menu showed last, so its items stay while it closes.
-  const [shownCode, setShownCode] = useState<string>();
+  const [shown, setShown] = useState<ShownVisual>();
   const [note, setNote] = useState<VersionNote>();
   // A new version must not inherit the previous one's checkmark or note.
-  const [copiedCode, setCopiedCode] = useState<string>();
-  const copied = copiedCode === item.code;
+  const [copiedFile, setCopiedFile] = useState<string>();
+  const copied = copiedFile === item.file;
   const resetTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Only the latest action shows its outcome, whichever finishes last.
   const latestAction = useRef(0);
@@ -57,7 +81,7 @@ export function VisualMenu({ item }: VisualMenuProps) {
   }
 
   async function copy() {
-    const { code } = item;
+    const { file, content: code } = item;
     const latest = startAction();
 
     const copied = await copyText(code, writeClipboardText, (error) => {
@@ -66,14 +90,14 @@ export function VisualMenu({ item }: VisualMenuProps) {
 
     if (!copied || !latest()) return;
 
-    setCopiedCode(code);
+    setCopiedFile(file);
     clearTimeout(resetTimer.current);
-    resetTimer.current = setTimeout(() => setCopiedCode(undefined), 1500);
+    resetTimer.current = setTimeout(() => setCopiedFile(undefined), 1500);
   }
 
   /** Saves the file, built at the click in the panel's theme then. */
   async function save(file: (root: Element) => File | Promise<File>) {
-    const { code } = item;
+    const version = item.file;
     const latest = startAction();
     let text: string | undefined;
 
@@ -87,30 +111,30 @@ export function VisualMenu({ item }: VisualMenuProps) {
       text = errorMessage(error);
     }
 
-    if (text && latest()) setNote({ code, text });
+    if (text && latest()) setNote({ file: version, text });
   }
 
   // Prepared when the menu first shows a version, so the image items appear
   // only when the file can be made.
-  const menuCode = open ? item.code : shownCode;
+  const menuItem = open ? item : shown;
 
-  const { image, raster } = useMemo(
-    () =>
-      menuCode === undefined
-        ? {}
-        : {
-            image: prepareVisualImage(menuCode),
-            raster: prepareRasterImage(menuCode),
-          },
-    [menuCode],
+  const { text, image, raster } = useMemo<Prepared>(
+    () => (menuItem ? prepare(menuItem) : {}),
+    [menuItem],
   );
 
   function toggle(next: boolean) {
     setOpen(next);
-    if (!next) setShownCode(item.code);
+    if (!next) setShown(item);
   }
 
-  const label = copied ? "Copied" : "Download or copy";
+  const isImage = isImageVisual(item.mime_type);
+  // HTML and SVG run only in the sandboxed frame, so only images open.
+  const openImage = isImage ? openFile : undefined;
+  let actions = "Download or copy";
+  if (isImage) actions = openImage ? "Download or open" : "Download";
+
+  const label = copied ? "Copied" : actions;
 
   return (
     <>
@@ -124,13 +148,17 @@ export function VisualMenu({ item }: VisualMenuProps) {
           </Menu.Trigger>
         </TooltipWrapper>
         <MenuPopup>
-          <Menu.Item onClick={() => void copy()}>Copy code</Menu.Item>
-          <Menu.Separator />
-          <Menu.Item
-            onClick={() => void save((root) => visualPageFile(item, root))}
-          >
-            Download HTML page
-          </Menu.Item>
+          {text && (
+            <>
+              <Menu.Item onClick={() => void copy()}>Copy code</Menu.Item>
+              <Menu.Separator />
+              <Menu.Item
+                onClick={() => void save((root) => visualPageFile(item, root))}
+              >
+                Download HTML page
+              </Menu.Item>
+            </>
+          )}
           {image && (
             <Menu.Item
               onClick={() =>
@@ -149,9 +177,14 @@ export function VisualMenu({ item }: VisualMenuProps) {
               Download {raster.label} image
             </Menu.Item>
           )}
+          {openImage && (
+            <Menu.Item onClick={() => void openImage(item.path)}>
+              Open
+            </Menu.Item>
+          )}
         </MenuPopup>
       </Menu.Root>
-      {note?.code === item.code && (
+      {note?.file === item.file && (
         <p className="chat-card-note form-error" role="alert">
           {note.text}
         </p>

@@ -1,6 +1,6 @@
-import { existsSync, lstatSync, mkdirSync, realpathSync } from "node:fs";
-import { readdir, rm, writeFile } from "node:fs/promises";
-import { basename, dirname, extname, join } from "node:path";
+import { existsSync, mkdirSync } from "node:fs";
+import { rm, writeFile } from "node:fs/promises";
+import { basename, extname, join } from "node:path";
 
 import { and, asc, eq } from "drizzle-orm";
 import { createSelectSchema } from "drizzle-orm/zod";
@@ -23,6 +23,7 @@ import {
 import { checkStored } from "../../platform/database/decode.ts";
 import { logError, logEvent } from "../../platform/logging/logger.ts";
 import type { Store } from "../tasks/storage/store.ts";
+import { TaskFolders } from "../tasks/storage/task-folders.ts";
 import { attachmentPage } from "./attachment-page.ts";
 import { uncommittedDiff } from "./diff.ts";
 import { decodeText, lineCount, readProjectFile } from "./project-file.ts";
@@ -212,10 +213,6 @@ async function resolveAttachment(
   };
 }
 
-/** Generated task IDs, the only folder names the sweep removes. */
-const TASK_FOLDER =
-  /^task_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
 /**
  * Task attachments: content snapshotted into one file each under
  * `<root>/<task id>/`, with metadata in `task_attachments`. Each message's
@@ -223,38 +220,20 @@ const TASK_FOLDER =
  * files the user opens before sending are staged under `<root>/staged/`.
  */
 export class Attachments {
-  private realRoot?: string;
-  readonly staged = new StagedFiles(() => join(this.base(), "staged"));
+  private folders: TaskFolders;
+
+  readonly staged = new StagedFiles(() => join(this.folders.base(), "staged"));
 
   constructor(
     private store: Store,
-    private root: string,
-  ) {}
-
-  /**
-   * The root's real path, since Claude Code matches folders as given. The
-   * root itself must not be a link, so the sweep can't reach elsewhere.
-   */
-  private base() {
-    if (!this.realRoot) {
-      mkdirSync(this.root, { recursive: true, mode: 0o700 });
-
-      if (lstatSync(this.root).isSymbolicLink()) {
-        throw new Error(`The attachments folder ${this.root} is a link`);
-      }
-
-      this.realRoot = join(
-        realpathSync(dirname(this.root)),
-        basename(this.root),
-      );
-    }
-
-    return this.realRoot;
+    root: string,
+  ) {
+    this.folders = new TaskFolders(root, "attachments");
   }
 
   /** The task's attachment folder, by its real path. */
   folder(taskId: string) {
-    return join(this.base(), taskId);
+    return this.folders.folder(taskId);
   }
 
   /**
@@ -451,38 +430,14 @@ export class Attachments {
     return page;
   }
 
-  /**
-   * Removes the task's folder and returns whether it succeeded. A failure is
-   * logged, and the startup sweep removes the folder once its task is gone.
-   */
-  async discard(taskId: string) {
-    try {
-      await rm(this.folder(taskId), { recursive: true, force: true });
-
-      return true;
-    } catch (error) {
-      logError("attachments.remove_failed", error, { task_id: taskId });
-
-      return false;
-    }
+  /** Removes the task's folder. See `TaskFolders.discard`. */
+  discard(taskId: string) {
+    return this.folders.discard(taskId);
   }
 
-  /**
-   * Removes task folders whose task is gone, left by a crash or a failed
-   * removal, and expired staged copies. Leaves anything else in the root
-   * alone.
-   */
+  /** Removes expired staged copies and the folders of tasks that are gone. */
   async sweep(taskExists: (id: string) => boolean) {
     await this.staged.sweep();
-    const entries = await readdir(this.base(), { withFileTypes: true });
-
-    for (const entry of entries) {
-      if (!entry.isDirectory() || !TASK_FOLDER.test(entry.name)) continue;
-      if (taskExists(entry.name)) continue;
-
-      if (await this.discard(entry.name)) {
-        logEvent("info", "attachments.orphan_removed", { task_id: entry.name });
-      }
-    }
+    await this.folders.sweep(taskExists);
   }
 }

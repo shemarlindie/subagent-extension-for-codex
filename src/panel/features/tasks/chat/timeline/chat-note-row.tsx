@@ -7,6 +7,7 @@ type ChatNoteRowProps = { note: ChatNote };
 const NOTE_ROLES: Partial<Record<ChatNote["note"], string>> = {
   failure: "alert",
   limited: "note",
+  unsupported: "note",
 };
 
 /** A small marker between messages, such as a compaction or a new session. */

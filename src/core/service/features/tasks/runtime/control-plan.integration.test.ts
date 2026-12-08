@@ -74,6 +74,7 @@ test("the worker's plan is saved on the task, goes stale on a steer, ends into h
     const read = await pollMessages(
       store,
       c.drafts,
+      c.visuals,
       "alice",
       task.id,
       cursor,

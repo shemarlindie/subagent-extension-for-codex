@@ -93,6 +93,8 @@ export function policySummary(
         "Saved workspace access":
           blocked.some((entry) => entry.fallback) &&
           "A saved Ask for approval or Approve for me setting is limited to read only.",
+        Visuals:
+          workspaceBlocked(managed) && "Read-only workers can't show visuals.",
         "Default service tier": defaults?.serviceTier,
         "Automatic review":
           !!required?.length && `Required for ${required.join(", ")}.`,
@@ -168,16 +170,20 @@ function presetBlockReason(managed: Requirements, mode: PermissionProfile) {
   return undefined;
 }
 
-function effectiveProfile(managed: Requirements, requested: PermissionProfile) {
+/** Whether managed policy blocks the workspace sandbox or profile. */
+function workspaceBlocked(managed: Requirements) {
   const sandboxModes = managed?.allowedSandboxModes;
   const profiles = managed?.allowedPermissionProfiles;
 
-  const workspaceBlocked =
+  return (
     (sandboxModes && !sandboxModes.includes("workspace-write")) ||
-    (profiles && !profiles[":workspace"]);
+    (profiles && !profiles[":workspace"])
+  );
+}
 
+function effectiveProfile(managed: Requirements, requested: PermissionProfile) {
   return (requested === "ask" || requested === "auto") &&
-    workspaceBlocked &&
+    workspaceBlocked(managed) &&
     !presetBlockReason(managed, "read-only")
     ? "read-only"
     : requested;
@@ -197,5 +203,29 @@ export function resolvePreset(
 
   const { permissions, approvalPolicy, approvalsReviewer } = nativePreset(mode);
 
-  return { mode, permissions, approvalPolicy, approvalsReviewer };
+  // Read-only workers stage visuals through the workspace profile, unless
+  // managed policy blocks it.
+  const staging = mode === "read-only" && !workspaceBlocked(managed);
+
+  return {
+    mode,
+    permissions: staging ? ":workspace" : permissions,
+    approvalPolicy,
+    approvalsReviewer,
+  };
+}
+
+/**
+ * The folders a workspace profile writes, which replace its default roots.
+ * Read-only workers write only the visual staging folder. Other profiles need
+ * none.
+ */
+export function workspaceRoots(
+  { mode, permissions }: ReturnType<typeof resolvePreset>,
+  cwd: string,
+  staging: string,
+) {
+  if (permissions !== ":workspace") return undefined;
+
+  return mode === "read-only" ? [staging] : [cwd, staging];
 }

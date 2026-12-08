@@ -5,6 +5,7 @@ import {
 } from "../../../../shared/tasks/conversation/messages.ts";
 import { busyStatuses } from "../../../../shared/tasks/model.ts";
 import { planSummary } from "../../../../shared/tasks/plan.ts";
+import type { Visuals } from "../../visuals/visuals.ts";
 import type { Store } from "../storage/store.ts";
 import type { Drafts } from "./drafts.ts";
 
@@ -32,12 +33,14 @@ const WAKE = new Set([
 export async function pollMessages(
   store: Store,
   drafts: Drafts,
+  visuals: Visuals,
   owner: string,
   id: string,
   after: number,
   waitSeconds: number,
 ) {
-  let result = read(store, owner, id, after);
+  const read = () => readMessages(store, visuals, owner, id, after);
+  let result = read();
 
   if (!result.settled && waitSeconds > 0) {
     const { promise, resolve } = Promise.withResolvers<void>();
@@ -63,7 +66,7 @@ export async function pollMessages(
       store.bus.off("event", onEvent);
     }
 
-    result = read(store, owner, id, after);
+    result = read();
   }
 
   const { task, messages } = result;
@@ -83,7 +86,13 @@ export async function pollMessages(
   };
 }
 
-function read(store: Store, owner: string, id: string, after: number) {
+function readMessages(
+  store: Store,
+  visuals: Visuals,
+  owner: string,
+  id: string,
+  after: number,
+) {
   const task = store.get(id, owner);
 
   const events = store.conversationEvents(id, [
@@ -93,9 +102,9 @@ function read(store: Store, owner: string, id: string, after: number) {
   ]);
 
   // A read from the start includes the request, which has no event.
-  const messages = conversation(task, events).filter(
-    (m) => m.event_id > after || (after === 0 && m.kind === "request"),
-  );
+  const messages = conversation(task, events, (file) =>
+    visuals.path(id, file),
+  ).filter((m) => m.event_id > after || (after === 0 && m.kind === "request"));
 
   return {
     task,

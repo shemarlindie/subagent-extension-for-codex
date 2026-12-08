@@ -4,7 +4,6 @@ import { stageFileSchema } from "../../../../shared/attachments/model.ts";
 import { maxPathLength } from "../../../../shared/filesystem/path-limit.ts";
 import type { SettingsValues } from "../../../../shared/settings/settings-schema.ts";
 import { MAX_UPDATE_WAIT_MS } from "../../../../shared/tasks/conversation/drafts.ts";
-import { generatedImagePage } from "../../../features/attachments/generated-images.ts";
 import { workspaceFilePath } from "../../../features/changes/paths.ts";
 import { chatRead } from "../../../features/tasks/conversation/chat-read.ts";
 import { pendingUpdates } from "../../../features/tasks/conversation/parent-updates.ts";
@@ -168,21 +167,16 @@ export function panelViewTools(c: Control, owner: string) {
         ),
       }),
     }),
-    app_get_generated_image: tool({
+    app_get_visual: tool({
       readOnly: true,
       description:
-        "User interface only: a base64 page of the PNG a task's tool generated, by its tool_id. Pass next_cursor for more content. Fails when the tool generated no image, or the image is gone or outside the worker's image folder.",
+        "User interface only: a page of a visual the worker showed, by the file its version recorded: UTF-8 text for HTML and SVG, base64 for PNG and JPEG. Pass next_cursor for more content. Fails when the task recorded no such file, or the file is missing or changed.",
       schema: taskId.extend({
-        tool_id: z.string().min(1).max(500),
+        file: z.string().min(1).max(100),
         cursor: z.string().max(100).optional(),
       }),
       run: (a) =>
-        generatedImagePage(
-          c,
-          c.store.get(a.task_id, owner),
-          a.tool_id,
-          a.cursor,
-        ),
+        c.visuals.page(c.store.get(a.task_id, owner).id, a.file, a.cursor),
     }),
     app_get_task_file_path: tool({
       readOnly: true,

@@ -1,13 +1,30 @@
+import type { FilePage } from "../attachments/model.ts";
+import type { VisualType } from "./visual-contract.ts";
+
+/** A visual's type by its file's extension. */
+export const visualExtensions: Record<string, VisualType> = {
+  ".html": "text/html",
+  ".htm": "text/html",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+};
+
+/** PNG and JPEG visuals show as images, and HTML and SVG in a frame. */
+export const isImageVisual = (type: VisualType) =>
+  type === "image/png" || type === "image/jpeg";
+
 /**
- * The most characters a visual's code may have. Rendering handles far more,
- * but the code stays in the task's history and the worker's context.
+ * A page of a published visual's file, as `app_get_visual` returns it, with the
+ * file's absolute path for hosts that open files.
  */
-export const MAX_VISUAL_CODE = 200_000;
+export type VisualPage = FilePage & { mime_type: VisualType; path: string };
 
 /** The id of a visual's Chat item and conversation message. */
 export const visualId = (visual: number) => `visual_${visual}`;
 
-/** What the conversation shows the parent in place of a visual's code. */
+/** What the conversation shows the parent in place of a visual. */
 export const visualPlaceholder = (visual: number, title: string) =>
   `[Visual ${visual} shown in the panel: ${title}]`;
 

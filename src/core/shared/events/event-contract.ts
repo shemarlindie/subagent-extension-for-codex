@@ -47,7 +47,7 @@ interface ToolCompletedPayload extends ToolStartedPayload {
   preview?: "text" | "markdown" | "tail";
   /** Page searched by a find-in-page action. */
   page_url?: string;
-  /** The tool generated the image at `input.path`, which the panel reads by tool ID. */
+  /** An older Codex generated image, which Chat no longer shows. */
   generated_image?: true;
   content?: string | ActivityContent[];
 }
