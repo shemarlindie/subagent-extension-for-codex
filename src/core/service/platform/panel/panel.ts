@@ -4,10 +4,14 @@ import { z } from "zod";
 import { panelOutputSchema } from "../../../shared/panel/panel-contract.generated.ts";
 import type { PanelTaskList } from "../../../shared/tasks/task-list.ts";
 import type { TaskFilters } from "../../features/tasks/storage/task-rows.ts";
-import type { HostPanel } from "../host/host-adapter.ts";
+import { panelHost, type HostAdapter } from "../host/host-adapter.ts";
 import { productGlyphIcons } from "../server/product-glyph.ts";
 import { panelContextInput, type PanelContextInput } from "./panel-context.ts";
-import { preloadPanelHtml, readPanelHtml } from "./panel-html.ts";
+import {
+  preloadPanelHtml,
+  readPanelHtml,
+  withPanelHost,
+} from "./panel-html.ts";
 
 type PanelContext = {
   panel_scope: {
@@ -20,12 +24,13 @@ type PanelContext = {
 
 /** The panel's tools and resource, named and annotated by the host. */
 export function delegationPanel(
-  host: HostPanel,
+  adapter: HostAdapter,
   htmlPath: string,
   initialTasks?: (filters: TaskFilters) => PanelTaskList,
   context?: (args: PanelContextInput) => Promise<PanelContext>,
 ) {
   preloadPanelHtml(htmlPath);
+  const host = adapter.panel;
 
   // Host metadata comes first in each `_meta`, so it can't replace the core
   // `ui` entry.
@@ -90,7 +95,10 @@ export function delegationPanel(
         {
           uri: host.uri,
           mimeType: RESOURCE_MIME_TYPE,
-          text: await readPanelHtml(htmlPath),
+          text: withPanelHost(
+            await readPanelHtml(htmlPath),
+            panelHost(adapter),
+          ),
           _meta: resourceMeta,
         },
       ],

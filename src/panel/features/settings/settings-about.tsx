@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from "react";
 
 import type { AboutInfo } from "../../../core/shared/about/types.ts";
 import { providerDefinitions } from "../../../core/shared/providers/registry.ts";
+import { parentHost } from "../../app/parent-host.ts";
 import { useController } from "../../app/state/controller-context.tsx";
 import { Button } from "../../shared/components/button/button.tsx";
 import { Icon } from "../../shared/components/icons/icons.tsx";
@@ -95,8 +96,10 @@ function SettingsAbout({ providers }: { providers: string[] }) {
             <Icon name="quiet-constellation" size={28} />
           </span>
           <div>
-            <h3>Subagent Extension for Codex</h3>
-            <p className="muted">Delegate to Claude without leaving Codex.</p>
+            <h3>{parentHost.plugin}</h3>
+            <p className="muted">
+              Delegate to background workers without leaving {parentHost.name}.
+            </p>
           </div>
         </div>
       )}

@@ -19,6 +19,9 @@ import {
 
 /** Codex: directory and conversation hints, the panel's entrypoints and mentions. */
 export const codexHost: HostAdapter = {
+  id: "codex",
+  name: "Codex",
+  pluginName: "Subagent Extension for Codex",
   // Opts in to sandbox metadata, verified in the public rust-v0.160.0 source.
   capabilities: { experimental: { "codex/sandbox-state-meta": {} } },
   instructions: SERVER_INSTRUCTIONS,

@@ -1,6 +1,7 @@
 import { Fragment, useContext, type ReactNode } from "react";
 
 import type { AboutInfo } from "../../../core/shared/about/types.ts";
+import { parentHost } from "../../app/parent-host.ts";
 import { useSnapshot } from "../../app/state/controller-context.tsx";
 import { CopyButton } from "../../shared/components/copy-button/copy-button.tsx";
 import { formatUserDateTime } from "../../shared/utils/user-date-time.ts";
@@ -40,7 +41,7 @@ function aboutDiagnostics(
   readinessMessages: string[],
 ) {
   return [
-    "Subagent Extension for Codex",
+    parentHost.plugin,
     ...sections.map(
       ({ title, rows }) =>
         `\n${title}\n${rows.map(({ label, value, copy }) => `${label}: ${copy ?? value}`).join("\n")}`,
@@ -178,9 +179,7 @@ export function SettingsAboutContent({
         {
           label: "Started by",
           value:
-            runtime.launcher === "stdio"
-              ? "Codex plugin"
-              : "Foreground process",
+            runtime.launcher === "stdio" ? "Host plugin" : "Foreground process",
         },
         {
           label: "Data directory",

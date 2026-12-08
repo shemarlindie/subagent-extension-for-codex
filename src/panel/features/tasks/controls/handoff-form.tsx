@@ -1,3 +1,4 @@
+import { parentHost } from "../../../app/parent-host.ts";
 import {
   useController,
   useSnapshot,
@@ -50,7 +51,9 @@ function HandoffForm({ task, target }: HandoffFormProps) {
       )}
     >
       {!canSend && !canCopy && (
-        <p className="form-note">Select and copy this message into Codex.</p>
+        <p className="form-note">
+          Select and copy this message into {parentHost.name}.
+        </p>
       )}
       <Field id="handoff-message" label="Message">
         <textarea
@@ -67,7 +70,9 @@ function HandoffForm({ task, target }: HandoffFormProps) {
 
 export const handoffDialog = defineDialog<"handoff">({
   title: ({ target }) =>
-    target ? `Ask Codex about this ${target.kind}` : "Bring task to Codex",
+    target
+      ? `Ask ${parentHost.name} about this ${target.kind}`
+      : `Bring task to ${parentHost.name}`,
   render: ({ task, target }) => <HandoffForm task={task} target={target} />,
   initialFocus: firstTextField,
   restoreFocus: () => document.getElementById("task-menu"),

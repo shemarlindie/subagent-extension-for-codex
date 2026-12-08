@@ -5,9 +5,18 @@ import express from "express";
 import type { DraftUpdate } from "../../../shared/tasks/conversation/drafts.ts";
 import { SendRejectedError } from "../../../shared/tasks/conversation/send-errors.ts";
 import { type Control } from "../../features/tasks/runtime/control.ts";
-import { boundedDirectory, type HostAdapter } from "../host/host-adapter.ts";
+import {
+  boundedDirectory,
+  panelHost,
+  requestHost,
+  type HostAdapters,
+} from "../host/host-adapter.ts";
 import { logError, logEvent } from "../logging/logger.ts";
-import { preloadPanelHtml, readPanelHtml } from "../panel/panel-html.ts";
+import {
+  preloadPanelHtml,
+  readPanelHtml,
+  withPanelHost,
+} from "../panel/panel-html.ts";
 import {
   challengeHeader,
   healthProof,
@@ -40,7 +49,7 @@ function hostDirectory(headers: express.Request["headers"]) {
 export function application(
   c: Control,
   auth: Auth,
-  host: HostAdapter,
+  hosts: HostAdapters,
   origin: string,
   htmlPath: string,
   nativeHtmlPath = htmlPath,
@@ -159,9 +168,12 @@ export function application(
       `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'self' ${apiOrigin}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
     );
 
+    // A console link from a host's panel tool names the host in `?host=`.
+    const host = panelHost(requestHost(hosts, req.query.host));
+
     res.type("html").send(
       // Inject the template's origin once; preserve the bundled runtime sentinel.
-      (await readPanelHtml(htmlPath)).replace(
+      withPanelHost(await readPanelHtml(htmlPath), host).replace(
         "__API_ORIGIN__",
         () => apiOrigin,
       ),
@@ -209,7 +221,7 @@ export function application(
       : undefined;
 
   const handler = createMcpHandler(() =>
-    mcp(c, auth.owner, host, htmlPath, nativeHtmlPath),
+    mcp(c, auth.owner, hosts[0], htmlPath, nativeHtmlPath),
   );
 
   const nodeHandler = toNodeHandler(handler);
@@ -323,7 +335,7 @@ export function application(
           ? "user"
           : "parent",
         bearer(req) ? hostDirectory(req.headers) : undefined,
-        host,
+        requestHost(hosts, req.headers["x-host"]),
         userRoute,
       );
 

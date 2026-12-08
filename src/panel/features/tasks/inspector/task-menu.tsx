@@ -1,5 +1,6 @@
 import { Menu } from "@base-ui/react/menu";
 
+import { parentHost } from "../../../app/parent-host.ts";
 import {
   useController,
   useSnapshot,
@@ -14,9 +15,11 @@ import { canToggleArchive } from "../archive/archive-actions.ts";
 type TaskMenuProps = { task: Task };
 
 function handoffMenuLabel(canSend: boolean, canCopy: boolean) {
-  if (canSend) return "Bring to Codex";
+  if (canSend) return `Bring to ${parentHost.name}`;
 
-  return canCopy ? "Copy for Codex" : "Prepare message for Codex";
+  return canCopy
+    ? `Copy for ${parentHost.name}`
+    : `Prepare message for ${parentHost.name}`;
 }
 
 /** Task actions beside the open task's title and status. */

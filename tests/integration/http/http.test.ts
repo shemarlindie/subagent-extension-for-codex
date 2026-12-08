@@ -273,6 +273,14 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
     assert.equal(standaloneHtml.split("__API_ORIGIN__").length - 1, 1);
     assert.equal(uiContent.text.split("__API_ORIGIN__").length - 1, 2);
 
+    for (const html of [standaloneHtml, uiContent.text]) {
+      assert.ok(
+        html.includes(
+          'window.SUBAGENT_PLATFORM_HOST = {"name":"Codex","plugin":"Subagent Extension for Codex","panelTool":"open_subagent_extension_for_codex"}',
+        ),
+      );
+    }
+
     assert.deepEqual((uiContent as any)._meta.ui.csp, {
       connectDomains: [],
       resourceDomains: [],
@@ -788,7 +796,7 @@ async function changeService(prefix: string) {
   const server = application(
     c,
     auth,
-    codexHost,
+    [codexHost],
     "http://127.0.0.1:17317",
     resolve("dist/app.html"),
   ).listen(0, "127.0.0.1");
@@ -1037,7 +1045,7 @@ test("MCP 2.0 serves tools/resources without webhook capabilities on the authent
   const app = application(
     c,
     new Auth("token"),
-    codexHost,
+    [codexHost],
     "http://127.0.0.1:17317",
     resolve("dist/app.html"),
   );

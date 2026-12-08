@@ -114,7 +114,7 @@ export async function httpFixture(t: TestContext) {
   const server = application(
     c,
     auth,
-    codexHost,
+    [codexHost],
     "http://127.0.0.1:17317",
     resolve("dist/app.html"),
     resolve("dist/app.html"),

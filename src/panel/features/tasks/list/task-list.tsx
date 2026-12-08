@@ -7,6 +7,7 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 
+import { parentHost } from "../../../app/parent-host.ts";
 import { CONNECTION } from "../../../app/state/connection.ts";
 import {
   useController,
@@ -260,7 +261,7 @@ export function TaskList() {
       return (
         <p className="help">
           {connection === CONNECTION.hostRequired
-            ? "Ask Codex to call open_subagent_extension_for_codex. To preview the panel during development, run npm run dev:ui."
+            ? `Ask ${parentHost.name} to call ${parentHost.panelTool}. To preview the panel during development, run npm run dev:ui.`
             : "Waiting for the host connection."}
         </p>
       );

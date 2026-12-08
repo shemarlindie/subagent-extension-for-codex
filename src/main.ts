@@ -7,6 +7,6 @@ import { claudeRegistration } from "./providers/claude/service/registration.ts";
 import { codexRegistration } from "./providers/codex/service/registration.ts";
 
 await runServiceCli({
-  host: codexHost,
+  hosts: [codexHost],
   registrations: [claudeRegistration, codexRegistration],
 });

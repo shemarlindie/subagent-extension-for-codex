@@ -11,7 +11,7 @@ import {
 import { Store } from "../../features/tasks/storage/store.ts";
 import { Workspaces } from "../../features/workspaces/workspace.ts";
 import { useIncrementalVacuum } from "../database/database.ts";
-import type { HostAdapter } from "../host/host-adapter.ts";
+import type { HostAdapters } from "../host/host-adapter.ts";
 import { configureLogging, flushLogs, logEvent } from "../logging/logger.ts";
 import { setLogSecrets } from "../logging/redaction.ts";
 import { startRuntimeMetrics } from "../logging/runtime-metrics.ts";
@@ -27,8 +27,8 @@ import { databasePath, defaultPort, packagePath } from "./runtime.ts";
 import { adminToken } from "./token.ts";
 
 export type ServeOptions = {
-  /** The host the MCP servers serve. */
-  host: HostAdapter;
+  /** The hosts the MCP servers serve. */
+  hosts: HostAdapters;
   /** Opt in to an IPv4 listener reachable from other computers. */
   network?: boolean;
   registrations: ProviderRegistration[];
@@ -55,7 +55,7 @@ const clientStreams = ["/api/service/presence", "/api/events"];
 
 /** Starts the HTTP service and runs it until a signal, a handoff or an idle stop. */
 export async function serve({
-  host,
+  hosts,
   registrations,
   network = false,
 }: ServeOptions) {
@@ -150,7 +150,7 @@ export async function serve({
   const app = application(
     c,
     auth,
-    host,
+    hosts,
     origin,
     packagePath("dist/app.html"),
     packagePath("dist/app.html"),

@@ -43,6 +43,7 @@ import {
   fixtureServiceCall,
   hasProjectEdits,
   normalizeCwd,
+  panelSource,
   parseManagedPolicies,
   parseStyles,
   removeFixtureProject,
@@ -472,7 +473,7 @@ export function Host() {
       return result;
     };
 
-    const next = connectPanel(iframe, "./panel.html", {
+    const next = connectPanel(iframe, panelSource(location.search), {
       name: "Panel dev host",
       capabilities,
       hostContext: hostContext(current),

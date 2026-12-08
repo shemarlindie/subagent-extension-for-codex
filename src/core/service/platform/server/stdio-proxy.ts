@@ -87,7 +87,7 @@ export async function runStdioProxy({ host, name, extend }: StdioProxyOptions) {
   // Definitions supply schemas only; the proxy forwards calls to the service.
   const tools = definitions({} as Control, "local", "parent", host);
 
-  /** Forwards a tool call to the service's tool API. */
+  /** Forwards a tool call to the service's tool API, naming the host. */
   function postService(
     tool: string,
     body: unknown,
@@ -97,7 +97,11 @@ export async function runStdioProxy({ host, name, extend }: StdioProxyOptions) {
     return service.post(
       `${tools[tool]?.userOnly ? "user-tools" : "tools"}/${tool}`,
       body,
-      { timeout, headers, readOnly: tools[tool]?.readOnly === true },
+      {
+        timeout,
+        headers: { ...headers, "X-Host": host.id },
+        readOnly: tools[tool]?.readOnly === true,
+      },
     );
   }
 
@@ -179,7 +183,7 @@ export async function runStdioProxy({ host, name, extend }: StdioProxyOptions) {
   }
 
   const panel = delegationPanel(
-    host.panel,
+    host,
     packagePath("dist/app.html"),
     undefined,
     (args) =>
