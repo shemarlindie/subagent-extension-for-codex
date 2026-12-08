@@ -63,17 +63,18 @@ const visuals = new Timeline("preview-visuals", at(184), 7500);
 begin(visuals, ["Read"]);
 
 /**
- * A worker's show_visual call, its result and the event the service records
- * for the version's file. Without content, the file is missing.
+ * A worker's show_visual call for a file in its staging folder, its result
+ * and the event the service records for the published copy. Without content,
+ * the published file is missing.
  */
 function show(
   visual: number,
   title: string,
-  file: string,
+  source: string,
   content?: string,
   replaces?: number,
 ) {
-  const input = { title, path: file, ...(replaces ? { replaces } : {}) };
+  const input = { title, path: source, ...(replaces ? { replaces } : {}) };
 
   visuals.toolDone(
     visuals.toolStart(TOOL, input),
@@ -82,19 +83,19 @@ function show(
 
   visuals.add(
     "agent.visual",
-    fileVisual(visuals.taskId, visual, title, file, content),
+    fileVisual(visuals.taskId, visual, title, source, content),
     50,
   );
 }
 
 visuals.say("Here's the signup trend as a chart.");
 // The first version drew the bars four times too tall, so the worker fixed it.
-show(1, "Monthly signups", "1-1.svg", chart(3.2));
-show(1, "Monthly signups", "1-2.svg", chart(0.8), 1);
-show(2, "Signup highlights", "2-1.html", page);
-show(3, "Signup sparkline", "3-1.png", sparklinePng);
+show(1, "Monthly signups", "monthly-signups.svg", chart(3.2));
+show(1, "Monthly signups", "monthly-signups.svg", chart(0.8), 1);
+show(2, "Signup highlights", "signup-highlights.html", page);
+show(3, "Signup sparkline", "signup-sparkline.png", sparklinePng);
 // Its file was removed by hand, so the card shows why it can't load.
-show(4, "Signup table", "4-1.html");
+show(4, "Signup table", "signup-table.html");
 
 // A visual from an older version, whose code Chat no longer shows.
 visuals.add("agent.visual", {

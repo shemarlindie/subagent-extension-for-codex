@@ -16,19 +16,33 @@ export const previewVisualFiles = new Map<string, string>();
 export const sparklinePng =
   "iVBORw0KGgoAAAANSUhEUgAAAHgAAABACAYAAADRTbMSAAAAu0lEQVR42u3csQ0EIQxFQZqhMnpykxQBEjkBGZh50qZfOs8mm1wpkiRJWtXWx+njaoAFWIAFWIABA058SMCAAQMWYMCAAQMGDDgB8K1bgAEDBgwYMGDAgAEDvhL4h+9NwIABAwYMGDBgwIABpwf+4Y0EDBgwYMCAAQMGDBgwYD8esEMCdkjAtgDbAmwLsC3AgB0SsEMChgLYFmBbgG0BtgUYsEMCdkjAtgDbAmzLf3RoU0QMT97HGy693ARowPtyEK1B9QAAAABJRU5ErkJggg==";
 
+/** The versions published so far, by `<task id>/<visual>`. */
+const versions = new Map<string, number>();
+let published = 0;
+
 /**
- * A version's `agent.visual` payload, keeping its content for the fixture
- * service. Without content, its file is missing.
+ * A version's `agent.visual` payload for a staged file, keeping its content
+ * for the fixture service. Its file is named as the service names it, with a
+ * fixed UUID. Without content, its file is missing.
  */
 export function fileVisual(
   taskId: string,
   visual: number,
   title: string,
-  file: string,
+  source: string,
   content?: string,
 ) {
-  const mime_type = visualExtensions[file.slice(file.lastIndexOf("."))];
-  if (!mime_type) throw new Error(`${file} isn't a visual's file.`);
+  const dot = source.lastIndexOf(".");
+  const extension = source.slice(dot);
+  const mime_type = visualExtensions[extension];
+  if (!mime_type) throw new Error(`${source} isn't a visual's file.`);
+
+  const key = `${taskId}/${visual}`;
+  const version = (versions.get(key) ?? 0) + 1;
+  versions.set(key, version);
+  published += 1;
+  const uuid = `00000000-0000-4000-8000-${String(published).padStart(12, "0")}`;
+  const file = `${source.slice(0, dot)}--v${version}--${uuid}${extension}`;
   const payload = { visual, title, file, mime_type, bytes: 0 };
   if (content === undefined) return payload satisfies FileVisualPayload;
   previewVisualFiles.set(`${taskId}/${file}`, content);

@@ -221,7 +221,7 @@ codexReporting.add(
     codexReportingTask.id,
     1,
     "Generated image",
-    "1-1.png",
+    "cache-diagram.png",
     sparklinePng,
   ),
 );
@@ -326,7 +326,7 @@ codexReporting.add(
     codexReportingTask.id,
     2,
     "Cache accounting",
-    "2-1.svg",
+    "cache-accounting.svg",
     '<svg width="260" height="32" viewBox="0 0 260 32"><text x="6" y="22" fill="var(--text)">Input = cached + uncached</text></svg>',
   ),
 );
