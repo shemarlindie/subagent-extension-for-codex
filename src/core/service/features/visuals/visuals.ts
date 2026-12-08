@@ -84,11 +84,13 @@ export class Visuals {
     };
   }
 
-  /** Creates the task's visual folders, so the worker can stage files. */
+  /**
+   * Creates the task's staging folder, so the worker can stage files. The
+   * published folder comes with the first visual shown.
+   */
   prepare(taskId: string) {
     const folders = this.folders(taskId);
     mkdirSync(folders.staging, { recursive: true, mode: 0o700 });
-    mkdirSync(folders.published, { recursive: true, mode: 0o700 });
 
     return folders;
   }
@@ -170,7 +172,8 @@ export class Visuals {
     }
 
     const visual = replaces ?? shownBefore + 1;
-    const { published } = this.prepare(t.id);
+    const { published } = this.folders(t.id);
+    mkdirSync(published, { recursive: true, mode: 0o700 });
     // The version label is for people browsing the folder. The UUID keeps
     // each file new, even when another version's file is gone.
     const version = this.store.visualVersions(t.id, visual) + 1;

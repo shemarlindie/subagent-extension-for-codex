@@ -14,19 +14,19 @@ test("archiving a task removes its empty data folders, deleting it removes its f
   const t = await c.start("alice", input(repo));
   await until(() => store.get(t.id, "alice").status === "completed");
 
-  // The turn made the visual folders. A published file keeps its folders.
+  // The turn made the staging folder. A staged file keeps its folders.
   const folder = c.taskData.folder(t.id);
-  const { staging, published } = c.visuals.folders(t.id);
-  const file = join(published, "1.svg");
+  const attachments = c.attachments.folder(t.id);
+  const file = join(c.visuals.folders(t.id).staging, "chart.svg");
   await writeFile(file, "x");
+  await mkdir(attachments);
 
   const archive = () => setTasksArchived(c, "alice", [t.id], true).cleanup;
   await archive();
   assert.ok(existsSync(file));
-  assert.ok(!existsSync(staging));
+  assert.ok(!existsSync(attachments));
 
   await rm(file);
-  await mkdir(c.attachments.folder(t.id));
   await archive();
   assert.ok(!existsSync(folder));
 
