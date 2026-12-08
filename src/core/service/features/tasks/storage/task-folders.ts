@@ -69,21 +69,13 @@ export class TaskFolders {
   }
 
   /**
-   * Removes the empty folders in the task's `subfolder`, deepest first, then
-   * the task folder if nothing else is in it. Files and links stay, with the
-   * folders that hold them. It runs synchronously, so no turn can start
-   * partway through.
+   * Removes the task's empty folders, deepest first, and the task folder
+   * itself once nothing is left. Files and links stay, with the folders that
+   * hold them. It runs synchronously, so a writer that creates a folder and
+   * its first file in one synchronous step never loses the folder.
    */
-  prune(taskId: string, subfolder: string) {
-    const folder = this.folder(taskId);
-    if (!removeEmpty(join(folder, subfolder))) return;
-
-    try {
-      rmdirSync(folder);
-    } catch (error) {
-      const { code } = error as NodeJS.ErrnoException;
-      if (code !== "ENOTEMPTY" && code !== "ENOENT") throw error;
-    }
+  prune(taskId: string) {
+    removeEmpty(this.folder(taskId));
   }
 
   /**

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync } from "node:fs";
 import { rm, writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 
@@ -278,14 +278,15 @@ export class Attachments {
             lines: typeof content === "string" ? lineCount(content) : 0,
           };
 
+          const path = join(folder, row.file);
+
+          // Creating the folder and file in one synchronous step keeps the
+          // folder from looking empty to the archive's cleanup.
           if (index === 0) mkdirSync(folder, { recursive: true, mode: 0o700 });
-
-          await writeFile(join(folder, row.file), content, {
-            mode: 0o600,
-            flag: "wx",
-          });
-
+          closeSync(openSync(path, "wx", 0o600));
+          // Listed now, so a failed write removes the file too.
           rows.push(row);
+          await writeFile(path, content);
         } catch (error) {
           const label =
             input.source === "upload"

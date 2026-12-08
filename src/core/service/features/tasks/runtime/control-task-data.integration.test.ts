@@ -26,6 +26,7 @@ test("archiving a task removes its empty data folders, deleting it removes its f
   assert.ok(!existsSync(staging));
 
   await rm(file);
+  await mkdir(c.attachments.folder(t.id));
   await archive();
   assert.ok(!existsSync(folder));
 

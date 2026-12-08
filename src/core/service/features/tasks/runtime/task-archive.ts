@@ -5,7 +5,7 @@ import { recordTaskTiming } from "./timing.ts";
 
 /**
  * Archives or unarchives tasks, then their provider sessions in the
- * background. Archiving also removes each archived task's empty visual
+ * background. Archiving also removes each archived task's empty data
  * folders, and its worktree when it has no uncommitted changes, keeping the
  * branch. `cleanup` settles once every change finishes, fails or is skipped.
  */
@@ -71,9 +71,9 @@ async function archiveSession(
 }
 
 /**
- * Removes the empty visual folders every turn creates, and task folders left
- * empty. A turn creates them again if the task continues. Attachment folders
- * stay, since a follow-up can be writing its first attachment.
+ * Removes the empty folders in each archived task's data folder, such as the
+ * visual folders every turn creates, and the task folder once it's empty. A
+ * continued task's next turn or attachment creates them again.
  */
 function pruneTaskFolders(c: Control, owner: string, ids: string[]) {
   for (const id of ids) {
@@ -83,7 +83,7 @@ function pruneTaskFolders(c: Control, owner: string, ids: string[]) {
     }
 
     try {
-      c.visuals.prune(id);
+      c.taskData.prune(id);
     } catch (error) {
       logError("task.archive_folder_prune_failed", error, { task_id: id });
     }
