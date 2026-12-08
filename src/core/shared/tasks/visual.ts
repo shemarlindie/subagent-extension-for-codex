@@ -24,7 +24,7 @@ export type VisualPage = FilePage & { mime_type: VisualType; path: string };
 /** The id of a visual's Chat item and conversation message. */
 export const visualId = (visual: number) => `visual_${visual}`;
 
-/** What the conversation shows the parent in place of a visual's code. */
+/** What the conversation shows the parent in place of a visual. */
 export const visualPlaceholder = (visual: number, title: string) =>
   `[Visual ${visual} shown in the panel: ${title}]`;
 
