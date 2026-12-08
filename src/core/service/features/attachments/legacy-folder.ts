@@ -2,20 +2,18 @@ import { mkdir, readdir, rename, rmdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { logEvent } from "../../platform/logging/logger.ts";
-import {
-  TASK_FOLDER,
-  type TaskFolders,
-} from "../tasks/storage/task-folders.ts";
+import { TASK_FOLDER } from "../tasks/storage/task-folders.ts";
+import type { Attachments } from "./attachments.ts";
 
 /**
  * Moves `<data>/attachments`, where earlier versions kept attachments, into
- * each task's folder, and its staged copies to `stagedRoot`. Removes the old
- * folder once it's empty, so later starts find nothing to move.
+ * each task's attachment folder, and its staged copies to the staged root.
+ * Removes the old folder once it's empty, so later starts find nothing to
+ * move.
  */
 export async function moveLegacyAttachments(
   data: string,
-  tasks: TaskFolders,
-  stagedRoot: string,
+  attachments: Attachments,
 ) {
   const legacy = join(data, "attachments");
 
@@ -34,9 +32,9 @@ export async function moveLegacyAttachments(
     let target: string;
 
     if (entry.name === "staged") {
-      target = stagedRoot;
+      target = attachments.staged.root;
     } else if (TASK_FOLDER.test(entry.name)) {
-      target = join(tasks.folder(entry.name), "attachments");
+      target = attachments.folder(entry.name);
     } else {
       continue;
     }

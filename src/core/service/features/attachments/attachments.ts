@@ -1,4 +1,4 @@
-import { closeSync, existsSync, mkdirSync, openSync } from "node:fs";
+import { closeSync, existsSync, openSync } from "node:fs";
 import { rm, writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 
@@ -213,6 +213,9 @@ async function resolveAttachment(
   };
 }
 
+/** The task data subfolder that holds the task's attachments. */
+const ATTACHMENTS = "attachments";
+
 /**
  * Task attachments: content snapshotted into one file each in the task
  * folder's `attachments/`, with metadata in `task_attachments`. Each message's
@@ -232,7 +235,7 @@ export class Attachments {
 
   /** The task's attachment folder, by its real path. */
   folder(taskId: string) {
-    return join(this.tasks.folder(taskId), "attachments");
+    return this.tasks.folder(taskId, ATTACHMENTS);
   }
 
   /**
@@ -282,7 +285,7 @@ export class Attachments {
 
           // Creating the folder and file in one synchronous step keeps the
           // folder from looking empty to the archive's cleanup.
-          if (index === 0) mkdirSync(folder, { recursive: true, mode: 0o700 });
+          if (index === 0) this.tasks.create(taskId, ATTACHMENTS);
           closeSync(openSync(path, "wx", 0o600));
           // Listed now, so a failed write removes the file too.
           rows.push(row);

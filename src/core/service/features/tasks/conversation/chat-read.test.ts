@@ -31,11 +31,7 @@ const baseTask: Task = {
 
 // Listing reads only the database, so the folders are never made.
 const unusedAttachments = (store: Store) =>
-  new Attachments(
-    store,
-    new TaskFolders("/unused/tasks", "task_data"),
-    "/unused/staged",
-  );
+  new Attachments(store, new TaskFolders("/unused/tasks"), "/unused/staged");
 
 test("Chat cursors return the same items as a full read and list attachments with their messages", (t) => {
   const store = new Store(":memory:");

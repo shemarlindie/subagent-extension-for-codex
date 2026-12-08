@@ -149,7 +149,7 @@ export class Control {
       (owner) => store.markChanged(owner),
     );
 
-    this.taskData = new TaskFolders(join(this.data, "tasks"), "task_data");
+    this.taskData = new TaskFolders(join(this.data, "tasks"));
 
     this.attachments = new Attachments(
       store,
@@ -173,11 +173,7 @@ export class Control {
     const exists = (id: string) => taskExists(this.store.database.orm, id);
 
     try {
-      await moveLegacyAttachments(
-        this.data,
-        this.taskData,
-        this.attachments.staged.root,
-      );
+      await moveLegacyAttachments(this.data, this.attachments);
     } catch (error) {
       logError("attachments.move_failed", error);
     }
