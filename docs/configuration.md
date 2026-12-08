@@ -389,13 +389,12 @@ sandboxing, disallow unsandboxed commands and remove Unix socket grants from
 user and managed settings.
 
 Claude's file tools have read-only access to
-[task attachments](mcp-reference.md#attachments) without approval. If Claude
-Code rejects access to a new attachment folder mid-turn, the message still
-arrives and reading the attachment may require approval. The sandbox also blocks
-commands from changing attachments. Scripts running outside the sandbox can
-still change them. The same protections keep published
-[visuals](mcp-reference.md#worker-visuals) fixed, and file tools can write the
-visual staging folder without approval in every mode, including plan mode.
+[task attachments](mcp-reference.md#attachments) without approval, including
+attachments sent mid-turn. The sandbox also blocks commands from changing
+attachments. Scripts running outside the sandbox can still change them. The same
+protections keep published [visuals](mcp-reference.md#worker-visuals) fixed, and
+file tools can write the visual staging folder without approval in every mode,
+including plan mode.
 
 Worktrees separate checkouts but do not restrict commands. With default
 settings, a task with a write profile has your full Claude Code capabilities.

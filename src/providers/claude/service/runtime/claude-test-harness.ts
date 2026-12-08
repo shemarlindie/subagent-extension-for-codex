@@ -109,6 +109,7 @@ export async function context() {
   const sessions: any[] = [];
 
   const c: RunContext = {
+    taskFolder: await realpath(data),
     attachments: join(await realpath(data), "attachments", task.id),
     visuals: {
       staging: join(await realpath(data), "visuals", "staging"),
