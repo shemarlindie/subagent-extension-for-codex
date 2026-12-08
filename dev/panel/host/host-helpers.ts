@@ -338,3 +338,17 @@ export function threadLabel({ id, latest, tasks }: Thread) {
     ? `${name} · ${latest} (${tasks} ${tasks === 1 ? "task" : "tasks"})`
     : `${name} · no tasks`;
 }
+
+export type LogEntry = {
+  id: number;
+  time: string;
+  kind: string;
+  detail: unknown;
+};
+
+/** The Bridge log's one-line summary: a tool name or the entry's text. */
+export function summarize(entry: LogEntry) {
+  const detail = entry.detail as { name?: string } | string | undefined;
+
+  return typeof detail === "string" ? detail : (detail?.name ?? "");
+}

@@ -97,7 +97,8 @@ link with the URL param:
 | Width   | `width`   | `360`, `480`, `760`, `fill` |
 
 Open a view directly with one link that adds the panel's `dw_*` params, such as
-`/?display=fullscreen&launch=global&dw_task=<id>&dw_tab=chat`. Without params, a
+`/?display=fullscreen&launch=global&dw_task=<id>&dw_tab=chat`, with an id from
+`npm run panel:fixtures`. Without params, a
 fresh browser starts with **Launch: Thread** and **Display: inline**. Use
 **Launch: Global** with the **All** filter to list every fixture task, and
 **Display: fullscreen** to open Settings and the task inspector. Filter names
@@ -123,6 +124,8 @@ shows both. `tests/e2e/console-actions.ts` has `startTask`, `send` and
 - Wait with `expect` from `@playwright/test`, such as
   `await expect(locator).toBeVisible()`, which retries until the condition
   holds. Fixed timeouts can report a state before it settles.
+- Check host calls, such as a sent message or an opened file, with the
+  screenshot command's `--log` step.
 - Reload the page to confirm a change persisted. Wait for the mutation to
   finish first.
 - Check each behavior at the widths, themes and states the

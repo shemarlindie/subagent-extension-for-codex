@@ -1,19 +1,19 @@
 // Opens a dev host link, runs steps in order, and saves 2x PNGs of the panel or
-// a --target in it, or its accessibility tree as text:
+// a --target in it, its accessibility tree as text, or the host's Bridge log:
 // npm run panel:screenshot -- "<link>" [--click|--hover|--wait <selector>]
 //   [--type <text>] [--press <key>] [--target <selector>] [--pad <px>]
-//   (--out <file.png> | --aria <file.yml>)...
+//   (--out <file.png> | --aria <file.yml> | --log <file.json>)...
 // Selectors are Playwright selectors in the panel. See
 // docs/ui-verification.md#screenshot-command.
 import { writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 
-import type { FrameLocator } from "@playwright/test";
+import type { FrameLocator, Locator, Page } from "@playwright/test";
 
 import { withPanel } from "./panel-video.ts";
 
 const USAGE =
-  'Usage: npm run panel:screenshot -- "<link>" [--click|--hover|--wait <selector>] [--type <text>] [--press <key>] [--target <selector>] [--pad <px>] (--out <file.png> | --aria <file.yml>)...';
+  'Usage: npm run panel:screenshot -- "<link>" [--click|--hover|--wait <selector>] [--type <text>] [--press <key>] [--target <selector>] [--pad <px>] (--out <file.png> | --aria <file.yml> | --log <file.json>)...';
 
 // Fails a step that can't find its element in time, such as a wrong selector.
 const STEP_TIMEOUT_MS = 10_000;
@@ -24,8 +24,10 @@ const STEPS = [
   "wait",
   "type",
   "press",
+  "target",
   "out",
   "aria",
+  "log",
 ] as const;
 
 type Step = (typeof STEPS)[number];
@@ -44,15 +46,15 @@ const { values, positionals, tokens } = parseArgs({
     wait: step,
     type: step,
     press: step,
+    target: step,
     out: step,
     aria: step,
-    target: { type: "string" },
+    log: step,
     pad: { type: "string", default: "0" },
   },
 });
 
 const [link] = positionals;
-const { target } = values;
 const pad = Number(values.pad);
 
 const steps = tokens.flatMap((token) =>
@@ -62,13 +64,24 @@ const steps = tokens.flatMap((token) =>
 );
 
 const [firstCapture] = steps.filter(
-  ({ action }) => action === "out" || action === "aria",
+  ({ action }) => action === "out" || action === "aria" || action === "log",
 );
 
 if (!link || positionals.length > 1 || !firstCapture) throw new Error(USAGE);
 
 // Accepts a full dev host URL or just its path and query.
 const url = new URL(link, "http://127.0.0.1");
+
+const LOG_POLL_MS = 250;
+const LOG_POLLS = 20;
+
+/** The dev host's Bridge log, newest first. */
+const bridgeLog = (page: Page) =>
+  page.evaluate(
+    () =>
+      (window as { __SUBAGENT_PLATFORM_DEV_BRIDGE_LOG__?: { id: number }[] })
+        .__SUBAGENT_PLATFORM_DEV_BRIDGE_LOG__ ?? [],
+  );
 
 const panelTree = (panel: FrameLocator) =>
   panel.locator("body").ariaSnapshot({ timeout: 2000 });
@@ -78,7 +91,8 @@ await withPanel(
   async ({ page, panel, click, hover, waitForAnimations, screenshot }) => {
     page.setDefaultTimeout(STEP_TIMEOUT_MS);
 
-    const shotTarget = target === undefined ? undefined : panel.locator(target);
+    // Each --target sets the area of the captures after it.
+    let shotTarget: Locator | undefined;
 
     // Pointer steps and captures wait for animations first, since rows can
     // still move after a change, such as a cleared search.
@@ -94,6 +108,11 @@ await withPanel(
       wait: (selector) => panel.locator(selector).waitFor(),
       type: (text) => page.keyboard.type(text),
       press: (key) => page.keyboard.press(key),
+      target: (selector) => {
+        shotTarget = panel.locator(selector);
+
+        return Promise.resolve();
+      },
       out: async (file) => {
         await waitForAnimations();
         await screenshot(file, { target: shotTarget, pad });
@@ -101,6 +120,23 @@ await withPanel(
       aria: async (file) => {
         await waitForAnimations();
         await writeFile(file, await panelTree(panel));
+        console.log(file);
+      },
+      // A host call can land just after the step that made it, so wait until
+      // no entry arrives for a poll, up to 5 seconds.
+      log: async (file) => {
+        let entries = await bridgeLog(page);
+
+        for (let poll = 0; poll < LOG_POLLS; poll += 1) {
+          await page.waitForTimeout(LOG_POLL_MS);
+          const next = await bridgeLog(page);
+          if (next[0]?.id === entries[0]?.id) break;
+          entries = next;
+        }
+
+        // Oldest first, in the order the panel made the calls.
+        const ordered = [...entries].reverse();
+        await writeFile(file, `${JSON.stringify(ordered, null, 2)}\n`);
         console.log(file);
       },
     };
