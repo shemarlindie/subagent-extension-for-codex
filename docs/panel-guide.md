@@ -396,12 +396,10 @@ its code or downloads it in the current theme, as an HTML page or, for one sized
 SVG, a PNG. One `img` with a PNG, JPEG, GIF or WebP data URL also downloads as
 that image.
 
-PNG and JPEG visuals show as images, and their menu downloads them. A visual
-whose file is missing shows why it can't load. Chat notes visuals from older
-versions without showing them.
-
-Chat shows each image a Codex worker generates in a card like a visual's. Its
-corner menu downloads the image or, where the host opens files, opens it.
+PNG and JPEG visuals, including each image a Codex worker generates, show as
+images, and their menu downloads them. A visual whose file is missing shows why
+it can't load. Chat notes visuals and generated images from older versions
+without showing them.
 
 | Composer action                   | Behavior                                               |
 | --------------------------------- | ------------------------------------------------------ |

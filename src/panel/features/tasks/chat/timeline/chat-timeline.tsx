@@ -26,7 +26,6 @@ import {
 import { PendingInput } from "../composer/pending-input.tsx";
 import { ChatVisualRow } from "../visual/chat-visual-row.tsx";
 import { BudgetLimitNotice } from "./budget-limit-notice.tsx";
-import { ChatImageRow } from "./chat-image-row.tsx";
 import { ChatMessageView } from "./chat-message-view.tsx";
 import { ChatNoteRow } from "./chat-note-row.tsx";
 import { ChatSkeleton } from "./chat-skeleton.tsx";
@@ -203,14 +202,6 @@ export function ChatTimeline({
                   } else if (item.kind === "visual") {
                     row = (
                       <ChatVisualRow
-                        taskId={task.id}
-                        item={item}
-                        arriving={animateArrivals}
-                      />
-                    );
-                  } else if (item.kind === "image") {
-                    row = (
-                      <ChatImageRow
                         taskId={task.id}
                         item={item}
                         arriving={animateArrivals}

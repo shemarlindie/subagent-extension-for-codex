@@ -318,10 +318,6 @@ once the stored file's content changes. Missing or unreadable snapshots return
 `state: "unavailable"`. See [Transport](panel-guide.md#transport) for panel
 refresh behavior.
 
-`app_get_generated_image` returns the same pages for a PNG a worker generated,
-given `task_id` and the `tool_id` of its Activity row. It reads only a PNG at
-the path that tool recorded, inside the provider's generated image folder.
-
 `app_get_visual` returns the same pages for a shown visual, given `task_id` and
 the `file` its `agent.visual` event recorded. Pages include the visual's MIME
 type. A missing or changed file is an error.

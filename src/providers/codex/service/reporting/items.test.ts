@@ -10,8 +10,15 @@ function record(
   recordNativeItem(ctx, item, fullEvents, nativeTool(item, new Map()));
 }
 
+const context = () => ({
+  emit: vi.fn(),
+  fileChanged: vi.fn(),
+  editUnrecorded: vi.fn(),
+  fileShown: vi.fn(() => 1),
+});
+
 it("keeps patch contents out of activity and distinguishes native hunks from incomplete paths", () => {
-  const ctx = { emit: vi.fn(), fileChanged: vi.fn(), editUnrecorded: vi.fn() };
+  const ctx = context();
 
   const changes = [
     { path: "add", kind: { type: "add" }, diff: "new\n" },
@@ -63,7 +70,7 @@ it("keeps patch contents out of activity and distinguishes native hunks from inc
 });
 
 it("bounds the shell preview and only records read output with full events", () => {
-  const ctx = { emit: vi.fn(), fileChanged: vi.fn(), editUnrecorded: vi.fn() };
+  const ctx = context();
 
   const item = {
     id: "shell",
@@ -93,7 +100,7 @@ it("bounds the shell preview and only records read output with full events", () 
 });
 
 it("records the native web action when the display query is abbreviated", () => {
-  const ctx = { emit: vi.fn(), fileChanged: vi.fn(), editUnrecorded: vi.fn() };
+  const ctx = context();
 
   const item = {
     id: "search",
@@ -123,7 +130,7 @@ it("records the native web action when the display query is abbreviated", () => 
 });
 
 it("redacts and bounds MCP details before recording even full events", () => {
-  const ctx = { emit: vi.fn(), fileChanged: vi.fn(), editUnrecorded: vi.fn() };
+  const ctx = context();
 
   const item = {
     id: "lookup",
@@ -210,8 +217,8 @@ it("redacts and bounds MCP details before recording even full events", () => {
   });
 });
 
-it("records a generated image by its saved path and a failed generation as an error", () => {
-  const ctx = { emit: vi.fn(), fileChanged: vi.fn(), editUnrecorded: vi.fn() };
+it("shows a generated image as a visual and records a failed generation as an error", () => {
+  const ctx = context();
   const savedPath = "/codex/generated_images/thread/image.png";
 
   const item = {
@@ -228,8 +235,9 @@ it("records a generated image by its saved path and a failed generation as an er
     id: "image",
     name: "Generate image",
     input: { path: savedPath },
-    generated_image: true,
   });
+
+  expect(ctx.fileShown.mock.calls).toEqual([["Generated image", savedPath]]);
 
   record(
     ctx,

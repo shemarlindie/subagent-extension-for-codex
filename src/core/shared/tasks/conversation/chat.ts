@@ -100,13 +100,6 @@ export type ChatVisual = ChatEvent &
     kind: "visual";
   };
 
-/** An image the worker generated, which the panel reads by its tool's ID. */
-export type ChatImage = ChatEvent & {
-  kind: "image";
-  tool_id: string;
-  path: string;
-};
-
 export type ChatItem =
   | ChatMessage
   | TurnOutcome
@@ -114,7 +107,6 @@ export type ChatItem =
   | ChatAnswers
   | ChatPlan
   | ChatVisual
-  | ChatImage
   | ChatChild;
 
 const eventFields = (e: Event) => ({
@@ -134,16 +126,6 @@ function failureNote(
     note: "failure",
     text: `Task failed: ${failureMessage(failed) ?? "Unknown error"}`,
   };
-}
-
-/** The item for an image a tool generated, at the path the tool recorded. */
-function generatedImage(e: Event): ChatImage | undefined {
-  const tool = eventPayload(e, "tool.completed");
-  const path = tool?.generated_image && tool.input?.path;
-
-  return tool?.id && typeof path === "string"
-    ? { kind: "image", ...eventFields(e), tool_id: tool.id, path }
-    : undefined;
 }
 
 function marker(
@@ -227,6 +209,13 @@ function marker(
       return { kind: "visual", ...fields, id, visual, title, file, mime_type };
     }
 
+    if (view.type === "tool.completed" && view.data.generated_image) {
+      return note(
+        "unsupported",
+        "Generated image not shown: images from older versions are no longer supported",
+      );
+    }
+
     if (view.type === "agent.input_decision" && view.data.answers) {
       return {
         kind: "answers",
@@ -290,12 +279,12 @@ function showMessage(
 /**
  * Chat for a task, in order: its conversation (see `conversation`), answers
  * to the worker's questions, plans that left the pinned card, visuals at
- * their latest version where they were first shown, generated images, an
- * outcome row where each turn ended, with a failed turn's error, standalone
- * task failures, and small notes for a new session, worktree recreation,
- * compaction, a session limited to less than the task asked for, and older
- * inline visuals that Chat no longer shows. A compaction's note stands in for
- * the output of the command that ran it.
+ * their latest version where they were first shown, an outcome row where
+ * each turn ended, with a failed turn's error, standalone task failures, and
+ * small notes for a new session, worktree recreation, compaction, a session
+ * limited to less than the task asked for, and older inline visuals and
+ * generated images that Chat no longer shows. A compaction's note stands in
+ * for the output of the command that ran it.
  */
 export function chatItems(task: Task, events: Event[]): ChatItem[] {
   const sorted = [...events].sort((a, b) => a.id - b.id);
@@ -353,7 +342,7 @@ export function chatItems(task: Task, events: Event[]): ChatItem[] {
         failedOutcome = undefined;
       }
 
-      const row = children.get(e.id) ?? marker(e) ?? generatedImage(e);
+      const row = children.get(e.id) ?? marker(e);
 
       if (row && !replacedVisual(items, row)) {
         items.push(row);

@@ -77,7 +77,7 @@ test("stored Chat events include compaction failures and question answers, and e
   assert.deepEqual(store.chatEvents(task.id), [failure, answers]);
 });
 
-test("Chat shows a generated image, notes an older inline visual, and leaves out other tools", (t) => {
+test("Chat notes older generated images and inline visuals it no longer shows, and leaves out other tools", (t) => {
   const store = new Store(":memory:");
 
   t.onTestFinished(() => store.close());
@@ -106,25 +106,23 @@ test("Chat shows a generated image, notes an older inline visual, and leaves out
 
   assert.deepEqual(events, [image, visual]);
 
-  const items = chatItems(task, events);
-
-  assert.deepEqual(items.at(-1)?.kind === "note" && items.at(-1), {
-    kind: "note",
-    note: "unsupported",
-    id: "visual_1",
-    event_id: visual.id,
-    timestamp: visual.timestamp,
-    text: 'Visual "Chart" not shown: inline visuals are no longer supported',
-  });
-
-  assert.deepEqual(items.at(-2), {
-    kind: "image",
-    id: `evt_${image.id}`,
-    event_id: image.id,
-    timestamp: image.timestamp,
-    tool_id: "diagram",
-    path: "/codex/generated_images/thread/diagram.png",
-  });
+  assert.deepEqual(
+    chatItems(task, events)
+      .slice(-2)
+      .map((item) => item.kind === "note" && [item.id, item.note, item.text]),
+    [
+      [
+        `evt_${image.id}`,
+        "unsupported",
+        "Generated image not shown: images from older versions are no longer supported",
+      ],
+      [
+        "visual_1",
+        "unsupported",
+        'Visual "Chart" not shown: inline visuals are no longer supported',
+      ],
+    ],
+  );
 });
 
 test("Chat shows a compaction failure between replies without ending the turn", () => {
@@ -214,7 +212,6 @@ test("Chat puts outcome rows where turns end, with a failure's error, and notes 
       if (item.kind === "visual") return [item.kind, item.title];
 
       if (item.kind === "child") return [item.kind, item.name];
-      if (item.kind === "image") return [item.kind, item.path];
 
       return [item.kind, item.kind === "note" ? item.note : item.from];
     }),

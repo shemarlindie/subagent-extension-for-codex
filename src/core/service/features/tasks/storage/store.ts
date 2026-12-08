@@ -476,20 +476,6 @@ export class Store {
     ])[0];
   }
 
-  /** A task's latest `tool.completed` event for a tool ID. */
-  toolCompleted(id: string, toolId: string): Event | undefined {
-    return readEvents(
-      this.orm,
-      id,
-      and(
-        eq(events.type, "tool.completed"),
-        eq(sql`json_extract(${events.data}, '$.id')`, toolId),
-      ),
-      1,
-      [desc(events.id)],
-    )[0];
-  }
-
   /** The `agent.visual` event that recorded a shown file. */
   visualEvent(id: string, file: string): Event | undefined {
     return readEvents(

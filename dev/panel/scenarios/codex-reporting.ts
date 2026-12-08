@@ -2,6 +2,7 @@ import type { ChildAgentOrigin } from "../../../src/core/shared/events/types.ts"
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
 import { at, taskBase, timestamps, worktree } from "./scenario-context.ts";
 import { Timeline } from "./timeline.ts";
+import { fileVisual, sparklinePng } from "./visual-files.ts";
 
 export const codexReportingTask: Task = {
   ...taskBase,
@@ -48,7 +49,7 @@ export const codexReportingTask: Task = {
   },
   status: "completed",
   runtime_ms: 180000,
-  visuals: 1,
+  visuals: 2,
 };
 
 export const codexReporting = new Timeline(
@@ -194,16 +195,8 @@ codexReporting.add("tool.completed", {
   content: "**Checking the example** against the published cache policy.",
 });
 
-/**
- * Generated images by tool ID, with the asset the fixture service stores in a
- * temporary Codex home. The removed image has no file there.
- */
-export const previewGeneratedImages: Record<string, string | undefined> = {
-  "cache-diagram": "rollout-plan.png",
-  "removed-diagram": undefined,
-};
-
-for (const id of Object.keys(previewGeneratedImages)) {
+/** A generated image's tool, by its file in the Codex home. */
+function generatedImage(id: string, extra: Record<string, unknown> = {}) {
   const tool = { id, name: "Generate image" };
   codexReporting.add("tool.started", tool);
 
@@ -212,9 +205,26 @@ for (const id of Object.keys(previewGeneratedImages)) {
     input: {
       path: `/demo/codex-home/generated_images/${codexReportingTask.session_id}/${id}.png`,
     },
-    generated_image: true,
+    ...extra,
   });
 }
+
+// An image from an older version, which Chat notes but no longer shows.
+generatedImage("old-diagram", { generated_image: true });
+
+// The service shows a new one as a visual.
+generatedImage("cache-diagram");
+
+codexReporting.add(
+  "agent.visual",
+  fileVisual(
+    codexReportingTask.id,
+    1,
+    "Generated image",
+    "1-1.png",
+    sparklinePng,
+  ),
+);
 
 const limitedImage = { id: "limited-diagram", name: "Generate image" };
 codexReporting.add("tool.started", limitedImage);
@@ -299,10 +309,10 @@ codexReporting.add("tool.completed", {
 codexReporting.add("task.folder_trusted");
 codexReporting.add("agent.compacted");
 
-const visual = { visual: 1, title: "Cache accounting" };
-
+// An inline visual from an older version, which a file version replaces.
 codexReporting.add("agent.visual", {
-  ...visual,
+  visual: 2,
+  title: "Cache accounting",
   code: '<svg width="260" height="32" viewBox="0 0 260 32"><text x="6" y="22" fill="var(--text)">Input tokens</text></svg>',
 });
 
@@ -310,10 +320,16 @@ codexReporting.add("agent.compacted", {
   tokens: { before: 16774, after: 11831 },
 });
 
-codexReporting.add("agent.visual", {
-  ...visual,
-  code: '<svg width="260" height="32" viewBox="0 0 260 32"><text x="6" y="22" fill="var(--text)">Input = cached + uncached</text></svg>',
-});
+codexReporting.add(
+  "agent.visual",
+  fileVisual(
+    codexReportingTask.id,
+    2,
+    "Cache accounting",
+    "2-1.svg",
+    '<svg width="260" height="32" viewBox="0 0 260 32"><text x="6" y="22" fill="var(--text)">Input = cached + uncached</text></svg>',
+  ),
+);
 
 const finishedSteps = [{ content: step, status: "completed" }];
 codexReporting.add("agent.plan", { steps: finishedSteps, changed: [0] });

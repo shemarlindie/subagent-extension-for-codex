@@ -133,7 +133,10 @@ function completeNativeTool(
 
 /** Emit a native message or the terminal payload of its matching tool. */
 export function recordNativeItem(
-  ctx: Pick<RunContext, "emit" | "editUnrecorded" | "fileChanged">,
+  ctx: Pick<
+    RunContext,
+    "emit" | "editUnrecorded" | "fileChanged" | "fileShown"
+  >,
   item: NativeItem,
   fullEvents: boolean,
   tool: ReturnType<typeof nativeTool>,
@@ -186,7 +189,7 @@ export function recordNativeItem(
       Object.assign(payload, webActionFields(item));
       break;
     case "imageGeneration":
-      Object.assign(payload, imageGenerationFields(item));
+      Object.assign(payload, imageGenerationFields(ctx, item));
       break;
     case "fileChange":
       payload.input = fileChanges(ctx, item, fullEvents);
