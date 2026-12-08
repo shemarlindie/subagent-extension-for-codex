@@ -55,6 +55,7 @@ const toolCompletedPayloadSchema = toolStartedPayloadSchema.extend({
     .union([z.literal("text"), z.literal("markdown"), z.literal("tail")])
     .optional(),
   page_url: z.string().optional(),
+  generated_image: z.literal(true).optional(),
   content: z.union([z.string(), z.array(activityContentSchema)]).optional(),
 });
 

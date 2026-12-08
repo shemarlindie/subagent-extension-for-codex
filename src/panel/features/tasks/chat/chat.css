@@ -1226,10 +1226,10 @@ body[data-expanded-panel="true"]
 .visual-link a {
   color: var(--accent);
 }
-/* The card spans Chat, or centers around a lone element's reported width plus
-   its padding and border. Without that width the calc is invalid, which leaves
-   no maximum. */
-.chat-message[data-kind="visual"] {
+/* A visual or generated image shows in a card. The card spans Chat, or centers
+   around a lone element's reported width plus its padding and border. Without
+   that width the calc is invalid, which leaves no maximum. */
+.chat-message:is([data-kind="visual"], [data-kind="image"]) {
   position: relative;
   width: 100%;
   max-width: calc(var(--visual-width) + 26px);
@@ -1238,9 +1238,28 @@ body[data-expanded-panel="true"]
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
-/* The visual's menu sits on a surface in its card's top right corner. It
-   shows on hover or focus, or always where nothing hovers. */
-.visual-menu {
+/* A loaded image's card hugs it. While loading or failed, the card spans
+   Chat. */
+.chat-message[data-kind="image"]:has(> .chat-image) {
+  width: fit-content;
+}
+/* Holds room for some of the image while it loads. */
+.chat-image-loading {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  color: var(--muted);
+}
+/* Scales down to fit, so a tall image leaves room for the conversation. */
+.chat-image {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  margin-inline: auto;
+}
+/* The card's menu sits on a surface in its top right corner. It shows on
+   hover or focus, or always where nothing hovers. */
+.chat-card-menu {
   position: absolute;
   top: 6px;
   inset-inline-end: 6px;
@@ -1254,18 +1273,18 @@ body[data-expanded-panel="true"]
   opacity: 0;
   transition: opacity var(--motion-base) var(--ease-out);
 }
-.visual-menu:hover {
+.chat-card-menu:hover {
   background: linear-gradient(var(--hover), var(--hover)), var(--surface);
 }
-.chat-message[data-kind="visual"]:is(:hover, :focus-within) .visual-menu,
-.visual-menu[data-popup-open] {
+.chat-message:is(:hover, :focus-within) .chat-card-menu,
+.chat-card-menu[data-popup-open] {
   opacity: 1;
 }
 @media (hover: none) {
-  .visual-menu {
+  .chat-card-menu {
     opacity: 1;
   }
 }
-.visual-note {
+.chat-card-note {
   margin: 4px 0 0;
 }

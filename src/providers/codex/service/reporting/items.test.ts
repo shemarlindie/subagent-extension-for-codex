@@ -209,3 +209,44 @@ it("redacts and bounds MCP details before recording even full events", () => {
     content: "[-32602] Invalid prompt for Bearer [redacted] Details: [omitted]",
   });
 });
+
+it("records a generated image by its saved path and a failed generation as an error", () => {
+  const ctx = { emit: vi.fn(), fileChanged: vi.fn(), editUnrecorded: vi.fn() };
+  const savedPath = "/codex/generated_images/thread/image.png";
+
+  const item = {
+    id: "image",
+    type: "imageGeneration",
+    status: "completed",
+    savedPath,
+    result: "iVBORw0KGgo",
+  };
+
+  record(ctx, item, true);
+
+  expect(ctx.emit.mock.lastCall?.[1]).toEqual({
+    id: "image",
+    name: "Generate image",
+    input: { path: savedPath },
+    generated_image: true,
+  });
+
+  record(
+    ctx,
+    {
+      ...item,
+      status: "failed",
+      savedPath: null,
+      result: "",
+      failure: { type: "usageLimitExceeded", limitId: "images" },
+    },
+    true,
+  );
+
+  expect(ctx.emit.mock.lastCall?.[1]).toEqual({
+    id: "image",
+    name: "Generate image",
+    error: true,
+    content: "The image generation usage limit was reached.",
+  });
+});

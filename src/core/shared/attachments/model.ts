@@ -187,10 +187,9 @@ export type MessageAttachment = Omit<TaskAttachment, "file">;
 /** The most bytes of content one `app_get_attachment` page holds. */
 export const ATTACHMENT_PAGE_BYTES = 512 * 1024;
 
-/** A page of an attachment's content, as `app_get_attachment` returns it. */
-export interface AttachmentPage {
-  attachment: MessageAttachment;
-  /** "unavailable": the stored file is missing, too large or invalid for its stored format. */
+/** A page of a file's content. */
+export interface FilePage {
+  /** "unavailable": the file is missing, too large or not the content expected. */
   state: "present" | "unavailable";
   /** This page of UTF-8 text, or base64 image or document data. */
   content?: string;
@@ -198,4 +197,9 @@ export interface AttachmentPage {
   mime_type?: string;
   /** Pass back to read the next part; absent on the last one. */
   next_cursor?: string;
+}
+
+/** A page of an attachment's content, as `app_get_attachment` returns it. */
+export interface AttachmentPage extends FilePage {
+  attachment: MessageAttachment;
 }

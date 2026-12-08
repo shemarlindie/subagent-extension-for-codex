@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
 
-import type { AttachmentPage } from "../../../core/shared/attachments/model.ts";
+import type {
+  AttachmentPage,
+  FilePage,
+} from "../../../core/shared/attachments/model.ts";
 import type { ChangedFileContent } from "../../../core/shared/changes/changes.ts";
 import { useController } from "../../app/state/controller-context.tsx";
 import { errorMessage } from "../../shared/utils/error-message.ts";
 
 type PreviewPages = {
   app_get_attachment: AttachmentPage;
+  app_get_generated_image: FilePage;
   get_changed_file: ChangedFileContent;
 };
 

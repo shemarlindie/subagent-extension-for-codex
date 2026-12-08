@@ -1,12 +1,15 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 
 import { task } from "../../../../../dev/service/fixture-provider-test-helpers.ts";
 import { NativeRequestError } from "./app-server-client.ts";
 import { childResult } from "./child-result.ts";
-import { sessionTree } from "./session-tree.ts";
+import { deleteSessionTree, sessionTree } from "./session-tree.ts";
 
 test("subtree verification follows archived parents and every cursor before it accepts a child", async () => {
   const root = randomUUID();
@@ -238,4 +241,67 @@ test("child lookup only reads the requested completed turn of a verified descend
     success: true,
     contentItems: [{ type: "inputText", text: "exact answer" }],
   });
+});
+
+test("deleting a session tree removes its generated images and keeps other threads' images", async () => {
+  const [root, child, other] = [randomUUID(), randomUUID(), randomUUID()];
+  const home = await realpath(await mkdtemp(join(tmpdir(), "codex-home-")));
+  onTestFinished(() => rm(home, { recursive: true, force: true }));
+  const path = (id: string) => join(home, "sessions", id + ".jsonl");
+  const images = (id: string) => join(home, "generated_images", id);
+
+  for (const id of [root, child, other]) {
+    await mkdir(images(id), { recursive: true });
+    await writeFile(join(images(id), "image.png"), "image");
+  }
+
+  const target = {
+    ...task(),
+    provider_options: { codex: { effective: { home } } },
+    session_id: root,
+    session_state_ref: path(root),
+  };
+
+  const client: Parameters<typeof deleteSessionTree>[0] = {
+    home,
+    reportedHome: home,
+    async request(method: string, params: Record<string, unknown>) {
+      if (method === "thread/read") {
+        return {
+          thread: {
+            id: root,
+            parentThreadId: null,
+            path: path(root),
+            cwd: target.repository,
+          },
+        };
+      }
+
+      if (method === "thread/delete") {
+        queueMicrotask(() => {
+          for (const threadId of [root, child]) {
+            client.onNotification?.("thread/deleted", { threadId });
+          }
+        });
+
+        return {};
+      }
+
+      const row = {
+        id: child,
+        path: path(child),
+        parentThreadId: root,
+        source: { subAgent: { thread_spawn: { parent_thread_id: root } } },
+      };
+
+      return { data: params.archived ? [] : [row], nextCursor: null };
+    },
+  };
+
+  const { version } = await sessionTree(client, target);
+  await deleteSessionTree(client, target, version);
+
+  expect(existsSync(images(root))).toBe(false);
+  expect(existsSync(images(child))).toBe(false);
+  expect(existsSync(images(other))).toBe(true);
 });

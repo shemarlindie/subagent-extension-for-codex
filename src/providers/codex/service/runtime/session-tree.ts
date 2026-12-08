@@ -1,3 +1,4 @@
+import { rm } from "node:fs/promises";
 import { basename, dirname, join, relative, sep } from "node:path";
 
 import { z } from "zod";
@@ -30,6 +31,8 @@ const filters = {
     "unknown",
   ],
 };
+
+type NativeClient = SessionClient & Pick<AppServerClient, "onNotification">;
 
 const identity = z.object({ id: z.uuid(), path: z.string() });
 const childIdentity = identity.extend({ parent: z.uuid() });
@@ -268,9 +271,12 @@ export async function sessionTree(client: SessionClient, task: Task) {
   };
 }
 
-/** Codex acknowledges each removed identity after replying to thread/delete. */
+/**
+ * Codex acknowledges each removed identity after replying to thread/delete.
+ * It keeps the threads' generated images, so they are removed afterwards.
+ */
 export async function deleteSessionTree(
-  client: AppServerClient,
+  client: NativeClient,
   task: Task,
   expected?: string,
 ) {
@@ -282,22 +288,33 @@ export async function deleteSessionTree(
     );
   }
 
-  if (tree.absent) return;
+  const threads = [tree.root, ...tree.children];
 
-  const remaining = new Set([tree.root, ...tree.children]);
-  const removed = Promise.withResolvers<void>();
+  if (!tree.absent) {
+    const remaining = new Set(threads);
+    const removed = Promise.withResolvers<void>();
 
-  client.onNotification = (method, params) => {
-    if (method === "thread/deleted" && typeof params.threadId === "string") {
-      remaining.delete(params.threadId);
-      if (!remaining.size) removed.resolve();
-    }
-  };
+    client.onNotification = (method, params) => {
+      if (method === "thread/deleted" && typeof params.threadId === "string") {
+        remaining.delete(params.threadId);
+        if (!remaining.size) removed.resolve();
+      }
+    };
 
-  await client.request("thread/delete", { threadId: tree.root });
+    await client.request("thread/delete", { threadId: tree.root });
 
-  await within(
-    removed.promise,
-    "Codex did not confirm removal of every reviewed session. Refresh the removal list and retry.",
+    await within(
+      removed.promise,
+      "Codex did not confirm removal of every reviewed session. Refresh the removal list and retry.",
+    );
+  }
+
+  await Promise.all(
+    threads.map((id) =>
+      rm(join(client.home, "generated_images", id), {
+        recursive: true,
+        force: true,
+      }),
+    ),
   );
 }

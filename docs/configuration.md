@@ -340,7 +340,7 @@ plan usage.
 Codex managed policy can override the task’s **Allow subagents** setting.
 
 Codex workers can view image attachments and workspace images when the image
-viewer is enabled.
+viewer is enabled, and generate images when image generation is enabled.
 
 Workers exclude the Delegated Work control plugin, its named server and desktop
 turn notifications. Desktop browser and computer-use tools are outside the

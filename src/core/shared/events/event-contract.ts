@@ -47,6 +47,8 @@ interface ToolCompletedPayload extends ToolStartedPayload {
   preview?: "text" | "markdown" | "tail";
   /** Page searched by a find-in-page action. */
   page_url?: string;
+  /** The tool generated the image at `input.path`, which the panel reads by tool ID. */
+  generated_image?: true;
   content?: string | ActivityContent[];
 }
 

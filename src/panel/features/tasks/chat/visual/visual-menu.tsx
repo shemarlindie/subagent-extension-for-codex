@@ -117,7 +117,7 @@ export function VisualMenu({ item }: VisualMenuProps) {
       <Menu.Root open={open} onOpenChange={toggle}>
         <TooltipWrapper label={label}>
           <Menu.Trigger
-            className={buttonClass("default", { className: "visual-menu" })}
+            className={buttonClass("default", { className: "chat-card-menu" })}
             aria-label={label}
           >
             <Icon name={copied ? "check" : "download"} size={14} />
@@ -152,7 +152,7 @@ export function VisualMenu({ item }: VisualMenuProps) {
         </MenuPopup>
       </Menu.Root>
       {note?.code === item.code && (
-        <p className="visual-note form-error" role="alert">
+        <p className="chat-card-note form-error" role="alert">
           {note.text}
         </p>
       )}

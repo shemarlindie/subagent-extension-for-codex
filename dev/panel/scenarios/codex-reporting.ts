@@ -194,6 +194,37 @@ codexReporting.add("tool.completed", {
   content: "**Checking the example** against the published cache policy.",
 });
 
+/**
+ * Generated images by tool ID, with the asset the fixture service stores in a
+ * temporary Codex home. The removed image has no file there.
+ */
+export const previewGeneratedImages: Record<string, string | undefined> = {
+  "cache-diagram": "rollout-plan.png",
+  "removed-diagram": undefined,
+};
+
+for (const id of Object.keys(previewGeneratedImages)) {
+  const tool = { id, name: "Generate image" };
+  codexReporting.add("tool.started", tool);
+
+  codexReporting.add("tool.completed", {
+    ...tool,
+    input: {
+      path: `/demo/codex-home/generated_images/${codexReportingTask.session_id}/${id}.png`,
+    },
+    generated_image: true,
+  });
+}
+
+const limitedImage = { id: "limited-diagram", name: "Generate image" };
+codexReporting.add("tool.started", limitedImage);
+
+codexReporting.add("tool.completed", {
+  ...limitedImage,
+  error: true,
+  content: "The image generation usage limit was reached.",
+});
+
 codexReporting.add("tool.started", { id: "lookup", name: "Web search" });
 
 codexReporting.add("tool.completed", {

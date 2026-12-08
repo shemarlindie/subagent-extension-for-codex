@@ -395,6 +395,9 @@ outside the panel from there. The menu in a visual's corner copies its code or
 downloads it in the current theme, as an HTML page or, for one sized SVG, a PNG.
 One `img` with a PNG, JPEG, GIF or WebP data URL also downloads as that image.
 
+Chat shows each image a Codex worker generates in a card like a visual's. Its
+corner menu downloads the image or, where the host opens files, opens it.
+
 | Composer action                   | Behavior                                               |
 | --------------------------------- | ------------------------------------------------------ |
 | Enter                             | Start an idle task's next turn, or steer during a run. |
@@ -483,10 +486,10 @@ changes have their own rows.
 - Activity shows when each child agent starts, finishes, or is interrupted.
   Child messages and tool calls appear on branches labeled with the child’s name
   when available. A Claude child is named by its task description.
-- Codex shows the path of each image it views and public reasoning summaries.
-  Shell rows show the last lines of output. Commands that read, list or search
-  files omit output by default. With full events enabled, successful reads show
-  output in **Debug details**.
+- Codex shows the path of each image it views or generates, and public reasoning
+  summaries. Shell rows show the last lines of output. Commands that read, list
+  or search files omit output by default. With full events enabled, successful
+  reads show output in **Debug details**.
 - Web search rows show the query below the title. Claude shows it while the
   search runs, then adds the search's summary and the pages found. Codex shows
   it once the search returns, along with each page it opens and the text it
@@ -623,9 +626,9 @@ running tasks before deleting. Then refresh the removal list and confirm.
   service must verify every recorded session in the selection. If session
   cleanup fails, the local task stays for retry.
 - For Codex, review the root and listed children. Confirmation also covers
-  children added before Codex finishes deleting the tree. If the list changes
-  before the final check, review it again. If another client holds a writer,
-  release it there and retry.
+  children added before Codex finishes deleting the tree. Deleting the tree also
+  removes its generated images. If the list changes before the final check,
+  review it again. If another client holds a writer, release it there and retry.
 - Folder removal includes all contents. If a listed resource changes, refresh
   the removal list and review it again before deleting.
 - A worktree outside the managed worktree folder and its local branch stay.

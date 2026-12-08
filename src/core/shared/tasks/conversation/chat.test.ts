@@ -77,6 +77,39 @@ test("stored Chat events include compaction failures and question answers, and e
   assert.deepEqual(store.chatEvents(task.id), [failure, answers]);
 });
 
+test("Chat stores and shows a generated image, and leaves out other tools", (t) => {
+  const store = new Store(":memory:");
+
+  t.onTestFinished(() => store.close());
+  store.save(task);
+
+  store.event(task, "tool.completed", {
+    id: "search",
+    name: "Web search",
+    input: { query: "cache policy" },
+  });
+
+  const image = store.event(task, "tool.completed", {
+    id: "diagram",
+    name: "Generate image",
+    input: { path: "/codex/generated_images/thread/diagram.png" },
+    generated_image: true,
+  });
+
+  const events = store.chatEvents(task.id);
+
+  assert.deepEqual(events, [image]);
+
+  assert.deepEqual(chatItems(task, events).at(-1), {
+    kind: "image",
+    id: `evt_${image.id}`,
+    event_id: image.id,
+    timestamp: image.timestamp,
+    tool_id: "diagram",
+    path: "/codex/generated_images/thread/diagram.png",
+  });
+});
+
 test("Chat shows a compaction failure between replies without ending the turn", () => {
   const items = chatItems(task, [
     event(1, "agent.reply", { text: "Before compaction", turn: 1 }),
@@ -164,6 +197,7 @@ test("Chat puts outcome rows where turns end, with a failure's error, and notes 
       if (item.kind === "visual") return [item.kind, item.title];
 
       if (item.kind === "child") return [item.kind, item.name];
+      if (item.kind === "image") return [item.kind, item.path];
 
       return [item.kind, item.kind === "note" ? item.note : item.from];
     }),

@@ -65,12 +65,12 @@ active turn. Global panels and the standalone console send nothing to the chat.
 
 ## File downloads
 
-Settings **Export file** and visual downloads use the portable
-`App.downloadFile` call when the host advertises `downloadFile`. The host
-decides where the file goes and whether to prompt. Without the capability,
+Settings **Export file**, visual downloads and generated image downloads use the
+portable `App.downloadFile` call when the host advertises `downloadFile`. The
+host decides where the file goes and whether to prompt. Without the capability,
 settings exports go to the home folder, as
 [Copy settings between computers](configuration.md#copy-settings-between-computers)
-describes, and visual downloads show that the host can't save files.
+describes, and other downloads show that the host can't save files.
 
 Observed in the Codex desktop app 26.1117: Codex advertises `downloadFile`, asks
 the user to confirm each download in its own dialog and saves to `~/Downloads`.
@@ -86,6 +86,7 @@ opens files in the host's viewer through `openai/files/open`:
 - worker file links in Chat and Activity open the task workspace file
 - Codex file citations open their cited path, wherever it is
 - the Changes preview's **Open** action opens the changed file
+- a generated image's **Open** action opens the image Codex saved
 
 Other hosts use the panel's preview for attachments, show file links as text and
 leave out **Open**.

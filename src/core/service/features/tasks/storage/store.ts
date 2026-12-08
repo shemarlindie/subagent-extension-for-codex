@@ -476,6 +476,20 @@ export class Store {
     ])[0];
   }
 
+  /** A task's latest `tool.completed` event for a tool ID. */
+  toolCompleted(id: string, toolId: string): Event | undefined {
+    return readEvents(
+      this.orm,
+      id,
+      and(
+        eq(events.type, "tool.completed"),
+        eq(sql`json_extract(${events.data}, '$.id')`, toolId),
+      ),
+      1,
+      [desc(events.id)],
+    )[0];
+  }
+
   /** Every event of the given types for a task, in order, with no page limit. */
   eventsOfTypes(id: string, types: string[]): Event[] {
     return readEvents(this.orm, id, inArray(events.type, types));

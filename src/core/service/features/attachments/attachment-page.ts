@@ -9,6 +9,7 @@ import {
   ATTACHMENT_PAGE_BYTES,
   isBinaryFormat,
   type AttachmentPage,
+  type FilePage,
   type MessageAttachment,
 } from "../../../shared/attachments/model.ts";
 import {
@@ -55,19 +56,46 @@ function encodePage(bytes: Buffer, binary: boolean, more: boolean) {
   }
 }
 
-/**
- * One page of an attachment's stored file, ending on a whole character. The
- * first page checks the whole file, and later pages read only their range.
- * A cursor fails if the file changed after the page that returned it. A file
- * that is gone, isn't a regular file, is larger than any attachment or doesn't
- * match its stored format is unavailable.
- */
+/** An attachment's stored file, checked against its stored format. */
 export async function attachmentPage(
   path: string,
   attachment: MessageAttachment,
   cursor?: string,
 ): Promise<AttachmentPage> {
-  const unavailable = { attachment, state: "unavailable" } as const;
+  const page = await filePage(
+    path,
+    {
+      binary: isBinaryFormat(attachment.format),
+      mime_type: attachment.mime_type,
+      valid: (content) => validContent(content, attachment),
+    },
+    cursor,
+  );
+
+  return { attachment, ...page };
+}
+
+/** What a page read expects of a file. */
+type ExpectedFile = {
+  /** Binary files page as base64 with their MIME type, and others as UTF-8 text. */
+  binary: boolean;
+  mime_type?: string;
+  /** Checks the whole file, which the first page reads. */
+  valid(content: Buffer): boolean;
+};
+
+/**
+ * One page of a file, ending on a whole character. The first page checks the
+ * whole file, and later pages read only their range. A cursor fails if the
+ * file changed after the page that returned it. A file that is gone, isn't a
+ * regular file, is larger than any attachment or isn't valid is unavailable.
+ */
+export async function filePage(
+  path: string,
+  expected: ExpectedFile,
+  cursor?: string,
+): Promise<FilePage> {
+  const unavailable = { state: "unavailable" } as const;
   const page = cursor ? decodeFileCursor(cursor) : undefined;
   let file: FileHandle;
 
@@ -88,12 +116,12 @@ export async function attachmentPage(
     const revision = revisionOf(info);
 
     if (page && page.tree !== revision) {
-      throw new Error("The attachment changed while it was read");
+      throw new Error("The file changed while it was read");
     }
 
     const offset = page?.offset ?? 0;
     if (offset > size) throw new Error("Invalid file cursor");
-    const binary = isBinaryFormat(attachment.format);
+    const { binary } = expected;
 
     // Full binary pages end on a base64 group so the panel can join their strings.
     const pageSize = binary
@@ -107,14 +135,13 @@ export async function attachmentPage(
 
     if (
       !page &&
-      (bytesRead !== size ||
-        !validContent(buffer.subarray(0, size), attachment))
+      (bytesRead !== size || !expected.valid(buffer.subarray(0, size)))
     ) {
       return unavailable;
     }
 
     if (bytesRead < length) {
-      throw new Error("The attachment changed while it was read");
+      throw new Error("The file changed while it was read");
     }
 
     const { content, consumed } = encodePage(
@@ -126,10 +153,9 @@ export async function attachmentPage(
     const stop = offset + consumed;
 
     return {
-      attachment,
       state: "present",
       ...(binary
-        ? { encoding: "base64" as const, mime_type: attachment.mime_type }
+        ? { encoding: "base64" as const, mime_type: expected.mime_type }
         : {}),
       content,
       ...(stop < size ? { next_cursor: encodeFileCursor(revision, stop) } : {}),

@@ -298,6 +298,7 @@ instructions again, as it does after a restart before `promptSent`.
 | `deleteSession(task, expectedVersion)` | Optional. Removes the confirmed session resources. Rejects a changed version.                                                                   |
 | `sessionDeletionStatus(task)`          | Required for session deletion. Lists the verified resources and their version for confirmation.                                                 |
 | `setSessionArchived(task, archived)`   | Optional. Follows local archive and unarchive. The next turn waits for this hook. Failures are logged and preserve the local change.            |
+| `generatedImages(task)`                | Optional. Names the folder of the task's generated images. The panel's image read serves only recorded files inside it.                         |
 | `close()`                              | Optional. Releases provider resources during service shutdown.                                                                                  |
 
 When the provider creates a native session, it calls
@@ -310,7 +311,9 @@ resources. Reject a changed location or identity. Codex deletes by verified root
 ID. Its preview lists the root and current spawned descendants and asks for
 consent to include children added before deletion finishes. Recheck the tree
 immediately before the native call. A changed preview requires another
-confirmation. The native writer check handles other clients.
+confirmation. The native writer check handles other clients. Codex keeps a
+deleted thread's `generated_images/<thread id>` folder, so the provider removes
+the tree's folders afterwards.
 
 The service blocks task deletion for the whole selection while any selected task
 is running. This includes child sessions running under a service-owned Codex
