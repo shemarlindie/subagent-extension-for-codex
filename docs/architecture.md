@@ -69,7 +69,7 @@ can't exceed the host's MCP startup timeout.
 | `src/main.ts`                            | Service entrypoint                                                           |
 | `src/providers/codex`                    | Codex CLI discovery, native app-server sessions and browser-safe contracts   |
 | `src/providers/claude`                   | Claude SDK integration and browser-safe Claude contracts                     |
-| `src/hosts/codex/service`                | Codex host adapter, stdio proxy, tool instructions and mentions              |
+| `src/hosts/codex/service`                | Codex host adapter, stdio proxy entry, tool instructions and mentions        |
 | `src/core/service/platform/host`         | The host adapter contract                                                    |
 | `src/core/service/features/tasks`        | Task lifecycle, scheduling, draft delivery, input and storage                |
 | `src/core/service/features/providers`    | Provider contracts, settings, task policy and registration                   |
@@ -77,7 +77,7 @@ can't exceed the host's MCP startup timeout.
 | `src/core/service/features/workspaces`   | Git worktree lifecycle and hardened service Git commands                     |
 | `src/core/service/features/changes`      | Recorded edits, running task and turn diffs, and change inspection           |
 | `src/core/service/features/settings`     | User defaults and settings document                                          |
-| `src/core/service/platform/server`       | HTTP and MCP authentication, transport and tool dispatch                     |
+| `src/core/service/platform/server`       | HTTP and MCP authentication, transport, tool dispatch and the stdio proxy    |
 | `src/core/service/platform/panel`        | Embedded resource, launch scope and optional host context                    |
 | `src/core/service/platform/service`      | Local runtime paths, launcher, lease and startup                             |
 | `src/core/service/platform/database`     | SQLite connection, migrations and transactions                               |
@@ -103,7 +103,7 @@ Oxlint also checks production imports by owner and runtime.
 - The service entrypoint in `src/main.ts` can import core, providers and hosts.
   Other production modules cannot import the entrypoint.
 
-The service entrypoint, panel entrypoint and Codex stdio proxy register the
+The service entrypoint, panel entrypoint and each stdio proxy entry register the
 browser-safe definitions through `src/providers/register.ts` before reading
 settings or tool schemas. Claude comes first and supplies the default worker.
 The fixture definition keeps its model settings available. Each service

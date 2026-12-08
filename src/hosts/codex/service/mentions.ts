@@ -145,7 +145,7 @@ export async function searchAgentMentions(
   return result;
 }
 
-type MentionSearchResult = z.infer<typeof OpenAIMentionSearchResultSchema>;
+export type MentionSearchResult = z.infer<typeof OpenAIMentionSearchResultSchema>;
 
 /** The registration calls the service's and the proxy's MCP servers share. */
 interface MentionServer {
