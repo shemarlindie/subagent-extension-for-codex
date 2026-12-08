@@ -214,26 +214,25 @@ async function resolveAttachment(
 }
 
 /**
- * Task attachments: content snapshotted into one file each under
- * `<root>/<task id>/`, with metadata in `task_attachments`. Each message's
- * attachments are snapshotted when accepted and deleted with the task. Draft
- * files the user opens before sending are staged under `<root>/staged/`.
+ * Task attachments: content snapshotted into one file each in the task
+ * folder's `attachments/`, with metadata in `task_attachments`. Each message's
+ * attachments are snapshotted when accepted and deleted with the task folder.
+ * Draft files the user opens before sending are staged under `stagedRoot`.
  */
 export class Attachments {
-  private folders: TaskFolders;
-
-  readonly staged = new StagedFiles(() => join(this.folders.base(), "staged"));
+  readonly staged: StagedFiles;
 
   constructor(
     private store: Store,
-    root: string,
+    private tasks: TaskFolders,
+    stagedRoot: string,
   ) {
-    this.folders = new TaskFolders(root, "attachments");
+    this.staged = new StagedFiles(stagedRoot);
   }
 
   /** The task's attachment folder, by its real path. */
   folder(taskId: string) {
-    return this.folders.folder(taskId);
+    return join(this.tasks.folder(taskId), "attachments");
   }
 
   /**
@@ -428,16 +427,5 @@ export class Attachments {
     }
 
     return page;
-  }
-
-  /** Removes the task's folder. See `TaskFolders.discard`. */
-  discard(taskId: string) {
-    return this.folders.discard(taskId);
-  }
-
-  /** Removes expired staged copies and the folders of tasks that are gone. */
-  async sweep(taskExists: (id: string) => boolean) {
-    await this.staged.sweep();
-    await this.folders.sweep(taskExists);
   }
 }

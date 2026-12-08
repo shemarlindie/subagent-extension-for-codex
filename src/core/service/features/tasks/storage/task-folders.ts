@@ -5,7 +5,7 @@ import { basename, dirname, join } from "node:path";
 import { logError, logEvent } from "../../../platform/logging/logger.ts";
 
 /** Generated task IDs, the only folder names the sweep removes. */
-const TASK_FOLDER =
+export const TASK_FOLDER =
   /^task_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
