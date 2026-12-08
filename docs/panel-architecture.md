@@ -339,10 +339,12 @@ reload.
   needs no row and saves through `controller.panelSettings`.
 
 `app/view-state.ts` provides the reload adapters, and `app/bootstrap.tsx`
-installs them for the standalone console and the development host. The
-development host mirrors view choices into its outer URL. The production
-embedded panel has no adapter, so its view choices and dialog drafts last only
-while its controller stays mounted. `app/state/persistence/` validates and
+installs them. The development host mirrors view choices into its outer URL. In
+a real host the panel keeps only unsent composer text, in its frame's browser
+storage, and its view choices and dialog drafts last only while its controller
+stays mounted. Codex desktop keeps each app's frame storage on disk under an
+origin derived from the server registration. The text survives a reload or
+restart but not a change of that origin. `app/state/persistence/` validates and
 restores saved dialogs from the freshly loaded projects and tasks. Settings and
 the task forms reload their data on restore or retry.
 

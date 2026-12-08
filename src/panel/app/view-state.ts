@@ -130,7 +130,7 @@ function replaceUrl(win: Window, url: URL) {
   }
 }
 
-function dialogStorage(win: Window): Storage | undefined {
+function pageStorage(win: Window): Storage | undefined {
   try {
     return win.localStorage;
   } catch {
@@ -160,7 +160,7 @@ function dialogStackIdentity(dialogs: PersistedDialog[]) {
 
 /** Keeps shareable view choices in the URL and private dialog drafts in local storage. */
 export function browserUiState(win: Window = window): UiStatePersistence {
-  const storage = dialogStorage(win);
+  const storage = pageStorage(win);
   const composerDrafts = browserComposerDrafts(storage);
 
   let persistedDialogs = readDialogs(storage);
@@ -263,6 +263,21 @@ export function browserUiState(win: Window = window): UiStatePersistence {
       dialogSave.flush();
       composerDrafts.flush();
     },
+  };
+}
+
+/**
+ * Keeps only unsent composer text in a real host's frame storage. Codex keeps
+ * that storage on disk per app origin, so a reload or restart keeps the text.
+ */
+export function hostUiState(win: Window = window): UiStatePersistence {
+  const composerDrafts = browserComposerDrafts(pageStorage(win));
+
+  return {
+    composerDrafts,
+    initial: { view: {} },
+    save: () => undefined,
+    flush: () => composerDrafts.flush(),
   };
 }
 
