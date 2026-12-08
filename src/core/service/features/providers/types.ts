@@ -70,8 +70,13 @@ export interface RunContext {
   ): void;
   task: Task;
   /**
-   * The real path of the task's attachment folder, which the worker reads
-   * and must not change. Task control supplies the path before the folder exists.
+   * The real path of the task's data folder, which exists when the turn
+   * starts. The worker reads its attachments and visuals there.
+   */
+  taskFolder: string;
+  /**
+   * The real path of the task's attachment folder, inside `taskFolder`, which
+   * the worker must not change. It exists once the task has an attachment.
    */
   attachments: string;
   /** Aborted to interrupt the turn, which then ends as interrupted. */

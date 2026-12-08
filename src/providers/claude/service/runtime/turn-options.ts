@@ -1,5 +1,3 @@
-import { existsSync } from "node:fs";
-
 import type {
   HookJSONOutput,
   Options,
@@ -61,9 +59,9 @@ const denied = (reason: string): HookJSONOutput => ({
  * settings rule, which the sandbox applies to every program, and a PreToolUse
  * hook for file tools, since managed policy can drop the rule.
  *
- * The worker can read attachments as soon as they arrive. Deny rules, the
- * sandbox's write list and the hook keep the files read-only, as they do
- * published visuals. Allow rules let the worker write staged visuals in any mode,
+ * The worker can read the task folder, including attachments that arrive
+ * mid-turn. Deny rules, the sandbox's write list and the hook keep
+ * attachments and published visuals read-only. Allow rules let the worker write staged visuals in any mode,
  * and in plan mode, which asks despite them, the service approves.
  */
 export async function claudeTurnOptions(
@@ -99,7 +97,7 @@ export async function claudeTurnOptions(
       // An inherited sandbox also needs to protect these folders.
       filesystem: { denyWrite: [attachments, published] },
     },
-    additionalDirectories: existsSync(attachments) ? [attachments] : undefined,
+    additionalDirectories: [c.taskFolder],
     abortController,
     persistSession: true,
     resume: c.task.session_id,

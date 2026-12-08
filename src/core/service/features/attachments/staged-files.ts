@@ -51,7 +51,7 @@ export function decodeUpload(data: string) {
  * pass the hash in place of the content.
  */
 export class StagedFiles {
-  constructor(private root: () => string) {}
+  constructor(readonly root: string) {}
 
   /**
    * Writes a draft file where the host can open it and returns the copy.
@@ -60,7 +60,7 @@ export class StagedFiles {
   async stage(name: string, data: string): Promise<StagedFile> {
     const bytes = decodeUpload(data);
     const id = sha256(bytes);
-    const folder = join(this.root(), id);
+    const folder = join(this.root, id);
     const path = join(folder, name);
 
     await mkdir(folder, { recursive: true, mode: 0o700 });
@@ -77,7 +77,7 @@ export class StagedFiles {
 
   /** A staged copy's bytes, which must still match its hash. */
   async read({ staged, name }: StagedUploadInput) {
-    const bytes = await readFile(join(this.root(), staged, name)).catch(
+    const bytes = await readFile(join(this.root, staged, name)).catch(
       () => undefined,
     );
 
@@ -92,7 +92,7 @@ export class StagedFiles {
 
   /** Removes copies that weren't staged again within a day. */
   async sweep(now = Date.now()) {
-    const root = this.root();
+    const root = this.root;
     if (!existsSync(root)) return;
     let removed = 0;
 

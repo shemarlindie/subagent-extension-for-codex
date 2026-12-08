@@ -34,6 +34,7 @@ export function runContext(
           terminal: (completedAt) => a.finished(completedAt),
         }
       : undefined,
+    taskFolder: c.taskData.folder(t.id),
     attachments: c.attachments.folder(t.id),
     fileChanged: (edit, turn) => c.changes.record(t, edit, turn),
     editUnrecorded: (path, source, turn) =>

@@ -115,6 +115,7 @@ it.each([
       pending_steers: [],
       queue: [],
     },
+    taskFolder: root,
     attachments: root,
     visuals: {
       staging: join(root, "staging"),

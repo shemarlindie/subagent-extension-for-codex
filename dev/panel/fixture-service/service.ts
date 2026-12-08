@@ -273,11 +273,13 @@ function seedVisuals(control: Control) {
     if (!data || !("file" in data)) continue;
     const { file, mime_type } = data;
     const content = previewVisualFiles.get(`${event.task_id}/${file}`);
-    control.visuals.prepare(event.task_id);
 
     if (content !== undefined) {
+      const path = control.visuals.path(event.task_id, file);
+      mkdirSync(dirname(path), { recursive: true });
+
       writeFileSync(
-        control.visuals.path(event.task_id, file),
+        path,
         Buffer.from(content, isImageVisual(mime_type) ? "base64" : "utf8"),
       );
     }

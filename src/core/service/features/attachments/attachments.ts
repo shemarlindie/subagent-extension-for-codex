@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync } from "node:fs";
+import { closeSync, existsSync, openSync } from "node:fs";
 import { rm, writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 
@@ -213,27 +213,29 @@ async function resolveAttachment(
   };
 }
 
+/** The task data subfolder that holds the task's attachments. */
+const ATTACHMENTS = "attachments";
+
 /**
- * Task attachments: content snapshotted into one file each under
- * `<root>/<task id>/`, with metadata in `task_attachments`. Each message's
- * attachments are snapshotted when accepted and deleted with the task. Draft
- * files the user opens before sending are staged under `<root>/staged/`.
+ * Task attachments: content snapshotted into one file each in the task
+ * folder's `attachments/`, with metadata in `task_attachments`. Each message's
+ * attachments are snapshotted when accepted and deleted with the task folder.
+ * Draft files the user opens before sending are staged under `stagedRoot`.
  */
 export class Attachments {
-  private folders: TaskFolders;
-
-  readonly staged = new StagedFiles(() => join(this.folders.base(), "staged"));
+  readonly staged: StagedFiles;
 
   constructor(
     private store: Store,
-    root: string,
+    private tasks: TaskFolders,
+    stagedRoot: string,
   ) {
-    this.folders = new TaskFolders(root, "attachments");
+    this.staged = new StagedFiles(stagedRoot);
   }
 
   /** The task's attachment folder, by its real path. */
   folder(taskId: string) {
-    return this.folders.folder(taskId);
+    return this.tasks.folder(taskId, ATTACHMENTS);
   }
 
   /**
@@ -279,14 +281,15 @@ export class Attachments {
             lines: typeof content === "string" ? lineCount(content) : 0,
           };
 
-          if (index === 0) mkdirSync(folder, { recursive: true, mode: 0o700 });
+          const path = join(folder, row.file);
 
-          await writeFile(join(folder, row.file), content, {
-            mode: 0o600,
-            flag: "wx",
-          });
-
+          // Creating the folder and file in one synchronous step keeps the
+          // folder from looking empty to the archive's cleanup.
+          if (index === 0) this.tasks.create(taskId, ATTACHMENTS);
+          closeSync(openSync(path, "wx", 0o600));
+          // Listed now, so a failed write removes the file too.
           rows.push(row);
+          await writeFile(path, content);
         } catch (error) {
           const label =
             input.source === "upload"
@@ -428,16 +431,5 @@ export class Attachments {
     }
 
     return page;
-  }
-
-  /** Removes the task's folder. See `TaskFolders.discard`. */
-  discard(taskId: string) {
-    return this.folders.discard(taskId);
-  }
-
-  /** Removes expired staged copies and the folders of tasks that are gone. */
-  async sweep(taskExists: (id: string) => boolean) {
-    await this.staged.sweep();
-    await this.folders.sweep(taskExists);
   }
 }

@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import {
-  mkdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -62,6 +61,10 @@ function fileStem(source: string) {
 const validContent = (bytes: Buffer, type: VisualType, name: string) =>
   fileMime(bytes, name) === (isImageVisual(type) ? type : undefined);
 
+// The task data subfolders that hold the worker's files and shown copies.
+const STAGING = ["visuals", "staging"];
+const PUBLISHED = ["visuals", "published"];
+
 /**
  * The visuals workers show, as files in their task's data folder. The worker
  * writes a file to `visuals/staging`, and showing it copies it to
@@ -76,21 +79,20 @@ export class Visuals {
 
   /** The task's visual folders, by their real paths. */
   folders(taskId: string) {
-    const root = join(this.tasks.folder(taskId), "visuals");
-
     return {
-      staging: join(root, "staging"),
-      published: join(root, "published"),
+      staging: this.tasks.folder(taskId, ...STAGING),
+      published: this.tasks.folder(taskId, ...PUBLISHED),
     };
   }
 
-  /** Creates the task's visual folders, so the worker can stage files. */
+  /**
+   * Creates the task's staging folder, so the worker can stage files. The
+   * published folder comes with the first visual shown.
+   */
   prepare(taskId: string) {
-    const folders = this.folders(taskId);
-    mkdirSync(folders.staging, { recursive: true, mode: 0o700 });
-    mkdirSync(folders.published, { recursive: true, mode: 0o700 });
+    this.tasks.create(taskId, ...STAGING);
 
-    return folders;
+    return this.folders(taskId);
   }
 
   /** A published version's file. */
@@ -170,7 +172,7 @@ export class Visuals {
     }
 
     const visual = replaces ?? shownBefore + 1;
-    const { published } = this.prepare(t.id);
+    const published = this.tasks.create(t.id, ...PUBLISHED);
     // The version label is for people browsing the folder. The UUID keeps
     // each file new, even when another version's file is gone.
     const version = this.store.visualVersions(t.id, visual) + 1;
