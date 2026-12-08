@@ -46,7 +46,7 @@ export const requirements = z.object({
     .nullable(),
 });
 
-export type Requirements = z.infer<typeof requirements>["requirements"];
+type Requirements = z.infer<typeof requirements>["requirements"];
 
 export async function readRequirements(client: AppServerClient) {
   const result = await client.request("configRequirements/read", {});
@@ -93,6 +93,9 @@ export function policySummary(
         "Saved workspace access":
           blocked.some((entry) => entry.fallback) &&
           "A saved Ask for approval or Approve for me setting is limited to read only.",
+        "Visual drafts":
+          workspaceBlocked(managed) &&
+          "Read-only workers can't write visual drafts.",
         "Default service tier": defaults?.serviceTier,
         "Automatic review":
           !!required?.length && `Required for ${required.join(", ")}.`,
@@ -168,16 +171,20 @@ function presetBlockReason(managed: Requirements, mode: PermissionProfile) {
   return undefined;
 }
 
-function effectiveProfile(managed: Requirements, requested: PermissionProfile) {
+/** Whether managed policy blocks the workspace sandbox or profile. */
+function workspaceBlocked(managed: Requirements) {
   const sandboxModes = managed?.allowedSandboxModes;
   const profiles = managed?.allowedPermissionProfiles;
 
-  const workspaceBlocked =
+  return (
     (sandboxModes && !sandboxModes.includes("workspace-write")) ||
-    (profiles && !profiles[":workspace"]);
+    (profiles && !profiles[":workspace"])
+  );
+}
 
+function effectiveProfile(managed: Requirements, requested: PermissionProfile) {
   return (requested === "ask" || requested === "auto") &&
-    workspaceBlocked &&
+    workspaceBlocked(managed) &&
     !presetBlockReason(managed, "read-only")
     ? "read-only"
     : requested;
@@ -197,5 +204,28 @@ export function resolvePreset(
 
   const { permissions, approvalPolicy, approvalsReviewer } = nativePreset(mode);
 
-  return { mode, permissions, approvalPolicy, approvalsReviewer };
+  // Read-only workers write visual drafts through the workspace profile,
+  // unless managed policy blocks it.
+  const drafts = mode === "read-only" && !workspaceBlocked(managed);
+
+  return {
+    mode,
+    permissions: drafts ? ":workspace" : permissions,
+    approvalPolicy,
+    approvalsReviewer,
+  };
+}
+
+/**
+ * The folders a workspace profile writes, which replace its default roots.
+ * Read-only workers write only visual drafts. Other profiles need none.
+ */
+export function workspaceRoots(
+  { mode, permissions }: ReturnType<typeof resolvePreset>,
+  cwd: string,
+  drafts: string,
+) {
+  if (permissions !== ":workspace") return undefined;
+
+  return mode === "read-only" ? [drafts] : [cwd, drafts];
 }

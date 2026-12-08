@@ -313,8 +313,7 @@ lines.on("line", (line) => {
       !loaded &&
       ![":workspace", ":read-only", ":danger-full-access"].includes(
         params.permissions,
-      ) &&
-      !params.config?.permissions?.[params.permissions]
+      )
     ) {
       send({
         id,

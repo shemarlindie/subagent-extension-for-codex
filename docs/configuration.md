@@ -342,10 +342,12 @@ Codex managed policy can override the task’s **Allow subagents** setting.
 Codex workers can view image attachments and workspace images when the image
 viewer is enabled, and generate images when image generation is enabled.
 
-Each permission profile can also write the task's
-[visual drafts](mcp-reference.md#worker-visuals). When managed policy lists the
-allowed profiles, the built-in profile applies unchanged, so a read-only worker
-can't write drafts.
+Every permission profile can also write the task's
+[visual drafts](mcp-reference.md#worker-visuals). **Read only** uses Codex's
+workspace profile with the drafts folder as its only writable root and no
+approvals. Codex shows it as workspace-write, and it can write the system temp
+folder. When managed policy blocks the workspace profile, **Read only** uses the
+read-only profile and can't write drafts.
 
 Workers exclude the Delegated Work control plugin, its named server and desktop
 turn notifications. Desktop browser and computer-use tools are outside the
