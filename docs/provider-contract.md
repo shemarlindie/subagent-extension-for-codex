@@ -86,7 +86,9 @@ records an `agent.plan` event and marks an open plan stale when a steer is
 taken. The plan ends with its turn, and `task.plan_ended` records its move to
 Chat history.
 
-A provider shows a worker's visual in Chat with `RunContext.visualShown`.
+A provider shows a worker's visual in Chat with `RunContext.visualShown`, given
+a file in `RunContext.visuals.drafts`. `RunContext.fileShown` shows a file from
+anywhere, such as an image the provider generated.
 
 A provider passes the worker's wrap-up with `RunContext.wrappedUp`. Task control
 checks off the plan and adds the latest wrap-up to the turn's `agent.reply` as

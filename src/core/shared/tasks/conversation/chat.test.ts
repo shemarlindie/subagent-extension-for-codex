@@ -77,7 +77,7 @@ test("stored Chat events include compaction failures and question answers, and e
   assert.deepEqual(store.chatEvents(task.id), [failure, answers]);
 });
 
-test("Chat stores and shows a generated image, and leaves out other tools", (t) => {
+test("Chat shows a generated image, notes an older inline visual, and leaves out other tools", (t) => {
   const store = new Store(":memory:");
 
   t.onTestFinished(() => store.close());
@@ -96,11 +96,28 @@ test("Chat stores and shows a generated image, and leaves out other tools", (t) 
     generated_image: true,
   });
 
+  const visual = store.event(task, "agent.visual", {
+    visual: 1,
+    title: "Chart",
+    code: "<svg/>",
+  });
+
   const events = store.chatEvents(task.id);
 
-  assert.deepEqual(events, [image]);
+  assert.deepEqual(events, [image, visual]);
 
-  assert.deepEqual(chatItems(task, events).at(-1), {
+  const items = chatItems(task, events);
+
+  assert.deepEqual(items.at(-1)?.kind === "note" && items.at(-1), {
+    kind: "note",
+    note: "unsupported",
+    id: "visual_1",
+    event_id: visual.id,
+    timestamp: visual.timestamp,
+    text: 'Visual "Chart" not shown: inline visuals are no longer supported',
+  });
+
+  assert.deepEqual(items.at(-2), {
     kind: "image",
     id: `evt_${image.id}`,
     event_id: image.id,

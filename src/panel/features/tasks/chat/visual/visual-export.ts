@@ -2,7 +2,16 @@ import type { ChatVisual } from "../../../../../core/shared/tasks/conversation/c
 import { savedVisualDocument, visualThemeCss } from "./visual-document.ts";
 import { pngSize, type RasterImage, type Size } from "./visual-image.ts";
 
-type ExportedVisual = Pick<ChatVisual, "visual" | "title" | "code">;
+/**
+ * A version of a visual as the panel read it: UTF-8 code for HTML and SVG,
+ * base64 for PNG and JPEG.
+ */
+export type ShownVisual = Pick<
+  ChatVisual,
+  "visual" | "title" | "file" | "mime_type"
+> & { content: string };
+
+type ExportedVisual = Pick<ShownVisual, "visual" | "title">;
 
 /**
  * The title as a lowercase ASCII slug, or the visual's number when the title
@@ -23,11 +32,11 @@ export function visualFileName(
   return `${slug || `visual-${visual}`}.${extension}`;
 }
 
-/** The visual as a page, in the theme `root` has now. */
-export function visualPageFile(visual: ExportedVisual, root: Element) {
+/** An HTML or SVG visual as a page, in the theme `root` has now. */
+export function visualPageFile(visual: ShownVisual, root: Element) {
   const page = savedVisualDocument(
     visual.title,
-    visual.code,
+    visual.content,
     visualThemeCss(root),
   );
 

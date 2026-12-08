@@ -92,23 +92,33 @@ test("a conversation has the request, messages, worker messages and replies in o
 
 test("a visual's line leaves the reply to the turn's message, and a new version moves to its turn", () => {
   const visual = (id: number, title: string) =>
-    event(id, "agent.visual", { visual: 1, title, code: "<svg/>" });
+    event(id, "agent.visual", {
+      visual: 1,
+      title,
+      file: `1-${id}.svg`,
+      mime_type: "image/svg+xml",
+      bytes: 6,
+    });
 
-  const messages = conversation(task, [
-    event(1, "task.started", { turn: 1 }),
-    said(2, "Here's the chart.", "sdk_1"),
-    visual(3, "Chart"),
-    event(4, "agent.reply", { text: "Here's the chart.", turn: 1 }),
-    event(5, "task.started", { turn: 2 }),
-    visual(6, "Chart, fixed"),
-  ]);
+  const messages = conversation(
+    task,
+    [
+      event(1, "task.started", { turn: 1 }),
+      said(2, "Here's the chart.", "sdk_1"),
+      visual(3, "Chart"),
+      event(4, "agent.reply", { text: "Here's the chart.", turn: 1 }),
+      event(5, "task.started", { turn: 2 }),
+      visual(6, "Chart, fixed"),
+    ],
+    (file) => `/visuals/shown/${file}`,
+  );
 
   assert.deepEqual(
-    messages.map((m) => [m.id, m.event_id, m.turn, m.kind]),
+    messages.map((m) => [m.id, m.event_id, m.turn, m.kind, m.path]),
     [
-      ["request", 0, 1, "request"],
-      ["sdk_1", 4, 1, "reply"],
-      ["visual_1", 6, 2, "visual"],
+      ["request", 0, 1, "request", undefined],
+      ["sdk_1", 4, 1, "reply", undefined],
+      ["visual_1", 6, 2, "visual", "/visuals/shown/1-6.svg"],
     ],
   );
 });

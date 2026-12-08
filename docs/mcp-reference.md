@@ -77,9 +77,14 @@ is theirs.
 
 ### Worker visuals
 
+A worker writes an HTML, SVG, PNG or JPEG file in its task's drafts folder and
+passes its path to `show_visual`. The service copies the file to
+`<data>/tasks/<task id>/visuals/shown`, which workers can't change, so a later
+draft edit leaves the shown version as it was.
+
 `list_messages` returns each visual as a `visual` message. Its text contains the
-visual's number and title. The code stays in the panel. An updated visual
-arrives as a new message with the same ID.
+visual's number and title, and `path` is the shown file, which you can read. An
+updated visual arrives as a new message with the same ID.
 
 ### Attachments
 
@@ -316,6 +321,10 @@ refresh behavior.
 `app_get_generated_image` returns the same pages for a PNG a worker generated,
 given `task_id` and the `tool_id` of its Activity row. It reads only a PNG at
 the path that tool recorded, inside the provider's generated image folder.
+
+`app_get_visual` returns the same pages for a shown visual, given `task_id` and
+the `file` its `agent.visual` event recorded. Pages include the visual's MIME
+type. A missing or changed file is an error.
 
 For [hosts that open files](host-capabilities.md#opening-files),
 `app_get_attachment_path` returns the absolute path of the same attachment's

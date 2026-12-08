@@ -490,6 +490,19 @@ export class Store {
     )[0];
   }
 
+  /** The `agent.visual` event that recorded a shown file. */
+  visualEvent(id: string, file: string): Event | undefined {
+    return readEvents(
+      this.orm,
+      id,
+      and(
+        eq(events.type, "agent.visual"),
+        eq(sql`json_extract(${events.data}, '$.file')`, file),
+      ),
+      1,
+    )[0];
+  }
+
   /** Every event of the given types for a task, in order, with no page limit. */
   eventsOfTypes(id: string, types: string[]): Event[] {
     return readEvents(this.orm, id, inArray(events.type, types));

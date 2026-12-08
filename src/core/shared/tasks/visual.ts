@@ -1,8 +1,22 @@
-/**
- * The most characters a visual's code may have. Rendering handles far more,
- * but the code stays in the task's history and the worker's context.
- */
-export const MAX_VISUAL_CODE = 200_000;
+import type { FilePage } from "../attachments/model.ts";
+import type { VisualType } from "./visual-contract.ts";
+
+/** A visual's type by its file's extension. */
+export const visualExtensions: Record<string, VisualType> = {
+  ".html": "text/html",
+  ".htm": "text/html",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+};
+
+/** PNG and JPEG visuals show as images, and HTML and SVG in a frame. */
+export const isImageVisual = (type: VisualType) =>
+  type === "image/png" || type === "image/jpeg";
+
+/** A page of a shown visual's file, as `app_get_visual` returns it. */
+export type VisualPage = FilePage & { mime_type: VisualType };
 
 /** The id of a visual's Chat item and conversation message. */
 export const visualId = (visual: number) => `visual_${visual}`;

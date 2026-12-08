@@ -1226,10 +1226,10 @@ body[data-expanded-panel="true"]
 .visual-link a {
   color: var(--accent);
 }
-/* A visual or generated image shows in a card. The card spans Chat, or centers
-   around a lone element's reported width plus its padding and border. Without
-   that width the calc is invalid, which leaves no maximum. */
-.chat-message:is([data-kind="visual"], [data-kind="image"]) {
+/* A visual shows in a card. The card spans Chat, or centers around a lone
+   element's reported width plus its padding and border. Without that width
+   the calc is invalid, which leaves no maximum. */
+.chat-message[data-kind="visual"] {
   position: relative;
   width: 100%;
   max-width: calc(var(--visual-width) + 26px);
@@ -1240,11 +1240,11 @@ body[data-expanded-panel="true"]
 }
 /* A loaded image's card hugs it. While loading or failed, the card spans
    Chat. */
-.chat-message[data-kind="image"]:has(> .chat-image) {
+.chat-message[data-kind="visual"]:has(> .chat-image) {
   width: fit-content;
 }
-/* Holds room for some of the image while it loads. */
-.chat-image-loading {
+/* Holds room for some of the visual while it loads. */
+.chat-visual-loading {
   display: grid;
   place-items: center;
   min-height: 120px;

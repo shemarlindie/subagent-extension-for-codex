@@ -84,6 +84,7 @@ const fixtureReadTools = new Set([
   "app_get_about",
   "app_get_attachment",
   "app_get_generated_image",
+  "app_get_visual",
   "app_get_original_response",
   "app_get_change_counts",
   "app_get_change_list",

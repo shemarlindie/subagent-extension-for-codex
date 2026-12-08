@@ -1,6 +1,7 @@
 import type { MessageAttachment } from "../../attachments/model.ts";
 import type { Event } from "../../events/types.ts";
 import type { Delivery, Sender, TaskView } from "../model.ts";
+import type { AgentVisualPayload } from "../visual-contract.ts";
 import { visualId, visualPlaceholder } from "../visual.ts";
 import type { WrapUp } from "../wrap-up-contract.ts";
 
@@ -42,6 +43,8 @@ export type ConversationMessage = {
   attachments?: MessageAttachment[];
   /** A reply's wrap-up from the worker. */
   wrap_up?: WrapUp;
+  /** A visual's shown file, when the caller gives `conversation` its folder. */
+  path?: string;
 };
 
 /** Index queued messages by their delivery state for the conversation. */
@@ -56,17 +59,29 @@ function queueStates(task: TaskView) {
   return waiting;
 }
 
+/** A visual's line, with its shown file's path when the caller gives one. */
+function visualLine(
+  data: AgentVisualPayload,
+  visualPath?: (file: string) => string,
+) {
+  return {
+    text: visualPlaceholder(data.visual, data.title),
+    ...("file" in data && visualPath && { path: visualPath(data.file) }),
+  };
+}
+
 /**
  * A task's conversation from its events, in order: its request, the
  * messages the user and parent sent, the worker's messages and each
  * successful turn's reply, with a line for each visual the worker showed. A
  * reply that repeats the turn's last worker message takes that message's
  * place and id, so it doesn't show twice. A visual's new version updates its
- * line.
+ * line. `visualPath` gives a shown file's path.
  */
 export function conversation(
   task: TaskView,
   events: Event[],
+  visualPath?: (file: string) => string,
 ): [ConversationMessage, ...ConversationMessage[]] {
   const waiting = queueStates(task);
   let turn = 1;
@@ -124,9 +139,8 @@ export function conversation(
         });
       }
     } else if (view.type === "agent.visual") {
-      const { visual, title } = view.data;
-      const id = visualId(visual);
-      const update = { ...position, text: visualPlaceholder(visual, title) };
+      const id = visualId(view.data.visual);
+      const update = { ...position, ...visualLine(view.data, visualPath) };
       const shown = messages.find((m) => m.id === id);
       if (shown) Object.assign(shown, update);
       else messages.push({ id, from: "worker", kind: "visual", ...update });

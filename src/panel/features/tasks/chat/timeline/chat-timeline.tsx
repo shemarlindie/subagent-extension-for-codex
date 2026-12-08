@@ -202,7 +202,11 @@ export function ChatTimeline({
                     );
                   } else if (item.kind === "visual") {
                     row = (
-                      <ChatVisualRow item={item} arriving={animateArrivals} />
+                      <ChatVisualRow
+                        taskId={task.id}
+                        item={item}
+                        arriving={animateArrivals}
+                      />
                     );
                   } else if (item.kind === "image") {
                     row = (

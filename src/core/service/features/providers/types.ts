@@ -95,11 +95,23 @@ export interface RunContext {
    */
   planUpdated(steps: PlanStep[], changed?: number[]): void;
   /**
-   * Shows a visual in Chat and returns its number. With `replaces`, the new
-   * version takes that visual's place and number. Throws for code over
-   * `MAX_VISUAL_CODE` or a number the task hasn't shown.
+   * The real paths of the task's visual folders, which exist when the turn
+   * starts. The worker writes visuals to `drafts`, and only the service
+   * writes `shown`.
    */
-  visualShown(title: string, code: string, replaces?: number): number;
+  visuals: { drafts: string; shown: string };
+  /**
+   * Shows the HTML, SVG, PNG or JPEG file at `path` in `visuals.drafts` in
+   * Chat, and returns the visual's number. With `replaces`, the new version
+   * takes that visual's place and number. Throws a `ReportingInputError`
+   * stating the problem.
+   */
+  visualShown(title: string, path: string, replaces?: number): number;
+  /**
+   * Shows a file the provider saved outside `visuals.drafts`, such as a
+   * generated image, as a new visual. See `visualShown`.
+   */
+  fileShown(title: string, path: string): number;
   /**
    * Holds the worker's wrap-up for the turn's reply and checks off the plan.
    * A later call replaces it, and a steer taken after it drops it. Throws for

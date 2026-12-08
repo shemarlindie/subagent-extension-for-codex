@@ -73,7 +73,7 @@ test("turns load the worker tools always and allow them in every mode", async ()
   const { mcp } = await workerTools(options);
   const settings = options.settings as Settings;
 
-  assert.deepEqual(settings.permissions?.allow, [
+  assert.deepEqual(settings.permissions?.allow?.slice(0, 4), [
     TOOL,
     VISUAL_TOOL,
     GUIDE_TOOL,
@@ -140,7 +140,7 @@ test("update_plan saves the plan through the run context and answers in one line
 test("show_visual records the visual through the run context and names its number", async () => {
   const { c } = await context();
   const { call } = await workerTools(await launch(c));
-  const visual = { title: "Signups", code: "<svg></svg>" };
+  const visual = { title: "Signups", path: "signups.svg" };
 
   assert.deepEqual(await call({ ...visual, replaces: 1 }, "show_visual"), {
     text: "Visual 1 replaced.",
@@ -148,7 +148,7 @@ test("show_visual records the visual through the run context and names its numbe
   });
 
   assert.deepEqual(vi.mocked(c.visualShown).mock.calls, [
-    ["Signups", "<svg></svg>", 1],
+    ["Signups", "signups.svg", 1],
   ]);
 
   // The service's refusal reaches the worker as an error.

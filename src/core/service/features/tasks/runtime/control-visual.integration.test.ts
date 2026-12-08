@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
+import { rm, truncate, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 
 import { test } from "vitest";
 
+import { ATTACHMENT_LIMITS } from "../../../../shared/attachments/model.ts";
 import { chatItems } from "../../../../shared/tasks/conversation/chat.ts";
 import type { RunContext } from "../../providers/types.ts";
 import { pollMessages } from "../conversation/message-poll.ts";
 import { input, setup, TestProvider, until } from "./control-test-harness.ts";
 
-test("visuals are numbered per task, a new version takes its visual's place in Chat, and Codex reads a line for each", async () => {
+test("a worker shows draft files as numbered visuals, whose shown copies Chat and the parent read and a later draft edit leaves alone", async () => {
   const provider = new TestProvider();
   const run = provider.run.bind(provider);
   let context: RunContext | undefined;
@@ -27,17 +30,40 @@ test("visuals are numbered per task, a new version takes its visual's place in C
     const task = await c.start("alice", input(repo));
     await until(() => !!context);
     assert.ok(context);
+    const ctx = context;
+    const { drafts } = ctx.visuals;
+    const draft = (name: string) => join(drafts, name);
 
-    assert.equal(context.visualShown("Chart", "<svg>1</svg>"), 1);
-    assert.equal(context.visualShown("Cards", "<div></div>"), 2);
+    await writeFile(draft("chart.svg"), "<svg>1</svg>");
+    await writeFile(draft("cards.html"), "<div></div>");
+    assert.equal(ctx.visualShown("Chart", "chart.svg"), 1);
+    assert.equal(ctx.visualShown("Cards", draft("cards.html")), 2);
+
     const cursor = store.lastEventId(task.id);
-    assert.equal(context.visualShown("Chart, fixed", "<svg>2</svg>", 1), 1);
+    await writeFile(draft("chart.svg"), "<svg>2</svg>");
+    assert.equal(ctx.visualShown("Chart, fixed", "chart.svg", 1), 1);
 
     // A refused call records nothing, so Chat below has no visual 3.
-    assert.throws(
-      () => context?.visualShown("Gone", "<svg/>", 3),
-      /There is no visual 3. This task has shown visuals 1 to 2./,
-    );
+    await writeFile(draft("notes.txt"), "notes");
+    await writeFile(draft("broken.png"), "not a PNG");
+    await writeFile(draft("huge.png"), "");
+    await truncate(draft("huge.png"), ATTACHMENT_LIMITS.messageBytes + 1);
+    await writeFile(join(repo, "outside.svg"), "<svg/>");
+
+    for (const [path, error, replaces] of [
+      [
+        "chart.svg",
+        /There is no visual 3. This task has shown visuals 1 to 2./,
+        3,
+      ],
+      ["missing.svg", /There is no file at missing.svg./],
+      [join(repo, "outside.svg"), /The file must be in .*drafts/],
+      ["notes.txt", /must be an .html, .svg, .png or .jpg file/],
+      ["broken.png", /isn't a whole PNG image/],
+      ["huge.png", /over the 50 MB limit/],
+    ] as const) {
+      assert.throws(() => ctx.visualShown("Gone", path, replaces), error);
+    }
 
     assert.equal(store.get(task.id, "alice").visuals, 2);
 
@@ -47,30 +73,56 @@ test("visuals are numbered per task, a new version takes its visual's place in C
         store.chatEvents(task.id, after),
       ).flatMap((item) =>
         item.kind === "visual" && item.event_id > after
-          ? [[item.id, item.title, item.code]]
+          ? [[item.id, item.title, item.file, item.mime_type]]
           : [],
       );
 
     assert.deepEqual(visuals(), [
-      ["visual_1", "Chart, fixed", "<svg>2</svg>"],
-      ["visual_2", "Cards", "<div></div>"],
+      ["visual_1", "Chart, fixed", "1-2.svg", "image/svg+xml"],
+      ["visual_2", "Cards", "2-1.html", "text/html"],
     ]);
 
     // A later read gets the new version alone, for the panel to put in place.
     assert.deepEqual(visuals(cursor), [
-      ["visual_1", "Chart, fixed", "<svg>2</svg>"],
+      ["visual_1", "Chart, fixed", "1-2.svg", "image/svg+xml"],
     ]);
 
-    // Codex reads a line for each visual, which a new version moves to the end.
-    const read = await pollMessages(store, c.drafts, "alice", task.id, 0, 0);
+    // Each version keeps the draft as it was shown.
+    await writeFile(draft("chart.svg"), "<svg>3</svg>");
+    const page = (file: string) => c.visuals.page(task.id, file);
+    assert.equal((await page("1-1.svg")).content, "<svg>1</svg>");
+    assert.equal((await page("1-2.svg")).content, "<svg>2</svg>");
+    await assert.rejects(page("3-1.svg"), /no visual with that file/);
+    await rm(c.visuals.path(task.id, "2-1.html"));
+    await assert.rejects(page("2-1.html"), /missing or changed/);
+
+    // The parent reads a line and the shown file for each visual, which a new
+    // version moves to the end.
+    const read = await pollMessages(
+      store,
+      c.drafts,
+      c.visuals,
+      "alice",
+      task.id,
+      0,
+      0,
+    );
 
     assert.deepEqual(
       read.messages
         .filter((m) => m.kind === "visual")
-        .map((m) => [m.id, m.text]),
+        .map((m) => [m.id, m.text, m.path]),
       [
-        ["visual_2", "[Visual 2 shown in the panel: Cards]"],
-        ["visual_1", "[Visual 1 shown in the panel: Chart, fixed]"],
+        [
+          "visual_2",
+          "[Visual 2 shown in the panel: Cards]",
+          c.visuals.path(task.id, "2-1.html"),
+        ],
+        [
+          "visual_1",
+          "[Visual 1 shown in the panel: Chart, fixed]",
+          c.visuals.path(task.id, "1-2.svg"),
+        ],
       ],
     );
   } finally {

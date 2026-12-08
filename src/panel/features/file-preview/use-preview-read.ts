@@ -5,12 +5,14 @@ import type {
   FilePage,
 } from "../../../core/shared/attachments/model.ts";
 import type { ChangedFileContent } from "../../../core/shared/changes/changes.ts";
+import type { VisualPage } from "../../../core/shared/tasks/visual.ts";
 import { useController } from "../../app/state/controller-context.tsx";
 import { errorMessage } from "../../shared/utils/error-message.ts";
 
 type PreviewPages = {
   app_get_attachment: AttachmentPage;
   app_get_generated_image: FilePage;
+  app_get_visual: VisualPage;
   get_changed_file: ChangedFileContent;
 };
 

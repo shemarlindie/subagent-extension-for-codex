@@ -993,6 +993,12 @@ test("run emits result accounting exactly once for success and failure", async (
     };
 
     context.attachments = join(workspace, "attachments");
+
+    context.visuals = {
+      drafts: join(workspace, "drafts"),
+      shown: join(workspace, "shown"),
+    };
+
     context.signal = new AbortController().signal;
     context.session = () => {};
     context.input = async () => ({ approved: false });

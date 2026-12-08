@@ -8,7 +8,6 @@ import type { Control } from "./control.ts";
 import { retainedRoots } from "./retained-roots.ts";
 import { rejectedSteer, submittingSteer } from "./steer-delivery.ts";
 import { markPlanStale, planRecorder } from "./task-plan.ts";
-import { visualRecorder } from "./task-visual.ts";
 import { wrapUpRecorder } from "./task-wrap-up.ts";
 
 /** What the provider calls back into while the turn runs. */
@@ -84,7 +83,10 @@ export function runContext(
       }
     },
     planUpdated,
-    visualShown: visualRecorder(c.store, t),
+    visuals: c.visuals.prepare(t.id),
+    visualShown: (title, path, replaces) =>
+      c.visuals.showDraft(t, title, path, replaces),
+    fileShown: (title, path) => c.visuals.show(t, title, path),
     wrappedUp: wrapUpRecorder(a, planUpdated),
     delta: (messageId, text) => c.drafts.append(t.owner, t.id, messageId, text),
     emit: <K extends EventType, D extends EventPayloadMap[K]>(

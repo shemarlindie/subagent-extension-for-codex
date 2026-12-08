@@ -2,8 +2,7 @@ import { expect, test } from "vitest";
 
 import { visualFileName } from "./visual-export.ts";
 
-const named = (title: string) =>
-  visualFileName({ visual: 7, title, code: "" }, "html");
+const named = (title: string) => visualFileName({ visual: 7, title }, "html");
 
 test("a visual's file name is its title as a short ASCII slug, or its number", () => {
   expect(named("  Café — Q3 / 2026! ")).toBe("cafe-q3-2026.html");

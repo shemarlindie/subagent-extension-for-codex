@@ -66,8 +66,19 @@ export function prepareRasterImage(code: string): RasterImage | undefined {
   const src = loneElement(code, "img")?.getAttribute("src") ?? "";
   // Base64 is often wrapped across lines.
   const [, type, data] = /^data:([^;,]+);base64,(.*)$/s.exec(src) ?? [];
+
+  return type === undefined || data === undefined
+    ? undefined
+    : base64Image(type, data);
+}
+
+/** A PNG, JPEG, GIF or WebP image from its base64 data. */
+export function base64Image(
+  type: string,
+  data: string,
+): RasterImage | undefined {
   const format = RASTER_FORMATS.find((each) => each.type === type);
-  if (!format || data === undefined) return undefined;
+  if (!format) return undefined;
 
   try {
     return {

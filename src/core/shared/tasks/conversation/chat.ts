@@ -4,6 +4,7 @@ import type { Event } from "../../events/types.ts";
 import { compactionTitle } from "../compaction.ts";
 import { failureMessage } from "../failure.ts";
 import type { Sender, Task } from "../model.ts";
+import type { FileVisualPayload } from "../visual-contract.ts";
 import { visualId } from "../visual.ts";
 import { childChatItems, type ChatChild } from "./child-chat.ts";
 import {
@@ -66,7 +67,8 @@ export type ChatNote = ChatEvent & {
     | "worktree"
     | "compaction"
     | "failure"
-    | "limited";
+    | "limited"
+    | "unsupported";
   text: string;
   /** The setting change explained by a session limit note. */
   limit?: Omit<EventPayloadMap["agent.limited"], "reason">;
@@ -92,9 +94,9 @@ export type ChatAnswers = ChatEvent & {
 export type ChatPlan = ChatEvent &
   Pick<EventPayloadMap["task.plan_ended"], "steps"> & { kind: "plan" };
 
-/** A visual the worker showed, at its latest version. */
+/** A visual the worker showed, at its latest version, which the panel reads by its file. */
 export type ChatVisual = ChatEvent &
-  Pick<EventPayloadMap["agent.visual"], "visual" | "title" | "code"> & {
+  Pick<FileVisualPayload, "visual" | "title" | "file" | "mime_type"> & {
     kind: "visual";
   };
 
@@ -207,12 +209,22 @@ function marker(
     }
 
     if (view.type === "agent.visual") {
-      return {
-        kind: "visual",
-        ...fields,
-        id: visualId(view.data.visual),
-        ...view.data,
-      };
+      const { data } = view;
+      const id = visualId(data.visual);
+
+      if ("code" in data) {
+        return {
+          ...note(
+            "unsupported",
+            `Visual "${data.title}" not shown: inline visuals are no longer supported`,
+          ),
+          id,
+        };
+      }
+
+      const { visual, title, file, mime_type } = data;
+
+      return { kind: "visual", ...fields, id, visual, title, file, mime_type };
     }
 
     if (view.type === "agent.input_decision" && view.data.answers) {
@@ -234,12 +246,16 @@ function marker(
 }
 
 /**
- * Puts a visual's new version where the visual is, if it's among `items`. A
- * read that starts after the first version gets it as a new item, which the
- * panel puts in place.
+ * Puts a visual's new version, or the note for an older inline one, where the
+ * visual is, if it's among `items`. A read that starts after the first
+ * version gets it as a new item, which the panel puts in place.
  */
 function replacedVisual(items: ChatItem[], marker: ChatItem) {
-  if (marker.kind !== "visual") return false;
+  const visual =
+    marker.kind === "visual" ||
+    (marker.kind === "note" && marker.note === "unsupported");
+
+  if (!visual) return false;
   const index = items.findIndex((item) => item.id === marker.id);
   if (index < 0) return false;
   items[index] = marker;
@@ -275,11 +291,11 @@ function showMessage(
  * Chat for a task, in order: its conversation (see `conversation`), answers
  * to the worker's questions, plans that left the pinned card, visuals at
  * their latest version where they were first shown, generated images, an
- * outcome row
- * where each turn ended, with a failed turn's error, standalone task
- * failures, and small notes for a new session, worktree recreation,
- * compaction and a session limited to less than the task asked for. A
- * compaction's note stands in for the output of the command that ran it.
+ * outcome row where each turn ended, with a failed turn's error, standalone
+ * task failures, and small notes for a new session, worktree recreation,
+ * compaction, a session limited to less than the task asked for, and older
+ * inline visuals that Chat no longer shows. A compaction's note stands in for
+ * the output of the command that ran it.
  */
 export function chatItems(task: Task, events: Event[]): ChatItem[] {
   const sorted = [...events].sort((a, b) => a.id - b.id);

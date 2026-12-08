@@ -91,6 +91,10 @@ async function context() {
 
   const c: RunContext = {
     attachments: join(workspace, "attachments"),
+    visuals: {
+      drafts: join(workspace, "drafts"),
+      shown: join(workspace, "shown"),
+    },
     fileChanged: () => {},
     editUnrecorded: () => {},
     task,
@@ -106,6 +110,7 @@ async function context() {
     steerTaken: (id) => taken.push(id),
     planUpdated: () => {},
     visualShown: () => 1,
+    fileShown: () => 1,
     wrappedUp: () => {},
     delta: (id, text) => deltas.push([id, text]),
   };

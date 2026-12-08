@@ -20,6 +20,7 @@ import { projectRepository, type Projects } from "../../projects/projects.ts";
 import { RunError } from "../../providers/run-error.ts";
 import { type Provider } from "../../providers/types.ts";
 import { Settings } from "../../settings/settings.ts";
+import { Visuals } from "../../visuals/visuals.ts";
 import { Workspaces } from "../../workspaces/workspace.ts";
 import { checkCommand, taskCommands } from "../conversation/command-policy.ts";
 import { Drafts } from "../conversation/drafts.ts";
@@ -122,8 +123,9 @@ export class Control {
   activity: ActivityPages;
   projects?: Projects;
   attachments: Attachments;
-  /** Each task's data folder, `<data>/tasks/<task id>`. */
+  /** Each task's data folder, `<data>/tasks/<task id>`, which holds its visuals. */
   taskData: TaskFolders;
+  visuals: Visuals;
   private projectGuard = new ProjectGuard();
   constructor(
     public store: Store,
@@ -152,6 +154,8 @@ export class Control {
       join(dirname(workspaces.root), "tasks"),
       "task_data",
     );
+
+    this.visuals = new Visuals(store, this.taskData);
 
     this.prompts = new SessionPrompts(store, this.attachments);
     this.drafts = new Drafts(store.bus);

@@ -23,7 +23,9 @@ import { Control } from "../../../src/core/service/features/tasks/runtime/contro
 import { Store } from "../../../src/core/service/features/tasks/storage/store.ts";
 import { Workspaces } from "../../../src/core/service/features/workspaces/workspace.ts";
 import { callTool } from "../../../src/core/service/platform/server/tools.ts";
+import { eventPayload } from "../../../src/core/shared/events/payload.ts";
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import { isImageVisual } from "../../../src/core/shared/tasks/visual.ts";
 import { FIXTURE_SERVICE_TOOLS } from "../host/host-helpers.ts";
 import { previewAttachments } from "../scenarios/attachment-scenarios.ts";
 import {
@@ -37,6 +39,7 @@ import {
   previewGeneratedImages,
 } from "../scenarios/codex-reporting.ts";
 import { previewEvents, previewTasks } from "../scenarios/fixtures.ts";
+import { previewVisualFiles } from "../scenarios/visual-files.ts";
 import { replayRecordedEdits } from "./replay-edits.ts";
 
 type FixtureStore = {
@@ -289,17 +292,42 @@ function seedGeneratedImages(store: Store, images: string) {
   }
 }
 
+/**
+ * Stores the fixture visuals' files in their tasks' data folders and records
+ * their versions. A version without content has no file.
+ */
+function seedVisuals(control: Control) {
+  for (const event of previewEvents) {
+    const data = eventPayload(event, "agent.visual");
+    if (!data || !("file" in data)) continue;
+    const { file, mime_type } = data;
+    const content = previewVisualFiles.get(`${event.task_id}/${file}`);
+    control.visuals.prepare(event.task_id);
+
+    if (content !== undefined) {
+      writeFileSync(
+        control.visuals.path(event.task_id, file),
+        Buffer.from(content, isImageVisual(mime_type) ? "base64" : "utf8"),
+      );
+    }
+
+    const task = previewTasks.find(({ id }) => id === event.task_id);
+    if (task) control.store.event(task, "agent.visual", data);
+  }
+}
+
 /** Seed task metadata first, leaving repositories and edit replay until requested. */
 function fixtureStore() {
   if (current) return current;
   const directory = mkdtempSync(join(tmpdir(), "panel-fixture-service-"));
   const store = new Store(join(directory, "fixtures.sqlite"));
   const workspaces = new Workspaces(join(directory, "worktrees"), []);
+
   const images = join(directory, "codex-home", "generated_images");
 
-  // Served tools read changes, attachments and generated images, and manage
-  // worktrees. They never run a task, so the Codex stand-in only names where
-  // its images are.
+  // Served tools read changes, attachments, visuals and generated images, and
+  // manage worktrees. They never run a task, so the Codex stand-in only names
+  // where its images are.
   const codex = { generatedImages: () => images } as Partial<Provider>;
 
   const control = new Control(
@@ -314,6 +342,7 @@ function fixtureStore() {
   for (const task of previewTasks) store.save(structuredClone(task));
   seedAttachments(control);
   seedGeneratedImages(store, images);
+  seedVisuals(control);
 
   return current;
 }

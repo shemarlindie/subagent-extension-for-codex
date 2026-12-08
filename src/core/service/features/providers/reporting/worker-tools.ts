@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { ATTACHMENT_LIMITS } from "../../../../shared/attachments/model.ts";
 import {
   applyPlanUpdate,
   MAX_PLAN_STEPS,
@@ -7,7 +8,6 @@ import {
   planResultLine,
 } from "../../../../shared/tasks/plan.ts";
 import {
-  MAX_VISUAL_CODE,
   VISUAL_SERIES_COUNT,
   visualTokens,
 } from "../../../../shared/tasks/visual.ts";
@@ -99,18 +99,21 @@ export function reportingTools(c: RunContext) {
     ),
     report(
       "show_visual",
-      `Show a visual in the user's panel, such as a chart, diagram, mockup or small interactive page. Before your first visual, call visual_guide with the kinds you're drawing, and again for a new kind. Pass self-contained SVG or HTML in code, at most ${MAX_VISUAL_CODE} characters. It renders in a sandboxed frame without network access, so only inline scripts, inline styles and data URL images work. A link the user clicks shows below the visual, for them to open in their browser. Use the CSS variables ${visualTokens.join(", ")} and --series-1 to --series-${VISUAL_SERIES_COUNT} so it matches the panel's light and dark themes. Give an SVG visual a width and height in pixels equal to its viewBox, at most 720 wide, so its text draws at the size you set. It shrinks to fit a narrow panel. Wrap an HTML visual in one element with a max-width at its ideal width. Use it whenever a visual would show something better than text. To fix or update a visual you showed, pass its number in replaces.`,
+      `Show a visual in the user's panel, such as a chart, diagram, mockup, small interactive page or image. Before your first visual, call visual_guide with the kinds you're drawing, and again for a new kind. Write the visual as one self-contained HTML, SVG, PNG or JPEG file of at most ${ATTACHMENT_LIMITS.messageBytes / 1024 / 1024} MB in ${c.visuals.drafts}, which you can write in every permission mode, including plan mode, then pass its path. The panel shows a copy, so a later edit to the file changes nothing until you show it again. HTML and SVG render in a sandboxed frame without network access, so only inline scripts, inline styles and data URL images work. A link the user clicks shows below the visual, for them to open in their browser. Use the CSS variables ${visualTokens.join(", ")} and --series-1 to --series-${VISUAL_SERIES_COUNT} so it matches the panel's light and dark themes. Give an SVG visual a width and height in pixels equal to its viewBox, at most 720 wide, so its text draws at the size you set. It shrinks to fit a narrow panel. Wrap an HTML visual in one element with a max-width at its ideal width. Use it whenever a visual would show something better than text. To fix or update a visual you showed, pass its number in replaces.`,
       {
         title: z.string(),
-        code: z.string(),
+        path: z
+          .string()
+          .describe(
+            `The file's path, absolute or relative to ${c.visuals.drafts}.`,
+          ),
         replaces: z.number().int().optional(),
       },
-      ({ title, code, replaces }) => {
-        const visual = c.visualShown(title, code, replaces);
+      ({ title, path, replaces }) => {
+        const visual = c.visualShown(title, path, replaces);
 
         logEvent("debug", "provider.visual_shown", {
           visual,
-          chars: code.length,
           replaced: replaces !== undefined,
         });
 
