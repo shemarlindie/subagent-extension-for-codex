@@ -114,14 +114,13 @@ test("an open menu offers a PNG when the current version can draw one", async ()
   expect(await screen.findByRole("menuitem", { name: /PNG/ })).toBeTruthy();
 });
 
-test("an image visual and a lone data URL image save with their own bytes and format, and only the image visual opens", async () => {
-  // Wrapped, as base64 often is.
-  const base64 = "/9j/4AAQ\nSkZJRgABAQ==";
+test("an image visual saves with its own bytes and format, and opens", async () => {
+  const base64 = "/9j/4AAQSkZJRgABAQ==";
   const files: File[] = [];
   const openFile = vi.fn(async () => {});
   const path = "/data/tasks/task/visuals/published/2-1.jpg";
 
-  const { rerender, user } = renderMenu(
+  const { user } = renderMenu(
     async (file) => {
       files.push(file);
 
@@ -137,36 +136,30 @@ test("an image visual and a lone data URL image save with their own bytes and fo
     openFile,
   );
 
-  const saveJpeg = async () => {
-    await user.click(screen.getByRole("button", { name: /Download/ }));
-    const jpeg = await screen.findByRole("menuitem", { name: /JPEG/ });
-    const items = screen.getAllByRole("menuitem").length;
-    await user.click(jpeg);
-
-    return items;
-  };
-
   // An image visual has no code to copy or page to save, and it opens.
-  expect(await saveJpeg()).toBe(2);
+  await user.click(screen.getByRole("button", { name: /Download or open/ }));
+  const jpeg = await screen.findByRole("menuitem", { name: /JPEG/ });
+  expect(screen.getAllByRole("menuitem")).toHaveLength(2);
+  await user.click(jpeg);
   await user.click(screen.getByRole("button", { name: /Download or open/ }));
   await user.click(await screen.findByRole("menuitem", { name: "Open" }));
   expect(openFile).toHaveBeenCalledWith(path);
 
-  // HTML runs only in the sandboxed frame, so it copies and saves but doesn't
-  // open.
-  rerender(version(`<img src="data:image/jpeg;base64,${base64}" alt="">`));
-  expect(await saveJpeg()).toBe(3);
+  const saved = await Promise.all(
+    files.map(async (file) => [
+      file.name,
+      file.type,
+      new Uint8Array(await file.arrayBuffer()),
+    ]),
+  );
 
-  for (const file of files) {
-    expect(file.name).toBe("monthly-signups.jpg");
-    expect(file.type).toBe("image/jpeg");
-
-    expect(new Uint8Array(await file.arrayBuffer())).toEqual(
+  expect(saved).toEqual([
+    [
+      "monthly-signups.jpg",
+      "image/jpeg",
       new Uint8Array(Buffer.from(base64, "base64")),
-    );
-  }
-
-  expect(files).toHaveLength(2);
+    ],
+  ]);
 });
 
 test("a save that finishes after a later one leaves the later outcome in place", async () => {

@@ -19,7 +19,6 @@ import {
 } from "./visual-export.ts";
 import {
   base64Image,
-  prepareRasterImage,
   prepareVisualImage,
   type RasterImage,
   type VisualImage,
@@ -43,19 +42,14 @@ function prepare(item: ShownVisual): Prepared {
     return { raster: base64Image(item.mime_type, item.content) };
   }
 
-  return {
-    text: true,
-    image: prepareVisualImage(item.content),
-    raster: prepareRasterImage(item.content),
-  };
+  return { text: true, image: prepareVisualImage(item.content) };
 }
 
 /**
  * Copies or saves a visual. Saved pages and drawn PNGs carry the panel's
- * theme at the click, and an image visual or a raster image in HTML saves as
- * its own image. An image visual also opens in the host's viewer where the
- * host can open files. A declined save shows nothing, since a cancelled
- * dialog looks the same.
+ * theme at the click, and an image visual saves as its own image. An image
+ * visual also opens in the host's viewer where the host can open files. A
+ * declined save shows nothing, since a cancelled dialog looks the same.
  */
 export function VisualMenu({ item, openFile }: VisualMenuProps) {
   const controller = useController();
