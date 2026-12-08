@@ -17,7 +17,7 @@ import {
   claudeAdminToken,
   deniedFileAccess,
   folderRules,
-  writesDraft,
+  writesStaging,
 } from "../configuration/file-access.ts";
 import { recordClaudeFileEdits } from "./file-edits.ts";
 import { isWorkerTool, workerToolNames } from "./worker-tool-names.ts";
@@ -63,7 +63,7 @@ const denied = (reason: string): HookJSONOutput => ({
  *
  * The worker can read attachments as soon as they arrive. Deny rules, the
  * sandbox's write list and the hook keep the files read-only, as they do
- * shown visuals. Allow rules let the worker write visual drafts in any mode,
+ * published visuals. Allow rules let the worker write staged visuals in any mode,
  * and in plan mode, which asks despite them, the service approves.
  */
 export async function claudeTurnOptions(
@@ -80,7 +80,7 @@ export async function claudeTurnOptions(
   if (!workspace) throw new Error("The task has no workspace.");
   const adminToken = await claudeAdminToken();
   const attachments = c.attachments;
-  const { drafts, shown } = c.visuals;
+  const { staging, published } = c.visuals;
 
   return {
     pathToClaudeCodeExecutable: executable,
@@ -97,7 +97,7 @@ export async function claudeTurnOptions(
     sandbox: {
       ...(policy.sandbox ? { enabled: true, failIfUnavailable: true } : {}),
       // An inherited sandbox also needs to protect these folders.
-      filesystem: { denyWrite: [attachments, shown] },
+      filesystem: { denyWrite: [attachments, published] },
     },
     additionalDirectories: existsSync(attachments) ? [attachments] : undefined,
     abortController,
@@ -110,12 +110,12 @@ export async function claudeTurnOptions(
     settings: {
       bashEditDiffEnabled: true,
       permissions: {
-        allow: [...workerToolNames, ...folderRules(drafts)],
+        allow: [...workerToolNames, ...folderRules(staging)],
         // Inside the sandbox, Claude Code applies these to every program.
         deny: [
           adminTokenRule(adminToken),
           ...folderRules(attachments),
-          ...folderRules(shown),
+          ...folderRules(published),
         ],
       },
     },
@@ -181,7 +181,7 @@ export async function claudeTurnOptions(
 
               const reason = await deniedFileAccess(
                 adminToken,
-                { attachments, shownVisuals: shown },
+                { attachments, publishedVisuals: published },
                 input.tool_name,
                 input.tool_input as Record<string, unknown>,
                 workspace,
@@ -197,7 +197,7 @@ export async function claudeTurnOptions(
       // A policy that keeps only managed rules drops the allow rules.
       if (
         isWorkerTool(tool) ||
-        (await writesDraft(drafts, tool, input, workspace))
+        (await writesStaging(staging, tool, input, workspace))
       ) {
         return { behavior: "allow", updatedInput: input };
       }

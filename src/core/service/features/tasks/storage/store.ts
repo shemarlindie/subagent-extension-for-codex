@@ -476,7 +476,7 @@ export class Store {
     ])[0];
   }
 
-  /** The `agent.visual` event that recorded a shown file. */
+  /** The `agent.visual` event that recorded a published file. */
   visualEvent(id: string, file: string): Event | undefined {
     return readEvents(
       this.orm,

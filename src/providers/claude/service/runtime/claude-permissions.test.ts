@@ -139,10 +139,10 @@ test("every task denies the admin token, and its hook denies file tools on it", 
   assert.equal(await decision("Grep", { pattern: "x" }), undefined);
 });
 
-test("a task's attachments and shown visuals are readable and fixed, and its visual drafts writable: rules, the sandbox's write list and the hook", async () => {
+test("a task's attachments and published visuals are readable and fixed, and its visual staging folder writable: rules, the sandbox's write list and the hook", async () => {
   const { c, workspace } = await context();
   const folder = c.attachments;
-  const { drafts, shown } = c.visuals;
+  const { staging, published } = c.visuals;
 
   setClaudeOptions(c.task, {
     permission_mode: "bypassPermissions",
@@ -163,38 +163,38 @@ test("a task's attachments and shown visuals are readable and fixed, and its vis
   assert.deepEqual(options.additionalDirectories, [folder]);
 
   assert.deepEqual(options.sandbox?.filesystem, {
-    denyWrite: [folder, shown],
+    denyWrite: [folder, published],
   });
 
   expect(options.settings).toMatchObject({
     permissions: {
       allow: expect.arrayContaining([
-        `Edit(/${drafts}/**)`,
-        `Write(/${drafts}/**)`,
+        `Edit(/${staging}/**)`,
+        `Write(/${staging}/**)`,
       ]),
       deny: [
         expect.stringMatching(/^Read/),
         `Edit(/${folder}/**)`,
         `Write(/${folder}/**)`,
-        `Edit(/${shown}/**)`,
-        `Write(/${shown}/**)`,
+        `Edit(/${published}/**)`,
+        `Write(/${published}/**)`,
       ],
     },
   });
 
   assert.equal(
-    await editDecision(options, "Write", join(shown, "1-1.svg")),
+    await editDecision(options, "Write", join(published, "1-1.svg")),
     "deny",
   );
 
   // Plan mode asks for every write despite the allow rule, so the service
-  // approves drafts and asks for the rest.
+  // approves staged files and asks for the rest.
   c.input = async () => ({ approved: false });
 
   const write = (path: string) =>
     askPermission(options, c.signal, "Write", { file_path: path });
 
-  assert.equal((await write(join(drafts, "chart.svg"))).behavior, "allow");
+  assert.equal((await write(join(staging, "chart.svg"))).behavior, "allow");
   assert.equal((await write(join(workspace, "a.ts"))).behavior, "deny");
 
   const file = join(folder, "1-note.txt");

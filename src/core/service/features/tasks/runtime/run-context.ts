@@ -85,7 +85,7 @@ export function runContext(
     planUpdated,
     visuals: c.visuals.prepare(t.id),
     visualShown: (title, path, replaces) =>
-      c.visuals.showDraft(t, title, path, replaces),
+      c.visuals.showStaged(t, title, path, replaces),
     fileShown: (title, path) => c.visuals.show(t, title, path),
     wrappedUp: wrapUpRecorder(a, planUpdated),
     delta: (messageId, text) => c.drafts.append(t.owner, t.id, messageId, text),

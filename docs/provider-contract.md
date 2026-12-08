@@ -87,8 +87,8 @@ taken. The plan ends with its turn, and `task.plan_ended` records its move to
 Chat history.
 
 A provider shows a worker's visual in Chat with `RunContext.visualShown`, given
-a file in `RunContext.visuals.drafts`. The provider lets the worker write there
-in every mode, and keeps `RunContext.visuals.shown` read-only.
+a file in `RunContext.visuals.staging`. The provider lets the worker write there
+in every mode, and keeps `RunContext.visuals.published` read-only.
 `RunContext.fileShown` shows a file from anywhere, such as an image the provider
 generated.
 

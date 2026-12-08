@@ -92,8 +92,8 @@ async function context() {
   const c: RunContext = {
     attachments: join(workspace, "attachments"),
     visuals: {
-      drafts: join(workspace, "drafts"),
-      shown: join(workspace, "shown"),
+      staging: join(workspace, "staging"),
+      published: join(workspace, "published"),
     },
     fileChanged: () => {},
     editUnrecorded: () => {},

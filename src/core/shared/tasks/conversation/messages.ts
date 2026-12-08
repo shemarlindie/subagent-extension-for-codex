@@ -43,7 +43,7 @@ export type ConversationMessage = {
   attachments?: MessageAttachment[];
   /** A reply's wrap-up from the worker. */
   wrap_up?: WrapUp;
-  /** A visual's shown file, when the caller gives `conversation` its folder. */
+  /** A visual's published file, when the caller gives `conversation` its folder. */
   path?: string;
 };
 
@@ -59,7 +59,7 @@ function queueStates(task: TaskView) {
   return waiting;
 }
 
-/** A visual's line, with its shown file's path when the caller gives one. */
+/** A visual's line, with its published file's path when the caller gives one. */
 function visualLine(
   data: AgentVisualPayload,
   visualPath?: (file: string) => string,
@@ -76,7 +76,7 @@ function visualLine(
  * successful turn's reply, with a line for each visual the worker showed. A
  * reply that repeats the turn's last worker message takes that message's
  * place and id, so it doesn't show twice. A visual's new version updates its
- * line. `visualPath` gives a shown file's path.
+ * line. `visualPath` gives a published file's path.
  */
 export function conversation(
   task: TaskView,

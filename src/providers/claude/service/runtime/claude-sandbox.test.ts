@@ -13,7 +13,7 @@ test("default settings leave the sandbox and tools to the user's configuration a
   const { c, options, check, decide, asked } = await runWithPolicy(parity);
 
   assert.deepEqual(options.sandbox, {
-    filesystem: { denyWrite: [c.attachments, c.visuals.shown] },
+    filesystem: { denyWrite: [c.attachments, c.visuals.published] },
   });
 
   assert.equal(options.managedSettings, undefined);
@@ -46,7 +46,7 @@ test("the sandbox setting turns on Claude Code's sandbox, and subagents can be t
     enabled: true,
     failIfUnavailable: true,
     filesystem: {
-      denyWrite: [sandboxed.c.attachments, sandboxed.c.visuals.shown],
+      denyWrite: [sandboxed.c.attachments, sandboxed.c.visuals.published],
     },
   });
 

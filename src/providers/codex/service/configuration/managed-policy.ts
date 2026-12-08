@@ -93,9 +93,8 @@ export function policySummary(
         "Saved workspace access":
           blocked.some((entry) => entry.fallback) &&
           "A saved Ask for approval or Approve for me setting is limited to read only.",
-        "Visual drafts":
-          workspaceBlocked(managed) &&
-          "Read-only workers can't write visual drafts.",
+        Visuals:
+          workspaceBlocked(managed) && "Read-only workers can't show visuals.",
         "Default service tier": defaults?.serviceTier,
         "Automatic review":
           !!required?.length && `Required for ${required.join(", ")}.`,
@@ -204,13 +203,13 @@ export function resolvePreset(
 
   const { permissions, approvalPolicy, approvalsReviewer } = nativePreset(mode);
 
-  // Read-only workers write visual drafts through the workspace profile,
-  // unless managed policy blocks it.
-  const drafts = mode === "read-only" && !workspaceBlocked(managed);
+  // Read-only workers stage visuals through the workspace profile, unless
+  // managed policy blocks it.
+  const staging = mode === "read-only" && !workspaceBlocked(managed);
 
   return {
     mode,
-    permissions: drafts ? ":workspace" : permissions,
+    permissions: staging ? ":workspace" : permissions,
     approvalPolicy,
     approvalsReviewer,
   };
@@ -218,14 +217,15 @@ export function resolvePreset(
 
 /**
  * The folders a workspace profile writes, which replace its default roots.
- * Read-only workers write only visual drafts. Other profiles need none.
+ * Read-only workers write only the visual staging folder. Other profiles need
+ * none.
  */
 export function workspaceRoots(
   { mode, permissions }: ReturnType<typeof resolvePreset>,
   cwd: string,
-  drafts: string,
+  staging: string,
 ) {
   if (permissions !== ":workspace") return undefined;
 
-  return mode === "read-only" ? [drafts] : [cwd, drafts];
+  return mode === "read-only" ? [staging] : [cwd, staging];
 }

@@ -58,7 +58,7 @@ async function toolTarget(input: Record<string, unknown>, workspace: string) {
 }
 
 /** Folders the worker reads and must not change. */
-export type ReadOnlyFolders = { attachments: string; shownVisuals: string };
+export type ReadOnlyFolders = { attachments: string; publishedVisuals: string };
 
 /** Managed policy can drop deny rules. Check the native file tool's resolved target once. */
 export async function deniedFileAccess(
@@ -81,26 +81,26 @@ export async function deniedFileAccess(
     return "Task attachments are read-only";
   }
 
-  if (writes && within(readOnly.shownVisuals, target)) {
-    return "Shown visuals are read-only. Write a new file to the drafts folder and show it.";
+  if (writes && within(readOnly.publishedVisuals, target)) {
+    return "Published visuals are read-only. Write a new file to the staging folder and show it.";
   }
 
   return undefined;
 }
 
 /**
- * Whether a file tool writes in the visual drafts folder. Plan mode asks for
+ * Whether a file tool writes in the visual staging folder. Plan mode asks for
  * every write despite an allow rule.
  */
-export async function writesDraft(
-  drafts: string,
+export async function writesStaging(
+  staging: string,
   tool: string,
   input: Record<string, unknown>,
   workspace: string,
 ) {
   return (
     writeTools.includes(tool) &&
-    within(drafts, await toolTarget(input, workspace))
+    within(staging, await toolTarget(input, workspace))
   );
 }
 

@@ -1,4 +1,4 @@
-// Shown visual versions and their files, which the fixture service stores so
+// Published visual versions and their files, which the fixture service stores so
 // the panel can read them.
 import type { FileVisualPayload } from "../../../src/core/shared/tasks/visual-contract.ts";
 import {
@@ -7,7 +7,7 @@ import {
 } from "../../../src/core/shared/tasks/visual.ts";
 
 /**
- * Each shown version's content by `<task id>/<file>`. Images are base64. A
+ * Each published version's content by `<task id>/<file>`. Images are base64. A
  * version left out has no file, as if removed by hand.
  */
 export const previewVisualFiles = new Map<string, string>();

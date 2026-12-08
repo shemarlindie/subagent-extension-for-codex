@@ -111,8 +111,8 @@ export async function context() {
   const c: RunContext = {
     attachments: join(await realpath(data), "attachments", task.id),
     visuals: {
-      drafts: join(await realpath(data), "visuals", "drafts"),
-      shown: join(await realpath(data), "visuals", "shown"),
+      staging: join(await realpath(data), "visuals", "staging"),
+      published: join(await realpath(data), "visuals", "published"),
     },
     fileChanged: vi.fn(),
     editUnrecorded: vi.fn(),

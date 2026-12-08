@@ -16,7 +16,7 @@ export const isImageVisual = (type: VisualType) =>
   type === "image/png" || type === "image/jpeg";
 
 /**
- * A page of a shown visual's file, as `app_get_visual` returns it, with the
+ * A page of a published visual's file, as `app_get_visual` returns it, with the
  * file's absolute path for hosts that open files.
  */
 export type VisualPage = FilePage & { mime_type: VisualType; path: string };

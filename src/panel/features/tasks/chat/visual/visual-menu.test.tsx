@@ -18,7 +18,7 @@ const item: ShownVisual = {
   file: "2-1.svg",
   mime_type: "image/svg+xml",
   content: "<svg><text>Jan</text></svg>",
-  path: "/data/tasks/task/visuals/shown/2-1.svg",
+  path: "/data/tasks/task/visuals/published/2-1.svg",
 };
 
 /** A later version of the visual. */
@@ -119,7 +119,7 @@ test("an image visual and a lone data URL image save with their own bytes and fo
   const base64 = "/9j/4AAQ\nSkZJRgABAQ==";
   const files: File[] = [];
   const openFile = vi.fn(async () => {});
-  const path = "/data/tasks/task/visuals/shown/2-1.jpg";
+  const path = "/data/tasks/task/visuals/published/2-1.jpg";
 
   const { rerender, user } = renderMenu(
     async (file) => {

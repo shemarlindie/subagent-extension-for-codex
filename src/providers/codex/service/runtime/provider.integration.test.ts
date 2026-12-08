@@ -116,7 +116,10 @@ it.each([
       queue: [],
     },
     attachments: root,
-    visuals: { drafts: join(root, "drafts"), shown: join(root, "shown") },
+    visuals: {
+      staging: join(root, "staging"),
+      published: join(root, "published"),
+    },
     signal: controller.signal,
     execution: {
       ...execution,

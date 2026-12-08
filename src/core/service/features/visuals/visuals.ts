@@ -51,9 +51,9 @@ const validContent = (bytes: Buffer, type: VisualType, name: string) =>
 
 /**
  * The visuals workers show, as files in their task's data folder. The worker
- * writes a file to `visuals/drafts`, and showing it copies it to
- * `visuals/shown`, which only the service writes, so a shown version never
- * changes. Each version's `agent.visual` event records its file.
+ * writes a file to `visuals/staging`, and showing it copies it to
+ * `visuals/published`, which only the service writes, so a published version
+ * never changes. Each version's `agent.visual` event records its file.
  */
 export class Visuals {
   constructor(
@@ -65,37 +65,40 @@ export class Visuals {
   folders(taskId: string) {
     const root = join(this.tasks.folder(taskId), "visuals");
 
-    return { drafts: join(root, "drafts"), shown: join(root, "shown") };
+    return {
+      staging: join(root, "staging"),
+      published: join(root, "published"),
+    };
   }
 
-  /** Creates the task's visual folders, so the worker can write drafts. */
+  /** Creates the task's visual folders, so the worker can stage files. */
   prepare(taskId: string) {
     const folders = this.folders(taskId);
-    mkdirSync(folders.drafts, { recursive: true, mode: 0o700 });
-    mkdirSync(folders.shown, { recursive: true, mode: 0o700 });
+    mkdirSync(folders.staging, { recursive: true, mode: 0o700 });
+    mkdirSync(folders.published, { recursive: true, mode: 0o700 });
 
     return folders;
   }
 
-  /** A shown version's file. */
+  /** A published version's file. */
   path(taskId: string, file: string) {
-    return join(this.folders(taskId).shown, file);
+    return join(this.folders(taskId).published, file);
   }
 
   /**
-   * Shows the file at `path` in the task's drafts folder, where a relative
+   * Shows the file at `path` in the task's staging folder, where a relative
    * path resolves. See `show`.
    */
-  showDraft(t: Task, title: string, path: string, replaces?: number) {
-    const { drafts } = this.folders(t.id);
-    const root = realPath(drafts);
-    const source = realPath(resolve(drafts, path));
+  showStaged(t: Task, title: string, path: string, replaces?: number) {
+    const { staging } = this.folders(t.id);
+    const root = realPath(staging);
+    const source = realPath(resolve(staging, path));
 
     if (!source) throw new ReportingInputError(`There is no file at ${path}.`);
 
     if (!root || !within(root, source)) {
       throw new ReportingInputError(
-        `The file must be in ${drafts}. Write it there, then show it.`,
+        `The file must be in ${staging}. Write it there, then show it.`,
       );
     }
 
@@ -104,7 +107,7 @@ export class Visuals {
 
   /**
    * Shows an HTML, SVG, PNG or JPEG file in Chat and returns the visual's
-   * number. It copies the file to `visuals/shown` and records it. With
+   * number. It copies the file to `visuals/published` and records it. With
    * `replaces`, the new version takes that visual's place and number. Throws
    * for another type, a file over the attachment limit or a number the task
    * hasn't shown.
@@ -154,14 +157,14 @@ export class Visuals {
     }
 
     const visual = replaces ?? shownBefore + 1;
-    const { shown } = this.prepare(t.id);
+    const { published } = this.prepare(t.id);
 
     const version =
-      readdirSync(shown).filter((name) => name.startsWith(`${visual}-`))
+      readdirSync(published).filter((name) => name.startsWith(`${visual}-`))
         .length + 1;
 
     const file = `${visual}-${version}${storedExtension[type]}`;
-    const target = join(shown, file);
+    const target = join(published, file);
     writeFileSync(target, bytes, { mode: 0o600, flag: "wx" });
 
     try {
@@ -187,7 +190,7 @@ export class Visuals {
     return visual;
   }
 
-  /** A page of a shown version and its path, by its file name. */
+  /** A page of a published version and its path, by its file name. */
   async page(
     taskId: string,
     file: string,

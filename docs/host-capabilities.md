@@ -86,7 +86,7 @@ opens files in the host's viewer through `openai/files/open`:
 - worker file links in Chat and Activity open the task workspace file
 - Codex file citations open their cited path, wherever it is
 - the Changes preview's **Open** action opens the changed file
-- an image visual's **Open** action opens its shown file
+- an image visual's **Open** action opens its published file
 
 Other hosts use the panel's preview for attachments, show file links as text and
 leave out **Open**.

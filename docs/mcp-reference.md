@@ -77,14 +77,14 @@ is theirs.
 
 ### Worker visuals
 
-A worker writes an HTML, SVG, PNG or JPEG file in its task's drafts folder and
-passes its path to `show_visual`. The service copies the file to
-`<data>/tasks/<task id>/visuals/shown`, which workers can't change, so a later
-draft edit leaves the shown version as it was.
+A worker writes an HTML, SVG, PNG or JPEG file in its task's `visuals/staging`
+folder and passes its path to `show_visual`. The service copies the file to
+`<data>/tasks/<task id>/visuals/published`, which workers can't change, so a
+later edit to the staged file leaves the published version as it was.
 
 `list_messages` returns each visual as a `visual` message. Its text contains the
-visual's number and title, and `path` is the shown file, which you can read. An
-updated visual arrives as a new message with the same ID.
+visual's number and title, and `path` is the published file, which you can read.
+An updated visual arrives as a new message with the same ID.
 
 ### Attachments
 
@@ -318,10 +318,10 @@ once the stored file's content changes. Missing or unreadable snapshots return
 `state: "unavailable"`. See [Transport](panel-guide.md#transport) for panel
 refresh behavior.
 
-`app_get_visual` returns the same pages for a shown visual, given `task_id` and
-the `file` its `agent.visual` event recorded. Pages include the visual's MIME
-type and the file's absolute path, which hosts that open files use. A missing or
-changed file is an error.
+`app_get_visual` returns the same pages for a published visual, given `task_id`
+and the `file` its `agent.visual` event recorded. Pages include the visual's
+MIME type and the file's absolute path, which hosts that open files use. A
+missing or changed file is an error.
 
 For [hosts that open files](host-capabilities.md#opening-files),
 `app_get_attachment_path` returns the absolute path of the same attachment's

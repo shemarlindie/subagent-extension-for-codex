@@ -995,8 +995,8 @@ test("run emits result accounting exactly once for success and failure", async (
     context.attachments = join(workspace, "attachments");
 
     context.visuals = {
-      drafts: join(workspace, "drafts"),
-      shown: join(workspace, "shown"),
+      staging: join(workspace, "staging"),
+      published: join(workspace, "published"),
     };
 
     context.signal = new AbortController().signal;

@@ -7,7 +7,7 @@ export interface FileVisualPayload {
   /** The visual's number in its task. A new version keeps the number. */
   visual: number;
   title: string;
-  /** The version's file in the task's `visuals/shown` folder. */
+  /** The version's file in the task's `visuals/published` folder. */
   file: string;
   mime_type: VisualType;
   bytes: number;

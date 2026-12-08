@@ -343,11 +343,11 @@ Codex workers can view image attachments and workspace images when the image
 viewer is enabled, and generate images when image generation is enabled.
 
 Every permission profile can also write the task's
-[visual drafts](mcp-reference.md#worker-visuals). **Read only** uses Codex's
-workspace profile with the drafts folder as its only writable root and no
-approvals. Codex shows it as workspace-write, and it can write the system temp
-folder. When managed policy blocks the workspace profile, **Read only** uses the
-read-only profile and can't write drafts.
+[visual staging folder](mcp-reference.md#worker-visuals). **Read only** uses
+Codex's workspace profile with the staging folder as its only writable root and
+no approvals. Codex shows it as workspace-write, and it can write the system
+temp folder. When managed policy blocks the workspace profile, **Read only**
+uses the read-only profile and can't show visuals.
 
 Workers exclude the Delegated Work control plugin, its named server and desktop
 turn notifications. Desktop browser and computer-use tools are outside the
@@ -393,9 +393,9 @@ Claude's file tools have read-only access to
 Code rejects access to a new attachment folder mid-turn, the message still
 arrives and reading the attachment may require approval. The sandbox also blocks
 commands from changing attachments. Scripts running outside the sandbox can
-still change them. The same protections keep shown
-[visuals](mcp-reference.md#worker-visuals) fixed, and file tools can write
-visual drafts without approval in every mode, including plan mode.
+still change them. The same protections keep published
+[visuals](mcp-reference.md#worker-visuals) fixed, and file tools can write the
+visual staging folder without approval in every mode, including plan mode.
 
 Worktrees separate checkouts but do not restrict commands. With default
 settings, a task with a write profile has your full Claude Code capabilities.

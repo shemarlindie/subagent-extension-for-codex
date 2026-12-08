@@ -110,7 +110,7 @@ test("a visual's line leaves the reply to the turn's message, and a new version 
       event(5, "task.started", { turn: 2 }),
       visual(6, "Chart, fixed"),
     ],
-    (file) => `/visuals/shown/${file}`,
+    (file) => `/visuals/published/${file}`,
   );
 
   assert.deepEqual(
@@ -118,7 +118,7 @@ test("a visual's line leaves the reply to the turn's message, and a new version 
     [
       ["request", 0, 1, "request", undefined],
       ["sdk_1", 4, 1, "reply", undefined],
-      ["visual_1", 6, 2, "visual", "/visuals/shown/1-6.svg"],
+      ["visual_1", 6, 2, "visual", "/visuals/published/1-6.svg"],
     ],
   );
 });

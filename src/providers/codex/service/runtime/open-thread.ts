@@ -168,7 +168,7 @@ export async function openThread(
         runtimeWorkspaceRoots: workspaceRoots(
           effective,
           cwd,
-          ctx.visuals.drafts,
+          ctx.visuals.staging,
         ),
         developerInstructions: workerInstructions(
           ctx.task,

@@ -10,7 +10,7 @@ import type { RunContext } from "../../providers/types.ts";
 import { pollMessages } from "../conversation/message-poll.ts";
 import { input, setup, TestProvider, until } from "./control-test-harness.ts";
 
-test("a worker shows draft files as numbered visuals, whose shown copies Chat and the parent read and a later draft edit leaves alone", async () => {
+test("a worker shows staged files as numbered visuals, whose published copies Chat and the parent read and a later staged edit leaves alone", async () => {
   const provider = new TestProvider();
   const run = provider.run.bind(provider);
   let context: RunContext | undefined;
@@ -31,23 +31,23 @@ test("a worker shows draft files as numbered visuals, whose shown copies Chat an
     await until(() => !!context);
     assert.ok(context);
     const ctx = context;
-    const { drafts } = ctx.visuals;
-    const draft = (name: string) => join(drafts, name);
+    const { staging } = ctx.visuals;
+    const staged = (name: string) => join(staging, name);
 
-    await writeFile(draft("chart.svg"), "<svg>1</svg>");
-    await writeFile(draft("cards.html"), "<div></div>");
+    await writeFile(staged("chart.svg"), "<svg>1</svg>");
+    await writeFile(staged("cards.html"), "<div></div>");
     assert.equal(ctx.visualShown("Chart", "chart.svg"), 1);
-    assert.equal(ctx.visualShown("Cards", draft("cards.html")), 2);
+    assert.equal(ctx.visualShown("Cards", staged("cards.html")), 2);
 
     const cursor = store.lastEventId(task.id);
-    await writeFile(draft("chart.svg"), "<svg>2</svg>");
+    await writeFile(staged("chart.svg"), "<svg>2</svg>");
     assert.equal(ctx.visualShown("Chart, fixed", "chart.svg", 1), 1);
 
     // A refused call records nothing, so Chat below has no visual 3.
-    await writeFile(draft("notes.txt"), "notes");
-    await writeFile(draft("broken.png"), "not a PNG");
-    await writeFile(draft("huge.png"), "");
-    await truncate(draft("huge.png"), ATTACHMENT_LIMITS.messageBytes + 1);
+    await writeFile(staged("notes.txt"), "notes");
+    await writeFile(staged("broken.png"), "not a PNG");
+    await writeFile(staged("huge.png"), "");
+    await truncate(staged("huge.png"), ATTACHMENT_LIMITS.messageBytes + 1);
     await writeFile(join(repo, "outside.svg"), "<svg/>");
 
     for (const [path, error, replaces] of [
@@ -57,7 +57,7 @@ test("a worker shows draft files as numbered visuals, whose shown copies Chat an
         3,
       ],
       ["missing.svg", /There is no file at missing.svg./],
-      [join(repo, "outside.svg"), /The file must be in .*drafts/],
+      [join(repo, "outside.svg"), /The file must be in .*staging/],
       ["notes.txt", /must be an .html, .svg, .png or .jpg file/],
       ["broken.png", /isn't a whole PNG image/],
       ["huge.png", /over the 50 MB limit/],
@@ -87,8 +87,8 @@ test("a worker shows draft files as numbered visuals, whose shown copies Chat an
       ["visual_1", "Chart, fixed", "1-2.svg", "image/svg+xml"],
     ]);
 
-    // Each version keeps the draft as it was shown.
-    await writeFile(draft("chart.svg"), "<svg>3</svg>");
+    // Each version keeps the staged file as it was shown.
+    await writeFile(staged("chart.svg"), "<svg>3</svg>");
     const page = (file: string) => c.visuals.page(task.id, file);
     assert.equal((await page("1-1.svg")).content, "<svg>1</svg>");
     assert.equal((await page("1-2.svg")).content, "<svg>2</svg>");
@@ -96,7 +96,7 @@ test("a worker shows draft files as numbered visuals, whose shown copies Chat an
     await rm(c.visuals.path(task.id, "2-1.html"));
     await assert.rejects(page("2-1.html"), /missing or changed/);
 
-    // The parent reads a line and the shown file for each visual, which a new
+    // The parent reads a line and the published file for each visual, which a new
     // version moves to the end.
     const read = await pollMessages(
       store,
