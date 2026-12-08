@@ -1,0 +1,7 @@
+/* Holds room for some of the image while it loads. */
+.generated-image-loading {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  color: var(--muted);
+}

@@ -328,6 +328,19 @@
   margin-top: 5px;
   font-size: 11px;
 }
+.generated-image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.generated-image .file-preview {
+  margin-top: 6px;
+}
+/* The shared toolbar spacing uses --dialog-pad, which only dialogs set. */
+.generated-image .file-preview-toolbar {
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+}
 .activity-attachment-list {
   display: flex;
   flex-direction: column;
