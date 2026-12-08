@@ -323,23 +323,20 @@
 .activity-body .activity-group-secondary {
   margin: 5px 0 0;
 }
-.activity-attachments,
-.activity-group .generated-image {
+.activity-attachments {
   margin-top: 5px;
   font-size: 11px;
 }
-.generated-image-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
+.activity-attachments-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
-.generated-image .file-preview {
-  margin-top: 6px;
+.activity-attachments-toggle .chevron {
+  transition: transform var(--motion-base) var(--ease-out);
 }
-/* The shared toolbar spacing uses --dialog-pad, which only dialogs set. */
-.generated-image .file-preview-toolbar {
-  margin-bottom: 6px;
-  padding-bottom: 6px;
+.activity-attachments-toggle[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
 }
 .activity-attachment-list {
   display: flex;

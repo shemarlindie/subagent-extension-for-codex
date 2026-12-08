@@ -1243,6 +1243,13 @@ body[data-expanded-panel="true"]
 .chat-message[data-kind="image"]:has(> .chat-image) {
   width: fit-content;
 }
+/* Holds room for some of the image while it loads. */
+.chat-image-loading {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  color: var(--muted);
+}
 /* Scales down to fit, so a tall image leaves room for the conversation. */
 .chat-image {
   display: block;

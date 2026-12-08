@@ -16,7 +16,7 @@ type Sources = { store: Store; providers: Map<string, Provider> };
  * recorded. The file must resolve inside the folder where the task's provider
  * saves generated images, so the panel can't name any other file.
  */
-export async function generatedImagePath(
+async function generatedImagePath(
   { store, providers }: Sources,
   task: Task,
   toolId: string,

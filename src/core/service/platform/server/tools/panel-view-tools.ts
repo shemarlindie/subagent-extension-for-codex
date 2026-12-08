@@ -4,10 +4,7 @@ import { stageFileSchema } from "../../../../shared/attachments/model.ts";
 import { maxPathLength } from "../../../../shared/filesystem/path-limit.ts";
 import type { SettingsValues } from "../../../../shared/settings/settings-schema.ts";
 import { MAX_UPDATE_WAIT_MS } from "../../../../shared/tasks/conversation/drafts.ts";
-import {
-  generatedImagePage,
-  generatedImagePath,
-} from "../../../features/attachments/generated-images.ts";
+import { generatedImagePage } from "../../../features/attachments/generated-images.ts";
 import { workspaceFilePath } from "../../../features/changes/paths.ts";
 import { chatRead } from "../../../features/tasks/conversation/chat-read.ts";
 import { pendingUpdates } from "../../../features/tasks/conversation/parent-updates.ts";
@@ -186,19 +183,6 @@ export function panelViewTools(c: Control, owner: string) {
           a.tool_id,
           a.cursor,
         ),
-    }),
-    app_get_generated_image_path: tool({
-      readOnly: true,
-      description:
-        "User interface only: { path }, the absolute path of the PNG a task's tool generated, by its tool_id, for the host to open. Fails as app_get_generated_image does.",
-      schema: taskId.extend({ tool_id: z.string().min(1).max(500) }),
-      run: async (a) => ({
-        path: await generatedImagePath(
-          c,
-          c.store.get(a.task_id, owner),
-          a.tool_id,
-        ),
-      }),
     }),
     app_get_task_file_path: tool({
       readOnly: true,

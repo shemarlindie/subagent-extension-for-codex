@@ -15,7 +15,6 @@ import {
   replyText,
   type ActivityGroup,
 } from "../../../../core/shared/tasks/activity/activity-events.ts";
-import { generatedImage } from "../../../../core/shared/tasks/conversation/chat.ts";
 import { Icon } from "../../../shared/components/icons/icons.tsx";
 import { MotionContent } from "../../../shared/components/motion/motion-content.tsx";
 import { reducedMotion } from "../../../shared/components/motion/motion-utils.ts";
@@ -39,7 +38,6 @@ import {
   turnStats,
 } from "./activity-utils.ts";
 import { EventBody, EventDetails } from "./event-details.tsx";
-import { GeneratedImage } from "./generated-image.tsx";
 import { TimelineDot, TimelineItem } from "./timeline.tsx";
 
 function ThinkingClock({ start }: { start: number }) {
@@ -141,8 +139,6 @@ function GroupCard({
   );
 
   const plan = eventPayload(group.events[0], "agent.plan");
-
-  const image = group.events.map(generatedImage).find(Boolean);
 
   const { users, visible, hasResponse, onlyThinking } = activityMessages(
     group.events,
@@ -316,13 +312,6 @@ function GroupCard({
           attachments={list}
         />
       ))}
-      {image && (
-        <GeneratedImage
-          taskId={group.events[0].task_id}
-          toolId={image.tool_id}
-          path={image.path}
-        />
-      )}
       {plan && plan.steps.length > 0 && (
         <PlanSteps steps={plan.steps} only={plan.changed} />
       )}

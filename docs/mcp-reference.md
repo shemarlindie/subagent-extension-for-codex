@@ -319,11 +319,10 @@ the path that tool recorded, inside the provider's generated image folder.
 
 For [hosts that open files](host-capabilities.md#opening-files),
 `app_get_attachment_path` returns the absolute path of the same attachment's
-stored file, and fails when the file is missing. `app_get_generated_image_path`
-does the same for a generated image. `app_get_task_file_path` does the same for
-a file in a task's workspace, given a workspace-relative or absolute `path`.
-`app_stage_file` takes a draft file's `name` and base64 `data`, writes a copy
-and returns `{ id, path }`. A panel send can then pass
+stored file, and fails when the file is missing. `app_get_task_file_path` does
+the same for a file in a task's workspace, given a workspace-relative or
+absolute `path`. `app_stage_file` takes a draft file's `name` and base64 `data`,
+writes a copy and returns `{ id, path }`. A panel send can then pass
 `{ source: "upload", name, summary, staged: id }` in place of `data`. A copy not
 staged again for a day can be removed, and a send fails once its copy is gone or
 changed.

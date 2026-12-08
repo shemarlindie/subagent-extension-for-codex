@@ -48,15 +48,3 @@ button.danger-button {
 .text-button.underline {
   text-decoration: underline;
 }
-/* A text button that folds a section, with a chevron that turns when open. */
-.disclosure-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.disclosure-toggle .chevron {
-  transition: transform var(--motion-base) var(--ease-out);
-}
-.disclosure-toggle[aria-expanded="true"] .chevron {
-  transform: rotate(180deg);
-}
