@@ -1,7 +1,8 @@
 // Opens a dev host link, runs steps in order, and saves 2x PNGs of the panel or
 // a --target in it, its accessibility tree as text, or the host's Bridge log:
-// npm run panel:screenshot -- "<link>" [--click|--hover|--wait <selector>]
-//   [--type <text>] [--press <key>] [--target <selector>] [--pad <px>]
+// npm run panel:screenshot -- "<link>" [--host '<json>']
+//   [--click|--hover|--wait <selector>] [--type <text>] [--press <key>]
+//   [--target <selector>] [--pad <px>]
 //   (--out <file.png> | --aria <file.yml> | --log <file.json>)...
 // Selectors are Playwright selectors in the panel. See
 // docs/ui-verification.md#screenshot-command.
@@ -13,7 +14,7 @@ import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { withPanel } from "./panel-video.ts";
 
 const USAGE =
-  'Usage: npm run panel:screenshot -- "<link>" [--click|--hover|--wait <selector>] [--type <text>] [--press <key>] [--target <selector>] [--pad <px>] (--out <file.png> | --aria <file.yml> | --log <file.json>)...';
+  "Usage: npm run panel:screenshot -- \"<link>\" [--host '<json>'] [--click|--hover|--wait <selector>] [--type <text>] [--press <key>] [--target <selector>] [--pad <px>] (--out <file.png> | --aria <file.yml> | --log <file.json>)...";
 
 // Fails a step that can't find its element in time, such as a wrong selector.
 const STEP_TIMEOUT_MS = 10_000;
@@ -37,6 +38,21 @@ const isStep = (name: string): name is Step =>
 
 const step = { type: "string", multiple: true } as const;
 
+/** Dev host settings from `--host`, such as `{"planUsage":"limited"}`. */
+function hostSettings(json: string) {
+  const settings: unknown = JSON.parse(json);
+
+  if (
+    typeof settings !== "object" ||
+    settings === null ||
+    Array.isArray(settings)
+  ) {
+    throw new Error("--host must be a JSON object of dev host settings");
+  }
+
+  return settings as Record<string, unknown>;
+}
+
 const { values, positionals, tokens } = parseArgs({
   allowPositionals: true,
   tokens: true,
@@ -51,11 +67,13 @@ const { values, positionals, tokens } = parseArgs({
     aria: step,
     log: step,
     pad: { type: "string", default: "0" },
+    host: { type: "string" },
   },
 });
 
 const [link] = positionals;
 const pad = Number(values.pad);
+const host = values.host === undefined ? undefined : hostSettings(values.host);
 
 const steps = tokens.flatMap((token) =>
   token.kind === "option" && isStep(token.name)
@@ -160,4 +178,5 @@ await withPanel(
       throw error;
     }
   },
+  { host },
 );
