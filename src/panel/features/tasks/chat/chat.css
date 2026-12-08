@@ -1238,10 +1238,11 @@ body[data-expanded-panel="true"]
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
+/* Scales down to fit, so a tall image leaves room for the conversation. */
 .chat-image {
   display: block;
   max-width: 100%;
-  height: auto;
+  max-height: 320px;
   margin-inline: auto;
 }
 /* The card's menu sits on a surface in its top right corner. It shows on
