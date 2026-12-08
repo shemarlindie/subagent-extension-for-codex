@@ -343,11 +343,11 @@ Codex workers can view image attachments and workspace images when the image
 viewer is enabled, and generate images when image generation is enabled.
 
 Every permission profile can also write the task's
-[visual staging folder](mcp-reference.md#worker-visuals). **Read only** uses
-Codex's workspace profile with the staging folder as its only writable root and
-no approvals. Codex shows it as workspace-write, and it can write the system
-temp folder. When managed policy blocks the workspace profile, **Read only**
-uses the read-only profile and can't show visuals.
+[visual staging folder](mcp-reference.md#worker-visuals) and the system temp
+folder. **Read only** gets this through Codex's workspace profile, so Codex
+labels it workspace-write, but it still can't write the project folder or
+repository. If managed policy blocks the workspace profile, **Read only** can't
+show visuals.
 
 Workers exclude the Delegated Work control plugin, its named server and desktop
 turn notifications. Desktop browser and computer-use tools are outside the
