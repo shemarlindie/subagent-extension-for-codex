@@ -38,21 +38,6 @@ const isStep = (name: string): name is Step =>
 
 const step = { type: "string", multiple: true } as const;
 
-/** Dev host settings from `--host`, such as `{"planUsage":"limited"}`. */
-function hostSettings(json: string) {
-  const settings: unknown = JSON.parse(json);
-
-  if (
-    typeof settings !== "object" ||
-    settings === null ||
-    Array.isArray(settings)
-  ) {
-    throw new Error("--host must be a JSON object of dev host settings");
-  }
-
-  return settings as Record<string, unknown>;
-}
-
 const { values, positionals, tokens } = parseArgs({
   allowPositionals: true,
   tokens: true,
@@ -73,7 +58,12 @@ const { values, positionals, tokens } = parseArgs({
 
 const [link] = positionals;
 const pad = Number(values.pad);
-const host = values.host === undefined ? undefined : hostSettings(values.host);
+
+// Dev host settings, such as {"planUsage":"limited"}.
+const host =
+  values.host === undefined
+    ? undefined
+    : (JSON.parse(values.host) as Record<string, unknown>);
 
 const steps = tokens.flatMap((token) =>
   token.kind === "option" && isStep(token.name)
