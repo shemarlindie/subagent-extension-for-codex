@@ -87,8 +87,10 @@ taken. The plan ends with its turn, and `task.plan_ended` records its move to
 Chat history.
 
 A provider shows a worker's visual in Chat with `RunContext.visualShown`, given
-a file in `RunContext.visuals.drafts`. `RunContext.fileShown` shows a file from
-anywhere, such as an image the provider generated.
+a file in `RunContext.visuals.drafts`. The provider lets the worker write there
+in every mode, and keeps `RunContext.visuals.shown` read-only.
+`RunContext.fileShown` shows a file from anywhere, such as an image the provider
+generated.
 
 A provider passes the worker's wrap-up with `RunContext.wrappedUp`. Task control
 checks off the plan and adds the latest wrap-up to the turn's `agent.reply` as

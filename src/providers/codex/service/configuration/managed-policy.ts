@@ -46,7 +46,7 @@ export const requirements = z.object({
     .nullable(),
 });
 
-type Requirements = z.infer<typeof requirements>["requirements"];
+export type Requirements = z.infer<typeof requirements>["requirements"];
 
 export async function readRequirements(client: AppServerClient) {
   const result = await client.request("configRequirements/read", {});

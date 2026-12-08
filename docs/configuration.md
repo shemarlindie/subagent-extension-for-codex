@@ -342,6 +342,11 @@ Codex managed policy can override the task’s **Allow subagents** setting.
 Codex workers can view image attachments and workspace images when the image
 viewer is enabled, and generate images when image generation is enabled.
 
+Each permission profile can also write the task's
+[visual drafts](mcp-reference.md#worker-visuals). When managed policy lists the
+allowed profiles, the built-in profile applies unchanged, so a read-only worker
+can't write drafts.
+
 Workers exclude the Delegated Work control plugin, its named server and desktop
 turn notifications. Desktop browser and computer-use tools are outside the
 worker’s supported tool set. Workers decline MCP sign-in challenges and forms
@@ -386,7 +391,9 @@ Claude's file tools have read-only access to
 Code rejects access to a new attachment folder mid-turn, the message still
 arrives and reading the attachment may require approval. The sandbox also blocks
 commands from changing attachments. Scripts running outside the sandbox can
-still change them.
+still change them. The same protections keep shown
+[visuals](mcp-reference.md#worker-visuals) fixed, and file tools can write
+visual drafts without approval in every mode, including plan mode.
 
 Worktrees separate checkouts but do not restrict commands. With default
 settings, a task with a write profile has your full Claude Code capabilities.

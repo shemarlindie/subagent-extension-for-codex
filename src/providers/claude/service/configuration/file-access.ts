@@ -47,10 +47,23 @@ async function actualPath(path: string) {
   }
 }
 
+/** The resolved path a native file tool's input names. */
+async function toolTarget(input: Record<string, unknown>, workspace: string) {
+  const path = scalarText(
+    input.file_path ?? input.notebook_path ?? input.path,
+    workspace,
+  );
+
+  return actualPath(resolve(workspace, path));
+}
+
+/** Folders the worker reads and must not change. */
+export type ReadOnlyFolders = { attachments: string; shownVisuals: string };
+
 /** Managed policy can drop deny rules. Check the native file tool's resolved target once. */
 export async function deniedFileAccess(
   token: string,
-  attachments: string,
+  readOnly: ReadOnlyFolders,
   tool: string,
   input: Record<string, unknown>,
   workspace: string,
@@ -58,27 +71,44 @@ export async function deniedFileAccess(
   const writes = writeTools.includes(tool);
   const search = searchTools.includes(tool);
   if (tool !== "Read" && !writes && !search) return;
-
-  const path = scalarText(
-    input.file_path ?? input.notebook_path ?? input.path,
-    workspace,
-  );
-
-  const target = await actualPath(resolve(workspace, path));
+  const target = await toolTarget(input, workspace);
 
   if (search ? within(target, token) : target === token) {
     return "The admin token is off limits";
   }
 
-  if (writes && within(attachments, target)) {
+  if (writes && within(readOnly.attachments, target)) {
     return "Task attachments are read-only";
+  }
+
+  if (writes && within(readOnly.shownVisuals, target)) {
+    return "Shown visuals are read-only. Write a new file to the drafts folder and show it.";
   }
 
   return undefined;
 }
 
-/** Claude Code's sandbox applies the Edit rule to every program. */
-export function attachmentRules(folder: string) {
+/**
+ * Whether a file tool writes in the visual drafts folder. Plan mode asks for
+ * every write despite an allow rule.
+ */
+export async function writesDraft(
+  drafts: string,
+  tool: string,
+  input: Record<string, unknown>,
+  workspace: string,
+) {
+  return (
+    writeTools.includes(tool) &&
+    within(drafts, await toolTarget(input, workspace))
+  );
+}
+
+/**
+ * Edit and Write rules for a folder's files. Claude Code's sandbox applies
+ * the Edit rule to every program.
+ */
+export function folderRules(folder: string) {
   const files = `${rulePath(folder)}/**`;
 
   return [`Edit(${files})`, `Write(${files})`];

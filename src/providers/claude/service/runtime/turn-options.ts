@@ -14,9 +14,10 @@ import { readClaudeTaskOptions } from "../../shared/task-options.ts";
 import { claudeEnvironment } from "../configuration/execution-environment.ts";
 import {
   adminTokenRule,
-  attachmentRules,
   claudeAdminToken,
   deniedFileAccess,
+  folderRules,
+  writesDraft,
 } from "../configuration/file-access.ts";
 import { recordClaudeFileEdits } from "./file-edits.ts";
 import { isWorkerTool, workerToolNames } from "./worker-tool-names.ts";
@@ -61,7 +62,9 @@ const denied = (reason: string): HookJSONOutput => ({
  * hook for file tools, since managed policy can drop the rule.
  *
  * The worker can read attachments as soon as they arrive. Deny rules, the
- * sandbox's write list and the hook keep the files read-only.
+ * sandbox's write list and the hook keep the files read-only, as they do
+ * shown visuals. Allow rules let the worker write visual drafts in any mode,
+ * and in plan mode, which asks despite them, the service approves.
  */
 export async function claudeTurnOptions(
   c: RunContext,
@@ -77,6 +80,7 @@ export async function claudeTurnOptions(
   if (!workspace) throw new Error("The task has no workspace.");
   const adminToken = await claudeAdminToken();
   const attachments = c.attachments;
+  const { drafts, shown } = c.visuals;
 
   return {
     pathToClaudeCodeExecutable: executable,
@@ -92,8 +96,8 @@ export async function claudeTurnOptions(
     // Settings and managed policy decide the rest of the sandbox.
     sandbox: {
       ...(policy.sandbox ? { enabled: true, failIfUnavailable: true } : {}),
-      // An inherited sandbox also needs to protect the attachment folder.
-      filesystem: { denyWrite: [attachments] },
+      // An inherited sandbox also needs to protect these folders.
+      filesystem: { denyWrite: [attachments, shown] },
     },
     additionalDirectories: existsSync(attachments) ? [attachments] : undefined,
     abortController,
@@ -106,9 +110,13 @@ export async function claudeTurnOptions(
     settings: {
       bashEditDiffEnabled: true,
       permissions: {
-        allow: workerToolNames,
-        // Inside the sandbox, Claude Code applies it to every program.
-        deny: [adminTokenRule(adminToken), ...attachmentRules(attachments)],
+        allow: [...workerToolNames, ...folderRules(drafts)],
+        // Inside the sandbox, Claude Code applies these to every program.
+        deny: [
+          adminTokenRule(adminToken),
+          ...folderRules(attachments),
+          ...folderRules(shown),
+        ],
       },
     },
     ...settingsOptions(policy),
@@ -173,7 +181,7 @@ export async function claudeTurnOptions(
 
               const reason = await deniedFileAccess(
                 adminToken,
-                attachments,
+                { attachments, shownVisuals: shown },
                 input.tool_name,
                 input.tool_input as Record<string, unknown>,
                 workspace,
@@ -186,8 +194,13 @@ export async function claudeTurnOptions(
       ],
     },
     canUseTool: async (tool, input, { signal }) => {
-      // A policy that keeps only managed rules drops the allow rule.
-      if (isWorkerTool(tool)) return { behavior: "allow", updatedInput: input };
+      // A policy that keeps only managed rules drops the allow rules.
+      if (
+        isWorkerTool(tool) ||
+        (await writesDraft(drafts, tool, input, workspace))
+      ) {
+        return { behavior: "allow", updatedInput: input };
+      }
 
       const answer = await c.input(tool, input, signal);
       const question = tool === "AskUserQuestion";

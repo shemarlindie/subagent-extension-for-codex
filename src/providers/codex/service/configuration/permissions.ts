@@ -14,7 +14,11 @@ import {
   featureEntry,
   scopedFeatures,
 } from "./managed-features.ts";
-import { readRequirements, resolvePreset } from "./managed-policy.ts";
+import {
+  readRequirements,
+  resolvePreset,
+  type Requirements,
+} from "./managed-policy.ts";
 import { readWorkspaceSkills } from "./workspace-skills.ts";
 
 /** Report a managed reduction once until the task regains its requested access. */
@@ -36,6 +40,30 @@ function permissionLimit(
 const explicit = (value: string | undefined) =>
   value && value !== "default" ? value : undefined;
 
+/**
+ * A profile that extends the preset's built-in one with write access to the
+ * task's visual drafts, defined in the thread's config. Full access already
+ * writes there. A managed list of allowed profiles keeps the built-in one,
+ * since it can't list this one.
+ */
+function draftsProfile(
+  permissions: string,
+  drafts: string,
+  managed: Requirements,
+) {
+  if (
+    permissions === ":danger-full-access" ||
+    managed?.allowedPermissionProfiles
+  ) {
+    return { permissions, config: {} };
+  }
+
+  const name = `subx-${permissions.slice(1)}`;
+  const profile = { extends: permissions, filesystem: { [drafts]: "write" } };
+
+  return { permissions: name, config: { permissions: { [name]: profile } } };
+}
+
 /** Resolve each new thread against its current layers. Only sanitized overrides leave this function. */
 export async function threadPolicy(
   client: AppServerClient,
@@ -56,6 +84,12 @@ export async function threadPolicy(
     : options.permission_profile;
 
   const preset = resolvePreset(managed, requested);
+
+  const { permissions, config: profileConfig } = draftsProfile(
+    preset.permissions,
+    ctx.visuals.drafts,
+    managed,
+  );
 
   const defaults = managed?.models?.newThread;
 
@@ -85,6 +119,7 @@ export async function threadPolicy(
     ),
     ...(!subagents && { agents: { enabled: false } }),
     notify: [],
+    ...profileConfig,
     ...workerIntegrations(config, options.integrations),
     skills: {
       config: overrides,
@@ -99,6 +134,6 @@ export async function threadPolicy(
       preset.mode,
       options.effective?.permission_profile,
     ),
-    effective: { ...preset, subagents, model, effort },
+    effective: { ...preset, permissions, subagents, model, effort },
   };
 }

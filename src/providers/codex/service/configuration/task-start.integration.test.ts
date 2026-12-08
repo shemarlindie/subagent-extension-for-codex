@@ -137,7 +137,16 @@ it("uses the task's saved researcher instructions across resume", async () => {
   const start = paramsFor("thread/start")[0];
   assert.ok(first.workspace);
   expect(start?.cwd).toBe(await realpath(first.workspace));
-  expect(start?.permissions).toBe(":read-only");
+  // Read-only, plus write access to the task's visual drafts.
+  expect(start?.permissions).toBe("subx-read-only");
+
+  expect(start?.config).toHaveProperty("permissions", {
+    "subx-read-only": {
+      extends: ":read-only",
+      filesystem: { [c.visuals.folders(first.id).drafts]: "write" },
+    },
+  });
+
   expect(start?.config).not.toHaveProperty("shell_environment_policy");
   const prompt = start?.developerInstructions;
   expect(prompt).toContain("independent researcher");
@@ -165,7 +174,7 @@ it("uses the task's saved researcher instructions across resume", async () => {
   expect(paramsFor("thread/resume")).toEqual([
     expect.objectContaining({
       threadId: first.session_id,
-      permissions: ":read-only",
+      permissions: "subx-read-only",
       developerInstructions: prompt,
     }),
   ]);
