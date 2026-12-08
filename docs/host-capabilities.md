@@ -14,11 +14,11 @@ establish compatibility with every desktop release.
 The panel advertises `inline` and `fullscreen` display modes and prefers
 `inline`. Display modes are hints, and the host owns placement.
 
-| Entrypoint                                     | Opens                                     |
-| ---------------------------------------------- | ----------------------------------------- |
-| `open_subagent_extension_for_codex`            | The thread panel                          |
-| `app_open_subagent_extension_for_codex_global` | The global panel. App-only.               |
-| `start_task`                                   | The thread panel with the new task's Chat |
+| Entrypoint                                                                          | Opens                                     |
+| ----------------------------------------------------------------------------------- | ----------------------------------------- |
+| `open_subagent_extension_for_codex`, or `open_delegated_work` in Claude Code        | The thread panel                          |
+| `app_open_subagent_extension_for_codex_global`, or `app_open_delegated_work_global` | The global panel. App-only.               |
+| `start_task`                                                                        | The thread panel with the new task's Chat |
 
 ### Sidebar icon
 
@@ -48,11 +48,11 @@ and [Transport](panel-guide.md#transport) for refresh behavior.
 
 ## Panel messages to the parent chat
 
-The panel sends nothing to the chat on its own. In a thread panel, **Ask Codex**
-and **Send to Codex** in
-[Pending worker updates](panel-guide.md#pending-worker-updates) use the portable
-`App.sendMessage` call. Codex sends the text at once, or queues it behind an
-active turn. Global panels and the standalone console send nothing to the chat.
+The panel sends nothing to the chat on its own. In a thread panel, **Ask** and
+**Send** in [Pending worker updates](panel-guide.md#pending-worker-updates) use
+the portable `App.sendMessage` call. Codex sends the text at once, or queues it
+behind an active turn. Global panels and the standalone console send nothing to
+the chat.
 
 ### Observed and unverified behavior
 
@@ -171,6 +171,19 @@ project. See [Build](development.md#build) for package contents.
 The package has no lifecycle hooks or native settings entrypoint. Edit settings
 in the panel. See
 [plugin packaging](https://developers.openai.com/plugins/build/plugins).
+
+## Claude Code
+
+The Claude Code plugin's MCP server is `subx`. Verified with the Claude Code CLI
+2.1.332. The desktop app is unverified.
+
+- **Hints.** The directory is `CLAUDE_PROJECT_DIR`. The conversation is the
+  session ID Claude Code passes to the proxy when it starts, so it stays at the
+  first session after `/clear` or `/resume`.
+- **Panel.** The terminal doesn't render MCP Apps, so the panel tools return a
+  `next_step` with the console address and where to find the admin token.
+- **Workers.** Claude workers don't load the plugin, so a worker can't delegate
+  again.
 
 ## Verification boundary
 
