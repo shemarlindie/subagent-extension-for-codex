@@ -1238,6 +1238,11 @@ body[data-expanded-panel="true"]
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
+/* A loaded image's card hugs it. While loading or failed, the card spans
+   Chat. */
+.chat-message[data-kind="image"]:has(> .chat-image) {
+  width: fit-content;
+}
 /* Scales down to fit, so a tall image leaves room for the conversation. */
 .chat-image {
   display: block;
