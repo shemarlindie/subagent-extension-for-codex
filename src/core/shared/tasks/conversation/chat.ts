@@ -135,7 +135,7 @@ function failureNote(
 }
 
 /** The item for an image a tool generated, at the path the tool recorded. */
-function generatedImage(e: Event): ChatImage | undefined {
+export function generatedImage(e: Event): ChatImage | undefined {
   const tool = eventPayload(e, "tool.completed");
   const path = tool?.generated_image && tool.input?.path;
 

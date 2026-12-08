@@ -15,6 +15,7 @@ import {
   replyText,
   type ActivityGroup,
 } from "../../../../core/shared/tasks/activity/activity-events.ts";
+import { generatedImage } from "../../../../core/shared/tasks/conversation/chat.ts";
 import { Icon } from "../../../shared/components/icons/icons.tsx";
 import { MotionContent } from "../../../shared/components/motion/motion-content.tsx";
 import { reducedMotion } from "../../../shared/components/motion/motion-utils.ts";
@@ -141,11 +142,7 @@ function GroupCard({
 
   const plan = eventPayload(group.events[0], "agent.plan");
 
-  const image = group.events
-    .map((event) => eventPayload(event, "tool.completed"))
-    .find((tool) => tool?.generated_image);
-
-  const imagePath = image?.input?.path;
+  const image = group.events.map(generatedImage).find(Boolean);
 
   const { users, visible, hasResponse, onlyThinking } = activityMessages(
     group.events,
@@ -319,11 +316,11 @@ function GroupCard({
           attachments={list}
         />
       ))}
-      {image?.id && typeof imagePath === "string" && (
+      {image && (
         <GeneratedImage
           taskId={group.events[0].task_id}
-          toolId={image.id}
-          path={imagePath}
+          toolId={image.tool_id}
+          path={image.path}
         />
       )}
       {plan && plan.steps.length > 0 && (
