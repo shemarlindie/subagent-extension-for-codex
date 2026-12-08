@@ -11,6 +11,8 @@ import { ModelTable } from "./settings-model-table.tsx";
 interface SettingsSectionRowsProps extends SettingsControls {
   section: SettingSection;
   rows: ReturnType<SettingsSearch["sectionResult"]>["rows"];
+  /** Whether the policy summary matches the search, or no search is active. */
+  policy: boolean;
   loading: boolean;
 }
 
@@ -18,6 +20,7 @@ interface SettingsSectionRowsProps extends SettingsControls {
 export function SettingsSectionRows({
   section,
   rows,
+  policy,
   loading,
   control,
   register,
@@ -71,6 +74,7 @@ export function SettingsSectionRows({
           className="settings-policy-group"
           key={title}
           aria-label={title}
+          hidden={!policy}
         >
           <h3>
             <SettingsSearchHighlight text={title} />
