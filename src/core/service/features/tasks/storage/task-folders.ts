@@ -1,4 +1,10 @@
-import { lstatSync, mkdirSync, realpathSync } from "node:fs";
+import {
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  realpathSync,
+  rmdirSync,
+} from "node:fs";
 import { readdir, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 
@@ -63,6 +69,24 @@ export class TaskFolders {
   }
 
   /**
+   * Removes the empty folders in the task's `subfolder`, deepest first, then
+   * the task folder if nothing else is in it. Files and links stay, with the
+   * folders that hold them. It runs synchronously, so no turn can start
+   * partway through.
+   */
+  prune(taskId: string, subfolder: string) {
+    const folder = this.folder(taskId);
+    if (!removeEmpty(join(folder, subfolder))) return;
+
+    try {
+      rmdirSync(folder);
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      if (code !== "ENOTEMPTY" && code !== "ENOENT") throw error;
+    }
+  }
+
+  /**
    * Removes task folders whose task is gone, left by a crash or a failed
    * removal. Leaves anything else in the root alone.
    */
@@ -80,4 +104,32 @@ export class TaskFolders {
       }
     }
   }
+}
+
+/**
+ * Removes `folder` and the folders below it that hold no files, and returns
+ * whether `folder` is gone.
+ */
+function removeEmpty(folder: string): boolean {
+  let entries;
+
+  try {
+    entries = readdirSync(folder, { withFileTypes: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return true;
+    throw error;
+  }
+
+  let empty = true;
+
+  for (const entry of entries) {
+    // Each empty subfolder goes even when a sibling keeps this one.
+    if (!entry.isDirectory() || !removeEmpty(join(folder, entry.name))) {
+      empty = false;
+    }
+  }
+
+  if (empty) rmdirSync(folder);
+
+  return empty;
 }

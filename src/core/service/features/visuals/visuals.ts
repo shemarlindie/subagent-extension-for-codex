@@ -93,6 +93,14 @@ export class Visuals {
     return folders;
   }
 
+  /**
+   * Removes the task's empty visual folders, and its data folder when that
+   * leaves it empty. Call it only while no turn runs.
+   */
+  prune(taskId: string) {
+    this.tasks.prune(taskId, "visuals");
+  }
+
   /** A published version's file. */
   path(taskId: string, file: string) {
     return join(this.folders(taskId).published, file);
