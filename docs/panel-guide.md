@@ -307,8 +307,9 @@ To rename a task, click its title in the inspector.
 **Settings** opens a full-width page with **Back to Tasks**. It offers
 per-section resets, validates budgets and asks before discarding unsaved edits.
 **Save** sends changed fields and keeps the page open. Drafts survive switching
-sections, and failed reads offer a retry. See [Configuration](configuration.md)
-for permission and approval defaults.
+sections, and failed reads offer a retry. Each provider has its own section with
+its permission choice, session restrictions and managed policy. See
+[Configuration](configuration.md) for permission and approval defaults.
 
 **Inherit** shows the model or reasoning level the row will use when known. See
 [Model and reasoning defaults](configuration.md#model-and-reasoning-defaults).

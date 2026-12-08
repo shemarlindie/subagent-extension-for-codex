@@ -64,14 +64,12 @@ export function settingsSections(
   const { values, providers } = input;
   const enabledSettings = providerSettingsFor(providers);
 
-  const policies = enabledSettings.flatMap(({ id, metadata, settings }) => {
+  const policies = enabledSettings.flatMap(({ id, settings }) => {
     const policy = input.catalogs.find(
       (catalog) => catalog.provider === id,
     )?.policy;
 
-    return policy
-      ? [{ title: metadata.displayName, presentation: settings.policy, policy }]
-      : [];
+    return policy ? [{ id, presentation: settings.policy, policy }] : [];
   });
 
   const applyPolicy = (row: SettingRow) =>
@@ -80,10 +78,6 @@ export function settingsSections(
         presentation.settingRow(current, policy, values),
       row,
     );
-
-  const policyGroups = policies.flatMap(({ title, presentation, policy }) =>
-    policy.managed ? [{ title, ...presentation.describe(policy) }] : [],
-  );
 
   // Each model section explains inheritance from its own rows' side and links
   // to the other section's exact setting; the defaults stand in for "the
@@ -177,13 +171,35 @@ export function settingsSections(
         },
       ],
     },
+    // Each provider's own settings, with its managed policy when it reports one.
+    ...enabledSettings.map(({ id, metadata, settings }) => {
+      const policy = policies.find((entry) => entry.id === id);
+
+      return {
+        id,
+        title: metadata.displayName,
+        help: [
+          `${userOnly} Session restrictions apply with every permission choice.`,
+        ],
+        ...(policy?.policy.managed
+          ? {
+              policyGroups: [
+                {
+                  title: "Managed policy",
+                  ...policy.presentation.describe(policy.policy),
+                },
+              ],
+            }
+          : {}),
+        rows: settings.rows.map(applyPolicy),
+      };
+    }),
     {
       id: "approvals",
       title: "Approvals and projects",
       help: [userOnly],
       rows: (
         [
-          ...enabledSettings.flatMap(({ settings }) => settings.approvalRows),
           {
             kind: "select",
             ...described("approvals.decider"),
@@ -193,20 +209,6 @@ export function settingsSections(
         ] satisfies SettingRow[]
       ).map(applyPolicy),
     },
-    ...enabledSettings.map(({ settings: { restrictionSection } }) => ({
-      ...restrictionSection,
-      rows: restrictionSection.rows.map(applyPolicy),
-    })),
-    ...(policyGroups.length
-      ? [
-          {
-            id: "managed-policy",
-            title: "Managed policy",
-            policyGroups,
-            rows: [],
-          },
-        ]
-      : []),
     // One section per tier keeps the many model/effort pairs in two tables.
     {
       id: "models",

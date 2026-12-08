@@ -1,10 +1,6 @@
 import type { z } from "zod";
 
-import type {
-  PolicyGroup,
-  SettingRow,
-  SettingSection,
-} from "../settings/document-contract.ts";
+import type { PolicyGroup, SettingRow } from "../settings/document-contract.ts";
 import type { TaskView } from "../tasks/model.ts";
 import type { ProviderMetadata } from "./metadata.ts";
 import type { ProviderPolicy } from "./types.ts";
@@ -33,8 +29,8 @@ export interface ProviderDefinition {
   settingsProvider?: string;
   settings?: {
     schema: z.ZodType<Record<string, unknown>>;
-    approvalRows: SettingRow[];
-    restrictionSection: SettingSection;
+    /** Rows in the provider's own Settings section. */
+    rows: SettingRow[];
     policy: ProviderSettingsPolicy;
   };
   taskFacts?: (task: TaskView) => Record<string, string>;

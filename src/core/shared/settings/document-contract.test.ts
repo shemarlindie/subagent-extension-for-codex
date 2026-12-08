@@ -130,15 +130,15 @@ test("validates sections produced for the settings dialog", () => {
   }
 });
 
-test("groups only managed providers in one managed policy section", () => {
+test("only a managed provider's section shows its managed policy", () => {
   const managed = { managed: true, blocked: [], notes: [] };
   const unmanaged = { ...managed, managed: false };
 
   for (const [claude, codex, expected] of [
     [undefined, unmanaged, []],
-    [managed, undefined, [["Claude"]]],
-    [unmanaged, managed, [["Codex"]]],
-    [managed, managed, [["Claude", "Codex"]]],
+    [managed, undefined, ["claude"]],
+    [unmanaged, managed, ["codex"]],
+    [managed, managed, ["claude", "codex"]],
   ] as const) {
     const sections = settingsSections({
       values: {},
@@ -149,14 +149,12 @@ test("groups only managed providers in one managed policy section", () => {
       ],
     });
 
-    const groups = sections
-      .filter(({ id }) => id === "managed-policy")
-      .map((section) =>
-        settingSectionSchema
-          .parse(section)
-          .policyGroups?.map(({ title }) => title),
-      );
+    const withPolicy = sections
+      .filter(
+        (section) => settingSectionSchema.parse(section).policyGroups?.length,
+      )
+      .map(({ id }) => id);
 
-    expect(groups).toEqual(expected);
+    expect(withPolicy).toEqual(expected);
   }
 });
