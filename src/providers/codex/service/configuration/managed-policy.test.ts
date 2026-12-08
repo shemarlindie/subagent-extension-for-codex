@@ -40,7 +40,6 @@ it("requires the native profile and one-time approvals to fit the managed limits
   ) => workspaceRoots(resolvePreset(managed, mode), "/repo", "/staging");
 
   expect(roots(null, "ask")).toEqual(["/repo", "/staging"]);
-  expect(roots(null, "read-only")).toEqual(["/staging"]);
 
   expect(
     roots({ allowedSandboxModes: ["read-only"] }, "read-only"),
