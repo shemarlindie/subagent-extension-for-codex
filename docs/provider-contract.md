@@ -298,7 +298,7 @@ instructions again, as it does after a restart before `promptSent`.
 | `deleteSession(task, expectedVersion)` | Optional. Removes the confirmed session resources. Rejects a changed version.                                                                   |
 | `sessionDeletionStatus(task)`          | Required for session deletion. Lists the verified resources and their version for confirmation.                                                 |
 | `setSessionArchived(task, archived)`   | Optional. Follows local archive and unarchive. The next turn waits for this hook. Failures are logged and preserve the local change.            |
-| `generatedImages(task)`                | Optional. Names the folder of the task's generated images. The panel's image reads serve only recorded files inside it.                         |
+| `generatedImages(task)`                | Optional. Names the folder of the task's generated images. The panel's image read serves only recorded files inside it.                         |
 | `close()`                              | Optional. Releases provider resources during service shutdown.                                                                                  |
 
 When the provider creates a native session, it calls

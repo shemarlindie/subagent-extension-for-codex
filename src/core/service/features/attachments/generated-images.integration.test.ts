@@ -14,7 +14,7 @@ const png = Buffer.from(
   "base64",
 );
 
-test("generated image reads serve only the recorded image inside the worker's image folder", async () => {
+test("a generated image read serves only the recorded image inside the worker's image folder", async () => {
   const provider = new TestProvider();
   const { c, store, dir } = await setup(provider);
   const images = join(dir, "home", "generated_images");
