@@ -172,8 +172,8 @@ or conversation clears the selection.
 ### Pin tasks
 
 Hover over or focus a row to **Pin task** or **Unpin task**. You can also use
-the row's context menu. Drag a pinned row by its grip or press Alt+Up or
-Alt+Down to move it.
+the row's context menu. Drag a pinned row or press Alt+Up or Alt+Down to move
+it.
 
 Pins stay above other tasks regardless of the status filter. Project and search
 still apply. Unarchiving a pinned task brings its pin back.
