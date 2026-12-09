@@ -304,8 +304,8 @@ revision. The list takes `app_list_tasks` arguments and returns its shape, and
 the projects match `list_projects`. Chat and Activity take the selected
 `task_id` and an `after` cursor, and pending updates take a `conversation_id`.
 The first Chat read (cursor 0) returns the latest page, at least 50 items from
-the start of a turn. When an unread task's first unread item comes earlier, it
-returns the page from that item's turn instead, unless the read passes
+the start of a turn. When an unread task's first unread item comes before that
+page, it returns the page from that item's turn instead, unless the read passes
 `latest: true`. `older: true` means earlier items remain. While they do, the
 panel passes its first item's ID as `from`, and reads return only items from
 that turn on. Adding `older: true` returns the page before it as `earlier`.

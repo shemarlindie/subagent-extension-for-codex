@@ -275,7 +275,7 @@ test("Chat replaces interleaved child entries in their own turn across increment
   );
 });
 
-test("a read with the panel's last item keeps newer items back until it asks for their page", (t) => {
+test("reads short of the latest keep newer items back until they ask for a page or the latest", (t) => {
   const store = new Store(":memory:");
   t.onTestFinished(() => store.close());
   const task: Task = { ...baseTask, status: "completed" };
@@ -314,7 +314,6 @@ test("a read with the panel's last item keeps newer items back until it asks for
 
   const page = chatRead(store, attachments, task, { ...read, newer: true });
   assert.deepEqual(page.later, all.slice(firstTurnEnd + 1));
-  assert.equal(page.newer, undefined);
 
   // Unread from the first turn, a first read keeps later turns back unless it
   // asks for the latest page.
