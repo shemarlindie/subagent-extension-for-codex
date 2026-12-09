@@ -36,6 +36,10 @@ import { TaskFolders } from "../storage/task-folders.ts";
 import { taskExists } from "../storage/task-rows.ts";
 import { ActiveTurn } from "./active-turn.ts";
 import {
+  ARCHIVE_CLEANUP_INTERVAL_MS,
+  cleanArchivedTasks,
+} from "./archive-cleanup.ts";
+import {
   raiseBudget,
   raisedBudget,
   runtimeSpent,
@@ -99,6 +103,9 @@ export class Control {
   worktreeChanges = new TaskChanges();
   /** Pending provider archive changes, in request order for each task. */
   sessionArchiving = new TaskChanges();
+  /** The running archive cleanup sweep, and the timer that starts the next. */
+  private archiveCleanup?: Promise<void>;
+  private archiveCleanupTimer?: NodeJS.Timeout;
   private sendRequests: SendRequests;
   /** Observes queue waits for the timing log. */
   private queueWaits = new QueueWaits();
@@ -209,6 +216,21 @@ export class Control {
     }
 
     void this.schedule();
+
+    // Cleanup that fell due while the service was stopped runs now.
+    this.cleanArchives();
+
+    this.archiveCleanupTimer ??= setInterval(
+      () => this.cleanArchives(),
+      ARCHIVE_CLEANUP_INTERVAL_MS,
+    ).unref();
+  }
+
+  /** Starts an archive cleanup sweep unless one is running. */
+  private cleanArchives() {
+    this.archiveCleanup ??= cleanArchivedTasks(this).finally(() => {
+      this.archiveCleanup = undefined;
+    });
   }
 
   /**
@@ -984,6 +1006,7 @@ export class Control {
 
   async close() {
     this.stopped = true;
+    clearInterval(this.archiveCleanupTimer);
 
     const tasks = await Promise.allSettled(
       [...this.active].map(([id, active]) => {
@@ -1001,8 +1024,10 @@ export class Control {
       [...this.providers.values()].map(async (provider) => provider.close?.()),
     );
 
-    // A worktree change saves the task when it finishes.
+    // A worktree change saves the task when it finishes, and the cleanup
+    // sweep records its task once its removal ends.
     await this.worktreeChanges.settle();
+    await this.archiveCleanup;
     this.store.close();
 
     const errors = [...tasks, ...providers].flatMap((result) =>

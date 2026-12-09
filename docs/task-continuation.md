@@ -46,9 +46,9 @@ A child’s reply does not wake the parent. If child agents were enabled when th
 parent was created, you can ask it to use `subx_child_result` to list its
 children or read a finished child’s exact answer, even after a restart.
 
-A worktree removed with **Remove worktree** or by archiving is recreated on the
-next turn from the task's branch, or from its base commit if the branch was
-deleted too. Uncommitted changes discarded during removal do not return.
+A worktree removed with **Remove worktree** or by archive cleanup is recreated
+on the next turn from the task's branch, or from its base commit if the branch
+was deleted too. Uncommitted changes discarded during removal do not return.
 
 ## Reconnect after a restart
 

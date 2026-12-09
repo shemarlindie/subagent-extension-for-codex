@@ -95,6 +95,11 @@ export class Visuals {
     return this.folders(taskId);
   }
 
+  /** Removes the task's staged files. Published versions stay. */
+  discardStaged(taskId: string) {
+    rmSync(this.folders(taskId).staging, { recursive: true, force: true });
+  }
+
   /** A published version's file. */
   path(taskId: string, file: string) {
     return join(this.folders(taskId).published, file);

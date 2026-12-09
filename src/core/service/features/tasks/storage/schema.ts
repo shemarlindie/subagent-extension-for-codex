@@ -114,13 +114,15 @@ export const pendingUpdates = sqliteTable(
 
 /**
  * Tasks the user archived to keep them out of the panel's task lists, and
- * when. A task without a row isn't archived.
+ * when. A task without a row isn't archived. `cleaned_at` records when the
+ * archive cleanup ran for this archive.
  */
 export const taskArchive = sqliteTable("task_archive", {
   task_id: text()
     .primaryKey()
     .references(() => tasks.id, { onDelete: "cascade" }),
   archived_at: text().notNull(),
+  cleaned_at: text(),
 });
 
 /**

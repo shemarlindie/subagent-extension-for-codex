@@ -18,7 +18,7 @@ export const TASK_FOLDER =
  * Each task's data folder, `<data>/tasks/<task id>`, which holds the files the
  * service keeps for the task, such as attachments and visuals. Features name
  * their own subfolders and create them here. The task's folder goes when the
- * task is deleted, and archiving removes its empty folders.
+ * task is deleted, and archive cleanup removes its empty folders.
  */
 export class TaskFolders {
   private realRoot?: string;

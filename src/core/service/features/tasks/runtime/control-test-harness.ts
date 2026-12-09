@@ -14,11 +14,19 @@ import { copyCommittedRepository } from "../../../../../../tests/support/reposit
 import type { Provider, RunContext } from "../../providers/types.ts";
 import { Workspaces } from "../../workspaces/workspace.ts";
 import { Store } from "../storage/store.ts";
+import {
+  ARCHIVE_CLEANUP_DELAY_MS,
+  cleanArchivedTasks,
+} from "./archive-cleanup.ts";
 import { Control } from "./control.ts";
 
 export { until } from "../../../../../../tests/support/until.ts";
 
 export const pause = (ms = 10) => new Promise((r) => setTimeout(r, ms));
+
+/** Runs the archive cleanup sweep as it would run a day from now. */
+export const cleanLater = (c: Control) =>
+  cleanArchivedTasks(c, Date.now() + ARCHIVE_CLEANUP_DELAY_MS);
 
 export async function setup(
   provider: Provider = new TestProvider(),
