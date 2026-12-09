@@ -303,10 +303,8 @@ function raisePreviewBudget(taskId: unknown, value: unknown) {
 
   task.budget_raised_for_turn = {
     turn: task.turn,
-    ...(previousRaise?.cost ? { cost: true } : {}),
-    ...(previousRaise?.runtime ? { runtime: true } : {}),
-    ...(costRaised ? { cost: true } : {}),
-    ...(runtimeRaised ? { runtime: true } : {}),
+    ...((previousRaise?.cost || costRaised) && { cost: true }),
+    ...((previousRaise?.runtime || runtimeRaised) && { runtime: true }),
   };
 
   return { budget: task.budget, status: task.status };
