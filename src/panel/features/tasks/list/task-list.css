@@ -531,11 +531,9 @@
   color: var(--muted);
   font-weight: 600;
 }
-/* A line separates the pinned tasks from the rest of the list. */
 .task-pinned:not(:last-child) {
   margin-bottom: 8px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
 }
 
 .row[aria-pressed="true"] {
