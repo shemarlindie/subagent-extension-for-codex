@@ -180,7 +180,7 @@ the row's context menu. Drag a pinned row or press Alt+Up or Alt+Down to move
 it.
 
 Pins stay above other tasks regardless of the status filter. Project and search
-still apply. Unarchiving a pinned task brings its pin back.
+still apply.
 
 ### Read and unread tasks
 
@@ -216,9 +216,11 @@ stops and discards. Undo unarchives the task but doesn't restore that work.
   **Archive all** archives every task. Search and filters don't limit either
   action.
 
-Archiving also removes a task's worktree when it has no uncommitted changes,
-keeping its branch. A worktree with uncommitted changes stays. Unarchiving or
-undoing leaves a removed worktree removed, and the next message recreates it.
+An archived task keeps its worktree and pin for an hour, so unarchiving or
+undoing in that time restores it unchanged. Then the service unpins it and
+removes the worktree if it has no uncommitted changes, keeping its branch.
+Unarchiving later leaves them removed, and the next message recreates the
+worktree.
 
 Archiving a Claude or Codex task also archives its native session. Codex
 includes spawned child sessions. Unarchiving or undoing unarchives it. A message

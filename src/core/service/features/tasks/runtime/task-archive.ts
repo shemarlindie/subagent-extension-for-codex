@@ -1,13 +1,11 @@
 import { logError } from "../../../platform/logging/logger.ts";
 import type { Control } from "./control.ts";
-import { removeTaskWorktree } from "./task-worktree.ts";
-import { recordTaskTiming } from "./timing.ts";
 
 /**
  * Archives or unarchives tasks, then their provider sessions in the
- * background. Archiving also removes each archived task's empty data
- * folders, and its worktree when it has no uncommitted changes, keeping the
- * branch. `cleanup` settles once every change finishes, fails or is skipped.
+ * background. `sessions` settles once every session change finishes, fails
+ * or is skipped. Archived tasks' files are cleaned up an hour later (see
+ * `cleanArchivedTasks`).
  */
 export function setTasksArchived(
   c: Control,
@@ -26,15 +24,7 @@ export function setTasksArchived(
     ),
   );
 
-  const cleanup = archived
-    ? sessions.then(() => {
-        pruneTaskFolders(c, owner, result.task_ids);
-
-        return removeWorktrees(c, owner, result.task_ids);
-      })
-    : sessions;
-
-  return { result, cleanup };
+  return { result, sessions };
 }
 
 /**
@@ -68,70 +58,4 @@ async function archiveSession(
   } catch (error) {
     logError("task.archive_session_failed", error, { task_id: id });
   }
-}
-
-/**
- * Removes the empty folders in each archived task's data folder, such as the
- * visual folders every turn creates, and the task folder once it's empty. A
- * continued task's next turn or attachment creates them again.
- */
-function pruneTaskFolders(c: Control, owner: string, ids: string[]) {
-  for (const id of ids) {
-    // An undo or a continued task can follow the archive.
-    if (c.stopped || c.active.has(id) || !c.store.find(id, owner, "only")) {
-      continue;
-    }
-
-    try {
-      c.taskData.prune(id);
-    } catch (error) {
-      logError("task.archive_folder_prune_failed", error, { task_id: id });
-    }
-  }
-}
-
-/**
- * Removes the tasks' clean worktrees one at a time, until shutdown. Nothing
- * awaits it in production, so each task's failure is logged and never thrown.
- */
-async function removeWorktrees(c: Control, owner: string, ids: string[]) {
-  const started = performance.now();
-  let worktrees = 0;
-  let removed = 0;
-
-  for (const id of ids) {
-    if (c.stopped) break;
-
-    try {
-      // The task can be deleted while earlier worktrees are removed, or have
-      // a removal running from an earlier archive.
-      const t = c.store.find(id, owner);
-
-      if (
-        t?.workspace_strategy !== "worktree" ||
-        !t.workspace ||
-        c.active.has(id) ||
-        t.error_code === "execution_lost" ||
-        t.workspace_removed ||
-        c.worktreeChanges.has(id)
-      ) {
-        continue;
-      }
-
-      worktrees++;
-      const { status } = await removeTaskWorktree(c, owner, id);
-      if (status === "removed") removed++;
-    } catch (error) {
-      logError("task.archive_worktree_removal_failed", error, { task_id: id });
-    }
-  }
-
-  if (!worktrees) return;
-
-  recordTaskTiming({
-    phase: "archive_cleanup",
-    duration_ms: performance.now() - started,
-    worktree_count: worktrees,
-    removed_count: removed,
-  });
 }

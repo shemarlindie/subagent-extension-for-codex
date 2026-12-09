@@ -6,7 +6,18 @@ import { join } from "node:path";
 
 import { test, vi } from "vitest";
 
-import { input, setup, TestProvider, until } from "./control-test-harness.ts";
+import {
+  ARCHIVE_CLEANUP_DELAY_MS,
+  cleanArchivedTasks,
+} from "./archive-cleanup.ts";
+import {
+  cleanLater,
+  input,
+  pause,
+  setup,
+  TestProvider,
+  until,
+} from "./control-test-harness.ts";
 import type { Control } from "./control.ts";
 import { setTasksArchived } from "./task-archive.ts";
 import { deleteTaskBranch, removeTaskWorktree } from "./task-worktree.ts";
@@ -189,7 +200,7 @@ test("a stopped task's worktree is removed, keeping the branch, then the branch 
   }
 });
 
-test("archiving removes clean worktrees and keeps those with uncommitted changes", async () => {
+test("archive cleanup an hour later removes clean worktrees and keeps those with uncommitted changes", async () => {
   const { c, store, repo } = await setup();
 
   try {
@@ -206,7 +217,7 @@ test("archiving removes clean worktrees and keeps those with uncommitted changes
     assert.ok(dirtyPath);
     await writeFile(join(dirtyPath, "draft.txt"), "draft\n");
 
-    const { result, cleanup } = setTasksArchived(
+    const { result, sessions } = setTasksArchived(
       c,
       "alice",
       [clean.id, dirty.id],
@@ -214,7 +225,8 @@ test("archiving removes clean worktrees and keeps those with uncommitted changes
     );
 
     assert.deepEqual(result, { task_ids: [clean.id, dirty.id], skipped: [] });
-    await cleanup;
+    await sessions;
+    await cleanLater(c);
 
     const archivedClean = store.get(clean.id, "alice");
     assert.equal(archivedClean.workspace_removed, true);
@@ -230,6 +242,37 @@ test("archiving removes clean worktrees and keeps those with uncommitted changes
 
     assert.equal(store.get(dirty.id, "alice").workspace_removed, undefined);
     assert.ok(existsSync(join(dirtyPath, "draft.txt")));
+  } finally {
+    await c.close();
+  }
+});
+
+test("an archived task keeps its pin and worktree for an hour, and unarchives without them after cleanup", async () => {
+  const { c, store, repo } = await setup();
+
+  try {
+    const t = await c.start("alice", input(repo));
+    await until(() => store.get(t.id, "alice").status === "completed");
+    c.pins.setPins("alice", [{ task_id: t.id, pinned: true }]);
+
+    const archive = (archived: boolean) =>
+      setTasksArchived(c, "alice", [t.id], archived).sessions;
+
+    const pin = () =>
+      store.list("alice", { archived: "include" })[0]?.pinPosition ?? null;
+
+    const { workspace } = store.get(t.id, "alice");
+    assert.ok(workspace);
+    await archive(true);
+    await archive(false);
+    assert.equal(pin(), 0);
+    assert.ok(existsSync(workspace));
+
+    await archive(true);
+    await cleanLater(c);
+    await archive(false);
+    assert.equal(pin(), null);
+    assert.ok(!existsSync(workspace));
   } finally {
     await c.close();
   }
@@ -261,11 +304,11 @@ test("an undo during a session archive leaves the session unarchived", async () 
       ),
     );
 
-    const archiving = setTasksArchived(c, "alice", [t.id], true).cleanup;
+    const archiving = setTasksArchived(c, "alice", [t.id], true).sessions;
     await until(() => changes.length === 1);
-    const superseded = setTasksArchived(c, "alice", [next.id], true).cleanup;
+    const superseded = setTasksArchived(c, "alice", [next.id], true).sessions;
     await c.send("alice", next.id, "Continue", "parent");
-    const undoing = setTasksArchived(c, "alice", [t.id], false).cleanup;
+    const undoing = setTasksArchived(c, "alice", [t.id], false).sessions;
 
     await c.send("alice", t.id, "Continue", "parent");
     assert.equal(store.get(t.id, "alice").status, "queued");
@@ -321,7 +364,8 @@ test("a worktree removal holds the task's next turn and its deletion until it fi
     const preview = await c.taskDeletionPreview("alice", [t.id], false);
 
     // Unarchiving and messaging the task during cleanup queues the turn.
-    const { cleanup } = setTasksArchived(c, "alice", [t.id], true);
+    await setTasksArchived(c, "alice", [t.id], true).sessions;
+    const cleanup = cleanLater(c);
     await until(() => removals.held() === 1);
     await c.send("alice", t.id, "Carry on", "user");
     assert.equal(store.get(t.id, "alice").status, "queued");
@@ -372,7 +416,8 @@ test("archive cleanup continues past a task deleted during an earlier removal", 
       ids.every((id) => store.get(id, "alice").status === "completed"),
     );
 
-    const { cleanup } = setTasksArchived(c, "alice", ids, true);
+    await setTasksArchived(c, "alice", ids, true).sessions;
+    const cleanup = cleanLater(c);
     await until(() => removals.held() === 1);
     await c.delete("alice", deleted);
     removals.release();
@@ -386,6 +431,90 @@ test("archive cleanup continues past a task deleted during an earlier removal", 
     removals.releaseAll();
     await c.close();
   }
+});
+
+test("archiving again during cleanup cancels the old cleanup and waits an hour", async () => {
+  const { c, store, repo } = await setup();
+  const removals = holdRemovals(c);
+
+  try {
+    const first = (await c.start("alice", input(repo))).id;
+    const second = (await c.start("alice", input(repo))).id;
+
+    await until(() =>
+      [first, second].every(
+        (id) => store.get(id, "alice").status === "completed",
+      ),
+    );
+
+    // The first archive is the oldest, so cleanup reaches it first.
+    await setTasksArchived(c, "alice", [first], true).sessions;
+    await pause(5);
+    await setTasksArchived(c, "alice", [second], true).sessions;
+    const cleanup = cleanLater(c);
+    await until(() => removals.held() === 1);
+    await setTasksArchived(c, "alice", [second], false).sessions;
+    const rearchived = Date.now();
+    await setTasksArchived(c, "alice", [second], true).sessions;
+    removals.releaseAll();
+    await cleanup;
+    assert.equal(store.get(first, "alice").workspace_removed, true);
+    assert.equal(store.get(second, "alice").workspace_removed, undefined);
+
+    await cleanArchivedTasks(c, rearchived + ARCHIVE_CLEANUP_DELAY_MS - 1);
+    assert.equal(store.get(second, "alice").workspace_removed, undefined);
+    await cleanLater(c);
+    assert.equal(store.get(second, "alice").workspace_removed, true);
+  } finally {
+    removals.releaseAll();
+    await c.close();
+  }
+});
+
+test("cleanup skips a task with a worktree change running, and a later sweep cleans it", async () => {
+  const { c, store, repo } = await setup();
+  const removals = holdRemovals(c);
+
+  const due = () =>
+    c.archive
+      .dueForCleanup(
+        new Date(Date.now() + ARCHIVE_CLEANUP_DELAY_MS).toISOString(),
+      )
+      .map((row) => row.task_id);
+
+  try {
+    const t = await c.start("alice", input(repo));
+    await until(() => store.get(t.id, "alice").status === "completed");
+    await setTasksArchived(c, "alice", [t.id], true).sessions;
+    const removing = removeTaskWorktree(c, "alice", t.id);
+    await until(() => removals.held() === 1);
+    await cleanLater(c);
+    assert.deepEqual(due(), [t.id]);
+    removals.release();
+    await removing;
+    await cleanLater(c);
+    assert.deepEqual(due(), []);
+  } finally {
+    removals.releaseAll();
+    await c.close();
+  }
+});
+
+test("startup cleans up archives that fell due while the service was stopped", async () => {
+  const { c, store, repo } = await setup();
+  const t = await c.start("alice", input(repo));
+  await until(() => store.get(t.id, "alice").status === "completed");
+  vi.useFakeTimers({ toFake: ["Date"] });
+
+  try {
+    vi.setSystemTime(Date.now() - 2 * ARCHIVE_CLEANUP_DELAY_MS);
+    await setTasksArchived(c, "alice", [t.id], true).sessions;
+  } finally {
+    vi.useRealTimers();
+  }
+
+  await c.recover();
+  await until(() => store.get(t.id, "alice").workspace_removed === true);
 });
 
 test("shutdown waits for a worktree removal and stops archive cleanup", async () => {
@@ -406,7 +535,8 @@ test("shutdown waits for a worktree removal and stops archive cleanup", async ()
       ),
     );
 
-    const { cleanup } = setTasksArchived(c, "alice", [first, second], true);
+    await setTasksArchived(c, "alice", [first, second], true).sessions;
+    const cleanup = cleanLater(c);
     await until(() => removals.held() === 1);
     const closing = c.close();
 

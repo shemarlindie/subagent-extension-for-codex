@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, asc, eq, isNull, lte } from "drizzle-orm";
 
 import {
   archivable,
@@ -6,7 +6,7 @@ import {
 } from "../../../../shared/tasks/archive.ts";
 import type { Task } from "../../../../shared/tasks/model.ts";
 import { now } from "../../../../shared/time.ts";
-import { taskArchive } from "./schema.ts";
+import { taskArchive, tasks } from "./schema.ts";
 import type { Store } from "./store.ts";
 
 /**
@@ -39,6 +39,56 @@ export class ArchiveStore {
       .run();
 
     if (removed.changes) this.store.markChanged(t.owner);
+  }
+
+  /**
+   * Archives that cleanup hasn't run for and that started at or before
+   * `before`, oldest first.
+   */
+  dueForCleanup(before: string) {
+    return this.orm
+      .select({
+        task_id: taskArchive.task_id,
+        archived_at: taskArchive.archived_at,
+        owner: tasks.owner,
+      })
+      .from(taskArchive)
+      .innerJoin(tasks, eq(tasks.id, taskArchive.task_id))
+      .where(
+        and(
+          isNull(taskArchive.cleaned_at),
+          lte(taskArchive.archived_at, before),
+        ),
+      )
+      .orderBy(asc(taskArchive.archived_at))
+      .all();
+  }
+
+  /** Whether the archive started at `archivedAt` still awaits cleanup. */
+  awaitsCleanup(taskId: string, archivedAt: string) {
+    return !!this.orm
+      .select({ task_id: taskArchive.task_id })
+      .from(taskArchive)
+      .where(this.uncleaned(taskId, archivedAt))
+      .get();
+  }
+
+  /** Records that cleanup ran for the archive started at `archivedAt`. */
+  cleaned(taskId: string, archivedAt: string) {
+    this.orm
+      .update(taskArchive)
+      .set({ cleaned_at: now() })
+      .where(this.uncleaned(taskId, archivedAt))
+      .run();
+  }
+
+  /** The task's archive row, if it started at `archivedAt` and isn't cleaned. */
+  private uncleaned(taskId: string, archivedAt: string) {
+    return and(
+      eq(taskArchive.task_id, taskId),
+      eq(taskArchive.archived_at, archivedAt),
+      isNull(taskArchive.cleaned_at),
+    );
   }
 
   /**

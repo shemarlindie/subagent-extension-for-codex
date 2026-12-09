@@ -1,0 +1,1 @@
+ALTER TABLE `task_archive` ADD `cleaned_at` text;
