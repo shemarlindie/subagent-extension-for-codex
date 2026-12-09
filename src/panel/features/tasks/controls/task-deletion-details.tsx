@@ -44,11 +44,6 @@ export function TaskDeletionDetails({
             {checking ? "Checking…" : ""}
           </span>
         </div>
-        {preview?.blocked && (
-          <p className="form-note" role="status">
-            {preview.blocked}
-          </p>
-        )}
         {error && (
           <p className="error" role="alert">
             {error}

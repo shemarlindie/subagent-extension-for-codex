@@ -246,7 +246,8 @@ and `search` limits pages to matching tasks.
 
 Before deleting tasks, show the resources from `app_preview_task_deletion`. Send
 its `confirmation` to `app_delete_tasks` with the same task IDs and
-`delete_agent_task` choice. Changed resources require a fresh preview. For
+`delete_agent_task` choice. Deletion first stops the tasks' pending work.
+Resources that change, even while the work stops, require a fresh preview. For
 project task cleanup, preview with `repository` and send the confirmation to
 `app_remove_project` with `delete_tasks: true` and the same `delete_agent_task`
 choice. This removes only the saved registration with that exact repository

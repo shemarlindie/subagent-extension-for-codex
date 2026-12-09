@@ -1,7 +1,13 @@
 import type { TaskDeletionPreview } from "../../../src/core/shared/tasks/deletion-contract.ts";
-import { taskDeletionBlocker } from "../../../src/core/shared/tasks/deletion.ts";
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import { pendingWork } from "../../../src/core/shared/tasks/pending-work.ts";
 import { reportingSessionTree } from "./codex-reporting.ts";
+
+const withPending = (task: Task) => {
+  const pending = pendingWork(task);
+
+  return pending ? { pending } : {};
+};
 
 /** The reporting fixture has a known session tree. Other recorded sessions cannot be verified. */
 export function previewTaskDeletion(
@@ -27,19 +33,11 @@ export function previewTaskDeletion(
     (task) => task.session_id && task.session_id !== reportingSessionTree.root,
   );
 
-  const blocked = taskDeletionBlocker(
-    selected,
-    (task) =>
-      task.status === "running" ||
-      task.status === "starting" ||
-      task.status === "waiting",
-  );
-
-  const available = !blocked && tree && !recorded;
+  const available = tree && !recorded;
 
   let message: string | undefined;
 
-  if (!blocked && !available) {
+  if (!available) {
     if (recorded) {
       message = `Session files cannot be verified in the preview. Task: ${recorded.title}`;
     } else {
@@ -74,13 +72,11 @@ export function previewTaskDeletion(
           }
         : {}),
       ...(!task.session_id ? { sessionRecorded: false as const } : {}),
+      ...withPending(task),
     })),
     includeSession,
     ...(repository ? { project: repository } : {}),
-    blocked,
     sessionDeletion: { available, message },
-    ...(!blocked && (!includeSession || available)
-      ? { confirmation: "0".repeat(64) }
-      : {}),
+    ...(!includeSession || available ? { confirmation: "0".repeat(64) } : {}),
   };
 }

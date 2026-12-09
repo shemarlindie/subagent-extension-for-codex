@@ -19,6 +19,16 @@ export type RetainedWorktree = {
   branch?: string;
 };
 
+/** What has to stop before a task is archived or deleted. @strict */
+export type PendingWork = {
+  /** A turn runs or waits to start. */
+  turn: boolean;
+  /** The question or permission request waiting for an answer, as text. */
+  request?: string;
+  /** Messages waiting for a turn, including steers the worker hasn't taken. */
+  queued: string[];
+};
+
 /** @strict */
 export type TaskDeletionTarget = {
   id: string;
@@ -33,6 +43,8 @@ export type TaskDeletionTarget = {
   /** False when the task has no provider session to keep or remove. */
   sessionRecorded?: false;
   session?: TaskSessionDeletionTarget;
+  /** Work that stops before deletion. The confirmation leaves it out. */
+  pending?: PendingWork;
 };
 
 /** The resources shown for confirmation before the service removes a task. @strict */
@@ -41,7 +53,5 @@ export type TaskDeletionPreview = {
   project?: string;
   includeSession: boolean;
   sessionDeletion: SessionDeletionStatus;
-  /** Why the whole selection must be kept. */
-  blocked?: string;
   confirmation?: string;
 };

@@ -1,6 +1,7 @@
 import type { SubmitEvent } from "react";
 
 import { archivable } from "../../../../core/shared/tasks/archive.ts";
+import { pendingWork } from "../../../../core/shared/tasks/pending-work.ts";
 import {
   useController,
   useSnapshot,
@@ -53,7 +54,7 @@ function ArchiveForm({ dialog }: { dialog: ArchiveDialog }) {
               ? `Archiving ${quote(single.title)} also does the following:`
               : "Archiving these tasks also does the following:"}
           </p>
-          <PendingWorkSummary tasks={tasks} />
+          <PendingWorkSummary work={tasks.map(pendingWork)} />
           <p className="form-note">
             Undo unarchives {single ? "the task" : "the tasks"} but doesn't
             restore these.
