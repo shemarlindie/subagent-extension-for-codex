@@ -70,7 +70,10 @@ progress.plan({ advance: true });
 
 progress.tool(
   "Bash",
-  { command: "git mv src/billing/invoice.ts src/billing/invoices/" },
+  {
+    command:
+      "git mv src/billing/invoice.ts src/billing/invoice-tax.ts src/billing/invoices/",
+  },
   "",
 );
 
