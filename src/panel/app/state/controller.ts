@@ -129,6 +129,7 @@ export class Controller {
     setTab: (tab) => this.selection.setTab(tab),
     drafts: this.draftFollower,
     timing: this.timing,
+    refresh: () => this.refresh(),
   });
 
   private revisions = new RevisionTrigger({

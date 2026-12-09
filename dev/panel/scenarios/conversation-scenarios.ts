@@ -395,10 +395,10 @@ runtimeBudgetTask.add(
   200,
 );
 
-// A long conversation, for scrolling Chat.
-const longChat = new Timeline("preview-long-chat", at(130), 2100);
+// A conversation long enough for Chat to load earlier pages as it scrolls.
+const longChat = new Timeline("preview-long-chat", at(130), 6000);
 begin(longChat, ["Read", "Edit"]);
-const longChatTurns = 14;
+const longChatTurns = 40;
 
 /** The follow-up that starts `turn`, from turn 2 on. */
 const longChatMessage = (turn: number): TaskMessage => ({

@@ -1,4 +1,5 @@
 import type { MessageAttachment } from "../../../../core/shared/attachments/model.ts";
+import type { ChatWindow } from "../../../../core/shared/tasks/conversation/chat-window.ts";
 import type { ChatItem } from "../../../../core/shared/tasks/conversation/chat.ts";
 
 /** The selected task's Chat as read so far. */
@@ -7,22 +8,27 @@ export type ChatState = {
   items: ChatItem[];
   /** The last event read; the next read asks only for what follows. */
   cursor: number;
+  /** Earlier items remain to load. */
+  older?: true;
+  /** Each view asks for the page before `items` until one returns it. */
+  loadingOlder?: true;
 };
 
 /** A view's Chat after a cursor. */
-export type ChatRead = { items: ChatItem[]; next_cursor: number };
+export type ChatRead = ChatWindow & { next_cursor: number };
 
 /**
- * Adds a read to the Chat already shown. An item read again (a message the
- * turn's reply took over, or an outcome row given its error) replaces the
- * earlier one where it is; new items follow.
+ * Adds a read to the Chat already shown. An earlier page goes first. An item
+ * read again (a message the turn's reply took over, or an outcome row given
+ * its error) replaces the earlier one where it is. New items follow.
  */
 export function mergeChat(
   previous: ChatState | undefined,
   task: string,
   read: ChatRead,
 ): ChatState {
-  const items = previous?.task === task ? [...previous.items] : [];
+  const shown = previous?.task === task ? previous : undefined;
+  const items = [...(read.earlier ?? []), ...(shown?.items ?? [])];
 
   for (const item of read.items) {
     const index = items.findIndex((existing) => existing.id === item.id);
@@ -30,7 +36,16 @@ export function mergeChat(
     else items.push(item);
   }
 
-  return { task, items, cursor: read.next_cursor };
+  // A view that asked before the request, or was overtaken, leaves it open.
+  const loadingOlder = shown?.loadingOlder && read.older && !read.earlier;
+
+  return {
+    task,
+    items,
+    cursor: read.next_cursor,
+    ...(read.older && { older: true }),
+    ...(loadingOlder && { loadingOlder: true }),
+  };
 }
 
 /** A task's message attachments by message id, from its Chat as read so far. */

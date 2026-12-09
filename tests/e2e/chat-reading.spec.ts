@@ -300,6 +300,96 @@ test("collapsing the composer retains bottom following or the reader's place", a
   expect(await distanceFromEnd(history)).toBeGreaterThan(300);
 });
 
+test("a long conversation opens at its latest turns and loads earlier ones above the reader", async ({
+  consolePage: page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const request = "Start a long conversation";
+  await startTask(page, request);
+  const history = page.getByRole("region", { name: "Chat history" });
+  const turnLine = (turn: number) => `Fixture session turn: ${turn}.`;
+  await expect(history).toContainText(turnLine(1));
+
+  // Enough turns for three pages of Chat, at four items a turn.
+  for (let turn = 2; turn <= 30; turn++) {
+    await send(page, `Next turn ${turn}`);
+    await expect(history).toContainText(turnLine(turn));
+  }
+
+  await page.reload();
+  await expect(history).toContainText(turnLine(30));
+  await expect(history).not.toContainText(turnLine(17));
+
+  // New replies still follow while earlier turns remain unloaded.
+  await send(page, "Next turn 31");
+  await expect(history).toContainText(turnLine(31));
+  await expect.poll(() => distanceFromEnd(history)).toBeLessThanOrEqual(2);
+
+  // Hold the first earlier page until the reader is at the top, by the loader.
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let asked = false;
+
+  await page.route("**/api/tools/app_wait_for_updates", async (route) => {
+    const body = route.request().postDataJSON() as {
+      view?: { chat?: { older?: boolean } };
+    };
+
+    if (body.view?.chat?.older && !asked) {
+      asked = true;
+      await held;
+    }
+
+    await route.fallback();
+  });
+
+  await scrollChatUp(page, 10_000);
+  await expect.poll(() => asked).toBe(true);
+  await expect(page.getByText("Loading earlier messages…")).toBeInViewport();
+
+  const anchor = await history.evaluate((element) => {
+    const top = element.getBoundingClientRect().top;
+
+    const paragraph = [...element.querySelectorAll("p")].find(
+      (p) => p.getBoundingClientRect().top >= top,
+    );
+
+    if (!paragraph) throw new Error("No paragraph in Chat");
+
+    return {
+      text: paragraph.textContent,
+      offset: paragraph.getBoundingClientRect().top - top,
+    };
+  });
+
+  release();
+  await expect(history).toContainText(turnLine(5));
+  await expect(history).not.toContainText(request);
+
+  const offset = () =>
+    history.evaluate((element, text) => {
+      const paragraph = [...element.querySelectorAll("p")].find(
+        (p) => p.textContent === text,
+      );
+
+      if (!paragraph) throw new Error("The anchor paragraph is gone");
+
+      return (
+        paragraph.getBoundingClientRect().top -
+        element.getBoundingClientRect().top
+      );
+    }, anchor.text);
+
+  await expect
+    .poll(async () => Math.abs((await offset()) - anchor.offset))
+    .toBeLessThanOrEqual(1);
+
+  // The last page reaches the request, and the loader goes.
+  await scrollChatUp(page, 10_000);
+  await expect(history).toContainText(request);
+  await expect(page.getByText("Loading earlier messages…")).toBeHidden();
+});
+
 test("activity labels reserve one line without moving the conversation", async ({
   consolePage: page,
   inProcessService,
