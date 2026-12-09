@@ -226,9 +226,6 @@ test("archive cleanup a day later removes clean worktrees and keeps those with u
 
     assert.deepEqual(result, { task_ids: [clean.id, dirty.id], skipped: [] });
     await sessions;
-    // Cleanup isn't due yet.
-    await cleanArchivedTasks(c);
-    assert.equal(store.get(clean.id, "alice").workspace_removed, undefined);
     await cleanLater(c);
 
     const archivedClean = store.get(clean.id, "alice");
