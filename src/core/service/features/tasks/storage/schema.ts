@@ -124,6 +124,18 @@ export const taskArchive = sqliteTable("task_archive", {
 });
 
 /**
+ * Tasks the user pinned to the top of the panel's task list. An owner's
+ * pinned tasks list by ascending `position`, numbered from 0. A task without
+ * a row isn't pinned.
+ */
+export const taskPins = sqliteTable("task_pins", {
+  task_id: text()
+    .primaryKey()
+    .references(() => tasks.id, { onDelete: "cascade" }),
+  position: integer().notNull(),
+});
+
+/**
  * The messages each task's worker has received or is about to, in the order
  * it gets them. The task's `instructions_sent` counts those its session has.
  */

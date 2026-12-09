@@ -296,3 +296,73 @@ test("select tasks by row and undo bulk list actions as one step each", async ({
   await page.getByRole("button", { name: "Dismiss action failure" }).click();
   await expect(failure).toBeHidden();
 });
+
+test("pin tasks above any filter, reorder them and hide them by archiving", async ({
+  consolePage: page,
+}) => {
+  const list = page.getByRole("complementary", { name: "Delegated tasks" });
+  const pinned = list.getByRole("group", { name: "Pinned" });
+  const pinnedRows = pinned.locator(".row-title");
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const row = (title: RegExp) => list.getByRole("button", { name: title });
+
+  const rowAction = async (title: string, name: string) => {
+    const container = list
+      .locator("[data-task-row]")
+      .filter({ hasText: title });
+
+    await container.hover();
+    await container.getByRole("button", { name }).click();
+  };
+
+  await page.getByRole("radio", { name: /^All, 0/ }).click();
+
+  // Each completes while open, so the user has read it.
+  for (const title of ["Review login", "Review signup"]) {
+    await startTask(page, title);
+    await expect(row(new RegExp(`^${title}`))).toContainText("Completed");
+  }
+
+  await startTask(page, "Fix flaky search [fixture:fail]");
+
+  // New pins go to the top.
+  await rowAction("Review login", "Pin task");
+  await row(/^Review signup/).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Pin", exact: true }).click();
+  await expect(pinnedRows).toHaveText(["Review signup", "Review login"]);
+
+  await row(/^Review signup/).press("Alt+ArrowDown");
+  await expect(pinnedRows).toHaveText(["Review login", "Review signup"]);
+  await expect(row(/^Review signup/)).toBeFocused();
+
+  const signup = pinned.locator("[data-task-row]").last();
+  const box = await signup.boundingBox();
+  assert.ok(box);
+
+  await pinned
+    .locator("[data-task-row]")
+    .first()
+    .dragTo(signup, {
+      targetPosition: { x: box.width / 2, y: box.height - 2 },
+    });
+
+  await expect(pinnedRows).toHaveText(["Review signup", "Review login"]);
+
+  // Pins outlast a reload and a filter that leaves out their tasks, even
+  // read completed ones the service leaves out of the list.
+  await page.getByRole("radio", { name: /^Failed/ }).click();
+  await page.reload();
+  await expect(pinnedRows).toHaveText(["Review signup", "Review login"]);
+  await expect(row(/^Fix flaky search/)).toBeVisible();
+
+  await rowAction("Review signup", "Archive task");
+  await expect(pinnedRows).toHaveText(["Review login"]);
+  await undo.click();
+  await expect(pinnedRows).toHaveText(["Review signup", "Review login"]);
+
+  await rowAction("Review signup", "Unpin task");
+  await expect(pinnedRows).toHaveText(["Review login"]);
+  await expect(row(/^Review signup/)).toBeHidden();
+  await undo.click();
+  await expect(pinnedRows).toHaveText(["Review signup", "Review login"]);
+});

@@ -4,6 +4,7 @@ import type {
   Snapshot,
   Task,
 } from "../../../app/state/types.ts";
+import { isPinned, pinnedTasks } from "../pins/pin-order.ts";
 import {
   rowStatus,
   statusTone,
@@ -68,7 +69,7 @@ export const pendingQuestions = (task: Task): Question[] => {
 };
 
 // Unread cuts across the status filters.
-const matchesFilter = (task: Task, filter: Filter) =>
+export const matchesFilter = (task: Task, filter: Filter) =>
   filter === "all" ||
   (filter === "unread" ? Boolean(task.unread) : statusFilter(task) === filter);
 
@@ -103,20 +104,28 @@ export const listedTask = (
   state: Pick<Snapshot, "selected" | "previousTask">,
 ) => state.selected ?? state.previousTask;
 
-// Under Unread, the marked task stays listed once read, until another is chosen.
-// Across projects, tasks come in display order: grouped by project.
+/**
+ * The listed tasks in display order: pinned tasks first, whatever the status
+ * filter, then the rest, grouped by project across projects. Under Unread,
+ * the marked task stays listed once read, until another is chosen.
+ */
 export const visibleTasks = (state: TaskListState) => {
   const filter = effectiveFilter(state);
+  const scoped = scopedTasks(state);
 
-  const tasks = scopedTasks(state).filter(
+  const tasks = scoped.filter(
     (task) =>
-      matchesFilter(task, filter) ||
-      (filter === "unread" && task.id === listedTask(state)),
+      !isPinned(task) &&
+      (matchesFilter(task, filter) ||
+        (filter === "unread" && task.id === listedTask(state))),
   );
 
-  return state.repository
-    ? tasks
-    : tasksByProject(tasks).flatMap((group) => group.tasks);
+  return [
+    ...pinnedTasks(scoped),
+    ...(state.repository
+      ? tasks
+      : tasksByProject(tasks).flatMap((group) => group.tasks)),
+  ];
 };
 
 type ProjectTasks = { repository: string; tasks: Task[] };

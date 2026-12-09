@@ -23,6 +23,7 @@ import {
   type DraftFile,
 } from "../../attachments/draft-file.ts";
 import { ArchiveActions } from "../archive/archive-actions.ts";
+import { PinActions } from "../pins/pin-actions.ts";
 import { UnreadActions } from "../unread/unread-actions.ts";
 import { boundedRequest } from "./bounded-request.ts";
 import type { TimingReporter } from "./timing-reporter.ts";
@@ -84,11 +85,14 @@ export class TaskActions {
   readonly unread: UnreadActions;
   /** Archives and unarchives tasks, without making the panel busy. */
   readonly archive: ArchiveActions;
+  /** Pins, moves and unpins tasks, without making the panel busy. */
+  readonly pins: PinActions;
   private readonly sendRequests = new Map<string, PendingMessageRequest>();
 
   constructor(private context: TaskActionContext) {
     this.unread = new UnreadActions(context);
     this.archive = new ArchiveActions(context);
+    this.pins = new PinActions(context);
   }
 
   /** Answers a worker's pending question from the task inspector. */

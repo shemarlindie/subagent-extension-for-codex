@@ -321,17 +321,33 @@ test("an embedded dev panel shares its host's URL and local dialog storage", () 
   assert.equal(embeddedDevHostUiState(host.win), undefined);
 });
 
-test("a real host keeps unsent composer text across a reload and nothing else", () => {
+test("a real host keeps composer text, dialogs and the Settings section across a reload", () => {
   const frame = page("codex-sandbox://mcp-app.example/panel.html");
   const before = hostUiState(frame.win);
 
-  before.save({ view: { selected: "task-2" } });
+  const dialogs = [
+    { kind: "delegate" as const, draft: { description: "Half-written task" } },
+  ];
+
+  before.save({
+    view: { selected: "task-2" },
+    dialogs,
+    dialogChat: "chat-a",
+    lastSettingsSection: "models",
+  });
+
   before.composerDrafts?.write("task", "task-2", "Half-written reply");
   before.flush?.();
 
   const after = hostUiState(frame.win);
 
-  assert.deepEqual(after.initial, { view: {} });
+  // The host's opening data chooses the view.
+  assert.deepEqual(after.initial, {
+    view: {},
+    dialogs,
+    dialogChat: "chat-a",
+    lastSettingsSection: "models",
+  });
 
   assert.equal(
     after.composerDrafts?.read("task", "task-2"),
@@ -339,6 +355,20 @@ test("a real host keeps unsent composer text across a reload and nothing else", 
   );
 
   assert.equal(frame.href, "codex-sandbox://mcp-app.example/panel.html");
+});
+
+test("a panel clears only a dialog stack it saved or reopened", () => {
+  const frame = page("codex-sandbox://mcp-app.example/panel.html");
+  const dialogs = [{ kind: "settings" as const }];
+  const owner = hostUiState(frame.win);
+  owner.save({ view: {}, dialogs });
+
+  // Another chat's panel, with no dialog open.
+  hostUiState(frame.win).save({ view: {} });
+  assert.deepEqual(hostUiState(frame.win).initial.dialogs, dialogs);
+
+  owner.save({ view: {} });
+  assert.equal(hostUiState(frame.win).initial.dialogs, undefined);
 });
 
 test("Projects page survives reload alongside the task view and Back clears its URL choice", () => {

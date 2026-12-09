@@ -29,8 +29,11 @@ export function previewArchiveTool(
   const at = new Date().toISOString();
 
   for (const task of changed) {
-    if (!archiving) archived.delete(task.id);
-    else if (!archived.has(task.id)) archived.set(task.id, at);
+    if (!archiving) {
+      archived.delete(task.id);
+    } else if (!archived.has(task.id)) {
+      archived.set(task.id, at);
+    }
   }
 
   return {

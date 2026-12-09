@@ -294,12 +294,14 @@ export type PersistedViewState = Partial<
 };
 
 /** Browser-local UI state that should survive reloads but not appear in copied URLs. */
-type PersistedUiState = {
+export type PersistedUiState = {
   view: PersistedViewState;
   /** The last selected settings section, kept separately from unsaved drafts. */
   lastSettingsSection?: string;
   /** Oldest to newest; the last dialog is the active one. */
   dialogs?: PersistedDialog[];
+  /** A digest of the chat the dialogs were opened in. */
+  dialogChat?: string;
 };
 
 export type UiStatePersistence = {

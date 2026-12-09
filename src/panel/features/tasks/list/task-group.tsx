@@ -72,7 +72,7 @@ export function TaskGroup({
         {actions}
       </div>
       <Accordion.Panel className="task-group-panel collapse-panel">
-        {shown.map(renderRow)}
+        {shown.map((task) => renderRow(task))}
         {hidden.length > 0 && (
           <Button
             variant="ghost"

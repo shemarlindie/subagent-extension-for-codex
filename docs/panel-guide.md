@@ -163,11 +163,20 @@ Space to toggle more rows. For a range, click either endpoint, then Shift-click
 the other.
 
 The list header shows the selection count. Right-click or hold the list, or
-press Shift+F10, to archive the selection, mark it read or unread, or select all
-shown rows. A row you right-click joins the selection, and selections in
-collapsed groups still count. **Undo** reverses the whole action. Press Escape
-or click blank space to exit. Changing the search, filter, project, or
-conversation clears the selection.
+press Shift+F10, to archive, pin or unpin the selection, mark it read or unread,
+or select all shown rows. A row you right-click joins the selection, and
+selections in collapsed groups still count. **Undo** reverses the whole action.
+Press Escape or click blank space to exit. Changing the search, filter, project,
+or conversation clears the selection.
+
+### Pin tasks
+
+Hover over or focus a row to **Pin task** or **Unpin task**. You can also use
+the row's context menu. Drag a pinned row or press Alt+Up or Alt+Down to move
+it.
+
+Pins stay above other tasks regardless of the status filter. Project and search
+still apply. Unarchiving a pinned task brings its pin back.
 
 ### Read and unread tasks
 
@@ -232,6 +241,7 @@ Undo reverses your recent changes in the panel, up to the last 20.
 You can undo these changes:
 
 - Archiving, unarchiving and renaming tasks.
+- Pinning, unpinning and moving pinned tasks.
 - Marking tasks read or unread, including **Mark unread from here** and **Mark
   all read**. Undo puts back each task's **New** divider.
 - Removing, clearing, editing and reordering queued messages.
@@ -333,8 +343,7 @@ the panel. For exported settings and file locations, see
 [Copy settings between computers](configuration.md#copy-settings-between-computers).
 
 Tabs, drafts, answers, reading positions and viewed files last for the panel
-session. The standalone console and development host also keep view state and
-dialog drafts across reloads. See
+session. Open dialogs and their drafts also survive a reload. See
 [State and persistence](panel-architecture.md#state-and-persistence) for what
 each host keeps.
 
