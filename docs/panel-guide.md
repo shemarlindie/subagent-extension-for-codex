@@ -480,8 +480,7 @@ message returns Chat to the latest content and resumes following. Replies keep
 their place when the saved message arrives. When you scroll into history, your
 position holds as content streams or loads, and a button returns to the latest
 content. Each tab remembers its own position. Chat opens at its latest messages
-and loads earlier ones as you scroll up. An unread task opens at its **New**
-divider and loads newer messages as you scroll down.
+and loads earlier ones as you scroll up.
 
 ## Activity timeline
 

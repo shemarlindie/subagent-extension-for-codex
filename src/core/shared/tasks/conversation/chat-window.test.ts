@@ -94,32 +94,30 @@ test("an unread task opens a page from its first unread item and loads newer pag
   assert.equal(recent.newer, undefined);
 });
 
-test("while newer items remain, reads leave out updates and new items after the panel's last, until their page loads", () => {
+test("later reads leave out updates outside the panel's window, and new items while newer ones remain, until their page loads", () => {
   const all = conversation();
-  const updated = note("t20.0", 121);
-  all[77] = updated;
-  all.push(note("new", 122));
+  const before = note("t1.0", 121);
+  const after = note("t20.0", 122);
+  all[1] = before;
+  all[77] = after;
+  all.push(note("new", 123));
   const read = { after: 120, from: "t3.0", to: "turn_15" };
 
   const quiet = chatWindow(all, read);
   assert.deepEqual(ids(quiet.items), []);
+  assert.equal(quiet.older, true);
   assert.equal(quiet.newer, true);
 
+  // At the latest, new items arrive.
+  assert.deepEqual(ids(chatWindow(all, { ...read, to: undefined }).items), [
+    "t20.0",
+    "new",
+  ]);
+
+  assert.equal(chatWindow(all, { ...read, older: true }).earlier?.[1], before);
+
   // Item 77 is on the page from 61 to 113, and the new item on the last.
-  assert.equal(chatWindow(all, { ...read, newer: true }).later?.[16], updated);
+  assert.equal(chatWindow(all, { ...read, newer: true }).later?.[16], after);
   const last = chatWindow(all, { ...read, to: "turn_28", newer: true });
   assert.equal(last.later?.at(-1)?.id, "new");
-});
-
-test("later reads leave out updates to items before the panel's first, until their page loads", () => {
-  const all = conversation();
-  const updated = note("t3.0", 121);
-  all[9] = updated;
-  all.push(note("new", 122));
-  const read = { after: 120, from: "t18.0" };
-
-  assert.deepEqual(ids(chatWindow(all, read).items), ["new"]);
-
-  const page = chatWindow(all, { ...read, from: "t5.0", older: true });
-  assert.equal(page.earlier?.[9], updated);
 });

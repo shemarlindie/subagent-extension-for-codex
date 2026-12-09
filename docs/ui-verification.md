@@ -375,8 +375,7 @@ Read state:
   and Investigate session expiry regression start unread. Use them to check the
   row dot and the **Unread** filter.
 - Move the screens to the new layout starts read through the middle, so Chat
-  opens at its **New** divider partway down. Scroll up to load earlier pages and
-  down to load newer ones.
+  opens at its **New** divider partway down. Scroll up to load earlier pages.
 - The other fixtures start read. Read marks reset when the preview reloads.
 
 Changes fixtures in `dev/panel/scenarios/change-fixtures.ts` replay recorded
