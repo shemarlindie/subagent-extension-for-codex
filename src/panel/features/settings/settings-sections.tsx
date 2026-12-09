@@ -186,10 +186,13 @@ export function SettingsSections({
       ).map((section) => {
         // A group with one section, such as a single enabled provider, needs
         // no switch.
-        const { group } = section;
+        const sectionGroup = section.group;
 
         const switched =
-          collapsed && !searching && group && members(group).length > 1;
+          collapsed &&
+          !searching &&
+          sectionGroup &&
+          members(sectionGroup).length > 1;
 
         return (
           <Tabs.Panel
@@ -208,8 +211,8 @@ export function SettingsSections({
             <div className="settings-section-tab-content">
               {switched ? (
                 <SettingsGroupSwitch
-                  label={group}
-                  sections={members(group)}
+                  label={sectionGroup}
+                  sections={members(sectionGroup)}
                   value={section.id}
                   onValueChange={onValueChange}
                 />
