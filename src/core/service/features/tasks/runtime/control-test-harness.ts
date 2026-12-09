@@ -24,7 +24,7 @@ export { until } from "../../../../../../tests/support/until.ts";
 
 export const pause = (ms = 10) => new Promise((r) => setTimeout(r, ms));
 
-/** Runs the archive cleanup sweep as it would run a day from now. */
+/** Runs the archive cleanup sweep as it would run an hour from now. */
 export const cleanLater = (c: Control) =>
   cleanArchivedTasks(c, Date.now() + ARCHIVE_CLEANUP_DELAY_MS);
 

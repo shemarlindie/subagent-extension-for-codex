@@ -200,7 +200,7 @@ test("a stopped task's worktree is removed, keeping the branch, then the branch 
   }
 });
 
-test("archive cleanup a day later removes clean worktrees and keeps those with uncommitted changes", async () => {
+test("archive cleanup an hour later removes clean worktrees and keeps those with uncommitted changes", async () => {
   const { c, store, repo } = await setup();
 
   try {
@@ -247,7 +247,7 @@ test("archive cleanup a day later removes clean worktrees and keeps those with u
   }
 });
 
-test("an archived task keeps its pin and worktree for a day, and returns without them after cleanup", async () => {
+test("an archived task keeps its pin and worktree for an hour, and returns without them after cleanup", async () => {
   const { c, store, repo } = await setup();
 
   try {
@@ -443,7 +443,7 @@ test("archive cleanup continues past a task deleted during an earlier removal", 
   }
 });
 
-test("archiving again during cleanup cancels the old cleanup and waits a day", async () => {
+test("archiving again during cleanup cancels the old cleanup and waits an hour", async () => {
   const { c, store, repo } = await setup();
   const removals = holdRemovals(c);
 

@@ -4,13 +4,13 @@ import { removeTaskWorktree } from "./task-worktree.ts";
 import { recordTaskTiming } from "./timing.ts";
 
 /** How long an archived task keeps its worktree and files. */
-export const ARCHIVE_CLEANUP_DELAY_MS = 24 * 60 * 60 * 1000;
+export const ARCHIVE_CLEANUP_DELAY_MS = 60 * 60 * 1000;
 
 /** How often the service looks for archives due for cleanup. */
-export const ARCHIVE_CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
+export const ARCHIVE_CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
 
 /**
- * Cleans up tasks archived at least a day before `now`, oldest first and one
+ * Cleans up tasks archived at least an hour before `now`, oldest first and one
  * at a time, until shutdown: removes their pin, staged visual files, empty
  * data folders, and their worktree when it has no uncommitted changes,
  * keeping the branch and published visuals. A task that is running or has a

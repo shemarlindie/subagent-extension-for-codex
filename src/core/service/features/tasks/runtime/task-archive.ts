@@ -4,7 +4,7 @@ import type { Control } from "./control.ts";
 /**
  * Archives or unarchives tasks, then their provider sessions in the
  * background. `sessions` settles once every session change finishes, fails
- * or is skipped. Archived tasks' files are cleaned up a day later (see
+ * or is skipped. Archived tasks' files are cleaned up an hour later (see
  * `cleanArchivedTasks`).
  */
 export function setTasksArchived(
