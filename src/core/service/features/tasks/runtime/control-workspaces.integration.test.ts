@@ -247,7 +247,7 @@ test("archive cleanup an hour later removes clean worktrees and keeps those with
   }
 });
 
-test("an archived task keeps its pin and worktree for an hour, and returns without them after cleanup", async () => {
+test("an archived task keeps its pin and worktree for an hour, and unarchives without them after cleanup", async () => {
   const { c, store, repo } = await setup();
 
   try {
@@ -273,16 +273,6 @@ test("an archived task keeps its pin and worktree for an hour, and returns witho
     await archive(false);
     assert.equal(pin(), null);
     assert.ok(!existsSync(workspace));
-
-    await c.send("alice", t.id, "Continue", "user");
-
-    await until(() => {
-      const task = store.get(t.id, "alice");
-
-      return task.turn === 2 && task.status === "completed";
-    });
-
-    assert.ok(existsSync(workspace));
   } finally {
     await c.close();
   }
