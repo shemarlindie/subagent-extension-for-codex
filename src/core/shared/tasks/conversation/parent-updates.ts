@@ -2,6 +2,7 @@ import { eventPayload } from "../../events/payload.ts";
 import type { Event } from "../../events/types.ts";
 import { failureMessage, isBudgetFailure } from "../failure.ts";
 import type { Task } from "../model.ts";
+import { requestText } from "../pending-work.ts";
 import { blockedOnUser } from "../wrap-up.ts";
 import { replyExcerpt } from "./reply.ts";
 
@@ -35,18 +36,6 @@ export type PendingTaskUpdates = {
   title: string;
   updates: ParentUpdate[];
 };
-
-/** The first question of a request, or its permission description. */
-function requestText(input: NonNullable<Task["pending_input"]>) {
-  const questions = input.input.questions;
-  const first: unknown = Array.isArray(questions) ? questions[0] : undefined;
-
-  if (first && typeof first === "object" && "question" in first) {
-    return String(first.question);
-  }
-
-  return input.presentation?.description ?? input.tool;
-}
 
 /**
  * The update an event gives the parent agent, if any: a turn's reply, a
