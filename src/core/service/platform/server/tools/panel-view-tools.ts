@@ -77,7 +77,10 @@ export function panelViewTools(c: Control, owner: string) {
 
   const chat = cursor.extend({
     from: z.string().min(1).optional(),
+    to: z.string().min(1).optional(),
     older: z.boolean().default(false),
+    newer: z.boolean().default(false),
+    latest: z.boolean().default(false),
   });
 
   const view = z.strictObject({

@@ -500,21 +500,37 @@ export class Control {
     return remove();
   }
 
-  /** Keep the whole selection reserved through native cleanup and the caller's final action. */
+  /**
+   * Keep the whole selection reserved through native cleanup and the caller's
+   * final action. Pending work stops before cleanup, once the confirmation
+   * holds, and the check runs again for what the stopping turns changed.
+   */
   private async discardSelection<T>(
     selection: DeletionSelection,
     confirmation: string | undefined,
     finish: () => T,
   ) {
     const ids = selection.hold(this.deleting, confirmation);
-    const { project } = selection;
+    const { project, owner } = selection;
     if (project) this.projectGuard.beginRemoval(project);
 
     try {
       await this.sessionArchiving.settle(ids);
       await this.worktreeChanges.settle(ids);
 
+      // A stale review fails here, before any work stops.
       if (confirmation) await selection.preview(confirmation);
+      const busy = ids.filter((id) => this.busy(this.store.get(id, owner)));
+
+      if (busy.length) {
+        // The selection's hold blocks the guarded lookup `stopTasks` uses.
+        await this.stopEach(
+          busy,
+          (id) => this.active.get(id)?.task ?? this.store.get(id, owner),
+        );
+
+        if (confirmation) await selection.preview(confirmation);
+      }
 
       for (const id of ids) {
         await selection.discard(id);
@@ -543,7 +559,12 @@ export class Control {
    * with them instead.
    */
   async interrupt(owner: string, id: string, sendPending = false) {
-    const t = this.mutableTask(owner, id);
+    return this.interruptTask(this.mutableTask(owner, id), sendPending);
+  }
+
+  /** Interrupts a task the caller has already read and checked. */
+  private async interruptTask(t: Task, sendPending = false) {
+    const { id, owner } = t;
     const a = this.active.get(id);
 
     if (a) {
@@ -848,14 +869,17 @@ export class Control {
    * once every task has settled.
    */
   async stopTasks(owner: string, ids: string[]) {
+    await this.stopEach(ids, (id) => this.currentTask(owner, id));
+  }
+
+  /** Stops each task as `stopTasks` does, reading it through `task`. */
+  private async stopEach(ids: string[], task: (id: string) => Task) {
     const stops = await Promise.allSettled(
       ids.map(async (id) => {
-        if (this.busy(this.currentTask(owner, id))) {
-          await this.interrupt(owner, id);
-        }
+        if (this.busy(task(id))) await this.interruptTask(task(id));
 
         // Stopping moves steers the turn hadn't taken to the queue.
-        const t = this.currentTask(owner, id);
+        const t = task(id);
         if (!t.queue.length) return;
 
         commitQueue(this.store, t, () => {

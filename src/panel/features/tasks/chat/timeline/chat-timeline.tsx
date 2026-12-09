@@ -29,7 +29,7 @@ import { ChatVisualRow } from "../visual/chat-visual-row.tsx";
 import { BudgetLimitNotice } from "./budget-limit-notice.tsx";
 import { ChatMessageView } from "./chat-message-view.tsx";
 import { ChatNoteRow } from "./chat-note-row.tsx";
-import { ChatOlderLoader } from "./chat-older-loader.tsx";
+import { ChatPageLoader } from "./chat-page-loader.tsx";
 import { ChatSkeleton } from "./chat-skeleton.tsx";
 import { ChildStartLine } from "./child-start-line.tsx";
 import { childTurns } from "./child-turns.ts";
@@ -96,12 +96,14 @@ export function ChatTimeline({
   );
 
   // The same row while the shown draft is unchanged, so the streaming message
-  // renders only when a paragraph finishes.
+  // renders only when a paragraph finishes. It belongs after the latest item,
+  // so it waits while newer items remain to load.
   const stored = taskChat?.items;
+  const newer = Boolean(taskChat?.newer);
 
   const draftItem = useMemo(
-    () => task && draftRow(task, draft, stored),
-    [task, draft, stored],
+    () => (task && !newer ? draftRow(task, draft, stored) : undefined),
+    [task, newer, draft, stored],
   );
 
   const visibleItems = items && (draftItem ? [...items, draftItem] : items);
@@ -176,7 +178,11 @@ export function ChatTimeline({
           <div className="chat-history" ref={historyRef}>
             {agentFooter && live && createPortal(live, agentFooter)}
             {taskChat?.older && (
-              <ChatOlderLoader viewportRef={viewportRef} first={first} />
+              <ChatPageLoader
+                edge="older"
+                viewportRef={viewportRef}
+                edgeItem={first}
+              />
             )}
             <WorkspaceFallbackNotice task={task} />
             {visibleItems?.length
@@ -248,6 +254,13 @@ export function ChatTimeline({
                   );
                 })
               : items && <p className="help chat-empty">No messages yet.</p>}
+            {newer && (
+              <ChatPageLoader
+                edge="newer"
+                viewportRef={viewportRef}
+                edgeItem={visibleItems?.at(-1)?.id}
+              />
+            )}
           </div>
         )}
       </LoadingSwap>

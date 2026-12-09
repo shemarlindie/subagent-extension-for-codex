@@ -274,3 +274,52 @@ test("Chat replaces interleaved child entries in their own turn across increment
     secondTurn,
   );
 });
+
+test("reads short of the latest keep newer items back until they ask for a page or the latest", (t) => {
+  const store = new Store(":memory:");
+  t.onTestFinished(() => store.close());
+  const task: Task = { ...baseTask, status: "completed" };
+  store.save(task);
+  const attachments = unusedAttachments(store);
+
+  for (let turn = 1; turn <= 3; turn++) {
+    store.event(task, "task.started", { turn });
+
+    for (let n = 0; n < 30; n++) {
+      store.event(task, "agent.message", {
+        role: "assistant",
+        text: `${turn}.${n}`,
+      });
+    }
+
+    store.event(task, "task.turn_ended", {
+      turn,
+      outcome: "completed",
+      runtime_ms: 1,
+      cost_usd: 0,
+    });
+  }
+
+  const all = chatItems(task, store.chatEvents(task.id));
+  const firstTurnEnd = all.findIndex((item) => item.kind === "outcome");
+  const after = chatRead(store, attachments, task, { after: 0 }).next_cursor;
+  const read = { after, to: all[firstTurnEnd]?.id };
+
+  // Nothing is newer than the cursor, so the panel's window stands.
+  assert.deepEqual(chatRead(store, attachments, task, read), {
+    items: [],
+    newer: true,
+    next_cursor: after,
+  });
+
+  const page = chatRead(store, attachments, task, { ...read, newer: true });
+  assert.deepEqual(page.later, all.slice(firstTurnEnd + 1));
+
+  // Unread from the first turn, a first read keeps later turns back unless it
+  // asks for the latest page.
+  store.markUnreadFrom(task, all[1]?.event_id ?? 0);
+  assert.equal(chatRead(store, attachments, task, { after: 0 }).newer, true);
+  const latest = chatRead(store, attachments, task, { after: 0, latest: true });
+  assert.equal(latest.items.at(-1)?.id, all.at(-1)?.id);
+  assert.equal(latest.newer, undefined);
+});
