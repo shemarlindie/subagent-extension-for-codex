@@ -1,7 +1,6 @@
 import { ContextMenu } from "@base-ui/react/context-menu";
 import { memo, type MouseEvent, type SyntheticEvent } from "react";
 
-import { archivable } from "../../../../core/shared/tasks/archive.ts";
 import {
   pinnedPlan,
   planProgress,
@@ -86,7 +85,6 @@ export const TaskRow = memo(function TaskRow({
 }: TaskRowProps) {
   const controller = useController();
 
-  const canArchive = archivable(task);
   const pinned = isPinned(task);
 
   const select = (event: MouseEvent<HTMLButtonElement>) => {
@@ -108,9 +106,9 @@ export const TaskRow = memo(function TaskRow({
   const toggleRead = () =>
     controller.run(() => controller.taskActions.unread.toggle(task));
 
+  // A task with pending work asks first, and stays listed until confirmed.
   const archive = () => {
-    const action = () =>
-      controller.taskActions.archive.setArchived([task], true);
+    const action = () => controller.taskActions.archive.archive([task]);
 
     controller.run(keepFocus ? () => keepFocus(task.id, action) : action);
   };
@@ -150,7 +148,7 @@ export const TaskRow = memo(function TaskRow({
             />
           }
         >
-          <TaskRowContent task={task} project={project} keepSlot={canArchive} />
+          <TaskRowContent task={task} project={project} />
         </ContextMenu.Trigger>
         {reorder && (
           <Icon name="grip-vertical-double" size={10} className="row-grip" />
@@ -165,16 +163,14 @@ export const TaskRow = memo(function TaskRow({
               aria-description={task.title}
               onClick={togglePin}
             />
-            {canArchive && (
-              <IconButton
-                label="Archive task"
-                icon="archive"
-                size={12}
-                className="row-action row-archive"
-                aria-description={task.title}
-                onClick={archive}
-              />
-            )}
+            <IconButton
+              label="Archive task"
+              icon="archive"
+              size={12}
+              className="row-action row-archive"
+              aria-description={task.title}
+              onClick={archive}
+            />
           </span>
         )}
       </div>
@@ -196,11 +192,7 @@ export const TaskRow = memo(function TaskRow({
         >
           {pinned ? "Unpin" : "Pin"}
         </ContextMenu.Item>
-        <ContextMenu.Item
-          data-action="archive"
-          disabled={!canArchive}
-          onClick={archive}
-        >
+        <ContextMenu.Item data-action="archive" onClick={archive}>
           Archive
         </ContextMenu.Item>
       </MenuPopup>
@@ -208,16 +200,13 @@ export const TaskRow = memo(function TaskRow({
   );
 });
 
-type TaskRowContentProps = Pick<TaskRowProps, "task" | "project"> & {
-  /** Keeps the dot's slot when empty, for Archive to show in. */
-  keepSlot: boolean;
-};
+type TaskRowContentProps = Pick<TaskRowProps, "task" | "project">;
 
 // The title comes first so screen readers hear it first; CSS puts the icon
 // before it. A title too long for the row scrolls to its end on hover or focus.
 // The icon tells profiles apart, so the worker's name is for screen readers
 // only.
-function TaskRowContent({ task, project, keepSlot }: TaskRowContentProps) {
+function TaskRowContent({ task, project }: TaskRowContentProps) {
   const worker = labelFromKey(task.worker_profile);
 
   return (
@@ -235,7 +224,7 @@ function TaskRowContent({ task, project, keepSlot }: TaskRowContentProps) {
         <span className="visually-hidden">{worker}</span>
       </span>
       <TaskRowPlan task={task} />
-      <TaskRowSignal task={task} keepSlot={keepSlot} />
+      <TaskRowSignal task={task} />
       {project && <span className="row-project text-ellipsis">{project}</span>}
       <TaskRowAsk task={task} />
     </>
@@ -282,12 +271,10 @@ function TaskRowPlan({ task }: Pick<TaskRowProps, "task">) {
 /**
  * One dot at most: a task that needs input, then one at work, then one with
  * something unread. Screen readers hear the unread state and status whichever
- * dot shows. A row that can be archived keeps the slot for Archive, so its
- * title keeps its width while the dot fades in or out. On other rows, the
- * title takes an empty slot's space, and the slot folds in or out as a dot
- * comes or goes.
+ * dot shows. The slot stays for Archive to show in, so the title keeps its
+ * width while the dot fades in or out.
  */
-function TaskRowSignal({ task, keepSlot }: TaskRowContentProps) {
+function TaskRowSignal({ task }: Pick<TaskRowProps, "task">) {
   const { kind, label } = rowStatus(task);
   const quiet = statusTone(kind) === "quiet";
 
@@ -300,17 +287,11 @@ function TaskRowSignal({ task, keepSlot }: TaskRowContentProps) {
   return (
     <>
       {task.unread && !quiet && <span className="visually-hidden">Unread</span>}
-      {keepSlot ? (
-        <span className="row-signal">
-          <Presence show={Boolean(dot)} as="span" variant="pop">
-            {dot}
-          </Presence>
-        </span>
-      ) : (
-        <Presence show={Boolean(dot)} as="span" variant="fold">
-          <span className="row-signal">{dot}</span>
+      <span className="row-signal">
+        <Presence show={Boolean(dot)} as="span" variant="pop">
+          {dot}
         </Presence>
-      )}
+      </span>
       {quiet && <span className="visually-hidden">{label}</span>}
     </>
   );

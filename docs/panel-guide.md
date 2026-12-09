@@ -200,15 +200,17 @@ count. Codex reading replies through `list_messages` doesn't mark tasks read.
 
 ### Archive tasks
 
-Archiving hides a stopped task with nothing waiting from the task list.
+Archiving hides a task from the task list. When a task is running, waiting for
+you or has queued messages, Archive first asks to stop it, listing what that
+stops and discards. Undo unarchives the task but doesn't restore that work.
 
 - Hover over a task row or focus it with the keyboard to reveal **Archive
   task**. You can also choose **Archive** from **Task actions** or from the
   row’s context menu (right-click or long-press).
 - Under **All projects**, each project header has an actions menu. **Archive
   completed** archives the project's completed tasks in the current scope, and
-  **Archive all** archives every stopped one. Search and filters don't limit
-  either action.
+  **Archive all** archives every task. Search and filters don't limit either
+  action.
 
 Archiving also removes a task's worktree when it has no uncommitted changes,
 keeping its branch. A worktree with uncommitted changes stays. Unarchiving or

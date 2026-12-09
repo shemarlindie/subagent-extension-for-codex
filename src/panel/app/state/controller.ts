@@ -232,6 +232,7 @@ export class Controller {
   readonly taskActions = new TaskActions({
     timing: this.timing,
     ...this.stateContext,
+    open: (dialog) => this.open(dialog),
     refresh: () => this.refresh(),
     report: (error) => this.report(error),
     forgetQuestion: (requestId) => this.session.remove("question", requestId),

@@ -820,6 +820,37 @@ export class Control {
   }
 
   /**
+   * Stops the tasks' turns at the same time and discards their waiting
+   * messages, for the user who confirmed dropping that work. A message whose
+   * delivery is uncertain is not sent again. Rejects with the first failure
+   * once every task has settled.
+   */
+  async stopTasks(owner: string, ids: string[]) {
+    const stops = await Promise.allSettled(
+      ids.map(async (id) => {
+        if (this.busy(this.currentTask(owner, id))) {
+          await this.interrupt(owner, id);
+        }
+
+        // Stopping moves steers the turn hadn't taken to the queue.
+        const t = this.currentTask(owner, id);
+        if (!t.queue.length) return;
+
+        commitQueue(this.store, t, () => {
+          for (let held = uncertainSteer(t); held; held = uncertainSteer(t)) {
+            decideDelivery(this.store, t, held.id, false);
+          }
+        });
+
+        clearQueuedMessages(this.store, t);
+      }),
+    );
+
+    const failed = stops.find((stop) => stop.status === "rejected");
+    if (failed) throw failed.reason;
+  }
+
+  /**
    * Puts removed queued messages back, for the user's undo. A task that isn't
    * busy keeps them paused, and an archived task returns to the lists.
    */

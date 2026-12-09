@@ -124,6 +124,9 @@ type PendingUpdatesDialog = { kind: "pending-updates"; scope: number };
 /** Confirms deleting the task and everything related to it. */
 export type DeleteDialog = { kind: "delete"; task: Task; scope: number };
 
+/** Confirms stopping the tasks' pending work to archive them. */
+export type ArchiveDialog = { kind: "archive"; tasks: Task[]; scope: number };
+
 /** A file the task changed, previewed as it is now and as its diff. */
 type FileDialog = {
   kind: "file";
@@ -169,6 +172,7 @@ export type DialogState =
   | HandoffDialog
   | PendingUpdatesDialog
   | DeleteDialog
+  | ArchiveDialog
   | FileDialog
   | AttachmentDialog
   | DraftAttachmentDialog
@@ -181,6 +185,7 @@ export type OpenDialogRequest = Unscoped<
   | RespondDialog
   | HandoffDialog
   | DeleteDialog
+  | ArchiveDialog
   | FileDialog
   | AttachmentDialog
   | DraftAttachmentDialog
