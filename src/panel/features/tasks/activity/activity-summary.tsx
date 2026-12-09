@@ -24,9 +24,9 @@ export function ActivitySummary({ className, text }: ActivitySummaryProps) {
   return (
     <TooltipWrapper
       label={text}
+      content={<span className="activity-summary-tooltip">{text}</span>}
       open={open}
       onOpenChange={handleOpenChange}
-      popupClassName="activity-summary-tooltip"
     >
       <p ref={ref} className={className}>
         {text}
