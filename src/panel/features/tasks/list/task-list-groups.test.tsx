@@ -236,6 +236,20 @@ test("only a list of more than 500 rows leaves rows unmounted", () => {
 
   // jsdom lays nothing out, so the list gets a view to fill.
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(300);
+
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+
   const { view, update } = setup({ tasks: many(500), repository: "/repo/a" });
   assert.equal(mounted(), 500);
 

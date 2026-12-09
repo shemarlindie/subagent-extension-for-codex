@@ -11,6 +11,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { flushSync } from "react-dom";
 
 import type { Task } from "../../../app/state/types.ts";
 
@@ -80,20 +81,34 @@ export function WindowedRows({
   });
 
   // Groups above the run open, close and grow, which moves it. Each list
-  // render passes new rows, so this runs whenever the list changes.
+  // render passes new rows, so this measures whenever the list changes, and
+  // again whenever the content resizes, as it does while groups animate.
   useLayoutEffect(() => {
     const start = startRef.current;
     const scroller = scrollerRef.current;
 
     if (!start || !scroller) return;
 
-    const next =
-      start.getBoundingClientRect().top -
-      scroller.getBoundingClientRect().top +
-      scroller.scrollTop;
+    const measure = () => {
+      const next =
+        start.getBoundingClientRect().top -
+        scroller.getBoundingClientRect().top +
+        scroller.scrollTop;
 
-    if (offset === undefined || Math.abs(next - offset) >= 1) setOffset(next);
-  }, [tasks, offset, scrollerRef]);
+      setOffset((last) =>
+        last === undefined || Math.abs(next - last) >= 1 ? next : last,
+      );
+    };
+
+    measure();
+
+    // Rendering before the browser paints keeps rows in place each frame.
+    const observer = new ResizeObserver(() => flushSync(measure));
+
+    for (const child of scroller.children) observer.observe(child);
+
+    return () => observer.disconnect();
+  }, [tasks, scrollerRef]);
 
   // The virtualizer keeps adjusting the scroll as the rows on the way are
   // measured, so the row lands in view.
