@@ -35,3 +35,13 @@ export function pendingWork(task: PendingWorkTask): PendingWork | undefined {
     queued,
   };
 }
+
+/** `target` with the task's pending work, when it has any. */
+export function withPendingWork<T extends object>(
+  target: T,
+  task: PendingWorkTask,
+) {
+  const pending = pendingWork(task);
+
+  return pending ? { ...target, pending } : target;
+}

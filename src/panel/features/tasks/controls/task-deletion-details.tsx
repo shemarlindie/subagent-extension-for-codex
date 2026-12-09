@@ -60,16 +60,14 @@ export function TaskDeletionDetails({
             {error}
           </p>
         )}
-        {work.some(Boolean) && (
-          <>
-            <p className="form-note">
-              {tasks.length === 1
-                ? "Deleting the task first does the following:"
-                : "Deleting these tasks first does the following:"}
-            </p>
-            <PendingWorkSummary work={work} />
-          </>
-        )}
+        <PendingWorkSummary
+          lead={
+            tasks.length === 1
+              ? "Deleting the task first does the following:"
+              : "Deleting these tasks first does the following:"
+          }
+          work={work}
+        />
         {tasks.some(
           ({ session }) => session?.tree && !sessionAlreadyRemoved(session),
         ) && (

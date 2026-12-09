@@ -6,7 +6,7 @@ import type {
   TaskDeletionTarget,
 } from "../../../../shared/tasks/deletion-contract.ts";
 import type { Task } from "../../../../shared/tasks/model.ts";
-import { pendingWork } from "../../../../shared/tasks/pending-work.ts";
+import { withPendingWork } from "../../../../shared/tasks/pending-work.ts";
 import { pathSymlinks } from "../../../platform/filesystem/path-symlinks.ts";
 import type { Control } from "./control.ts";
 
@@ -200,8 +200,7 @@ export class DeletionSelection {
       const { target, session } = await this.target(task, verifySession);
       targets.push(target);
       // Pending work stops before deletion, so the confirmation leaves it out.
-      const pending = pendingWork(task);
-      shown.push(pending ? { ...target, pending } : target);
+      shown.push(withPendingWork(target, task));
 
       if (sessions.available && session && !session.available) {
         sessions = unavailable(

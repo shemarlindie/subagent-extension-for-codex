@@ -1,13 +1,7 @@
 import type { TaskDeletionPreview } from "../../../src/core/shared/tasks/deletion-contract.ts";
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
-import { pendingWork } from "../../../src/core/shared/tasks/pending-work.ts";
+import { withPendingWork } from "../../../src/core/shared/tasks/pending-work.ts";
 import { reportingSessionTree } from "./codex-reporting.ts";
-
-const withPending = (task: Task) => {
-  const pending = pendingWork(task);
-
-  return pending ? { pending } : {};
-};
 
 /** The reporting fixture has a known session tree. Other recorded sessions cannot be verified. */
 export function previewTaskDeletion(
@@ -49,31 +43,35 @@ export function previewTaskDeletion(
   }
 
   return {
-    tasks: selected.map((task) => ({
-      id: task.id,
-      title: task.title,
-      repository: task.repository,
-      ...(task.workspace_strategy === "worktree"
-        ? { worktree: task.workspace, branch: task.branch }
-        : {}),
-      ...(task.error_code === "execution_lost"
-        ? { worktreeWarning: task.error }
-        : {}),
-      ...(includeSession &&
-      available &&
-      task.session_id === reportingSessionTree.root
-        ? {
-            session: {
-              id: reportingSessionTree.root,
-              provider: task.provider,
-              resources: [],
-              tree: reportingSessionTree,
-            },
-          }
-        : {}),
-      ...(!task.session_id ? { sessionRecorded: false as const } : {}),
-      ...withPending(task),
-    })),
+    tasks: selected.map((task) =>
+      withPendingWork(
+        {
+          id: task.id,
+          title: task.title,
+          repository: task.repository,
+          ...(task.workspace_strategy === "worktree"
+            ? { worktree: task.workspace, branch: task.branch }
+            : {}),
+          ...(task.error_code === "execution_lost"
+            ? { worktreeWarning: task.error }
+            : {}),
+          ...(includeSession &&
+          available &&
+          task.session_id === reportingSessionTree.root
+            ? {
+                session: {
+                  id: reportingSessionTree.root,
+                  provider: task.provider,
+                  resources: [],
+                  tree: reportingSessionTree,
+                },
+              }
+            : {}),
+          ...(!task.session_id ? { sessionRecorded: false as const } : {}),
+        },
+        task,
+      ),
+    ),
     includeSession,
     ...(repository ? { project: repository } : {}),
     sessionDeletion: { available, message },
