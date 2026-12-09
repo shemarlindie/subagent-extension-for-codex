@@ -7,6 +7,7 @@ import { worktreeDialog } from "../../features/changes/worktree-form.tsx";
 import { delegateDialog } from "../../features/delegation/delegate-form.tsx";
 import { projectDialog } from "../../features/projects/project-form.tsx";
 import { removeProjectDialog } from "../../features/projects/remove-project-form.tsx";
+import { archiveDialog } from "../../features/tasks/archive/archive-form.tsx";
 import { deleteTaskDialog } from "../../features/tasks/controls/delete-task-form.tsx";
 import { handoffDialog } from "../../features/tasks/controls/handoff-form.tsx";
 import { permissionDialog } from "../../features/tasks/controls/permission-form.tsx";
@@ -26,6 +27,7 @@ const registry: { [K in DialogKind]: DialogDefinition<K> } = {
   handoff: handoffDialog,
   "pending-updates": pendingUpdatesDialog,
   delete: deleteTaskDialog,
+  archive: archiveDialog,
   file: changedFileDialog,
   attachment: attachmentDialog,
   "draft-attachment": draftAttachmentDialog,

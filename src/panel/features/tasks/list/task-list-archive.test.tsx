@@ -38,13 +38,15 @@ function setup(patch: Partial<Snapshot>) {
     .spyOn(controller, "tool")
     .mockResolvedValue({ task_ids: [], skipped: [] });
 
+  const open = vi.spyOn(controller, "open");
+
   const view = render(
     <ControllerContext.Provider value={controller}>
       <TaskList />
     </ControllerContext.Provider>,
   );
 
-  return { tool, view };
+  return { tool, open, view };
 }
 
 const openMenu = async (view: ReturnType<typeof render>, name: string) => {
@@ -53,33 +55,55 @@ const openMenu = async (view: ReturnType<typeof render>, name: string) => {
   );
 };
 
-test.each([
-  ["Archive completed", ["a", "b"]],
-  ["Archive all", ["a", "b", "failed"]],
-])(
-  "a project's header menu item %s archives its tasks in scope, whatever the search shows",
-  async (item, archived) => {
-    const { tool, view } = setup({
-      tasks: [
-        done("a", { title: "Parser" }),
-        done("b", { title: "Lexer" }),
-        task("busy"),
-        done("failed", { status: "failed" }),
-        done("old", { archived_at: "then" }),
-        done("elsewhere", { repository: "/repo/b" }),
-      ],
-      filter: "all",
-      search: "parser",
-    });
+const projectTasks = [
+  done("a", { title: "Parser" }),
+  done("b", { title: "Lexer" }),
+  task("busy"),
+  done("failed", { status: "failed" }),
+  done("old", { archived_at: "then" }),
+  done("elsewhere", { repository: "/repo/b" }),
+];
 
-    await openMenu(view, "a");
-    await userEvent.click(await view.findByRole("menuitem", { name: item }));
+test("a project's header menu archives its completed tasks in scope, whatever the search shows", async () => {
+  const { tool, view } = setup({
+    tasks: projectTasks,
+    filter: "all",
+    search: "parser",
+  });
 
-    assert.deepEqual(tool.mock.calls, [
-      ["app_set_tasks_archived", { task_ids: archived, archived: true }],
-    ]);
-  },
-);
+  await openMenu(view, "a");
+
+  await userEvent.click(
+    await view.findByRole("menuitem", { name: "Archive completed" }),
+  );
+
+  assert.deepEqual(tool.mock.calls, [
+    ["app_set_tasks_archived", { task_ids: ["a", "b"], archived: true }],
+  ]);
+});
+
+test("a project's header menu asks before archiving all its tasks when one has pending work", async () => {
+  const { tool, open, view } = setup({
+    tasks: projectTasks,
+    filter: "all",
+    search: "parser",
+  });
+
+  await openMenu(view, "a");
+
+  await userEvent.click(
+    await view.findByRole("menuitem", { name: "Archive all" }),
+  );
+
+  assert.deepEqual(tool.mock.calls, []);
+  const dialog = open.mock.calls[0]?.[0];
+  assert.equal(dialog?.kind, "archive");
+
+  assert.deepEqual(
+    dialog.tasks.map(({ id }) => id),
+    ["a", "b", "busy", "failed"],
+  );
+});
 
 test("a project's header menu reads the read completed tasks the list left out before archiving", async () => {
   const { tool, view } = setup({

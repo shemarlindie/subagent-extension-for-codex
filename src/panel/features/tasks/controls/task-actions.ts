@@ -8,7 +8,11 @@ import {
   panelTimingCorrelation,
 } from "../../../../core/shared/tasks/panel-timing.ts";
 import { withFinalPeriod } from "../../../../core/shared/text.ts";
-import type { Snapshot, Task } from "../../../app/state/types.ts";
+import type {
+  OpenDialogRequest,
+  Snapshot,
+  Task,
+} from "../../../app/state/types.ts";
 import {
   quote,
   taskView,
@@ -34,6 +38,8 @@ interface TaskActionContext {
   closed(): boolean;
   patch(patch: Partial<Snapshot>): void;
   tool<T>(name: string, args: Record<string, unknown>): Promise<T>;
+  /** Opens a dialog in the current scope. */
+  open(dialog: OpenDialogRequest): void;
   refresh(): Promise<void>;
   report(error: unknown): void;
   /** Drops the remembered draft of an answered question. */

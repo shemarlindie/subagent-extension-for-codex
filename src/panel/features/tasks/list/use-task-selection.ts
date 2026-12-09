@@ -1,6 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
-import { archivable } from "../../../../core/shared/tasks/archive.ts";
 import {
   useController,
   useSnapshot,
@@ -27,7 +26,7 @@ type Selection = {
 };
 
 const eligible = {
-  archive: archivable,
+  archive: () => true,
   read: (task: Task) => Boolean(task.unread),
   unread: (task: Task) => !task.unread,
   pin: (task: Task) => !isPinned(task),
@@ -207,10 +206,8 @@ export function useTaskSelection(view: string, tasks: Task[], shown: Task[]) {
 
     try {
       if (action === "archive") {
-        const result = await controller.taskActions.archive.setArchived(
-          targets,
-          true,
-        );
+        // Tasks with pending work stay selected until the user confirms.
+        const result = await controller.taskActions.archive.archive(targets);
 
         const ids = new Set(pending.ids);
         for (const id of result.task_ids) ids.delete(id);

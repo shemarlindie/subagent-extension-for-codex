@@ -242,19 +242,28 @@ test("select tasks by row and undo bulk list actions as one step each", async ({
   await waiting.click({ button: "right" });
 
   await expect(
-    page.getByRole("menuitem", { name: "Archive (2)" }),
+    page.getByRole("menuitem", { name: "Archive (3)" }),
   ).toBeVisible();
 
   await page.keyboard.press("Escape");
   await expect(waiting).toHaveAttribute("aria-pressed", "true");
-  await chooseAction(waiting, "Archive (2)");
+  // The waiting task's question makes archiving ask first.
+  await chooseAction(waiting, "Archive (3)");
+
+  const confirm = page.getByRole("dialog", {
+    name: "Stop and archive 3 tasks?",
+  });
+
+  await expect(confirm).toContainText("Dismiss 1 waiting request");
+  await confirm.getByRole("button", { name: "Stop and archive 3" }).click();
+  await expect(waiting).toBeHidden();
+  await expect(list.locator("#scope")).toBeFocused();
   await expect(first).toBeHidden();
   await expect(second).toBeHidden();
-  await expect(waiting).toHaveAttribute("aria-pressed", "true");
-  await expect(status).toHaveText("1 selected · 1 skipped.");
   await undo.click();
   await expect(first).toBeVisible();
   await expect(second).toBeVisible();
+  await expect(waiting).toContainText("Stopped");
 
   await waiting.press("Escape");
   await expect(status).toBeHidden();

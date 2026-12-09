@@ -34,6 +34,7 @@ function setup(
       name: string,
       args: Record<string, unknown>,
     ) => Promise<T>,
+    open: vi.fn(),
     refresh: vi.fn(async () => {}),
     report: vi.fn(),
     forgetQuestion: vi.fn(),

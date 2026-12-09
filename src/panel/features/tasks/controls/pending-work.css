@@ -1,0 +1,20 @@
+.pending-work {
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pending-work > li {
+  padding-block: 6px;
+}
+
+.pending-work > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.pending-work-details {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+}

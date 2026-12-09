@@ -36,6 +36,8 @@ export function restoreDialog(
     };
   }
 
+  if (saved.kind === "archive") return restoreArchive(saved, tasks, scope);
+
   const task = tasks.find((item) => item.id === saved.taskId);
   if (!task) return;
 
@@ -64,4 +66,18 @@ export function restoreDialog(
         scope,
       };
   }
+}
+
+/** Restores an archive dialog only while every task it lists is listed. */
+function restoreArchive(
+  saved: Extract<RestorableDialog, { kind: "archive" }>,
+  tasks: Task[],
+  scope: number,
+): DialogState | undefined {
+  const listed = tasks.filter((item) => saved.taskIds.includes(item.id));
+
+  // Archiving fewer tasks than the user chose would be a surprise.
+  return listed.length === saved.taskIds.length
+    ? { kind: saved.kind, tasks: listed, scope }
+    : undefined;
 }

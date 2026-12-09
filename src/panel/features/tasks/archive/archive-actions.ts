@@ -3,13 +3,18 @@ import {
   type ArchiveResult,
 } from "../../../../core/shared/tasks/archive.ts";
 import { tasksInScope } from "../../../app/state/scope-reconciliation.ts";
-import type { Snapshot, Task } from "../../../app/state/types.ts";
+import type {
+  OpenDialogRequest,
+  Snapshot,
+  Task,
+} from "../../../app/state/types.ts";
 import {
   quote,
   type UndoEntry,
   type UndoRecorder,
 } from "../../../app/state/undo-history.ts";
 import { errorMessage } from "../../../shared/utils/error-message.ts";
+import { boundedRequest } from "../controls/bounded-request.ts";
 import {
   settleTaskBatches,
   TASK_BATCH_LIMIT,
@@ -22,6 +27,8 @@ interface ArchiveContext {
   closed(): boolean;
   patch(patch: Partial<Snapshot>): void;
   tool<T>(name: string, args: Record<string, unknown>): Promise<T>;
+  /** Opens a dialog in the current scope. */
+  open(dialog: OpenDialogRequest): void;
   /** Closes the open task and returns to the task list. */
   leaveSelection(): void;
   /** Opens a task, as choosing it in the list does. */
@@ -34,9 +41,8 @@ type ArchiveOutcome = ArchiveResult & { failure?: TaskBatchFailure };
 
 const EMPTY: ArchiveOutcome = { task_ids: [], skipped: [] };
 
-/** Whether the user can archive or unarchive a task now. */
-export const canToggleArchive = (task: Task) =>
-  Boolean(task.archived_at) || archivable(task);
+const STILL_STOPPING =
+  "The tasks are still stopping. They're archived once they stop.";
 
 /** The changed tasks' titles, in the order the service listed them. */
 const titles = (tasks: Task[], ids: string[]) =>
@@ -62,10 +68,33 @@ function archiveLabel(tasks: Task[], ids: string[], archived: boolean) {
 export class ArchiveActions {
   constructor(private context: ArchiveContext) {}
 
-  /** Archives or unarchives tasks, leaving those already so and, when archiving, active ones. */
-  async setArchived(tasks: Task[], archived: boolean): Promise<ArchiveOutcome> {
+  /**
+   * Archives tasks the user picked. When any has pending work, it asks first
+   * in a dialog, which archives them once the user confirms.
+   */
+  archive(tasks: Task[]) {
+    const unarchived = tasks.filter((task) => !task.archived_at);
+
+    if (unarchived.every(archivable)) return this.setArchived(unarchived, true);
+
+    this.context.open({ kind: "archive", tasks: unarchived });
+
+    return Promise.resolve(EMPTY);
+  }
+
+  /**
+   * Archives or unarchives tasks, leaving those already so. Archiving skips
+   * tasks with pending work, unless `stop` stops that work first.
+   */
+  async setArchived(
+    tasks: Task[],
+    archived: boolean,
+    stop = false,
+  ): Promise<ArchiveOutcome> {
     const eligible = (task: Task) =>
-      archived ? !task.archived_at && archivable(task) : task.archived_at;
+      archived
+        ? !task.archived_at && (stop || archivable(task))
+        : task.archived_at;
 
     if (!tasks.some(eligible) || this.context.closed()) return EMPTY;
 
@@ -141,7 +170,7 @@ export class ArchiveActions {
           closed = state.selected;
         }
 
-        return this.apply(ids, archived, changing);
+        return this.apply(ids, archived, changing, stop);
       },
       (result) => {
         if (!result.task_ids.length) return undefined;
@@ -154,17 +183,21 @@ export class ArchiveActions {
 
   /** Unarchives an archived task, and archives any other. */
   toggle(task: Task) {
-    return this.setArchived([task], !task.archived_at);
+    return task.archived_at
+      ? this.setArchived([task], false)
+      : this.archive([task]);
   }
 
   /**
    * Shows the tasks changed at once, then what the service changed. `shown`
-   * holds the tasks as they were, defaulting to those the list has.
+   * holds the tasks as they were, defaulting to those the list has. Stopping
+   * can take a while, so the panel stops waiting for it after a bound.
    */
   private async apply(
     ids: string[],
     archived: boolean,
     shown = this.context.snapshot().tasks.filter((t) => ids.includes(t.id)),
+    stop = false,
   ) {
     const at = archived ? new Date().toISOString() : undefined;
     const { selected } = this.context.snapshot();
@@ -175,11 +208,16 @@ export class ArchiveActions {
     const { changed, failure } = await settleTaskBatches(
       ids,
       TASK_BATCH_LIMIT,
-      (batch) =>
-        this.context.tool<ArchiveResult>("app_set_tasks_archived", {
-          task_ids: batch,
-          archived,
-        }),
+      (batch) => {
+        const call = () =>
+          this.context.tool<ArchiveResult>("app_set_tasks_archived", {
+            task_ids: batch,
+            archived,
+            ...(stop ? { stop } : {}),
+          });
+
+        return stop ? boundedRequest(call, STILL_STOPPING, () => {}) : call();
+      },
     );
 
     const task_ids = changed.flatMap((result) => result.task_ids);
