@@ -18,6 +18,10 @@ const bodyField = (field: string) =>
  * Tasks keep their state as a JSON body; `owner` scopes every lookup. The
  * body fields that task reads filter and sort on are indexed generated
  * columns.
+ *
+ * `attention` is 0 for a completed task the owner has read that isn't
+ * blocked on them, and 1 otherwise. The store recomputes it with every write
+ * to those inputs, so task lists can page read completed tasks by index.
  */
 export const tasks = sqliteTable(
   "tasks",
@@ -28,9 +32,18 @@ export const tasks = sqliteTable(
     status: bodyField("status"),
     created_at: bodyField("created_at"),
     conversation_id: bodyField("conversation_id"),
+    repository: bodyField("repository"),
+    attention: integer().notNull().default(1),
   },
   (t) => [
-    index("tasks_owner_created").on(t.owner, t.created_at),
+    index("tasks_owner_newest").on(t.owner, t.created_at, t.id),
+    index("tasks_owner_attention").on(
+      t.owner,
+      t.attention,
+      t.repository,
+      t.created_at,
+      t.id,
+    ),
     index("tasks_owner_conversation").on(
       t.owner,
       t.conversation_id,

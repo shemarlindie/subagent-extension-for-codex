@@ -1,6 +1,7 @@
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
 import {
-  pageReadCompleted,
+  READ_COMPLETED_PAGE_SIZE,
+  type ReadCompletedCursor,
   type ReadCompletedPaging,
 } from "../../../src/core/shared/tasks/read-completed-pages.ts";
 import {
@@ -101,4 +102,75 @@ export function lightList<T extends ListedTask>(
   const listed = new Set(ids);
 
   return { tasks: tasks.filter((task) => listed.has(task.id)), ...counts };
+}
+
+/** A task's place in the list and whether paging applies to it. */
+type PagedRow = ReadCompletedCursor & {
+  repository: string;
+  /** A completed task the user has read, unpinned and not waiting on them. */
+  readCompleted: boolean;
+  /** Whether it matches the paging's search. */
+  matches: boolean;
+};
+
+const olderThan = (row: ReadCompletedCursor, cursor: ReadCompletedCursor) =>
+  row.created_at < cursor.created_at ||
+  (row.created_at === cursor.created_at && row.id < cursor.id);
+
+/**
+ * Mirrors the service's `taskListRows` over fixture rows, which run newest
+ * first. `keep` holds the included tasks and the newest one.
+ */
+export function pageReadCompleted(
+  rows: readonly PagedRow[],
+  keep: ReadonlySet<string>,
+  paging?: ReadCompletedPaging,
+) {
+  const through = { ...paging?.through };
+  const added: Record<string, number> = {};
+
+  // A row the list's pages hold, extending its project's cursor when a page takes it.
+  const paged = (row: PagedRow) => {
+    if (!paging || !row.matches) return false;
+    const cursor = paging.through?.[row.repository];
+    if (cursor && !olderThan(row, cursor)) return true;
+
+    const count = added[row.repository] ?? 0;
+
+    if (
+      (cursor && paging.page !== row.repository) ||
+      count >= READ_COMPLETED_PAGE_SIZE
+    ) {
+      return false;
+    }
+
+    added[row.repository] = count + 1;
+    through[row.repository] = { created_at: row.created_at, id: row.id };
+
+    return true;
+  };
+
+  const ids: string[] = [];
+  const counts: Record<string, number> = {};
+  const matching: Record<string, number> = {};
+
+  for (const row of rows) {
+    if (!row.readCompleted || paged(row) || keep.has(row.id)) {
+      ids.push(row.id);
+      continue;
+    }
+
+    counts[row.repository] = (counts[row.repository] ?? 0) + 1;
+
+    if (row.matches) {
+      matching[row.repository] = (matching[row.repository] ?? 0) + 1;
+    }
+  }
+
+  return {
+    ids,
+    read_completed: counts,
+    ...(paging && { read_completed_through: through }),
+    ...(paging?.search && { read_completed_matching: matching }),
+  };
 }

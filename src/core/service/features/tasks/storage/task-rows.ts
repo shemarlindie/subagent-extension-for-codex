@@ -42,15 +42,31 @@ const archived = sql`exists (select 1 from ${taskArchive} where ${taskArchive.ta
  */
 const blocked = sql`coalesce((select json_extract(reply.data, '$.wrap_up.blocked') = 1 and json_extract(reply.data, '$.turn') = json_extract(${tasks.body}, '$.turn') from ${events} reply where reply.task_id = ${tasks.id} and reply.type = 'agent.reply' order by reply.id desc limit 1), 0)`;
 
-const through = sql<number>`coalesce(${taskRead.through}, 0)`;
+/** A field of the task's read mark, 0 without one. */
+const readMark = (field: typeof taskRead.through | typeof taskRead.unread) =>
+  sql<number>`coalesce((select ${field} from ${taskRead} where ${taskRead.task_id} = ${tasks.id}), 0)`;
+
+const through = readMark(taskRead.through);
 
 /** Both list filtering and per-task indicators use the same read mark. */
 function unread(orm: Database["orm"]) {
-  return sql<number>`coalesce(${taskRead.unread}, 0) or coalesce(${newestEvent(orm, READ_EVENTS)}, 0) > ${through}`;
+  return sql<number>`${readMark(taskRead.unread)} or coalesce(${newestEvent(orm, READ_EVENTS)}, 0) > ${through}`;
 }
 
-/** Stored canonical repository path, also used when checking all owners for project removal. */
-export const taskRepository = sql<string>`json_extract(${tasks.body}, '$.repository')`;
+/**
+ * Stores whether a task needs the owner's attention: 0 when it is completed,
+ * not blocked on them and read, and 1 otherwise. The store calls this in the
+ * transaction of every write to those inputs.
+ */
+export function refreshAttention(orm: Database["orm"], id: string) {
+  orm
+    .update(tasks)
+    .set({
+      attention: sql`case when ${tasks.status} = 'completed' and not ${blocked} and not (${unread(orm)}) then 0 else 1 end`,
+    })
+    .where(eq(tasks.id, id))
+    .run();
+}
 
 /** The condition for an owner's tasks that match `filters`. */
 export function taskFilters(
@@ -64,7 +80,7 @@ export function taskFilters(
       : eq(tasks.conversation_id, filters.conversation),
     filters.repository === undefined
       ? undefined
-      : eq(taskRepository, filters.repository),
+      : eq(tasks.repository, filters.repository),
     filters.archived === "only" ? archivedRow : undefined,
     filters.archived === "exclude" ? not(archivedRow) : undefined,
     filters.ids === undefined ? undefined : inArray(tasks.id, [...filters.ids]),
@@ -76,48 +92,6 @@ export function taskFilters(
       ? or(inArray(tasks.id, filters.include), matching)
       : matching,
   );
-}
-
-const bodyText = (field: string) =>
-  sql<string | null>`json_extract(${tasks.body}, ${`$.${field}`})`;
-
-/** The fields a task list search matches. */
-const searchFields = {
-  title: bodyText("title"),
-  description: bodyText("description"),
-  worker_profile: bodyText("worker_profile"),
-};
-
-/**
- * Each task matching `where`, in `order`, with its repository and creation
- * time, whether it is pinned and whether it is a completed task the owner has
- * read. `withText` adds the fields a list search matches. Bodies stay
- * undecoded.
- */
-export function readCompletedFlags(
-  orm: Database["orm"],
-  where: SQL | undefined,
-  order: SQL,
-  withText: boolean,
-) {
-  return orm
-    .select({
-      id: tasks.id,
-      repository: taskRepository,
-      created_at: sql<string>`${tasks.created_at}`,
-      pinned: sql<number>`${taskPins.task_id} is not null`.mapWith(Boolean),
-      readCompleted:
-        sql<number>`${tasks.status} = 'completed' and not ${blocked} and not (${unread(orm)})`.mapWith(
-          Boolean,
-        ),
-      ...(withText && searchFields),
-    })
-    .from(tasks)
-    .leftJoin(taskRead, eq(taskRead.task_id, tasks.id))
-    .leftJoin(taskPins, eq(taskPins.task_id, tasks.id))
-    .where(where)
-    .orderBy(order)
-    .all();
 }
 
 /** Whether any owner has a task with this id. */
@@ -209,7 +183,6 @@ export function listEntries(
     .leftJoin(taskArchive, eq(taskArchive.task_id, tasks.id))
     .leftJoin(taskPins, eq(taskPins.task_id, tasks.id))
     .leftJoin(events, eq(events.id, newestEvent(orm, ["agent.reply"])))
-    .leftJoin(taskRead, eq(taskRead.task_id, tasks.id))
     .where(taskFilters(owner, filters, isNotNull(taskArchive.task_id)))
     .orderBy(order)
     .all()

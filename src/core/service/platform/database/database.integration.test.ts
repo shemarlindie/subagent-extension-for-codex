@@ -76,7 +76,7 @@ test("reopening applies nothing twice and keeps existing rows", (t) => {
   const first = openDatabase(path);
 
   first.client
-    .prepare("INSERT INTO tasks VALUES(?,?,?)")
+    .prepare("INSERT INTO tasks(id,owner,body) VALUES(?,?,?)")
     .run("kept", "alice", "{}");
 
   const applied = ledger(first.client);
@@ -201,7 +201,7 @@ test("pending migrations back up the database as it was first", (t) => {
   const previous = ledger(db.client);
 
   db.client
-    .prepare("INSERT INTO tasks VALUES(?,?,?)")
+    .prepare("INSERT INTO tasks(id,owner,body) VALUES(?,?,?)")
     .run("kept", "alice", "{}");
 
   db.close();
