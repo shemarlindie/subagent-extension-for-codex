@@ -16,6 +16,7 @@ import {
   effectiveFilter,
   FILTER_LABELS,
   listedTask,
+  matchesFilter,
   projectChoices,
   scopedTasks,
   TASK_LIST_FIELDS,
@@ -28,6 +29,8 @@ import { useListMotion } from "../../../shared/components/motion/use-list-motion
 import { animateScrollIntoView } from "../../../shared/utils/animate-scroll-into-view.ts";
 import { NewTaskRow } from "../../delegation/new-task/new-task-row.tsx";
 import { projectDisplayName } from "../../projects/selectors.ts";
+import { isPinned } from "../pins/pin-order.ts";
+import { PinnedGroup } from "./pinned-group.tsx";
 import { ProjectGroups, useProjectGroups } from "./project-groups.tsx";
 import { keepRowFocus } from "./row-focus.ts";
 import { TaskListCount } from "./task-list-count.tsx";
@@ -35,6 +38,7 @@ import { TaskListScrollbar } from "./task-list-scrollbar.tsx";
 import { TaskListSkeleton } from "./task-list-skeleton.tsx";
 import { TaskRow } from "./task-row.tsx";
 import { TaskSelectionMenu } from "./task-selection-menu.tsx";
+import type { RowReorder } from "./use-pinned-reorder.ts";
 import { useTaskSelection } from "./use-task-selection.ts";
 
 const EMPTY_FILTER: Record<Filter, string> = {
@@ -130,16 +134,23 @@ export function TaskList() {
     projectNames.get(repository) ?? projectDisplayName({ repository });
 
   const current = listedTask(list);
+  const pinned = tasks.filter(isPinned);
+  const unpinned = tasks.filter((task) => !isPinned(task));
 
   const projectGroups = useProjectGroups(
-    list.repository ? [] : tasks,
+    list.repository ? [] : unpinned,
     list.search,
     current,
   );
 
-  const shown = list.repository
-    ? tasks
-    : projectGroups.groups.flatMap((group) => (group.open ? group.shown : []));
+  const shown = [
+    ...pinned,
+    ...(list.repository
+      ? unpinned
+      : projectGroups.groups.flatMap((group) =>
+          group.open ? group.shown : [],
+        )),
+  ];
 
   const selection = useTaskSelection(
     JSON.stringify([scopeVersion, list.search, list.filter]),
@@ -266,20 +277,39 @@ export function TaskList() {
       );
     }
 
-    if (tasks.length) {
-      const renderRow = (task: Task) => (
-        <TaskRow
-          key={task.id}
-          task={task}
-          current={task.id === current}
-          pressed={selection.ids?.has(task.id)}
-          disabled={selecting && selection.blocked ? true : undefined}
-          onActivate={selection.clickRow}
-          keepFocus={keepFocus}
-        />
-      );
+    const empty = (
+      <p className="help empty-state">
+        {list.search
+          ? `No tasks match “${list.search}”${filter === "all" ? "" : ` in ${filterLabel}`}.`
+          : EMPTY_FILTER[filter]}
+      </p>
+    );
 
-      if (list.repository) return tasks.map(renderRow);
+    if (!tasks.length) return empty;
+
+    const renderRow = (task: Task, project?: string, reorder?: RowReorder) => (
+      <TaskRow
+        key={task.id}
+        task={task}
+        current={task.id === current}
+        pressed={selection.ids?.has(task.id)}
+        disabled={selecting && selection.blocked ? true : undefined}
+        project={project}
+        reorder={reorder}
+        onActivate={selection.clickRow}
+        keepFocus={keepFocus}
+      />
+    );
+
+    const rest = () => {
+      // The message would be wrong while a pinned task matches the filter.
+      if (!unpinned.length) {
+        return pinned.some((task) => matchesFilter(task, filter))
+          ? null
+          : empty;
+      }
+
+      if (list.repository) return unpinned.map((task) => renderRow(task));
 
       // Across projects, each project's tasks sit under their own header.
       return (
@@ -289,14 +319,20 @@ export function TaskList() {
           renderRow={renderRow}
         />
       );
-    }
+    };
 
     return (
-      <p className="help empty-state">
-        {list.search
-          ? `No tasks match “${list.search}”${filter === "all" ? "" : ` in ${filterLabel}`}.`
-          : EMPTY_FILTER[filter]}
-      </p>
+      <>
+        {pinned.length > 0 && (
+          <PinnedGroup
+            tasks={pinned}
+            projectName={list.repository ? undefined : projectName}
+            reorderable={!selecting}
+            renderRow={renderRow}
+          />
+        )}
+        {rest()}
+      </>
     );
   };
 

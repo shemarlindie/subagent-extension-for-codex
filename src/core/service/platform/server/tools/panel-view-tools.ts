@@ -36,7 +36,7 @@ export function panelViewTools(c: Control, owner: string) {
   const list = tool({
     readOnly: true,
     description:
-      "User interface only: { tasks, read_completed }, the tasks the panel lists, newest first. Each has its full state except the conversation, with its latest reply excerpt, live activity, draft, read state and archive time. include names tasks to list whatever the filters say. Unless include_read_completed is true, completed tasks the user has read are left out, except included ones and the newest, and read_completed counts them by repository.",
+      "User interface only: { tasks, read_completed }, the tasks the panel lists, newest first. Each has its full state except the conversation, with its latest reply excerpt, live activity, draft, read state and archive time. include names tasks to list whatever the filters say. Unless include_read_completed is true, completed tasks the user has read are left out, except included, pinned and newest ones, and read_completed counts them by repository.",
     schema: taskListInput.extend({
       include: z.array(z.string()).max(10).optional(),
       include_read_completed: z.boolean().default(false),

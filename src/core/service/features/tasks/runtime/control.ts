@@ -30,6 +30,7 @@ import { UpdateWaits } from "../conversation/updates.ts";
 import { ActivityPages } from "../storage/activity-pages.ts";
 import { ArchiveStore } from "../storage/archive-store.ts";
 import { PendingUpdateStore } from "../storage/pending-update-store.ts";
+import { PinStore } from "../storage/pin-store.ts";
 import { Store } from "../storage/store.ts";
 import { TaskFolders } from "../storage/task-folders.ts";
 import { taskExists } from "../storage/task-rows.ts";
@@ -89,6 +90,8 @@ export class Control {
   changes: Changes;
   /** Which tasks the user archived from the panel's lists. */
   archive: ArchiveStore;
+  /** Which tasks the user pinned to the top of the task list. */
+  pins: PinStore;
   /** Worker updates the parent agent still has to pick up. */
   pendingUpdates: PendingUpdateStore;
   active = new Map<string, ActiveTurn>();
@@ -139,6 +142,7 @@ export class Control {
     this.data = dirname(workspaces.root);
     this.changes = new Changes(store);
     this.archive = new ArchiveStore(store);
+    this.pins = new PinStore(store);
     this.pendingUpdates = new PendingUpdateStore(store);
     this.sendRequests = new SendRequests(store);
 

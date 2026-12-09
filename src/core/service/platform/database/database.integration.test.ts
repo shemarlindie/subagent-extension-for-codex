@@ -58,6 +58,7 @@ test("a fresh database gets every active table and the connection settings", (t)
     "task_attachments",
     "task_messages",
     "task_pending_updates",
+    "task_pins",
     "task_read",
     "task_send_receipts",
     "tasks",

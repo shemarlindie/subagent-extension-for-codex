@@ -13,11 +13,7 @@ import {
 import * as taskList from "../../../src/core/shared/tasks/task-list.ts";
 import { fixtureCommands } from "../../service/fixture-provider-metadata.ts";
 import { previewAbout, previewCodexWorker } from "./about.ts";
-import {
-  PREVIEW_ARCHIVE_TOOLS,
-  previewArchivedAt,
-  previewArchiveTool,
-} from "./archive-tools.ts";
+import { PREVIEW_ARCHIVE_TOOLS, previewArchiveTool } from "./archive-tools.ts";
 import { chatAttachments } from "./attachment-scenarios.ts";
 import { previewProjects, previewTasks } from "./fixtures.ts";
 import { livePreview, type PreviewData } from "./live-preview.ts";
@@ -29,6 +25,7 @@ import {
   previewMarkSeen,
   previewPendingUpdates,
 } from "./pending-update-tools.ts";
+import { previewPinTool } from "./pin-tools.ts";
 import { previewPlanUsage, type PreviewPlanUsageState } from "./plan-usage.ts";
 import {
   previewClaudeReadiness,
@@ -41,7 +38,12 @@ import {
 } from "./preview-settings.ts";
 import { PREVIEW_QUEUE_TOOLS, previewQueueTool } from "./queue-tools.ts";
 import { previewTaskDeletion } from "./task-deletion-tools.ts";
-import { lightList, listed, newestFirst } from "./task-list-tools.ts";
+import {
+  lightList,
+  listed,
+  newestFirst,
+  previewTaskMarks,
+} from "./task-list-tools.ts";
 import {
   PREVIEW_UNREAD_TOOLS,
   previewReadState,
@@ -433,6 +435,8 @@ export function previewTool(
     return previewArchiveTool(previewTasks, args);
   }
 
+  if (name === "app_set_task_pins") return previewPinTool(previewTasks, args);
+
   if (name === "app_rename_task") {
     const task = previewTasks.find((task) => task.id === args.task_id);
     if (!task) throw new Error("Task not found");
@@ -478,8 +482,7 @@ export function previewTool(
             events.slice(-200),
             events.findLast((event) => event.type === "agent.reply"),
             draftFor(task.id),
-            previewReadState(task.id),
-            previewArchivedAt(task.id),
+            previewTaskMarks(task.id),
           );
         }),
       args,

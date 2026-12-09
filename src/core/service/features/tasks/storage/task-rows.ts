@@ -15,7 +15,7 @@ import { READ_EVENTS } from "../../../../shared/tasks/conversation/unread.ts";
 import type { Task } from "../../../../shared/tasks/model.ts";
 import type { Database } from "../../../platform/database/database.ts";
 import { eventColumns } from "./event-records.ts";
-import { events, taskArchive, taskRead, tasks } from "./schema.ts";
+import { events, taskArchive, taskPins, taskRead, tasks } from "./schema.ts";
 import { decodeEvent, decodeTask } from "./stored.ts";
 
 /** Which tasks a list takes by archive state. */
@@ -79,8 +79,9 @@ export function taskFilters(
 }
 
 /**
- * Each task matching `where`, in `order`, with its repository and whether
- * it is a completed task the owner has read. Bodies stay undecoded.
+ * Each task matching `where`, in `order`, with its repository, whether it is
+ * pinned and whether it is a completed task the owner has read. Bodies stay
+ * undecoded.
  */
 export function readCompletedFlags(
   orm: Database["orm"],
@@ -91,6 +92,7 @@ export function readCompletedFlags(
     .select({
       id: tasks.id,
       repository: taskRepository,
+      pinned: sql<number>`${taskPins.task_id} is not null`.mapWith(Boolean),
       readCompleted:
         sql<number>`${tasks.status} = 'completed' and not ${blocked} and not (${unread(orm)})`.mapWith(
           Boolean,
@@ -98,6 +100,7 @@ export function readCompletedFlags(
     })
     .from(tasks)
     .leftJoin(taskRead, eq(taskRead.task_id, tasks.id))
+    .leftJoin(taskPins, eq(taskPins.task_id, tasks.id))
     .where(where)
     .orderBy(order)
     .all();
@@ -168,7 +171,10 @@ export function readFields(orm: Database["orm"]) {
   return { through, unread: unread(orm).mapWith(Boolean) };
 }
 
-/** Fetch the task, latest reply, archive time and optional read mark in one owner-scoped query. */
+/**
+ * Fetch the task, latest reply, archive time, pin position and optional read
+ * mark in one owner-scoped query.
+ */
 export function listEntries(
   orm: Database["orm"],
   owner: string,
@@ -182,19 +188,22 @@ export function listEntries(
       body: tasks.body,
       reply: eventColumns,
       archivedAt: taskArchive.archived_at,
+      pinPosition: taskPins.position,
       ...(withRead && { read: readFields(orm) }),
     })
     .from(tasks)
     .leftJoin(taskArchive, eq(taskArchive.task_id, tasks.id))
+    .leftJoin(taskPins, eq(taskPins.task_id, tasks.id))
     .leftJoin(events, eq(events.id, newestEvent(orm, ["agent.reply"])))
     .leftJoin(taskRead, eq(taskRead.task_id, tasks.id))
     .where(taskFilters(owner, filters, isNotNull(taskArchive.task_id)))
     .orderBy(order)
     .all()
-    .map(({ id, body, reply, archivedAt, read }) => ({
+    .map(({ id, body, reply, archivedAt, pinPosition, read }) => ({
       task: decodeTask(id, body),
       reply: reply ? decodeEvent(reply) : undefined,
       archivedAt: archivedAt ?? undefined,
+      pinPosition: pinPosition ?? undefined,
       read,
     }));
 }

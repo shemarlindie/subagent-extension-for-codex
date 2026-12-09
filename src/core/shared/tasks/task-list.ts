@@ -54,6 +54,15 @@ export type PanelTask = TaskView & {
   read_through?: number;
   /** When the user archived the task; the panel lists it only under Archived. */
   archived_at?: string;
+  /** The pinned task's place among the owner's pins, from 0 at the top. */
+  pin_position?: number;
+};
+
+/** What the user has done with a listed task: read it, archived it or pinned it. */
+export type PanelTaskMarks = {
+  read?: ReadState;
+  archivedAt?: string;
+  pinPosition?: number;
 };
 
 /**
@@ -130,8 +139,7 @@ export function panelTask(
   events: Event[],
   reply?: Event,
   draft?: Draft,
-  read?: ReadState,
-  archivedAt?: string,
+  { read, archivedAt, pinPosition }: PanelTaskMarks = {},
 ): PanelTask {
   const excerpt = replyFrom(reply);
 
@@ -145,6 +153,7 @@ export function panelTask(
     ...(draft ? { draft } : {}),
     ...readFields(read),
     ...(archivedAt ? { archived_at: archivedAt } : {}),
+    ...(pinPosition === undefined ? {} : { pin_position: pinPosition }),
     queued_messages: task.queue.length,
   };
 }
