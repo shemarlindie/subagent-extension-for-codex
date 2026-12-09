@@ -719,7 +719,8 @@ body[data-expanded-panel="true"]
   color: var(--text);
 }
 /* Inset, so a scrolling queue doesn't clip it. */
-.chat-queue-item:focus-visible {
+.chat-queue-item:focus-visible,
+.chat-queue-text:focus-visible {
   outline: var(--focus-ring);
   outline-offset: -1px;
 }
@@ -733,6 +734,14 @@ body[data-expanded-panel="true"]
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
+}
+/* A long message scrolls within the tooltip, which stays open while hovered. */
+.chat-queue-tooltip {
+  display: block;
+  max-height: min(50vh, 320px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  white-space: pre-wrap;
 }
 .chat-queue-sender,
 .chat-queue-note {
