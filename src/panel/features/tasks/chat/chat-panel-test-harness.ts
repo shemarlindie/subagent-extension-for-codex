@@ -8,6 +8,7 @@ import { ControllerContext } from "../../../app/state/controller-context.tsx";
 import { Controller } from "../../../app/state/controller.ts";
 import type { Event, Task, Transport } from "../../../app/state/types.ts";
 import { ChatPanel } from "./chat-panel.tsx";
+import type { ChatState } from "./chat-state.ts";
 
 const base: Task = {
   id: "task-1",
@@ -36,6 +37,7 @@ function setup(
   patch: Partial<Task> = {},
   events: Event[] = [],
   chatItems: ChatItem[] = [],
+  chat: Partial<ChatState> = {},
 ) {
   onTestFinished(cleanup);
   const task = { ...base, ...patch };
@@ -54,7 +56,12 @@ function setup(
     ...controller.getSnapshot(),
     tasks: [task],
     events,
-    chat: { task: task.id, items: chatItems, cursor: chatItems.length },
+    chat: {
+      task: task.id,
+      items: chatItems,
+      cursor: chatItems.length,
+      ...chat,
+    },
   };
 
   const getSnapshot = controller.getSnapshot.bind(controller);

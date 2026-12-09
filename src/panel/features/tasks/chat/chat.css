@@ -343,7 +343,7 @@ body[data-expanded-panel="true"]
   flex: 1;
   border-top: 1px solid var(--line);
 }
-.chat-older {
+.chat-page-loader {
   display: flex;
   align-items: center;
   justify-content: center;

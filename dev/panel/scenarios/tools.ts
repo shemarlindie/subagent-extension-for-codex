@@ -5,8 +5,6 @@ import {
   windowActivity,
   windowTurnActivity,
 } from "../../../src/core/shared/tasks/activity/activity-tail.ts";
-import { chatWindow } from "../../../src/core/shared/tasks/conversation/chat-window.ts";
-import { chatItems } from "../../../src/core/shared/tasks/conversation/chat.ts";
 import {
   budgetRaiseSchema,
   roles,
@@ -15,7 +13,6 @@ import * as taskList from "../../../src/core/shared/tasks/task-list.ts";
 import { fixtureCommands } from "../../service/fixture-provider-metadata.ts";
 import { previewAbout, previewCodexWorker } from "./about.ts";
 import { PREVIEW_ARCHIVE_TOOLS, previewArchiveTool } from "./archive-tools.ts";
-import { chatAttachments } from "./attachment-scenarios.ts";
 import { previewProjects, previewTasks } from "./fixtures.ts";
 import { livePreview, type PreviewData } from "./live-preview.ts";
 import {
@@ -28,6 +25,7 @@ import {
 } from "./pending-update-tools.ts";
 import { previewPinTool } from "./pin-tools.ts";
 import { previewPlanUsage, type PreviewPlanUsageState } from "./plan-usage.ts";
+import { previewChat } from "./preview-chat.ts";
 import {
   previewClaudeReadiness,
   previewClaudeUnavailable,
@@ -333,23 +331,8 @@ function previewViewPart(
   }
 
   if (!task) return { items: [], next_cursor: 0 };
-  const read = previewReadState(task.id);
 
-  const window = chatWindow(chatItems(taskFor(task), events), {
-    // The panel sends `from` and `older` as the service's schema reads them.
-    ...(args as { from?: string; older?: true }),
-    after,
-    ...(read.unread && { unreadThrough: read.through }),
-  });
-
-  // As the service does, each read of the request or a sent message adds its attachments.
-  for (const item of [...(window.earlier ?? []), ...window.items]) {
-    if (item.kind !== "message" || item.message.from === "worker") continue;
-    const attachments = chatAttachments(task.id, item.message.id);
-    if (attachments?.length) item.message.attachments = attachments;
-  }
-
-  return { ...window, next_cursor: Math.max(after, events.at(-1)?.id ?? 0) };
+  return previewChat(taskFor(task), events, args);
 }
 
 /**

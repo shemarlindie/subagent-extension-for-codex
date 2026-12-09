@@ -23,11 +23,24 @@ interface TaskDetailContext {
   refresh(): Promise<void>;
 }
 
-/** The first Chat item the panel holds for `task`, while earlier ones remain. */
-function chatFrom(state: Snapshot, task: string) {
-  const { chat } = state;
+/**
+ * The Chat items the panel holds for `task`, as a view names them: its first
+ * while earlier ones remain and its last while newer ones remain, or none
+ * while it reads the latest page afresh.
+ */
+function chatBounds(
+  state: Snapshot,
+  task: string,
+): { from?: string; to?: string; latest?: true } {
+  const chat = state.chat?.task === task ? state.chat : undefined;
+  if (chat?.loadingLatest) return { latest: true };
+  const from = chat?.older ? chat.items[0]?.id : undefined;
+  const to = chat?.newer ? chat.items.at(-1)?.id : undefined;
 
-  return chat?.task === task && chat.older ? chat.items[0]?.id : undefined;
+  return {
+    ...(from !== undefined && { from }),
+    ...(to !== undefined && { to }),
+  };
 }
 
 /** The view's Chat and Activity arguments for the selected task. */
@@ -35,14 +48,19 @@ export function detailReads(state: Snapshot) {
   const id = state.selected;
   if (!id) return {};
   const chat = state.chat?.task === id ? state.chat : undefined;
-  const from = chatFrom(state, id);
+  const bounds = chatBounds(state, id);
 
   return {
     chat: {
       task_id: id,
-      after: chat?.cursor ?? 0,
-      ...(from !== undefined && { from }),
-      ...(chat?.loadingOlder && { older: true as const }),
+      ...bounds,
+      ...(bounds.latest
+        ? { after: 0 }
+        : {
+            after: chat?.cursor ?? 0,
+            ...(chat?.loadingOlder && { older: true as const }),
+            ...(chat?.loadingNewer && { newer: true as const }),
+          }),
     },
     activity: {
       task_id: id,
@@ -72,11 +90,15 @@ export class TaskDetailLoader {
 
     if (!id || this.context.closed()) return true;
 
-    // A read from before an earlier page loaded would skip updates to that
-    // page, or add it twice.
+    // A read from before a page loaded would skip updates to that page, or
+    // add it twice.
+    const bounds = chatBounds(current, id);
+
     if (
       args.chat?.task_id !== id ||
-      args.chat.from !== chatFrom(current, id) ||
+      args.chat.from !== bounds.from ||
+      args.chat.to !== bounds.to ||
+      args.chat.latest !== bounds.latest ||
       selection !== this.context.generation()
     ) {
       return false;
@@ -100,7 +122,8 @@ export class TaskDetailLoader {
       droppedEvents: events.dropped,
       activityCursor: events.cursor,
       loadingTaskHistory: undefined,
-      chat: mergeChat(current.chat, id, chat),
+      // A read of the latest page replaces the window it was asked from.
+      chat: mergeChat(args.chat.latest ? undefined : current.chat, id, chat),
     });
 
     this.context.drafts.show(draftRead);
@@ -112,14 +135,47 @@ export class TaskDetailLoader {
    * Reads the page of Chat before its first item with the next view. Views
    * keep asking until one returns it, so a failed read retries with the next.
    */
-  async loadOlderChat() {
+  loadOlderChat() {
+    return this.loadChatPage("older", "loadingOlder");
+  }
+
+  /** Reads the page of Chat after its last item, as `loadOlderChat` does. */
+  loadNewerChat() {
+    return this.loadChatPage("newer", "loadingNewer");
+  }
+
+  private async loadChatPage(
+    remain: "older" | "newer",
+    loading: "loadingOlder" | "loadingNewer",
+  ) {
     const { chat, selected } = this.context.snapshot();
 
-    if (!chat || chat.task !== selected || !chat.older || chat.loadingOlder) {
+    if (
+      !chat ||
+      chat.task !== selected ||
+      !chat[remain] ||
+      chat[loading] ||
+      chat.loadingLatest
+    ) {
       return;
     }
 
-    this.context.patch({ chat: { ...chat, loadingOlder: true } });
+    this.context.patch({ chat: { ...chat, [loading]: true } });
+    await this.context.refresh();
+  }
+
+  /**
+   * While newer Chat remains, reads the latest page afresh with the next
+   * view, in place of the items shown. Earlier pages then load as usual.
+   */
+  async loadLatestChat() {
+    const { chat, selected } = this.context.snapshot();
+
+    if (!chat || chat.task !== selected || !chat.newer || chat.loadingLatest) {
+      return;
+    }
+
+    this.context.patch({ chat: { ...chat, loadingLatest: true } });
     await this.context.refresh();
   }
 
