@@ -178,6 +178,7 @@ export function settingsSections(
       return {
         id,
         title: metadata.displayName,
+        group: "Providers",
         help: [
           `${userOnly} Session restrictions apply with every permission choice.`,
         ],

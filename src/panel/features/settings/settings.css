@@ -93,6 +93,15 @@
   text-align: start;
   font-size: 12px;
 }
+/* A group's name heads its sections, which indent beneath it. */
+.settings-section-group {
+  padding: 9px 10px 3px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.settings-section-tabs-list .settings-section-tab-grouped {
+  padding-left: 22px;
+}
 .settings-section-tab-label {
   min-width: 0;
   overflow: hidden;
@@ -131,8 +140,47 @@
   min-width: 0;
   padding-top: 0;
 }
-.settings-section-tab-content {
+.settings-section-tab-content,
+.settings-section-tab-body {
   min-width: 0;
+}
+/* Narrow tabs show a group as one tab, with a rail to pick its section. */
+.settings-section-railed {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: start;
+}
+/* The divider runs the content's full height, past the short rail. */
+.settings-section-railed > .settings-section-tab-body {
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+}
+.settings-group-rail {
+  position: sticky;
+  top: calc(var(--settings-tabs-top) + 48px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 8px;
+}
+.settings-group-rail-option {
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.settings-group-rail-option:hover {
+  color: var(--text);
+}
+.settings-group-rail-option[data-pressed] {
+  background: color-mix(in srgb, var(--tint) 8%, transparent);
+  color: var(--text);
 }
 .settings-section-tab-heading {
   margin: 0 0 12px;

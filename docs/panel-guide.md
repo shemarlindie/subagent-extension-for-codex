@@ -307,8 +307,10 @@ To rename a task, click its title in the inspector.
 **Settings** opens a full-width page with **Back to Tasks**. It offers
 per-section resets, validates budgets and asks before discarding unsaved edits.
 **Save** sends changed fields and keeps the page open. Drafts survive switching
-sections, and failed reads offer a retry. Each provider has its own section with
-its permission choice, session restrictions and managed policy. See
+sections, and failed reads offer a retry. Each provider has its own section
+under **Providers** with its permission choice, session restrictions and managed
+policy. In a narrow panel, **Providers** is one tab that opens the provider you
+last viewed, and a list beside it switches providers. See
 [Configuration](configuration.md) for permission and approval defaults.
 
 **Inherit** shows the model or reasoning level the row will use when known. See

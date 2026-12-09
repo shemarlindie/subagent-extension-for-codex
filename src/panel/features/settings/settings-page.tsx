@@ -199,6 +199,7 @@ export function SettingsPage() {
       return {
         id: section.id,
         title: section.title,
+        group: section.group,
         hidden: !loading && matches.length === 0,
         matches: matches.length,
         score: Math.min(...matches.map((match) => match.score)),
