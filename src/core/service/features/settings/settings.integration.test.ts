@@ -941,16 +941,13 @@ test("Claude session restrictions are scalar user-only settings with stored defa
     assert.equal(Object.hasOwn(field, "default"), false, key);
   }
 
-  const restrictions = read.sections.find(
-    (section) => section.id === "restrictions",
-  );
+  const claude = read.sections.find((section) => section.id === "claude");
+  assert.ok(claude);
 
-  assert.ok(restrictions);
-
-  assert.deepEqual(
-    sectionPaths(restrictions),
-    keys.map((key) => `providers.claude.${key}`),
-  );
+  assert.deepEqual(sectionPaths(claude), [
+    "providers.claude.permission_mode",
+    ...keys.map((key) => `providers.claude.${key}`),
+  ]);
 
   f.settings.update("alice", {
     set: {

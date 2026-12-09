@@ -414,10 +414,10 @@ every program on the computer.
 
 ## Managed policy
 
-**Settings > Managed policy** shows the defaults and restrictions each provider
-reports. Providers without managed policy are hidden. If policy blocks a saved
-permission profile or mode, its settings row explains whether tasks fail or use
-a fallback.
+Each provider's Settings section shows the defaults and restrictions it reports
+under **Managed policy**, which is hidden when the provider reports none. If
+policy blocks a saved permission profile or mode, its settings row explains
+whether tasks fail or use a fallback.
 
 ### Codex policy
 

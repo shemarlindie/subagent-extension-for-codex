@@ -181,9 +181,10 @@ export function settingsSearch(query: string) {
       .sort((a, b) => a.score - b.score)
       .slice(0, 1) ?? [];
 
-  /** Rank once for both the visible rows and the section's result count. */
+  /** Rank once for the visible rows and policy, and the section's result count. */
   const sectionResult = (section: SettingSection) => {
     const matches = policyMatch(section);
+    const policy = matches.length > 0;
 
     const keep = (match: SettingsSearchMatch | undefined) => {
       if (match) matches.push(match);
@@ -219,7 +220,7 @@ export function settingsSearch(query: string) {
 
     if (terms.length) rows.sort((a, b) => a.score - b.score);
 
-    return { rows, matches };
+    return { rows, matches, policy };
   };
 
   return {

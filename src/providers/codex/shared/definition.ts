@@ -44,17 +44,12 @@ export const codexDefinition = {
   },
   settings: {
     schema: codexSettings,
-    approvalRows: [{ kind: "select", ...profile, options: profileChoices }],
-    restrictionSection: {
-      id: "codex-restrictions",
-      title: "Codex session restrictions",
-      rows: (["project_config", "integrations", "subagents"] as const).map(
-        (key) => ({
-          kind: "switch",
-          ...settingRow(key),
-        }),
+    rows: [
+      { kind: "select", ...profile, options: profileChoices },
+      ...(["project_config", "integrations", "subagents"] as const).map(
+        (key) => ({ kind: "switch" as const, ...settingRow(key) }),
       ),
-    },
+    ],
     policy: {
       inheritHelp: () => [WORKER_DEFAULTS_HELP],
       settingRow: (row, policy, values) => {

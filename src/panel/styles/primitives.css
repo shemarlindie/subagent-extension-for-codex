@@ -117,6 +117,26 @@
   font-size: 11px;
   color: var(--muted);
 }
+/* A segmented control: a ToggleGroup with one pressed Toggle. */
+.view-switch {
+  position: relative;
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--surface);
+}
+.view-option {
+  border: 0;
+  border-radius: 5px;
+  padding: 3px 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.view-option[data-pressed] {
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow-sm), var(--shadow-hairline);
+}
 [role="tabpanel"]:focus-visible {
   outline: var(--focus-ring);
   outline-offset: 0;

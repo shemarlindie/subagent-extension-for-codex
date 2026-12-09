@@ -93,6 +93,15 @@
   text-align: start;
   font-size: 12px;
 }
+/* A group's name heads its sections, which indent beneath it. */
+.settings-section-group {
+  padding: 9px 10px 3px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.settings-section-tabs-list .settings-section-tab-grouped {
+  padding-left: 22px;
+}
 .settings-section-tab-label {
   min-width: 0;
   overflow: hidden;
@@ -133,6 +142,14 @@
 }
 .settings-section-tab-content {
   min-width: 0;
+}
+/* Narrow tabs show a group as one tab, with this switch to pick its section. */
+.settings-group-switch {
+  display: flex;
+  margin-bottom: 12px;
+}
+.settings-group-switch > .view-option {
+  flex: 1;
 }
 .settings-section-tab-heading {
   margin: 0 0 12px;
@@ -227,7 +244,7 @@
   opacity: 0.65;
   cursor: wait;
 }
-.settings-policy-group + .settings-policy-group {
+.settings-policy-group {
   margin-block-start: 20px;
 }
 .settings-policy-group h3 {

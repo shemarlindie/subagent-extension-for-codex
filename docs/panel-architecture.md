@@ -226,6 +226,8 @@ inspect pending states in the fixture UI.
   stroke width on the root `<svg>`, which the catalog requires. Pick `size` for
   the visible size, and render shapes that cover more area, such as squares, a
   little smaller than circles beside them.
+- The `view-switch` and `view-option` classes style a Base UI `ToggleGroup` as a
+  segmented control.
 - `ProgressBar` and `ProgressRing` draw a decorative fill for a 0 to 1 value in
   the current color. Pair them with text or a label that states the value.
 - `TooltipWrapper` labels controls for mouse and keyboard users. Base UI turns
