@@ -340,17 +340,11 @@ reload.
 
 `app/view-state.ts` provides the reload adapters, and `app/bootstrap.tsx`
 installs them. The development host mirrors view choices into its outer URL. A
-real host keeps everything but view choices in its frame's storage, because the
-host's opening data chooses each panel's view.
-
-Codex's sidebar panel and chat panels share that storage. A dialog reopens only
-in the chat it was opened in, which the saved stack records as a digest. A panel
-clears only a stack it saved or reopened, and when panels in two chats both have
-dialogs open, the last one saved is kept.
-
-`app/state/persistence/` validates and restores saved dialogs from the freshly
-loaded projects and tasks. Settings and the task forms reload their data on
-restore or retry.
+real host keeps everything but view choices in its frame's storage, since the
+host chooses each panel's view. Codex's panels share that storage, so a saved
+dialog reopens only in the chat it was opened in. `app/state/persistence/`
+validates and restores saved dialogs from the freshly loaded projects and tasks.
+Settings and the task forms reload their data on restore or retry.
 
 - Conversation IDs and authentication tokens are never saved as view state or
   drafts.
