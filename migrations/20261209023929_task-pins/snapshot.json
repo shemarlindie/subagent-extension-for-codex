@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "eaaabb1b-927d-4e4d-8553-37d7733f526d",
+  "id": "f8d4a30a-7369-4b79-a4fd-b090750e8f89",
   "prevIds": [
     "528ecd2d-1b1c-44f1-9f02-1d9965d71240"
   ],
@@ -647,7 +647,7 @@
     {
       "table": "task_pins",
       "name": "position",
-      "type": "real",
+      "type": "integer",
       "notNull": true,
       "autoincrement": false,
       "default": null,

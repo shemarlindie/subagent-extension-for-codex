@@ -1,4 +1,8 @@
-import type { PinResult, TaskPin } from "../../../../core/shared/tasks/pins.ts";
+import {
+  reorderPins,
+  type PinResult,
+  type TaskPin,
+} from "../../../../core/shared/tasks/pins.ts";
 import type { Snapshot, Task } from "../../../app/state/types.ts";
 import {
   quote,
@@ -11,7 +15,7 @@ import {
   taskBatchWarning,
   type TaskBatchFailure,
 } from "../controls/task-batches.ts";
-import { isPinned, pinnedTasks, topPositions } from "./pin-order.ts";
+import { pinnedTasks, restorePins } from "./pin-order.ts";
 
 interface PinContext {
   snapshot(): Snapshot;
@@ -24,8 +28,8 @@ interface PinContext {
 
 export type PinOutcome = PinResult & { failure?: TaskBatchFailure };
 
-/** A planned pin change, with the task as it was when the change started. */
-type PinChange = { task: Task; position: number | null };
+/** A planned change: the tasks it changes, and the pins that apply and undo it. */
+type PinPlan = { tasks: Task[]; redo: TaskPin[]; undo: TaskPin[] };
 
 const EMPTY: PinOutcome = { task_ids: [], skipped: [] };
 
@@ -35,6 +39,9 @@ function pinLabel(verb: string, tasks: Task[]) {
 
   return `${verb} ${title ? quote(title) : `${tasks.length} tasks`}`;
 }
+
+/** The pinned task IDs among `tasks`, from first to last. */
+const pinOrder = (tasks: Task[]) => pinnedTasks(tasks).map((task) => task.id);
 
 /**
  * Pins, moves and unpins tasks in the task list's Pinned group. Like
@@ -48,28 +55,41 @@ export class PinActions {
   /** Pins tasks above the other pinned tasks, in the order given, or unpins them. */
   setPinned(tasks: Task[], pin: boolean) {
     return this.change(pin ? "Pinned" : "Unpinned", !pin, (listed) => {
+      const order = pinOrder(listed);
+
       // Earlier changes may have changed these tasks while this one waited.
       const changing = tasks
         .map((task) => listed.find((t) => t.id === task.id) ?? task)
-        .filter((task) => isPinned(task) !== pin);
+        .filter((task) => order.includes(task.id) !== pin);
 
-      const positions = topPositions(pinnedTasks(listed), changing.length);
+      const ids = changing.map((task) => task.id);
+      const unpin = ids.map((task_id) => ({ task_id, pinned: false }));
 
-      return changing.map((task, index) => ({
-        task,
-        position: pin ? (positions[index] ?? 0) : null,
+      if (!pin) {
+        return { tasks: changing, redo: unpin, undo: restorePins(order, ids) };
+      }
+
+      // Each goes before the first pinned task, so they keep their order.
+      const top = ids.map((task_id) => ({
+        task_id,
+        pinned: true,
+        before: order[0],
       }));
+
+      return { tasks: changing, redo: top, undo: unpin };
     });
   }
 
-  /** Moves a pinned task to `position` in the Pinned group. */
-  move(task: Task, position: number) {
-    return this.change("Moved", false, (listed) => [
-      { task: listed.find((t) => t.id === task.id) ?? task, position },
-    ]);
+  /** Moves a pinned task just before the pinned task `before`, or last. */
+  move(task: Task, before?: string) {
+    return this.change("Moved", false, (listed) => ({
+      tasks: [listed.find((t) => t.id === task.id) ?? task],
+      redo: [{ task_id: task.id, pinned: true, before }],
+      undo: restorePins(pinOrder(listed), [task.id]),
+    }));
   }
 
-  /** Pins tasks again at earlier places without recording it, as undoing their archive does. */
+  /** Applies pin changes without recording them, as undoing an archive does. */
   restore(pins: TaskPin[]) {
     return this.apply(pins);
   }
@@ -81,39 +101,41 @@ export class PinActions {
   private change(
     verb: string,
     toast: boolean,
-    plan: (listed: Task[]) => PinChange[],
+    plan: (listed: Task[]) => PinPlan,
   ): Promise<PinOutcome> {
     if (this.context.closed()) return Promise.resolve(EMPTY);
 
-    let changes: PinChange[] = [];
-
-    const pins = (from: "before" | "after") =>
-      changes.map(({ task, position }) => ({
-        task_id: task.id,
-        position: from === "after" ? position : (task.pin_position ?? null),
-      }));
+    let planned: PinPlan = { tasks: [], redo: [], undo: [] };
 
     const entry: UndoEntry = {
       label: "",
       toast,
-      undo: () => this.replay(pins("before")),
-      redo: () => this.replay(pins("after")),
+      undo: () => this.replay(planned.undo),
+      redo: () => this.replay(planned.redo),
     };
 
     return this.context.undo.change(
       async () => {
-        changes = plan(this.context.snapshot().tasks);
+        planned = plan(this.context.snapshot().tasks);
 
-        return changes.length ? this.apply(pins("after")) : EMPTY;
+        return planned.redo.length ? this.apply(planned.redo) : EMPTY;
       },
       (result) => {
         if (!result.task_ids.length) return undefined;
 
-        changes = changes.filter(({ task }) =>
+        // Undo and redo only what the service changed.
+        const changed = (pins: TaskPin[]) =>
+          pins.filter((pin) => result.task_ids.includes(pin.task_id));
+
+        const tasks = planned.tasks.filter((task) =>
           result.task_ids.includes(task.id),
         );
 
-        const tasks = changes.map(({ task }) => task);
+        planned = {
+          tasks,
+          redo: changed(planned.redo),
+          undo: changed(planned.undo),
+        };
 
         return Object.assign(entry, {
           label: pinLabel(verb, tasks),
@@ -134,18 +156,10 @@ export class PinActions {
     return warning ? { warning } : undefined;
   }
 
-  /** Shows the pins at once, then puts back those the service didn't change. */
+  /** Shows the pins at once, and puts the order back if the service fails. */
   private async apply(pins: TaskPin[]): Promise<PinOutcome> {
-    const ids = new Set(pins.map((pin) => pin.task_id));
-
-    const before = new Map(
-      this.context
-        .snapshot()
-        .tasks.filter((task) => ids.has(task.id))
-        .map((task) => [task.id, task.pin_position]),
-    );
-
-    this.show(pins.map((pin) => [pin.task_id, pin.position ?? undefined]));
+    const order = pinOrder(this.context.snapshot().tasks);
+    this.show(reorderPins(order, pins));
 
     const { changed, failure } = await settleTaskBatches(
       pins,
@@ -154,27 +168,27 @@ export class PinActions {
         this.context.tool<PinResult>("app_set_task_pins", { pins: batch }),
     );
 
-    const task_ids = changed.flatMap((result) => result.task_ids);
-    const skipped = changed.flatMap((result) => result.skipped);
-
-    this.show([...before].filter(([id]) => !task_ids.includes(id)));
-
+    if (failure) this.show(order);
     if (failure && !changed.length) throw failure.error;
 
-    return { task_ids, skipped, ...(failure ? { failure } : {}) };
+    return {
+      task_ids: changed.flatMap((result) => result.task_ids),
+      skipped: changed.flatMap((result) => result.skipped),
+      ...(failure ? { failure } : {}),
+    };
   }
 
-  /** Replaces listed tasks' pin positions; undefined unpins. */
-  private show(positions: [string, number | undefined][]) {
-    if (this.context.closed() || !positions.length) return;
-    const changed = new Map(positions);
+  /** Numbers the listed tasks in `order` from 0, and unpins the others. */
+  private show(order: string[]) {
+    if (this.context.closed()) return;
     const { tasks } = this.context.snapshot();
 
     this.context.patch({
       tasks: tasks.map((task) => {
-        if (!changed.has(task.id)) return task;
+        const index = order.indexOf(task.id);
+        const position = index < 0 ? undefined : index;
+        if (position === task.pin_position) return task;
         const { pin_position: _pinned, ...rest } = task;
-        const position = changed.get(task.id);
 
         return position === undefined
           ? rest

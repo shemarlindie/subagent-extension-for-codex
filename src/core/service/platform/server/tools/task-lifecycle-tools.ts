@@ -96,13 +96,14 @@ export function taskLifecycleTools(c: Control, owner: string) {
     }),
     app_set_task_pins: tool({
       description:
-        "User interface only: pin, move or unpin tasks in the panel's Pinned group. A number position pins the task or moves it there, lower first, and null unpins it. Pinning skips archived tasks, and archiving a task unpins it. Returns task_ids, the tasks changed, and skipped.",
+        "User interface only: pin, move or unpin tasks in the panel's Pinned group, applying each change in turn. pinned: true pins the task or moves it just before the pinned task named by before, or last without one. pinned: false unpins it. Pinning skips archived tasks, and archiving a task unpins it. Returns task_ids, the tasks changed, and skipped.",
       schema: z.strictObject({
         pins: z
           .array(
             z.strictObject({
               task_id: z.string(),
-              position: z.number().finite().nullable(),
+              pinned: z.boolean(),
+              before: z.string().optional(),
             }),
           )
           .min(1)

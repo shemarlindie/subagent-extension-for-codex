@@ -17,6 +17,7 @@ import {
   type TaskBatchFailure,
 } from "../controls/task-batches.ts";
 import { PinActions } from "../pins/pin-actions.ts";
+import { pinnedTasks, restorePins } from "../pins/pin-order.ts";
 
 interface ArchiveContext {
   snapshot(): Snapshot;
@@ -79,6 +80,8 @@ export class ArchiveActions {
     let changing: Task[] = [];
     /** The open task archiving closes, which undo reopens. */
     let closed = "";
+    /** The pinned task IDs when the change ran, which undo pins again. */
+    let pinned: string[] = [];
     /** The tasks the last step changed, which the next one reverses. */
     let reversible: string[] = [];
 
@@ -97,7 +100,7 @@ export class ArchiveActions {
       // Archiving unpinned the tasks, so undoing it pins them again.
       const warnings = [
         warning,
-        archived && !archive ? await this.repin(changing, reversible) : "",
+        archived && !archive ? await this.repin(pinned, reversible) : "",
       ]
         .filter(Boolean)
         .join(" ");
@@ -150,6 +153,7 @@ export class ArchiveActions {
 
         if (!changing.length) return EMPTY;
         const ids = changing.map((task) => task.id);
+        pinned = pinnedTasks(state.tasks).map((task) => task.id);
 
         if (archived && state.selected && ids.includes(state.selected)) {
           closed = state.selected;
@@ -167,16 +171,11 @@ export class ArchiveActions {
   }
 
   /**
-   * Pins the unarchived tasks among `tasks` again where they were, and
+   * Pins the unarchived tasks in `ids` again where they were in `order`, and
    * describes any that stay unpinned.
    */
-  private async repin(tasks: Task[], ids: string[]) {
-    const pins = tasks.flatMap((task) =>
-      ids.includes(task.id) && task.pin_position !== undefined
-        ? [{ task_id: task.id, position: task.pin_position }]
-        : [],
-    );
-
+  private async repin(order: string[], ids: string[]) {
+    const pins = restorePins(order, ids);
     if (!pins.length) return "";
 
     try {

@@ -3,7 +3,6 @@ import {
   index,
   integer,
   primaryKey,
-  real,
   sqliteTable,
   text,
   uniqueIndex,
@@ -125,15 +124,15 @@ export const taskArchive = sqliteTable("task_archive", {
 });
 
 /**
- * Tasks the user pinned to the top of the panel's task list. Pinned tasks
- * list by ascending `position`, which the panel sets, so a move rewrites one
- * row. A task without a row isn't pinned.
+ * Tasks the user pinned to the top of the panel's task list. An owner's
+ * pinned tasks list by ascending `position`, numbered from 0. A task without
+ * a row isn't pinned.
  */
 export const taskPins = sqliteTable("task_pins", {
   task_id: text()
     .primaryKey()
     .references(() => tasks.id, { onDelete: "cascade" }),
-  position: real().notNull(),
+  position: integer().notNull(),
 });
 
 /**

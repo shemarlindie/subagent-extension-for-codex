@@ -2,7 +2,6 @@ import { useState, type DragEvent, type KeyboardEvent } from "react";
 
 import { useController } from "../../../app/state/controller-context.tsx";
 import type { Task } from "../../../app/state/types.ts";
-import { positionAt } from "../pins/pin-order.ts";
 
 /** What a pinned row needs to move within the Pinned group. */
 export type RowReorder = {
@@ -30,13 +29,16 @@ export function usePinnedReorder(tasks: Task[], enabled: boolean) {
   const controller = useController();
   const [drag, setDrag] = useState<PinnedDrag>();
 
-  /** Moves a task to `index` among the others, resolving whether it moved. */
+  /**
+   * Moves a task to `index` among the other rows, resolving whether it moved.
+   * Search can hide pinned tasks, so it goes before a shown row, or last.
+   */
   const move = async (task: Task, index: number) => {
     const others = tasks.filter((t) => t.id !== task.id);
 
     const result = await controller.taskActions.pins.move(
       task,
-      positionAt(others, index),
+      others[index]?.id,
     );
 
     return result.task_ids.length > 0;

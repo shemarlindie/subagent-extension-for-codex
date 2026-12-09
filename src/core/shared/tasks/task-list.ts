@@ -54,7 +54,7 @@ export type PanelTask = TaskView & {
   read_through?: number;
   /** When the user archived the task; the panel lists it only under Archived. */
   archived_at?: string;
-  /** The pinned task's place in the Pinned group, where lower comes first. */
+  /** The pinned task's place among the owner's pins, from 0 at the top. */
   pin_position?: number;
 };
 
