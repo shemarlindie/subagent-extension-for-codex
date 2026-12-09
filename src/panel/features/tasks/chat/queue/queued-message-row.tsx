@@ -12,6 +12,7 @@ import { Icon } from "../../../../shared/components/icons/icons.tsx";
 import { Presence } from "../../../../shared/components/motion/presence.tsx";
 import { useAnimatedHeight } from "../../../../shared/components/motion/use-animated-height.ts";
 import { CommandText } from "../../shared/command-text.tsx";
+import { QueueMessageText } from "./queue-message-text.tsx";
 
 /** A change to the queue, which resolves an error message when it fails. */
 export type QueueAction = (task: Task) => Promise<string | undefined>;
@@ -169,7 +170,10 @@ export function QueuedMessageRow({
         </span>
       </Presence>
       {!editing ? (
-        <p className={`chat-queue-text${swap}`}>
+        <QueueMessageText
+          text={message.message}
+          className={switched ? "motion-swap" : undefined}
+        >
           {message.from === "parent" && (
             <span className="chat-queue-sender">Parent agent · </span>
           )}
@@ -181,7 +185,7 @@ export function QueuedMessageRow({
               · {message.attachment_titles.join(", ")}
             </small>
           ) : null}
-        </p>
+        </QueueMessageText>
       ) : (
         <textarea
           className={`chat-queue-edit${swap}`}

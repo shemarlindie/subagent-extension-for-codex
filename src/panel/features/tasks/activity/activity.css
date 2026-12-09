@@ -400,6 +400,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A cut-off summary takes focus to show its tooltip. */
+.activity-group-summary:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
 /* A long command, such as a heredoc, stops after a few lines. */
 .activity-summary-tooltip {
   display: -webkit-box;

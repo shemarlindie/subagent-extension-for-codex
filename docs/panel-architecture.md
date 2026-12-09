@@ -231,7 +231,10 @@ inspect pending states in the fixture UI.
 - `TooltipWrapper` labels controls for mouse and keyboard users. Base UI turns
   tooltips off for touch, so use `Infotip` for info triggers whose note must
   open on tap. Plain labels get compact padding, and formatted content gets even
-  padding through `tooltip-popup-rich`.
+  padding through `tooltip-popup-rich`. To show text the panel cuts off, measure
+  it with `useClampOverflow`, disable the tooltip while the text fits, pass
+  `triggerLabel={null}`, and make the text focusable only while it's cut off, as
+  `ActivitySummary` does.
 - `Button` variants cover primary, secondary, toolbar and inline actions. Pass
   `type="submit"` explicitly for form submission. Base UI button parts can reuse
   `buttonClass`. Domain controls such as task rows may keep their own native

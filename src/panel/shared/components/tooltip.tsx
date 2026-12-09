@@ -2,6 +2,7 @@ import { Tooltip } from "@base-ui/react/tooltip";
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
   type ReactElement,
   type ReactNode,
@@ -14,7 +15,10 @@ interface TooltipWrapperProps {
   children: ReactElement;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  triggerLabel?: string;
+  /** Names the trigger, `label` by default. `null` keeps its own name, for text. */
+  triggerLabel?: string | null;
+  /** Keeps the tooltip closed. */
+  disabled?: boolean;
   popupClassName?: string;
   arrow?: boolean;
   sideOffset?: number;
@@ -27,10 +31,12 @@ export function TooltipWrapper({
   open: controlledOpen,
   onOpenChange,
   triggerLabel,
+  disabled,
   popupClassName,
   arrow = false,
   sideOffset = 6,
 }: TooltipWrapperProps) {
+  const popup = useRef<HTMLDivElement>(null);
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const open = controlledOpen ?? uncontrolledOpen;
 
@@ -44,10 +50,14 @@ export function TooltipWrapper({
 
   // A scroll moves the trigger away from its tooltip, so close at once. Capture
   // catches scrolling in any container, since scroll events do not bubble.
+  // Scrolling a long popup's own text keeps it open.
   useEffect(() => {
     if (!open) return;
 
-    const close = () => changeOpen(false);
+    const close = (event: Event) => {
+      if (popup.current?.contains(event.target as Node)) return;
+      changeOpen(false);
+    };
 
     document.addEventListener("scroll", close, {
       capture: true,
@@ -59,10 +69,10 @@ export function TooltipWrapper({
   }, [changeOpen, open]);
 
   return (
-    <Tooltip.Root open={open} onOpenChange={changeOpen}>
+    <Tooltip.Root open={open} onOpenChange={changeOpen} disabled={disabled}>
       <Tooltip.Trigger
         delay={250}
-        aria-label={triggerLabel ?? label}
+        aria-label={triggerLabel === null ? undefined : (triggerLabel ?? label)}
         render={children}
       />
       {/* Mounted only while open: a closing popup would otherwise linger through its exit state. */}
@@ -73,6 +83,7 @@ export function TooltipWrapper({
             sideOffset={sideOffset}
           >
             <Tooltip.Popup
+              ref={popup}
               className={[
                 "tooltip-popup",
                 content && "tooltip-popup-rich",
