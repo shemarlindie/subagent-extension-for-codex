@@ -187,3 +187,52 @@ test("list state gives each listed task its own read state and latest reply", (t
     new Map([["replied", store.latestEvent("replied", "agent.reply")]]),
   );
 });
+
+test("a task needs attention until it is completed, read and not blocked on the user", (t) => {
+  const { store, task } = fixture(t);
+
+  const attention = () =>
+    store.database.client
+      .prepare("SELECT attention FROM tasks WHERE id = ?")
+      .get(task.id)?.attention;
+
+  const save = (changes: Partial<Task>) =>
+    store.save(Object.assign(task, changes));
+
+  assert.equal(attention(), 1);
+  store.event(task, "agent.reply", { text: "Done", turn: 1 });
+  save({ status: "completed" });
+  assert.equal(attention(), 1);
+  store.markRead(task);
+  assert.equal(attention(), 0);
+
+  // A blocked reply needs the user's answer even once read.
+  const blocked = store.event(task, "agent.reply", {
+    text: "Which?",
+    turn: 1,
+    wrap_up: { recap: "Asked", blocked: true },
+  });
+
+  assert.equal(attention(), 1);
+  store.markRead(task);
+  assert.equal(attention(), 1);
+
+  // A new turn moves past the blocked reply.
+  save({ turn: 2 });
+  assert.equal(attention(), 0);
+
+  store.markUnread(task);
+  assert.equal(attention(), 1);
+  store.markRead(task);
+  store.markUnreadFrom(task, blocked.id);
+  assert.equal(attention(), 1);
+  store.markRead(task);
+
+  store.eventOpaque(task, "task.failed");
+  assert.equal(attention(), 1);
+  store.markRead(task);
+  assert.equal(attention(), 0);
+
+  save({ status: "running" });
+  assert.equal(attention(), 1);
+});

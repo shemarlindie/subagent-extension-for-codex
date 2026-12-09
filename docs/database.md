@@ -30,8 +30,8 @@ Queries block the service's event loop while they run. Keep reads on request and
 scheduling paths indexed, so their cost grows with the rows a request needs.
 
 - Index JSON fields used in filters or sorts with virtual columns declared with
-  `generatedAlwaysAs`. SQLite derives `status`, `created_at` and
-  `conversation_id` from the task body and rejects invalid JSON on write.
+  `generatedAlwaysAs`. SQLite derives `status`, `created_at`, `conversation_id`
+  and `repository` from the task body and rejects invalid JSON on write.
 - For event turn assignments, use a guarded expression index to preserve JSON
   value types and let the reader identify malformed events.
 - Check a new or changed query's plan with `EXPLAIN QUERY PLAN` while writing

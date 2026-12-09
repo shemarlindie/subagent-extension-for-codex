@@ -20,7 +20,10 @@ import type {
   HasNoPayload,
 } from "../../../../shared/events/event-types.ts";
 import type { Event } from "../../../../shared/events/types.ts";
-import type { ReadState } from "../../../../shared/tasks/conversation/unread.ts";
+import {
+  READ_EVENTS,
+  type ReadState,
+} from "../../../../shared/tasks/conversation/unread.ts";
 import { type Task } from "../../../../shared/tasks/model.ts";
 import { now } from "../../../../shared/time.ts";
 import {
@@ -45,8 +48,8 @@ import {
   readCompletedFlags,
   readFields,
   readTasks,
+  refreshAttention,
   taskFilters,
-  taskRepository,
   type TaskFilters,
 } from "./task-rows.ts";
 
@@ -159,6 +162,7 @@ export class Store {
       .run();
 
     clearEndedRequests(this.orm, t);
+    refreshAttention(this.orm, t.id);
     const previous = t.updated_at;
 
     this.rollback.push(() => {
@@ -256,7 +260,7 @@ export class Store {
   all(repository?: string): Task[] {
     return readTasks(
       this.orm,
-      repository === undefined ? undefined : eq(taskRepository, repository),
+      repository === undefined ? undefined : eq(tasks.repository, repository),
       newest,
     );
   }
@@ -342,6 +346,7 @@ export class Store {
       occurredAt,
     );
 
+    if (READ_EVENTS.includes(type)) refreshAttention(this.orm, t.id);
     this.database.afterCommit(() => this.publish("event", e, t.owner));
     this.markChanged(t.owner);
 
@@ -374,7 +379,6 @@ export class Store {
     const state = this.orm
       .select(readFields(this.orm))
       .from(tasks)
-      .leftJoin(taskRead, eq(taskRead.task_id, tasks.id))
       .where(eq(tasks.id, id))
       .get();
 
@@ -412,16 +416,20 @@ export class Store {
     unread: boolean,
     updateThrough?: number | SQL,
   ) {
-    this.orm
-      .insert(taskRead)
-      .values({ task_id: t.id, through, unread })
-      .onConflictDoUpdate({
-        target: taskRead.task_id,
-        set: { through: updateThrough, unread },
-      })
-      .run();
+    // The mark and the task's attention commit together.
+    this.recordEffect(() => {
+      this.orm
+        .insert(taskRead)
+        .values({ task_id: t.id, through, unread })
+        .onConflictDoUpdate({
+          target: taskRead.task_id,
+          set: { through: updateThrough, unread },
+        })
+        .run();
 
-    this.markChanged(t.owner);
+      refreshAttention(this.orm, t.id);
+      this.markChanged(t.owner);
+    });
   }
 
   /** The id of a task's `task.turn_ended` event for a turn; absent until it ends. */
