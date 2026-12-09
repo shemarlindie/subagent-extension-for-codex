@@ -297,6 +297,11 @@ or `models`.
 In `projects-thread`, `/demo/docs` holds 60 read completed tasks, which **Done**
 and **All** load a page at a time.
 
+Add `tasks=long` to a fixtures link to add a `/demo/history` project with 3,000
+failed tasks, which the task list renders only near the viewport. Add
+`tasks=standard` to remove them, since the host saves the choice. Pins and
+archiving don't apply to those tasks.
+
 Host settings:
 
 - **Sandbox cwd** supplies the chat directory. The default is the checkout,

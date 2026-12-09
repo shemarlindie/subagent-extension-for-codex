@@ -25,8 +25,9 @@ const PARTLY_READ = "preview-long-chat";
 
 const marks = new Map<string, ReadState>();
 
-const taskEvents = (taskId: string) =>
-  previewEvents.filter((event) => event.task_id === taskId);
+// Indexed once, so reading thousands of tasks stays quick.
+const eventsByTask = Map.groupBy(previewEvents, (event) => event.task_id);
+const taskEvents = (taskId: string) => eventsByTask.get(taskId) ?? [];
 
 const newest = (taskId: string) => taskEvents(taskId).at(-1)?.id ?? 0;
 

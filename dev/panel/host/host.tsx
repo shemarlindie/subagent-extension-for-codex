@@ -397,6 +397,7 @@ export function Host() {
           planUsage: current.planUsage,
           successfulBudgetUpdates: current.successfulBudgetUpdates,
           deferTaskList: current.slowAsyncReads,
+          longTaskList: current.taskList === "long",
           addedProjects: added.current,
           removedProjects: projectEdits.current.removed,
           projectNames: projectEdits.current.names,
