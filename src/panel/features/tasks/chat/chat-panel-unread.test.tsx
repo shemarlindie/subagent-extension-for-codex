@@ -240,3 +240,36 @@ test("a task marked unread with nothing new opens without a divider, and a later
   expect(view.getByText("Later failure")).toBeTruthy();
   expect(view.queryByRole("separator", { name: "New messages" })).toBeNull();
 });
+
+test("Chat short of its latest message marks nothing read, and sending loads the latest", async () => {
+  // jsdom has no IntersectionObserver, which the newer page's loader uses.
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const { controller, tool, type, composer } = setup(
+    { unread: true },
+    [],
+    noteItems,
+    { newer: true },
+  );
+
+  const loadLatest = vi
+    .spyOn(controller.taskDetails, "loadLatestChat")
+    .mockResolvedValue();
+
+  await act(async () => {});
+  assert.deepEqual(markReadCalls(tool), []);
+
+  type("Next step");
+  fireEvent.keyDown(composer, { key: "Enter" });
+  await waitFor(() => assert.equal(loadLatest.mock.calls.length, 1));
+});

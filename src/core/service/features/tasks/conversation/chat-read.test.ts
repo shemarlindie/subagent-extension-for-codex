@@ -315,4 +315,12 @@ test("a read with the panel's last item keeps newer items back until it asks for
   const page = chatRead(store, attachments, task, { ...read, newer: true });
   assert.deepEqual(page.later, all.slice(firstTurnEnd + 1));
   assert.equal(page.newer, undefined);
+
+  // Unread from the first turn, a first read keeps later turns back unless it
+  // asks for the latest page.
+  store.markUnreadFrom(task, all[1]?.event_id ?? 0);
+  assert.equal(chatRead(store, attachments, task, { after: 0 }).newer, true);
+  const latest = chatRead(store, attachments, task, { after: 0, latest: true });
+  assert.equal(latest.items.at(-1)?.id, all.at(-1)?.id);
+  assert.equal(latest.newer, undefined);
 });

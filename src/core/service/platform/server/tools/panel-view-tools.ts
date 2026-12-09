@@ -80,6 +80,7 @@ export function panelViewTools(c: Control, owner: string) {
     to: z.string().min(1).optional(),
     older: z.boolean().default(false),
     newer: z.boolean().default(false),
+    latest: z.boolean().default(false),
   });
 
   const view = z.strictObject({

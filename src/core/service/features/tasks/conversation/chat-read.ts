@@ -13,14 +13,15 @@ import type { Store } from "../storage/store.ts";
  * carries its attachments, which never change, whenever it's read. The first
  * read also returns the request with its attachments, and reaches back to
  * the first item an unread task's user hasn't read, ending a page after it.
+ * With `latest`, it returns the latest page whether or not the task is unread.
  */
 export function chatRead(
   store: Store,
   attachments: Attachments,
   task: Task,
-  args: Omit<ChatWindowArgs, "unreadThrough">,
+  args: Omit<ChatWindowArgs, "unreadThrough"> & { latest?: boolean },
 ) {
-  const { after, from, to, older, newer } = args;
+  const { after, from, to, older, newer, latest } = args;
   // A page is read whether or not anything is newer than the cursor.
   const events = store.chatEvents(task.id, older || newer ? 0 : after);
 
@@ -34,7 +35,8 @@ export function chatRead(
     };
   }
 
-  const read = after === 0 && from === undefined && store.readState(task.id);
+  const read =
+    after === 0 && from === undefined && !latest && store.readState(task.id);
 
   const window = chatWindow(chatItems(task, events), {
     ...args,

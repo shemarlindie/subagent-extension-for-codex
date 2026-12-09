@@ -305,18 +305,19 @@ the projects match `list_projects`. Chat and Activity take the selected
 `task_id` and an `after` cursor, and pending updates take a `conversation_id`.
 The first Chat read (cursor 0) returns the latest page, at least 50 items from
 the start of a turn. When an unread task's first unread item comes earlier, it
-returns the page from that item's turn instead. `older: true` means earlier
-items remain. While they do, the panel passes its first item's ID as `from`, and
-reads return only items from that turn on. Adding `older: true` returns the page
-before it as `earlier`. Likewise, `newer: true` means later items remain. While
-they do, the panel passes its last item's ID as `to`, and reads return only
-items through that turn. Adding `newer: true` returns the page after it as
-`later`. Messages include their `attachments`, without where the service stores
-them. The view has `plan_usage` when the `plan_usage_meter` panel setting is on
-and the provider has quota to show. Empty `windows` means quota is unavailable.
-A reading with `stale: true` keeps its last successful `read_at`.
-`app_refresh_plan_usage` reads at most once every 10 seconds. The view has
-`updating: true` while the service
+returns the page from that item's turn instead, unless the read passes
+`latest: true`. `older: true` means earlier items remain. While they do, the
+panel passes its first item's ID as `from`, and reads return only items from
+that turn on. Adding `older: true` returns the page before it as `earlier`.
+Likewise, `newer: true` means later items remain. While they do, the panel
+passes its last item's ID as `to`, and reads return only items through that
+turn. Adding `newer: true` returns the page after it as `later`. Messages
+include their `attachments`, without where the service stores them. The view has
+`plan_usage` when the `plan_usage_meter` panel setting is on and the provider
+has quota to show. Empty `windows` means quota is unavailable. A reading with
+`stale: true` keeps its last successful `read_at`. `app_refresh_plan_usage`
+reads at most once every 10 seconds. The view has `updating: true` while the
+service
 [drains for an update](task-continuation.md#updates-and-service-handoff).
 
 `app_get_attachment` reads an attachment by `task_id`, the `message_id` of the
