@@ -376,6 +376,9 @@ Settings and the task forms reload their data on restore or retry.
   browsing share mounted controls to retain drafts and field identity. Search
   matches metadata independently of draft values, so editing a result keeps it
   in place. Synonyms come from each setting schema's `keywords` metadata.
+- **Task list:** past 500 loaded rows, `WindowedRows` mounts only the rows near
+  view and keeps the open and focused rows mounted. Work from list data, such as
+  selection does, since other rows may not be in the DOM.
 - **Activity:** grouping keeps the original events for debug inspection. Render
   event data only when its inspector opens. Original responses load from the
   service while that inspector is open and are released when it closes.

@@ -97,7 +97,7 @@ type ProjectGroupsProps = {
   projectName: (repository: string) => string;
   /** The project whose next page of read completed tasks is loading. */
   loading?: string;
-  renderRow: (task: Task) => ReactNode;
+  renderRows: (tasks: Task[]) => ReactNode;
 };
 
 /** The all-projects task list accordion. */
@@ -105,7 +105,7 @@ export function ProjectGroups({
   model,
   projectName,
   loading,
-  renderRow,
+  renderRows,
 }: ProjectGroupsProps) {
   return (
     <Accordion.Root
@@ -129,7 +129,7 @@ export function ProjectGroups({
               name={projectName(group.repository)}
             />
           }
-          renderRow={renderRow}
+          renderRows={renderRows}
         />
       ))}
     </Accordion.Root>

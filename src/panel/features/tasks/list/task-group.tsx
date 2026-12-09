@@ -26,7 +26,7 @@ type TaskGroupProps = {
   open: boolean;
   /** Controls at the end of the header, such as the project's menu. */
   actions?: ReactNode;
-  renderRow: (task: Task) => ReactNode;
+  renderRows: (tasks: Task[]) => ReactNode;
 };
 
 /**
@@ -49,7 +49,7 @@ export function TaskGroup({
   onShowLess,
   open,
   actions,
-  renderRow,
+  renderRows,
 }: TaskGroupProps) {
   const id = useId();
   const count = tasks.length + unloaded;
@@ -84,7 +84,7 @@ export function TaskGroup({
         {actions}
       </div>
       <Accordion.Panel className="task-group-panel collapse-panel">
-        {shown.map((task) => renderRow(task))}
+        {renderRows(shown)}
         {(more || canShowLess) && (
           <div className="task-group-footer">
             {more && (

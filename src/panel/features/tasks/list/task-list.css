@@ -173,6 +173,10 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
+/* A windowed row's measured height includes the row's margins. */
+.task-row-window {
+  display: flow-root;
+}
 .task-row-container > .row,
 .row-actions,
 .row-grip {

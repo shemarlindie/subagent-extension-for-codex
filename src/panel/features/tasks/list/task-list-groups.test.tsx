@@ -227,3 +227,18 @@ test("bulk selection skips hidden rows and keeps picks hidden by Show less", asy
   fireEvent.contextMenu(toggle("a"));
   await view.findByRole("menuitem", { name: /^Archive/ });
 });
+
+test("only a list of more than 500 rows leaves rows unmounted", () => {
+  const many = (count: number) =>
+    Array.from({ length: count }, (_, index) => named(`t${index}`, "/repo/a"));
+
+  const mounted = () => view.container.querySelectorAll("[data-task]").length;
+
+  // jsdom lays nothing out, so the list gets a view to fill.
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(300);
+  const { view, update } = setup({ tasks: many(500), repository: "/repo/a" });
+  assert.equal(mounted(), 500);
+
+  update({ tasks: many(501) });
+  assert.ok(mounted() < 501);
+});
