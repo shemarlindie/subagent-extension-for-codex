@@ -148,6 +148,8 @@ export function TaskList() {
     list.repository ? [] : unpinned,
     list.search,
     current,
+    (repository) => (unloaded ? unloadedTasks(list, repository) : 0),
+    (repository) => controller.readCompletedPaging.showMore(repository),
   );
 
   const shown = [
@@ -323,13 +325,15 @@ export function TaskList() {
           <>
             {unpinned.map((task) => renderRow(task))}
             {unloaded > 0 && (
-              <ShowMoreRow
-                unloaded={unloaded}
-                loading={list.readCompletedPages.loading === repository}
-                onShowMore={() =>
-                  controller.readCompletedPaging.showMore(repository)
-                }
-              />
+              <div className="task-group-footer">
+                <ShowMoreRow
+                  unloaded={unloaded}
+                  loading={list.readCompletedPages.loading === repository}
+                  onShowMore={() =>
+                    controller.readCompletedPaging.showMore(repository)
+                  }
+                />
+              </div>
             )}
           </>
         );
@@ -340,6 +344,7 @@ export function TaskList() {
         <ProjectGroups
           model={projectGroups}
           projectName={projectName}
+          loading={list.readCompletedPages.loading}
           renderRow={renderRow}
         />
       );

@@ -146,12 +146,16 @@ export function tasksByProject(tasks: Task[]): ProjectTasks[] {
 export const GROUP_ROW_LIMIT = 5;
 
 /**
- * A long group's rows before "Show more": the first few, plus the selected
- * task wherever it sits. When only one row would hide, the group shows it.
+ * A long group's rows up to `limit`, plus the selected task wherever it sits.
+ * When only one row would hide, the group shows it.
  */
-export function groupRows(tasks: Task[], selected?: string) {
+export function groupRows(
+  tasks: Task[],
+  selected?: string,
+  limit = GROUP_ROW_LIMIT,
+) {
   const shown = tasks.filter(
-    (task, index) => index < GROUP_ROW_LIMIT || task.id === selected,
+    (task, index) => index < limit || task.id === selected,
   );
 
   const hidden = tasks.filter((task) => !shown.includes(task));

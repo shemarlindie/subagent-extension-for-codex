@@ -14,9 +14,9 @@ type ShowMoreRowProps = {
 };
 
 /**
- * The "Show more" row that ends a project's tasks. It shows hidden rows
- * first, then loads read completed tasks a page at a time. Its dots flag
- * hidden tasks that are unread, need attention or work.
+ * The "Show more" row that ends a project's tasks. Each press shows up to a
+ * page more, hidden rows first, then read completed tasks it loads. Its dots
+ * flag hidden tasks that are unread, need attention or work.
  */
 export function ShowMoreRow({
   hidden = [],
@@ -24,9 +24,8 @@ export function ShowMoreRow({
   loading,
   onShowMore,
 }: ShowMoreRowProps) {
-  const count = hidden.length || Math.min(unloaded, READ_COMPLETED_PAGE_SIZE);
-
   const left = hidden.length + unloaded;
+  const count = Math.min(left, READ_COMPLETED_PAGE_SIZE);
 
   return (
     <Button
@@ -42,7 +41,9 @@ export function ShowMoreRow({
         </>
       ) : (
         <>
-          Show {count} more{left > count && ` · ${left} left`}
+          <span className="text-ellipsis">
+            Show {count} more{left > count && ` · ${left} left`}
+          </span>
           <GroupSignals tasks={hidden} tooltips />
         </>
       )}
