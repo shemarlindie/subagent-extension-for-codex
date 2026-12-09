@@ -4,6 +4,7 @@ import { test } from "vitest";
 
 import { startSchema, type Task } from "../../../../shared/tasks/model.ts";
 import { ArchiveStore } from "./archive-store.ts";
+import { PinStore } from "./pin-store.ts";
 import { Store } from "./store.ts";
 
 function fixture(t: { onTestFinished(fn: () => void): void }) {
@@ -67,8 +68,9 @@ test("archive times are scoped to the owner and go with a deleted task", (t) => 
   assert.equal(listed().length, 0);
 });
 
-test("archiving skips tasks that could still need the user", (t) => {
-  const { archive, save } = fixture(t);
+test("bulk archive skips running or pending work and keeps pins reorderable", (t) => {
+  const { store, archive, save } = fixture(t);
+  const pins = new PinStore(store);
   save("done");
   save("running", { status: "running" });
 
@@ -87,12 +89,32 @@ test("archiving skips tasks that could still need the user", (t) => {
     queue: [{ id: "m", message: "Next", from: "user", delivery: "queue" }],
   });
 
+  pins.setPins(
+    "alice",
+    ["done", "running", "asking", "queued"].map((task_id) => ({
+      task_id,
+      pinned: true,
+    })),
+  );
+
   assert.deepEqual(
     archive.setArchived("alice", ["done", "running", "asking", "queued"], true),
     { task_ids: ["done"], skipped: ["running", "asking", "queued"] },
   );
 
-  // Unarchiving skips nothing.
+  pins.setPins("alice", [
+    { task_id: "queued", pinned: true, before: "asking" },
+  ]);
+
+  assert.deepEqual(
+    Object.fromEntries(
+      store
+        .list("alice", { archived: "exclude" })
+        .map(({ task, pinPosition }) => [task.id, pinPosition]),
+    ),
+    { running: 0, queued: 1, asking: 2 },
+  );
+
   assert.deepEqual(archive.setArchived("alice", ["done", "running"], false), {
     task_ids: ["done", "running"],
     skipped: [],

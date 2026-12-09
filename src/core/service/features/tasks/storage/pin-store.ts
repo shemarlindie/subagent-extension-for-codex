@@ -42,7 +42,11 @@ export class PinStore {
 
       if (!applied.length) return result;
 
-      const order = this.order(owner);
+      const positions = new Map(
+        this.orderedPins(owner).map(({ id, position }) => [id, position]),
+      );
+
+      const order = [...positions.keys()];
       const next = reorderPins(order, applied);
       const unpinned = order.filter((id) => !next.includes(id));
 
@@ -53,9 +57,8 @@ export class PinStore {
           .run();
       }
 
-      // Only tasks whose place changed need a write.
       next.forEach((id, position) => {
-        if (order[position] === id) return;
+        if (positions.get(id) === position) return;
 
         this.orm
           .insert(taskPins)
@@ -70,16 +73,14 @@ export class PinStore {
     });
   }
 
-  /** The owner's pinned task IDs from first to last. */
-  private order(owner: string) {
+  private orderedPins(owner: string) {
     return this.orm
-      .select({ id: taskPins.task_id })
+      .select({ id: taskPins.task_id, position: taskPins.position })
       .from(taskPins)
       .innerJoin(tasks, eq(tasks.id, taskPins.task_id))
       .where(eq(tasks.owner, owner))
       .orderBy(asc(taskPins.position))
-      .all()
-      .map((row) => row.id);
+      .all();
   }
 
   private archived(id: string) {
