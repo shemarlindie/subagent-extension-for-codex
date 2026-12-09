@@ -201,10 +201,9 @@ support before the task runs. See
 [Raise a task budget](task-continuation.md#raise-a-task-budget) for existing
 tasks.
 
-Each host saves its own provider, so tasks started from Codex and from Claude
-Code can default to different providers. Model defaults for a disabled provider
-stay saved but hidden. If the saved provider becomes unavailable, new tasks use
-the first enabled provider.
+Codex and Claude Code each save their own provider. Model defaults for a
+disabled provider stay saved but hidden. If the saved provider becomes
+unavailable, new tasks use the first enabled provider.
 
 ### Copy settings between computers
 
