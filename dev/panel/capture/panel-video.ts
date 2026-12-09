@@ -6,6 +6,7 @@ import { join } from "node:path";
 
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 
+import { HOST_SETTINGS_KEY } from "../host/host-helpers.ts";
 import {
   cropWithinViewport,
   rectangleBounds,
@@ -175,17 +176,34 @@ async function recordPanel(
   );
 }
 
-/** Opens a dev host path, such as `/?display=fullscreen&dw_task=<id>`. */
+/**
+ * Opens a dev host path, such as `/?display=fullscreen&dw_task=<id>`. `host`
+ * settings are saved in the host's storage before the page loads, and the
+ * link's toolbar choices apply over them.
+ */
 export async function withPanel(
   path: string,
   script: (session: PanelSession) => Promise<unknown>,
-  setup: PanelSetup = {},
+  { host, ...setup }: PanelSetup & { host?: Record<string, unknown> } = {},
 ) {
   const layout = panelLayout(setup);
   const server = await devServer("/");
 
   await withBrowser(server, async (browser) => {
-    const page = await browser.newPage({ viewport: layout.viewport });
+    const page = await browser.newPage({
+      viewport: layout.viewport,
+      storageState: host && {
+        cookies: [],
+        origins: [
+          {
+            origin: server.origin,
+            localStorage: [
+              { name: HOST_SETTINGS_KEY, value: JSON.stringify(host) },
+            ],
+          },
+        ],
+      },
+    });
 
     page.on("console", (message) => {
       if (message.type() === "error") {

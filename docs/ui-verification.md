@@ -52,6 +52,11 @@ npm run panel:screenshot -- "/?data=fixtures&display=fullscreen&dw_page=settings
 
 - The link is a dev host URL or path. Its params set the theme, display and
   width.
+- `--host '<json>'` saves other [host settings](#scope-and-host-controls) before
+  the page loads, keyed as in `Settings` in `dev/panel/host/host-helpers.ts`.
+  Settings that hold JSON, such as `managedPolicy`, take it as a string:
+  `--host '{"managedPolicy":"{\"claude\":{\"prompts_denied\":true}}"}'`. Link
+  params apply over these, and unknown keys are ignored.
 - Steps run in the order given. `--click`, `--hover` and `--wait` take a
   [Playwright selector](https://playwright.dev/docs/other-locators) in the panel
   that matches one element. `--type` types text into the focused element, and
@@ -59,12 +64,15 @@ npm run panel:screenshot -- "/?data=fixtures&display=fullscreen&dw_page=settings
 - Each `--out` saves a PNG at its point in the steps. Each `--aria` saves the
   panel's accessibility tree as text, which lists the roles and names to use in
   selectors and is enough to check text without a screenshot.
-- `--target` sets the area of every `--out` and defaults to the whole panel.
-  `--pad` adds CSS pixels around it.
+- Each `--log` saves the dev host's Bridge log as JSON, oldest first, once no
+  new entry arrives. Use it to check the tool calls and host requests a step
+  made, such as an `open file` entry after **Open**.
+- `--target` sets the area of the `--out` captures after it, and the whole panel
+  is the default. `--pad` adds CSS pixels around every target.
 - The command waits for animations before each pointer step and capture, and
   grows the viewport until the target fits uncovered. A step whose element
   doesn't appear fails after 10 seconds. The command then saves the whole page
-  and the panel's tree beside the first `--out` or `--aria` file, as
+  and the panel's tree beside the first `--out`, `--aria` or `--log` file, as
   `<name>-failure.png` and `<name>-failure.yml`.
 - Console and page errors print as they happen.
 
@@ -304,6 +312,9 @@ Host settings:
   [Measurement and checks in Codex](#measurement-and-checks-in-codex).
 
 ## Fixture catalogue
+
+`npm run panel:fixtures` lists each fixture task's id and title, for
+`dw_task=<id>` links.
 
 | Task                                         | Scenario                                                                                                                                                                                                          |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

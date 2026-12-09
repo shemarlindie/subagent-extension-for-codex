@@ -29,7 +29,9 @@ const steeringMessages = {
     firstQueued,
     {
       id: "msg_preview_steering_queued_2",
-      message: "Afterwards, list any strings you couldn't change.",
+      // Long enough to clamp, so hovering it shows the full text.
+      message:
+        "Afterwards, list any strings you couldn't change.\n\nFor each one, give the file and line, the current text, and why it has to stay. Group them by settings section, and note any that other screens share so we can change them together in a follow-up. Skip strings that come from the host.",
       from: "parent",
       delivery: "queue",
     },

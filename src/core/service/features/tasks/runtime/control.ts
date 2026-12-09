@@ -15,6 +15,7 @@ import {
 import { now } from "../../../../shared/time.ts";
 import { logError } from "../../../platform/logging/logger.ts";
 import { Attachments } from "../../attachments/attachments.ts";
+import { moveLegacyAttachments } from "../../attachments/legacy-folder.ts";
 import { Changes } from "../../changes/changes.ts";
 import { projectRepository, type Projects } from "../../projects/projects.ts";
 import { RunError } from "../../providers/run-error.ts";
@@ -29,6 +30,7 @@ import { UpdateWaits } from "../conversation/updates.ts";
 import { ActivityPages } from "../storage/activity-pages.ts";
 import { ArchiveStore } from "../storage/archive-store.ts";
 import { PendingUpdateStore } from "../storage/pending-update-store.ts";
+import { PinStore } from "../storage/pin-store.ts";
 import { Store } from "../storage/store.ts";
 import { TaskFolders } from "../storage/task-folders.ts";
 import { taskExists } from "../storage/task-rows.ts";
@@ -88,6 +90,8 @@ export class Control {
   changes: Changes;
   /** Which tasks the user archived from the panel's lists. */
   archive: ArchiveStore;
+  /** Which tasks the user pinned to the top of the task list. */
+  pins: PinStore;
   /** Worker updates the parent agent still has to pick up. */
   pendingUpdates: PendingUpdateStore;
   active = new Map<string, ActiveTurn>();
@@ -123,9 +127,11 @@ export class Control {
   activity: ActivityPages;
   projects?: Projects;
   attachments: Attachments;
-  /** Each task's data folder, `<data>/tasks/<task id>`, which holds its visuals. */
+  /** Each task's data folder, `<data>/tasks/<task id>`, which holds its attachments and visuals. */
   taskData: TaskFolders;
   visuals: Visuals;
+  /** The data directory, which holds the worktrees and task folders. */
+  private data: string;
   private projectGuard = new ProjectGuard();
   constructor(
     public store: Store,
@@ -133,8 +139,10 @@ export class Control {
     public providers: Map<string, Provider>,
     public concurrency = 3,
   ) {
+    this.data = dirname(workspaces.root);
     this.changes = new Changes(store);
     this.archive = new ArchiveStore(store);
+    this.pins = new PinStore(store);
     this.pendingUpdates = new PendingUpdateStore(store);
     this.sendRequests = new SendRequests(store);
 
@@ -145,14 +153,12 @@ export class Control {
       (owner) => store.markChanged(owner),
     );
 
+    this.taskData = new TaskFolders(join(this.data, "tasks"));
+
     this.attachments = new Attachments(
       store,
-      join(dirname(workspaces.root), "attachments"),
-    );
-
-    this.taskData = new TaskFolders(
-      join(dirname(workspaces.root), "tasks"),
-      "task_data",
+      this.taskData,
+      join(this.data, "staged", "attachments"),
     );
 
     this.visuals = new Visuals(store, this.taskData);
@@ -171,7 +177,13 @@ export class Control {
     const exists = (id: string) => taskExists(this.store.database.orm, id);
 
     try {
-      await this.attachments.sweep(exists);
+      await moveLegacyAttachments(this.data, this.attachments);
+    } catch (error) {
+      logError("attachments.move_failed", error);
+    }
+
+    try {
+      await this.attachments.staged.sweep();
     } catch (error) {
       logError("attachments.sweep_failed", error);
     }
@@ -485,7 +497,6 @@ export class Control {
       for (const id of ids) {
         await selection.discard(id);
         this.queueWaits.ended(id, "aborted");
-        await this.attachments.discard(id);
         await this.taskData.discard(id);
       }
 

@@ -10,13 +10,16 @@ import { labelFromKey } from "../../../../core/shared/text.ts";
 import { useController } from "../../../app/state/controller-context.tsx";
 import type { Task } from "../../../app/state/types.ts";
 import { IconButton } from "../../../shared/components/button/icon-button.tsx";
+import { Icon } from "../../../shared/components/icons/icons.tsx";
 import { MenuPopup } from "../../../shared/components/menu-popup.tsx";
 import { reducedMotion } from "../../../shared/components/motion/motion-utils.ts";
 import { Presence } from "../../../shared/components/motion/presence.tsx";
 import { composerMode } from "../chat/chat-model.ts";
+import { isPinned } from "../pins/pin-order.ts";
 import { UnreadDot } from "../unread/unread-dot.tsx";
 import { TaskStatusIcon } from "./task-status-icon.tsx";
 import { rowStatus, statusTone } from "./task-status.ts";
+import type { RowReorder } from "./use-pinned-reorder.ts";
 import type { TaskRowClick } from "./use-task-selection.ts";
 import { WorkerProfileIcon } from "./worker-profile-icon.tsx";
 
@@ -25,6 +28,10 @@ interface TaskRowProps {
   current: boolean;
   pressed?: boolean;
   disabled?: boolean;
+  /** The task's project, under its title, where the list mixes projects. */
+  project?: string;
+  /** Set when the row can move within the Pinned group. */
+  reorder?: RowReorder;
   onActivate?: (id: string, action: TaskRowClick) => void;
   /** Runs an action that can remove the row, keeping focus in the list. */
   keepFocus?: (id: string, action: () => Promise<unknown>) => Promise<unknown>;
@@ -72,12 +79,15 @@ export const TaskRow = memo(function TaskRow({
   current,
   pressed,
   disabled,
+  project,
+  reorder,
   onActivate,
   keepFocus,
 }: TaskRowProps) {
   const controller = useController();
 
   const canArchive = archivable(task);
+  const pinned = isPinned(task);
 
   const select = (event: MouseEvent<HTMLButtonElement>) => {
     if (!onActivate) {
@@ -105,14 +115,24 @@ export const TaskRow = memo(function TaskRow({
     controller.run(keepFocus ? () => keepFocus(task.id, action) : action);
   };
 
-  // The container hovers and moves as one, so pointing at Archive keeps the
-  // row's hover, and Archive slides with the row when the list moves.
+  // Unpinning can take the row off a filtered list.
+  const togglePin = () => {
+    const action = () => controller.taskActions.pins.setPinned([task], !pinned);
+
+    controller.run(
+      pinned && keepFocus ? () => keepFocus(task.id, action) : action,
+    );
+  };
+
+  // The container hovers and moves as one, so pointing at an action keeps the
+  // row's hover, and the actions slide with the row when the list moves.
   return (
     <ContextMenu.Root disabled={pressed !== undefined}>
       <div
         className="task-row-container"
         data-task-row={task.id}
         onPointerEnter={repaceTitleSlide}
+        {...reorder?.container}
       >
         <ContextMenu.Trigger
           render={
@@ -123,22 +143,39 @@ export const TaskRow = memo(function TaskRow({
               aria-current={pressed === undefined ? current : undefined}
               aria-pressed={pressed}
               aria-disabled={disabled}
+              aria-keyshortcuts={reorder && "Alt+ArrowUp Alt+ArrowDown"}
               onClick={select}
               onFocus={repaceTitleSlide}
+              onKeyDown={reorder?.onKeyDown}
             />
           }
         >
-          <TaskRowContent task={task} keepSlot={canArchive} />
+          <TaskRowContent task={task} project={project} keepSlot={canArchive} />
         </ContextMenu.Trigger>
-        {pressed === undefined && canArchive && (
-          <IconButton
-            label="Archive task"
-            icon="archive"
-            size={12}
-            className="row-archive"
-            aria-description={task.title}
-            onClick={archive}
-          />
+        {reorder && (
+          <Icon name="grip-vertical-double" size={10} className="row-grip" />
+        )}
+        {pressed === undefined && (
+          <span className="row-actions">
+            <IconButton
+              label={pinned ? "Unpin task" : "Pin task"}
+              icon={pinned ? "pin-off" : "pin"}
+              size={12}
+              className="row-action"
+              aria-description={task.title}
+              onClick={togglePin}
+            />
+            {canArchive && (
+              <IconButton
+                label="Archive task"
+                icon="archive"
+                size={12}
+                className="row-action row-archive"
+                aria-description={task.title}
+                onClick={archive}
+              />
+            )}
+          </span>
         )}
       </div>
       <MenuPopup contextMenu>
@@ -154,6 +191,12 @@ export const TaskRow = memo(function TaskRow({
           {task.unread ? "Mark read" : "Mark unread"}
         </ContextMenu.Item>
         <ContextMenu.Item
+          data-action={pinned ? "unpin" : "pin"}
+          onClick={togglePin}
+        >
+          {pinned ? "Unpin" : "Pin"}
+        </ContextMenu.Item>
+        <ContextMenu.Item
           data-action="archive"
           disabled={!canArchive}
           onClick={archive}
@@ -165,7 +208,7 @@ export const TaskRow = memo(function TaskRow({
   );
 });
 
-type TaskRowContentProps = Pick<TaskRowProps, "task"> & {
+type TaskRowContentProps = Pick<TaskRowProps, "task" | "project"> & {
   /** Keeps the dot's slot when empty, for Archive to show in. */
   keepSlot: boolean;
 };
@@ -174,7 +217,7 @@ type TaskRowContentProps = Pick<TaskRowProps, "task"> & {
 // before it. A title too long for the row scrolls to its end on hover or focus.
 // The icon tells profiles apart, so the worker's name is for screen readers
 // only.
-function TaskRowContent({ task, keepSlot }: TaskRowContentProps) {
+function TaskRowContent({ task, project, keepSlot }: TaskRowContentProps) {
   const worker = labelFromKey(task.worker_profile);
 
   return (
@@ -193,6 +236,7 @@ function TaskRowContent({ task, keepSlot }: TaskRowContentProps) {
       </span>
       <TaskRowPlan task={task} />
       <TaskRowSignal task={task} keepSlot={keepSlot} />
+      {project && <span className="row-project text-ellipsis">{project}</span>}
       <TaskRowAsk task={task} />
     </>
   );

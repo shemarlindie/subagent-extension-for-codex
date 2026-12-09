@@ -174,15 +174,22 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .task-row-container > .row,
-.row-archive {
+.row-actions,
+.row-grip {
   grid-area: 1 / 1;
 }
-/* Archive centres over the dot's slot. Its layer keeps it above the dot, which
-   fades into a layer of its own, and under a sticky group header. */
-.row-archive {
+/* The last action centres over the dot's slot, and Pin sits before Archive.
+   Their layer keeps them above the dot, which fades into a layer of its own,
+   and under a sticky group header. */
+.row-actions {
   position: relative;
   place-self: center end;
+  display: flex;
+  gap: 2px;
   margin-inline-end: 3px;
+  pointer-events: none;
+}
+.row-action {
   display: grid;
   place-items: center;
   width: 24px;
@@ -193,26 +200,66 @@
   pointer-events: none;
   transition: opacity var(--motion-base) var(--ease-out);
 }
-/* Pointing at Archive keeps its row's hover fill. A selected row keeps its
+/* Pointing at an action keeps its row's hover fill. A selected row keeps its
    own fill, as it does on hover. */
 :where(.task-row-container:hover) > .row {
   background: var(--hover);
 }
-.task-row-container:has(:focus-visible) .row-archive {
+/* The actions cover the dot and plan progress. With two, the row's end
+   makes room for the second, so it never covers the title. */
+.task-row-container:has(:focus-visible) .row-action {
   opacity: 1;
   pointer-events: auto;
 }
-.task-row-container:has(.row-archive):has(:focus-visible) .row-signal {
+.task-row-container:has(:focus-visible) :is(.row-signal, .row-plan) {
   opacity: 0;
 }
+.task-row-container:has(.row-archive):has(:focus-visible) > .row {
+  padding-inline-end: 34px;
+}
 @media (hover: hover) {
-  .task-row-container:hover .row-archive {
+  .task-row-container:hover .row-action {
     opacity: 1;
     pointer-events: auto;
   }
-  .task-row-container:hover:has(.row-archive) .row-signal {
+  .task-row-container:hover :is(.row-signal, .row-plan) {
     opacity: 0;
   }
+  .task-row-container:hover:has(.row-archive) > .row {
+    padding-inline-end: 34px;
+  }
+}
+/* A movable pinned row's grip shows in the list's start padding. */
+.row-grip {
+  place-self: center start;
+  margin-inline-start: -9px;
+  color: var(--muted);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-base) var(--ease-out);
+}
+.task-row-container:is(:hover, :has(:focus-visible)) .row-grip {
+  opacity: 1;
+}
+.task-row-container[data-dragging] {
+  opacity: 0.5;
+}
+/* A straight line in the gap between rows shows where a dragged row lands. */
+.task-row-container[data-drop]::after {
+  content: "";
+  grid-area: 1 / 1;
+  z-index: 1;
+  height: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.task-row-container[data-drop="before"]::after {
+  align-self: start;
+  translate: 0 -50%;
+}
+.task-row-container[data-drop="after"]::after {
+  align-self: end;
+  translate: 0 50%;
 }
 /* The title comes first in the DOM, so screen readers hear it before the
    worker icon. */
@@ -280,18 +327,20 @@
   transform: translateX(min(0px, 100cqw - 100%));
   transition: transform var(--row-title-slide-duration, 0.6s) ease-in-out 0.3s;
 }
-/* The worker's open question, across the whole line under the title. */
-.row:has(.row-ask) {
+/* A pinned task's project and the worker's open question, each across the
+   whole line under the title. */
+.row:has(.row-ask, .row-project) {
   flex-wrap: wrap;
   row-gap: 0;
 }
-.row-ask {
+.row-ask,
+.row-project {
   flex-basis: 100%;
   color: var(--muted);
   font-size: 11px;
 }
-/* Archive stays over the dot, on the title's line. */
-.task-row-container:has(.row-ask) .row-archive {
+/* The actions stay on the title's line, and the grip stays centred. */
+.task-row-container:has(.row-ask, .row-project) .row-actions {
   align-self: start;
   margin-block-start: 3px;
 }
@@ -302,6 +351,7 @@
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.08em;
+  transition: opacity var(--motion-base) var(--ease-out);
 }
 /* A fixed slot keeps every dot centred in the same place. It fades while
    Archive shows over it. */
@@ -469,8 +519,21 @@
   padding-bottom: 4px;
 }
 /* Scrolling a row into view keeps it clear of its group's header. */
-.task-group .row {
+:is(.task-group, .task-pinned) .row {
   scroll-margin-top: var(--task-group-header-height);
+}
+/* The Pinned header matches a project header, without a toggle or menu. */
+.task-pinned-heading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.task-pinned:not(:last-child) {
+  margin-bottom: 8px;
+  padding-bottom: 8px;
 }
 
 .row[aria-pressed="true"] {

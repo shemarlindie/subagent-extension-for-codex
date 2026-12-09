@@ -25,7 +25,6 @@ import { slashCommand } from "../../../../core/shared/tasks/conversation/command
 import { type Task } from "../../../../core/shared/tasks/model.ts";
 import { claudeMetadata } from "../../shared/metadata.ts";
 import { claudeSettingsSchema } from "../../shared/settings.ts";
-import { messagesWithAttachmentAccess } from "../configuration/attachment-access.ts";
 import { ClaudeCli, claudeCliSupport } from "../configuration/executable.ts";
 import type { SettingsReader } from "../configuration/session-settings.ts";
 import { claudeTaskPolicy } from "../configuration/task-policy.ts";
@@ -239,20 +238,7 @@ export class ClaudeAgentProvider implements Provider {
         abortController,
       );
 
-      stream = this.launch({
-        prompt: messagesWithAttachmentAccess(
-          inbox,
-          options.additionalDirectories ? undefined : c.attachments,
-          (folder): Promise<void> =>
-            stream.applyFlagSettings({
-              permissions: {
-                ...options.settings.permissions,
-                additionalDirectories: [folder],
-              },
-            }),
-        ),
-        options,
-      }) as SteerableQuery;
+      stream = this.launch({ prompt: inbox, options }) as SteerableQuery;
     } catch (error) {
       // Claude never got the prompt, so the next turn sends it again.
       c.promptHeld();

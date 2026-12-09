@@ -130,8 +130,9 @@ export async function resolvePanelContext(
 /**
  * The panel's task list, as its opening data and `app_list_tasks` carry it.
  * Unless asked, it leaves out completed tasks the user has read, except
- * those `filters` includes, ones blocked on the user and the newest task, and
- * counts them by repository in `read_completed`. Only Done and All show them.
+ * those `filters` includes, pinned ones, ones blocked on the user and the
+ * newest task, and counts them by repository in `read_completed`. Only Done
+ * and All show them.
  */
 export function panelTaskList(
   c: Control,
@@ -153,7 +154,7 @@ export function panelTaskList(
   const counts: Record<string, number> = {};
 
   for (const row of rows) {
-    if (!row.readCompleted) {
+    if (!row.readCompleted || row.pinned) {
       listed.add(row.id);
     } else if (!listed.has(row.id)) {
       counts[row.repository] = (counts[row.repository] ?? 0) + 1;
@@ -173,14 +174,13 @@ export function panelTaskList(
 export function panelTasks(c: Control, owner: string, filters: TaskFilters) {
   return c.store
     .list(owner, filters, true)
-    .map(({ task, reply, read, archivedAt }) =>
+    .map(({ task, reply, read, archivedAt, pinPosition }) =>
       panelTask(
         task,
         task.status === "running" ? c.store.recentEvents(task.id, owner) : [],
         reply,
         c.drafts.get(task.id),
-        read,
-        archivedAt,
+        { read, archivedAt, pinPosition },
       ),
     );
 }

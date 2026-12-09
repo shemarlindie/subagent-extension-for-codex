@@ -29,6 +29,7 @@ import { childLifecycleIcons } from "../shared/child-agent-icons.ts";
 import { MessageText } from "../shared/message-text.tsx";
 import { ActivityAttachments } from "./activity-attachments.tsx";
 import { ActivityContent } from "./activity-content.tsx";
+import { ActivitySummary } from "./activity-summary.tsx";
 import { ActivityTime } from "./activity-time.tsx";
 import {
   activityMessages,
@@ -289,16 +290,14 @@ function GroupCard({
             commands={parentMessage}
           />
         ) : (
-          <p
+          <ActivitySummary
             className={
               group.events.some((event) => event.type === "task.turn_ended")
                 ? "activity-group-secondary"
                 : "activity-group-summary"
             }
-            title={group.summary}
-          >
-            {group.summary}
-          </p>
+            text={group.summary}
+          />
         ))}
       {preview && (
         <div className="activity-body">

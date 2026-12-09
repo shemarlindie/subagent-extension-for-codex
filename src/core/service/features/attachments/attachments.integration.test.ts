@@ -82,7 +82,7 @@ async function taskFolders(root: string) {
 
 test("each attachment kind is snapshotted with its generated title, and invalid ones save nothing", async () => {
   const { c, store, repo, dir } = await setup();
-  const root = join(dir, "attachments");
+  const root = join(dir, "tasks");
   await writeFile(join(repo, "notes.md"), "one\ntwo\nthree\n");
   await writeFile(join(repo, "README.md"), "changed\n");
   await symlink("notes.md", join(repo, "alias.md"));
@@ -434,7 +434,7 @@ test("attachments stay out of the task body, go with the task, and legacy contex
   );
 
   await c.delete("alice", t.id);
-  assert.deepEqual(await taskFolders(dirname(folder)), []);
+  assert.deepEqual(await taskFolders(dirname(c.taskData.folder(t.id))), []);
 
   assert.equal(
     store.database.client
@@ -462,7 +462,7 @@ test("attachments stay out of the task body, go with the task, and legacy contex
 
 test("failed starts and overlapping project removal leave no folder, and the sweep removes only orphans", async () => {
   const { c, store, repo, dir } = await setup();
-  const root = join(dir, "attachments");
+  const root = join(dir, "tasks");
   c.workspaces.allowedRoots = [];
   c.projects = new Projects(store.database, c.workspaces);
   // A parent approval stays after the project's removal.
@@ -575,7 +575,7 @@ test.skipIf(process.getuid?.() === 0 || process.platform === "win32")(
   async () => {
     const { c, dir } = await setup();
     const logs = captureLogs(dir);
-    const root = join(dir, "attachments");
+    const root = join(dir, "tasks");
     const stuck = `task_${randomUUID()}`;
     const orphan = `task_${randomUUID()}`;
     await mkdir(join(root, stuck, "locked"), { recursive: true });
@@ -589,10 +589,10 @@ test.skipIf(process.getuid?.() === 0 || process.platform === "win32")(
     assert.deepEqual(await taskFolders(root), [stuck]);
 
     assert.deepEqual(
-      (await logs("attachments.")).map((r) => [r.event, r.task_id]).sort(),
+      (await logs("task_data.")).map((r) => [r.event, r.task_id]).sort(),
       [
-        ["attachments.orphan_removed", orphan],
-        ["attachments.remove_failed", stuck],
+        ["task_data.orphan_removed", orphan],
+        ["task_data.remove_failed", stuck],
       ],
     );
   },

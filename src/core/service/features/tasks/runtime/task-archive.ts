@@ -5,9 +5,9 @@ import { recordTaskTiming } from "./timing.ts";
 
 /**
  * Archives or unarchives tasks, then their provider sessions in the
- * background. Archiving also removes each archived task's worktree when it has
- * no uncommitted changes, keeping the branch. `cleanup` settles once every
- * change finishes, fails or is skipped.
+ * background. Archiving also removes each archived task's empty data
+ * folders, and its worktree when it has no uncommitted changes, keeping the
+ * branch. `cleanup` settles once every change finishes, fails or is skipped.
  */
 export function setTasksArchived(
   c: Control,
@@ -27,7 +27,11 @@ export function setTasksArchived(
   );
 
   const cleanup = archived
-    ? sessions.then(() => removeWorktrees(c, owner, result.task_ids))
+    ? sessions.then(() => {
+        pruneTaskFolders(c, owner, result.task_ids);
+
+        return removeWorktrees(c, owner, result.task_ids);
+      })
     : sessions;
 
   return { result, cleanup };
@@ -63,6 +67,26 @@ async function archiveSession(
     await provider.setSessionArchived(t, archived);
   } catch (error) {
     logError("task.archive_session_failed", error, { task_id: id });
+  }
+}
+
+/**
+ * Removes the empty folders in each archived task's data folder, such as the
+ * visual folders every turn creates, and the task folder once it's empty. A
+ * continued task's next turn or attachment creates them again.
+ */
+function pruneTaskFolders(c: Control, owner: string, ids: string[]) {
+  for (const id of ids) {
+    // An undo or a continued task can follow the archive.
+    if (c.stopped || c.active.has(id) || !c.store.find(id, owner, "only")) {
+      continue;
+    }
+
+    try {
+      c.taskData.prune(id);
+    } catch (error) {
+      logError("task.archive_folder_prune_failed", error, { task_id: id });
+    }
   }
 }
 

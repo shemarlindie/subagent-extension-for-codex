@@ -231,7 +231,10 @@ inspect pending states in the fixture UI.
 - `TooltipWrapper` labels controls for mouse and keyboard users. Base UI turns
   tooltips off for touch, so use `Infotip` for info triggers whose note must
   open on tap. Plain labels get compact padding, and formatted content gets even
-  padding through `tooltip-popup-rich`.
+  padding through `tooltip-popup-rich`. To show text the panel cuts off, measure
+  it with `useClampOverflow`, disable the tooltip while the text fits, pass
+  `triggerLabel={null}`, and make the text focusable only while it's cut off, as
+  `ActivitySummary` does.
 - `Button` variants cover primary, secondary, toolbar and inline actions. Pass
   `type="submit"` explicitly for form submission. Base UI button parts can reuse
   `buttonClass`. Domain controls such as task rows may keep their own native
@@ -339,10 +342,9 @@ reload.
   needs no row and saves through `controller.panelSettings`.
 
 `app/view-state.ts` provides the reload adapters, and `app/bootstrap.tsx`
-installs them for the standalone console and the development host. The
-development host mirrors view choices into its outer URL. The production
-embedded panel has no adapter, so its view choices and dialog drafts last only
-while its controller stays mounted. `app/state/persistence/` validates and
+installs them. The development host mirrors view choices into its outer URL. A
+real host keeps only composer text, so its view choices and dialog drafts last
+only while its controller stays mounted. `app/state/persistence/` validates and
 restores saved dialogs from the freshly loaded projects and tasks. Settings and
 the task forms reload their data on restore or retry.
 

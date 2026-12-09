@@ -6,6 +6,7 @@ import { chatItems } from "../../../../shared/tasks/conversation/chat.ts";
 import { startSchema, type Task } from "../../../../shared/tasks/model.ts";
 import { Attachments } from "../../attachments/attachments.ts";
 import { Store } from "../storage/store.ts";
+import { TaskFolders } from "../storage/task-folders.ts";
 import { chatRead } from "./chat-read.ts";
 
 const baseTask: Task = {
@@ -28,11 +29,14 @@ const baseTask: Task = {
   runtime_ms: 0,
 };
 
+// Listing reads only the database, so the folders are never made.
+const unusedAttachments = (store: Store) =>
+  new Attachments(store, new TaskFolders("/unused/tasks"), "/unused/staged");
+
 test("Chat cursors return the same items as a full read and list attachments with their messages", (t) => {
   const store = new Store(":memory:");
   t.onTestFinished(() => store.close());
-  // Listing reads only the database, so the folder is never made.
-  const attachments = new Attachments(store, "/unused/attachments");
+  const attachments = unusedAttachments(store);
 
   const task = baseTask;
 
@@ -111,7 +115,7 @@ test("Chat replaces interleaved child entries in their own turn across increment
   const task: Task = { ...baseTask, provider: "codex", status: "running" };
 
   store.save(task);
-  const attachments = new Attachments(store, "/unused/attachments");
+  const attachments = unusedAttachments(store);
   const read = (after = 0) => chatRead(store, attachments, task, after);
 
   const origin = {

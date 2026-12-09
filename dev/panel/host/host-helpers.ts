@@ -112,6 +112,9 @@ export function urlSettings(search: string): Partial<Settings> {
   );
 }
 
+/** The `localStorage` entry that holds the saved settings as JSON. */
+export const HOST_SETTINGS_KEY = "panel-dev-host";
+
 /** Saved settings over the defaults; unreadable storage falls back to them. */
 export function settingsFrom(defaults: Settings, stored: string | null) {
   try {
@@ -337,4 +340,18 @@ export function threadLabel({ id, latest, tasks }: Thread) {
   return tasks
     ? `${name} · ${latest} (${tasks} ${tasks === 1 ? "task" : "tasks"})`
     : `${name} · no tasks`;
+}
+
+export type LogEntry = {
+  id: number;
+  time: string;
+  kind: string;
+  detail: unknown;
+};
+
+/** The Bridge log's one-line summary: a tool name or the entry's text. */
+export function summarize(entry: LogEntry) {
+  const detail = entry.detail as { name?: string } | string | undefined;
+
+  return typeof detail === "string" ? detail : (detail?.name ?? "");
 }

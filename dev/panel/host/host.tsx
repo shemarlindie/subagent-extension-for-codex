@@ -42,27 +42,30 @@ import {
   fixtureLaunchArgs,
   fixtureServiceCall,
   hasProjectEdits,
+  HOST_SETTINGS_KEY,
   normalizeCwd,
   parseManagedPolicies,
   parseStyles,
   removeFixtureProject,
   settingsFrom,
+  summarize,
   threadLabel,
   threadsOf,
   urlSettings,
   WIDTHS,
+  type LogEntry,
   type Settings,
   type Thread,
 } from "./host-helpers.ts";
 import { ManagedPolicyField } from "./managed-policy-field.tsx";
 import { connectPanel, inspectToolCall } from "./panel-bridge.ts";
 
-type LogEntry = { id: number; time: string; kind: string; detail: unknown };
-
 type InspectorTab = "bridge-log" | "host-settings" | "icon-catalog";
 
 type DevHostWindow = Window & {
   __SUBAGENT_PLATFORM_DEV_UI_STATE__?: UiStatePersistence;
+  /** The Bridge log, newest first, for capture scripts to read. */
+  __SUBAGENT_PLATFORM_DEV_BRIDGE_LOG__?: LogEntry[];
 };
 
 const inspectorTabs: { id: InspectorTab; label: string }[] = [
@@ -73,7 +76,6 @@ const inspectorTabs: { id: InspectorTab; label: string }[] = [
 
 const iconNames = Object.keys(ICONS) as IconName[];
 
-const storageKey = "panel-dev-host";
 const fixtureReadDelayMs = 1200;
 
 // Keep mutations out of this list so the inspection toggle never delays writes.
@@ -129,7 +131,7 @@ function loadSettings(): Settings {
 
   try {
     return {
-      ...settingsFrom(defaults, localStorage.getItem(storageKey)),
+      ...settingsFrom(defaults, localStorage.getItem(HOST_SETTINGS_KEY)),
       ...linked,
     };
   } catch {
@@ -249,7 +251,7 @@ export function Host() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(settings));
+      localStorage.setItem(HOST_SETTINGS_KEY, JSON.stringify(settings));
     } catch {}
 
     document.documentElement.dataset.theme = settings.theme;
@@ -265,6 +267,10 @@ export function Host() {
       }
     };
   }, [viewState]);
+
+  useEffect(() => {
+    (window as DevHostWindow).__SUBAGENT_PLATFORM_DEV_BRIDGE_LOG__ = log;
+  }, [log]);
 
   // Settings fixed at initialization; changing one starts a new panel session.
   const {
@@ -881,10 +887,4 @@ export function Host() {
       </aside>
     </div>
   );
-}
-
-function summarize(entry: LogEntry) {
-  const detail = entry.detail as { name?: string } | string | undefined;
-
-  return typeof detail === "string" ? detail : (detail?.name ?? "");
 }

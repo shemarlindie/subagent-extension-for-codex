@@ -22,7 +22,13 @@ import { resolveProjectWorkspace, resolveStart } from "./start-request.ts";
 
 type StartContext = Pick<
   Control,
-  "store" | "settings" | "providers" | "projects" | "workspaces" | "attachments"
+  | "store"
+  | "settings"
+  | "providers"
+  | "projects"
+  | "workspaces"
+  | "attachments"
+  | "taskData"
 >;
 
 export type StartArguments = [
@@ -167,7 +173,7 @@ export async function startTask(
       });
     } catch (error) {
       // The task isn't saved, so its whole folder goes.
-      if (attachments?.length) await c.attachments.discard(t.id);
+      if (attachments?.length) await c.taskData.discard(t.id);
       throw error;
     }
 

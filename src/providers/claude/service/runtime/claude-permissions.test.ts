@@ -160,7 +160,7 @@ test("a task's attachments and published visuals are readable and fixed, and its
     new AbortController(),
   );
 
-  assert.deepEqual(options.additionalDirectories, [folder]);
+  assert.deepEqual(options.additionalDirectories, [c.taskFolder]);
 
   assert.deepEqual(options.sandbox?.filesystem, {
     denyWrite: [folder, published],
