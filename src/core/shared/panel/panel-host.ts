@@ -1,5 +1,7 @@
 /** The parent host as the panel names it in labels, hints and About. */
 export interface PanelHost {
+  /** The host's ID, which the console sends in `X-Host`. */
+  id: string;
   /** The host's product name, such as "Codex". */
   name: string;
   /** The display name of the plugin installed in the host. */

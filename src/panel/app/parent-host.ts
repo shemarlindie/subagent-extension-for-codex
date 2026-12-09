@@ -4,6 +4,7 @@ type PageGlobals = typeof globalThis & { SUBAGENT_PLATFORM_HOST?: unknown };
 
 /** The page outside a service, in the dev server and tests, names Codex. */
 const defaultHost: PanelHost = {
+  id: "codex",
   name: "Codex",
   plugin: "Subagent Extension for Codex",
   panelTool: "open_subagent_extension_for_codex",
@@ -13,7 +14,7 @@ function isPanelHost(value: unknown): value is PanelHost {
   if (!value || typeof value !== "object") return false;
   const host = value as Record<string, unknown>;
 
-  return ["name", "plugin", "panelTool"].every(
+  return ["id", "name", "plugin", "panelTool"].every(
     (key) => typeof host[key] === "string",
   );
 }

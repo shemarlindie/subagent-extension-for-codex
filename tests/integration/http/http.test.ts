@@ -275,7 +275,7 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
     for (const html of [standaloneHtml, uiContent.text]) {
       assert.ok(
         html.includes(
-          'window.SUBAGENT_PLATFORM_HOST = {"name":"Codex","plugin":"Subagent Extension for Codex","panelTool":"open_subagent_extension_for_codex"}',
+          'window.SUBAGENT_PLATFORM_HOST = {"id":"codex","name":"Codex","plugin":"Subagent Extension for Codex","panelTool":"open_subagent_extension_for_codex"}',
         ),
       );
     }

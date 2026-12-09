@@ -84,7 +84,7 @@ export function application(
 
       res.setHeader(
         "Access-Control-Allow-Headers",
-        "Content-Type, Authorization, X-Subagent-Extension-For-Codex, MCP-Protocol-Version, MCP-Session-Id, Mcp-Method, Mcp-Name",
+        "Content-Type, Authorization, X-Subagent-Extension-For-Codex, X-Host, MCP-Protocol-Version, MCP-Session-Id, Mcp-Method, Mcp-Name",
       );
 
       res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");

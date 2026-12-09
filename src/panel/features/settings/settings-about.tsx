@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState } from "react";
 
 import type { AboutInfo } from "../../../core/shared/about/types.ts";
+import { providerMetadata } from "../../../core/shared/providers/metadata.ts";
 import { providerDefinitions } from "../../../core/shared/providers/registry.ts";
 import { parentHost } from "../../app/parent-host.ts";
 import { useController } from "../../app/state/controller-context.tsx";
@@ -19,6 +20,8 @@ export function aboutSection(
   search: ReturnType<typeof settingsSearch>,
   selected: string | undefined,
   enabled: string[] | undefined,
+  // The saved default provider, which the product line names.
+  provider: string | undefined,
 ): SettingsSectionView {
   // Until settings load, assume only the default worker is enabled.
   const shown = enabled ?? [providerDefinitions()[0].id];
@@ -40,13 +43,20 @@ export function aboutSection(
       selected === "about" || (search.active && matches) ? (
         <SettingsAbout
           providers={providers.map(({ displayName }) => displayName)}
+          worker={provider && providerMetadata(provider)?.displayName}
         />
       ) : null,
   };
 }
 
 /** Read only diagnostics, loaded only while the About section is visible. */
-function SettingsAbout({ providers }: { providers: string[] }) {
+function SettingsAbout({
+  providers,
+  worker,
+}: {
+  providers: string[];
+  worker?: string;
+}) {
   const controller = useController();
   const [info, setInfo] = useState<AboutInfo>();
   const [error, setError] = useState<string>();
@@ -98,7 +108,8 @@ function SettingsAbout({ providers }: { providers: string[] }) {
           <div>
             <h3>{parentHost.plugin}</h3>
             <p className="muted">
-              Delegate to background workers without leaving {parentHost.name}.
+              Delegate {worker ? `to ${worker} ` : ""}without leaving{" "}
+              {parentHost.name}.
             </p>
           </div>
         </div>

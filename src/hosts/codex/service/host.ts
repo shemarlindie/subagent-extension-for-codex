@@ -24,9 +24,13 @@ export const codexHost: HostAdapter = {
   id: "codex",
   name: "Codex",
   pluginName: "Subagent Extension for Codex",
+  defaultProvider: "claude",
   // Opts in to sandbox metadata, verified in the public rust-v0.160.0 source.
   capabilities: { experimental: { "codex/sandbox-state-meta": {} } },
-  instructions: serverInstructions(panelTool),
+  instructions: serverInstructions(
+    panelTool,
+    "Delegate work to Claude without leaving Codex.",
+  ),
   hints(meta) {
     const state = meta?.["codex/sandbox-state-meta"] as
       { sandboxCwd?: unknown } | undefined;

@@ -13,8 +13,12 @@ export const claudeCodeHost: HostAdapter = {
   id: "claude-code",
   name: "Claude Code",
   pluginName: "Subagent Platform",
+  defaultProvider: "codex",
   capabilities: {},
-  instructions: serverInstructions(panelTool),
+  instructions: serverInstructions(
+    panelTool,
+    "Delegate work to Codex without leaving Claude Code.",
+  ),
   hints(meta) {
     const directory = process.env.CLAUDE_PROJECT_DIR;
 

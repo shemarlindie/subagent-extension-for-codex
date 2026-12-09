@@ -50,6 +50,11 @@ export interface HostAdapter {
   name: string;
   /** The display name of the host's plugin. */
   pluginName: string;
+  /**
+   * The provider new tasks from this host use until the user saves another
+   * for it.
+   */
+  defaultProvider: string;
   /** MCP server capabilities beyond tools. */
   capabilities: Pick<ServerCapabilities, "experimental">;
   instructions: string;
@@ -68,6 +73,7 @@ export type HostAdapters = readonly [HostAdapter, ...HostAdapter[]];
 /** The host as the panel names it. */
 export function panelHost(host: HostAdapter): PanelHost {
   return {
+    id: host.id,
     name: host.name,
     plugin: host.pluginName,
     panelTool: host.panel.name,

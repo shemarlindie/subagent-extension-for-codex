@@ -7,6 +7,7 @@ if (new URLSearchParams(location.search).get("parent") === "claude-code") {
   (
     window as Window & { SUBAGENT_PLATFORM_HOST?: PanelHost }
   ).SUBAGENT_PLATFORM_HOST = {
+    id: "claude-code",
     name: "Claude Code",
     plugin: "Subagent Platform",
     panelTool: "open_delegated_work",
