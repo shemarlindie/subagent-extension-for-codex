@@ -142,7 +142,7 @@ export function taskLifecycleTools(c: Control, owner: string) {
     app_delete_tasks: tool({
       destructive: true,
       description:
-        "User interface only: delete the reviewed resources. Pass the confirmation from app_preview_task_deletion with the same task IDs and delete_agent_task choice. It first stops the tasks' turns and discards their waiting messages. Refresh the preview if resources change, even while the work stops. This can't be undone.",
+        "User interface only: delete the reviewed resources. Pass the confirmation from app_preview_task_deletion with the same task IDs and delete_agent_task choice. It first stops the tasks' turns and discards their waiting messages. Refresh the preview if resources change. This can't be undone.",
       schema: z.strictObject({
         task_ids: taskIds,
         delete_agent_task: z.boolean().default(false),
