@@ -13,7 +13,7 @@ const taskIds = z.array(z.string()).min(1).max(1000);
 
 /**
  * App-only tools for how the user keeps tasks: titles, read state, archive,
- * deletion and worktree cleanup.
+ * pins, deletion and worktree cleanup.
  */
 export function taskLifecycleTools(c: Control, owner: string) {
   return {
@@ -93,6 +93,22 @@ export function taskLifecycleTools(c: Control, owner: string) {
         archived: z.boolean(),
       }),
       run: (a) => setTasksArchived(c, owner, a.task_ids, a.archived).result,
+    }),
+    app_set_task_pins: tool({
+      description:
+        "User interface only: pin, move or unpin tasks in the panel's Pinned group. A number position pins the task or moves it there, lower first, and null unpins it. Pinning skips archived tasks, and archiving a task unpins it. Returns task_ids, the tasks changed, and skipped.",
+      schema: z.strictObject({
+        pins: z
+          .array(
+            z.strictObject({
+              task_id: z.string(),
+              position: z.number().finite().nullable(),
+            }),
+          )
+          .min(1)
+          .max(1000),
+      }),
+      run: (a) => c.pins.setPins(owner, a.pins),
     }),
     app_preview_task_deletion: tool({
       readOnly: true,

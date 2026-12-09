@@ -56,6 +56,8 @@ const ICON_NAMES = [
   "git-commit-off",
   "archive",
   "archive-view",
+  "pin",
+  "pin-off",
   "diff-search",
   "clipboard-check",
   "task-details",

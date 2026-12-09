@@ -16,6 +16,7 @@ import {
   taskBatchWarning,
   type TaskBatchFailure,
 } from "../controls/task-batches.ts";
+import { PinActions } from "../pins/pin-actions.ts";
 
 interface ArchiveContext {
   snapshot(): Snapshot;
@@ -55,12 +56,17 @@ function archiveLabel(tasks: Task[], ids: string[], archived: boolean) {
 /**
  * Archives and unarchives tasks. Archived tasks leave the task list for their
  * project's archive on the Projects page, and archiving the open task closes it.
+ * The service unpins archived tasks, and undoing an archive pins them again.
  * Like read state, these show at once without making the panel busy, and the
  * next refresh corrects anything a failure leaves behind. Undo reverses what
  * the service changed, and reopens a task that archiving closed.
  */
 export class ArchiveActions {
-  constructor(private context: ArchiveContext) {}
+  private readonly pins: PinActions;
+
+  constructor(private context: ArchiveContext) {
+    this.pins = new PinActions(context);
+  }
 
   /** Archives or unarchives tasks, leaving those already so and, when archiving, active ones. */
   async setArchived(tasks: Task[], archived: boolean): Promise<ArchiveOutcome> {
@@ -88,6 +94,14 @@ export class ArchiveActions {
 
       changed(result.task_ids);
 
+      // Archiving unpinned the tasks, so undoing it pins them again.
+      const warnings = [
+        warning,
+        archived && !archive ? await this.repin(changing, reversible) : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+
       const reopen =
         !archive &&
         reversible.includes(closed) &&
@@ -101,12 +115,12 @@ export class ArchiveActions {
           await this.context.select(closed);
         } catch (error) {
           return {
-            warning: [warning, errorMessage(error)].filter(Boolean).join(" "),
+            warning: [warnings, errorMessage(error)].filter(Boolean).join(" "),
           };
         }
       }
 
-      return warning ? { warning } : undefined;
+      return warnings ? { warning: warnings } : undefined;
     };
 
     const entry: UndoEntry = {
@@ -150,6 +164,28 @@ export class ArchiveActions {
         return entry;
       },
     );
+  }
+
+  /**
+   * Pins the unarchived tasks among `tasks` again where they were, and
+   * describes any that stay unpinned.
+   */
+  private async repin(tasks: Task[], ids: string[]) {
+    const pins = tasks.flatMap((task) =>
+      ids.includes(task.id) && task.pin_position !== undefined
+        ? [{ task_id: task.id, position: task.pin_position }]
+        : [],
+    );
+
+    if (!pins.length) return "";
+
+    try {
+      const result = await this.pins.restore(pins);
+
+      return taskBatchWarning(result.skipped.length, result.failure);
+    } catch (error) {
+      return errorMessage(error);
+    }
   }
 
   /** Unarchives an archived task, and archives any other. */

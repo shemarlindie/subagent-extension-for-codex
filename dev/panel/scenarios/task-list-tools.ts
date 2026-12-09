@@ -2,6 +2,15 @@ import type { Task } from "../../../src/core/shared/tasks/model.ts";
 import type { ReplyExcerpt } from "../../../src/core/shared/tasks/task-list.ts";
 import { blockedOnUser } from "../../../src/core/shared/tasks/wrap-up.ts";
 import { previewArchivedAt } from "./archive-tools.ts";
+import { previewPinPosition } from "./pin-tools.ts";
+import { previewReadState } from "./unread-tools.ts";
+
+/** A fixture task's read state, archive time and pin, for `app_list_tasks`. */
+export const previewTaskMarks = (taskId: string) => ({
+  read: previewReadState(taskId),
+  archivedAt: previewArchivedAt(taskId),
+  pinPosition: previewPinPosition(taskId),
+});
 
 export const newestFirst = (tasks: Task[]) =>
   [...tasks].sort((a, b) => b.created_at.localeCompare(a.created_at));
@@ -25,12 +34,13 @@ export const listed = (task: Task, args: Record<string, unknown>) =>
 type ListedTask = Pick<Task, "id" | "status" | "repository" | "turn"> & {
   unread?: boolean;
   reply?: ReplyExcerpt;
+  pin_position?: number;
 };
 
 /**
  * Mirrors `app_list_tasks`, which leaves out read completed tasks unless
- * asked, except included, blocked and the newest ones, and counts them by
- * repository.
+ * asked, except included, pinned, blocked and the newest ones, and counts
+ * them by repository.
  */
 export function lightList<T extends ListedTask>(
   tasks: T[],
@@ -48,6 +58,7 @@ export function lightList<T extends ListedTask>(
       keep.has(task.id) ||
       task.status !== "completed" ||
       task.unread ||
+      task.pin_position !== undefined ||
       blockedOnUser(task, task.reply)
     ) {
       return true;

@@ -163,11 +163,25 @@ Space to toggle more rows. For a range, click either endpoint, then Shift-click
 the other.
 
 The list header shows the selection count. Right-click or hold the list, or
-press Shift+F10, to archive the selection, mark it read or unread, or select all
-shown rows. A row you right-click joins the selection, and selections in
-collapsed groups still count. **Undo** reverses the whole action. Press Escape
-or click blank space to exit. Changing the search, filter, project, or
-conversation clears the selection.
+press Shift+F10, to archive, pin or unpin the selection, mark it read or unread,
+or select all shown rows. A row you right-click joins the selection, and
+selections in collapsed groups still count. **Undo** reverses the whole action.
+Press Escape or click blank space to exit. Changing the search, filter, project,
+or conversation clears the selection.
+
+### Pin tasks
+
+Pinned tasks stay at the top of the task list under **Pinned**, whatever the
+status filter. They follow the project scope and search. Under **All projects**,
+each pinned row shows its project under the title.
+
+- Hover over a task row or focus it to reveal **Pin task** or **Unpin task**.
+  The row's context menu has **Pin** and **Unpin** too.
+- A new pin goes to the top. Drag a pinned row by its grip to move it, or press
+  Alt+Up or Alt+Down on it.
+- Archiving a task unpins it. Undoing the archive pins it again in its place.
+
+The service stores pins, so they survive reloads and show in every panel.
 
 ### Read and unread tasks
 
@@ -191,7 +205,8 @@ count. Codex reading replies through `list_messages` doesn't mark tasks read.
 
 ### Archive tasks
 
-Archiving hides a stopped task with nothing waiting from the task list.
+Archiving hides a stopped task with nothing waiting from the task list and
+[unpins](#pin-tasks) it.
 
 - Hover over a task row or focus it with the keyboard to reveal **Archive
   task**. You can also choose **Archive** from **Task actions** or from the
@@ -232,6 +247,7 @@ Undo reverses your recent changes in the panel, up to the last 20.
 You can undo these changes:
 
 - Archiving, unarchiving and renaming tasks.
+- Pinning, unpinning and moving pinned tasks.
 - Marking tasks read or unread, including **Mark unread from here** and **Mark
   all read**. Undo puts back each task's **New** divider.
 - Removing, clearing, editing and reordering queued messages.

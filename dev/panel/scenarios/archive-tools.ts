@@ -1,5 +1,6 @@
 import { archivable } from "../../../src/core/shared/tasks/archive.ts";
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import { previewUnpin } from "./pin-tools.ts";
 
 /** Archive tools the browser fixtures answer by archiving tasks in memory. */
 export const PREVIEW_ARCHIVE_TOOLS = ["app_set_tasks_archived"];
@@ -29,8 +30,13 @@ export function previewArchiveTool(
   const at = new Date().toISOString();
 
   for (const task of changed) {
-    if (!archiving) archived.delete(task.id);
-    else if (!archived.has(task.id)) archived.set(task.id, at);
+    if (!archiving) {
+      archived.delete(task.id);
+    } else if (!archived.has(task.id)) {
+      archived.set(task.id, at);
+      // Archiving unpins, as on the service.
+      previewUnpin(task.id);
+    }
   }
 
   return {
