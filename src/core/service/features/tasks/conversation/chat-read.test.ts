@@ -95,7 +95,7 @@ test("Chat cursors return the same items as a full read and list attachments wit
 
   for (let after = 0; after <= newest + 1; after++) {
     assert.deepEqual(
-      chatRead(store, attachments, task, after),
+      chatRead(store, attachments, task, { after }),
       {
         items: all.filter(
           (item) =>
@@ -116,7 +116,7 @@ test("Chat replaces interleaved child entries in their own turn across increment
 
   store.save(task);
   const attachments = unusedAttachments(store);
-  const read = (after = 0) => chatRead(store, attachments, task, after);
+  const read = (after = 0) => chatRead(store, attachments, task, { after });
 
   const origin = {
     thread_id: "child-a0000001",

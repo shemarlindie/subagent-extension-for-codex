@@ -20,17 +20,29 @@ interface TaskDetailContext {
   tool<T>(name: string, args: Record<string, unknown>): Promise<T>;
   setTab(tab: Snapshot["tab"]): void;
   drafts: Pick<DraftFollower, "show">;
+  refresh(): Promise<void>;
+}
+
+/** The first Chat item the panel holds for `task`, while earlier ones remain. */
+function chatFrom(state: Snapshot, task: string) {
+  const { chat } = state;
+
+  return chat?.task === task && chat.older ? chat.items[0]?.id : undefined;
 }
 
 /** The view's Chat and Activity arguments for the selected task. */
 export function detailReads(state: Snapshot) {
   const id = state.selected;
   if (!id) return {};
+  const chat = state.chat?.task === id ? state.chat : undefined;
+  const from = chatFrom(state, id);
 
   return {
     chat: {
       task_id: id,
-      after: state.chat?.task === id ? state.chat.cursor : 0,
+      after: chat?.cursor ?? 0,
+      ...(from !== undefined && { from }),
+      ...(chat?.loadingOlder && { older: true as const }),
     },
     activity: {
       task_id: id,
@@ -60,7 +72,13 @@ export class TaskDetailLoader {
 
     if (!id || this.context.closed()) return true;
 
-    if (args.chat?.task_id !== id || selection !== this.context.generation()) {
+    // A read from before an earlier page loaded would skip updates to that
+    // page, or add it twice.
+    if (
+      args.chat?.task_id !== id ||
+      args.chat.from !== chatFrom(current, id) ||
+      selection !== this.context.generation()
+    ) {
       return false;
     }
 
@@ -88,6 +106,21 @@ export class TaskDetailLoader {
     this.context.drafts.show(draftRead);
 
     return true;
+  }
+
+  /**
+   * Reads the page of Chat before its first item with the next view. Views
+   * keep asking until one returns it, so a failed read retries with the next.
+   */
+  async loadOlderChat() {
+    const { chat, selected } = this.context.snapshot();
+
+    if (!chat || chat.task !== selected || !chat.older || chat.loadingOlder) {
+      return;
+    }
+
+    this.context.patch({ chat: { ...chat, loadingOlder: true } });
+    await this.context.refresh();
   }
 
   /** Reads a turn's own events when the latest activity no longer holds them. */

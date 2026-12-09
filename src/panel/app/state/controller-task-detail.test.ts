@@ -12,7 +12,8 @@ import {
   task,
   type FakeTransport,
 } from "./controller-test-harness.ts";
-import type { UpdateRead } from "./panel-view.ts";
+import type { PanelView, UpdateRead } from "./panel-view.ts";
+import { taskListArgs } from "./task-list-read.ts";
 
 test("a default selection shows history loading until its details arrive", async (t) => {
   const { controller, transport } = setup(true);
@@ -467,3 +468,83 @@ test.for(["stored", "never stored"] as const)(
     );
   },
 );
+
+test("earlier Chat loads with the next view, and a view asked for before it loaded is read again", async (t) => {
+  const { controller, transport } = setup();
+  t.onTestFinished(() => controller.dispose());
+  transport.tasks = [task("a")];
+  await controller.start();
+
+  const note = (id: string, event_id: number) => ({
+    kind: "note",
+    id,
+    event_id,
+    timestamp: "",
+    note: "compaction",
+    text: id,
+  });
+
+  const held = deferred<unknown>();
+  let hold = false;
+
+  transport.handler = (name, args) => {
+    if (name !== "view.chat") return undefined;
+
+    if (hold) {
+      hold = false;
+
+      return held.promise;
+    }
+
+    return args.older
+      ? { items: [], earlier: [note("a", 1)], next_cursor: 2 }
+      : { items: [note("b", 2)], next_cursor: 2, older: true };
+  };
+
+  await controller.selection.select("a");
+
+  // A view already reading when the page is asked for doesn't answer it, so
+  // the next view asks again.
+  hold = true;
+  const reading = controller.refresh();
+  await flush();
+  const loading = controller.taskDetails.loadOlderChat();
+  held.resolve({ items: [], next_cursor: 2, older: true });
+  await Promise.all([reading, loading]);
+  await flush();
+
+  assert.deepEqual(
+    transport.calls.filter((call) => call.name === "view.chat").at(-1)?.args,
+    { task_id: "a", after: 2, from: "b", older: true },
+  );
+
+  const chat = controller.getSnapshot().chat;
+
+  assert.deepEqual(
+    chat?.items.map((item) => item.id),
+    ["a", "b"],
+  );
+
+  assert.equal(chat?.loadingOlder, undefined);
+
+  // A view that read from the old first item would skip updates to the page.
+  const stale = {
+    args: {
+      list: taskListArgs(controller.getSnapshot()),
+      chat: { task_id: "a", after: 2, from: "b" },
+    },
+    selection: controller.selection.generation,
+    draftRead: 0,
+    scope: 0,
+    projects: 0,
+    tab: 0,
+  };
+
+  const view = {
+    chat: { items: [], next_cursor: 2, older: true },
+    activity: { events: [] },
+  } as unknown as PanelView;
+
+  assert.equal(controller.taskDetails.merge(stale, view), false);
+  assert.equal(controller.getSnapshot().chat, chat);
+});

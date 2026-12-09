@@ -5,6 +5,7 @@ import {
   windowActivity,
   windowTurnActivity,
 } from "../../../src/core/shared/tasks/activity/activity-tail.ts";
+import { chatWindow } from "../../../src/core/shared/tasks/conversation/chat-window.ts";
 import { chatItems } from "../../../src/core/shared/tasks/conversation/chat.ts";
 import {
   budgetRaiseSchema,
@@ -332,20 +333,23 @@ function previewViewPart(
   }
 
   if (!task) return { items: [], next_cursor: 0 };
+  const read = previewReadState(task.id);
 
-  const items = chatItems(taskFor(task), events).filter(
-    (item) => item.event_id > after || (after === 0 && item.event_id === 0),
-  );
+  const window = chatWindow(chatItems(taskFor(task), events), {
+    // The panel sends `from` and `older` as the service's schema reads them.
+    ...(args as { from?: string; older?: true }),
+    after,
+    ...(read.unread && { unreadThrough: read.through }),
+  });
 
   // As the service does, each read of the request or a sent message adds its attachments.
-  for (const item of items) {
+  for (const item of [...(window.earlier ?? []), ...window.items]) {
     if (item.kind !== "message" || item.message.from === "worker") continue;
-    const { message } = item;
-    const attachments = chatAttachments(task.id, message.id);
-    if (attachments?.length) message.attachments = attachments;
+    const attachments = chatAttachments(task.id, item.message.id);
+    if (attachments?.length) item.message.attachments = attachments;
   }
 
-  return { items, next_cursor: Math.max(after, events.at(-1)?.id ?? 0) };
+  return { ...window, next_cursor: Math.max(after, events.at(-1)?.id ?? 0) };
 }
 
 /**
