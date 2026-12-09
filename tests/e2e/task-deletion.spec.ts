@@ -52,6 +52,10 @@ test("delete a running task, which stops it first", async ({
 
   await expect(details).toContainText(taskId);
 
+  await expect(details.getByRole("list", { name: "Pending work" })).toHaveText(
+    "Stop the current turn",
+  );
+
   await expect(details).toContainText(
     "Worktree folder and all contents, including uncommitted files:",
   );

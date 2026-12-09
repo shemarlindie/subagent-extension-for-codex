@@ -1,4 +1,7 @@
+import { pendingWork } from "../../../../core/shared/tasks/pending-work.ts";
+import { useSnapshot } from "../../../app/state/controller-context.tsx";
 import { DeletionOption } from "./deletion-option.tsx";
+import { PendingWorkSummary } from "./pending-work-summary.tsx";
 import { sessionAlreadyRemoved } from "./session-already-removed.ts";
 import { TaskDeletionSummary } from "./task-deletion-summary.tsx";
 import { TaskDeletionTargetItem } from "./task-deletion-target.tsx";
@@ -21,6 +24,14 @@ export function TaskDeletionDetails({
   const { preview, checking, error, reload } = review;
   const session = preview?.sessionDeletion;
   const tasks = preview?.tasks ?? [];
+  const listed = useSnapshot((state) => state.tasks);
+
+  // Listed tasks follow work that ends while the dialog is open.
+  const work = tasks.map((target) => {
+    const task = listed.find((t) => t.id === target.id);
+
+    return task ? pendingWork(task) : target.pending;
+  });
 
   return (
     <>
@@ -48,6 +59,16 @@ export function TaskDeletionDetails({
           <p className="error" role="alert">
             {error}
           </p>
+        )}
+        {work.some(Boolean) && (
+          <>
+            <p className="form-note">
+              {tasks.length === 1
+                ? "Deleting the task first does the following:"
+                : "Deleting these tasks first does the following:"}
+            </p>
+            <PendingWorkSummary work={work} />
+          </>
         )}
         {tasks.some(
           ({ session }) => session?.tree && !sessionAlreadyRemoved(session),

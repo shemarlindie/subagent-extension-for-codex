@@ -632,6 +632,7 @@ copy instead.
 task** removes the task's history, requests, recorded edits, worktree and local
 branch. Files in the project folder and remote branches stay intact. A turn
 that's running, queued or waiting stops first, along with its queued messages.
+The dialog lists that work, as **Stop and archive** does.
 
 - Turn on **Also delete the agent task** to remove provider sessions. The
   service must verify every recorded session in the selection. If session

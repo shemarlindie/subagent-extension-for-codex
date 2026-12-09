@@ -6,6 +6,9 @@ import type {
   TaskDeletionPreview,
   TaskSessionDeletionTarget,
 } from "../../../../core/shared/tasks/deletion-contract.ts";
+import { ControllerContext } from "../../../app/state/controller-context.tsx";
+import { Controller } from "../../../app/state/controller.ts";
+import type { Transport } from "../../../app/state/types.ts";
 import { TaskDeletionDetails } from "./task-deletion-details.tsx";
 
 function removalDetails(tasks: TaskDeletionPreview["tasks"]) {
@@ -15,19 +18,28 @@ function removalDetails(tasks: TaskDeletionPreview["tasks"]) {
     sessionDeletion: { available: true },
   };
 
+  const controller = new Controller(
+    { embedded: true, dispose() {} } as unknown as Transport,
+    { hidden: () => false, wide: () => false },
+  );
+
+  onTestFinished(() => controller.dispose());
+
   return render(
-    <TaskDeletionDetails
-      review={{
-        preview,
-        includeSession: true,
-        checking: false,
-        confirmation: undefined,
-        error: undefined,
-        reload: () => {},
-      }}
-      disabled={false}
-      onIncludeSession={() => {}}
-    />,
+    <ControllerContext.Provider value={controller}>
+      <TaskDeletionDetails
+        review={{
+          preview,
+          includeSession: true,
+          checking: false,
+          confirmation: undefined,
+          error: undefined,
+          reload: () => {},
+        }}
+        disabled={false}
+        onIncludeSession={() => {}}
+      />
+    </ControllerContext.Provider>,
   );
 }
 
@@ -115,4 +127,21 @@ test("mixed retry keeps whole-tree consent for the remaining live tree", () => {
   ).toBeTruthy();
 
   expect(view.getAllByText("Provider session already removed")).toHaveLength(1);
+});
+
+test("pending work of tasks the panel hasn't listed comes from the preview", () => {
+  onTestFinished(cleanup);
+  const target = { title: "Example", repository: "/repo" };
+
+  const view = removalDetails([
+    { ...target, id: "a", pending: { turn: true, queued: [] } },
+    { ...target, id: "b", pending: { turn: false, queued: ["One", "Two"] } },
+    { ...target, id: "c" },
+  ]);
+
+  expect(
+    within(view.getByRole("list", { name: "Pending work" }))
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual(["Stop 1 turn", "Discard 2 queued messages"]);
 });
