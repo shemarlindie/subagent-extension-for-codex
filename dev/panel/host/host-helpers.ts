@@ -6,6 +6,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { ProviderPolicy } from "../../../src/core/shared/providers/types.ts";
 import { SendRejectedError } from "../../../src/core/shared/tasks/conversation/send-errors.ts";
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import { withLongList } from "../scenarios/long-list-scenarios.ts";
 import type { PreviewPlanUsageState } from "../scenarios/plan-usage.ts";
 import { previewTool, type PreviewOptions } from "../scenarios/tools.ts";
 import { saveSettings } from "../scenarios/view-tools.ts";
@@ -38,6 +39,8 @@ export type Settings = {
   successfulBudgetUpdates: boolean;
   /** Fixtures only; delays content reads so loading placeholders can be inspected. */
   slowAsyncReads: boolean;
+  /** Fixtures only; `long` adds 3,000 failed tasks in `/demo/history`. */
+  taskList?: "standard" | "long";
   /** Projects registered in fixtures mode, kept until Reset. */
   addedProjects: string[];
   removedProjects?: string[];
@@ -93,6 +96,7 @@ const URL_SETTINGS: Record<string, [keyof Settings, readonly string[]]> = {
   theme: ["theme", ["light", "dark"]],
   display: ["displayMode", ["inline", "fullscreen"]],
   width: ["width", WIDTHS.map(([value]) => value)],
+  tasks: ["taskList", ["standard", "long"]],
 };
 
 /**
@@ -263,18 +267,25 @@ export async function fixtureServiceCall(
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-/** A fixture result shaped like the service's MCP tool result. */
+/**
+ * A fixture result shaped like the service's MCP tool result. `longTaskList`
+ * adds the long task list fixture.
+ */
 export function fixtureCall(
   name: string,
   args: Record<string, unknown>,
-  options: PreviewOptions,
+  { longTaskList, ...options }: PreviewOptions & { longTaskList?: boolean },
 ): CallToolResult {
   try {
     // Fixtures keep panel settings, so preview toggles such as Wrap lines stick.
     const result =
       name === "app_update_settings"
         ? saveSettings(args.set)
-        : previewTool(name, args, options);
+        : previewTool(
+            name,
+            args,
+            longTaskList ? withLongList(options) : options,
+          );
 
     // The openers and settings tools return their payload unwrapped.
     const unwrapped =

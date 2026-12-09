@@ -3,6 +3,8 @@ import { previewEvents, previewStreamingDrafts } from "./fixtures.ts";
 import { liveConversationSnapshot } from "./live-conversation.ts";
 
 const startedAt = Date.now();
+// Indexed once, so reading thousands of tasks stays quick.
+const eventsByTask = Map.groupBy(previewEvents, (event) => event.task_id);
 
 /** One clock sample for all the live task, activity, chat and draft reads in a tool call. */
 export function livePreview() {
@@ -21,9 +23,7 @@ export function livePreview() {
       : task;
 
   const eventsFor = (id: unknown) =>
-    id === live.task.id
-      ? live.events
-      : previewEvents.filter((event) => event.task_id === id);
+    id === live.task.id ? live.events : (eventsByTask.get(id as string) ?? []);
 
   const draftFor = (id: unknown) => {
     if (id === live.task.id) return live.draft;

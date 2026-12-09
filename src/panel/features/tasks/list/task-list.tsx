@@ -34,7 +34,7 @@ import { projectDisplayName } from "../../projects/selectors.ts";
 import { isPinned } from "../pins/pin-order.ts";
 import { PinnedGroup } from "./pinned-group.tsx";
 import { ProjectGroups, useProjectGroups } from "./project-groups.tsx";
-import { keepRowFocus } from "./row-focus.ts";
+import { keepRowFocus, visibleRow } from "./row-focus.ts";
 import { ShowMoreRow } from "./show-more-row.tsx";
 import { TaskListCount } from "./task-list-count.tsx";
 import { TaskListScrollbar } from "./task-list-scrollbar.tsx";
@@ -43,6 +43,11 @@ import { TaskRow } from "./task-row.tsx";
 import { TaskSelectionMenu } from "./task-selection-menu.tsx";
 import type { RowReorder } from "./use-pinned-reorder.ts";
 import { useTaskSelection } from "./use-task-selection.ts";
+import {
+  useFocusedRow,
+  WINDOWED_ROW_LIMIT,
+  WindowedRows,
+} from "./windowed-rows.tsx";
 
 const EMPTY_FILTER: Record<Filter, string> = {
   all: "No tasks yet.",
@@ -75,23 +80,6 @@ function openContextMenu(
       clientY: bottom,
     }),
   );
-}
-
-function visibleRow(list: HTMLDivElement, id?: string) {
-  if (!id) return;
-
-  const row = list.querySelector<HTMLButtonElement>(
-    `[data-task="${CSS.escape(id)}"]`,
-  );
-
-  if (!row) return;
-
-  const { top, bottom, height } = row.getBoundingClientRect();
-  const area = list.getBoundingClientRect();
-
-  return height > 0 && top >= area.top && bottom <= area.bottom
-    ? row
-    : undefined;
 }
 
 export function TaskList() {
@@ -168,6 +156,8 @@ export function TaskList() {
   );
 
   const selecting = selection.ids !== undefined;
+  const windowed = tasks.length > WINDOWED_ROW_LIMIT;
+  const [focused, trackFocus] = useFocusedRow(windowed);
   const scopeRef = useRef<HTMLSpanElement>(null);
   const countRef = useRef<HTMLSpanElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -255,6 +245,13 @@ export function TaskList() {
   useLayoutEffect(() => {
     if (scrolledOnLoad.current) return;
 
+    // A long list's rows scroll to it themselves, once it's listed.
+    if (windowed) {
+      scrolledOnLoad.current = tasks.some((task) => task.id === current);
+
+      return;
+    }
+
     const row = listRef.current?.querySelector<HTMLElement>(
       '[data-task][aria-current="true"]',
     );
@@ -310,6 +307,20 @@ export function TaskList() {
       />
     );
 
+    // A long list mounts only the rows near view.
+    const renderTasks = (rows: Task[]) =>
+      windowed ? (
+        <WindowedRows
+          tasks={rows}
+          scrollerRef={listRef}
+          keep={[current, focused]}
+          reveal={scrolledOnLoad.current ? undefined : current}
+          renderRow={renderRow}
+        />
+      ) : (
+        rows.map((task) => renderRow(task))
+      );
+
     const rest = () => {
       // The message would be wrong while a pinned task matches the filter.
       if (!unpinned.length) {
@@ -323,7 +334,7 @@ export function TaskList() {
       if (repository) {
         return (
           <>
-            {unpinned.map((task) => renderRow(task))}
+            {renderTasks(unpinned)}
             {unloaded > 0 && (
               <div className="task-group-footer">
                 <ShowMoreRow
@@ -345,7 +356,7 @@ export function TaskList() {
           model={projectGroups}
           projectName={projectName}
           loading={list.readCompletedPages.loading}
-          renderRow={renderRow}
+          renderRows={renderTasks}
         />
       );
     };
@@ -431,6 +442,7 @@ export function TaskList() {
               data-row-icons={panelSettings.row_icons ? undefined : "hidden"}
               onKeyDown={openContextMenu}
               onClick={clearOnBlank}
+              onFocus={trackFocus}
             />
           }
           count={countRef}
