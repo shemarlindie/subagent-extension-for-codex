@@ -548,3 +548,69 @@ test("earlier Chat loads with the next view, and a view asked for before it load
   assert.equal(controller.taskDetails.merge(stale, view), false);
   assert.equal(controller.getSnapshot().chat, chat);
 });
+
+test("later Chat loads below the window, and returning to the latest replaces it", async (t) => {
+  const { controller, transport } = setup();
+  t.onTestFinished(() => controller.dispose());
+  transport.tasks = [task("a")];
+  await controller.start();
+
+  const note = (id: string, event_id: number) => ({
+    kind: "note",
+    id,
+    event_id,
+    timestamp: "",
+    note: "compaction",
+    text: id,
+  });
+
+  transport.handler = (name, args) => {
+    if (name !== "view.chat") return undefined;
+    if (args.latest) return { items: [note("z", 9)], next_cursor: 9 };
+
+    return args.newer
+      ? { items: [], later: [note("b", 2)], next_cursor: 9, newer: true }
+      : { items: [note("a", 1)], next_cursor: 9, newer: true };
+  };
+
+  await controller.selection.select("a");
+  await controller.taskDetails.loadNewerChat();
+  await flush();
+
+  const chatCalls = () =>
+    transport.calls.filter((call) => call.name === "view.chat");
+
+  assert.deepEqual(chatCalls().at(-1)?.args, {
+    task_id: "a",
+    after: 9,
+    to: "a",
+    newer: true,
+  });
+
+  assert.deepEqual(
+    controller.getSnapshot().chat?.items.map((item) => item.id),
+    ["a", "b"],
+  );
+
+  // Later views read through the window's last item.
+  await controller.refresh();
+  assert.equal(chatCalls().at(-1)?.args.to, "b");
+
+  await controller.taskDetails.loadLatestChat();
+  await flush();
+
+  assert.deepEqual(chatCalls().at(-1)?.args, {
+    task_id: "a",
+    after: 0,
+    latest: true,
+  });
+
+  const chat = controller.getSnapshot().chat;
+
+  assert.deepEqual(
+    chat?.items.map((item) => item.id),
+    ["z"],
+  );
+
+  assert.equal(chat?.newer, undefined);
+});

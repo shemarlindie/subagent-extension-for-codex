@@ -36,7 +36,7 @@ function Chat({
     active,
     ready,
     itemAttribute: "data-chat-item",
-    followSmoothly: follow,
+    follow: follow ? "smoothly" : "jump",
   });
 
   const timeline = createElement(
