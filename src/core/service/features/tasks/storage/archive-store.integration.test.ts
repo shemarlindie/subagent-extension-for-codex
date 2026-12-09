@@ -42,18 +42,27 @@ function fixture(t: { onTestFinished(fn: () => void): void }) {
   return { store, archive, save };
 }
 
-test("archive times are scoped to the owner and go with a deleted task", (t) => {
+test("archive marks and pins are removed with a deleted task", (t) => {
   const { store, archive, save } = fixture(t);
-  save("mine");
   save("theirs", { owner: "bob" });
+
+  const pins = new PinStore(store);
+
+  pins.setPins(
+    "alice",
+    ["mine", "first", "middle", "last"].map((id) => ({
+      task_id: save(id).id,
+      pinned: true,
+    })),
+  );
 
   archive.setArchived("alice", ["mine"], true);
   archive.setArchived("bob", ["theirs"], true);
   const listed = () => store.list("alice", { archived: "only" });
 
   assert.deepEqual(
-    listed().map(({ task }) => task.id),
-    ["mine"],
+    listed().map(({ task, pinPosition }) => [task.id, pinPosition]),
+    [["mine", 0]],
   );
 
   store.database.client
@@ -66,11 +75,21 @@ test("archive times are scoped to the owner and go with a deleted task", (t) => 
 
   store.delete("mine", "alice");
   assert.equal(listed().length, 0);
+
+  pins.setPins("alice", [{ task_id: "last", pinned: true, before: "middle" }]);
+
+  assert.deepEqual(
+    Object.fromEntries(
+      store
+        .list("alice", { archived: "exclude" })
+        .map(({ task, pinPosition }) => [task.id, pinPosition]),
+    ),
+    { first: 0, last: 1, middle: 2 },
+  );
 });
 
-test("bulk archive skips running or pending work and keeps pins reorderable", (t) => {
-  const { store, archive, save } = fixture(t);
-  const pins = new PinStore(store);
+test("bulk archive skips running or pending work", (t) => {
+  const { archive, save } = fixture(t);
   save("done");
   save("running", { status: "running" });
 
@@ -89,30 +108,9 @@ test("bulk archive skips running or pending work and keeps pins reorderable", (t
     queue: [{ id: "m", message: "Next", from: "user", delivery: "queue" }],
   });
 
-  pins.setPins(
-    "alice",
-    ["done", "running", "asking", "queued"].map((task_id) => ({
-      task_id,
-      pinned: true,
-    })),
-  );
-
   assert.deepEqual(
     archive.setArchived("alice", ["done", "running", "asking", "queued"], true),
     { task_ids: ["done"], skipped: ["running", "asking", "queued"] },
-  );
-
-  pins.setPins("alice", [
-    { task_id: "queued", pinned: true, before: "asking" },
-  ]);
-
-  assert.deepEqual(
-    Object.fromEntries(
-      store
-        .list("alice", { archived: "exclude" })
-        .map(({ task, pinPosition }) => [task.id, pinPosition]),
-    ),
-    { running: 0, queued: 1, asking: 2 },
   );
 
   assert.deepEqual(archive.setArchived("alice", ["done", "running"], false), {

@@ -4,11 +4,7 @@ import {
   type TaskPin,
 } from "../../../../core/shared/tasks/pins.ts";
 import type { Snapshot, Task } from "../../../app/state/types.ts";
-import {
-  quote,
-  type UndoEntry,
-  type UndoRecorder,
-} from "../../../app/state/undo-history.ts";
+import { quote, type UndoRecorder } from "../../../app/state/undo-history.ts";
 import {
   settleTaskBatches,
   TASK_BATCH_LIMIT,
@@ -89,60 +85,43 @@ export class PinActions {
     }));
   }
 
-  /** Applies pin changes without recording them, as undoing an archive does. */
-  restore(pins: TaskPin[]) {
-    return this.apply(pins);
-  }
-
-  /**
-   * Plans a change from the listed tasks once earlier changes finish, applies
-   * it and remembers what the service changed.
-   */
-  private change(
+  /** Runs the change in order and records only the tasks the service changed. */
+  private async change(
     verb: string,
     toast: boolean,
     plan: (listed: Task[]) => PinPlan,
   ): Promise<PinOutcome> {
-    if (this.context.closed()) return Promise.resolve(EMPTY);
+    if (this.context.closed()) return EMPTY;
 
-    let planned: PinPlan = { tasks: [], redo: [], undo: [] };
-
-    const entry: UndoEntry = {
-      label: "",
-      toast,
-      undo: () => this.replay(planned.undo),
-      redo: () => this.replay(planned.redo),
-    };
-
-    return this.context.undo.change(
+    const { result } = await this.context.undo.change(
       async () => {
-        planned = plan(this.context.snapshot().tasks);
+        const planned = plan(this.context.snapshot().tasks);
 
-        return planned.redo.length ? this.apply(planned.redo) : EMPTY;
+        const result = planned.redo.length
+          ? await this.apply(planned.redo)
+          : EMPTY;
+
+        return { planned, result };
       },
-      (result) => {
+      ({ planned, result }) => {
         if (!result.task_ids.length) return undefined;
 
-        // Undo and redo only what the service changed.
-        const changed = (pins: TaskPin[]) =>
-          pins.filter((pin) => result.task_ids.includes(pin.task_id));
+        const changed = new Set(result.task_ids);
+        const tasks = planned.tasks.filter((task) => changed.has(task.id));
+        const undo = planned.undo.filter((pin) => changed.has(pin.task_id));
+        const redo = planned.redo.filter((pin) => changed.has(pin.task_id));
 
-        const tasks = planned.tasks.filter((task) =>
-          result.task_ids.includes(task.id),
-        );
-
-        planned = {
-          tasks,
-          redo: changed(planned.redo),
-          undo: changed(planned.undo),
-        };
-
-        return Object.assign(entry, {
+        return {
           label: pinLabel(verb, tasks),
           items: tasks.length > 1 ? tasks.map((task) => task.title) : undefined,
-        });
+          toast,
+          undo: () => this.replay(undo),
+          redo: () => this.replay(redo),
+        };
       },
     );
+
+    return result;
   }
 
   private async replay(pins: TaskPin[]) {

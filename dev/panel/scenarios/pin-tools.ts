@@ -14,11 +14,6 @@ export const previewPinPosition = (taskId: string) => {
   return position < 0 ? undefined : position;
 };
 
-/** Unpins a fixture task, as archiving it does on the service. */
-export const previewUnpin = (taskId: string) => {
-  order = order.filter((id) => id !== taskId);
-};
-
 /** Pins, moves or unpins fixture tasks. */
 export function previewPinTool(tasks: Task[], args: Record<string, unknown>) {
   const pins = args.pins as TaskPin[];

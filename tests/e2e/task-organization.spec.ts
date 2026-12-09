@@ -297,7 +297,7 @@ test("select tasks by row and undo bulk list actions as one step each", async ({
   await expect(failure).toBeHidden();
 });
 
-test("pin tasks above any filter, reorder them and unpin by archiving", async ({
+test("pin tasks above any filter, reorder them and hide them by archiving", async ({
   consolePage: page,
 }) => {
   const list = page.getByRole("complementary", { name: "Delegated tasks" });
@@ -355,7 +355,6 @@ test("pin tasks above any filter, reorder them and unpin by archiving", async ({
   await expect(pinnedRows).toHaveText(["Review signup", "Review login"]);
   await expect(row(/^Fix flaky search/)).toBeVisible();
 
-  // Archiving unpins, and undoing it pins the task again in its place.
   await rowAction("Review signup", "Archive task");
   await expect(pinnedRows).toHaveText(["Review login"]);
   await undo.click();

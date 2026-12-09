@@ -179,7 +179,7 @@ each pinned row shows its project under the title.
   The row's context menu has **Pin** and **Unpin** too.
 - A new pin goes to the top. Drag a pinned row by its grip to move it, or press
   Alt+Up or Alt+Down on it.
-- Archiving a task unpins it. Undoing the archive pins it again in its place.
+- Archiving hides a pinned task. Unarchiving brings its pin back.
 
 The service stores pins, so they survive reloads and show in every panel.
 
@@ -205,8 +205,7 @@ count. Codex reading replies through `list_messages` doesn't mark tasks read.
 
 ### Archive tasks
 
-Archiving hides a stopped task with nothing waiting from the task list and
-[unpins](#pin-tasks) it.
+Archiving hides a stopped task with nothing waiting from the task list.
 
 - Hover over a task row or focus it with the keyboard to reveal **Archive
   task**. You can also choose **Archive** from **Task actions** or from the

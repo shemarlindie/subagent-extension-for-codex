@@ -16,8 +16,6 @@ import {
   taskBatchWarning,
   type TaskBatchFailure,
 } from "../controls/task-batches.ts";
-import { PinActions } from "../pins/pin-actions.ts";
-import { pinnedTasks, restorePins } from "../pins/pin-order.ts";
 
 interface ArchiveContext {
   snapshot(): Snapshot;
@@ -57,17 +55,12 @@ function archiveLabel(tasks: Task[], ids: string[], archived: boolean) {
 /**
  * Archives and unarchives tasks. Archived tasks leave the task list for their
  * project's archive on the Projects page, and archiving the open task closes it.
- * The service unpins archived tasks, and undoing an archive pins them again.
  * Like read state, these show at once without making the panel busy, and the
  * next refresh corrects anything a failure leaves behind. Undo reverses what
  * the service changed, and reopens a task that archiving closed.
  */
 export class ArchiveActions {
-  private readonly pins: PinActions;
-
-  constructor(private context: ArchiveContext) {
-    this.pins = new PinActions(context);
-  }
+  constructor(private context: ArchiveContext) {}
 
   /** Archives or unarchives tasks, leaving those already so and, when archiving, active ones. */
   async setArchived(tasks: Task[], archived: boolean): Promise<ArchiveOutcome> {
@@ -80,8 +73,6 @@ export class ArchiveActions {
     let changing: Task[] = [];
     /** The open task archiving closes, which undo reopens. */
     let closed = "";
-    /** The pinned task IDs when the change ran, which undo pins again. */
-    let pinned: string[] = [];
     /** The tasks the last step changed, which the next one reverses. */
     let reversible: string[] = [];
 
@@ -97,14 +88,6 @@ export class ArchiveActions {
 
       changed(result.task_ids);
 
-      // Archiving unpinned the tasks, so undoing it pins them again.
-      const warnings = [
-        warning,
-        archived && !archive ? await this.repin(pinned, reversible) : "",
-      ]
-        .filter(Boolean)
-        .join(" ");
-
       const reopen =
         !archive &&
         reversible.includes(closed) &&
@@ -118,12 +101,12 @@ export class ArchiveActions {
           await this.context.select(closed);
         } catch (error) {
           return {
-            warning: [warnings, errorMessage(error)].filter(Boolean).join(" "),
+            warning: [warning, errorMessage(error)].filter(Boolean).join(" "),
           };
         }
       }
 
-      return warnings ? { warning: warnings } : undefined;
+      return warning ? { warning } : undefined;
     };
 
     const entry: UndoEntry = {
@@ -153,7 +136,6 @@ export class ArchiveActions {
 
         if (!changing.length) return EMPTY;
         const ids = changing.map((task) => task.id);
-        pinned = pinnedTasks(state.tasks).map((task) => task.id);
 
         if (archived && state.selected && ids.includes(state.selected)) {
           closed = state.selected;
@@ -168,23 +150,6 @@ export class ArchiveActions {
         return entry;
       },
     );
-  }
-
-  /**
-   * Pins the unarchived tasks in `ids` again where they were in `order`, and
-   * describes any that stay unpinned.
-   */
-  private async repin(order: string[], ids: string[]) {
-    const pins = restorePins(order, ids);
-    if (!pins.length) return "";
-
-    try {
-      const result = await this.pins.restore(pins);
-
-      return taskBatchWarning(result.skipped.length, result.failure);
-    } catch (error) {
-      return errorMessage(error);
-    }
   }
 
   /** Unarchives an archived task, and archives any other. */
