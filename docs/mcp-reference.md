@@ -235,12 +235,11 @@ schema. App-only tools carry user authority:
 | `app_mark_updates_seen`                                                   | [Pending updates](panel-guide.md#pending-worker-updates) Codex hasn't read |
 | `app_steer_queued_message`                                                | Moving a queued message into the running turn                              |
 
-Other `app_` tools serve panel reads and controls. `app_list_tasks` returns the
-panel's tasks as `{ tasks }`, without their conversation. `include` names tasks
-to list whatever the filters say. Unless `include_read_completed` is true, it
-also leaves out completed tasks the user has read, except included, pinned and
-newest ones, and counts them by repository in `read_completed`. The panel loads
-them for Done, All and search.
+Other `app_` tools serve panel reads and controls. `app_list_tasks` lists tasks
+without their conversations. Use `include` to request tasks outside the filters.
+By default, it omits read, completed tasks except pinned, included and newest
+tasks, and counts the omitted tasks by repository in `read_completed`. Set
+`include_read_completed` to list them.
 
 Before deleting tasks, show the resources from `app_preview_task_deletion`. Send
 its `confirmation` to `app_delete_tasks` with the same task IDs and

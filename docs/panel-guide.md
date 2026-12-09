@@ -171,17 +171,12 @@ or conversation clears the selection.
 
 ### Pin tasks
 
-Pinned tasks stay at the top of the task list under **Pinned**, whatever the
-status filter. They follow the project scope and search. Under **All projects**,
-each pinned row shows its project under the title.
+Hover over or focus a row to **Pin task** or **Unpin task**. You can also use
+the row's context menu. Drag a pinned row by its grip or press Alt+Up or
+Alt+Down to move it.
 
-- Hover over a task row or focus it to reveal **Pin task** or **Unpin task**.
-  The row's context menu has **Pin** and **Unpin** too.
-- A new pin goes to the top. Drag a pinned row by its grip to move it, or press
-  Alt+Up or Alt+Down on it.
-- Archiving hides a pinned task. Unarchiving brings its pin back.
-
-The service stores pins, so they survive reloads and show in every panel.
+Pins stay above other tasks regardless of the status filter. Project and search
+still apply. Unarchiving a pinned task brings its pin back.
 
 ### Read and unread tasks
 
