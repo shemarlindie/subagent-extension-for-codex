@@ -5,6 +5,8 @@ import type { Snapshot } from "./types.ts";
 const READ_FIELDS = [
   "tasks",
   "readCompleted",
+  "readCompletedMatching",
+  "readCompletedPages",
   "workers",
   "projects",
   "events",

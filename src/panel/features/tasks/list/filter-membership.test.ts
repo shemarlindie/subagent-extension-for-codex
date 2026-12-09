@@ -89,6 +89,7 @@ test("each task state appears only in its own filter besides All", () => {
           tasks: [task(patch)],
           filter,
           search: "",
+          readCompletedPages: { search: "" },
         }).length === 1,
     );
 
@@ -131,6 +132,7 @@ test("filter counts match each filter's list and follow search and scope", () =>
       tasks,
       filter: null,
       search: "",
+      readCompletedPages: { search: "" },
       repository: "/repo",
       ...patch,
     }) as unknown as Snapshot;
@@ -166,6 +168,8 @@ test("Done and All count read completed tasks the list left out", () => {
     ({
       tasks: [task({ id: "a", status: "running" })],
       readCompleted: { "/repo": 2, "/elsewhere": 5 },
+      readCompletedMatching: { "/repo": 1 },
+      readCompletedPages: { search: "" },
       filter: null,
       search: "",
       repository: "/repo",
@@ -182,8 +186,15 @@ test("Done and All count read completed tasks the list left out", () => {
   });
 
   assert.equal(filterCounts(state({ repository: undefined })).completed, 7);
-  // A search loads them, so it counts only what it matches.
-  assert.equal(filterCounts(state({ search: "t" })).completed, 0);
+  // A search counts its matches once the list reads with it, and every
+  // unloaded task until then.
+  assert.equal(filterCounts(state({ search: "t" })).completed, 2);
+
+  assert.equal(
+    filterCounts(state({ search: "t", readCompletedPages: { search: "t" } }))
+      .completed,
+    1,
+  );
 });
 
 test("the filter follows the first nonempty one in order until chosen", () => {
