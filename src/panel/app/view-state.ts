@@ -14,6 +14,7 @@ import {
 import type {
   Filter,
   PersistedDialog,
+  PersistedUiState,
   PersistedViewState,
   Tab,
   UiStatePersistence,
@@ -33,6 +34,8 @@ const keys = {
 } as const;
 
 const DIALOG_STORAGE_KEY = "subagent-extension-for-codex.dialog.v1";
+
+const DIALOG_CHAT_STORAGE_KEY = "subagent-extension-for-codex.dialog-chat.v1";
 
 const SETTINGS_SECTION_STORAGE_KEY =
   "subagent-extension-for-codex.settings-section.v1";
@@ -154,70 +157,64 @@ function readDialogs(storage?: Storage): PersistedDialog[] {
   }
 }
 
-function dialogStackIdentity(dialogs: PersistedDialog[]) {
-  return JSON.stringify(dialogs.map(({ draft: _draft, ...dialog }) => dialog));
+type SavedDialogStack = Pick<PersistedUiState, "dialogs" | "dialogChat">;
+
+function readDialogStack(storage?: Storage): SavedDialogStack {
+  const dialogs = readDialogs(storage);
+  const chat = readString(storage, DIALOG_CHAT_STORAGE_KEY);
+
+  return {
+    ...(dialogs.length ? { dialogs } : {}),
+    ...(dialogs.length && chat ? { dialogChat: chat } : {}),
+  };
 }
 
-/** Keeps shareable view choices in the URL and private dialog drafts in local storage. */
-export function browserUiState(win: Window = window): UiStatePersistence {
-  const storage = pageStorage(win);
-  const composerDrafts = browserComposerDrafts(storage);
+function dialogStackIdentity({ dialogs = [], dialogChat }: SavedDialogStack) {
+  return JSON.stringify({
+    dialogChat,
+    dialogs: dialogs.map(({ draft: _draft, ...dialog }) => dialog),
+  });
+}
 
-  let persistedDialogs = readDialogs(storage);
+/**
+ * Keeps the dialog stack with its drafts and chat digest, and the last Settings
+ * section, in page storage. A new or closed dialog saves at once, and draft
+ * edits wait for typing to pause. Panels can share the storage, so a panel
+ * clears only a stack it saved or reopened.
+ */
+function storedDialogs(storage?: Storage) {
+  let persisted = readDialogStack(storage);
   let persistedSettingsSection = settingsSection(
     readString(storage, SETTINGS_SECTION_STORAGE_KEY),
   );
-  const searchSave = deferredSave();
   const dialogSave = deferredSave();
-  let persistedSearch =
-    new URL(win.location.href).searchParams.get(keys.search) ?? "";
+  let owned = false;
 
-  const saveSearch = (search: string) => {
-    const url = new URL(win.location.href);
-    if (search) url.searchParams.set(keys.search, search);
-    else url.searchParams.delete(keys.search);
-    persistedSearch = search;
-    replaceUrl(win, url);
-  };
-
-  const saveDialogs = (dialogs: PersistedDialog[]) => {
-    persistedDialogs = dialogs;
+  const saveDialogs = (stack: SavedDialogStack) => {
+    persisted = stack;
+    const dialogs = stack.dialogs ?? [];
 
     writeString(
       storage,
       DIALOG_STORAGE_KEY,
       dialogs.length ? JSON.stringify(dialogs) : undefined,
     );
+
+    writeString(
+      storage,
+      DIALOG_CHAT_STORAGE_KEY,
+      dialogs.length ? stack.dialogChat : undefined,
+    );
   };
 
   return {
-    composerDrafts,
-    get initial() {
-      const url = new URL(win.location.href);
-
-      const openIds = new Set(
-        persistedDialogIds.filter(
-          (id) => url.searchParams.get(dialogKey(id)) === "1",
-        ),
-      );
-
-      const dialogs = readDialogs(storage).filter((dialog) =>
-        openIds.has(persistedDialogId(dialog)),
-      );
-
-      const section =
-        settingsSection(url.searchParams.get(keys.section)) ??
-        persistedSettingsSection;
-
-      return {
-        view: read(url),
-        ...(section ? { lastSettingsSection: section } : {}),
-        ...(dialogs.length ? { dialogs } : {}),
+    stack: () => persisted,
+    settingsSection: () => persistedSettingsSection,
+    save(state: PersistedUiState) {
+      const stack: SavedDialogStack = {
+        dialogs: state.dialogs ?? [],
+        dialogChat: state.dialogChat,
       };
-    },
-    save: (state) => {
-      const dialogs = state.dialogs ?? [];
-      const search = state.view.search ?? "";
 
       if (
         state.lastSettingsSection &&
@@ -232,6 +229,69 @@ export function browserUiState(win: Window = window): UiStatePersistence {
         );
       }
 
+      if (stack.dialogs?.length) owned = true;
+      else if (!owned) return;
+
+      if (dialogStackIdentity(stack) !== dialogStackIdentity(persisted)) {
+        dialogSave.schedule();
+        saveDialogs(stack);
+      } else {
+        const changed =
+          JSON.stringify(stack.dialogs) !==
+          JSON.stringify(persisted.dialogs ?? []);
+
+        dialogSave.schedule(changed ? () => saveDialogs(stack) : undefined);
+      }
+    },
+    flush: dialogSave.flush,
+  };
+}
+
+/** Keeps shareable view choices in the URL and private dialog drafts in local storage. */
+export function browserUiState(win: Window = window): UiStatePersistence {
+  const storage = pageStorage(win);
+  const composerDrafts = browserComposerDrafts(storage);
+  const dialogs = storedDialogs(storage);
+  const searchSave = deferredSave();
+  let persistedSearch =
+    new URL(win.location.href).searchParams.get(keys.search) ?? "";
+
+  const saveSearch = (search: string) => {
+    const url = new URL(win.location.href);
+    if (search) url.searchParams.set(keys.search, search);
+    else url.searchParams.delete(keys.search);
+    persistedSearch = search;
+    replaceUrl(win, url);
+  };
+
+  return {
+    composerDrafts,
+    get initial() {
+      const url = new URL(win.location.href);
+
+      const openIds = new Set(
+        persistedDialogIds.filter(
+          (id) => url.searchParams.get(dialogKey(id)) === "1",
+        ),
+      );
+
+      const openDialogs = readDialogs(storage).filter((dialog) =>
+        openIds.has(persistedDialogId(dialog)),
+      );
+
+      const section =
+        settingsSection(url.searchParams.get(keys.section)) ??
+        dialogs.settingsSection();
+
+      return {
+        view: read(url),
+        ...(section ? { lastSettingsSection: section } : {}),
+        ...(openDialogs.length ? { dialogs: openDialogs } : {}),
+      };
+    },
+    save: (state) => {
+      const search = state.view.search ?? "";
+
       // Filtering stays live; only the URL write waits for typing to pause.
       searchSave.schedule(
         search !== persistedSearch ? () => saveSearch(search) : undefined,
@@ -240,44 +300,46 @@ export function browserUiState(win: Window = window): UiStatePersistence {
       const url = write(
         new URL(win.location.href),
         state.view,
-        dialogs,
+        state.dialogs ?? [],
         persistedSearch,
       );
 
       replaceUrl(win, url);
-
-      if (
-        dialogStackIdentity(dialogs) !== dialogStackIdentity(persistedDialogs)
-      ) {
-        dialogSave.schedule();
-        saveDialogs(dialogs);
-      } else {
-        const changed =
-          JSON.stringify(dialogs) !== JSON.stringify(persistedDialogs);
-
-        dialogSave.schedule(changed ? () => saveDialogs(dialogs) : undefined);
-      }
+      // Each tab's URL picks its own dialogs, so the stack needs no chat.
+      dialogs.save({ ...state, dialogChat: undefined });
     },
     flush() {
       searchSave.flush();
-      dialogSave.flush();
+      dialogs.flush();
       composerDrafts.flush();
     },
   };
 }
 
 /**
- * Keeps only unsent composer text in a real host's frame storage. Codex keeps
- * that storage on disk per app origin, so a reload or restart keeps the text.
+ * Keeps unsent composer text, open dialogs with their drafts and the last
+ * Settings section in a real host's frame storage, which Codex keeps on disk.
+ * Every panel in the host shares that storage, so view choices come from the
+ * host's opening data instead.
  */
 export function hostUiState(win: Window = window): UiStatePersistence {
-  const composerDrafts = browserComposerDrafts(pageStorage(win));
+  const storage = pageStorage(win);
+  const composerDrafts = browserComposerDrafts(storage);
+  const dialogs = storedDialogs(storage);
+  const section = dialogs.settingsSection();
 
   return {
     composerDrafts,
-    initial: { view: {} },
-    save: () => undefined,
-    flush: () => composerDrafts.flush(),
+    initial: {
+      view: {},
+      ...(section ? { lastSettingsSection: section } : {}),
+      ...dialogs.stack(),
+    },
+    save: (state) => dialogs.save(state),
+    flush() {
+      dialogs.flush();
+      composerDrafts.flush();
+    },
   };
 }
 

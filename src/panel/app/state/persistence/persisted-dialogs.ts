@@ -2,6 +2,7 @@ import type {
   DialogState,
   PersistedDialog,
   PersistedDialogDraft,
+  PersistedUiState,
   Snapshot,
   Task,
 } from "../types.ts";
@@ -30,18 +31,39 @@ export type DialogDrafts = Pick<
   | "saveSettingsSection"
 >;
 
-interface SavedDialogs {
-  dialogs?: PersistedDialog[];
-  lastSettingsSection?: string;
+type SavedDialogs = Pick<
+  PersistedUiState,
+  "dialogs" | "dialogChat" | "lastSettingsSection"
+>;
+
+/**
+ * Identifies a chat, or `-` for all chats, in saved state without saving its
+ * ID. A collision would only reopen a dialog in another chat.
+ */
+export function chatDigest(conversation?: string) {
+  if (!conversation) return "-";
+  // 32-bit FNV-1a
+  let hash = 0x811c9dc5;
+
+  for (const char of conversation) {
+    hash ^= char.codePointAt(0) ?? 0;
+    hash = Math.imul(hash, 0x01000193);
+  }
+
+  return (hash >>> 0).toString(36);
 }
 
 /**
  * The dialogs the panel reopens after a reload, oldest first, with their
  * unsent drafts. The last one is the open dialog. Restoring one reads fresh
  * server data, and a dialog whose subject is gone is dropped for the one below.
+ * Where panels for several chats share the saved stack, its adapter records
+ * the chat, and a panel ignores a stack opened in another chat.
  */
 export class PersistedDialogs {
   private dialogs: PersistedDialog[];
+  /** The chat the reloaded stack came from, until the panel checks it. */
+  private savedChat?: string;
   private settingsSection?: string;
 
   constructor(
@@ -49,6 +71,7 @@ export class PersistedDialogs {
     saved: SavedDialogs = {},
   ) {
     this.dialogs = saved.dialogs ?? [];
+    if (this.dialogs.length) this.savedChat = saved.dialogChat;
 
     this.settingsSection = saved.lastSettingsSection;
   }
@@ -57,13 +80,37 @@ export class PersistedDialogs {
     return this.dialogs.at(-1);
   }
 
+  /** The latest saved dialog, once the panel knows it belongs to this chat. */
+  reopenable() {
+    return this.checkSavedChat() ? this.latest() : undefined;
+  }
+
+  /**
+   * Ignores a reloaded stack that another chat's panel saved, which stays
+   * saved for that panel. Returns false until the panel knows its chat.
+   */
+  private checkSavedChat() {
+    if (this.savedChat === undefined) return true;
+    const { conversation, scopeKnown } = this.context.snapshot();
+    if (!scopeKnown) return false;
+
+    if (this.savedChat !== chatDigest(conversation)) this.dialogs = [];
+    this.savedChat = undefined;
+
+    return true;
+  }
+
   /** What the view state saves for dialogs. */
   saved(): SavedDialogs {
+    const { conversation } = this.context.snapshot();
+
     return {
       ...(this.settingsSection
         ? { lastSettingsSection: this.settingsSection }
         : {}),
-      ...(this.dialogs.length ? { dialogs: [...this.dialogs] } : {}),
+      ...(this.dialogs.length
+        ? { dialogs: [...this.dialogs], dialogChat: chatDigest(conversation) }
+        : {}),
     };
   }
 
@@ -155,6 +202,7 @@ export class PersistedDialogs {
 
   /** Reopens the latest saved dialog when none is open. */
   restore(tasks: Task[], scope: number) {
+    if (!this.checkSavedChat()) return;
     let saved = this.latest();
 
     while (

@@ -11,6 +11,7 @@ import {
   task,
 } from "./controller-test-harness.ts";
 import { Controller } from "./controller.ts";
+import { chatDigest } from "./persistence/persisted-dialogs.ts";
 import { effectiveFilter, visibleTasks } from "./selectors.ts";
 
 test("browser view state seeds the first render, restores a task, and persists list navigation", async (t) => {
@@ -381,4 +382,35 @@ test("a refresh that changes nothing notifies no subscriber and saves no view st
   await controller.refresh();
 
   assert.ok(notifications > 0);
+});
+
+// Settings reopens at startup, before a real host's panel knows its chat.
+test("a reloaded Settings page reopens only in the chat it was opened in", async (t) => {
+  const stack = {
+    view: {},
+    dialogs: [{ kind: "settings" as const }],
+    dialogChat: chatDigest("chat-a"),
+  };
+
+  async function reload(conversation: string) {
+    const transport = new FakeTransport();
+    transport.context = { panel_scope: { conversation_id: conversation } };
+    const { controller, saved } = setupWithViewState(stack, transport);
+    t.onTestFinished(() => controller.dispose());
+    const pages = [controller.getSnapshot().page];
+    controller.subscribe(() => pages.push(controller.getSnapshot().page));
+    await controller.start();
+    await flush();
+
+    return { dialog: controller.getSnapshot().dialog, pages, saved };
+  }
+
+  const same = await reload("chat-a");
+  assert.equal(same.dialog?.kind, "settings");
+  assert.equal(same.pages.at(-1), "settings");
+
+  const other = await reload("chat-b");
+  assert.equal(other.dialog, undefined);
+  assert.ok(!other.pages.includes("settings"));
+  assert.equal(other.saved.at(-1)?.dialogs, undefined);
 });
