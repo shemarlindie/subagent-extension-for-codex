@@ -293,7 +293,7 @@ export class Controller {
         },
         save: () => this.saveViewState(),
         show: (dialog) => this.patch({ dialog, formError: "" }),
-        openSettings: () => void this.panelSettings.open(),
+        openSettings: () => this.reopenSettings(),
         openDelegate: (...args) => this.newTasks.openDelegate(...args),
       },
       viewState?.initial,
@@ -306,16 +306,18 @@ export class Controller {
     // Seed URL-backed controls before the first render, then validate task data on load.
     this.state = {
       ...initial,
-      page:
-        this.persistedDialogs.latest()?.kind === "settings"
-          ? "settings"
-          : (this.restoredView.page ?? initial.page),
+      page: this.restoredView.page ?? initial.page,
       filter: this.restoredView.filter ?? initial.filter,
       search: this.restoredView.search ?? initial.search,
       tab: this.restoredView.tab ?? initial.tab,
       selected: restoredSelection,
       loadingTaskHistory: restoredSelection,
     };
+
+    // A real host's saved Settings page waits until the panel knows its chat.
+    if (this.persistedDialogs.reopenable()?.kind === "settings") {
+      this.state = { ...this.state, page: "settings" };
+    }
   }
 
   getSnapshot = () => this.state;
@@ -351,6 +353,12 @@ export class Controller {
       view: persistView(this.state, this.selection.browsing),
       ...this.persistedDialogs.saved(),
     });
+  }
+
+  /** Reopens a saved Settings page, which waits for a real host's chat. */
+  private reopenSettings() {
+    if (this.state.page !== "settings") this.patch({ page: "settings" });
+    void this.panelSettings.open();
   }
 
   private closeDialog() {
@@ -416,10 +424,10 @@ export class Controller {
       });
 
       this.patch({ connected: true, loginRequired: false });
-      const savedDialog = this.persistedDialogs.latest();
+      const savedDialog = this.persistedDialogs.reopenable();
 
       if (!this.state.dialog && savedDialog?.kind === "settings") {
-        void this.panelSettings.open();
+        this.reopenSettings();
       } else if (!this.state.dialog && savedDialog?.kind === "delegate") {
         this.newTasks.openDelegate(
           savedDialog.repository,

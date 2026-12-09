@@ -333,8 +333,8 @@ the panel. For exported settings and file locations, see
 [Copy settings between computers](configuration.md#copy-settings-between-computers).
 
 Tabs, drafts, answers, reading positions and viewed files last for the panel
-session. The standalone console and development host also keep view state and
-dialog drafts across reloads. See
+session. Open dialogs and their drafts survive a reload, and the standalone
+console and development host also keep the view. See
 [State and persistence](panel-architecture.md#state-and-persistence) for what
 each host keeps.
 
