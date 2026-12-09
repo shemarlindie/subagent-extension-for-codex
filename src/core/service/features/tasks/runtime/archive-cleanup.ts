@@ -13,9 +13,10 @@ export const ARCHIVE_CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
  * Cleans up tasks archived at least an hour before `now`, oldest first and one
  * at a time, until shutdown: removes their pin, staged visual files, empty
  * data folders, and their worktree when it has no uncommitted changes,
- * keeping the branch and published visuals. A task that is running or has a
- * worktree change running waits for a later sweep. Nothing awaits it in
- * production, so each task's failure is logged and never thrown.
+ * keeping the branch and published visuals. A task that is running, or has a
+ * worktree or provider session change pending, waits for a later sweep.
+ * Nothing awaits it in production, so each task's failure is logged and never
+ * thrown.
  */
 export async function cleanArchivedTasks(c: Control, now = Date.now()) {
   const before = new Date(now - ARCHIVE_CLEANUP_DELAY_MS).toISOString();
@@ -33,7 +34,8 @@ export async function cleanArchivedTasks(c: Control, now = Date.now()) {
       if (
         !c.archive.awaitsCleanup(id, archived_at) ||
         c.active.has(id) ||
-        c.worktreeChanges.has(id)
+        c.worktreeChanges.has(id) ||
+        c.sessionArchiving.has(id)
       ) {
         continue;
       }
