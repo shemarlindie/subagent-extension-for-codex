@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { pageReadCompleted } from "../../../core/shared/tasks/read-completed-pages.ts";
+import { pageReadCompleted } from "../../../../dev/panel/scenarios/task-list-tools.ts";
 import { flush, setup, task } from "./controller-test-harness.ts";
 import { filterCounts } from "./selectors.ts";
 import type { Task } from "./types.ts";

@@ -501,7 +501,7 @@ test("the panel's opening tasks carry their read state", async (t) => {
   assert.equal(opened?.read_through, 0);
 });
 
-test("the task list leaves out read completed tasks unless asked, keeping included, blocked and newest ones", async (t) => {
+test("the task list leaves out read completed tasks unless asked, keeping included, pinned, blocked and newest ones", async (t) => {
   const f = await fixture(t);
   const a = await f.repo("a");
   const b = await f.repo("b");
@@ -519,6 +519,8 @@ test("the task list leaves out read completed tasks unless asked, keeping includ
 
   f.c.store.markRead(completed("read_a", a, 1));
   f.c.store.markRead(completed("read_b", b, 2));
+  f.c.store.markRead(completed("pinned", b, 2));
+  f.c.pins.setPins("alice", [{ task_id: "pinned", pinned: true }]);
   f.c.store.markRead(completed("included", a, 3));
   completed("unread", a, 4);
   const marked = completed("marked", b, 5);
@@ -554,7 +556,15 @@ test("the task list leaves out read completed tasks unless asked, keeping includ
   };
 
   assert.deepEqual(ids("none"), {
-    tasks: ["newest", "blocked", "running", "marked", "unread", "included"],
+    tasks: [
+      "newest",
+      "blocked",
+      "running",
+      "marked",
+      "unread",
+      "included",
+      "pinned",
+    ],
     read_completed: { [a]: 1, [b]: 1 },
   });
 
@@ -566,6 +576,7 @@ test("the task list leaves out read completed tasks unless asked, keeping includ
     "unread",
     "included",
     "read_b",
+    "pinned",
     "read_a",
   ]);
 });

@@ -25,6 +25,7 @@ import {
   type ReadState,
 } from "../../../../shared/tasks/conversation/unread.ts";
 import { type Task } from "../../../../shared/tasks/model.ts";
+import type { ReadCompletedPaging } from "../../../../shared/tasks/read-completed-pages.ts";
 import { now } from "../../../../shared/time.ts";
 import {
   openDatabase,
@@ -43,9 +44,9 @@ import { clearEndedRequests } from "./pending-update-store.ts";
 import { publishListeners } from "./publish-listeners.ts";
 import { ReadMetrics } from "./read-metrics.ts";
 import { events, taskRead, tasks } from "./schema.ts";
+import { registerTaskSearch, taskListRows } from "./task-list-rows.ts";
 import {
   listEntries,
-  readCompletedFlags,
   readFields,
   readTasks,
   refreshAttention,
@@ -82,6 +83,7 @@ export class Store {
   bus = new EventEmitter().setMaxListeners(0);
   constructor(path: string) {
     this.database = openDatabase(path);
+    registerTaskSearch(this.database);
     this.messages = new MessageStore(this.database);
   }
 
@@ -243,17 +245,16 @@ export class Store {
   }
 
   /**
-   * An owner's tasks matching `filters`, newest first, with their repository
-   * and whether each is a completed task the owner has read. `withText` adds
-   * the fields a list search matches.
+   * The IDs and read completed counts of an owner's task list, as
+   * `taskListRows` describes.
    */
-  readCompletedFlags(owner: string, filters: TaskFilters, withText = false) {
-    return readCompletedFlags(
-      this.orm,
-      taskFilters(owner, filters),
-      newest,
-      withText,
-    );
+  taskList(
+    owner: string,
+    filters: Omit<TaskFilters, "include">,
+    include?: readonly string[],
+    paging?: ReadCompletedPaging,
+  ) {
+    return taskListRows(this.orm, owner, filters, include, paging);
   }
 
   /** Every owner's tasks, optionally for one project, newest first. */
