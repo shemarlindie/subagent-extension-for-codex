@@ -95,6 +95,16 @@ export const projectTasks: Task[] = [
     "completed",
     38,
   ),
+  // A long history, so Done and All load it a page at a time.
+  ...Array.from({ length: 60 }, (_, index) =>
+    project(
+      docsSite.repository,
+      `preview-docs-history-${index + 1}`,
+      `Proofread docs page ${index + 1}`,
+      "completed",
+      index - 60,
+    ),
+  ),
   // A worktree default fell back, because the folder has no Git.
   {
     ...project(

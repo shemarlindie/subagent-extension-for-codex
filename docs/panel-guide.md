@@ -140,8 +140,12 @@ long title to see the rest. **Details** shows the task's total runtime.
 - A collapsed header shows its task count, and dots when a hidden task needs
   attention, works or is unread.
 - When several projects are listed, a long group shows its first five tasks and
-  **Show N more**, which flags hidden tasks the same way. **Show less** folds it
-  again. The selected task always stays listed. Searching shows every match.
+  **Show N more**, which shows up to 25 more and flags hidden tasks the same
+  way. **Show less** folds it back to five. The selected task always stays
+  listed. Searching shows every match.
+- **Done** and **All** load read completed tasks 25 per project at a time, and
+  **Show N more · M left** loads more. Counts and search include tasks not yet
+  loaded.
 - Choosing a task from outside the list, such as from a toast, opens its group.
 - **Show only this project** in the header's actions menu selects that project.
 
