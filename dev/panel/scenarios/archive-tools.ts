@@ -10,7 +10,10 @@ const archived = new Map<string, string>();
 /** When a fixture task was archived, until the preview reloads. */
 export const previewArchivedAt = (taskId: string) => archived.get(taskId);
 
-/** Archives or unarchives fixture tasks with the service's rules. */
+/**
+ * Archives or unarchives fixture tasks with the service's rules. With `stop`,
+ * it archives tasks with pending work as if they had stopped.
+ */
 export function previewArchiveTool(
   tasks: Task[],
   args: Record<string, unknown>,
@@ -24,7 +27,9 @@ export function previewArchiveTool(
 
   const archiving = !!args.archived;
 
-  const skipped = archiving ? listed.filter((task) => !archivable(task)) : [];
+  const skipped =
+    archiving && !args.stop ? listed.filter((task) => !archivable(task)) : [];
+
   const changed = listed.filter((task) => !skipped.includes(task));
   const at = new Date().toISOString();
 

@@ -87,12 +87,17 @@ export function taskLifecycleTools(c: Control, owner: string) {
     }),
     app_set_tasks_archived: tool({
       description:
-        "User interface only: archive or unarchive tasks. Archived tasks leave the panel's task lists until unarchived or sent a message. Archiving skips tasks that haven't stopped or that have a pending request or queued messages, and then removes archived tasks' worktrees that have no uncommitted changes in the background, keeping their branches. Returns task_ids, the tasks changed, and skipped.",
+        "User interface only: archive or unarchive tasks. Archived tasks leave the panel's task lists until unarchived or sent a message. Archiving skips tasks that haven't stopped or that have a pending request or queued messages, unless stop is true: then it first stops their turns and discards their waiting messages. It then removes archived tasks' worktrees that have no uncommitted changes in the background, keeping their branches. Returns task_ids, the tasks changed, and skipped.",
       schema: z.strictObject({
         task_ids: taskIds,
         archived: z.boolean(),
+        stop: z.boolean().default(false),
       }),
-      run: (a) => setTasksArchived(c, owner, a.task_ids, a.archived).result,
+      run: async (a) => {
+        if (a.archived && a.stop) await c.stopTasks(owner, a.task_ids);
+
+        return setTasksArchived(c, owner, a.task_ids, a.archived).result;
+      },
     }),
     app_set_task_pins: tool({
       description:

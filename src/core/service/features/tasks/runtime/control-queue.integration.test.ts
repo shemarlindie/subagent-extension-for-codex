@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 
-import { test } from "vitest";
+import { test, vi } from "vitest";
 
 import { SendRejectedError } from "../../../../shared/tasks/conversation/send-errors.ts";
 import { WAITING_MESSAGE_LIMIT } from "../../../../shared/tasks/conversation/waiting-limit.ts";
+import { callTool } from "../../../platform/server/tools.ts";
 import type { RunContext } from "../../providers/types.ts";
 import {
   eventData,
@@ -738,4 +739,54 @@ test("undo keeps only the latest removed messages", async () => {
   assert.deepEqual(removed(), kept);
 
   await c.close();
+});
+
+test("archiving with stop ends the turn and discards waiting messages, without resending an uncertain steer", async () => {
+  const worker = Object.assign(new TestProvider(), {
+    retainsExecution: true as const,
+  });
+
+  const ready = Promise.withResolvers<void>();
+
+  vi.spyOn(worker, "run").mockImplementationOnce(async (ctx, prompt) => {
+    const { execution } = ctx;
+    assert.ok(execution);
+
+    ctx.acceptSteers((steer) => {
+      execution.submitting(steer.id);
+
+      return true;
+    });
+
+    ready.resolve();
+
+    await new Promise((resolve) =>
+      ctx.signal.addEventListener("abort", resolve, { once: true }),
+    );
+
+    return { reply: prompt };
+  });
+
+  const { c, repo, store } = await setup(worker);
+  const t = await c.start("alice", input(repo));
+  await ready.promise;
+  const steer = await c.send("alice", t.id, "Steer", "user");
+  await c.send("alice", t.id, "Later", "user", { delivery: "queue" });
+
+  const archive = (stop: boolean) =>
+    callTool(
+      c,
+      "alice",
+      "app_set_tasks_archived",
+      { task_ids: [t.id], archived: true, stop },
+      "user",
+    );
+
+  assert.deepEqual(await archive(false), { task_ids: [], skipped: [t.id] });
+  assert.deepEqual(await archive(true), { task_ids: [t.id], skipped: [] });
+
+  const archived = store.find(t.id, "alice", "only");
+  assert.equal(archived?.status, "interrupted");
+  assert.deepEqual(archived.queue, []);
+  assert.equal(archived.steer_decisions?.[steer.message_id]?.resend, false);
 });
