@@ -9,6 +9,7 @@ import type { Task } from "../../../../app/state/types.ts";
 import { Button } from "../../../../shared/components/button/button.tsx";
 import { useAutoList } from "../../../../shared/components/motion/auto-list.ts";
 import { Presence } from "../../../../shared/components/motion/presence.tsx";
+import { QueueMessageText } from "./queue-message-text.tsx";
 import { QueuedMessageRow, type QueueAction } from "./queued-message-row.tsx";
 import { UncertainMessageRow } from "./uncertain-message-row.tsx";
 import { useQueueScroll } from "./use-queue-scroll.ts";
@@ -155,7 +156,7 @@ export const MessageQueue = memo(function MessageQueue({
               {pending.map((item) => (
                 <li key={item.id}>
                   <div className="chat-queue-item" data-message={item.id}>
-                    <p className="chat-queue-text">{item.message}</p>
+                    <QueueMessageText text={item.message} />
                   </div>
                 </li>
               ))}

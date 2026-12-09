@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 
 import type { UiStatePersistence } from "./state/types.ts";
-import { browserUiState, embeddedDevHostUiState } from "./view-state.ts";
+import {
+  browserUiState,
+  embeddedDevHostUiState,
+  hostUiState,
+} from "./view-state.ts";
 
 function page(href: string) {
   let currentUrl = new URL(href);
@@ -315,6 +319,26 @@ test("an embedded dev panel shares its host's URL and local dialog storage", () 
   assert.equal(url.searchParams.get("dw_dlg_project"), "1");
   assert.equal(embedded.initial.dialogs?.[0]?.kind, "project");
   assert.equal(embeddedDevHostUiState(host.win), undefined);
+});
+
+test("a real host keeps unsent composer text across a reload and nothing else", () => {
+  const frame = page("codex-sandbox://mcp-app.example/panel.html");
+  const before = hostUiState(frame.win);
+
+  before.save({ view: { selected: "task-2" } });
+  before.composerDrafts?.write("task", "task-2", "Half-written reply");
+  before.flush?.();
+
+  const after = hostUiState(frame.win);
+
+  assert.deepEqual(after.initial, { view: {} });
+
+  assert.equal(
+    after.composerDrafts?.read("task", "task-2"),
+    "Half-written reply",
+  );
+
+  assert.equal(frame.href, "codex-sandbox://mcp-app.example/panel.html");
 });
 
 test("Projects page survives reload alongside the task view and Back clears its URL choice", () => {

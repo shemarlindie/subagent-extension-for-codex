@@ -32,3 +32,20 @@ test("scrolling closes an open tooltip at once, even inside a nested container",
 
   expect(screen.queryByRole("tooltip")).toBeNull();
 });
+
+test("scrolling a tooltip's own text keeps it open", async () => {
+  onTestFinished(cleanup);
+
+  const view = render(
+    <TooltipWrapper label="Long message">
+      <button type="button">Message</button>
+    </TooltipWrapper>,
+  );
+
+  await userEvent.setup().hover(view.getByRole("button"));
+  const tooltip = await screen.findByRole("tooltip");
+
+  fireEvent.scroll(tooltip);
+
+  expect(screen.queryByRole("tooltip")).not.toBeNull();
+});

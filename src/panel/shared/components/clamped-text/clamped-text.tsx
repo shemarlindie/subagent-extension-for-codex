@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { Button } from "../button/button.tsx";
-import { canAnimate } from "../motion/motion-utils.ts";
 import { useAnimatedHeight } from "../motion/use-animated-height.ts";
+import { useClampOverflow } from "./use-clamp-overflow.ts";
 
 type ClampedTextProps = {
   /** Styles the text. Clamp it in CSS while it has no `data-open` attribute. */
@@ -17,27 +17,10 @@ type ClampedTextProps = {
 export function ClampedText({ className, children }: ClampedTextProps) {
   const ref = useRef<HTMLParagraphElement>(null);
   const [open, setOpen] = useState(false);
-  const [overflowing, setOverflowing] = useState(false);
   useAnimatedHeight(ref, open);
 
-  // Measure only the settled clamp. Mid-animation sizes would briefly hide
-  // the button as it closes the text, and take its focus.
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!element || open) return;
-
-    const measure = () => {
-      if (canAnimate(element) && element.getAnimations().length > 0) return;
-      setOverflowing(element.scrollHeight > element.clientHeight + 1);
-    };
-
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-
-    return () => observer.disconnect();
-  }, [children, open]);
+  // Measured only while closed, so opening keeps the button and its focus.
+  const overflowing = useClampOverflow(ref, !open, children);
 
   return (
     <>
