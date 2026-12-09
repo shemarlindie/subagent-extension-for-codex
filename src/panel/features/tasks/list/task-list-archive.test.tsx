@@ -132,7 +132,7 @@ test("a project's header menu reads the read completed tasks the list left out b
       {
         conversation_id: null,
         repository: "/repo/a",
-        include_read_completed: true,
+        read_completed: "all",
       },
     ],
     [

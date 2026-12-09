@@ -78,25 +78,39 @@ export function taskFilters(
   );
 }
 
+const bodyText = (field: string) =>
+  sql<string | null>`json_extract(${tasks.body}, ${`$.${field}`})`;
+
+/** The fields a task list search matches. */
+const searchFields = {
+  title: bodyText("title"),
+  description: bodyText("description"),
+  worker_profile: bodyText("worker_profile"),
+};
+
 /**
- * Each task matching `where`, in `order`, with its repository, whether it is
- * pinned and whether it is a completed task the owner has read. Bodies stay
+ * Each task matching `where`, in `order`, with its repository and creation
+ * time, whether it is pinned and whether it is a completed task the owner has
+ * read. `withText` adds the fields a list search matches. Bodies stay
  * undecoded.
  */
 export function readCompletedFlags(
   orm: Database["orm"],
   where: SQL | undefined,
   order: SQL,
+  withText: boolean,
 ) {
   return orm
     .select({
       id: tasks.id,
       repository: taskRepository,
+      created_at: sql<string>`${tasks.created_at}`,
       pinned: sql<number>`${taskPins.task_id} is not null`.mapWith(Boolean),
       readCompleted:
         sql<number>`${tasks.status} = 'completed' and not ${blocked} and not (${unread(orm)})`.mapWith(
           Boolean,
         ),
+      ...(withText && searchFields),
     })
     .from(tasks)
     .leftJoin(taskRead, eq(taskRead.task_id, tasks.id))

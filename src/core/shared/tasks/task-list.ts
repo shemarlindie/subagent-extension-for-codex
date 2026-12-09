@@ -6,6 +6,23 @@ import { replyExcerpt } from "./conversation/reply.ts";
 import type { ReadState } from "./conversation/unread.ts";
 import type { Task, TaskView } from "./model.ts";
 import { planSummary } from "./plan.ts";
+import type { ReadCompletedCursor } from "./read-completed-pages.ts";
+
+/** Whether a task matches a task list search, which ignores case. */
+export const matchesSearch = (
+  task: {
+    id: string;
+    title?: string | null;
+    description?: string | null;
+    worker_profile?: string | null;
+  },
+  search: string,
+) =>
+  !search ||
+  [task.title, task.description, task.worker_profile, task.id]
+    .join(" ")
+    .toLowerCase()
+    .includes(search.toLowerCase());
 
 /** The start of a task's latest reply, so a list can be scanned without opening each task. */
 export type ReplyExcerpt = {
@@ -67,11 +84,15 @@ export type PanelTaskMarks = {
 
 /**
  * The panel's task list. `read_completed` counts, by repository, the
- * completed tasks the user has read that it leaves out.
+ * completed tasks the user has read that it leaves out, and
+ * `read_completed_matching` those that match a paged read's search. A paged
+ * read returns each repository's cursor in `read_completed_through`.
  */
 export type PanelTaskList = {
   tasks: PanelTask[];
   read_completed?: Record<string, number>;
+  read_completed_matching?: Record<string, number>;
+  read_completed_through?: Record<string, ReadCompletedCursor>;
 };
 
 /** A latest `agent.reply` event as a listed task's excerpt. */

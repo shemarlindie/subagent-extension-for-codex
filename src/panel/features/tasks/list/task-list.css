@@ -423,22 +423,39 @@
 .task-group-toggle[data-panel-open] .task-group-count {
   opacity: 0;
 }
-/* "Show more" and "Show less" match the header toggle's box. The extra bottom
-   margin matches a row's bottom padding, so a later group sits as far below
-   them as below a row. */
-.task-group-more {
+/* "Show more" and "Show less" share the last row of a project's tasks, with
+   "Show less" at the end, so it stays put as "Show more" comes and goes. The
+   extra bottom margin matches a row's bottom padding, so a later group sits
+   as far below the row as below a task. */
+.task-group-footer {
+  display: flex;
+  gap: 4px;
+  margin: 2px 6px 4px 2px;
+}
+/* They match the header toggle's box. */
+.task-group-more,
+.task-group-less {
   display: flex;
   align-items: center;
   gap: 5px;
-  width: calc(100% - 8px);
   height: calc(var(--task-group-header-height) - 4px);
-  margin: 2px 6px 4px 2px;
   padding: 0 6px;
   color: var(--muted);
   font-size: 11px;
   text-align: start;
 }
-.task-group-more:hover {
+/* In a short row, the label ends in an ellipsis. */
+.task-group-more {
+  flex: 1;
+  min-width: 0;
+}
+.task-group-less {
+  flex: none;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+.task-group-more:hover,
+.task-group-less:hover {
   color: var(--text);
 }
 /* A collapsed group's hidden-task dots sit where the project menu shows, and

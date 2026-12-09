@@ -50,12 +50,12 @@ test("panel bootstrap explicitly requests global scope; host scope skips bootstr
             conversation_id: "chat-a",
             repository: "/repo/a",
             include: [],
-            include_read_completed: false,
+            read_completed: "none",
           }
         : {
             conversation_id: null,
             include: [],
-            include_read_completed: false,
+            read_completed: "none",
           },
     );
 
@@ -192,7 +192,7 @@ test("All chats preserves repository and discards a delayed conversation respons
   ).toMatchObject({
     conversation_id: null,
     repository: "/repo/a",
-    include_read_completed: false,
+    read_completed: "none",
   });
 });
 

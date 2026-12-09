@@ -16,10 +16,12 @@ import {
   effectiveFilter,
   FILTER_LABELS,
   listedTask,
+  listsReadCompleted,
   matchesFilter,
   projectChoices,
   scopedTasks,
   TASK_LIST_FIELDS,
+  unloadedTasks,
   visibleTasks,
 } from "../../../app/state/selectors.ts";
 import type { Filter, Task } from "../../../app/state/types.ts";
@@ -33,6 +35,7 @@ import { isPinned } from "../pins/pin-order.ts";
 import { PinnedGroup } from "./pinned-group.tsx";
 import { ProjectGroups, useProjectGroups } from "./project-groups.tsx";
 import { keepRowFocus } from "./row-focus.ts";
+import { ShowMoreRow } from "./show-more-row.tsx";
 import { TaskListCount } from "./task-list-count.tsx";
 import { TaskListScrollbar } from "./task-list-scrollbar.tsx";
 import { TaskListSkeleton } from "./task-list-skeleton.tsx";
@@ -118,9 +121,13 @@ export function TaskList() {
   );
 
   const tasks = visibleTasks(list);
-  const total = scopedTasks({ ...list, search: "" }).length;
   const filter = effectiveFilter(list);
-  const narrowed = tasks.length < total || Boolean(list.search);
+  // The count includes read completed tasks the list hasn't loaded.
+  const unloaded = listsReadCompleted(filter) ? unloadedTasks(list) : 0;
+  const count = tasks.length + unloaded;
+  const unsearched = { ...list, search: "" };
+  const total = scopedTasks(unsearched).length + unloadedTasks(unsearched);
+  const narrowed = count < total || Boolean(list.search);
   const filterLabel = FILTER_LABELS[filter];
 
   const projectNames = new Map(
@@ -141,6 +148,8 @@ export function TaskList() {
     list.repository ? [] : unpinned,
     list.search,
     current,
+    (repository) => (unloaded ? unloadedTasks(list, repository) : 0),
+    (repository) => controller.readCompletedPaging.showMore(repository),
   );
 
   const shown = [
@@ -309,13 +318,33 @@ export function TaskList() {
           : empty;
       }
 
-      if (list.repository) return unpinned.map((task) => renderRow(task));
+      const { repository } = list;
+
+      if (repository) {
+        return (
+          <>
+            {unpinned.map((task) => renderRow(task))}
+            {unloaded > 0 && (
+              <div className="task-group-footer">
+                <ShowMoreRow
+                  unloaded={unloaded}
+                  loading={list.readCompletedPages.loading === repository}
+                  onShowMore={() =>
+                    controller.readCompletedPaging.showMore(repository)
+                  }
+                />
+              </div>
+            )}
+          </>
+        );
+      }
 
       // Across projects, each project's tasks sit under their own header.
       return (
         <ProjectGroups
           model={projectGroups}
           projectName={projectName}
+          loading={list.readCompletedPages.loading}
           renderRow={renderRow}
         />
       );
@@ -369,7 +398,7 @@ export function TaskList() {
           >
             <TaskListCount
               loading={taskListLoading}
-              shown={tasks.length}
+              shown={count}
               total={total}
               narrowed={narrowed}
               selection={selection}

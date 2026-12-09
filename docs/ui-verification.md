@@ -294,6 +294,9 @@ or `models`.
 | **Inspector > Bridge log**            | Lists tool calls, message and context requests, file downloads and display-mode changes, including those made while the inspector was closed. `served` names the source that answered each call.                                                                                    |
 | **Inspector > Host settings**         | Holds the controls below.                                                                                                                                                                                                                                                           |
 
+In `projects-thread`, `/demo/docs` holds 60 read completed tasks, which **Done**
+and **All** load a page at a time.
+
 Host settings:
 
 - **Sandbox cwd** supplies the chat directory. The default is the checkout,

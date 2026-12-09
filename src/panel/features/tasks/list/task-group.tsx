@@ -7,6 +7,7 @@ import {
   buttonClass,
 } from "../../../shared/components/button/button.tsx";
 import { GroupSignals } from "./group-signals.tsx";
+import { ShowMoreRow } from "./show-more-row.tsx";
 
 type TaskGroupProps = {
   repository: string;
@@ -15,8 +16,13 @@ type TaskGroupProps = {
   tasks: Task[];
   shown: Task[];
   hidden: Task[];
+  /** Read completed tasks the list hasn't loaded. */
+  unloaded: number;
+  /** Whether the next page of them is loading. */
+  loading: boolean;
   canShowLess: boolean;
-  onExpandedChange: (expanded: boolean) => void;
+  onShowMore: () => void;
+  onShowLess: () => void;
   open: boolean;
   /** Controls at the end of the header, such as the project's menu. */
   actions?: ReactNode;
@@ -25,9 +31,10 @@ type TaskGroupProps = {
 
 /**
  * A project's tasks in the task list accordion, under a header that sticks
- * while its rows scroll past. Long groups stop at a few rows until "Show
- * more". Collapsed headers and "Show more" flag hidden unread tasks and tasks
- * waiting on input.
+ * while its rows scroll past. Long groups stop at a few rows, and "Show more"
+ * reveals the next ones, loading read completed tasks the list left out when
+ * it runs short. "Show less" shares its row. Collapsed headers and "Show more"
+ * flag hidden unread tasks and tasks waiting on input.
  */
 export function TaskGroup({
   repository,
@@ -35,13 +42,18 @@ export function TaskGroup({
   tasks,
   shown,
   hidden,
+  unloaded,
+  loading,
   canShowLess,
-  onExpandedChange,
+  onShowMore,
+  onShowLess,
   open,
   actions,
   renderRow,
 }: TaskGroupProps) {
   const id = useId();
+  const count = tasks.length + unloaded;
+  const more = hidden.length > 0 || unloaded > 0;
 
   return (
     <Accordion.Item
@@ -59,9 +71,9 @@ export function TaskGroup({
               {name}
             </span>
             <span className="task-group-count">
-              {tasks.length}
+              {count}
               <span className="visually-hidden">
-                {tasks.length === 1 ? " task" : " tasks"}
+                {count === 1 ? " task" : " tasks"}
               </span>
             </span>
             <span className="task-group-signals">
@@ -73,24 +85,26 @@ export function TaskGroup({
       </div>
       <Accordion.Panel className="task-group-panel collapse-panel">
         {shown.map((task) => renderRow(task))}
-        {hidden.length > 0 && (
-          <Button
-            variant="ghost"
-            className="task-group-more"
-            onClick={() => onExpandedChange(true)}
-          >
-            Show {hidden.length} more
-            <GroupSignals tasks={hidden} tooltips />
-          </Button>
-        )}
-        {canShowLess && (
-          <Button
-            variant="ghost"
-            className="task-group-more"
-            onClick={() => onExpandedChange(false)}
-          >
-            Show less
-          </Button>
+        {(more || canShowLess) && (
+          <div className="task-group-footer">
+            {more && (
+              <ShowMoreRow
+                hidden={hidden}
+                unloaded={unloaded}
+                loading={loading}
+                onShowMore={onShowMore}
+              />
+            )}
+            {canShowLess && (
+              <Button
+                variant="ghost"
+                className="task-group-less"
+                onClick={onShowLess}
+              >
+                Show less
+              </Button>
+            )}
+          </div>
         )}
       </Accordion.Panel>
     </Accordion.Item>

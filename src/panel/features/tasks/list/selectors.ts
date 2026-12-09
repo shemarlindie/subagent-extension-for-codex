@@ -1,3 +1,4 @@
+import { matchesSearch } from "../../../../core/shared/tasks/task-list.ts";
 import type {
   Filter,
   Question,
@@ -51,6 +52,8 @@ export function statusFilter(task: Task): Exclude<Filter, "all" | "unread"> {
 export const TASK_LIST_FIELDS = [
   "tasks",
   "readCompleted",
+  "readCompletedMatching",
+  "readCompletedPages",
   "repository",
   "search",
   "filter",
@@ -78,16 +81,11 @@ export const matchesFilter = (task: Task, filter: Filter) =>
 export function scopedTasks(
   state: Pick<TaskListState, "tasks" | "repository" | "search">,
 ) {
-  const search = state.search.toLowerCase();
-
   return state.tasks.filter(
     (task) =>
       !task.archived_at &&
       (!state.repository || task.repository === state.repository) &&
-      (!search ||
-        `${task.title} ${task.description} ${task.worker_profile} ${task.id}`
-          .toLowerCase()
-          .includes(search)),
+      matchesSearch(task, state.search),
   );
 }
 
@@ -148,12 +146,16 @@ export function tasksByProject(tasks: Task[]): ProjectTasks[] {
 export const GROUP_ROW_LIMIT = 5;
 
 /**
- * A long group's rows before "Show more": the first few, plus the selected
- * task wherever it sits. When only one row would hide, the group shows it.
+ * A long group's rows up to `limit`, plus the selected task wherever it sits.
+ * When only one row would hide, the group shows it.
  */
-export function groupRows(tasks: Task[], selected?: string) {
+export function groupRows(
+  tasks: Task[],
+  selected?: string,
+  limit = GROUP_ROW_LIMIT,
+) {
   const shown = tasks.filter(
-    (task, index) => index < GROUP_ROW_LIMIT || task.id === selected,
+    (task, index) => index < limit || task.id === selected,
   );
 
   const hidden = tasks.filter((task) => !shown.includes(task));
@@ -180,25 +182,46 @@ export function groupSignals(tasks: Task[]) {
   };
 }
 
-// Done and All count read completed tasks the list hasn't loaded. A search
-// loads them, so it never counts them unloaded.
+/** Whether a filter lists completed tasks the user has read. */
+export const listsReadCompleted = (filter: Filter) =>
+  filter === "completed" || filter === "all";
+
+/**
+ * The read completed tasks in scope that the list hasn't loaded and the
+ * search matches, in one project or all. Until the list has read with the
+ * current search, it counts them all.
+ */
+export function unloadedTasks(
+  state: Pick<
+    TaskListState,
+    | "readCompleted"
+    | "readCompletedMatching"
+    | "readCompletedPages"
+    | "repository"
+    | "search"
+  >,
+  repository = state.repository,
+) {
+  const counts =
+    state.search && state.readCompletedPages.search === state.search
+      ? state.readCompletedMatching
+      : state.readCompleted;
+
+  return Object.entries(counts ?? {})
+    .filter(([project]) => !repository || project === repository)
+    .reduce((total, [, count]) => total + count, 0);
+}
+
+// Done and All count read completed tasks the list hasn't loaded.
 export function filterCounts(state: TaskListState) {
   const scoped = scopedTasks(state);
-
-  const unloaded = state.search
-    ? 0
-    : Object.entries(state.readCompleted ?? {})
-        .filter(
-          ([repository]) =>
-            !state.repository || repository === state.repository,
-        )
-        .reduce((total, [, count]) => total + count, 0);
+  const unloaded = unloadedTasks(state);
 
   return Object.fromEntries(
     FILTERS.map((filter) => [
       filter,
       scoped.filter((task) => matchesFilter(task, filter)).length +
-        (filter === "completed" || filter === "all" ? unloaded : 0),
+        (listsReadCompleted(filter) ? unloaded : 0),
     ]),
   ) as Record<Filter, number>;
 }
@@ -212,15 +235,18 @@ export function availableFilter(state: TaskListState, filter: Filter | null) {
 }
 
 /**
- * Whether the list shows completed tasks the user has read, which load on
- * demand. The default filter is unknown while nothing is listed. A scope with
- * tasks always lists its newest.
+ * Whether the list shows completed tasks the user has read, which load a
+ * page at a time. The default filter is unknown while nothing is listed. A
+ * scope with tasks always lists its newest.
  */
 export function showsReadCompleted(state: TaskListState) {
   const filter =
     state.filter ?? (state.tasks.length ? effectiveFilter(state) : undefined);
 
-  return Boolean(state.search) || filter === "completed" || filter === "all";
+  return (
+    Boolean(state.readCompletedPages.search) ||
+    (!!filter && listsReadCompleted(filter))
+  );
 }
 
 export const selectedTask = (state: Pick<Snapshot, "tasks" | "selected">) =>

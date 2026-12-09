@@ -18,6 +18,7 @@ export function initialState(): Snapshot {
     revision: "HEAD",
     filter: null,
     search: "",
+    readCompletedPages: { search: "" },
     tab: "chat",
     connected: false,
     scopeKnown: false,

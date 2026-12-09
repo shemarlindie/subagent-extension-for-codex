@@ -3,7 +3,16 @@ import { z } from "zod";
 import { maxPathLength } from "../../../shared/filesystem/path-limit.ts";
 import type { PanelOutput } from "../../../shared/panel/panel-contract.ts";
 import type { Task } from "../../../shared/tasks/model.ts";
-import { panelTask } from "../../../shared/tasks/task-list.ts";
+import {
+  pageReadCompleted,
+  type ReadCompletedMode,
+  type ReadCompletedPaging,
+} from "../../../shared/tasks/read-completed-pages.ts";
+import {
+  matchesSearch,
+  panelTask,
+  type PanelTaskList,
+} from "../../../shared/tasks/task-list.ts";
 import { projectRepository } from "../../features/projects/projects.ts";
 import type { Control } from "../../features/tasks/runtime/control.ts";
 import type { TaskFilters } from "../../features/tasks/storage/task-rows.ts";
@@ -129,41 +138,43 @@ export async function resolvePanelContext(
 
 /**
  * The panel's task list, as its opening data and `app_list_tasks` carry it.
- * Unless asked, it leaves out completed tasks the user has read, except
- * those `filters` includes, pinned ones, ones blocked on the user and the
- * newest task, and counts them by repository in `read_completed`. Only Done
- * and All show them.
+ * `mode` says how it takes completed tasks the user has read, other than
+ * those `filters` includes and the newest task: `"none"` leaves them out,
+ * `"all"` lists them and `"page"` pages them by `paging`, as
+ * `pageReadCompleted` describes. Pinned tasks and ones blocked on the user
+ * always list.
  */
 export function panelTaskList(
   c: Control,
   owner: string,
   filters: TaskFilters,
-  includeReadCompleted: boolean,
-) {
-  if (includeReadCompleted) return { tasks: panelTasks(c, owner, filters) };
+  mode: ReadCompletedMode,
+  paging: ReadCompletedPaging = {},
+): PanelTaskList {
+  if (mode === "all") return { tasks: panelTasks(c, owner, filters) };
+  const search = (mode === "page" && paging.search) || "";
 
-  const rows = c.store.readCompletedFlags(owner, {
-    ...filters,
-    include: undefined,
-  });
+  const rows = c.store
+    .readCompletedFlags(owner, { ...filters, include: undefined }, !!search)
+    .map((row) => ({
+      ...row,
+      readCompleted: row.readCompleted && !row.pinned,
+      matches: matchesSearch(row, search),
+    }));
 
   // The default selection falls back to the newest task.
-  const listed = new Set(filters.include);
-  if (rows[0]) listed.add(rows[0].id);
+  const keep = new Set(filters.include);
+  if (rows[0]) keep.add(rows[0].id);
 
-  const counts: Record<string, number> = {};
-
-  for (const row of rows) {
-    if (!row.readCompleted || row.pinned) {
-      listed.add(row.id);
-    } else if (!listed.has(row.id)) {
-      counts[row.repository] = (counts[row.repository] ?? 0) + 1;
-    }
-  }
+  const { ids, ...counts } = pageReadCompleted(
+    rows,
+    keep,
+    mode === "page" ? paging : undefined,
+  );
 
   return {
-    tasks: panelTasks(c, owner, { ids: [...listed] }),
-    read_completed: counts,
+    tasks: panelTasks(c, owner, { ids: [...new Set([...ids, ...keep])] }),
+    ...counts,
   };
 }
 

@@ -158,7 +158,7 @@ const fixtureThreads = threadsOf(
     previewTool("app_list_tasks", {
       conversation_id: null,
       archived: "include",
-      include_read_completed: true,
+      read_completed: "all",
     }) as {
       tasks: Task[];
     }
@@ -353,7 +353,7 @@ export function Host() {
             arguments: {
               conversation_id: null,
               archived: "include",
-              include_read_completed: true,
+              read_completed: "all",
             },
           }),
         )
