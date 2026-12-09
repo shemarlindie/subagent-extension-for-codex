@@ -7,6 +7,7 @@ import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading
 import { Notice } from "../../../shared/components/notice/notice.tsx";
 import { NewTaskView } from "../../delegation/new-task/new-task-view.tsx";
 import { projectApproved } from "../../projects/selectors.ts";
+import { ArchivedTaskNotice } from "../archive/archived-task-notice.tsx";
 import { EvidenceTabs } from "../evidence/evidence-tabs.tsx";
 import { TaskInspectorLoading } from "./task-inspector-loading.tsx";
 import { TaskHeaderSkeleton } from "./task-inspector-skeleton.tsx";
@@ -82,6 +83,7 @@ export function TaskInspector() {
                     <TaskTitle task={task} />
                     <TaskMenu task={task} />
                   </div>
+                  <ArchivedTaskNotice task={task} />
                   {projectRemoved && (
                     <Notice>
                       Add this project again before starting another turn. You

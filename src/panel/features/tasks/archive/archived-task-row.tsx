@@ -3,7 +3,7 @@ import { memo } from "react";
 import { useSnapshot } from "../../../app/state/controller-context.tsx";
 import type { Task } from "../../../app/state/types.ts";
 import { Checkbox } from "../../../shared/components/checkbox/checkbox.tsx";
-import { formatUserDateTime } from "../../../shared/utils/user-date-time.ts";
+import { formatArchivedAt } from "./archived-at.ts";
 
 type ArchivedTaskRowProps = {
   task: Task;
@@ -22,10 +22,7 @@ export const ArchivedTaskRow = memo(function ArchivedTaskRow({
   const host = useSnapshot((state) => state.host);
 
   const archived = task.archived_at
-    ? formatUserDateTime(task.archived_at, host, {
-        second: undefined,
-        timeZoneName: undefined,
-      })
+    ? formatArchivedAt(task.archived_at, host)
     : undefined;
 
   return (
