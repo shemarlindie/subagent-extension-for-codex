@@ -50,7 +50,8 @@ import {
   type TaskFilters,
 } from "./task-rows.ts";
 
-const newest = desc(tasks.created_at);
+// The ID breaks ties, so read completed pages keep a stable order.
+const newest = sql`${tasks.created_at} desc, ${tasks.id} desc`;
 
 /**
  * Task and event persistence, and the bus that announces committed changes:
@@ -239,10 +240,16 @@ export class Store {
 
   /**
    * An owner's tasks matching `filters`, newest first, with their repository
-   * and whether each is a completed task the owner has read.
+   * and whether each is a completed task the owner has read. `withText` adds
+   * the fields a list search matches.
    */
-  readCompletedFlags(owner: string, filters: TaskFilters) {
-    return readCompletedFlags(this.orm, taskFilters(owner, filters), newest);
+  readCompletedFlags(owner: string, filters: TaskFilters, withText = false) {
+    return readCompletedFlags(
+      this.orm,
+      taskFilters(owner, filters),
+      newest,
+      withText,
+    );
   }
 
   /** Every owner's tasks, optionally for one project, newest first. */

@@ -89,7 +89,7 @@ export function mcp(
   const panel = delegationPanel(
     host.panel,
     nativeHtmlPath,
-    (scope) => panelTaskList(c, owner, scope, false),
+    (scope) => panelTaskList(c, owner, scope, "none"),
     (args) => resolvePanelContext(c, owner, args),
   );
 

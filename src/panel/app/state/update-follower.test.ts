@@ -163,7 +163,11 @@ test("a view request goes with each wait, and its view applies before the draft"
   );
 
   const args = {
-    list: { conversation_id: null, include: [], include_read_completed: false },
+    list: {
+      conversation_id: null,
+      include: [],
+      read_completed: "none" as const,
+    },
   };
 
   setRequest({

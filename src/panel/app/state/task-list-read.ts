@@ -1,3 +1,4 @@
+import type { ReadCompletedMode } from "../../../core/shared/tasks/read-completed-pages.ts";
 import { showsReadCompleted } from "./selectors.ts";
 import type { Snapshot, Task } from "./types.ts";
 
@@ -8,11 +9,15 @@ import type { Snapshot, Task } from "./types.ts";
 export function taskListArgs(state: Snapshot, restored?: string) {
   const include = new Set([state.selected, restored]);
 
+  const readCompleted: ReadCompletedMode = showsReadCompleted(state)
+    ? "all"
+    : "none";
+
   return {
     conversation_id: state.conversation ?? null,
     ...(state.repository ? { repository: state.repository } : {}),
     include: [...include].filter(Boolean),
-    include_read_completed: showsReadCompleted(state),
+    read_completed: readCompleted,
   };
 }
 
@@ -23,7 +28,7 @@ export const projectTaskArgs = (
 ) => ({
   conversation_id: state.conversation ?? null,
   repository,
-  include_read_completed: true,
+  read_completed: "all" as const,
 });
 
 /**

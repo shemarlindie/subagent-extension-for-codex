@@ -239,7 +239,10 @@ Other `app_` tools serve panel reads and controls. `app_list_tasks` lists tasks
 without their conversations. Use `include` to request tasks outside the filters.
 By default, it omits read, completed tasks except pinned, included and newest
 tasks, and counts the omitted tasks by repository in `read_completed`. Set
-`include_read_completed` to list them.
+`read_completed` to `all` to list them, or to `page` to list 25 per repository.
+A page read returns each repository's cursor in `read_completed_through`, which
+the next read sends back. `read_completed_page` adds a repository's next page,
+and `search` limits pages to matching tasks.
 
 Before deleting tasks, show the resources from `app_preview_task_deletion`. Send
 its `confirmation` to `app_delete_tasks` with the same task IDs and

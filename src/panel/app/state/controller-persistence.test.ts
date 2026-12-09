@@ -62,7 +62,7 @@ test("browser view state seeds the first render, restores a task, and persists l
       repository: "/repo/b",
       include: ["b"],
       // A search loads the read completed tasks the list leaves out.
-      include_read_completed: true,
+      read_completed: "all",
     },
   );
 
