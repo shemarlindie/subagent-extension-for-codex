@@ -324,8 +324,8 @@ reload.
   choices (page, project, task, new-task view, filter, search and tab) in the
   browser URL. They keep open dialog descriptors, form drafts and the last
   Settings section in browser storage. A `dw_section` link param overrides that
-  section once on load. In every host, unsent task and new-task composer text
-  stays in browser storage until sent or cleared.
+  section once on load. Unsent task and new-task composer text also stays in
+  browser storage until sent or cleared.
 - **Task list width and collapsed project groups:** saved in browser storage
   wherever it is available. Groups expanded with **Show more** stay expanded
   while the project groups are shown.
@@ -341,12 +341,9 @@ reload.
 `app/view-state.ts` provides the reload adapters, and `app/bootstrap.tsx`
 installs them. The development host mirrors view choices into its outer URL. A
 real host keeps only composer text, so its view choices and dialog drafts last
-only while its controller stays mounted. Codex desktop keeps each app's frame
-storage on disk under an origin derived from the server registration, so the
-text survives a reload or restart but not a change of that origin.
-`app/state/persistence/` validates and restores saved dialogs from the freshly
-loaded projects and tasks. Settings and the task forms reload their data on
-restore or retry.
+only while its controller stays mounted. `app/state/persistence/` validates and
+restores saved dialogs from the freshly loaded projects and tasks. Settings and
+the task forms reload their data on restore or retry.
 
 - Conversation IDs and authentication tokens are never saved as view state or
   drafts.
