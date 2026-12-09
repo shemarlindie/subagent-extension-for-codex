@@ -44,7 +44,7 @@ for (const method of ["run", "all", "get", "values"] as const) {
   };
 }
 
-const BUSY_TIMEOUT_MS = 5000;
+export const BUSY_TIMEOUT_MS = 5000;
 const SQLITE_BUSY = 5;
 
 /** Whether a `node:sqlite` error is SQLITE_BUSY, extended codes included. */
@@ -147,7 +147,7 @@ function transactions(client: DatabaseSync) {
 /**
  * Opens the database at `path`, configures the connection and applies
  * pending migrations before any feature reads it. A failure closes the
- * connection again.
+ * connection again. Entrypoints await `backUpBeforeMigrating` first.
  */
 export function openDatabase(
   path: string,

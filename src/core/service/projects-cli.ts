@@ -4,11 +4,13 @@ import { join, resolve } from "node:path";
 import { Projects } from "./features/projects/projects.ts";
 import { Store } from "./features/tasks/storage/store.ts";
 import { Workspaces } from "./features/workspaces/workspace.ts";
+import { backUpBeforeMigrating } from "./platform/database/backup.ts";
 import { dataDirectory } from "./platform/service/environment.ts";
 import { databasePath } from "./platform/service/runtime.ts";
 
 const data = dataDirectory();
 mkdirSync(data, { recursive: true, mode: 0o700 });
+await backUpBeforeMigrating(databasePath(data));
 const store = new Store(databasePath(data));
 
 try {
