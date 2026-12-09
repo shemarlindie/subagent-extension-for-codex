@@ -12,15 +12,22 @@ export type ChatState = {
   older?: true;
   /** Each view asks for the page before `items` until one returns it. */
   loadingOlder?: true;
+  /** Newer items remain to load, so `items` doesn't reach the latest. */
+  newer?: true;
+  /** Each view asks for the page after `items` until one returns it. */
+  loadingNewer?: true;
+  /** Each view reads the latest page afresh until one returns it. */
+  loadingLatest?: true;
 };
 
 /** A view's Chat after a cursor. */
 export type ChatRead = ChatWindow & { next_cursor: number };
 
 /**
- * Adds a read to the Chat already shown. An earlier page goes first. An item
- * read again (a message the turn's reply took over, or an outcome row given
- * its error) replaces the earlier one where it is. New items follow.
+ * Adds a read to the Chat already shown. An earlier page goes first and a
+ * later page last. An item read again (a message the turn's reply took over,
+ * or an outcome row given its error) replaces the earlier one where it is.
+ * New items follow.
  */
 export function mergeChat(
   previous: ChatState | undefined,
@@ -28,7 +35,12 @@ export function mergeChat(
   read: ChatRead,
 ): ChatState {
   const shown = previous?.task === task ? previous : undefined;
-  const items = [...(read.earlier ?? []), ...(shown?.items ?? [])];
+
+  const items = [
+    ...(read.earlier ?? []),
+    ...(shown?.items ?? []),
+    ...(read.later ?? []),
+  ];
 
   for (const item of read.items) {
     const index = items.findIndex((existing) => existing.id === item.id);
@@ -38,6 +50,7 @@ export function mergeChat(
 
   // A view that asked before the request, or was overtaken, leaves it open.
   const loadingOlder = shown?.loadingOlder && read.older && !read.earlier;
+  const loadingNewer = shown?.loadingNewer && read.newer && !read.later;
 
   return {
     task,
@@ -45,6 +58,8 @@ export function mergeChat(
     cursor: read.next_cursor,
     ...(read.older && { older: true }),
     ...(loadingOlder && { loadingOlder: true }),
+    ...(read.newer && { newer: true }),
+    ...(loadingNewer && { loadingNewer: true }),
   };
 }
 

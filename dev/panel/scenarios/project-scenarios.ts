@@ -95,6 +95,14 @@ export const projectTasks: Task[] = [
     "completed",
     38,
   ),
+  // Starts archived, so opening it with `dw_task` shows the archived notice.
+  project(
+    docsSite.repository,
+    "preview-docs-archived",
+    "Retire the old changelog page",
+    "completed",
+    39,
+  ),
   // A long history, so Done and All load it a page at a time.
   ...Array.from({ length: 60 }, (_, index) =>
     project(

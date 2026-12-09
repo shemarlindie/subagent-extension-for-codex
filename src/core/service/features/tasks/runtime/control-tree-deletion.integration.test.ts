@@ -4,15 +4,9 @@ import { existsSync } from "node:fs";
 import { test, vi } from "vitest";
 
 import { Projects } from "../../projects/projects.ts";
-import {
-  input,
-  pendingInput,
-  setup,
-  TestProvider,
-  until,
-} from "./control-test-harness.ts";
+import { input, setup, TestProvider, until } from "./control-test-harness.ts";
 
-test("an active tree keeps running and a changed tree requires fresh consent before cleanup", async () => {
+test("deleting a waiting tree checks the review before and after stopping it", async () => {
   const provider = Object.assign(new TestProvider(), {
     sessionDeletionScope: "tree" as const,
   });
@@ -22,29 +16,48 @@ test("an active tree keeps running and a changed tree requires fresh consent bef
   await until(() => !!store.get(task.id, "alice").pending_input);
   const native = vi.spyOn(provider, "deleteSession");
   const read = () => c.taskDeletionPreview("alice", [task.id], true);
-  assert.equal((await read()).confirmation, undefined);
-  await assert.rejects(c.delete("alice", task.id, true, "old"), /running/);
-  assert.ok(store.get(task.id, "alice").pending_input);
-  await c.interrupt("alice", task.id);
   const root = store.get(task.id, "alice").session_id;
   assert.ok(root);
   const children = ["first"];
+  // The turn adds a child as it stops, once this is set.
+  let addOnStop: string | undefined;
 
-  provider.sessionDeletionStatus = async () => ({
-    available: true,
-    tree: { root, children: [...children] },
-    version: JSON.stringify(children),
-  });
+  provider.sessionDeletionStatus = async () => {
+    if (addOnStop && !c.active.has(task.id)) {
+      children.push(addOnStop);
+      addOnStop = undefined;
+    }
+
+    return {
+      available: true,
+      tree: { root, children: [...children] },
+      version: JSON.stringify(children),
+    };
+  };
 
   const initial = await read();
   assert.ok(initial.confirmation);
   children.push("second");
 
+  // A review that is stale before the stop keeps the task's work.
   await assert.rejects(
     c.delete("alice", task.id, true, initial.confirmation),
     /changed/,
   );
 
+  assert.ok(store.get(task.id, "alice").pending_input);
+  const current = await read();
+  addOnStop = "third";
+
+  await assert.rejects(
+    c.delete("alice", task.id, true, current.confirmation),
+    /changed/,
+  );
+
+  // A child added as the turn stopped fails the check after the stop.
+  assert.deepEqual(children, ["first", "second", "third"]);
+  assert.equal(c.active.has(task.id), false);
+  assert.equal(store.get(task.id, "alice").pending_input, undefined);
   assert.equal(native.mock.calls.length, 0);
   const updated = await read();
   assert.deepEqual(updated.tasks[0]?.session?.tree, { root, children });
@@ -78,7 +91,7 @@ test("local cleanup after an explicit stop keeps the recorded session", async ()
 });
 
 test.each([false, true])(
-  "a task starting after preview holds the selection and project (delete sessions: %s)",
+  "project removal stops a task that started waiting after the preview (delete sessions: %s)",
   async (includeSession) => {
     const fixed = new TestProvider();
 
@@ -108,66 +121,32 @@ test.each([false, true])(
       ids.every((id) => store.get(id, "alice").status === "completed"),
     );
 
-    const bulk = await c.taskDeletionPreview("alice", ids, includeSession);
+    const idle = await c.taskDeletionPreview(
+      "alice",
+      [],
+      includeSession,
+      repository,
+    );
 
-    const project = () =>
-      c.taskDeletionPreview("alice", [], includeSession, repository);
-
-    const idle = await project();
-    assert.ok(idle.confirmation && bulk.confirmation);
-
+    assert.ok(idle.confirmation);
     await c.send("alice", first.id, "[input]", "user");
     await until(() => !!store.get(first.id, "alice").pending_input);
-    const request = pendingInput(store, first.id);
-    const busy = await project();
-    assert.equal(busy.confirmation, undefined);
-    const reason = busy.blocked ?? "";
-    assert.ok(reason.includes(first.title));
-    assert.match(reason, /Stop it.*refresh/);
+    const workspaces = ids.map((id) => store.get(id, "alice").workspace);
     const fixedDeletion = vi.spyOn(fixed, "deleteSession");
     const treeDeletion = vi.spyOn(tree, "deleteSession");
-
-    await assert.rejects(
-      c.delete("alice", ids, includeSession, bulk.confirmation),
-      {
-        message: reason,
-      },
-    );
-
-    await assert.rejects(
-      c.removeProject(
-        "alice",
-        repository,
-        true,
-        idle.confirmation,
-        includeSession,
-      ),
-      { message: reason },
-    );
-
-    assert.ok(c.active.has(first.id));
-    assert.deepEqual(pendingInput(store, first.id), request);
-    assert.equal(c.projects.list().length, 1);
-
-    for (const id of ids) {
-      const task = store.get(id, "alice");
-      assert.ok(task.workspace && existsSync(task.workspace));
-    }
-
-    assert.equal(fixedDeletion.mock.calls.length, 0);
-    assert.equal(treeDeletion.mock.calls.length, 0);
-
-    await c.interrupt("alice", first.id);
-    const refreshed = await project();
-    assert.ok(refreshed.confirmation);
 
     await c.removeProject(
       "alice",
       repository,
       true,
-      refreshed.confirmation,
+      idle.confirmation,
       includeSession,
     );
+
+    assert.equal(c.active.has(first.id), false);
+    assert.ok(workspaces.every((path) => path && !existsSync(path)));
+    assert.equal(fixedDeletion.mock.calls.length, Number(includeSession));
+    assert.equal(treeDeletion.mock.calls.length, Number(includeSession));
 
     assert.deepEqual(store.all(), []);
     assert.deepEqual(c.projects.list(), []);

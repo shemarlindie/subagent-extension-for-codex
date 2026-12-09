@@ -68,24 +68,56 @@ test("Chat opens at the latest page and loads earlier ones a turn-aligned page a
   assert.deepEqual(ids(moved.earlier), ids(second.earlier));
 });
 
-test("an unread task's first read reaches back to the turn of its first unread item", () => {
+test("an unread task opens a page from its first unread item and loads newer pages a turn-aligned page at a time", () => {
   const all = conversation();
 
-  // Item 11, the first unread, is in turn 3, which starts at 9.
-  const window = chatWindow(all, { after: 0, unreadThrough: 10 });
-  assert.deepEqual(ids(window.items), ids(all.slice(9)));
-  assert.equal(window.older, true);
+  // Item 11, the first unread, is in turn 3, which starts at 9. The page
+  // reaches item 58, in turn 15, which ends at 60.
+  const first = chatWindow(all, { after: 0, unreadThrough: 10 });
+  assert.deepEqual(ids(first.items), ids(all.slice(9, 61)));
+  assert.equal(first.older, true);
+  assert.equal(first.newer, true);
+
+  const read = { after: 120, from: "t3.0", newer: true };
+  const second = chatWindow(all, { ...read, to: "turn_15" });
+  assert.deepEqual(ids(second.items), []);
+  assert.deepEqual(ids(second.later), ids(all.slice(61, 113)));
+  assert.equal(second.newer, true);
+
+  const last = chatWindow(all, { ...read, to: "turn_28" });
+  assert.deepEqual(ids(last.later), ids(all.slice(113)));
+  assert.equal(last.newer, undefined);
+
+  // Unread items within the latest page open it as usual.
+  const recent = chatWindow(all, { after: 0, unreadThrough: 100 });
+  assert.deepEqual(ids(recent.items), ids(all.slice(69)));
+  assert.equal(recent.newer, undefined);
 });
 
-test("later reads leave out updates to items before the panel's first, until their page loads", () => {
+test("later reads leave out updates outside the panel's window, and new items while newer ones remain, until their page loads", () => {
   const all = conversation();
-  const updated = note("t3.0", 121);
-  all[9] = updated;
-  all.push(note("new", 122));
-  const read = { after: 120, from: "t18.0" };
+  const before = note("t1.0", 121);
+  const after = note("t20.0", 122);
+  all[1] = before;
+  all[77] = after;
+  all.push(note("new", 123));
+  const read = { after: 120, from: "t3.0", to: "turn_15" };
 
-  assert.deepEqual(ids(chatWindow(all, read).items), ["new"]);
+  const quiet = chatWindow(all, read);
+  assert.deepEqual(ids(quiet.items), []);
+  assert.equal(quiet.older, true);
+  assert.equal(quiet.newer, true);
 
-  const page = chatWindow(all, { ...read, from: "t5.0", older: true });
-  assert.equal(page.earlier?.[9], updated);
+  // At the latest, new items arrive.
+  assert.deepEqual(ids(chatWindow(all, { ...read, to: undefined }).items), [
+    "t20.0",
+    "new",
+  ]);
+
+  assert.equal(chatWindow(all, { ...read, older: true }).earlier?.[1], before);
+
+  // Item 77 is on the page from 61 to 113, and the new item on the last.
+  assert.equal(chatWindow(all, { ...read, newer: true }).later?.[16], after);
+  const last = chatWindow(all, { ...read, to: "turn_28", newer: true });
+  assert.equal(last.later?.at(-1)?.id, "new");
 });

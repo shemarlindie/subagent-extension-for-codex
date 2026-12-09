@@ -11,7 +11,15 @@ import type { Project, Snapshot, TaskList } from "./types.ts";
 /** The `view` an update wait reads: each part's own tool arguments. */
 type ViewArgs = {
   list: ReturnType<typeof taskListArgs>;
-  chat?: { task_id: string; after: number; from?: string; older?: true };
+  chat?: {
+    task_id: string;
+    after: number;
+    from?: string;
+    to?: string;
+    older?: true;
+    newer?: true;
+    latest?: true;
+  };
   activity?: { task_id: string; after: number };
   pending?: { conversation_id: string };
 };

@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useLayoutEffect, useRef, useState } from "react";
 
 import type { BudgetRaise } from "../../../../core/shared/tasks/model.ts";
 import {
@@ -44,8 +44,9 @@ export const ChatPanel = memo(function ChatPanel({
   const [budgetApplyVersion, setBudgetApplyVersion] = useState(0);
 
   // Chat content renders in the timeline, so only its task is selected here.
-  const { tab, chatTask } = useSnapshot(["tab"], (state) => ({
+  const { tab, chatTask, newer } = useSnapshot(["tab"], (state) => ({
     chatTask: state.chat?.task,
+    newer: Boolean(state.chat?.newer),
   }));
 
   const budgetRaise = budgetDraft.taskId === taskId ? budgetDraft.value : {};
@@ -89,9 +90,10 @@ export const ChatPanel = memo(function ChatPanel({
     reportPositionRestored: true,
     itemAttribute: "data-chat-item",
     // A streaming reply keeps growing, so rows only fade in as they arrive,
-    // while the view glides to follow them.
+    // while the view glides to follow them. Short of the latest, the reader
+    // follows nothing.
     animateRows: "arrivals",
-    followSmoothly: true,
+    follow: newer ? false : "smoothly",
     syncInChild: true,
     focus:
       newFrom === undefined
@@ -103,7 +105,28 @@ export const ChatPanel = memo(function ChatPanel({
           },
   });
 
-  useMarkRead({ task, ready: ready && positionRestored, atLatest: pinned });
+  useMarkRead({
+    task,
+    ready: ready && positionRestored,
+    atLatest: pinned && !newer,
+  });
+
+  // Sending or returning to the latest from a window short of it first reads
+  // the latest page. The view scrolls once that page renders, so it follows
+  // the rows that arrive with it.
+  const scrollOnLatest = useRef<() => void>(undefined);
+
+  useLayoutEffect(() => {
+    if (newer) return;
+    scrollOnLatest.current?.();
+    scrollOnLatest.current = undefined;
+  }, [newer]);
+
+  const returnToLatest = (scroll: () => void) => () => {
+    if (!newer) return scroll();
+    scrollOnLatest.current = scroll;
+    controller.run(() => controller.taskDetails.loadLatestChat());
+  };
 
   const unread = Boolean(task?.unread);
 
@@ -132,7 +155,7 @@ export const ChatPanel = memo(function ChatPanel({
           }
           className="chat-scroll-latest"
           badge={unread && <UnreadDot className="scroll-latest-unread" />}
-          onClick={scrollToLatest}
+          onClick={returnToLatest(scrollToLatest)}
         />
         {task?.folder_trust_pending &&
           task.workspace &&
@@ -167,7 +190,7 @@ export const ChatPanel = memo(function ChatPanel({
           taskId={taskId}
           budgetApplyVersion={budgetApplyVersion}
           disabled={!ready}
-          onSend={resumeFollowing}
+          onSend={returnToLatest(resumeFollowing)}
           onCollapse={pinned ? resumeFollowing : undefined}
         />
       </div>
