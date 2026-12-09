@@ -169,7 +169,7 @@ export function useFocusedRow(windowed: boolean) {
   const onFocus = windowed
     ? (event: FocusEvent<HTMLElement>) =>
         setFocused(
-          event.target.closest<HTMLElement>("[data-task]")?.dataset.task,
+          event.target.closest<HTMLElement>("[data-task-row]")?.dataset.taskRow,
         )
     : undefined;
 
