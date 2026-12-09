@@ -320,7 +320,7 @@ per-section resets, validates budgets and asks before discarding unsaved edits.
 sections, and failed reads offer a retry. Each provider has its own section
 under **Providers** with its permission choice, session restrictions and managed
 policy. In a narrow panel, **Providers** is one tab that opens the provider you
-last viewed, and a list beside it switches providers. See
+last viewed, and a switch above its settings changes provider. See
 [Configuration](configuration.md) for permission and approval defaults.
 
 **Inherit** shows the model or reasoning level the row will use when known. See

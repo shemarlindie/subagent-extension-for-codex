@@ -4,7 +4,7 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { TabList } from "../../shared/components/tabs/tab-list.tsx";
 import { useActiveTabInView } from "../../shared/components/tabs/use-active-tab-in-view.ts";
 import { SettingsSearchHighlight } from "./search/settings-search-highlight.tsx";
-import { SettingsGroupRail } from "./settings-group-rail.tsx";
+import { SettingsGroupSwitch } from "./settings-group-switch.tsx";
 
 export interface SettingsSectionView {
   id: string;
@@ -82,7 +82,7 @@ function sectionTab(
  * same panels as named regions, overriding tab visibility and inertness.
  *
  * Vertical tabs list a group's sections under its name. Horizontal tabs show
- * the group as one tab, and a rail beside its panels picks the section. The
+ * the group as one tab, and a switch above its panels picks the section. The
  * group's tab opens the section last shown in it.
  */
 export function SettingsSections({
@@ -185,11 +185,11 @@ export function SettingsSections({
         : sections
       ).map((section) => {
         // A group with one section, such as a single enabled provider, needs
-        // no rail.
-        const { group: rail } = section;
+        // no switch.
+        const { group } = section;
 
-        const railed =
-          collapsed && !searching && rail && members(rail).length > 1;
+        const switched =
+          collapsed && !searching && group && members(group).length > 1;
 
         return (
           <Tabs.Panel
@@ -205,28 +205,22 @@ export function SettingsSections({
             tabIndex={searching ? -1 : 0}
             keepMounted
           >
-            {/* The content keeps its place when the rail comes and goes, so
-                fields stay mounted across orientation changes. */}
-            <div
-              className={`settings-section-tab-content${railed ? " settings-section-railed" : ""}`}
-            >
-              {railed ? (
-                <SettingsGroupRail
-                  label={rail}
-                  sections={members(rail)}
+            <div className="settings-section-tab-content">
+              {switched ? (
+                <SettingsGroupSwitch
+                  label={group}
+                  sections={members(group)}
                   value={section.id}
                   onValueChange={onValueChange}
                 />
               ) : null}
-              <div className="settings-section-tab-body">
-                <h2
-                  id={`settings-result-${section.id}`}
-                  className="settings-section-tab-heading"
-                >
-                  <SettingsSearchHighlight text={section.title} />
-                </h2>
-                {section.content}
-              </div>
+              <h2
+                id={`settings-result-${section.id}`}
+                className="settings-section-tab-heading"
+              >
+                <SettingsSearchHighlight text={section.title} />
+              </h2>
+              {section.content}
             </div>
           </Tabs.Panel>
         );

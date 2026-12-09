@@ -140,47 +140,16 @@
   min-width: 0;
   padding-top: 0;
 }
-.settings-section-tab-content,
-.settings-section-tab-body {
+.settings-section-tab-content {
   min-width: 0;
 }
-/* Narrow tabs show a group as one tab, with a rail to pick its section. */
-.settings-section-railed {
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
-  align-items: start;
-}
-/* The divider runs the content's full height, past the short rail. */
-.settings-section-railed > .settings-section-tab-body {
-  padding-left: 12px;
-  border-left: 1px solid var(--line);
-}
-.settings-group-rail {
-  position: sticky;
-  top: calc(var(--settings-tabs-top) + 48px);
+/* Narrow tabs show a group as one tab, with this switch to pick its section. */
+.settings-group-switch {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-right: 8px;
+  margin-bottom: 12px;
 }
-.settings-group-rail-option {
-  border: 0;
-  border-radius: 6px;
-  padding: 8px 6px;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 12px;
-  text-align: start;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-.settings-group-rail-option:hover {
-  color: var(--text);
-}
-.settings-group-rail-option[data-pressed] {
-  background: color-mix(in srgb, var(--tint) 8%, transparent);
-  color: var(--text);
+.settings-group-switch > .view-option {
+  flex: 1;
 }
 .settings-section-tab-heading {
   margin: 0 0 12px;

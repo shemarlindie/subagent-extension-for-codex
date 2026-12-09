@@ -1,7 +1,7 @@
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
 
-interface SettingsGroupRailProps {
+interface SettingsGroupSwitchProps {
   label: string;
   sections: { id: string; title: string }[];
   value: string;
@@ -9,26 +9,21 @@ interface SettingsGroupRailProps {
 }
 
 /** Picks a section within a group when narrow tabs show the group as one tab. */
-export function SettingsGroupRail({
+export function SettingsGroupSwitch({
   label,
   sections,
   value,
   onValueChange,
-}: SettingsGroupRailProps) {
+}: SettingsGroupSwitchProps) {
   return (
     <ToggleGroup
-      className="settings-group-rail"
-      orientation="vertical"
+      className="view-switch settings-group-switch"
       aria-label={label}
       value={[value]}
       onValueChange={(next) => next[0] && onValueChange(next[0])}
     >
       {sections.map((section) => (
-        <Toggle
-          key={section.id}
-          value={section.id}
-          className="settings-group-rail-option"
-        >
+        <Toggle key={section.id} value={section.id} className="view-option">
           {section.title}
         </Toggle>
       ))}

@@ -558,25 +558,6 @@
   display: flex;
   gap: 6px;
 }
-.view-switch {
-  position: relative;
-  display: inline-flex;
-  padding: 2px;
-  border-radius: 7px;
-  background: var(--surface);
-}
-.view-option {
-  border: 0;
-  border-radius: 5px;
-  padding: 3px 10px;
-  color: var(--muted);
-  font-size: 12px;
-}
-.view-option[data-pressed] {
-  background: var(--bg);
-  color: var(--text);
-  box-shadow: var(--shadow-sm), var(--shadow-hairline);
-}
 .file-preview-body .code-view {
   font-size: 12px;
 }
