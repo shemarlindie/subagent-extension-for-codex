@@ -34,6 +34,10 @@ scheduling paths indexed, so their cost grows with the rows a request needs.
   and `repository` from the task body and rejects invalid JSON on write.
 - For event turn assignments, use a guarded expression index to preserve JSON
   value types and let the reader identify malformed events.
+- Task list searches of three or more characters match through `task_search`, a
+  trigram full-text index that triggers on `tasks` keep current. Its rowids are
+  keys from `task_search_keys`, since a task's own rowid can change on `VACUUM`.
+  Shorter searches call `task_matches_search` per task.
 - Check a new or changed query's plan with `EXPLAIN QUERY PLAN` while writing
   it.
 - `PRAGMA optimize` runs at each open so the planner has statistics for new
