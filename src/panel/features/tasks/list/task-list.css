@@ -244,11 +244,22 @@
 .task-row-container[data-dragging] {
   opacity: 0.5;
 }
-.task-row-container[data-drop="before"] > .row {
-  box-shadow: inset 0 2px 0 var(--accent);
+/* A straight line in the gap between rows shows where a dragged row lands. */
+.task-row-container[data-drop]::after {
+  content: "";
+  grid-area: 1 / 1;
+  z-index: 1;
+  height: 2px;
+  background: var(--accent);
+  pointer-events: none;
 }
-.task-row-container[data-drop="after"] > .row {
-  box-shadow: inset 0 -2px 0 var(--accent);
+.task-row-container[data-drop="before"]::after {
+  align-self: start;
+  translate: 0 -50%;
+}
+.task-row-container[data-drop="after"]::after {
+  align-self: end;
+  translate: 0 50%;
 }
 /* The title comes first in the DOM, so screen readers hear it before the
    worker icon. */
@@ -328,13 +339,10 @@
   color: var(--muted);
   font-size: 11px;
 }
-/* The actions and grip stay on the title's line. */
-.task-row-container:has(.row-ask, .row-project) :is(.row-actions, .row-grip) {
+/* The actions stay on the title's line, and the grip stays centred. */
+.task-row-container:has(.row-ask, .row-project) .row-actions {
   align-self: start;
   margin-block-start: 3px;
-}
-.task-row-container:has(.row-ask, .row-project) .row-grip {
-  margin-block-start: 9px;
 }
 /* The worker's plan progress, before the dot. */
 .row-plan {
