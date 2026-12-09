@@ -23,9 +23,7 @@ export function ChatOlderLoader({ viewportRef, first }: ChatOlderLoaderProps) {
     const row = ref.current;
     const viewport = viewportRef.current;
 
-    if (!row || !viewport || typeof IntersectionObserver === "undefined") {
-      return;
-    }
+    if (!row || !viewport) return;
 
     // Observing reports the row's place at once, so a page too short to move
     // it out of reach loads the next.
