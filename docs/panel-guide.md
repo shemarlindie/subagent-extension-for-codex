@@ -216,6 +216,10 @@ stops and discards. Undo unarchives the task but doesn't restore that work.
   **Archive all** archives every task. Search and filters don't limit either
   action.
 
+Archiving the open task closes it, and Undo reopens it. When an open task is
+archived elsewhere, or the panel restores an archived task from its last view, a
+notice shows the archive date and an **Unarchive** button.
+
 Archiving also removes a task's worktree when it has no uncommitted changes,
 keeping its branch. A worktree with uncommitted changes stays. Unarchiving or
 undoing leaves a removed worktree removed, and the next message recreates it.

@@ -4,8 +4,11 @@ import type { Task } from "../../../src/core/shared/tasks/model.ts";
 /** Archive tools the browser fixtures answer by archiving tasks in memory. */
 export const PREVIEW_ARCHIVE_TOOLS = ["app_set_tasks_archived"];
 
-// Fixture tasks start unarchived, so existing scenarios list them as before.
-const archived = new Map<string, string>();
+// Fixture tasks start unarchived, so existing scenarios list them as before,
+// except one that shows the archived notice.
+const archived = new Map([
+  ["preview-docs-archived", "2026-12-05T15:42:00.000Z"],
+]);
 
 /** When a fixture task was archived, until the preview reloads. */
 export const previewArchivedAt = (taskId: string) => archived.get(taskId);

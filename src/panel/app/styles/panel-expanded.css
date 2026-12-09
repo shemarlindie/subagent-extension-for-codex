@@ -54,7 +54,7 @@ body[data-expanded-panel="true"] .task-header .notice {
 body[data-expanded-panel="true"] .task-header .notice > * {
   grid-column: 1;
 }
-body[data-expanded-panel="true"] .task-header .notice > .primary {
+body[data-expanded-panel="true"] .task-header .notice > button {
   grid-column: 2;
   grid-row: 1 / span 3;
 }
@@ -145,7 +145,7 @@ body[data-expanded-panel="true"] .activity-panel .activity-scroll-latest {
   }
 }
 @media (max-width: 400px) {
-  body[data-expanded-panel="true"] .task-header .notice > .primary {
+  body[data-expanded-panel="true"] .task-header .notice > button {
     grid-column: 1;
     grid-row: auto;
     justify-self: start;
