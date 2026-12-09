@@ -42,6 +42,7 @@ import {
   fixtureLaunchArgs,
   fixtureServiceCall,
   hasProjectEdits,
+  HOST_SETTINGS_KEY,
   normalizeCwd,
   parseManagedPolicies,
   parseStyles,
@@ -75,7 +76,6 @@ const inspectorTabs: { id: InspectorTab; label: string }[] = [
 
 const iconNames = Object.keys(ICONS) as IconName[];
 
-const storageKey = "panel-dev-host";
 const fixtureReadDelayMs = 1200;
 
 // Keep mutations out of this list so the inspection toggle never delays writes.
@@ -131,7 +131,7 @@ function loadSettings(): Settings {
 
   try {
     return {
-      ...settingsFrom(defaults, localStorage.getItem(storageKey)),
+      ...settingsFrom(defaults, localStorage.getItem(HOST_SETTINGS_KEY)),
       ...linked,
     };
   } catch {
@@ -251,7 +251,7 @@ export function Host() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(settings));
+      localStorage.setItem(HOST_SETTINGS_KEY, JSON.stringify(settings));
     } catch {}
 
     document.documentElement.dataset.theme = settings.theme;

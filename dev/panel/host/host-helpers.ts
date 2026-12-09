@@ -112,6 +112,9 @@ export function urlSettings(search: string): Partial<Settings> {
   );
 }
 
+/** The `localStorage` entry that holds the saved settings as JSON. */
+export const HOST_SETTINGS_KEY = "panel-dev-host";
+
 /** Saved settings over the defaults; unreadable storage falls back to them. */
 export function settingsFrom(defaults: Settings, stored: string | null) {
   try {

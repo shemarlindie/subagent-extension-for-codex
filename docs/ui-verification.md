@@ -52,6 +52,11 @@ npm run panel:screenshot -- "/?data=fixtures&display=fullscreen&dw_page=settings
 
 - The link is a dev host URL or path. Its params set the theme, display and
   width.
+- `--host '<json>'` saves other [host settings](#scope-and-host-controls) before
+  the page loads, keyed as in `Settings` in `dev/panel/host/host-helpers.ts`.
+  Settings that hold JSON, such as `managedPolicy`, take it as a string:
+  `--host '{"managedPolicy":"{\"claude\":{\"prompts_denied\":true}}"}'`. Link
+  params apply over these, and unknown keys are ignored.
 - Steps run in the order given. `--click`, `--hover` and `--wait` take a
   [Playwright selector](https://playwright.dev/docs/other-locators) in the panel
   that matches one element. `--type` types text into the focused element, and
