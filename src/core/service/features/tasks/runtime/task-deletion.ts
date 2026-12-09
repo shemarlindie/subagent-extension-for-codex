@@ -5,8 +5,8 @@ import type {
   TaskDeletionPreview,
   TaskDeletionTarget,
 } from "../../../../shared/tasks/deletion-contract.ts";
-import { taskDeletionBlocker } from "../../../../shared/tasks/deletion.ts";
 import type { Task } from "../../../../shared/tasks/model.ts";
+import { withPendingWork } from "../../../../shared/tasks/pending-work.ts";
 import { pathSymlinks } from "../../../platform/filesystem/path-symlinks.ts";
 import type { Control } from "./control.ts";
 
@@ -18,7 +18,7 @@ export class DeletionSelection {
 
   constructor(
     private c: Control,
-    private owner: string,
+    readonly owner: string,
     private scope: string | string[],
     private includeSession: boolean,
   ) {}
@@ -51,17 +51,9 @@ export class DeletionSelection {
     return tasks;
   }
 
-  private blocker(tasks: Task[]) {
-    return taskDeletionBlocker(tasks, (task) => this.c.active.has(task.id));
-  }
-
   /** Check the entire selection before acquiring any of its deletion holds. */
   hold(held: Set<string>, confirmation?: string) {
     const tasks = this.tasks(held);
-
-    const busy = this.blocker(tasks);
-
-    if (busy) throw new Error(busy);
 
     // Native session deletion always needs a reviewed preview.
     if (
@@ -187,15 +179,14 @@ export class DeletionSelection {
   async preview(reviewed?: string) {
     const { owner, project, includeSession } = this;
     const targets: TaskDeletionTarget[] = [];
+    const shown: TaskDeletionTarget[] = [];
     const tasks = this.tasks().sort((a, b) => (a.id < b.id ? -1 : 1));
 
-    const busy = this.blocker(tasks);
-
     let sessions: SessionDeletionStatus = {
-      available: !busy && tasks.some((task) => task.session_id),
+      available: tasks.some((task) => task.session_id),
     };
 
-    if (!busy && !sessions.available) {
+    if (!sessions.available) {
       sessions.message =
         tasks.length === 1
           ? "This task has no recorded provider session."
@@ -203,11 +194,13 @@ export class DeletionSelection {
     }
 
     // Local-only confirmation verifies local resources without opening a native session.
-    const verifySession = !busy && (!reviewed || includeSession);
+    const verifySession = !reviewed || includeSession;
 
     for (const task of tasks) {
       const { target, session } = await this.target(task, verifySession);
       targets.push(target);
+      // Pending work stops before deletion, so the confirmation leaves it out.
+      shown.push(withPendingWork(target, task));
 
       if (sessions.available && session && !session.available) {
         sessions = unavailable(
@@ -225,16 +218,15 @@ export class DeletionSelection {
     ];
 
     const confirmation =
-      !busy && (!includeSession || sessions.available)
+      !includeSession || sessions.available
         ? hash("sha256", JSON.stringify(identity))
         : undefined;
 
     const preview: TaskDeletionPreview = {
-      tasks: targets,
+      tasks: shown,
       ...(project ? { project } : {}),
       includeSession,
       sessionDeletion: sessions,
-      blocked: busy,
       confirmation,
     };
 

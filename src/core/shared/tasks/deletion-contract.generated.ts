@@ -20,6 +20,12 @@ const retainedWorktreeSchema = z.strictObject({
   branch: z.string().optional(),
 });
 
+const pendingWorkSchema = z.strictObject({
+  turn: z.boolean(),
+  request: z.string().optional(),
+  queued: z.array(z.string()),
+});
+
 const taskDeletionTargetSchema = z.strictObject({
   id: z.string(),
   title: z.string(),
@@ -32,6 +38,7 @@ const taskDeletionTargetSchema = z.strictObject({
   retainedWorktree: retainedWorktreeSchema.optional(),
   sessionRecorded: z.literal(false).optional(),
   session: taskSessionDeletionTargetSchema.optional(),
+  pending: pendingWorkSchema.optional(),
 });
 
 export const taskDeletionPreviewSchema = z.strictObject({
@@ -39,6 +46,5 @@ export const taskDeletionPreviewSchema = z.strictObject({
   project: z.string().optional(),
   includeSession: z.boolean(),
   sessionDeletion: sessionDeletionStatusSchema,
-  blocked: z.string().optional(),
   confirmation: z.string().optional(),
 });

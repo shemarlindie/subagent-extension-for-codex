@@ -59,9 +59,9 @@ remove them from that setting.
 **Also remove extension task data** removes tasks for that exact repository
 across all chats, including their history, requests, managed worktrees and local
 branches. Deleting a worktree removes its uncommitted files. Project files stay.
-Stop running tasks before removing their data. To remove their provider sessions
-too, select **Also delete the agent tasks**. Removing a parent approval leaves
-descendant repositories' tasks in place.
+Pending work stops first. To remove their provider sessions too, select **Also
+delete the agent tasks**. Removing a parent approval leaves descendant
+repositories' tasks in place.
 
 - Dependent tasks in the same repository are removed first.
 - Dependent tasks in other projects block removal before cleanup starts.
@@ -630,8 +630,8 @@ copy instead.
 
 **Task actions** in the task heading includes handoff and deletion. **Delete
 task** removes the task's history, requests, recorded edits, worktree and local
-branch. Files in the project folder and remote branches stay intact. Stop
-running tasks before deleting. Then refresh the removal list and confirm.
+branch. Files in the project folder and remote branches stay intact. Pending
+work stops first, and the dialog lists it.
 
 - Turn on **Also delete the agent task** to remove provider sessions. The
   service must verify every recorded session in the selection. If session

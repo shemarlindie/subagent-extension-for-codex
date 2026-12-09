@@ -1,10 +1,11 @@
-import {
-  pendingWork,
-  type PendingWork,
-} from "../../../../core/shared/tasks/pending-work.ts";
-import type { Task } from "../../../app/state/types.ts";
+import type { PendingWork } from "../../../../core/shared/tasks/deletion-contract.ts";
 
-type PendingWorkSummaryProps = { tasks: Task[] };
+type PendingWorkSummaryProps = {
+  /** The sentence that introduces the list. */
+  lead: string;
+  /** Each listed task's pending work, undefined for a task with none. */
+  work: (PendingWork | undefined)[];
+};
 
 type Line = { text: string; details?: string[] };
 
@@ -53,32 +54,36 @@ function batchLines(work: PendingWork[]): Line[] {
 }
 
 /**
- * Lists the work that stops before the tasks change: each step for one task,
- * or totals for several. Renders nothing when no task has pending work.
+ * Introduces and lists the work that stops before the tasks change: each step
+ * for one task, or totals for several. Renders nothing when no task has
+ * pending work.
  */
-export function PendingWorkSummary({ tasks }: PendingWorkSummaryProps) {
-  const work = tasks.map(pendingWork).filter((w) => w !== undefined);
-  const first = work[0];
+export function PendingWorkSummary({ lead, work }: PendingWorkSummaryProps) {
+  const pending = work.filter((w) => w !== undefined);
+  const first = pending[0];
   if (!first) return null;
 
-  const lines = tasks.length === 1 ? taskLines(first) : batchLines(work);
+  const lines = work.length === 1 ? taskLines(first) : batchLines(pending);
 
   return (
-    <ul className="pending-work" aria-label="Pending work">
-      {lines.map(({ text, details }) => (
-        <li key={text}>
-          {text}
-          {details && (
-            <ul className="pending-work-details">
-              {details.map((detail, index) => (
-                <li key={index} className="text-ellipsis">
-                  {detail}
-                </li>
-              ))}
-            </ul>
-          )}
-        </li>
-      ))}
-    </ul>
+    <>
+      <p className="form-note">{lead}</p>
+      <ul className="pending-work" aria-label="Pending work">
+        {lines.map(({ text, details }) => (
+          <li key={text}>
+            {text}
+            {details && (
+              <ul className="pending-work-details">
+                {details.map((detail, index) => (
+                  <li key={index} className="text-ellipsis">
+                    {detail}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
