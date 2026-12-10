@@ -8,6 +8,7 @@ import type { ChangeScope } from "../../../shared/changes/changes.ts";
 import type { Task } from "../../../shared/tasks/model.ts";
 import { checkStored, decodeStored } from "../../platform/database/decode.ts";
 import type { FileEdit } from "../providers/types.ts";
+import { taskKey } from "../tasks/storage/schema.ts";
 import type { Store } from "../tasks/storage/store.ts";
 import { composeHunks } from "./compose.ts";
 import { hunksSchema } from "./hunks.ts";
@@ -25,27 +26,20 @@ const scopeKey = (task: Task, scope: ChangeScope) => `${task.id}/${scope}`;
 
 const rowWhere = (task: Task, scope: ChangeScope, path: string) =>
   and(
-    eq(fileChanges.task_id, task.id),
+    eq(fileChanges.task_key, taskKey(task.id)),
     eq(fileChanges.scope, scope),
     eq(fileChanges.path, path),
   );
 
 export type RecordedChange = Omit<StoredChange, "hunks"> & { hunks: Hunk[] };
 
-function decodeRow(row: StoredChange): RecordedChange {
-  checkStored(
-    rowSchema,
-    row,
-    `file change ${row.task_id}/${row.scope}/${row.path}`,
-  );
+function decodeRow(row: StoredChange, taskId: string): RecordedChange {
+  const record = `file change ${taskId}/${row.scope}/${row.path}`;
+  checkStored(rowSchema, row, record);
 
   return {
     ...row,
-    hunks: decodeStored(
-      hunksSchema,
-      row.hunks,
-      `file change ${row.task_id}/${row.scope}/${row.path}`,
-    ),
+    hunks: decodeStored(hunksSchema, row.hunks, record),
   };
 }
 
@@ -89,11 +83,14 @@ export class ChangeStore {
       .select()
       .from(fileChanges)
       .where(
-        and(eq(fileChanges.task_id, task.id), eq(fileChanges.scope, scope)),
+        and(
+          eq(fileChanges.task_key, taskKey(task.id)),
+          eq(fileChanges.scope, scope),
+        ),
       )
       .orderBy(asc(fileChanges.path))
       .all()
-      .map(decodeRow);
+      .map((row) => decodeRow(row, task.id));
   }
 
   /** A scope's rows and the revision that fingerprints them. */
@@ -120,7 +117,7 @@ export class ChangeStore {
       .where(rowWhere(task, scope, path))
       .get();
 
-    return row && decodeRow(row);
+    return row && decodeRow(row, task.id);
   }
 
   clearTurn(task: Task) {
@@ -129,7 +126,10 @@ export class ChangeStore {
     this.store.database.orm
       .delete(fileChanges)
       .where(
-        and(eq(fileChanges.task_id, task.id), eq(fileChanges.scope, "turn")),
+        and(
+          eq(fileChanges.task_key, taskKey(task.id)),
+          eq(fileChanges.scope, "turn"),
+        ),
       )
       .run();
   }
@@ -179,7 +179,7 @@ export class ChangeStore {
         }
 
         const row = {
-          task_id: task.id,
+          task_key: taskKey(task.id),
           scope,
           path,
           ...merged,
@@ -190,7 +190,7 @@ export class ChangeStore {
           .insert(fileChanges)
           .values(row)
           .onConflictDoUpdate({
-            target: [fileChanges.task_id, fileChanges.scope, fileChanges.path],
+            target: [fileChanges.task_key, fileChanges.scope, fileChanges.path],
             set: row,
           })
           .run();

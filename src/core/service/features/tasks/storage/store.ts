@@ -41,7 +41,7 @@ import { MessageStore, saveWaiting } from "./message-store.ts";
 import { clearEndedRequests } from "./pending-update-store.ts";
 import { publishListeners } from "./publish-listeners.ts";
 import { ReadMetrics } from "./read-metrics.ts";
-import { events, tasks, taskTurns } from "./schema.ts";
+import { events, taskKey, tasks, taskTurns } from "./schema.ts";
 import { registerTaskSearch, taskListRows } from "./task-list-rows.ts";
 import {
   listEntries,
@@ -425,7 +425,9 @@ export class Store {
       this.orm
         .select({ id: taskTurns.ended_event_id })
         .from(taskTurns)
-        .where(and(eq(taskTurns.task_id, id), eq(taskTurns.turn, turn)))
+        .where(
+          and(eq(taskTurns.task_key, taskKey(id)), eq(taskTurns.turn, turn)),
+        )
         .get()?.id ?? undefined
     );
   }
@@ -437,7 +439,7 @@ export class Store {
       .from(events)
       .where(
         and(
-          eq(events.task_id, id),
+          eq(events.task_key, taskKey(id)),
           gt(events.id, after),
           inArray(events.type, types),
         ),
@@ -460,7 +462,7 @@ export class Store {
     const row = this.orm
       .select({ id: max(events.id) })
       .from(events)
-      .where(id === undefined ? undefined : eq(events.task_id, id))
+      .where(id === undefined ? undefined : eq(events.task_key, taskKey(id)))
       .get();
 
     return row?.id ?? 0;
@@ -494,7 +496,7 @@ export class Store {
         .from(events)
         .where(
           and(
-            eq(events.task_id, id),
+            eq(events.task_key, taskKey(id)),
             eq(events.type, "agent.visual"),
             eq(sql`json_extract(${events.data}, '$.visual')`, visual),
           ),

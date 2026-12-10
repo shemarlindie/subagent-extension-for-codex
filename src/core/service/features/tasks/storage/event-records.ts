@@ -7,14 +7,13 @@ import { isParentUpdateEvent } from "../../../../shared/tasks/conversation/paren
 import { now } from "../../../../shared/time.ts";
 import type { Database } from "../../../platform/database/database.ts";
 import type { EventStorageMetrics } from "./event-storage-metrics.ts";
-import { events, pendingUpdates } from "./schema.ts";
+import { events, pendingUpdates, taskKey } from "./schema.ts";
 import { decodeEvent } from "./stored.ts";
 
 export const EVENT_PAGE_SIZE = 1000;
 
 export const eventColumns = {
   id: events.id,
-  task_id: events.task_id,
   type: events.type,
   timestamp: events.timestamp,
   occurred_at: events.occurred_at,
@@ -32,12 +31,12 @@ export function readEvents(
   const query = orm
     .select(eventColumns)
     .from(events)
-    .where(and(eq(events.task_id, taskId), filter))
+    .where(and(eq(events.task_key, taskKey(taskId)), filter))
     .orderBy(...order);
 
   return (limit === undefined ? query : query.limit(limit))
     .all()
-    .map(decodeEvent);
+    .map((row) => decodeEvent(row, taskId));
 }
 
 /** Internal lookup. The caller must authorize the task before reading. */
@@ -49,7 +48,12 @@ export function readOriginalResponse(
   const row = database.orm
     .select({ body: events.original_response })
     .from(events)
-    .where(and(eq(events.response_ref, responseRef), eq(events.task_id, id)))
+    .where(
+      and(
+        eq(events.response_ref, responseRef),
+        eq(events.task_key, taskKey(id)),
+      ),
+    )
     .get();
 
   return row?.body ? JSON.parse(row.body) : undefined;
@@ -88,7 +92,7 @@ export function insertEvent(
   const { id } = database.orm
     .insert(events)
     .values({
-      task_id: taskId,
+      task_key: taskKey(taskId),
       type,
       timestamp,
       occurred_at: occurredAt,
@@ -116,7 +120,7 @@ export function insertEvent(
       .insert(pendingUpdates)
       .values({
         event_id: id,
-        task_id: taskId,
+        task_key: taskKey(taskId),
         request_id: eventPayload(event, "agent.input_required")?.request?.id,
       })
       .run();

@@ -15,7 +15,7 @@ import type { Event } from "../../../../shared/events/types.ts";
 import type { Task } from "../../../../shared/tasks/model.ts";
 import type { Database } from "../../../platform/database/database.ts";
 import { eventColumns } from "./event-records.ts";
-import { events, pendingUpdates, tasks } from "./schema.ts";
+import { events, pendingUpdates, taskKey, tasks } from "./schema.ts";
 import type { Store } from "./store.ts";
 import { decodeEvent } from "./stored.ts";
 
@@ -30,7 +30,7 @@ export function clearEndedRequests(orm: Database["orm"], t: Task) {
     .delete(pendingUpdates)
     .where(
       and(
-        eq(pendingUpdates.task_id, t.id),
+        eq(pendingUpdates.task_key, taskKey(t.id)),
         isNotNull(pendingUpdates.request_id),
         current === undefined
           ? undefined
@@ -56,7 +56,7 @@ export class PendingUpdateStore {
     this.delete(
       owner,
       and(
-        eq(pendingUpdates.task_id, id),
+        eq(pendingUpdates.task_key, taskKey(id)),
         gt(pendingUpdates.event_id, after),
         lte(pendingUpdates.event_id, through),
       ),
@@ -72,7 +72,9 @@ export class PendingUpdateStore {
     const owned = this.orm
       .select({ id: tasks.id })
       .from(tasks)
-      .where(and(eq(tasks.id, pendingUpdates.task_id), eq(tasks.owner, owner)));
+      .where(
+        and(eq(tasks.key, pendingUpdates.task_key), eq(tasks.owner, owner)),
+      );
 
     const cleared = this.orm
       .delete(pendingUpdates)
@@ -88,9 +90,9 @@ export class PendingUpdateStore {
    */
   pending(owner: string, conversation: string): Event[] {
     return this.orm
-      .select(eventColumns)
+      .select({ taskId: tasks.id, event: eventColumns })
       .from(pendingUpdates)
-      .innerJoin(tasks, eq(tasks.id, pendingUpdates.task_id))
+      .innerJoin(tasks, eq(tasks.key, pendingUpdates.task_key))
       .innerJoin(events, eq(events.id, pendingUpdates.event_id))
       .where(
         and(
@@ -101,6 +103,6 @@ export class PendingUpdateStore {
       )
       .orderBy(pendingUpdates.event_id)
       .all()
-      .map(decodeEvent);
+      .map(({ taskId, event }) => decodeEvent(event, taskId));
   }
 }

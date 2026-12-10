@@ -318,7 +318,7 @@ test("a failed Drizzle query throws SQLite's error, without the query's values",
       db.orm
         .insert(events)
         .values({
-          task_id: "missing",
+          task_key: 1,
           type: "task.queued",
           timestamp: "secret-timestamp",
           data: "{}",

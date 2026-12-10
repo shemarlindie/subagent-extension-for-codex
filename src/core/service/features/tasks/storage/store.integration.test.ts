@@ -510,8 +510,10 @@ test("stored events whose data isn't a JSON object fail with their id", (t) => {
   const { store, task } = transactionFixture(t);
 
   const { lastInsertRowid } = store.database.client
-    .prepare("INSERT INTO events(task_id,type,timestamp,data) VALUES(?,?,?,?)")
-    .run(task.id, "task.started", "now", "[1]");
+    .prepare(
+      "INSERT INTO events(task_key,type,timestamp,data) SELECT key,?,?,? FROM tasks WHERE id=?",
+    )
+    .run("task.started", "now", "[1]", task.id);
 
   assert.throws(
     () => store.events(task.id, task.owner),
@@ -563,7 +565,7 @@ test("execution storage counts committed UTF-8 JSON once and releases its counte
   // Read the persisted strings independently of the production byte counter.
   const committed = store.database.client
     .prepare(
-      "SELECT data, original_response FROM events WHERE task_id = ? AND id > ? ORDER BY id",
+      "SELECT data, original_response FROM events WHERE task_key = (SELECT key FROM tasks WHERE id = ?) AND id > ? ORDER BY id",
     )
     .all(task.id, before) as {
     data: string;

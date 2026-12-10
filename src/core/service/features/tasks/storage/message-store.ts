@@ -7,7 +7,7 @@ import type {
   TaskMessage,
 } from "../../../../shared/tasks/model.ts";
 import type { Database } from "../../../platform/database/database.ts";
-import { taskMessages, tasks, waiting } from "./schema.ts";
+import { taskKey, taskMessages, tasks, waiting } from "./schema.ts";
 
 type MessageRow = typeof taskMessages.$inferSelect;
 
@@ -40,22 +40,22 @@ export function readWaiting(orm: Orm, where: SQL | undefined) {
   const byTask = new Map<string, Waiting>();
 
   const rows = orm
-    .select({ message: taskMessages })
+    .select({ taskId: tasks.id, message: taskMessages })
     .from(taskMessages)
-    .innerJoin(tasks, eq(tasks.id, taskMessages.task_id))
+    .innerJoin(tasks, eq(tasks.key, taskMessages.task_key))
     .where(and(waiting, where))
     .orderBy(taskMessages.position)
     .all();
 
-  for (const { message } of rows) {
-    const held = byTask.get(message.task_id) ?? {
+  for (const { taskId, message } of rows) {
+    const held = byTask.get(taskId) ?? {
       queue: [],
       pending_steers: [],
     };
 
     if (message.state === "queued") held.queue.push(decodeQueued(message));
     else held.pending_steers.push(decodeMessage(message));
-    byTask.set(message.task_id, held);
+    byTask.set(taskId, held);
   }
 
   return byTask;
@@ -87,7 +87,7 @@ export function saveWaiting(orm: Orm, t: Task) {
     orm
       .select()
       .from(taskMessages)
-      .where(and(eq(taskMessages.task_id, t.id), waiting))
+      .where(and(eq(taskMessages.task_key, taskKey(t.id)), waiting))
       .all()
       .map((row) => [row.message_id, row]),
   );
@@ -103,14 +103,14 @@ export function saveWaiting(orm: Orm, t: Task) {
     orm
       .insert(taskMessages)
       .values({
-        task_id: t.id,
+        task_key: taskKey(t.id),
         message_id: m.id,
         sender: m.from,
         attachment_titles: m.attachment_titles,
         ...columns,
       })
       .onConflictDoUpdate({
-        target: [taskMessages.task_id, taskMessages.message_id],
+        target: [taskMessages.task_key, taskMessages.message_id],
         set: columns,
       })
       .run();
@@ -139,7 +139,7 @@ export class MessageStore {
 
   private row(taskId: string, messageId: string) {
     return and(
-      eq(taskMessages.task_id, taskId),
+      eq(taskMessages.task_key, taskKey(taskId)),
       eq(taskMessages.message_id, messageId),
     );
   }
@@ -150,7 +150,10 @@ export class MessageStore {
       .select({ position: max(taskMessages.position) })
       .from(taskMessages)
       .where(
-        and(eq(taskMessages.task_id, taskId), eq(taskMessages.state, state)),
+        and(
+          eq(taskMessages.task_key, taskKey(taskId)),
+          eq(taskMessages.state, state),
+        ),
       )
       .get()?.position;
 
@@ -175,7 +178,7 @@ export class MessageStore {
       this.orm
         .insert(taskMessages)
         .values({
-          task_id: taskId,
+          task_key: taskKey(taskId),
           message_id: m.id,
           message: m.message,
           sender: m.from,
@@ -183,7 +186,7 @@ export class MessageStore {
           ...columns,
         })
         .onConflictDoUpdate({
-          target: [taskMessages.task_id, taskMessages.message_id],
+          target: [taskMessages.task_key, taskMessages.message_id],
           set: columns,
         })
         .run();
@@ -203,7 +206,7 @@ export class MessageStore {
 
   private unsentRows(taskId: string) {
     return and(
-      eq(taskMessages.task_id, taskId),
+      eq(taskMessages.task_key, taskKey(taskId)),
       eq(taskMessages.state, "delivered"),
       isNull(taskMessages.turn),
     );
@@ -223,7 +226,12 @@ export class MessageStore {
     this.orm
       .update(taskMessages)
       .set({ turn: null })
-      .where(and(eq(taskMessages.task_id, taskId), eq(taskMessages.turn, turn)))
+      .where(
+        and(
+          eq(taskMessages.task_key, taskKey(taskId)),
+          eq(taskMessages.turn, turn),
+        ),
+      )
       .run();
   }
 
@@ -234,7 +242,7 @@ export class MessageStore {
       .from(taskMessages)
       .where(
         and(
-          eq(taskMessages.task_id, taskId),
+          eq(taskMessages.task_key, taskKey(taskId)),
           eq(taskMessages.state, "delivered"),
         ),
       )
@@ -271,7 +279,7 @@ export class MessageStore {
       .from(taskMessages)
       .where(
         and(
-          eq(taskMessages.task_id, taskId),
+          eq(taskMessages.task_key, taskKey(taskId)),
           eq(taskMessages.sender, sender),
           eq(taskMessages.request_id, requestId),
         ),
@@ -308,7 +316,7 @@ export class MessageStore {
       .from(taskMessages)
       .where(
         and(
-          eq(taskMessages.task_id, taskId),
+          eq(taskMessages.task_key, taskKey(taskId)),
           eq(taskMessages.state, "removed"),
         ),
       )

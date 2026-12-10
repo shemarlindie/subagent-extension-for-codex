@@ -15,9 +15,9 @@ import { tasks } from "../tasks/storage/schema.ts";
 export const taskAttachments = sqliteTable(
   "task_attachments",
   {
-    task_id: text()
+    task_key: integer()
       .notNull()
-      .references(() => tasks.id, { onDelete: "cascade" }),
+      .references(() => tasks.key, { onDelete: "cascade" }),
     /** The message it came with: a follow-up's id, or `request`. */
     message_id: text().notNull(),
     /** Its place in that message, from 1. */
@@ -41,5 +41,5 @@ export const taskAttachments = sqliteTable(
     start_line: integer(),
     end_line: integer(),
   },
-  (t) => [primaryKey({ columns: [t.task_id, t.message_id, t.position] })],
+  (t) => [primaryKey({ columns: [t.task_key, t.message_id, t.position] })],
 );
