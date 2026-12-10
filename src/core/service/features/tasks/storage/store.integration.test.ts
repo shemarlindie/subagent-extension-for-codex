@@ -10,7 +10,6 @@ import { startSchema, type Task } from "../../../../shared/tasks/model.ts";
 import { useIncrementalVacuum } from "../../../platform/database/database.ts";
 import * as logging from "../../../platform/logging/logger.ts";
 import { Store } from "./store.ts";
-import { encodeTask } from "./stored.ts";
 
 function deletionFixture() {
   const store = new Store(":memory:");
@@ -470,38 +469,32 @@ test("a shared change reaches every owner, and another store's revisions differ"
   assert.notEqual(restarted.revision("bob"), bob);
 });
 
-test("stored tasks round-trip open provider state and raised budgets, and malformed ones fail with their id", (t) => {
+test("stored tasks read back as saved, with open provider state, and malformed ones fail with their id", (t) => {
   const { store, task } = transactionFixture(t);
 
   const withState = {
     ...task,
     provider_options: { claude: { approval_decider: "user" } },
     provider_state: { nested: [1, { kept: true }] },
+    model: "opus",
     turn: 1,
     budget_raised_for_turn: {
       turn: 1,
       cost: true as const,
       runtime: true as const,
     },
+    workspace_fallback: "no_git" as const,
+    session_deletion_version: "tree",
+    folder_trust_pending: true as const,
   };
 
   store.save(withState);
   assert.deepEqual(store.get(task.id, task.owner), withState);
 
-  const insert = store.database.client.prepare(
-    "INSERT INTO tasks(id,owner,status,created_at,repository,body) VALUES(?,?,?,?,?,?)",
-  );
+  store.save({ ...task, id: "untitled" });
 
-  const { task: row } = encodeTask(task);
-  const { title: _title, ...untitled } = JSON.parse(row.body);
-
-  insert.run(
-    "untitled",
-    "alice",
-    row.status,
-    row.created_at,
-    row.repository,
-    JSON.stringify(untitled),
+  store.database.client.exec(
+    "UPDATE tasks SET body = json_remove(body, '$.title') WHERE id = 'untitled'",
   );
 
   assert.throws(

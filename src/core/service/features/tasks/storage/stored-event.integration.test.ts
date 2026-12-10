@@ -29,6 +29,8 @@ function storedEvent(
       status: "queued",
       created_at: "2026-10-09T00:00:00.000Z",
       repository: "/repo",
+      created_by: "user",
+      provider: "claude",
       body: "{}",
     })
     .run();
