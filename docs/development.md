@@ -492,7 +492,8 @@ npm run dev:plugin -- uninstall
 ```
 
 Install and update build and assemble `./release/codex` before replacing the
-plugin and its `shemarlindie` marketplace. This also switches a published
+plugin and its `shemarlindie` marketplace. Add `--host claude-code` to install
+`./release/claude-code` in Claude Code instead. This also switches a published
 installation to the local build. Uninstall is safe to repeat and keeps task
 data.
 
@@ -504,9 +505,12 @@ turns get up to 10 minutes to finish before the rest are interrupted.
 Development services are left alone. A failed requested stop returns exit 1 even
 if installation or removal succeeded.
 
-Reopen the panel and restart Codex for the new proxy and skills. Same-version
-backend changes take effect after the service exits and the next proxy call
-starts it again. Close existing Codex connections after uninstalling.
+Both plugins share one service and its data, so install them from the same
+build.
+
+Reopen the panel and restart the host for the new build. Same-version backend
+changes take effect after the service exits and the next proxy call starts it
+again. Close existing Codex connections after uninstalling.
 
 The script honors `CODEX_BIN`, `CODEX_HOME` and the shell's
 `SUBAGENT_PLATFORM_DATA`. It ignores the checkout's `.env`.
