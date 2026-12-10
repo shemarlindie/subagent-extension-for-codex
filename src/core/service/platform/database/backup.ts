@@ -90,55 +90,67 @@ export async function backUpBeforeMigrating(
 }
 
 /**
- * Removes the partial files of interrupted backups, then compresses each
- * finished backup of the database at `path` with zstd into `<backup>.zst` and
- * removes the uncompressed copy. The service runs it in the background once
+ * Compresses each finished backup of the database at `path` with zstd into
+ * `<backup>.zst` and removes the uncompressed copy, then removes the partial
+ * files of interrupted backups. The service runs it in the background once
  * it's ready, so startup doesn't wait. A stop midway leaves the uncompressed
  * copy for the next run. Logs each failure and never rejects.
  */
 export async function maintainBackups(path: string) {
-  const files = backupFiles(path);
-  const finished = finishedBackups(files);
+  try {
+    const files = backupFiles(path);
 
-  for (const { file, backup } of files) {
-    if (finished.has(backup)) continue;
-    const partial = join(backupsFolder(path), file);
-    const written = statSync(partial, { throwIfNoEntry: false })?.mtimeMs;
-    const age = written === undefined ? 0 : Date.now() - written;
-
-    // A copy in progress writes its file continuously.
-    if (age >= ABANDONED_MS) {
-      rmSync(partial, { force: true });
-      logEvent("info", "database.partial_backup_removed", { age_ms: age });
+    for (const { file, suffix } of files) {
+      if (!suffix) await compress(join(backupsFolder(path), file));
     }
+
+    const finished = finishedBackups(files);
+
+    for (const { file, backup } of files) {
+      if (finished.has(backup)) continue;
+      const partial = join(backupsFolder(path), file);
+      const written = statSync(partial, { throwIfNoEntry: false })?.mtimeMs;
+      const age = written === undefined ? 0 : Date.now() - written;
+
+      // A copy in progress writes its file continuously.
+      if (age >= ABANDONED_MS) {
+        rmSync(partial, { force: true });
+        logEvent("info", "database.partial_backup_removed", { age_ms: age });
+      }
+    }
+  } catch (error) {
+    logError("database.backup_maintenance_failed", error);
   }
+}
 
-  for (const { file, suffix } of files) {
-    if (suffix) continue;
-    const source = join(backupsFolder(path), file);
-    const target = `${source}.zst`;
-    const started = performance.now();
+/**
+ * Compresses the backup at `source` into `<source>.zst` and removes it. A
+ * failure is logged and keeps the backup, so the next backup still gets its
+ * turn.
+ */
+async function compress(source: string) {
+  const target = `${source}.zst`;
+  const started = performance.now();
 
-    try {
-      await pipeline(
-        createReadStream(source),
-        createZstdCompress(),
-        createWriteStream(`${target}.partial`),
-      );
+  try {
+    await pipeline(
+      createReadStream(source),
+      createZstdCompress(),
+      createWriteStream(`${target}.partial`),
+    );
 
-      renameSync(`${target}.partial`, target);
-      const bytes = statSync(source).size;
-      rmSync(source);
+    renameSync(`${target}.partial`, target);
+    const bytes = statSync(source).size;
+    rmSync(source);
 
-      logEvent("info", "database.backup_compressed", {
-        duration_ms: Math.round(performance.now() - started),
-        bytes,
-        compressed_bytes: statSync(target).size,
-      });
-    } catch (error) {
-      rmSync(`${target}.partial`, { force: true });
-      logError("database.backup_compression_failed", error);
-    }
+    logEvent("info", "database.backup_compressed", {
+      duration_ms: Math.round(performance.now() - started),
+      bytes,
+      compressed_bytes: statSync(target).size,
+    });
+  } catch (error) {
+    rmSync(`${target}.partial`, { force: true });
+    logError("database.backup_compression_failed", error);
   }
 }
 
