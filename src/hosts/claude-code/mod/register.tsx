@@ -33,8 +33,6 @@ function engineHost($: Engine, directory: string): Host {
       await $.ui.focus({ requestId: PANE, key });
     },
     async setExpanded(expanded) {
-      await $.ui.close({ id: PANE });
-
       await $.ui.open({
         id: PANE,
         title: TITLE,
