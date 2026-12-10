@@ -473,13 +473,15 @@ test("a shared change reaches every owner, and another store's revisions differ"
   assert.notEqual(restarted.revision("bob"), bob);
 });
 
-test("stored tasks round-trip open provider state, and malformed ones fail with their id", (t) => {
+test("stored tasks round-trip open provider state and a raised budget, and malformed ones fail with their id", (t) => {
   const { store, task } = transactionFixture(t);
 
   const withState = {
     ...task,
     provider_options: { claude: { approval_decider: "user" } },
     provider_state: { nested: [1, { kept: true }] },
+    turn: 1,
+    budget_raised_for_turn: { turn: 1, cost: true as const },
   };
 
   store.save(withState);

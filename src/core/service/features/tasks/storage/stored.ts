@@ -70,10 +70,16 @@ const storedTaskSchema = z.looseObject({
   ...turnStateSchema.shape,
 });
 
-/**
- * The columns that make up a task: its row, the body and its current turn's
- * row. Reads join that turn with `currentTurn`.
- */
+/** The columns that hold a turn's state. */
+const turnColumns = {
+  plan: taskTurns.plan,
+  root_finished_at: taskTurns.root_finished_at,
+  sent_before_turn: taskTurns.sent_before_turn,
+  budget_raised_cost: taskTurns.budget_raised_cost,
+  budget_raised_runtime: taskTurns.budget_raised_runtime,
+};
+
+/** The columns that make up a task. Reads join its turn with `currentTurn`. */
 export const taskColumns = {
   id: tasks.id,
   owner: tasks.owner,
@@ -83,11 +89,7 @@ export const taskColumns = {
   repository: tasks.repository,
   current_turn: tasks.current_turn,
   body: tasks.body,
-  plan: taskTurns.plan,
-  root_finished_at: taskTurns.root_finished_at,
-  sent_before_turn: taskTurns.sent_before_turn,
-  budget_raised_cost: taskTurns.budget_raised_cost,
-  budget_raised_runtime: taskTurns.budget_raised_runtime,
+  ...turnColumns,
 };
 
 /** The join condition for a task's current turn, which a new task lacks. */
@@ -96,24 +98,18 @@ export const currentTurn = and(
   eq(taskTurns.turn, tasks.current_turn),
 );
 
-/** A task read through `taskColumns`. The turn columns are null without a turn row. */
-type StoredTask = typeof tasks.$inferSelect & {
-  [K in keyof TurnFields]: TurnFields[K] | null;
-};
+type TurnState = Pick<typeof taskTurns.$inferSelect, keyof typeof turnColumns>;
 
-type TurnFields = Pick<
-  typeof taskTurns.$inferSelect,
-  | "plan"
-  | "root_finished_at"
-  | "sent_before_turn"
-  | "budget_raised_cost"
-  | "budget_raised_runtime"
+/** A task read through `taskColumns`. Its turn's state is null before its first turn. */
+type StoredTask = Pick<
+  typeof tasks.$inferSelect & { [K in keyof TurnState]: TurnState[K] | null },
+  keyof typeof taskColumns
 >;
 
 /**
- * A task's row values, the rest of its fields as the body, and its current
- * turn's row. A budget raised for an earlier turn no longer applies, so it is
- * left out.
+ * A task's row values, with the fields that have no column as the body, and
+ * its current turn's state. A budget raised for an earlier turn no longer
+ * applies, so it is left out.
  */
 export function encodeTask({
   id,
@@ -148,7 +144,7 @@ export function encodeTask({
       sent_before_turn: sent_before_turn ?? null,
       budget_raised_cost: current?.cost === true,
       budget_raised_runtime: current?.runtime === true,
-    } satisfies TurnFields,
+    } satisfies TurnState,
   };
 }
 
@@ -163,7 +159,7 @@ export function decodeTask({
   budget_raised_cost: cost,
   budget_raised_runtime: runtime,
   ...columns
-}: Pick<StoredTask, keyof typeof taskColumns>): Task {
+}: StoredTask): Task {
   const record = `task ${columns.id}`;
   // The task schema checks the merged task, so the body needs no check alone.
   const rest = decodeStored(z.unknown(), body, record) as object;

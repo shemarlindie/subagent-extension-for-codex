@@ -12,7 +12,7 @@ CREATE TABLE `task_turns` (
 );
 --> statement-breakpoint
 ALTER TABLE `tasks` ADD `current_turn` integer DEFAULT 0 NOT NULL;--> statement-breakpoint
-UPDATE `tasks` SET `current_turn` = coalesce(json_extract(`body`, '$.turn'), 0);
+UPDATE `tasks` SET `current_turn` = json_extract(`body`, '$.turn');
 --> statement-breakpoint
 -- The attention expression now reads `current_turn`.
 DROP INDEX `tasks_list`;
@@ -31,11 +31,10 @@ SELECT `id`, `current_turn`,
     AND json_extract(`body`, '$.budget_raised_for_turn.runtime'), 0)
 FROM `tasks` WHERE `current_turn` > 0;
 --> statement-breakpoint
--- Each turn's first `task.turn_ended` event.
+-- Each ended turn's `task.turn_ended` event.
 INSERT INTO `task_turns` (`task_id`, `turn`, `ended_event_id`)
-SELECT `task_id`, json_extract(`data`, '$.turn'), min(`id`) FROM `events`
+SELECT `task_id`, json_extract(`data`, '$.turn'), `id` FROM `events`
 WHERE `type` = 'task.turn_ended'
-GROUP BY `task_id`, json_extract(`data`, '$.turn')
 ON CONFLICT (`task_id`, `turn`) DO UPDATE SET `ended_event_id` = excluded.`ended_event_id`;
 --> statement-breakpoint
 UPDATE `tasks` SET `body` = json_remove(
