@@ -3,22 +3,22 @@ import { and, eq, ne, type SQL } from "drizzle-orm";
 import type { InputAuthority, Task } from "../../../../shared/tasks/model.ts";
 import { now } from "../../../../shared/time.ts";
 import type { Database } from "../../../platform/database/database.ts";
-import { openRequest, taskInputRequests, tasks } from "./schema.ts";
+import { openRequest, taskInputRequests, taskKey, tasks } from "./schema.ts";
 
 type Orm = Database["orm"];
 
 /** The open requests of the tasks matching `where`, by task. */
 export function readOpenRequests(orm: Orm, where: SQL | undefined) {
   const rows = orm
-    .select({ request: taskInputRequests })
+    .select({ taskId: tasks.id, request: taskInputRequests })
     .from(taskInputRequests)
-    .innerJoin(tasks, eq(tasks.id, taskInputRequests.task_id))
+    .innerJoin(tasks, eq(tasks.key, taskInputRequests.task_key))
     .where(and(openRequest, where))
     .all();
 
   return new Map(
-    rows.map(({ request: r }): [string, Task["pending_input"]] => [
-      r.task_id,
+    rows.map(({ taskId, request: r }): [string, Task["pending_input"]] => [
+      taskId,
       {
         id: r.id,
         tool: r.tool,
@@ -43,7 +43,7 @@ export function saveOpenRequest(orm: Orm, t: Task) {
     .set({ status: "dismissed" })
     .where(
       and(
-        eq(taskInputRequests.task_id, t.id),
+        eq(taskInputRequests.task_key, taskKey(t.id)),
         openRequest,
         request && ne(taskInputRequests.id, request.id),
       ),
@@ -54,7 +54,7 @@ export function saveOpenRequest(orm: Orm, t: Task) {
 
   orm
     .insert(taskInputRequests)
-    .values({ ...request, task_id: t.id, turn: t.turn })
+    .values({ ...request, task_key: taskKey(t.id), turn: t.turn })
     .onConflictDoNothing()
     .run();
 }

@@ -64,7 +64,9 @@ const [task] = readTasks(drizzle({ client: db }), eq(tasks.id, values.task));
 if (!task) throw new Error(`No task ${values.task} in ${values.db}`);
 
 const events = db
-  .prepare("SELECT * FROM events WHERE task_id=? ORDER BY id")
+  .prepare(
+    "SELECT events.*, tasks.id AS task_id FROM events JOIN tasks ON tasks.key = task_key WHERE tasks.id=? ORDER BY events.id",
+  )
   .all(values.task)
   .map(
     (r) =>

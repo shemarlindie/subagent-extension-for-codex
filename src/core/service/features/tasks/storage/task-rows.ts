@@ -9,11 +9,23 @@ import type { Database } from "../../../platform/database/database.ts";
 import { eventColumns } from "./event-records.ts";
 import { readOpenRequests } from "./input-requests.ts";
 import { readWaiting } from "./message-store.ts";
-import { archived, events, tasks, taskTurns } from "./schema.ts";
+import {
+  archived,
+  events,
+  taskKey,
+  tasks,
+  taskSessions,
+  taskTurns,
+  taskWorkspaces,
+} from "./schema.ts";
 import {
   currentTurn,
   decodeEvent,
   decodeTask,
+  encodeSession,
+  encodeTask,
+  encodeTurn,
+  encodeWorkspace,
   taskColumns,
   type TaskParts,
 } from "./stored.ts";
@@ -83,7 +95,12 @@ export function recordTurnEnd(orm: Database["orm"], task: Task, event: Event) {
       error: task.error,
       error_code: task.error_code,
     })
-    .where(and(eq(taskTurns.task_id, task.id), eq(taskTurns.turn, ended.turn)))
+    .where(
+      and(
+        eq(taskTurns.task_key, taskKey(task.id)),
+        eq(taskTurns.turn, ended.turn),
+      ),
+    )
     .run();
 }
 
@@ -118,6 +135,55 @@ export function taskExists(orm: Database["orm"], id: string) {
     .get();
 }
 
+/** Writes a task's row and the rows of its workspace, session and current turn. */
+export function saveTask(orm: Database["orm"], t: Task) {
+  // These never change once the task exists.
+  const { id, owner, created_at, ...changes } = encodeTask(t);
+
+  orm
+    .insert(tasks)
+    .values({ id, owner, created_at, ...changes })
+    .onConflictDoUpdate({ target: tasks.id, set: changes })
+    .run();
+
+  const workspace = encodeWorkspace(t);
+
+  orm
+    .insert(taskWorkspaces)
+    .values({ task_key: taskKey(id), ...workspace })
+    .onConflictDoUpdate({
+      target: taskWorkspaces.task_key,
+      set: {
+        ...workspace,
+        // Saving a removed workspace again keeps when it was removed.
+        removed_at: sql`iif(excluded.removed_at is null, null, coalesce(${taskWorkspaces.removed_at}, excluded.removed_at))`,
+        branch_deleted_at: sql`iif(excluded.branch_deleted_at is null, null, coalesce(${taskWorkspaces.branch_deleted_at}, excluded.branch_deleted_at))`,
+      },
+    })
+    .run();
+
+  const session = encodeSession(t);
+
+  orm
+    .insert(taskSessions)
+    .values({ task_key: taskKey(id), ...session })
+    .onConflictDoUpdate({ target: taskSessions.task_key, set: session })
+    .run();
+
+  // A task that hasn't started a turn has no turn state.
+  if (!t.turn) return;
+  const turn = encodeTurn(t);
+
+  orm
+    .insert(taskTurns)
+    .values({ task_key: taskKey(id), turn: t.turn, ...turn })
+    .onConflictDoUpdate({
+      target: [taskTurns.task_key, taskTurns.turn],
+      set: turn,
+    })
+    .run();
+}
+
 /**
  * Whether any task records this worktree branch or path. A task whose
  * worktree or branch was removed still claims both for its recreation.
@@ -128,10 +194,10 @@ export function worktreeClaimed(
   workspace: string,
 ) {
   return !!orm
-    .select({ id: tasks.id })
-    .from(tasks)
+    .select({ key: taskWorkspaces.task_key })
+    .from(taskWorkspaces)
     .where(
-      sql`json_extract(${tasks.body}, '$.branch') = ${branch} or json_extract(${tasks.body}, '$.workspace') = ${workspace}`,
+      or(eq(taskWorkspaces.branch, branch), eq(taskWorkspaces.path, workspace)),
     )
     .get();
 }
@@ -161,6 +227,8 @@ export function readTasks(
     .select(taskColumns)
     .from(tasks)
     .leftJoin(taskTurns, currentTurn)
+    .leftJoin(taskWorkspaces, eq(taskWorkspaces.task_key, tasks.key))
+    .leftJoin(taskSessions, eq(taskSessions.task_key, tasks.key))
     .where(where)
     .orderBy(...(order ? [order] : []));
 
@@ -180,7 +248,7 @@ function newestEvent(orm: Database["orm"], types: readonly string[]) {
   const id = orm
     .select({ id: max(latest.id) })
     .from(latest)
-    .where(and(eq(latest.task_id, tasks.id), inArray(latest.type, types)));
+    .where(and(eq(latest.task_key, tasks.key), inArray(latest.type, types)));
 
   return sql<number | null>`(${id})`;
 }
@@ -215,13 +283,15 @@ export function listEntries(
     })
     .from(tasks)
     .leftJoin(taskTurns, currentTurn)
+    .leftJoin(taskWorkspaces, eq(taskWorkspaces.task_key, tasks.key))
+    .leftJoin(taskSessions, eq(taskSessions.task_key, tasks.key))
     .leftJoin(events, eq(events.id, newestEvent(orm, ["agent.reply"])))
     .where(where)
     .orderBy(order)
     .all()
     .map(({ task, reply, archivedAt, pinPosition, read }) => ({
       task: decodeTask(task, parts(task.id)),
-      reply: reply ? decodeEvent(reply) : undefined,
+      reply: reply ? decodeEvent(reply, task.id) : undefined,
       archivedAt: archivedAt ?? undefined,
       pinPosition: pinPosition ?? undefined,
       read,
