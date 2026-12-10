@@ -18,7 +18,8 @@ CREATE TABLE `task_turns` (
 	CONSTRAINT `fk_task_turns_task_id_tasks_id_fk` FOREIGN KEY (`task_id`) REFERENCES `tasks`(`id`) ON DELETE CASCADE
 );
 --> statement-breakpoint
-ALTER TABLE `tasks` ADD `current_turn` integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE `tasks` ADD `current_turn` integer DEFAULT 0 NOT NULL;
+--> statement-breakpoint
 UPDATE `tasks` SET `current_turn` = json_extract(`body`, '$.turn');
 --> statement-breakpoint
 -- The attention expression now reads `current_turn`.

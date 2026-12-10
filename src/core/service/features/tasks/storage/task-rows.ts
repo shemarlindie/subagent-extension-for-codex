@@ -59,7 +59,7 @@ export function recordActivity(
     .run();
 }
 
-/** Records how a turn ended on its row, from its `task.turn_ended` event. */
+/** Records how a turn ended on its row, from its `task.turn_ended` event and the task's error. */
 export function recordTurnEnd(orm: Database["orm"], task: Task, event: Event) {
   const ended = eventPayload(event, "task.turn_ended");
   if (!ended) return;

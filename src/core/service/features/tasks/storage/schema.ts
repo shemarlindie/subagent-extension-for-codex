@@ -168,7 +168,7 @@ export const pendingUpdates = sqliteTable(
 /**
  * One row per turn a task started. Saving the task writes its current turn's
  * state. Appending the turn's `task.turn_ended` event, `ended_event_id`,
- * writes how it ended. A turn lost to a service restart has no end.
+ * writes how it ended. A turn interrupted by a service restart has no end.
  */
 export const taskTurns = sqliteTable(
   "task_turns",
@@ -177,7 +177,7 @@ export const taskTurns = sqliteTable(
       .notNull()
       .references(() => tasks.id, { onDelete: "cascade" }),
     turn: integer().notNull(),
-    /** Null when the turn failed before its worker started. */
+    /** Null until the turn's worker starts. */
     started_at: text(),
     plan: text({ mode: "json" }).$type<TaskPlan>(),
     root_finished_at: text(),
