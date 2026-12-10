@@ -7,6 +7,7 @@ import { drizzle, type NodeSQLiteDatabase } from "drizzle-orm/node-sqlite";
 import { SQLiteAsyncPreparedQuery } from "drizzle-orm/sqlite-core/async/session";
 
 import { logEvent } from "../logging/logger.ts";
+import { LruCache } from "../lru-cache.ts";
 import { packagePath } from "../service/runtime.ts";
 import { migrate } from "./migrate.ts";
 
@@ -153,14 +154,13 @@ const MAX_STATEMENTS = 200;
  * a large part of a small query's time. `prepare` is the only method it calls.
  */
 function reuseStatements(client: DatabaseSync) {
-  const statements = new Map<string, StatementSync>();
+  const statements = new LruCache<string, StatementSync>(MAX_STATEMENTS);
 
   return {
     prepare(sql: string) {
       let statement = statements.get(sql);
 
       if (!statement) {
-        if (statements.size === MAX_STATEMENTS) statements.clear();
         statement = client.prepare(sql);
         statements.set(sql, statement);
       }

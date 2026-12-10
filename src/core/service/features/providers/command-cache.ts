@@ -1,4 +1,5 @@
 import type { ProviderCommand } from "../../../shared/providers/types.ts";
+import { LruCache } from "../../platform/lru-cache.ts";
 import { CachedRead } from "./cached-read.ts";
 
 /** Covers the workspaces in normal concurrent use. */
@@ -9,24 +10,18 @@ const MAX_KEYS = 32;
  * keeping only the most recently read keys.
  */
 export class CommandCache {
-  private reads = new Map<string, CachedRead<ProviderCommand[]>>();
+  private reads = new LruCache<string, CachedRead<ProviderCommand[]>>(MAX_KEYS);
 
   get(key: string, discover: () => Promise<ProviderCommand[]>) {
-    const read =
-      this.reads.get(key) ??
-      new CachedRead({
+    let read = this.reads.get(key);
+
+    if (!read) {
+      read = new CachedRead({
         failureEvent: "provider.commands_failed",
         failureTtl: 30_000,
       });
 
-    // Reinsert the key at the end, which marks it as the most recent.
-    this.reads.delete(key);
-    this.reads.set(key, read);
-
-    // Map keeps insertion order, so the first key is the least recent.
-    for (const oldest of this.reads.keys()) {
-      if (this.reads.size <= MAX_KEYS) break;
-      this.reads.delete(oldest);
+      this.reads.set(key, read);
     }
 
     return read.get(discover);

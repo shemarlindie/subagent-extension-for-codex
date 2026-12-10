@@ -7,6 +7,7 @@ import {
   type TurnActivityPage,
 } from "../../../../shared/tasks/activity/activity-tail.ts";
 import type { Task } from "../../../../shared/tasks/model.ts";
+import { LruCache } from "../../../platform/lru-cache.ts";
 import { ActivityWindow, mergedWindow, type Tally } from "./activity-window.ts";
 import type { ReadWork } from "./read-metrics.ts";
 import { events, serviceTurn } from "./schema.ts";
@@ -20,7 +21,7 @@ const chronological = (task: Task) => task.provider === "codex";
 
 /** Reads bounded Activity windows and counts earlier events. Callers verify task ownership. */
 export class ActivityPages {
-  private tallies = new Map<string, Tally>();
+  private tallies = new LruCache<string, Tally>(TALLY_CACHE_SIZE);
 
   constructor(private readonly store: Store) {}
 
@@ -99,7 +100,7 @@ export class ActivityPages {
     if (!belongs && (!byTime || start)) {
       work.cache = previous ? "hit" : "miss";
 
-      this.keepTally(task.id, {
+      this.tallies.set(task.id, {
         through: through ?? 0,
         before: start,
         summary,
@@ -130,17 +131,5 @@ export class ActivityPages {
     ]);
 
     return next && TURN_CLOSING_EVENTS.includes(next.type) ? next.id : ended;
-  }
-
-  private keepTally(id: string, tally: Tally) {
-    // Re-inserting keeps the map ordered by last use, so the oldest is evicted.
-    this.tallies.delete(id);
-    this.tallies.set(id, tally);
-
-    const [oldest] = this.tallies.keys();
-
-    if (oldest && this.tallies.size > TALLY_CACHE_SIZE) {
-      this.tallies.delete(oldest);
-    }
   }
 }
