@@ -29,12 +29,11 @@ foreign keys, before any feature reads it.
 Queries block the service's event loop while they run. Keep reads on request and
 scheduling paths indexed, so their cost grows with the rows a request needs.
 
-- Store fields used in filters or sorts as columns. A task row holds its owner's
-  archive, pin and read state and the activity that sets its attention, and its
-  body holds the rest of the task.
-- The task list indexes cover the `archived` and `attention` expressions in
-  `src/core/service/features/tasks/storage/schema.ts`. SQLite uses them only
-  when a query compares an expression with 0 or 1.
+- Store fields used in filters or sorts as columns, such as a task's status and
+  its owner's archive, pin and read state.
+- The task list indexes cover the `archived` and `attention` expressions in the
+  tasks `schema.ts`. SQLite uses them only when a query compares an expression
+  with 0 or 1.
 - For event turn assignments, use a guarded expression index to preserve JSON
   value types and let the reader identify malformed events.
 - Task list searches of three or more characters match through `task_search`, a

@@ -36,8 +36,7 @@ const attentionOf = (t: ListColumns) =>
  * `last_activity_event_id` is the newest event that makes the task unread, and
  * `blocked_on_owner` whether the current turn's reply waits on the owner. The
  * task list indexes hold the `archived` and `attention` expressions over
- * them. Queries use the indexes only when they compare those expressions with
- * 0 or 1.
+ * them, which queries must compare with 0 or 1 to use the indexes.
  */
 export const tasks = sqliteTable(
   "tasks",
