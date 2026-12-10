@@ -1,3 +1,6 @@
+import { providerMetadata } from "../../../core/shared/providers/metadata.ts";
+import type { Worker } from "./types.ts";
+
 /** Claude Code starts warning this long before a sign-in ends. */
 const WARN_MS = 10 * 86_400_000;
 
@@ -22,3 +25,22 @@ export function signInExpiry(
 
   return { endsAt: expiresAt, ended: endsAt <= now };
 }
+
+/** A ready worker's sign-in that ends soon, and the command that renews it. */
+export function expiringSignIn(worker: Worker) {
+  const metadata = providerMetadata(worker.provider, worker.metadata);
+
+  const expiry = worker.readiness?.ready
+    ? signInExpiry(worker.readiness.credential_expires_at)
+    : undefined;
+
+  return metadata?.signInCommand && expiry
+    ? { name: metadata.displayName, command: metadata.signInCommand, expiry }
+    : undefined;
+}
+
+export const hiddenUntilKey = (provider: string) =>
+  `dw_sign_in_expiry_hidden_until:${provider}`;
+
+/** How long dismissing the warning hides it. */
+export const HIDE_MS = 86_400_000;

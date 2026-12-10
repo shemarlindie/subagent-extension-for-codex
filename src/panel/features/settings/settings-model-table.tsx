@@ -4,10 +4,6 @@ import { useFormState } from "react-hook-form";
 
 import { splitModel } from "../../../core/shared/providers/model-provider.ts";
 import { unsupportedEffortWarning } from "../../../core/shared/settings/settings-document.ts";
-import {
-  MODEL_ID_TOO_LONG,
-  modelIdFits,
-} from "../../../core/shared/tasks/model.ts";
 import { buttonClass } from "../../shared/components/button/button.tsx";
 import { Icon } from "../../shared/components/icons/icons.tsx";
 import { SkeletonShape } from "../../shared/components/loading-skeleton/loading-skeleton.tsx";
@@ -22,7 +18,11 @@ import { SettingsSearchContext } from "./search/settings-search-context.ts";
 import { SettingsSearchHighlight } from "./search/settings-search-highlight.tsx";
 import type { SettingsSearchMatch } from "./search/settings-search.ts";
 import { SettingsContext, type SettingsControls } from "./settings-fields.tsx";
-import { fieldName, type ModelScope } from "./settings-layout.ts";
+import {
+  fieldName,
+  validateModelId,
+  type ModelScope,
+} from "./settings-layout.ts";
 import { ProfileInstructions } from "./settings-profile-instructions.tsx";
 
 interface SearchExpansion {
@@ -149,7 +149,7 @@ export function ModelTable({
               aria-describedby={modelDescription}
               // The limit counts the model ID, not a provider tag.
               {...register(modelName, {
-                validate: (value) => modelIdFits(value) || MODEL_ID_TOO_LONG,
+                validate: validateModelId,
               })}
             />
           );

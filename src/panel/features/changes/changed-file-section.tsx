@@ -13,6 +13,7 @@ import { DiffFile } from "../file-preview/diff/diff-file.tsx";
 import { Progress } from "../file-preview/progress.tsx";
 import { standIn } from "./changed-files.ts";
 import { FILE_ATTRIBUTE } from "./changes-reading.ts";
+import { COMMAND_NOTE, emptyDiffNote } from "./changes-text.ts";
 import { DiffReadError } from "./diff-read-error.tsx";
 import type { FileDiff, ListedChange } from "./types.ts";
 import { ViewedToggle } from "./viewed-toggle.tsx";
@@ -37,18 +38,6 @@ type ChangedFileSectionProps = {
   /** Reads the file's diff, or reads it again after a failure. */
   onLoadDiff: (path: string) => void;
 };
-
-/** Why a file's diff has no lines to show. */
-function emptyDiffNote(file: ListedChange, diff?: FileDiff) {
-  if (file.incomplete) return "An edit to this file wasn't recorded.";
-
-  return diff?.status === "ready" && !diff.diff
-    ? "Diff unavailable"
-    : "No content changes";
-}
-
-/** The short tag keeps narrow file headers readable; the note explains it. */
-const COMMAND_NOTE = "Changed by a command.";
 
 /**
  * One changed file in the Changes list: its diff, Preview and Viewed. Opening

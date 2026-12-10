@@ -1,34 +1,26 @@
 import { useEffect, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 
-import { splitModel } from "../../../../../core/shared/providers/model-provider.ts";
 import {
   aboveEffortCap,
-  modelAllowed,
   modelName,
-  MODELS_LIMITED,
 } from "../../../../../core/shared/providers/policy.ts";
 import { useSnapshot } from "../../../../app/state/controller-context.tsx";
-import type { NewTaskState, Worker } from "../../../../app/state/types.ts";
+import type { NewTaskState } from "../../../../app/state/types.ts";
 import { useAutoList } from "../../../../shared/components/motion/auto-list.ts";
 import type { DelegateFormState } from "../../delegate-initial-values.ts";
 import type { DelegateValues } from "../../delegate-values.ts";
 import { workerFor, type TaskWorker } from "../../delegation.ts";
-import { modelDefaults } from "../../model-defaults.ts";
-import {
-  compactPermissionLabel,
-  permissionChipLabel,
-} from "../../permission-label.ts";
-import { compactReasoningLabel } from "../../setting-labels.ts";
-import { useTaskPermission } from "../../task-permission.ts";
 import type { useProjectWorkers } from "../../use-project-workers.ts";
+import { useTaskPermission } from "../../use-task-permission.ts";
 import { newTaskProjects, profileValues } from "../new-task-values.ts";
-import { ModelChip, modelChipLabel } from "./model-chip.tsx";
+import { ModelChip } from "./model-chip.tsx";
 import { PermissionChip } from "./permission-chip.tsx";
 import { ProfileChip } from "./profile-chip.tsx";
 import { ProfileSettingsToggle } from "./profile-settings-toggle.tsx";
 import { ProjectChip } from "./project-chip.tsx";
-import { ReasoningChip, reasoningChipLabel } from "./reasoning-chip.tsx";
+import { ReasoningChip } from "./reasoning-chip.tsx";
+import { resolvedOptions, settingsSummary } from "./resolved-options.ts";
 
 type NewTaskOptionsProps = {
   newTask: NewTaskState;
@@ -36,96 +28,6 @@ type NewTaskOptionsProps = {
   project: ReturnType<typeof useProjectWorkers>;
   worker: TaskWorker;
 };
-
-type ResolvedOptions = ReturnType<typeof resolvedOptions>;
-
-/** Why the model list, which lists every worker's models, is shorter than usual. */
-function modelsFooter(workers: Worker[]) {
-  if (workers.some((worker) => worker.model_discovery_error)) {
-    return "Couldn't load every model list. Use More options to enter a model ID.";
-  }
-
-  return workers.some((worker) => worker.policy?.available_models)
-    ? MODELS_LIMITED
-    : undefined;
-}
-
-/** What the selected worker resolves to, once settings have loaded. */
-function resolvedOptions(
-  newTask: NewTaskState,
-  workers: Worker[],
-  worker: TaskWorker,
-  model: string,
-) {
-  const resolved = newTask.defaults
-    ? modelDefaults(newTask.defaults, workers, worker, model)
-    : undefined;
-
-  const { workerInfo, providerModel, runtimeModel } = resolved ?? {};
-  const models = workerInfo?.models ?? [];
-  const policy = workerInfo?.policy;
-
-  const allowed = providerModel && modelAllowed(policy, models, providerModel);
-
-  return {
-    models,
-    modelExcluded: !modelAllowed(policy, models, splitModel(model).model),
-    reasoning: resolved?.providerReasoning,
-    supported: resolved?.supported ?? [],
-    cap: resolved?.cap,
-    modelsFooter: modelsFooter(workers),
-    // The model and reasoning chips edit the profile's settings, so Default
-    // clears them and inherits the provider's, or the runtime default.
-    model: allowed ? providerModel : runtimeModel,
-  };
-}
-
-/**
- * The model, reasoning and permission in effect: abbreviated for the
- * summary (`Sonnet 5.5 · H · Ask`) and in full, as the chips read them, for
- * its label.
- */
-function settingsSummary(
-  resolved: ResolvedOptions,
-  workers: Worker[],
-  { options, inheritedMode }: ReturnType<typeof useTaskPermission>,
-  [model = "", reasoning = "default", permission = ""]: string[],
-) {
-  const modelLabel = modelChipLabel(
-    resolved.models,
-    workers,
-    model,
-    resolved.model,
-  );
-
-  const supportsReasoning = resolved.supported.length > 0;
-  const reasoningShort = compactReasoningLabel(reasoning, resolved.reasoning);
-  const reasoningText = reasoningChipLabel(reasoning, resolved.reasoning);
-  const permissionText = permissionChipLabel(options, permission);
-
-  // The summary names the mode an inherited choice runs.
-  const runs =
-    permission === "inherit" && inheritedMode
-      ? permissionChipLabel(options, inheritedMode)
-      : permissionText;
-
-  const line = (parts: (string | false | undefined)[]) =>
-    parts.filter(Boolean).join(" · ");
-
-  return {
-    summary: line([
-      modelLabel,
-      supportsReasoning && reasoningShort,
-      runs && compactPermissionLabel(runs),
-    ]),
-    description: line([
-      modelLabel,
-      supportsReasoning &&
-        (reasoningShort ? `${reasoningText} reasoning` : reasoningText),
-      permissionText,
-    ]),
-  };
-}
 
 /**
  * The composer's options. The profile leads, and the model, reasoning and

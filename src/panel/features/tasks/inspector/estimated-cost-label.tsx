@@ -1,8 +1,7 @@
 import { Icon } from "../../../shared/components/icons/icons.tsx";
 import { Infotip } from "../../../shared/components/infotip.tsx";
 import { estimatedCostNote } from "../shared/estimated-cost.ts";
-
-export const ESTIMATED_COST_LABEL = "Estimated cost";
+import { ESTIMATED_COST_LABEL } from "./task-facts.ts";
 
 /** The cost fact's label, with a note that the figure isn't a bill. */
 export function EstimatedCostLabel() {

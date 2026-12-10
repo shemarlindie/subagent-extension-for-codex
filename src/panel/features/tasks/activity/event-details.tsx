@@ -20,19 +20,9 @@ import {
   RESPONSE_PREVIEW_LENGTH,
   responsePreview,
 } from "./activity-utils.ts";
+import { eventFields } from "./event-fields.ts";
 import { EVENT_TAIL_SIZE } from "./event-history.ts";
 import { OriginalResponseDetails } from "./original-response-details.tsx";
-
-const envelope = new Set([
-  "raw_response",
-  "response_ref",
-  "activity",
-  "type",
-  "subtype",
-  "uuid",
-  "session_id",
-  "parent_tool_use_id",
-]);
 
 interface EventDataProps {
   event: Event;
@@ -108,8 +98,6 @@ function ResultPreview({
 }
 
 export function EventBody({ event }: { event: Event }) {
-  const data = event.data;
-
   const message =
     eventPayload(event, "agent.message") ??
     eventPayload(event, "agent.content");
@@ -183,37 +171,14 @@ export function EventBody({ event }: { event: Event }) {
     );
   }
 
-  const proseKeys = [
-    "text",
-    "summary",
-    "description",
-    "suggestion",
-    "result",
-    "content",
-  ];
-
-  const prose = proseKeys.filter(
-    (key) =>
-      typeof data[key] === "string" &&
-      !(event.type === "agent.completed" && key === "result"),
-  );
+  const { prose, fields } = eventFields(event);
 
   return (
     <>
-      {prose.map((key) => (
-        <ActivityContent key={key} content={data[key]} />
+      {prose.map((text, index) => (
+        <ActivityContent key={index} content={text} />
       ))}
-      <StructuredValue
-        value={Object.fromEntries(
-          Object.entries(data).filter(
-            ([key]) =>
-              !envelope.has(key) &&
-              !prose.includes(key) &&
-              !(event.type === "agent.completed" && key === "result") &&
-              !(key === "total_cost_usd" && data.cost_usd !== undefined),
-          ),
-        )}
-      />
+      <StructuredValue value={fields} />
     </>
   );
 }

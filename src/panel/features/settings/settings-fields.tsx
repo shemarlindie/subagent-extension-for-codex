@@ -17,6 +17,8 @@ import { SettingsSearchHighlight } from "./search/settings-search-highlight.tsx"
 import {
   helpId,
   rowFieldNames,
+  validateAmount,
+  validateText,
   type HelpPart,
   type SettingRow,
   type Values,
@@ -196,9 +198,7 @@ export function SettingRowView({
             disabled={loading}
             // Checked by the form, like budgets: inactive panels are hidden.
             {...register(name, {
-              validate: (value) =>
-                new RegExp(`^(?:${row.pattern})$`).test(value) ||
-                `${row.label} has characters a branch name can't use.`,
+              validate: (value) => validateText(row, value),
             })}
           />,
         )
@@ -249,18 +249,10 @@ export function SettingRowView({
                 disabled={!on || loading}
                 aria-label={`${row.label} (${row.unit})`}
                 // The form checks this itself: inactive panels are hidden,
-                // where the browser cannot point to the field. A limit that is
-                // off may be blank, but an amount it would restore must fit.
+                // where the browser cannot point to the field.
                 {...register(name, {
                   validate: (value, all) =>
-                    (value === ""
-                      ? all[enabledName] !== "true"
-                      : Number.isFinite(Number(value)) &&
-                        Number(value) >= row.min &&
-                        (row.max === undefined || Number(value) <= row.max)) ||
-                    (row.max === undefined
-                      ? `Enter an amount of at least ${row.min} ${row.unit}.`
-                      : `Enter an amount from ${row.min} to ${row.max} ${row.unit}.`),
+                    validateAmount(row, value, all[enabledName] === "true"),
                 })}
               />,
             )}

@@ -122,3 +122,12 @@ export function retryDelegateStatuses<T extends NewTaskState>(state: T) {
 
   return { ...state, statuses, errors };
 }
+
+/** Why the composer's options are unavailable, for a failed read. */
+export function readFailure(errors: NewTaskState["errors"]) {
+  if (errors?.settings) {
+    return `Task defaults could not be loaded: ${errors.settings}`;
+  }
+
+  return `Some task options could not be loaded: ${Object.values(errors ?? {}).join(" ")}`;
+}

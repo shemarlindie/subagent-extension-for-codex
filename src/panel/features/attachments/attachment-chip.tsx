@@ -5,11 +5,11 @@ import { Icon } from "../../shared/components/icons/icons.tsx";
 import { TooltipWrapper } from "../../shared/components/tooltip.tsx";
 import { useSingleFlight } from "../../shared/utils/use-single-flight.ts";
 import {
-  attachmentIcon,
   attachmentRange,
   attachmentSize,
   displayTitle,
 } from "./attachment-display.ts";
+import { attachmentIcon } from "./attachment-icon.ts";
 
 /** Characters a long title keeps visible at its end, such as its extension. */
 const TITLE_END = 12;

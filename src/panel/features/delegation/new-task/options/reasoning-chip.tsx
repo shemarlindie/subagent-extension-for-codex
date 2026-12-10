@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { withEffortCap } from "../../../../../core/shared/providers/policy.ts";
 import { titleCase } from "../../../../../core/shared/text.ts";
 import { ChipSelect } from "../../../../shared/components/select/chip-select.tsx";
+import { reasoningChipLabel } from "../../setting-labels.ts";
 import { useProfileChoice } from "./use-profile-choice.ts";
 
 type ReasoningChipProps = {
@@ -15,15 +16,6 @@ type ReasoningChipProps = {
   loading: boolean;
   disabled: boolean;
 };
-
-/**
- * The chip's text for an effort; the default reads as the inherited level.
- */
-export function reasoningChipLabel(value: string, inherited?: string) {
-  const level = value === "default" ? inherited : value;
-
-  return level ? titleCase(level) : "Default";
-}
 
 /**
  * Chooses reasoning the selected model supports. Switching to a

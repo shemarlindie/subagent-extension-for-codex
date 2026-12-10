@@ -5,9 +5,8 @@ import { settingsSections } from "../../../core/shared/settings/settings-documen
 import type { SettingsDocument } from "../../app/state/types.ts";
 import { usePersistedDialogForm } from "../../shared/forms/use-persisted-dialog-form.ts";
 import {
-  differs,
   editCount,
-  editedValues,
+  editedSections,
   sectionsForm,
   type Values,
 } from "./settings-layout.ts";
@@ -51,17 +50,11 @@ export function useEditableSettings(settings?: SettingsDocument) {
     [initial, watched],
   );
 
-  // Older services supply the rendered sections only. Rebuild newer ones when
-  // edits change which defaults or policy warnings the service would show.
-  const shownSections = useMemo(() => {
-    if (!settings) return loadingSections();
-    if (!settings.section_input || !differs(initial, form)) return sections;
-
-    return settingsSections({
-      ...settings.section_input,
-      values: editedValues(settings.values, sections, form, initial),
-    });
-  }, [settings, sections, form, initial]);
+  const shownSections = useMemo(
+    () =>
+      settings ? editedSections(settings, form, initial) : loadingSections(),
+    [settings, form, initial],
+  );
 
   const edits = sections.map((section) => editCount(section, form, baseline));
 

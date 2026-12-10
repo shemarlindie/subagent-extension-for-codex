@@ -93,3 +93,21 @@ export function newTaskInitialValues(
       }
     : values;
 }
+
+/**
+ * The composer's choices as the Advanced task dialog's draft. Pending defaults
+ * are placeholders, so they stay out and Advanced fills them from its reads.
+ */
+export const advancedDraft = (
+  values: DelegateValues,
+  permissionKnown: boolean,
+) => ({
+  description: values.description,
+  model: values.model,
+  ...(values.repository ? { repository: values.repository } : {}),
+  ...(values.profile ? { profile: values.profile } : {}),
+  ...(values.reasoning_effort
+    ? { reasoning_effort: values.reasoning_effort }
+    : {}),
+  ...(permissionKnown ? { permission_mode: values.permission_mode } : {}),
+});

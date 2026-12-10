@@ -1,5 +1,6 @@
 import type { BudgetRaise } from "../../../../../core/shared/tasks/model.ts";
 import { Notice } from "../../../../shared/components/notice/notice.tsx";
+import { limitDetail, limitTitle } from "../budget-limit.ts";
 import { BudgetRaiseFields } from "../budget-raise-fields.tsx";
 import { formatCost, type SpentBudget } from "../chat-model.ts";
 
@@ -66,22 +67,4 @@ export function BudgetLimitNotice({
       </div>
     </Notice>
   );
-}
-
-function limitTitle(spent: SpentBudget) {
-  if (spent.cost && spent.runtime) return "Budget limits reached";
-  if (spent.cost) return "Cost limit reached";
-
-  return "Runtime limit reached";
-}
-
-function limitDetail(spent: SpentBudget) {
-  if (spent.cost && spent.runtime) {
-    return "Apply higher cost and runtime limits to continue.";
-  }
-
-  if (spent.cost) return "Apply a higher cost limit to continue.";
-  if (spent.runtime) return "Apply a higher runtime limit to continue.";
-
-  return null;
 }
