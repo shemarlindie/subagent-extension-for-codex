@@ -139,29 +139,37 @@ function backupFiles(path: string) {
   );
 
   return readdirSync(directory).flatMap((file) => {
-    const [, backup, time, suffix] = file.match(pattern) ?? [];
+    const [, backup, time, suffix = ""] = file.match(pattern) ?? [];
 
     return backup && time ? [{ file, backup, time, suffix }] : [];
   });
 }
 
 /**
- * Removes all but the newest backups, with every file of each, newest first
- * by the timestamp in each name, then by its migration. Modification times
- * can't order them, since some filesystems keep those only to the second.
+ * Removes all but the newest finished backups, with every file of each,
+ * newest first by the timestamp in each name, then by its migration.
+ * Modification times can't order them, since some filesystems keep those only
+ * to the second. A backup with only partial files neither counts nor goes,
+ * since another process may still be writing it.
  */
 function prune(path: string) {
   const files = backupFiles(path);
 
+  const finished = new Map(
+    files
+      .filter(({ suffix }) => !suffix.endsWith(".partial"))
+      .map(({ backup, time }) => [backup, time]),
+  );
+
   const kept = new Set(
-    [...new Map(files.map(({ backup, time }) => [backup, time]))]
+    [...finished]
       .sort(([a, at], [b, bt]) => bt.localeCompare(at) || b.localeCompare(a))
       .slice(0, KEEP)
       .map(([backup]) => backup),
   );
 
   for (const { file, backup } of files) {
-    if (!kept.has(backup)) {
+    if (finished.has(backup) && !kept.has(backup)) {
       rmSync(join(backupsFolder(path), file), { force: true });
     }
   }
