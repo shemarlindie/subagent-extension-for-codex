@@ -744,11 +744,11 @@
     },
     {
       "table": "tasks",
-      "name": "blocked_on_owner",
+      "name": "turn_blocked_on_owner",
       "type": "integer",
-      "notNull": true,
+      "notNull": false,
       "autoincrement": false,
-      "default": "false",
+      "default": null,
       "generated": null,
       "entityType": "columns"
     },
@@ -903,7 +903,7 @@
           "isExpression": true
         },
         {
-          "value": "(not (\"status\" = 'completed' and not \"blocked_on_owner\" and not \"marked_unread\" and \"last_read_event_id\" >= \"last_activity_event_id\"))",
+          "value": "(not (\"status\" = 'completed' and \"turn_blocked_on_owner\" is not json_extract(\"body\", '$.turn') and not \"marked_unread\" and \"last_read_event_id\" >= \"last_activity_event_id\"))",
           "isExpression": true
         },
         {

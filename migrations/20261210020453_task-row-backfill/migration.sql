@@ -17,14 +17,17 @@ UPDATE `tasks` SET `last_activity_event_id` = coalesce((
   )
 ), 0);
 --> statement-breakpoint
--- Whether the current turn's reply ended with a blocked wrap-up.
-UPDATE `tasks` SET `blocked_on_owner` = coalesce((
-  SELECT json_extract(`reply`.`data`, '$.wrap_up.blocked') = 1
-    AND json_extract(`reply`.`data`, '$.turn') = json_extract(`tasks`.`body`, '$.turn')
+-- The turn of the newest reply, when it ended with a blocked wrap-up.
+UPDATE `tasks` SET `turn_blocked_on_owner` = (
+  SELECT CASE
+    WHEN json_extract(`reply`.`data`, '$.wrap_up.blocked') = 1
+      AND json_type(`reply`.`data`, '$.turn') IN ('integer', 'real')
+    THEN json_extract(`reply`.`data`, '$.turn')
+  END
   FROM `events` `reply`
   WHERE `reply`.`task_id` = `tasks`.`id` AND `reply`.`type` = 'agent.reply'
   ORDER BY `reply`.`id` DESC LIMIT 1
-), 0);
+);
 --> statement-breakpoint
 -- The row's columns now hold these fields.
 UPDATE `tasks` SET `body` = json_remove(

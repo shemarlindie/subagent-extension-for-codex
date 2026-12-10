@@ -165,8 +165,6 @@ export class Store {
           conversation_id: row.conversation_id,
           repository: row.repository,
           body: row.body,
-          // A new turn starts without the last reply's block on the owner.
-          blocked_on_owner: sql`${tasks.blocked_on_owner} and json_extract(${tasks.body}, '$.turn') is ${t.turn}`,
         },
       })
       .run();
@@ -354,7 +352,7 @@ export class Store {
       occurredAt,
     );
 
-    recordActivity(this.orm, t, e.id, type, data);
+    recordActivity(this.orm, t.id, e.id, type, data);
 
     this.database.afterCommit(() => this.publish("event", e, t.owner));
     this.markChanged(t.owner);

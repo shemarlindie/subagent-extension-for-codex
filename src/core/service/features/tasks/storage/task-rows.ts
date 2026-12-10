@@ -28,13 +28,14 @@ const unread = sql<number>`${tasks.marked_unread} or ${tasks.last_activity_event
 
 /**
  * Records event `id` as the task's newest activity when its type makes the
- * task unread, as `READ_EVENTS` lists them. A reply also records whether it
- * blocks on the owner: it ended with a blocked wrap-up in the task's current
- * turn, as `blockedOnUser` decides.
+ * task unread, as `READ_EVENTS` lists them. A reply that ended with a blocked
+ * wrap-up also records its turn as `turn_blocked_on_owner`, and any other reply
+ * clears it. The task list compares it with the task's turn, as
+ * `blockedOnUser` does.
  */
 export function recordActivity(
   orm: Database["orm"],
-  t: Task,
+  taskId: string,
   id: number,
   type: string,
   data: Record<string, unknown>,
@@ -42,16 +43,17 @@ export function recordActivity(
   if (!READ_EVENTS.includes(type)) return;
 
   const wrapUp = data.wrap_up as { blocked?: unknown } | undefined;
+  const blocked = wrapUp?.blocked === true && typeof data.turn === "number";
 
   orm
     .update(tasks)
     .set({
       last_activity_event_id: id,
       ...(type === "agent.reply" && {
-        blocked_on_owner: wrapUp?.blocked === true && data.turn === t.turn,
+        turn_blocked_on_owner: blocked ? (data.turn as number) : null,
       }),
     })
-    .where(eq(tasks.id, t.id))
+    .where(eq(tasks.id, taskId))
     .run();
 }
 

@@ -17,14 +17,16 @@ interface ListColumns {
   last_read_event_id: SQLiteColumn;
   last_activity_event_id: SQLiteColumn;
   marked_unread: SQLiteColumn;
-  blocked_on_owner: SQLiteColumn;
+  turn_blocked_on_owner: SQLiteColumn;
+  body: SQLiteColumn;
 }
 
 const archivedOf = (t: ListColumns) =>
   sql<boolean>`(${t.archived_at} is not null)`;
 
+// The task waits on its owner while `turn_blocked_on_owner` is its turn.
 const attentionOf = (t: ListColumns) =>
-  sql<boolean>`(not (${t.status} = 'completed' and not ${t.blocked_on_owner} and not ${t.marked_unread} and ${t.last_read_event_id} >= ${t.last_activity_event_id}))`;
+  sql<boolean>`(not (${t.status} = 'completed' and ${t.turn_blocked_on_owner} is not json_extract(${t.body}, '$.turn') and not ${t.marked_unread} and ${t.last_read_event_id} >= ${t.last_activity_event_id}))`;
 
 /**
  * One row per task. `id` is the task's identity, and `key` is the rowid of
@@ -33,10 +35,11 @@ const attentionOf = (t: ListColumns) =>
  *
  * The owner's state lives on the row: when they archived the task, their pin
  * position, the newest event they have read and whether they marked it unread.
- * `last_activity_event_id` is the newest event that makes the task unread, and
- * `blocked_on_owner` whether the current turn's reply waits on the owner. The
- * task list indexes hold the `archived` and `attention` expressions over
- * them, which queries must compare with 0 or 1 to use the indexes.
+ * `last_activity_event_id` is the newest event that makes the task unread.
+ * `turn_blocked_on_owner` is the turn whose newest reply waits on the owner, so
+ * the next turn moves past it without a write. The task list indexes hold the
+ * `archived` and `attention` expressions over them, which queries must compare
+ * with 0 or 1 to use the indexes.
  */
 export const tasks = sqliteTable(
   "tasks",
@@ -55,7 +58,7 @@ export const tasks = sqliteTable(
     last_read_event_id: integer().notNull().default(0),
     marked_unread: integer({ mode: "boolean" }).notNull().default(false),
     last_activity_event_id: integer().notNull().default(0),
-    blocked_on_owner: integer({ mode: "boolean" }).notNull().default(false),
+    turn_blocked_on_owner: integer(),
   },
   (t) => [
     index("tasks_list").on(
