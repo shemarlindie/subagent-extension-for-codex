@@ -23,8 +23,8 @@ ALTER TABLE `__new_tasks` RENAME TO `tasks`;--> statement-breakpoint
 PRAGMA foreign_keys=ON;--> statement-breakpoint
 DROP INDEX IF EXISTS `tasks_owner_newest`;--> statement-breakpoint
 DROP INDEX IF EXISTS `tasks_owner_attention`;--> statement-breakpoint
-CREATE INDEX `tasks_list` ON `tasks` (`owner`,("archived_at" is not null),(not ("status" = 'completed' and "turn_blocked_on_owner" is not json_extract("body", '$.turn') and not "marked_unread" and "last_read_event_id" >= "last_activity_event_id")),`pin_position`,`repository`,`created_at`,`id`);--> statement-breakpoint
-CREATE INDEX `tasks_newest` ON `tasks` (`owner`,("archived_at" is not null),`created_at`,`id`);--> statement-breakpoint
+CREATE INDEX `tasks_list` ON `tasks` (`owner`,("archived_at" is not null),(not ("status" = 'completed' and "turn_blocked_on_owner" is not json_extract("body", '$.turn') and not "marked_unread" and "last_read_event_id" >= "last_activity_event_id")),`pin_position`,`repository`,`created_at`,`key`,`id`);--> statement-breakpoint
+CREATE INDEX `tasks_newest` ON `tasks` (`owner`,("archived_at" is not null),`created_at`,`key`,`id`);--> statement-breakpoint
 CREATE INDEX `tasks_pinned` ON `tasks` (`owner`,`pin_position`) WHERE "tasks"."pin_position" is not null;--> statement-breakpoint
 CREATE INDEX `tasks_archive_cleanup` ON `tasks` (`archived_at`) WHERE "tasks"."archived_at" is not null and "tasks"."archive_cleaned_at" is null;--> statement-breakpoint
 CREATE INDEX `tasks_owner_conversation` ON `tasks` (`owner`,`conversation_id`,`created_at`);--> statement-breakpoint

@@ -29,8 +29,9 @@ const attentionOf = (t: ListColumns) =>
   sql<boolean>`(not (${t.status} = 'completed' and ${t.turn_blocked_on_owner} is not json_extract(${t.body}, '$.turn') and not ${t.marked_unread} and ${t.last_read_event_id} >= ${t.last_activity_event_id}))`;
 
 /**
- * One row per task. `id` is the task's identity, and `key` is the rowid of
- * the `task_search` full-text index, which `VACUUM` keeps. `owner` scopes
+ * One row per task. `id` is the task's identity. `key` numbers tasks in the
+ * order they were made: it breaks ties in creation time, and it is the rowid
+ * of the `task_search` full-text index, which `VACUUM` keeps. `owner` scopes
  * every lookup. The JSON `body` holds the task's other fields.
  *
  * The owner's state lives on the row: when they archived the task, their pin
@@ -68,9 +69,10 @@ export const tasks = sqliteTable(
       t.pin_position,
       t.repository,
       t.created_at,
+      t.key,
       t.id,
     ),
-    index("tasks_newest").on(t.owner, archivedOf(t), t.created_at, t.id),
+    index("tasks_newest").on(t.owner, archivedOf(t), t.created_at, t.key, t.id),
     index("tasks_pinned")
       .on(t.owner, t.pin_position)
       .where(sql`${t.pin_position} is not null`),

@@ -88,11 +88,11 @@ function findSearchHits(orm: Database["orm"], search: string) {
 /** A completed task the owner has read, unpinned and not waiting on them. */
 const readCompleted = and(sql`${attention} = 0`, isNull(tasks.pin_position));
 
-const newestFirst = [desc(tasks.created_at), desc(tasks.id)];
-const position = sql`(${tasks.created_at}, ${tasks.id})`;
+const newestFirst = [desc(tasks.created_at), desc(tasks.key)];
+const position = sql`(${tasks.created_at}, ${tasks.key})`;
 
 const at = (cursor: ReadCompletedCursor) =>
-  sql`(${cursor.created_at}, ${cursor.id})`;
+  sql`(${cursor.created_at}, ${cursor.key})`;
 
 /**
  * The rows matching `where` that a paged read lists for one project, newest
@@ -107,7 +107,7 @@ function projectPage(
 ) {
   const rows = (condition?: SQL, limit?: number) => {
     const query = orm
-      .select({ id: tasks.id, created_at: tasks.created_at })
+      .select({ id: tasks.id, created_at: tasks.created_at, key: tasks.key })
       .from(tasks)
       .where(and(where, condition))
       .orderBy(...newestFirst);
@@ -222,7 +222,10 @@ export function taskListRows(
 
     for (const row of [...loaded, ...added]) listed(repository, row.id, true);
     const last = added.at(-1);
-    if (last) through[repository] = last;
+
+    if (last) {
+      through[repository] = { created_at: last.created_at, key: last.key };
+    }
   }
 
   // Kept read completed tasks that no page listed.

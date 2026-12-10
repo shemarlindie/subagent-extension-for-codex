@@ -1037,6 +1037,10 @@
         {
           "value": "key",
           "isExpression": false
+        },
+        {
+          "value": "id",
+          "isExpression": false
         }
       ],
       "isUnique": false,
@@ -1062,6 +1066,10 @@
         },
         {
           "value": "key",
+          "isExpression": false
+        },
+        {
+          "value": "id",
           "isExpression": false
         }
       ],

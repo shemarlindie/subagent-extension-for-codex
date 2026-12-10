@@ -52,8 +52,8 @@ import {
   type TaskFilters,
 } from "./task-rows.ts";
 
-// The ID breaks ties, so read completed pages keep a stable order.
-const newest = sql`${tasks.created_at} desc, ${tasks.id} desc`;
+// The order tasks were made in breaks ties, as in read completed pages.
+const newest = sql`${tasks.created_at} desc, ${tasks.key} desc`;
 
 /**
  * Task and event persistence, and the bus that announces committed changes:

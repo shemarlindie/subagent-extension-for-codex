@@ -575,8 +575,8 @@ test("the task list leaves out read completed tasks unless asked, keeping includ
     "marked",
     "unread",
     "included",
-    "read_b",
     "pinned",
+    "read_b",
     "read_a",
   ]);
 });
@@ -586,14 +586,15 @@ test("paged task lists take read completed tasks by cursor, ties included, and s
   const a = await f.repo("a");
   f.seed("running", a, { created_at: "2026-01-02T00:00:00.000Z" });
 
-  // Thirty read completed tasks created at once, so only their IDs order them.
+  // Thirty read completed tasks created in the same millisecond, so the order
+  // they were made in orders them. The list runs newest first.
   const done = Array.from({ length: 30 }, (_, i) => {
-    const id = `done_${String(29 - i).padStart(2, "0")}`;
+    const id = `done_${String(i).padStart(2, "0")}`;
     const text = id === "done_03" ? "Fix the needle" : "Review";
     f.seed(id, a, { status: "completed", title: text, description: text });
 
     return id;
-  });
+  }).reverse();
 
   const read = (paging: ReadCompletedPaging) => {
     const list = panelTaskList(f.c, "alice", {}, "page", paging);
@@ -607,8 +608,9 @@ test("paged task lists take read completed tasks by cursor, ties included, and s
 
   const through = first.read_completed_through;
 
+  // Keys number tasks as they were made: "running" is 1 and done_05 is 7.
   assert.deepEqual(through, {
-    [a]: { created_at: "2026-01-01T00:00:00.000Z", id: "done_05" },
+    [a]: { created_at: "2026-01-01T00:00:00.000Z", key: 7 },
   });
 
   // A refresh keeps the pages, and the next page adds the rest without repeats.
@@ -618,7 +620,7 @@ test("paged task lists take read completed tasks by cursor, ties included, and s
     tasks: ["running", ...done],
     read_completed: {},
     read_completed_through: {
-      [a]: { created_at: "2026-01-01T00:00:00.000Z", id: "done_00" },
+      [a]: { created_at: "2026-01-01T00:00:00.000Z", key: 2 },
     },
   });
 

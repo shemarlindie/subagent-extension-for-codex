@@ -11,9 +11,9 @@ export type ReadCompletedMode = (typeof readCompletedModes)[number];
 
 /**
  * A project's oldest read completed task a list loaded. Lists run newest
- * first by creation time, then by ID.
+ * first by creation time, then by `key`, the order tasks were made in.
  */
-export type ReadCompletedCursor = { created_at: string; id: string };
+export type ReadCompletedCursor = { created_at: string; key: number };
 
 /** What a paged list read asks for. */
 export type ReadCompletedPaging = {
