@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, max, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, max, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import { READ_EVENTS } from "../../../../shared/tasks/conversation/unread.ts";
@@ -57,7 +57,7 @@ export function recordActivity(
     .run();
 }
 
-/** Records a `task.turn_ended` event `id` on its turn's row, unless the turn already has one. */
+/** Records a `task.turn_ended` event `id` on its turn's row. */
 export function recordTurnEnd(
   orm: Database["orm"],
   taskId: string,
@@ -68,13 +68,9 @@ export function recordTurnEnd(
   if (type !== "task.turn_ended" || typeof data.turn !== "number") return;
 
   orm
-    .insert(taskTurns)
-    .values({ task_id: taskId, turn: data.turn, ended_event_id: id })
-    .onConflictDoUpdate({
-      target: [taskTurns.task_id, taskTurns.turn],
-      set: { ended_event_id: id },
-      setWhere: isNull(taskTurns.ended_event_id),
-    })
+    .update(taskTurns)
+    .set({ ended_event_id: id })
+    .where(and(eq(taskTurns.task_id, taskId), eq(taskTurns.turn, data.turn)))
     .run();
 }
 

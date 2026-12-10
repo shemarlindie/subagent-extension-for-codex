@@ -166,8 +166,8 @@ export const pendingUpdates = sqliteTable(
 
 /**
  * One row per turn a task started. Saving the task writes its current turn's
- * state. `ended_event_id` is the turn's first `task.turn_ended` event,
- * recorded as the event is appended.
+ * state. `ended_event_id` is the turn's `task.turn_ended` event, recorded as
+ * the event is appended.
  */
 export const taskTurns = sqliteTable(
   "task_turns",
