@@ -26,6 +26,7 @@ import {
 } from "./schema.ts";
 
 const eventRowSchema = createSelectSchema(events).omit({
+  task_key: true,
   response_ref: true,
   original_response: true,
   chat: true,
@@ -130,7 +131,7 @@ export const taskColumns = { ...fieldColumns, ...convertedColumns };
 
 /** The join condition for a task's current turn, which a new task lacks. */
 export const currentTurn = and(
-  eq(taskTurns.task_id, tasks.id),
+  eq(taskTurns.task_key, tasks.key),
   eq(taskTurns.turn, tasks.current_turn),
 );
 
@@ -214,7 +215,7 @@ export const encodeWorkspace = (t: Task) =>
     fallback: t.workspace_fallback ?? null,
     removed_at: t.workspace_removed ? t.updated_at : null,
     branch_deleted_at: t.branch_deleted ? t.updated_at : null,
-  }) satisfies Omit<typeof taskWorkspaces.$inferInsert, "task_id">;
+  }) satisfies Omit<typeof taskWorkspaces.$inferInsert, "task_key">;
 
 /** A task's provider session. */
 export const encodeSession = (t: Task) =>
@@ -225,7 +226,7 @@ export const encodeSession = (t: Task) =>
     cost_usd: t.session_cost_usd ?? null,
     deletion_version: t.session_deletion_version ?? null,
     folder_trust_pending: t.folder_trust_pending === true,
-  }) satisfies Omit<typeof taskSessions.$inferInsert, "task_id">;
+  }) satisfies Omit<typeof taskSessions.$inferInsert, "task_key">;
 
 const fields = Object.keys(fieldColumns) as (keyof typeof fieldColumns)[];
 
@@ -267,13 +268,15 @@ export function decodeTask(row: StoredTask, parts: TaskParts): Task {
 export function decodeEvent(
   row: Pick<
     typeof events.$inferSelect,
-    "id" | "task_id" | "type" | "timestamp" | "occurred_at" | "data"
+    "id" | "type" | "timestamp" | "occurred_at" | "data"
   >,
+  taskId: string,
 ) {
   const stored = checkStored(eventRowSchema, row, `event ${row.id}`);
 
   const event = {
     ...stored,
+    task_id: taskId,
     data: decodeStored(eventDataSchema, stored.data, `event ${stored.id}`),
   } satisfies EventEnvelope;
 

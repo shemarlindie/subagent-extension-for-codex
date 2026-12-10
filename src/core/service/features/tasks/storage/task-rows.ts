@@ -12,6 +12,7 @@ import { readWaiting } from "./message-store.ts";
 import {
   archived,
   events,
+  taskKey,
   tasks,
   taskSessions,
   taskTurns,
@@ -94,7 +95,12 @@ export function recordTurnEnd(orm: Database["orm"], task: Task, event: Event) {
       error: task.error,
       error_code: task.error_code,
     })
-    .where(and(eq(taskTurns.task_id, task.id), eq(taskTurns.turn, ended.turn)))
+    .where(
+      and(
+        eq(taskTurns.task_key, taskKey(task.id)),
+        eq(taskTurns.turn, ended.turn),
+      ),
+    )
     .run();
 }
 
@@ -144,9 +150,9 @@ export function saveTask(orm: Database["orm"], t: Task) {
 
   orm
     .insert(taskWorkspaces)
-    .values({ task_id: id, ...workspace })
+    .values({ task_key: taskKey(id), ...workspace })
     .onConflictDoUpdate({
-      target: taskWorkspaces.task_id,
+      target: taskWorkspaces.task_key,
       set: {
         ...workspace,
         // Saving a removed workspace again keeps when it was removed.
@@ -160,8 +166,8 @@ export function saveTask(orm: Database["orm"], t: Task) {
 
   orm
     .insert(taskSessions)
-    .values({ task_id: id, ...session })
-    .onConflictDoUpdate({ target: taskSessions.task_id, set: session })
+    .values({ task_key: taskKey(id), ...session })
+    .onConflictDoUpdate({ target: taskSessions.task_key, set: session })
     .run();
 
   // A task that hasn't started a turn has no turn state.
@@ -170,9 +176,9 @@ export function saveTask(orm: Database["orm"], t: Task) {
 
   orm
     .insert(taskTurns)
-    .values({ task_id: id, turn: t.turn, ...turn })
+    .values({ task_key: taskKey(id), turn: t.turn, ...turn })
     .onConflictDoUpdate({
-      target: [taskTurns.task_id, taskTurns.turn],
+      target: [taskTurns.task_key, taskTurns.turn],
       set: turn,
     })
     .run();
@@ -188,7 +194,7 @@ export function worktreeClaimed(
   workspace: string,
 ) {
   return !!orm
-    .select({ id: taskWorkspaces.task_id })
+    .select({ key: taskWorkspaces.task_key })
     .from(taskWorkspaces)
     .where(
       or(eq(taskWorkspaces.branch, branch), eq(taskWorkspaces.path, workspace)),
@@ -221,8 +227,8 @@ export function readTasks(
     .select(taskColumns)
     .from(tasks)
     .leftJoin(taskTurns, currentTurn)
-    .leftJoin(taskWorkspaces, eq(taskWorkspaces.task_id, tasks.id))
-    .leftJoin(taskSessions, eq(taskSessions.task_id, tasks.id))
+    .leftJoin(taskWorkspaces, eq(taskWorkspaces.task_key, tasks.key))
+    .leftJoin(taskSessions, eq(taskSessions.task_key, tasks.key))
     .where(where)
     .orderBy(...(order ? [order] : []));
 
@@ -242,7 +248,7 @@ function newestEvent(orm: Database["orm"], types: readonly string[]) {
   const id = orm
     .select({ id: max(latest.id) })
     .from(latest)
-    .where(and(eq(latest.task_id, tasks.id), inArray(latest.type, types)));
+    .where(and(eq(latest.task_key, tasks.key), inArray(latest.type, types)));
 
   return sql<number | null>`(${id})`;
 }
@@ -277,15 +283,15 @@ export function listEntries(
     })
     .from(tasks)
     .leftJoin(taskTurns, currentTurn)
-    .leftJoin(taskWorkspaces, eq(taskWorkspaces.task_id, tasks.id))
-    .leftJoin(taskSessions, eq(taskSessions.task_id, tasks.id))
+    .leftJoin(taskWorkspaces, eq(taskWorkspaces.task_key, tasks.key))
+    .leftJoin(taskSessions, eq(taskSessions.task_key, tasks.key))
     .leftJoin(events, eq(events.id, newestEvent(orm, ["agent.reply"])))
     .where(where)
     .orderBy(order)
     .all()
     .map(({ task, reply, archivedAt, pinPosition, read }) => ({
       task: decodeTask(task, parts(task.id)),
-      reply: reply ? decodeEvent(reply) : undefined,
+      reply: reply ? decodeEvent(reply, task.id) : undefined,
       archivedAt: archivedAt ?? undefined,
       pinPosition: pinPosition ?? undefined,
       read,

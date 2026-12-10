@@ -36,9 +36,10 @@ const attentionOf = (t: ListColumns) =>
   sql<boolean>`(not (${t.status} = 'completed' and ${t.turn_blocked_on_owner} is not ${t.current_turn} and not ${t.marked_unread} and ${t.last_read_event_id} >= ${t.last_activity_event_id}))`;
 
 /**
- * One row per task. `id` is the task's identity. `key` numbers tasks in the
- * order they were made: it breaks ties in creation time, and it is the rowid
- * of the `task_search` full-text index, which `VACUUM` keeps. `owner` scopes
+ * One row per task. `id` is the task's identity outside storage. `key` numbers
+ * tasks in the order they were made. Other tables reference it, it breaks ties
+ * in creation time, and it is the rowid of the `task_search` full-text index,
+ * which `VACUUM` keeps. SQLite can reuse a deleted task's key. `owner` scopes
  * every lookup. `current_turn` counts the turns started, including the
  * running one, and its `task_turns` row holds that turn's state. The JSON
  * `body` holds the task's display fields and launch options, and the session
@@ -117,6 +118,13 @@ export const tasks = sqliteTable(
   ],
 );
 
+/**
+ * The key of the task with this id, for a query on a table that references
+ * tasks. Join `tasks` instead when a query reads many tasks.
+ */
+export const taskKey = (id: string) =>
+  sql<number>`(select ${tasks.key} from ${tasks} where ${tasks.id} = ${id})`;
+
 /** Whether the owner archived the task, as the task list indexes hold it. */
 export const archived = archivedOf(tasks);
 
@@ -134,9 +142,9 @@ export const events = sqliteTable(
   "events",
   {
     id: integer().primaryKey({ autoIncrement: true }),
-    task_id: text()
+    task_key: integer()
       .notNull()
-      .references(() => tasks.id, { onDelete: "cascade" }),
+      .references(() => tasks.key, { onDelete: "cascade" }),
     type: text().notNull(),
     timestamp: text().notNull(),
     /** Native occurrence time in UTC, when the provider supplies it. */
@@ -148,14 +156,14 @@ export const events = sqliteTable(
     chat: integer({ mode: "boolean" }).notNull().default(false),
   },
   (t) => [
-    index("events_task").on(t.task_id, t.id),
+    index("events_task").on(t.task_key, t.id),
     index("events_task_service_turn")
-      .on(t.task_id, serviceTurn, t.id)
+      .on(t.task_key, serviceTurn, t.id)
       .where(sql`${serviceTurn} is not null`),
-    index("events_task_type").on(t.task_id, t.type, t.id),
-    index("events_task_chat").on(t.task_id, t.chat, t.id),
+    index("events_task_type").on(t.task_key, t.type, t.id),
+    index("events_task_chat").on(t.task_key, t.chat, t.id),
     index("events_task_occurred").on(
-      t.task_id,
+      t.task_key,
       sql`coalesce(${t.occurred_at}, ${t.timestamp})`,
       t.id,
     ),
@@ -174,16 +182,16 @@ export const pendingUpdates = sqliteTable(
     event_id: integer()
       .primaryKey()
       .references(() => events.id, { onDelete: "cascade" }),
-    task_id: text()
+    task_key: integer()
       .notNull()
-      .references(() => tasks.id, { onDelete: "cascade" }),
+      .references(() => tasks.key, { onDelete: "cascade" }),
     /**
      * The request of an `agent.input_required` update. `Store.save` deletes
      * the row once the task's `pending_input` is another request or none.
      */
     request_id: text(),
   },
-  (t) => [index("task_pending_updates_request").on(t.task_id, t.request_id)],
+  (t) => [index("task_pending_updates_request").on(t.task_key, t.request_id)],
 );
 
 /**
@@ -194,9 +202,9 @@ export const pendingUpdates = sqliteTable(
 export const taskTurns = sqliteTable(
   "task_turns",
   {
-    task_id: text()
+    task_key: integer()
       .notNull()
-      .references(() => tasks.id, { onDelete: "cascade" }),
+      .references(() => tasks.key, { onDelete: "cascade" }),
     turn: integer().notNull(),
     /** Null until the turn's worker starts. */
     started_at: text(),
@@ -215,7 +223,7 @@ export const taskTurns = sqliteTable(
     error: text(),
     error_code: text(),
   },
-  (t) => [primaryKey({ columns: [t.task_id, t.turn] })],
+  (t) => [primaryKey({ columns: [t.task_key, t.turn] })],
 );
 
 /**
@@ -225,9 +233,9 @@ export const taskTurns = sqliteTable(
 export const taskWorkspaces = sqliteTable(
   "task_workspaces",
   {
-    task_id: text()
+    task_key: integer()
       .primaryKey()
-      .references(() => tasks.id, { onDelete: "cascade" }),
+      .references(() => tasks.key, { onDelete: "cascade" }),
     strategy: text({ enum: ["worktree", "current_repo"] }).notNull(),
     /** Null until the workspace is ready. */
     path: text(),
@@ -249,9 +257,9 @@ export const taskWorkspaces = sqliteTable(
 
 /** The provider session each task resumes. */
 export const taskSessions = sqliteTable("task_sessions", {
-  task_id: text()
+  task_key: integer()
     .primaryKey()
-    .references(() => tasks.id, { onDelete: "cascade" }),
+    .references(() => tasks.key, { onDelete: "cascade" }),
   session_id: text(),
   owner: text(),
   state_ref: text(),
@@ -284,9 +292,9 @@ const waitingOf = (t: { state: SQLiteColumn }) =>
 export const taskMessages = sqliteTable(
   "task_messages",
   {
-    task_id: text()
+    task_key: integer()
       .notNull()
-      .references(() => tasks.id, { onDelete: "cascade" }),
+      .references(() => tasks.key, { onDelete: "cascade" }),
     message_id: text().notNull(),
     state: text({ enum: ["queued", "steering", "delivered", "removed"] })
       .notNull()
@@ -312,12 +320,12 @@ export const taskMessages = sqliteTable(
     accepted_as: text({ enum: ["started", "pending_steer", "queued"] }),
   },
   (t) => [
-    primaryKey({ columns: [t.task_id, t.message_id] }),
-    index("task_messages_state").on(t.task_id, t.state, t.position),
+    primaryKey({ columns: [t.task_key, t.message_id] }),
+    index("task_messages_state").on(t.task_key, t.state, t.position),
     // Few messages wait, so reading many tasks finds theirs here.
-    index("task_messages_waiting").on(t.task_id).where(waitingOf(t)),
+    index("task_messages_waiting").on(t.task_key).where(waitingOf(t)),
     uniqueIndex("task_messages_request")
-      .on(t.task_id, t.sender, t.request_id)
+      .on(t.task_key, t.sender, t.request_id)
       .where(sql`${t.request_id} is not null`),
   ],
 );
@@ -337,9 +345,9 @@ export const taskInputRequests = sqliteTable(
   "task_input_requests",
   {
     id: text().primaryKey(),
-    task_id: text()
+    task_key: integer()
       .notNull()
-      .references(() => tasks.id, { onDelete: "cascade" }),
+      .references(() => tasks.key, { onDelete: "cascade" }),
     turn: integer().notNull(),
     kind: text({ enum: ["question", "permission"] }).notNull(),
     tool: text().notNull(),
@@ -355,8 +363,8 @@ export const taskInputRequests = sqliteTable(
     decided_at: text(),
   },
   (t) => [
-    uniqueIndex("task_input_requests_open").on(t.task_id).where(openOf(t)),
-    index("task_input_requests_task").on(t.task_id),
+    uniqueIndex("task_input_requests_open").on(t.task_key).where(openOf(t)),
+    index("task_input_requests_task").on(t.task_key),
   ],
 );
 
