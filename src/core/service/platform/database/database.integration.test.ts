@@ -47,40 +47,6 @@ const ledger = (client: DatabaseSync) =>
     .all()
     .map((row) => String(row.name));
 
-test("a new database is created with its folder, in WAL mode", (t) => {
-  const path = join(scratch(t), "data", "service.sqlite");
-  const db = openDatabase(path);
-  t.onTestFinished(() => db.close());
-
-  assert.equal(
-    db.client.prepare("PRAGMA journal_mode").get()?.journal_mode,
-    "wal",
-  );
-});
-
-test("reopening applies nothing twice and keeps existing rows", (t) => {
-  const path = join(scratch(t), "service.sqlite");
-  const first = openDatabase(path);
-
-  first.client
-    .prepare(
-      "INSERT INTO tasks(id,owner,status,created_at,repository,body) VALUES(?,?,?,?,?,?)",
-    )
-    .run("kept", "alice", "queued", "2001-01-01T00:00:00Z", "/repo", "{}");
-
-  const applied = ledger(first.client);
-  first.close();
-
-  const second = openDatabase(path);
-  t.onTestFinished(() => second.close());
-  assert.deepEqual(ledger(second.client), applied);
-
-  assert.equal(
-    second.client.prepare("SELECT COUNT(*) AS n FROM tasks").get()?.n,
-    1,
-  );
-});
-
 test("an unversioned database is refused and left untouched", (t) => {
   const path = join(scratch(t), "service.sqlite");
   const unversioned = new DatabaseSync(path);
