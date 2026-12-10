@@ -200,11 +200,9 @@ test("pending migrations back up the database as it was first, compressed later"
   const db = openDatabase(path, folder);
   const previous = ledger(db.client);
 
-  db.client
-    .prepare(
-      "INSERT INTO tasks(id,owner,status,created_at,repository,body) VALUES(?,?,?,?,?,?)",
-    )
-    .run("kept", "alice", "queued", "2001-01-01T00:00:00Z", "/repo", "{}");
+  db.client.exec(
+    "INSERT INTO tasks(id,owner,status,created_at,repository,created_by,provider,body) VALUES('kept','alice','queued','','','user','claude','{}')",
+  );
 
   db.close();
   addMigration("29990101000000_notes");
@@ -302,7 +300,7 @@ test("the service converts a database to incremental vacuum, reclaiming free pag
     Number(Object.values(db.client.prepare(`PRAGMA ${name}`).get() ?? {})[0]);
 
   db.client.exec(
-    "INSERT INTO tasks(id,owner,status,created_at,repository,body) VALUES('a','alice','queued','','',json_object('x',printf('%.*c', 500000, 'x'))); DELETE FROM tasks",
+    "INSERT INTO tasks(id,owner,status,created_at,repository,created_by,provider,body) VALUES('a','alice','queued','','','user','claude',json_object('x',printf('%.*c', 500000, 'x'))); DELETE FROM tasks",
   );
 
   assert.ok(pragma("freelist_count") > 0);

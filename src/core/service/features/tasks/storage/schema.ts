@@ -62,9 +62,8 @@ export const tasks = sqliteTable(
     created_at: text().notNull(),
     conversation_id: text(),
     repository: text().notNull(),
-    /** Every task has these two. SQLite can't add a required column. */
-    created_by: text({ enum: ["user", "parent"] }),
-    provider: text(),
+    created_by: text({ enum: ["user", "parent"] }).notNull(),
+    provider: text().notNull(),
     /** Null when the provider chooses. */
     model: text(),
     waiting_reason: text(),
