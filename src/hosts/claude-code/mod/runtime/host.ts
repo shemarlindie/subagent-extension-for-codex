@@ -26,6 +26,8 @@ export type Host = {
   submit: (text: string) => Promise<void>;
   copy: (text: string, surface?: Surface) => Promise<void>;
   scrollTo: (target: ScrollTarget) => Promise<void>;
+  /** Focuses an element by its key, while the pane has the keyboard. */
+  focus: (key: string) => Promise<void>;
   /** Gives the pane the whole window, or docks it again. */
   setExpanded: (expanded: boolean) => Promise<void>;
   /** A local file's contents in base64. */

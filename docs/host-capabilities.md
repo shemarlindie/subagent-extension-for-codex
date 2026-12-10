@@ -40,7 +40,8 @@ these differences:
 
 - A pane takes no pasted, dropped or picked files, so files attach by path.
 - HTML and SVG visuals open in the browser through a link.
-- Menus expand in place, since a pane has no context menus or tooltips.
+- Menus expand in place, since a pane has no context menus or tooltips. In the
+  terminal, an open menu takes the arrow keys and Enter.
 - A **Queue** button and the **Undo** and **Redo** menu items replace the
   keyboard shortcuts, and the task list has no Shift range selection.
 

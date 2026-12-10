@@ -10,6 +10,7 @@ type FieldProps = {
   /** What Enter does, in a word or two. */
   submitLabel?: string;
   rows?: number;
+  /** Takes the focus each time the field appears. */
   autoFocus?: true;
   onInput: (value: string) => void;
   /** Runs on Enter, after `onInput`. */
@@ -20,25 +21,39 @@ type FieldProps = {
 type Drawn = { frame: number; value: string; typed: string };
 
 /** Long enough for one drawing to reach the surface before the next. */
-const REPLACE_DELAY_MS = 60;
+const DRAW_DELAY_MS = 60;
 
 /**
  * A text field. Drawing typed text back drops characters typed meanwhile, so
  * the field keeps its own text and gets a value only when it appears or when
  * the panel changes the text, such as clearing it.
  */
-export function Field({ id, value, onInput, onSubmit, ...props }: FieldProps) {
+export function Field({
+  id,
+  value,
+  autoFocus,
+  onInput,
+  onSubmit,
+  ...props
+}: FieldProps) {
   const { local, event, frame, controller, host } = view();
   const key = `field:${event.surface}:${id}`;
   const last = local.get<Drawn | undefined>(key, undefined);
   const added = last?.frame !== frame - 1;
+
+  // The engine's own `autoFocus` works only as the pane takes the keyboard, and
+  // focus set before this drawing shows is lost with the one it replaces.
+  if (added && autoFocus) {
+    setTimeout(() => void host.focus(id), DRAW_DELAY_MS);
+  }
+
   let drawn = added ? { frame, value, typed: value } : { ...last, frame };
 
   if (value !== drawn.typed) {
     if (drawn.value === value) {
       // Only a different value replaces the typed text, so draw that first.
       drawn = { frame, value: drawn.typed, typed: drawn.typed };
-      setTimeout(host.redraw, REPLACE_DELAY_MS);
+      setTimeout(host.redraw, DRAW_DELAY_MS);
     } else {
       drawn = { frame, value, typed: value };
     }
@@ -57,6 +72,7 @@ export function Field({ id, value, onInput, onSubmit, ...props }: FieldProps) {
     <Input
       key={id}
       {...props}
+      {...(autoFocus ? { autoFocus } : {})}
       value={drawn.value}
       onInput={typed}
       onSubmit={(text) => {

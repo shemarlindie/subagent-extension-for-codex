@@ -29,6 +29,9 @@ function engineHost($: Engine, directory: string): Host {
     async scrollTo(to) {
       await $.ui.scroll({ to, in: PANE });
     },
+    async focus(key) {
+      await $.ui.focus({ requestId: PANE, key });
+    },
     async setExpanded(expanded) {
       await $.ui.close({ id: PANE });
 

@@ -18,8 +18,12 @@ import { Action } from "../../ui/action.tsx";
 import { Disclosure } from "../../ui/disclosure.tsx";
 import { Box, Button, Text } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
+import { clipMiddle } from "../../ui/text.ts";
 import { view } from "../../ui/view.ts";
 import { FileDiffView } from "./file-diff.tsx";
+
+/** The columns a file row's marks, gaps and preview button take. */
+const ROW_CHROME = 18;
 
 const fileKey = (path: string) => `changed-file:${path}`;
 
@@ -35,7 +39,7 @@ type FileProps = { task: Task; file: ListedChange; openByDefault: boolean };
 
 /** One changed file: its diff, a preview and whether the reader viewed it. */
 function ChangedFile({ task, file, openByDefault }: FileProps) {
-  const { controller, state, host } = view();
+  const { controller, state, host, event } = view();
   const { viewedChanges, reading } = controller.session.get("task", task.id);
   const { path } = file;
   const viewed = isViewed(viewedChanges, file);
@@ -49,6 +53,16 @@ function ChangedFile({ task, file, openByDefault }: FileProps) {
     host.redraw();
   };
 
+  const notes = [
+    file.status !== "modified" && file.status,
+    file.source === "command" && "command",
+  ].filter((note) => typeof note === "string");
+
+  const counts = `+${file.additions} −${file.deletions}`;
+
+  const room =
+    event.props.bodyColumns - ROW_CHROME - [counts, ...notes].join(" ").length;
+
   return (
     <Box key={fileKey(path)} flexDirection="column">
       <Box columnGap={1}>
@@ -61,16 +75,15 @@ function ChangedFile({ task, file, openByDefault }: FileProps) {
             host.redraw();
           }}
         />
-        <Box flexShrink={1}>
-          <Button key={`file-${path}`} label={path} plain onPress={toggle}>
-            <Text wrap="truncate-middle" dimColor={viewed}>
-              {open ? "▾" : "▸"} {path}
-            </Text>
-          </Button>
-        </Box>
+        <Button key={`file-${path}`} label={path} plain onPress={toggle}>
+          <Text dimColor={viewed}>
+            {open ? "▾" : "▸"} {clipMiddle(path, room)}
+          </Text>
+        </Button>
         <Counts {...file} />
-        {file.status !== "modified" && <Text dimColor>{file.status}</Text>}
-        {file.source === "command" && <Text dimColor>command</Text>}
+        {notes.map((note) => (
+          <Text dimColor>{note}</Text>
+        ))}
         <Action
           id={`file-preview-${path}`}
           label="Preview"

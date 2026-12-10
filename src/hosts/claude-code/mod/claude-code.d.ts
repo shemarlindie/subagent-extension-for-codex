@@ -168,6 +168,8 @@ declare module "claude-code" {
         in?: string;
         block?: "start" | "center" | "end" | "nearest";
       }): Promise<unknown>;
+      /** Moves focus within a pane that holds the keys, once the element draws. */
+      focus(args: { requestId: string; key: string }): Promise<unknown>;
     };
     session: {
       id(): Promise<string>;

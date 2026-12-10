@@ -266,6 +266,7 @@ export function DelegateForm({ dialog }: { dialog: DelegateDialog }) {
           label="Description"
           placeholder="Review the authentication boundary. Cite findings with file paths and suggest next steps."
           rows={6}
+          autoFocus
           value={values.description}
           onInput={(description) => update({ description })}
         />

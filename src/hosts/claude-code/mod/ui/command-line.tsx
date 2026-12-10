@@ -14,7 +14,9 @@ export function CommandLine({
 
   return (
     <Box columnGap={1}>
-      <Text dimColor>{label}</Text>
+      <Box flexShrink={0}>
+        <Text dimColor>{label}</Text>
+      </Box>
       <Box flexShrink={1}>
         <Text wrap="truncate-middle">{command}</Text>
       </Box>
