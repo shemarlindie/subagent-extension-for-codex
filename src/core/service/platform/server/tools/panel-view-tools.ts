@@ -43,15 +43,12 @@ export function panelViewTools(c: Control, owner: string) {
     schema: taskListInput.extend({
       include: z.array(z.string()).max(10).optional(),
       read_completed: z.enum(readCompletedModes).default("none"),
-      // A panel open since the previous release still sends ID cursors, so
-      // its pages start over.
       read_completed_through: z
         .record(
           z.string(),
           z.strictObject({ created_at: z.string(), key: z.number().int() }),
         )
-        .optional()
-        .catch(undefined),
+        .optional(),
       read_completed_page: z.string().optional(),
       search: z.string().max(1000).optional(),
     }),

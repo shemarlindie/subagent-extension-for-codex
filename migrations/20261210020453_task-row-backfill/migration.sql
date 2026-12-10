@@ -19,11 +19,8 @@ UPDATE `tasks` SET `last_activity_event_id` = coalesce((
 --> statement-breakpoint
 -- The turn of the newest reply, when it ended with a blocked wrap-up.
 UPDATE `tasks` SET `turn_blocked_on_owner` = (
-  SELECT CASE
-    WHEN json_extract(`reply`.`data`, '$.wrap_up.blocked') = 1
-      AND json_type(`reply`.`data`, '$.turn') IN ('integer', 'real')
-    THEN json_extract(`reply`.`data`, '$.turn')
-  END
+  SELECT CASE WHEN json_extract(`reply`.`data`, '$.wrap_up.blocked') = 1
+    THEN json_extract(`reply`.`data`, '$.turn') END
   FROM `events` `reply`
   WHERE `reply`.`task_id` = `tasks`.`id` AND `reply`.`type` = 'agent.reply'
   ORDER BY `reply`.`id` DESC LIMIT 1
