@@ -165,8 +165,10 @@ test("a turn reads from the previous turn's close through its own close", (t) =>
   assert.equal(pages.turn(task, 4).events.length, 3);
 });
 
-/** Ends a turn as the service does, with queue changes before its status. */
+/** Saves and ends a turn as the service does, with queue changes before its status. */
 function endTurn(store: Store, task: Task, turn: number) {
+  store.save({ ...task, turn });
+
   store.event(task, "task.turn_ended", {
     turn,
     outcome: "completed",

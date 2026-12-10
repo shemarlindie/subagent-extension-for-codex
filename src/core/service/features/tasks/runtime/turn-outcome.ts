@@ -147,7 +147,6 @@ export function recordFinishedTurn(
   delete t.sent_before_turn;
   const runtime = finishedRuntime(t, a, begin);
   t.runtime_ms += runtime;
-  delete t.run_started_at;
   delete a.sink;
 
   t.completed_at = now();

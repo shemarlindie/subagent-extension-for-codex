@@ -1,12 +1,14 @@
 import { and, eq, inArray, max, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
+import { eventPayload } from "../../../../shared/events/payload.ts";
+import type { Event } from "../../../../shared/events/types.ts";
 import { READ_EVENTS } from "../../../../shared/tasks/conversation/unread.ts";
 import type { Task } from "../../../../shared/tasks/model.ts";
 import type { Database } from "../../../platform/database/database.ts";
 import { eventColumns } from "./event-records.ts";
-import { archived, events, tasks } from "./schema.ts";
-import { decodeEvent, decodeTask, taskColumns } from "./stored.ts";
+import { archived, events, tasks, taskTurns } from "./schema.ts";
+import { currentTurn, decodeEvent, decodeTask, taskColumns } from "./stored.ts";
 
 /** Which tasks a list takes by archive state. */
 export const archivedFilters = ["exclude", "include", "only"] as const;
@@ -54,6 +56,26 @@ export function recordActivity(
       }),
     })
     .where(eq(tasks.id, taskId))
+    .run();
+}
+
+/** Records how a turn ended on its row, from its `task.turn_ended` event and the task's error. */
+export function recordTurnEnd(orm: Database["orm"], task: Task, event: Event) {
+  const ended = eventPayload(event, "task.turn_ended");
+  if (!ended) return;
+
+  orm
+    .update(taskTurns)
+    .set({
+      ended_event_id: event.id,
+      ended_at: event.timestamp,
+      outcome: ended.outcome,
+      runtime_ms: ended.runtime_ms,
+      cost_usd: ended.cost_usd,
+      error: task.error,
+      error_code: task.error_code,
+    })
+    .where(and(eq(taskTurns.task_id, task.id), eq(taskTurns.turn, ended.turn)))
     .run();
 }
 
@@ -116,6 +138,7 @@ export function readTasks(
   const query = orm
     .select(taskColumns)
     .from(tasks)
+    .leftJoin(taskTurns, currentTurn)
     .where(where)
     .orderBy(...(order ? [order] : []));
 
@@ -165,6 +188,7 @@ export function listEntries(
       ...(withRead && { read: readFields }),
     })
     .from(tasks)
+    .leftJoin(taskTurns, currentTurn)
     .leftJoin(events, eq(events.id, newestEvent(orm, ["agent.reply"])))
     .where(taskFilters(owner, filters))
     .orderBy(order)

@@ -303,6 +303,7 @@ export class Control {
 
         t.status = "starting";
         t.turn++;
+        delete t.run_started_at;
         this.store.save(t);
         this.activate(t);
       }

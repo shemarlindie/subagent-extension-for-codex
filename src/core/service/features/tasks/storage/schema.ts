@@ -3,11 +3,14 @@ import {
   index,
   integer,
   primaryKey,
+  real,
   sqliteTable,
   text,
   uniqueIndex,
   type SQLiteColumn,
 } from "drizzle-orm/sqlite-core";
+
+import type { TaskPlan } from "../../../../shared/tasks/plan.ts";
 
 /** The task columns the list expressions read. */
 interface ListColumns {
@@ -18,7 +21,7 @@ interface ListColumns {
   last_activity_event_id: SQLiteColumn;
   marked_unread: SQLiteColumn;
   turn_blocked_on_owner: SQLiteColumn;
-  body: SQLiteColumn;
+  current_turn: SQLiteColumn;
 }
 
 const archivedOf = (t: ListColumns) =>
@@ -26,13 +29,15 @@ const archivedOf = (t: ListColumns) =>
 
 // The task waits on its owner while `turn_blocked_on_owner` is its turn.
 const attentionOf = (t: ListColumns) =>
-  sql<boolean>`(not (${t.status} = 'completed' and ${t.turn_blocked_on_owner} is not json_extract(${t.body}, '$.turn') and not ${t.marked_unread} and ${t.last_read_event_id} >= ${t.last_activity_event_id}))`;
+  sql<boolean>`(not (${t.status} = 'completed' and ${t.turn_blocked_on_owner} is not ${t.current_turn} and not ${t.marked_unread} and ${t.last_read_event_id} >= ${t.last_activity_event_id}))`;
 
 /**
  * One row per task. `id` is the task's identity. `key` numbers tasks in the
  * order they were made: it breaks ties in creation time, and it is the rowid
  * of the `task_search` full-text index, which `VACUUM` keeps. `owner` scopes
- * every lookup. The JSON `body` holds the task's other fields.
+ * every lookup. `current_turn` counts the turns started, including the
+ * running one, and its `task_turns` row holds that turn's state. The JSON
+ * `body` holds the task's other fields.
  *
  * The owner's state lives on the row: when they archived the task, their pin
  * position, the newest event they have read and whether they marked it unread.
@@ -60,6 +65,7 @@ export const tasks = sqliteTable(
     marked_unread: integer({ mode: "boolean" }).notNull().default(false),
     last_activity_event_id: integer().notNull().default(0),
     turn_blocked_on_owner: integer(),
+    current_turn: integer().notNull().default(0),
   },
   (t) => [
     index("tasks_list").on(
@@ -157,6 +163,39 @@ export const pendingUpdates = sqliteTable(
     request_id: text(),
   },
   (t) => [index("task_pending_updates_request").on(t.task_id, t.request_id)],
+);
+
+/**
+ * One row per turn a task started. Saving the task writes its current turn's
+ * state. Appending the turn's `task.turn_ended` event, `ended_event_id`,
+ * writes how it ended. A turn interrupted by a service restart has no end.
+ */
+export const taskTurns = sqliteTable(
+  "task_turns",
+  {
+    task_id: text()
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    turn: integer().notNull(),
+    /** Null until the turn's worker starts. */
+    started_at: text(),
+    plan: text({ mode: "json" }).$type<TaskPlan>(),
+    root_finished_at: text(),
+    sent_before_turn: integer(),
+    budget_raised_cost: integer({ mode: "boolean" }).notNull().default(false),
+    budget_raised_runtime: integer({ mode: "boolean" })
+      .notNull()
+      .default(false),
+    ended_event_id: integer(),
+    ended_at: text(),
+    outcome: text({ enum: ["completed", "failed", "interrupted"] }),
+    runtime_ms: integer(),
+    /** Null when the provider reported no cost. */
+    cost_usd: real(),
+    error: text(),
+    error_code: text(),
+  },
+  (t) => [primaryKey({ columns: [t.task_id, t.turn] })],
 );
 
 /**

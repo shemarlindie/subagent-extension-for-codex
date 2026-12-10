@@ -227,11 +227,14 @@ test("a command fails when the session can't resume, and the next message starts
   await until(() => store.get(t.id, "alice").status === "completed");
   const moved = store.get(t.id, "alice");
   moved.session_owner = "another-worker";
+  moved.run_started_at = new Date(Date.now() - 3_600_000).toISOString();
   store.save(moved);
   await c.send("alice", t.id, "/compact", "user");
   await until(() => store.get(t.id, "alice").status === "failed");
   const failed = store.get(t.id, "alice");
   assert.equal(failed.error_code, "command_needs_session");
+  // A turn that fails before it starts isn't charged from the last one's start.
+  assert.ok(failed.runtime_ms - moved.runtime_ms < 60_000);
   assert.equal(recorder.prompts.length, 1);
 
   await c.send("alice", t.id, "Summarise it", "user");
