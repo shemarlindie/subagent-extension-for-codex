@@ -11,6 +11,10 @@ Bootstrap (`app/bootstrap.tsx`) picks the host bridge or HTTP transport, and
 rendering and forms use the same controller for both. The production build
 embeds the application in `dist/app.html` without development fixtures.
 
+The Claude Code mod runs the same controller and draws its own views, so it
+imports this panel's selectors, wording and form rules. Keep those in modules
+without React, beside the components that use them.
+
 The page loads nothing beyond itself and the service API. The embedded panel
 declares no external domains in its MCP App metadata, and the service sends the
 standalone console a matching Content Security Policy. Keep scripts, styles,

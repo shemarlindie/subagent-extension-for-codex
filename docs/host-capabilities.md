@@ -32,6 +32,21 @@ Use pure black (`#000000`) and pure white (`#ffffff`) because Codex dims the
 sidebar icon. To change the icon, update the assets, rebuild, restart the
 service and reload the MCP connection.
 
+## Claude Code pane
+
+The Claude Code mod needs Claude Code 2.1.337 or later, which can scroll a pane.
+`/delegated-work` opens the panel. It offers what the embedded panel does, with
+these differences:
+
+- A pane takes no pasted, dropped or picked files, so files attach by path.
+- HTML and SVG visuals open in the browser through a link.
+- Menus expand in place, since a pane has no context menus or tooltips.
+- A **Queue** button and the **Undo** and **Redo** menu items replace the
+  keyboard shortcuts, and the task list has no Shift range selection.
+
+The terminal has run the panel live. The desktop app, VS Code and mobile have
+only drawn its pages in Claude Code's plugin test runner.
+
 ## Panel network access
 
 Codex desktop's fixed sandbox CSP blocks direct connections from the embedded

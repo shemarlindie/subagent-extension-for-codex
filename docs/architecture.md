@@ -10,10 +10,10 @@ changing the extension.
 ## Runtime boundaries
 
 ```text
-Codex / MCP host                  Standalone browser console
-       | stdio or HTTP MCP                    | HTTP / SSE
-       v                                      v
-stdio proxy ----------------------> shared loopback service
+Codex / MCP host       Standalone browser console       Claude Code mod
+       | stdio or HTTP MCP         | HTTP / SSE                | JSON lines
+       v                           v                           v
+stdio proxy -----------> shared loopback service <-------- mod bridge
                                              |
                            task control, projects, settings,
                            workspaces, events and SQLite
@@ -52,6 +52,13 @@ can't exceed the host's MCP startup timeout.
   See
   [Updates and service handoff](task-continuation.md#updates-and-service-handoff).
 
+The Claude Code mod draws the panel in a Claude Code pane. It runs in Claude
+Code's module runtime, which has no Node, DOM or network access, so it starts
+`dist/mod-bridge.js` with its first call. The bridge finds or launches the
+service as the stdio proxy does, and keeps the service token out of the mod. It
+sends `app_*` tools with the user's authority, since only the mod can write to
+it.
+
 [Task continuation](task-continuation.md) covers startup and recovery.
 
 | Layer                           | Owns                                                                                     |
@@ -70,6 +77,8 @@ can't exceed the host's MCP startup timeout.
 | `src/providers/codex`                    | Codex CLI discovery, native app-server sessions and browser-safe contracts   |
 | `src/providers/claude`                   | Claude SDK integration and browser-safe Claude contracts                     |
 | `src/hosts/codex/service`                | Codex host adapter, stdio proxy, tool instructions and mentions              |
+| `src/hosts/claude-code/service`          | The bridge between the Claude Code mod and the service                       |
+| `src/hosts/claude-code/mod`              | The Claude Code mod, which draws the panel in a pane                         |
 | `src/core/service/platform/host`         | The host adapter contract                                                    |
 | `src/core/service/features/tasks`        | Task lifecycle, scheduling, draft delivery, input and storage                |
 | `src/core/service/features/providers`    | Provider contracts, settings, task policy and registration                   |
@@ -87,6 +96,7 @@ can't exceed the host's MCP startup timeout.
 | `src/panel/transports`                   | Host bridge and standalone console transports                                |
 | `src/core/shared/<feature>`              | Browser-safe contracts and pure domain functions shared by service and panel |
 | `plugins/codex`                          | Codex plugin manifest, MCP server entry, skills and package name             |
+| `plugins/claude-code`                    | Claude Code plugin manifest, hooks file and package name                     |
 | `dev/`                                   | Development tooling, the panel dev host and fixtures                         |
 
 [Panel architecture](panel-architecture.md) covers the panel's internal layout.
@@ -100,13 +110,15 @@ Oxlint also checks production imports by owner and runtime.
   A host can also import providers.
 - The panel imports its own modules and browser-safe core contracts. Its entry
   point in `src/panel/app/app.ts` can also import provider definitions.
+- The Claude Code mod imports panel modules and browser-safe core contracts. Its
+  build fails if a panel module brings in React.
 - The service entrypoint in `src/main.ts` can import core, providers and hosts.
   Other production modules cannot import the entrypoint.
 
-The service entrypoint, panel entrypoint and Codex stdio proxy register the
-browser-safe definitions through `src/providers/register.ts` before reading
-settings or tool schemas. Claude comes first and supplies the default worker.
-The fixture definition keeps its model settings available. Each service
+The service entrypoint, panel entrypoint, Claude Code mod and Codex stdio proxy
+register the browser-safe definitions through `src/providers/register.ts` before
+reading settings or tool schemas. Claude comes first and supplies the default
+worker. The fixture definition keeps its model settings available. Each service
 entrypoint chooses which workers to construct through its runtime registrations.
 
 Service code runs in Node. Panel and shared modules cannot import service code
