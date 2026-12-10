@@ -43,9 +43,13 @@ function engineHost($: Engine, directory: string): Host {
     async readFile(path) {
       return (await $.fs.read(path, { as: "bytes" })).base64;
     },
+    storedKeys: () => $.store.keys(),
     load: (key) => $.store.get(key),
     async save(key, value) {
       await $.store.set(key, value);
+    },
+    async forget(key) {
+      await $.store.delete(key);
     },
     async startBridge() {
       const { token } = await $.process

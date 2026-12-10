@@ -188,6 +188,8 @@ declare module "claude-code" {
     store: {
       get(key: string): Promise<unknown>;
       set(key: string, value: unknown): Promise<unknown>;
+      delete(key: string): Promise<unknown>;
+      keys(): Promise<string[]>;
     };
     clock: {
       every(ms: number, run: () => void): { cancel(): void };

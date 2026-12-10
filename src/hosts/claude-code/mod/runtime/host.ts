@@ -32,8 +32,11 @@ export type Host = {
   setExpanded: (expanded: boolean) => Promise<void>;
   /** A local file's contents in base64. */
   readFile: (path: string) => Promise<string>;
+  /** The keys saved across sessions, with how to read, write and remove one. */
+  storedKeys: () => Promise<string[]>;
   load: (key: string) => Promise<unknown>;
   save: (key: string, value: unknown) => Promise<void>;
+  forget: (key: string) => Promise<void>;
   /** Starts the bridge to the service. */
   startBridge: () => Promise<BridgeProcess>;
 };
