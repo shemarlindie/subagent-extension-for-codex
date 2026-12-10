@@ -69,6 +69,9 @@ const copy = {
   filter: (path) => !junk.test(basename(path)),
 };
 
+/** The built files that only the Claude Code plugin loads. */
+const claudeCodeOnly = /^(mod|mod-bridge|claude-code-stdio)\./;
+
 const allHosts = readdirSync("plugins", { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name);
@@ -88,12 +91,19 @@ const rootManifest = JSON.parse(readFileSync("package.json", "utf8"));
 for (const host of hosts) {
   const source = join("plugins", host);
   const out = resolve(values.out, host);
+  const claudeManifest = join(source, ".claude-plugin/plugin.json");
+  const forClaudeCode = existsSync(claudeManifest);
 
   rmSync(out, { recursive: true, force: true });
   cpSync(source, out, copy);
 
   for (const path of shared) {
-    cpSync(path, join(out, path), copy);
+    cpSync(path, join(out, path), {
+      ...copy,
+      filter: (file) =>
+        copy.filter(file) &&
+        (forClaudeCode || !claudeCodeOnly.test(basename(file))),
+    });
   }
 
   // The plugin folder's package.json names and describes the package.
@@ -128,10 +138,9 @@ for (const host of hosts) {
     `${JSON.stringify(slim, null, 2)}\n`,
   );
 
-  const claudeManifest = join(source, ".claude-plugin/plugin.json");
   let plugin = manifest.name;
 
-  if (existsSync(claudeManifest)) {
+  if (forClaudeCode) {
     // A Claude Code plugin takes its version from the root manifest, and its
     // marketplace lists the package root as the plugin.
     const pluginManifest = {
