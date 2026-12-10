@@ -15,7 +15,7 @@ export type Panel = {
   local: LocalState;
   storage: Storage;
   reader: ChatReader;
-  /** Follows the session after `/clear` gives it a new ID. */
+  /** Follows the session that `/clear` or `/resume` puts under the panel. */
   rescope: () => void;
   /** Pauses reads while the pane is closed. */
   setShown: (shown: boolean) => void;

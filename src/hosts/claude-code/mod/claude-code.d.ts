@@ -240,6 +240,12 @@ declare module "claude-code" {
     isInteractive: boolean;
   };
 
+  /** A tool call, with the tool's arguments beside its name. */
+  type ToolCall = {
+    readonly tool: string;
+    readonly [argument: string]: unknown;
+  };
+
   type Next<Event, Result> = (event: Event) => Promise<Result>;
 
   /** Adds a hook. One overload for each event the mod hears. */
@@ -270,12 +276,29 @@ declare module "claude-code" {
       ) => Promise<unknown>,
     ): void;
     (
+      event: "session.load",
+      hook: (
+        $: Engine,
+        event: unknown,
+        next: Next<unknown, unknown>,
+      ) => Promise<unknown>,
+    ): void;
+    (
       event: "command.run",
       matcher: { command: string },
       hook: (
         $: Engine,
         event: { args?: string },
       ) => Promise<{ text: string } | undefined>,
+    ): void;
+    (
+      event: "tool.call",
+      matcher: { tool: RegExp },
+      hook: (
+        $: Engine,
+        event: ToolCall,
+        next: Next<ToolCall, unknown>,
+      ) => Promise<unknown>,
     ): void;
     (
       event: "ui.render",

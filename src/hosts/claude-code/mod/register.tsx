@@ -11,6 +11,10 @@ import { drawWith } from "./ui/view.ts";
 const PANE = "delegated-work";
 const TITLE = "Delegated Work";
 
+/** The plugin's MCP tools that take the current conversation. */
+const CONVERSATION_TOOLS =
+  /^mcp__plugin_subagent-platform_subx__(start_task|list_tasks|get_panel_context)$/;
+
 /** The engine calls the panel needs, each spelled here as the engine requires. */
 function engineHost($: Engine, directory: string): Host {
   return {
@@ -84,10 +88,15 @@ export function register(on: On) {
       immediate: true,
     });
 
-    // `/clear` starts another session under the same panel.
+    return next(event);
+  });
+
+  // `/clear` and `/resume` put another session under the same panel.
+  on("session.load", async (_$, event, next) => {
+    const result = await next(event);
     panel?.rescope();
 
-    return next(event);
+    return result;
   });
 
   on("command.run", { command: "delegated-work" }, async ($) => {
@@ -107,6 +116,15 @@ export function register(on: On) {
         : (reason ?? "This surface can't show the panel."),
     };
   });
+
+  // The MCP server keeps the session it started with after `/clear` or
+  // `/resume`. Adding the current one lets the pane list what Claude starts. A
+  // task has its own conversation, and null means all of them.
+  on("tool.call", { tool: CONVERSATION_TOOLS }, async ($, event, next) =>
+    event.conversation_id === undefined && event.task_id === undefined
+      ? next({ ...event, conversation_id: await $.session.id() })
+      : next(event),
+  );
 
   on("ui.close", async (_$, event, next) => {
     if (event.id === PANE) panel?.setShown(false);
