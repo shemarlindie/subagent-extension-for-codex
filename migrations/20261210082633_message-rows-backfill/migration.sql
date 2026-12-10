@@ -1,12 +1,6 @@
 -- A message the session received records the turn that took it: the running turn
 -- for a steer, or the next turn to start after it was sent.
 UPDATE `task_messages` SET
-  `delivery` = (
-    SELECT json_extract(`data`, '$.delivery') FROM `events`
-    WHERE `events`.`task_id` = `task_messages`.`task_id` AND `type` = 'task.instruction'
-      AND json_extract(`data`, '$.message_id') = `message_id`
-    ORDER BY `id` LIMIT 1
-  ),
   `turn` = CASE WHEN `seq` < (
     SELECT coalesce(`sent_before_turn`, json_extract(`body`, '$.instructions_sent')) FROM `tasks`
     LEFT JOIN `task_turns` ON `task_turns`.`task_id` = `tasks`.`id` AND `task_turns`.`turn` = `current_turn`

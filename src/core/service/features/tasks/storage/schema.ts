@@ -234,10 +234,10 @@ export const taskMessages = sqliteTable(
     seq: integer().notNull(),
     message: text().notNull(),
     sender: text({ enum: ["user", "parent"] }).notNull(),
-    /** Null for messages delivered before this was recorded. */
-    delivery: text({ enum: deliveries }),
     turn: integer(),
-    /** The steer already has its instruction event. */
+    /** How a waiting message was sent. Its instruction event keeps this for good. */
+    delivery: text({ enum: deliveries }),
+    /** The waiting message already has its instruction event. */
     recorded: integer({ mode: "boolean" }).notNull().default(false),
     /** What is known about a steer's native submission. */
     submission: text({ enum: ["attempted", "absent", "uncertain"] }),

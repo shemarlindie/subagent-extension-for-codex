@@ -354,9 +354,9 @@ export type QueuePlacement = { message_id: string; index: number };
 /**
  * Puts removed queued messages back at their places, with the identity,
  * text, sender and steer state they had when removed. Other messages stay as
- * they are. Restoring never starts a turn: a
- * task that isn't busy keeps its queue paused. Writes `record` adds commit
- * with the queue. Returns whether the queue changed.
+ * they are. Restoring never starts a turn: a task that isn't busy keeps its
+ * queue paused. Writes `record` adds commit with the queue. Returns whether the
+ * queue changed.
  */
 export function restoreQueuedMessages(
   store: Store,
