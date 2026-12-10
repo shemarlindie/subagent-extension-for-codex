@@ -78,11 +78,12 @@ committed migration.
   start with a fresh data directory.
 - The package ships `migrations/`, so source checkouts and installed packages
   use the same files.
-- Before migrating a database that already has migrations,
-  `src/core/service/platform/database/backup.ts` copies it with `VACUUM INTO` to
-  `<data>/backups/service-<last-applied-migration>-<timestamp>.sqlite`. It keeps
-  the newest three. Plugin updates arrive automatically, so these backups are
-  the way back from a bad migration.
+- Before the service or the projects CLI opens a database that already has
+  migrations and has more pending, `backUpBeforeMigrating` in
+  `src/core/service/platform/database/backup.ts` copies it with SQLite's backup
+  API to `<data>/backups/service-<last-applied-migration>-<timestamp>.sqlite`.
+  It keeps the newest three, each the full size of the database. Plugin updates
+  arrive automatically, so these backups are the way back from a bad migration.
 
 ## Free space
 

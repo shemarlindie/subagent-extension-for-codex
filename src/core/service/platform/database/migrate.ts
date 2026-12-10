@@ -2,8 +2,6 @@ import { type DatabaseSync } from "node:sqlite";
 
 import { readMigrationFiles } from "drizzle-orm/migrator";
 
-import { backUpDatabase } from "./backup.ts";
-
 /** Drizzle's ledger table, so drizzle-kit and Drizzle's migrator read the same history. */
 const LEDGER = "__drizzle_migrations";
 
@@ -18,19 +16,6 @@ export function migrate(client: DatabaseSync, folder: string, path: string) {
   const migrations = readMigrationFiles({ migrationsFolder: folder });
 
   if (!migrations.length) throw new Error(`No migrations found in ${folder}`);
-
-  // VACUUM INTO can't run inside the migration transaction, so the backup
-  // reads the ledger first. Processes starting together may each back up.
-  const before = ledger(client);
-  const latest = before.at(-1);
-
-  if (
-    latest &&
-    path !== ":memory:" &&
-    migrations.some((m) => !before.includes(m.name))
-  ) {
-    backUpDatabase(client, path, latest);
-  }
 
   client.exec("BEGIN IMMEDIATE");
 
@@ -96,7 +81,7 @@ export function migrate(client: DatabaseSync, folder: string, path: string) {
 }
 
 /** Applied migration names, oldest first. Empty before the ledger exists. */
-function ledger(client: DatabaseSync) {
+export function ledger(client: DatabaseSync) {
   const exists = client
     .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")
     .get(LEDGER);

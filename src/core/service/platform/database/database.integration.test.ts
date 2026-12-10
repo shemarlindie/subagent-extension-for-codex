@@ -17,6 +17,7 @@ import { pathToFileURL } from "node:url";
 import { test } from "vitest";
 
 import { events } from "../../features/tasks/storage/schema.ts";
+import { backUpBeforeMigrating } from "./backup.ts";
 import {
   migrationsFolder,
   openDatabase,
@@ -195,13 +196,14 @@ function migratedCopy(t: { onTestFinished(fn: () => void): void }) {
   return { dir, path, folder, addMigration, backups };
 }
 
-test("no backup is made of a new database or when nothing is pending", (t) => {
-  const { path, folder, backups } = migratedCopy(t);
-  openDatabase(path, folder).close();
+test("no backup is made of a new database or when nothing is pending", async (t) => {
+  const { dir, path, folder, backups } = migratedCopy(t);
+  await backUpBeforeMigrating(join(dir, "new.sqlite"), folder);
+  await backUpBeforeMigrating(path, folder);
   assert.deepEqual(backups(), []);
 });
 
-test("pending migrations back up the database as it was first", (t) => {
+test("pending migrations back up the database as it was first", async (t) => {
   const { dir, path, folder, addMigration, backups } = migratedCopy(t);
   const db = openDatabase(path, folder);
   const previous = ledger(db.client);
@@ -212,6 +214,7 @@ test("pending migrations back up the database as it was first", (t) => {
 
   db.close();
   addMigration("29990101000000_notes");
+  await backUpBeforeMigrating(path, folder);
   openDatabase(path, folder).close();
 
   const [backup, ...rest] = backups();
@@ -226,7 +229,7 @@ test("pending migrations back up the database as it was first", (t) => {
   assert.equal(copy.prepare("SELECT id FROM tasks").get()?.id, "kept");
 });
 
-test("backups are pruned by the time in their names, whatever their file times", (t) => {
+test("backups are pruned by the time in their names, whatever their file times", async (t) => {
   const { dir, path, folder, addMigration, backups } = migratedCopy(t);
   const older = join(dir, "backups");
   mkdirSync(older);
@@ -243,7 +246,7 @@ test("backups are pruned by the time in their names, whatever their file times",
   }
 
   addMigration("29990101000000_notes");
-  openDatabase(path, folder).close();
+  await backUpBeforeMigrating(path, folder);
 
   assert.deepEqual(
     backups().map((file) => file.match(/-(\d{4})-/)?.[1]),
