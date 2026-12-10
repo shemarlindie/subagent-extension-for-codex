@@ -110,9 +110,13 @@ export function register(on: On) {
       focus: true,
     });
 
+    if (isPlaced) return { text: "Opened Delegated Work." };
+
     return {
-      text: isPlaced
-        ? "Opened Delegated Work."
+      // A command that starts a session can run before the app connects its
+      // display. The pane stays open and draws once it does.
+      text: reason?.startsWith("no-surface")
+        ? "Delegated Work opens once the app connects to this session."
         : (reason ?? "This surface can't show the panel."),
     };
   });
