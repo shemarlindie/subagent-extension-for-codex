@@ -82,8 +82,13 @@ committed migration.
   migrations and has more pending, `backUpBeforeMigrating` in
   `src/core/service/platform/database/backup.ts` copies it with SQLite's backup
   API to `<data>/backups/service-<last-applied-migration>-<timestamp>.sqlite`.
-  It keeps the newest three, each the full size of the database. Plugin updates
-  arrive automatically, so these backups are the way back from a bad migration.
+  It keeps the newest three. Plugin updates arrive automatically, so these
+  backups are the way back from a bad migration.
+- Once the service is ready, `maintainBackups` compresses each backup with zstd
+  to `.sqlite.zst` in the background, about seven times smaller. A backup that
+  the projects CLI made, or that a stop interrupted, compresses at the next
+  service start. It also removes `.partial` files a crash left behind, once no
+  write has touched them for an hour.
 
 ## Free space
 
@@ -99,7 +104,13 @@ projects CLI never converts it.
 1. Stop the service.
 2. Move `service.sqlite` and its `-wal` and `-shm` files out of the data
    directory.
-3. Copy the backup to `service.sqlite`.
+3. Copy the backup to `service.sqlite`. Decompress a `.zst` backup instead, from
+   the data directory, with `zstd -d <backup> -o service.sqlite` or:
+
+   ```bash
+   node -e 'const fs = require("node:fs"); require("node:stream").pipeline(fs.createReadStream(process.argv[1]), require("node:zlib").createZstdDecompress(), fs.createWriteStream("service.sqlite"), (error) => { if (error) throw error; });' <backup>
+   ```
+
 4. Run the version that matches the backup. A newer build migrates it again, and
    an older build refuses a database with migrations it lacks. To pin a plugin
    version, reinstall it from that release's tag (`@vX.Y.Z`).

@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   utimesSync,
   writeFileSync,
@@ -13,11 +14,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
+import { zstdDecompressSync } from "node:zlib";
 
 import { test } from "vitest";
 
 import { events } from "../../features/tasks/storage/schema.ts";
-import { backUpBeforeMigrating } from "./backup.ts";
+import { backUpBeforeMigrating, maintainBackups } from "./backup.ts";
 import {
   migrationsFolder,
   openDatabase,
@@ -203,7 +205,7 @@ test("no backup is made of a new database or when nothing is pending", async (t)
   assert.deepEqual(backups(), []);
 });
 
-test("pending migrations back up the database as it was first", async (t) => {
+test("pending migrations back up the database as it was first, compressed later", async (t) => {
   const { dir, path, folder, addMigration, backups } = migratedCopy(t);
   const db = openDatabase(path, folder);
   const previous = ledger(db.client);
@@ -222,7 +224,17 @@ test("pending migrations back up the database as it was first", async (t) => {
   assert.ok(backup);
   assert.match(backup, new RegExp(`^service-${previous.at(-1)}-.*\\.sqlite$`));
 
-  const copy = new DatabaseSync(join(dir, "backups", backup));
+  // Another process's unfinished copy stays as it is.
+  const unfinished = "service-0_init-2001-01-01T00-00-00-000Z.sqlite.partial";
+  writeFileSync(join(dir, "backups", unfinished), "");
+  await maintainBackups(path);
+  assert.deepEqual(backups(), [unfinished, `${backup}.zst`]);
+
+  const restored = join(dir, "restored.sqlite");
+  const compressed = readFileSync(join(dir, "backups", `${backup}.zst`));
+  writeFileSync(restored, zstdDecompressSync(compressed));
+
+  const copy = new DatabaseSync(restored);
   t.onTestFinished(() => copy.close());
   assert.deepEqual(ledger(copy), previous);
   assert.ok(!tables(copy).includes("notes"));
@@ -235,10 +247,16 @@ test("backups are pruned by the time in their names, whatever their file times",
   mkdirSync(older);
 
   // Copied backups can share one modification time, newest name first here.
-  for (const year of ["2003", "2002", "2001"]) {
+  // 2002's compression was interrupted, and each backup counts once.
+  for (const [year, suffix] of [
+    ["2003", ".zst"],
+    ["2002", ""],
+    ["2002", ".zst.partial"],
+    ["2001", ".zst"],
+  ]) {
     const file = join(
       older,
-      `service-0_init-${year}-01-01T00-00-00-000Z.sqlite`,
+      `service-0_init-${year}-01-01T00-00-00-000Z.sqlite${suffix}`,
     );
 
     writeFileSync(file, "");
@@ -249,8 +267,13 @@ test("backups are pruned by the time in their names, whatever their file times",
   await backUpBeforeMigrating(path, folder);
 
   assert.deepEqual(
-    backups().map((file) => file.match(/-(\d{4})-/)?.[1]),
-    ["2002", "2003", String(new Date().getUTCFullYear())],
+    backups().map((file) => file.replace(/^.*?-(\d{4})-[^.]*/, "$1")),
+    [
+      "2002.sqlite",
+      "2002.sqlite.zst.partial",
+      "2003.sqlite.zst",
+      `${new Date().getUTCFullYear()}.sqlite`,
+    ],
   );
 });
 
