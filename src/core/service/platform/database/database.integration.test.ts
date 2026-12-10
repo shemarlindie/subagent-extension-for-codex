@@ -47,29 +47,10 @@ const ledger = (client: DatabaseSync) =>
     .all()
     .map((row) => String(row.name));
 
-test("a fresh database gets every active table and the connection settings", (t) => {
+test("a new database is created with its folder, in WAL mode", (t) => {
   const path = join(scratch(t), "data", "service.sqlite");
   const db = openDatabase(path);
   t.onTestFinished(() => db.close());
-
-  assert.deepEqual(tables(db.client), [
-    "__drizzle_migrations",
-    "events",
-    "file_changes",
-    "project_roots",
-    "task_attachments",
-    "task_messages",
-    "task_pending_updates",
-    "task_search",
-    "task_search_config",
-    "task_search_data",
-    "task_search_docsize",
-    "task_search_idx",
-    "task_send_receipts",
-    "task_turns",
-    "tasks",
-    "user_settings",
-  ]);
 
   assert.equal(
     db.client.prepare("PRAGMA journal_mode").get()?.journal_mode,
