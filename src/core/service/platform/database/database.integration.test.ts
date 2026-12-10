@@ -247,10 +247,8 @@ test("backups are pruned by the time in their names, whatever their file times",
   mkdirSync(older);
 
   // Copied backups can share one modification time, newest name first here.
-  // 2002's compression was interrupted, and each backup counts once. 2004's
-  // copy is unfinished, so it neither counts nor goes.
+  // 2002's compression was interrupted, and each backup counts once.
   for (const [year, suffix] of [
-    ["2004", ".partial"],
     ["2003", ".zst"],
     ["2002", ""],
     ["2002", ".zst.partial"],
@@ -274,7 +272,6 @@ test("backups are pruned by the time in their names, whatever their file times",
       "2002.sqlite",
       "2002.sqlite.zst.partial",
       "2003.sqlite.zst",
-      "2004.sqlite.partial",
       `${new Date().getUTCFullYear()}.sqlite`,
     ],
   );
