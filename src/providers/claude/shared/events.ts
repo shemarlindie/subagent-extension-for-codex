@@ -1,5 +1,5 @@
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { z } from "zod";
+import * as z from "zod";
 
 import { claudeRateLimitLabels } from "./rate-limit-windows.ts";
 

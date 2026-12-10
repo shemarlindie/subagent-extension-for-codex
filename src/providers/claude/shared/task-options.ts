@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { optionsForProvider } from "../../../core/shared/providers/options.ts";
 import {

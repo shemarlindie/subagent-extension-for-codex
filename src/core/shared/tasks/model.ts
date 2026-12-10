@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { AttachmentError } from "../attachments/attachment-error.ts";
 import { panelAttachmentsSchema } from "../attachments/model.ts";

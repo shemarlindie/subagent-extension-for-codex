@@ -45,4 +45,17 @@ writeThirdPartyNotices(
 );
 
 const [output] = Object.values(metafile.outputs);
+
+// A named `z` import brings in all of zod, including every language.
+if (output.inputs["node_modules/zod/v4/locales/fr.js"]?.bytesInOutput) {
+  throw new Error(
+    "The mod bundle includes all of zod. Use `import * as z` in the modules it shares",
+  );
+}
+
+// Claude Code refuses a larger module.
+if (output.bytes > 1024 * 1024) {
+  throw new Error(`The mod is ${output.bytes} bytes, over the 1 MiB limit`);
+}
+
 console.log(`Mod: ${(output.bytes / 1e6).toFixed(1)} MB JavaScript`);

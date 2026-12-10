@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 export const folderTrustHelp =
   "Trusted folder settings can run code automatically. Your choice also applies to other sessions using the same Codex home.";

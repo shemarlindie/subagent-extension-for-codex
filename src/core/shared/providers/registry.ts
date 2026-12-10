@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import type * as z from "zod";
 
 import type { PolicyGroup, SettingRow } from "../settings/document-contract.ts";
 import type { TaskView } from "../tasks/model.ts";
