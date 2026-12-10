@@ -15,10 +15,13 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
 
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-sqlite";
 import { format, resolveConfig } from "prettier";
 
+import { tasks } from "../../../src/core/service/features/tasks/storage/schema.ts";
+import { readTasks } from "../../../src/core/service/features/tasks/storage/task-rows.ts";
 import type { EventEnvelope } from "../../../src/core/shared/events/event-contract.ts";
-import type { Task } from "../../../src/core/shared/tasks/model.ts";
 import { leftovers, recordFixture } from "./recording.ts";
 
 const { values } = parseArgs({
@@ -57,9 +60,8 @@ if (
 }
 
 const db = new DatabaseSync(values.db, { readOnly: true });
-const row = db.prepare("SELECT body FROM tasks WHERE id=?").get(values.task);
-if (!row) throw new Error(`No task ${values.task} in ${values.db}`);
-const task = JSON.parse(String(row.body)) as Task;
+const [task] = readTasks(drizzle({ client: db }), eq(tasks.id, values.task));
+if (!task) throw new Error(`No task ${values.task} in ${values.db}`);
 
 const events = db
   .prepare("SELECT * FROM events WHERE task_id=? ORDER BY id")
