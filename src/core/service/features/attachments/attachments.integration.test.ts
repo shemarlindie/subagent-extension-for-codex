@@ -744,7 +744,7 @@ test("a failed send keeps no message or snapshot, and retries match on attachmen
   const { c, store, repo } = await setup();
   const t = await c.start("alice", input(repo));
   await until(() => store.get(t.id, "alice").status === "completed");
-  const messages = store.messages.count(t.id);
+  const messages = store.messages.delivered(t.id).length;
   const folder = c.attachments.folder(t.id);
 
   const note = (text: string) => ({
@@ -775,7 +775,7 @@ test("a failed send keeps no message or snapshot, and retries match on attachmen
   );
 
   store.database.client.exec("DROP TRIGGER reject_attachment");
-  assert.equal(store.messages.count(t.id), messages);
+  assert.equal(store.messages.delivered(t.id).length, messages);
   assert.deepEqual(c.attachments.list(t.id), []);
   assert.deepEqual(await readdir(folder), []);
 

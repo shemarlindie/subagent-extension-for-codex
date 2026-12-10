@@ -75,7 +75,6 @@ export const taskBase = {
   budget: { max_runtime_minutes: null, max_cost_usd: null },
   created_by: "user" as const,
   instructions: [],
-  instructions_sent: 0,
   pending_steers: [],
   queue: [],
   turn: 1,

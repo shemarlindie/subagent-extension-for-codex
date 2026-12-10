@@ -10,6 +10,10 @@ import {
   type SQLiteColumn,
 } from "drizzle-orm/sqlite-core";
 
+import {
+  deliveries,
+  type InputPresentation,
+} from "../../../../shared/tasks/model.ts";
 import type { TaskPlan } from "../../../../shared/tasks/plan.ts";
 
 /** The task columns the list expressions read. */
@@ -66,6 +70,9 @@ export const tasks = sqliteTable(
     last_activity_event_id: integer().notNull().default(0),
     turn_blocked_on_owner: integer(),
     current_turn: integer().notNull().default(0),
+    queue_paused: integer({ mode: "boolean" }).notNull().default(false),
+    /** Input is held until the user retries the turn that should have had it. */
+    retry_pending: integer({ mode: "boolean" }).notNull().default(false),
   },
   (t) => [
     index("tasks_list").on(
@@ -181,7 +188,6 @@ export const taskTurns = sqliteTable(
     started_at: text(),
     plan: text({ mode: "json" }).$type<TaskPlan>(),
     root_finished_at: text(),
-    sent_before_turn: integer(),
     budget_raised_cost: integer({ mode: "boolean" }).notNull().default(false),
     budget_raised_runtime: integer({ mode: "boolean" })
       .notNull()
@@ -198,9 +204,22 @@ export const taskTurns = sqliteTable(
   (t) => [primaryKey({ columns: [t.task_id, t.turn] })],
 );
 
+// Literal states, since SQLite can't match a bound value to a partial index.
+const waitingOf = (t: { state: SQLiteColumn }) =>
+  sql<boolean>`${t.state} in ('queued', 'steering')`;
+
 /**
- * The messages each task's worker has received or is about to, in the order
- * it gets them. The task's `instructions_sent` counts those its session has.
+ * One row per message sent to a task, kept for the task's life. `state` says
+ * where the message is:
+ *
+ * - `queued` messages each start a turn of their own.
+ * - `steering` ones were sent into the running turn, which hasn't taken them.
+ * - `delivered` ones are the worker's. `turn` is the turn whose session
+ *   received the message, and null until it has.
+ * - `removed` ones left the queue and can be restored.
+ *
+ * `seq` orders the messages in each state. A send with a request ID also keeps
+ * what a retry is checked against and returns: `fingerprint` and `accepted_as`.
  */
 export const taskMessages = sqliteTable(
   "task_messages",
@@ -208,29 +227,78 @@ export const taskMessages = sqliteTable(
     task_id: text()
       .notNull()
       .references(() => tasks.id, { onDelete: "cascade" }),
-    seq: integer().notNull(),
     message_id: text().notNull(),
+    state: text({ enum: ["queued", "steering", "delivered", "removed"] })
+      .notNull()
+      .default("delivered"),
+    seq: integer().notNull(),
     message: text().notNull(),
     sender: text({ enum: ["user", "parent"] }).notNull(),
+    /** Null for messages delivered before this was recorded. */
+    delivery: text({ enum: deliveries }),
+    turn: integer(),
+    /** The steer already has its instruction event. */
+    recorded: integer({ mode: "boolean" }).notNull().default(false),
+    /** What is known about a steer's native submission. */
+    submission: text({ enum: ["attempted", "absent", "uncertain"] }),
+    /** Whether the user resent a steer whose delivery was uncertain. */
+    resend: integer({ mode: "boolean" }),
+    /** The native submission ID of a resent steer. */
+    submission_id: text(),
+    /** The titles of its attachments, which the queue shows. */
+    attachment_titles: text({ mode: "json" }).$type<string[]>(),
+    request_id: text(),
+    fingerprint: text(),
+    accepted_as: text({ enum: ["started", "pending_steer", "queued"] }),
   },
-  (t) => [primaryKey({ columns: [t.task_id, t.seq] })],
+  (t) => [
+    primaryKey({ columns: [t.task_id, t.message_id] }),
+    index("task_messages_state").on(t.task_id, t.state, t.seq),
+    // Few messages wait, so reading many tasks finds theirs here.
+    index("task_messages_waiting").on(t.task_id).where(waitingOf(t)),
+    uniqueIndex("task_messages_request")
+      .on(t.task_id, t.sender, t.request_id)
+      .where(sql`${t.request_id} is not null`),
+  ],
 );
 
-/** Accepted send receipts share the message transaction and survive restart. */
-export const sendReceipts = sqliteTable(
-  "task_send_receipts",
+/** Whether a message still waits for a turn to take it. */
+export const waiting = waitingOf(taskMessages);
+
+const openOf = (t: { status: SQLiteColumn }) =>
+  sql<boolean>`${t.status} = 'open'`;
+
+/**
+ * One row per question or permission request a worker's turn waited on.
+ * `status` is `open` until it is answered, or `dismissed` when its turn ends
+ * first. A task has at most one open request.
+ */
+export const taskInputRequests = sqliteTable(
+  "task_input_requests",
   {
-    owner: text().notNull(),
+    id: text().primaryKey(),
     task_id: text()
       .notNull()
       .references(() => tasks.id, { onDelete: "cascade" }),
-    sender: text().notNull(),
-    request_id: text().notNull(),
-    fingerprint: text().notNull(),
-    message_id: text().notNull(),
-    state: text().notNull(),
+    turn: integer().notNull(),
+    kind: text({ enum: ["question", "permission"] }).notNull(),
+    tool: text().notNull(),
+    input: text({ mode: "json" }).$type<Record<string, unknown>>().notNull(),
+    presentation: text({ mode: "json" }).$type<InputPresentation>(),
+    required_decider: text({ enum: ["user", "parent_agent"] }),
+    status: text({ enum: ["open", "approved", "denied", "dismissed"] })
+      .notNull()
+      .default("open"),
+    /** A question's answers. */
+    response: text({ mode: "json" }).$type<Record<string, string>>(),
+    decided_by: text({ enum: ["user", "parent"] }),
+    decided_at: text(),
   },
   (t) => [
-    primaryKey({ columns: [t.owner, t.task_id, t.sender, t.request_id] }),
+    uniqueIndex("task_input_requests_open").on(t.task_id).where(openOf(t)),
+    index("task_input_requests_task").on(t.task_id),
   ],
 );
+
+/** Whether a request still waits for an answer. */
+export const openRequest = openOf(taskInputRequests);

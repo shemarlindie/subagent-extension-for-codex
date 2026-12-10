@@ -111,7 +111,6 @@ it.each([
       workspace: root,
       turn: 1,
       runtime_ms: 0,
-      instructions_sent: 0,
       pending_steers: [],
       queue: [],
     },

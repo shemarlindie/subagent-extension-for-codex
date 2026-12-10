@@ -34,6 +34,8 @@ export function retainedRoots(
         finishSteers(task);
         recordQueueChange(store, task, before);
 
+        active.promptReceived();
+
         publishTurn(store, task, rootReply(active, output), {
           turn: task.turn,
           outcome: "completed",
@@ -63,7 +65,6 @@ export function retainedRoots(
         return;
       }
 
-      const sentBefore = task.instructions_sent;
       const start = Date.now();
       let deadline: number | null = null;
 
@@ -87,19 +88,17 @@ export function retainedRoots(
 
         const submission = prompts.resumedInput(task, provider);
 
-        task.instructions_sent = store.messages.count(task.id);
-        task.sent_before_turn = sentBefore;
         recordQueueChange(store, task, before);
         store.save(task);
 
         return {
-          submissionId: task.next_submission_id ?? next.id,
+          submissionId: store.messages.submissionId(task.id) ?? next.id,
           submission,
         };
       });
 
       // The new root turn's limits apply once it is saved. The armed timer reads the new deadline.
-      active.sentBefore = sentBefore;
+      active.prompted = true;
       active.deadline = deadline;
 
       return root;

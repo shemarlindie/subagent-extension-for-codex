@@ -72,7 +72,6 @@ async function fixture(t: TestContext) {
       created_at: "2026-01-01T00:00:00.000Z",
       updated_at: "2026-01-01T00:00:00.000Z",
       created_by: "user",
-      instructions_sent: 0,
       pending_steers: [],
       queue: [],
       turn: 0,

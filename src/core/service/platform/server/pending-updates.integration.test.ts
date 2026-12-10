@@ -40,7 +40,6 @@ async function setup() {
       created_at: "now",
       updated_at: "now",
       created_by: "parent",
-      instructions_sent: 0,
       pending_steers: [],
       queue: [],
       turn: 1,
@@ -115,32 +114,42 @@ test("pending updates cover replies, failures, budget stops and routed requests"
   const asking = save("asking", { status: "waiting", pending_input: question });
   store.event(asking, "agent.input_required", { request: question });
 
-  const permission = {
-    id: "p",
+  const permission = (id: string) => ({
+    id,
     tool: "Bash",
     kind: "permission" as const,
     presentation: { description: "Run the tests", approveLabel: "Run" },
     input: {},
-  };
+  });
 
   const userDecides = save("user-decides", {
     status: "waiting",
-    pending_input: permission,
+    pending_input: permission("user-decides"),
   });
 
-  store.event(userDecides, "agent.input_required", { request: permission });
+  store.event(userDecides, "agent.input_required", {
+    request: permission("user-decides"),
+  });
 
   const parentDecides = save("parent-decides", {
     status: "waiting",
     approval_mode: "parent_agent",
-    pending_input: permission,
+    pending_input: permission("parent-decides"),
   });
 
-  store.event(parentDecides, "agent.input_required", { request: permission });
+  store.event(parentDecides, "agent.input_required", {
+    request: permission("parent-decides"),
+  });
 
   // An answered request, an interrupted turn and another conversation don't count.
-  const answered = save("answered", { pending_input: question });
-  store.event(answered, "agent.input_required", { request: question });
+  const answered = save("answered", {
+    pending_input: { ...question, id: "answered" },
+  });
+
+  store.event(answered, "agent.input_required", {
+    request: { ...question, id: "answered" },
+  });
+
   save("answered");
   store.event(answered, "task.interrupted", {});
 

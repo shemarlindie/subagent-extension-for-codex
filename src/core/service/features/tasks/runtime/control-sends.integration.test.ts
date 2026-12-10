@@ -173,10 +173,10 @@ test("send retries coalesce before repository validation and rollback receipts",
     release();
     const results = await Promise.all([first, second]);
     assert.equal(results[0].message_id, results[1].message_id);
-    assert.equal(store.messages.count(task.id), 1);
+    assert.equal(store.messages.delivered(task.id).length, 1);
 
     store.database.client.exec(
-      "CREATE TRIGGER fail_send BEFORE INSERT ON task_send_receipts BEGIN SELECT RAISE(ABORT, 'receipt failed'); END",
+      "CREATE TRIGGER fail_send BEFORE UPDATE OF request_id ON task_messages BEGIN SELECT RAISE(ABORT, 'receipt failed'); END",
     );
 
     await assert.rejects(
@@ -277,7 +277,7 @@ test("different requests recheck task state after delayed validation", async () 
     const stored = store.get(task.id, "owner");
 
     assert.deepEqual(
-      store.messages.list(task.id).map((m) => m.message),
+      store.messages.delivered(task.id).map((m) => m.message),
       ["First"],
     );
 
@@ -309,7 +309,7 @@ test.each(["queue", "steer"] as const)(
       await started.promise;
 
       store.database.client.exec(
-        "CREATE TRIGGER fail_send BEFORE INSERT ON task_send_receipts BEGIN SELECT RAISE(ABORT, 'receipt failed'); END",
+        "CREATE TRIGGER fail_send BEFORE UPDATE OF request_id ON task_messages BEGIN SELECT RAISE(ABORT, 'receipt failed'); END",
       );
 
       await assert.rejects(

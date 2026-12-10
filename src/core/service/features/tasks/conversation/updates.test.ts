@@ -78,7 +78,6 @@ function completedTask(store: Store) {
     status: "completed",
     created_at: "",
     updated_at: "",
-    instructions_sent: 0,
     pending_steers: [],
     queue: [],
     turn: 1,

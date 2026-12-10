@@ -729,7 +729,7 @@ export class Control {
         if (held) checkWaitingLimit(t, 1);
         const before = queueSnapshot(t);
         if (held) holdSteer(t, m);
-        else this.store.messages.add(t.id, m);
+        else this.store.messages.deliver(t.id, [m]);
         delete t.queue_paused;
         requeue(t);
         this.store.save(t);
@@ -764,7 +764,7 @@ export class Control {
       !a || delivery === "interrupt" ? "started" : "pending_steer",
       () => {
         if (a) t.pending_steers.push(m);
-        else this.store.messages.add(t.id, m);
+        else this.store.messages.deliver(t.id, [m]);
         recordMessage(this.store, t, m, delivery);
         this.store.save(t);
       },
@@ -924,7 +924,7 @@ export class Control {
 
     const t = this.currentTask(owner, id);
 
-    if (t.steer_decisions?.[messageId]) return t;
+    if (this.store.messages.decided(t.id, messageId)) return t;
 
     commitQueue(this.store, t, () => {
       decideDelivery(this.store, t, messageId, resend);

@@ -583,17 +583,7 @@ test("deletion removes task data, managed Git resources and selected sessions", 
     await assert.rejects(c.delete("bob", t.id), /not found/);
     assert.deepEqual(sessions, []);
 
-    await c.send("alice", t.id, "Follow up", "user", {
-      delivery: "queue",
-      request_id: "retry",
-    });
-
-    const receipts = () =>
-      store.database.client
-        .prepare("SELECT COUNT(*) AS count FROM task_send_receipts")
-        .get()?.count;
-
-    assert.equal(receipts(), 1);
+    await c.send("alice", t.id, "Follow up", "user", { delivery: "queue" });
 
     await c.interrupt("alice", t.id);
     const preview = await c.taskDeletionPreview("alice", [t.id], true);
@@ -605,7 +595,6 @@ test("deletion removes task data, managed Git resources and selected sessions", 
     assert.throws(() => store.get(t.id, "alice"), /Task not found/);
 
     assert.equal(store.lastEventId(t.id), 0);
-    assert.equal(receipts(), 0);
 
     assert.equal(existsSync(stopped.workspace), false);
 
