@@ -10,6 +10,7 @@ import {
 } from "../../features/tasks/runtime/timing.ts";
 import { Store } from "../../features/tasks/storage/store.ts";
 import { Workspaces } from "../../features/workspaces/workspace.ts";
+import { backUpBeforeMigrating, maintainBackups } from "../database/backup.ts";
 import { useIncrementalVacuum } from "../database/database.ts";
 import type { HostAdapters } from "../host/host-adapter.ts";
 import { configureLogging, flushLogs, logEvent } from "../logging/logger.ts";
@@ -117,6 +118,7 @@ export async function serve({
     process.env.CLAUDE_CODE_OAUTH_TOKEN,
   ]);
 
+  await backUpBeforeMigrating(databasePath(data));
   const store = new Store(databasePath(data));
   useIncrementalVacuum(store.database);
 
@@ -212,6 +214,7 @@ export async function serve({
     provider_count: providers.size,
   });
 
+  void maintainBackups(databasePath(data));
   const stopMetrics = startRuntimeMetrics(() => c.active.size);
 
   const prune = setInterval(() => auth.prune(), 60000);

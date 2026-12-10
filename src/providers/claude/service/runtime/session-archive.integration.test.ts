@@ -71,19 +71,15 @@ test("archiving tasks archives their Claude sessions, skipping missing and dupli
     await writeTranscript(project);
     const archiving = setTasksArchived(c, "alice", ids, true);
     assert.deepEqual(archiving.result, { task_ids: ids, skipped: [] });
-    await archiving.cleanup;
+    await archiving.sessions;
     assert.equal(await archived(), true);
 
-    for (const id of ids) {
-      assert.equal(store.get(id, "alice").workspace_removed, true);
-    }
-
-    await setTasksArchived(c, "alice", ids, false).cleanup;
+    await setTasksArchived(c, "alice", ids, false).sessions;
     assert.equal(await archived(), false);
 
     // A copy in another project folder would be marked too, so neither is.
     await writeTranscript(other);
-    await setTasksArchived(c, "alice", ids, true).cleanup;
+    await setTasksArchived(c, "alice", ids, true).sessions;
     assert.equal(existsSync(join(other, found)), false);
 
     const mark = JSON.parse(

@@ -29,7 +29,9 @@ const steeringMessages = {
     firstQueued,
     {
       id: "msg_preview_steering_queued_2",
-      message: "Afterwards, list any strings you couldn't change.",
+      // Long enough to clamp, so hovering it shows the full text.
+      message:
+        "Afterwards, list any strings you couldn't change.\n\nFor each one, give the file and line, the current text, and why it has to stay. Group them by settings section, and note any that other screens share so we can change them together in a follow-up. Skip strings that come from the host.",
       from: "parent",
       delivery: "queue",
     },
@@ -393,10 +395,10 @@ runtimeBudgetTask.add(
   200,
 );
 
-// A long conversation, for scrolling Chat.
-const longChat = new Timeline("preview-long-chat", at(130), 2100);
+// A conversation long enough for Chat to load earlier pages as it scrolls.
+const longChat = new Timeline("preview-long-chat", at(130), 6000);
 begin(longChat, ["Read", "Edit"]);
-const longChatTurns = 14;
+const longChatTurns = 40;
 
 /** The follow-up that starts `turn`, from turn 2 on. */
 const longChatMessage = (turn: number): TaskMessage => ({

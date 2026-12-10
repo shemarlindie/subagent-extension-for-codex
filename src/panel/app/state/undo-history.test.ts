@@ -320,6 +320,7 @@ test("a partial archive redo keeps its successful changes undoable", async () =>
     patch: show,
     closed: () => false,
     tool,
+    open: () => {},
     leaveSelection: () => {},
     select: async () => {},
     undo: history,

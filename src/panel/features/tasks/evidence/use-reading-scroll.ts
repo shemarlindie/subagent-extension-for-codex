@@ -46,8 +46,13 @@ export type ReadingScrollOptions = {
    * only fades new rows in, for views whose rows move on every streamed delta.
    */
   animateRows?: boolean | "arrivals";
-  /** While at the end, glide to new content. Without it, the view jumps. */
-  followSmoothly?: boolean;
+  /**
+   * How the view follows new content while the reader is at the end: it glides
+   * `smoothly` or, by default, jumps. Pass `false` while the rows don't reach
+   * the latest: reaching their end then doesn't pin the view, so rows a page
+   * adds there leave the reader in place, and only `resumeFollowing` pins it.
+   */
+  follow?: "smoothly" | "jump" | false;
   /**
    * A row to bring to the top once it renders. A new `request` asks again,
    * even for the same row.
@@ -80,7 +85,7 @@ export function useReadingScroll({
   reportPositionRestored = false,
   itemAttribute,
   animateRows: animate = false,
-  followSmoothly = false,
+  follow = "jump",
   focus,
   syncInChild = false,
 }: ReadingScrollOptions) {
@@ -177,8 +182,8 @@ export function useReadingScroll({
    * Keeps a smooth scroll in progress through a content or size change,
    * returning whether one was. Its movement is not a reader scroll, so it must
    * not unpin. A change that only rerenders must not turn the glide into a
-   * jump. If the timeline changed, a glide to the end keeps following with
-   * `followSmoothly`. Otherwise it finishes at the new target at once.
+   * jump. If the timeline changed, a glide to the end keeps going while
+   * following `smoothly`. Otherwise it finishes at the new target at once.
    */
   const continueGlide = useCallback(
     (viewport: HTMLElement, container: HTMLElement) => {
@@ -192,7 +197,7 @@ export function useReadingScroll({
 
       const changed = Math.abs(target - glide.current.target) >= 1;
 
-      if (changed && !row && followSmoothly) {
+      if (changed && !row && follow === "smoothly") {
         glide.current.target = target;
       } else if (changed) {
         endGlide();
@@ -204,7 +209,7 @@ export function useReadingScroll({
 
       return true;
     },
-    [remember, followSmoothly, endGlide],
+    [remember, follow, endGlide],
   );
 
   /**
@@ -297,10 +302,10 @@ export function useReadingScroll({
   const judge = useCallback(
     (viewport: HTMLElement, container: HTMLElement) => {
       stopAnimations();
-      pin(followsEnd(container, releasedTop.current));
+      pin(follow !== false && followsEnd(container, releasedTop.current));
       remember(viewport, container);
     },
-    [pin, remember, stopAnimations],
+    [follow, pin, remember, stopAnimations],
   );
 
   const awaitGlide = useCallback(() => {
@@ -337,13 +342,13 @@ export function useReadingScroll({
   );
 
   /**
-   * With `followSmoothly`, glide on to the end while pinned. Returns whether
+   * Following `smoothly`, glide on to the end while pinned. Returns whether
    * that kept the reader at the end, so no restore is needed. The ordinary
    * restore judges a reader scroll still waiting for its event.
    */
   const followLatest = useCallback(
     (viewport: HTMLElement, container: HTMLElement) => {
-      if (!followSmoothly || !pinnedRef.current || !canGlide(container)) {
+      if (follow !== "smoothly" || !pinnedRef.current || !canGlide(container)) {
         return false;
       }
 
@@ -357,7 +362,7 @@ export function useReadingScroll({
 
       return true;
     },
-    [followSmoothly, reading, startGlide, remember],
+    [follow, reading, startGlide, remember],
   );
 
   const reconcileAfterContentChange = useCallback(() => {
@@ -394,7 +399,7 @@ export function useReadingScroll({
     const target = glideTarget(container, element);
 
     // Reading from the row unpins, unless the row already sits at the end.
-    pin(end(container) - target <= END_SLACK_PX);
+    pin(follow !== false && end(container) - target <= END_SLACK_PX);
 
     // Revealing a row the reader asked for glides to it; opening at one jumps.
     if (focusReveal && Math.abs(target - before) >= 1 && canGlide(container)) {
@@ -411,6 +416,7 @@ export function useReadingScroll({
     active,
     ready,
     itemAttribute,
+    follow,
     endGlide,
     pin,
     remember,

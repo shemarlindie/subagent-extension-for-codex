@@ -5,7 +5,6 @@ import {
   windowActivity,
   windowTurnActivity,
 } from "../../../src/core/shared/tasks/activity/activity-tail.ts";
-import { chatItems } from "../../../src/core/shared/tasks/conversation/chat.ts";
 import {
   budgetRaiseSchema,
   roles,
@@ -13,12 +12,7 @@ import {
 import * as taskList from "../../../src/core/shared/tasks/task-list.ts";
 import { fixtureCommands } from "../../service/fixture-provider-metadata.ts";
 import { previewAbout, previewCodexWorker } from "./about.ts";
-import {
-  PREVIEW_ARCHIVE_TOOLS,
-  previewArchivedAt,
-  previewArchiveTool,
-} from "./archive-tools.ts";
-import { chatAttachments } from "./attachment-scenarios.ts";
+import { PREVIEW_ARCHIVE_TOOLS, previewArchiveTool } from "./archive-tools.ts";
 import { previewProjects, previewTasks } from "./fixtures.ts";
 import { livePreview, type PreviewData } from "./live-preview.ts";
 import {
@@ -29,7 +23,9 @@ import {
   previewMarkSeen,
   previewPendingUpdates,
 } from "./pending-update-tools.ts";
+import { previewPinTool } from "./pin-tools.ts";
 import { previewPlanUsage, type PreviewPlanUsageState } from "./plan-usage.ts";
+import { previewChat } from "./preview-chat.ts";
 import {
   previewClaudeReadiness,
   previewClaudeUnavailable,
@@ -41,7 +37,12 @@ import {
 } from "./preview-settings.ts";
 import { PREVIEW_QUEUE_TOOLS, previewQueueTool } from "./queue-tools.ts";
 import { previewTaskDeletion } from "./task-deletion-tools.ts";
-import { lightList, listed, newestFirst } from "./task-list-tools.ts";
+import {
+  lightList,
+  listed,
+  newestFirst,
+  previewTaskMarks,
+} from "./task-list-tools.ts";
 import {
   PREVIEW_UNREAD_TOOLS,
   previewReadState,
@@ -300,10 +301,8 @@ function raisePreviewBudget(taskId: unknown, value: unknown) {
 
   task.budget_raised_for_turn = {
     turn: task.turn,
-    ...(previousRaise?.cost ? { cost: true } : {}),
-    ...(previousRaise?.runtime ? { runtime: true } : {}),
-    ...(costRaised ? { cost: true } : {}),
-    ...(runtimeRaised ? { runtime: true } : {}),
+    ...((previousRaise?.cost || costRaised) && { cost: true }),
+    ...((previousRaise?.runtime || runtimeRaised) && { runtime: true }),
   };
 
   return { budget: task.budget, status: task.status };
@@ -333,19 +332,7 @@ function previewViewPart(
 
   if (!task) return { items: [], next_cursor: 0 };
 
-  const items = chatItems(taskFor(task), events).filter(
-    (item) => item.event_id > after || (after === 0 && item.event_id === 0),
-  );
-
-  // As the service does, each read of the request or a sent message adds its attachments.
-  for (const item of items) {
-    if (item.kind !== "message" || item.message.from === "worker") continue;
-    const { message } = item;
-    const attachments = chatAttachments(task.id, message.id);
-    if (attachments?.length) message.attachments = attachments;
-  }
-
-  return { items, next_cursor: Math.max(after, events.at(-1)?.id ?? 0) };
+  return previewChat(taskFor(task), events, args);
 }
 
 /**
@@ -433,6 +420,8 @@ export function previewTool(
     return previewArchiveTool(previewTasks, args);
   }
 
+  if (name === "app_set_task_pins") return previewPinTool(previewTasks, args);
+
   if (name === "app_rename_task") {
     const task = previewTasks.find((task) => task.id === args.task_id);
     if (!task) throw new Error("Task not found");
@@ -478,8 +467,7 @@ export function previewTool(
             events.slice(-200),
             events.findLast((event) => event.type === "agent.reply"),
             draftFor(task.id),
-            previewReadState(task.id),
-            previewArchivedAt(task.id),
+            previewTaskMarks(task.id),
           );
         }),
       args,

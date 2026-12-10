@@ -1,6 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
-import { archivable } from "../../../../core/shared/tasks/archive.ts";
 import {
   useController,
   useSnapshot,
@@ -11,11 +10,12 @@ import {
   taskBatchWarning,
   type TaskBatchFailure,
 } from "../controls/task-batches.ts";
+import { isPinned } from "../pins/pin-order.ts";
 import { listedTask, visibleTasks } from "./selectors.ts";
 
 export type TaskRowClick = "open" | "toggle" | "range";
 
-export type SelectionAction = "archive" | "read" | "unread";
+export type SelectionAction = "archive" | "read" | "unread" | "pin" | "unpin";
 
 type Selection = {
   ids: ReadonlySet<string>;
@@ -26,10 +26,21 @@ type Selection = {
 };
 
 const eligible = {
-  archive: archivable,
+  archive: () => true,
   read: (task: Task) => Boolean(task.unread),
   unread: (task: Task) => !task.unread,
+  pin: (task: Task) => !isPinned(task),
+  unpin: isPinned,
 };
+
+/** Names a failed selection action, such as "archive 2 tasks". */
+function attempt(action: SelectionAction, count: number) {
+  const tasks = count === 1 ? "1 task" : `${count} tasks`;
+
+  return action === "read" || action === "unread"
+    ? `mark ${tasks} ${action}`
+    : `${action} ${tasks}`;
+}
 
 function extendSelection(
   selection: Selection | undefined,
@@ -181,13 +192,8 @@ export function useTaskSelection(view: string, tasks: Task[], shown: Task[]) {
       failure?: TaskBatchFailure,
     ) => {
       if (failure) {
-        const count = failure.count === 1 ? "1 task" : `${failure.count} tasks`;
-
-        const attempt =
-          action === "archive" ? `archive ${count}` : `mark ${count} ${action}`;
-
         controller.reportActionFailure(
-          `Could not ${attempt}. ${errorMessage(failure.error)}`,
+          `Could not ${attempt(action, failure.count)}. ${errorMessage(failure.error)}`,
         );
       }
 
@@ -200,15 +206,20 @@ export function useTaskSelection(view: string, tasks: Task[], shown: Task[]) {
 
     try {
       if (action === "archive") {
-        const result = await controller.taskActions.archive.setArchived(
-          targets,
-          true,
-        );
+        // Tasks with pending work stay selected until the user confirms.
+        const result = await controller.taskActions.archive.archive(targets);
 
         const ids = new Set(pending.ids);
         for (const id of result.task_ids) ids.delete(id);
 
         finish(ids, skipped + result.skipped.length, result.failure);
+      } else if (action === "pin" || action === "unpin") {
+        const result = await controller.taskActions.pins.setPinned(
+          targets,
+          action === "pin",
+        );
+
+        finish(pending.ids, skipped + result.skipped.length, result.failure);
       } else {
         const result = await controller.taskActions.unread.setMany(
           targets,
@@ -239,6 +250,8 @@ export function useTaskSelection(view: string, tasks: Task[], shown: Task[]) {
     archiveCount: selected.filter(eligible.archive).length,
     readCount,
     unreadCount: selected.length - readCount,
+    pinCount: selected.filter(eligible.pin).length,
+    unpinCount: selected.filter(eligible.unpin).length,
     exit,
     clickRow,
     toggleShown,

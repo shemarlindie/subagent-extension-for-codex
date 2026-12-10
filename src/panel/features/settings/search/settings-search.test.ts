@@ -101,36 +101,34 @@ describe("settings search matching", () => {
     expect(plain.score).toBeGreaterThan(chosen.score);
   });
 
-  it("finds a read-only facts section as one result", () => {
-    const policy: SettingSection = {
-      id: "managed-policy",
-      title: "Managed policy",
+  it("shows a provider's policy facts only when they match", () => {
+    const claude: SettingSection = {
+      id: "claude",
+      title: "Claude",
       policyGroups: [
         {
-          title: "Claude",
+          title: "Managed policy",
           description: "Device policy",
           facts: [
             { label: "Hooks", detail: "Only managed hooks run." },
             { label: "Models", detail: "Limited to opus." },
           ],
         },
-        { title: "Codex", description: "Managed", facts: [] },
       ],
-      rows: [],
+      rows: [{ kind: "switch", label: "Bash sandbox", path: "sandbox" }],
     };
 
-    for (const query of ["policy", "hooks", "opus", "Codex", "Claude hooks"]) {
-      expect(settingsSearch(query).sectionResult(policy).matches).toHaveLength(
-        1,
-      );
+    for (const query of ["policy", "hooks", "opus", "Claude hooks"]) {
+      const result = settingsSearch(query).sectionResult(claude);
+      expect(result.policy).toBe(true);
+      expect(result.matches).toHaveLength(1);
     }
 
-    expect(
-      settingsSearch("runtime").sectionResult(policy).matches,
-    ).toHaveLength(0);
+    expect(settingsSearch("sandbox").sectionResult(claude).policy).toBe(false);
+    expect(settingsSearch("").sectionResult(claude).policy).toBe(true);
 
     expect(
-      settingsSearch("Codex hooks").sectionResult(policy).matches,
+      settingsSearch("Codex hooks").sectionResult(claude).matches,
     ).toHaveLength(0);
   });
 

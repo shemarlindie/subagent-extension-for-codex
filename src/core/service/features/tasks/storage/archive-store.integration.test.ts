@@ -4,6 +4,7 @@ import { test } from "vitest";
 
 import { startSchema, type Task } from "../../../../shared/tasks/model.ts";
 import { ArchiveStore } from "./archive-store.ts";
+import { PinStore } from "./pin-store.ts";
 import { Store } from "./store.ts";
 
 function fixture(t: { onTestFinished(fn: () => void): void }) {
@@ -41,22 +42,31 @@ function fixture(t: { onTestFinished(fn: () => void): void }) {
   return { store, archive, save };
 }
 
-test("archive times are scoped to the owner and go with a deleted task", (t) => {
+test("archive marks and pins are removed with a deleted task", (t) => {
   const { store, archive, save } = fixture(t);
-  save("mine");
   save("theirs", { owner: "bob" });
+
+  const pins = new PinStore(store);
+
+  pins.setPins(
+    "alice",
+    ["mine", "first", "middle", "last"].map((id) => ({
+      task_id: save(id).id,
+      pinned: true,
+    })),
+  );
 
   archive.setArchived("alice", ["mine"], true);
   archive.setArchived("bob", ["theirs"], true);
   const listed = () => store.list("alice", { archived: "only" });
 
   assert.deepEqual(
-    listed().map(({ task }) => task.id),
-    ["mine"],
+    listed().map(({ task, pinPosition }) => [task.id, pinPosition]),
+    [["mine", 0]],
   );
 
   store.database.client
-    .prepare("UPDATE task_archive SET archived_at = ? WHERE task_id = ?")
+    .prepare("UPDATE tasks SET archived_at = ? WHERE id = ?")
     .run("2000-01-01T00:00:00.000Z", "mine");
 
   archive.setArchived("alice", ["mine"], true);
@@ -65,9 +75,20 @@ test("archive times are scoped to the owner and go with a deleted task", (t) => 
 
   store.delete("mine", "alice");
   assert.equal(listed().length, 0);
+
+  pins.setPins("alice", [{ task_id: "last", pinned: true, before: "middle" }]);
+
+  assert.deepEqual(
+    Object.fromEntries(
+      store
+        .list("alice", { archived: "exclude" })
+        .map(({ task, pinPosition }) => [task.id, pinPosition]),
+    ),
+    { first: 0, last: 1, middle: 2 },
+  );
 });
 
-test("archiving skips tasks that could still need the user", (t) => {
+test("bulk archive skips running or pending work", (t) => {
   const { archive, save } = fixture(t);
   save("done");
   save("running", { status: "running" });
@@ -92,7 +113,6 @@ test("archiving skips tasks that could still need the user", (t) => {
     { task_ids: ["done"], skipped: ["running", "asking", "queued"] },
   );
 
-  // Unarchiving skips nothing.
   assert.deepEqual(archive.setArchived("alice", ["done", "running"], false), {
     task_ids: ["done", "running"],
     skipped: [],

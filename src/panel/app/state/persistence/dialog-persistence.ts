@@ -11,6 +11,7 @@ export const persistedDialogIds = [
   "handoff",
   "pending_updates",
   "delete_task",
+  "archive",
   "file",
   "worktree_remove",
   "worktree_delete_branch",
@@ -51,6 +52,7 @@ const reference = z.discriminatedUnion("kind", [
     target: handoffTarget.optional(),
   }),
   z.object({ kind: z.literal("delete"), taskId }),
+  z.object({ kind: z.literal("archive"), taskIds: z.array(taskId).min(1) }),
   z.object({ kind: z.literal("file"), taskId, path: z.string() }),
   z.object({
     kind: z.literal("worktree"),
@@ -76,6 +78,7 @@ export function persistDialog(dialog: PersistableDialog): PersistedDialog {
   return reference.parse({
     ...dialog,
     ...("task" in dialog ? { taskId: dialog.task.id } : {}),
+    ...("tasks" in dialog ? { taskIds: dialog.tasks.map(({ id }) => id) } : {}),
     ...(dialog.kind === "respond"
       ? { requestId: dialog.task.pending_input?.id }
       : {}),
@@ -129,6 +132,7 @@ export function persistedDialogId(dialog: PersistedDialog): PersistedDialogId {
       return dialog.action === "remove"
         ? "worktree_remove"
         : "worktree_delete_branch";
+    case "archive":
     case "delegate":
     case "file":
     case "handoff":

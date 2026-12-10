@@ -7,8 +7,8 @@ continuation in general, see [Task continuation](task-continuation.md).
 ## Connection and ownership
 
 The service and the projects CLI share `<data directory>/service.sqlite`. The
-shared connection enables WAL and foreign keys and applies pending migrations
-before any feature reads it.
+shared connection enables WAL, applies pending migrations and then enables
+foreign keys, before any feature reads it.
 
 - Each feature declares its tables with Drizzle in its own `schema.ts`.
   `src/core/service/platform/database/schema.ts` collects them for drizzle-kit.
@@ -29,11 +29,17 @@ before any feature reads it.
 Queries block the service's event loop while they run. Keep reads on request and
 scheduling paths indexed, so their cost grows with the rows a request needs.
 
-- Index JSON fields used in filters or sorts with virtual columns declared with
-  `generatedAlwaysAs`. SQLite derives `status`, `created_at` and
-  `conversation_id` from the task body and rejects invalid JSON on write.
+- Store fields used in filters or sorts as columns, such as a task's status and
+  its owner's archive, pin and read state.
+- The task list indexes cover the `archived` and `attention` expressions in the
+  tasks `schema.ts`. SQLite uses them only when a query compares an expression
+  with 0 or 1.
 - For event turn assignments, use a guarded expression index to preserve JSON
   value types and let the reader identify malformed events.
+- Task list searches of three or more characters match through `task_search`, a
+  trigram full-text index that triggers on `tasks` keep current. Its rowids are
+  task keys, the `INTEGER PRIMARY KEY` that `VACUUM` keeps. Shorter searches
+  call `task_matches_search` per task.
 - Check a new or changed query's plan with `EXPLAIN QUERY PLAN` while writing
   it.
 - `PRAGMA optimize` runs at each open so the planner has statistics for new
@@ -69,16 +75,25 @@ committed migration.
   one `BEGIN IMMEDIATE` transaction and records them in Drizzle's
   `__drizzle_migrations` ledger. A service and a CLI starting together migrate
   once.
+- Foreign keys are off while migrations run, so a table rebuild keeps the rows
+  that reference it. Before committing, `migrate` runs
+  `PRAGMA foreign_key_check` and rolls back if a row lost its parent.
 - Startup rejects databases created before versioned migrations, and histories
   with migrations this build lacks. Use a build that has those migrations, or
   start with a fresh data directory.
 - The package ships `migrations/`, so source checkouts and installed packages
   use the same files.
-- Before migrating a database that already has migrations,
-  `src/core/service/platform/database/backup.ts` copies it with `VACUUM INTO` to
-  `<data>/backups/service-<last-applied-migration>-<timestamp>.sqlite`. It keeps
-  the newest three. Plugin updates arrive automatically, so these backups are
-  the way back from a bad migration.
+- Before the service or the projects CLI opens a database that already has
+  migrations and has more pending, `backUpBeforeMigrating` in
+  `src/core/service/platform/database/backup.ts` copies it with SQLite's backup
+  API to `<data>/backups/service-<last-applied-migration>-<timestamp>.sqlite`.
+  It keeps the newest three. Plugin updates arrive automatically, so these
+  backups are the way back from a bad migration.
+- Once the service is ready, `maintainBackups` compresses each backup with zstd
+  to `.sqlite.zst` in the background, about seven times smaller. A backup that
+  the projects CLI made, or that a stop interrupted, compresses at the next
+  service start. It also removes `.partial` files a crash left behind, once no
+  write has touched them for an hour.
 
 ## Free space
 
@@ -94,7 +109,13 @@ projects CLI never converts it.
 1. Stop the service.
 2. Move `service.sqlite` and its `-wal` and `-shm` files out of the data
    directory.
-3. Copy the backup to `service.sqlite`.
+3. Copy the backup to `service.sqlite`. Decompress a `.zst` backup instead, from
+   the data directory, with `zstd -d <backup> -o service.sqlite` or:
+
+   ```bash
+   node -e 'const fs = require("node:fs"); require("node:stream").pipeline(fs.createReadStream(process.argv[1]), require("node:zlib").createZstdDecompress(), fs.createWriteStream("service.sqlite"), (error) => { if (error) throw error; });' <backup>
+   ```
+
 4. Run the version that matches the backup. A newer build migrates it again, and
    an older build refuses a database with migrations it lacks. To pin a plugin
    version, reinstall it from that release's tag (`@vX.Y.Z`).

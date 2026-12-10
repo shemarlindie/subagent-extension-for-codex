@@ -16,7 +16,7 @@ import {
   checkStored,
   decodeStored,
 } from "../../../platform/database/decode.ts";
-import { events } from "./schema.ts";
+import { events, tasks } from "./schema.ts";
 
 const eventRowSchema = createSelectSchema(events).omit({
   response_ref: true,
@@ -69,9 +69,61 @@ const storedTaskSchema = z.looseObject({
   ...turnStateSchema.shape,
 });
 
-/** A stored task body, named by its row's id when malformed. */
-export function decodeTask(id: string, body: string): Task {
-  return decodeStored(storedTaskSchema, body, `task ${id}`);
+/** The columns of a task row that make up the task: its own and the body. */
+export const taskColumns = {
+  id: tasks.id,
+  owner: tasks.owner,
+  status: tasks.status,
+  created_at: tasks.created_at,
+  conversation_id: tasks.conversation_id,
+  repository: tasks.repository,
+  body: tasks.body,
+};
+
+type TaskRow = {
+  [K in keyof typeof taskColumns]: (typeof tasks.$inferSelect)[K];
+};
+
+/** A task's row values: the fields with their own columns, and the rest as the body. */
+export function encodeTask({
+  id,
+  owner,
+  status,
+  created_at,
+  conversation_id,
+  repository,
+  ...rest
+}: Task): TaskRow {
+  return {
+    id,
+    owner,
+    status,
+    created_at,
+    conversation_id: conversation_id ?? null,
+    repository,
+    body: JSON.stringify(rest),
+  };
+}
+
+/** A stored task row, named by its id when malformed. */
+export function decodeTask({
+  body,
+  conversation_id,
+  ...columns
+}: TaskRow): Task {
+  const record = `task ${columns.id}`;
+  // The task schema checks the merged task, so the body needs no check alone.
+  const rest = decodeStored(z.unknown(), body, record) as object;
+
+  return checkStored(
+    storedTaskSchema,
+    {
+      ...rest,
+      ...columns,
+      ...(conversation_id !== null && { conversation_id }),
+    },
+    record,
+  );
 }
 
 /** A stored event row with a validated view of the fields this build knows. */

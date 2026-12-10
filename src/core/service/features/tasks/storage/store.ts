@@ -20,8 +20,9 @@ import type {
   HasNoPayload,
 } from "../../../../shared/events/event-types.ts";
 import type { Event } from "../../../../shared/events/types.ts";
-import type { ReadState } from "../../../../shared/tasks/conversation/unread.ts";
+import { type ReadState } from "../../../../shared/tasks/conversation/unread.ts";
 import { type Task } from "../../../../shared/tasks/model.ts";
+import type { ReadCompletedPaging } from "../../../../shared/tasks/read-completed-pages.ts";
 import { now } from "../../../../shared/time.ts";
 import {
   openDatabase,
@@ -39,18 +40,20 @@ import { MessageStore } from "./message-store.ts";
 import { clearEndedRequests } from "./pending-update-store.ts";
 import { publishListeners } from "./publish-listeners.ts";
 import { ReadMetrics } from "./read-metrics.ts";
-import { events, taskRead, tasks } from "./schema.ts";
+import { events, tasks } from "./schema.ts";
+import { encodeTask } from "./stored.ts";
+import { registerTaskSearch, taskListRows } from "./task-list-rows.ts";
 import {
   listEntries,
-  readCompletedFlags,
   readFields,
   readTasks,
+  recordActivity,
   taskFilters,
-  taskRepository,
   type TaskFilters,
 } from "./task-rows.ts";
 
-const newest = desc(tasks.created_at);
+// The order tasks were made in breaks ties, as in read completed pages.
+const newest = sql`${tasks.created_at} desc, ${tasks.key} desc`;
 
 /**
  * Task and event persistence, and the bus that announces committed changes:
@@ -78,6 +81,7 @@ export class Store {
   bus = new EventEmitter().setMaxListeners(0);
   constructor(path: string) {
     this.database = openDatabase(path);
+    registerTaskSearch(this.database);
     this.messages = new MessageStore(this.database);
   }
 
@@ -149,12 +153,20 @@ export class Store {
     if (!this.rollback) return this.transaction(() => this.save(t));
 
     const updated_at = now();
-    const body = JSON.stringify({ ...t, updated_at });
+    const row = encodeTask({ ...t, updated_at });
 
     this.orm
       .insert(tasks)
-      .values({ id: t.id, owner: t.owner, body })
-      .onConflictDoUpdate({ target: tasks.id, set: { body } })
+      .values(row)
+      .onConflictDoUpdate({
+        target: tasks.id,
+        set: {
+          status: row.status,
+          conversation_id: row.conversation_id,
+          repository: row.repository,
+          body: row.body,
+        },
+      })
       .run();
 
     clearEndedRequests(this.orm, t);
@@ -238,18 +250,23 @@ export class Store {
   }
 
   /**
-   * An owner's tasks matching `filters`, newest first, with their repository
-   * and whether each is a completed task the owner has read.
+   * The IDs and read completed counts of an owner's task list, as
+   * `taskListRows` describes.
    */
-  readCompletedFlags(owner: string, filters: TaskFilters) {
-    return readCompletedFlags(this.orm, taskFilters(owner, filters), newest);
+  taskList(
+    owner: string,
+    filters: Omit<TaskFilters, "include">,
+    include?: readonly string[],
+    paging?: ReadCompletedPaging,
+  ) {
+    return taskListRows(this.orm, owner, filters, include, paging);
   }
 
   /** Every owner's tasks, optionally for one project, newest first. */
   all(repository?: string): Task[] {
     return readTasks(
       this.orm,
-      repository === undefined ? undefined : eq(taskRepository, repository),
+      repository === undefined ? undefined : eq(tasks.repository, repository),
       newest,
     );
   }
@@ -335,6 +352,8 @@ export class Store {
       occurredAt,
     );
 
+    recordActivity(this.orm, t.id, e.id, type, data);
+
     this.database.afterCommit(() => this.publish("event", e, t.owner));
     this.markChanged(t.owner);
 
@@ -365,9 +384,8 @@ export class Store {
    */
   readState(id: string): ReadState {
     const state = this.orm
-      .select(readFields(this.orm))
+      .select(readFields)
       .from(tasks)
-      .leftJoin(taskRead, eq(taskRead.task_id, tasks.id))
       .where(eq(tasks.id, id))
       .get();
 
@@ -385,36 +403,29 @@ export class Store {
     const newest = this.lastEventId(t.id);
     const read = Math.min(through ?? newest, newest);
 
-    this.mark(t, read, false, sql`max(${taskRead.through}, ${read})`);
+    this.mark(t, false, sql`max(${tasks.last_read_event_id}, ${read})`);
   }
 
   /** Marks a task unread from this event, even when it moves the read point back. */
   markUnreadFrom(t: Task, from: number) {
-    const through = Math.min(from - 1, this.lastEventId(t.id));
-    this.mark(t, through, false, through);
+    this.mark(t, false, Math.min(from - 1, this.lastEventId(t.id)));
   }
 
   /** Marks a task unread while keeping its existing read position. */
   markUnread(t: Task) {
-    this.mark(t, 0, true);
+    this.mark(t, true);
   }
 
-  private mark(
-    t: Task,
-    through: number,
-    unread: boolean,
-    updateThrough?: number | SQL,
-  ) {
-    this.orm
-      .insert(taskRead)
-      .values({ task_id: t.id, through, unread })
-      .onConflictDoUpdate({
-        target: taskRead.task_id,
-        set: { through: updateThrough, unread },
-      })
-      .run();
+  private mark(t: Task, unread: boolean, through?: number | SQL) {
+    this.recordEffect(() => {
+      this.orm
+        .update(tasks)
+        .set({ marked_unread: unread, last_read_event_id: through })
+        .where(eq(tasks.id, t.id))
+        .run();
 
-    this.markChanged(t.owner);
+      this.markChanged(t.owner);
+    });
   }
 
   /** The id of a task's `task.turn_ended` event for a turn; absent until it ends. */

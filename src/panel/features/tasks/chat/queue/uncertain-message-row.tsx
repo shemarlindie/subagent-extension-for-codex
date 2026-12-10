@@ -1,5 +1,6 @@
 import { parentHost } from "../../../../app/parent-host.ts";
 import { Button } from "../../../../shared/components/button/button.tsx";
+import { QueueMessageText } from "./queue-message-text.tsx";
 
 type UncertainMessageRowProps = {
   text: string;
@@ -14,7 +15,7 @@ export function UncertainMessageRow({
 }: UncertainMessageRowProps) {
   return (
     <div className="chat-queue-delivery">
-      <p className="chat-queue-text">{text}</p>
+      <QueueMessageText text={text} />
       <span className="chat-queue-warning">
         {parentHost.name} may already have received this message
       </span>

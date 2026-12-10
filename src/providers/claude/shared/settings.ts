@@ -1,9 +1,6 @@
 import { z } from "zod";
 
-import type {
-  SettingRow,
-  SettingSection,
-} from "../../../core/shared/settings/document-contract.ts";
+import type { SettingRow } from "../../../core/shared/settings/document-contract.ts";
 import {
   settingSwitch,
   settingText,
@@ -25,7 +22,7 @@ export const claudeSettingsSchema = z
           "Tasks use this mode unless you choose another. Your other Claude Code settings still apply while Load settings files is on.",
       })
       .default("auto"),
-    // Restriction titles drop "Claude": their settings group already names it.
+    // Restriction titles drop "Claude": their settings section already names it.
     sandbox: settingSwitch(
       claudeOverrideDefaults.sandbox,
       "Bash sandbox",
@@ -56,7 +53,8 @@ const row = (key: keyof typeof field) => ({
   ...settingText(field[key]),
 });
 
-export const claudeApprovalRows: SettingRow[] = [
+/** Claude's rows in its Settings section: the permission mode, then session restrictions. */
+export const claudeSettingRows: SettingRow[] = [
   {
     kind: "select",
     ...row("permission_mode"),
@@ -65,18 +63,8 @@ export const claudeApprovalRows: SettingRow[] = [
       label: permissionLabel(mode),
     })),
   },
+  { kind: "switch", ...row("sandbox") },
+  { kind: "switch", ...row("subagents") },
+  { kind: "switch", ...row("settings_files") },
+  { kind: "switch", ...row("user_mcp") },
 ];
-
-export const claudeRestrictionsSection: SettingSection = {
-  id: "restrictions",
-  title: "Claude session restrictions",
-  help: [
-    "Limits on delegated Claude sessions, in every permission mode. Only you can change these settings.",
-  ],
-  rows: [
-    { kind: "switch", ...row("sandbox") },
-    { kind: "switch", ...row("subagents") },
-    { kind: "switch", ...row("settings_files") },
-    { kind: "switch", ...row("user_mcp") },
-  ],
-};

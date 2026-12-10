@@ -47,6 +47,7 @@ import {
   type DialogDrafts,
 } from "./persistence/persisted-dialogs.ts";
 import { persistView } from "./persistence/persisted-view.ts";
+import { ReadCompletedPaging } from "./read-completed-paging.ts";
 import { RevisionTrigger } from "./revision-trigger.ts";
 import {
   parsePanelScope,
@@ -54,14 +55,14 @@ import {
   tasksInScope,
 } from "./scope-reconciliation.ts";
 import { selectionPatch } from "./selection.ts";
-import {
-  availableFilter,
-  selectedTask,
-  showsReadCompleted,
-} from "./selectors.ts";
+import { availableFilter, selectedTask } from "./selectors.ts";
 import { SessionStateStore } from "./session/session-state.ts";
 import { TaskArrivals, taskArrivalTarget } from "./task-arrivals.ts";
-import { lacksNewSelection, unloadedCounts } from "./task-list-read.ts";
+import {
+  lacksNewSelection,
+  otherPages,
+  unloadedCounts,
+} from "./task-list-read.ts";
 import { TaskSelection } from "./task-selection.ts";
 import type {
   DialogState,
@@ -129,6 +130,12 @@ export class Controller {
     setTab: (tab) => this.selection.setTab(tab),
     drafts: this.draftFollower,
     timing: this.timing,
+    refresh: () => this.refresh(),
+  });
+
+  readonly readCompletedPaging = new ReadCompletedPaging({
+    ...this.stateContext,
+    refresh: () => this.run(() => this.refresh()),
   });
 
   private revisions = new RevisionTrigger({
@@ -231,6 +238,7 @@ export class Controller {
   readonly taskActions = new TaskActions({
     timing: this.timing,
     ...this.stateContext,
+    open: (dialog) => this.open(dialog),
     refresh: () => this.refresh(),
     report: (error) => this.report(error),
     forgetQuestion: (requestId) => this.session.remove("question", requestId),
@@ -293,7 +301,7 @@ export class Controller {
         },
         save: () => this.saveViewState(),
         show: (dialog) => this.patch({ dialog, formError: "" }),
-        openSettings: () => void this.panelSettings.open(),
+        openSettings: () => this.reopenSettings(),
         openDelegate: (...args) => this.newTasks.openDelegate(...args),
       },
       viewState?.initial,
@@ -306,16 +314,21 @@ export class Controller {
     // Seed URL-backed controls before the first render, then validate task data on load.
     this.state = {
       ...initial,
-      page:
-        this.persistedDialogs.latest()?.kind === "settings"
-          ? "settings"
-          : (this.restoredView.page ?? initial.page),
+      page: this.restoredView.page ?? initial.page,
       filter: this.restoredView.filter ?? initial.filter,
       search: this.restoredView.search ?? initial.search,
+      readCompletedPages: {
+        search: this.restoredView.search ?? initial.search,
+      },
       tab: this.restoredView.tab ?? initial.tab,
       selected: restoredSelection,
       loadingTaskHistory: restoredSelection,
     };
+
+    // A real host's saved Settings page waits until the panel knows its chat.
+    if (this.persistedDialogs.reopenable()?.kind === "settings") {
+      this.state = { ...this.state, page: "settings" };
+    }
   }
 
   getSnapshot = () => this.state;
@@ -351,6 +364,12 @@ export class Controller {
       view: persistView(this.state, this.selection.browsing),
       ...this.persistedDialogs.saved(),
     });
+  }
+
+  /** Reopens a saved Settings page, which waits for a real host's chat. */
+  private reopenSettings() {
+    if (this.state.page !== "settings") this.patch({ page: "settings" });
+    void this.panelSettings.open();
   }
 
   private closeDialog() {
@@ -416,10 +435,10 @@ export class Controller {
       });
 
       this.patch({ connected: true, loginRequired: false });
-      const savedDialog = this.persistedDialogs.latest();
+      const savedDialog = this.persistedDialogs.reopenable();
 
       if (!this.state.dialog && savedDialog?.kind === "settings") {
-        void this.panelSettings.open();
+        this.reopenSettings();
       } else if (!this.state.dialog && savedDialog?.kind === "delegate") {
         this.newTasks.openDelegate(
           savedDialog.repository,
@@ -475,6 +494,7 @@ export class Controller {
     this.disposed = true;
     this.selection.invalidate();
     clearTimeout(this.timer);
+    this.readCompletedPaging.dispose();
     this.revisions.dispose();
     this.stopVisibility?.();
     this.timing.dispose();
@@ -615,13 +635,13 @@ export class Controller {
     if (stale) this.run(() => this.refreshWorkers(version));
     if (version !== request.scope) return "again";
 
-    const lacking = lacksNewSelection(
-      request.args.list,
-      view.list,
-      this.state.selected,
-    );
+    // A list read that lacks a newer selection, or holds other pages than the
+    // list asks for now, would undo them.
+    const outdated =
+      lacksNewSelection(request.args.list, view.list, this.state.selected) ||
+      otherPages(request.args.list, this.state.readCompletedPages);
 
-    if (this.staleListRead(version, request.projects, lacking)) {
+    if (this.staleListRead(version, request.projects, outdated)) {
       return "dropped";
     }
 
@@ -629,7 +649,7 @@ export class Controller {
     const tasks = tasksInScope(view.list.tasks, { conversation, repository });
 
     const merged = this.timing.merge("view", view.list.tasks.length, () => {
-      if (!this.acceptTaskList(tasks, view.list.read_completed, request)) {
+      if (!this.acceptTaskList(tasks, view.list, request)) {
         return "rejected";
       }
 
@@ -715,8 +735,8 @@ export class Controller {
   /** Publishes a task list with the user's selection intent and restored view. */
   private acceptTaskList(
     tasks: Task[],
-    readCompleted: TaskList["read_completed"],
-    intent: Pick<ViewRequest, "tab" | "selection" | "draftRead">,
+    list: TaskList,
+    intent: Pick<ViewRequest, "args" | "tab" | "selection" | "draftRead">,
   ) {
     const taskDialog = this.state.dialog;
 
@@ -765,7 +785,7 @@ export class Controller {
     this.patch({
       taskArrival: taskArrival?.id === selected ? undefined : taskArrival,
       tasks: this.taskActions.unread.settle(tasks),
-      readCompleted: unloadedCounts(readCompleted),
+      ...this.readCompletedPaging.accept(intent.args.list, list),
       draft: this.draftFollower.retainListed(
         tasks.find((task) => task.id === selected),
         intent.draftRead,
@@ -784,7 +804,7 @@ export class Controller {
 
     if (composing) this.newTasks.open();
     // The default filter can turn out to be Done or All.
-    this.loadReadCompleted();
+    this.readCompletedPaging.loadShown();
 
     return true;
   }
@@ -798,19 +818,12 @@ export class Controller {
 
   setSearch(search: string) {
     this.patch({ search });
-    this.loadReadCompleted();
+    this.readCompletedPaging.searchChanged();
   }
 
   setFilter(filter: Filter) {
     this.patch({ filter });
-    this.loadReadCompleted();
-  }
-
-  /** Reads the list again when it now shows read completed tasks it left out. */
-  private loadReadCompleted() {
-    if (this.state.readCompleted && showsReadCompleted(this.state)) {
-      this.run(() => this.refresh());
-    }
+    this.readCompletedPaging.loadShown();
   }
 
   /** Shares the selected task with the host's model. */
@@ -854,7 +867,7 @@ export class Controller {
       ...patch,
       scopeVersion,
       tasks: [],
-      readCompleted: undefined,
+      ...this.readCompletedPaging.reset(),
       taskListLoading: true,
       newTask: rescopedNewTask(this.state, patch, scopeVersion),
       ...selectionPatch(restoredSelection),
@@ -940,6 +953,8 @@ export class Controller {
         filter: restored?.filter ?? null,
         search: restored?.search ?? "",
       });
+
+      this.readCompletedPaging.search();
     }
   }
 

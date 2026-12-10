@@ -10,7 +10,6 @@ import { buttonClass } from "../../../shared/components/button/button.tsx";
 import { Icon } from "../../../shared/components/icons/icons.tsx";
 import { MenuPopup } from "../../../shared/components/menu-popup.tsx";
 import { TooltipWrapper } from "../../../shared/components/tooltip.tsx";
-import { canToggleArchive } from "../archive/archive-actions.ts";
 
 type TaskMenuProps = { task: Task };
 
@@ -64,7 +63,6 @@ export function TaskMenu({ task }: TaskMenuProps) {
         </Menu.Item>
         <Menu.Item
           data-action={task.archived_at ? "unarchive" : "archive"}
-          disabled={!canToggleArchive(task)}
           onClick={toggleArchive}
         >
           {task.archived_at ? "Unarchive" : "Archive"}

@@ -17,7 +17,7 @@ const childIcons = {
 } as const;
 
 /** Share disclosure state and keyboard focus as children move between Chat and the footer. */
-export function useChildCards(pinned: ChatChild[], arriving = false) {
+export function useChildCards(pinned: ChatChild[]) {
   const [expanded, setExpanded] = useState<string[]>([]);
   const [openTurn, setOpenTurn] = useState<number>();
   const rosterOpen = openTurn !== undefined && openTurn === pinned[0]?.turn;
@@ -78,7 +78,7 @@ export function useChildCards(pinned: ChatChild[], arriving = false) {
     ]);
   }
 
-  function single(child: ChatChild, pinnedHere: boolean) {
+  function single(child: ChatChild, pinnedHere: boolean, arriving = false) {
     const last = child.rows.at(-1);
     const status = childStatus(child, pinnedHere);
 
@@ -110,7 +110,7 @@ export function useChildCards(pinned: ChatChild[], arriving = false) {
         open={pinnedHere ? selected === child.id : expanded.includes(child.id)}
         onOpenChange={changeOpen}
         eventId={child.event_id}
-        arriving={arriving && !pinnedHere}
+        arriving={arriving}
       >
         <div
           className={
@@ -144,5 +144,9 @@ export function useChildCards(pinned: ChatChild[], arriving = false) {
       pinned[0] && single(pinned[0], true)
     );
 
-  return { live, historyCard: (child: ChatChild) => single(child, false) };
+  return {
+    live,
+    historyCard: (child: ChatChild, arriving?: boolean) =>
+      single(child, false, arriving),
+  };
 }

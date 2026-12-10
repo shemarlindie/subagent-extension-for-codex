@@ -52,6 +52,11 @@ npm run panel:screenshot -- "/?data=fixtures&display=fullscreen&dw_page=settings
 
 - The link is a dev host URL or path. Its params set the theme, display and
   width.
+- `--host '<json>'` saves other [host settings](#scope-and-host-controls) before
+  the page loads, keyed as in `Settings` in `dev/panel/host/host-helpers.ts`.
+  Settings that hold JSON, such as `managedPolicy`, take it as a string:
+  `--host '{"managedPolicy":"{\"claude\":{\"prompts_denied\":true}}"}'`. Link
+  params apply over these, and unknown keys are ignored.
 - Steps run in the order given. `--click`, `--hover` and `--wait` take a
   [Playwright selector](https://playwright.dev/docs/other-locators) in the panel
   that matches one element. `--type` types text into the focused element, and
@@ -289,6 +294,13 @@ or `models`.
 | **Inspector > Bridge log**            | Lists tool calls, message and context requests, file downloads and display-mode changes, including those made while the inspector was closed. `served` names the source that answered each call.                                                                                    |
 | **Inspector > Host settings**         | Holds the controls below.                                                                                                                                                                                                                                                           |
 
+In `projects-thread`, `/demo/docs` holds 60 read completed tasks, which **Done**
+and **All** load a page at a time.
+
+Add `tasks=long` to a fixtures link to add a `/demo/history` project with 3,000
+failed tasks. The host saves the choice, so add `tasks=standard` to remove them.
+Pins and archiving don't apply to those tasks.
+
 Host settings:
 
 - **Sandbox cwd** supplies the chat directory. The default is the checkout,
@@ -367,7 +379,7 @@ Read state:
   and Investigate session expiry regression start unread. Use them to check the
   row dot and the **Unread** filter.
 - Move the screens to the new layout starts read through the middle, so Chat
-  opens at its **New** divider partway down.
+  opens at its **New** divider partway down. Scroll up to load earlier pages.
 - The other fixtures start read. Read marks reset when the preview reloads.
 
 Changes fixtures in `dev/panel/scenarios/change-fixtures.ts` replay recorded

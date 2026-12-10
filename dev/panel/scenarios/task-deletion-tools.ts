@@ -1,6 +1,6 @@
 import type { TaskDeletionPreview } from "../../../src/core/shared/tasks/deletion-contract.ts";
-import { taskDeletionBlocker } from "../../../src/core/shared/tasks/deletion.ts";
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import { withPendingWork } from "../../../src/core/shared/tasks/pending-work.ts";
 import { reportingSessionTree } from "./codex-reporting.ts";
 
 /** The reporting fixture has a known session tree. Other recorded sessions cannot be verified. */
@@ -27,19 +27,11 @@ export function previewTaskDeletion(
     (task) => task.session_id && task.session_id !== reportingSessionTree.root,
   );
 
-  const blocked = taskDeletionBlocker(
-    selected,
-    (task) =>
-      task.status === "running" ||
-      task.status === "starting" ||
-      task.status === "waiting",
-  );
-
-  const available = !blocked && tree && !recorded;
+  const available = tree && !recorded;
 
   let message: string | undefined;
 
-  if (!blocked && !available) {
+  if (!available) {
     if (recorded) {
       message = `Session files cannot be verified in the preview. Task: ${recorded.title}`;
     } else {
@@ -51,36 +43,38 @@ export function previewTaskDeletion(
   }
 
   return {
-    tasks: selected.map((task) => ({
-      id: task.id,
-      title: task.title,
-      repository: task.repository,
-      ...(task.workspace_strategy === "worktree"
-        ? { worktree: task.workspace, branch: task.branch }
-        : {}),
-      ...(task.error_code === "execution_lost"
-        ? { worktreeWarning: task.error }
-        : {}),
-      ...(includeSession &&
-      available &&
-      task.session_id === reportingSessionTree.root
-        ? {
-            session: {
-              id: reportingSessionTree.root,
-              provider: task.provider,
-              resources: [],
-              tree: reportingSessionTree,
-            },
-          }
-        : {}),
-      ...(!task.session_id ? { sessionRecorded: false as const } : {}),
-    })),
+    tasks: selected.map((task) =>
+      withPendingWork(
+        {
+          id: task.id,
+          title: task.title,
+          repository: task.repository,
+          ...(task.workspace_strategy === "worktree"
+            ? { worktree: task.workspace, branch: task.branch }
+            : {}),
+          ...(task.error_code === "execution_lost"
+            ? { worktreeWarning: task.error }
+            : {}),
+          ...(includeSession &&
+          available &&
+          task.session_id === reportingSessionTree.root
+            ? {
+                session: {
+                  id: reportingSessionTree.root,
+                  provider: task.provider,
+                  resources: [],
+                  tree: reportingSessionTree,
+                },
+              }
+            : {}),
+          ...(!task.session_id ? { sessionRecorded: false as const } : {}),
+        },
+        task,
+      ),
+    ),
     includeSession,
     ...(repository ? { project: repository } : {}),
-    blocked,
     sessionDeletion: { available, message },
-    ...(!blocked && (!includeSession || available)
-      ? { confirmation: "0".repeat(64) }
-      : {}),
+    ...(!includeSession || available ? { confirmation: "0".repeat(64) } : {}),
   };
 }

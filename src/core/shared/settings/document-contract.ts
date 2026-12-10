@@ -105,6 +105,8 @@ export interface PolicyGroup {
 export interface SettingSection {
   id: string;
   title: string;
+  /** Adjacent sections that share a group are listed together under its name. */
+  group?: string;
   help?: HelpPart[];
   policyGroups?: PolicyGroup[];
   rows: SettingRow[];

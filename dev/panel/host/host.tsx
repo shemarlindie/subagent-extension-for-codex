@@ -42,6 +42,7 @@ import {
   fixtureLaunchArgs,
   fixtureServiceCall,
   hasProjectEdits,
+  HOST_SETTINGS_KEY,
   normalizeCwd,
   panelSource,
   parseManagedPolicies,
@@ -76,7 +77,6 @@ const inspectorTabs: { id: InspectorTab; label: string }[] = [
 
 const iconNames = Object.keys(ICONS) as IconName[];
 
-const storageKey = "panel-dev-host";
 const fixtureReadDelayMs = 1200;
 
 // Keep mutations out of this list so the inspection toggle never delays writes.
@@ -132,7 +132,7 @@ function loadSettings(): Settings {
 
   try {
     return {
-      ...settingsFrom(defaults, localStorage.getItem(storageKey)),
+      ...settingsFrom(defaults, localStorage.getItem(HOST_SETTINGS_KEY)),
       ...linked,
     };
   } catch {
@@ -159,7 +159,7 @@ const fixtureThreads = threadsOf(
     previewTool("app_list_tasks", {
       conversation_id: null,
       archived: "include",
-      include_read_completed: true,
+      read_completed: "all",
     }) as {
       tasks: Task[];
     }
@@ -252,7 +252,7 @@ export function Host() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(settings));
+      localStorage.setItem(HOST_SETTINGS_KEY, JSON.stringify(settings));
     } catch {}
 
     document.documentElement.dataset.theme = settings.theme;
@@ -354,7 +354,7 @@ export function Host() {
             arguments: {
               conversation_id: null,
               archived: "include",
-              include_read_completed: true,
+              read_completed: "all",
             },
           }),
         )
@@ -398,6 +398,7 @@ export function Host() {
           planUsage: current.planUsage,
           successfulBudgetUpdates: current.successfulBudgetUpdates,
           deferTaskList: current.slowAsyncReads,
+          longTaskList: current.taskList === "long",
           addedProjects: added.current,
           removedProjects: projectEdits.current.removed,
           projectNames: projectEdits.current.names,

@@ -41,6 +41,8 @@ export function TaskSelectionMenu({
     archiveCount,
     readCount,
     unreadCount,
+    pinCount,
+    unpinCount,
     apply,
     toggleShown,
   } = selection;
@@ -95,6 +97,16 @@ export function TaskSelectionMenu({
         <ContextMenu.Item disabled={!unreadCount} onClick={() => act("unread")}>
           Mark unread{unreadCount ? ` (${unreadCount})` : ""}
         </ContextMenu.Item>
+        {/* A selection with nothing left to pin offers Unpin instead. */}
+        {pinCount || !unpinCount ? (
+          <ContextMenu.Item disabled={!pinCount} onClick={() => act("pin")}>
+            Pin{pinCount ? ` (${pinCount})` : ""}
+          </ContextMenu.Item>
+        ) : (
+          <ContextMenu.Item onClick={() => act("unpin")}>
+            Unpin ({unpinCount})
+          </ContextMenu.Item>
+        )}
         <ContextMenu.Separator />
         <ContextMenu.Item
           disabled={!shown}

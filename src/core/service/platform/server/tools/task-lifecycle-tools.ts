@@ -13,7 +13,7 @@ const taskIds = z.array(z.string()).min(1).max(1000);
 
 /**
  * App-only tools for how the user keeps tasks: titles, read state, archive,
- * deletion and worktree cleanup.
+ * pins, deletion and worktree cleanup.
  */
 export function taskLifecycleTools(c: Control, owner: string) {
   return {
@@ -87,12 +87,34 @@ export function taskLifecycleTools(c: Control, owner: string) {
     }),
     app_set_tasks_archived: tool({
       description:
-        "User interface only: archive or unarchive tasks. Archived tasks leave the panel's task lists until unarchived or sent a message. Archiving skips tasks that haven't stopped or that have a pending request or queued messages, and then removes archived tasks' worktrees that have no uncommitted changes in the background, keeping their branches. Returns task_ids, the tasks changed, and skipped.",
+        "User interface only: archive or unarchive tasks. Archived tasks leave the panel's task lists until unarchived or sent a message. Archiving skips tasks that haven't stopped or that have a pending request or queued messages, unless stop is true: then it first stops their turns and discards their waiting messages. An hour after archiving, the service removes archived tasks' worktrees that have no uncommitted changes, keeping their branches. Returns task_ids, the tasks changed, and skipped.",
       schema: z.strictObject({
         task_ids: taskIds,
         archived: z.boolean(),
+        stop: z.boolean().default(false),
       }),
-      run: (a) => setTasksArchived(c, owner, a.task_ids, a.archived).result,
+      run: async (a) => {
+        if (a.archived && a.stop) await c.stopTasks(owner, a.task_ids);
+
+        return setTasksArchived(c, owner, a.task_ids, a.archived).result;
+      },
+    }),
+    app_set_task_pins: tool({
+      description:
+        "User interface only: pin, move or unpin tasks in the panel's Pinned group, applying each change in turn. pinned: true pins the task or moves it just before the pinned task named by before, or last without one. pinned: false unpins it. Pinning skips archived tasks. Returns task_ids, the tasks changed, and skipped.",
+      schema: z.strictObject({
+        pins: z
+          .array(
+            z.strictObject({
+              task_id: z.string(),
+              pinned: z.boolean(),
+              before: z.string().optional(),
+            }),
+          )
+          .min(1)
+          .max(1000),
+      }),
+      run: (a) => c.pins.setPins(owner, a.pins),
     }),
     app_preview_task_deletion: tool({
       readOnly: true,
@@ -120,7 +142,7 @@ export function taskLifecycleTools(c: Control, owner: string) {
     app_delete_tasks: tool({
       destructive: true,
       description:
-        "User interface only: delete the reviewed resources. Pass the confirmation from app_preview_task_deletion with the same task IDs and delete_agent_task choice. Refresh the preview if resources change. Stop running tasks before deleting them. This can't be undone.",
+        "User interface only: delete the reviewed resources. Pass the confirmation from app_preview_task_deletion with the same task IDs and delete_agent_task choice. It first stops the tasks' turns and discards their waiting messages. Refresh the preview if resources change. This can't be undone.",
       schema: z.strictObject({
         task_ids: taskIds,
         delete_agent_task: z.boolean().default(false),

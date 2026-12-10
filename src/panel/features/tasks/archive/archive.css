@@ -48,9 +48,19 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.archived-task-meta {
+.archived-task-meta,
+.archived-task-notice-date {
   color: var(--muted);
   font-size: 12px;
+}
+.archived-task-notice p {
+  margin: 0;
+}
+.archived-task-notice > button {
+  margin-top: 8px;
+}
+body[data-expanded-panel="true"] .archived-task-notice > button {
+  margin-top: 0;
 }
 .archive-delete-confirm {
   padding: 12px;

@@ -100,6 +100,7 @@ export const settingRowSchema = z.discriminatedUnion("kind", [
 export const settingSectionSchema = z.object({
   id: z.string(),
   title: z.string(),
+  group: z.string().optional(),
   help: z.array(helpPartSchema).optional(),
   policyGroups: z.array(policyGroupSchema).optional(),
   rows: z.array(settingRowSchema),

@@ -44,7 +44,7 @@ for (const method of ["run", "all", "get", "values"] as const) {
   };
 }
 
-const BUSY_TIMEOUT_MS = 5000;
+export const BUSY_TIMEOUT_MS = 5000;
 const SQLITE_BUSY = 5;
 
 /** Whether a `node:sqlite` error is SQLITE_BUSY, extended codes included. */
@@ -147,20 +147,25 @@ function transactions(client: DatabaseSync) {
 /**
  * Opens the database at `path`, configures the connection and applies
  * pending migrations before any feature reads it. A failure closes the
- * connection again.
+ * connection again. Entrypoints await `backUpBeforeMigrating` first.
  */
 export function openDatabase(
   path: string,
   migrations = migrationsFolder,
 ): Database {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  const client = new DatabaseSync(path, { timeout: BUSY_TIMEOUT_MS });
+
+  // Foreign keys stay off until migrations finish, so a table rebuild keeps
+  // the rows that reference the table.
+  const client = new DatabaseSync(path, {
+    timeout: BUSY_TIMEOUT_MS,
+    enableForeignKeyConstraints: false,
+  });
 
   try {
     useWal(client);
-    client.exec("PRAGMA foreign_keys=ON");
-
     migrate(client, migrations, path);
+    client.exec("PRAGMA foreign_keys=ON");
     // Gives the query planner statistics for new indexes. Running it at each
     // open covers services that stop without closing the connection.
     client.exec("PRAGMA optimize=0x10002");

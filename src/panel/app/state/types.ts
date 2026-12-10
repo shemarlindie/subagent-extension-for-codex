@@ -4,6 +4,7 @@ import type { PlanUsage } from "../../../core/shared/providers/plan-usage.ts";
 import type { PanelSettings } from "../../../core/shared/settings/settings-schema.ts";
 import type { PendingTaskUpdates } from "../../../core/shared/tasks/conversation/parent-updates.ts";
 import type { GitState } from "../../../core/shared/tasks/model.ts";
+import type { ReadCompletedCursor } from "../../../core/shared/tasks/read-completed-pages.ts";
 import type {
   ChangeCountsState,
   ChangesState,
@@ -53,6 +54,18 @@ export type TaskList = {
   tasks: Task[];
   /** Completed tasks the user has read that `tasks` leaves out, by repository. */
   read_completed?: Record<string, number>;
+  read_completed_matching?: Record<string, number>;
+  read_completed_through?: Record<string, ReadCompletedCursor>;
+};
+
+/** How far the list has paged read completed tasks, for its next read. */
+export type ReadCompletedPages = {
+  /** The search the list read applies. It follows the search box once typing pauses. */
+  search: string;
+  /** Each project's oldest loaded read completed task. */
+  through?: Record<string, ReadCompletedCursor>;
+  /** The project whose next page is loading. */
+  loading?: string;
 };
 
 export type DialogReadStatus = "loading" | "ready" | "error";
@@ -124,6 +137,9 @@ type PendingUpdatesDialog = { kind: "pending-updates"; scope: number };
 /** Confirms deleting the task and everything related to it. */
 export type DeleteDialog = { kind: "delete"; task: Task; scope: number };
 
+/** Confirms stopping the tasks' pending work to archive them. */
+export type ArchiveDialog = { kind: "archive"; tasks: Task[]; scope: number };
+
 /** A file the task changed, previewed as it is now and as its diff. */
 type FileDialog = {
   kind: "file";
@@ -169,6 +185,7 @@ export type DialogState =
   | HandoffDialog
   | PendingUpdatesDialog
   | DeleteDialog
+  | ArchiveDialog
   | FileDialog
   | AttachmentDialog
   | DraftAttachmentDialog
@@ -181,6 +198,7 @@ export type OpenDialogRequest = Unscoped<
   | RespondDialog
   | HandoffDialog
   | DeleteDialog
+  | ArchiveDialog
   | FileDialog
   | AttachmentDialog
   | DraftAttachmentDialog
@@ -199,11 +217,12 @@ export type NewMark = { task: string; through?: number; revision: number };
 export type Snapshot = {
   page: PageId;
   tasks: Task[];
-  /**
-   * Completed tasks the user has read that `tasks` leaves out, by
-   * repository, while the list shows neither Done nor All.
-   */
+  /** Completed tasks the user has read that `tasks` leaves out, by repository. */
   readCompleted?: Record<string, number>;
+  /** With a list search, the left-out read completed tasks that match it. */
+  readCompletedMatching?: Record<string, number>;
+  /** How the list pages read completed tasks under Done, All and search. */
+  readCompletedPages: ReadCompletedPages;
   workers: Worker[];
   /**
    * Workers as tasks in a folder would find them, by folder, for the new-task
@@ -294,12 +313,14 @@ export type PersistedViewState = Partial<
 };
 
 /** Browser-local UI state that should survive reloads but not appear in copied URLs. */
-type PersistedUiState = {
+export type PersistedUiState = {
   view: PersistedViewState;
   /** The last selected settings section, kept separately from unsaved drafts. */
   lastSettingsSection?: string;
   /** Oldest to newest; the last dialog is the active one. */
   dialogs?: PersistedDialog[];
+  /** A digest of the chat the dialogs were opened in. */
+  dialogChat?: string;
 };
 
 export type UiStatePersistence = {

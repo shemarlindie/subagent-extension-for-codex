@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import type { DeleteDialog, HandoffDialog } from "../types.ts";
+import { task } from "../controller-test-harness.ts";
+import type {
+  ArchiveDialog,
+  DeleteDialog,
+  HandoffDialog,
+  Snapshot,
+} from "../types.ts";
 import {
   parsePersistedDialog,
   parsePersistedDialogs,
@@ -10,6 +16,7 @@ import {
   persistedDialogId,
   sameDialogReference,
 } from "./dialog-persistence.ts";
+import { restoreDialog } from "./dialog-restoration.ts";
 
 test("delete dialogs round-trip their task reference and reject missing targets", () => {
   const dialog = {
@@ -28,6 +35,27 @@ test("delete dialogs round-trip their task reference and reject missing targets"
   assert.equal(persistedDialogId(persisted), "delete_task");
   assert.equal(parsePersistedDialog({ kind: "delete", taskId: "" }), undefined);
   assert.equal(parsePersistedDialog({ kind: "delete" }), undefined);
+});
+
+test("archive dialogs restore only while every task they list is listed", () => {
+  const tasks = [task("a"), task("b")];
+  const dialog: ArchiveDialog = { kind: "archive", tasks, scope: 1 };
+  const persisted = parsePersistedDialog(persistDialog(dialog));
+  assert.deepEqual(persisted, { kind: "archive", taskIds: ["a", "b"] });
+  assert.ok(persisted?.kind === "archive");
+  const state = {} as Snapshot;
+
+  assert.deepEqual(restoreDialog(persisted, tasks, 2, state), {
+    ...dialog,
+    scope: 2,
+  });
+
+  assert.equal(restoreDialog(persisted, [task("a")], 2, state), undefined);
+
+  assert.equal(
+    parsePersistedDialog({ kind: "archive", taskIds: [] }),
+    undefined,
+  );
 });
 
 test("Add project keeps its new-task origin across a reload", () => {

@@ -23,7 +23,7 @@ async function openDeleteTask(page: Page) {
 const tasks = (page: Page) =>
   page.getByRole("complementary", { name: "Delegated tasks" });
 
-test("stop a running task before deleting it", async ({
+test("delete a running task, which stops it first", async ({
   consolePage: page,
   consoleService,
   repository,
@@ -46,32 +46,15 @@ test("stop a running task before deleting it", async ({
   const worktree = join(actualRoot, name);
   const confirmation = await openDeleteTask(page);
 
-  await expect(
-    confirmation.getByRole("switch", { name: "Also delete the agent task" }),
-  ).toBeDisabled();
-
-  await expect(
-    confirmation.getByRole("button", { name: "Delete task", exact: true }),
-  ).toBeDisabled();
-
-  await expect(
-    confirmation.getByRole("region", { name: "Removal details" }),
-  ).toContainText(/is running.*Stop it.*refresh/);
-
-  await confirmation.getByRole("button", { name: "Cancel" }).click();
-
-  await page
-    .getByRole("button", { name: "Stop the turn", exact: true })
-    .click();
-
-  await expect(row).toContainText("Stopped");
-  await openDeleteTask(page);
-
   const details = confirmation.getByRole("region", {
     name: "Removal details",
   });
 
   await expect(details).toContainText(taskId);
+
+  await expect(details.getByRole("list", { name: "Pending work" })).toHaveText(
+    "Stop the current turn",
+  );
 
   await expect(details).toContainText(
     "Worktree folder and all contents, including uncommitted files:",
@@ -314,9 +297,8 @@ test.describe("when the session location cannot be verified", () => {
     repository,
   }) => {
     // Only the first task gets a worktree, so only it expands to resources.
-    // Its uncommitted change keeps the worktree when the task is archived.
     for (const [title, worktree] of [
-      ["First archived task [fixture:change]", true],
+      ["First archived task", true],
       ["Second archived task", false],
     ] as const) {
       await openAdvancedTask(page, title);

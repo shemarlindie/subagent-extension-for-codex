@@ -75,7 +75,7 @@ function setup(patch: Partial<Snapshot> = {}) {
   const toggle = (name: string) =>
     getElement<HTMLElement>(group(name), ".task-group-toggle");
 
-  return { view, rows, toggle, update };
+  return { view, rows, toggle, update, controller, group };
 }
 
 test("choosing a task from outside the list opens its collapsed group", async () => {
@@ -131,19 +131,45 @@ test("a collapsed header flags hidden tasks waiting for a rate limit", async () 
   within(header).getByText(", including waiting for a rate limit and working");
 });
 
-test("long groups stop at a few rows until Show more, and Show less folds them again", async () => {
-  const { rows, view } = setup();
+test("long groups show 25 more rows per Show more, load a page when loaded rows run short, and Show less folds them again", async () => {
+  const { rows, view, controller, group } = setup({
+    tasks: [
+      ...Array.from({ length: 40 }, (_, index) =>
+        named(`a${index}`, "/repo/a"),
+      ),
+      named("b0", "/repo/b"),
+    ],
+    readCompleted: { "/repo/a": 30 },
+  });
+
+  const showMore = vi
+    .spyOn(controller.readCompletedPaging, "showMore")
+    .mockImplementation(() => {});
+
+  const press = (name: RegExp) =>
+    userEvent.click(view.getByRole("button", { name }));
 
   assert.deepEqual(rows("a"), ["a0", "a1", "a2", "a3", "a4"]);
+  assert.match(group("a").textContent ?? "", /70 tasks/);
 
-  await userEvent.click(
-    view.getByRole("button", { name: "Show 2 more, including working" }),
-  );
+  // Loaded rows come first, and fill the step without a page.
+  await press(/^Show 25 more · 65 left/);
+  assert.equal(rows("a").length, 30);
+  assert.equal(showMore.mock.calls.length, 0);
 
-  assert.equal(rows("a").length, 7);
+  // The last 10 loaded rows can't fill a step, so a page loads too.
+  await press(/^Show 25 more · 40 left/);
+  assert.equal(rows("a").length, 40);
+  assert.deepEqual(showMore.mock.calls, [["/repo/a"]]);
 
-  await userEvent.click(view.getByRole("button", { name: "Show less" }));
+  view.getByRole("button", { name: "Show 25 more · 30 left" });
+
+  // Show less keeps loaded rows, and Show more then steps through them again.
+  await press(/^Show less/);
   assert.equal(rows("a").length, 5);
+  await press(/^Show 25 more · 65 left/);
+  assert.equal(rows("a").length, 30);
+  assert.equal(showMore.mock.calls.length, 1);
 });
 
 test("long groups show every row while searching or when one project is listed", () => {
@@ -200,4 +226,33 @@ test("bulk selection skips hidden rows and keeps picks hidden by Show less", asy
   for (const name of ["a", "c"]) fireEvent.click(toggle(name));
   fireEvent.contextMenu(toggle("a"));
   await view.findByRole("menuitem", { name: /^Archive/ });
+});
+
+test("only a list of more than 500 rows leaves rows unmounted", () => {
+  const many = (count: number) =>
+    Array.from({ length: count }, (_, index) => named(`t${index}`, "/repo/a"));
+
+  const mounted = () => view.container.querySelectorAll("[data-task]").length;
+
+  // jsdom lays nothing out, so the list gets a view to fill.
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(300);
+
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const { view, update } = setup({ tasks: many(500), repository: "/repo/a" });
+  assert.equal(mounted(), 500);
+
+  update({ tasks: many(501) });
+  assert.ok(mounted() < 501);
 });

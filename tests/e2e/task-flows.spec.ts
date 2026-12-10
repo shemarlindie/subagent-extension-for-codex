@@ -366,6 +366,8 @@ test("archive a completed task, restore it, and explicitly delete it", async ({
   await page.keyboard.press("Tab");
   await expect(row).toBeFocused();
   await expect(archive).toHaveCSS("opacity", "1");
+  // Pin comes before Archive.
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await expect(archive).toBeFocused();
   // A refused archive brings the row back. Focus stays where the user left it.

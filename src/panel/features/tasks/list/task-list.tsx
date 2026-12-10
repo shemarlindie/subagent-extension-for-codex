@@ -17,9 +17,12 @@ import {
   effectiveFilter,
   FILTER_LABELS,
   listedTask,
+  listsReadCompleted,
+  matchesFilter,
   projectChoices,
   scopedTasks,
   TASK_LIST_FIELDS,
+  unloadedTasks,
   visibleTasks,
 } from "../../../app/state/selectors.ts";
 import type { Filter, Task } from "../../../app/state/types.ts";
@@ -29,14 +32,23 @@ import { useListMotion } from "../../../shared/components/motion/use-list-motion
 import { animateScrollIntoView } from "../../../shared/utils/animate-scroll-into-view.ts";
 import { NewTaskRow } from "../../delegation/new-task/new-task-row.tsx";
 import { projectDisplayName } from "../../projects/selectors.ts";
+import { isPinned } from "../pins/pin-order.ts";
+import { PinnedGroup } from "./pinned-group.tsx";
 import { ProjectGroups, useProjectGroups } from "./project-groups.tsx";
-import { keepRowFocus } from "./row-focus.ts";
+import { keepRowFocus, visibleRow } from "./row-focus.ts";
+import { ShowMoreRow } from "./show-more-row.tsx";
 import { TaskListCount } from "./task-list-count.tsx";
 import { TaskListScrollbar } from "./task-list-scrollbar.tsx";
 import { TaskListSkeleton } from "./task-list-skeleton.tsx";
 import { TaskRow } from "./task-row.tsx";
 import { TaskSelectionMenu } from "./task-selection-menu.tsx";
+import type { RowReorder } from "./use-pinned-reorder.ts";
 import { useTaskSelection } from "./use-task-selection.ts";
+import {
+  useFocusedRow,
+  WINDOWED_ROW_LIMIT,
+  WindowedRows,
+} from "./windowed-rows.tsx";
 
 const EMPTY_FILTER: Record<Filter, string> = {
   all: "No tasks yet.",
@@ -71,23 +83,6 @@ function openContextMenu(
   );
 }
 
-function visibleRow(list: HTMLDivElement, id?: string) {
-  if (!id) return;
-
-  const row = list.querySelector<HTMLButtonElement>(
-    `[data-task="${CSS.escape(id)}"]`,
-  );
-
-  if (!row) return;
-
-  const { top, bottom, height } = row.getBoundingClientRect();
-  const area = list.getBoundingClientRect();
-
-  return height > 0 && top >= area.top && bottom <= area.bottom
-    ? row
-    : undefined;
-}
-
 export function TaskList() {
   const controller = useController();
   const list = useSnapshot(TASK_LIST_FIELDS);
@@ -115,9 +110,13 @@ export function TaskList() {
   );
 
   const tasks = visibleTasks(list);
-  const total = scopedTasks({ ...list, search: "" }).length;
   const filter = effectiveFilter(list);
-  const narrowed = tasks.length < total || Boolean(list.search);
+  // The count includes read completed tasks the list hasn't loaded.
+  const unloaded = listsReadCompleted(filter) ? unloadedTasks(list) : 0;
+  const count = tasks.length + unloaded;
+  const unsearched = { ...list, search: "" };
+  const total = scopedTasks(unsearched).length + unloadedTasks(unsearched);
+  const narrowed = count < total || Boolean(list.search);
   const filterLabel = FILTER_LABELS[filter];
 
   const projectNames = new Map(
@@ -131,16 +130,25 @@ export function TaskList() {
     projectNames.get(repository) ?? projectDisplayName({ repository });
 
   const current = listedTask(list);
+  const pinned = tasks.filter(isPinned);
+  const unpinned = tasks.filter((task) => !isPinned(task));
 
   const projectGroups = useProjectGroups(
-    list.repository ? [] : tasks,
+    list.repository ? [] : unpinned,
     list.search,
     current,
+    (repository) => (unloaded ? unloadedTasks(list, repository) : 0),
+    (repository) => controller.readCompletedPaging.showMore(repository),
   );
 
-  const shown = list.repository
-    ? tasks
-    : projectGroups.groups.flatMap((group) => (group.open ? group.shown : []));
+  const shown = [
+    ...pinned,
+    ...(list.repository
+      ? unpinned
+      : projectGroups.groups.flatMap((group) =>
+          group.open ? group.shown : [],
+        )),
+  ];
 
   const selection = useTaskSelection(
     JSON.stringify([scopeVersion, list.search, list.filter]),
@@ -149,6 +157,8 @@ export function TaskList() {
   );
 
   const selecting = selection.ids !== undefined;
+  const windowed = tasks.length > WINDOWED_ROW_LIMIT;
+  const [focused, trackFocus] = useFocusedRow(windowed);
   const scopeRef = useRef<HTMLSpanElement>(null);
   const countRef = useRef<HTMLSpanElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -236,6 +246,13 @@ export function TaskList() {
   useLayoutEffect(() => {
     if (scrolledOnLoad.current) return;
 
+    // A long list's rows scroll to it themselves, once it's listed.
+    if (windowed) {
+      scrolledOnLoad.current = tasks.some((task) => task.id === current);
+
+      return;
+    }
+
     const row = listRef.current?.querySelector<HTMLElement>(
       '[data-task][aria-current="true"]',
     );
@@ -267,37 +284,96 @@ export function TaskList() {
       );
     }
 
-    if (tasks.length) {
-      const renderRow = (task: Task) => (
-        <TaskRow
-          key={task.id}
-          task={task}
-          current={task.id === current}
-          pressed={selection.ids?.has(task.id)}
-          disabled={selecting && selection.blocked ? true : undefined}
-          onActivate={selection.clickRow}
-          keepFocus={keepFocus}
+    const empty = (
+      <p className="help empty-state">
+        {list.search
+          ? `No tasks match “${list.search}”${filter === "all" ? "" : ` in ${filterLabel}`}.`
+          : EMPTY_FILTER[filter]}
+      </p>
+    );
+
+    if (!tasks.length) return empty;
+
+    const renderRow = (task: Task, project?: string, reorder?: RowReorder) => (
+      <TaskRow
+        key={task.id}
+        task={task}
+        current={task.id === current}
+        pressed={selection.ids?.has(task.id)}
+        disabled={selecting && selection.blocked ? true : undefined}
+        project={project}
+        reorder={reorder}
+        onActivate={selection.clickRow}
+        keepFocus={keepFocus}
+      />
+    );
+
+    // A long list mounts only the rows near view.
+    const renderTasks = (rows: Task[]) =>
+      windowed ? (
+        <WindowedRows
+          tasks={rows}
+          scrollerRef={listRef}
+          keep={[current, focused]}
+          reveal={scrolledOnLoad.current ? undefined : current}
+          renderRow={renderRow}
         />
+      ) : (
+        rows.map((task) => renderRow(task))
       );
 
-      if (list.repository) return tasks.map(renderRow);
+    const rest = () => {
+      // The message would be wrong while a pinned task matches the filter.
+      if (!unpinned.length) {
+        return pinned.some((task) => matchesFilter(task, filter))
+          ? null
+          : empty;
+      }
+
+      const { repository } = list;
+
+      if (repository) {
+        return (
+          <>
+            {renderTasks(unpinned)}
+            {unloaded > 0 && (
+              <div className="task-group-footer">
+                <ShowMoreRow
+                  unloaded={unloaded}
+                  loading={list.readCompletedPages.loading === repository}
+                  onShowMore={() =>
+                    controller.readCompletedPaging.showMore(repository)
+                  }
+                />
+              </div>
+            )}
+          </>
+        );
+      }
 
       // Across projects, each project's tasks sit under their own header.
       return (
         <ProjectGroups
           model={projectGroups}
           projectName={projectName}
-          renderRow={renderRow}
+          loading={list.readCompletedPages.loading}
+          renderRows={renderTasks}
         />
       );
-    }
+    };
 
     return (
-      <p className="help empty-state">
-        {list.search
-          ? `No tasks match “${list.search}”${filter === "all" ? "" : ` in ${filterLabel}`}.`
-          : EMPTY_FILTER[filter]}
-      </p>
+      <>
+        {pinned.length > 0 && (
+          <PinnedGroup
+            tasks={pinned}
+            projectName={list.repository ? undefined : projectName}
+            reorderable={!selecting}
+            renderRow={renderRow}
+          />
+        )}
+        {rest()}
+      </>
     );
   };
 
@@ -334,7 +410,7 @@ export function TaskList() {
           >
             <TaskListCount
               loading={taskListLoading}
-              shown={tasks.length}
+              shown={count}
               total={total}
               narrowed={narrowed}
               selection={selection}
@@ -367,6 +443,7 @@ export function TaskList() {
               data-row-icons={panelSettings.row_icons ? undefined : "hidden"}
               onKeyDown={openContextMenu}
               onClick={clearOnBlank}
+              onFocus={trackFocus}
             />
           }
           count={countRef}

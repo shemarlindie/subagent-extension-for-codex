@@ -2,6 +2,7 @@ import {
   Fragment,
   useLayoutEffect,
   useMemo,
+  useRef,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -28,6 +29,7 @@ import { ChatVisualRow } from "../visual/chat-visual-row.tsx";
 import { BudgetLimitNotice } from "./budget-limit-notice.tsx";
 import { ChatMessageView } from "./chat-message-view.tsx";
 import { ChatNoteRow } from "./chat-note-row.tsx";
+import { ChatPageLoader } from "./chat-page-loader.tsx";
 import { ChatSkeleton } from "./chat-skeleton.tsx";
 import { ChildStartLine } from "./child-start-line.tsx";
 import { childTurns } from "./child-turns.ts";
@@ -94,12 +96,14 @@ export function ChatTimeline({
   );
 
   // The same row while the shown draft is unchanged, so the streaming message
-  // renders only when a paragraph finishes.
+  // renders only when a paragraph finishes. It belongs after the latest item,
+  // so it waits while newer items remain to load.
   const stored = taskChat?.items;
+  const newer = Boolean(taskChat?.newer);
 
   const draftItem = useMemo(
-    () => task && draftRow(task, draft, stored),
-    [task, draft, stored],
+    () => (task && !newer ? draftRow(task, draft, stored) : undefined),
+    [task, newer, draft, stored],
   );
 
   const visibleItems = items && (draftItem ? [...items, draftItem] : items);
@@ -131,10 +135,22 @@ export function ChatTimeline({
     onContentChange,
   );
 
-  const { live, historyCard } = useChildCards(
-    children?.pinned ?? [],
-    animateArrivals,
-  );
+  const { live, historyCard } = useChildCards(children?.pinned ?? []);
+
+  // Rows an earlier page adds above the first row shown before don't arrive.
+  const firstShown = useRef<string>(undefined);
+  const first = visibleItems?.[0]?.id;
+
+  const shownFrom = firstShown.current
+    ? Math.max(
+        0,
+        visibleItems?.findIndex((item) => item.id === firstShown.current) ?? 0,
+      )
+    : 0;
+
+  useLayoutEffect(() => {
+    firstShown.current = first;
+  }, [first]);
 
   useLayoutEffect(onRendered);
 
@@ -161,9 +177,17 @@ export function ChatTimeline({
         {task && (
           <div className="chat-history" ref={historyRef}>
             {agentFooter && live && createPortal(live, agentFooter)}
+            {taskChat?.older && (
+              <ChatPageLoader
+                edge="older"
+                viewportRef={viewportRef}
+                edgeItem={first}
+              />
+            )}
             <WorkspaceFallbackNotice task={task} />
             {visibleItems?.length
               ? visibleItems.map((item, index) => {
+                  const arriving = animateArrivals && index >= shownFrom;
                   let row: ReactNode;
 
                   if (item.kind === "message") {
@@ -174,7 +198,7 @@ export function ChatTimeline({
                         worker={worker}
                         outcome={responseOutcome(item, visibleItems[index + 1])}
                         streaming={item.id === draftItem?.id}
-                        arriving={animateArrivals}
+                        arriving={arriving}
                         answerable={
                           Boolean(item.message.wrap_up) &&
                           item.message.turn === answerableTurn
@@ -190,25 +214,20 @@ export function ChatTimeline({
                     );
                   } else if (item.kind === "answers") {
                     row = (
-                      <QuestionAnswersRow
-                        item={item}
-                        arriving={animateArrivals}
-                      />
+                      <QuestionAnswersRow item={item} arriving={arriving} />
                     );
                   } else if (item.kind === "plan") {
-                    row = (
-                      <PlanHistoryRow item={item} arriving={animateArrivals} />
-                    );
+                    row = <PlanHistoryRow item={item} arriving={arriving} />;
                   } else if (item.kind === "visual") {
                     row = (
                       <ChatVisualRow
                         taskId={task.id}
                         item={item}
-                        arriving={animateArrivals}
+                        arriving={arriving}
                       />
                     );
                   } else if (item.kind === "child") {
-                    row = historyCard(item);
+                    row = historyCard(item, arriving);
                   } else if (item.kind === "child-start") {
                     row = <ChildStartLine item={item} />;
                   } else {
@@ -235,6 +254,13 @@ export function ChatTimeline({
                   );
                 })
               : items && <p className="help chat-empty">No messages yet.</p>}
+            {newer && (
+              <ChatPageLoader
+                edge="newer"
+                viewportRef={viewportRef}
+                edgeItem={visibleItems?.at(-1)?.id}
+              />
+            )}
           </div>
         )}
       </LoadingSwap>

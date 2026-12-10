@@ -226,12 +226,17 @@ inspect pending states in the fixture UI.
   stroke width on the root `<svg>`, which the catalog requires. Pick `size` for
   the visible size, and render shapes that cover more area, such as squares, a
   little smaller than circles beside them.
+- The `view-switch` and `view-option` classes style a Base UI `ToggleGroup` as a
+  segmented control.
 - `ProgressBar` and `ProgressRing` draw a decorative fill for a 0 to 1 value in
   the current color. Pair them with text or a label that states the value.
 - `TooltipWrapper` labels controls for mouse and keyboard users. Base UI turns
   tooltips off for touch, so use `Infotip` for info triggers whose note must
   open on tap. Plain labels get compact padding, and formatted content gets even
-  padding through `tooltip-popup-rich`.
+  padding through `tooltip-popup-rich`. To show text the panel cuts off, measure
+  it with `useClampOverflow`, disable the tooltip while the text fits, pass
+  `triggerLabel={null}`, and make the text focusable only while it's cut off, as
+  `ActivitySummary` does.
 - `Button` variants cover primary, secondary, toolbar and inline actions. Pass
   `type="submit"` explicitly for form submission. Base UI button parts can reuse
   `buttonClass`. Domain controls such as task rows may keep their own native
@@ -339,12 +344,12 @@ reload.
   needs no row and saves through `controller.panelSettings`.
 
 `app/view-state.ts` provides the reload adapters, and `app/bootstrap.tsx`
-installs them for the standalone console and the development host. The
-development host mirrors view choices into its outer URL. The production
-embedded panel has no adapter, so its view choices and dialog drafts last only
-while its controller stays mounted. `app/state/persistence/` validates and
-restores saved dialogs from the freshly loaded projects and tasks. Settings and
-the task forms reload their data on restore or retry.
+installs them. The development host mirrors view choices into its outer URL. A
+real host keeps everything but view choices in its frame's storage, since the
+host chooses each panel's view. Codex's panels share that storage, so a saved
+dialog reopens only in the chat it was opened in. `app/state/persistence/`
+validates and restores saved dialogs from the freshly loaded projects and tasks.
+Settings and the task forms reload their data on restore or retry.
 
 - Conversation IDs and authentication tokens are never saved as view state or
   drafts.
@@ -371,6 +376,9 @@ the task forms reload their data on restore or retry.
   browsing share mounted controls to retain drafts and field identity. Search
   matches metadata independently of draft values, so editing a result keeps it
   in place. Synonyms come from each setting schema's `keywords` metadata.
+- **Task list:** past 500 loaded rows, `WindowedRows` mounts only the rows near
+  view and keeps the open and focused rows mounted. Work from list data, such as
+  selection does, since other rows may not be in the DOM.
 - **Activity:** grouping keeps the original events for debug inspection. Render
   event data only when its inspector opens. Original responses load from the
   service while that inspector is open and are released when it closes.

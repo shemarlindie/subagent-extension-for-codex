@@ -7,11 +7,18 @@ import { applyBodyLayout, AppShell } from "./app-shell.tsx";
 import { detectEnvironment, type Environment } from "./environment.ts";
 import { ControllerContext } from "./state/controller-context.tsx";
 import { Controller } from "./state/controller.ts";
-import { browserUiState, embeddedDevHostUiState } from "./view-state.ts";
+import {
+  browserUiState,
+  embeddedDevHostUiState,
+  hostUiState,
+} from "./view-state.ts";
 
 function viewStateFor(environment: Environment) {
   if (environment.kind === "http") return browserUiState();
-  if (environment.kind === "host") return embeddedDevHostUiState();
+
+  if (environment.kind === "host") {
+    return embeddedDevHostUiState() ?? hostUiState();
+  }
 
   return undefined;
 }

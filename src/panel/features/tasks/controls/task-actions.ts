@@ -8,7 +8,11 @@ import {
   panelTimingCorrelation,
 } from "../../../../core/shared/tasks/panel-timing.ts";
 import { withFinalPeriod } from "../../../../core/shared/text.ts";
-import type { Snapshot, Task } from "../../../app/state/types.ts";
+import type {
+  OpenDialogRequest,
+  Snapshot,
+  Task,
+} from "../../../app/state/types.ts";
 import {
   quote,
   taskView,
@@ -23,6 +27,7 @@ import {
   type DraftFile,
 } from "../../attachments/draft-file.ts";
 import { ArchiveActions } from "../archive/archive-actions.ts";
+import { PinActions } from "../pins/pin-actions.ts";
 import { UnreadActions } from "../unread/unread-actions.ts";
 import { boundedRequest } from "./bounded-request.ts";
 import type { TimingReporter } from "./timing-reporter.ts";
@@ -33,6 +38,8 @@ interface TaskActionContext {
   closed(): boolean;
   patch(patch: Partial<Snapshot>): void;
   tool<T>(name: string, args: Record<string, unknown>): Promise<T>;
+  /** Opens a dialog in the current scope. */
+  open(dialog: OpenDialogRequest): void;
   refresh(): Promise<void>;
   report(error: unknown): void;
   /** Drops the remembered draft of an answered question. */
@@ -84,11 +91,14 @@ export class TaskActions {
   readonly unread: UnreadActions;
   /** Archives and unarchives tasks, without making the panel busy. */
   readonly archive: ArchiveActions;
+  /** Pins, moves and unpins tasks, without making the panel busy. */
+  readonly pins: PinActions;
   private readonly sendRequests = new Map<string, PendingMessageRequest>();
 
   constructor(private context: TaskActionContext) {
     this.unread = new UnreadActions(context);
     this.archive = new ArchiveActions(context);
+    this.pins = new PinActions(context);
   }
 
   /** Answers a worker's pending question from the task inspector. */

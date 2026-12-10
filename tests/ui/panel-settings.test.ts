@@ -294,6 +294,54 @@ test("settings resets preserve another section's draft and saved override", asyn
   );
 });
 
+test("narrow settings show a group as one tab that reopens its last section", async (t) => {
+  const { matchMedia } = window;
+
+  const setMatchMedia = (value: typeof matchMedia) => {
+    Object.defineProperty(window, "matchMedia", { configurable: true, value });
+  };
+
+  // Narrow panels lay the section tabs out horizontally.
+  setMatchMedia((query) => ({ ...matchMedia(query), matches: true }));
+  t.onTestFinished(() => setMatchMedia(matchMedia));
+
+  const provider = (id: string, title: string) => ({
+    id,
+    title,
+    group: "Providers",
+    rows: [
+      {
+        kind: "switch" as const,
+        path: `providers.${id}.subagents`,
+        label: `${title} subagents`,
+      },
+    ],
+  });
+
+  const { user } = await setupSettings(t, (transport) =>
+    serveSettings(transport, {
+      sections: [
+        { id: "task", title: "Task", rows: [budgetRow] },
+        provider("claude", "Claude"),
+        provider("codex", "Codex"),
+      ],
+    }),
+  );
+
+  await screen.findByRole("heading", { name: "Settings" });
+  assert.equal(screen.queryByRole("tab", { name: "Claude" }), null);
+
+  await user.click(screen.getByRole("tab", { name: "Providers" }));
+  screen.getByRole("heading", { name: "Claude" });
+
+  await user.click(screen.getByRole("button", { name: "Codex" }));
+  screen.getByRole("heading", { name: "Codex" });
+
+  await user.click(screen.getByRole("tab", { name: "Task" }));
+  await user.click(screen.getByRole("tab", { name: "Providers" }));
+  screen.getByRole("heading", { name: "Codex" });
+});
+
 test("the service saves an export only when the host or browser can't, and never after a refusal", async (t) => {
   const { transport, user } = await setupSettings(t, (transport) => {
     serveSettings(transport, { sections: [] });

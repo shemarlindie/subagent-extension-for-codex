@@ -2,8 +2,6 @@ import { type DatabaseSync } from "node:sqlite";
 
 import { readMigrationFiles } from "drizzle-orm/migrator";
 
-import { backUpDatabase } from "./backup.ts";
-
 /** Drizzle's ledger table, so drizzle-kit and Drizzle's migrator read the same history. */
 const LEDGER = "__drizzle_migrations";
 
@@ -13,24 +11,16 @@ const LEDGER = "__drizzle_migrations";
  * before opening a deferred transaction, so two processes starting together
  * could both run the same migration; taking the write lock first makes the
  * second wait, then find nothing to apply.
+ *
+ * Call it before enabling foreign keys. A migration that rebuilds a table
+ * drops the old one, which would cascade to its children with foreign keys
+ * on, and SQLite ignores `PRAGMA foreign_keys` inside a transaction. The
+ * migrations' references are checked before the commit instead.
  */
 export function migrate(client: DatabaseSync, folder: string, path: string) {
   const migrations = readMigrationFiles({ migrationsFolder: folder });
 
   if (!migrations.length) throw new Error(`No migrations found in ${folder}`);
-
-  // VACUUM INTO can't run inside the migration transaction, so the backup
-  // reads the ledger first. Processes starting together may each back up.
-  const before = ledger(client);
-  const latest = before.at(-1);
-
-  if (
-    latest &&
-    path !== ":memory:" &&
-    migrations.some((m) => !before.includes(m.name))
-  ) {
-    backUpDatabase(client, path, latest);
-  }
 
   client.exec("BEGIN IMMEDIATE");
 
@@ -88,6 +78,14 @@ export function migrate(client: DatabaseSync, folder: string, path: string) {
       );
     }
 
+    const broken = client.prepare("PRAGMA foreign_key_check").get();
+
+    if (broken) {
+      throw new Error(
+        `Migrating ${path} left a row in ${String(broken.table)} without its ${String(broken.parent)} row`,
+      );
+    }
+
     client.exec("COMMIT");
   } catch (error) {
     client.exec("ROLLBACK");
@@ -96,7 +94,7 @@ export function migrate(client: DatabaseSync, folder: string, path: string) {
 }
 
 /** Applied migration names, oldest first. Empty before the ledger exists. */
-function ledger(client: DatabaseSync) {
+export function ledger(client: DatabaseSync) {
   const exists = client
     .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")
     .get(LEDGER);

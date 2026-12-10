@@ -49,6 +49,7 @@ function setup(
       snapshot = { ...snapshot, ...patch };
     },
     tool,
+    open: () => {},
     leaveSelection,
     select,
     undo: recorder,

@@ -52,7 +52,7 @@ export function ProjectArchive({
         conversation_id: null,
         repository,
         archived: "only",
-        include_read_completed: true,
+        read_completed: "all",
       },
     );
 

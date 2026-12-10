@@ -30,10 +30,15 @@ import { UpdateWaits } from "../conversation/updates.ts";
 import { ActivityPages } from "../storage/activity-pages.ts";
 import { ArchiveStore } from "../storage/archive-store.ts";
 import { PendingUpdateStore } from "../storage/pending-update-store.ts";
+import { PinStore } from "../storage/pin-store.ts";
 import { Store } from "../storage/store.ts";
 import { TaskFolders } from "../storage/task-folders.ts";
 import { taskExists } from "../storage/task-rows.ts";
 import { ActiveTurn } from "./active-turn.ts";
+import {
+  ARCHIVE_CLEANUP_INTERVAL_MS,
+  cleanArchivedTasks,
+} from "./archive-cleanup.ts";
 import {
   raiseBudget,
   raisedBudget,
@@ -89,6 +94,8 @@ export class Control {
   changes: Changes;
   /** Which tasks the user archived from the panel's lists. */
   archive: ArchiveStore;
+  /** Which tasks the user pinned to the top of the task list. */
+  pins: PinStore;
   /** Worker updates the parent agent still has to pick up. */
   pendingUpdates: PendingUpdateStore;
   active = new Map<string, ActiveTurn>();
@@ -96,6 +103,9 @@ export class Control {
   worktreeChanges = new TaskChanges();
   /** Pending provider archive changes, in request order for each task. */
   sessionArchiving = new TaskChanges();
+  /** The running archive cleanup sweep, and the timer that starts the next. */
+  private archiveCleanup?: Promise<void>;
+  private archiveCleanupTimer?: NodeJS.Timeout;
   private sendRequests: SendRequests;
   /** Observes queue waits for the timing log. */
   private queueWaits = new QueueWaits();
@@ -139,6 +149,7 @@ export class Control {
     this.data = dirname(workspaces.root);
     this.changes = new Changes(store);
     this.archive = new ArchiveStore(store);
+    this.pins = new PinStore(store);
     this.pendingUpdates = new PendingUpdateStore(store);
     this.sendRequests = new SendRequests(store);
 
@@ -205,6 +216,21 @@ export class Control {
     }
 
     void this.schedule();
+
+    // Cleanup that fell due while the service was stopped runs now.
+    this.cleanArchives();
+
+    this.archiveCleanupTimer ??= setInterval(
+      () => this.cleanArchives(),
+      ARCHIVE_CLEANUP_INTERVAL_MS,
+    ).unref();
+  }
+
+  /** Starts an archive cleanup sweep unless one is running. */
+  private cleanArchives() {
+    this.archiveCleanup ??= cleanArchivedTasks(this).finally(() => {
+      this.archiveCleanup = undefined;
+    });
   }
 
   /**
@@ -474,21 +500,37 @@ export class Control {
     return remove();
   }
 
-  /** Keep the whole selection reserved through native cleanup and the caller's final action. */
+  /**
+   * Keep the whole selection reserved through native cleanup and the caller's
+   * final action. Pending work stops before cleanup, once the confirmation
+   * holds, and the check runs again for what the stopping turns changed.
+   */
   private async discardSelection<T>(
     selection: DeletionSelection,
     confirmation: string | undefined,
     finish: () => T,
   ) {
     const ids = selection.hold(this.deleting, confirmation);
-    const { project } = selection;
+    const { project, owner } = selection;
     if (project) this.projectGuard.beginRemoval(project);
 
     try {
       await this.sessionArchiving.settle(ids);
       await this.worktreeChanges.settle(ids);
 
+      // A stale review fails here, before any work stops.
       if (confirmation) await selection.preview(confirmation);
+      const busy = ids.filter((id) => this.busy(this.store.get(id, owner)));
+
+      if (busy.length) {
+        // The selection's hold blocks the guarded lookup `stopTasks` uses.
+        await this.stopEach(
+          busy,
+          (id) => this.active.get(id)?.task ?? this.store.get(id, owner),
+        );
+
+        if (confirmation) await selection.preview(confirmation);
+      }
 
       for (const id of ids) {
         await selection.discard(id);
@@ -517,7 +559,12 @@ export class Control {
    * with them instead.
    */
   async interrupt(owner: string, id: string, sendPending = false) {
-    const t = this.mutableTask(owner, id);
+    return this.interruptTask(this.mutableTask(owner, id), sendPending);
+  }
+
+  /** Interrupts a task the caller has already read and checked. */
+  private async interruptTask(t: Task, sendPending = false) {
+    const { id, owner } = t;
     const a = this.active.get(id);
 
     if (a) {
@@ -816,6 +863,40 @@ export class Control {
   }
 
   /**
+   * Stops the tasks' turns at the same time and discards their waiting
+   * messages, for the user who confirmed dropping that work. A message whose
+   * delivery is uncertain is not sent again. Rejects with the first failure
+   * once every task has settled.
+   */
+  async stopTasks(owner: string, ids: string[]) {
+    await this.stopEach(ids, (id) => this.currentTask(owner, id));
+  }
+
+  /** Stops each task as `stopTasks` does, reading it through `task`. */
+  private async stopEach(ids: string[], task: (id: string) => Task) {
+    const stops = await Promise.allSettled(
+      ids.map(async (id) => {
+        if (this.busy(task(id))) await this.interruptTask(task(id));
+
+        // Stopping moves steers the turn hadn't taken to the queue.
+        const t = task(id);
+        if (!t.queue.length) return;
+
+        commitQueue(this.store, t, () => {
+          for (let held = uncertainSteer(t); held; held = uncertainSteer(t)) {
+            decideDelivery(this.store, t, held.id, false);
+          }
+        });
+
+        clearQueuedMessages(this.store, t);
+      }),
+    );
+
+    const failed = stops.find((stop) => stop.status === "rejected");
+    if (failed) throw failed.reason;
+  }
+
+  /**
    * Puts removed queued messages back, for the user's undo. A task that isn't
    * busy keeps them paused, and an archived task returns to the lists.
    */
@@ -949,6 +1030,7 @@ export class Control {
 
   async close() {
     this.stopped = true;
+    clearInterval(this.archiveCleanupTimer);
 
     const tasks = await Promise.allSettled(
       [...this.active].map(([id, active]) => {
@@ -966,8 +1048,10 @@ export class Control {
       [...this.providers.values()].map(async (provider) => provider.close?.()),
     );
 
-    // A worktree change saves the task when it finishes.
+    // A worktree change saves the task when it finishes, and the cleanup
+    // sweep records its task once its removal ends.
     await this.worktreeChanges.settle();
+    await this.archiveCleanup;
     this.store.close();
 
     const errors = [...tasks, ...providers].flatMap((result) =>

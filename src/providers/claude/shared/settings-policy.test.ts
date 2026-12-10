@@ -61,10 +61,9 @@ const row = (all: ReturnType<typeof sections>, path: string) => {
 const MODE = "providers.claude.permission_mode";
 
 test("the section names the source and lists what's limited", () => {
-  const section = sections({}).find(({ id }) => id === "managed-policy");
+  const section = sections({}).find(({ id }) => id === "claude");
 
   assert.match(section?.policyGroups?.[0]?.description ?? "", /admin console/);
-  assert.deepEqual(section?.rows, []);
 
   assert.equal(
     scopes(sections({})).claude?.model.footer,
@@ -89,7 +88,7 @@ test("the managed default model and reasoning lead the facts", () => {
       default_model: { id: "claude-sonnet-5-5", name: "Sonnet 5.5" },
       default_effort: "low",
     },
-  ).find(({ id }) => id === "managed-policy")?.policyGroups?.[0]?.facts;
+  ).find(({ id }) => id === "claude")?.policyGroups?.[0]?.facts;
 
   assert.deepEqual(facts?.slice(0, 2), [
     { label: "Default model", detail: "Sonnet 5.5." },
@@ -99,7 +98,7 @@ test("the managed default model and reasoning lead the facts", () => {
 
 test("an empty allowlist reads as the default model", () => {
   const facts = sections({}, { ...policy, available_models: [] }).find(
-    ({ id }) => id === "managed-policy",
+    ({ id }) => id === "claude",
   )?.policyGroups?.[0]?.facts;
 
   assert.ok(
@@ -128,7 +127,7 @@ test("a mode blocked outside policy isn't attributed to managed policy", () => {
 
   assert.ok(
     !all
-      .find(({ id }) => id === "managed-policy")
+      .find(({ id }) => id === "claude")
       ?.policyGroups?.[0]?.facts?.some(
         ({ label }) => label === "Permission modes",
       ),
@@ -363,7 +362,7 @@ test("a model's managed reasoning shows where Inherit lands on it", () => {
   assert.equal(rows.claude?.effort.options[0]?.label, "Inherit");
 
   const facts = sections({}, { ...perModel, default_effort: "medium" }).find(
-    ({ id }) => id === "managed-policy",
+    ({ id }) => id === "claude",
   )?.policyGroups?.[0]?.facts;
 
   assert.ok(
@@ -399,7 +398,7 @@ test("the managed reasoning cap locks higher levels and warns on a saved one abo
 
   assert.ok(
     all
-      .find(({ id }) => id === "managed-policy")
+      .find(({ id }) => id === "claude")
       ?.policyGroups?.[0]?.facts?.some(
         ({ label, detail }) =>
           label === "Reasoning" && detail === "Limited to High.",
@@ -417,7 +416,7 @@ test("managed policy that denies approval prompts warns on the approval decider"
 
   assert.ok(
     all
-      .find(({ id }) => id === "managed-policy")
+      .find(({ id }) => id === "claude")
       ?.policyGroups?.[0]?.facts?.some(({ label }) => label === "Approvals"),
   );
 

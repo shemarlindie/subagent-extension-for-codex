@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 import { test, type TestContext } from "vitest";
 
 import { startSchema, type Task } from "../../../shared/tasks/model.ts";
+import type { ReadCompletedPaging } from "../../../shared/tasks/read-completed-pages.ts";
 import { Projects } from "../../features/projects/projects.ts";
 import { Control } from "../../features/tasks/runtime/control.ts";
 import { Store } from "../../features/tasks/storage/store.ts";
@@ -500,7 +501,7 @@ test("the panel's opening tasks carry their read state", async (t) => {
   assert.equal(opened?.read_through, 0);
 });
 
-test("the task list leaves out read completed tasks unless asked, keeping included, blocked and newest ones", async (t) => {
+test("the task list leaves out read completed tasks unless asked, keeping included, pinned, blocked and newest ones", async (t) => {
   const f = await fixture(t);
   const a = await f.repo("a");
   const b = await f.repo("b");
@@ -518,6 +519,8 @@ test("the task list leaves out read completed tasks unless asked, keeping includ
 
   f.c.store.markRead(completed("read_a", a, 1));
   f.c.store.markRead(completed("read_b", b, 2));
+  f.c.store.markRead(completed("pinned", b, 2));
+  f.c.pins.setPins("alice", [{ task_id: "pinned", pinned: true }]);
   f.c.store.markRead(completed("included", a, 3));
   completed("unread", a, 4);
   const marked = completed("marked", b, 5);
@@ -546,32 +549,90 @@ test("the task list leaves out read completed tasks unless asked, keeping includ
   f.c.store.markRead(blocked);
   f.c.store.markRead(completed("newest", a, 8));
 
-  const ids = (includeReadCompleted: boolean) => {
-    const list = panelTaskList(
-      f.c,
-      "alice",
-      { include: ["included"] },
-      includeReadCompleted,
-    );
+  const ids = (mode: "none" | "all") => {
+    const list = panelTaskList(f.c, "alice", { include: ["included"] }, mode);
 
     return { ...list, tasks: list.tasks.map((task) => task.id) };
   };
 
-  assert.deepEqual(ids(false), {
-    tasks: ["newest", "blocked", "running", "marked", "unread", "included"],
+  assert.deepEqual(ids("none"), {
+    tasks: [
+      "newest",
+      "blocked",
+      "running",
+      "marked",
+      "unread",
+      "included",
+      "pinned",
+    ],
     read_completed: { [a]: 1, [b]: 1 },
   });
 
-  assert.deepEqual(ids(true).tasks, [
+  assert.deepEqual(ids("all").tasks, [
     "newest",
     "blocked",
     "running",
     "marked",
     "unread",
     "included",
+    "pinned",
     "read_b",
     "read_a",
   ]);
+});
+
+test("paged task lists take read completed tasks by cursor, ties included, and search them", async (t) => {
+  const f = await fixture(t);
+  const a = await f.repo("a");
+  f.seed("running", a, { created_at: "2026-01-02T00:00:00.000Z" });
+
+  // Thirty read completed tasks created in the same millisecond, so the order
+  // they were made in orders them. The list runs newest first.
+  const done = Array.from({ length: 30 }, (_, i) => {
+    const id = `done_${String(i).padStart(2, "0")}`;
+    const text = id === "done_03" ? "Fix the needle" : "Review";
+    f.seed(id, a, { status: "completed", title: text, description: text });
+
+    return id;
+  }).reverse();
+
+  const read = (paging: ReadCompletedPaging) => {
+    const list = panelTaskList(f.c, "alice", {}, "page", paging);
+
+    return { ...list, tasks: list.tasks.map((task) => task.id) };
+  };
+
+  const first = read({});
+  assert.deepEqual(first.tasks, ["running", ...done.slice(0, 25)]);
+  assert.deepEqual(first.read_completed, { [a]: 5 });
+
+  const through = first.read_completed_through;
+
+  // Keys number tasks as they were made: "running" is 1 and done_05 is 7.
+  assert.deepEqual(through, {
+    [a]: { created_at: "2026-01-01T00:00:00.000Z", key: 7 },
+  });
+
+  // A refresh keeps the pages, and the next page adds the rest without repeats.
+  assert.deepEqual(read({ through }).tasks, first.tasks);
+
+  assert.deepEqual(read({ through, page: a }), {
+    tasks: ["running", ...done],
+    read_completed: {},
+    read_completed_through: {
+      [a]: { created_at: "2026-01-01T00:00:00.000Z", key: 2 },
+    },
+  });
+
+  // A search finds a task past the first page, and counts what it leaves out.
+  const needle = read({ search: "NEEDLE" });
+  assert.deepEqual(needle.tasks, ["running", "done_03"]);
+  assert.deepEqual(needle.read_completed, { [a]: 29 });
+
+  const review = read({ search: "review" });
+  assert.equal(review.tasks.length, 26);
+  assert.deepEqual(review.read_completed, { [a]: 5 });
+  assert.deepEqual(review.read_completed_matching, { [a]: 4 });
 });
 
 test("a plain chat folder is a candidate that isn't added automatically", async (t) => {

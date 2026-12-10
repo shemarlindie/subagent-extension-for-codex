@@ -10,6 +10,7 @@ import { startSchema, type Task } from "../../../../shared/tasks/model.ts";
 import { useIncrementalVacuum } from "../../../platform/database/database.ts";
 import * as logging from "../../../platform/logging/logger.ts";
 import { Store } from "./store.ts";
+import { encodeTask } from "./stored.ts";
 
 function deletionFixture() {
   const store = new Store(":memory:");
@@ -109,6 +110,52 @@ test("task deletion leaves every record in place if deleting the task fails", (t
   store.database.client.exec("DROP TRIGGER reject_task_delete");
   store.delete(task.id, task.owner);
   assert.throws(() => store.get(task.id, task.owner), /Task not found/);
+});
+
+test("task list searches follow renames and deletions, ignoring case in any script", (t) => {
+  const { store, task } = deletionFixture();
+  t.onTestFinished(() => store.close());
+  store.delete(task.id, task.owner);
+  store.delete(`${task.id}_1`, task.owner);
+  store.delete("unrelated", task.owner);
+
+  // A running task always lists, as the newest, so the rest are the matches.
+  store.save({ ...task, id: "running", status: "running", created_at: "z" });
+
+  const save = (id: string, title: string, description = "") => {
+    const saved = { ...task, id, title, description };
+    store.save(saved);
+
+    return saved;
+  };
+
+  const matches = (search: string) =>
+    store
+      .taskList(task.owner, {}, [], { search })
+      .ids.filter((id) => id !== "running")
+      .sort();
+
+  save("cafe", "Café crème brûlée");
+  save("greek", "ΟΔΗΓΟΣ ταξιδιού");
+  save("japanese", "Task", "日本語のタスク");
+  const plain = save("plain", "Review the store");
+
+  assert.deepEqual(matches("CAFÉ"), ["cafe"]);
+  assert.deepEqual(matches("οδηγ"), ["greek"]);
+  assert.deepEqual(matches("のタス"), ["japanese"]);
+  assert.deepEqual(matches("japan"), ["japanese"]);
+  assert.deepEqual(matches("lé"), ["cafe"]);
+
+  store.save({ ...plain, title: "Merge the branch" });
+  assert.deepEqual(matches("view"), []);
+  assert.deepEqual(matches("merge"), ["plain"]);
+
+  // A new task takes the deleted newest task's key.
+  store.delete("cafe", task.owner);
+  store.delete("plain", task.owner);
+  save("later", "Café au lait");
+  assert.deepEqual(matches("café"), ["later"]);
+  assert.deepEqual(matches("merge"), []);
 });
 
 test("recent events return only the task's latest 200 in chronological order after owner checks", async () => {
@@ -439,24 +486,28 @@ test("stored tasks round-trip open provider state, and malformed ones fail with 
   assert.deepEqual(store.get(task.id, task.owner), withState);
 
   const insert = store.database.client.prepare(
-    "INSERT INTO tasks(id,owner,body) VALUES(?,?,?)",
+    "INSERT INTO tasks(id,owner,status,created_at,repository,body) VALUES(?,?,?,?,?,?)",
   );
 
-  const { owner: _owner, ...ownerless } = task;
+  const row = encodeTask(task);
+  const { title: _title, ...untitled } = JSON.parse(row.body);
 
   insert.run(
-    "ownerless",
+    "untitled",
     "alice",
-    JSON.stringify({ ...ownerless, id: "ownerless" }),
+    row.status,
+    row.created_at,
+    row.repository,
+    JSON.stringify(untitled),
   );
 
   assert.throws(
-    () => store.get("ownerless", "alice"),
-    /Stored task ownerless is malformed: .*owner/s,
+    () => store.get("untitled", "alice"),
+    /Stored task untitled is malformed: .*title/s,
   );
 
   // A list reports the bad record rather than hiding it.
-  assert.throws(() => store.list("alice", {}), /Stored task ownerless/);
+  assert.throws(() => store.list("alice", {}), /Stored task untitled/);
 });
 
 test("stored events whose data isn't a JSON object fail with their id", (t) => {

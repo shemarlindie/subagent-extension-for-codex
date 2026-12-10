@@ -60,9 +60,9 @@ remove them from that setting.
 **Also remove extension task data** removes tasks for that exact repository
 across all chats, including their history, requests, managed worktrees and local
 branches. Deleting a worktree removes its uncommitted files. Project files stay.
-Stop running tasks before removing their data. To remove their provider sessions
-too, select **Also delete the agent tasks**. Removing a parent approval leaves
-descendant repositories' tasks in place.
+Pending work stops first. To remove their provider sessions too, select **Also
+delete the agent tasks**. Removing a parent approval leaves descendant
+repositories' tasks in place.
 
 - Dependent tasks in the same repository are removed first.
 - Dependent tasks in other projects block removal before cleanup starts.
@@ -141,8 +141,12 @@ long title to see the rest. **Details** shows the task's total runtime.
 - A collapsed header shows its task count, and dots when a hidden task needs
   attention, works or is unread.
 - When several projects are listed, a long group shows its first five tasks and
-  **Show N more**, which flags hidden tasks the same way. **Show less** folds it
-  again. The selected task always stays listed. Searching shows every match.
+  **Show N more**, which shows up to 25 more and flags hidden tasks the same
+  way. **Show less** folds it back to five. The selected task always stays
+  listed. Searching shows every match.
+- **Done** and **All** load read completed tasks 25 per project at a time, and
+  **Show N more · M left** loads more. Counts and search include tasks not yet
+  loaded.
 - Choosing a task from outside the list, such as from a toast, opens its group.
 - **Show only this project** in the header's actions menu selects that project.
 
@@ -164,11 +168,20 @@ Space to toggle more rows. For a range, click either endpoint, then Shift-click
 the other.
 
 The list header shows the selection count. Right-click or hold the list, or
-press Shift+F10, to archive the selection, mark it read or unread, or select all
-shown rows. A row you right-click joins the selection, and selections in
-collapsed groups still count. **Undo** reverses the whole action. Press Escape
-or click blank space to exit. Changing the search, filter, project, or
-conversation clears the selection.
+press Shift+F10, to archive, pin or unpin the selection, mark it read or unread,
+or select all shown rows. A row you right-click joins the selection, and
+selections in collapsed groups still count. **Undo** reverses the whole action.
+Press Escape or click blank space to exit. Changing the search, filter, project,
+or conversation clears the selection.
+
+### Pin tasks
+
+Hover over or focus a row to **Pin task** or **Unpin task**. You can also use
+the row's context menu. Drag a pinned row or press Alt+Up or Alt+Down to move
+it.
+
+Pins stay above other tasks regardless of the status filter. Project and search
+still apply.
 
 ### Read and unread tasks
 
@@ -192,19 +205,23 @@ count. Codex reading replies through `list_messages` doesn't mark tasks read.
 
 ### Archive tasks
 
-Archiving hides a stopped task with nothing waiting from the task list.
+Archiving hides a task from the task list. When a task is running, waiting for
+you or has queued messages, Archive first asks to stop it, listing what that
+stops and discards. Undo unarchives the task but doesn't restore that work.
 
 - Hover over a task row or focus it with the keyboard to reveal **Archive
   task**. You can also choose **Archive** from **Task actions** or from the
   row’s context menu (right-click or long-press).
 - Under **All projects**, each project header has an actions menu. **Archive
   completed** archives the project's completed tasks in the current scope, and
-  **Archive all** archives every stopped one. Search and filters don't limit
-  either action.
+  **Archive all** archives every task. Search and filters don't limit either
+  action.
 
-Archiving also removes a task's worktree when it has no uncommitted changes,
-keeping its branch. A worktree with uncommitted changes stays. Unarchiving or
-undoing leaves a removed worktree removed, and the next message recreates it.
+An archived task keeps its worktree and pin for an hour, so unarchiving or
+undoing in that time restores it unchanged. Then the service unpins it and
+removes the worktree if it has no uncommitted changes, keeping its branch.
+Unarchiving later leaves them removed, and the next message recreates the
+worktree.
 
 Archiving a Claude or Codex task also archives its native session. Codex
 includes spawned child sessions. Unarchiving or undoing unarchives it. A message
@@ -233,6 +250,7 @@ Undo reverses your recent changes in the panel, up to the last 20.
 You can undo these changes:
 
 - Archiving, unarchiving and renaming tasks.
+- Pinning, unpinning and moving pinned tasks.
 - Marking tasks read or unread, including **Mark unread from here** and **Mark
   all read**. Undo puts back each task's **New** divider.
 - Removing, clearing, editing and reordering queued messages.
@@ -308,8 +326,10 @@ To rename a task, click its title in the inspector.
 **Settings** opens a full-width page with **Back to Tasks**. It offers
 per-section resets, validates budgets and asks before discarding unsaved edits.
 **Save** sends changed fields and keeps the page open. Drafts survive switching
-sections, and failed reads offer a retry. See [Configuration](configuration.md)
-for permission and approval defaults.
+sections, and failed reads offer a retry. Each provider has its own section
+under **Providers** with its permission choice, session restrictions and managed
+policy. See [Configuration](configuration.md) for permission and approval
+defaults.
 
 **Inherit** shows the model or reasoning level the row will use when known. See
 [Model and reasoning defaults](configuration.md#model-and-reasoning-defaults).
@@ -334,8 +354,7 @@ the panel. For exported settings and file locations, see
 [Copy settings between computers](configuration.md#copy-settings-between-computers).
 
 Tabs, drafts, answers, reading positions and viewed files last for the panel
-session. The standalone console and development host also keep view state and
-dialog drafts across reloads. See
+session. Open dialogs and their drafts also survive a reload. See
 [State and persistence](panel-architecture.md#state-and-persistence) for what
 each host keeps.
 
@@ -463,7 +482,8 @@ working status stays above the composer as the conversation scrolls. Sending a
 message returns Chat to the latest content and resumes following. Replies keep
 their place when the saved message arrives. When you scroll into history, your
 position holds as content streams or loads, and a button returns to the latest
-content. Each tab remembers its own position.
+content. Each tab remembers its own position. Chat opens at its latest messages
+and loads earlier ones as you scroll up.
 
 ## Activity timeline
 
@@ -613,8 +633,8 @@ copy instead.
 
 **Task actions** in the task heading includes handoff and deletion. **Delete
 task** removes the task's history, requests, recorded edits, worktree and local
-branch. Files in the project folder and remote branches stay intact. Stop
-running tasks before deleting. Then refresh the removal list and confirm.
+branch. Files in the project folder and remote branches stay intact. Pending
+work stops first, and the dialog lists it.
 
 - Turn on **Also delete the agent task** to remove provider sessions. The
   service must verify every recorded session in the selection. If session

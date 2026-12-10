@@ -101,8 +101,8 @@ test("Done loads the read completed tasks the list left out without announcing t
   transport.handler = (name, args) => {
     if (name !== "app_list_tasks") return undefined;
 
-    return args.include_read_completed
-      ? { tasks: [...listed, read] }
+    return args.read_completed === "page"
+      ? { tasks: [...listed, read], read_completed: {} }
       : { tasks: listed, read_completed: { "/repo/a": 1 } };
   };
 

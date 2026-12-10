@@ -9,6 +9,7 @@ import { ExecutionLost } from "../../providers/run-error.ts";
 import type { RunContext } from "../../providers/types.ts";
 import { Store } from "../storage/store.ts";
 import {
+  cleanLater,
   eventData,
   input,
   setup,
@@ -87,7 +88,8 @@ test.each(["empty", "interrupt and send"])(
 
     try {
       await resumed.recover();
-      await setTasksArchived(resumed, "alice", [t.id], true).cleanup;
+      await setTasksArchived(resumed, "alice", [t.id], true).sessions;
+      await cleanLater(resumed);
       assert.equal(worker.setSessionArchived.mock.calls.length, 0);
 
       assert.equal(

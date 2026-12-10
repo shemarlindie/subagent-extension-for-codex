@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   utimesSync,
   writeFileSync,
@@ -13,10 +14,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
+import { zstdDecompressSync } from "node:zlib";
 
 import { test } from "vitest";
 
 import { events } from "../../features/tasks/storage/schema.ts";
+import { backUpBeforeMigrating, maintainBackups } from "./backup.ts";
 import {
   migrationsFolder,
   openDatabase,
@@ -54,11 +57,14 @@ test("a fresh database gets every active table and the connection settings", (t)
     "events",
     "file_changes",
     "project_roots",
-    "task_archive",
     "task_attachments",
     "task_messages",
     "task_pending_updates",
-    "task_read",
+    "task_search",
+    "task_search_config",
+    "task_search_data",
+    "task_search_docsize",
+    "task_search_idx",
     "task_send_receipts",
     "tasks",
     "user_settings",
@@ -75,8 +81,10 @@ test("reopening applies nothing twice and keeps existing rows", (t) => {
   const first = openDatabase(path);
 
   first.client
-    .prepare("INSERT INTO tasks VALUES(?,?,?)")
-    .run("kept", "alice", "{}");
+    .prepare(
+      "INSERT INTO tasks(id,owner,status,created_at,repository,body) VALUES(?,?,?,?,?,?)",
+    )
+    .run("kept", "alice", "queued", "2001-01-01T00:00:00Z", "/repo", "{}");
 
   const applied = ledger(first.client);
   first.close();
@@ -168,13 +176,12 @@ function migratedCopy(t: { onTestFinished(fn: () => void): void }) {
   cpSync(migrationsFolder, folder, { recursive: true });
   openDatabase(path, folder).close();
 
-  const addMigration = (name: string) => {
+  const addMigration = (
+    name: string,
+    sql = `CREATE TABLE ${name.replace(/^\d+_/, "")}(id TEXT PRIMARY KEY);`,
+  ) => {
     mkdirSync(join(folder, name));
-
-    writeFileSync(
-      join(folder, name, "migration.sql"),
-      `CREATE TABLE ${name.replace(/^\d+_/, "")}(id TEXT PRIMARY KEY);`,
-    );
+    writeFileSync(join(folder, name, "migration.sql"), sql);
   };
 
   const backups = () => {
@@ -188,23 +195,72 @@ function migratedCopy(t: { onTestFinished(fn: () => void): void }) {
   return { dir, path, folder, addMigration, backups };
 }
 
-test("no backup is made of a new database or when nothing is pending", (t) => {
-  const { path, folder, backups } = migratedCopy(t);
-  openDatabase(path, folder).close();
+test("a table rebuild keeps the rows that reference it, and a migration that orphans a row rolls back", (t) => {
+  const { path, folder, addMigration } = migratedCopy(t);
+
+  const statements = (...sql: string[]) =>
+    sql.join(";--> statement-breakpoint\n");
+
+  const count = (client: DatabaseSync, table: string) =>
+    client.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()?.n;
+
+  addMigration(
+    "29990101000000_parent",
+    statements(
+      "CREATE TABLE parent(id TEXT PRIMARY KEY)",
+      "CREATE TABLE child(parent_id TEXT NOT NULL REFERENCES parent(id) ON DELETE CASCADE)",
+      "INSERT INTO parent VALUES('kept')",
+      "INSERT INTO child VALUES('kept')",
+    ),
+  );
+
+  addMigration(
+    "29990102000000_rebuild",
+    statements(
+      "CREATE TABLE __new_parent(id TEXT PRIMARY KEY, note TEXT)",
+      "INSERT INTO __new_parent(id) SELECT id FROM parent",
+      "DROP TABLE parent",
+      "ALTER TABLE __new_parent RENAME TO parent",
+    ),
+  );
+
+  const rebuilt = openDatabase(path, folder);
+  assert.equal(count(rebuilt.client, "child"), 1);
+  rebuilt.close();
+
+  addMigration("29990103000000_orphan", "DELETE FROM parent");
+
+  assert.throws(
+    () => openDatabase(path, folder),
+    /left a row in child without its parent row/,
+  );
+
+  const after = new DatabaseSync(path);
+  t.onTestFinished(() => after.close());
+  assert.equal(count(after, "parent"), 1);
+});
+
+test("no backup is made of a new database or when nothing is pending", async (t) => {
+  const { dir, path, folder, backups } = migratedCopy(t);
+  await backUpBeforeMigrating(join(dir, "new.sqlite"), folder);
+  await backUpBeforeMigrating(path, folder);
   assert.deepEqual(backups(), []);
 });
 
-test("pending migrations back up the database as it was first", (t) => {
+test("pending migrations back up the database as it was first, compressed later", async (t) => {
   const { dir, path, folder, addMigration, backups } = migratedCopy(t);
   const db = openDatabase(path, folder);
   const previous = ledger(db.client);
 
   db.client
-    .prepare("INSERT INTO tasks VALUES(?,?,?)")
-    .run("kept", "alice", "{}");
+    .prepare(
+      "INSERT INTO tasks(id,owner,status,created_at,repository,body) VALUES(?,?,?,?,?,?)",
+    )
+    .run("kept", "alice", "queued", "2001-01-01T00:00:00Z", "/repo", "{}");
 
   db.close();
   addMigration("29990101000000_notes");
+  await backUpBeforeMigrating(path, folder);
   openDatabase(path, folder).close();
 
   const [backup, ...rest] = backups();
@@ -212,23 +268,39 @@ test("pending migrations back up the database as it was first", (t) => {
   assert.ok(backup);
   assert.match(backup, new RegExp(`^service-${previous.at(-1)}-.*\\.sqlite$`));
 
-  const copy = new DatabaseSync(join(dir, "backups", backup));
+  // Another process's unfinished copy stays as it is.
+  const unfinished = "service-0_init-2001-01-01T00-00-00-000Z.sqlite.partial";
+  writeFileSync(join(dir, "backups", unfinished), "");
+  await maintainBackups(path);
+  assert.deepEqual(backups(), [unfinished, `${backup}.zst`]);
+
+  const restored = join(dir, "restored.sqlite");
+  const compressed = readFileSync(join(dir, "backups", `${backup}.zst`));
+  writeFileSync(restored, zstdDecompressSync(compressed));
+
+  const copy = new DatabaseSync(restored);
   t.onTestFinished(() => copy.close());
   assert.deepEqual(ledger(copy), previous);
   assert.ok(!tables(copy).includes("notes"));
   assert.equal(copy.prepare("SELECT id FROM tasks").get()?.id, "kept");
 });
 
-test("backups are pruned by the time in their names, whatever their file times", (t) => {
+test("backups are pruned by the time in their names, whatever their file times", async (t) => {
   const { dir, path, folder, addMigration, backups } = migratedCopy(t);
   const older = join(dir, "backups");
   mkdirSync(older);
 
   // Copied backups can share one modification time, newest name first here.
-  for (const year of ["2003", "2002", "2001"]) {
+  // 2002's compression was interrupted, and each backup counts once.
+  for (const [year, suffix] of [
+    ["2003", ".zst"],
+    ["2002", ""],
+    ["2002", ".zst.partial"],
+    ["2001", ".zst"],
+  ]) {
     const file = join(
       older,
-      `service-0_init-${year}-01-01T00-00-00-000Z.sqlite`,
+      `service-0_init-${year}-01-01T00-00-00-000Z.sqlite${suffix}`,
     );
 
     writeFileSync(file, "");
@@ -236,11 +308,16 @@ test("backups are pruned by the time in their names, whatever their file times",
   }
 
   addMigration("29990101000000_notes");
-  openDatabase(path, folder).close();
+  await backUpBeforeMigrating(path, folder);
 
   assert.deepEqual(
-    backups().map((file) => file.match(/-(\d{4})-/)?.[1]),
-    ["2002", "2003", String(new Date().getUTCFullYear())],
+    backups().map((file) => file.replace(/^.*?-(\d{4})-[^.]*/, "$1")),
+    [
+      "2002.sqlite",
+      "2002.sqlite.zst.partial",
+      "2003.sqlite.zst",
+      `${new Date().getUTCFullYear()}.sqlite`,
+    ],
   );
 });
 
@@ -277,7 +354,7 @@ test("the service converts a database to incremental vacuum, reclaiming free pag
     Number(Object.values(db.client.prepare(`PRAGMA ${name}`).get() ?? {})[0]);
 
   db.client.exec(
-    "INSERT INTO tasks(id,owner,body) VALUES('a','alice',json_object('x',printf('%.*c', 500000, 'x'))); DELETE FROM tasks",
+    "INSERT INTO tasks(id,owner,status,created_at,repository,body) VALUES('a','alice','queued','','',json_object('x',printf('%.*c', 500000, 'x'))); DELETE FROM tasks",
   );
 
   assert.ok(pragma("freelist_count") > 0);

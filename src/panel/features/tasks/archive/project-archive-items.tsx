@@ -11,10 +11,10 @@ import type { Task, TaskList } from "../../../app/state/types.ts";
 type ProjectArchiveItemsProps = { repository: string };
 
 /**
- * Archives a project's completed tasks, or all its stopped ones, from its
- * header menu in the task list. It acts on every task of the project in the
- * panel's scope, whatever the search or filter shows, reading first the read
- * completed tasks the list left out.
+ * Archives a project's completed tasks, or all its tasks, from its header menu
+ * in the task list. It acts on every task of the project in the panel's scope,
+ * whatever the search or filter shows, reading first the read completed tasks
+ * the list left out. Archiving all asks first when a task has pending work.
  */
 export function ProjectArchiveItems({ repository }: ProjectArchiveItemsProps) {
   const controller = useController();
@@ -23,16 +23,13 @@ export function ProjectArchiveItems({ repository }: ProjectArchiveItemsProps) {
 
   const unloaded = readCompleted?.[repository] ?? 0;
 
-  const stoppedIn = (tasks: Task[]) =>
-    tasks.filter(
-      (task) =>
-        task.repository === repository && !task.archived_at && archivable(task),
-    );
+  const inProject = (tasks: Task[]) =>
+    tasks.filter((task) => task.repository === repository && !task.archived_at);
 
-  const stopped = stoppedIn(tasks);
+  const listed = inProject(tasks);
 
   const completed = (tasks: Task[]) =>
-    tasks.filter((task) => task.status === "completed");
+    tasks.filter((task) => task.status === "completed" && archivable(task));
 
   const archive = (pick: (tasks: Task[]) => Task[]) =>
     controller.run(async () => {
@@ -45,9 +42,8 @@ export function ProjectArchiveItems({ repository }: ProjectArchiveItemsProps) {
           ).tasks
         : tasks;
 
-      const { failure } = await controller.taskActions.archive.setArchived(
-        pick(stoppedIn(candidates)),
-        true,
+      const { failure } = await controller.taskActions.archive.archive(
+        pick(inProject(candidates)),
       );
 
       if (failure) throw failure.error;
@@ -57,14 +53,14 @@ export function ProjectArchiveItems({ repository }: ProjectArchiveItemsProps) {
     <>
       <Menu.Item
         data-action="archive-completed"
-        disabled={!completed(stopped).length && !unloaded}
+        disabled={!completed(listed).length && !unloaded}
         onClick={() => archive(completed)}
       >
         Archive completed
       </Menu.Item>
       <Menu.Item
         data-action="archive-all"
-        disabled={!stopped.length && !unloaded}
+        disabled={!listed.length && !unloaded}
         onClick={() => archive((tasks) => tasks)}
       >
         Archive all
