@@ -10,6 +10,7 @@ import {
   holdPresence,
   serviceClient,
 } from "../../../core/service/platform/service/service-client.ts";
+import { claudeCodeHost } from "./host.ts";
 
 /** One tool call from the mod, as a line of JSON on stdin. */
 type BridgeRequest = {
@@ -47,7 +48,10 @@ async function answer({ id, name, args, directory }: BridgeRequest) {
 
     const response = await service.post(`${route}/${name}`, args, {
       timeout: serviceTimeout(name, args),
-      headers: hostDirectoryHeaders(directory && pathToFileURL(directory).href),
+      headers: {
+        ...hostDirectoryHeaders(directory && pathToFileURL(directory).href),
+        "X-Host": claudeCodeHost.id,
+      },
     });
 
     const body = await response.json();
