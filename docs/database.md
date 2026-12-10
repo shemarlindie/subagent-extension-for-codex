@@ -7,8 +7,8 @@ continuation in general, see [Task continuation](task-continuation.md).
 ## Connection and ownership
 
 The service and the projects CLI share `<data directory>/service.sqlite`. The
-shared connection enables WAL and foreign keys and applies pending migrations
-before any feature reads it.
+shared connection enables WAL, applies pending migrations and then enables
+foreign keys, before any feature reads it.
 
 - Each feature declares its tables with Drizzle in its own `schema.ts`.
   `src/core/service/platform/database/schema.ts` collects them for drizzle-kit.
@@ -73,6 +73,9 @@ committed migration.
   one `BEGIN IMMEDIATE` transaction and records them in Drizzle's
   `__drizzle_migrations` ledger. A service and a CLI starting together migrate
   once.
+- Foreign keys are off while migrations run, so a table rebuild keeps the rows
+  that reference it. Before committing, `migrate` runs
+  `PRAGMA foreign_key_check` and rolls back if a row lost its parent.
 - Startup rejects databases created before versioned migrations, and histories
   with migrations this build lacks. Use a build that has those migrations, or
   start with a fresh data directory.

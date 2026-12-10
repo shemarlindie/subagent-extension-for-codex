@@ -154,13 +154,18 @@ export function openDatabase(
   migrations = migrationsFolder,
 ): Database {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  const client = new DatabaseSync(path, { timeout: BUSY_TIMEOUT_MS });
+
+  // Foreign keys stay off until migrations finish, so a table rebuild keeps
+  // the rows that reference the table.
+  const client = new DatabaseSync(path, {
+    timeout: BUSY_TIMEOUT_MS,
+    enableForeignKeyConstraints: false,
+  });
 
   try {
     useWal(client);
-    client.exec("PRAGMA foreign_keys=ON");
-
     migrate(client, migrations, path);
+    client.exec("PRAGMA foreign_keys=ON");
     // Gives the query planner statistics for new indexes. Running it at each
     // open covers services that stop without closing the connection.
     client.exec("PRAGMA optimize=0x10002");
