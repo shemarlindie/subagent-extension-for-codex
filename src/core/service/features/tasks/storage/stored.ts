@@ -72,6 +72,7 @@ const storedTaskSchema = z.looseObject({
 
 /** The columns that hold a turn's state. */
 const turnColumns = {
+  started_at: taskTurns.started_at,
   plan: taskTurns.plan,
   root_finished_at: taskTurns.root_finished_at,
   sent_before_turn: taskTurns.sent_before_turn,
@@ -119,6 +120,7 @@ export function encodeTask({
   conversation_id,
   repository,
   turn,
+  run_started_at,
   plan,
   root_finished_at,
   sent_before_turn,
@@ -139,6 +141,7 @@ export function encodeTask({
       body: JSON.stringify(rest),
     },
     turnState: {
+      started_at: run_started_at ?? null,
       plan: plan ?? null,
       root_finished_at: root_finished_at ?? null,
       sent_before_turn: sent_before_turn ?? null,
@@ -153,6 +156,7 @@ export function decodeTask({
   body,
   conversation_id,
   current_turn: turn,
+  started_at: run_started_at,
   plan,
   root_finished_at,
   sent_before_turn,
@@ -171,6 +175,7 @@ export function decodeTask({
       ...columns,
       turn,
       ...(conversation_id !== null && { conversation_id }),
+      ...(run_started_at !== null && { run_started_at }),
       ...(plan !== null && { plan }),
       ...(root_finished_at !== null && { root_finished_at }),
       ...(sent_before_turn !== null && { sent_before_turn }),

@@ -225,7 +225,7 @@ export interface Task extends Omit<Start, "attachments">, TurnState {
   created_at: string;
   updated_at: string;
   started_at?: string;
-  /** Start of the run in progress; `runtime_ms` only counts finished runs. */
+  /** When the current turn's run started; `runtime_ms` only counts finished runs. */
   run_started_at?: string;
   /** When the latest turn ended. */
   completed_at?: string;

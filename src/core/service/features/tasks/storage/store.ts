@@ -367,7 +367,7 @@ export class Store {
     );
 
     recordActivity(this.orm, t.id, e.id, type, data);
-    recordTurnEnd(this.orm, t.id, e.id, type, data);
+    recordTurnEnd(this.orm, t, e);
 
     this.database.afterCommit(() => this.publish("event", e, t.owner));
     this.markChanged(t.owner);

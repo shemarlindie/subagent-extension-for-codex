@@ -1,6 +1,8 @@
 import { and, eq, inArray, max, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
+import { eventPayload } from "../../../../shared/events/payload.ts";
+import type { Event } from "../../../../shared/events/types.ts";
 import { READ_EVENTS } from "../../../../shared/tasks/conversation/unread.ts";
 import type { Task } from "../../../../shared/tasks/model.ts";
 import type { Database } from "../../../platform/database/database.ts";
@@ -57,20 +59,23 @@ export function recordActivity(
     .run();
 }
 
-/** Records a `task.turn_ended` event `id` on its turn's row. */
-export function recordTurnEnd(
-  orm: Database["orm"],
-  taskId: string,
-  id: number,
-  type: string,
-  data: Record<string, unknown>,
-) {
-  if (type !== "task.turn_ended" || typeof data.turn !== "number") return;
+/** Records how a turn ended on its row, from its `task.turn_ended` event. */
+export function recordTurnEnd(orm: Database["orm"], task: Task, event: Event) {
+  const ended = eventPayload(event, "task.turn_ended");
+  if (!ended) return;
 
   orm
     .update(taskTurns)
-    .set({ ended_event_id: id })
-    .where(and(eq(taskTurns.task_id, taskId), eq(taskTurns.turn, data.turn)))
+    .set({
+      ended_event_id: event.id,
+      ended_at: event.timestamp,
+      outcome: ended.outcome,
+      runtime_ms: ended.runtime_ms,
+      cost_usd: ended.cost_usd,
+      error: task.error,
+      error_code: task.error_code,
+    })
+    .where(and(eq(taskTurns.task_id, task.id), eq(taskTurns.turn, ended.turn)))
     .run();
 }
 

@@ -239,6 +239,21 @@ test("a command fails when the session can't resume, and the next message starts
   const prompt = recorder.prompts[1] ?? "";
   assert.match(prompt, /continues in a new session/);
   assert.ok(prompt.endsWith("Summarise it"));
+
+  // The failed turn never started its worker, so it has no start time.
+  const turns = store.database.client
+    .prepare(
+      "SELECT outcome, error_code, started_at IS NOT NULL AS started FROM task_turns WHERE task_id = ? ORDER BY turn",
+    )
+    .all(t.id)
+    .map((row) => ({ ...row }));
+
+  assert.deepEqual(turns, [
+    { outcome: "completed", error_code: null, started: 1 },
+    { outcome: "failed", error_code: "command_needs_session", started: 0 },
+    { outcome: "completed", error_code: null, started: 1 },
+  ]);
+
   await c.close();
 });
 
