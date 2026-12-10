@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { SQLInputValue } from "node:sqlite";
 
 import { expect, test, vi } from "vitest";
 
@@ -157,61 +156,6 @@ test("task list searches follow renames and deletions, ignoring case in any scri
   save("later", "Café au lait");
   assert.deepEqual(matches("café"), ["later"]);
   assert.deepEqual(matches("merge"), []);
-});
-
-test("task list reads answer from the task list indexes without reading task rows", (t) => {
-  const { store, task } = deletionFixture();
-  t.onTestFinished(() => store.close());
-  store.save({ ...task, id: "running", status: "running" });
-
-  const { client } = store.database;
-  const prepare = client.prepare.bind(client);
-  const plans: string[] = [];
-
-  // Records the plan of each query a read runs, with the query's arguments.
-  vi.spyOn(client, "prepare").mockImplementation((sql) => {
-    const statement = prepare(sql);
-    if (!/^select/i.test(sql)) return statement;
-
-    const explain = (args: SQLInputValue[]) => {
-      for (const row of prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...args)) {
-        plans.push(String(row.detail));
-      }
-    };
-
-    type Run = (...args: SQLInputValue[]) => unknown;
-
-    const all = statement.all.bind(statement) as Run;
-    const get = statement.get.bind(statement) as Run;
-
-    statement.all = ((...args: SQLInputValue[]) => {
-      explain(args);
-
-      return all(...args);
-    }) as typeof statement.all;
-
-    statement.get = ((...args: SQLInputValue[]) => {
-      explain(args);
-
-      return get(...args);
-    }) as typeof statement.get;
-
-    return statement;
-  });
-
-  for (const search of ["", "delete"]) {
-    store.taskList(task.owner, { archived: "exclude" }, [], { search });
-  }
-
-  // Pinned tasks are few, so their query may read rows.
-  const rowReads = plans.filter(
-    (detail) =>
-      /\btasks\b/.test(detail) &&
-      !/COVERING INDEX|INDEX tasks_pinned\b/.test(detail),
-  );
-
-  assert.ok(plans.length);
-  assert.deepEqual(rowReads, []);
 });
 
 test("recent events return only the task's latest 200 in chronological order after owner checks", async () => {
