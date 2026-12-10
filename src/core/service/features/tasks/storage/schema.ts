@@ -41,7 +41,8 @@ const attentionOf = (t: ListColumns) =>
  * of the `task_search` full-text index, which `VACUUM` keeps. `owner` scopes
  * every lookup. `current_turn` counts the turns started, including the
  * running one, and its `task_turns` row holds that turn's state. The JSON
- * `body` holds the task's display fields and launch options.
+ * `body` holds the task's display fields and launch options, and the session
+ * state its provider reports in `provider_options`.
  *
  * The owner's state lives on the row: when they archived the task, their pin
  * position, the newest event they have read and whether they marked it unread.
