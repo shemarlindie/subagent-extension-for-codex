@@ -344,7 +344,6 @@ export const attachmentTask: Task = {
   created_by: "parent",
   status: "completed",
   turn: 3,
-  instructions_sent: 2,
   runtime_ms: 173000,
   cost_usd: 0.61,
   completed_at: at(134),

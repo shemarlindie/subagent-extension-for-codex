@@ -44,12 +44,7 @@ export function decideDelivery(
     throw new Error("This message is no longer awaiting a delivery decision.");
   }
 
-  const submissionId = resend ? randomUUID() : undefined;
-
-  t.steer_decisions = {
-    ...t.steer_decisions,
-    [id]: { resend, submission_id: submissionId },
-  };
+  store.messages.decide(t.id, id, resend ? randomUUID() : undefined);
 
   if (resend) {
     delete held.submission;

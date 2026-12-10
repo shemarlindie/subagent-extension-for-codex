@@ -36,7 +36,6 @@ const task = {
   session_owner: "Someones-Mac.local",
   session_state_ref: `${home}/.claude/projects/${workspace.replace(/[^a-zA-Z0-9]/g, "-")}/real-session.jsonl`,
   created_by: "user",
-  instructions_sent: 1,
   pending_steers: [],
   queue: [],
   turn: 2,

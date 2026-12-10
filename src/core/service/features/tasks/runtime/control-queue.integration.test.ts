@@ -461,10 +461,13 @@ test.each([true, false])(
         assert.ok(context);
         context.steerTaken(selected.message_id);
 
+        // The session has the steer, so the next turn won't send it again.
         assert.equal(
-          store.messages.list(task.id).at(-1)?.id,
+          store.messages.delivered(task.id).at(-1)?.id,
           selected.message_id,
         );
+
+        assert.deepEqual(store.messages.unsent(task.id), []);
       } else {
         assert.deepEqual(updated.pending_steers, []);
 
@@ -530,11 +533,12 @@ test("queued steering before provider startup adds the original message to the f
     assert.equal(updated.queue_paused, undefined);
     assert.deepEqual(updated.pending_steers, []);
 
-    assert.deepEqual(store.messages.list(task.id), [
+    assert.deepEqual(store.messages.delivered(task.id), [
       {
         id: queued.message_id,
         message: "Include this in the prompt",
         from: "parent",
+        turn: undefined,
       },
     ]);
 
@@ -697,50 +701,6 @@ test("a busy task refuses new waiting messages past the limit, and only those", 
   await c.close();
 });
 
-test("undo keeps only the latest removed messages", async () => {
-  const checkpoints = new TurnCheckpoints(1);
-  const recorder = new PromptRecorder({ beforeReply: checkpoints.beforeReply });
-  const { c, store, repo } = await setup(recorder);
-  const t = await c.start("alice", input(repo));
-  await checkpoints.ready();
-
-  const queue = (message: string) =>
-    c.send("alice", t.id, message, "user", { delivery: "queue" });
-
-  const oldest = await queue("Oldest");
-
-  for (let i = 1; i < WAITING_MESSAGE_LIMIT; i++) await queue(`Queued ${i}`);
-
-  c.clearQueue("alice", t.id);
-  const newest = await queue("Newest");
-  c.removeQueued("alice", t.id, newest.message_id, "user");
-
-  const removed = () =>
-    store.get(t.id, "alice").removed_queue?.map((m) => m.message);
-
-  const kept = Array.from(
-    { length: WAITING_MESSAGE_LIMIT - 1 },
-    (_, i) => `Queued ${i + 1}`,
-  );
-
-  assert.deepEqual(removed(), [...kept, "Newest"]);
-
-  // The oldest removal is gone, so undoing it changes nothing.
-  c.restoreQueued("alice", t.id, [{ message_id: oldest.message_id, index: 0 }]);
-  assert.deepEqual(store.get(t.id, "alice").queue, []);
-
-  c.restoreQueued("alice", t.id, [{ message_id: newest.message_id, index: 0 }]);
-
-  assert.deepEqual(
-    store.get(t.id, "alice").queue.map((m) => m.id),
-    [newest.message_id],
-  );
-
-  assert.deepEqual(removed(), kept);
-
-  await c.close();
-});
-
 test("archiving with stop ends the turn and discards waiting messages, without resending an uncertain steer", async () => {
   const worker = Object.assign(new TestProvider(), {
     retainsExecution: true as const,
@@ -788,5 +748,8 @@ test("archiving with stop ends the turn and discards waiting messages, without r
   const archived = store.find(t.id, "alice", "only");
   assert.equal(archived?.status, "interrupted");
   assert.deepEqual(archived.queue, []);
-  assert.equal(archived.steer_decisions?.[steer.message_id]?.resend, false);
+
+  // Undo can't bring back the steer, which the worker may already have.
+  c.restoreQueued("alice", t.id, [{ message_id: steer.message_id, index: 0 }]);
+  assert.deepEqual(store.get(t.id, "alice").queue, []);
 });

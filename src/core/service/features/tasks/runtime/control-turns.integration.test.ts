@@ -86,7 +86,6 @@ test("interrupt preserves the session, and a follow-up resumes it with only the 
   const done = store.get(t.id, "alice");
   assert.equal(done.session_id, previous);
   assert.equal(done.turn, 2);
-  assert.equal(done.instructions_sent, 1);
   // The resumed session already holds the request, so it gets only the message.
   assert.equal(recorder.prompts[1], "Carry on [input]");
 

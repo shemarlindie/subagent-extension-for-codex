@@ -87,7 +87,6 @@ export async function context() {
     created_at: now(),
     updated_at: now(),
     created_by: "user",
-    instructions_sent: 0,
     pending_steers: [],
     queue: [],
     turn: 1,

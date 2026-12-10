@@ -143,7 +143,7 @@ async function beginTurn(
   // A new session would run the command without the conversation.
   if (newSession && t.turn > 1 && c.prompts.unsentCommand(t, provider)) {
     // The next message mustn't carry the command into its prompt.
-    t.instructions_sent = c.store.messages.count(t.id);
+    c.store.recordEffect(() => c.store.messages.received(t.id, t.turn));
     throw new RunError("command_needs_session");
   }
 

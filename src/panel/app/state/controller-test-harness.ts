@@ -68,7 +68,6 @@ export function task(
     created_at: "",
     updated_at: "",
     created_by: "user",
-    instructions_sent: 0,
     pending_steers: [],
     queue: [],
     turn: 1,

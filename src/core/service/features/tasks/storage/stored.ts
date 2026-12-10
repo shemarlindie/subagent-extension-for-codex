@@ -75,7 +75,6 @@ const turnColumns = {
   started_at: taskTurns.started_at,
   plan: taskTurns.plan,
   root_finished_at: taskTurns.root_finished_at,
-  sent_before_turn: taskTurns.sent_before_turn,
   budget_raised_cost: taskTurns.budget_raised_cost,
   budget_raised_runtime: taskTurns.budget_raised_runtime,
 };
@@ -89,6 +88,8 @@ export const taskColumns = {
   conversation_id: tasks.conversation_id,
   repository: tasks.repository,
   current_turn: tasks.current_turn,
+  queue_paused: tasks.queue_paused,
+  retry_pending: tasks.retry_pending,
   body: tasks.body,
   ...turnColumns,
 };
@@ -107,10 +108,16 @@ type StoredTask = Pick<
   keyof typeof taskColumns
 >;
 
+/** What a task holds in other tables: its waiting messages and open request. */
+export type TaskParts = Pick<
+  Task,
+  "queue" | "pending_steers" | "pending_input"
+>;
+
 /**
  * A task's row values, with the fields that have no column as the body, and
- * its current turn's state. A budget raised for an earlier turn no longer
- * applies, so it is left out.
+ * its current turn's state. `TaskParts` have their own tables. A budget raised
+ * for an earlier turn no longer applies, so it is left out.
  */
 export function encodeTask({
   id,
@@ -123,8 +130,12 @@ export function encodeTask({
   run_started_at,
   plan,
   root_finished_at,
-  sent_before_turn,
   budget_raised_for_turn: raised,
+  queue_paused,
+  retry_pending,
+  queue: _queue,
+  pending_steers: _steers,
+  pending_input: _input,
   ...rest
 }: Task) {
   const current = raised?.turn === turn ? raised : undefined;
@@ -138,13 +149,14 @@ export function encodeTask({
       conversation_id: conversation_id ?? null,
       repository,
       current_turn: turn,
+      queue_paused: queue_paused === true,
+      retry_pending: retry_pending === true,
       body: JSON.stringify(rest),
     },
     turnState: {
       started_at: run_started_at ?? null,
       plan: plan ?? null,
       root_finished_at: root_finished_at ?? null,
-      sent_before_turn: sent_before_turn ?? null,
       budget_raised_cost: current?.cost === true,
       budget_raised_runtime: current?.runtime === true,
     } satisfies TurnState,
@@ -152,18 +164,22 @@ export function encodeTask({
 }
 
 /** A stored task, named by its id when malformed. */
-export function decodeTask({
-  body,
-  conversation_id,
-  current_turn: turn,
-  started_at: run_started_at,
-  plan,
-  root_finished_at,
-  sent_before_turn,
-  budget_raised_cost: cost,
-  budget_raised_runtime: runtime,
-  ...columns
-}: StoredTask): Task {
+export function decodeTask(
+  {
+    body,
+    conversation_id,
+    current_turn: turn,
+    queue_paused,
+    retry_pending,
+    started_at: run_started_at,
+    plan,
+    root_finished_at,
+    budget_raised_cost: cost,
+    budget_raised_runtime: runtime,
+    ...columns
+  }: StoredTask,
+  { queue, pending_steers, pending_input }: TaskParts,
+): Task {
   const record = `task ${columns.id}`;
   // The task schema checks the merged task, so the body needs no check alone.
   const rest = decodeStored(z.unknown(), body, record) as object;
@@ -174,11 +190,15 @@ export function decodeTask({
       ...rest,
       ...columns,
       turn,
+      queue,
+      pending_steers,
+      ...(pending_input && { pending_input }),
+      ...(queue_paused && { queue_paused }),
+      ...(retry_pending && { retry_pending }),
       ...(conversation_id !== null && { conversation_id }),
       ...(run_started_at !== null && { run_started_at }),
       ...(plan !== null && { plan }),
       ...(root_finished_at !== null && { root_finished_at }),
-      ...(sent_before_turn !== null && { sent_before_turn }),
       ...((cost || runtime) && {
         budget_raised_for_turn: {
           turn,

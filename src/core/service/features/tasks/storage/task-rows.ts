@@ -7,8 +7,16 @@ import { READ_EVENTS } from "../../../../shared/tasks/conversation/unread.ts";
 import type { Task } from "../../../../shared/tasks/model.ts";
 import type { Database } from "../../../platform/database/database.ts";
 import { eventColumns } from "./event-records.ts";
+import { readOpenRequests } from "./input-requests.ts";
+import { readWaiting } from "./message-store.ts";
 import { archived, events, tasks, taskTurns } from "./schema.ts";
-import { currentTurn, decodeEvent, decodeTask, taskColumns } from "./stored.ts";
+import {
+  currentTurn,
+  decodeEvent,
+  decodeTask,
+  taskColumns,
+  type TaskParts,
+} from "./stored.ts";
 
 /** Which tasks a list takes by archive state. */
 export const archivedFilters = ["exclude", "include", "only"] as const;
@@ -128,6 +136,20 @@ export function worktreeClaimed(
     .get();
 }
 
+/**
+ * Looks up what each task matching `where` holds in other tables. Few tasks
+ * hold anything, so this reads those rows once for all of them.
+ */
+function readParts(orm: Database["orm"], where: SQL | undefined) {
+  const waiting = readWaiting(orm, where);
+  const requests = readOpenRequests(orm, where);
+
+  return (id: string): TaskParts => ({
+    ...(waiting.get(id) ?? { queue: [], pending_steers: [] }),
+    pending_input: requests.get(id),
+  });
+}
+
 /** The decoded tasks matching `where`, in `order`, up to `limit`. */
 export function readTasks(
   orm: Database["orm"],
@@ -142,9 +164,10 @@ export function readTasks(
     .where(where)
     .orderBy(...(order ? [order] : []));
 
-  return (limit === undefined ? query : query.limit(limit))
-    .all()
-    .map(decodeTask);
+  const rows = (limit === undefined ? query : query.limit(limit)).all();
+  const parts = readParts(orm, where);
+
+  return rows.map((row) => decodeTask(row, parts(row.id)));
 }
 
 /**
@@ -179,6 +202,9 @@ export function listEntries(
   order: SQL,
   withRead: boolean,
 ) {
+  const where = taskFilters(owner, filters);
+  const parts = readParts(orm, where);
+
   return orm
     .select({
       task: taskColumns,
@@ -190,11 +216,11 @@ export function listEntries(
     .from(tasks)
     .leftJoin(taskTurns, currentTurn)
     .leftJoin(events, eq(events.id, newestEvent(orm, ["agent.reply"])))
-    .where(taskFilters(owner, filters))
+    .where(where)
     .orderBy(order)
     .all()
     .map(({ task, reply, archivedAt, pinPosition, read }) => ({
-      task: decodeTask(task),
+      task: decodeTask(task, parts(task.id)),
       reply: reply ? decodeEvent(reply) : undefined,
       archivedAt: archivedAt ?? undefined,
       pinPosition: pinPosition ?? undefined,

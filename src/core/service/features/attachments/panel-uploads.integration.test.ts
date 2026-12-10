@@ -151,7 +151,7 @@ test("a rejected upload batch leaves no follow-up or partial snapshot", async ()
   const { c, repo, store } = await setup();
   const { id } = await c.start("alice", input(repo));
   await until(() => store.get(id, "alice").status === "completed");
-  const count = store.messages.count(id);
+  const count = store.messages.delivered(id).length;
   const valid = upload("notes.txt", "YWJj");
 
   await assert.rejects(
@@ -169,7 +169,7 @@ test("a rejected upload batch leaves no follow-up or partial snapshot", async ()
     /Invalid base64/,
   );
 
-  assert.equal(store.messages.count(id), count);
+  assert.equal(store.messages.delivered(id).length, count);
   assert.deepEqual(c.attachments.list(id), []);
   assert.deepEqual(await readdir(c.attachments.folder(id)), []);
 });

@@ -1,7 +1,5 @@
 import { createHash } from "node:crypto";
 
-import { and, eq } from "drizzle-orm";
-
 import type { AttachmentInput } from "../../../../shared/attachments/model.ts";
 import { SendRejectedError } from "../../../../shared/tasks/conversation/send-errors.ts";
 import type {
@@ -10,7 +8,7 @@ import type {
   Sender,
   Task,
 } from "../../../../shared/tasks/model.ts";
-import { sendReceipts } from "../storage/schema.ts";
+import type { SendState } from "../storage/message-store.ts";
 import type { Store } from "../storage/store.ts";
 
 export type SendOptions = {
@@ -19,13 +17,6 @@ export type SendOptions = {
   request_id?: string;
   attachments?: AttachmentInput[];
 };
-
-const sendStates = ["started", "pending_steer", "queued"] as const;
-
-type SendState = (typeof sendStates)[number];
-
-const isSendState = (state: string): state is SendState =>
-  (sendStates as readonly string[]).includes(state);
 
 export type SentMessage = { task: Task; message_id: string; state: SendState };
 export type RecordSend = (messageId: string, state: SendState) => void;
@@ -88,15 +79,8 @@ export class SendRequests {
       )
       .digest("hex");
 
-    const where = and(
-      eq(sendReceipts.owner, owner),
-      eq(sendReceipts.task_id, taskId),
-      eq(sendReceipts.sender, sender),
-      eq(sendReceipts.request_id, requestId),
-    );
-
     const readReceipt = () =>
-      this.store.database.orm.select().from(sendReceipts).where(where).get();
+      this.store.messages.receipt(taskId, sender, requestId);
 
     const receipt = readReceipt();
 
@@ -111,13 +95,7 @@ export class SendRequests {
     }
 
     if (receipt) {
-      const { state, message_id } = receipt;
-
-      if (!isSendState(state) || !message_id) {
-        throw new Error(`Invalid stored send receipt for task ${taskId}`);
-      }
-
-      return { task, message_id, state };
+      return { task, message_id: receipt.message_id, state: receipt.state };
     }
 
     if (pending) return pending.result;
@@ -125,27 +103,11 @@ export class SendRequests {
     // The reservation is set before control returns to the event loop, so a
     // concurrent retry joins this send even while validation awaits.
     const result = send((messageId, state) => {
-      this.store.database.orm
-        .insert(sendReceipts)
-        .values({
-          owner,
-          task_id: taskId,
-          sender,
-          request_id: requestId,
-          fingerprint,
-          message_id: messageId,
-          state,
-        })
-        .onConflictDoUpdate({
-          target: [
-            sendReceipts.owner,
-            sendReceipts.task_id,
-            sendReceipts.sender,
-            sendReceipts.request_id,
-          ],
-          set: { state },
-        })
-        .run();
+      this.store.messages.accept(taskId, messageId, {
+        request_id: requestId,
+        fingerprint,
+        accepted_as: state,
+      });
     })
       .catch((error: unknown) => {
         // A send can fail after acceptance while waiting for shutdown. Only a

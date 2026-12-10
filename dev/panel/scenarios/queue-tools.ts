@@ -20,7 +20,7 @@ export const PREVIEW_QUEUE_TOOLS = [
   "app_restore_queued_messages",
 ];
 
-/** Removed messages by ID, standing in for the task's `removed_queue`. */
+/** Removed messages by ID, standing in for the rows the service keeps. */
 const removed = new Map<string, QueuedMessage>();
 
 /** Removes queued messages, remembering them for undo. */

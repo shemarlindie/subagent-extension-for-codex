@@ -36,7 +36,8 @@ import {
   readOriginalResponse,
 } from "./event-records.ts";
 import { EventStorageMetrics } from "./event-storage-metrics.ts";
-import { MessageStore } from "./message-store.ts";
+import { saveOpenRequest } from "./input-requests.ts";
+import { MessageStore, saveWaiting } from "./message-store.ts";
 import { clearEndedRequests } from "./pending-update-store.ts";
 import { publishListeners } from "./publish-listeners.ts";
 import { ReadMetrics } from "./read-metrics.ts";
@@ -146,8 +147,9 @@ export class Store {
   }
 
   /**
-   * Writes a task's state. Every task state change goes through here, so it
-   * also clears the task's pending requests other than `pending_input`.
+   * Writes a task's state, with its waiting messages and open request. Every
+   * task state change goes through here, so it also clears the parent's updates
+   * for requests other than `pending_input`.
    */
   save(t: Task): void {
     // The task and its request cleanup commit together.
@@ -166,6 +168,8 @@ export class Store {
           conversation_id: row.conversation_id,
           repository: row.repository,
           current_turn: row.current_turn,
+          queue_paused: row.queue_paused,
+          retry_pending: row.retry_pending,
           body: row.body,
         },
       })
@@ -183,6 +187,8 @@ export class Store {
         .run();
     }
 
+    saveWaiting(this.orm, t);
+    saveOpenRequest(this.orm, t);
     clearEndedRequests(this.orm, t);
     const previous = t.updated_at;
 
