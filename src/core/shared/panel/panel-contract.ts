@@ -16,6 +16,4 @@ export interface PanelOutput {
   tasks?: Record<string, unknown>[];
   /** Completed tasks the user has read that `tasks` leaves out, by repository. */
   read_completed?: Record<string, number>;
-  /** Set when the client can't render the panel: how the user opens the console instead. */
-  next_step?: string;
 }

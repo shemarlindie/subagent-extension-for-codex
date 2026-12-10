@@ -272,14 +272,6 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
     assert.equal(standaloneHtml.split("__API_ORIGIN__").length - 1, 1);
     assert.equal(uiContent.text.split("__API_ORIGIN__").length - 1, 2);
 
-    for (const html of [standaloneHtml, uiContent.text]) {
-      assert.ok(
-        html.includes(
-          'window.SUBAGENT_PLATFORM_HOST = {"id":"codex","name":"Codex","plugin":"Subagent Extension for Codex","panelTool":"open_subagent_extension_for_codex"}',
-        ),
-      );
-    }
-
     assert.deepEqual((uiContent as any)._meta.ui.csp, {
       connectDomains: [],
       resourceDomains: [],
@@ -491,28 +483,9 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
       }),
     );
 
-    assert.match(claude.getInstructions() ?? "", /open_delegated_work\(/);
-
-    // The client doesn't advertise MCP Apps, so the panel tool points to the
-    // console, named for Claude Code.
-    const opened = await claude.callTool({
-      name: "open_delegated_work",
-      arguments: {},
-    });
-
-    assert.match(
-      String((opened.structuredContent as { next_step?: string }).next_step),
-      new RegExp(`open in a browser: ${base}/\\?host=claude-code\\.`),
-    );
-
-    assert.deepEqual(panel(opened).panel_scope, {
-      conversation_id: "claude-session",
-      repository: dir,
-      revision: "HEAD",
-    });
-
-    const consoleHtml = await (await fetch(`${base}/?host=claude-code`)).text();
-    assert.ok(consoleHtml.includes('"panelTool":"open_delegated_work"'));
+    // The mod draws the panel, so the server leaves out the panel's own tools.
+    const { tools } = await claude.listTools();
+    assert.ok(!tools.some(({ name }) => /^(app|open)_/.test(name)));
 
     const started = await claude.callTool({
       name: "start_task",

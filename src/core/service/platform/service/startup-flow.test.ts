@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { beforeEach, expect, test, vi } from "vitest";
 
-import type { HostAdapter } from "../host/host-adapter.ts";
+import type { AppHostAdapter } from "../host/host-adapter.ts";
 import { ExistingServiceError } from "./lease.ts";
 import type { ProcessInfo } from "./process-info.ts";
 import { startService } from "./startup.ts";
@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("./serve.ts", () => ({ serve: mocks.serve }));
 
 // serve is mocked, so the host is only passed through.
-const host = {} as HostAdapter;
+const host = {} as AppHostAdapter;
 
 vi.mock("./process-info.ts", () => ({
   inspectProcess: mocks.inspectProcess,

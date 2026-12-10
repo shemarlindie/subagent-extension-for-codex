@@ -7,7 +7,6 @@ import { OpenAIExtensions } from "@openai/mcp-extensions/app";
 
 import { version } from "../../../package.json";
 import { SendRejectedError } from "../../core/shared/tasks/conversation/send-errors.ts";
-import { parentHost } from "../app/parent-host.ts";
 import type {
   PanelData,
   SaveResult,
@@ -171,7 +170,7 @@ export class HostTransport implements Transport {
 
     if (result.isError) {
       throw new Error(
-        `The host declined delivery. Select and copy the message into ${parentHost.name} instead.`,
+        "The host declined delivery. Select and copy the message into Codex instead.",
       );
     }
   }

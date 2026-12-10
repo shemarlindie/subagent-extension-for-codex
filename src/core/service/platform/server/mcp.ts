@@ -6,7 +6,7 @@ import {
 
 import { SendRejectedError } from "../../../shared/tasks/conversation/send-errors.ts";
 import { type Control } from "../../features/tasks/runtime/control.ts";
-import { readHints, type HostAdapter } from "../host/host-adapter.ts";
+import { readHints, type AppHostAdapter } from "../host/host-adapter.ts";
 import { panelTaskList, resolvePanelContext } from "../panel/panel-context.ts";
 import { delegationPanel } from "../panel/panel.ts";
 import { packageVersion } from "../service/runtime.ts";
@@ -38,7 +38,7 @@ async function toolResult(
 export function mcp(
   c: Control,
   owner: string,
-  host: HostAdapter,
+  host: AppHostAdapter,
   htmlPath: string,
   nativeHtmlPath = htmlPath,
 ) {
@@ -87,7 +87,7 @@ export function mcp(
   }
 
   const panel = delegationPanel(
-    host,
+    host.panel,
     nativeHtmlPath,
     (scope) => panelTaskList(c, owner, scope, "none"),
     (args) => resolvePanelContext(c, owner, args),

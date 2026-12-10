@@ -1,5 +1,4 @@
 import { SendRejectedError } from "../../core/shared/tasks/conversation/send-errors.ts";
-import { parentHost } from "../app/parent-host.ts";
 import { CONNECTION } from "../app/state/connection.ts";
 import type { Transport, TransportEvents } from "../app/state/types.ts";
 import { downloadFile } from "../shared/utils/download-file.ts";
@@ -30,8 +29,6 @@ export class ConsoleTransport implements Transport {
       headers: {
         "Content-Type": "application/json",
         "X-Subagent-Extension-For-Codex": "1",
-        // Settings such as the default provider are saved per host.
-        "X-Host": parentHost.id,
       },
       body: JSON.stringify(body),
     });

@@ -7,16 +7,11 @@ import { SendRejectedError } from "../../../shared/tasks/conversation/send-error
 import { type Control } from "../../features/tasks/runtime/control.ts";
 import {
   boundedDirectory,
-  panelHost,
   requestHost,
   type HostAdapters,
 } from "../host/host-adapter.ts";
 import { logError, logEvent } from "../logging/logger.ts";
-import {
-  preloadPanelHtml,
-  readPanelHtml,
-  withPanelHost,
-} from "../panel/panel-html.ts";
+import { preloadPanelHtml, readPanelHtml } from "../panel/panel-html.ts";
 import {
   challengeHeader,
   healthProof,
@@ -168,12 +163,9 @@ export function application(
       `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'self' ${apiOrigin}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
     );
 
-    // A console link from a host's panel tool names the host in `?host=`.
-    const host = panelHost(requestHost(hosts, req.query.host));
-
     res.type("html").send(
       // Inject the template's origin once; preserve the bundled runtime sentinel.
-      withPanelHost(await readPanelHtml(htmlPath), host).replace(
+      (await readPanelHtml(htmlPath)).replace(
         "__API_ORIGIN__",
         () => apiOrigin,
       ),

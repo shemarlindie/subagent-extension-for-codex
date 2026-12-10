@@ -23,7 +23,11 @@ import {
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
 import type { UiStatePersistence } from "../../../src/panel/app/state/types.ts";
 import { browserUiState } from "../../../src/panel/app/view-state.ts";
-import { Icon } from "../../../src/panel/shared/components/icons/icons.tsx";
+import {
+  Icon,
+  ICONS,
+  type IconName,
+} from "../../../src/panel/shared/components/icons/icons.tsx";
 import { PREVIEW_THREAD } from "../scenarios/fixtures.ts";
 import {
   previewPlanUsageStates,
@@ -40,7 +44,6 @@ import {
   hasProjectEdits,
   HOST_SETTINGS_KEY,
   normalizeCwd,
-  panelSource,
   parseManagedPolicies,
   parseStyles,
   removeFixtureProject,
@@ -54,7 +57,6 @@ import {
   type Settings,
   type Thread,
 } from "./host-helpers.ts";
-import { IconCatalog } from "./icon-catalog.tsx";
 import { ManagedPolicyField } from "./managed-policy-field.tsx";
 import { connectPanel, inspectToolCall } from "./panel-bridge.ts";
 
@@ -71,6 +73,8 @@ const inspectorTabs: { id: InspectorTab; label: string }[] = [
   { id: "host-settings", label: "Host settings" },
   { id: "icon-catalog", label: "Icon catalog" },
 ];
+
+const iconNames = Object.keys(ICONS) as IconName[];
 
 const fixtureReadDelayMs = 1200;
 
@@ -469,7 +473,7 @@ export function Host() {
       return result;
     };
 
-    const next = connectPanel(iframe, panelSource(location.search), {
+    const next = connectPanel(iframe, "./panel.html", {
       name: "Panel dev host",
       capabilities,
       hostContext: hostContext(current),
@@ -864,7 +868,22 @@ export function Host() {
               </label>
             </div>
           )}
-          {activeInspectorTab === "icon-catalog" && <IconCatalog />}
+          {activeInspectorTab === "icon-catalog" && (
+            <>
+              <div className="inspector-section-header">
+                <strong>Panel icons</strong>
+                <span>{iconNames.length}</span>
+              </div>
+              <ul className="icon-catalog" aria-label="Panel icon catalog">
+                {iconNames.map((name) => (
+                  <li key={name} className="icon-catalog-item">
+                    <Icon name={name} size={18} />
+                    <code>{name}</code>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </section>
       </aside>
     </div>

@@ -1,4 +1,3 @@
-import { getUiCapability } from "@modelcontextprotocol/ext-apps/server";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
@@ -6,12 +5,10 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { type Control } from "../../features/tasks/runtime/control.ts";
 import { readHints, type HostAdapter } from "../host/host-adapter.ts";
 import { delegationPanel } from "../panel/panel.ts";
-import { dataDirectory } from "../service/environment.ts";
 import { connectService } from "../service/launcher.ts";
 import { hostDirectoryHeaders, serviceTimeout } from "../service/proxy-call.ts";
 import { packagePath, packageVersion } from "../service/runtime.ts";
 import { holdPresence, serviceClient } from "../service/service-client.ts";
-import { adminTokenPath } from "../service/token.ts";
 import { productGlyphIcons } from "./product-glyph.ts";
 import {
   definitions,
@@ -101,6 +98,8 @@ export async function runStdioProxy({ host, name, extend }: StdioProxyOptions) {
 
   for (const [tool, d] of Object.entries(tools)) {
     if (extended.has(tool)) continue;
+    // Only an embedded panel calls the user's tools through MCP.
+    if (d.userOnly && !host.panel) continue;
 
     server.registerTool(
       tool,
@@ -154,70 +153,43 @@ export async function runStdioProxy({ host, name, extend }: StdioProxyOptions) {
     );
   }
 
-  /** Points a client that can't render the panel to the console. */
-  async function consoleMessage(taskId?: string) {
-    const url = new URL((await service.connect()).origin);
-    url.searchParams.set("host", host.id);
-    if (taskId) url.searchParams.set("dw_task", taskId);
+  if (host.panel) {
+    const panel = delegationPanel(
+      host.panel,
+      packagePath("dist/app.html"),
+      undefined,
+      (args) =>
+        serviceTool("get_panel_context", args, "Panel context unavailable"),
+    );
 
-    return `This client can't show the Delegated Work panel. Give the user this address to open in a browser: ${url.href}. They sign in with the admin token saved in ${adminTokenPath(dataDirectory())}, or the SUBAGENT_PLATFORM_TOKEN value when it is set.`;
-  }
-
-  const panel = delegationPanel(
-    host,
-    packagePath("dist/app.html"),
-    undefined,
-    (args) =>
-      serviceTool("get_panel_context", args, "Panel context unavailable"),
-  );
-
-  server.registerTool(
-    panel.name,
-    panel.tool,
-    async (args, extra): Promise<CallToolResult> => {
-      try {
-        const opened = await panel.open(
-          withConversation("panel", args, readHints(host, extra._meta)),
-        );
-
-        if (
-          !host.panel.consoleFallback ||
-          getUiCapability(server.server.getClientCapabilities())
-        ) {
-          return opened;
+    server.registerTool(
+      panel.name,
+      panel.tool,
+      async (args, extra): Promise<CallToolResult> => {
+        try {
+          return await panel.open(
+            withConversation("panel", args, readHints(host, extra._meta)),
+          );
+        } catch (error) {
+          return toolError(String(error));
         }
+      },
+    );
 
-        // Claude Code gives the model the structured content, so the message
-        // goes there too.
-        const nextStep = await consoleMessage(args.task_id);
+    server.registerResource(panel.title, panel.uri, panel.resource, panel.read);
 
-        return {
-          ...opened,
-          content: [{ type: "text", text: nextStep }],
-          structuredContent: {
-            ...opened.structuredContent,
-            next_step: nextStep,
-          },
-        };
-      } catch (error) {
-        return toolError(String(error));
-      }
-    },
-  );
-
-  server.registerResource(panel.title, panel.uri, panel.resource, panel.read);
-
-  server.registerTool(
-    panel.global.name,
-    panel.global.tool,
-    async (): Promise<CallToolResult> => {
-      try {
-        return await panel.global.open();
-      } catch (error) {
-        return toolError(String(error));
-      }
-    },
-  );
+    server.registerTool(
+      panel.global.name,
+      panel.global.tool,
+      async (): Promise<CallToolResult> => {
+        try {
+          return await panel.global.open();
+        } catch (error) {
+          return toolError(String(error));
+        }
+      },
+    );
+  }
 
   // JSON parse errors can quote the message, which can hold user content.
   server.server.onerror = (error) =>
