@@ -10,7 +10,7 @@ import {
 } from "../../features/tasks/runtime/timing.ts";
 import { Store } from "../../features/tasks/storage/store.ts";
 import { Workspaces } from "../../features/workspaces/workspace.ts";
-import { backUpBeforeMigrating, compressBackups } from "../database/backup.ts";
+import { backUpBeforeMigrating, maintainBackups } from "../database/backup.ts";
 import { useIncrementalVacuum } from "../database/database.ts";
 import type { HostAdapter } from "../host/host-adapter.ts";
 import { configureLogging, flushLogs, logEvent } from "../logging/logger.ts";
@@ -214,7 +214,7 @@ export async function serve({
     provider_count: providers.size,
   });
 
-  void compressBackups(databasePath(data));
+  void maintainBackups(databasePath(data));
   const stopMetrics = startRuntimeMetrics(() => c.active.size);
 
   const prune = setInterval(() => auth.prune(), 60000);

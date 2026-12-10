@@ -84,10 +84,11 @@ committed migration.
   API to `<data>/backups/service-<last-applied-migration>-<timestamp>.sqlite`.
   It keeps the newest three. Plugin updates arrive automatically, so these
   backups are the way back from a bad migration.
-- Once the service is ready, `compressBackups` compresses each backup with zstd
+- Once the service is ready, `maintainBackups` compresses each backup with zstd
   to `.sqlite.zst` in the background, about seven times smaller. A backup that
   the projects CLI made, or that a stop interrupted, compresses at the next
-  service start.
+  service start. It also removes `.partial` files that no write has touched for
+  an hour, which a copy interrupted by a crash leaves.
 
 ## Free space
 

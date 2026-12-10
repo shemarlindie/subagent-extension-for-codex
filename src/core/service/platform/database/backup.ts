@@ -30,10 +30,16 @@ const KEEP = 3;
 const ONE_STEP = 2 ** 31 - 1;
 
 /**
+ * How long a backup with only partial files goes unwritten before it counts
+ * as interrupted. Copies and compression write theirs every few milliseconds.
+ */
+const ABANDONED_MS = 60 * 60 * 1000;
+
+/**
  * Copies the database at `path` to `backups/` beside it when migrations in
  * `folder` are pending, named for its last applied migration, and keeps the
  * newest few. A new database, or one with nothing pending, gets no copy.
- * `compressBackups` compresses the copy later.
+ * `maintainBackups` compresses the copy later.
  *
  * Updates arrive automatically, so a bad migration must not cost the task
  * history. Await it before opening the database, which applies the
@@ -84,14 +90,30 @@ export async function backUpBeforeMigrating(
 }
 
 /**
- * Compresses each finished backup of the database at `path` with zstd into
- * `<backup>.zst`, then removes the uncompressed copy. The service runs it in
- * the background once it's ready, so startup doesn't wait. A stop midway
- * leaves the uncompressed copy for the next run. Logs each failure and never
- * rejects.
+ * Removes the partial files of interrupted backups, then compresses each
+ * finished backup of the database at `path` with zstd into `<backup>.zst` and
+ * removes the uncompressed copy. The service runs it in the background once
+ * it's ready, so startup doesn't wait. A stop midway leaves the uncompressed
+ * copy for the next run. Logs each failure and never rejects.
  */
-export async function compressBackups(path: string) {
-  for (const { file, suffix } of backupFiles(path)) {
+export async function maintainBackups(path: string) {
+  const files = backupFiles(path);
+  const finished = finishedBackups(files);
+
+  for (const { file, backup } of files) {
+    if (finished.has(backup)) continue;
+    const partial = join(backupsFolder(path), file);
+    const written = statSync(partial, { throwIfNoEntry: false })?.mtimeMs;
+    const age = written === undefined ? 0 : Date.now() - written;
+
+    // A copy in progress writes its file continuously.
+    if (age >= ABANDONED_MS) {
+      rmSync(partial, { force: true });
+      logEvent("info", "database.partial_backup_removed", { age_ms: age });
+    }
+  }
+
+  for (const { file, suffix } of files) {
     if (suffix) continue;
     const source = join(backupsFolder(path), file);
     const target = `${source}.zst`;
@@ -145,6 +167,14 @@ function backupFiles(path: string) {
   });
 }
 
+/** The time in each backup name that has a finished copy, compressed or not. */
+const finishedBackups = (files: ReturnType<typeof backupFiles>) =>
+  new Map(
+    files
+      .filter(({ suffix }) => !suffix.endsWith(".partial"))
+      .map(({ backup, time }) => [backup, time]),
+  );
+
 /**
  * Removes all but the newest finished backups, with every file of each,
  * newest first by the timestamp in each name, then by its migration.
@@ -154,12 +184,7 @@ function backupFiles(path: string) {
  */
 function prune(path: string) {
   const files = backupFiles(path);
-
-  const finished = new Map(
-    files
-      .filter(({ suffix }) => !suffix.endsWith(".partial"))
-      .map(({ backup, time }) => [backup, time]),
-  );
+  const finished = finishedBackups(files);
 
   const kept = new Set(
     [...finished]

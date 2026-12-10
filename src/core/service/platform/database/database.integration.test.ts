@@ -19,7 +19,7 @@ import { zstdDecompressSync } from "node:zlib";
 import { test } from "vitest";
 
 import { events } from "../../features/tasks/storage/schema.ts";
-import { backUpBeforeMigrating, compressBackups } from "./backup.ts";
+import { backUpBeforeMigrating, maintainBackups } from "./backup.ts";
 import {
   migrationsFolder,
   openDatabase,
@@ -227,7 +227,7 @@ test("pending migrations back up the database as it was first, compressed later"
   // Another process's unfinished copy stays as it is.
   const unfinished = "service-0_init-2001-01-01T00-00-00-000Z.sqlite.partial";
   writeFileSync(join(dir, "backups", unfinished), "");
-  await compressBackups(path);
+  await maintainBackups(path);
   assert.deepEqual(backups(), [unfinished, `${backup}.zst`]);
 
   const restored = join(dir, "restored.sqlite");
