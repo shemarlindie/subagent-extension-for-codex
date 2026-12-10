@@ -1,6 +1,3 @@
-import { useEffect } from "react";
-import type { UseFormSetValue } from "react-hook-form";
-
 import {
   providerMetadata,
   type ProviderMetadata,
@@ -11,7 +8,6 @@ import {
   withBlockedOptions,
 } from "../../../core/shared/providers/policy.ts";
 import { readOnlyRole } from "../../../core/shared/tasks/model.ts";
-import type { DelegateValues } from "./delegate-values.ts";
 import type { TaskWorker } from "./delegation.ts";
 import { permissionChipLabel } from "./permission-label.ts";
 import { providerOptionDefaults } from "./provider-defaults.ts";
@@ -43,18 +39,13 @@ export function taskPermission(worker: TaskWorker, selected: string) {
   };
 }
 
-/** Keep both forms and restored drafts aligned with the mode the worker runs. */
-export function useTaskPermission(
+/** The permission field for a worker: its value, choices and help. */
+export function permissionField(
   worker: TaskWorker,
   selected: string,
-  setValue: UseFormSetValue<DelegateValues>,
   defaults: unknown,
 ) {
   const { permissions, required, value } = taskPermission(worker, selected);
-
-  useEffect(() => {
-    if (value !== selected) setValue("permission_mode", value);
-  }, [value, selected, setValue]);
 
   const inheritedMode = defaults
     ? providerOptionDefaults(worker, defaults).permission_mode

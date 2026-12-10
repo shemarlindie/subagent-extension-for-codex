@@ -16,11 +16,8 @@ import {
   type ChangesReading,
 } from "./changes-reading.ts";
 import type { ChangeList } from "./types.ts";
-import {
-  changedSinceViewed,
-  isViewed,
-  useViewedFiles,
-} from "./use-viewed-files.ts";
+import { useViewedFiles } from "./use-viewed-files.ts";
+import { changedSinceViewed, isViewed } from "./viewed-files.ts";
 
 type ChangesViewProps = {
   task: Task;

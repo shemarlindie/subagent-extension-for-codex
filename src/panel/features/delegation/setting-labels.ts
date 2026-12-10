@@ -16,3 +16,12 @@ export function compactReasoningLabel(value: string, inherited?: string) {
 
   return level && (compactLevels[level] ?? titleCase(level));
 }
+
+/**
+ * The chip's text for an effort; the default reads as the inherited level.
+ */
+export function reasoningChipLabel(value: string, inherited?: string) {
+  const level = value === "default" ? inherited : value;
+
+  return level ? titleCase(level) : "Default";
+}

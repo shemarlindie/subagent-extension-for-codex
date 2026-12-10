@@ -23,7 +23,8 @@ import { ChangedFileNav } from "./changed-file-nav.tsx";
 import { listedDiffs } from "./changed-files.ts";
 import { DiffReadError } from "./diff-read-error.tsx";
 import { OpenFileButton } from "./open-file-button.tsx";
-import { isViewed, nextUnviewed, useViewedFiles } from "./use-viewed-files.ts";
+import { useViewedFiles } from "./use-viewed-files.ts";
+import { isViewed, nextUnviewed } from "./viewed-files.ts";
 import { ViewedToggle } from "./viewed-toggle.tsx";
 
 /** The task's changed files, as the Changes tab last listed them. */

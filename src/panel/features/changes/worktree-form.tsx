@@ -4,7 +4,7 @@ import { useController } from "../../app/state/controller-context.tsx";
 import type { WorktreeDialog } from "../../app/state/types.ts";
 import { defineDialog } from "../../shared/dialogs/dialog-definition.ts";
 import { FormFooter } from "../../shared/forms/form-footer.tsx";
-import type { WorktreeRemoval } from "./types.ts";
+import { confirmWorktree } from "./confirm-worktree.ts";
 
 type WorktreeFormProps = {
   dialog: WorktreeDialog;
@@ -26,40 +26,11 @@ function WorktreeForm({ dialog }: WorktreeFormProps) {
     event.preventDefault();
 
     void controller.submit(async () => {
-      if (remove) {
-        const result = await controller.tool<WorktreeRemoval>(
-          "app_remove_worktree",
-          {
-            task_id: task.id,
-            force: !warning,
-            crash_turn: confirmation.crashTurn,
-            changes_version: confirmation.changesVersion,
-          },
-        );
+      const again = await confirmWorktree(controller, confirmation);
+      if (!again) return;
+      setConfirmation(again);
 
-        if (result.status !== "removed") {
-          setConfirmation({
-            ...dialog,
-            ...(result.status === "confirmation_required"
-              ? { warning: result.warning, crashTurn: result.crash_turn }
-              : {
-                  warning: undefined,
-                  files: result.files,
-                  crashTurn: confirmation.crashTurn,
-                  changesVersion: result.changes_version,
-                }),
-          });
-
-          return false as const;
-        }
-      } else {
-        await controller.tool("app_delete_branch", { task_id: task.id });
-      }
-
-      await controller.changes.loadChanges();
-      await controller.changes.loadCounts();
-
-      return;
+      return false as const;
     });
   };
 

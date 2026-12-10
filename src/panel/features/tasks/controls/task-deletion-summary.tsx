@@ -1,7 +1,7 @@
 import type { TaskDeletionPreview } from "../../../../core/shared/tasks/deletion-contract.ts";
 import { IconButton } from "../../../shared/components/button/icon-button.tsx";
-import { sessionAlreadyRemoved } from "./session-already-removed.ts";
 import { TaskDeletionPath } from "./task-deletion-path.tsx";
+import { deletionTotals } from "./task-deletion.ts";
 
 type TaskDeletionSummaryProps = {
   preview?: TaskDeletionPreview;
@@ -15,35 +15,7 @@ export function TaskDeletionSummary({
   onRefresh,
 }: TaskDeletionSummaryProps) {
   const tasks = preview?.tasks ?? [];
-  const project = preview?.project;
-
-  const repositories = new Map(
-    tasks.map((task) => [task.repository, task.repositorySymlinks]),
-  );
-
-  if (project && !repositories.has(project)) {
-    repositories.set(project, undefined);
-  }
-
-  const retainedSessions = tasks.filter(
-    (task) => !task.session && task.sessionRecorded !== false,
-  ).length;
-
-  const pendingSessions = tasks.flatMap(({ session }) =>
-    session && !sessionAlreadyRemoved(session) ? [session] : [],
-  );
-
-  const counts: [number, string][] = [
-    [project ? 1 : 0, "project registration"],
-    [tasks.length, "task"],
-    [tasks.filter((task) => task.worktree).length, "worktree"],
-    [tasks.filter((task) => task.branch).length, "branch"],
-    [
-      pendingSessions.filter((session) => !session.tree).length,
-      "provider session",
-    ],
-    [pendingSessions.filter((session) => session.tree).length, "session tree"],
-  ];
+  const { repositories, retainedSessions, removed } = deletionTotals(preview);
 
   return (
     <div className="task-deletion-summary">
@@ -72,17 +44,9 @@ export function TaskDeletionSummary({
           <h3 className="task-deletion-group">Will be removed</h3>
           {preview && (
             <ul className="task-deletion-counts" aria-label="Will be removed">
-              {counts
-                .filter(([count]) => count > 0)
-                .map(([count, label]) => {
-                  const plural = label === "branch" ? "branches" : `${label}s`;
-
-                  return (
-                    <li key={label}>
-                      {count} {count === 1 ? label : plural}
-                    </li>
-                  );
-                })}
+              {removed.map((text) => (
+                <li key={text}>{text}</li>
+              ))}
             </ul>
           )}
           {tasks.length > 0 && (

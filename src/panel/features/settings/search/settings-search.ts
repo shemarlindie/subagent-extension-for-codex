@@ -234,3 +234,16 @@ export function settingsSearch(query: string) {
 }
 
 export type SettingsSearch = ReturnType<typeof settingsSearch>;
+
+export const NO_RESULTS_HINT =
+  "Try fewer words or a setting name, such as “model” or “runtime”.";
+
+/** How many settings a search found, and in how many sections. */
+export const searchSummary = (
+  query: string,
+  results: number,
+  sections: number,
+) =>
+  results
+    ? `${results} ${results === 1 ? "result" : "results"} across ${sections} ${sections === 1 ? "section" : "sections"}`
+    : `No settings match “${query.trim()}”.`;

@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 
 import type { ActivityRateLimitWindow } from "../../../core/shared/providers/activity/types.ts";
 import type { PlanUsage } from "../../../core/shared/providers/plan-usage.ts";
-import { titleCase } from "../../../core/shared/text.ts";
 import {
   useController,
   useSnapshot,
@@ -11,16 +10,11 @@ import { Infotip } from "../../shared/components/infotip.tsx";
 import { LOADING_SKELETON_CONFIG } from "../../shared/components/loading-skeleton/loading-skeleton-config.ts";
 import { useLoadingSkeletonDelay } from "../../shared/components/loading-skeleton/loading-skeleton.tsx";
 import { ProgressBar } from "../../shared/components/progress-bar/progress-bar.tsx";
-import { formatUserDateTime } from "../../shared/utils/user-date-time.ts";
 import {
-  elapsedShare,
-  formatPlanTime,
-  formatTimeLeft,
   nextReset,
   percent,
-  planUsageState,
-  WARNING_SHARE,
-  windowMeterLabel,
+  planUsageMeter,
+  quotaUnavailable,
 } from "./plan-usage.ts";
 
 /**
@@ -90,48 +84,20 @@ export function PlanUsageMeter() {
     return null;
   }
 
-  if (!planUsage.windows.length || planUsage.read_at === undefined) {
+  const meter = planUsageMeter(planUsage, now, host);
+
+  if (!meter) {
     return (
-      <span
-        className="plan-usage-meter"
-        title={`${planUsage.provider ? titleCase(planUsage.provider) : "Account"} quota unavailable`}
-      >
+      <span className="plan-usage-meter" title={quotaUnavailable(planUsage)}>
         Quota unavailable
       </span>
     );
   }
 
-  const { windows, top } = planUsageState(planUsage, now);
-  const time = (at: number) => formatPlanTime(at, now, host).toLowerCase();
-
-  const measuredAt = planUsage.stale ? planUsage.read_at : now;
+  const { windows, top, reset } = meter;
 
   const warn = (window: ActivityRateLimitWindow) =>
-    (!planUsage.stale && window.utilization >= WARNING_SHARE) || undefined;
-
-  const readStatus = planUsage.stale
-    ? "refresh failed"
-    : `updated ${time(planUsage.read_at)}`;
-
-  const reset = (window: ActivityRateLimitWindow) =>
-    window.resetsAt === undefined
-      ? undefined
-      : `${window.resetsAt * 1000 <= now ? "reset was due" : "resets"} ${time(window.resetsAt * 1000)}`;
-
-  const label =
-    top.utilization >= 1 &&
-    top.resetsAt !== undefined &&
-    top.resetsAt * 1000 > now
-      ? `in ${formatTimeLeft(top.resetsAt * 1000 - now)}`
-      : windowMeterLabel(top.id, top.durationMinutes);
-
-  const plan = [
-    planUsage.provider && titleCase(planUsage.provider),
-    planUsage.plan && titleCase(planUsage.plan),
-    "plan",
-  ]
-    .filter(Boolean)
-    .join(" ");
+    meter.warn(window) || undefined;
 
   // Opening reads again, which the service limits to every 10 seconds.
   const refresh = (open: boolean) => {
@@ -168,19 +134,14 @@ export function PlanUsageMeter() {
       label={
         <>
           <span className="plan-usage-tooltip-title">
-            <strong>{plan} usage</strong>
+            <strong>{meter.plan} usage</strong>
             <span className="muted">
               {" · "}
-              {showRefreshing ? "refreshing…" : readStatus}
-              {planUsage.stale && (
+              {showRefreshing ? "refreshing…" : meter.readStatus}
+              {meter.lastRead && (
                 <>
                   <br />
-                  Last read{" "}
-                  {formatUserDateTime(
-                    new Date(planUsage.read_at).toISOString(),
-                    host,
-                    { second: undefined, timeZoneName: undefined },
-                  )}
+                  Last read {meter.lastRead}
                 </>
               )}
             </span>
@@ -197,7 +158,7 @@ export function PlanUsageMeter() {
                 </span>
                 <ProgressBar
                   value={window.utilization}
-                  marker={elapsedShare(window, measuredAt)}
+                  marker={meter.elapsed(window)}
                 />
               </span>
             ))}
@@ -216,7 +177,7 @@ export function PlanUsageMeter() {
           {percent(top)}%
         </span>
         <span aria-hidden="true" className="plan-usage-meter-label">
-          {planUsage.stale ? "last read" : label}
+          {meter.label}
         </span>
       </button>
     </Infotip>

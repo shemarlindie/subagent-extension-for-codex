@@ -1,9 +1,6 @@
 import { useEffect, useState } from "react";
 
-const hiddenUntilKey = (provider: string) =>
-  `dw_sign_in_expiry_hidden_until:${provider}`;
-
-const HIDE_MS = 86_400_000;
+import { hiddenUntilKey, HIDE_MS } from "./sign-in-expiry.ts";
 
 /** When a dismissal ends, or 0 when browser storage has none. */
 function storedHiddenUntil(key: string) {

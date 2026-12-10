@@ -3,10 +3,19 @@ import { splitModel } from "../../../core/shared/providers/model-provider.ts";
 import {
   aboveEffortCap,
   effortCapReason,
+  modelAllowed,
   modelReasoning,
   runtimeDefault,
 } from "../../../core/shared/providers/policy.ts";
+import type {
+  ModelChoice,
+  ProviderPolicy,
+} from "../../../core/shared/providers/types.ts";
 import { resolveModelDefaults } from "../../../core/shared/settings/model-defaults.ts";
+import {
+  MODEL_ID_TOO_LONG,
+  modelIdFits,
+} from "../../../core/shared/tasks/model.ts";
 import { reasoningLevels } from "../../../core/shared/tasks/reasoning.ts";
 import type { Defaults, Worker } from "../../app/state/types.ts";
 import type { TaskWorker } from "./delegation.ts";
@@ -86,5 +95,19 @@ export function validateReasoning(
     !resolved ||
     supported.some((level) => level === resolved) ||
     `Choose a reasoning option supported by ${provider}${metadata ? ` model ${metadata.value}` : ""}: ${supported.length ? supported.join(", ") : "use the worker's default"}.`
+  );
+}
+
+/** Why a typed model can't be used, or true when it can. */
+export function validateModel(
+  value: string,
+  models: ModelChoice[],
+  policy?: ProviderPolicy,
+) {
+  if (!modelIdFits(value)) return MODEL_ID_TOO_LONG;
+
+  return (
+    modelAllowed(policy, models, splitModel(value.trim()).model) ||
+    "Managed policy doesn't allow this model."
   );
 }

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { Button } from "../../../../shared/components/button/button.tsx";
 import { Icon } from "../../../../shared/components/icons/icons.tsx";
+import { linkKind } from "../../../file-preview/markdown/link-kind.ts";
 import { MarkdownLink } from "../../../file-preview/markdown/markdown-link.tsx";
-import { linkKind } from "../../../file-preview/markdown/markdown-urls.ts";
 import { useVisualTheme } from "./use-visual-theme.ts";
 import {
   frameMessage,

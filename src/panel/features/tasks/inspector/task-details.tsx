@@ -1,7 +1,5 @@
 import type { ReactNode } from "react";
 
-import { providerTaskFacts } from "../../../../core/shared/providers/presentation.ts";
-import { labelFromKey } from "../../../../core/shared/text.ts";
 import type { Task } from "../../../app/state/types.ts";
 import { ClampedText } from "../../../shared/components/clamped-text/clamped-text.tsx";
 import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap.tsx";
@@ -13,21 +11,14 @@ import {
 import { changesSummary } from "../../changes/read-changes.ts";
 import type { ChangeCountsState } from "../../changes/types.ts";
 import { WorktreeActions } from "../../changes/worktree-actions.tsx";
-import {
-  formatDuration,
-  runtimeLive,
-  taskRuntimeMs,
-} from "../list/duration.ts";
-import { hasRevision, workspaceFallbackReason } from "../task-workspace.ts";
-import {
-  ESTIMATED_COST_LABEL,
-  EstimatedCostLabel,
-} from "./estimated-cost-label.tsx";
+import { runtimeLive } from "../list/duration.ts";
+import { EstimatedCostLabel } from "./estimated-cost-label.tsx";
 import { TaskDetailsMeta } from "./task-details-meta.tsx";
 import {
   ChangesSkeleton,
   TaskDetailsSkeleton,
 } from "./task-details-skeleton.tsx";
+import { ESTIMATED_COST_LABEL, taskFacts } from "./task-facts.ts";
 
 type TaskDetailsProps = {
   task?: Task;
@@ -55,8 +46,15 @@ function ChangesFact({ counts }: { counts?: ChangeCountsState }) {
   );
 }
 
-function taskDate(timestamp: string, preferences?: UserDateTimePreferences) {
-  if (!Number.isFinite(Date.parse(timestamp))) return "Unavailable";
+type TaskDateProps = {
+  timestamp: string;
+  preferences?: UserDateTimePreferences;
+  children: ReactNode;
+};
+
+/** A date whose tooltip adds its seconds. */
+function TaskDate({ timestamp, preferences, children }: TaskDateProps) {
+  if (!Number.isFinite(Date.parse(timestamp))) return children;
 
   return (
     <time
@@ -65,10 +63,7 @@ function taskDate(timestamp: string, preferences?: UserDateTimePreferences) {
         timeZoneName: undefined,
       })}
     >
-      {formatUserDateTime(timestamp, preferences, {
-        second: undefined,
-        timeZoneName: undefined,
-      })}
+      {children}
     </time>
   );
 }
@@ -76,46 +71,29 @@ function taskDate(timestamp: string, preferences?: UserDateTimePreferences) {
 export function TaskDetails({ task, counts, preferences }: TaskDetailsProps) {
   const now = useNow(Boolean(task && runtimeLive(task)));
 
-  const facts: Record<string, ReactNode> | undefined = task
-    ? {
-        "Task ID": task.id,
-        Created: taskDate(task.created_at, preferences),
-        "Latest activity": taskDate(task.updated_at, preferences),
-        // Clamped so the facts below stay in view. Each task starts clamped.
-        Description: (
-          <ClampedText key={task.id} className="task-description">
-            {task.description}
-          </ClampedText>
-        ),
-        Worker: `${task.provider} · ${labelFromKey(task.worker_profile)}`,
-        ...providerTaskFacts(task),
-        Model: task.model || "Worker default",
-        Reasoning: task.reasoning_effort || "Worker default",
-        ...(task.profile_instructions
-          ? { "Custom instructions": task.profile_instructions }
-          : {}),
-        Workspace: task.workspace ?? "Preparing",
-        ...(task.branch ? { Branch: task.branch } : {}),
-        Changes: <ChangesFact counts={counts} />,
-        Repository: task.repository,
-        "Workspace strategy":
-          task.workspace_strategy === "current_repo"
-            ? ["Project folder", workspaceFallbackReason(task)]
-                .filter(Boolean)
-                .join(". ")
-            : "Isolated worktree",
-        ...(hasRevision(task)
-          ? { "Base commit": task.base_commit ?? task.revision }
-          : {}),
-        Session: task.session_id ?? "Not started",
-        Turns: task.turn,
-        "Runtime used": formatDuration(taskRuntimeMs(task, now)),
-        [ESTIMATED_COST_LABEL]:
-          task.cost_usd === undefined
-            ? "Unavailable"
-            : `$${task.cost_usd.toFixed(3)}`,
-      }
-    : undefined;
+  const text = task && taskFacts(task, now, preferences);
+
+  const facts: Record<string, ReactNode> | undefined = task &&
+    text && {
+      ...text,
+      Created: (
+        <TaskDate timestamp={task.created_at} preferences={preferences}>
+          {text.Created}
+        </TaskDate>
+      ),
+      "Latest activity": (
+        <TaskDate timestamp={task.updated_at} preferences={preferences}>
+          {text["Latest activity"]}
+        </TaskDate>
+      ),
+      // Clamped so the facts below stay in view. Each task starts clamped.
+      Description: (
+        <ClampedText key={task.id} className="task-description">
+          {task.description}
+        </ClampedText>
+      ),
+      Changes: <ChangesFact counts={counts} />,
+    };
 
   return (
     <LoadingSwap

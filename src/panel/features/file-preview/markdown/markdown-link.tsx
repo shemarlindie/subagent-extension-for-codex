@@ -3,7 +3,7 @@ import { useContext, type ComponentProps, type MouseEvent } from "react";
 import { ControllerContext } from "../../../app/state/controller-context.tsx";
 import { FileLinkContext } from "./file-link-context.ts";
 import { FileLink } from "./file-link.tsx";
-import { linkedFilePath, linkKind } from "./markdown-urls.ts";
+import { linkedFilePath, linkKind } from "./link-kind.ts";
 
 type MarkdownLinkProps = ComponentProps<"a"> & { node?: unknown };
 

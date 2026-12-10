@@ -26,27 +26,23 @@ import { DraftAttachments } from "../../attachments/draft-attachments.tsx";
 import { useDraftFiles } from "../../attachments/use-draft-files.ts";
 import { FolderTrustDialog } from "../../projects/folder-trust-dialog.tsx";
 import { DELEGATE_FORM_FIELDS } from "../delegate-initial-values.ts";
+import { readFailure } from "../delegate-reads.ts";
 import type { DelegateValues } from "../delegate-values.ts";
 import { composerWorker, projectGit, taskWorkerStatus } from "../delegation.ts";
 import { WorkspaceNoteView } from "../fields/workspace-note-view.tsx";
 import { useAsyncDefaults, useTaskWorker } from "../use-async-defaults.ts";
 import { useProjectWorkers } from "../use-project-workers.ts";
 import { workspaceNote } from "../workspace-note.ts";
-import { newTaskInitialValues, newTaskSessionId } from "./new-task-values.ts";
+import {
+  advancedDraft,
+  newTaskInitialValues,
+  newTaskSessionId,
+} from "./new-task-values.ts";
 import { NewTaskOptions } from "./options/new-task-options.tsx";
 
 type NewTaskComposerProps = { newTask: NewTaskState };
 
 const HINT = "Enter to start · Shift + Enter for a new line";
-
-/** Why the composer's options are unavailable, for a failed read. */
-function readFailure(errors: NewTaskState["errors"]) {
-  if (errors?.settings) {
-    return `Task defaults could not be loaded: ${errors.settings}`;
-  }
-
-  return `Some task options could not be loaded: ${Object.values(errors ?? {}).join(" ")}`;
-}
 
 /**
  * Starts a task from a first message, sent with Enter. The chips below the
@@ -203,23 +199,11 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
   };
 
   const advanced = () => {
-    const values = { ...form.getValues(), repository };
-
-    // Pending defaults are placeholders, not saved choices. Let Advanced
-    // fill them from its reads instead of pinning a blank profile or effort.
-    const draft = {
-      description: values.description,
-      model: values.model,
-      ...(values.repository ? { repository: values.repository } : {}),
-      ...(values.profile ? { profile: values.profile } : {}),
-      ...(values.reasoning_effort
-        ? { reasoning_effort: values.reasoning_effort }
-        : {}),
-      ...((statuses.settings === "ready" && statuses.workers === "ready") ||
-      "permission_mode" in savedAtMount
-        ? { permission_mode: values.permission_mode }
-        : {}),
-    };
+    const draft = advancedDraft(
+      { ...form.getValues(), repository },
+      (statuses.settings === "ready" && statuses.workers === "ready") ||
+        "permission_mode" in savedAtMount,
+    );
 
     // The files go with the draft, replacing any an earlier form left.
     controller.session.update("delegate", sessionId, {

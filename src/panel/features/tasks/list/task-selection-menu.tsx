@@ -7,10 +7,8 @@ import {
 } from "react";
 
 import { MenuPopup } from "../../../shared/components/menu-popup.tsx";
-import type {
-  SelectionAction,
-  useTaskSelection,
-} from "./use-task-selection.ts";
+import type { SelectionAction } from "./selection-actions.ts";
+import type { useTaskSelection } from "./use-task-selection.ts";
 
 type TaskSelectionMenuProps = {
   selection: ReturnType<typeof useTaskSelection>;

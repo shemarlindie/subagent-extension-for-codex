@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { Button } from "../../../shared/components/button/button.tsx";
+import { NO_RESULTS_HINT, searchSummary } from "./settings-search.ts";
 
 interface SettingsSearchSummaryProps {
   query: string;
@@ -15,10 +16,7 @@ export function SettingsSearchSummary({
   sections,
   onClear,
 }: SettingsSearchSummaryProps) {
-  const text = results
-    ? `${results} ${results === 1 ? "result" : "results"} across ${sections} ${sections === 1 ? "section" : "sections"}`
-    : `No settings match “${query.trim()}”.`;
-
+  const text = searchSummary(query, results, sections);
   const [announcement, setAnnouncement] = useState("");
 
   useEffect(() => {
@@ -40,9 +38,7 @@ export function SettingsSearchSummary({
       </span>
       {!results && (
         <>
-          <p>
-            Try fewer words or a setting name, such as “model” or “runtime”.
-          </p>
+          <p>{NO_RESULTS_HINT}</p>
           <Button variant="text" underline onClick={onClear}>
             Clear search
           </Button>

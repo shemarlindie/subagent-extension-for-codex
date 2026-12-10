@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { readPreviewPages } from "../file-preview/use-preview-read.ts";
+import { readPreviewPages } from "../file-preview/read-preview-pages.ts";
 import type { Task } from "../tasks/types.ts";
 import { changesKey, changesStale } from "./read-changes.ts";
 
