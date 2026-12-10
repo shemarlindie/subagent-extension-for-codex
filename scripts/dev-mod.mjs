@@ -12,6 +12,8 @@ const url = (path) => JSON.stringify(pathToFileURL(path).href);
 
 rmSync(out, { recursive: true, force: true });
 cpSync("plugins/claude-code", out, { recursive: true });
+// The fixtures stand in for the service, which the MCP server would start.
+rmSync(join(out, ".mcp.json"));
 mkdirSync(join(out, "dist"));
 cpSync("dist/mod.js", join(out, "dist/mod.js"));
 
