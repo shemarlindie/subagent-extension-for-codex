@@ -63,8 +63,9 @@
     "@openai/mcp-extensions": {
       "zod": "$zod"
     },
+    "cross-spawn": "^7.1.2",
     "katex": "^0.19.1",
-    "minimatch": "^11.0.3",
+    "minimatch": "^11.0.12",
     "ts-to-zod": {
       "typescript": "^5.2.2"
     }
