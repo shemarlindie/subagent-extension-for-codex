@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "d067bc92-d8a1-42d4-945f-5970f96584be",
+  "id": "92d627ab-ca1c-4f2e-b1a7-dbd161b5c8c8",
   "prevIds": [
     "5435d833-9018-42a1-87fa-76f23052e7da"
   ],
@@ -1148,7 +1148,7 @@
       "table": "tasks",
       "name": "created_by",
       "type": "text",
-      "notNull": false,
+      "notNull": true,
       "autoincrement": false,
       "default": null,
       "generated": null,
@@ -1158,7 +1158,7 @@
       "table": "tasks",
       "name": "provider",
       "type": "text",
-      "notNull": false,
+      "notNull": true,
       "autoincrement": false,
       "default": null,
       "generated": null,

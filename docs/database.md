@@ -58,8 +58,11 @@ scheduling paths indexed, so their cost grows with the rows a request needs.
    `npx drizzle-kit generate --custom --name <change>`. Keeping it out of the
    generated SQL shows reviewers which SQL is hand-written. It runs after the
    generated migration, in the same transaction. When a backfill reads a table
-   the change removes, or fills a column the change makes required, generate
-   that step as its own migration after the backfill.
+   the change removes, generate the removal as its own migration after the
+   backfill. SQLite can't add a required column without a default. To fill one
+   from existing data, write a table rebuild into the generated migration that
+   fills it while copying the rows, and mark the hand-written SQL with a
+   comment.
 5. Check a data change once against rows stored before it. For example, write a
    temporary test that copies the earlier migration folders, passes that folder
    to `openDatabase`, inserts rows, and then opens the database with every
