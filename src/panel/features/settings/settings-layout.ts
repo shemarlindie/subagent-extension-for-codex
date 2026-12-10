@@ -1,12 +1,12 @@
 import { settingAt } from "../../../core/shared/settings/setting-path.ts";
-import type {
-  HelpPart,
-  ModelScope,
-  ProseSetting,
-  SettingRow,
-  SettingSection,
+import {
+  settingsSections,
+  type HelpPart,
+  type ModelScope,
+  type ProseSetting,
+  type SettingRow,
+  type SettingSection,
 } from "../../../core/shared/settings/settings-document.ts";
-import { settingsSections } from "../../../core/shared/settings/settings-document.ts";
 import { withSetting } from "../../../core/shared/settings/settings-schema.ts";
 import {
   MODEL_ID_TOO_LONG,

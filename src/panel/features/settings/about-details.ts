@@ -33,9 +33,6 @@ type AboutRow = {
 
 type AboutSection = { title: string; rows: AboutRow[] };
 
-const installation = (checkout: boolean) =>
-  checkout ? "Local checkout" : "Packaged release (GitHub / npm)";
-
 /** A provider's CLI version, status and location. */
 function providerSection(cli: ProviderAbout): AboutSection {
   const { displayName, cliName, readiness, upgrade } = cli;
@@ -60,10 +57,10 @@ function providerSection(cli: ProviderAbout): AboutSection {
 
 /** What About lists, by group. */
 export function aboutSections(
-  { build, runtime, installation: installed, providers }: AboutInfo,
+  { build, runtime, installation, providers }: AboutInfo,
   preferences?: UserDateTimePreferences,
 ): AboutSection[] {
-  const checkout = installed === "checkout";
+  const checkout = installation === "checkout";
 
   return [
     {
@@ -77,7 +74,12 @@ export function aboutSections(
             : "Not recorded",
           copy: build.built_at,
         },
-        { label: "Installation", value: installation(checkout) },
+        {
+          label: "Installation",
+          value: checkout
+            ? "Local checkout"
+            : "Packaged release (GitHub / npm)",
+        },
         ...(checkout
           ? [
               { label: "Commit", value: build.commit ?? "Unavailable" },
