@@ -1,8 +1,5 @@
 import { slashCommand } from "../../../../shared/tasks/conversation/commands.ts";
-import {
-  checkWaitingLimit,
-  WAITING_MESSAGE_LIMIT,
-} from "../../../../shared/tasks/conversation/waiting-limit.ts";
+import { checkWaitingLimit } from "../../../../shared/tasks/conversation/waiting-limit.ts";
 import {
   busyStatuses,
   type QueuedMessage,
@@ -139,9 +136,8 @@ export function recordMessage(
 export function deliverNext(store: Store, t: Task) {
   const m = t.queue.shift();
   if (!m) return;
-  t.next_submission_id = t.steer_decisions?.[m.id]?.submission_id;
   if (!m.recorded) recordMessage(store, t, m, m.delivery);
-  store.messages.add(t.id, m);
+  store.messages.deliver(t.id, [m]);
 
   return m;
 }
@@ -187,7 +183,7 @@ export function advanceAfterTurn(
   const taken = finishSteers(t, sendPending && !spent, runsCommands);
 
   if (taken.length) {
-    store.messages.add(t.id, ...taken);
+    store.messages.deliver(t.id, taken);
     requeue(t);
     queued("interrupt_send");
   } else if (t.status !== "completed") {
@@ -219,7 +215,7 @@ export function joinsUnsent(
   commands: boolean,
 ) {
   if (!commands) return true;
-  const unsent = store.messages.list(t.id, t.instructions_sent);
+  const unsent = store.messages.unsent(t.id);
 
   return (
     (!unsent.length && t.turn > 0) ||
@@ -272,7 +268,7 @@ export function steerQueuedMessage(
     if (held) holdSteer(t, m);
     if (!t.queue.length && !t.retry_pending) delete t.queue_paused;
 
-    if (!active && !held) store.messages.add(t.id, m);
+    if (!active && !held) store.messages.deliver(t.id, [m]);
     recordMessage(store, t, m, "steer");
   });
 
@@ -344,10 +340,7 @@ export function clearQueuedMessages(
     t.queue = t.queue.filter((m) => !removed.includes(m));
     if (!t.queue.length && !t.retry_pending) delete t.queue_paused;
 
-    // Keep one full queue for undo.
-    t.removed_queue = [...(t.removed_queue ?? []), ...removed].slice(
-      -WAITING_MESSAGE_LIMIT,
-    );
+    store.messages.remove(t.id, removed);
 
     for (const m of removed) {
       store.event(t, "task.message_removed", { message_id: m.id });
@@ -360,10 +353,10 @@ export type QueuePlacement = { message_id: string; index: number };
 
 /**
  * Puts removed queued messages back at their places, with the identity,
- * text, sender and steer state they had when removed. Messages the task no
- * longer keeps as removed stay as they are. Restoring never starts a turn: a
- * task that isn't busy keeps its queue paused. Writes `record` adds commit
- * with the queue. Returns whether the queue changed.
+ * text, sender and steer state they had when removed. Other messages stay as
+ * they are. Restoring never starts a turn: a task that isn't busy keeps its
+ * queue paused. Writes `record` adds commit with the queue. Returns whether the
+ * queue changed.
  */
 export function restoreQueuedMessages(
   store: Store,
@@ -372,7 +365,7 @@ export function restoreQueuedMessages(
   busy: boolean,
   record?: () => void,
 ) {
-  const removed = new Map(t.removed_queue?.map((m) => [m.id, m]));
+  const removed = store.messages.removed(t.id);
 
   const restoring = placements
     .filter((p) => removed.has(p.message_id))
@@ -397,7 +390,6 @@ export function restoreQueuedMessages(
       t.queue.splice(at, 0, m);
     }
 
-    t.removed_queue = [...removed.values()];
     if (!busy) t.queue_paused = true;
     record?.();
   });

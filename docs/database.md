@@ -50,7 +50,8 @@ scheduling paths indexed, so their cost grows with the rows a request needs.
 1. Edit the owning feature's Drizzle schema, or add one and collect it in
    `src/core/service/platform/database/schema.ts`.
 2. Run `npm run db:generate -- --name <change>` and review the SQL. SQLite
-   rebuilds a table for many column changes.
+   rebuilds a table for many column changes, which drops its triggers. Recreate
+   them at the end.
 3. Keep all of a change's schema edits in this one generated migration, whether
    they change existing tables or add new ones, and plan it that way.
 4. Write any data change, such as a backfill, in one custom migration from
@@ -58,7 +59,9 @@ scheduling paths indexed, so their cost grows with the rows a request needs.
    generated SQL shows reviewers which SQL is hand-written. It runs after the
    generated migration, in the same transaction. When a backfill reads a table
    the change removes, generate the removal as its own migration after the
-   backfill.
+   backfill. When it fills a new required column, rebuild the table in the
+   generated migration and fill the column there, since adding one without a
+   default fails once the table has rows.
 5. Check a data change once against rows stored before it. For example, write a
    temporary test that copies the earlier migration folders, passes that folder
    to `openDatabase`, inserts rows, and then opens the database with every

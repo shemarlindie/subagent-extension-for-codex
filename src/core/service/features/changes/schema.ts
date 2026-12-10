@@ -10,9 +10,9 @@ import { tasks } from "../tasks/storage/schema.ts";
 export const fileChanges = sqliteTable(
   "file_changes",
   {
-    task_id: text()
+    task_key: integer()
       .notNull()
-      .references(() => tasks.id, { onDelete: "cascade" }),
+      .references(() => tasks.key, { onDelete: "cascade" }),
     scope: text({ enum: ["task", "turn"] }).notNull(),
     path: text().notNull(),
     hunks: text().notNull(),
@@ -21,5 +21,5 @@ export const fileChanges = sqliteTable(
     source: text({ enum: ["tool", "command"] }).notNull(),
     incomplete: integer({ mode: "boolean" }).notNull(),
   },
-  (t) => [primaryKey({ columns: [t.task_id, t.scope, t.path] })],
+  (t) => [primaryKey({ columns: [t.task_key, t.scope, t.path] })],
 );

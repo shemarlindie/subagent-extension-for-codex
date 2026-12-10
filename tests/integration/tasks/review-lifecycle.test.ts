@@ -81,7 +81,6 @@ test(
         created_at: timestamp,
         updated_at: timestamp,
         created_by: "user",
-        instructions_sent: 0,
         pending_steers: [],
         queue: [],
         turn: 1,

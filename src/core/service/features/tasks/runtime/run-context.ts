@@ -25,7 +25,7 @@ export function runContext(
     execution: retains
       ? {
           ...retainedRoots(c, provider, a),
-          submissionId: t.next_submission_id,
+          submissionId: c.store.messages.submissionId(t.id),
           submitting: (id) => submittingSteer(c.store, t, id),
           rejected: (id) => rejectedSteer(c.store, t, id),
           closeSteers: () => {
@@ -40,12 +40,9 @@ export function runContext(
     editUnrecorded: (path, source, turn) =>
       c.changes.unrecorded(t, path, source, turn),
     signal: a.abort.signal,
-    promptSent: () => {
-      delete t.sent_before_turn;
-      c.store.save(t);
-    },
+    promptSent: () => a.promptReceived(),
     promptHeld: () => {
-      t.instructions_sent = a.sentBefore;
+      a.holdPrompt();
       if (retains) t.retry_pending = true;
     },
     acceptSteers: (sink) => {
@@ -64,8 +61,7 @@ export function runContext(
       c.store.taskTransaction(t, () => {
         t.pending_steers.splice(index, 1);
         // The session has it now, like the turn's prompt.
-        c.store.messages.add(t.id, taken);
-        t.instructions_sent = c.store.messages.count(t.id);
+        c.store.messages.deliver(t.id, [taken], t.turn);
         markPlanStale(t.plan);
         // The work goes on, so the worker wraps up again when done.
         c.store.database.afterCommit(() => delete a.wrap_up);

@@ -2,7 +2,7 @@ import { and, eq, inArray, max } from "drizzle-orm";
 
 import type { Database } from "../../../platform/database/database.ts";
 import { readEvents } from "./event-records.ts";
-import { events } from "./schema.ts";
+import { events, taskKey } from "./schema.ts";
 
 /**
  * The events Chat shows, in order, or only those of `types`. Every Chat item
@@ -22,7 +22,7 @@ export function chatEvents(
     const newest = orm
       .select({ id: max(events.id) })
       .from(events)
-      .where(and(eq(events.task_id, id), chat))
+      .where(and(eq(events.task_key, taskKey(id)), chat))
       .get();
 
     if ((newest?.id ?? 0) <= after) return [];

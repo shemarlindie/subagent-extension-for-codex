@@ -51,7 +51,7 @@ test("a receipt found at turn end preserves the order of later steers", async ()
   await until(() => store.get(task.id, "alice").status === "completed");
 
   assert.deepEqual(
-    store.messages.list(task.id).map((message) => message.message),
+    store.messages.delivered(task.id).map((message) => message.message),
     ["first", "second", "third"],
   );
 });
@@ -207,20 +207,13 @@ test.each([true, false])(
         () => resumed.store.get(task.id, "alice").status === "completed",
       );
 
-      const saved = resumed.store.get(task.id, "alice").steer_decisions?.[
-        first.message_id
-      ];
-
-      assert.equal(saved?.resend, resend);
-
       if (resend) {
-        assert.ok(saved?.submission_id);
-        assert.notEqual(saved.submission_id, first.message_id);
-        assert.equal(submissions[1], saved.submission_id);
+        assert.ok(submissions[1]);
+        assert.notEqual(submissions[1], first.message_id);
       }
 
       assert.deepEqual(
-        resumed.store.messages.list(task.id).map((m) => m.message),
+        resumed.store.messages.delivered(task.id).map((m) => m.message),
         resend ? ["first", "later"] : ["later"],
       );
     } finally {
@@ -253,6 +246,7 @@ test.each([
             .spyOn(worker.taskPolicy, "validateSession")
             .mockRejectedValueOnce(busy)
         : vi.spyOn(worker, "run").mockImplementationOnce(async (ctx) => {
+            ctx.promptSent();
             ctx.promptHeld();
             throw busy;
           });
@@ -268,7 +262,7 @@ test.each([
       await until(() => store.get(task.id, "alice").status === "completed");
 
       assert.deepEqual(
-        store.messages.list(task.id).map((m) => m.message),
+        store.messages.delivered(task.id).map((m) => m.message),
         [message, "later"],
       );
     } finally {
@@ -286,9 +280,10 @@ test("rejected input waits for the next follow-up, and a command gets its own tu
   const task = await c.start("alice", input(repo));
   await until(() => store.get(task.id, "alice").status === "completed");
 
-  const run = vi
-    .spyOn(worker, "run")
-    .mockRejectedValueOnce(new RunError("start_rejected", "Invalid start."));
+  const run = vi.spyOn(worker, "run").mockImplementationOnce(async (ctx) => {
+    ctx.promptSent();
+    throw new RunError("start_rejected", "Invalid start.");
+  });
 
   await c.send("alice", task.id, "Earlier input", "user");
   await until(() => store.get(task.id, "alice").status === "failed");
@@ -374,7 +369,10 @@ test.each(["ordinary", "/compact"])(
         "command_needs_session",
       );
 
-      assert.equal(run.mock.calls.length, 1);
+      await c.send("alice", task.id, "Go on", "user");
+      await until(() => store.get(task.id, "alice").status === "completed");
+      assert.equal(run.mock.calls.length, 2);
+      assert.ok(!run.mock.calls[1]?.[1].endsWith("/compact\n\nGo on"));
     } else {
       await until(() => store.get(task.id, "alice").status === "completed");
       assert.match(run.mock.calls[1]?.[1] ?? "", /continues in a new session/);
@@ -408,7 +406,7 @@ test("a budget increase on a send releases older messages in order", async () =>
   );
 
   assert.deepEqual(
-    store.messages.list(task.id).map((m) => m.message),
+    store.messages.delivered(task.id).map((m) => m.message),
     ["first", "second"],
   );
 });
@@ -433,6 +431,7 @@ test("a published root retains its slot and hands off the queued message exactly
     assert.equal(ctx.task.turn, 2);
     assert.ok(next.submission.text.endsWith("continue"));
     execution.publishRoot({ reply: "second" }, Date.now());
+    assert.equal(execution.nextRoot()?.submission.text, "later");
     throw new RunError("execution_lost");
   });
 
@@ -440,7 +439,7 @@ test("a published root retains its slot and hands off the queued message exactly
   const root = await c.start("alice", input(repo));
   await ready.promise;
   const other = await c.start("alice", input(repo));
-  await c.send("alice", root.id, "later", "user", { delivery: "queue" });
+  const later = await c.send("alice", root.id, "later", "user");
   const message = await c.send("alice", root.id, "continue", "user");
   const reordered = c.steerQueued("alice", root.id, message.message_id);
   assert.equal(reordered.queue[0]?.id, message.message_id);
@@ -459,12 +458,12 @@ test("a published root retains its slot and hands off the queued message exactly
 
   assert.deepEqual(
     eventData(store, root.id, "task.turn_ended").map((e) => e.turn),
-    [1, 2],
+    [1, 2, 3],
   );
 
   assert.deepEqual(
-    store.messages.list(root.id).map((m) => m.id),
-    [message.message_id],
+    store.messages.delivered(root.id).map((m) => m.id),
+    [message.message_id, later.message_id],
   );
 });
 
@@ -630,7 +629,7 @@ test.each(["running", "published", "published past its budget"])(
       // The completed turn's queue goes on.
       await until(() => run.mock.calls.length === 1);
       await until(() => store.get(task.id, "alice").status === "completed");
-      assert.equal(store.messages.list(task.id).at(-1)?.message, "later");
+      assert.equal(store.messages.delivered(task.id).at(-1)?.message, "later");
 
       return;
     }

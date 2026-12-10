@@ -10,7 +10,7 @@ import {
 import type { Database } from "../../../platform/database/database.ts";
 import { EVENT_PAGE_SIZE, readEvents } from "./event-records.ts";
 import type { ReadWork } from "./read-metrics.ts";
-import { events } from "./schema.ts";
+import { events, taskKey } from "./schema.ts";
 
 /** Native time with receipt time as a fallback. Must match the events_task_occurred index. */
 const occurrence = sql<string>`coalesce(${events.occurred_at}, ${events.timestamp})`;
@@ -48,7 +48,7 @@ export class ActivityWindow {
     return this.database.orm
       .select({ id: events.id, at: this.byTime ? occurrence : sql<null>`null` })
       .from(events)
-      .where(and(eq(events.task_id, this.taskId), this.range))
+      .where(and(eq(events.task_key, taskKey(this.taskId)), this.range))
       .orderBy(...this.order(this.byTime).map((column) => desc(column)))
       .limit(1)
       .offset(EVENT_TAIL_SIZE - 1)

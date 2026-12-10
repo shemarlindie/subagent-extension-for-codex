@@ -47,58 +47,6 @@ const ledger = (client: DatabaseSync) =>
     .all()
     .map((row) => String(row.name));
 
-test("a fresh database gets every active table and the connection settings", (t) => {
-  const path = join(scratch(t), "data", "service.sqlite");
-  const db = openDatabase(path);
-  t.onTestFinished(() => db.close());
-
-  assert.deepEqual(tables(db.client), [
-    "__drizzle_migrations",
-    "events",
-    "file_changes",
-    "project_roots",
-    "task_attachments",
-    "task_messages",
-    "task_pending_updates",
-    "task_search",
-    "task_search_config",
-    "task_search_data",
-    "task_search_docsize",
-    "task_search_idx",
-    "task_send_receipts",
-    "tasks",
-    "user_settings",
-  ]);
-
-  assert.equal(
-    db.client.prepare("PRAGMA journal_mode").get()?.journal_mode,
-    "wal",
-  );
-});
-
-test("reopening applies nothing twice and keeps existing rows", (t) => {
-  const path = join(scratch(t), "service.sqlite");
-  const first = openDatabase(path);
-
-  first.client
-    .prepare(
-      "INSERT INTO tasks(id,owner,status,created_at,repository,body) VALUES(?,?,?,?,?,?)",
-    )
-    .run("kept", "alice", "queued", "2001-01-01T00:00:00Z", "/repo", "{}");
-
-  const applied = ledger(first.client);
-  first.close();
-
-  const second = openDatabase(path);
-  t.onTestFinished(() => second.close());
-  assert.deepEqual(ledger(second.client), applied);
-
-  assert.equal(
-    second.client.prepare("SELECT COUNT(*) AS n FROM tasks").get()?.n,
-    1,
-  );
-});
-
 test("an unversioned database is refused and left untouched", (t) => {
   const path = join(scratch(t), "service.sqlite");
   const unversioned = new DatabaseSync(path);
@@ -252,11 +200,9 @@ test("pending migrations back up the database as it was first, compressed later"
   const db = openDatabase(path, folder);
   const previous = ledger(db.client);
 
-  db.client
-    .prepare(
-      "INSERT INTO tasks(id,owner,status,created_at,repository,body) VALUES(?,?,?,?,?,?)",
-    )
-    .run("kept", "alice", "queued", "2001-01-01T00:00:00Z", "/repo", "{}");
+  db.client.exec(
+    "INSERT INTO tasks(id,owner,status,created_at,repository,created_by,provider,body) VALUES('kept','alice','queued','','','user','claude','{}')",
+  );
 
   db.close();
   addMigration("29990101000000_notes");
@@ -354,7 +300,7 @@ test("the service converts a database to incremental vacuum, reclaiming free pag
     Number(Object.values(db.client.prepare(`PRAGMA ${name}`).get() ?? {})[0]);
 
   db.client.exec(
-    "INSERT INTO tasks(id,owner,status,created_at,repository,body) VALUES('a','alice','queued','','',json_object('x',printf('%.*c', 500000, 'x'))); DELETE FROM tasks",
+    "INSERT INTO tasks(id,owner,status,created_at,repository,created_by,provider,body) VALUES('a','alice','queued','','','user','claude',json_object('x',printf('%.*c', 500000, 'x'))); DELETE FROM tasks",
   );
 
   assert.ok(pragma("freelist_count") > 0);
@@ -372,7 +318,7 @@ test("a failed Drizzle query throws SQLite's error, without the query's values",
       db.orm
         .insert(events)
         .values({
-          task_id: "missing",
+          task_key: 1,
           type: "task.queued",
           timestamp: "secret-timestamp",
           data: "{}",

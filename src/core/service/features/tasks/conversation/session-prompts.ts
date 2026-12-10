@@ -124,7 +124,7 @@ export class SessionPrompts {
   private unsent(
     t: Task,
     attached: Map<string, TaskAttachment[]>,
-    messages = this.store.messages.list(t.id, t.instructions_sent),
+    messages = this.store.messages.unsent(t.id),
   ) {
     return messages.map((m) =>
       this.withAttachments(t, m.message, attached.get(m.id)),
@@ -139,7 +139,7 @@ export class SessionPrompts {
   unsentCommand(
     t: Task,
     provider: Provider,
-    messages = this.store.messages.list(t.id, t.instructions_sent),
+    messages = this.store.messages.unsent(t.id),
   ) {
     const [first, second] = messages;
     if (!provider.capabilities.slash_commands || !first || second) return;
@@ -151,7 +151,7 @@ export class SessionPrompts {
 
   /** A resumed turn carries its command or the messages this session hasn't received. */
   resumedInput(t: Task, provider: Provider) {
-    const messages = this.store.messages.list(t.id, t.instructions_sent);
+    const messages = this.store.messages.unsent(t.id);
     const command = this.unsentCommand(t, provider, messages);
     if (command) return command;
     const unsent = this.unsent(t, this.byMessage(t), messages);
@@ -169,7 +169,10 @@ export class SessionPrompts {
    */
   private transcript(t: Task, attached: Map<string, TaskAttachment[]>) {
     const received = new Set(
-      this.store.messages.list(t.id, 0, t.instructions_sent).map((m) => m.id),
+      this.store.messages
+        .delivered(t.id)
+        .filter((m) => m.turn !== undefined)
+        .map((m) => m.id),
     );
 
     const entries: string[] = [];

@@ -22,6 +22,7 @@ import {
 } from "../../../shared/attachments/model.ts";
 import { checkStored } from "../../platform/database/decode.ts";
 import { logError, logEvent } from "../../platform/logging/logger.ts";
+import { taskKey } from "../tasks/storage/schema.ts";
 import type { Store } from "../tasks/storage/store.ts";
 import { TaskFolders } from "../tasks/storage/task-folders.ts";
 import { attachmentPage } from "./attachment-page.ts";
@@ -349,7 +350,7 @@ export class Attachments {
 
     this.store.database.orm
       .insert(taskAttachments)
-      .values(rows.map((a) => ({ ...a, task_id: taskId })))
+      .values(rows.map((a) => ({ ...a, task_key: taskKey(taskId) })))
       .run();
   }
 
@@ -360,7 +361,7 @@ export class Attachments {
       .from(taskAttachments)
       .where(
         and(
-          eq(taskAttachments.task_id, taskId),
+          eq(taskAttachments.task_key, taskKey(taskId)),
           messageId === undefined
             ? undefined
             : eq(taskAttachments.message_id, messageId),
@@ -369,10 +370,10 @@ export class Attachments {
       .orderBy(asc(taskAttachments.position))
       .all()
       .map((row) => {
-        const { task_id: _, ...stored } = checkStored(
+        const { task_key: _, ...stored } = checkStored(
           rowSchema,
           row,
-          `attachment ${row.task_id}/${row.message_id}/${row.position}`,
+          `attachment ${taskId}/${row.message_id}/${row.position}`,
         );
 
         return Object.fromEntries(

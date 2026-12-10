@@ -36,18 +36,20 @@ import {
   readOriginalResponse,
 } from "./event-records.ts";
 import { EventStorageMetrics } from "./event-storage-metrics.ts";
-import { MessageStore } from "./message-store.ts";
+import { saveOpenRequest } from "./input-requests.ts";
+import { MessageStore, saveWaiting } from "./message-store.ts";
 import { clearEndedRequests } from "./pending-update-store.ts";
 import { publishListeners } from "./publish-listeners.ts";
 import { ReadMetrics } from "./read-metrics.ts";
-import { events, tasks } from "./schema.ts";
-import { encodeTask } from "./stored.ts";
+import { events, taskKey, tasks, taskTurns } from "./schema.ts";
 import { registerTaskSearch, taskListRows } from "./task-list-rows.ts";
 import {
   listEntries,
   readFields,
   readTasks,
   recordActivity,
+  recordTurnEnd,
+  saveTask,
   taskFilters,
   type TaskFilters,
 } from "./task-rows.ts";
@@ -145,30 +147,18 @@ export class Store {
   }
 
   /**
-   * Writes a task's state. Every task state change goes through here, so it
-   * also clears the task's pending requests other than `pending_input`.
+   * Writes a task's state, with its waiting messages and open request. Every
+   * task state change goes through here, so it also clears the parent's updates
+   * for requests other than `pending_input`.
    */
   save(t: Task): void {
     // The task and its request cleanup commit together.
     if (!this.rollback) return this.transaction(() => this.save(t));
 
     const updated_at = now();
-    const row = encodeTask({ ...t, updated_at });
-
-    this.orm
-      .insert(tasks)
-      .values(row)
-      .onConflictDoUpdate({
-        target: tasks.id,
-        set: {
-          status: row.status,
-          conversation_id: row.conversation_id,
-          repository: row.repository,
-          body: row.body,
-        },
-      })
-      .run();
-
+    saveTask(this.orm, { ...t, updated_at });
+    saveWaiting(this.orm, t);
+    saveOpenRequest(this.orm, t);
     clearEndedRequests(this.orm, t);
     const previous = t.updated_at;
 
@@ -353,6 +343,7 @@ export class Store {
     );
 
     recordActivity(this.orm, t.id, e.id, type, data);
+    recordTurnEnd(this.orm, t, e);
 
     this.database.afterCommit(() => this.publish("event", e, t.owner));
     this.markChanged(t.owner);
@@ -430,19 +421,15 @@ export class Store {
 
   /** The id of a task's `task.turn_ended` event for a turn; absent until it ends. */
   turnEnded(id: string, turn: number): number | undefined {
-    return this.orm
-      .select({ id: events.id })
-      .from(events)
-      .where(
-        and(
-          eq(events.task_id, id),
-          eq(events.type, "task.turn_ended"),
-          eq(sql`json_extract(${events.data}, '$.turn')`, turn),
-        ),
-      )
-      .orderBy(events.id)
-      .limit(1)
-      .get()?.id;
+    return (
+      this.orm
+        .select({ id: taskTurns.ended_event_id })
+        .from(taskTurns)
+        .where(
+          and(eq(taskTurns.task_key, taskKey(id)), eq(taskTurns.turn, turn)),
+        )
+        .get()?.id ?? undefined
+    );
   }
 
   /** A task's first event after `after` with one of `types`. */
@@ -452,7 +439,7 @@ export class Store {
       .from(events)
       .where(
         and(
-          eq(events.task_id, id),
+          eq(events.task_key, taskKey(id)),
           gt(events.id, after),
           inArray(events.type, types),
         ),
@@ -475,7 +462,7 @@ export class Store {
     const row = this.orm
       .select({ id: max(events.id) })
       .from(events)
-      .where(id === undefined ? undefined : eq(events.task_id, id))
+      .where(id === undefined ? undefined : eq(events.task_key, taskKey(id)))
       .get();
 
     return row?.id ?? 0;
@@ -509,7 +496,7 @@ export class Store {
         .from(events)
         .where(
           and(
-            eq(events.task_id, id),
+            eq(events.task_key, taskKey(id)),
             eq(events.type, "agent.visual"),
             eq(sql`json_extract(${events.data}, '$.visual')`, visual),
           ),

@@ -26,13 +26,9 @@ export function endLostTurn(
   queued: (cause: QueueCause) => void,
 ) {
   const finished = t.root_finished_at;
-  // A prompt the worker never received goes with the next turn.
-  t.instructions_sent = t.sent_before_turn ?? t.instructions_sent;
-  delete t.sent_before_turn;
   clearPendingInput(t);
   delete t.error_code;
   delete t.root_finished_at;
-  delete t.next_submission_id;
   t.completed_at = now();
 
   if (finished) {
@@ -121,13 +117,13 @@ export function recordTurnFailure(
 
   // A rejected start leaves its input for the next follow-up.
   if (t.error_code === "start_rejected") {
-    t.instructions_sent = a.sentBefore;
+    a.holdPrompt();
 
     return;
   }
 
   // Input the session never received waits for Retry turn.
-  if (t.session_id && t.instructions_sent < store.messages.count(t.id)) {
+  if (t.session_id && !a.prompted && store.messages.unsent(t.id).length) {
     t.retry_pending = true;
   }
 }
@@ -144,10 +140,8 @@ export function recordFinishedTurn(
   const t = a.task;
 
   clearPendingInput(t);
-  delete t.sent_before_turn;
   const runtime = finishedRuntime(t, a, begin);
   t.runtime_ms += runtime;
-  delete t.run_started_at;
   delete a.sink;
 
   t.completed_at = now();
@@ -167,7 +161,7 @@ export function recordFinishedTurn(
     });
 
     delete t.root_finished_at;
-    delete t.next_submission_id;
+    a.promptReceived();
 
     advanceAfterTurn(
       store,

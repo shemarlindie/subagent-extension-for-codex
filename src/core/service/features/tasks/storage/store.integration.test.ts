@@ -10,7 +10,6 @@ import { startSchema, type Task } from "../../../../shared/tasks/model.ts";
 import { useIncrementalVacuum } from "../../../platform/database/database.ts";
 import * as logging from "../../../platform/logging/logger.ts";
 import { Store } from "./store.ts";
-import { encodeTask } from "./stored.ts";
 
 function deletionFixture() {
   const store = new Store(":memory:");
@@ -28,7 +27,6 @@ function deletionFixture() {
     created_at: "now",
     updated_at: "now",
     created_by: "user",
-    instructions_sent: 0,
     pending_steers: [],
     queue: [],
     turn: 1,
@@ -176,7 +174,6 @@ test("recent events return only the task's latest 200 in chronological order aft
     created_at: "2026-01-01T00:00:00.000Z",
     updated_at: "2026-01-01T00:00:00.000Z",
     created_by: "user",
-    instructions_sent: 0,
     pending_steers: [],
     queue: [],
     turn: 1,
@@ -238,7 +235,6 @@ function transactionFixture(t: { onTestFinished(fn: () => void): void }) {
     created_at: "2026-01-01T00:00:00.000Z",
     updated_at: "2026-01-01T00:00:00.000Z",
     created_by: "user",
-    instructions_sent: 0,
     pending_steers: [],
     queue: [],
     turn: 0,
@@ -473,32 +469,32 @@ test("a shared change reaches every owner, and another store's revisions differ"
   assert.notEqual(restarted.revision("bob"), bob);
 });
 
-test("stored tasks round-trip open provider state, and malformed ones fail with their id", (t) => {
+test("stored tasks read back as saved, with open provider state, and malformed ones fail with their id", (t) => {
   const { store, task } = transactionFixture(t);
 
   const withState = {
     ...task,
     provider_options: { claude: { approval_decider: "user" } },
     provider_state: { nested: [1, { kept: true }] },
+    model: "opus",
+    turn: 1,
+    budget_raised_for_turn: {
+      turn: 1,
+      cost: true as const,
+      runtime: true as const,
+    },
+    workspace_fallback: "no_git" as const,
+    session_deletion_version: "tree",
+    folder_trust_pending: true as const,
   };
 
   store.save(withState);
   assert.deepEqual(store.get(task.id, task.owner), withState);
 
-  const insert = store.database.client.prepare(
-    "INSERT INTO tasks(id,owner,status,created_at,repository,body) VALUES(?,?,?,?,?,?)",
-  );
+  store.save({ ...task, id: "untitled" });
 
-  const row = encodeTask(task);
-  const { title: _title, ...untitled } = JSON.parse(row.body);
-
-  insert.run(
-    "untitled",
-    "alice",
-    row.status,
-    row.created_at,
-    row.repository,
-    JSON.stringify(untitled),
+  store.database.client.exec(
+    "UPDATE tasks SET body = json_remove(body, '$.title') WHERE id = 'untitled'",
   );
 
   assert.throws(
@@ -514,8 +510,10 @@ test("stored events whose data isn't a JSON object fail with their id", (t) => {
   const { store, task } = transactionFixture(t);
 
   const { lastInsertRowid } = store.database.client
-    .prepare("INSERT INTO events(task_id,type,timestamp,data) VALUES(?,?,?,?)")
-    .run(task.id, "task.started", "now", "[1]");
+    .prepare(
+      "INSERT INTO events(task_key,type,timestamp,data) SELECT key,?,?,? FROM tasks WHERE id=?",
+    )
+    .run("task.started", "now", "[1]", task.id);
 
   assert.throws(
     () => store.events(task.id, task.owner),
@@ -567,7 +565,7 @@ test("execution storage counts committed UTF-8 JSON once and releases its counte
   // Read the persisted strings independently of the production byte counter.
   const committed = store.database.client
     .prepare(
-      "SELECT data, original_response FROM events WHERE task_id = ? AND id > ? ORDER BY id",
+      "SELECT data, original_response FROM events WHERE task_key = (SELECT key FROM tasks WHERE id = ?) AND id > ? ORDER BY id",
     )
     .all(task.id, before) as {
     data: string;

@@ -27,9 +27,7 @@ export async function runTaskTurn(
     signal,
   );
 
-  t.instructions_sent = c.store.messages.count(t.id);
-  t.sent_before_turn = a.sentBefore;
-  c.store.save(t);
+  a.prompted = true;
 
   const ctx = runContext(c, a, provider);
   ctx.command = command;
@@ -50,15 +48,12 @@ export async function runTaskTurn(
       }
 
       delete t.retry_pending;
+      a.prompted = true;
 
-      if (command) {
-        t.instructions_sent = c.store.messages.count(t.id);
-        throw new RunError("command_needs_session");
-      }
+      if (command) throw new RunError("command_needs_session");
 
       clearSession(t);
       const fallback = c.prompts.sessionPrompt(t);
-      t.instructions_sent = c.store.messages.count(t.id);
 
       c.store.transaction(() => {
         c.store.save(t);

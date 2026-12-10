@@ -1,12 +1,34 @@
 import { and, eq, inArray, max, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
+import { eventPayload } from "../../../../shared/events/payload.ts";
+import type { Event } from "../../../../shared/events/types.ts";
 import { READ_EVENTS } from "../../../../shared/tasks/conversation/unread.ts";
 import type { Task } from "../../../../shared/tasks/model.ts";
 import type { Database } from "../../../platform/database/database.ts";
 import { eventColumns } from "./event-records.ts";
-import { archived, events, tasks } from "./schema.ts";
-import { decodeEvent, decodeTask, taskColumns } from "./stored.ts";
+import { readOpenRequests } from "./input-requests.ts";
+import { readWaiting } from "./message-store.ts";
+import {
+  archived,
+  events,
+  taskKey,
+  tasks,
+  taskSessions,
+  taskTurns,
+  taskWorkspaces,
+} from "./schema.ts";
+import {
+  currentTurn,
+  decodeEvent,
+  decodeTask,
+  encodeSession,
+  encodeTask,
+  encodeTurn,
+  encodeWorkspace,
+  taskColumns,
+  type TaskParts,
+} from "./stored.ts";
 
 /** Which tasks a list takes by archive state. */
 export const archivedFilters = ["exclude", "include", "only"] as const;
@@ -57,6 +79,31 @@ export function recordActivity(
     .run();
 }
 
+/** Records how a turn ended on its row, from its `task.turn_ended` event and the task's error. */
+export function recordTurnEnd(orm: Database["orm"], task: Task, event: Event) {
+  const ended = eventPayload(event, "task.turn_ended");
+  if (!ended) return;
+
+  orm
+    .update(taskTurns)
+    .set({
+      ended_event_id: event.id,
+      ended_at: event.timestamp,
+      outcome: ended.outcome,
+      runtime_ms: ended.runtime_ms,
+      cost_usd: ended.cost_usd,
+      error: task.error,
+      error_code: task.error_code,
+    })
+    .where(
+      and(
+        eq(taskTurns.task_key, taskKey(task.id)),
+        eq(taskTurns.turn, ended.turn),
+      ),
+    )
+    .run();
+}
+
 /** The condition for an owner's tasks that match `filters`. */
 export function taskFilters(owner: string, filters: TaskFilters) {
   const matching = and(
@@ -88,6 +135,55 @@ export function taskExists(orm: Database["orm"], id: string) {
     .get();
 }
 
+/** Writes a task's row and the rows of its workspace, session and current turn. */
+export function saveTask(orm: Database["orm"], t: Task) {
+  // These never change once the task exists.
+  const { id, owner, created_at, ...changes } = encodeTask(t);
+
+  orm
+    .insert(tasks)
+    .values({ id, owner, created_at, ...changes })
+    .onConflictDoUpdate({ target: tasks.id, set: changes })
+    .run();
+
+  const workspace = encodeWorkspace(t);
+
+  orm
+    .insert(taskWorkspaces)
+    .values({ task_key: taskKey(id), ...workspace })
+    .onConflictDoUpdate({
+      target: taskWorkspaces.task_key,
+      set: {
+        ...workspace,
+        // Saving a removed workspace again keeps when it was removed.
+        removed_at: sql`iif(excluded.removed_at is null, null, coalesce(${taskWorkspaces.removed_at}, excluded.removed_at))`,
+        branch_deleted_at: sql`iif(excluded.branch_deleted_at is null, null, coalesce(${taskWorkspaces.branch_deleted_at}, excluded.branch_deleted_at))`,
+      },
+    })
+    .run();
+
+  const session = encodeSession(t);
+
+  orm
+    .insert(taskSessions)
+    .values({ task_key: taskKey(id), ...session })
+    .onConflictDoUpdate({ target: taskSessions.task_key, set: session })
+    .run();
+
+  // A task that hasn't started a turn has no turn state.
+  if (!t.turn) return;
+  const turn = encodeTurn(t);
+
+  orm
+    .insert(taskTurns)
+    .values({ task_key: taskKey(id), turn: t.turn, ...turn })
+    .onConflictDoUpdate({
+      target: [taskTurns.task_key, taskTurns.turn],
+      set: turn,
+    })
+    .run();
+}
+
 /**
  * Whether any task records this worktree branch or path. A task whose
  * worktree or branch was removed still claims both for its recreation.
@@ -98,12 +194,26 @@ export function worktreeClaimed(
   workspace: string,
 ) {
   return !!orm
-    .select({ id: tasks.id })
-    .from(tasks)
+    .select({ key: taskWorkspaces.task_key })
+    .from(taskWorkspaces)
     .where(
-      sql`json_extract(${tasks.body}, '$.branch') = ${branch} or json_extract(${tasks.body}, '$.workspace') = ${workspace}`,
+      or(eq(taskWorkspaces.branch, branch), eq(taskWorkspaces.path, workspace)),
     )
     .get();
+}
+
+/**
+ * Looks up what each task matching `where` holds in other tables. Few tasks
+ * hold anything, so this reads those rows once for all of them.
+ */
+function readParts(orm: Database["orm"], where: SQL | undefined) {
+  const waiting = readWaiting(orm, where);
+  const requests = readOpenRequests(orm, where);
+
+  return (id: string): TaskParts => ({
+    ...(waiting.get(id) ?? { queue: [], pending_steers: [] }),
+    pending_input: requests.get(id),
+  });
 }
 
 /** The decoded tasks matching `where`, in `order`, up to `limit`. */
@@ -116,12 +226,16 @@ export function readTasks(
   const query = orm
     .select(taskColumns)
     .from(tasks)
+    .leftJoin(taskTurns, currentTurn)
+    .leftJoin(taskWorkspaces, eq(taskWorkspaces.task_key, tasks.key))
+    .leftJoin(taskSessions, eq(taskSessions.task_key, tasks.key))
     .where(where)
     .orderBy(...(order ? [order] : []));
 
-  return (limit === undefined ? query : query.limit(limit))
-    .all()
-    .map(decodeTask);
+  const rows = (limit === undefined ? query : query.limit(limit)).all();
+  const parts = readParts(orm, where);
+
+  return rows.map((row) => decodeTask(row, parts(row.id)));
 }
 
 /**
@@ -134,7 +248,7 @@ function newestEvent(orm: Database["orm"], types: readonly string[]) {
   const id = orm
     .select({ id: max(latest.id) })
     .from(latest)
-    .where(and(eq(latest.task_id, tasks.id), inArray(latest.type, types)));
+    .where(and(eq(latest.task_key, tasks.key), inArray(latest.type, types)));
 
   return sql<number | null>`(${id})`;
 }
@@ -156,6 +270,9 @@ export function listEntries(
   order: SQL,
   withRead: boolean,
 ) {
+  const where = taskFilters(owner, filters);
+  const parts = readParts(orm, where);
+
   return orm
     .select({
       task: taskColumns,
@@ -165,13 +282,16 @@ export function listEntries(
       ...(withRead && { read: readFields }),
     })
     .from(tasks)
+    .leftJoin(taskTurns, currentTurn)
+    .leftJoin(taskWorkspaces, eq(taskWorkspaces.task_key, tasks.key))
+    .leftJoin(taskSessions, eq(taskSessions.task_key, tasks.key))
     .leftJoin(events, eq(events.id, newestEvent(orm, ["agent.reply"])))
-    .where(taskFilters(owner, filters))
+    .where(where)
     .orderBy(order)
     .all()
     .map(({ task, reply, archivedAt, pinPosition, read }) => ({
-      task: decodeTask(task),
-      reply: reply ? decodeEvent(reply) : undefined,
+      task: decodeTask(task, parts(task.id)),
+      reply: reply ? decodeEvent(reply, task.id) : undefined,
       archivedAt: archivedAt ?? undefined,
       pinPosition: pinPosition ?? undefined,
       read,

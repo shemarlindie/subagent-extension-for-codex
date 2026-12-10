@@ -140,7 +140,6 @@ export async function startTask(
       owner,
       created_by: authority,
       status: "queued",
-      instructions_sent: 0,
       pending_steers: [],
       queue: [],
       created_at: now(),

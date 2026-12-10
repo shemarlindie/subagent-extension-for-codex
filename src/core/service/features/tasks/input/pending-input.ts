@@ -10,6 +10,7 @@ import {
   timingOutcome,
   type TimingOutcome,
 } from "../runtime/timing.ts";
+import { decideRequest } from "../storage/input-requests.ts";
 import type { Store } from "../storage/store.ts";
 
 type InputResponse = Awaited<ReturnType<RunContext["input"]>>;
@@ -202,6 +203,15 @@ export class PendingInput {
         : undefined;
 
     this.store.taskTransaction(t, () => {
+      // Before the save, which dismisses a request left open.
+      decideRequest(
+        this.store.database.orm,
+        request.id,
+        response.approved,
+        authority,
+        answers,
+      );
+
       clearPendingInput(t);
       t.status = "running";
       this.store.save(t);

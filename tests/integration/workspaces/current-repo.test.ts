@@ -69,7 +69,6 @@ function task(repository: string, revision = "HEAD"): Task {
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
     created_by: "user",
-    instructions_sent: 0,
     pending_steers: [],
     queue: [],
     turn: 0,

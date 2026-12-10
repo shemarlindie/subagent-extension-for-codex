@@ -107,7 +107,7 @@ test.each(["empty", "interrupt and send"])(
       );
 
       assert.deepEqual(
-        resumed.store.messages.list(t.id).map((m) => m.message),
+        resumed.store.messages.delivered(t.id).map((m) => m.message),
         mode === "empty" ? ["last"] : ["waiting", "last"],
       );
     } finally {

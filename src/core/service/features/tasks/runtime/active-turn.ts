@@ -18,8 +18,8 @@ export class ActiveTurn {
   reply?: EventPayloadMap["agent.reply"];
   costReported?: true;
   nativeCompletedAt?: number;
-  /** How many stored messages the session had before the current root turn. */
-  sentBefore: number;
+  /** The provider has the root turn's prompt and hasn't said whether its session got it. */
+  prompted = false;
   /** When the current root turn runs out of time, or null without a limit. */
   deadline: number | null = null;
   private ended = false;
@@ -30,14 +30,33 @@ export class ActiveTurn {
     private control: Control,
     readonly done: Promise<void>,
   ) {
-    this.sentBefore = task.instructions_sent;
-
     this.input = new PendingInput(
       task,
       control.store,
       control.providers.get(task.provider)?.taskPolicy,
       this.abort.signal,
     );
+  }
+
+  /**
+   * Records that the session has the prompt's messages. A turn that ends
+   * without word from its provider counts them as received too.
+   */
+  promptReceived() {
+    if (!this.prompted) return;
+    const { store } = this.control;
+
+    store.recordEffect(() => {
+      store.messages.received(this.task.id, this.task.turn);
+      store.database.afterCommit(() => (this.prompted = false));
+    });
+  }
+
+  /** Keeps the prompt's messages for a later turn, even after they were reported sent. */
+  holdPrompt() {
+    const { store } = this.control;
+    this.prompted = false;
+    store.recordEffect(() => store.messages.held(this.task.id, this.task.turn));
   }
 
   clearDeadline() {
