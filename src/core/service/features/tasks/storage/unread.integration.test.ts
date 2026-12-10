@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 
+import { eq } from "drizzle-orm";
 import { test } from "vitest";
 
 import { startSchema, type Task } from "../../../../shared/tasks/model.ts";
+import { attention as needsAttention, tasks } from "./schema.ts";
 import { Store } from "./store.ts";
 
 function fixture(t: { onTestFinished(fn: () => void): void }) {
@@ -133,17 +135,6 @@ test("marking read or unread announces a change without touching the task", (t) 
   assert.deepEqual(store.get(task.id, "alice"), before);
 });
 
-test("deleting a task deletes what the user saw of it", (t) => {
-  const { store, task } = fixture(t);
-  store.markUnread(task);
-  store.delete(task.id, "alice");
-
-  assert.deepEqual(
-    store.database.client.prepare("SELECT * FROM task_read").all(),
-    [],
-  );
-});
-
 test("list state gives each listed task its own read state and latest reply", (t) => {
   const { store, task } = fixture(t);
 
@@ -192,9 +183,11 @@ test("a task needs attention until it is completed, read and not blocked on the 
   const { store, task } = fixture(t);
 
   const attention = () =>
-    store.database.client
-      .prepare("SELECT attention FROM tasks WHERE id = ?")
-      .get(task.id)?.attention;
+    store.database.orm
+      .select({ needed: needsAttention })
+      .from(tasks)
+      .where(eq(tasks.id, task.id))
+      .get()?.needed;
 
   const save = (changes: Partial<Task>) =>
     store.save(Object.assign(task, changes));

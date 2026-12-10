@@ -57,18 +57,14 @@ test("a fresh database gets every active table and the connection settings", (t)
     "events",
     "file_changes",
     "project_roots",
-    "task_archive",
     "task_attachments",
     "task_messages",
     "task_pending_updates",
-    "task_pins",
-    "task_read",
     "task_search",
     "task_search_config",
     "task_search_data",
     "task_search_docsize",
     "task_search_idx",
-    "task_search_keys",
     "task_send_receipts",
     "tasks",
     "user_settings",
@@ -85,8 +81,10 @@ test("reopening applies nothing twice and keeps existing rows", (t) => {
   const first = openDatabase(path);
 
   first.client
-    .prepare("INSERT INTO tasks(id,owner,body) VALUES(?,?,?)")
-    .run("kept", "alice", "{}");
+    .prepare(
+      "INSERT INTO tasks(id,owner,status,created_at,repository,body) VALUES(?,?,?,?,?,?)",
+    )
+    .run("kept", "alice", "queued", "2001-01-01T00:00:00Z", "/repo", "{}");
 
   const applied = ledger(first.client);
   first.close();
@@ -178,13 +176,12 @@ function migratedCopy(t: { onTestFinished(fn: () => void): void }) {
   cpSync(migrationsFolder, folder, { recursive: true });
   openDatabase(path, folder).close();
 
-  const addMigration = (name: string) => {
+  const addMigration = (
+    name: string,
+    sql = `CREATE TABLE ${name.replace(/^\d+_/, "")}(id TEXT PRIMARY KEY);`,
+  ) => {
     mkdirSync(join(folder, name));
-
-    writeFileSync(
-      join(folder, name, "migration.sql"),
-      `CREATE TABLE ${name.replace(/^\d+_/, "")}(id TEXT PRIMARY KEY);`,
-    );
+    writeFileSync(join(folder, name, "migration.sql"), sql);
   };
 
   const backups = () => {
@@ -197,6 +194,51 @@ function migratedCopy(t: { onTestFinished(fn: () => void): void }) {
 
   return { dir, path, folder, addMigration, backups };
 }
+
+test("a table rebuild keeps the rows that reference it, and a migration that orphans a row rolls back", (t) => {
+  const { path, folder, addMigration } = migratedCopy(t);
+
+  const statements = (...sql: string[]) =>
+    sql.join(";--> statement-breakpoint\n");
+
+  const count = (client: DatabaseSync, table: string) =>
+    client.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()?.n;
+
+  addMigration(
+    "29990101000000_parent",
+    statements(
+      "CREATE TABLE parent(id TEXT PRIMARY KEY)",
+      "CREATE TABLE child(parent_id TEXT NOT NULL REFERENCES parent(id) ON DELETE CASCADE)",
+      "INSERT INTO parent VALUES('kept')",
+      "INSERT INTO child VALUES('kept')",
+    ),
+  );
+
+  addMigration(
+    "29990102000000_rebuild",
+    statements(
+      "CREATE TABLE __new_parent(id TEXT PRIMARY KEY, note TEXT)",
+      "INSERT INTO __new_parent(id) SELECT id FROM parent",
+      "DROP TABLE parent",
+      "ALTER TABLE __new_parent RENAME TO parent",
+    ),
+  );
+
+  const rebuilt = openDatabase(path, folder);
+  assert.equal(count(rebuilt.client, "child"), 1);
+  rebuilt.close();
+
+  addMigration("29990103000000_orphan", "DELETE FROM parent");
+
+  assert.throws(
+    () => openDatabase(path, folder),
+    /left a row in child without its parent row/,
+  );
+
+  const after = new DatabaseSync(path);
+  t.onTestFinished(() => after.close());
+  assert.equal(count(after, "parent"), 1);
+});
 
 test("no backup is made of a new database or when nothing is pending", async (t) => {
   const { dir, path, folder, backups } = migratedCopy(t);
@@ -211,8 +253,10 @@ test("pending migrations back up the database as it was first, compressed later"
   const previous = ledger(db.client);
 
   db.client
-    .prepare("INSERT INTO tasks(id,owner,body) VALUES(?,?,?)")
-    .run("kept", "alice", "{}");
+    .prepare(
+      "INSERT INTO tasks(id,owner,status,created_at,repository,body) VALUES(?,?,?,?,?,?)",
+    )
+    .run("kept", "alice", "queued", "2001-01-01T00:00:00Z", "/repo", "{}");
 
   db.close();
   addMigration("29990101000000_notes");
@@ -310,7 +354,7 @@ test("the service converts a database to incremental vacuum, reclaiming free pag
     Number(Object.values(db.client.prepare(`PRAGMA ${name}`).get() ?? {})[0]);
 
   db.client.exec(
-    "INSERT INTO tasks(id,owner,body) VALUES('a','alice',json_object('x',printf('%.*c', 500000, 'x'))); DELETE FROM tasks",
+    "INSERT INTO tasks(id,owner,status,created_at,repository,body) VALUES('a','alice','queued','','',json_object('x',printf('%.*c', 500000, 'x'))); DELETE FROM tasks",
   );
 
   assert.ok(pragma("freelist_count") > 0);

@@ -20,10 +20,7 @@ import type {
   HasNoPayload,
 } from "../../../../shared/events/event-types.ts";
 import type { Event } from "../../../../shared/events/types.ts";
-import {
-  READ_EVENTS,
-  type ReadState,
-} from "../../../../shared/tasks/conversation/unread.ts";
+import { type ReadState } from "../../../../shared/tasks/conversation/unread.ts";
 import { type Task } from "../../../../shared/tasks/model.ts";
 import type { ReadCompletedPaging } from "../../../../shared/tasks/read-completed-pages.ts";
 import { now } from "../../../../shared/time.ts";
@@ -43,19 +40,20 @@ import { MessageStore } from "./message-store.ts";
 import { clearEndedRequests } from "./pending-update-store.ts";
 import { publishListeners } from "./publish-listeners.ts";
 import { ReadMetrics } from "./read-metrics.ts";
-import { events, taskRead, tasks } from "./schema.ts";
+import { events, tasks } from "./schema.ts";
+import { encodeTask } from "./stored.ts";
 import { registerTaskSearch, taskListRows } from "./task-list-rows.ts";
 import {
   listEntries,
   readFields,
   readTasks,
-  refreshAttention,
+  recordActivity,
   taskFilters,
   type TaskFilters,
 } from "./task-rows.ts";
 
-// The ID breaks ties, so read completed pages keep a stable order.
-const newest = sql`${tasks.created_at} desc, ${tasks.id} desc`;
+// The order tasks were made in breaks ties, as in read completed pages.
+const newest = sql`${tasks.created_at} desc, ${tasks.key} desc`;
 
 /**
  * Task and event persistence, and the bus that announces committed changes:
@@ -155,16 +153,23 @@ export class Store {
     if (!this.rollback) return this.transaction(() => this.save(t));
 
     const updated_at = now();
-    const body = JSON.stringify({ ...t, updated_at });
+    const row = encodeTask({ ...t, updated_at });
 
     this.orm
       .insert(tasks)
-      .values({ id: t.id, owner: t.owner, body })
-      .onConflictDoUpdate({ target: tasks.id, set: { body } })
+      .values(row)
+      .onConflictDoUpdate({
+        target: tasks.id,
+        set: {
+          status: row.status,
+          conversation_id: row.conversation_id,
+          repository: row.repository,
+          body: row.body,
+        },
+      })
       .run();
 
     clearEndedRequests(this.orm, t);
-    refreshAttention(this.orm, t.id);
     const previous = t.updated_at;
 
     this.rollback.push(() => {
@@ -347,7 +352,8 @@ export class Store {
       occurredAt,
     );
 
-    if (READ_EVENTS.includes(type)) refreshAttention(this.orm, t.id);
+    recordActivity(this.orm, t.id, e.id, type, data);
+
     this.database.afterCommit(() => this.publish("event", e, t.owner));
     this.markChanged(t.owner);
 
@@ -378,7 +384,7 @@ export class Store {
    */
   readState(id: string): ReadState {
     const state = this.orm
-      .select(readFields(this.orm))
+      .select(readFields)
       .from(tasks)
       .where(eq(tasks.id, id))
       .get();
@@ -397,38 +403,27 @@ export class Store {
     const newest = this.lastEventId(t.id);
     const read = Math.min(through ?? newest, newest);
 
-    this.mark(t, read, false, sql`max(${taskRead.through}, ${read})`);
+    this.mark(t, false, sql`max(${tasks.last_read_event_id}, ${read})`);
   }
 
   /** Marks a task unread from this event, even when it moves the read point back. */
   markUnreadFrom(t: Task, from: number) {
-    const through = Math.min(from - 1, this.lastEventId(t.id));
-    this.mark(t, through, false, through);
+    this.mark(t, false, Math.min(from - 1, this.lastEventId(t.id)));
   }
 
   /** Marks a task unread while keeping its existing read position. */
   markUnread(t: Task) {
-    this.mark(t, 0, true);
+    this.mark(t, true);
   }
 
-  private mark(
-    t: Task,
-    through: number,
-    unread: boolean,
-    updateThrough?: number | SQL,
-  ) {
-    // The mark and the task's attention commit together.
+  private mark(t: Task, unread: boolean, through?: number | SQL) {
     this.recordEffect(() => {
       this.orm
-        .insert(taskRead)
-        .values({ task_id: t.id, through, unread })
-        .onConflictDoUpdate({
-          target: taskRead.task_id,
-          set: { through: updateThrough, unread },
-        })
+        .update(tasks)
+        .set({ marked_unread: unread, last_read_event_id: through })
+        .where(eq(tasks.id, t.id))
         .run();
 
-      refreshAttention(this.orm, t.id);
       this.markChanged(t.owner);
     });
   }

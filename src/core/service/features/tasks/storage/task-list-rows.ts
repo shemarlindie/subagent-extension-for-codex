@@ -1,4 +1,14 @@
-import { and, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 
 import {
   READ_COMPLETED_PAGE_SIZE,
@@ -7,7 +17,7 @@ import {
 } from "../../../../shared/tasks/read-completed-pages.ts";
 import { matchesSearch } from "../../../../shared/tasks/task-list.ts";
 import type { Database } from "../../../platform/database/database.ts";
-import { taskPins, tasks, taskSearchKeys } from "./schema.ts";
+import { attention, tasks } from "./schema.ts";
 import { taskFilters, type TaskFilters } from "./task-rows.ts";
 
 /** The SQL function `searchMatch` calls, registered by `registerTaskSearch`. */
@@ -23,7 +33,7 @@ const INDEXED_SEARCH_LENGTH = 3;
  */
 export function registerTaskSearch(database: Database) {
   database.client.exec(
-    "create temp table if not exists task_search_hits (id text primary key)",
+    "create temp table if not exists task_search_hits (key integer primary key)",
   );
 
   database.client.function(
@@ -57,12 +67,13 @@ const indexed = (search: string) => [...search].length >= INDEXED_SEARCH_LENGTH;
  */
 const searchMatch = (search: string) =>
   indexed(search)
-    ? sql<number>`(+${tasks.id} in temp.task_search_hits)`
+    ? sql<number>`(+${tasks.key} in temp.task_search_hits)`
     : sql<number>`${sql.raw(SEARCH_FUNCTION)}(${tasks.id}, ${bodyText("title")}, ${bodyText("description")}, ${bodyText("worker_profile")}, ${search})`;
 
 /**
- * Replaces the search hits with the tasks whose searched text contains
- * `search`, matched once through the full-text index for the whole read.
+ * Replaces the search hits with the keys of the tasks whose searched text
+ * contains `search`, matched once through the full-text index for the whole
+ * read.
  */
 function findSearchHits(orm: Database["orm"], search: string) {
   const phrase = `"${search.replaceAll('"', '""')}"`;
@@ -70,20 +81,18 @@ function findSearchHits(orm: Database["orm"], search: string) {
   orm.run(sql`delete from temp.task_search_hits`);
 
   orm.run(
-    sql`insert into temp.task_search_hits select k.task_id from task_search s join ${taskSearchKeys} k on k.key = s.rowid where task_search match ${phrase}`,
+    sql`insert into temp.task_search_hits select rowid from task_search where task_search match ${phrase}`,
   );
 }
 
-const unpinned = sql`not exists (select 1 from ${taskPins} where ${taskPins.task_id} = ${tasks.id})`;
-
 /** A completed task the owner has read, unpinned and not waiting on them. */
-const readCompleted = and(eq(tasks.attention, 0), unpinned);
+const readCompleted = and(sql`${attention} = 0`, isNull(tasks.pin_position));
 
-const newestFirst = [desc(tasks.created_at), desc(tasks.id)];
-const position = sql`(${tasks.created_at}, ${tasks.id})`;
+const newestFirst = [desc(tasks.created_at), desc(tasks.key)];
+const position = sql`(${tasks.created_at}, ${tasks.key})`;
 
 const at = (cursor: ReadCompletedCursor) =>
-  sql`(${cursor.created_at}, ${cursor.id})`;
+  sql`(${cursor.created_at}, ${cursor.key})`;
 
 /**
  * The rows matching `where` that a paged read lists for one project, newest
@@ -98,7 +107,7 @@ function projectPage(
 ) {
   const rows = (condition?: SQL, limit?: number) => {
     const query = orm
-      .select({ id: tasks.id, created_at: sql<string>`${tasks.created_at}` })
+      .select({ id: tasks.id, created_at: tasks.created_at, key: tasks.key })
       .from(tasks)
       .where(and(where, condition))
       .orderBy(...newestFirst);
@@ -120,19 +129,15 @@ function projectPage(
 
 /** The tasks matching `scope` that always list: pinned or needing attention. */
 function listedIds(orm: Database["orm"], scope: SQL | undefined) {
-  return [
-    ...orm
+  const ids = (condition: SQL) =>
+    orm
       .select({ id: tasks.id })
       .from(tasks)
-      .where(and(scope, eq(tasks.attention, 1)))
-      .all(),
-    ...orm
-      .select({ id: tasks.id })
-      .from(taskPins)
-      .innerJoin(tasks, eq(tasks.id, taskPins.task_id))
-      .where(scope)
-      .all(),
-  ].map((row) => row.id);
+      .where(and(scope, condition))
+      .all()
+      .map((row) => row.id);
+
+  return [...ids(sql`${attention} = 1`), ...ids(isNotNull(tasks.pin_position))];
 }
 
 /**
@@ -189,7 +194,7 @@ export function taskListRows(
 
   const totals = orm
     .select({
-      repository: sql<string>`${tasks.repository}`,
+      repository: tasks.repository,
       total: count(),
       matching: sql<number>`sum(${matches})`,
     })
@@ -217,7 +222,10 @@ export function taskListRows(
 
     for (const row of [...loaded, ...added]) listed(repository, row.id, true);
     const last = added.at(-1);
-    if (last) through[repository] = last;
+
+    if (last) {
+      through[repository] = { created_at: last.created_at, key: last.key };
+    }
   }
 
   // Kept read completed tasks that no page listed.
@@ -227,7 +235,7 @@ export function taskListRows(
     for (const row of orm
       .select({
         id: tasks.id,
-        repository: sql<string>`${tasks.repository}`,
+        repository: tasks.repository,
         match: matches,
       })
       .from(tasks)

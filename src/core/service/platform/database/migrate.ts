@@ -11,6 +11,11 @@ const LEDGER = "__drizzle_migrations";
  * before opening a deferred transaction, so two processes starting together
  * could both run the same migration; taking the write lock first makes the
  * second wait, then find nothing to apply.
+ *
+ * Call it before enabling foreign keys. A migration that rebuilds a table
+ * drops the old one, which would cascade to its children with foreign keys
+ * on, and SQLite ignores `PRAGMA foreign_keys` inside a transaction. The
+ * migrations' references are checked before the commit instead.
  */
 export function migrate(client: DatabaseSync, folder: string, path: string) {
   const migrations = readMigrationFiles({ migrationsFolder: folder });
@@ -70,6 +75,14 @@ export function migrate(client: DatabaseSync, folder: string, path: string) {
         migration.folderMillis,
         migration.name,
         new Date().toISOString(),
+      );
+    }
+
+    const broken = client.prepare("PRAGMA foreign_key_check").get();
+
+    if (broken) {
+      throw new Error(
+        `Migrating ${path} left a row in ${String(broken.table)} without its ${String(broken.parent)} row`,
       );
     }
 

@@ -105,7 +105,9 @@ export function lightList<T extends ListedTask>(
 }
 
 /** A task's place in the list and whether paging applies to it. */
-type PagedRow = ReadCompletedCursor & {
+type PagedRow = {
+  id: string;
+  created_at: string;
   repository: string;
   /** A completed task the user has read, unpinned and not waiting on them. */
   readCompleted: boolean;
@@ -115,11 +117,12 @@ type PagedRow = ReadCompletedCursor & {
 
 const olderThan = (row: ReadCompletedCursor, cursor: ReadCompletedCursor) =>
   row.created_at < cursor.created_at ||
-  (row.created_at === cursor.created_at && row.id < cursor.id);
+  (row.created_at === cursor.created_at && row.key < cursor.key);
 
 /**
  * Mirrors the service's `taskListRows` over fixture rows, which run newest
- * first. `keep` holds the included tasks and the newest one.
+ * first, so their position from the end stands in for `key`. `keep` holds the
+ * included tasks and the newest one.
  */
 export function pageReadCompleted(
   rows: readonly PagedRow[],
@@ -130,7 +133,7 @@ export function pageReadCompleted(
   const added: Record<string, number> = {};
 
   // A row the list's pages hold, extending its project's cursor when a page takes it.
-  const paged = (row: PagedRow) => {
+  const paged = (row: PagedRow & ReadCompletedCursor) => {
     if (!paging || !row.matches) return false;
     const cursor = paging.through?.[row.repository];
     if (cursor && !olderThan(row, cursor)) return true;
@@ -145,7 +148,7 @@ export function pageReadCompleted(
     }
 
     added[row.repository] = count + 1;
-    through[row.repository] = { created_at: row.created_at, id: row.id };
+    through[row.repository] = { created_at: row.created_at, key: row.key };
 
     return true;
   };
@@ -154,8 +157,10 @@ export function pageReadCompleted(
   const counts: Record<string, number> = {};
   const matching: Record<string, number> = {};
 
-  for (const row of rows) {
-    if (!row.readCompleted || paged(row) || keep.has(row.id)) {
+  for (const [index, row] of rows.entries()) {
+    const key = rows.length - index;
+
+    if (!row.readCompleted || paged({ ...row, key }) || keep.has(row.id)) {
       ids.push(row.id);
       continue;
     }

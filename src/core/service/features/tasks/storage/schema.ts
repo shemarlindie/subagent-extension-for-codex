@@ -6,44 +6,81 @@ import {
   sqliteTable,
   text,
   uniqueIndex,
+  type SQLiteColumn,
 } from "drizzle-orm/sqlite-core";
 
-/** A virtual column holding a field of the task's JSON body. */
-const bodyField = (field: string) =>
-  text().generatedAlwaysAs(sql.raw(`json_extract(body, '$.${field}')`), {
-    mode: "virtual",
-  });
+/** The task columns the list expressions read. */
+interface ListColumns {
+  status: SQLiteColumn;
+  archived_at: SQLiteColumn;
+  pin_position: SQLiteColumn;
+  last_read_event_id: SQLiteColumn;
+  last_activity_event_id: SQLiteColumn;
+  marked_unread: SQLiteColumn;
+  turn_blocked_on_owner: SQLiteColumn;
+  body: SQLiteColumn;
+}
+
+const archivedOf = (t: ListColumns) =>
+  sql<boolean>`(${t.archived_at} is not null)`;
+
+// The task waits on its owner while `turn_blocked_on_owner` is its turn.
+const attentionOf = (t: ListColumns) =>
+  sql<boolean>`(not (${t.status} = 'completed' and ${t.turn_blocked_on_owner} is not json_extract(${t.body}, '$.turn') and not ${t.marked_unread} and ${t.last_read_event_id} >= ${t.last_activity_event_id}))`;
 
 /**
- * Tasks keep their state as a JSON body; `owner` scopes every lookup. The
- * body fields that task reads filter and sort on are indexed generated
- * columns.
+ * One row per task. `id` is the task's identity. `key` numbers tasks in the
+ * order they were made: it breaks ties in creation time, and it is the rowid
+ * of the `task_search` full-text index, which `VACUUM` keeps. `owner` scopes
+ * every lookup. The JSON `body` holds the task's other fields.
  *
- * `attention` is 0 for a completed task the owner has read that isn't
- * blocked on them, and 1 otherwise. The store recomputes it with every write
- * to those inputs, so task lists can page read completed tasks by index.
+ * The owner's state lives on the row: when they archived the task, their pin
+ * position, the newest event they have read and whether they marked it unread.
+ * `last_activity_event_id` is the newest event that makes the task unread.
+ * `turn_blocked_on_owner` is the turn whose newest reply waits on the owner, so
+ * the next turn moves past it without a write. The task list indexes hold the
+ * `archived` and `attention` expressions over them, which queries must compare
+ * with 0 or 1 to use the indexes.
  */
 export const tasks = sqliteTable(
   "tasks",
   {
-    id: text().primaryKey(),
+    key: integer().primaryKey(),
+    id: text().notNull().unique(),
     owner: text().notNull(),
+    status: text().notNull(),
+    created_at: text().notNull(),
+    conversation_id: text(),
+    repository: text().notNull(),
     body: text().notNull(),
-    status: bodyField("status"),
-    created_at: bodyField("created_at"),
-    conversation_id: bodyField("conversation_id"),
-    repository: bodyField("repository"),
-    attention: integer().notNull().default(1),
+    archived_at: text(),
+    archive_cleaned_at: text(),
+    pin_position: integer(),
+    last_read_event_id: integer().notNull().default(0),
+    marked_unread: integer({ mode: "boolean" }).notNull().default(false),
+    last_activity_event_id: integer().notNull().default(0),
+    turn_blocked_on_owner: integer(),
   },
   (t) => [
-    index("tasks_owner_newest").on(t.owner, t.created_at, t.id),
-    index("tasks_owner_attention").on(
+    index("tasks_list").on(
       t.owner,
-      t.attention,
+      archivedOf(t),
+      attentionOf(t),
+      t.pin_position,
       t.repository,
       t.created_at,
+      t.key,
       t.id,
     ),
+    index("tasks_newest").on(t.owner, archivedOf(t), t.created_at, t.key, t.id),
+    index("tasks_pinned")
+      .on(t.owner, t.pin_position)
+      .where(sql`${t.pin_position} is not null`),
+    index("tasks_archive_cleanup")
+      .on(t.archived_at)
+      .where(
+        sql`${t.archived_at} is not null and ${t.archive_cleaned_at} is null`,
+      ),
     index("tasks_owner_conversation").on(
       t.owner,
       t.conversation_id,
@@ -52,6 +89,16 @@ export const tasks = sqliteTable(
     index("tasks_status").on(t.status),
   ],
 );
+
+/** Whether the owner archived the task, as the task list indexes hold it. */
+export const archived = archivedOf(tasks);
+
+/**
+ * Whether the task needs the owner's attention, as the task list indexes hold
+ * it: false only for a completed task that isn't blocked on the owner, that
+ * they haven't marked unread and whose activity they have read.
+ */
+export const attention = attentionOf(tasks);
 
 /** Explicit turn assignment. Keep its JSON type and let the decoder identify malformed events. */
 export const serviceTurn = sql`case when json_valid(data) then json_extract(data, '$.service_turn') end`;
@@ -90,19 +137,6 @@ export const events = sqliteTable(
 );
 
 /**
- * What the user has read of each task: its events through `through`, and
- * whether they marked it unread since. A task without a row has been read
- * through none of its events.
- */
-export const taskRead = sqliteTable("task_read", {
-  task_id: text()
-    .primaryKey()
-    .references(() => tasks.id, { onDelete: "cascade" }),
-  through: integer().notNull(),
-  unread: integer({ mode: "boolean" }).notNull(),
-});
-
-/**
  * Worker updates the parent agent still has to pick up, by event. A message
  * read that returns an update, the user's dismissal or the end of its request
  * clears it by deleting its row.
@@ -124,45 +158,6 @@ export const pendingUpdates = sqliteTable(
   },
   (t) => [index("task_pending_updates_request").on(t.task_id, t.request_id)],
 );
-
-/**
- * Tasks the user archived to keep them out of the panel's task lists, and
- * when. A task without a row isn't archived. `cleaned_at` records when the
- * archive cleanup ran for this archive.
- */
-export const taskArchive = sqliteTable("task_archive", {
-  task_id: text()
-    .primaryKey()
-    .references(() => tasks.id, { onDelete: "cascade" }),
-  archived_at: text().notNull(),
-  cleaned_at: text(),
-});
-
-/**
- * Tasks the user pinned to the top of the panel's task list. An owner's
- * pinned tasks list by ascending `position`, numbered from 0. A task without
- * a row isn't pinned.
- */
-export const taskPins = sqliteTable("task_pins", {
-  task_id: text()
-    .primaryKey()
-    .references(() => tasks.id, { onDelete: "cascade" }),
-  position: integer().notNull(),
-});
-
-/**
- * A stable integer key per task, used as the rowid of the `task_search`
- * full-text index, since a task's own rowid can change on `VACUUM`. The
- * `task-search-index` migration defines the index and the triggers on `tasks`
- * that keep both current.
- */
-export const taskSearchKeys = sqliteTable("task_search_keys", {
-  key: integer().primaryKey(),
-  task_id: text()
-    .notNull()
-    .unique()
-    .references(() => tasks.id, { onDelete: "cascade" }),
-});
 
 /**
  * The messages each task's worker has received or is about to, in the order

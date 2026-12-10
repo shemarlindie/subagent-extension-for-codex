@@ -23,7 +23,14 @@ function storedEvent(
 
   db.orm
     .insert(tasks)
-    .values({ id: "task-1", owner: "chat-1", body: "{}" })
+    .values({
+      id: "task-1",
+      owner: "chat-1",
+      status: "queued",
+      created_at: "2026-10-09T00:00:00.000Z",
+      repository: "/repo",
+      body: "{}",
+    })
     .run();
 
   db.orm
