@@ -66,7 +66,7 @@ test("archive marks and pins are removed with a deleted task", (t) => {
   );
 
   store.database.client
-    .prepare("UPDATE task_archive SET archived_at = ? WHERE task_id = ?")
+    .prepare("UPDATE tasks SET archived_at = ? WHERE id = ?")
     .run("2000-01-01T00:00:00.000Z", "mine");
 
   archive.setArchived("alice", ["mine"], true);

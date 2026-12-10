@@ -1,15 +1,16 @@
-import { asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 
 import {
   reorderPins,
   type PinResult,
   type TaskPin,
 } from "../../../../shared/tasks/pins.ts";
-import { taskArchive, taskPins, tasks } from "./schema.ts";
+import { tasks } from "./schema.ts";
 import type { Store } from "./store.ts";
 
 /**
- * Which tasks the user pinned to the top of the task list, and in what order.
+ * Which tasks the user pinned to the top of the task list, and in what order,
+ * as each task row's `pin_position`.
  * Like archiving, pinning changes only what the panel lists.
  */
 export class PinStore {
@@ -52,8 +53,9 @@ export class PinStore {
 
       if (unpinned.length) {
         this.orm
-          .delete(taskPins)
-          .where(inArray(taskPins.task_id, unpinned))
+          .update(tasks)
+          .set({ pin_position: null })
+          .where(inArray(tasks.id, unpinned))
           .run();
       }
 
@@ -61,9 +63,9 @@ export class PinStore {
         if (positions.get(id) === position) return;
 
         this.orm
-          .insert(taskPins)
-          .values({ task_id: id, position })
-          .onConflictDoUpdate({ target: taskPins.task_id, set: { position } })
+          .update(tasks)
+          .set({ pin_position: position })
+          .where(eq(tasks.id, id))
           .run();
       });
 
@@ -75,19 +77,18 @@ export class PinStore {
 
   private orderedPins(owner: string) {
     return this.orm
-      .select({ id: taskPins.task_id, position: taskPins.position })
-      .from(taskPins)
-      .innerJoin(tasks, eq(tasks.id, taskPins.task_id))
-      .where(eq(tasks.owner, owner))
-      .orderBy(asc(taskPins.position))
+      .select({ id: tasks.id, position: tasks.pin_position })
+      .from(tasks)
+      .where(and(eq(tasks.owner, owner), isNotNull(tasks.pin_position)))
+      .orderBy(asc(tasks.pin_position))
       .all();
   }
 
   private archived(id: string) {
     return !!this.orm
-      .select({ id: taskArchive.task_id })
-      .from(taskArchive)
-      .where(eq(taskArchive.task_id, id))
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(and(eq(tasks.id, id), isNotNull(tasks.archived_at)))
       .get();
   }
 }

@@ -1,22 +1,12 @@
-import {
-  and,
-  eq,
-  inArray,
-  isNotNull,
-  max,
-  not,
-  or,
-  sql,
-  type SQL,
-} from "drizzle-orm";
+import { and, eq, inArray, max, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import { READ_EVENTS } from "../../../../shared/tasks/conversation/unread.ts";
 import type { Task } from "../../../../shared/tasks/model.ts";
 import type { Database } from "../../../platform/database/database.ts";
 import { eventColumns } from "./event-records.ts";
-import { events, taskArchive, taskPins, taskRead, tasks } from "./schema.ts";
-import { decodeEvent, decodeTask } from "./stored.ts";
+import { archived, events, tasks } from "./schema.ts";
+import { decodeEvent, decodeTask, taskColumns } from "./stored.ts";
 
 /** Which tasks a list takes by archive state. */
 export const archivedFilters = ["exclude", "include", "only"] as const;
@@ -33,47 +23,40 @@ export interface TaskFilters {
   ids?: readonly string[];
 }
 
-/** A task the user archived. */
-const archived = sql`exists (select 1 from ${taskArchive} where ${taskArchive.task_id} = ${tasks.id})`;
+/** Whether the task has activity the owner hasn't read, or they marked it unread. */
+const unread = sql<number>`${tasks.marked_unread} or ${tasks.last_activity_event_id} > ${tasks.last_read_event_id}`;
 
 /**
- * The latest turn's reply ended with a blocked wrap-up, as `blockedOnUser`
- * decides, so the task waits on the user's answer.
+ * Records event `id` as the task's newest activity when its type makes the
+ * task unread, as `READ_EVENTS` lists them. A reply also records whether it
+ * blocks on the owner: it ended with a blocked wrap-up in the task's current
+ * turn, as `blockedOnUser` decides.
  */
-const blocked = sql`coalesce((select json_extract(reply.data, '$.wrap_up.blocked') = 1 and json_extract(reply.data, '$.turn') = json_extract(${tasks.body}, '$.turn') from ${events} reply where reply.task_id = ${tasks.id} and reply.type = 'agent.reply' order by reply.id desc limit 1), 0)`;
+export function recordActivity(
+  orm: Database["orm"],
+  t: Task,
+  id: number,
+  type: string,
+  data: Record<string, unknown>,
+) {
+  if (!READ_EVENTS.includes(type)) return;
 
-/** A field of the task's read mark, 0 without one. */
-const readMark = (field: typeof taskRead.through | typeof taskRead.unread) =>
-  sql<number>`coalesce((select ${field} from ${taskRead} where ${taskRead.task_id} = ${tasks.id}), 0)`;
+  const wrapUp = data.wrap_up as { blocked?: unknown } | undefined;
 
-const through = readMark(taskRead.through);
-
-/** Both list filtering and per-task indicators use the same read mark. */
-function unread(orm: Database["orm"]) {
-  return sql<number>`${readMark(taskRead.unread)} or coalesce(${newestEvent(orm, READ_EVENTS)}, 0) > ${through}`;
-}
-
-/**
- * Stores whether a task needs the owner's attention: 0 when it is completed,
- * not blocked on them and read, and 1 otherwise. The store calls this in the
- * transaction of every write to those inputs.
- */
-export function refreshAttention(orm: Database["orm"], id: string) {
   orm
     .update(tasks)
     .set({
-      attention: sql`case when ${tasks.status} = 'completed' and not ${blocked} and not (${unread(orm)}) then 0 else 1 end`,
+      last_activity_event_id: id,
+      ...(type === "agent.reply" && {
+        blocked_on_owner: wrapUp?.blocked === true && data.turn === t.turn,
+      }),
     })
-    .where(eq(tasks.id, id))
+    .where(eq(tasks.id, t.id))
     .run();
 }
 
 /** The condition for an owner's tasks that match `filters`. */
-export function taskFilters(
-  owner: string,
-  filters: TaskFilters,
-  archivedRow = archived,
-) {
+export function taskFilters(owner: string, filters: TaskFilters) {
   const matching = and(
     filters.conversation === undefined
       ? undefined
@@ -81,8 +64,8 @@ export function taskFilters(
     filters.repository === undefined
       ? undefined
       : eq(tasks.repository, filters.repository),
-    filters.archived === "only" ? archivedRow : undefined,
-    filters.archived === "exclude" ? not(archivedRow) : undefined,
+    filters.archived === "only" ? sql`${archived} = 1` : undefined,
+    filters.archived === "exclude" ? sql`${archived} = 0` : undefined,
     filters.ids === undefined ? undefined : inArray(tasks.id, [...filters.ids]),
   );
 
@@ -129,14 +112,14 @@ export function readTasks(
   limit?: number,
 ): Task[] {
   const query = orm
-    .select({ id: tasks.id, body: tasks.body })
+    .select(taskColumns)
     .from(tasks)
     .where(where)
     .orderBy(...(order ? [order] : []));
 
   return (limit === undefined ? query : query.limit(limit))
     .all()
-    .map((row) => decodeTask(row.id, row.body));
+    .map(decodeTask);
 }
 
 /**
@@ -154,10 +137,11 @@ function newestEvent(orm: Database["orm"], types: readonly string[]) {
   return sql<number | null>`(${id})`;
 }
 
-/** The persisted read mark and any later event that makes a task unread. */
-export function readFields(orm: Database["orm"]) {
-  return { through, unread: unread(orm).mapWith(Boolean) };
-}
+/** The owner's read mark, and whether later activity or their mark makes the task unread. */
+export const readFields = {
+  through: tasks.last_read_event_id,
+  unread: unread.mapWith(Boolean),
+};
 
 /**
  * Fetch the task, latest reply, archive time, pin position and optional read
@@ -172,22 +156,19 @@ export function listEntries(
 ) {
   return orm
     .select({
-      id: tasks.id,
-      body: tasks.body,
+      task: taskColumns,
       reply: eventColumns,
-      archivedAt: taskArchive.archived_at,
-      pinPosition: taskPins.position,
-      ...(withRead && { read: readFields(orm) }),
+      archivedAt: tasks.archived_at,
+      pinPosition: tasks.pin_position,
+      ...(withRead && { read: readFields }),
     })
     .from(tasks)
-    .leftJoin(taskArchive, eq(taskArchive.task_id, tasks.id))
-    .leftJoin(taskPins, eq(taskPins.task_id, tasks.id))
     .leftJoin(events, eq(events.id, newestEvent(orm, ["agent.reply"])))
-    .where(taskFilters(owner, filters, isNotNull(taskArchive.task_id)))
+    .where(taskFilters(owner, filters))
     .orderBy(order)
     .all()
-    .map(({ id, body, reply, archivedAt, pinPosition, read }) => ({
-      task: decodeTask(id, body),
+    .map(({ task, reply, archivedAt, pinPosition, read }) => ({
+      task: decodeTask(task),
       reply: reply ? decodeEvent(reply) : undefined,
       archivedAt: archivedAt ?? undefined,
       pinPosition: pinPosition ?? undefined,

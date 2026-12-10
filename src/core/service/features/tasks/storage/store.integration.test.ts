@@ -10,6 +10,7 @@ import { startSchema, type Task } from "../../../../shared/tasks/model.ts";
 import { useIncrementalVacuum } from "../../../platform/database/database.ts";
 import * as logging from "../../../platform/logging/logger.ts";
 import { Store } from "./store.ts";
+import { encodeTask } from "./stored.ts";
 
 function deletionFixture() {
   const store = new Store(":memory:");
@@ -485,24 +486,28 @@ test("stored tasks round-trip open provider state, and malformed ones fail with 
   assert.deepEqual(store.get(task.id, task.owner), withState);
 
   const insert = store.database.client.prepare(
-    "INSERT INTO tasks(id,owner,body) VALUES(?,?,?)",
+    "INSERT INTO tasks(id,owner,status,created_at,repository,body) VALUES(?,?,?,?,?,?)",
   );
 
-  const { owner: _owner, ...ownerless } = task;
+  const row = encodeTask(task);
+  const { title: _title, ...untitled } = JSON.parse(row.body);
 
   insert.run(
-    "ownerless",
+    "untitled",
     "alice",
-    JSON.stringify({ ...ownerless, id: "ownerless" }),
+    row.status,
+    row.created_at,
+    row.repository,
+    JSON.stringify(untitled),
   );
 
   assert.throws(
-    () => store.get("ownerless", "alice"),
-    /Stored task ownerless is malformed: .*owner/s,
+    () => store.get("untitled", "alice"),
+    /Stored task untitled is malformed: .*title/s,
   );
 
   // A list reports the bad record rather than hiding it.
-  assert.throws(() => store.list("alice", {}), /Stored task ownerless/);
+  assert.throws(() => store.list("alice", {}), /Stored task untitled/);
 });
 
 test("stored events whose data isn't a JSON object fail with their id", (t) => {

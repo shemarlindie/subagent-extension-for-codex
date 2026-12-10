@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, lte } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, lte, sql } from "drizzle-orm";
 
 import {
   archivable,
@@ -6,12 +6,12 @@ import {
 } from "../../../../shared/tasks/archive.ts";
 import type { Task } from "../../../../shared/tasks/model.ts";
 import { now } from "../../../../shared/time.ts";
-import { taskArchive, tasks } from "./schema.ts";
+import { tasks } from "./schema.ts";
 import type { Store } from "./store.ts";
 
 /**
- * Which tasks the user archived, and when. Archiving changes only what the
- * panel lists, so it never touches the task's own state.
+ * Which tasks the user archived, and when, on the task row. Archiving changes
+ * only what the panel lists, so it never touches the task's own state.
  */
 export class ArchiveStore {
   constructor(private store: Store) {}
@@ -23,9 +23,9 @@ export class ArchiveStore {
   /** Archives a task, keeping the time of an earlier archive. */
   private archive(t: Task) {
     this.orm
-      .insert(taskArchive)
-      .values({ task_id: t.id, archived_at: now() })
-      .onConflictDoNothing()
+      .update(tasks)
+      .set({ archived_at: now() })
+      .where(and(eq(tasks.id, t.id), isNull(tasks.archived_at)))
       .run();
 
     this.store.markChanged(t.owner);
@@ -34,8 +34,9 @@ export class ArchiveStore {
   /** Unarchives a task; one that isn't archived stays unchanged. */
   unarchive(t: Task) {
     const removed = this.orm
-      .delete(taskArchive)
-      .where(eq(taskArchive.task_id, t.id))
+      .update(tasks)
+      .set({ archived_at: null, archive_cleaned_at: null })
+      .where(and(eq(tasks.id, t.id), isNotNull(tasks.archived_at)))
       .run();
 
     if (removed.changes) this.store.markChanged(t.owner);
@@ -48,27 +49,27 @@ export class ArchiveStore {
   dueForCleanup(before: string) {
     return this.orm
       .select({
-        task_id: taskArchive.task_id,
-        archived_at: taskArchive.archived_at,
+        task_id: tasks.id,
+        archived_at: sql<string>`${tasks.archived_at}`,
         owner: tasks.owner,
       })
-      .from(taskArchive)
-      .innerJoin(tasks, eq(tasks.id, taskArchive.task_id))
+      .from(tasks)
       .where(
         and(
-          isNull(taskArchive.cleaned_at),
-          lte(taskArchive.archived_at, before),
+          isNotNull(tasks.archived_at),
+          isNull(tasks.archive_cleaned_at),
+          lte(tasks.archived_at, before),
         ),
       )
-      .orderBy(asc(taskArchive.archived_at))
+      .orderBy(asc(tasks.archived_at))
       .all();
   }
 
   /** Whether the archive started at `archivedAt` still awaits cleanup. */
   awaitsCleanup(taskId: string, archivedAt: string) {
     return !!this.orm
-      .select({ task_id: taskArchive.task_id })
-      .from(taskArchive)
+      .select({ id: tasks.id })
+      .from(tasks)
       .where(this.uncleaned(taskId, archivedAt))
       .get();
   }
@@ -76,18 +77,18 @@ export class ArchiveStore {
   /** Records that cleanup ran for the archive started at `archivedAt`. */
   cleaned(taskId: string, archivedAt: string) {
     this.orm
-      .update(taskArchive)
-      .set({ cleaned_at: now() })
+      .update(tasks)
+      .set({ archive_cleaned_at: now() })
       .where(this.uncleaned(taskId, archivedAt))
       .run();
   }
 
-  /** The task's archive row, if it started at `archivedAt` and isn't cleaned. */
+  /** The task, if its archive started at `archivedAt` and isn't cleaned. */
   private uncleaned(taskId: string, archivedAt: string) {
     return and(
-      eq(taskArchive.task_id, taskId),
-      eq(taskArchive.archived_at, archivedAt),
-      isNull(taskArchive.cleaned_at),
+      eq(tasks.id, taskId),
+      eq(tasks.archived_at, archivedAt),
+      isNull(tasks.archive_cleaned_at),
     );
   }
 

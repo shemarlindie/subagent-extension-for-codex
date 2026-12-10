@@ -15,7 +15,7 @@ import type { Event } from "../../../../shared/events/types.ts";
 import type { Task } from "../../../../shared/tasks/model.ts";
 import type { Database } from "../../../platform/database/database.ts";
 import { eventColumns } from "./event-records.ts";
-import { events, pendingUpdates, taskArchive, tasks } from "./schema.ts";
+import { events, pendingUpdates, tasks } from "./schema.ts";
 import type { Store } from "./store.ts";
 import { decodeEvent } from "./stored.ts";
 
@@ -92,12 +92,11 @@ export class PendingUpdateStore {
       .from(pendingUpdates)
       .innerJoin(tasks, eq(tasks.id, pendingUpdates.task_id))
       .innerJoin(events, eq(events.id, pendingUpdates.event_id))
-      .leftJoin(taskArchive, eq(taskArchive.task_id, pendingUpdates.task_id))
       .where(
         and(
           eq(tasks.owner, owner),
           eq(tasks.conversation_id, conversation),
-          isNull(taskArchive.task_id),
+          isNull(tasks.archived_at),
         ),
       )
       .orderBy(pendingUpdates.event_id)

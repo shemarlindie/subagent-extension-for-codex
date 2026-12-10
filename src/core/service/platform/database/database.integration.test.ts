@@ -57,18 +57,14 @@ test("a fresh database gets every active table and the connection settings", (t)
     "events",
     "file_changes",
     "project_roots",
-    "task_archive",
     "task_attachments",
     "task_messages",
     "task_pending_updates",
-    "task_pins",
-    "task_read",
     "task_search",
     "task_search_config",
     "task_search_data",
     "task_search_docsize",
     "task_search_idx",
-    "task_search_keys",
     "task_send_receipts",
     "tasks",
     "user_settings",
@@ -85,8 +81,10 @@ test("reopening applies nothing twice and keeps existing rows", (t) => {
   const first = openDatabase(path);
 
   first.client
-    .prepare("INSERT INTO tasks(id,owner,body) VALUES(?,?,?)")
-    .run("kept", "alice", "{}");
+    .prepare(
+      "INSERT INTO tasks(id,owner,status,created_at,repository,body) VALUES(?,?,?,?,?,?)",
+    )
+    .run("kept", "alice", "queued", "2001-01-01T00:00:00Z", "/repo", "{}");
 
   const applied = ledger(first.client);
   first.close();
@@ -255,8 +253,10 @@ test("pending migrations back up the database as it was first, compressed later"
   const previous = ledger(db.client);
 
   db.client
-    .prepare("INSERT INTO tasks(id,owner,body) VALUES(?,?,?)")
-    .run("kept", "alice", "{}");
+    .prepare(
+      "INSERT INTO tasks(id,owner,status,created_at,repository,body) VALUES(?,?,?,?,?,?)",
+    )
+    .run("kept", "alice", "queued", "2001-01-01T00:00:00Z", "/repo", "{}");
 
   db.close();
   addMigration("29990101000000_notes");
@@ -354,7 +354,7 @@ test("the service converts a database to incremental vacuum, reclaiming free pag
     Number(Object.values(db.client.prepare(`PRAGMA ${name}`).get() ?? {})[0]);
 
   db.client.exec(
-    "INSERT INTO tasks(id,owner,body) VALUES('a','alice',json_object('x',printf('%.*c', 500000, 'x'))); DELETE FROM tasks",
+    "INSERT INTO tasks(id,owner,status,created_at,repository,body) VALUES('a','alice','queued','','',json_object('x',printf('%.*c', 500000, 'x'))); DELETE FROM tasks",
   );
 
   assert.ok(pragma("freelist_count") > 0);
