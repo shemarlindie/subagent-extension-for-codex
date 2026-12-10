@@ -37,6 +37,6 @@ test("a module outside the package reports the incomplete installation", async (
 
   assert.throws(
     () => findPackageRoot(moduleAt(root, "dist")),
-    /No subagent-extension-for-codex package\.json found above .*the installation is incomplete/,
+    /No subagent-extension-for-codex or @subagent-platform\/claude-code-plugin package\.json found above .*the installation is incomplete/,
   );
 });
