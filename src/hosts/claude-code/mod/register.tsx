@@ -13,7 +13,7 @@ const TITLE = "Delegated Work";
 
 /** The plugin's MCP tools that take the current conversation. */
 const CONVERSATION_TOOLS =
-  /^mcp__plugin_subagent-platform_subx__(start_task|list_tasks|get_panel_context)$/;
+  /^mcp__plugin_subagent-platform_subx__(start_task|list_tasks)$/;
 
 /** The engine calls the panel needs, each spelled here as the engine requires. */
 function engineHost($: Engine, directory: string): Host {

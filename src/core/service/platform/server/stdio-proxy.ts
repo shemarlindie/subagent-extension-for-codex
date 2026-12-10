@@ -98,8 +98,8 @@ export async function runStdioProxy({ host, name, extend }: StdioProxyOptions) {
 
   for (const [tool, d] of Object.entries(tools)) {
     if (extended.has(tool)) continue;
-    // Only an embedded panel calls the user's tools through MCP.
-    if (d.userOnly && !host.panel) continue;
+    // Only an embedded panel needs the user's tools and its own context.
+    if (!host.panel && (d.userOnly || d.conversation === "panel")) continue;
 
     server.registerTool(
       tool,
