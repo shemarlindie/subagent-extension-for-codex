@@ -60,7 +60,7 @@ export async function startConsoleService(provider: Provider) {
     app = application(
       control,
       new Auth(CONSOLE_TOKEN),
-      codexHost,
+      [codexHost],
       origin,
       resolve("dist/app.html"),
     );

@@ -508,9 +508,9 @@ if installation or removal succeeded.
 Both plugins share one service and its data, so install them from the same
 build.
 
-Reopen the panel and restart the host for the new build. Same-version backend
-changes take effect after the service exits and the next proxy call starts it
-again. Close existing Codex connections after uninstalling.
+Reopen the panel and restart the host for the new proxy and skills. Same-version
+backend changes take effect after the service exits and the next proxy call
+starts it again. Close existing Codex connections after uninstalling.
 
 The script honors `CODEX_BIN`, `CODEX_HOME` and the shell's
 `SUBAGENT_PLATFORM_DATA`. It ignores the checkout's `.env`.

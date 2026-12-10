@@ -103,7 +103,7 @@ export function About({ search }: { search: SettingsSearch }) {
     );
   }
 
-  const sections = aboutSections(info, "Claude Code", state.host);
+  const sections = aboutSections(info, state.host);
 
   const visible = sections
     .map(({ title, rows }) => ({
@@ -151,7 +151,10 @@ export function About({ search }: { search: SettingsSearch }) {
             id="copy-diagnostics"
             label="Copy diagnostics"
             onPress={(surface) =>
-              host.copy(aboutDiagnostics(info, sections), surface)
+              host.copy(
+                aboutDiagnostics("Subagent Platform", info, sections),
+                surface,
+              )
             }
           />
           <Help>

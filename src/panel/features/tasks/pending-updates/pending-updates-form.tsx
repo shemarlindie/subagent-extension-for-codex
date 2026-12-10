@@ -1,5 +1,6 @@
 import { useState, type SubmitEvent } from "react";
 
+import { parentHost } from "../../../app/parent-host.ts";
 import {
   useController,
   useSnapshot,
@@ -73,9 +74,10 @@ function PendingUpdatesForm() {
   return (
     <form className="pending-updates-form" onSubmit={send}>
       <p className="form-note">
-        Codex normally picks these up while it checks for updates. Send them if
-        Codex has gone idle or stopped checking. If Codex is in the middle of a
-        turn, the message waits until that turn ends.
+        {parentHost.name} normally picks these up while it checks for updates.
+        Send them if {parentHost.name} has gone idle or stopped checking. If
+        {parentHost.name} is in the middle of a turn, the message waits until
+        that turn ends.
       </p>
       {tasks.length ? (
         <ul className="pending-update-tasks" aria-label="Pending updates">
@@ -133,10 +135,12 @@ function PendingUpdatesForm() {
           })}
         </ul>
       ) : (
-        <p className="help empty-state">Codex has seen every update.</p>
+        <p className="help empty-state">
+          {parentHost.name} has seen every update.
+        </p>
       )}
       <FormFooter
-        label="Send to Codex"
+        label={`Send to ${parentHost.name}`}
         dismissLabel="Close"
         disabled={!ids.length || !host.canSend}
       >

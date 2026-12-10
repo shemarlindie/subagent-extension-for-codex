@@ -32,6 +32,13 @@ test("package root skips other packages' manifests and malformed ones", async (t
   assert.equal(findPackageRoot(moduleAt(root, "dist", "vendor", "lib")), root);
 });
 
+test("the Claude Code release package is a package root", async (t) => {
+  const root = await tree(t);
+  await manifest(root, "@subagent-platform/claude-code-plugin");
+
+  assert.equal(findPackageRoot(moduleAt(root, "dist")), root);
+});
+
 test("a module outside the package reports the incomplete installation", async (t) => {
   const root = await tree(t);
 

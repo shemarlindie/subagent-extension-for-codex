@@ -64,6 +64,7 @@ async function fixture(t: TestContext) {
     "plugins/codex/plugin.json",
     "plugins/claude-code/package.json",
     "plugins/claude-code/hooks/hooks.json",
+    "plugins/claude-code/.mcp.json",
     "plugins/claude-code/.claude-plugin/plugin.json",
     "README.md",
     "LICENSE",
@@ -75,7 +76,7 @@ async function fixture(t: TestContext) {
     await copyFile(file, target);
   }
 
-  for (const directory of ["migrations", "assets"]) {
+  for (const directory of ["migrations", "assets", "skills"]) {
     await mkdir(join(checkout, directory));
   }
 
@@ -97,7 +98,7 @@ async function fixture(t: TestContext) {
 if (process.env.BUILD_FAIL) process.exit(1);
 rmSync("dist", { recursive: true, force: true });
 mkdirSync("dist");
-for (const file of ["main.js", "stdio.js", "mod-bridge.js", "mod.js", "app.html", process.env.BUILD_ID]) {
+for (const file of ["main.js", "stdio.js", "claude-code-stdio.js", "mod-bridge.js", "mod.js", "app.html", process.env.BUILD_ID]) {
   writeFileSync("dist/" + file, "");
 }
 `,

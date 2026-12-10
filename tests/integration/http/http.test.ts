@@ -25,7 +25,6 @@ import { PARENT_SUPERVISION_PROTOCOL } from "../../../src/core/shared/tasks/conv
 import { startSchema } from "../../../src/core/shared/tasks/model.ts";
 import { now } from "../../../src/core/shared/time.ts";
 import { codexHost } from "../../../src/hosts/codex/service/host.ts";
-import { SERVER_INSTRUCTIONS } from "../../../src/hosts/codex/service/instructions.ts";
 import { waitForListening } from "../../support/helpers.ts";
 import { until } from "../../support/until.ts";
 import {
@@ -107,7 +106,7 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
       "subagent-extension-for-codex",
     );
 
-    assert.equal(client.getInstructions(), SERVER_INSTRUCTIONS);
+    assert.equal(client.getInstructions(), codexHost.instructions);
 
     assert.deepEqual(
       client.getServerCapabilities()?.experimental?.[
@@ -272,6 +271,14 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
     // Environment detection must retain its sentinel after the template is injected.
     assert.equal(standaloneHtml.split("__API_ORIGIN__").length - 1, 1);
     assert.equal(uiContent.text.split("__API_ORIGIN__").length - 1, 2);
+
+    for (const html of [standaloneHtml, uiContent.text]) {
+      assert.ok(
+        html.includes(
+          'window.SUBAGENT_PLATFORM_HOST = {"id":"codex","name":"Codex","plugin":"Subagent Extension for Codex","panelTool":"open_subagent_extension_for_codex"}',
+        ),
+      );
+    }
 
     assert.deepEqual((uiContent as any)._meta.ui.csp, {
       connectDomains: [],
@@ -460,6 +467,84 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
     await checkGlobalCreation(client);
   });
 
+  test("a Claude Code proxy shares the service and takes its session's project and conversation", async (t) => {
+    const { base, client, dir } = fixture;
+    const claude = new Client({ name: "claude-code-test", version: "1" });
+    t.onTestFinished(() => claude.close());
+
+    await claude.connect(
+      new StdioClientTransport({
+        command: process.execPath,
+        args: [resolve("dist/claude-code-stdio.js")],
+        env: {
+          ...Object.fromEntries(
+            Object.entries(process.env).filter(
+              (e): e is [string, string] => typeof e[1] === "string",
+            ),
+          ),
+          SUBAGENT_PLATFORM_URL: base,
+          SUBAGENT_PLATFORM_TOKEN: "private-token",
+          CLAUDE_PROJECT_DIR: dir,
+          CLAUDE_CODE_SESSION_ID: "claude-session",
+        },
+        stderr: "pipe",
+      }),
+    );
+
+    assert.match(claude.getInstructions() ?? "", /open_delegated_work\(/);
+
+    // The client doesn't advertise MCP Apps, so the panel tool points to the
+    // console, named for Claude Code.
+    const opened = await claude.callTool({
+      name: "open_delegated_work",
+      arguments: {},
+    });
+
+    assert.match(
+      String((opened.structuredContent as { next_step?: string }).next_step),
+      new RegExp(`open in a browser: ${base}/\\?host=claude-code\\.`),
+    );
+
+    assert.deepEqual(panel(opened).panel_scope, {
+      conversation_id: "claude-session",
+      repository: dir,
+      revision: "HEAD",
+    });
+
+    const consoleHtml = await (await fetch(`${base}/?host=claude-code`)).text();
+    assert.ok(consoleHtml.includes('"panelTool":"open_delegated_work"'));
+
+    const started = await claude.callTool({
+      name: "start_task",
+      arguments: {
+        title: "From Claude Code",
+        description: "From Claude Code",
+        provider: "fixture",
+        repository: dir,
+      },
+    });
+
+    const task = panel(started).result as {
+      id: string;
+      conversation_id: string;
+    };
+
+    assert.equal(task.conversation_id, "claude-session");
+
+    // Codex lists it in the all-chats view.
+    const listed = await client.callTool({
+      name: "list_tasks",
+      arguments: { conversation_id: null },
+      _meta: { "openai/session": "conversation-a" },
+    });
+
+    assert.ok(
+      (panel(listed).result as { id: string }[]).some(
+        ({ id }) => id === task.id,
+      ),
+    );
+  });
+
   test("stdio preserves HTTP metadata, scope and task creation behavior", async () => {
     const {
       base,
@@ -513,7 +598,7 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
         undefined,
       );
 
-      assert.equal(stdio.getInstructions(), SERVER_INSTRUCTIONS);
+      assert.equal(stdio.getInstructions(), codexHost.instructions);
       const stdioTools = await stdio.listTools();
 
       // The SDKs emit different JSON Schema draft identifiers for the same contract.
@@ -788,7 +873,7 @@ async function changeService(prefix: string) {
   const server = application(
     c,
     auth,
-    codexHost,
+    [codexHost],
     "http://127.0.0.1:17317",
     resolve("dist/app.html"),
   ).listen(0, "127.0.0.1");
@@ -1036,7 +1121,7 @@ test("MCP 2.0 serves tools/resources without webhook capabilities on the authent
   const app = application(
     c,
     new Auth("token"),
-    codexHost,
+    [codexHost],
     "http://127.0.0.1:17317",
     resolve("dist/app.html"),
   );

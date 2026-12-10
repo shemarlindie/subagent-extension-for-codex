@@ -1,3 +1,4 @@
+import { parentHost } from "../../../../app/parent-host.ts";
 import { Button } from "../../../../shared/components/button/button.tsx";
 import { QueueMessageText } from "./queue-message-text.tsx";
 
@@ -16,7 +17,7 @@ export function UncertainMessageRow({
     <div className="chat-queue-delivery">
       <QueueMessageText text={text} />
       <span className="chat-queue-warning">
-        Codex may already have received this message
+        {parentHost.name} may already have received this message
       </span>
       {resolve && (
         <div className="chat-queue-controls">

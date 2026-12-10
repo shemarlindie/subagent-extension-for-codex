@@ -1,3 +1,4 @@
+import { parentHost } from "../../app/parent-host.ts";
 import {
   useController,
   useSnapshot,
@@ -22,7 +23,7 @@ export function AskFileButton({
 }: AskFileButtonProps) {
   const controller = useController();
   const threadMode = useSnapshot((state) => Boolean(state.conversation));
-  const label = "Ask Codex about this file";
+  const label = `Ask ${parentHost.name} about this file`;
 
   if (!threadMode) return null;
 

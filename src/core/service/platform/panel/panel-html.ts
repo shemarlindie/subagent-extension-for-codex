@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 
+import {
+  panelHostPlaceholder,
+  type PanelHost,
+} from "../../../shared/panel/panel-host.ts";
+
 const copies = new Map<string, string>();
 
 function missing(error: unknown) {
@@ -38,4 +43,14 @@ export async function readPanelHtml(path: string) {
 
     return copy;
   }
+}
+
+/**
+ * The panel page naming its host. The JSON escapes `<`, so the value can't
+ * close the page's script element.
+ */
+export function withPanelHost(html: string, host: PanelHost) {
+  return html.replace(panelHostPlaceholder, () =>
+    JSON.stringify(host).replaceAll("<", "\\u003c"),
+  );
 }

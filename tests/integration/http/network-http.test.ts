@@ -52,7 +52,7 @@ test.each([
     const app = application(
       control,
       new Auth("test-token"),
-      codexHost,
+      [codexHost],
       origin,
       htmlPath,
       htmlPath,

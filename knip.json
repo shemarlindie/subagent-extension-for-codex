@@ -4,6 +4,7 @@
     "src/hosts/codex/service/stdio.ts",
     "src/hosts/claude-code/service/mod-bridge.ts",
     "src/hosts/claude-code/mod/register.tsx",
+    "src/hosts/claude-code/service/stdio.ts",
     "src/core/service/projects-cli.ts",
     "src/core/service/platform/service/node-version.ts",
     "src/panel/app/app.ts",

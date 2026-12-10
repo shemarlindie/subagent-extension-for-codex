@@ -10,6 +10,7 @@ import { readOnlyRole } from "../../../../core/shared/tasks/model.ts";
 import { type ClaudePolicy } from "../../shared/permissions.ts";
 import { readClaudeTaskOptions } from "../../shared/task-options.ts";
 import { claudeEnvironment } from "../configuration/execution-environment.ts";
+import { extensionPluginOff } from "../configuration/extension-plugin.ts";
 import {
   adminTokenRule,
   claudeAdminToken,
@@ -107,6 +108,9 @@ export async function claudeTurnOptions(
     includePartialMessages: true,
     settings: {
       bashEditDiffEnabled: true,
+      ...(policy.settings_files
+        ? { enabledPlugins: await extensionPluginOff(workspace) }
+        : {}),
       permissions: {
         allow: [...workerToolNames, ...folderRules(staging)],
         // Inside the sandbox, Claude Code applies these to every program.

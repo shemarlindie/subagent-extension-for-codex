@@ -37,6 +37,7 @@ for (const entry of [
   "dist/stdio.js",
   "dist/mod-bridge.js",
   "dist/mod.js",
+  "dist/claude-code-stdio.js",
   "dist/app.html",
 ]) {
   if (!existsSync(entry)) {
@@ -51,7 +52,14 @@ function writeJson(path, value) {
 }
 
 /** What every package ships beside its plugin folder. */
-const shared = ["dist", "migrations", "assets", "README.md", "LICENSE"];
+const shared = [
+  "dist",
+  "migrations",
+  "assets",
+  "skills",
+  "README.md",
+  "LICENSE",
+];
 
 // npm leaves these out of packages, and so does the release.
 const junk = /^(\.DS_Store|\._.*|.*\.orig|\..*\.swp)$/;

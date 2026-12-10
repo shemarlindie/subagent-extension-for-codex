@@ -172,17 +172,17 @@ Settings are grouped by what they control:
 | `projects`       | `auto_register_chat`                                                                       | You only          |
 | `providers.<id>` | Settings native to one provider, such as Claude's permission mode and session restrictions | You only          |
 
-| Setting                  | Path                                 | Initial value                                        |
-| ------------------------ | ------------------------------------ | ---------------------------------------------------- |
-| Provider                 | `task.provider`                      | Claude when enabled, otherwise the first enabled one |
-| Worker profile           | `task.worker_profile`                | `implementer`                                        |
-| Workspace strategy       | `task.workspace_strategy`            | `current_repo`                                       |
-| Worktree branch prefix   | `task.worktree_branch_prefix`        | `agent/`                                             |
-| Runtime limit            | `task.budget.max_runtime_minutes`    | Off, 20 minutes                                      |
-| Cost limit               | `task.budget.max_cost_usd`           | Off, 5 USD                                           |
-| Codex permission profile | `providers.codex.permission_profile` | `ask`                                                |
-| Claude permission mode   | `providers.claude.permission_mode`   | `auto`                                               |
-| Approval decision maker  | `approvals.decider`                  | `user`                                               |
+| Setting                  | Path                                 | Initial value                         |
+| ------------------------ | ------------------------------------ | ------------------------------------- |
+| Provider                 | `task.provider`                      | Claude in Codex, Codex in Claude Code |
+| Worker profile           | `task.worker_profile`                | `implementer`                         |
+| Workspace strategy       | `task.workspace_strategy`            | `current_repo`                        |
+| Worktree branch prefix   | `task.worktree_branch_prefix`        | `agent/`                              |
+| Runtime limit            | `task.budget.max_runtime_minutes`    | Off, 20 minutes                       |
+| Cost limit               | `task.budget.max_cost_usd`           | Off, 5 USD                            |
+| Codex permission profile | `providers.codex.permission_profile` | `ask`                                 |
+| Claude permission mode   | `providers.claude.permission_mode`   | `auto`                                |
+| Approval decision maker  | `approvals.decider`                  | `user`                                |
 
 See [Create and rename tasks](panel-guide.md#create-and-rename-tasks) for how
 the composer saves profile defaults.
@@ -201,8 +201,9 @@ support before the task runs. See
 [Raise a task budget](task-continuation.md#raise-a-task-budget) for existing
 tasks.
 
-Model defaults for a disabled provider stay saved but hidden. If the saved
-provider becomes unavailable, new tasks use the first enabled provider.
+Codex and Claude Code each save their own provider. Model defaults for a
+disabled provider stay saved but hidden. If the saved provider becomes
+unavailable, new tasks use the first enabled provider.
 
 ### Copy settings between computers
 

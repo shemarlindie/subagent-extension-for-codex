@@ -10,5 +10,5 @@
   "repository": "https://github.com/shemarlindie/subagent-extension-for-codex",
   "license": "MIT",
   "icon": "./assets/brand/brand-icon-color.svg",
-  "engines": { "claude-code": ">=2.1.337" }
+  "engines": { "claude-code": ">=2.1.341" }
 }
