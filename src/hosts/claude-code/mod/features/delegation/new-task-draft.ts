@@ -1,0 +1,135 @@
+import { splitModel } from "../../../../../core/shared/providers/model-provider.ts";
+import { aboveEffortCap } from "../../../../../core/shared/providers/policy.ts";
+import type { NewTaskState } from "../../../../../panel/app/state/types.ts";
+import type { DelegateValues } from "../../../../../panel/features/delegation/delegate-values.ts";
+import {
+  composerWorker,
+  type TaskWorker,
+} from "../../../../../panel/features/delegation/delegation.ts";
+import {
+  newTaskInitialValues,
+  newTaskSessionId,
+  profileValues,
+} from "../../../../../panel/features/delegation/new-task/new-task-values.ts";
+import { resolvedOptions } from "../../../../../panel/features/delegation/new-task/options/resolved-options.ts";
+import { providerOptionDefaults } from "../../../../../panel/features/delegation/provider-defaults.ts";
+import { permissionField } from "../../../../../panel/features/delegation/task-permission.ts";
+import { updateSession, view } from "../../ui/view.ts";
+import { projectWorkers } from "./project-workers.ts";
+
+/** The project last added from this composer, which becomes its choice once. */
+const ADDED = "new-task:added";
+
+/**
+ * The values left once the worker changes: the sandbox and permission choices
+ * belong to the worker that offered them.
+ */
+export function withoutWorkerChoices<T extends Partial<DelegateValues>>(
+  draft: T,
+  before: TaskWorker,
+  after: TaskWorker,
+) {
+  const next = { ...draft };
+
+  if (before.provider !== after.provider) delete next.sandbox;
+
+  if (before.provider !== after.provider || before.profile !== after.profile) {
+    delete next.permission_mode;
+  }
+
+  return next;
+}
+
+/** The composer's values: the user's choices over the defaults they start from. */
+export function newTaskDraft(newTask: NewTaskState) {
+  const { controller, state, local } = view();
+  const { defaults, addedProject } = newTask;
+  const id = newTaskSessionId(state.conversation);
+
+  if (addedProject && local.get(ADDED, "") !== addedProject) {
+    local.hold(ADDED, addedProject);
+
+    controller.session.update("newTask", id, {
+      draft: {
+        ...controller.session.get("newTask", id).draft,
+        repository: addedProject,
+      },
+    });
+  }
+
+  const { draft } = controller.session.get("newTask", id);
+  const values = { ...newTaskInitialValues(newTask, state), ...draft };
+
+  // A scoped panel targets its project.
+  const repository = state.repository ?? values.repository;
+  const project = projectWorkers(repository || undefined, state.workers);
+
+  const place = (target: Pick<DelegateValues, "profile" | "model">) =>
+    composerWorker(target, defaults, project.workers);
+
+  let worker = place(values);
+  let options = resolvedOptions(newTask, project.workers, worker, values.model);
+
+  // A saved model policy excludes shows as what will run.
+  if (options.modelExcluded) {
+    Object.assign(values, { model: "", reasoning_effort: "default" });
+    worker = place(values);
+    options = resolvedOptions(newTask, project.workers, worker, "");
+  }
+
+  const { reasoning_effort: effort } = values;
+
+  if (
+    aboveEffortCap(effort, options.cap) ||
+    (!project.pending &&
+      effort &&
+      effort !== "default" &&
+      !options.supported.some((level) => level === effort))
+  ) {
+    values.reasoning_effort = "default";
+  }
+
+  if (worker.provider) {
+    Object.assign(values, providerOptionDefaults(worker, defaults), {
+      ...(draft.sandbox ? { sandbox: draft.sandbox } : {}),
+      ...(draft.permission_mode
+        ? { permission_mode: draft.permission_mode }
+        : {}),
+    });
+  }
+
+  const permission = permissionField(worker, values.permission_mode, defaults);
+  values.permission_mode = permission.value;
+
+  const update = (patch: Partial<DelegateValues>) => {
+    const current = controller.session.get("newTask", id).draft;
+    const next = { ...current, ...patch };
+
+    updateSession("newTask", id, {
+      draft:
+        "profile" in patch || "model" in patch
+          ? withoutWorkerChoices(next, worker, place({ ...values, ...next }))
+          : next,
+    });
+  };
+
+  return {
+    id,
+    values: { ...values, repository },
+    worker,
+    project,
+    options,
+    permission,
+    update,
+    /** Choosing a profile returns model and reasoning to its saved settings. */
+    chooseProfile: (profile: string) =>
+      update({
+        profile,
+        ...profileValues(profile, defaults, project.workers),
+      }),
+    /** The running model's ID without its provider's tag. */
+    model: splitModel(values.model).model,
+  };
+}
+
+export type NewTaskDraft = ReturnType<typeof newTaskDraft>;

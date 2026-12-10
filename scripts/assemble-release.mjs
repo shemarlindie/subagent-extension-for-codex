@@ -1,5 +1,5 @@
 // Assembles each host's package from the build, the package the release
-// publishes to npm. Each one is a Codex marketplace that is also the plugin.
+// publishes to npm. Each one is a marketplace for its host that is also the plugin.
 // Run after `npm run build`:
 //   node scripts/assemble-release.mjs [--host codex] [--out release]
 // Writes <out>/<host> for every folder in plugins/, or only for --host.
@@ -12,7 +12,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 /**
@@ -32,10 +32,22 @@ const { values } = parseArgs({
   },
 });
 
-for (const entry of ["dist/main.js", "dist/stdio.js", "dist/app.html"]) {
+for (const entry of [
+  "dist/main.js",
+  "dist/stdio.js",
+  "dist/mod-bridge.js",
+  "dist/mod.js",
+  "dist/app.html",
+]) {
   if (!existsSync(entry)) {
     throw new Error(`${entry} is missing; run npm run build first`);
   }
+}
+
+/** Writes JSON the way npm and the hosts format it. */
+function writeJson(path, value) {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
 }
 
 /** What every package ships beside its plugin folder. */
@@ -108,28 +120,41 @@ for (const host of hosts) {
     `${JSON.stringify(slim, null, 2)}\n`,
   );
 
-  mkdirSync(join(out, ".agents/plugins"), { recursive: true });
+  const claudeManifest = join(source, ".claude-plugin/plugin.json");
+  let plugin = manifest.name;
 
-  writeFileSync(
-    join(out, ".agents/plugins/marketplace.json"),
-    `${JSON.stringify(
-      {
-        name: marketplace.name,
-        interface: marketplace.interface,
-        plugins: [
-          {
-            name: manifest.name,
-            source: { source: "local", path: "./" },
-            category: "Coding",
-          },
-        ],
-      },
-      null,
-      2,
-    )}\n`,
-  );
+  if (existsSync(claudeManifest)) {
+    // A Claude Code plugin takes its version from the root manifest, and its
+    // marketplace lists the package root as the plugin.
+    const pluginManifest = {
+      ...JSON.parse(readFileSync(claudeManifest, "utf8")),
+      version: manifest.version,
+    };
+
+    plugin = pluginManifest.name;
+    writeJson(join(out, ".claude-plugin/plugin.json"), pluginManifest);
+
+    writeJson(join(out, ".claude-plugin/marketplace.json"), {
+      name: marketplace.name,
+      owner: { name: marketplace.interface.displayName },
+      description: manifest.description,
+      plugins: [{ name: plugin, source: "./", category: "development" }],
+    });
+  } else {
+    writeJson(join(out, ".agents/plugins/marketplace.json"), {
+      name: marketplace.name,
+      interface: marketplace.interface,
+      plugins: [
+        {
+          name: plugin,
+          source: { source: "local", path: "./" },
+          category: "Coding",
+        },
+      ],
+    });
+  }
 
   console.log(
-    `Release ${manifest.version} in ${out}; install as ${manifest.name}@${marketplace.name}`,
+    `Release ${manifest.version} in ${out}; install as ${plugin}@${marketplace.name}`,
   );
 }

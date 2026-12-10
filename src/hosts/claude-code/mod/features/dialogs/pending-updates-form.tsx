@@ -1,0 +1,107 @@
+import { formatOutcomeTimestamp } from "../../../../../panel/features/tasks/chat/timeline/outcome-timestamp.ts";
+import { pendingUpdates } from "../../../../../panel/features/tasks/pending-updates/pending-update-tracker.ts";
+import {
+  pendingUpdatesMessage,
+  UPDATE_LABELS,
+} from "../../../../../panel/features/tasks/pending-updates/pending-updates-message.ts";
+import { Action } from "../../ui/action.tsx";
+import { Box, Text } from "../../ui/elements.ts";
+import { Help } from "../../ui/feedback.tsx";
+import { FormFooter } from "../../ui/form.tsx";
+import { Toggle } from "../../ui/toggle.tsx";
+import { view } from "../../ui/view.ts";
+
+const UNCHECKED = "dialog:pending-updates";
+
+/**
+ * Lists worker updates this session hasn't read, all checked at first. Sending
+ * asks Claude Code to read the checked ones. Mark seen stops counting them.
+ */
+export function PendingUpdatesForm() {
+  const { controller, state, local } = view();
+  // Tracks unchecked updates, so updates arriving while open start checked.
+  const unchecked = new Set(local.get<number[]>(UNCHECKED, []));
+  const tasks = pendingUpdates(state);
+
+  const selected = tasks
+    .map((task) => ({
+      ...task,
+      updates: task.updates.filter((u) => !unchecked.has(u.event_id)),
+    }))
+    .filter((task) => task.updates.length);
+
+  const ids = selected.flatMap((task) => task.updates.map((u) => u.event_id));
+
+  const check = (eventIds: number[]) => (checked: boolean) => {
+    for (const id of eventIds) {
+      if (checked) unchecked.delete(id);
+      else unchecked.add(id);
+    }
+
+    local.set(UNCHECKED, [...unchecked]);
+  };
+
+  return (
+    <Box flexDirection="column" gap={1}>
+      <Text>
+        Claude Code normally picks these up while it checks for updates. Send
+        them if it has gone idle or stopped checking.
+      </Text>
+      {tasks.map((task) => {
+        const taskIds = task.updates.map((u) => u.event_id);
+
+        return (
+          <Box flexDirection="column">
+            <Toggle
+              id={`updates-${task.task_id}`}
+              label={`${task.title} (${taskIds.length})`}
+              checked={taskIds.every((id) => !unchecked.has(id))}
+              disabled={state.busy}
+              onChange={check(taskIds)}
+            />
+            <Box flexDirection="column" paddingLeft={2}>
+              {task.updates.map(({ event_id: id, kind, text, timestamp }) => {
+                const label = `${UPDATE_LABELS[kind]} · ${formatOutcomeTimestamp(timestamp, state.host)} · ${text.replace(/\s+/g, " ")}`;
+
+                // The task's box alone selects its only update.
+                return taskIds.length === 1 ? (
+                  <Text dimColor wrap="truncate-end">
+                    {label}
+                  </Text>
+                ) : (
+                  <Toggle
+                    id={`update-${id}`}
+                    label={label}
+                    checked={!unchecked.has(id)}
+                    disabled={state.busy}
+                    onChange={check([id])}
+                  />
+                );
+              })}
+            </Box>
+          </Box>
+        );
+      })}
+      {!tasks.length && <Help>Claude Code has seen every update.</Help>}
+      <FormFooter
+        label="Send to Claude Code"
+        dismissLabel="Close"
+        disabled={!ids.length}
+        onSubmit={() =>
+          controller.submit(async () => {
+            await controller.transport.send?.(pendingUpdatesMessage(selected));
+          })
+        }
+      >
+        <Action
+          id="mark-seen"
+          label="Mark seen"
+          disabled={state.busy || !ids.length}
+          onPress={() =>
+            controller.submit(() => controller.pendingUpdates.markSeen(ids))
+          }
+        />
+      </FormFooter>
+    </Box>
+  );
+}

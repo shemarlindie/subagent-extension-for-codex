@@ -1,0 +1,80 @@
+import type { ElementTable, PaneEvent, Surface } from "claude-code";
+
+import type {
+  SessionScope,
+  SessionState,
+} from "../../../../panel/app/state/session/session-state.ts";
+import type { Snapshot } from "../../../../panel/app/state/types.ts";
+import type { Panel } from "../runtime/panel.ts";
+
+/** What one drawing shows. */
+type View = Panel & { state: Snapshot; event: PaneEvent; frame: number };
+
+/** The engine refuses a drawing over 100,000 characters. This leaves slack. */
+const DRAWING_CHARS = 95_000;
+
+/** Control characters other than tabs and newlines, which the engine refuses. */
+// oxlint-disable-next-line no-control-regex
+const CONTROLS = /[\0-\x08\x0b-\x1f\x7f-\x9f]/g;
+
+let elements: ElementTable;
+let current: View | undefined;
+let room = DRAWING_CHARS;
+
+/** Each surface's drawing count, which tells a field whether it was just added. */
+const frames = new Map<Surface, number>();
+
+/**
+ * Draws with one surface's elements. Drawing is synchronous, so components
+ * read the drawing's view and elements from here without passing them along.
+ */
+export function drawWith<T>(
+  table: ElementTable,
+  panel: Panel | undefined,
+  event: PaneEvent,
+  draw: () => T,
+) {
+  const frame = (frames.get(event.surface) ?? 0) + 1;
+  frames.set(event.surface, frame);
+  elements = table;
+  room = DRAWING_CHARS;
+
+  current = panel && {
+    ...panel,
+    state: panel.controller.getSnapshot(),
+    event,
+    frame,
+  };
+
+  return draw();
+}
+
+/** The current drawing's view, for components drawn once the panel is open. */
+export function view() {
+  if (!current) throw new Error("The panel isn't open.");
+
+  return current;
+}
+
+/** The drawing surface's elements. */
+export const surfaceElements = () => elements;
+
+/** The text a drawing can hold, cut once the drawing is full. */
+export function takeText(text: string) {
+  const clean = text.replace(CONTROLS, "");
+  const taken = clean.length > room ? `${clean.slice(0, room)}…` : clean;
+  room = Math.max(0, room - taken.length);
+
+  return taken;
+}
+
+/** Changes a task's or form's session state and draws it. */
+export function updateSession<S extends SessionScope>(
+  scope: S,
+  id: string,
+  patch: Partial<SessionState<S>>,
+) {
+  const { controller, host } = view();
+  controller.session.update(scope, id, patch);
+  host.redraw();
+}
