@@ -87,8 +87,8 @@ committed migration.
 - Once the service is ready, `maintainBackups` compresses each backup with zstd
   to `.sqlite.zst` in the background, about seven times smaller. A backup that
   the projects CLI made, or that a stop interrupted, compresses at the next
-  service start. It also removes `.partial` files that no write has touched for
-  an hour, which a copy interrupted by a crash leaves.
+  service start. It also removes `.partial` files a crash left behind, once no
+  write has touched them for an hour.
 
 ## Free space
 
