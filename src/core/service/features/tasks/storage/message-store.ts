@@ -44,7 +44,7 @@ export function readWaiting(orm: Orm, where: SQL | undefined) {
     .from(taskMessages)
     .innerJoin(tasks, eq(tasks.id, taskMessages.task_id))
     .where(and(waiting, where))
-    .orderBy(taskMessages.seq)
+    .orderBy(taskMessages.position)
     .all();
 
   for (const { message } of rows) {
@@ -62,17 +62,17 @@ export function readWaiting(orm: Orm, where: SQL | undefined) {
 }
 
 /** The columns of a steer sent into the running turn, which has its instruction event. */
-const steerColumns = (m: TaskMessage, seq: number) => ({
+const steerColumns = (m: TaskMessage, position: number) => ({
   state: "steering" as const,
-  seq,
+  position,
   message: m.message,
   delivery: "steer" as const,
   recorded: true,
   submission: m.submission ?? null,
 });
 
-const queueColumns = (m: QueuedMessage, seq: number) => ({
-  ...steerColumns(m, seq),
+const queueColumns = (m: QueuedMessage, position: number) => ({
+  ...steerColumns(m, position),
   state: "queued" as const,
   delivery: m.delivery,
   recorded: m.recorded === true,
@@ -116,11 +116,13 @@ export function saveWaiting(orm: Orm, t: Task) {
       .run();
   };
 
-  for (const [seq, m] of t.pending_steers.entries()) {
-    save(m, steerColumns(m, seq));
+  for (const [position, m] of t.pending_steers.entries()) {
+    save(m, steerColumns(m, position));
   }
 
-  for (const [seq, m] of t.queue.entries()) save(m, queueColumns(m, seq));
+  for (const [position, m] of t.queue.entries()) {
+    save(m, queueColumns(m, position));
+  }
 }
 
 /**
@@ -142,15 +144,15 @@ export class MessageStore {
     );
   }
 
-  /** The next place after a task's messages in `state`. */
+  /** The next position after a task's messages in `state`. */
   private next(taskId: string, state: MessageRow["state"]) {
     const last = this.orm
-      .select({ seq: max(taskMessages.seq) })
+      .select({ position: max(taskMessages.position) })
       .from(taskMessages)
       .where(
         and(eq(taskMessages.task_id, taskId), eq(taskMessages.state, state)),
       )
-      .get()?.seq;
+      .get()?.position;
 
     return (last ?? -1) + 1;
   }
@@ -161,10 +163,14 @@ export class MessageStore {
    * the next prompt.
    */
   deliver(taskId: string, messages: readonly TaskMessage[], turn?: number) {
-    let seq = this.next(taskId, "delivered");
+    let position = this.next(taskId, "delivered");
 
     for (const m of messages) {
-      const columns = { state: "delivered" as const, seq: seq++, turn };
+      const columns = {
+        state: "delivered" as const,
+        position: position++,
+        turn,
+      };
 
       this.orm
         .insert(taskMessages)
@@ -190,7 +196,7 @@ export class MessageStore {
       .select()
       .from(taskMessages)
       .where(this.unsentRows(taskId))
-      .orderBy(taskMessages.seq)
+      .orderBy(taskMessages.position)
       .all()
       .map(decodeMessage);
   }
@@ -232,7 +238,7 @@ export class MessageStore {
           eq(taskMessages.state, "delivered"),
         ),
       )
-      .orderBy(taskMessages.seq)
+      .orderBy(taskMessages.position)
       .all()
       .map((row) => ({ ...decodeMessage(row), turn: row.turn ?? undefined }));
   }
@@ -284,12 +290,12 @@ export class MessageStore {
 
   /** Takes messages out of the queue, keeping them for the user's undo. */
   remove(taskId: string, messages: readonly TaskMessage[]) {
-    let seq = this.next(taskId, "removed");
+    let position = this.next(taskId, "removed");
 
     for (const m of messages) {
       this.orm
         .update(taskMessages)
-        .set({ state: "removed", seq: seq++ })
+        .set({ state: "removed", position: position++ })
         .where(this.row(taskId, m.id))
         .run();
     }

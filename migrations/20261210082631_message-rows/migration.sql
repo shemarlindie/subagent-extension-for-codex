@@ -14,6 +14,7 @@ CREATE TABLE `task_input_requests` (
 	CONSTRAINT `fk_task_input_requests_task_id_tasks_id_fk` FOREIGN KEY (`task_id`) REFERENCES `tasks`(`id`) ON DELETE CASCADE
 );
 --> statement-breakpoint
+ALTER TABLE `task_messages` RENAME COLUMN `seq` TO `position`;--> statement-breakpoint
 ALTER TABLE `task_messages` ADD `state` text DEFAULT 'delivered' NOT NULL;--> statement-breakpoint
 ALTER TABLE `task_messages` ADD `delivery` text;--> statement-breakpoint
 ALTER TABLE `task_messages` ADD `turn` integer;--> statement-breakpoint
@@ -32,7 +33,7 @@ CREATE TABLE `__new_task_messages` (
 	`task_id` text NOT NULL,
 	`message_id` text NOT NULL,
 	`state` text DEFAULT 'delivered' NOT NULL,
-	`seq` integer NOT NULL,
+	`position` integer NOT NULL,
 	`message` text NOT NULL,
 	`sender` text NOT NULL,
 	`delivery` text,
@@ -49,11 +50,11 @@ CREATE TABLE `__new_task_messages` (
 	CONSTRAINT `fk_task_messages_task_id_tasks_id_fk` FOREIGN KEY (`task_id`) REFERENCES `tasks`(`id`) ON DELETE CASCADE
 );
 --> statement-breakpoint
-INSERT INTO `__new_task_messages`(`task_id`, `seq`, `message_id`, `message`, `sender`) SELECT `task_id`, `seq`, `message_id`, `message`, `sender` FROM `task_messages`;--> statement-breakpoint
+INSERT INTO `__new_task_messages`(`task_id`, `position`, `message_id`, `message`, `sender`) SELECT `task_id`, `position`, `message_id`, `message`, `sender` FROM `task_messages`;--> statement-breakpoint
 DROP TABLE `task_messages`;--> statement-breakpoint
 ALTER TABLE `__new_task_messages` RENAME TO `task_messages`;--> statement-breakpoint
 PRAGMA foreign_keys=ON;--> statement-breakpoint
-CREATE INDEX `task_messages_state` ON `task_messages` (`task_id`,`state`,`seq`);--> statement-breakpoint
+CREATE INDEX `task_messages_state` ON `task_messages` (`task_id`,`state`,`position`);--> statement-breakpoint
 CREATE INDEX `task_messages_waiting` ON `task_messages` (`task_id`) WHERE "task_messages"."state" in ('queued', 'steering');--> statement-breakpoint
 CREATE UNIQUE INDEX `task_messages_request` ON `task_messages` (`task_id`,`sender`,`request_id`) WHERE "task_messages"."request_id" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX `task_input_requests_open` ON `task_input_requests` (`task_id`) WHERE "task_input_requests"."status" = 'open';--> statement-breakpoint

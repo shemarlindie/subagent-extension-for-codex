@@ -1,7 +1,7 @@
 -- A message the session received records the turn that took it: the running turn
 -- for a steer, or the next turn to start after it was sent.
 UPDATE `task_messages` SET
-  `turn` = CASE WHEN `seq` < (
+  `turn` = CASE WHEN `position` < (
     SELECT coalesce(`sent_before_turn`, json_extract(`body`, '$.instructions_sent')) FROM `tasks`
     LEFT JOIN `task_turns` ON `task_turns`.`task_id` = `tasks`.`id` AND `task_turns`.`turn` = `current_turn`
     WHERE `tasks`.`id` = `task_messages`.`task_id`
@@ -26,7 +26,7 @@ UPDATE `task_messages` SET
   ) END;
 --> statement-breakpoint
 -- Steers the running turn hasn't taken, then the queue and the messages removed from it.
-INSERT INTO `task_messages` (`task_id`, `message_id`, `state`, `seq`, `message`, `sender`, `delivery`, `recorded`, `submission`, `attachment_titles`)
+INSERT INTO `task_messages` (`task_id`, `message_id`, `state`, `position`, `message`, `sender`, `delivery`, `recorded`, `submission`, `attachment_titles`)
 SELECT `tasks`.`id`, json_extract(`m`.`value`, '$.id'), `list`.`state`, `m`.`key`,
   json_extract(`m`.`value`, '$.message'), json_extract(`m`.`value`, '$.from'),
   coalesce(json_extract(`m`.`value`, '$.delivery'), 'steer'),

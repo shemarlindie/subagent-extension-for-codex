@@ -638,7 +638,7 @@
     },
     {
       "table": "task_messages",
-      "name": "seq",
+      "name": "position",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -1265,7 +1265,7 @@
           "isExpression": false
         },
         {
-          "value": "seq",
+          "value": "position",
           "isExpression": false
         }
       ],

@@ -218,8 +218,9 @@ const waitingOf = (t: { state: SQLiteColumn }) =>
  *   received the message, and null until it has.
  * - `removed` ones left the queue and can be restored.
  *
- * `seq` orders the messages in each state. A send with a request ID also keeps
- * what a retry is checked against and returns: `fingerprint` and `accepted_as`.
+ * `position` is the message's place among those in the same state. A send with
+ * a request ID also keeps what a retry is checked against and returns:
+ * `fingerprint` and `accepted_as`.
  */
 export const taskMessages = sqliteTable(
   "task_messages",
@@ -231,7 +232,7 @@ export const taskMessages = sqliteTable(
     state: text({ enum: ["queued", "steering", "delivered", "removed"] })
       .notNull()
       .default("delivered"),
-    seq: integer().notNull(),
+    position: integer().notNull(),
     message: text().notNull(),
     sender: text({ enum: ["user", "parent"] }).notNull(),
     turn: integer(),
@@ -253,7 +254,7 @@ export const taskMessages = sqliteTable(
   },
   (t) => [
     primaryKey({ columns: [t.task_id, t.message_id] }),
-    index("task_messages_state").on(t.task_id, t.state, t.seq),
+    index("task_messages_state").on(t.task_id, t.state, t.position),
     // Few messages wait, so reading many tasks finds theirs here.
     index("task_messages_waiting").on(t.task_id).where(waitingOf(t)),
     uniqueIndex("task_messages_request")
