@@ -19,8 +19,8 @@ import { view } from "../../ui/view.ts";
 /** The pane width from which rows name their worker. */
 const WORKER_COLUMNS = 70;
 
-/** The most a row's details take, so titles keep most of the width. */
-const DETAILS_COLUMNS = 24;
+/** The most of the width a row's details take, so titles keep the rest. */
+const DETAILS_SHARE = 0.4;
 
 /** The columns a row's dot, menu and gaps take. */
 const ROW_CHROME = 6;
@@ -88,7 +88,7 @@ export function TaskRow({
     statusTone(kind) !== "quiet" && label,
   ].filter((detail) => typeof detail === "string");
 
-  const aside = clip(details.join(" · "), DETAILS_COLUMNS);
+  const aside = clip(details.join(" · "), Math.floor(columns * DETAILS_SHARE));
 
   const room =
     columns - ROW_CHROME - (aside ? aside.length + 1 : 0) - (selecting ? 4 : 0);
