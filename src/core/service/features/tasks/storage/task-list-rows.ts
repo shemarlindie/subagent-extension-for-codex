@@ -7,17 +7,25 @@ import {
 } from "../../../../shared/tasks/read-completed-pages.ts";
 import { matchesSearch } from "../../../../shared/tasks/task-list.ts";
 import type { Database } from "../../../platform/database/database.ts";
-import { taskPins, tasks } from "./schema.ts";
+import { taskPins, tasks, taskSearchKeys } from "./schema.ts";
 import { taskFilters, type TaskFilters } from "./task-rows.ts";
 
 /** The SQL function `searchMatch` calls, registered by `registerTaskSearch`. */
 const SEARCH_FUNCTION = "task_matches_search";
 
+/** The shortest search the trigram index in `task_search` can match. */
+const INDEXED_SEARCH_LENGTH = 3;
+
 /**
- * Registers the SQL function task list searches use, so SQL matches a search
- * as the panel's `matchesSearch` does.
+ * Prepares the connection for task list searches, which match as the panel's
+ * `matchesSearch` does. Registers the SQL function shorter searches use, and
+ * creates the temporary table longer ones fill from the full-text index.
  */
 export function registerTaskSearch(database: Database) {
+  database.client.exec(
+    "create temp table if not exists task_search_hits (id text primary key)",
+  );
+
   database.client.function(
     SEARCH_FUNCTION,
     { deterministic: true },
@@ -39,9 +47,32 @@ export function registerTaskSearch(database: Database) {
 const bodyText = (field: string) =>
   sql`json_extract(${tasks.body}, ${`$.${field}`})`;
 
-/** Whether a task matches a task list search. */
+/** Whether the full-text index can match a search. */
+const indexed = (search: string) => [...search].length >= INDEXED_SEARCH_LENGTH;
+
+/**
+ * Whether a task matches a task list search. An indexed search reads the hits
+ * `findSearchHits` stored. The unary plus keeps the planner on the task list
+ * indexes, since it has no statistics for the temporary table.
+ */
 const searchMatch = (search: string) =>
-  sql<number>`${sql.raw(SEARCH_FUNCTION)}(${tasks.id}, ${bodyText("title")}, ${bodyText("description")}, ${bodyText("worker_profile")}, ${search})`;
+  indexed(search)
+    ? sql<number>`(+${tasks.id} in temp.task_search_hits)`
+    : sql<number>`${sql.raw(SEARCH_FUNCTION)}(${tasks.id}, ${bodyText("title")}, ${bodyText("description")}, ${bodyText("worker_profile")}, ${search})`;
+
+/**
+ * Replaces the search hits with the tasks whose searched text contains
+ * `search`, matched once through the full-text index for the whole read.
+ */
+function findSearchHits(orm: Database["orm"], search: string) {
+  const phrase = `"${search.replaceAll('"', '""')}"`;
+
+  orm.run(sql`delete from temp.task_search_hits`);
+
+  orm.run(
+    sql`insert into temp.task_search_hits select k.task_id from task_search s join ${taskSearchKeys} k on k.key = s.rowid where task_search match ${phrase}`,
+  );
+}
 
 const unpinned = sql`not exists (select 1 from ${taskPins} where ${taskPins.task_id} = ${tasks.id})`;
 
@@ -128,6 +159,7 @@ export function taskListRows(
 ) {
   const scope = taskFilters(owner, filters);
   const search = paging?.search ?? "";
+  if (indexed(search)) findSearchHits(orm, search);
   const matches = search ? searchMatch(search) : sql<number>`1`;
 
   // The default selection falls back to the newest task.

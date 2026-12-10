@@ -151,6 +151,20 @@ export const taskPins = sqliteTable("task_pins", {
 });
 
 /**
+ * A stable integer key per task, used as the rowid of the `task_search`
+ * full-text index, since a task's own rowid can change on `VACUUM`. The
+ * `task-search-index` migration defines the index and the triggers on `tasks`
+ * that keep both current.
+ */
+export const taskSearchKeys = sqliteTable("task_search_keys", {
+  key: integer().primaryKey(),
+  task_id: text()
+    .notNull()
+    .unique()
+    .references(() => tasks.id, { onDelete: "cascade" }),
+});
+
+/**
  * The messages each task's worker has received or is about to, in the order
  * it gets them. The task's `instructions_sent` counts those its session has.
  */
