@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type StatementSync } from "node:sqlite";
 
 import { DrizzleQueryError } from "drizzle-orm/errors";
 import { drizzle, type NodeSQLiteDatabase } from "drizzle-orm/node-sqlite";
@@ -144,6 +144,32 @@ function transactions(client: DatabaseSync) {
   };
 }
 
+/** Above the number of distinct queries in use. Lists of ids vary the SQL. */
+const MAX_STATEMENTS = 200;
+
+/**
+ * The client Drizzle prepares its queries on, which reuses the statement of a
+ * query it has prepared before. Drizzle otherwise prepares one on every call,
+ * a large part of a small query's time. `prepare` is the only method it calls.
+ */
+function reuseStatements(client: DatabaseSync) {
+  const statements = new Map<string, StatementSync>();
+
+  return {
+    prepare(sql: string) {
+      let statement = statements.get(sql);
+
+      if (!statement) {
+        if (statements.size === MAX_STATEMENTS) statements.clear();
+        statement = client.prepare(sql);
+        statements.set(sql, statement);
+      }
+
+      return statement;
+    },
+  } as DatabaseSync;
+}
+
 /**
  * Opens the database at `path`, configures the connection and applies
  * pending migrations before any feature reads it. A failure closes the
@@ -176,7 +202,7 @@ export function openDatabase(
 
   return {
     client,
-    orm: drizzle({ client }),
+    orm: drizzle({ client: reuseStatements(client) }),
     ...transactions(client),
     close: () => client.close(),
   };
