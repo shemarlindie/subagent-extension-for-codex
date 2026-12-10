@@ -1,10 +1,21 @@
-import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import {
+  createReadStream,
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
 import { backup, DatabaseSync } from "node:sqlite";
+import { pipeline } from "node:stream/promises";
+import { createZstdCompress } from "node:zlib";
 
 import { readMigrationFiles } from "drizzle-orm/migrator";
 
-import { logEvent } from "../logging/logger.ts";
+import { logError, logEvent } from "../logging/logger.ts";
 import { BUSY_TIMEOUT_MS, migrationsFolder } from "./database.ts";
 import { ledger } from "./migrate.ts";
 
@@ -22,6 +33,7 @@ const ONE_STEP = 2 ** 31 - 1;
  * Copies the database at `path` to `backups/` beside it when migrations in
  * `folder` are pending, named for its last applied migration, and keeps the
  * newest few. A new database, or one with nothing pending, gets no copy.
+ * `compressBackups` compresses the copy later.
  *
  * Updates arrive automatically, so a bad migration must not cost the task
  * history. Await it before opening the database, which applies the
@@ -46,45 +58,111 @@ export async function backUpBeforeMigrating(
 
     if (!latest || !pending) return;
 
-    const directory = join(dirname(path), "backups");
+    const directory = backupsFolder(path);
     mkdirSync(directory, { recursive: true, mode: 0o700 });
-    const name = basename(path, extname(path));
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-    const copy = join(directory, `${name}-${latest}-${stamp}.sqlite`);
+
+    const copy = join(
+      directory,
+      `${backupPrefix(path)}${latest}-${stamp}.sqlite`,
+    );
 
     const started = performance.now();
     logEvent("info", "database.backup_started");
-    await backup(client, copy, { rate: ONE_STEP });
+    // A partial name until done, so compression skips a copy in progress.
+    await backup(client, `${copy}.partial`, { rate: ONE_STEP });
+    renameSync(`${copy}.partial`, copy);
 
     logEvent("info", "database.backup_completed", {
       duration_ms: Math.round(performance.now() - started),
     });
 
-    prune(directory, name);
+    prune(path);
   } finally {
     client.close();
   }
 }
 
 /**
- * Removes all but the newest backups, newest first by the timestamp in each
- * name, then by its migration. Modification times can't order them, since
- * some filesystems keep those only to the second.
+ * Compresses each finished backup of the database at `path` with zstd into
+ * `<backup>.zst`, then removes the uncompressed copy. The service runs it in
+ * the background once it's ready, so startup doesn't wait. A stop midway
+ * leaves the uncompressed copy for the next run. Logs each failure and never
+ * rejects.
  */
-function prune(directory: string, name: string) {
-  const stamped = new RegExp(`^${name}-.+-(\\d{4}-[\\dT-]+Z)\\.sqlite$`);
+export async function compressBackups(path: string) {
+  for (const { file, suffix } of backupFiles(path)) {
+    if (suffix) continue;
+    const source = join(backupsFolder(path), file);
+    const target = `${source}.zst`;
+    const started = performance.now();
 
-  const backups = readdirSync(directory)
-    .flatMap((file) => {
-      const time = file.match(stamped)?.[1];
+    try {
+      await pipeline(
+        createReadStream(source),
+        createZstdCompress(),
+        createWriteStream(`${target}.partial`),
+      );
 
-      return time ? [{ file, time }] : [];
-    })
-    .sort(
-      (a, b) => b.time.localeCompare(a.time) || b.file.localeCompare(a.file),
-    );
+      renameSync(`${target}.partial`, target);
+      const bytes = statSync(source).size;
+      rmSync(source);
 
-  for (const { file } of backups.slice(KEEP)) {
-    rmSync(join(directory, file), { force: true });
+      logEvent("info", "database.backup_compressed", {
+        duration_ms: Math.round(performance.now() - started),
+        bytes,
+        compressed_bytes: statSync(target).size,
+      });
+    } catch (error) {
+      rmSync(`${target}.partial`, { force: true });
+      logError("database.backup_compression_failed", error);
+    }
+  }
+}
+
+const backupsFolder = (path: string) => join(dirname(path), "backups");
+
+/** How every backup name of the database at `path` starts. */
+const backupPrefix = (path: string) => `${basename(path, extname(path))}-`;
+
+/**
+ * The files of the database's backups: each copy, its compressed form, and
+ * either one left partial. `backup` names the backup a file belongs to,
+ * `time` is the timestamp in that name, and `suffix` follows `.sqlite`.
+ */
+function backupFiles(path: string) {
+  const directory = backupsFolder(path);
+  if (!existsSync(directory)) return [];
+
+  const pattern = new RegExp(
+    `^(${backupPrefix(path)}.+-(\\d{4}-[\\dT-]+Z)\\.sqlite)((?:\\.zst)?(?:\\.partial)?)$`,
+  );
+
+  return readdirSync(directory).flatMap((file) => {
+    const [, backup, time, suffix] = file.match(pattern) ?? [];
+
+    return backup && time ? [{ file, backup, time, suffix }] : [];
+  });
+}
+
+/**
+ * Removes all but the newest backups, with every file of each, newest first
+ * by the timestamp in each name, then by its migration. Modification times
+ * can't order them, since some filesystems keep those only to the second.
+ */
+function prune(path: string) {
+  const files = backupFiles(path);
+
+  const kept = new Set(
+    [...new Map(files.map(({ backup, time }) => [backup, time]))]
+      .sort(([a, at], [b, bt]) => bt.localeCompare(at) || b.localeCompare(a))
+      .slice(0, KEEP)
+      .map(([backup]) => backup),
+  );
+
+  for (const { file, backup } of files) {
+    if (!kept.has(backup)) {
+      rmSync(join(backupsFolder(path), file), { force: true });
+    }
   }
 }
