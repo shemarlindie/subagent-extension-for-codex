@@ -66,6 +66,7 @@ test("a fresh database gets every active table and the connection settings", (t)
     "task_search_docsize",
     "task_search_idx",
     "task_send_receipts",
+    "task_turns",
     "tasks",
     "user_settings",
   ]);

@@ -17,7 +17,7 @@ const queuedMessageSchema = taskMessageSchema.extend({
   recorded: z.boolean().optional(),
 });
 
-/** State shared by the task scheduler and its stored task body. */
+/** State shared by the task scheduler and task storage. */
 export const turnStateSchema = z.object({
   /** Limits raised after this turn stopped at a budget. */
   budget_raised_for_turn: z

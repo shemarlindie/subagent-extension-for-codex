@@ -489,7 +489,7 @@ test("stored tasks round-trip open provider state, and malformed ones fail with 
     "INSERT INTO tasks(id,owner,status,created_at,repository,body) VALUES(?,?,?,?,?,?)",
   );
 
-  const row = encodeTask(task);
+  const { task: row } = encodeTask(task);
   const { title: _title, ...untitled } = JSON.parse(row.body);
 
   insert.run(

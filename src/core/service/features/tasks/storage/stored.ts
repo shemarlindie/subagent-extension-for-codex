@@ -1,3 +1,4 @@
+import { and, eq } from "drizzle-orm";
 import { createSelectSchema } from "drizzle-orm/zod";
 import { z } from "zod";
 
@@ -16,7 +17,7 @@ import {
   checkStored,
   decodeStored,
 } from "../../../platform/database/decode.ts";
-import { events, tasks } from "./schema.ts";
+import { events, tasks, taskTurns } from "./schema.ts";
 
 const eventRowSchema = createSelectSchema(events).omit({
   response_ref: true,
@@ -69,7 +70,10 @@ const storedTaskSchema = z.looseObject({
   ...turnStateSchema.shape,
 });
 
-/** The columns of a task row that make up the task: its own and the body. */
+/**
+ * The columns that make up a task: its row, the body and its current turn's
+ * row. Reads join that turn with `currentTurn`.
+ */
 export const taskColumns = {
   id: tasks.id,
   owner: tasks.owner,
@@ -77,14 +81,40 @@ export const taskColumns = {
   created_at: tasks.created_at,
   conversation_id: tasks.conversation_id,
   repository: tasks.repository,
+  current_turn: tasks.current_turn,
   body: tasks.body,
+  plan: taskTurns.plan,
+  root_finished_at: taskTurns.root_finished_at,
+  sent_before_turn: taskTurns.sent_before_turn,
+  budget_raised_cost: taskTurns.budget_raised_cost,
+  budget_raised_runtime: taskTurns.budget_raised_runtime,
 };
 
-type TaskRow = {
-  [K in keyof typeof taskColumns]: (typeof tasks.$inferSelect)[K];
+/** The join condition for a task's current turn, which a new task lacks. */
+export const currentTurn = and(
+  eq(taskTurns.task_id, tasks.id),
+  eq(taskTurns.turn, tasks.current_turn),
+);
+
+/** A task read through `taskColumns`. The turn columns are null without a turn row. */
+type StoredTask = typeof tasks.$inferSelect & {
+  [K in keyof TurnFields]: TurnFields[K] | null;
 };
 
-/** A task's row values: the fields with their own columns, and the rest as the body. */
+type TurnFields = Pick<
+  typeof taskTurns.$inferSelect,
+  | "plan"
+  | "root_finished_at"
+  | "sent_before_turn"
+  | "budget_raised_cost"
+  | "budget_raised_runtime"
+>;
+
+/**
+ * A task's row values, the rest of its fields as the body, and its current
+ * turn's row. A budget raised for an earlier turn no longer applies, so it is
+ * left out.
+ */
 export function encodeTask({
   id,
   owner,
@@ -92,25 +122,48 @@ export function encodeTask({
   created_at,
   conversation_id,
   repository,
+  turn,
+  plan,
+  root_finished_at,
+  sent_before_turn,
+  budget_raised_for_turn: raised,
   ...rest
-}: Task): TaskRow {
+}: Task) {
+  const current = raised?.turn === turn ? raised : undefined;
+
   return {
-    id,
-    owner,
-    status,
-    created_at,
-    conversation_id: conversation_id ?? null,
-    repository,
-    body: JSON.stringify(rest),
+    task: {
+      id,
+      owner,
+      status,
+      created_at,
+      conversation_id: conversation_id ?? null,
+      repository,
+      current_turn: turn,
+      body: JSON.stringify(rest),
+    },
+    turnState: {
+      plan: plan ?? null,
+      root_finished_at: root_finished_at ?? null,
+      sent_before_turn: sent_before_turn ?? null,
+      budget_raised_cost: current?.cost === true,
+      budget_raised_runtime: current?.runtime === true,
+    } satisfies TurnFields,
   };
 }
 
-/** A stored task row, named by its id when malformed. */
+/** A stored task, named by its id when malformed. */
 export function decodeTask({
   body,
   conversation_id,
+  current_turn: turn,
+  plan,
+  root_finished_at,
+  sent_before_turn,
+  budget_raised_cost: cost,
+  budget_raised_runtime: runtime,
   ...columns
-}: TaskRow): Task {
+}: Pick<StoredTask, keyof typeof taskColumns>): Task {
   const record = `task ${columns.id}`;
   // The task schema checks the merged task, so the body needs no check alone.
   const rest = decodeStored(z.unknown(), body, record) as object;
@@ -120,7 +173,18 @@ export function decodeTask({
     {
       ...rest,
       ...columns,
+      turn,
       ...(conversation_id !== null && { conversation_id }),
+      ...(plan !== null && { plan }),
+      ...(root_finished_at !== null && { root_finished_at }),
+      ...(sent_before_turn !== null && { sent_before_turn }),
+      ...((cost || runtime) && {
+        budget_raised_for_turn: {
+          turn,
+          ...(cost && { cost: true }),
+          ...(runtime && { runtime: true }),
+        },
+      }),
     },
     record,
   );

@@ -40,7 +40,7 @@ import { MessageStore } from "./message-store.ts";
 import { clearEndedRequests } from "./pending-update-store.ts";
 import { publishListeners } from "./publish-listeners.ts";
 import { ReadMetrics } from "./read-metrics.ts";
-import { events, tasks } from "./schema.ts";
+import { events, tasks, taskTurns } from "./schema.ts";
 import { encodeTask } from "./stored.ts";
 import { registerTaskSearch, taskListRows } from "./task-list-rows.ts";
 import {
@@ -48,6 +48,7 @@ import {
   readFields,
   readTasks,
   recordActivity,
+  recordTurnEnd,
   taskFilters,
   type TaskFilters,
 } from "./task-rows.ts";
@@ -153,7 +154,7 @@ export class Store {
     if (!this.rollback) return this.transaction(() => this.save(t));
 
     const updated_at = now();
-    const row = encodeTask({ ...t, updated_at });
+    const { task: row, turnState } = encodeTask({ ...t, updated_at });
 
     this.orm
       .insert(tasks)
@@ -164,10 +165,23 @@ export class Store {
           status: row.status,
           conversation_id: row.conversation_id,
           repository: row.repository,
+          current_turn: row.current_turn,
           body: row.body,
         },
       })
       .run();
+
+    // A task that hasn't started a turn has no turn state.
+    if (row.current_turn > 0) {
+      this.orm
+        .insert(taskTurns)
+        .values({ task_id: row.id, turn: row.current_turn, ...turnState })
+        .onConflictDoUpdate({
+          target: [taskTurns.task_id, taskTurns.turn],
+          set: turnState,
+        })
+        .run();
+    }
 
     clearEndedRequests(this.orm, t);
     const previous = t.updated_at;
@@ -353,6 +367,7 @@ export class Store {
     );
 
     recordActivity(this.orm, t.id, e.id, type, data);
+    recordTurnEnd(this.orm, t.id, e.id, type, data);
 
     this.database.afterCommit(() => this.publish("event", e, t.owner));
     this.markChanged(t.owner);
@@ -430,19 +445,13 @@ export class Store {
 
   /** The id of a task's `task.turn_ended` event for a turn; absent until it ends. */
   turnEnded(id: string, turn: number): number | undefined {
-    return this.orm
-      .select({ id: events.id })
-      .from(events)
-      .where(
-        and(
-          eq(events.task_id, id),
-          eq(events.type, "task.turn_ended"),
-          eq(sql`json_extract(${events.data}, '$.turn')`, turn),
-        ),
-      )
-      .orderBy(events.id)
-      .limit(1)
-      .get()?.id;
+    return (
+      this.orm
+        .select({ id: taskTurns.ended_event_id })
+        .from(taskTurns)
+        .where(and(eq(taskTurns.task_id, id), eq(taskTurns.turn, turn)))
+        .get()?.id ?? undefined
+    );
   }
 
   /** A task's first event after `after` with one of `types`. */
