@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, type Column, type GetColumnData } from "drizzle-orm";
 import { createSelectSchema } from "drizzle-orm/zod";
 import { z } from "zod";
 
@@ -17,7 +17,13 @@ import {
   checkStored,
   decodeStored,
 } from "../../../platform/database/decode.ts";
-import { events, tasks, taskTurns } from "./schema.ts";
+import {
+  events,
+  tasks,
+  taskSessions,
+  taskTurns,
+  taskWorkspaces,
+} from "./schema.ts";
 
 const eventRowSchema = createSelectSchema(events).omit({
   response_ref: true,
@@ -70,29 +76,57 @@ const storedTaskSchema = z.looseObject({
   ...turnStateSchema.shape,
 });
 
-/** The columns that hold a turn's state. */
-const turnColumns = {
-  started_at: taskTurns.started_at,
-  plan: taskTurns.plan,
-  root_finished_at: taskTurns.root_finished_at,
+/** The columns that `decodeTask` converts into fields. */
+const convertedColumns = {
+  body: tasks.body,
   budget_raised_cost: taskTurns.budget_raised_cost,
   budget_raised_runtime: taskTurns.budget_raised_runtime,
+  removed_at: taskWorkspaces.removed_at,
+  branch_deleted_at: taskWorkspaces.branch_deleted_at,
 };
 
-/** The columns that make up a task. Reads join its turn with `currentTurn`. */
-export const taskColumns = {
+/** The other columns, by the task field each holds. */
+const fieldColumns = {
   id: tasks.id,
   owner: tasks.owner,
   status: tasks.status,
   created_at: tasks.created_at,
   conversation_id: tasks.conversation_id,
   repository: tasks.repository,
-  current_turn: tasks.current_turn,
+  created_by: tasks.created_by,
+  provider: tasks.provider,
+  model: tasks.model,
+  waiting_reason: tasks.waiting_reason,
+  runtime_ms: tasks.runtime_ms,
+  cost_usd: tasks.cost_usd,
+  error: tasks.error,
+  error_code: tasks.error_code,
+  visuals: tasks.visuals,
+  turn: tasks.current_turn,
   queue_paused: tasks.queue_paused,
   retry_pending: tasks.retry_pending,
-  body: tasks.body,
-  ...turnColumns,
-};
+  run_started_at: taskTurns.started_at,
+  plan: taskTurns.plan,
+  root_finished_at: taskTurns.root_finished_at,
+  workspace_strategy: taskWorkspaces.strategy,
+  workspace: taskWorkspaces.path,
+  branch: taskWorkspaces.branch,
+  base_commit: taskWorkspaces.base_commit,
+  no_git: taskWorkspaces.no_git,
+  workspace_fallback: taskWorkspaces.fallback,
+  session_id: taskSessions.session_id,
+  session_owner: taskSessions.owner,
+  session_state_ref: taskSessions.state_ref,
+  session_cost_usd: taskSessions.cost_usd,
+  session_deletion_version: taskSessions.deletion_version,
+  folder_trust_pending: taskSessions.folder_trust_pending,
+} satisfies { [K in keyof Task]?: Column };
+
+/**
+ * The columns that make up a task. Reads join its turn with `currentTurn`,
+ * and its workspace and session by task.
+ */
+export const taskColumns = { ...fieldColumns, ...convertedColumns };
 
 /** The join condition for a task's current turn, which a new task lacks. */
 export const currentTurn = and(
@@ -100,13 +134,12 @@ export const currentTurn = and(
   eq(taskTurns.turn, tasks.current_turn),
 );
 
-type TurnState = Pick<typeof taskTurns.$inferSelect, keyof typeof turnColumns>;
-
-/** A task read through `taskColumns`. Its turn's state is null before its first turn. */
-type StoredTask = Pick<
-  typeof tasks.$inferSelect & { [K in keyof TurnState]: TurnState[K] | null },
-  keyof typeof taskColumns
->;
+/** A task read through `taskColumns`. Joined columns are null without a row. */
+type StoredTask = {
+  [K in keyof typeof taskColumns]: GetColumnData<
+    (typeof taskColumns)[K]
+  > | null;
+} & Pick<typeof tasks.$inferSelect, "id" | "body">;
 
 /** What a task holds in other tables: its waiting messages and open request. */
 export type TaskParts = Pick<
@@ -114,101 +147,120 @@ export type TaskParts = Pick<
   "queue" | "pending_steers" | "pending_input"
 >;
 
+/** The task fields that are stored outside the body. */
+const storedApart = new Set<string>([
+  ...Object.keys(fieldColumns),
+  "workspace_removed",
+  "branch_deleted",
+  "budget_raised_for_turn",
+  "queue",
+  "pending_steers",
+  "pending_input",
+]);
+
+/** A task's own row, with the fields stored nowhere else as the body. */
+export const encodeTask = (t: Task) =>
+  ({
+    id: t.id,
+    owner: t.owner,
+    status: t.status,
+    created_at: t.created_at,
+    conversation_id: t.conversation_id ?? null,
+    repository: t.repository,
+    created_by: t.created_by,
+    provider: t.provider,
+    model: t.model ?? null,
+    waiting_reason: t.waiting_reason ?? null,
+    runtime_ms: t.runtime_ms,
+    cost_usd: t.cost_usd ?? null,
+    error: t.error ?? null,
+    error_code: t.error_code ?? null,
+    visuals: t.visuals ?? null,
+    current_turn: t.turn,
+    queue_paused: t.queue_paused === true,
+    retry_pending: t.retry_pending === true,
+    body: JSON.stringify(
+      Object.fromEntries(
+        Object.entries(t).filter(([field]) => !storedApart.has(field)),
+      ),
+    ),
+  }) satisfies typeof tasks.$inferInsert;
+
 /**
- * A task's row values, with the fields that have no column as the body, and
- * its current turn's state. `TaskParts` have their own tables. A budget raised
- * for an earlier turn no longer applies, so it is left out.
+ * The state of a task's current turn. A budget raised for an earlier turn no
+ * longer applies, so it is left out.
  */
-export function encodeTask({
-  id,
-  owner,
-  status,
-  created_at,
-  conversation_id,
-  repository,
-  turn,
-  run_started_at,
-  plan,
-  root_finished_at,
-  budget_raised_for_turn: raised,
-  queue_paused,
-  retry_pending,
-  queue: _queue,
-  pending_steers: _steers,
-  pending_input: _input,
-  ...rest
-}: Task) {
-  const current = raised?.turn === turn ? raised : undefined;
+export function encodeTurn(t: Task) {
+  const raised = t.budget_raised_for_turn;
+  const current = raised?.turn === t.turn ? raised : undefined;
 
   return {
-    task: {
-      id,
-      owner,
-      status,
-      created_at,
-      conversation_id: conversation_id ?? null,
-      repository,
-      current_turn: turn,
-      queue_paused: queue_paused === true,
-      retry_pending: retry_pending === true,
-      body: JSON.stringify(rest),
-    },
-    turnState: {
-      started_at: run_started_at ?? null,
-      plan: plan ?? null,
-      root_finished_at: root_finished_at ?? null,
-      budget_raised_cost: current?.cost === true,
-      budget_raised_runtime: current?.runtime === true,
-    } satisfies TurnState,
-  };
+    started_at: t.run_started_at ?? null,
+    plan: t.plan ?? null,
+    root_finished_at: t.root_finished_at ?? null,
+    budget_raised_cost: current?.cost === true,
+    budget_raised_runtime: current?.runtime === true,
+  } satisfies Partial<typeof taskTurns.$inferInsert>;
 }
 
-/** A stored task, named by its id when malformed. */
-export function decodeTask(
-  {
-    body,
-    conversation_id,
-    current_turn: turn,
-    queue_paused,
-    retry_pending,
-    started_at: run_started_at,
-    plan,
-    root_finished_at,
-    budget_raised_cost: cost,
-    budget_raised_runtime: runtime,
-    ...columns
-  }: StoredTask,
-  { queue, pending_steers, pending_input }: TaskParts,
-): Task {
-  const record = `task ${columns.id}`;
-  // The task schema checks the merged task, so the body needs no check alone.
-  const rest = decodeStored(z.unknown(), body, record) as object;
+/** A task's workspace. `saveTask` keeps the time of an earlier removal. */
+export const encodeWorkspace = (t: Task) =>
+  ({
+    strategy: t.workspace_strategy,
+    path: t.workspace ?? null,
+    branch: t.branch ?? null,
+    base_commit: t.base_commit ?? null,
+    no_git: t.no_git === true,
+    fallback: t.workspace_fallback ?? null,
+    removed_at: t.workspace_removed ? t.updated_at : null,
+    branch_deleted_at: t.branch_deleted ? t.updated_at : null,
+  }) satisfies Omit<typeof taskWorkspaces.$inferInsert, "task_id">;
 
-  return checkStored(
-    storedTaskSchema,
-    {
-      ...rest,
-      ...columns,
-      turn,
-      queue,
-      pending_steers,
-      ...(pending_input && { pending_input }),
-      ...(queue_paused && { queue_paused }),
-      ...(retry_pending && { retry_pending }),
-      ...(conversation_id !== null && { conversation_id }),
-      ...(run_started_at !== null && { run_started_at }),
-      ...(plan !== null && { plan }),
-      ...(root_finished_at !== null && { root_finished_at }),
-      ...((cost || runtime) && {
-        budget_raised_for_turn: {
-          turn,
-          ...(cost && { cost: true }),
-          ...(runtime && { runtime: true }),
-        },
-      }),
-    },
-    record,
-  );
+/** A task's provider session. */
+export const encodeSession = (t: Task) =>
+  ({
+    session_id: t.session_id ?? null,
+    owner: t.session_owner ?? null,
+    state_ref: t.session_state_ref ?? null,
+    cost_usd: t.session_cost_usd ?? null,
+    deletion_version: t.session_deletion_version ?? null,
+    folder_trust_pending: t.folder_trust_pending === true,
+  }) satisfies Omit<typeof taskSessions.$inferInsert, "task_id">;
+
+const fields = Object.keys(fieldColumns) as (keyof typeof fieldColumns)[];
+
+/** A stored task, named by its id when malformed. */
+export function decodeTask(row: StoredTask, parts: TaskParts): Task {
+  const record = `task ${row.id}`;
+
+  // The task schema checks the merged task, so the body needs no check alone.
+  const task = decodeStored(z.unknown(), row.body, record) as Record<
+    string,
+    unknown
+  >;
+
+  // An absent field is stored as null or false.
+  for (const field of fields) {
+    const value = row[field];
+    if (value !== null && value !== false) task[field] = value;
+  }
+
+  if (row.removed_at !== null) task.workspace_removed = true;
+  if (row.branch_deleted_at !== null) task.branch_deleted = true;
+
+  if (row.budget_raised_cost || row.budget_raised_runtime) {
+    task.budget_raised_for_turn = {
+      turn: row.turn,
+      ...(row.budget_raised_cost && { cost: true }),
+      ...(row.budget_raised_runtime && { runtime: true }),
+    };
+  }
+
+  task.queue = parts.queue;
+  task.pending_steers = parts.pending_steers;
+  if (parts.pending_input) task.pending_input = parts.pending_input;
+
+  return checkStored(storedTaskSchema, task, record);
 }
 
 /** A stored event row with a validated view of the fields this build knows. */

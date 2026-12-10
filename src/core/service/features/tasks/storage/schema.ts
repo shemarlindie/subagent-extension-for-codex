@@ -41,7 +41,7 @@ const attentionOf = (t: ListColumns) =>
  * of the `task_search` full-text index, which `VACUUM` keeps. `owner` scopes
  * every lookup. `current_turn` counts the turns started, including the
  * running one, and its `task_turns` row holds that turn's state. The JSON
- * `body` holds the task's other fields.
+ * `body` holds the task's display fields and launch options.
  *
  * The owner's state lives on the row: when they archived the task, their pin
  * position, the newest event they have read and whether they marked it unread.
@@ -61,6 +61,20 @@ export const tasks = sqliteTable(
     created_at: text().notNull(),
     conversation_id: text(),
     repository: text().notNull(),
+    /** Every task has these two. SQLite can't add a required column. */
+    created_by: text({ enum: ["user", "parent"] }),
+    provider: text(),
+    /** Null when the provider chooses. */
+    model: text(),
+    waiting_reason: text(),
+    /** The totals of finished turns. Cost is null when none was reported. */
+    runtime_ms: integer().notNull().default(0),
+    cost_usd: real(),
+    /** Why the latest turn failed. */
+    error: text(),
+    error_code: text(),
+    /** How many visuals the worker has shown, which numbers the next one. */
+    visuals: integer(),
     body: text().notNull(),
     archived_at: text(),
     archive_cleaned_at: text(),
@@ -203,6 +217,51 @@ export const taskTurns = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.task_id, t.turn] })],
 );
+
+/**
+ * Where each task works. A worktree task keeps its `path` and `branch` after
+ * they are removed, so a follow-up can make them again.
+ */
+export const taskWorkspaces = sqliteTable(
+  "task_workspaces",
+  {
+    task_id: text()
+      .primaryKey()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    strategy: text({ enum: ["worktree", "current_repo"] }).notNull(),
+    /** Null until the workspace is ready. */
+    path: text(),
+    branch: text(),
+    /** Null when the repository had no commit as the task started. */
+    base_commit: text(),
+    /** The workspace had no Git work tree when the latest turn started. */
+    no_git: integer({ mode: "boolean" }).notNull().default(false),
+    /** Why a saved worktree default couldn't apply. */
+    fallback: text({ enum: ["no_git", "no_commits"] }),
+    removed_at: text(),
+    branch_deleted_at: text(),
+  },
+  (t) => [
+    index("task_workspaces_path").on(t.path),
+    index("task_workspaces_branch").on(t.branch),
+  ],
+);
+
+/** The provider session each task resumes. */
+export const taskSessions = sqliteTable("task_sessions", {
+  task_id: text()
+    .primaryKey()
+    .references(() => tasks.id, { onDelete: "cascade" }),
+  session_id: text(),
+  owner: text(),
+  state_ref: text(),
+  /** The session's total cost when the provider last reported it. */
+  cost_usd: real(),
+  /** The last confirmed native session tree, kept when its cleanup fails. */
+  deletion_version: text(),
+  /** A start found no native trust decision for the task's folder. */
+  folder_trust_pending: integer({ mode: "boolean" }).notNull().default(false),
+});
 
 // Literal states, since SQLite can't match a bound value to a partial index.
 const waitingOf = (t: { state: SQLiteColumn }) =>

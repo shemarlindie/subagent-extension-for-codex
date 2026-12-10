@@ -42,7 +42,6 @@ import { clearEndedRequests } from "./pending-update-store.ts";
 import { publishListeners } from "./publish-listeners.ts";
 import { ReadMetrics } from "./read-metrics.ts";
 import { events, tasks, taskTurns } from "./schema.ts";
-import { encodeTask } from "./stored.ts";
 import { registerTaskSearch, taskListRows } from "./task-list-rows.ts";
 import {
   listEntries,
@@ -50,6 +49,7 @@ import {
   readTasks,
   recordActivity,
   recordTurnEnd,
+  saveTask,
   taskFilters,
   type TaskFilters,
 } from "./task-rows.ts";
@@ -156,37 +156,7 @@ export class Store {
     if (!this.rollback) return this.transaction(() => this.save(t));
 
     const updated_at = now();
-    const { task: row, turnState } = encodeTask({ ...t, updated_at });
-
-    this.orm
-      .insert(tasks)
-      .values(row)
-      .onConflictDoUpdate({
-        target: tasks.id,
-        set: {
-          status: row.status,
-          conversation_id: row.conversation_id,
-          repository: row.repository,
-          current_turn: row.current_turn,
-          queue_paused: row.queue_paused,
-          retry_pending: row.retry_pending,
-          body: row.body,
-        },
-      })
-      .run();
-
-    // A task that hasn't started a turn has no turn state.
-    if (row.current_turn > 0) {
-      this.orm
-        .insert(taskTurns)
-        .values({ task_id: row.id, turn: row.current_turn, ...turnState })
-        .onConflictDoUpdate({
-          target: [taskTurns.task_id, taskTurns.turn],
-          set: turnState,
-        })
-        .run();
-    }
-
+    saveTask(this.orm, { ...t, updated_at });
     saveWaiting(this.orm, t);
     saveOpenRequest(this.orm, t);
     clearEndedRequests(this.orm, t);
