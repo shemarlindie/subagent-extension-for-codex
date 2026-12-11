@@ -8,6 +8,9 @@ import { hasNotices, Notices, PanelError } from "./notices.tsx";
 /** The widest a page gets, so a row's two ends stay near each other. */
 const PAGE_COLUMNS = 100;
 
+/** Room for the focus ring of a field at the pane's top edge, which clips it. */
+const FOCUS_RING_ROOM = 0.2;
+
 type FrameProps = {
   header: RenderChildren;
   /** The header's height, which its place keeps while it floats. */
@@ -51,7 +54,9 @@ export function Frame({
         flexDirection="column"
         gap="sm"
         width={Math.min(bodyColumns, PAGE_COLUMNS)}
-        {...(desktop ? { minHeight: scroll.bodyRows } : {})}
+        {...(desktop
+          ? { minHeight: scroll.bodyRows, paddingTop: FOCUS_RING_ROOM }
+          : {})}
       >
         {headerFloats && (
           <FloatingTop row={scroll.offset}>
@@ -119,7 +124,7 @@ const FloatingTop = ({ row, children }: FloatingProps) => {
       right={0}
       flexDirection="column"
       gap="xs"
-      paddingTop={overlap * ROW_PADDING}
+      paddingTop={overlap * ROW_PADDING + FOCUS_RING_ROOM}
       paddingBottom={1}
       backgroundColor="clawd_background"
     >
