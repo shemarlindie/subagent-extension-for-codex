@@ -91,7 +91,7 @@ try {
     }
 
     // Hold the service lease so clients cannot start against partially reset data.
-    const release = lease(data);
+    const release = await lease(data);
 
     try {
       for (const entry of fs.readdirSync(data)) {
