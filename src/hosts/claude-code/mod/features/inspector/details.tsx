@@ -6,8 +6,9 @@ import {
 } from "../../../../../panel/features/tasks/inspector/task-facts.ts";
 import { estimatedCostNote } from "../../../../../panel/features/tasks/shared/estimated-cost.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
-import { Box, Text } from "../../ui/elements.ts";
+import { Box } from "../../ui/elements.ts";
 import { Facts } from "../../ui/facts.tsx";
+import { Help } from "../../ui/feedback.tsx";
 import { view } from "../../ui/view.ts";
 import { WorktreeActions } from "../changes/worktree-actions.tsx";
 
@@ -28,7 +29,7 @@ export function Details({ task }: { task: Task }) {
 
   return (
     <Box flexDirection="column" gap="md" paddingTop="xs">
-      <Text dimColor>{Object.values(taskMeta(task)).join(" · ")}</Text>
+      <Help>{Object.values(taskMeta(task)).join(" · ")}</Help>
       <Facts
         facts={Object.entries(facts).map(([label, value]) => ({
           label,
