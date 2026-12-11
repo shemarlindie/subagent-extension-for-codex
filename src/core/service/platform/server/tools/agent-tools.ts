@@ -122,10 +122,11 @@ export function agentTools(context: ToolContext) {
           budget: startSchema.shape.budget
             .unwrap()
             .extend(budgetRaiseSchema.shape)
+            .strict()
             .optional(),
         })
-        // Passes unknown keys on, so the start rejects a legacy context.
-        .loose(),
+        // A misnamed field would otherwise start the task without it.
+        .strict(),
       // Null opts out of host correlation; persisted tasks keep the optional string contract.
       run: async (a, hostDirectory) => {
         await autoRegisterChatProject(c, owner, hostDirectory, a.repository);
