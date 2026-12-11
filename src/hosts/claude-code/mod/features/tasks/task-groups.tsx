@@ -11,7 +11,8 @@ import {
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action } from "../../ui/action.tsx";
 import { DisclosureRow } from "../../ui/disclosure.tsx";
-import { Box, Text } from "../../ui/elements.ts";
+import { Dot } from "../../ui/dot.tsx";
+import { Box } from "../../ui/elements.ts";
 import { Loading } from "../../ui/feedback.tsx";
 import { MARK_COLUMNS } from "../../ui/marked.tsx";
 import { Menu } from "../../ui/menu.tsx";
@@ -85,10 +86,10 @@ function GroupSignals({ tasks }: { tasks: Task[] }) {
   const { attention, working, unread } = groupSignals(tasks);
 
   return (
-    <Box columnGap={0.4}>
-      {unread && <Text color="suggestion">●</Text>}
-      {attention && <Text color="warning">●</Text>}
-      {working && <Text color="success">●</Text>}
+    <Box columnGap={0.4} alignItems="center">
+      {unread && <Dot tone="unread" />}
+      {attention && <Dot tone="attention" />}
+      {working && <Dot tone="working" />}
     </Box>
   );
 }

@@ -1,4 +1,5 @@
 import { Box, Svg, Text } from "./elements.ts";
+import { motion } from "./motion.ts";
 import { isTerminal } from "./view.ts";
 
 /** An icon's shapes on a grid 16 high, and the terminal's text for it. */
@@ -17,6 +18,11 @@ const ICONS = {
     text: "▸",
     shapes:
       '<circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="2" fill="currentColor" stroke="none"/>',
+  },
+  progress: {
+    text: "▸",
+    shapes:
+      '<circle cx="8" cy="8" r="5" opacity=".3"/><path d="M8 3a5 5 0 0 1 5 5"/>',
   },
   pending: { text: "○", shapes: '<circle cx="8" cy="8" r="5"/>' },
   close: { text: "×", shapes: '<path d="m4.5 4.5 7 7m0-7-7 7"/>' },
@@ -92,17 +98,26 @@ const ICONS = {
 
 export type IconName = keyof typeof ICONS;
 
-type IconProps = { name: IconName; dim?: boolean };
+type IconProps = {
+  name: IconName;
+  dim?: boolean;
+  /** Turns the icon, taking this many milliseconds each time around. */
+  spin?: number;
+};
 
 /** A small picture in the text's color. Its button or text says what it means. */
-export function Icon({ name, dim = false }: IconProps) {
+export function Icon({ name, dim = false, spin }: IconProps) {
   const { text, shapes, width = 16 }: IconShape = ICONS[name];
   if (isTerminal()) return <Text dimColor={dim}>{text}</Text>;
+
+  const drawn = spin
+    ? `${motion("to { transform: rotate(1turn) }", spin, "linear")}<g class="moving">${shapes}</g>`
+    : shapes;
 
   return (
     <Box flexShrink={0}>
       <Svg
-        source={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"${dim ? ' opacity=".6"' : ""}>${shapes}</svg>`}
+        source={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"${dim ? ' opacity=".6"' : ""}>${drawn}</svg>`}
         alt=""
         width={width}
         height={16}

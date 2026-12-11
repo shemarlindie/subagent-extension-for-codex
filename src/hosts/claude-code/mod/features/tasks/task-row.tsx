@@ -8,9 +8,9 @@ import { composerMode } from "../../../../../panel/features/tasks/chat/chat-mode
 import {
   rowStatus,
   statusTone,
-  type StatusTone,
 } from "../../../../../panel/features/tasks/list/task-status.ts";
 import { isPinned } from "../../../../../panel/features/tasks/pins/pin-order.ts";
+import { Dot } from "../../ui/dot.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Icon, type IconName } from "../../ui/icon.tsx";
 import { Marked } from "../../ui/marked.tsx";
@@ -25,12 +25,6 @@ const WORKER_COLUMNS = 70;
 /** The most details show, so titles keep the rest of the row. */
 const DETAILS_CHARS = 40;
 const NARROW_DETAILS_CHARS = 16;
-
-const TONE_COLORS: Record<Exclude<StatusTone, "quiet">, string> = {
-  working: "success",
-  queued: "inactive",
-  attention: "warning",
-};
 
 const WORKER_ICONS: Partial<Record<string, IconName>> = {
   researcher: "researcher",
@@ -71,17 +65,11 @@ type TaskDotProps = {
 
 /** A dot for a task that needs input, is working or has something unread. */
 export function TaskDot({ task, always = false }: TaskDotProps) {
-  const tone = statusTone(rowStatus(task).kind);
-  const unread = task.unread ? "suggestion" : undefined;
-  const color = tone === "quiet" ? unread : TONE_COLORS[tone];
+  const status = statusTone(rowStatus(task).kind);
+  const tone = status === "quiet" && task.unread ? "unread" : status;
+  if (tone === "quiet" && !always) return null;
 
-  if (!color && !always) return null;
-
-  return (
-    <Text size="footnote" {...(color ? { color } : { dimColor: true })}>
-      ●
-    </Text>
-  );
+  return <Dot tone={tone} />;
 }
 
 /** What a row says after its title, as far as it fits. */

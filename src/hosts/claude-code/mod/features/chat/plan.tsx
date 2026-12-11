@@ -25,17 +25,25 @@ type PlanStepsProps = {
   steps: PlanStep[];
   /** Shows only these steps, by index. */
   only?: number[];
+  /** The worker is on the current step, so its icon turns. */
+  working?: boolean;
 };
 
 /** A plan's steps with their status, in order. */
-export const PlanSteps = ({ steps, only }: PlanStepsProps) => (
+export const PlanSteps = ({ steps, only, working = false }: PlanStepsProps) => (
   <Box flexDirection="column" gap={0.4}>
     {steps.map(
       ({ content, status }, index) =>
         (!only || only.includes(index)) && (
           <Marked
             lines
-            mark={<Icon name={ICONS[status]} dim={status !== "in_progress"} />}
+            mark={
+              working && status === "in_progress" ? (
+                <Icon name="progress" spin={2400} />
+              ) : (
+                <Icon name={ICONS[status]} dim={status !== "in_progress"} />
+              )
+            }
           >
             <Text
               dimColor={status === "completed"}
@@ -92,7 +100,7 @@ export function PlanCard({ taskId, plan, working }: PlanCardProps) {
       </RowButton>
       {!collapsed && (
         <Box paddingLeft="xs">
-          <PlanSteps steps={plan.steps} />
+          <PlanSteps steps={plan.steps} working={working && !plan.stale} />
         </Box>
       )}
     </Card>

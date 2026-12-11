@@ -1,6 +1,8 @@
 import type { RenderChildren } from "claude-code";
 
 import { Box, Text } from "./elements.ts";
+import { Icon } from "./icon.tsx";
+import { isTerminal } from "./view.ts";
 
 /** Muted supporting text, such as an explanation under a control. */
 export const Help = ({ children }: { children?: RenderChildren }) => (
@@ -11,7 +13,10 @@ export const Help = ({ children }: { children?: RenderChildren }) => (
 
 /** Text that stands in for content while it loads. */
 export const Loading = ({ label = "Loading…" }: { label?: string }) => (
-  <Text dimColor>{label}</Text>
+  <Box columnGap={1} alignItems="center">
+    {!isTerminal() && <Icon name="progress" dim spin={700} />}
+    <Text dimColor>{label}</Text>
+  </Box>
 );
 
 /** What a page or section says when it has nothing to show. */
