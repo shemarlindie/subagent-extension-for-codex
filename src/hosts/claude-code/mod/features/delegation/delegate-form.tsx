@@ -212,7 +212,6 @@ export function DelegateForm({ dialog }: { dialog: DelegateDialog }) {
   const draft = delegateDraft(dialog);
   const { filesId, values, worker, project, update } = draft;
   const { statuses, errors } = dialog;
-  const { files = [] } = controller.session.get("delegate", filesId);
   const { ready, info } = taskWorkerStatus(state.workers, worker);
   const profiles = workerProfiles(state.workers);
   const prompt = local.get<TrustPrompt | undefined>(TRUST, undefined);
@@ -229,7 +228,7 @@ export function DelegateForm({ dialog }: { dialog: DelegateDialog }) {
       const result = await controller.newTasks.requestTask(
         values,
         worker.provider,
-        files,
+        "delegate",
         decision,
         project.workers,
       );

@@ -67,17 +67,20 @@ test("a failed start keeps the composer and its draft and returns the error", as
   );
 });
 
-test("a file still loading stops the start before the chat project is added", async (t) => {
+test("a file that fails to load stops the start before the chat project is added", async (t) => {
   const { controller } = setup();
   t.onTestFinished(() => controller.dispose());
   const addProject = vi.spyOn(controller.projects, "addChatProjectForTask");
 
-  await assert.rejects(
-    controller.newTasks.requestTask(values, "claude", [
-      { id: 1, name: "Spec.pdf", size: 8 },
-    ]),
-    /Wait for files to finish loading/,
-  );
+  const id = newTaskSessionId();
+
+  controller.session.update("newTask", id, {
+    files: [{ id: 1, name: "Spec.pdf", size: 8 }],
+  });
+
+  const starting = controller.newTasks.requestTask(values, "claude", "newTask");
+  controller.session.update("newTask", id, { files: [] });
+  await assert.rejects(starting, /Nothing was sent/);
 
   assert.equal(addProject.mock.calls.length, 0);
 });

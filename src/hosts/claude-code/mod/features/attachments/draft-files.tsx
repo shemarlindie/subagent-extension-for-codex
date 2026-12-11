@@ -2,6 +2,7 @@ import { fileMime } from "../../../../../core/shared/attachments/file-type.ts";
 import { ATTACHMENT_LIMITS } from "../../../../../core/shared/attachments/model.ts";
 import {
   fileLimit,
+  isLoaded,
   type DraftFile,
 } from "../../../../../panel/features/attachments/draft-file.ts";
 import { fileName } from "../../../../../panel/features/file-preview/file-format.ts";
@@ -21,53 +22,73 @@ let nextId = 0;
 
 const pathKey = ({ scope, id }: DraftFilesProps) => `attach:${scope}:${id}`;
 
-/** Reads a file by path into the draft, within the upload limits. */
+const currentFiles = ({ scope, id }: DraftFilesProps) =>
+  view().controller.session.get(scope, id).files ?? [];
+
+/**
+ * Reads a file by path into the draft, within the upload limits. The draft
+ * lists it first, so sending waits for it.
+ */
 async function attach(draft: DraftFilesProps, input: string) {
   const { scope, id } = draft;
-  const { controller, host, local } = view();
+  const { host, local } = view();
   // Dragging a file into a terminal pastes its path, quoted or escaped.
   const typed = input.trim().replace(/^(['"])(.*)\1$/, "$2");
   if (!typed) return;
   const path = typed.replace(/\\(.)/g, "$1");
   const name = fileName(path);
+  // The size is known only once the file is read.
+  const entry: DraftFile = { id: ++nextId, name, size: 0 };
+
+  updateSession(scope, id, {
+    files: [...currentFiles(draft), entry],
+    fileErrors: undefined,
+  });
 
   try {
     const data = await host.readFile(
       path.startsWith("/") ? path : `${host.directory}/${path}`,
     );
 
-    // Read now, since another file can arrive while this one loads.
-    const prior = controller.session.get(scope, id).files ?? [];
     const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
-    const problem = fileLimit({ size: bytes.length }, prior);
+    // Read now, since other files can arrive while this one loads.
+    const files = currentFiles(draft);
+    if (!files.includes(entry)) return;
+
+    const problem = fileLimit(
+      { size: bytes.length },
+      files.filter((file) => file !== entry),
+    );
+
     if (problem) throw new Error(problem);
     const mime = fileMime(bytes, name);
 
+    const loaded: DraftFile = {
+      ...entry,
+      size: bytes.length,
+      ...(mime ? { mime } : {}),
+      upload: {
+        source: "upload",
+        name,
+        summary: `User attached ${name}.`.slice(
+          0,
+          ATTACHMENT_LIMITS.summaryChars,
+        ),
+        data,
+      },
+    };
+
     updateSession(scope, id, {
-      files: [
-        ...prior,
-        {
-          id: ++nextId,
-          name,
-          size: bytes.length,
-          ...(mime ? { mime } : {}),
-          upload: {
-            source: "upload",
-            name,
-            summary: `User attached ${name}.`.slice(
-              0,
-              ATTACHMENT_LIMITS.summaryChars,
-            ),
-            data,
-          },
-        } satisfies DraftFile,
-      ],
-      fileErrors: undefined,
+      files: files.map((file) => (file === entry ? loaded : file)),
     });
 
     local.set(pathKey(draft), undefined);
   } catch (error) {
+    const files = currentFiles(draft);
+    if (!files.includes(entry)) return;
+
     updateSession(scope, id, {
+      files: files.filter((file) => file !== entry),
       fileErrors: [`${name}: ${errorMessage(error)}`],
     });
   }
@@ -100,7 +121,10 @@ export function DraftFiles(draft: DraftFilesProps) {
       {files.map((file) => (
         <Box columnGap={2}>
           <Text wrap="truncate-end">
-            {file.name} <Text dimColor>{formatBytes(file.size)}</Text>
+            {file.name}{" "}
+            <Text dimColor>
+              {isLoaded(file) ? formatBytes(file.size) : "Loading…"}
+            </Text>
           </Text>
           <Action
             id={`${key}-remove-${file.id}`}
@@ -108,7 +132,7 @@ export function DraftFiles(draft: DraftFilesProps) {
             quiet
             onPress={() =>
               updateSession(scope, id, {
-                files: files.filter((item) => item !== file),
+                files: currentFiles(draft).filter(({ id }) => id !== file.id),
                 fileErrors: undefined,
               })
             }

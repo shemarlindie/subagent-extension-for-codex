@@ -7,7 +7,7 @@ import { errorMessage } from "../../shared/utils/error-message.ts";
 import {
   draftPreview,
   fileLimit,
-  hasPendingFiles,
+  isLoaded,
   loadFile,
   type DraftFile,
 } from "./draft-file.ts";
@@ -123,7 +123,7 @@ export function useDraftFiles(
   return {
     files,
     errors,
-    pending: hasPendingFiles(files),
+    pending: !files.every(isLoaded),
     add,
     open: (file: DraftFile) =>
       open(file).catch((error: unknown) =>
