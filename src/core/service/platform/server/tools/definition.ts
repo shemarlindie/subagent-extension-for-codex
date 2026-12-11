@@ -10,7 +10,11 @@ import { Control } from "../../../features/tasks/runtime/control.ts";
 import { archivedFilters } from "../../../features/tasks/storage/task-rows.ts";
 import type { HostAdapter } from "../../host/host-adapter.ts";
 
-export const taskId = z.object({ task_id: z.string() });
+/**
+ * The input of a tool that takes a task. Tool inputs are strict, so a misnamed
+ * field fails instead of being dropped.
+ */
+export const taskId = z.strictObject({ task_id: z.string() });
 export const deletionConfirmation = z.string().regex(/^[0-9a-f]{64}$/);
 
 const archivedFilter = z
@@ -20,7 +24,7 @@ const archivedFilter = z
     "exclude (default) leaves archived tasks out, include lists them too and only lists just them. Archived tasks carry archived_at.",
   );
 
-export const taskListInput = z.object({
+export const taskListInput = z.strictObject({
   conversation_id: z.string().nullable().optional(),
   repository: z.string().optional(),
   archived: archivedFilter,
