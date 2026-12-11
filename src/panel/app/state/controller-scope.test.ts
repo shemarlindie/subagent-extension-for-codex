@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 
 import { deferred, flush, setup, task } from "./controller-test-harness.ts";
 import type { Task } from "./types.ts";
@@ -369,3 +369,25 @@ test("a list read that began before a selection can't drop it", async (t) => {
     ["reopened", "listed"],
   );
 });
+
+test.each([
+  { panel: "narrow", opens: "no task", wide: false, selected: undefined },
+  { panel: "wide", opens: "a task", wide: true, selected: "b" },
+])(
+  "a project switch from the task list opens $opens in a $panel panel",
+  async ({ wide, selected }) => {
+    const { controller, transport } = setup(wide);
+    onTestFinished(() => controller.dispose());
+    transport.tasks = [task("a", "/repo/a"), task("b", "/repo/b")];
+    await controller.start();
+    await controller.selection.select("a");
+    controller.selection.back();
+
+    await controller.changeProject("/repo/b");
+
+    expect(controller.getSnapshot()).toMatchObject({
+      repository: "/repo/b",
+      selected,
+    });
+  },
+);
