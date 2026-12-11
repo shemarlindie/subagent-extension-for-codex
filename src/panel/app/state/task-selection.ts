@@ -106,13 +106,14 @@ export class TaskSelection {
   }
 
   /**
-   * Forgets the selection's flags when the scope changes. `share` shares the
-   * selection once the next task-list read settles it.
+   * Forgets the selection's flags when the scope changes. A narrow panel still
+   * browsing its list stays there, since opening a task would hide it. `share`
+   * shares the selection once the next task-list read settles it.
    */
   reset(share = false) {
     this.invalidate();
     this.explicitSelection = false;
-    this.browsingList = false;
+    if (this.context.wide()) this.browsingList = false;
     if (share) this.reconcileShare = true;
   }
 
