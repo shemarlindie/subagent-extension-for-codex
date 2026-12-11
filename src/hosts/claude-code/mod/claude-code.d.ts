@@ -48,7 +48,6 @@ declare module "claude-code" {
     height?: Size;
     minWidth?: Size;
     minHeight?: Size;
-    marginX?: Space;
     paddingX?: Space;
     paddingY?: Space;
     paddingTop?: Space;
