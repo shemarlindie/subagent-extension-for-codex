@@ -93,6 +93,7 @@ export async function openPanel(host: Host): Promise<Panel> {
     setShown(next) {
       if (shown === next) return;
       shown = next;
+      transport.setShown(next);
       visibility.forEach((listener) => listener());
       reader.update();
     },

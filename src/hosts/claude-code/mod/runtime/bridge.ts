@@ -17,14 +17,21 @@ type Pending = {
 const CHUNK = 1_000_000;
 
 /**
+ * How long the bridge stays up with no call open. A closed pane makes no
+ * calls, so its Node process exits. Reopening the pane starts another.
+ */
+const IDLE_CLOSE_MS = 30_000;
+
+/**
  * Calls service tools through the bridge process. It starts with the first
- * call, and a call after it exits starts another.
+ * call, closes after a quiet spell, and a call after it exits starts another.
  */
 export class Bridge {
   private child?: Promise<BridgeProcess>;
   private pending = new Map<number, Pending>();
   private writes: Promise<unknown> = Promise.resolve();
   private lastId = 0;
+  private idleTimer?: ReturnType<typeof setTimeout>;
 
   constructor(private host: Pick<Host, "directory" | "log" | "startBridge">) {}
 
@@ -33,13 +40,14 @@ export class Bridge {
     args: Record<string, unknown>,
     signal?: AbortSignal,
   ): Promise<unknown> {
+    clearTimeout(this.idleTimer);
     const child = await this.connect();
     const id = ++this.lastId;
 
     const line = `${JSON.stringify({ id, name, args, directory: this.host.directory })}\n`;
 
     return new Promise((resolve, reject) => {
-      const settle = () => this.pending.delete(id);
+      const settle = () => this.forget(id);
 
       this.pending.set(id, { resolve, reject });
 
@@ -60,10 +68,32 @@ export class Bridge {
   }
 
   dispose() {
+    this.close();
+    this.fail("The panel has closed.");
+  }
+
+  /** Ends the process. The next call starts another. */
+  private close() {
+    clearTimeout(this.idleTimer);
     const { child } = this;
     this.child = undefined;
     void child?.then((process) => process.close()).catch(() => {});
-    this.fail("The panel has closed.");
+  }
+
+  /** Drops a call, and closes the process once none is open. */
+  private forget(id: number) {
+    const removed = this.pending.delete(id);
+
+    if (removed && this.pending.size === 0 && this.child) {
+      clearTimeout(this.idleTimer);
+
+      this.idleTimer = setTimeout(() => {
+        // A call may have opened since the timer started.
+        if (this.pending.size === 0) this.close();
+      }, IDLE_CLOSE_MS);
+    }
+
+    return removed;
   }
 
   private connect() {
@@ -126,7 +156,7 @@ export class Bridge {
   private settle({ id, result, error, send_rejected }: Reply) {
     const call = this.pending.get(id);
     if (!call) return;
-    this.pending.delete(id);
+    this.forget(id);
 
     if (error === undefined) {
       call.resolve(result);

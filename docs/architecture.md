@@ -54,10 +54,11 @@ can't exceed the host's MCP startup timeout.
 
 The Claude Code mod draws the panel in a Claude Code pane. It runs in Claude
 Code's module runtime, which has no Node, DOM or network access, so it starts
-`dist/mod-bridge.js` with its first call. The bridge finds or launches the
-service as the stdio proxy does, and keeps the service token out of the mod. It
-sends `app_*` tools with the user's authority, since only the mod can write to
-it.
+`dist/mod-bridge.js` with its first call. The bridge exits 30 seconds after its
+last call, so a closed pane holds no process, and the next call starts another.
+It finds or launches the service as the stdio proxy does, and keeps the service
+token out of the mod. It sends `app_*` tools with the user's authority, since
+only the mod can write to it.
 
 [Task continuation](task-continuation.md) covers startup and recovery.
 

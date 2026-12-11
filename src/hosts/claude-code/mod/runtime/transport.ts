@@ -15,8 +15,16 @@ export class ModTransport implements Transport {
   readonly embedded = true;
   private events?: TransportEvents;
   private bridge: Bridge;
+  /** Settles once a closed pane opens again. Absent while it is open. */
+  private reopened?: Promise<void>;
+  private reopen?: () => void;
 
-  constructor(private host: Host) {
+  constructor(
+    private host: Pick<
+      Host,
+      "directory" | "log" | "startBridge" | "sessionId" | "submit"
+    >,
+  ) {
     this.bridge = new Bridge(host);
   }
 
@@ -52,11 +60,30 @@ export class ModTransport implements Transport {
     this.events?.scope(await this.tool<PanelData>("get_panel_context", args));
   }
 
+  /**
+   * A closed pane holds its next update wait until it opens again, so the
+   * bridge has no call open and its process can exit. A wait already sent
+   * runs out on its own.
+   */
+  setShown(shown: boolean) {
+    if (!shown) {
+      this.reopened ??= new Promise((resolve) => (this.reopen = resolve));
+
+      return;
+    }
+
+    this.reopen?.();
+    this.reopened = undefined;
+    this.reopen = undefined;
+  }
+
   async tool<T>(
     name: string,
     args: Record<string, unknown> = {},
     signal?: AbortSignal,
   ): Promise<T> {
+    if (name === "app_wait_for_updates") await this.reopened;
+
     const result = await this.bridge.call(userToolName(name), args, signal);
 
     return decodePanelToolResult<T>(name, result, this.events?.timing);
