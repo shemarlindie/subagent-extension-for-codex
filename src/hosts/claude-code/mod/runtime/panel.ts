@@ -29,7 +29,7 @@ const DIALOG_STATE = ["dialog:", "deletion:"];
 /** The prefix of view state that lasts until the user opens another page. */
 const PAGE_STATE = "page:";
 
-/** Starts the panel's controller over the bridge. */
+/** Starts the panel's controller over the plugin's MCP server. */
 export async function openPanel(host: Host): Promise<Panel> {
   const storage = await localStorageOver(host);
   const transport = new ModTransport(host);

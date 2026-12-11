@@ -25,6 +25,21 @@ export type ServiceToolCall = <T = unknown>(
   fallback?: string,
 ) => Promise<T>;
 
+/** A proxied tool call's outcome, as the service answered it. */
+type ProxyToolReply =
+  | { ok: true; result: unknown }
+  | { ok: false; error: string; sendRejected: boolean };
+
+/**
+ * Calls one of the proxy's tools as the host would, with the hints in its
+ * metadata, user tools included. Rejects when the service can't be reached.
+ */
+export type ProxyToolCall = (
+  tool: string,
+  args: Record<string, unknown>,
+  meta?: Record<string, unknown>,
+) => Promise<ProxyToolReply>;
+
 export interface StdioProxyOptions {
   host: HostAdapter;
   /** The MCP server name the host shows. */
@@ -37,6 +52,7 @@ export interface StdioProxyOptions {
   extend?: (
     server: McpServer,
     serviceTool: ServiceToolCall,
+    proxyTool: ProxyToolCall,
   ) => Promise<string[]>;
 }
 
@@ -86,6 +102,46 @@ export async function runStdioProxy({ host, name, extend }: StdioProxyOptions) {
     return body.result as T;
   };
 
+  const proxyTool: ProxyToolCall = async (tool, args, meta) => {
+    const d = tools[tool];
+
+    if (!d) {
+      return { ok: false, error: `Unknown tool: ${tool}`, sendRejected: false };
+    }
+
+    const started = Date.now();
+
+    // Hosts record proxy stderr. Messages can hold user content, so log only the outcome.
+    const fail = (outcome: string) =>
+      console.error(
+        `Proxy tool failed: ${tool} ${outcome} after ${Date.now() - started} ms`,
+      );
+
+    try {
+      const hints = readHints(host, meta);
+
+      const response = await postService(
+        tool,
+        withConversation(d.conversation, args, hints),
+        serviceTimeout(tool, args),
+        hostDirectoryHeaders(hints.directory),
+      );
+
+      const body = await response.json();
+      if (response.ok) return { ok: true, result: body.result };
+      fail(`HTTP ${response.status}`);
+
+      return {
+        ok: false,
+        error: body.error ?? "Service request failed",
+        sendRejected: body.send_rejected === true,
+      };
+    } catch (error) {
+      fail(error instanceof Error ? error.name : "NonError");
+      throw error;
+    }
+  };
+
   // Start finding or launching the service now. Calls wait for it.
   service.connect().catch(() => {});
 
@@ -94,7 +150,7 @@ export async function runStdioProxy({ host, name, extend }: StdioProxyOptions) {
     { instructions: host.instructions, capabilities: host.capabilities },
   );
 
-  const extended = new Set(await extend?.(server, serviceTool));
+  const extended = new Set(await extend?.(server, serviceTool, proxyTool));
 
   for (const [tool, d] of Object.entries(tools)) {
     if (extended.has(tool)) continue;
@@ -108,43 +164,18 @@ export async function runStdioProxy({ host, name, extend }: StdioProxyOptions) {
         args,
         extra: { _meta?: Record<string, unknown> },
       ): Promise<CallToolResult> => {
-        const started = Date.now();
-
-        // Hosts record proxy stderr. Messages can hold user content, so log only the outcome.
-        const fail = (outcome: string) =>
-          console.error(
-            `Proxy tool failed: ${tool} ${outcome} after ${Date.now() - started} ms`,
-          );
-
         try {
-          const hints = readHints(host, extra._meta);
-
-          const response = await postService(
-            tool,
-            withConversation(d.conversation, args, hints),
-            serviceTimeout(tool, args),
-            hostDirectoryHeaders(hints.directory),
-          );
-
-          const body = await response.json();
-
-          if (!response.ok) {
-            fail(`HTTP ${response.status}`);
-
-            return toolError(
-              body.error ?? "Service request failed",
-              body.send_rejected === true,
-            );
-          }
+          const reply = await proxyTool(tool, args, extra._meta);
+          if (!reply.ok) return toolError(reply.error, reply.sendRejected);
 
           return {
             isError: false,
-            content: [{ type: "text", text: JSON.stringify(body) }],
-            structuredContent: toolStructuredContent(d, body.result),
+            content: [
+              { type: "text", text: JSON.stringify({ result: reply.result }) },
+            ],
+            structuredContent: toolStructuredContent(d, reply.result),
           };
         } catch (error) {
-          fail(error instanceof Error ? error.name : "NonError");
-
           return toolError(
             `Subagent extension service unavailable: ${String(error)}`,
           );

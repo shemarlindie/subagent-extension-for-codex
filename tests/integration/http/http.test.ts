@@ -483,8 +483,14 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
     );
 
     // The mod draws the panel, so the server leaves out the panel's own tools.
+    // The pane reaches them through panel_call, which the mod hides.
     const { tools } = await claude.listTools();
-    assert.ok(!tools.some(({ name }) => /^(app|open)_|panel/.test(name)));
+
+    assert.ok(
+      !tools.some(
+        ({ name }) => name !== "panel_call" && /^(app|open)_|panel/.test(name),
+      ),
+    );
 
     const started = await claude.callTool({
       name: "start_task",

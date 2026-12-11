@@ -35,7 +35,6 @@ const { values } = parseArgs({
 for (const entry of [
   "dist/main.js",
   "dist/stdio.js",
-  "dist/mod-bridge.js",
   "dist/mod.js",
   "dist/claude-code-stdio.js",
   "dist/app.html",
@@ -70,7 +69,7 @@ const copy = {
 };
 
 /** The built files that only the Claude Code plugin loads. */
-const claudeCodeOnly = /^(mod|mod-bridge|claude-code-stdio)\./;
+const claudeCodeOnly = /^(mod|claude-code-stdio)\./;
 
 const allHosts = readdirSync("plugins", { withFileTypes: true })
   .filter((entry) => entry.isDirectory())

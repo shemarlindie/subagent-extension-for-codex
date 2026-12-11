@@ -1,3 +1,4 @@
+import { SendRejectedError } from "../../../../core/shared/tasks/conversation/send-errors.ts";
 import { CONNECTION } from "../../../../panel/app/state/connection.ts";
 import type {
   PanelData,
@@ -7,26 +8,22 @@ import type {
 } from "../../../../panel/app/state/types.ts";
 import { decodePanelToolResult } from "../../../../panel/transports/event-decoding.ts";
 import { userToolName } from "../../../../panel/transports/user-tools.ts";
-import { Bridge } from "./bridge.ts";
-import type { Host } from "./host.ts";
+import type { Host, ServiceReply } from "./host.ts";
+
+/** What the MCP server's `panel_call` tool answers, as JSON. */
+type PanelReply = { result?: unknown; error?: string; send_rejected?: boolean };
 
 /** Connects the panel's controller to the service and this session. */
 export class ModTransport implements Transport {
   readonly embedded = true;
   private events?: TransportEvents;
-  private bridge: Bridge;
   /** Settles once a closed pane opens again. Absent while it is open. */
   private reopened?: Promise<void>;
   private reopen?: () => void;
 
   constructor(
-    private host: Pick<
-      Host,
-      "directory" | "log" | "startBridge" | "sessionId" | "submit"
-    >,
-  ) {
-    this.bridge = new Bridge(host);
-  }
+    private host: Pick<Host, "callService" | "sessionId" | "submit">,
+  ) {}
 
   async connect(events: TransportEvents) {
     this.events = events;
@@ -61,9 +58,8 @@ export class ModTransport implements Transport {
   }
 
   /**
-   * A closed pane holds its next update wait until it opens again, so the
-   * bridge has no call open and its process can exit. A wait already sent
-   * runs out on its own.
+   * A closed pane holds its next update wait until it opens again, so it
+   * keeps no read open. A wait already sent runs out on its own.
    */
   setShown(shown: boolean) {
     if (!shown) {
@@ -84,7 +80,11 @@ export class ModTransport implements Transport {
   ): Promise<T> {
     if (name === "app_wait_for_updates") await this.reopened;
 
-    const result = await this.bridge.call(userToolName(name), args, signal);
+    const reply = this.host.callService(userToolName(name), args);
+
+    const result = readReply(
+      await (signal ? untilAborted(reply, signal) : reply),
+    );
 
     return decodePanelToolResult<T>(name, result, this.events?.timing);
   }
@@ -98,7 +98,29 @@ export class ModTransport implements Transport {
     return Promise.resolve("unsupported");
   }
 
-  dispose() {
-    this.bridge.dispose();
-  }
+  /** Calls hold nothing open, so a closed panel has nothing to end. */
+  dispose() {}
+}
+
+/** The tool's result, or its error thrown as the panel expects. */
+function readReply({ isError, text }: ServiceReply) {
+  // The tool's refusal and a dead server answer in plain text.
+  if (isError) throw new Error(text || "Could not reach the service.");
+  const { result, error, send_rejected } = JSON.parse(text) as PanelReply;
+  if (error === undefined) return result;
+
+  throw new (send_rejected ? SendRejectedError : Error)(error);
+}
+
+/** Settles as the call does, or rejects once the signal aborts. */
+function untilAborted<T>(call: Promise<T>, signal: AbortSignal) {
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(new Error("The call was cancelled."));
+    if (signal.aborted) abort();
+    signal.addEventListener("abort", abort, { once: true });
+
+    call
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener("abort", abort));
+  });
 }

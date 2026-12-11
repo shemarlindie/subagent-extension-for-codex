@@ -174,8 +174,6 @@ declare module "claude-code" {
     Svg: ElementOf<SvgProps>;
   };
 
-  type ChildToken = { readonly __child: unique symbol };
-
   export type Engine = {
     ui: {
       resolve(event: PaneEvent): ElementTable;
@@ -227,7 +225,10 @@ declare module "claude-code" {
         server: string,
         tool: string,
         args?: Record<string, unknown>,
-      ): Promise<unknown>;
+      ): Promise<{
+        content: { type: string; text?: string }[];
+        isError: boolean;
+      }>;
     };
     prompt: {
       submit(prompt: { text: string; asUser?: true }): Promise<unknown>;
@@ -244,23 +245,6 @@ declare module "claude-code" {
     fs: {
       read(path: string, options: { as: "bytes" }): Promise<{ base64: string }>;
     };
-    process: {
-      hookEnv(): Promise<Record<string, string>>;
-      /** Absent before Claude Code 2.1.341. */
-      open(request: {
-        argv: readonly string[];
-        env?: Record<string, string>;
-      }): Promise<{ token: ChildToken }>;
-      send(args: { token: ChildToken; text: string }): Promise<void>;
-      read(args: {
-        token: ChildToken;
-      }): Promise<
-        | { stream: "stdout" | "stderr"; text: string }
-        | { exit: { code: number | null; signal: string | null } }
-      >;
-      close(args: { token: ChildToken }): Promise<void>;
-    };
-    plugin: { readonly root: string };
   };
 
   export type PaneEvent = {

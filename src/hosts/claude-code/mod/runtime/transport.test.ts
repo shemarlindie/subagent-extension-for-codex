@@ -1,32 +1,80 @@
 import { expect, test } from "vitest";
 
+import { SendRejectedError } from "../../../../core/shared/tasks/conversation/send-errors.ts";
+import type { ServiceReply } from "./host.ts";
 import { ModTransport } from "./transport.ts";
 
-test("a closed pane holds its update wait until it opens again", async () => {
-  const sent: string[] = [];
+/** A transport whose service calls answer with `answer`. */
+function transportOver(answer: (name: string) => Promise<ServiceReply>) {
+  const called: string[] = [];
 
   const transport = new ModTransport({
-    directory: "/project",
-    log: () => {},
     sessionId: () => Promise.resolve("session"),
     submit: () => Promise.resolve(),
-    startBridge: () =>
-      Promise.resolve({
-        send: async (text) => void sent.push(text),
-        read: () => new Promise(() => {}),
-        close: async () => {},
-      }),
+    callService(name) {
+      called.push(name);
+
+      return answer(name);
+    },
   });
+
+  return { transport, called };
+}
+
+const json = (body: unknown) =>
+  Promise.resolve({ isError: false, text: JSON.stringify(body) });
+
+test("a closed pane holds its update wait until it opens again", async () => {
+  const { transport, called } = transportOver(() => json({ result: {} }));
 
   transport.setShown(false);
   void transport.tool("app_wait_for_updates", {});
-  void transport.tool("list_projects", {});
+  await transport.tool("list_projects", {});
 
   // The later call goes out alone, so the wait is still held.
-  await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0]).toContain("list_projects");
+  expect(called).toEqual(["list_projects"]);
 
   transport.setShown(true);
-  await expect.poll(() => sent.length).toBe(2);
-  expect(sent[1]).toContain("app_wait_for_updates");
+
+  await expect
+    .poll(() => called)
+    .toEqual(["list_projects", "app_wait_for_updates"]);
+});
+
+test("replies give the result, or throw the error the panel expects", async () => {
+  const { transport } = transportOver(async (name) => {
+    if (name === "app_send_message") {
+      return json({ error: "Busy", send_rejected: true });
+    }
+
+    if (name === "get_task") return json({ error: "Not found" });
+
+    // The tool's refusal and a dead server answer in plain text.
+    return name === "list_projects"
+      ? json({ result: "done" })
+      : { isError: true, text: "Connection closed" };
+  });
+
+  await expect(transport.tool("list_projects")).resolves.toBe("done");
+
+  await expect(transport.tool("send_message")).rejects.toBeInstanceOf(
+    SendRejectedError,
+  );
+
+  const notFound = transport.tool("get_task");
+  await expect(notFound).rejects.toThrow("Not found");
+  await expect(notFound).rejects.not.toBeInstanceOf(SendRejectedError);
+
+  await expect(transport.tool("list_tasks")).rejects.toThrow(
+    "Connection closed",
+  );
+});
+
+test("an aborted call rejects without waiting for its reply", async () => {
+  const { transport } = transportOver(() => new Promise(() => {}));
+  const abort = new AbortController();
+  const call = transport.tool("app_wait_for_updates", {}, abort.signal);
+
+  abort.abort();
+  await expect(call).rejects.toThrow("cancelled");
 });

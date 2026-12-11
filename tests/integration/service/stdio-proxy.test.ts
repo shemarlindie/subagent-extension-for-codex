@@ -36,17 +36,18 @@ async function data(t: import("vitest").TestContext) {
   return dir;
 }
 
-/** Runs the built proxy against `service`, without the user's overrides. */
+/** Runs a built proxy against `service`, without the user's overrides. */
 async function proxy(
   t: import("vitest").TestContext,
   service: Service,
   overrides: Record<string, string> = {},
+  entry = "dist/stdio.js",
 ) {
   const client = new Client({ name: "stdio-proxy-test", version: "1" });
 
   const transport = new StdioClientTransport({
     command: process.execPath,
-    args: [resolve("dist/stdio.js")],
+    args: [resolve(entry)],
     env: serviceEnv(service, overrides),
     stderr: "pipe",
   });
@@ -235,6 +236,78 @@ test("a failed call gives the service's message and says when a send was rejecte
       arguments: { task_id: "task" },
     }),
     { isError: true, content: [{ type: "text", text: "Not found" }] },
+  );
+});
+
+test("the Claude Code pane's tool refuses Claude and runs user tools for the pane", async (t) => {
+  const paths: string[] = [];
+
+  const port = await stubService(t, (req, res) => {
+    res.setHeader("Content-Type", "application/json");
+    if (req.url === "/health") return answerHealth(req, res);
+
+    if (/^\/api\/(user-)?tools\//.test(req.url ?? "")) {
+      paths.push(req.url ?? "");
+    }
+
+    if (req.url?.endsWith("/app_send_message")) {
+      res.statusCode = 400;
+
+      return res.end(
+        JSON.stringify({ error: "Send refused", send_rejected: true }),
+      );
+    }
+
+    res.end(JSON.stringify({ result: { projects: [] } }));
+  });
+
+  const { client } = await proxy(
+    t,
+    { data: await data(t), port },
+    { SUBAGENT_PLATFORM_TOKEN: token },
+    "dist/claude-code-stdio.js",
+  );
+
+  const call = (name: string, toolUseId: string) =>
+    client.callTool({
+      name: "panel_call",
+      arguments: { name, args: { task_id: "task", message: "Next" } },
+      _meta: { "claudecode/toolUseId": toolUseId },
+    });
+
+  assert.deepEqual(await call("app_send_message", "toolu_01abc"), {
+    isError: true,
+    content: [
+      {
+        type: "text",
+        text: "Only the Delegated Work pane can call this tool.",
+      },
+    ],
+  });
+
+  assert.deepEqual(await call("app_send_message", "toolu_plugin_abc"), {
+    content: [
+      {
+        type: "text",
+        text: JSON.stringify({ error: "Send refused", send_rejected: true }),
+      },
+    ],
+  });
+
+  assert.deepEqual(await call("app_unknown", "toolu_plugin_abc"), {
+    content: [
+      {
+        type: "text",
+        text: JSON.stringify({ error: "Unknown tool: app_unknown" }),
+      },
+    ],
+  });
+
+  // The pane's user tools carry the user's authority. The proxy lists
+  // projects only to check its token.
+  assert.deepEqual(
+    paths.filter((path) => !path.endsWith("/list_projects")),
+    ["/api/user-tools/app_send_message"],
   );
 });
 

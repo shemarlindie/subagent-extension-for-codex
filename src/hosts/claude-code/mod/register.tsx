@@ -54,19 +54,15 @@ function engineHost($: Engine, directory: string): Host {
     async forget(key) {
       await $.store.delete(key);
     },
-    async startBridge() {
-      const { token } = await $.process
-        .open({ argv: ["node", `${$.plugin.root}/dist/mod-bridge.js`] })
-        .catch((error: unknown) => {
-          throw new Error(
-            `Could not start the panel's connection. ${String(error)}`,
-          );
-        });
+    async callService(name, args) {
+      const { isError, content } = await $.mcp.call(SERVER, "panel_call", {
+        name,
+        args,
+      });
 
       return {
-        send: (text) => $.process.send({ token, text }),
-        read: () => $.process.read({ token }),
-        close: () => $.process.close({ token }),
+        isError,
+        text: content.map((block) => block.text ?? "").join(""),
       };
     },
   };
@@ -127,7 +123,10 @@ export function register(on: On) {
       panel?.rescope();
 
       await $.mcp
-        .call(SERVER, "follow_session", { session_id: result.id })
+        .call(SERVER, "panel_call", {
+          name: "follow_session",
+          args: { session_id: result.id },
+        })
         .catch((error: unknown) =>
           $.ui.log(`Session switch not sent: ${String(error)}`, {
             to: "debug",
@@ -138,9 +137,10 @@ export function register(on: On) {
     return result;
   });
 
+  // The pane's own route to the service, which carries the user's authority.
   on(
     "tool.offer",
-    { tool: "mcp__plugin_subagent-platform_subx__follow_session" },
+    { tool: "mcp__plugin_subagent-platform_subx__panel_call" },
     () => ({ isOffered: false }),
   );
 

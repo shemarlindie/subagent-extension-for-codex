@@ -192,8 +192,9 @@ The plugin connects to Claude Code as follows:
 
 - **Hints.** The directory is `CLAUDE_PROJECT_DIR`. The conversation is the
   session ID Claude Code passes to the proxy when it starts. After `/clear` or
-  `/resume`, the mod sends the new one through `follow_session`, a tool it hides
-  from Claude.
+  `/resume`, the mod sends the new one through `panel_call`, the tool it reaches
+  the service through. See
+  [Runtime boundaries](architecture.md#runtime-boundaries).
 - **Narrow terminals.** Claude Code holds back a pane that Claude opens in a
   terminal under 144 columns, or 110 once the user has opened it. Claude gets
   the reason, and `/delegated-work` still opens the pane.
