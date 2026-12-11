@@ -1,3 +1,4 @@
+import { shellQuote } from "../../../core/shared/text.ts";
 import type { Task } from "../tasks/types.ts";
 import type { ChangeScope, FileDiff, ListedChange } from "./types.ts";
 
@@ -39,7 +40,7 @@ export function worktreeCommands(task: Task) {
       ? [{ label: "Check out", command: `git checkout ${branch}` }]
       : []),
     ...(workspace && !task.workspace_removed
-      ? [{ label: "Worktree", command: `cd ${workspace}` }]
+      ? [{ label: "Worktree", command: `cd ${shellQuote(workspace)}` }]
       : []),
     ...(base
       ? [{ label: "Compare", command: `git diff ${base}...${branch}` }]
