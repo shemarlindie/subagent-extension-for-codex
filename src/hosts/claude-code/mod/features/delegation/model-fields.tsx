@@ -1,4 +1,7 @@
-import { withEffortCap } from "../../../../../core/shared/providers/policy.ts";
+import {
+  modelName,
+  withEffortCap,
+} from "../../../../../core/shared/providers/policy.ts";
 import { advancedWorker } from "../../../../../panel/features/delegation/delegation.ts";
 import {
   modelDefaults,
@@ -27,12 +30,16 @@ export function ModelFields({ dialog, draft }: DelegateFieldProps) {
 
   // A blank model can run on another provider than the chosen one, so name the
   // model blank inherits there.
-  const inherited = modelDefaults(
+  const fallback = modelDefaults(
     defaults,
     workers,
     advancedWorker({ profile: values.profile, model: "" }, defaults, workers),
     "",
-  ).model;
+  );
+
+  const inherited =
+    fallback.model &&
+    modelName(fallback.workerInfo?.models ?? [], fallback.model);
 
   const loading =
     statuses.workers === "loading" ||
