@@ -114,33 +114,38 @@ function Sections({ form }: { form: SettingsForm }) {
   return (
     <Box flexDirection="column" gap="lg">
       <Box columnGap="xs" alignItems="center" justifyContent="space-between">
-        {search.active ? (
-          <Action
-            id="settings-search-clear"
-            label="Clear search"
-            quiet
-            onPress={() => local.set(QUERY, "")}
+        {/* The section keeps its whole name and the search takes the rest. */}
+        <Box flexShrink={0}>
+          {search.active ? (
+            <Action
+              id="settings-search-clear"
+              label="Clear search"
+              quiet
+              onPress={() => local.set(QUERY, "")}
+            />
+          ) : (
+            <Select
+              key="settings-section"
+              value={active ?? ""}
+              options={sections.map(({ id, title, group, edits }) => ({
+                value: id,
+                label: `${group ? `${group} · ` : ""}${title}${edits ? ` (${edits} unsaved)` : ""}`,
+              }))}
+              onSelect={(id) => {
+                controller.dialogs.saveSettingsSection(id);
+                host.redraw();
+              }}
+            />
+          )}
+        </Box>
+        <Box flexGrow={1} flexShrink={1} justifyContent="flex-end">
+          <Field
+            id="settings-search"
+            placeholder="Search settings"
+            value={query}
+            onInput={(text) => local.hold(QUERY, text)}
           />
-        ) : (
-          <Select
-            key="settings-section"
-            value={active ?? ""}
-            options={sections.map(({ id, title, group, edits }) => ({
-              value: id,
-              label: `${group ? `${group} · ` : ""}${title}${edits ? ` (${edits} unsaved)` : ""}`,
-            }))}
-            onSelect={(id) => {
-              controller.dialogs.saveSettingsSection(id);
-              host.redraw();
-            }}
-          />
-        )}
-        <Field
-          id="settings-search"
-          placeholder="Search settings"
-          value={query}
-          onInput={(text) => local.hold(QUERY, text)}
-        />
+        </Box>
       </Box>
       {search.active && (
         <Help>

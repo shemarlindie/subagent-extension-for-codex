@@ -68,17 +68,19 @@ export function Outcome({ task, outcome, response }: OutcomeProps) {
   return (
     <Box flexDirection="column">
       <Box alignItems="center">
-        <Box columnGap={1} flexGrow={1} flexShrink={1}>
-          {outcome.outcome !== "completed" && (
-            <Text
-              size="footnote"
-              weight="medium"
-              color={outcome.outcome === "failed" ? "error" : "warning"}
-            >
-              {OUTCOMES[outcome.outcome]}
-            </Text>
-          )}
-          <Help>{facts.join(" · ")}</Help>
+        {/* One text, so a narrow pane wraps the facts after the outcome. */}
+        <Box flexGrow={1} flexShrink={1}>
+          <Help>
+            {outcome.outcome !== "completed" && (
+              <Text
+                weight="medium"
+                color={outcome.outcome === "failed" ? "error" : "warning"}
+              >
+                {`${OUTCOMES[outcome.outcome]}  `}
+              </Text>
+            )}
+            {facts.join(" · ")}
+          </Help>
         </Box>
         {response && (
           <IconAction
