@@ -69,7 +69,10 @@ type IconActionProps = Pick<
   text?: string;
 };
 
-/** A button that shows a picture, and maybe a count. Its label names it for assistive tools. */
+/**
+ * A button that shows a picture, and maybe a count. Its label names it for
+ * assistive tools.
+ */
 export function IconAction({
   id,
   icon,
