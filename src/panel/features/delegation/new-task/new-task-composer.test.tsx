@@ -2,7 +2,13 @@
 import assert from "node:assert/strict";
 
 import { Tooltip } from "@base-ui/react/tooltip";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, onTestFinished, test, vi } from "vitest";
 
@@ -166,6 +172,24 @@ test("a tagged model waits for its project's workers before starting", async () 
   );
 
   assert.equal(start.mock.calls.length, 0);
+});
+
+test("Enter starts with a file added since the last render", async () => {
+  const { controller, view, start } = setup(
+    ready,
+    {},
+    { description: "Fix it" },
+  );
+
+  const files = [{ id: 1, name: "Spec.pdf", size: 8 }];
+
+  act(() => {
+    controller.session.update("newTask", newTaskSessionId(), { files });
+    fireEvent.keyDown(view.getByRole("textbox"), { key: "Enter" });
+  });
+
+  await waitFor(() => expect(start).toHaveBeenCalledOnce());
+  expect(start.mock.lastCall?.[3]).toBe(files);
 });
 
 test("Shift+Enter adds a line instead of sending", async () => {
