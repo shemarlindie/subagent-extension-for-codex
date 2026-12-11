@@ -19,7 +19,7 @@ import type {
 import { errorMessage } from "../../../shared/utils/error-message.ts";
 import {
   uploadArguments,
-  type DraftFile,
+  type LoadedFile,
 } from "../../attachments/draft-file.ts";
 import type { Defaults } from "../../settings/types.ts";
 import {
@@ -34,6 +34,7 @@ import {
 import type { DelegateValues } from "../delegate-values.ts";
 import { delegationTarget, projectGit } from "../delegation.ts";
 import { startTaskArguments } from "../start-task.ts";
+import { newTaskSessionId } from "./new-task-values.ts";
 
 interface NewTaskLoaderContext extends DelegateReadContext {
   snapshot(): Snapshot;
@@ -43,6 +44,8 @@ interface NewTaskLoaderContext extends DelegateReadContext {
   patch(patch: Partial<Snapshot>): void;
   tool<T>(name: string, args?: Record<string, unknown>): Promise<T>;
   addChatProjectForTask(repository: string): Promise<void>;
+  /** A form's attached files, once each has loaded. */
+  loadedFiles(form: "newTask" | "delegate", id: string): Promise<LoadedFile[]>;
   /** Clears the task selection, closing any open composer too. */
   leaveSelection(): void;
   /** Selects a task the composer just created, with Chat's arrival state. */
@@ -206,11 +209,14 @@ export class NewTaskLoader {
     }
   }
 
-  /** Register the chat project and send the same start request from either task form. */
+  /**
+   * Waits for the form's files to load, registers the chat project and sends
+   * the same start request from either task form.
+   */
   async requestTask(
     values: DelegateValues,
     provider: string,
-    files?: readonly DraftFile[],
+    form: "newTask" | "delegate",
     decision?: FolderDecision,
     workers?: Worker[],
   ) {
@@ -219,7 +225,13 @@ export class NewTaskLoader {
     const choices =
       workers ?? state.projectWorkers[values.repository] ?? state.workers;
 
-    // Built first, so a file still loading stops the start before the project is added.
+    // Waits first, so a file that fails to load stops the start before the
+    // project is added.
+    const files = await this.context.loadedFiles(
+      form,
+      newTaskSessionId(state.conversation),
+    );
+
     const request = {
       ...startTaskArguments(
         values,
@@ -244,7 +256,6 @@ export class NewTaskLoader {
     values: DelegateValues,
     provider: string,
     composerHeight?: number,
-    files?: readonly DraftFile[],
     decision?: FolderDecision,
   ): Promise<string | TrustPrompt | undefined> {
     const state = this.context.snapshot();
@@ -256,7 +267,7 @@ export class NewTaskLoader {
     let task: Task | TrustPrompt;
 
     try {
-      task = await this.requestTask(values, provider, files, decision);
+      task = await this.requestTask(values, provider, "newTask", decision);
     } catch (error) {
       return errorMessage(error);
     } finally {

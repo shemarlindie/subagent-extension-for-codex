@@ -100,7 +100,6 @@ export function Composer({
   );
 
   const attachments = useDraftFiles("task", sessionTaskId, disabled);
-  const canContinue = !spent && !attachments.pending;
   const commands = useTaskCommands(task, sessionTaskId);
 
   const [error] = useSessionState(
@@ -185,7 +184,7 @@ export function Composer({
       return;
     }
 
-    if (previousBudgetApply.current === budgetApplyVersion || !canContinue) {
+    if (previousBudgetApply.current === budgetApplyVersion || spent) {
       return;
     }
 
@@ -202,17 +201,17 @@ export function Composer({
     }
   }, [
     budgetApplyVersion,
-    canContinue,
     collapsed,
     disabled,
     hasMessage,
     inputRequest,
+    spent,
     updateComposerSession,
     updateSession,
   ]);
 
   const send = async (delivery: Delivery) => {
-    if (disabled || !task || !canContinue) return;
+    if (disabled || !task || spent) return;
 
     await sendDraft(controller, task, delivery, () => {
       // Resume following at the gesture, so a later acknowledgement cannot
@@ -360,7 +359,7 @@ export function Composer({
                         busy ||
                         sending ||
                         !hasMessage ||
-                        !canContinue
+                        Boolean(spent)
                       }
                       onClick={() => controller.run(() => send("steer"))}
                     >

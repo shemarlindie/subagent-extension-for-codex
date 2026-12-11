@@ -138,14 +138,12 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
   const { ready, info } = taskWorkerStatus(scope.workers, worker);
   const readiness = info?.readiness;
 
-  const actionBusy = busy || attachments.pending;
-
   // The project's models decide whether the model's provider is enabled.
   const canSubmit =
     ready &&
     reads.every((status) => status === "ready") &&
     !project.pending &&
-    !actionBusy &&
+    !busy &&
     hasMessage &&
     Boolean(repository);
 
@@ -168,7 +166,6 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
         },
         worker.provider,
         box.current?.offsetHeight,
-        controller.session.get("newTask", sessionId).files,
         decision,
       );
 
@@ -267,7 +264,7 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
                   <Button
                     variant="text"
                     className="new-task-more"
-                    disabled={actionBusy || dialogOpen}
+                    disabled={busy || attachments.pending || dialogOpen}
                     onClick={advanced}
                   >
                     More options…
