@@ -1,3 +1,4 @@
+import { providerDefinitions } from "../../../core/shared/providers/registry.ts";
 import type { SettingsSearch } from "./search/settings-search.ts";
 
 /**
@@ -29,6 +30,7 @@ const DIAGNOSTICS_KEYWORDS = "diagnostics copy bug report";
 
 const CLI_KEYWORDS: Record<string, string[]> = {
   "CLI status": ["ready", "readiness"],
+  "Minimum CLI version": ["required"],
   Installation: ["Homebrew", "native", "npm", "update", "upgrade"],
   Executable: ["path", "binary"],
 };
@@ -54,6 +56,17 @@ export const aboutRowMatches = (
 
 export const aboutDiagnosticsMatch = (search: SettingsSearch) =>
   search.matches(`About ${DIAGNOSTICS_KEYWORDS}`);
+
+/** The enabled providers About describes, by name and CLI. */
+export function aboutProviders(enabled: string[] | undefined) {
+  // Until settings load, assume only the default worker is enabled.
+  const shown = enabled ?? [providerDefinitions()[0].id];
+
+  return providerDefinitions().flatMap(
+    ({ id, metadata: { displayName, cliName } }) =>
+      cliName && shown.includes(id) ? [{ displayName, cliName }] : [],
+  );
+}
 
 /** Counts matching rows, including ones only some installations show. */
 export function aboutSearchMatches(

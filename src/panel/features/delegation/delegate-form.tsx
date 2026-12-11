@@ -23,6 +23,7 @@ import { Presence } from "../../shared/components/motion/presence.tsx";
 import { defineDialog } from "../../shared/dialogs/dialog-definition.ts";
 import { FormFooter } from "../../shared/forms/form-footer.tsx";
 import { usePersistedDialogForm } from "../../shared/forms/use-persisted-dialog-form.ts";
+import { hasPendingFiles } from "../attachments/draft-file.ts";
 import { FolderTrustDialog } from "../projects/folder-trust-dialog.tsx";
 import { runsInPlace } from "../projects/selectors.ts";
 import {
@@ -73,7 +74,7 @@ function DelegateForm({ dialog }: DelegateFormProps) {
   );
 
   const [filesPending] = useSessionState("delegate", filesId, (state) =>
-    Boolean(state.files?.some((file) => !file.upload)),
+    hasPendingFiles(state.files),
   );
 
   const { statuses, errors } = dialog;

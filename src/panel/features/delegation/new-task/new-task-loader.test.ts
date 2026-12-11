@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { test } from "vitest";
+import { test, vi } from "vitest";
 
 import {
   deferred,
@@ -65,6 +65,21 @@ test("a failed start keeps the composer and its draft and returns the error", as
     controller.session.get("newTask", newTaskSessionId()).draft.description,
     values.description,
   );
+});
+
+test("a file still loading stops the start before the chat project is added", async (t) => {
+  const { controller } = setup();
+  t.onTestFinished(() => controller.dispose());
+  const addProject = vi.spyOn(controller.projects, "addChatProjectForTask");
+
+  await assert.rejects(
+    controller.newTasks.requestTask(values, "claude", [
+      { id: 1, name: "Spec.pdf", size: 8 },
+    ]),
+    /Wait for files to finish loading/,
+  );
+
+  assert.equal(addProject.mock.calls.length, 0);
 });
 
 test("a thread's composer starts the task in that conversation and clears only its draft", async (t) => {

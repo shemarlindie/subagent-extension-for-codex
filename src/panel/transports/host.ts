@@ -15,6 +15,7 @@ import type {
 } from "../app/state/types.ts";
 import { decodePanelToolResult } from "./event-decoding.ts";
 import { HostContextCompatibilityTransport } from "./host-context-compat.ts";
+import { userToolName } from "./user-tools.ts";
 
 /** Native dialogs wait on the user, who can outlast the default request timeout. */
 const NATIVE_DIALOG_OPTIONS = { timeout: 150000 };
@@ -124,19 +125,11 @@ export class HostTransport implements Transport {
   ): Promise<T> {
     if (this.disposed) throw new Error("The console has closed.");
 
-    const userTools: Record<string, string> = {
-      start_task: "app_start_task",
-      submit_input: "app_submit_input",
-      send_message: "app_send_message",
-      remove_queued_message: "app_remove_queued_message",
-      update_settings: "app_update_settings",
-    };
-
     const options = toolRequestOptions(name, args);
 
     const result = await this.app.callServerTool(
       {
-        name: userTools[name] ?? name,
+        name: userToolName(name),
         arguments: args,
       },
       signal ? { ...options, signal } : options,

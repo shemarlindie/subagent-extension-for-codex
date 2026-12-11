@@ -219,9 +219,8 @@ export class NewTaskLoader {
     const choices =
       workers ?? state.projectWorkers[values.repository] ?? state.workers;
 
-    await this.context.addChatProjectForTask(values.repository);
-
-    return this.context.tool<Task | TrustPrompt>("start_task", {
+    // Built first, so a file still loading stops the start before the project is added.
+    const request = {
       ...startTaskArguments(
         values,
         provider,
@@ -231,7 +230,11 @@ export class NewTaskLoader {
         decision,
       ),
       ...uploadArguments(files),
-    });
+    };
+
+    await this.context.addChatProjectForTask(values.repository);
+
+    return this.context.tool<Task | TrustPrompt>("start_task", request);
   }
 
   /**

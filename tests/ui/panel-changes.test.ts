@@ -57,7 +57,7 @@ test("the Changes tab reads the list, then each open file's diff, and shows the 
 
   assert.ok(screen.getByText("git diff abc123...agent/one"));
   assert.ok(screen.getByText("git push -u origin agent/one"));
-  assert.ok(screen.getByText("cd /data/worktrees/one"));
+  assert.ok(screen.getByText("cd '/data/worktrees/one'"));
   // One turn so far: the whole task is the only scope.
   assertAbsent(screen.queryByRole("group", { name: "Changes to show" }));
 

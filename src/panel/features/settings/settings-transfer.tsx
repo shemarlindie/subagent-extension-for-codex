@@ -10,6 +10,10 @@ import { errorMessage } from "../../shared/utils/error-message.ts";
 import { writeClipboardText } from "../../shared/utils/write-clipboard.ts";
 import type { settingsSearch } from "./search/settings-search.ts";
 import type { SettingsSectionView } from "./settings-sections.tsx";
+import {
+  TRANSFER_KEYWORDS,
+  TRANSFER_TITLE,
+} from "./settings-transfer-search.ts";
 
 type SettingsExport = { document: string };
 
@@ -37,19 +41,15 @@ type SettingsTransferProps = {
   onImportingChange: (importing: boolean) => void;
 };
 
-const TITLE = "Import and export";
-const KEYWORDS = ["settings", "JSON", "copy", "file"];
-
-/** The section has no setting rows, so search matches its title and keywords. */
 export function transferSection(
   search: ReturnType<typeof settingsSearch>,
   props: SettingsTransferProps,
 ): SettingsSectionView {
-  const matches = search.matches([TITLE, ...KEYWORDS].join(" "));
+  const matches = search.matches(TRANSFER_KEYWORDS);
 
   return {
     id: "transfer",
-    title: TITLE,
+    title: TRANSFER_TITLE,
     hidden: !matches,
     matches: matches ? 1 : 0,
     score: 3,

@@ -1,13 +1,19 @@
 import { settingAt } from "../../../core/shared/settings/setting-path.ts";
-import type {
-  HelpPart,
-  ModelScope,
-  ProseSetting,
-  SettingRow,
-  SettingSection,
+import {
+  settingsSections,
+  type HelpPart,
+  type ModelScope,
+  type ProseSetting,
+  type SettingRow,
+  type SettingSection,
 } from "../../../core/shared/settings/settings-document.ts";
 import { withSetting } from "../../../core/shared/settings/settings-schema.ts";
+import {
+  MODEL_ID_TOO_LONG,
+  modelIdFits,
+} from "../../../core/shared/tasks/model.ts";
 import { scalarText } from "../../../core/shared/text.ts";
+import type { SettingsDocument } from "./types.ts";
 
 /** Form logic for the settings dialog: values in and out, summaries, resets. */
 
@@ -97,7 +103,7 @@ export const differs = (entries: Values, form: Values) =>
  * blank budget amount keeps the saved one, so turning a limit off or on never
  * loses it.
  */
-export function editedValues(
+function editedValues(
   values: Record<string, unknown>,
   sections: SettingSection[],
   form: Values,
@@ -159,3 +165,58 @@ export function activeSection(
 }
 
 export const helpId = (path: string) => `setting-${fieldName(path)}-help`;
+
+/**
+ * The sections as the form's edits leave them. Older services supply the saved
+ * sections only. Newer ones are rebuilt when edits change which defaults or
+ * policy warnings the service would show.
+ */
+export function editedSections(
+  { sections, section_input: input, values }: SettingsDocument,
+  form: Values,
+  initial: Values,
+) {
+  if (!input || !differs(initial, form)) return sections;
+
+  return settingsSections({
+    ...input,
+    values: editedValues(values, sections, form, initial),
+  });
+}
+
+export function saveButtonText(busy: boolean, total: number) {
+  if (busy) return "Working…";
+  if (!total) return "Save";
+
+  return `Save ${total} ${total === 1 ? "change" : "changes"}`;
+}
+
+/** Why a text setting can't be used, or true when it can. */
+export const validateText = (
+  row: Extract<SettingRow, { kind: "text" }>,
+  value: string,
+) =>
+  new RegExp(`^(?:${row.pattern})$`).test(value) ||
+  `${row.label} has characters a branch name can't use.`;
+
+/**
+ * Why a limit's amount can't be used, or true when it can. A limit that is off
+ * may be blank, but an amount it would restore must fit.
+ */
+export const validateAmount = (
+  row: Extract<SettingRow, { kind: "budget" }>,
+  value: string,
+  on: boolean,
+) =>
+  (value === ""
+    ? !on
+    : Number.isFinite(Number(value)) &&
+      Number(value) >= row.min &&
+      (row.max === undefined || Number(value) <= row.max)) ||
+  (row.max === undefined
+    ? `Enter an amount of at least ${row.min} ${row.unit}.`
+    : `Enter an amount from ${row.min} to ${row.max} ${row.unit}.`);
+
+/** Why a typed model can't be used, or true when it can. */
+export const validateModelId = (value: string) =>
+  modelIdFits(value) || MODEL_ID_TOO_LONG;

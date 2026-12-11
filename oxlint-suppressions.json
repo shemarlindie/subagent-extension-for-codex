@@ -39,11 +39,6 @@
       "count": 1
     }
   },
-  "src/panel/features/changes/changes-header.tsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/panel/features/changes/changes-panel.tsx": {
     "complexity": {
       "count": 1

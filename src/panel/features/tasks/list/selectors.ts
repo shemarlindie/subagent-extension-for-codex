@@ -25,6 +25,23 @@ export const FILTER_LABELS: Record<Filter, string> = {
   all: "All",
 };
 
+const EMPTY_FILTER: Record<Filter, string> = {
+  all: "No tasks yet.",
+  unread: "You're all caught up.",
+  active: "No working tasks.",
+  attention: "No tasks need attention.",
+  completed: "No finished tasks.",
+  failed: "No failed tasks.",
+};
+
+/** What the list says when no task matches its search and filter. */
+export function emptyListText(search: string, filter: Filter) {
+  if (!search) return EMPTY_FILTER[filter];
+  const within = filter === "all" ? "" : ` in ${FILTER_LABELS[filter]}`;
+
+  return `No tasks match “${search}”${within}.`;
+}
+
 const FILTERS = Object.keys(FILTER_LABELS) as Filter[];
 
 // Reading a task changes Unread's count, so the list never opens on it by itself.

@@ -21,10 +21,10 @@ import { usePreviewRead } from "../file-preview/use-preview-read.ts";
 import type { Task } from "../tasks/types.ts";
 import {
   attachmentFile,
-  attachmentIcon,
   attachmentOrigin,
   displayTitle,
 } from "./attachment-display.ts";
+import { attachmentIcon } from "./attachment-icon.ts";
 
 type AttachmentProps = { attachment: MessageAttachment };
 
