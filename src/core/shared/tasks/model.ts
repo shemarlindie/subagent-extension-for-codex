@@ -1,6 +1,5 @@
 import * as z from "zod";
 
-import { AttachmentError } from "../attachments/attachment-error.ts";
 import { panelAttachmentsSchema } from "../attachments/model.ts";
 import { splitModel } from "../providers/model-provider.ts";
 import type { TaskPlan } from "./plan.ts";
@@ -143,15 +142,6 @@ export const startSchema = z.object({
 });
 
 export type Start = z.infer<typeof startSchema>;
-
-/** Rejects `context`, which `attachments` replaced, where a parse would drop it. */
-export function assertNoLegacyContext(input: unknown) {
-  if (input && typeof input === "object" && Object.hasOwn(input, "context")) {
-    throw new AttachmentError(
-      "context was replaced by attachments. Pass project content by reference and chat-only notes inline.",
-    );
-  }
-}
 
 const activeTurnStatuses = [
   "queued",
