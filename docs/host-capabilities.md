@@ -190,12 +190,9 @@ The pane offers what the embedded panel does, with these differences:
 The plugin connects to Claude Code as follows:
 
 - **Hints.** The directory is `CLAUDE_PROJECT_DIR`. The conversation is the
-  session ID Claude Code passes to the proxy when it starts. That ID stays at
-  the first session after `/clear` or `/resume`, so the mod adds the current one
-  to `start_task` and `list_tasks` calls that name no conversation.
-- **Auto mode.** Claude Code rejects a `start_task` call that the mod changed
-  after review and tells Claude to send the changed call. The task starts on the
-  second call.
+  session ID Claude Code passes to the proxy when it starts. After `/clear` or
+  `/resume`, the mod sends the new one through `follow_session`, a tool it hides
+  from Claude.
 - **Workers.** Claude workers don't load the plugin, so a worker can't delegate
   again.
 

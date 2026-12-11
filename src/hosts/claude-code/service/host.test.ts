@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 
 import { test, vi } from "vitest";
 
-import { claudeCodeHost } from "./host.ts";
+import { claudeCodeHost, followSession } from "./host.ts";
 
-test("Claude Code hints prefer the call's session to the one the server started with", () => {
+test("Claude Code hints follow the current session", () => {
   vi.stubEnv("CLAUDE_PROJECT_DIR", "/project a");
   vi.stubEnv("CLAUDE_CODE_SESSION_ID", "first");
 
@@ -12,6 +12,9 @@ test("Claude Code hints prefer the call's session to the one the server started 
     directory: "file:///project%20a",
     conversation: "first",
   });
+
+  followSession("second");
+  assert.equal(claudeCodeHost.hints(undefined).conversation, "second");
 
   assert.deepEqual(
     claudeCodeHost.hints({ "claudecode/sessionId": "current" }),

@@ -182,6 +182,14 @@ declare module "claude-code" {
         immediate?: true;
       }): Promise<unknown>;
     };
+    mcp: {
+      /** Calls a tool on a connected MCP server, named as `/mcp` lists it. */
+      call(
+        server: string,
+        tool: string,
+        args?: Record<string, unknown>,
+      ): Promise<unknown>;
+    };
     prompt: {
       submit(prompt: { text: string; asUser?: true }): Promise<unknown>;
     };
@@ -240,11 +248,9 @@ declare module "claude-code" {
     isInteractive: boolean;
   };
 
-  /** A tool call, with the tool's arguments beside its name. */
-  type ToolCall = {
-    readonly tool: string;
-    readonly [argument: string]: unknown;
-  };
+  /** The session a switch opened, or why a plugin or the engine refused it. */
+  type SessionLoad =
+    { id: string; skip?: undefined } | { id?: undefined; skip: string };
 
   type Next<Event, Result> = (event: Event) => Promise<Result>;
 
@@ -280,8 +286,8 @@ declare module "claude-code" {
       hook: (
         $: Engine,
         event: unknown,
-        next: Next<unknown, unknown>,
-      ) => Promise<unknown>,
+        next: Next<unknown, SessionLoad>,
+      ) => Promise<SessionLoad>,
     ): void;
     (
       event: "command.run",
@@ -292,13 +298,9 @@ declare module "claude-code" {
       ) => Promise<{ text: string } | undefined>,
     ): void;
     (
-      event: "tool.call",
-      matcher: { tool: RegExp },
-      hook: (
-        $: Engine,
-        event: ToolCall,
-        next: Next<ToolCall, unknown>,
-      ) => Promise<unknown>,
+      event: "tool.offer",
+      matcher: { tool: string },
+      hook: () => { isOffered: boolean },
     ): void;
     (
       event: "ui.render",

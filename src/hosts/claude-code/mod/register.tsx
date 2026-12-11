@@ -11,9 +11,8 @@ import { drawWith } from "./ui/view.ts";
 const PANE = "delegated-work";
 const TITLE = "Delegated Work";
 
-/** The plugin's MCP tools that take the current conversation. */
-const CONVERSATION_TOOLS =
-  /^mcp__plugin_subagent-platform_subx__(start_task|list_tasks)$/;
+/** The plugin's MCP server, as Claude Code lists it. */
+const SERVER = "plugin:subagent-platform:subx";
 
 /** The engine calls the panel needs, each spelled here as the engine requires. */
 function engineHost($: Engine, directory: string): Host {
@@ -91,13 +90,31 @@ export function register(on: On) {
     return next(event);
   });
 
-  // `/clear` and `/resume` put another session under the same panel.
-  on("session.load", async (_$, event, next) => {
+  // `/clear` and `/resume` put another session under the same panel and MCP
+  // server. Both follow it, so the panel lists what Claude starts.
+  on("session.load", async ($, event, next) => {
     const result = await next(event);
-    panel?.rescope();
+
+    if (result.id) {
+      panel?.rescope();
+
+      await $.mcp
+        .call(SERVER, "follow_session", { session_id: result.id })
+        .catch((error: unknown) =>
+          $.ui.log(`Session switch not sent: ${String(error)}`, {
+            to: "debug",
+          }),
+        );
+    }
 
     return result;
   });
+
+  on(
+    "tool.offer",
+    { tool: "mcp__plugin_subagent-platform_subx__follow_session" },
+    () => ({ isOffered: false }),
+  );
 
   on("command.run", { command: "delegated-work" }, async ($) => {
     opening ??= openPanel(engineHost($, directory));
@@ -120,15 +137,6 @@ export function register(on: On) {
         : (reason ?? "This surface can't show the panel."),
     };
   });
-
-  // The MCP server keeps the session it started with after `/clear` or
-  // `/resume`. Adding the current one lets the pane list what Claude starts. A
-  // task has its own conversation, and null means all of them.
-  on("tool.call", { tool: CONVERSATION_TOOLS }, async ($, event, next) =>
-    event.conversation_id === undefined && event.task_id === undefined
-      ? next({ ...event, conversation_id: await $.session.id() })
-      : next(event),
-  );
 
   on("ui.close", async (_$, event, next) => {
     if (event.id === PANE) panel?.setShown(false);

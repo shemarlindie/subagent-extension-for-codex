@@ -3,6 +3,13 @@ import { pathToFileURL } from "node:url";
 import type { HostAdapter } from "../../../core/service/platform/host/host-adapter.ts";
 import { serverInstructions } from "../../../core/service/platform/host/instructions.ts";
 
+let switchedSession: string | undefined;
+
+/** Moves hints to the session that `/clear` or `/resume` opened. */
+export function followSession(id: string) {
+  switchedSession = id;
+}
+
 /**
  * Claude Code: hints from the session that started the proxy. The mod draws the
  * panel.
@@ -18,12 +25,13 @@ export const claudeCodeHost: HostAdapter = {
   hints(meta) {
     const directory = process.env.CLAUDE_PROJECT_DIR;
 
-    // Claude Code sets the session ID when it starts the server, so it stays
-    // at the first session after /clear or /resume. Calls carry the current
-    // one only when a server flag is on, so the mod also adds it to the
-    // arguments of the tools that take a conversation.
+    // Claude Code sets the session ID when it starts the server, and calls
+    // carry the current one only when a server flag is on. The mod reports
+    // each later switch.
     const session =
-      meta?.["claudecode/sessionId"] ?? process.env.CLAUDE_CODE_SESSION_ID;
+      meta?.["claudecode/sessionId"] ??
+      switchedSession ??
+      process.env.CLAUDE_CODE_SESSION_ID;
 
     return {
       ...(directory ? { directory: pathToFileURL(directory).href } : {}),
