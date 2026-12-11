@@ -10,6 +10,7 @@ import eye from "../../../../../assets/icons/eye.svg";
 import glasses from "../../../../../assets/icons/glasses.svg";
 import moreCircle from "../../../../../assets/icons/more-circle.svg";
 import moreHorizontal from "../../../../../assets/icons/more-horizontal.svg";
+import paperPlane from "../../../../../assets/icons/paper-plane.svg";
 import paperclip from "../../../../../assets/icons/paperclip.svg";
 import quietConstellation from "../../../../../assets/icons/quiet-constellation.svg";
 import refresh from "../../../../../assets/icons/refresh.svg";
@@ -37,6 +38,7 @@ const ICONS = {
   back: { text: "‹", shapes: shared(chevronDown, 12, 90) },
   open: { text: "▾", shapes: shared(chevronDown, 9) },
   closed: { text: "▸", shapes: shared(chevronDown, 9, -90) },
+  up: { text: "▴", shapes: shared(chevronDown, 9, 180) },
   more: { text: "⋯", shapes: shared(moreHorizontal, 14) },
   done: { text: "✓", shapes: shared(checkCircleFilled, 14) },
   current: { text: "▸", shapes: shared(moreCircle, 14) },
@@ -49,6 +51,7 @@ const ICONS = {
   implementer: { text: "<>", shapes: shared(code, 12) },
   worker: { text: "◇", shapes: shared(quietConstellation, 12) },
   attach: { text: "+", shapes: shared(paperclip, 12) },
+  send: { text: "➤", shapes: shared(paperPlane, 12) },
   copy: { text: "⧉", shapes: shared(copy, 12) },
   refresh: { text: "↻", shapes: shared(refresh, 12) },
   preview: { text: "⤢", shapes: shared(eye, 14) },

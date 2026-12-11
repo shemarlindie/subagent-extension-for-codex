@@ -65,13 +65,16 @@ type IconActionProps = Pick<
   "id" | "label" | "disabled" | "onPress"
 > & {
   icon: IconName;
+  /** A few characters after the picture, such as a count. */
+  text?: string;
 };
 
-/** A button that shows only a picture. Its label names it for assistive tools. */
+/** A button that shows a picture, and maybe a count. Its label names it for assistive tools. */
 export function IconAction({
   id,
   icon,
   label,
+  text,
   disabled,
   onPress,
 }: IconActionProps) {
@@ -90,8 +93,9 @@ export function IconAction({
         });
       }}
     >
-      <Box paddingX="xs" paddingY="xs">
+      <Box paddingX="xs" paddingY="xs" columnGap={0.5} alignItems="center">
         <Icon name={icon} dim />
+        {text && <Text tabular>{text}</Text>}
       </Box>
     </Button>
   );
