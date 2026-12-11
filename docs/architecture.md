@@ -150,8 +150,7 @@ through a `HostAdapter`, defined in
 `src/main.ts` passes every adapter to the service. Each host's stdio proxy names
 its adapter in the `X-Host` header, and the tool API uses it to read that host's
 hints. The first adapter, Codex, also serves the service's `/mcp` endpoint and
-requests without the header. The panel page carries its host's names, and the
-console picks the host from `?host=`.
+requests without the header.
 
 The proxy forwards the directory hint to the tool API in `X-Host-Directory`.
 Until the API version changes, it also sends `X-Codex-Host-Directory` for an

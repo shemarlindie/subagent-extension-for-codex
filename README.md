@@ -75,7 +75,7 @@ adding the marketplace.
 ### Claude Code
 
 A Claude Code plugin is in development and isn't published yet. To try it,
-install Claude Code 2.1.332 or later and run
+install Claude Code 2.1.341 or later and run
 `npm run dev:plugin -- install --host claude-code` from a checkout. See
 [Install a local build](docs/development.md#install-a-local-build) and
 [Claude Code](docs/host-capabilities.md#claude-code).

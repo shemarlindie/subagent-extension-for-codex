@@ -14,11 +14,11 @@ establish compatibility with every desktop release.
 The panel advertises `inline` and `fullscreen` display modes and prefers
 `inline`. Display modes are hints, and the host owns placement.
 
-| Entrypoint                                                                          | Opens                                     |
-| ----------------------------------------------------------------------------------- | ----------------------------------------- |
-| `open_subagent_extension_for_codex`, or `open_delegated_work` in Claude Code        | The thread panel                          |
-| `app_open_subagent_extension_for_codex_global`, or `app_open_delegated_work_global` | The global panel. App-only.               |
-| `start_task`                                                                        | The thread panel with the new task's Chat |
+| Entrypoint                                     | Opens                                     |
+| ---------------------------------------------- | ----------------------------------------- |
+| `open_subagent_extension_for_codex`            | The thread panel                          |
+| `app_open_subagent_extension_for_codex_global` | The global panel. App-only.               |
+| `start_task`                                   | The thread panel with the new task's Chat |
 
 ### Sidebar icon
 
@@ -31,22 +31,6 @@ sidebar icon:
 Use pure black (`#000000`) and pure white (`#ffffff`) because Codex dims the
 sidebar icon. To change the icon, update the assets, rebuild, restart the
 service and reload the MCP connection.
-
-## Claude Code pane
-
-The Claude Code mod needs Claude Code 2.1.337 or later, which can scroll a pane.
-`/delegated-work` opens the panel. It offers what the embedded panel does, with
-these differences:
-
-- A pane takes no pasted, dropped or picked files, so files attach by path.
-- HTML and SVG visuals open in the browser through a link.
-- Menus expand in place, since a pane has no context menus or tooltips. In the
-  terminal, an open menu takes the arrow keys and Enter.
-- A **Queue** button and the **Undo** and **Redo** menu items replace the
-  keyboard shortcuts, and the task list has no Shift range selection.
-
-The terminal has run the panel live. The desktop app, VS Code and mobile have
-only drawn its pages in Claude Code's plugin test runner.
 
 ## Panel network access
 
@@ -64,11 +48,11 @@ and [Transport](panel-guide.md#transport) for refresh behavior.
 
 ## Panel messages to the parent chat
 
-The panel sends nothing to the chat on its own. In a thread panel, **Ask** and
-**Send** in [Pending worker updates](panel-guide.md#pending-worker-updates) use
-the portable `App.sendMessage` call. Codex sends the text at once, or queues it
-behind an active turn. Global panels and the standalone console send nothing to
-the chat.
+The panel sends nothing to the chat on its own. In a thread panel, **Ask Codex**
+and **Send to Codex** in
+[Pending worker updates](panel-guide.md#pending-worker-updates) use the portable
+`App.sendMessage` call. Codex sends the text at once, or queues it behind an
+active turn. Global panels and the standalone console send nothing to the chat.
 
 ### Observed and unverified behavior
 
@@ -190,16 +174,34 @@ in the panel. See
 
 ## Claude Code
 
-The Claude Code plugin's MCP server is `subx`. Verified with the Claude Code CLI
-2.1.332. The desktop app is unverified.
+The Claude Code plugin needs Claude Code 2.1.341 or later. Claude delegates
+through its MCP server, `subx`, and the user opens the panel in a pane with
+`/delegated-work`. The pane is the plugin's only panel.
+
+The pane offers what the embedded panel does, with these differences:
+
+- A pane takes no pasted, dropped or picked files, so files attach by path.
+- HTML and SVG visuals open in the browser through a link.
+- Menus expand in place, since a pane has no context menus or tooltips. In the
+  terminal, an open menu takes the arrow keys and Enter.
+- A **Queue** button and the **Undo** and **Redo** menu items replace the
+  keyboard shortcuts, and the task list has no Shift range selection.
+
+The plugin connects to Claude Code as follows:
 
 - **Hints.** The directory is `CLAUDE_PROJECT_DIR`. The conversation is the
-  session ID Claude Code passes to the proxy when it starts, so it stays at the
-  first session after `/clear` or `/resume`.
-- **Panel.** The terminal doesn't render MCP Apps, so the panel tools return a
-  `next_step` with the console address and where to find the admin token.
+  session ID Claude Code passes to the proxy when it starts. That ID stays at
+  the first session after `/clear` or `/resume`, so the mod adds the current one
+  to `start_task` and `list_tasks` calls that name no conversation.
+- **Auto mode.** Claude Code rejects a `start_task` call that the mod changed
+  after review and tells Claude to send the changed call. The task starts on the
+  second call.
 - **Workers.** Claude workers don't load the plugin, so a worker can't delegate
   again.
+
+The desktop app has opened the pane, started tasks from it and from chat, and
+sent worker updates to the chat. The terminal has run every page. VS Code and
+mobile have only drawn the main pages in Claude Code's plugin test runner.
 
 ## Verification boundary
 
