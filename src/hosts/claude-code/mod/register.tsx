@@ -167,13 +167,19 @@ export function register(on: On) {
       // The user may be typing, so the pane doesn't take the keyboard.
       const text = await openPane($);
 
+      // Claude Code doesn't check a plugin tool's input, so the reply has to
+      // reveal a misnamed field.
+      if (typeof task_id !== "string") {
+        return { result: `${text} No task_id was given.` };
+      }
+
       try {
-        if (typeof task_id === "string") await shown.showTask(task_id);
+        await shown.showTask(task_id);
       } catch (error) {
         return { deny: `${text} Could not show the task. ${String(error)}` };
       }
 
-      return { result: text };
+      return { result: `${text} Selected task ${task_id}.` };
     },
   );
 
