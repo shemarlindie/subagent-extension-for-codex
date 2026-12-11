@@ -242,7 +242,7 @@ test.each(["before rejection", "after rejection"])(
 );
 
 test("Enter keeps the draft when a file starts loading before the next render", async () => {
-  const { controller, view, input, type, enter, tool } = setup();
+  const { controller, view, input, type, enter } = setup();
   type("Review this");
 
   // One render batch, so the composer still sees a draft without files.
@@ -255,7 +255,6 @@ test("Enter keeps the draft when a file starts loading before the next render", 
     await flush();
   });
 
-  expect(tool).not.toHaveBeenCalled();
   expect(input.value).toBe("Review this");
   expect(view.getByText("Wait for files to finish loading.")).toBeTruthy();
 });

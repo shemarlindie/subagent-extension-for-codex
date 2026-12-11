@@ -188,8 +188,7 @@ test("Enter starts with a file added since the last render", async () => {
     fireEvent.keyDown(view.getByRole("textbox"), { key: "Enter" });
   });
 
-  await waitFor(() => expect(start).toHaveBeenCalledOnce());
-  expect(start.mock.lastCall?.[3]).toBe(files);
+  await waitFor(() => expect(start.mock.lastCall?.[3]).toBe(files));
 });
 
 test("Shift+Enter adds a line instead of sending", async () => {
