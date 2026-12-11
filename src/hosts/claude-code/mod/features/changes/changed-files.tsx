@@ -110,7 +110,7 @@ function ChangedFile({ task, file, openByDefault }: FileProps) {
         </Box>
         <IconAction
           id={`file-preview-${path}`}
-          icon="file"
+          icon="preview"
           label="Preview"
           onPress={() => controller.open({ kind: "file", task, path })}
         />

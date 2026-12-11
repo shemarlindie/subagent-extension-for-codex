@@ -1,3 +1,19 @@
+import checkCircleFilled from "../../../../../assets/icons/check-circle-filled.svg";
+import chevronDown from "../../../../../assets/icons/chevron-down.svg";
+import circleDashed from "../../../../../assets/icons/circle-dashed.svg";
+import circleProgress from "../../../../../assets/icons/circle-progress.svg";
+import close from "../../../../../assets/icons/close.svg";
+import code from "../../../../../assets/icons/code.svg";
+import copy from "../../../../../assets/icons/copy.svg";
+import diffSearch from "../../../../../assets/icons/diff-search.svg";
+import eye from "../../../../../assets/icons/eye.svg";
+import glasses from "../../../../../assets/icons/glasses.svg";
+import moreCircle from "../../../../../assets/icons/more-circle.svg";
+import moreHorizontal from "../../../../../assets/icons/more-horizontal.svg";
+import paperclip from "../../../../../assets/icons/paperclip.svg";
+import quietConstellation from "../../../../../assets/icons/quiet-constellation.svg";
+import refresh from "../../../../../assets/icons/refresh.svg";
+import search from "../../../../../assets/icons/search.svg";
 import { Box, Svg, Text } from "./elements.ts";
 import { motion } from "./motion.ts";
 import { isTerminal } from "./view.ts";
@@ -5,62 +21,38 @@ import { isTerminal } from "./view.ts";
 /** An icon's shapes on a grid 16 high, and the terminal's text for it. */
 type IconShape = { text: string; shapes: string; width?: number };
 
+/** A Codex panel icon, drawn `size` wide in the middle of the grid. */
+function shared(file: string, size: number, turn = 0) {
+  const start = (16 - size) / 2;
+
+  const placed = file.replace(
+    /width="24"\s+height="24"/,
+    `x="${start}" y="${start}" width="${size}" height="${size}"`,
+  );
+
+  return turn ? `<g transform="rotate(${turn} 8 8)">${placed}</g>` : placed;
+}
+
 const ICONS = {
-  back: { text: "‹", shapes: '<path d="M10 3.5 5.5 8l4.5 4.5"/>' },
-  open: { text: "▾", shapes: '<path d="m4 6.2 4 4 4-4"/>' },
-  closed: { text: "▸", shapes: '<path d="m6.2 4 4 4-4 4"/>' },
-  more: {
-    text: "⋯",
-    shapes: '<path stroke-width="2" d="M3.5 8h.01M8 8h.01M12.5 8h.01"/>',
-  },
-  done: { text: "✓", shapes: '<path d="m3.5 8.5 3 3 6-6.8"/>' },
-  current: {
-    text: "▸",
-    shapes:
-      '<circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="2" fill="currentColor" stroke="none"/>',
-  },
-  progress: {
-    text: "▸",
-    shapes:
-      '<circle cx="8" cy="8" r="5" opacity=".3"/><path d="M8 3a5 5 0 0 1 5 5"/>',
-  },
-  pending: { text: "○", shapes: '<circle cx="8" cy="8" r="5"/>' },
-  close: { text: "×", shapes: '<path d="m4.5 4.5 7 7m0-7-7 7"/>' },
-  search: {
-    text: "⌕",
-    shapes: '<circle cx="7" cy="7" r="4"/><path d="m10 10 3 3"/>',
-  },
-  researcher: {
-    text: "∞",
-    shapes:
-      '<circle cx="4.5" cy="9" r="2.5"/><circle cx="11.5" cy="9" r="2.5"/><path d="M7 8.6c.6-.5 1.4-.5 2 0M2 8.5l1.3-4M14 8.5l-1.3-4"/>',
-  },
-  reviewer: {
-    text: "±",
-    shapes: '<path d="M8 2.5v6M5 5.5h6M5 12.5h6"/>',
-  },
-  implementer: {
-    text: "<>",
-    shapes: '<path d="M5.5 4.5 2 8l3.5 3.5m5-7L14 8l-3.5 3.5"/>',
-  },
-  worker: {
-    text: "◇",
-    shapes: '<path d="M8 2.5 13.5 8 8 13.5 2.5 8Z"/>',
-  },
-  attach: {
-    text: "+",
-    shapes:
-      '<path d="m13 7.3-5.4 5.4a3.2 3.2 0 0 1-4.6-4.6l5.6-5.5a2.1 2.1 0 0 1 3 3L6.2 11a1 1 0 0 1-1.5-1.5l5.1-5"/>',
-  },
-  copy: {
-    text: "⧉",
-    shapes:
-      '<rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.8"/><path d="M10.5 5.5V4.6A1.6 1.6 0 0 0 8.9 3H4.6A1.6 1.6 0 0 0 3 4.6v4.3a1.6 1.6 0 0 0 1.6 1.6h.9"/>',
-  },
-  refresh: {
-    text: "↻",
-    shapes: '<path d="M13 8a5 5 0 1 1-1.5-3.6L13 6m0-3.5V6H9.5"/>',
-  },
+  back: { text: "‹", shapes: shared(chevronDown, 12, 90) },
+  open: { text: "▾", shapes: shared(chevronDown, 9) },
+  closed: { text: "▸", shapes: shared(chevronDown, 9, -90) },
+  more: { text: "⋯", shapes: shared(moreHorizontal, 14) },
+  done: { text: "✓", shapes: shared(checkCircleFilled, 14) },
+  current: { text: "▸", shapes: shared(moreCircle, 14) },
+  progress: { text: "▸", shapes: shared(circleProgress, 14) },
+  pending: { text: "○", shapes: shared(circleDashed, 14) },
+  close: { text: "×", shapes: shared(close, 9) },
+  search: { text: "⌕", shapes: shared(search, 12) },
+  researcher: { text: "∞", shapes: shared(glasses, 12) },
+  reviewer: { text: "±", shapes: shared(diffSearch, 12) },
+  implementer: { text: "<>", shapes: shared(code, 12) },
+  worker: { text: "◇", shapes: shared(quietConstellation, 12) },
+  attach: { text: "+", shapes: shared(paperclip, 12) },
+  copy: { text: "⧉", shapes: shared(copy, 12) },
+  refresh: { text: "↻", shapes: shared(refresh, 12) },
+  preview: { text: "⤢", shapes: shared(eye, 14) },
+  // The app has no such controls for a mod, so these are drawn here.
   "checkbox-off": {
     text: "☐",
     shapes: '<rect x="2" y="2" width="12" height="12" rx="3" opacity=".5"/>',
@@ -81,10 +73,6 @@ const ICONS = {
     width: 28,
     shapes:
       '<mask id="s"><rect width="28" height="16" fill="#fff" stroke="none"/><circle cx="20" cy="8" r="4.6" fill="#000" stroke="none"/></mask><rect x="1" y="1" width="26" height="14" rx="7" fill="currentColor" stroke="none" mask="url(#s)"/>',
-  },
-  file: {
-    text: "⤢",
-    shapes: '<path d="M9.5 3H13v3.5M13 3 9 7M6.5 13H3V9.5M3 13l4-4"/>',
   },
   "radio-off": {
     text: "○",

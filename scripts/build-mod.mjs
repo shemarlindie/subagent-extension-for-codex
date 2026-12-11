@@ -13,6 +13,7 @@ const { metafile } = await build({
   target: "es2023",
   platform: "neutral",
   mainFields: ["module", "main"],
+  loader: { ".svg": "text" },
   jsxFactory: "h",
   jsxFragment: "Fragment",
   define: { "process.env.NODE_ENV": '"production"' },
