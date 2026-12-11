@@ -10,9 +10,12 @@ import {
 } from "../../../../../panel/features/tasks/list/selectors.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action } from "../../ui/action.tsx";
-import { Box, Button, Text } from "../../ui/elements.ts";
+import { DisclosureRow } from "../../ui/disclosure.tsx";
+import { Box, Text } from "../../ui/elements.ts";
 import { Loading } from "../../ui/feedback.tsx";
-import { MenuButton, MenuItems } from "../../ui/menu.tsx";
+import { MARK_COLUMNS } from "../../ui/marked.tsx";
+import { Menu } from "../../ui/menu.tsx";
+import { RowButton } from "../../ui/row-button.tsx";
 import { view } from "../../ui/view.ts";
 
 const COLLAPSED_KEY = "dw_collapsed_projects";
@@ -82,7 +85,7 @@ function GroupSignals({ tasks }: { tasks: Task[] }) {
   const { attention, working, unread } = groupSignals(tasks);
 
   return (
-    <Box>
+    <Box columnGap={0.4}>
       {unread && <Text color="suggestion">●</Text>}
       {attention && <Text color="warning">●</Text>}
       {working && <Text color="success">●</Text>}
@@ -99,22 +102,23 @@ type GroupHeaderProps = {
 export function GroupHeader({ group, name }: GroupHeaderProps) {
   const { controller, state } = view();
   const { repository, tasks, unloaded, open, toggle } = group;
-  const menu = `group-${repository}`;
 
   return (
-    <Box flexDirection="column">
-      <Box columnGap={1}>
-        <Button key={`group-${repository}`} label={name} plain onPress={toggle}>
-          <Text bold>
-            {open ? "▾" : "▸"} {name}
-          </Text>
-        </Button>
-        <Text dimColor>{tasks.length + unloaded}</Text>
-        {!open && <GroupSignals tasks={tasks} />}
-        <MenuButton id={menu} />
+    <Box alignItems="center">
+      <Box flexGrow={1} flexShrink={1} flexDirection="column">
+        <RowButton id={`group-${repository}`} label={name} onPress={toggle}>
+          <Box columnGap={1} alignItems="center">
+            <DisclosureRow
+              open={open}
+              title={name}
+              detail={String(tasks.length + unloaded)}
+            />
+            {!open && <GroupSignals tasks={tasks} />}
+          </Box>
+        </RowButton>
       </Box>
-      <MenuItems
-        id={menu}
+      <Menu
+        id={`group-${repository}`}
         items={[
           {
             id: "only",
@@ -153,7 +157,12 @@ export function ShowMore({
   if (view().state.readCompletedPages.loading === id) return <Loading />;
 
   return (
-    <Box columnGap={2} paddingLeft={2}>
+    <Box
+      columnGap="sm"
+      alignItems="center"
+      paddingLeft={MARK_COLUMNS}
+      paddingY="xs"
+    >
       {left > 0 && (
         <Action
           id={`more-${id}`}

@@ -5,7 +5,7 @@ import { record } from "../../../../../panel/features/tasks/activity/activity-ut
 import { MAX_VALUE_DEPTH } from "../../../../../panel/features/tasks/shared/value-text.ts";
 import { Disclosure } from "../../ui/disclosure.tsx";
 import { Box, Image, Markdown, Text } from "../../ui/elements.ts";
-import { Help } from "../../ui/feedback.tsx";
+import { Failure, Help } from "../../ui/feedback.tsx";
 import { ValueView } from "../files/value-view.tsx";
 import { WorkerMarkdown } from "../files/worker-markdown.tsx";
 
@@ -83,12 +83,12 @@ type ToolBlockProps = {
 const ToolBlock = ({ id, block, depth }: ToolBlockProps) =>
   String(block.type).endsWith("_result") ? (
     <Box flexDirection="column">
-      {block.is_error === true && <Text color="error">Tool failed</Text>}
+      {block.is_error === true && <Failure>Tool failed</Failure>}
       <ActivityContent id={id} content={block.content} depth={depth + 1} />
     </Box>
   ) : (
     <Box flexDirection="column">
-      <Text>{scalarText(block.name, "Tool call")}</Text>
+      <Text weight="medium">{scalarText(block.name, "Tool call")}</Text>
       <ValueView value={block.input} depth={depth + 1} />
     </Box>
   );
@@ -101,6 +101,7 @@ const Citations = ({ id, value, depth }: CitationsProps) =>
     <Disclosure
       id={`${id}:citations`}
       title="Citations"
+      quiet
       content={() => <ValueView value={value} depth={depth} />}
     />
   );
@@ -139,6 +140,7 @@ function Block({
         <Disclosure
           id={`${id}:thinking`}
           title="Thinking"
+          quiet
           content={() => (
             <Prose text={scalarText(block.thinking)} markdown={markdown} />
           )}
@@ -196,7 +198,7 @@ export function ActivityContent({
 
   if (Array.isArray(content)) {
     return (
-      <Box flexDirection="column">
+      <Box flexDirection="column" gap="xs">
         {content.map((block: unknown, index) => (
           <ActivityContent
             id={`${id}:${index}`}

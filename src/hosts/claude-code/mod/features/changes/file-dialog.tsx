@@ -8,9 +8,10 @@ import {
 import { readPreviewPages } from "../../../../../panel/features/file-preview/read-preview-pages.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { formatBytes } from "../../../../../panel/shared/utils/format.ts";
-import { Action } from "../../ui/action.tsx";
+import { Action, IconAction } from "../../ui/action.tsx";
 import { Box, Link, Text } from "../../ui/elements.ts";
-import { Help, Loading } from "../../ui/feedback.tsx";
+import { Failure, Help, Loading } from "../../ui/feedback.tsx";
+import { Tabs } from "../../ui/tabs.tsx";
 import { Toggle } from "../../ui/toggle.tsx";
 import { view } from "../../ui/view.ts";
 import { FileView } from "../files/file-view.tsx";
@@ -26,7 +27,7 @@ function CurrentFile({ task, path }: FilePageProps) {
   const { state } = view();
   const read = readFile(task, path);
   if (read.loading) return <Loading />;
-  if (!read.value) return <Text color="error">{read.error}</Text>;
+  if (!read.value) return <Failure>{read.error}</Failure>;
   const { value } = read;
 
   switch (value.state) {
@@ -115,34 +116,17 @@ export function FileDialogPage({ task, path }: FilePageProps) {
   };
 
   return (
-    <Box flexDirection="column" gap={1}>
-      <Box columnGap={2} flexWrap="wrap">
+    <Box flexDirection="column" gap="sm">
+      <Box columnGap="xs" rowGap="xs" flexWrap="wrap" alignItems="center">
         {file && (
-          <Action
-            id="file-toggle-view"
-            label={shown === "file" ? "Show diff" : "Show file"}
-            onPress={() => local.set(VIEW, shown === "file" ? "diff" : "file")}
-          />
-        )}
-        {previous && (
-          <Action
-            id="file-previous"
-            label="‹ Previous"
-            quiet
-            onPress={() => show(previous.path)}
-          />
-        )}
-        {file && (
-          <Text dimColor>
-            {index + 1} of {files.length}
-          </Text>
-        )}
-        {next && (
-          <Action
-            id="file-next"
-            label="Next ›"
-            quiet
-            onPress={() => show(next.path)}
+          <Tabs
+            id="file-view"
+            tabs={[
+              { id: "file", label: "File" },
+              { id: "diff", label: "Diff" },
+            ]}
+            current={shown}
+            onSelect={(next) => local.set(VIEW, next)}
           />
         )}
         {file && (
@@ -153,6 +137,7 @@ export function FileDialogPage({ task, path }: FilePageProps) {
             onChange={mark}
           />
         )}
+        <Box flexGrow={1} />
         {task.workspace && read.value?.state === "present" && (
           <Link href={fileUrl(`${task.workspace}/${path}`)} label="Open file" />
         )}
@@ -165,6 +150,27 @@ export function FileDialogPage({ task, path }: FilePageProps) {
               controller.prepareHandoff(task, { kind: "file", path }, content)
             }
           />
+        )}
+        {files.length > 1 && file && (
+          <Box alignItems="center" flexShrink={0}>
+            <IconAction
+              id="file-previous"
+              icon="back"
+              label="Previous file"
+              disabled={!previous}
+              onPress={() => previous && show(previous.path)}
+            />
+            <Help>
+              {index + 1} of {files.length}
+            </Help>
+            <IconAction
+              id="file-next"
+              icon="closed"
+              label="Next file"
+              disabled={!next}
+              onPress={() => next && show(next.path)}
+            />
+          </Box>
         )}
       </Box>
       {shown === "diff" && file ? (

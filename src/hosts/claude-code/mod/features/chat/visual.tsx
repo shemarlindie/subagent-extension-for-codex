@@ -1,8 +1,9 @@
 import type { ChatVisual } from "../../../../../core/shared/tasks/conversation/chat.ts";
 import type { VisualPage } from "../../../../../core/shared/tasks/visual.ts";
 import { readPreviewPages } from "../../../../../panel/features/file-preview/read-preview-pages.ts";
+import { Card } from "../../ui/card.tsx";
 import { Box, Link, Text } from "../../ui/elements.ts";
-import { Help, Loading } from "../../ui/feedback.tsx";
+import { Failure, Help, Loading } from "../../ui/feedback.tsx";
 import { view } from "../../ui/view.ts";
 import { FileView } from "../files/file-view.tsx";
 import { fileUrl } from "../files/worker-markdown.tsx";
@@ -23,35 +24,33 @@ export function Visual({ taskId, item }: VisualProps) {
     ),
   );
 
-  const content = () => {
-    if (read.loading) return <Loading />;
-    const page = read.value;
-    if (!page) return <Text color="error">{read.error}</Text>;
-
-    if (page.state !== "present") {
-      return <Help>This visual is no longer available.</Help>;
-    }
-
-    return (
-      <Box flexDirection="column">
-        {page.mime_type !== "text/html" && (
-          <FileView
-            file={{
-              path: item.file,
-              content: page.content ?? "",
-              mime_type: page.mime_type,
-            }}
-          />
-        )}
-        <Link href={fileUrl(page.path)} label="Open visual" />
-      </Box>
-    );
-  };
+  const page = read.value;
+  const present = page?.state === "present" ? page : undefined;
 
   return (
-    <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
-      <Text bold>{item.title}</Text>
-      {content()}
-    </Box>
+    <Card>
+      <Box columnGap="sm" justifyContent="space-between">
+        <Box flexShrink={1}>
+          <Text weight="semibold">{item.title}</Text>
+        </Box>
+        {present && (
+          <Box flexShrink={0}>
+            <Link href={fileUrl(present.path)} label="Open" />
+          </Box>
+        )}
+      </Box>
+      {read.loading && <Loading />}
+      {!read.loading && !page && <Failure>{read.error}</Failure>}
+      {page && !present && <Help>This visual is no longer available.</Help>}
+      {present && present.mime_type !== "text/html" && (
+        <FileView
+          file={{
+            path: item.file,
+            content: present.content ?? "",
+            mime_type: present.mime_type,
+          }}
+        />
+      )}
+    </Card>
   );
 }

@@ -1,52 +1,55 @@
-import { Action, type ActionProps } from "./action.tsx";
-import { Box } from "./elements.ts";
+import { IconAction, type ActionProps } from "./action.tsx";
+import { Box, Button, Text } from "./elements.ts";
+import { Popover, popoverToggle } from "./popover.tsx";
 import { view } from "./view.ts";
 
-export type MenuItem = Omit<ActionProps, "quiet">;
+export type MenuItem = Pick<
+  ActionProps,
+  "id" | "label" | "disabled" | "onPress"
+>;
 
-const menuKey = (id: string) => `menu:${id}`;
+const WIDTH = 25;
 
-/** The button that opens a menu. `MenuItems` draws its items. */
-export function MenuButton({
-  id,
-  label = "⋯",
-}: {
-  id: string;
-  label?: string;
-}) {
-  const { local } = view();
+type MenuItemButtonProps = { id: string; item: MenuItem };
 
-  return (
-    <Action
-      id={`menu-${id}`}
-      label={label}
-      quiet
-      onPress={() => local.toggle(menuKey(id))}
-    />
-  );
-}
+const MenuItemButton = ({ id, item }: MenuItemButtonProps) => (
+  <Button
+    key={id}
+    label={item.label}
+    plain
+    onPress={({ surface }) => {
+      if (item.disabled) return;
 
-/**
- * An open menu's items, below the row that holds its button, since a pane has
- * no popups. Choosing one closes the menu.
- */
-export function MenuItems({ id, items }: { id: string; items: MenuItem[] }) {
-  const { local } = view();
-  if (!local.get(menuKey(id), false)) return null;
-
-  return (
-    <Box columnGap={1} flexWrap="wrap" paddingLeft={2}>
-      {items.map((item) => (
-        <Action
-          {...item}
-          id={`${id}-${item.id}`}
-          onPress={(surface) => {
-            local.set(menuKey(id), false);
-
-            return item.onPress(surface);
-          }}
-        />
-      ))}
+      view().controller.run(async () => {
+        await item.onPress(surface);
+      });
+    }}
+  >
+    <Box paddingX="sm" paddingY="xs">
+      <Text dimColor={Boolean(item.disabled)} wrap="truncate-end">
+        {item.label}
+      </Text>
     </Box>
-  );
-}
+  </Button>
+);
+
+/** A button that opens a list of actions. Choosing one closes it. */
+export const Menu = ({ id, items }: { id: string; items: MenuItem[] }) => (
+  <Popover
+    id={id}
+    width={WIDTH}
+    trigger={
+      <IconAction
+        id={`menu-${id}`}
+        icon="more"
+        label="More actions"
+        onPress={popoverToggle(id)}
+      />
+    }
+    content={() =>
+      items.map((item) => (
+        <MenuItemButton id={`${id}-${item.id}`} item={item} />
+      ))
+    }
+  />
+);

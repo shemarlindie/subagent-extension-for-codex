@@ -1,6 +1,9 @@
 import type { RenderChildren } from "claude-code";
 
-import { Box, Button, Text } from "./elements.ts";
+import { Box, Text } from "./elements.ts";
+import { Icon } from "./icon.tsx";
+import { MARK_COLUMNS, Marked } from "./marked.tsx";
+import { RowBody, RowButton } from "./row-button.tsx";
 import { view } from "./view.ts";
 
 type DisclosureProps = {
@@ -9,9 +12,12 @@ type DisclosureProps = {
   /** Muted text after the title, such as a status or count. */
   detail?: string;
   color?: string;
-  bold?: boolean;
+  /** Muted supporting text, smaller than the content around it. */
+  quiet?: boolean;
   /** Open until the user closes it. */
   initiallyOpen?: boolean;
+  /** The content is rows to press, which bring their own room. */
+  rows?: boolean;
   /** Draws the content only while open. */
   content: () => RenderChildren;
 };
@@ -24,8 +30,9 @@ export function Disclosure({
   title,
   detail,
   color,
-  bold,
+  quiet = false,
   initiallyOpen = false,
+  rows = false,
   content,
 }: DisclosureProps) {
   const { local } = view();
@@ -33,22 +40,61 @@ export function Disclosure({
 
   return (
     <Box flexDirection="column">
-      <Button
-        key={`disclosure-${id}`}
+      <RowButton
+        id={`disclosure-${id}`}
         label={title}
-        plain
         onPress={() => local.set(openKey(id), !open)}
       >
-        <Text wrap="truncate-end" {...(color ? { color } : {})} bold={bold}>
-          {open ? "▾" : "▸"} {title}
-          {detail ? <Text dimColor>{`  ${detail}`}</Text> : null}
-        </Text>
-      </Button>
+        <DisclosureRow
+          open={open}
+          title={title}
+          detail={detail}
+          color={color}
+          quiet={quiet}
+        />
+      </RowButton>
       {open && (
-        <Box flexDirection="column" paddingLeft={2}>
-          {content()}
+        <Box
+          flexDirection="column"
+          {...(rows ? { paddingLeft: MARK_COLUMNS } : { paddingY: "xs" })}
+        >
+          {rows ? content() : <RowBody>{content()}</RowBody>}
         </Box>
       )}
     </Box>
   );
 }
+
+type DisclosureRowProps = Pick<
+  DisclosureProps,
+  "title" | "detail" | "color" | "quiet"
+> & { open: boolean };
+
+/** What a button that shows or hides content holds. */
+export const DisclosureRow = ({
+  open,
+  title,
+  detail,
+  color,
+  quiet = false,
+}: DisclosureRowProps) => (
+  <Marked mark={<Icon name={open ? "open" : "closed"} dim />}>
+    <Box columnGap={1} alignItems="center" flexShrink={1}>
+      <Text
+        {...(color ? { color } : { dimColor: quiet })}
+        size={quiet ? "footnote" : "body"}
+        weight={quiet ? "regular" : "medium"}
+        wrap="truncate-end"
+      >
+        {title}
+      </Text>
+      {detail && (
+        <Box flexShrink={0}>
+          <Text dimColor size="footnote" tabular>
+            {detail}
+          </Text>
+        </Box>
+      )}
+    </Box>
+  </Marked>
+);

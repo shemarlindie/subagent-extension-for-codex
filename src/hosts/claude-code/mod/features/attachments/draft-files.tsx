@@ -8,9 +8,12 @@ import {
 import { fileName } from "../../../../../panel/features/file-preview/file-format.ts";
 import { errorMessage } from "../../../../../panel/shared/utils/error-message.ts";
 import { formatBytes } from "../../../../../panel/shared/utils/format.ts";
-import { Action } from "../../ui/action.tsx";
+import { Action, IconAction } from "../../ui/action.tsx";
+import { Actions } from "../../ui/actions.tsx";
 import { Box, Text } from "../../ui/elements.ts";
+import { Failure, Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
+import { Icon } from "../../ui/icon.tsx";
 import { updateSession, view } from "../../ui/view.ts";
 
 /** The forms that take files. */
@@ -103,6 +106,7 @@ export function AttachButton(draft: DraftFilesProps) {
       id={`${pathKey(draft)}-open`}
       label="Attach"
       quiet
+      icon="attach"
       onPress={() => local.set(pathKey(draft), "")}
     />
   );
@@ -116,20 +120,26 @@ export function DraftFiles(draft: DraftFilesProps) {
   const key = pathKey(draft);
   const path = local.get<string | undefined>(key, undefined);
 
+  if (!files.length && !fileErrors.length && path === undefined) return null;
+
+  const cancel = () => {
+    local.set(key, undefined);
+    updateSession(scope, id, { fileErrors: undefined });
+  };
+
   return (
-    <Box flexDirection="column">
+    <Box flexDirection="column" gap="xs">
       {files.map((file) => (
-        <Box columnGap={2}>
-          <Text wrap="truncate-end">
-            {file.name}{" "}
-            <Text dimColor>
-              {isLoaded(file) ? formatBytes(file.size) : "Loading…"}
-            </Text>
-          </Text>
-          <Action
+        <Box columnGap="xs" alignItems="center">
+          <Icon name="attach" dim />
+          <Text wrap="truncate-end">{file.name}</Text>
+          <Box flexGrow={1} flexShrink={0}>
+            <Help>{isLoaded(file) ? formatBytes(file.size) : "Loading…"}</Help>
+          </Box>
+          <IconAction
             id={`${key}-remove-${file.id}`}
-            label="Remove"
-            quiet
+            icon="close"
+            label={`Remove ${file.name}`}
             onPress={() =>
               updateSession(scope, id, {
                 files: currentFiles(draft).filter(({ id }) => id !== file.id),
@@ -140,30 +150,33 @@ export function DraftFiles(draft: DraftFilesProps) {
         </Box>
       ))}
       {path !== undefined && (
-        <Box flexDirection="column">
+        <Box flexDirection="column" gap={0.4}>
           <Field
             id={key}
-            label="File path"
-            placeholder="Absolute, or relative to this session’s folder"
+            placeholder="File path, absolute or relative to this session’s folder"
             value={path}
-            submitLabel="attach"
+            rows={2}
             autoFocus
             onInput={(value) => local.hold(key, value)}
             onSubmit={(value) => attach(draft, value)}
           />
-          <Action
-            id={`${key}-cancel`}
-            label="Cancel"
-            quiet
-            onPress={() => {
-              local.set(key, undefined);
-              updateSession(scope, id, { fileErrors: undefined });
-            }}
-          />
+          <Actions>
+            <Action
+              id={`${key}-cancel`}
+              label="Cancel"
+              quiet
+              onPress={cancel}
+            />
+            <Action
+              id={`${key}-add`}
+              label="Attach file"
+              onPress={() => attach(draft, local.get(key, path))}
+            />
+          </Actions>
         </Box>
       )}
       {fileErrors.map((error) => (
-        <Text color="error">{error}</Text>
+        <Failure>{error}</Failure>
       ))}
     </Box>
   );

@@ -16,25 +16,41 @@ import {
 } from "../../../../../panel/features/tasks/chat/composer/send-draft.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action } from "../../ui/action.tsx";
-import { Box, Button, Text } from "../../ui/elements.ts";
+import { Card } from "../../ui/card.tsx";
+import { Box, Text } from "../../ui/elements.ts";
+import { Failure, Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
-import { clip } from "../../ui/text.ts";
+import { RowButton } from "../../ui/row-button.tsx";
 import { updateSession, view } from "../../ui/view.ts";
 import { AttachButton, DraftFiles } from "../attachments/draft-files.tsx";
 import { RunSettings } from "./run-settings.tsx";
+
+/** How tall the message field is. Longer text scrolls inside it. */
+const FIELD_ROWS = 2;
+
+/** The request the user opened the composer for, by task. */
+const openedKey = (taskId: string) => `composer-opened:${taskId}`;
+
+/** Whether a request hides the composer, so the answer comes first. */
+const isCollapsed = (task: Task) =>
+  task.pending_input !== undefined &&
+  view().local.get(openedKey(task.id), "") !== task.pending_input.id;
+
+/** The composer's height while it has no attachments or error. */
+export const composerRows = (task: Task) => (isCollapsed(task) ? 2.8 : 6.2);
 
 /** How many matching commands show at once. */
 const SHOWN_COMMANDS = 5;
 
 const SUBMIT_LABELS: Record<ComposerMode, string> = {
-  idle: "send",
-  busy: "steer",
-  input: "queue",
+  idle: "Send",
+  busy: "Steer",
+  input: "Queue",
 };
 
 /** The worker's slash commands that match the one being typed. */
 function Commands({ task }: { task: Task }) {
-  const { controller, local, event } = view();
+  const { controller, local } = view();
   const { composerDraft } = controller.session.get("task", task.id);
   if (!composerDraft.startsWith("/")) return null;
 
@@ -52,32 +68,31 @@ function Commands({ task }: { task: Task }) {
   const matches = matchingCommands(value.commands, token.slice(1));
 
   return (
-    <Box flexDirection="column">
+    <Card>
       {matches
         .slice(0, SHOWN_COMMANDS)
         .map(({ name, argument_hint, description }) => (
-          <Button
-            key={`command-${name}`}
+          <RowButton
+            id={`command-${name}`}
             label={`/${name}`}
-            plain
             onPress={() =>
               updateSession("task", task.id, { composerDraft: `/${name} ` })
             }
           >
-            <Text>
-              {clip(
-                [`/${name} ${argument_hint}`.trim(), description]
-                  .filter(Boolean)
-                  .join("  "),
-                event.props.bodyColumns - 2,
+            <Box flexDirection="column" flexShrink={1}>
+              <Text>{`/${name} ${argument_hint}`.trim()}</Text>
+              {description && (
+                <Text dimColor size="footnote" wrap="truncate-end">
+                  {description}
+                </Text>
               )}
-            </Text>
-          </Button>
+            </Box>
+          </RowButton>
         ))}
       {matches.length > SHOWN_COMMANDS && (
-        <Text dimColor>{matches.length - SHOWN_COMMANDS} more</Text>
+        <Help>{matches.length - SHOWN_COMMANDS} more</Help>
       )}
-    </Box>
+    </Card>
   );
 }
 
@@ -86,7 +101,7 @@ function Commands({ task }: { task: Task }) {
  * the worker waits for input, messages can only be queued.
  */
 export function Composer({ task }: { task: Task }) {
-  const { controller, reader, state, host } = view();
+  const { controller, local, reader, state, host } = view();
 
   const { composerDraft, composerError, composerSending, composerStopping } =
     controller.session.get("task", task.id);
@@ -126,9 +141,39 @@ export function Composer({ task }: { task: Task }) {
   // A reply already sent makes the next message a follow-up.
   const replied = task.reply?.turn === task.turn;
   const status = progress();
+  const submitLabel = mode === "busy" && replied ? "Send" : SUBMIT_LABELS[mode];
+  const submit = () => send(mode === "input" ? "queue" : "steer");
+
+  const stopButton = mode !== "idle" && (
+    <Action
+      id="composer-stop"
+      label="Stop"
+      disabled={!ready || state.busy}
+      onPress={stop}
+    />
+  );
+
+  if (isCollapsed(task)) {
+    return (
+      <Box flexDirection="column" gap="xs">
+        <Box columnGap="xs" alignItems="center" justifyContent="space-between">
+          <Action
+            id="composer-show"
+            label={status ?? `Queue a message${hasMessage ? " (draft)" : "…"}`}
+            quiet
+            onPress={() =>
+              local.set(openedKey(task.id), task.pending_input?.id)
+            }
+          />
+          {stopButton}
+        </Box>
+        <RunSettings task={task} />
+      </Box>
+    );
+  }
 
   return (
-    <Box flexDirection="column">
+    <Box flexDirection="column" gap="xs">
       <Commands task={task} />
       <DraftFiles scope="task" id={task.id} />
       <Field
@@ -139,36 +184,33 @@ export function Composer({ task }: { task: Task }) {
             : `Work with ${providerName(task.provider, state.workers)}`
         }
         value={composerDraft}
-        rows={2}
-        submitLabel={mode === "busy" && replied ? "send" : SUBMIT_LABELS[mode]}
+        rows={FIELD_ROWS}
         onInput={(value) =>
           updateSession("task", task.id, { composerDraft: value })
         }
-        onSubmit={() => send(mode === "input" ? "queue" : "steer")}
+        onSubmit={submit}
       />
-      <Box columnGap={2} flexWrap="wrap">
+      <Box columnGap="xs" alignItems="center">
         <AttachButton scope="task" id={task.id} />
-        {mode === "busy" && hasMessage && (
+        <Box flexGrow={1}>{status && <Help>{status}</Help>}</Box>
+        {stopButton}
+        {mode === "busy" && (
           <Action
             id="composer-queue"
             label="Queue"
-            quiet
-            disabled={blocked}
+            disabled={blocked || !hasMessage}
             onPress={() => send("queue")}
           />
         )}
-        {mode !== "idle" && (
-          <Action
-            id="composer-stop"
-            label="Stop"
-            quiet
-            disabled={!ready || state.busy}
-            onPress={stop}
-          />
-        )}
-        {status && <Text dimColor>{status}</Text>}
+        <Action
+          id="composer-send"
+          label={submitLabel}
+          primary
+          disabled={blocked || !hasMessage}
+          onPress={submit}
+        />
       </Box>
-      {composerError && <Text color="error">{composerError}</Text>}
+      {composerError && <Failure>{composerError}</Failure>}
       <RunSettings task={task} />
     </Box>
   );

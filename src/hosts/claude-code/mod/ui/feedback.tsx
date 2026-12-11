@@ -2,33 +2,35 @@ import type { RenderChildren } from "claude-code";
 
 import { Box, Text } from "./elements.ts";
 
-/** Muted supporting text, such as an empty state. */
+/** Muted supporting text, such as an explanation under a control. */
 export const Help = ({ children }: { children?: RenderChildren }) => (
-  <Text dimColor>{children}</Text>
+  <Text dimColor size="footnote">
+    {children}
+  </Text>
 );
 
 /** Text that stands in for content while it loads. */
 export const Loading = ({ label = "Loading…" }: { label?: string }) => (
-  <Text dimColor italic>
-    {label}
+  <Text dimColor>{label}</Text>
+);
+
+/** What a page or section says when it has nothing to show. */
+export const Empty = ({ children }: { children?: RenderChildren }) => (
+  <Box justifyContent="center" paddingY="xl">
+    <Text dimColor>{children}</Text>
+  </Box>
+);
+
+/** What the user should know before going on. */
+export const Warning = ({ children }: { children?: RenderChildren }) => (
+  <Text color="warning" size="footnote">
+    {children}
   </Text>
 );
 
-type NoticeProps = {
-  tone?: "error" | "warning" | "info";
-  children?: RenderChildren;
-};
-
-const COLORS = { error: "error", warning: "warning", info: "suggestion" };
-
-/** A message set apart by a colored edge. */
-export const Notice = ({ tone = "info", children }: NoticeProps) => (
-  <Box
-    flexDirection="column"
-    borderStyle="round"
-    borderColor={COLORS[tone]}
-    paddingX={1}
-  >
+/** Why the last action failed. */
+export const Failure = ({ children }: { children?: RenderChildren }) => (
+  <Text color="error" size="footnote">
     {children}
-  </Box>
+  </Text>
 );

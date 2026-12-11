@@ -2,10 +2,12 @@ import type { Task } from "../../../../../panel/app/state/types.ts";
 import { formatArchivedAt } from "../../../../../panel/features/tasks/archive/archived-at.ts";
 import { readArchivedTasks } from "../../../../../panel/features/tasks/archive/project-archive.ts";
 import { deleteTasks } from "../../../../../panel/features/tasks/controls/task-deletion.ts";
+import { Page } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
+import { Actions } from "../../ui/actions.tsx";
+import { Card } from "../../ui/card.tsx";
 import { Box, Text } from "../../ui/elements.ts";
-import { Help, Loading, Notice } from "../../ui/feedback.tsx";
-import { Page } from "../../ui/page.tsx";
+import { Empty, Failure, Loading } from "../../ui/feedback.tsx";
 import { Toggle } from "../../ui/toggle.tsx";
 import { view } from "../../ui/view.ts";
 import {
@@ -43,8 +45,8 @@ function DeleteConfirm({ ids, onDone }: DeleteConfirmProps) {
   };
 
   return (
-    <Notice tone="warning">
-      <Text>
+    <Card tone="warning">
+      <Text weight="semibold">
         Delete {single ? "this task" : `these ${ids.length} tasks`} and the
         resources listed below? This can't be undone.
       </Text>
@@ -53,10 +55,11 @@ function DeleteConfirm({ ids, onDone }: DeleteConfirmProps) {
         single={single}
         onIncludeSession={(include) => local.set(SESSIONS, include)}
       />
-      <Box columnGap={1}>
+      <Actions>
         <Action
           id="archive-delete-cancel"
           label="Cancel"
+          quiet
           onPress={() => local.set(CONFIRMING, false)}
         />
         <Action
@@ -66,8 +69,8 @@ function DeleteConfirm({ ids, onDone }: DeleteConfirmProps) {
           disabled={state.busy || !confirmation}
           onPress={remove}
         />
-      </Box>
-    </Notice>
+      </Actions>
+    </Card>
   );
 }
 
@@ -122,6 +125,7 @@ export function ProjectArchive({
   return (
     <Page
       title={`${name} archive`}
+      subtitle="Tasks archived from any chat in this project"
       backLabel="Projects"
       backDisabled={state.busy}
       onBack={() => {
@@ -129,74 +133,69 @@ export function ProjectArchive({
         onBack();
       }}
     >
-      <Box flexDirection="column" gap={1}>
-        {read.loading && <Loading />}
-        {read.error && <Text color="error">{read.error}</Text>}
-        {read.value && !tasks.length && (
-          <Help>
-            Tasks you archive in any chat in this project appear here.
-          </Help>
-        )}
-        {tasks.length > 0 && (
-          <Box flexDirection="column">
-            <Help>Includes tasks archived from any chat in this project.</Help>
-            <Box columnGap={2} flexWrap="wrap">
-              <Toggle
-                id="archive-select-all"
-                label={
-                  selected.length
-                    ? `${selected.length} of ${tasks.length} selected`
-                    : `${tasks.length} archived`
-                }
-                checked={selected.length === tasks.length}
-                disabled={disabled}
-                onChange={(value) =>
-                  local.set(CHECKED, value ? tasks.map(({ id }) => id) : [])
-                }
-              />
-              <Action
-                id="archive-unarchive"
-                label={`Unarchive ${scope}`}
-                disabled={disabled}
-                onPress={unarchive}
-              />
-              <Action
-                id="archive-delete"
-                label={`Delete ${scope}`}
-                disabled={disabled}
-                onPress={() => local.set(CONFIRMING, true)}
-              />
-            </Box>
-          </Box>
-        )}
-        {confirming && (
-          <DeleteConfirm
-            ids={targets.map(({ id }) => id)}
-            onDone={() => {
-              reload();
-
-              return controller.refresh();
-            }}
-          />
-        )}
-        <Box flexDirection="column">
-          {tasks.map((task) => (
+      {read.loading && <Loading />}
+      {read.error && <Failure>{read.error}</Failure>}
+      {read.value && !tasks.length && (
+        <Empty>
+          Tasks you archive in any chat in this project appear here.
+        </Empty>
+      )}
+      {tasks.length > 0 && (
+        <Box columnGap="xs" rowGap="xs" flexWrap="wrap" alignItems="center">
+          <Box flexGrow={1}>
             <Toggle
-              id={`archived-${task.id}`}
-              label={[
-                task.title,
-                ...(task.archived_at
-                  ? [
-                      `Archived ${formatArchivedAt(task.archived_at, state.host)}`,
-                    ]
-                  : []),
-              ].join(" · ")}
-              checked={checked.has(task.id)}
+              id="archive-select-all"
+              label={
+                selected.length
+                  ? `${selected.length} of ${tasks.length} selected`
+                  : `${tasks.length} archived`
+              }
+              checked={selected.length === tasks.length}
               disabled={disabled}
-              onChange={(value) => check(task, value)}
+              onChange={(value) =>
+                local.set(CHECKED, value ? tasks.map(({ id }) => id) : [])
+              }
             />
-          ))}
+          </Box>
+          <Action
+            id="archive-delete"
+            label={`Delete ${scope}`}
+            disabled={disabled}
+            onPress={() => local.set(CONFIRMING, true)}
+          />
+          <Action
+            id="archive-unarchive"
+            label={`Unarchive ${scope}`}
+            disabled={disabled}
+            onPress={unarchive}
+          />
         </Box>
+      )}
+      {confirming && (
+        <DeleteConfirm
+          ids={targets.map(({ id }) => id)}
+          onDone={() => {
+            reload();
+
+            return controller.refresh();
+          }}
+        />
+      )}
+      <Box flexDirection="column" gap={0.4}>
+        {tasks.map((task) => (
+          <Toggle
+            id={`archived-${task.id}`}
+            label={task.title}
+            help={
+              task.archived_at
+                ? `Archived ${formatArchivedAt(task.archived_at, state.host)}`
+                : undefined
+            }
+            checked={checked.has(task.id)}
+            disabled={disabled}
+            onChange={(value) => check(task, value)}
+          />
+        ))}
       </Box>
     </Page>
   );

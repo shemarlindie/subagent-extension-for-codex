@@ -1,6 +1,6 @@
 import type { ElementTable, RenderChildren } from "claude-code";
 
-import { surfaceElements, takeText } from "./view.ts";
+import { openPopover, setPopover, surfaceElements, takeText } from "./view.ts";
 
 /** Text within the engine's rules, however deeply it nests. */
 function drawn(children: RenderChildren): RenderChildren {
@@ -10,17 +10,27 @@ function drawn(children: RenderChildren): RenderChildren {
   return children;
 }
 
-/** The surface's elements as components, usable in any module while drawing. */
-export const Box: ElementTable["Box"] = (props) => surfaceElements().Box(props);
+// The surface's elements as components, usable in any module while drawing.
+
+/** A container. One that shrinks can get narrower than its longest word. */
+export const Box: ElementTable["Box"] = (props) =>
+  surfaceElements().Box(props.flexShrink ? { minWidth: 0, ...props } : props);
 
 export const Text: ElementTable["Text"] = (props) =>
   surfaceElements().Text({ ...props, children: drawn(props.children) });
 
-export const Button: ElementTable["Button"] = (props) =>
-  surfaceElements().Button({
+/** A button. Any press also closes the open popover. */
+export const Button: ElementTable["Button"] = (props) => {
+  return surfaceElements().Button({
     ...props,
     ...(props.label === undefined ? {} : { label: takeText(props.label) }),
+    onPress(event) {
+      if (openPopover()) setPopover(undefined);
+
+      return props.onPress(event);
+    },
   });
+};
 
 export const Input: ElementTable["Input"] = (props) =>
   surfaceElements().Input({
@@ -51,3 +61,5 @@ export const Progress: ElementTable["Progress"] = (props) =>
 
 export const Image: ElementTable["Image"] = (props) =>
   surfaceElements().Image(props);
+
+export const Svg: ElementTable["Svg"] = (props) => surfaceElements().Svg(props);

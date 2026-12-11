@@ -13,10 +13,11 @@ import {
 } from "../../../../../panel/features/delegation/delegation.ts";
 import { advancedDraft } from "../../../../../panel/features/delegation/new-task/new-task-values.ts";
 import { workspaceNote } from "../../../../../panel/features/delegation/workspace-note.ts";
+import { Page } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
-import { Box, Text } from "../../ui/elements.ts";
+import { Box } from "../../ui/elements.ts";
+import { Failure, Help, Warning } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
-import { Page } from "../../ui/page.tsx";
 import { view } from "../../ui/view.ts";
 import { AttachButton, DraftFiles } from "../attachments/draft-files.tsx";
 import { FolderTrustPrompt } from "../projects/folder-trust-prompt.tsx";
@@ -29,11 +30,13 @@ const TRUST = "new-task:trust";
 export const WorkspaceNote = (props: Parameters<typeof workspaceNote>[0]) => {
   const note = workspaceNote(props);
 
-  return note ? (
-    <Text {...(note.warning ? { color: "warning" } : { dimColor: true })}>
-      {note.message}
-    </Text>
-  ) : null;
+  if (!note) return null;
+
+  return note.warning ? (
+    <Warning>{note.message}</Warning>
+  ) : (
+    <Help>{note.message}</Help>
+  );
 };
 
 /**
@@ -103,56 +106,21 @@ export function NewTaskPage({ newTask }: { newTask: NewTaskState }) {
       backDisabled={state.busy}
       onBack={() => controller.selection.back()}
     >
-      <Box flexDirection="column" gap={1}>
+      <Box flexDirection="column" gap="xs">
         <Field
           id="new-task-message"
-          label="What would you like to work on?"
-          placeholder="Describe the task."
-          rows={4}
+          placeholder="What would you like to work on?"
+          rows={5}
           value={values.description}
-          submitLabel="start"
           autoFocus
           onInput={(description) => draft.update({ description })}
           onSubmit={() => start()}
         />
         <DraftFiles scope="newTask" id={id} />
-        <NewTaskOptions newTask={newTask} draft={draft} />
-        <WorkspaceNote
-          git={projectGit(state, values.repository)}
-          savedStrategy={defaults?.task.workspace_strategy}
-          readOnly={readOnlyRole(worker.profile)}
-        />
-        {prompt && (
-          <FolderTrustPrompt
-            prompt={prompt}
-            onChoose={start}
-            onCancel={() => local.set(TRUST, undefined)}
-          />
-        )}
-        {reads.includes("error") && (
-          <Box columnGap={2}>
-            <Text color="error">{readFailure(errors)}</Text>
-            <Action
-              id="new-task-retry"
-              label="Retry loading"
-              onPress={() => controller.newTasks.retry(newTask.request)}
-            />
+        <Box columnGap="xs" alignItems="center">
+          <Box flexGrow={1}>
+            <AttachButton scope="newTask" id={id} />
           </Box>
-        )}
-        {info?.readiness?.ready === false ? (
-          <Text color="error">{info.readiness.message}</Text>
-        ) : (
-          error && <Text color="error">{error}</Text>
-        )}
-        <Box columnGap={2} flexWrap="wrap">
-          <Action
-            id="new-task-start"
-            label={state.busy ? "Starting…" : "Start task"}
-            primary
-            disabled={!canStart || !values.description.trim()}
-            onPress={() => start()}
-          />
-          <AttachButton scope="newTask" id={id} />
           <Action
             id="new-task-advanced"
             label="More options…"
@@ -160,7 +128,44 @@ export function NewTaskPage({ newTask }: { newTask: NewTaskState }) {
             disabled={state.busy || !files.every(isLoaded)}
             onPress={advanced}
           />
+          <Action
+            id="new-task-start"
+            label={state.busy ? "Starting…" : "Start task"}
+            primary
+            disabled={!canStart || !values.description.trim()}
+            onPress={() => start()}
+          />
         </Box>
+        {info?.readiness?.ready === false ? (
+          <Failure>{info.readiness.message}</Failure>
+        ) : (
+          error && <Failure>{error}</Failure>
+        )}
+        {reads.includes("error") && (
+          <Box columnGap="sm" alignItems="center">
+            <Failure>{readFailure(errors)}</Failure>
+            <Action
+              id="new-task-retry"
+              label="Retry loading"
+              onPress={() => controller.newTasks.retry(newTask.request)}
+            />
+          </Box>
+        )}
+        {prompt && (
+          <FolderTrustPrompt
+            prompt={prompt}
+            onChoose={start}
+            onCancel={() => local.set(TRUST, undefined)}
+          />
+        )}
+      </Box>
+      <Box flexDirection="column" gap="xs">
+        <NewTaskOptions newTask={newTask} draft={draft} />
+        <WorkspaceNote
+          git={projectGit(state, values.repository)}
+          savedStrategy={defaults?.task.workspace_strategy}
+          readOnly={readOnlyRole(worker.profile)}
+        />
       </Box>
     </Page>
   );

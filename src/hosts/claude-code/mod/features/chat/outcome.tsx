@@ -4,8 +4,10 @@ import { formatCost } from "../../../../../panel/features/tasks/chat/chat-model.
 import { formatOutcomeTimestamp } from "../../../../../panel/features/tasks/chat/timeline/outcome-timestamp.ts";
 import { formatDuration } from "../../../../../panel/features/tasks/list/duration.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
-import { Action } from "../../ui/action.tsx";
+import { Action, IconAction } from "../../ui/action.tsx";
 import { Box, Text } from "../../ui/elements.ts";
+import { Failure, Help } from "../../ui/feedback.tsx";
+import { Menu, type MenuItem } from "../../ui/menu.tsx";
 import { view } from "../../ui/view.ts";
 
 const OUTCOMES: Record<TurnOutcome["outcome"], string> = {
@@ -33,70 +35,86 @@ export function Outcome({ task, outcome, response }: OutcomeProps) {
       : []),
   ];
 
-  return (
-    <Box flexDirection="column">
-      {outcome.outcome !== "completed" && (
-        <Text color={outcome.outcome === "failed" ? "error" : "warning"}>
-          {OUTCOMES[outcome.outcome]}
-        </Text>
-      )}
-      <Box columnGap={2} flexWrap="wrap">
-        <Text dimColor>{facts.join(" · ")}</Text>
-        {response && (
-          <Action
-            id={`copy-${outcome.id}`}
-            label="Copy"
-            quiet
-            onPress={(surface) => host.copy(response.text, surface)}
-          />
-        )}
-        {response && (
-          <Action
-            id={`unread-${outcome.id}`}
-            label="Mark unread"
-            quiet
-            onPress={() =>
+  const menu: MenuItem[] = [
+    ...(response?.kind === "reply" && state.conversation
+      ? [
+          {
+            id: "ask",
+            label: "Ask Claude Code",
+            onPress: () => askAboutReply(task, response),
+          },
+        ]
+      : []),
+    {
+      id: "activity",
+      label: "View activity",
+      onPress: () => controller.taskDetails.viewTurn(outcome.turn),
+    },
+    ...(response
+      ? [
+          {
+            id: "unread",
+            label: "Mark unread",
+            onPress: () =>
               controller.taskActions.unread.markUnreadFrom(
                 task,
                 response.event_id,
-              )
-            }
+              ),
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <Box flexDirection="column">
+      <Box alignItems="center">
+        <Box columnGap={1} flexGrow={1} flexShrink={1}>
+          {outcome.outcome !== "completed" && (
+            <Text
+              size="footnote"
+              weight="medium"
+              color={outcome.outcome === "failed" ? "error" : "warning"}
+            >
+              {OUTCOMES[outcome.outcome]}
+            </Text>
+          )}
+          <Help>{facts.join(" · ")}</Help>
+        </Box>
+        {response && (
+          <IconAction
+            id={`copy-${outcome.id}`}
+            icon="copy"
+            label="Copy"
+            onPress={(surface) => host.copy(response.text, surface)}
           />
         )}
-        <Action
-          id={`activity-${outcome.id}`}
-          label="View activity"
-          quiet
-          onPress={() => controller.taskDetails.viewTurn(outcome.turn)}
-        />
-        {response?.kind === "reply" && (
-          <AskAboutReply task={task} message={response} />
-        )}
+        <Menu id={`turn-${outcome.id}`} items={menu} />
       </Box>
-      {outcome.error && <Text color="error">{outcome.error}</Text>}
+      {outcome.error && <Failure>{outcome.error}</Failure>}
     </Box>
   );
 }
 
+/** Prepares a message to this session about a reply. */
+const askAboutReply = (task: Task, message: ConversationMessage) =>
+  view().controller.prepareHandoff(
+    task,
+    { kind: "reply", id: message.id },
+    message.text,
+  );
+
 type AskAboutReplyProps = { task: Task; message: ConversationMessage };
 
-/** Prepares a message to this session about a reply. */
+/** Asks this session about a reply that doesn't end its turn. */
 export function AskAboutReply({ task, message }: AskAboutReplyProps) {
-  const { controller, state } = view();
-  if (!state.conversation) return null;
+  if (!view().state.conversation) return null;
 
   return (
     <Action
       id={`ask-${message.id}`}
       label="Ask Claude Code"
       quiet
-      onPress={() =>
-        controller.prepareHandoff(
-          task,
-          { kind: "reply", id: message.id },
-          message.text,
-        )
-      }
+      onPress={() => askAboutReply(task, message)}
     />
   );
 }

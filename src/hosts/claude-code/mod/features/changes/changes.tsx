@@ -11,10 +11,10 @@ import {
 } from "../../../../../panel/features/changes/viewed-files.ts";
 import { gitInitCommand } from "../../../../../panel/features/projects/selectors.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
-import { Action } from "../../ui/action.tsx";
+import { Action, IconAction } from "../../ui/action.tsx";
 import { CommandLine } from "../../ui/command-line.tsx";
-import { Box, Button, Text } from "../../ui/elements.ts";
-import { Help, Loading } from "../../ui/feedback.tsx";
+import { Box, Select, Text } from "../../ui/elements.ts";
+import { Empty, Failure, Help, Loading } from "../../ui/feedback.tsx";
 import { view } from "../../ui/view.ts";
 import { ChangedFiles } from "./changed-files.tsx";
 import { WorktreeActions } from "./worktree-actions.tsx";
@@ -35,57 +35,63 @@ function ChangesHeader({ task, changes }: ChangesProps) {
   const summary = [
     ...(data ? [changesSummary({ ...data, files: files.length })] : []),
     ...(files.length ? [`${viewed} of ${files.length} viewed`] : []),
-    ...(loading && data ? ["Refreshing changes…"] : []),
+    ...(loading && data ? ["Refreshing…"] : []),
   ].join(" · ");
 
-  return (
-    <Box flexDirection="column">
-      <Box columnGap={2} flexWrap="wrap">
-        {task.turn > 1 &&
-          SCOPES.map(({ value, label }) => {
-            const on = value === (changes?.scope ?? "task");
+  const totals = <Text weight="medium">{summary}</Text>;
 
-            return (
-              <Button
-                key={`changes-${value}`}
-                label={label}
-                plain
-                onPress={() =>
-                  controller.run(() => controller.changes.loadChanges(value))
-                }
-              >
-                <Text bold={on} dimColor={!on}>
-                  {label}
-                </Text>
-              </Button>
-            );
-          })}
-        <Text>{summary}</Text>
+  return (
+    <Box flexDirection="column" gap="xs">
+      <Box columnGap="xs" alignItems="center">
+        <Box flexGrow={1} flexShrink={1}>
+          {task.turn > 1 ? (
+            <Select
+              key="changes-scope"
+              value={changes?.scope ?? "task"}
+              options={SCOPES}
+              onSelect={(value) =>
+                controller.run(() =>
+                  controller.changes.loadChanges(
+                    value === "turn" ? "turn" : "task",
+                  ),
+                )
+              }
+            />
+          ) : (
+            totals
+          )}
+        </Box>
         {resumeAt && (
           <Action
             id="preview-all"
-            label="Preview all"
-            quiet
+            label="Review files"
             onPress={() =>
               controller.open({ kind: "file", task, path: resumeAt.path })
             }
           />
         )}
-        <Action
+        <IconAction
           id="changes-refresh"
+          icon="refresh"
           label="Refresh"
-          quiet
           disabled={loading}
           onPress={() => controller.changes.loadChanges()}
         />
       </Box>
-      <Help>{CHANGES_NOTE}</Help>
+      <Box flexDirection="column">
+        {task.turn > 1 && totals}
+        <Help>{CHANGES_NOTE}</Help>
+      </Box>
       {task.workspace_removed && (
         <Help>The worktree was removed. Recorded edits remain available.</Help>
       )}
-      {commands.map((command) => (
-        <CommandLine {...command} />
-      ))}
+      {commands.length > 0 && (
+        <Box flexDirection="column">
+          {commands.map((command) => (
+            <CommandLine {...command} />
+          ))}
+        </Box>
+      )}
       <WorktreeActions task={task} changes={changes} />
     </Box>
   );
@@ -128,24 +134,24 @@ export function Changes({ task }: { task: Task }) {
     }
 
     return (
-      <Help>
+      <Empty>
         {data.scope === "turn"
           ? "No recorded edits from this turn."
           : "No recorded edits."}
-      </Help>
+      </Empty>
     );
   };
 
   return (
-    <Box flexDirection="column" gap={1}>
+    <Box flexDirection="column" gap="sm">
       <ChangesHeader task={task} changes={changes} />
       {changes?.error && (
-        <Text color="error">
+        <Failure>
           {data
             ? "Couldn’t refresh changes. Showing the last loaded changes. "
             : ""}
           {changes.error}
-        </Text>
+        </Failure>
       )}
       {missing()}
       {content()}

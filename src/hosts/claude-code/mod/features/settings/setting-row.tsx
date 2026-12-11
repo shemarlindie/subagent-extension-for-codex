@@ -4,10 +4,11 @@ import {
   type SettingRow,
 } from "../../../../../panel/features/settings/settings-layout.ts";
 import { Choice } from "../../ui/choice.tsx";
-import { Box, Text } from "../../ui/elements.ts";
-import { Help } from "../../ui/feedback.tsx";
+import { Box } from "../../ui/elements.ts";
+import { Failure, Help, Warning } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
-import { Toggle } from "../../ui/toggle.tsx";
+import { Labeled } from "../../ui/labeled.tsx";
+import { Switch } from "../../ui/switch.tsx";
 import type { SettingsForm } from "./settings-form.ts";
 
 /** Help as one line of text, with the settings it names in place. */
@@ -26,12 +27,14 @@ function Control({ row, form }: SettingRowProps) {
   const { name, enabledName = name } = rowFieldNames(row);
   const value = form.form[name] ?? "";
   const on = form.form[enabledName] === "true";
+  const help = row.help?.length ? helpText(row.help) : undefined;
 
   if (row.kind === "select") {
     return (
       <Choice
         id={`setting-${name}`}
         label={row.label}
+        help={help}
         value={value}
         options={row.options}
         onSelect={(next) => form.set(name, next)}
@@ -41,12 +44,14 @@ function Control({ row, form }: SettingRowProps) {
 
   if (row.kind === "text") {
     return (
-      <Field
-        id={`setting-${name}`}
-        label={row.label}
-        value={value}
-        onInput={(text) => form.set(name, text.slice(0, row.maxLength))}
-      />
+      <Labeled label={row.label} help={help}>
+        <Field
+          id={`setting-${name}`}
+          placeholder={row.label}
+          value={value}
+          onInput={(text) => form.set(name, text.slice(0, row.maxLength))}
+        />
+      </Labeled>
     );
   }
 
@@ -54,9 +59,10 @@ function Control({ row, form }: SettingRowProps) {
     const { label, secondaryLabel, lockedValue } = row;
 
     return (
-      <Toggle
+      <Switch
         id={`setting-${name}`}
         label={secondaryLabel ? `${label} · ${secondaryLabel}` : label}
+        help={help}
         checked={lockedValue ?? on}
         disabled={lockedValue !== undefined}
         onChange={(checked) => form.set(name, String(checked))}
@@ -65,28 +71,26 @@ function Control({ row, form }: SettingRowProps) {
   }
 
   return (
-    <Box flexDirection="column">
-      <Toggle
-        id={`setting-${enabledName}`}
-        label={row.label}
-        checked={on}
-        onChange={(checked) => form.set(enabledName, String(checked))}
-      />
+    <Switch
+      id={`setting-${enabledName}`}
+      label={`${row.label} (${row.unit})`}
+      help={help}
+      checked={on}
+      onChange={(checked) => form.set(enabledName, String(checked))}
+    >
       {on && (
-        <Box paddingLeft={4}>
-          <Field
-            id={`setting-${name}`}
-            label={row.unit}
-            value={value}
-            onInput={(text) => form.set(name, text)}
-          />
-        </Box>
+        <Field
+          id={`setting-${name}`}
+          placeholder={row.unit}
+          value={value}
+          onInput={(text) => form.set(name, text)}
+        />
       )}
-    </Box>
+    </Switch>
   );
 }
 
-/** One setting: its control, help, warning and error. */
+/** One setting: its control, warning and error. */
 export function SettingRowView(props: SettingRowProps) {
   const { row, form, explanation } = props;
   const error = form.errors[rowFieldNames(row).name];
@@ -95,10 +99,9 @@ export function SettingRowView(props: SettingRowProps) {
   return (
     <Box flexDirection="column">
       <Control {...props} />
-      {row.help?.length ? <Help>{helpText(row.help)}</Help> : null}
       {explanation && <Help>{explanation}</Help>}
-      {warning && <Text color="warning">{warning}</Text>}
-      {error && <Text color="error">{error}</Text>}
+      {warning && <Warning>{warning}</Warning>}
+      {error && <Failure>{error}</Failure>}
     </Box>
   );
 }

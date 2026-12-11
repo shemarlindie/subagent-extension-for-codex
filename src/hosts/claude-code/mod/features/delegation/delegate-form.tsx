@@ -29,10 +29,13 @@ import {
 } from "../../../../../panel/features/projects/selectors.ts";
 import { Action } from "../../ui/action.tsx";
 import { Choice } from "../../ui/choice.tsx";
-import { Box, Text } from "../../ui/elements.ts";
-import { Help } from "../../ui/feedback.tsx";
+import { Box } from "../../ui/elements.ts";
+import { Failure, Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
 import { FormFooter } from "../../ui/form.tsx";
+import { Labeled } from "../../ui/labeled.tsx";
+import { Section } from "../../ui/section.tsx";
+import { Stacked } from "../../ui/stacked.tsx";
 import { view } from "../../ui/view.ts";
 import { AttachButton, DraftFiles } from "../attachments/draft-files.tsx";
 import { FolderTrustPrompt } from "../projects/folder-trust-prompt.tsx";
@@ -71,57 +74,52 @@ function ProjectFields({ dialog, draft }: DelegateFieldProps) {
   };
 
   return (
-    <Box flexDirection="column">
-      <Box columnGap={2} flexWrap="wrap">
-        <Choice
-          id="delegate-project"
-          label="Project"
-          value={chosen ? repository : ""}
-          loading={loading}
-          disabled={disabled}
-          options={[
-            ...(chosen ? [] : [{ value: "", label: "Choose a project" }]),
-            ...projects.map((project) => ({
-              value: project.repository,
-              label: projectDisplayName(project),
-            })),
-          ]}
-          onSelect={(value) => update({ repository: value })}
-        />
+    <Box flexDirection="column" gap="xs">
+      <Choice
+        id="delegate-project"
+        label="Project"
+        help={
+          chosen &&
+          `${projectPathLabel(chosen)}${chosen.pending ? " · Chat project, added when the task starts" : ""}`
+        }
+        value={chosen ? repository : ""}
+        loading={loading}
+        disabled={disabled}
+        options={[
+          ...(chosen ? [] : [{ value: "", label: "Choose a project" }]),
+          ...projects.map((project) => ({
+            value: project.repository,
+            label: projectDisplayName(project),
+          })),
+        ]}
+        onSelect={(value) => update({ repository: value })}
+      >
         <Action
           id="delegate-browse"
           label="Browse…"
-          quiet
           disabled={state.busy || !delegateReadsReady(dialog)}
           onPress={browse}
         />
-      </Box>
-      {chosen && (
-        <Help>
-          {projectPathLabel(chosen)}
-          {chosen.pending ? " · Chat project, added when the task starts" : ""}
-        </Help>
-      )}
+      </Choice>
       {allowParent && !disabled && (
-        <Box flexDirection="column">
+        <Stacked
+          label="Path"
+          help="A registered Git root or a Git repository inside an approved parent."
+        >
           <Field
             id="delegate-repository"
-            label="Path"
             placeholder="/absolute/path/to/repository"
             value={repository}
+            rows={2}
             onInput={(value) => update({ repository: value })}
           />
-          <Help>
-            Use a registered Git root or a Git repository inside an approved
-            parent.
-          </Help>
-        </Box>
+        </Stacked>
       )}
-      {errors?.projects && <Text color="error">{errors.projects}</Text>}
+      {errors?.projects && <Failure>{errors.projects}</Failure>}
       {errors?.context && (
-        <Text color="error">
+        <Failure>
           Project context could not be resolved: {errors.context}
-        </Text>
+        </Failure>
       )}
       {!loading && !projects.length && !allowParent && (
         <Help>Add a project before starting a task.</Help>
@@ -136,7 +134,7 @@ function WorkspaceFields({ dialog, draft }: DelegateFieldProps) {
   const { statuses } = dialog;
 
   return (
-    <Box flexDirection="column">
+    <Box flexDirection="column" gap="xs">
       <Choice
         id="delegate-workspace"
         label="Workspace"
@@ -166,12 +164,14 @@ function WorkspaceFields({ dialog, draft }: DelegateFieldProps) {
         }
       />
       {values.workspace_strategy === "worktree" && (
-        <Field
-          id="delegate-revision"
-          label="Revision"
-          value={values.revision}
-          onInput={(revision) => update({ revision })}
-        />
+        <Labeled label="Revision" help="The commit the worktree starts from.">
+          <Field
+            id="delegate-revision"
+            placeholder="HEAD"
+            value={values.revision}
+            onInput={(revision) => update({ revision })}
+          />
+        </Labeled>
       )}
       <WorkspaceNote
         git={git}
@@ -243,10 +243,10 @@ export function DelegateForm({ dialog }: { dialog: DelegateDialog }) {
   };
 
   return (
-    <Box flexDirection="column" gap={1}>
+    <Box flexDirection="column" gap="lg">
       {Object.values(statuses).includes("error") && (
-        <Box columnGap={2}>
-          <Text color="error">{readFailure(errors)}</Text>
+        <Box columnGap="sm" alignItems="center">
+          <Failure>{readFailure(errors)}</Failure>
           <Action
             id="delegate-retry"
             label="Retry loading"
@@ -254,11 +254,9 @@ export function DelegateForm({ dialog }: { dialog: DelegateDialog }) {
           />
         </Box>
       )}
-      <ProjectFields dialog={dialog} draft={draft} />
-      <Box flexDirection="column">
+      <Box flexDirection="column" gap="xs">
         <Field
           id="delegate-description"
-          label="Description"
           placeholder="Review the authentication boundary. Cite findings with file paths and suggest next steps."
           rows={6}
           autoFocus
@@ -268,36 +266,45 @@ export function DelegateForm({ dialog }: { dialog: DelegateDialog }) {
         <DraftFiles scope="delegate" id={filesId} />
         <AttachButton scope="delegate" id={filesId} />
       </Box>
-      <WorkspaceFields dialog={dialog} draft={draft} />
-      <Box flexDirection="column">
-        <Choice
-          id="delegate-profile"
-          label="Profile"
-          value={values.profile}
-          loading={statuses.workers === "loading" && !values.profile}
-          disabled={
-            statuses.workers !== "ready" || statuses.settings !== "ready"
-          }
-          options={profiles.map((profile) => ({
-            value: profile,
-            label: titleCase(profile),
-          }))}
-          onSelect={(profile) => update({ profile })}
-        />
-        {errors?.workers && <Text color="error">{errors.workers}</Text>}
-        {statuses.workers === "ready" && !profiles.length && (
-          <Text color="error">
-            No workers are available. Check service configuration in Claude
-            Code.
-          </Text>
-        )}
-        {info?.readiness?.ready === false && (
-          <Text color="error">{info.readiness.message}</Text>
-        )}
-      </Box>
-      <ModelFields dialog={dialog} draft={draft} />
-      <PermissionFields dialog={dialog} draft={draft} />
-      <BudgetFields dialog={dialog} draft={draft} />
+      <Section title="Workspace">
+        <ProjectFields dialog={dialog} draft={draft} />
+        <WorkspaceFields dialog={dialog} draft={draft} />
+      </Section>
+      <Section title="Worker">
+        <Box flexDirection="column" gap="xs">
+          <Choice
+            id="delegate-profile"
+            label="Profile"
+            value={values.profile}
+            loading={statuses.workers === "loading" && !values.profile}
+            disabled={
+              statuses.workers !== "ready" || statuses.settings !== "ready"
+            }
+            options={profiles.map((profile) => ({
+              value: profile,
+              label: titleCase(profile),
+            }))}
+            onSelect={(profile) => update({ profile })}
+          />
+          {errors?.workers && <Failure>{errors.workers}</Failure>}
+          {statuses.workers === "ready" && !profiles.length && (
+            <Failure>
+              No workers are available. Check service configuration in Claude
+              Code.
+            </Failure>
+          )}
+          {info?.readiness?.ready === false && (
+            <Failure>{info.readiness.message}</Failure>
+          )}
+          <ModelFields dialog={dialog} draft={draft} />
+        </Box>
+      </Section>
+      <Section title="Permissions">
+        <PermissionFields dialog={dialog} draft={draft} />
+      </Section>
+      <Section title="Limits">
+        <BudgetFields dialog={dialog} draft={draft} />
+      </Section>
       {prompt && (
         <FolderTrustPrompt
           prompt={prompt}
@@ -305,7 +312,7 @@ export function DelegateForm({ dialog }: { dialog: DelegateDialog }) {
           onCancel={() => local.set(TRUST, undefined)}
         />
       )}
-      {error && <Text color="error">{error}</Text>}
+      {error && <Failure>{error}</Failure>}
       <FormFooter
         label="Start task"
         disabled={!canSubmit}

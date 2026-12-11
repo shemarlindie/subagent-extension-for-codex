@@ -8,7 +8,6 @@ import {
   REQUEST_ID,
 } from "../../../../../core/shared/tasks/conversation/messages.ts";
 import { groupAttachments } from "../../../../../panel/features/tasks/activity/activity-row.ts";
-import { formatActivityTime } from "../../../../../panel/features/tasks/activity/activity-utils.ts";
 import {
   describeDropped,
   EVENT_TAIL_SIZE,
@@ -17,36 +16,39 @@ import { messageAttachments } from "../../../../../panel/features/tasks/chat/cha
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action } from "../../ui/action.tsx";
 import { Box, Text } from "../../ui/elements.ts";
-import { Help, Loading } from "../../ui/feedback.tsx";
+import { Empty, Help, Loading } from "../../ui/feedback.tsx";
+import { RowBody } from "../../ui/row-button.tsx";
 import { view } from "../../ui/view.ts";
 import { MessageAttachments } from "../attachments/message-attachments.tsx";
 import { CommandText } from "../chat/message.tsx";
 import { ActivityGroupRow } from "./activity-group-row.tsx";
+import { ActivityHeading } from "./activity-heading.tsx";
 
 /** How many rows one drawing shows before the reader asks for more. */
 const SHOWN_ROWS = 60;
+
+/** Less than the room in a row's button, which already sets rows apart. */
+const ROW_GAP = 0.4;
 
 type InitialRequestProps = { task: Task; attachments?: MessageAttachment[] };
 
 /** The task's first message, which is task data and has no recorded event. */
 function InitialRequest({ task, attachments }: InitialRequestProps) {
-  const { state } = view();
-
   return (
     <Box flexDirection="column">
-      <Text>
-        ● <Text bold>Initial request</Text>
-        <Text dimColor>
-          {"  "}
-          {formatActivityTime(task.created_at, state.host)}
-        </Text>
-      </Text>
-      <Box flexDirection="column" paddingLeft={2}>
+      <Box paddingX="xs" paddingY="xs">
+        <ActivityHeading
+          title="Initial request"
+          state="info"
+          timestamp={task.created_at}
+        />
+      </Box>
+      <RowBody>
         <CommandText text={conversation(task, [])[0].text} />
         {attachments && (
           <MessageAttachments taskId={task.id} attachments={attachments} />
         )}
-      </Box>
+      </RowBody>
     </Box>
   );
 }
@@ -144,10 +146,10 @@ export function Activity({ task }: { task: Task }) {
   const { turn, events, dropped, loading } = shownEvents(task);
 
   const banner = turn !== undefined && (
-    <Box columnGap={2}>
+    <Box columnGap="sm" alignItems="center">
       <Text>
         {loading ? "Loading activity for" : "Showing activity for"}{" "}
-        <Text bold>turn {turn}</Text>
+        <Text weight="semibold">turn {turn}</Text>
       </Text>
       <Action
         id="activity-latest"
@@ -160,7 +162,7 @@ export function Activity({ task }: { task: Task }) {
 
   if (loading) {
     return (
-      <Box flexDirection="column">
+      <Box flexDirection="column" gap="sm">
         {banner}
         <Loading label="Loading activity…" />
       </Box>
@@ -183,16 +185,17 @@ export function Activity({ task }: { task: Task }) {
   });
 
   return (
-    <Box flexDirection="column" gap={1}>
+    <Box flexDirection="column" gap={ROW_GAP}>
       {banner}
       {trimmed && <TrimmedNote turn={turn} dropped={dropped} />}
       {first > 0 && (
-        <Action
-          id="activity-earlier"
-          label="Show earlier activity"
-          quiet
-          onPress={() => local.set(shownKey, shown + SHOWN_ROWS)}
-        />
+        <Box justifyContent="center">
+          <Action
+            id="activity-earlier"
+            label="Show earlier activity"
+            onPress={() => local.set(shownKey, shown + SHOWN_ROWS)}
+          />
+        </Box>
       )}
       {first === 0 && showRequest && (
         <InitialRequest
@@ -203,7 +206,7 @@ export function Activity({ task }: { task: Task }) {
       {drawn.length || showRequest ? (
         drawn
       ) : (
-        <Help>No activity recorded yet.</Help>
+        <Empty>No activity recorded yet.</Empty>
       )}
     </Box>
   );

@@ -8,8 +8,10 @@ import { modelOptions } from "../../../../../panel/features/delegation/new-task/
 import { providerName } from "../../../../../panel/features/providers/provider-name.ts";
 import { Action } from "../../ui/action.tsx";
 import { Choice } from "../../ui/choice.tsx";
-import { Box, Text } from "../../ui/elements.ts";
+import { Box } from "../../ui/elements.ts";
+import { Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
+import { Labeled } from "../../ui/labeled.tsx";
 import { view } from "../../ui/view.ts";
 import type { DelegateFieldProps } from "./delegate-form.tsx";
 
@@ -44,7 +46,7 @@ export function ModelFields({ dialog, draft }: DelegateFieldProps) {
   const listed = models.some(({ value }) => value === values.model);
 
   return (
-    <Box flexDirection="column">
+    <Box flexDirection="column" gap="xs">
       <Choice
         id="delegate-model"
         label="Model"
@@ -66,13 +68,14 @@ export function ModelFields({ dialog, draft }: DelegateFieldProps) {
         ]}
         onSelect={(model) => update({ model })}
       />
-      <Field
-        id="delegate-model-id"
-        label="Model ID"
-        placeholder="Or enter a model ID or alias"
-        value={values.model}
-        onInput={(model) => update({ model })}
-      />
+      <Labeled label="Model ID" help="Or enter a model ID or alias.">
+        <Field
+          id="delegate-model-id"
+          placeholder="Model ID"
+          value={values.model}
+          onInput={(model) => update({ model })}
+        />
+      </Labeled>
       <Choice
         id="delegate-reasoning"
         label="Reasoning"
@@ -102,14 +105,14 @@ export function ModelFields({ dialog, draft }: DelegateFieldProps) {
         )}
         onSelect={(reasoning_effort) => update({ reasoning_effort })}
       />
-      <Box columnGap={2}>
-        <Text dimColor>
+      <Box columnGap="sm" alignItems="center">
+        <Help>
           Runs on {providerName(provider, workers)}.
           {discoveryFailed ? " The model list is unavailable." : ""}
           {reasoningUnknown(resolved)
             ? " Reasoning support for this model is unknown."
             : ""}
-        </Text>
+        </Help>
         {discoveryFailed && (
           <Action
             id="delegate-models-retry"

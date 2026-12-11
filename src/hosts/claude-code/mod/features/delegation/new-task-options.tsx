@@ -25,8 +25,8 @@ import {
 import { Action } from "../../ui/action.tsx";
 import { Choice } from "../../ui/choice.tsx";
 import { Disclosure } from "../../ui/disclosure.tsx";
-import { Box, Text } from "../../ui/elements.ts";
-import { Help } from "../../ui/feedback.tsx";
+import { Box } from "../../ui/elements.ts";
+import { Help, Warning } from "../../ui/feedback.tsx";
 import { view } from "../../ui/view.ts";
 import type { NewTaskDraft } from "./new-task-draft.ts";
 
@@ -46,33 +46,31 @@ function ProjectChoice({ newTask, draft }: NewTaskOptionsProps) {
   );
 
   return (
-    <Box columnGap={2} flexWrap="wrap">
-      <Choice
-        id="new-task-project"
-        label="Project"
-        value={draft.values.repository}
-        loading={
-          statuses.projects === "loading" || statuses.context === "loading"
-        }
-        disabled={state.busy || statuses.projects !== "ready"}
-        options={[
-          ...(chosen ? [] : [{ value: "", label: "Choose project" }]),
-          ...projects.map((project) => ({
-            value: project.repository,
-            label: projectDisplayName(project),
-          })),
-        ]}
-        onSelect={(repository) => draft.update({ repository })}
-      />
-      {chosen && <Text dimColor>{projectPathLabel(chosen)}</Text>}
+    <Choice
+      id="new-task-project"
+      label="Project"
+      help={chosen && projectPathLabel(chosen)}
+      value={draft.values.repository}
+      loading={
+        statuses.projects === "loading" || statuses.context === "loading"
+      }
+      disabled={state.busy || statuses.projects !== "ready"}
+      options={[
+        ...(chosen ? [] : [{ value: "", label: "Choose project" }]),
+        ...projects.map((project) => ({
+          value: project.repository,
+          label: projectDisplayName(project),
+        })),
+      ]}
+      onSelect={(repository) => draft.update({ repository })}
+    >
       <Action
         id="new-task-add-project"
-        label="Add project…"
-        quiet
+        label="Add…"
         disabled={state.busy}
         onPress={() => controller.projects.add(true)}
       />
-    </Box>
+    </Choice>
   );
 }
 
@@ -141,7 +139,7 @@ function ProfileSettings({ newTask, draft }: NewTaskOptionsProps) {
   };
 
   return (
-    <Box flexDirection="column">
+    <Box flexDirection="column" gap="xs">
       <Choice
         id="new-task-model"
         label="Model"
@@ -207,7 +205,7 @@ function ProfileSettings({ newTask, draft }: NewTaskOptionsProps) {
           onSelect={(mode) => update({ permission_mode: mode })}
         />
       )}
-      {permission.blocked && <Text color="warning">{permission.blocked}</Text>}
+      {permission.blocked && <Warning>{permission.blocked}</Warning>}
       {options.modelsFooter && <Help>{options.modelsFooter}</Help>}
     </Box>
   );
@@ -230,7 +228,7 @@ export function NewTaskOptions(props: NewTaskOptionsProps) {
   ]);
 
   return (
-    <Box flexDirection="column">
+    <Box flexDirection="column" gap="xs">
       <ProjectChoice {...props} />
       <Choice
         id="new-task-profile"
@@ -251,6 +249,7 @@ export function NewTaskOptions(props: NewTaskOptionsProps) {
       <Disclosure
         id="new-task-settings"
         title={loading || project.pending ? "Loading settings…" : summary}
+        quiet
         content={() => <ProfileSettings {...props} />}
       />
     </Box>

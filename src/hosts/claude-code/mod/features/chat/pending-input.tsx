@@ -2,8 +2,10 @@ import { inputPresentation } from "../../../../../core/shared/providers/input-pr
 import { pendingQuestions } from "../../../../../panel/app/state/selectors.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action } from "../../ui/action.tsx";
-import { Box, Text } from "../../ui/elements.ts";
-import { Notice } from "../../ui/feedback.tsx";
+import { Actions } from "../../ui/actions.tsx";
+import { Card } from "../../ui/card.tsx";
+import { Text } from "../../ui/elements.ts";
+import { Failure, Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
 import { view } from "../../ui/view.ts";
 import { ValueView } from "../files/value-view.tsx";
@@ -33,8 +35,8 @@ export function PermissionRequest({ task, request }: PermissionRequestProps) {
   };
 
   return (
-    <Notice tone="warning">
-      <Text bold>Permission request: {request.tool}</Text>
+    <Card tone="warning">
+      <Text weight="semibold">Permission request: {request.tool}</Text>
       {request.presentation?.description &&
         request.presentation.description !== request.input.description && (
           <Text>{presentation.description}</Text>
@@ -45,17 +47,18 @@ export function PermissionRequest({ task, request }: PermissionRequestProps) {
         <ValueView value={fields} />
       ) : (
         typeof description !== "string" && (
-          <Text dimColor>No additional details provided.</Text>
+          <Help>No additional details provided.</Help>
         )
       )}
       <Field
         id={key}
-        label="Message to worker (optional)"
+        placeholder="Message to worker (optional)"
         value={local.get(key, "")}
+        rows={2}
         onInput={(value) => local.hold(key, value)}
       />
-      {error && <Text color="error">{error}</Text>}
-      <Box columnGap={1}>
+      {error && <Failure>{error}</Failure>}
+      <Actions>
         <Action
           id={`${key}-deny`}
           label="Deny"
@@ -69,8 +72,8 @@ export function PermissionRequest({ task, request }: PermissionRequestProps) {
           disabled={state.busy}
           onPress={() => decide(true)}
         />
-      </Box>
-    </Notice>
+      </Actions>
+    </Card>
   );
 }
 

@@ -2,7 +2,9 @@ import type { RenderChildren } from "claude-code";
 
 import { dialogStale } from "../../../../panel/app/state/scope-reconciliation.ts";
 import { Action } from "./action.tsx";
-import { Box, Text } from "./elements.ts";
+import { Actions } from "./actions.tsx";
+import { Box } from "./elements.ts";
+import { Failure } from "./feedback.tsx";
 import { view } from "./view.ts";
 
 type FormFooterProps = {
@@ -26,11 +28,12 @@ export function FormFooter({
 
   return (
     <Box flexDirection="column">
-      {state.formError && <Text color="error">{state.formError}</Text>}
-      <Box columnGap={1} flexWrap="wrap">
+      {state.formError && <Failure>{state.formError}</Failure>}
+      <Actions>
         <Action
           id="form-dismiss"
           label={dismissLabel}
+          quiet
           disabled={state.busy}
           onPress={() => controller.dismiss()}
         />
@@ -42,7 +45,7 @@ export function FormFooter({
           disabled={state.busy || dialogStale(state) || disabled}
           onPress={onSubmit}
         />
-      </Box>
+      </Actions>
     </Box>
   );
 }

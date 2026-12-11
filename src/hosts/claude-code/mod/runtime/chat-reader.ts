@@ -25,11 +25,14 @@ const SCROLL_DELAY_MS = 120;
 /**
  * Follows the open task's Chat: opens it at its new messages or its end, keeps
  * the end in view, and marks the task read once its latest message shows.
+ * Activity opens at its end and follows it the same way.
  */
 export class ChatReader {
   private opened?: Opened;
   /** The page, task and tab on screen, each of which starts at its top. */
   private place = "";
+  /** Activity's latest event is in view. */
+  private atLatestEvent = true;
   /** Waits for the next drawing's scroll offset. */
   private measuring?: (offset: number) => void;
 
@@ -46,16 +49,34 @@ export class ChatReader {
     return this.opened?.loaded ? this.opened.newFrom : undefined;
   }
 
+  /** Whether the end of the open tab is in view, so new content stays in view. */
   get atLatest() {
-    return this.opened?.atLatest ?? true;
+    return this.followsEvents()
+      ? this.atLatestEvent
+      : (this.opened?.atLatest ?? true);
   }
 
-  /** The reader scrolled Chat, and whether its end is in view. */
-  scrolled(atLatest: boolean) {
+  /**
+   * The window moved by some rows, leaving others below it. Rows round, so the
+   * end can read as one row away. Only moving down arrives there, which also
+   * makes the engine follow the end.
+   */
+  scrolled({ by, below }: { by: number; below: number }) {
+    const atLatest = by > 0 ? below <= 1 : this.atLatest && below <= 0;
+    if (atLatest === this.atLatest) return;
+
+    if (this.followsEvents()) {
+      this.atLatestEvent = atLatest;
+      if (atLatest) this.scroll("end");
+      this.host.redraw();
+
+      return;
+    }
+
     const { opened } = this;
     if (!opened?.loaded || !this.chatTask()) return;
-    if (opened.atLatest === atLatest) return;
     opened.atLatest = atLatest;
+    if (atLatest) this.scroll("end");
     this.controller.taskActions.unread.release(opened.task);
     this.update();
     this.host.redraw();
@@ -70,6 +91,14 @@ export class ChatReader {
   /** Returns to the latest message, reading it first when Chat is short of it. */
   showLatest() {
     const { opened, controller } = this;
+
+    if (this.followsEvents()) {
+      this.atLatestEvent = true;
+      this.scroll("end");
+
+      return;
+    }
+
     if (opened) opened.atLatest = true;
 
     if (controller.getSnapshot().chat?.newer) {
@@ -91,7 +120,7 @@ export class ChatReader {
     this.place = place;
 
     if (!task) {
-      if (moved) this.scroll("start");
+      if (moved) this.startPage();
       unread.watch(undefined);
       // Another tab keeps the divider. Leaving the task drops it.
       if (!selectedTask(state)) this.opened = undefined;
@@ -127,6 +156,13 @@ export class ChatReader {
     }
   }
 
+  /** Shows a page from its top, or Activity from its end. */
+  private startPage() {
+    const events = this.followsEvents();
+    if (events) this.atLatestEvent = true;
+    this.scroll(events ? "end" : "start");
+  }
+
   /** Starts reading a task, or goes on with the one already open. */
   private open(task: Task, markRevision: number | undefined) {
     if (this.opened?.task === task.id) return this.opened;
@@ -159,6 +195,18 @@ export class ChatReader {
       opened.newFrom = undefined;
       this.scroll("end");
     }
+  }
+
+  /** Whether the latest activity of a task is on screen. */
+  private followsEvents() {
+    const state = this.controller.getSnapshot();
+
+    return (
+      state.page === "tasks" &&
+      state.tab === "activity" &&
+      !state.newTask &&
+      Boolean(selectedTask(state))
+    );
   }
 
   /** The open task while its Chat is on screen. */

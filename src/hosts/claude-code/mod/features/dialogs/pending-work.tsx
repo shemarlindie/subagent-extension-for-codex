@@ -1,5 +1,6 @@
 import type { PendingWork as Work } from "../../../../../core/shared/tasks/deletion-contract.ts";
 import { pendingWorkLines } from "../../../../../panel/features/tasks/controls/pending-work-lines.ts";
+import { Bullet } from "../../ui/bullet.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 
 type PendingWorkProps = { lead: string; work: (Work | undefined)[] };
@@ -13,15 +14,14 @@ export function PendingWork({ lead, work }: PendingWorkProps) {
     <Box flexDirection="column">
       <Text>{lead}</Text>
       {lines.map(({ text, details = [] }) => (
-        <Box flexDirection="column">
-          <Text>• {text}</Text>
+        <Bullet>
+          <Text>{text}</Text>
           {details.map((detail) => (
-            <Text dimColor wrap="truncate-end">
-              {"    "}
+            <Text dimColor size="footnote" wrap="truncate-end">
               {detail}
             </Text>
           ))}
-        </Box>
+        </Bullet>
       ))}
     </Box>
   );

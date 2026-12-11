@@ -10,6 +10,9 @@ import type { Panel } from "../runtime/panel.ts";
 /** What one drawing shows. */
 type View = Panel & { state: Snapshot; event: PaneEvent; frame: number };
 
+/** The local state key that holds the open popover's ID. */
+const OPEN_POPOVER = "popover";
+
 /** The engine refuses a drawing over 100,000 characters. This leaves slack. */
 const DRAWING_CHARS = 95_000;
 
@@ -56,6 +59,15 @@ export function view() {
   return current;
 }
 
+/** The pane width from which a row fits a label beside any control. */
+const ROOMY_COLUMNS = 48;
+
+/** Whether the pane has room for more than one thing in a row. */
+export const isRoomy = () => view().event.props.bodyColumns >= ROOMY_COLUMNS;
+
+/** Whether the surface draws text alone, in whole character cells. */
+export const isTerminal = () => view().event.surface === "terminal";
+
 /** The drawing surface's elements. */
 export const surfaceElements = () => elements;
 
@@ -78,3 +90,11 @@ export function updateSession<S extends SessionScope>(
   controller.session.update(scope, id, patch);
   host.redraw();
 }
+
+/** The open popover's ID, or nothing while none is open. */
+export const openPopover = () =>
+  view().local.get<string | undefined>(OPEN_POPOVER, undefined);
+
+/** Opens a popover in place of any other, or closes the open one. */
+export const setPopover = (id: string | undefined) =>
+  view().local.set(OPEN_POPOVER, id);

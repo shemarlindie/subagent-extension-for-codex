@@ -3,8 +3,10 @@ import { slashCommand } from "../../../../../core/shared/tasks/conversation/comm
 import type { ConversationMessage } from "../../../../../core/shared/tasks/conversation/messages.ts";
 import { formatOutcomeTimestamp } from "../../../../../panel/features/tasks/chat/timeline/outcome-timestamp.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
-import { Action } from "../../ui/action.tsx";
+import { Action, IconAction } from "../../ui/action.tsx";
+import { Card } from "../../ui/card.tsx";
 import { Box, Text } from "../../ui/elements.ts";
+import { Help } from "../../ui/feedback.tsx";
 import { view } from "../../ui/view.ts";
 import { MessageAttachments } from "../attachments/message-attachments.tsx";
 import { WorkerMarkdown } from "../files/worker-markdown.tsx";
@@ -46,12 +48,12 @@ function WrapUp({ task, message, answerable }: WrapUpProps) {
   };
 
   return (
-    <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
+    <Card>
       <Text>{wrapUp.recap}</Text>
-      {wrapUp.ask && <Text bold>{wrapUp.ask}</Text>}
-      {answerable && (
-        <Box columnGap={1} flexWrap="wrap">
-          {(wrapUp.actions ?? []).map(({ label }, index) => (
+      {wrapUp.ask && <Text weight="semibold">{wrapUp.ask}</Text>}
+      {answerable && wrapUp.actions?.length ? (
+        <Box columnGap="xs" rowGap="xs" flexWrap="wrap" paddingTop="xs">
+          {wrapUp.actions.map(({ label }, index) => (
             <Action
               id={`wrap-up-${message.id}-${index}`}
               label={label}
@@ -60,8 +62,8 @@ function WrapUp({ task, message, answerable }: WrapUpProps) {
             />
           ))}
         </Box>
-      )}
-    </Box>
+      ) : null}
+    </Card>
   );
 }
 
@@ -72,37 +74,37 @@ function SentMessage({ message }: { message: ConversationMessage }) {
   const command = slashCommand(message.text) !== undefined;
 
   return (
-    <Box
-      flexDirection="column"
-      paddingX={1}
-      backgroundColor="userMessageBackground"
-    >
-      <Box columnGap={2}>
-        <Text bold>{parent ? "Parent agent" : "You"}</Text>
-        <Text dimColor>
-          {formatOutcomeTimestamp(message.timestamp, state.host)}
-        </Text>
-        <Action
-          id={`copy-${message.id}`}
-          label="Copy"
-          quiet
-          onPress={(surface) => host.copy(message.text, surface)}
-        />
+    <Card filled>
+      <Box flexDirection="column">
+        <Box columnGap="xs" alignItems="center">
+          <Text weight="semibold" size="footnote">
+            {parent ? "Parent agent" : "You"}
+          </Text>
+          <Box flexGrow={1}>
+            <Help>{formatOutcomeTimestamp(message.timestamp, state.host)}</Help>
+          </Box>
+          <IconAction
+            id={`copy-${message.id}`}
+            icon="copy"
+            label="Copy"
+            onPress={(surface) => host.copy(message.text, surface)}
+          />
+        </Box>
+        {parent && !command ? (
+          <WorkerMarkdown text={message.text} />
+        ) : (
+          <CommandText text={message.text} />
+        )}
       </Box>
-      {parent && !command ? (
-        <WorkerMarkdown text={message.text} />
-      ) : (
-        <CommandText text={message.text} />
-      )}
-    </Box>
+    </Card>
   );
 }
 
 type MessageProps = {
   task: Task;
   message: ConversationMessage;
-  /** The worker's name, such as Claude. */
-  worker: string;
+  /** The worker's name, such as Claude, unless the row above already says it. */
+  worker?: string;
   /** Still being written. */
   streaming: boolean;
   outcome?: TurnOutcome;
@@ -122,13 +124,14 @@ export function Message({
   const fromWorker = message.from === "worker";
 
   return (
-    <Box flexDirection="column">
+    <Box flexDirection="column" gap="xs">
       {fromWorker ? (
-        <Box flexDirection="column">
-          <Text bold>
-            {worker}
-            {streaming ? <Text dimColor> is writing…</Text> : null}
-          </Text>
+        <Box flexDirection="column" gap={0.4}>
+          {worker && (
+            <Text weight="semibold" size="footnote">
+              {worker}
+            </Text>
+          )}
           <WorkerMarkdown
             text={message.text}
             folder={task.workspace ?? task.repository}

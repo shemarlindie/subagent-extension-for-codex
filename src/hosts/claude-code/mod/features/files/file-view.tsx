@@ -6,15 +6,19 @@ import {
   type PreviewFile,
 } from "../../../../../panel/features/file-preview/file-format.ts";
 import { parseDelimited } from "../../../../../panel/features/file-preview/table/delimited-format.ts";
-import { Code, Image, Markdown } from "../../ui/elements.ts";
+import { Code, Image, Markdown, Svg } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
-import { surfaceElements, view } from "../../ui/view.ts";
+import { isTerminal, view } from "../../ui/view.ts";
+import { themedSvg } from "./themed-svg.ts";
 
 /** The most table rows one drawing shows. */
 const TABLE_ROWS = 200;
 
-/** How tall a picture draws, in rows. */
+/** How tall a picture can draw, in rows. */
 const IMAGE_ROWS = 20;
+
+/** A character cell's width over its height. */
+const CELL_SHAPE = 0.42;
 
 /** Lines past this stay in the file, so one preview can't fill the pane. */
 const SOURCE_CHARS = 40_000;
@@ -34,22 +38,39 @@ function markdownTable(file: PreviewFile) {
   ].join("\n");
 }
 
+/** Rows that fit a PNG's shape across the page, from the size in its header. */
+function pngRows(png: string, columns: number) {
+  const header = atob(png.slice(0, 32));
+
+  const size = (offset: number) =>
+    [0, 1, 2, 3].reduce(
+      (total, index) => total * 256 + header.charCodeAt(offset + index),
+      0,
+    );
+
+  const rows = (columns * CELL_SHAPE * size(20)) / size(16);
+
+  return Math.max(1, Math.min(IMAGE_ROWS, Math.ceil(rows)));
+}
+
 /** A picture where the surface has one, or what it shows. */
 function Picture({ file }: { file: PreviewFile }) {
   const { event } = view();
-  const { Svg } = surfaceElements();
   const mime = baseMime(file);
 
-  if (mime === "image/svg+xml" && Svg) {
-    return <Svg source={file.content} alt={file.path} />;
+  if (mime === "image/svg+xml" && !isTerminal()) {
+    return <Svg source={themedSvg(file.content)} alt={file.path} />;
   }
 
   if (mime === "image/png") {
+    const png = file.content.trim();
+    const columns = Math.min(80, event.props.bodyColumns);
+
     return (
       <Image
-        source={{ png: file.content.trim() }}
-        columns={Math.min(80, event.props.bodyColumns)}
-        rows={IMAGE_ROWS}
+        source={{ png }}
+        columns={columns}
+        rows={pngRows(png, columns)}
         alt={file.path}
       />
     );

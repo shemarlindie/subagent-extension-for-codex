@@ -18,11 +18,14 @@ import {
   TRANSFER_KEYWORDS,
   TRANSFER_TITLE,
 } from "../../../../../panel/features/settings/settings-transfer-search.ts";
+import { Page } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
-import { Box, Button, Text } from "../../ui/elements.ts";
-import { Help, Loading, Notice } from "../../ui/feedback.tsx";
+import { Actions } from "../../ui/actions.tsx";
+import { Card } from "../../ui/card.tsx";
+import { Divider } from "../../ui/divider.tsx";
+import { Box, Select, Text } from "../../ui/elements.ts";
+import { Failure, Help, Loading } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
-import { Page } from "../../ui/page.tsx";
 import { view } from "../../ui/view.ts";
 import { About } from "./about.tsx";
 import {
@@ -90,62 +93,17 @@ function sectionViews(
   ];
 }
 
-type SectionTabsProps = {
-  sections: SectionView[];
-  active: string | undefined;
-};
-
-/** Switches between sections, with each one's unsaved changes. */
-function SectionTabs({ sections, active }: SectionTabsProps) {
-  const { controller, host } = view();
-
-  return (
-    <Box columnGap={3} flexWrap="wrap">
-      {sections.map(({ id, title, group, edits }) => (
-        <Button
-          key={`section-${id}`}
-          label={title}
-          plain
-          onPress={() => {
-            controller.dialogs.saveSettingsSection(id);
-            host.redraw();
-          }}
-        >
-          <Text
-            bold={id === active}
-            underline={id === active}
-            dimColor={id !== active}
-          >
-            {group ? `${group}: ` : ""}
-            {title}
-            {edits ? ` (${edits})` : ""}
-          </Text>
-        </Button>
-      ))}
-    </Box>
-  );
-}
-
 /** The sections a search matches, best first, or the chosen section. */
 function Sections({ form }: { form: SettingsForm }) {
-  const { controller, local } = view();
+  const { controller, host, local } = view();
   const query = local.get(QUERY, "");
   const search = settingsSearch(query);
   const sections = sectionViews(form, search);
 
-  if (!search.active) {
-    const active = activeSection(
-      controller.dialogs.lastSettingsSection(),
-      sections,
-    );
-
-    return (
-      <Box flexDirection="column" gap={1}>
-        <SectionTabs sections={sections} active={active} />
-        {sections.find(({ id }) => id === active)?.content()}
-      </Box>
-    );
-  }
+  const active = activeSection(
+    controller.dialogs.lastSettingsSection(),
+    sections,
+  );
 
   const found = sections
     .filter(({ matches }) => matches)
@@ -154,25 +112,50 @@ function Sections({ form }: { form: SettingsForm }) {
   const results = found.reduce((sum, { matches }) => sum + matches, 0);
 
   return (
-    <Box flexDirection="column" gap={1}>
-      <Box columnGap={2}>
-        <Text dimColor>{searchSummary(query, results, found.length)}</Text>
-        <Action
-          id="settings-search-clear"
-          label="Clear search"
-          quiet
-          onPress={() => local.set(QUERY, "")}
+    <Box flexDirection="column" gap="lg">
+      <Box columnGap="xs" alignItems="center" justifyContent="space-between">
+        {search.active ? (
+          <Action
+            id="settings-search-clear"
+            label="Clear search"
+            quiet
+            onPress={() => local.set(QUERY, "")}
+          />
+        ) : (
+          <Select
+            key="settings-section"
+            value={active ?? ""}
+            options={sections.map(({ id, title, group, edits }) => ({
+              value: id,
+              label: `${group ? `${group} · ` : ""}${title}${edits ? ` (${edits} unsaved)` : ""}`,
+            }))}
+            onSelect={(id) => {
+              controller.dialogs.saveSettingsSection(id);
+              host.redraw();
+            }}
+          />
+        )}
+        <Field
+          id="settings-search"
+          placeholder="Search settings"
+          value={query}
+          onInput={(text) => local.hold(QUERY, text)}
         />
       </Box>
-      {!results && <Help>{NO_RESULTS_HINT}</Help>}
-      {found.map(({ title, content }) => (
-        <Box flexDirection="column">
-          <Text bold underline>
-            {title}
-          </Text>
-          {content()}
-        </Box>
-      ))}
+      {search.active && (
+        <Help>
+          {searchSummary(query, results, found.length)}
+          {results ? "" : `. ${NO_RESULTS_HINT}`}
+        </Help>
+      )}
+      {search.active
+        ? found.map(({ title, content }) => (
+            <Box flexDirection="column" gap="sm">
+              <Divider label={title} />
+              {content()}
+            </Box>
+          ))
+        : sections.find(({ id }) => id === active)?.content()}
     </Box>
   );
 }
@@ -182,15 +165,9 @@ function DiscardPrompt() {
   const { controller, local } = view();
 
   return (
-    <Notice tone="warning">
-      <Text bold>Discard unsaved changes?</Text>
-      <Box columnGap={2}>
-        <Action
-          id="settings-keep"
-          label="Keep editing"
-          primary
-          onPress={() => local.set(DISCARDING, false)}
-        />
+    <Card tone="warning">
+      <Text weight="semibold">Discard unsaved changes?</Text>
+      <Actions>
         <Action
           id="settings-discard"
           label="Discard"
@@ -199,8 +176,14 @@ function DiscardPrompt() {
             controller.backFromSettings();
           }}
         />
-      </Box>
-    </Notice>
+        <Action
+          id="settings-keep"
+          label="Keep editing"
+          primary
+          onPress={() => local.set(DISCARDING, false)}
+        />
+      </Actions>
+    </Card>
   );
 }
 
@@ -236,30 +219,20 @@ export function SettingsPage() {
         />
       }
     >
-      <Box flexDirection="column" gap={1}>
-        {total > 0 && local.get(DISCARDING, false) && <DiscardPrompt />}
-        {formError && <Text color="error">{formError}</Text>}
-        {form && (
-          <Field
-            id="settings-search"
-            label="Search settings"
-            value={local.get(QUERY, "")}
-            onInput={(text) => local.hold(QUERY, text)}
+      {total > 0 && local.get(DISCARDING, false) && <DiscardPrompt />}
+      {formError && <Failure>{formError}</Failure>}
+      {form && <Sections form={form} />}
+      {!form && !error && <Loading label="Loading settings…" />}
+      {error && (
+        <Box columnGap="sm" alignItems="center">
+          <Failure>{error}</Failure>
+          <Action
+            id="settings-retry"
+            label="Retry"
+            onPress={() => controller.panelSettings.open()}
           />
-        )}
-        {form && <Sections form={form} />}
-        {!form && !error && <Loading label="Loading settings…" />}
-        {error && (
-          <Box columnGap={2}>
-            <Text color="error">{error}</Text>
-            <Action
-              id="settings-retry"
-              label="Retry"
-              onPress={() => controller.panelSettings.open()}
-            />
-          </Box>
-        )}
-      </Box>
+        </Box>
+      )}
     </Page>
   );
 }

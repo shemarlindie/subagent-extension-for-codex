@@ -4,8 +4,10 @@ import {
 } from "../../../../../core/shared/projects/folder-trust.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action } from "../../ui/action.tsx";
-import { Box, Text } from "../../ui/elements.ts";
-import { Notice } from "../../ui/feedback.tsx";
+import { Actions } from "../../ui/actions.tsx";
+import { Card } from "../../ui/card.tsx";
+import { Text } from "../../ui/elements.ts";
+import { Failure, Help } from "../../ui/feedback.tsx";
 import { view } from "../../ui/view.ts";
 import { dismissNotice, noticeDismissed } from "./dismissed-notices.ts";
 
@@ -43,20 +45,20 @@ export function FolderTrustNotice({ task }: { task: Task }) {
   };
 
   return (
-    <Notice>
-      <Text bold>Trust this folder in Codex?</Text>
-      <Text>{task.repository}</Text>
-      <Text dimColor>{folderTrustHelp}</Text>
-      {error && <Text color="error">{error}</Text>}
-      <Box columnGap={1}>
-        <Action id="trust-folder" label="Trust folder" onPress={trust} />
+    <Card tone="info">
+      <Text weight="semibold">Trust this folder in Codex?</Text>
+      <Text wrap="truncate-middle">{task.repository}</Text>
+      <Help>{folderTrustHelp}</Help>
+      {error && <Failure>{error}</Failure>}
+      <Actions>
         <Action
           id="trust-dismiss"
           label="Dismiss"
           quiet
           onPress={() => dismissNotice(TRUST_NOTICES, task.id)}
         />
-      </Box>
-    </Notice>
+        <Action id="trust-folder" label="Trust folder" onPress={trust} />
+      </Actions>
+    </Card>
   );
 }

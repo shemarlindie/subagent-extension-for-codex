@@ -11,7 +11,9 @@ import { quote } from "../../../../../panel/app/state/undo-history.ts";
 import { confirmWorktree } from "../../../../../panel/features/changes/confirm-worktree.ts";
 import { handoffMessage } from "../../../../../panel/features/tasks/controls/handoff-message.ts";
 import { deleteTasks } from "../../../../../panel/features/tasks/controls/task-deletion.ts";
+import { Bullet } from "../../ui/bullet.tsx";
 import { Box, Text } from "../../ui/elements.ts";
+import { Help, Warning } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
 import { FormFooter } from "../../ui/form.tsx";
 import { view } from "../../ui/view.ts";
@@ -36,15 +38,13 @@ export function HandoffForm({ dialog }: { dialog: HandoffDialog }) {
     });
 
   return (
-    <Box flexDirection="column" gap={1}>
+    <Box flexDirection="column" gap="md">
       <Field
         id="handoff-message"
-        label="Message"
+        placeholder="Message"
         rows={12}
         value={message}
-        submitLabel="send"
         onInput={setMessage}
-        onSubmit={send}
       />
       <FormFooter
         label="Send to conversation"
@@ -87,7 +87,7 @@ export function DeleteForm({ dialog }: { dialog: DeleteDialog }) {
     );
 
   return (
-    <Box flexDirection="column" gap={1}>
+    <Box flexDirection="column" gap="md">
       <Text>
         Delete this task and the resources listed below? This can't be undone.
       </Text>
@@ -127,11 +127,11 @@ export function ArchiveForm({ dialog }: { dialog: ArchiveDialog }) {
     });
 
   return (
-    <Box flexDirection="column" gap={1}>
+    <Box flexDirection="column" gap="md">
       {tasks.every(archivable) ? (
         <Text>Nothing needs to stop now.</Text>
       ) : (
-        <Box flexDirection="column">
+        <Box flexDirection="column" gap="xs">
           <PendingWork
             lead={
               single
@@ -140,10 +140,10 @@ export function ArchiveForm({ dialog }: { dialog: ArchiveDialog }) {
             }
             work={tasks.map(pendingWork)}
           />
-          <Text dimColor>
+          <Help>
             Undo unarchives {single ? "the task" : "the tasks"} but doesn't
             restore these.
-          </Text>
+          </Help>
         </Box>
       )}
       <FormFooter
@@ -174,16 +174,20 @@ export function WorktreeForm({ dialog }: { dialog: WorktreeDialog }) {
     });
 
   return (
-    <Box flexDirection="column" gap={1}>
-      {warning && <Text color="warning">{warning}</Text>}
+    <Box flexDirection="column" gap="md">
+      {warning && <Warning>{warning}</Warning>}
       {!warning && remove && (
-        <Box flexDirection="column">
+        <Box flexDirection="column" gap="xs">
           <Text>
             The worktree has uncommitted changes. Removing it discards them;
             commits stay on branch {task.branch}.
           </Text>
           {files.map((file) => (
-            <Text>• {file}</Text>
+            <Bullet>
+              <Text mono size="footnote">
+                {file}
+              </Text>
+            </Bullet>
           ))}
         </Box>
       )}
@@ -208,7 +212,7 @@ export function RespondForm({ task }: { task: Task }) {
   const current = state.tasks.find(({ id }) => id === task.id) ?? task;
 
   return (
-    <Box flexDirection="column" gap={1}>
+    <Box flexDirection="column" gap="md">
       {current.pending_input ? (
         <PermissionRequest task={current} request={current.pending_input} />
       ) : (

@@ -10,10 +10,12 @@ import {
   readDeletionPreview,
   type DeletionSelection,
 } from "../../../../../panel/features/tasks/controls/task-deletion.ts";
-import { Action } from "../../ui/action.tsx";
+import { IconAction } from "../../ui/action.tsx";
+import { Bullet } from "../../ui/bullet.tsx";
+import { Card } from "../../ui/card.tsx";
 import { Disclosure } from "../../ui/disclosure.tsx";
 import { Box, Text } from "../../ui/elements.ts";
-import { Help } from "../../ui/feedback.tsx";
+import { Failure, Help, Warning } from "../../ui/feedback.tsx";
 import { Toggle } from "../../ui/toggle.tsx";
 import { view } from "../../ui/view.ts";
 import { PendingWork } from "./pending-work.tsx";
@@ -38,7 +40,9 @@ export function deletionReview(
 function Path({ path, links }: { path: string; links?: PathSymlink[] }) {
   return (
     <Box flexDirection="column">
-      <Text>{path}</Text>
+      <Text dimColor mono size="footnote" wrap="truncate-middle">
+        {path}
+      </Text>
       {links?.map((link) => (
         <Help>{`Symbolic link ${link.path} resolves to ${link.target}`}</Help>
       ))}
@@ -52,24 +56,36 @@ function SessionResources({ session }: { session: TaskSessionDeletionTarget }) {
 
   return (
     <Box flexDirection="column">
-      {tree && <Text>• Root session {tree.root}</Text>}
+      {tree && (
+        <Bullet>
+          <Text>Root session {tree.root}</Text>
+        </Bullet>
+      )}
       {tree?.children.map((id) => (
-        <Text>• Child session {id}</Text>
+        <Bullet>
+          <Text>Child session {id}</Text>
+        </Bullet>
       ))}
       {!tree &&
         resources.map(({ kind, path, symlinks }) => (
-          <Box columnGap={1}>
+          <Bullet>
             <Text>
               {kind === "directory"
-                ? "• Session folder and all contents:"
-                : "• Session transcript:"}
+                ? "Session folder and all contents"
+                : "Session transcript"}
             </Text>
             <Path path={path} {...(symlinks ? { links: symlinks } : {})} />
-          </Box>
+          </Bullet>
         ))}
     </Box>
   );
 }
+
+/** Whether a task has more to list than its own record. */
+const hasResources = (task: TaskDeletionTarget) =>
+  Boolean(
+    task.worktree || task.branch || task.session || task.retainedWorktree,
+  );
 
 /** One task's resources: what goes, what is already gone and what stays. */
 function Target({ task, open }: { task: TaskDeletionTarget; open: boolean }) {
@@ -86,38 +102,41 @@ function Target({ task, open }: { task: TaskDeletionTarget; open: boolean }) {
       ].join(" · ")}
       initiallyOpen={open}
       content={() => (
-        <Box flexDirection="column">
-          {task.worktreeWarning && (
-            <Text color="warning">{task.worktreeWarning}</Text>
-          )}
+        <Box flexDirection="column" gap="xs">
+          {task.worktreeWarning && <Warning>{task.worktreeWarning}</Warning>}
           {task.worktree && (
-            <Box flexDirection="column">
+            <Bullet>
               <Text>
-                • Worktree folder and all contents, including uncommitted files:
+                Worktree folder and all contents, including uncommitted files
               </Text>
-              <Box paddingLeft={2}>
-                <Path
-                  path={task.worktree}
-                  {...(task.worktreeSymlinks
-                    ? { links: task.worktreeSymlinks }
-                    : {})}
-                />
-              </Box>
-            </Box>
+              <Path
+                path={task.worktree}
+                {...(task.worktreeSymlinks
+                  ? { links: task.worktreeSymlinks }
+                  : {})}
+              />
+            </Bullet>
           )}
-          {task.branch && <Text>• Local Git branch: {task.branch}</Text>}
+          {task.branch && (
+            <Bullet>
+              <Text>Local Git branch {task.branch}</Text>
+            </Bullet>
+          )}
           {session && gone && session.tree && <Help>Already removed</Help>}
           {session && (!gone || session.tree) && (
             <SessionResources session={session} />
           )}
           {(retained?.worktree || retained?.branch) && <Help>Will remain</Help>}
           {retained?.worktree && (
-            <Text>
-              • Worktree outside the managed folder: {retained.worktree}
-            </Text>
+            <Bullet>
+              <Text>Worktree outside the managed folder</Text>
+              <Path path={retained.worktree} />
+            </Bullet>
           )}
           {retained?.branch && (
-            <Text>• Local Git branch: {retained.branch}</Text>
+            <Bullet>
+              <Text>Local Git branch {retained.branch}</Text>
+            </Bullet>
           )}
         </Box>
       )}
@@ -127,21 +146,33 @@ function Target({ task, open }: { task: TaskDeletionTarget; open: boolean }) {
 
 /** What the deletion keeps and what it removes. */
 const Totals = ({ totals }: { totals: ReturnType<typeof deletionTotals> }) => (
-  <Box flexDirection="column">
-    {totals.repositories.size > 0 && <Text bold>Will remain</Text>}
-    {[...totals.repositories].map(([path, links]) => (
-      <Box columnGap={1}>
-        <Text>• Project files:</Text>
-        <Path path={path} {...(links ? { links } : {})} />
+  <Box flexDirection="column" gap="sm">
+    {totals.removed.length > 0 && (
+      <Box flexDirection="column">
+        <Text weight="medium">Will be removed</Text>
+        {totals.removed.map((text) => (
+          <Bullet>
+            <Text>{text}</Text>
+          </Bullet>
+        ))}
       </Box>
-    ))}
-    {totals.retainedSessions > 0 && (
-      <Text>• Provider sessions ({totals.retainedSessions})</Text>
     )}
-    {totals.removed.length > 0 && <Text bold>Will be removed</Text>}
-    {totals.removed.map((text) => (
-      <Text>• {text}</Text>
-    ))}
+    {(totals.repositories.size > 0 || totals.retainedSessions > 0) && (
+      <Box flexDirection="column">
+        <Text weight="medium">Will remain</Text>
+        {[...totals.repositories].map(([path, links]) => (
+          <Bullet>
+            <Text>Project files</Text>
+            <Path path={path} {...(links ? { links } : {})} />
+          </Bullet>
+        ))}
+        {totals.retainedSessions > 0 && (
+          <Bullet>
+            <Text>Provider sessions ({totals.retainedSessions})</Text>
+          </Bullet>
+        )}
+      </Box>
+    )}
   </Box>
 );
 
@@ -175,7 +206,7 @@ export function DeletionDetails({
   );
 
   return (
-    <Box flexDirection="column">
+    <Box flexDirection="column" gap="md">
       <Toggle
         id="delete-session"
         label={
@@ -190,46 +221,54 @@ export function DeletionDetails({
         disabled={state.busy || (!session?.available && !includeSession)}
         onChange={onIncludeSession}
       />
-      <Box columnGap={2}>
-        <Text bold>Removal details</Text>
-        {loading ? (
-          <Help>Checking…</Help>
-        ) : (
-          <Action
-            id="deletion-refresh"
-            label="Refresh"
-            quiet
-            disabled={state.busy}
-            onPress={reload}
-          />
+      <Card>
+        <Box columnGap="xs" alignItems="center" minHeight={1.4}>
+          <Box flexGrow={1}>
+            <Text weight="semibold">Removal details</Text>
+          </Box>
+          {loading ? (
+            <Help>Checking…</Help>
+          ) : (
+            <IconAction
+              id="deletion-refresh"
+              icon="refresh"
+              label="Refresh"
+              disabled={state.busy}
+              onPress={reload}
+            />
+          )}
+        </Box>
+        {error && <Failure>{error}</Failure>}
+        <PendingWork
+          lead={
+            tasks.length === 1
+              ? "Deleting the task first does the following:"
+              : "Deleting these tasks first does the following:"
+          }
+          work={work}
+        />
+        {trees && (
+          <Text>
+            {tasks.length === 1
+              ? "Delete this task and all its child sessions, including any added before deletion finishes?"
+              : "Delete the selected Codex tasks and all their child sessions, including any added before deletion finishes?"}
+          </Text>
         )}
-      </Box>
-      {error && <Text color="error">{error}</Text>}
-      <PendingWork
-        lead={
-          tasks.length === 1
-            ? "Deleting the task first does the following:"
-            : "Deleting these tasks first does the following:"
-        }
-        work={work}
-      />
-      {trees && (
-        <Text>
-          {tasks.length === 1
-            ? "Delete this task and all its child sessions, including any added before deletion finishes?"
-            : "Delete the selected Codex tasks and all their child sessions, including any added before deletion finishes?"}
-        </Text>
-      )}
-      <Totals totals={totals} />
-      {tasks.length > 0 && (
-        <Help>Includes task history and recorded changes.</Help>
-      )}
-      {tasks.map((task) => (
-        <Target task={task} open={tasks.length === 1} />
-      ))}
-      {preview?.project && !tasks.length && (
-        <Text>No task records or worktrees remain.</Text>
-      )}
+        <Totals totals={totals} />
+        {tasks.length > 0 && (
+          <Help>Includes task history and recorded changes.</Help>
+        )}
+        {tasks.length > 0 && (
+          <Box flexDirection="column">
+            {tasks.filter(hasResources).map((task) => (
+              <Target task={task} open={tasks.length === 1} />
+            ))}
+          </Box>
+        )}
+        {preview?.project && !tasks.length && (
+          <Text>No task records or worktrees remain.</Text>
+        )}
+      </Card>
     </Box>
   );
 }

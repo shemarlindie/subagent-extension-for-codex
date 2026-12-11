@@ -11,7 +11,7 @@ export function PendingUpdatesButton() {
   return (
     <Action
       id="pending-updates"
-      label={`${count} pending ${count === 1 ? "update" : "updates"}`}
+      label={`${count} ${count === 1 ? "update" : "updates"}`}
       disabled={!state.connected || state.busy}
       onPress={() => controller.open({ kind: "pending-updates" })}
     />

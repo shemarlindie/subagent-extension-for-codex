@@ -16,7 +16,7 @@ import { eventFields } from "../../../../../panel/features/tasks/activity/event-
 import { Action } from "../../ui/action.tsx";
 import { Disclosure } from "../../ui/disclosure.tsx";
 import { Box, Code, Text } from "../../ui/elements.ts";
-import { Help, Loading } from "../../ui/feedback.tsx";
+import { Failure, Help, Loading } from "../../ui/feedback.tsx";
 import { view } from "../../ui/view.ts";
 import { ValueView } from "../files/value-view.tsx";
 import { ActivityContent } from "./activity-content.tsx";
@@ -61,8 +61,8 @@ function OriginalResponse({ event }: { event: Event }) {
   };
 
   return (
-    <Box flexDirection="column">
-      <Text bold>Original response</Text>
+    <Box flexDirection="column" gap="xs">
+      <Text weight="medium">Original response</Text>
       {content()}
     </Box>
   );
@@ -100,12 +100,14 @@ function ResultPreview({
       )}
       {pageUrl && <Help>{pageUrl}</Help>}
       {preview !== text && (
-        <Action
-          id={key}
-          label={expanded ? "Less" : "More"}
-          quiet
-          onPress={() => local.toggle(key)}
-        />
+        <Box>
+          <Action
+            id={key}
+            label={expanded ? "Less" : "More"}
+            quiet
+            onPress={() => local.toggle(key)}
+          />
+        </Box>
       )}
     </Box>
   );
@@ -172,9 +174,7 @@ export function EventBody({ event }: { event: Event }) {
           content={body.content}
           markdown={body.role !== "user"}
         />
-        {body.error != null && (
-          <Text color="error">{scalarText(body.error)}</Text>
-        )}
+        {body.error != null && <Failure>{scalarText(body.error)}</Failure>}
       </Box>
     );
   }
@@ -208,7 +208,7 @@ export function EventDetails({ events, rawOnly }: EventDetailsProps) {
   );
 
   return (
-    <Box flexDirection="column">
+    <Box flexDirection="column" gap="sm">
       {events.toReversed().map((event, index) => {
         const failed = activityFailed(event);
         const id = eventPayload(event, "tool.completed")?.id;
@@ -216,7 +216,7 @@ export function EventDetails({ events, rawOnly }: EventDetailsProps) {
         return (
           <Box flexDirection="column">
             {!rawOnly && (
-              <Text bold {...(failed ? { color: "error" } : {})}>
+              <Text weight="medium" {...(failed ? { color: "error" } : {})}>
                 {eventTitle(event, failed, id ? toolNames.get(id) : undefined)}
               </Text>
             )}
@@ -224,9 +224,10 @@ export function EventDetails({ events, rawOnly }: EventDetailsProps) {
             <Disclosure
               id={`raw:${event.task_id}:${event.id}`}
               title="Event data"
+              quiet
               initiallyOpen={index === 0}
               content={() => (
-                <Box flexDirection="column">
+                <Box flexDirection="column" gap="xs">
                   <Json value={event.data} />
                   {typeof event.data.response_ref === "string" && (
                     <OriginalResponse event={event} />

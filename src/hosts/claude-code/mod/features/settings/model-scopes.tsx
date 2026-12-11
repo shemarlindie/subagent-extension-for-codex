@@ -7,8 +7,9 @@ import {
 import { Choice } from "../../ui/choice.tsx";
 import { Disclosure } from "../../ui/disclosure.tsx";
 import { Box, Text } from "../../ui/elements.ts";
-import { Help } from "../../ui/feedback.tsx";
+import { Failure, Help, Warning } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
+import { Labeled } from "../../ui/labeled.tsx";
 import { helpText } from "./setting-row.tsx";
 import type { SettingsForm } from "./settings-form.ts";
 
@@ -35,15 +36,16 @@ function Instructions({
       // user's own choice outside the search.
       id={`setting-${name}${open ? "-found" : ""}`}
       title="Custom instructions"
+      quiet
       detail={value.trim() ? "Set" : undefined}
       initiallyOpen={open}
       content={() => (
-        <Box flexDirection="column">
+        <Box flexDirection="column" gap="xs">
           <Help>{helpText(instructions.help)}</Help>
           <Field
             id={`setting-${name}`}
-            label="Instructions"
-            rows={3}
+            placeholder={`Instructions for ${scope.label}`}
+            rows={4}
             value={value}
             onInput={(text) =>
               form.set(name, text.slice(0, instructions.maxLength))
@@ -68,50 +70,45 @@ function ScopeRow({ scope, match, form }: ScopeMatch & { form: SettingsForm }) {
   ];
 
   return (
-    <Box flexDirection="column">
-      <Text bold>{scope.label}</Text>
-      <Box flexDirection="column" paddingLeft={2}>
-        {model.options ? (
-          <Choice
-            id={`setting-${modelName}`}
-            label="Model"
-            value={value}
-            options={model.options.map(({ group, label, ...option }) => ({
-              ...option,
-              label: group ? `${group} · ${label}` : label,
-            }))}
-            onSelect={(next) => form.set(modelName, next)}
-          />
-        ) : (
+    <Box flexDirection="column" gap="xs">
+      <Text weight="semibold">{scope.label}</Text>
+      {model.options ? (
+        <Choice
+          id={`setting-${modelName}`}
+          label="Model"
+          help={model.footer}
+          value={value}
+          options={model.options.map(({ group, label, ...option }) => ({
+            ...option,
+            label: group ? `${group} · ${label}` : label,
+          }))}
+          onSelect={(next) => form.set(modelName, next)}
+        />
+      ) : (
+        <Labeled label="Model" help={model.footer}>
           <Field
             id={`setting-${modelName}`}
-            label="Model"
             placeholder="Inherit"
             value={value}
             onInput={(text) => form.set(modelName, text)}
           />
-        )}
-        <Choice
-          id={`setting-${effortName}`}
-          label="Reasoning"
-          value={form.form[effortName] ?? "default"}
-          options={effort.options}
-          onSelect={(next) => form.set(effortName, next)}
-        />
-        {model.footer && <Help>{model.footer}</Help>}
-        {match?.explanation && <Help>{match.explanation}</Help>}
-        {warnings.map(
-          (warning) => warning && <Text color="warning">{warning}</Text>,
-        )}
-        {form.errors[modelName] && (
-          <Text color="error">{form.errors[modelName]}</Text>
-        )}
-        <Instructions
-          scope={scope}
-          form={form}
-          open={Boolean(match?.expandInstructions)}
-        />
-      </Box>
+        </Labeled>
+      )}
+      <Choice
+        id={`setting-${effortName}`}
+        label="Reasoning"
+        value={form.form[effortName] ?? "default"}
+        options={effort.options}
+        onSelect={(next) => form.set(effortName, next)}
+      />
+      {match?.explanation && <Help>{match.explanation}</Help>}
+      {warnings.map((warning) => warning && <Warning>{warning}</Warning>)}
+      {form.errors[modelName] && <Failure>{form.errors[modelName]}</Failure>}
+      <Instructions
+        scope={scope}
+        form={form}
+        open={Boolean(match?.expandInstructions)}
+      />
     </Box>
   );
 }
@@ -124,7 +121,7 @@ export const ModelScopes = ({
   scopes: ScopeMatch[];
   form: SettingsForm;
 }) => (
-  <Box flexDirection="column" gap={1}>
+  <Box flexDirection="column" gap="lg">
     {scopes.map((entry) =>
       entry.match ? <ScopeRow {...entry} form={form} /> : null,
     )}

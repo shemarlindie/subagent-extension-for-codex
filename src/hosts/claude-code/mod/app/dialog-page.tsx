@@ -19,7 +19,7 @@ import {
   ProjectForm,
   RemoveProjectForm,
 } from "../features/projects/project-forms.tsx";
-import { Page } from "../ui/page.tsx";
+import { Page } from "../layout/page.tsx";
 import { view } from "../ui/view.ts";
 
 type ModalDialog = Exclude<DialogState, SettingsPageDialog>;

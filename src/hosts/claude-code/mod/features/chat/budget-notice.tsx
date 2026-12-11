@@ -9,9 +9,12 @@ import {
 } from "../../../../../panel/features/tasks/chat/chat-model.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action } from "../../ui/action.tsx";
+import { Actions } from "../../ui/actions.tsx";
+import { Card } from "../../ui/card.tsx";
 import { Box, Text } from "../../ui/elements.ts";
-import { Notice } from "../../ui/feedback.tsx";
+import { Failure, Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
+import { Labeled } from "../../ui/labeled.tsx";
 import { updateSession, view } from "../../ui/view.ts";
 
 type LimitProps = {
@@ -56,31 +59,32 @@ function Limit({ task, kind, allowed }: LimitProps) {
   };
 
   return (
-    <Box flexDirection="column">
-      <Field
-        id={key}
-        label={cost ? "Cost limit, $" : "Runtime limit, mins"}
-        value={text}
-        submitLabel="apply"
-        onInput={(value) => local.hold(key, value)}
-        onSubmit={(value) => apply(Number(value))}
-      />
-      <Box columnGap={1}>
-        <Action
-          id={`${key}-apply`}
-          label="Apply"
-          primary
-          disabled={state.busy}
-          onPress={() => apply(Number(local.get(key, text)))}
+    <Box flexDirection="column" gap="xs">
+      <Labeled label={cost ? "Cost limit, $" : "Runtime limit, mins"}>
+        <Field
+          id={key}
+          placeholder={String(allowed)}
+          value={text}
+          onInput={(value) => local.hold(key, value)}
+          onSubmit={(value) => apply(Number(value))}
         />
+      </Labeled>
+      {error && <Failure>{error}</Failure>}
+      <Actions>
         <Action
           id={`${key}-remove`}
           label="Remove limit"
           disabled={state.busy}
           onPress={() => apply(null)}
         />
-      </Box>
-      {error && <Text color="error">{error}</Text>}
+        <Action
+          id={`${key}-apply`}
+          label="Raise limit"
+          primary
+          disabled={state.busy}
+          onPress={() => apply(Number(local.get(key, text)))}
+        />
+      </Actions>
     </Box>
   );
 }
@@ -98,14 +102,16 @@ export function BudgetNotice({ task, spent }: BudgetNoticeProps) {
   ].filter(Boolean);
 
   return (
-    <Notice tone="warning">
-      <Text bold>{limitTitle(spent)}</Text>
-      <Text dimColor>{used.join(" · ")}</Text>
+    <Card tone="warning">
+      <Box flexDirection="column">
+        <Text weight="semibold">{limitTitle(spent)}</Text>
+        <Help>{used.join(" · ")}</Help>
+      </Box>
       <Text>{limitDetail(spent)}</Text>
       {cost && <Limit task={task} kind="cost" allowed={cost.allowed} />}
       {runtime && (
         <Limit task={task} kind="runtime" allowed={runtime.allowedMinutes} />
       )}
-    </Notice>
+    </Card>
   );
 }

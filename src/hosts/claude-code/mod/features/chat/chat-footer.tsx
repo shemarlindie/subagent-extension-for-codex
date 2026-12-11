@@ -3,13 +3,14 @@ import { pinnedPlan } from "../../../../../core/shared/tasks/plan.ts";
 import { composerMode } from "../../../../../panel/features/tasks/chat/chat-model.ts";
 import { rowStatus } from "../../../../../panel/features/tasks/list/task-status.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
-import { Action } from "../../ui/action.tsx";
 import { Box, Text } from "../../ui/elements.ts";
+import { Marked } from "../../ui/marked.tsx";
 import { view } from "../../ui/view.ts";
+import { TaskDot } from "../tasks/task-row.tsx";
 import { LiveChildren } from "./child-agents.tsx";
-import { Composer } from "./composer.tsx";
+import { Composer, composerRows } from "./composer.tsx";
 import { FolderTrustNotice } from "./folder-trust-notice.tsx";
-import { PlanCard } from "./plan.tsx";
+import { PlanCard, planCardRows } from "./plan.tsx";
 import { MessageQueue } from "./queue.tsx";
 import { pinnedChildren, type ChatTimeline } from "./timeline.tsx";
 
@@ -32,24 +33,28 @@ function workingStatus(task: Task) {
   };
 }
 
+const STATUS_ROWS = 1.8;
+
+/** The footer's usual height, which leaves out what rarely shows. */
+export function chatFooterRows(task: Task) {
+  const plan = pinnedPlan(task.plan);
+
+  return (
+    composerRows(task) +
+    (plan ? planCardRows(task.id, plan) : 0) +
+    (workingStatus(task) ? STATUS_ROWS : 0)
+  );
+}
+
 type ChatFooterProps = { task: Task; timeline: ChatTimeline | undefined };
 
 /** Everything that stays below Chat: progress, unsent messages and the composer. */
 export function ChatFooter({ task, timeline }: ChatFooterProps) {
-  const { reader } = view();
   const status = workingStatus(task);
   const plan = pinnedPlan(task.plan);
 
   return (
-    <Box flexDirection="column">
-      {!reader.atLatest && (
-        <Action
-          id="chat-latest"
-          label={task.unread ? "↓ Unread messages" : "↓ Latest message"}
-          quiet
-          onPress={() => reader.showLatest()}
-        />
-      )}
+    <Box flexDirection="column" gap="xs">
       <FolderTrustNotice task={task} />
       <LiveChildren agents={pinnedChildren(timeline)} />
       {plan && (
@@ -60,9 +65,13 @@ export function ChatFooter({ task, timeline }: ChatFooterProps) {
         />
       )}
       {status && (
-        <Text color="suggestion" wrap="truncate-end">
-          ● {status.label}
-        </Text>
+        <Box paddingX="xs">
+          <Marked mark={<TaskDot task={task} always />}>
+            <Text dimColor size="footnote" wrap="truncate-end">
+              {status.label}
+            </Text>
+          </Marked>
+        </Box>
       )}
       <MessageQueue task={task} />
       <Composer task={task} />

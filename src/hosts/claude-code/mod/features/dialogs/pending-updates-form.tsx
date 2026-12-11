@@ -6,10 +6,15 @@ import {
 } from "../../../../../panel/features/tasks/pending-updates/pending-updates-message.ts";
 import { Action } from "../../ui/action.tsx";
 import { Box, Text } from "../../ui/elements.ts";
-import { Help } from "../../ui/feedback.tsx";
+import { Empty } from "../../ui/feedback.tsx";
 import { FormFooter } from "../../ui/form.tsx";
+import { MARK_COLUMNS } from "../../ui/marked.tsx";
+import { clip } from "../../ui/text.ts";
 import { Toggle } from "../../ui/toggle.tsx";
 import { view } from "../../ui/view.ts";
+
+/** How much of an update's text its row shows. */
+const SUMMARY_CHARS = 160;
 
 const UNCHECKED = "dialog:pending-updates";
 
@@ -42,7 +47,7 @@ export function PendingUpdatesForm() {
   };
 
   return (
-    <Box flexDirection="column" gap={1}>
+    <Box flexDirection="column" gap="md">
       <Text>
         Claude Code normally picks these up while it checks for updates. Send
         them if it has gone idle or stopped checking.
@@ -50,39 +55,45 @@ export function PendingUpdatesForm() {
       {tasks.map((task) => {
         const taskIds = task.updates.map((u) => u.event_id);
 
+        const rows = task.updates.map(({ kind, text, timestamp, ...row }) => ({
+          ...row,
+          title: UPDATE_LABELS[kind],
+          help: `${formatOutcomeTimestamp(timestamp, state.host)} · ${clip(text, SUMMARY_CHARS)}`,
+        }));
+
+        // The task's box alone selects its only update.
+        const only = rows.length === 1 ? rows[0] : undefined;
+
         return (
           <Box flexDirection="column">
             <Toggle
               id={`updates-${task.task_id}`}
-              label={`${task.title} (${taskIds.length})`}
+              label={task.title}
+              help={
+                only ? `${only.title} · ${only.help}` : `${rows.length} updates`
+              }
               checked={taskIds.every((id) => !unchecked.has(id))}
               disabled={state.busy}
               onChange={check(taskIds)}
             />
-            <Box flexDirection="column" paddingLeft={2}>
-              {task.updates.map(({ event_id: id, kind, text, timestamp }) => {
-                const label = `${UPDATE_LABELS[kind]} · ${formatOutcomeTimestamp(timestamp, state.host)} · ${text.replace(/\s+/g, " ")}`;
-
-                // The task's box alone selects its only update.
-                return taskIds.length === 1 ? (
-                  <Text dimColor wrap="truncate-end">
-                    {label}
-                  </Text>
-                ) : (
+            {!only && (
+              <Box flexDirection="column" paddingLeft={MARK_COLUMNS}>
+                {rows.map(({ event_id: id, title, help }) => (
                   <Toggle
                     id={`update-${id}`}
-                    label={label}
+                    label={title}
+                    help={help}
                     checked={!unchecked.has(id)}
                     disabled={state.busy}
                     onChange={check([id])}
                   />
-                );
-              })}
-            </Box>
+                ))}
+              </Box>
+            )}
           </Box>
         );
       })}
-      {!tasks.length && <Help>Claude Code has seen every update.</Help>}
+      {!tasks.length && <Empty>Claude Code has seen every update.</Empty>}
       <FormFooter
         label="Send to Claude Code"
         dismissLabel="Close"

@@ -21,23 +21,39 @@ declare module "claude-code" {
 
   type Size = number | string;
 
+  /**
+   * Cells, or a step that graphical surfaces map to their own spacing. The
+   * terminal draws the steps as 1, 1, 2, 3 and 4 columns and 0, 0, 1, 1 and 2
+   * rows.
+   */
+  export type Space = number | "xs" | "sm" | "md" | "lg" | "xl";
+
   export type BoxProps = WithChildren & {
     key?: string;
+    position?: "relative" | "absolute";
+    top?: number;
+    right?: number;
+    bottom?: number;
+    left?: number;
     flexDirection?: "row" | "column";
     flexGrow?: number;
     flexShrink?: number;
     flexWrap?: "nowrap" | "wrap";
     alignItems?: "flex-start" | "center" | "flex-end" | "stretch";
     justifyContent?: "flex-start" | "center" | "flex-end" | "space-between";
-    gap?: number;
-    columnGap?: number;
+    gap?: Space;
+    columnGap?: Space;
+    rowGap?: Space;
     width?: Size;
     height?: Size;
     minWidth?: Size;
-    marginTop?: number;
-    marginBottom?: number;
-    paddingX?: number;
-    paddingLeft?: number;
+    minHeight?: Size;
+    marginX?: Space;
+    paddingX?: Space;
+    paddingY?: Space;
+    paddingTop?: Space;
+    paddingBottom?: Space;
+    paddingLeft?: Space;
     borderStyle?: string;
     borderColor?: string;
     borderDimColor?: boolean;
@@ -50,7 +66,12 @@ declare module "claude-code" {
     color?: string;
     backgroundColor?: string;
     dimColor?: boolean;
-    bold?: boolean;
+    /** The terminal has one size and ignores it. */
+    size?: "caption" | "footnote" | "body" | "heading" | "title";
+    weight?: "regular" | "medium" | "semibold" | "bold";
+    mono?: boolean;
+    /** Digits of one width, for numbers that change or line up. */
+    tabular?: boolean;
     italic?: boolean;
     underline?: boolean;
     strikethrough?: boolean;
@@ -61,6 +82,7 @@ declare module "claude-code" {
 
   export type ButtonProps = WithChildren & {
     key?: string;
+    /** VS Code and the mobile apps draw only this when the button holds a Box. */
     label?: string;
     hotkey?: string;
     plain?: true;
@@ -125,7 +147,14 @@ declare module "claude-code" {
     alt: string;
   };
 
-  export type SvgProps = { key?: string; source: string; alt: string };
+  export type SvgProps = {
+    key?: string;
+    source: string;
+    alt: string;
+    /** CSS pixels. */
+    width?: number;
+    height?: number;
+  };
 
   type ElementOf<Props> = (props: Props) => RenderElement;
 
@@ -140,8 +169,8 @@ declare module "claude-code" {
     Markdown: ElementOf<MarkdownProps>;
     Progress: ElementOf<ProgressProps>;
     Image: ElementOf<ImageProps>;
-    /** Every surface but the terminal. */
-    Svg?: ElementOf<SvgProps>;
+    /** The terminal draws only its `alt`. */
+    Svg: ElementOf<SvgProps>;
   };
 
   type ChildToken = { readonly __child: unique symbol };
@@ -246,6 +275,8 @@ declare module "claude-code" {
 
   /** A pane's window about to move over its tree, in rows. */
   type PaneScroll = {
+    /** The rows to move, negative toward the top. */
+    by: number;
     offset: number;
     bodyRows: number;
     contentRows: number;

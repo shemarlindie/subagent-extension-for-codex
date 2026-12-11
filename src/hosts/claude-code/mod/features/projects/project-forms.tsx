@@ -8,6 +8,7 @@ import { Box, Text } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
 import { FormFooter } from "../../ui/form.tsx";
+import { Stacked } from "../../ui/stacked.tsx";
 import { Toggle } from "../../ui/toggle.tsx";
 import { view } from "../../ui/view.ts";
 import {
@@ -49,22 +50,21 @@ export function ProjectForm({ dialog }: { dialog: ProjectDialog }) {
   };
 
   return (
-    <Box flexDirection="column" gap={1}>
-      <Text dimColor>
-        Adding a folder allows delegated tasks to access it until you remove it.
-        Enter a path on the computer running the service. Browse opens a folder
-        picker on that computer.
-      </Text>
-      <Field
-        id="project-repository"
+    <Box flexDirection="column" gap="md">
+      <Stacked
         label="Folder path"
-        placeholder="/absolute/path/to/folder"
-        value={repository}
-        submitLabel="add"
-        autoFocus
-        onInput={setRepository}
-        onSubmit={(value) => controller.projects.register(value.trim())}
-      />
+        help="Delegated tasks can access this folder until you remove it. The path and the folder picker are on the computer running the service."
+      >
+        <Field
+          id="project-repository"
+          placeholder="/absolute/path/to/folder"
+          value={repository}
+          rows={2}
+          autoFocus
+          onInput={setRepository}
+          onSubmit={(value) => controller.projects.register(value.trim())}
+        />
+      </Stacked>
       <FormFooter
         label="Add project"
         disabled={browsing || !repository.trim()}
@@ -114,16 +114,18 @@ export function RemoveProjectForm({ dialog }: { dialog: RemoveProjectDialog }) {
   };
 
   return (
-    <Box flexDirection="column" gap={1}>
-      <Text bold>{project.name ?? repository}</Text>
+    <Box flexDirection="column" gap="md">
+      <Box flexDirection="column">
+        <Text weight="semibold">{project.name ?? repository}</Text>
+        <Text dimColor mono size="footnote" wrap="truncate-middle">
+          {repository}
+        </Text>
+      </Box>
       {!deleteTasks && (
-        <Box flexDirection="column">
-          <Text>{repository}</Text>
-          <Help>
-            Removes the saved registration. Your folder, task data and provider
-            sessions stay.
-          </Help>
-        </Box>
+        <Text>
+          Removes the saved registration. Your folder, task data and provider
+          sessions stay.
+        </Text>
       )}
       <Toggle
         id="remove-tasks"

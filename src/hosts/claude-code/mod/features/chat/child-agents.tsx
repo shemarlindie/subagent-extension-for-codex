@@ -7,6 +7,7 @@ import {
 import { Disclosure } from "../../ui/disclosure.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
+import { RowBody } from "../../ui/row-button.tsx";
 import { WorkerMarkdown } from "../files/worker-markdown.tsx";
 
 const ROW_LABELS = { tool: "Tool", result: "Result", message: "Message" };
@@ -21,13 +22,16 @@ function ChildRows({ child, limit }: ChildRowsProps) {
   const rows = limit ? child.rows.slice(-limit) : child.rows;
 
   return (
-    <Box flexDirection="column">
+    <Box flexDirection="column" gap="xs">
       {rows.length < child.rows.length && (
         <Help>{`${child.rows.length - rows.length} earlier`}</Help>
       )}
       {rows.map((row) => (
         <Box flexDirection="column">
-          <Text {...(row.failed ? { color: "error" } : { dimColor: true })}>
+          <Text
+            size="footnote"
+            {...(row.failed ? { color: "error" } : { dimColor: true })}
+          >
             {row.failed ? "Tool failed" : ROW_LABELS[row.kind]}
           </Text>
           {row.kind === "tool" || limit ? (
@@ -64,11 +68,11 @@ export function ChildCard({ child, live = false }: ChildCardProps) {
         )}
       />
       {preview && (
-        <Box paddingLeft={2}>
-          <Text dimColor wrap="truncate-end">
+        <RowBody>
+          <Text dimColor size="footnote" wrap="truncate-end">
             {preview}
           </Text>
-        </Box>
+        </RowBody>
       )}
     </Box>
   );
@@ -86,11 +90,14 @@ export function LiveChildren({ agents }: { agents: ChatChild[] }) {
         id={`children:${first.turn}`}
         title={`${agents.length} agents`}
         detail={groupStatus(agents)}
+        rows
         content={() => agents.map((child) => <ChildCard child={child} live />)}
       />
-      <Text dimColor wrap="truncate-end">
-        {childPreview(agents) ?? ""}
-      </Text>
+      <RowBody>
+        <Text dimColor size="footnote" wrap="truncate-end">
+          {childPreview(agents) ?? ""}
+        </Text>
+      </RowBody>
     </Box>
   );
 }

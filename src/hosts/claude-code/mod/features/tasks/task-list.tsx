@@ -5,7 +5,6 @@ import {
   listedTask,
   listsReadCompleted,
   matchesFilter,
-  scopedTasks,
   unloadedTasks,
   visibleTasks,
 } from "../../../../../panel/features/tasks/list/selectors.ts";
@@ -13,9 +12,10 @@ import { isPinned } from "../../../../../panel/features/tasks/pins/pin-order.ts"
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action } from "../../ui/action.tsx";
 import { Box, Text } from "../../ui/elements.ts";
-import { Help, Loading } from "../../ui/feedback.tsx";
+import { Empty, Loading } from "../../ui/feedback.tsx";
 import { view } from "../../ui/view.ts";
 import { listSelection } from "./list-selection.ts";
+import { TaskFilters } from "./task-filters.tsx";
 import { GroupHeader, projectGroups, ShowMore } from "./task-groups.tsx";
 import { TaskRow } from "./task-row.tsx";
 
@@ -48,7 +48,15 @@ function pinMoves(pinned: Task[], index: number) {
 export function TaskList() {
   const { controller, state } = view();
 
-  if (state.taskListLoading) return <Loading label="Loading tasks…" />;
+  if (state.taskListLoading) {
+    return (
+      <Box flexDirection="column" gap="md">
+        <TaskFilters />
+        <Loading label="Loading tasks…" />
+      </Box>
+    );
+  }
+
   const tasks = visibleTasks(state);
   const filter = effectiveFilter(state);
   const countsUnloaded = listsReadCompleted(filter);
@@ -79,7 +87,7 @@ export function TaskList() {
     />
   );
 
-  const empty = <Help>{emptyListText(state.search, filter)}</Help>;
+  const empty = <Empty>{emptyListText(state.search, filter)}</Empty>;
 
   const rest = () => {
     if (!unpinned.length) {
@@ -87,18 +95,20 @@ export function TaskList() {
     }
 
     if (repository) {
-      return [
-        ...unpinned.map((task) => row(task)),
-        countsUnloaded && (
-          <ShowMore
-            id={repository}
-            unloaded={unloadedTasks(state)}
-            onShowMore={() =>
-              controller.readCompletedPaging.showMore(repository)
-            }
-          />
-        ),
-      ];
+      return (
+        <Box flexDirection="column">
+          {unpinned.map((task) => row(task))}
+          {countsUnloaded && (
+            <ShowMore
+              id={repository}
+              unloaded={unloadedTasks(state)}
+              onShowMore={() =>
+                controller.readCompletedPaging.showMore(repository)
+              }
+            />
+          )}
+        </Box>
+      );
     }
 
     return groups.map((group) => (
@@ -119,88 +129,51 @@ export function TaskList() {
   };
 
   return (
-    <Box flexDirection="column">
-      <ListHeader tasks={tasks} selection={selection.active} />
-      {pinned.length > 0 && (
-        <Box flexDirection="column">
-          <Text bold>Pinned</Text>
-          {pinned.map((task, index) =>
-            row(
-              task,
-              repository ? undefined : projectName(task.repository),
-              pinMoves(pinned, index),
-            ),
-          )}
-        </Box>
+    <Box flexDirection="column" gap="sm">
+      {selection.active ? (
+        <SelectionBar selection={selection.active} />
+      ) : (
+        <TaskFilters />
       )}
-      {rest()}
-    </Box>
-  );
-}
-
-type ListHeaderProps = {
-  tasks: Task[];
-  selection: ReturnType<typeof listSelection>["active"];
-};
-
-/** The list's scope and count, or the selection's actions while selecting. */
-function ListHeader({ tasks, selection }: ListHeaderProps) {
-  const { controller, state } = view();
-  if (selection) return <SelectionBar selection={selection} />;
-  const filter = effectiveFilter(state);
-
-  const count =
-    tasks.length + (listsReadCompleted(filter) ? unloadedTasks(state) : 0);
-
-  const unsearched = { ...state, search: "" };
-  const total = scopedTasks(unsearched).length + unloadedTasks(unsearched);
-  const narrowed = count < total || Boolean(state.search);
-  const unread = filter === "unread" && tasks.some((task) => task.unread);
-
-  return (
-    <Box columnGap={2}>
-      <Text dimColor>
-        {state.conversation ? "This conversation" : "All conversations"}{" "}
-        {narrowed ? `${count} of ${total}` : count}
-      </Text>
-      {unread && (
-        <Action
-          id="mark-all-read"
-          label="Mark all read"
-          quiet
-          onPress={() => controller.taskActions.unread.markAllRead(tasks)}
-        />
-      )}
-      {narrowed && (!unread || state.search) && (
-        <Action
-          id="clear-filter"
-          label="Clear filter"
-          quiet
-          onPress={() => {
-            controller.setSearch("");
-            controller.setFilter("all");
-          }}
-        />
-      )}
+      <Box flexDirection="column" gap="sm">
+        {pinned.length > 0 && (
+          <Box flexDirection="column">
+            <Box paddingX="xs" paddingY="xs">
+              <Text dimColor size="footnote" weight="medium">
+                Pinned
+              </Text>
+            </Box>
+            {pinned.map((task, index) =>
+              row(
+                task,
+                repository ? undefined : projectName(task.repository),
+                pinMoves(pinned, index),
+              ),
+            )}
+          </Box>
+        )}
+        {rest()}
+      </Box>
     </Box>
   );
 }
 
 type SelectionBarProps = {
-  selection: NonNullable<ListHeaderProps["selection"]>;
+  selection: NonNullable<ReturnType<typeof listSelection>["active"]>;
 };
 
-/** What the selected tasks allow, with how many each action would change. */
+/** What the selected tasks allow, in the filters' place while selecting. */
 function SelectionBar({ selection }: SelectionBarProps) {
-  const { blocked, apply } = selection;
+  const { blocked, apply, ids } = selection;
   const unpins = !selection.pinCount && selection.unpinCount > 0;
 
   const status = [
-    `${selection.ids.size} selected`,
+    `${ids.size} selected`,
     selection.hidden ? `${selection.hidden} hidden` : "",
     selection.notice ?? "",
   ].filter(Boolean);
 
+  // Counts show only when an action skips some of the selection.
   const action = (
     id: "archive" | "read" | "unread" | "pin" | "unpin",
     label: string,
@@ -208,31 +181,41 @@ function SelectionBar({ selection }: SelectionBarProps) {
   ) => (
     <Action
       id={`selected-${id}`}
-      label={count ? `${label} (${count})` : label}
+      label={count && count < ids.size ? `${label} (${count})` : label}
       disabled={blocked || !count}
       onPress={() => apply(id)}
     />
   );
 
   return (
-    <Box flexDirection="column">
-      <Text dimColor>
-        {selection.working ? "Applying…" : status.join(" · ")}
-      </Text>
-      <Box columnGap={1} flexWrap="wrap">
+    <Box flexDirection="column" gap="xs">
+      <Box columnGap="xs" alignItems="center" minHeight={1.4}>
+        <Box flexGrow={1} flexShrink={1}>
+          <Text weight="semibold">
+            {selection.working ? "Applying…" : status.join(" · ")}
+          </Text>
+        </Box>
+        <Action
+          id="selected-shown"
+          label={selection.allShown ? "Deselect shown" : "Select all shown"}
+          quiet
+          disabled={blocked}
+          onPress={selection.toggleShown}
+        />
+        <Action
+          id="selected-done"
+          label="Done"
+          quiet
+          onPress={selection.exit}
+        />
+      </Box>
+      <Box columnGap="xs" rowGap="xs" flexWrap="wrap">
         {action("archive", "Archive", selection.archiveCount)}
         {action("read", "Mark read", selection.readCount)}
         {action("unread", "Mark unread", selection.unreadCount)}
         {unpins
           ? action("unpin", "Unpin", selection.unpinCount)
           : action("pin", "Pin", selection.pinCount)}
-        <Action
-          id="selected-shown"
-          label={selection.allShown ? "Deselect shown" : "Select all shown"}
-          disabled={blocked}
-          onPress={selection.toggleShown}
-        />
-        <Action id="selected-done" label="Done" onPress={selection.exit} />
       </Box>
     </Box>
   );

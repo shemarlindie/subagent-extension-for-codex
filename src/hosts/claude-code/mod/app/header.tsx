@@ -2,30 +2,40 @@ import { canNavigate } from "../../../../panel/app/navigation/pages.ts";
 import { connectionTrouble } from "../../../../panel/app/state/connection.ts";
 import { projectChoices } from "../../../../panel/app/state/selectors.ts";
 import { projectDisplayName } from "../../../../panel/features/projects/selectors.ts";
-import {
-  PlanUsageButton,
-  PlanUsageDetails,
-} from "../features/providers/plan-usage-meter.tsx";
+import { PlanUsageMeter } from "../features/providers/plan-usage-meter.tsx";
 import { PendingUpdatesButton } from "../features/tasks/pending-updates-button.tsx";
 import { projectName } from "../features/tasks/task-list.tsx";
 import { Action } from "../ui/action.tsx";
 import { Box, Select, Text } from "../ui/elements.ts";
-import { MenuButton, MenuItems } from "../ui/menu.tsx";
-import { view } from "../ui/view.ts";
+import { Menu } from "../ui/menu.tsx";
+import { isRoomy, view } from "../ui/view.ts";
 
-const MENU = "panel";
-
-/** The service's status when the connection has trouble or an update waits. */
-function ServiceStatus() {
-  const { connection, updating } = view().state;
+/** The list's scope, or the service's status when it needs attention. */
+function Status() {
+  const { state } = view();
+  const { connection, conversation, updating } = state;
 
   if (connectionTrouble(connection)) {
-    return <Text color="warning">{connection}</Text>;
+    return (
+      <Box flexShrink={1}>
+        <Text color="warning" size="footnote">
+          {connection}
+        </Text>
+      </Box>
+    );
   }
 
-  return updating ? (
-    <Text dimColor>Updates once running turns finish</Text>
-  ) : null;
+  // The usual scope goes unsaid where the actions leave no room for it.
+  if (conversation && !updating && !isRoomy()) return null;
+  const scope = conversation ? "This conversation" : "All conversations";
+
+  return (
+    <Box flexShrink={1}>
+      <Text dimColor size="footnote" wrap="truncate-end">
+        {updating ? "Updates once running turns finish" : scope}
+      </Text>
+    </Box>
+  );
 }
 
 /** Chooses the project the panel shows, outside a conversation. */
@@ -36,7 +46,6 @@ function ProjectScope() {
   return (
     <Select
       key="project-scope"
-      label="Project"
       value={state.repository ?? ""}
       options={[
         { value: "", label: "All projects" },
@@ -60,98 +69,99 @@ export function Header() {
   const { conversation, repository, projectCandidate } = state;
 
   return (
-    <Box flexDirection="column">
-      <Box columnGap={1} justifyContent="space-between">
-        <Box columnGap={1} flexShrink={1}>
-          {conversation ? (
-            <Text bold wrap="truncate-end">
-              {repository ? projectName(repository) : "All projects"}
-            </Text>
-          ) : (
-            <ProjectScope />
-          )}
-          <ServiceStatus />
-        </Box>
-        <Box columnGap={1}>
-          {conversation && <PendingUpdatesButton />}
-          <PlanUsageButton />
-          <Action
-            id="new-task"
-            label="New task"
-            hotkey="n"
-            disabled={blocked}
-            onPress={() => controller.newTasks.open()}
-          />
-          <MenuButton id={MENU} />
+    <Box columnGap="sm" alignItems="center" justifyContent="space-between">
+      <Box flexDirection="column" flexShrink={1}>
+        {conversation ? (
+          <Text size="heading" weight="semibold" wrap="truncate-end">
+            {repository ? projectName(repository) : "All projects"}
+          </Text>
+        ) : (
+          <ProjectScope />
+        )}
+        <Box columnGap={1} alignItems="center">
+          <Status />
+          <Box flexShrink={0}>
+            <PlanUsageMeter />
+          </Box>
         </Box>
       </Box>
-      <PlanUsageDetails />
-      <MenuItems
-        id={MENU}
-        items={[
-          ...(projectCandidate
-            ? [
-                {
-                  id: "allow",
-                  label: "Allow tasks here",
-                  disabled: blocked || !state.scopeKnown,
-                  onPress: () => controller.projects.add(),
+      <Box columnGap="xs" alignItems="center" flexShrink={0}>
+        {conversation && <PendingUpdatesButton />}
+        <Action
+          id="new-task"
+          label={isRoomy() ? "New task" : "New"}
+          hotkey="n"
+          primary
+          disabled={blocked}
+          onPress={() => controller.newTasks.open()}
+        />
+        <Menu
+          id="panel"
+          items={[
+            ...(projectCandidate
+              ? [
+                  {
+                    id: "allow",
+                    label: "Allow tasks here",
+                    disabled: blocked || !state.scopeKnown,
+                    onPress: () => controller.projects.add(),
+                  },
+                ]
+              : []),
+            {
+              id: "advanced",
+              label: "Advanced task…",
+              disabled: blocked,
+              onPress: () => controller.delegate(),
+            },
+            conversation
+              ? {
+                  id: "all",
+                  label: "All conversations",
+                  disabled: blocked,
+                  onPress: () => controller.allChats(),
+                }
+              : {
+                  id: "this",
+                  label: "This conversation",
+                  disabled: blocked,
+                  onPress: rescope,
                 },
-              ]
-            : []),
-          {
-            id: "advanced",
-            label: "Advanced task…",
-            disabled: blocked,
-            onPress: () => controller.delegate(),
-          },
-          conversation
-            ? {
-                id: "all",
-                label: "All conversations",
-                disabled: blocked,
-                onPress: () => controller.allChats(),
-              }
-            : {
-                id: "this",
-                label: "This conversation",
-                disabled: blocked,
-                onPress: rescope,
-              },
-          ...(canNavigate(state, "projects")
-            ? [
-                {
-                  id: "projects",
-                  label: "Manage projects…",
-                  onPress: () => controller.manageProjects(),
-                },
-              ]
-            : []),
-          {
-            id: "expand",
-            label: expanded ? "Dock" : "Expand",
-            onPress: () => host.setExpanded(!expanded),
-          },
-          {
-            id: "undo",
-            label: "Undo",
-            disabled: blocked,
-            onPress: () => controller.undo.undo(),
-          },
-          {
-            id: "redo",
-            label: "Redo",
-            disabled: blocked,
-            onPress: () => controller.undo.redo(),
-          },
-          {
-            id: "settings",
-            label: "Settings",
-            disabled: blocked,
-            onPress: () => controller.settings(),
-          },
-        ]}
-      />
+            ...(canNavigate(state, "projects")
+              ? [
+                  {
+                    id: "projects",
+                    label: "Manage projects…",
+                    onPress: () => controller.manageProjects(),
+                  },
+                ]
+              : []),
+            {
+              id: "expand",
+              label: expanded ? "Dock" : "Expand",
+              onPress: () => host.setExpanded(!expanded),
+            },
+            {
+              id: "undo",
+              label: "Undo",
+              disabled: blocked,
+              onPress: () => controller.undo.undo(),
+            },
+            {
+              id: "redo",
+              label: "Redo",
+              disabled: blocked,
+              onPress: () => controller.undo.redo(),
+            },
+            {
+              id: "settings",
+              label: "Settings",
+              disabled: blocked,
+              onPress: () => controller.settings(),
+            },
+          ]}
+        />
+      </Box>
     </Box>
   );
 }

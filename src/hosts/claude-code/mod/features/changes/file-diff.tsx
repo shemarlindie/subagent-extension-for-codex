@@ -5,8 +5,8 @@ import type {
 } from "../../../../../panel/features/changes/types.ts";
 import type { ParsedDiffFile } from "../../../../../panel/features/file-preview/diff/diff-format.ts";
 import { Action } from "../../ui/action.tsx";
-import { Box, Code, Text } from "../../ui/elements.ts";
-import { Help, Loading } from "../../ui/feedback.tsx";
+import { Box, Code } from "../../ui/elements.ts";
+import { Failure, Help, Loading } from "../../ui/feedback.tsx";
 import { view } from "../../ui/view.ts";
 
 /** How many lines of a diff show before the reader asks for more. */
@@ -56,8 +56,8 @@ export function FileDiffView({ taskId, file, diff }: FileDiffViewProps) {
 
   if (diff?.status !== "ready" && diff?.error) {
     return (
-      <Box columnGap={2}>
-        <Text color="error">{diff.error}</Text>
+      <Box columnGap="sm" alignItems="center">
+        <Failure>{diff.error}</Failure>
         <Action
           id={`diff-retry-${file.path}`}
           label={diff.status === "loading" ? "Retrying…" : "Retry"}
@@ -77,15 +77,16 @@ export function FileDiffView({ taskId, file, diff }: FileDiffViewProps) {
   );
 
   return (
-    <Box flexDirection="column">
+    <Box flexDirection="column" gap="xs">
       <Code source={hunks(parsed, limit)} format="diff" />
       {lines > limit && (
-        <Action
-          id={key}
-          label={`Show more of ${lines} lines`}
-          quiet
-          onPress={() => local.set(key, limit + SHOWN_LINES)}
-        />
+        <Box justifyContent="center">
+          <Action
+            id={key}
+            label={`Show more of ${lines} lines`}
+            onPress={() => local.set(key, limit + SHOWN_LINES)}
+          />
+        </Box>
       )}
     </Box>
   );

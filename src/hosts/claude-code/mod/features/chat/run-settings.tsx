@@ -13,7 +13,7 @@ import {
 } from "../../../../../panel/features/tasks/chat/composer/run-settings.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Disclosure } from "../../ui/disclosure.tsx";
-import { Box, Text } from "../../ui/elements.ts";
+import { Facts } from "../../ui/facts.tsx";
 import { view } from "../../ui/view.ts";
 import { projectWorkers } from "../delegation/project-workers.ts";
 
@@ -46,40 +46,44 @@ export function RunSettings({ task }: { task: Task }) {
     ...(cache?.state === "warm" ? [`cache ${cacheTimeLeft(cache.ms)}`] : []),
   ];
 
+  const facts = [
+    { label: "Profile", value: titleCase(task.worker_profile) },
+    ...settings.map(({ name, label, requested, reason }) => ({
+      label: name,
+      value: `${label}${requested ? ` (requested ${requested})` : ""}`,
+      note: reason,
+    })),
+    ...(usage
+      ? [
+          {
+            label: "Context",
+            value: usage.status,
+            note: usage.note,
+            warning: usage.warning,
+          },
+        ]
+      : []),
+    ...(usage?.categories ?? []).map(({ name, tokens }) => ({
+      label: name,
+      value: formatCount(tokens),
+    })),
+    ...(cacheText
+      ? [
+          {
+            label: "Cache",
+            value: cacheText.status,
+            note: `${cacheText.note} ${PROMPT_CACHE_HELP}`,
+          },
+        ]
+      : []),
+  ];
+
   return (
     <Disclosure
       id={`run:${task.id}`}
       title={summary.join(" · ")}
-      content={() => (
-        <Box flexDirection="column">
-          <Text dimColor>Worker profile: {titleCase(task.worker_profile)}</Text>
-          {settings.map(({ name, label, requested, reason }) => (
-            <Text dimColor>
-              {name}: {label}
-              {requested ? ` (requested ${requested})` : ""}
-              {reason ? `. ${reason}` : ""}
-            </Text>
-          ))}
-          {usage && (
-            <Text
-              {...(usage.warning ? { color: "warning" } : { dimColor: true })}
-            >
-              {usage.status}. {usage.note}
-            </Text>
-          )}
-          {usage?.categories.map(({ name, tokens }) => (
-            <Text dimColor>
-              {"  "}
-              {name}: {formatCount(tokens)}
-            </Text>
-          ))}
-          {cacheText && (
-            <Text dimColor>
-              {cacheText.status}. {cacheText.note} {PROMPT_CACHE_HELP}
-            </Text>
-          )}
-        </Box>
-      )}
+      quiet
+      content={() => <Facts facts={facts} />}
     />
   );
 }

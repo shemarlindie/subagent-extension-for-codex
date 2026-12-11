@@ -5,28 +5,25 @@ import { TaskPage } from "../features/inspector/task-page.tsx";
 import { ProjectsPage } from "../features/projects/projects-page.tsx";
 import { WorkerNotices } from "../features/providers/worker-notices.tsx";
 import { SettingsPage } from "../features/settings/settings-page.tsx";
-import { TaskFilters } from "../features/tasks/task-filters.tsx";
 import { TaskList } from "../features/tasks/task-list.tsx";
+import { Frame } from "../layout/frame.tsx";
 import { Box } from "../ui/elements.ts";
 import { view } from "../ui/view.ts";
 import { DialogPage } from "./dialog-page.tsx";
 import { Header } from "./header.tsx";
-import { Notices } from "./notices.tsx";
 
-/** The task list, with its scope and filters. */
+/** The task list, under its scope and main actions. */
 const TaskListPage = () => (
-  <Box flexDirection="column">
-    <Header />
-    <WorkerNotices />
-    <TaskFilters />
-    <Box flexDirection="column" overflowY="scroll">
+  <Frame header={<Header />} headerRows={2}>
+    <Box flexDirection="column" gap="sm">
+      <WorkerNotices />
       <TaskList />
     </Box>
-  </Box>
+  </Frame>
 );
 
-/** The page the panel's state asks for. A dialog takes its page's place. */
-function CurrentPage() {
+/** The pane: the page the panel's state asks for. A dialog takes its page's place. */
+export function App() {
   const { state } = view();
   const { dialog, newTask, page } = state;
   const task = selectedTask(state);
@@ -41,11 +38,3 @@ function CurrentPage() {
 
   return task ? <TaskPage task={task} /> : <TaskListPage />;
 }
-
-/** The whole pane: one page at a time, in a single column. */
-export const App = () => (
-  <Box flexDirection="column">
-    <Notices />
-    <CurrentPage />
-  </Box>
-);

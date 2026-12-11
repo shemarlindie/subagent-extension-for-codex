@@ -1,44 +1,61 @@
-import { Box, Button, Text } from "./elements.ts";
+import { Box, Text } from "./elements.ts";
 import { Help } from "./feedback.tsx";
+import { Icon, type IconName } from "./icon.tsx";
+import { Marked } from "./marked.tsx";
+import { RowButton } from "./row-button.tsx";
 
-type ToggleProps = {
+type OptionProps = {
   id: string;
   label: string;
-  /** What turning it on does, below the label. */
-  help?: string;
+  /** What choosing it does, below the label. */
+  help?: string | undefined;
   checked: boolean;
   disabled?: boolean;
-  onChange: (checked: boolean) => void;
+  /** Draws a mark for a choice of one among several. */
+  radio?: boolean;
+  onPress: () => void;
 };
 
-/** A choice that is on or off. */
-export function Toggle({
+/** A choice with a mark that shows whether it is on. All of it can be pressed. */
+export function Option({
   id,
   label,
   help,
   checked,
-  disabled,
-  onChange,
-}: ToggleProps) {
-  const text = `${checked ? "[x]" : "[ ]"} ${label}`;
+  disabled = false,
+  radio = false,
+  onPress,
+}: OptionProps) {
+  const icon: IconName = `${radio ? "radio" : "checkbox"}-${checked ? "on" : "off"}`;
 
   return (
-    <Box flexDirection="column">
-      {disabled ? (
-        <Text dimColor>{text}</Text>
-      ) : (
-        <Button
-          key={`toggle-${id}`}
-          label={text}
-          plain
-          onPress={() => onChange(!checked)}
-        />
-      )}
-      {help && (
-        <Box paddingLeft={4}>
-          <Help>{help}</Help>
+    <RowButton
+      id={id}
+      label={`${checked ? "✓ " : ""}${label}`}
+      onPress={() => {
+        if (!disabled) onPress();
+      }}
+    >
+      <Marked lines mark={<Icon name={icon} dim={disabled} />}>
+        <Box flexDirection="column" flexShrink={1}>
+          <Text dimColor={disabled}>{label}</Text>
+          {help && <Help>{help}</Help>}
         </Box>
-      )}
-    </Box>
+      </Marked>
+    </RowButton>
   );
 }
+
+type ToggleProps = Omit<OptionProps, "onPress" | "radio"> & {
+  onChange: (checked: boolean) => void;
+};
+
+/** A choice that is on or off. */
+export const Toggle = ({ id, checked, onChange, ...props }: ToggleProps) => (
+  <Option
+    {...props}
+    id={`toggle-${id}`}
+    checked={checked}
+    onPress={() => onChange(!checked)}
+  />
+);

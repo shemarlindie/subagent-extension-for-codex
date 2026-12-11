@@ -10,13 +10,13 @@ import {
 } from "../../../../../panel/features/projects/selectors.ts";
 import type { Project } from "../../../../../panel/features/projects/types.ts";
 import { errorMessage } from "../../../../../panel/shared/utils/error-message.ts";
+import { Page } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
 import { CommandLine } from "../../ui/command-line.tsx";
 import { Box, Text } from "../../ui/elements.ts";
-import { Help, Loading } from "../../ui/feedback.tsx";
-import { Field } from "../../ui/field.tsx";
-import { MenuButton, MenuItems } from "../../ui/menu.tsx";
-import { Page } from "../../ui/page.tsx";
+import { Empty, Failure, Help, Loading } from "../../ui/feedback.tsx";
+import { Menu } from "../../ui/menu.tsx";
+import { RenameField } from "../../ui/rename-field.tsx";
 import { view } from "../../ui/view.ts";
 import { FolderTrustPrompt } from "./folder-trust-prompt.tsx";
 import { ProjectArchive } from "./project-archive.tsx";
@@ -81,26 +81,25 @@ function ProjectName({ project }: { project: Project }) {
   const draft = local.get<string | undefined>(key, undefined);
   const name = projectDisplayName(project);
 
-  if (draft === undefined) return <Text bold>{name}</Text>;
+  if (draft === undefined) return <Text weight="medium">{name}</Text>;
+
+  const rename = async (value: string) => {
+    controller.projects.clearError();
+
+    if (
+      value.trim() === name ||
+      (await controller.projects.manage(project.repository, value))
+    ) {
+      local.set(key, undefined);
+    }
+  };
 
   return (
-    <Field
+    <RenameField
       id={key}
-      label="Project name"
-      value={draft}
-      submitLabel="rename"
-      autoFocus
-      onInput={(value) => local.hold(key, value)}
-      onSubmit={async (value) => {
-        controller.projects.clearError();
-
-        if (
-          value.trim() === name ||
-          (await controller.projects.manage(project.repository, value))
-        ) {
-          local.set(key, undefined);
-        }
-      }}
+      placeholder="Project name"
+      draft={draft}
+      onSave={rename}
     />
   );
 }
@@ -137,16 +136,18 @@ function ProjectRow({ project }: { project: Project }) {
   const disabled = state.busy || !state.connected || !state.scopeKnown;
 
   return (
-    <Box key={repository} flexDirection="column">
-      <Box columnGap={2}>
-        <Box flexGrow={1} columnGap={2}>
-          <ProjectName project={project} />
-          {kind === "parent" && <Text dimColor>Parent approval</Text>}
+    <Box key={repository} flexDirection="column" gap="xs">
+      <Box columnGap="xs" alignItems="center">
+        <Box flexDirection="column" flexGrow={1} flexShrink={1}>
+          <Box columnGap={1} alignItems="center">
+            <ProjectName project={project} />
+            {kind === "parent" && <Help>Parent approval</Help>}
+          </Box>
+          <Text dimColor mono size="footnote" wrap="truncate-middle">
+            {repository}
+          </Text>
         </Box>
-        <MenuButton id={`project-${repository}`} />
-      </Box>
-      <Box paddingLeft={2} flexDirection="column">
-        <MenuItems
+        <Menu
           id={`project-${repository}`}
           items={[
             {
@@ -180,10 +181,9 @@ function ProjectRow({ project }: { project: Project }) {
             },
           ]}
         />
-        <Text dimColor>{repository}</Text>
-        <GitNote project={project} />
-        <ProjectTrust repository={repository} />
       </Box>
+      <GitNote project={project} />
+      <ProjectTrust repository={repository} />
     </Box>
   );
 }
@@ -215,19 +215,24 @@ export function ProjectsPage() {
         <Action
           id="project-add"
           label="Add project"
+          primary
           disabled={busy || !state.connected || !state.scopeKnown}
           onPress={() => controller.projects.add()}
         />
       }
     >
-      <Box flexDirection="column" gap={1}>
-        {formError && <Text color="error">{formError}</Text>}
-        {!projectsLoaded && <Loading />}
-        {projectsLoaded && !projects.length && <Help>No saved projects.</Help>}
-        {projects.map((project) => (
-          <ProjectRow project={project} />
-        ))}
-      </Box>
+      {formError && <Failure>{formError}</Failure>}
+      {!projectsLoaded && <Loading />}
+      {projectsLoaded && !projects.length && (
+        <Empty>Add a folder to start tasks in it.</Empty>
+      )}
+      {projects.length > 0 && (
+        <Box flexDirection="column" gap="md">
+          {projects.map((project) => (
+            <ProjectRow project={project} />
+          ))}
+        </Box>
+      )}
     </Page>
   );
 }

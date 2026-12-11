@@ -4,8 +4,10 @@ import {
   type TrustPrompt,
 } from "../../../../../core/shared/projects/folder-trust.ts";
 import { Action } from "../../ui/action.tsx";
-import { Box, Text } from "../../ui/elements.ts";
-import { Help, Notice } from "../../ui/feedback.tsx";
+import { Actions } from "../../ui/actions.tsx";
+import { Card } from "../../ui/card.tsx";
+import { Text } from "../../ui/elements.ts";
+import { Failure, Help } from "../../ui/feedback.tsx";
 import { view } from "../../ui/view.ts";
 
 type FolderTrustPromptProps = {
@@ -35,11 +37,13 @@ export function FolderTrustPrompt({
   };
 
   return (
-    <Notice>
-      <Text bold>
+    <Card tone="info">
+      <Text weight="semibold">
         {starting ? "Trust this folder in Codex?" : "Codex folder trust"}
       </Text>
-      <Text>{repository ?? trust?.repository ?? ""}</Text>
+      <Text mono size="footnote" wrap="truncate-middle">
+        {repository ?? trust?.repository ?? ""}
+      </Text>
       {trust && (!starting || error) && (
         <Text>
           Current status: {trust.effective ?? "undecided"}
@@ -48,12 +52,19 @@ export function FolderTrustPrompt({
             : ""}
         </Text>
       )}
-      <Text dimColor>{folderTrustHelp}</Text>
-      {error && <Text color="error">{error}</Text>}
+      <Help>{folderTrustHelp}</Help>
+      {error && <Failure>{error}</Failure>}
       {!trust && !error && <Help>Reading folder trust…</Help>}
-      <Box columnGap={1} flexWrap="wrap">
+      <Actions>
+        <Action
+          id="folder-cancel"
+          label="Cancel"
+          quiet
+          disabled={busy}
+          onPress={onCancel}
+        />
         {trust &&
-          (["trusted", "untrusted"] as const).map((choice) => (
+          (["untrusted", "trusted"] as const).map((choice) => (
             <Action
               id={`folder-${choice}`}
               label={labels[choice]}
@@ -70,14 +81,7 @@ export function FolderTrustPrompt({
         {!trust && error && onRetry && (
           <Action id="folder-retry" label="Retry" onPress={onRetry} />
         )}
-        <Action
-          id="folder-cancel"
-          label="Cancel"
-          quiet
-          disabled={busy}
-          onPress={onCancel}
-        />
-      </Box>
-    </Notice>
+      </Actions>
+    </Card>
   );
 }

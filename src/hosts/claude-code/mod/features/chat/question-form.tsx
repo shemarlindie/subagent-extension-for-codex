@@ -6,9 +6,13 @@ import type {
 } from "../../../../../panel/app/state/types.ts";
 import { questionAnswers } from "../../../../../panel/features/tasks/controls/question-answers.ts";
 import { Action } from "../../ui/action.tsx";
-import { Box, Button, Text } from "../../ui/elements.ts";
-import { Notice } from "../../ui/feedback.tsx";
+import { Actions } from "../../ui/actions.tsx";
+import { Card } from "../../ui/card.tsx";
+import { Box, Text } from "../../ui/elements.ts";
+import { Failure, Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
+import { Tabs } from "../../ui/tabs.tsx";
+import { Option } from "../../ui/toggle.tsx";
 import { updateSession, view } from "../../ui/view.ts";
 
 /** A change to one question's answer. It also takes back a skip. */
@@ -60,35 +64,23 @@ function Choices({
     });
   };
 
-  const mark = (label: string) => {
-    const on = chosen.includes(label);
-    if (multiple) return on ? "[x]" : "[ ]";
-
-    return on ? "(•)" : "( )";
-  };
-
   return (
-    <Box flexDirection="column">
+    <Box flexDirection="column" gap={0.4}>
       {options.map(({ label, description }, index) => (
-        <Box flexDirection="column">
-          <Button
-            key={`${id}-option-${index}`}
-            label={`${mark(label)} ${label}`}
-            plain
-            onPress={() => choose(label)}
-          />
-          {description && (
-            <Box paddingLeft={4}>
-              <Text dimColor>{description}</Text>
-            </Box>
-          )}
-        </Box>
+        <Option
+          id={`${id}-option-${index}`}
+          label={label}
+          help={description}
+          checked={chosen.includes(label)}
+          radio={!multiple}
+          onPress={() => choose(label)}
+        />
       ))}
       <Field
         id={`${id}-custom`}
-        label={options.length ? "Other" : "Answer"}
         placeholder="Write your own answer"
         value={custom}
+        rows={2}
         onInput={(value) =>
           onChange({
             custom: value,
@@ -195,34 +187,32 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
     );
   };
 
-  const mark = (index: number) => {
+  const status = (index: number) => {
     if (skipped.has(index)) return "–";
 
-    return answers[index]?.[1] ? "✓" : " ";
+    return answers[index]?.[1] ? "✓" : "";
   };
 
-  const hint = question.multiSelect ? "Choose any" : "Choose one";
-
   return (
-    <Notice tone="warning">
+    <Card tone="warning">
       {questions.length > 1 && (
-        <Box columnGap={2} flexWrap="wrap">
-          {questions.map(({ header }, index) => (
-            <Button
-              key={`question-step-${index}`}
-              label={header || `Question ${index + 1}`}
-              plain
-              onPress={() => show(index)}
-            >
-              <Text bold={index === active} dimColor={index !== active}>
-                {mark(index)} {header || `Question ${index + 1}`}
-              </Text>
-            </Button>
-          ))}
-        </Box>
+        <Tabs
+          id="question-step"
+          tabs={questions.map(({ header }, index) => ({
+            id: String(index),
+            label: header || `Question ${index + 1}`,
+            detail: status(index),
+          }))}
+          current={String(active)}
+          onSelect={(index) => show(Number(index))}
+        />
       )}
-      <Text bold>{question.question}</Text>
-      {question.options?.length ? <Text dimColor>{hint}</Text> : null}
+      <Box flexDirection="column">
+        <Text weight="semibold">{question.question}</Text>
+        {question.options?.length ? (
+          <Help>{question.multiSelect ? "Choose any" : "Choose one"}</Help>
+        ) : null}
+      </Box>
       <Choices
         id={`question-${request.id}-${active}`}
         question={question}
@@ -231,7 +221,14 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
         onChange={change}
         onSubmit={advance}
       />
-      <Box columnGap={1} flexWrap="wrap">
+      {error && <Failure>{error}</Failure>}
+      <Actions>
+        <Action
+          id="question-skip"
+          label={skipped.has(active) ? "Undo skip" : "Skip"}
+          quiet
+          onPress={() => (skipped.has(active) ? change({}) : skip())}
+        />
         {active > 0 && (
           <Action
             id="question-back"
@@ -240,19 +237,13 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
           />
         )}
         <Action
-          id="question-skip"
-          label={skipped.has(active) ? "Undo skip" : "Skip this question"}
-          onPress={() => (skipped.has(active) ? change({}) : skip())}
-        />
-        <Action
           id="question-next"
           label={sending ? "Respond" : "Next"}
           primary
           disabled={state.busy}
           onPress={advance}
         />
-      </Box>
-      {error && <Text color="error">{error}</Text>}
-    </Notice>
+      </Actions>
+    </Card>
   );
 }

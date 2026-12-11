@@ -1,29 +1,19 @@
 import type { MessageAttachment } from "../../../../../core/shared/attachments/model.ts";
 import type { ActivityGroup } from "../../../../../core/shared/tasks/activity/activity-events.ts";
 import { activityRow } from "../../../../../panel/features/tasks/activity/activity-row.ts";
-import { formatActivityTime } from "../../../../../panel/features/tasks/activity/activity-utils.ts";
 import { formatDuration } from "../../../../../panel/features/tasks/list/duration.ts";
-import { Disclosure } from "../../ui/disclosure.tsx";
-import { Box, Button, Text } from "../../ui/elements.ts";
-import { clip } from "../../ui/text.ts";
+import { Card } from "../../ui/card.tsx";
+import { Box, Text } from "../../ui/elements.ts";
+import { Help } from "../../ui/feedback.tsx";
+import { RowBody, RowButton } from "../../ui/row-button.tsx";
 import { view } from "../../ui/view.ts";
 import { MessageAttachments } from "../attachments/message-attachments.tsx";
 import { CommandText } from "../chat/message.tsx";
 import { PlanSteps } from "../chat/plan.tsx";
 import { WorkerMarkdown } from "../files/worker-markdown.tsx";
 import { ActivityContent } from "./activity-content.tsx";
+import { ActivityHeading } from "./activity-heading.tsx";
 import { EventBody, EventDetails } from "./event-details.tsx";
-
-const DOTS: Record<ActivityGroup["state"], { color?: string }> = {
-  running: { color: "suggestion" },
-  completed: { color: "success" },
-  failed: { color: "error" },
-  warning: { color: "warning" },
-  info: {},
-};
-
-/** The columns a heading's dot, clock and gaps take. */
-const HEADING_CHROME = 14;
 
 type ActivityGroupRowProps = {
   group: ActivityGroup;
@@ -49,7 +39,7 @@ export function ActivityGroupRow({
   thinking,
   runtimeMs,
 }: ActivityGroupRowProps) {
-  const { state, local, event } = view();
+  const { state, local } = view();
 
   const row = activityRow(group, { span, runtimeMs, preferences: state.host });
   const key = `open:debug:${group.id}`;
@@ -67,24 +57,18 @@ export function ActivityGroupRow({
 
   return (
     <Box key={`activity-${group.id}`} flexDirection="column">
-      <Button
-        key={`activity-heading-${group.id}`}
+      <RowButton
+        id={`activity-heading-${group.id}`}
         label={heading}
-        plain
         onPress={() => local.toggle(key)}
       >
-        <Text>
-          <Text {...DOTS[group.state]}>● </Text>
-          <Text bold>
-            {clip(heading, event.props.bodyColumns - HEADING_CHROME)}
-          </Text>
-          <Text dimColor>
-            {"  "}
-            {formatActivityTime(timestamp, state.host)}
-          </Text>
-        </Text>
-      </Button>
-      <Box flexDirection="column" paddingLeft={2}>
+        <ActivityHeading
+          title={heading}
+          state={group.state}
+          timestamp={timestamp}
+        />
+      </RowButton>
+      <RowBody>
         {row.users.map(({ text }) => (
           <CommandText text={text} />
         ))}
@@ -109,10 +93,8 @@ export function ActivityGroupRow({
             {...(row.plan.changed ? { only: row.plan.changed } : {})}
           />
         )}
-        {row.stats.map((text) => (
-          <Text dimColor>{text}</Text>
-        ))}
-        {row.startedResponse && <Text dimColor>Started a response...</Text>}
+        {row.stats.length > 0 && <Help>{row.stats.join(" · ")}</Help>}
+        {row.startedResponse && <Help>Started a response…</Help>}
         {row.content.map((item) => (
           <ActivityContent
             id={`activity:${item.id}`}
@@ -121,16 +103,17 @@ export function ActivityGroupRow({
           />
         ))}
         {open && (
-          <Disclosure
-            id={`debug:${group.id}`}
-            title={`Debug details · ${group.events.length} ${group.events.length === 1 ? "event" : "events"}`}
-            initiallyOpen
-            content={() => (
+          <Box flexDirection="column" paddingTop="xs">
+            <Card>
+              <Help>
+                {group.events.length}{" "}
+                {group.events.length === 1 ? "event" : "events"}
+              </Help>
               <EventDetails events={group.events} rawOnly={row.showsOwnText} />
-            )}
-          />
+            </Card>
+          </Box>
         )}
-      </Box>
+      </RowBody>
     </Box>
   );
 }

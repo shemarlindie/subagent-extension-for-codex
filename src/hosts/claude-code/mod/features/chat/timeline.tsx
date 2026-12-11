@@ -19,10 +19,13 @@ import {
   NEW_MESSAGES_ID,
   newMessagesIndex,
 } from "../../../../../panel/features/tasks/unread/new-messages.ts";
-import { Action } from "../../ui/action.tsx";
+import { Action, IconAction } from "../../ui/action.tsx";
+import { Card } from "../../ui/card.tsx";
 import { Disclosure } from "../../ui/disclosure.tsx";
+import { Divider } from "../../ui/divider.tsx";
 import { Box, Text } from "../../ui/elements.ts";
-import { Help, Loading, Notice } from "../../ui/feedback.tsx";
+import { Empty, Failure, Help, Loading } from "../../ui/feedback.tsx";
+import { Marked } from "../../ui/marked.tsx";
 import { view } from "../../ui/view.ts";
 import { BudgetNotice } from "./budget-notice.tsx";
 import { ChildCard } from "./child-agents.tsx";
@@ -78,6 +81,13 @@ type RowProps = {
   answerableTurn?: number;
 };
 
+/** Whether a row goes on with the worker's messages, which are named once. */
+const continues = (previous: TimelineItem | undefined) =>
+  previous?.kind === "message" && previous.message.from === "worker";
+
+const isChildRow = (item: TimelineItem | undefined) =>
+  item?.kind === "child" || item?.kind === "child-start";
+
 /** One row of Chat. An outcome shows with the reply before it. */
 function Row({
   task,
@@ -98,7 +108,9 @@ function Row({
         <Message
           task={task}
           message={item.message}
-          worker={providerName(task.provider, state.workers)}
+          {...(continues(items[index - 1])
+            ? {}
+            : { worker: providerName(task.provider, state.workers) })}
           streaming={item.id === writing}
           {...(outcome ? { outcome } : {})}
           answerable={
@@ -115,21 +127,19 @@ function Row({
       );
     case "answers":
       return (
-        <Box
-          flexDirection="column"
-          paddingX={1}
-          backgroundColor="userMessageBackground"
-        >
-          <Text bold>{item.from === "parent" ? "Parent agent" : "You"}</Text>
+        <Card filled>
+          <Text weight="semibold" size="footnote">
+            {item.from === "parent" ? "Parent agent" : "You"}
+          </Text>
           {item.answers.map(({ question, answer }) => (
             <Box flexDirection="column">
-              <Text dimColor>{question}</Text>
-              <Text italic={answer === SKIPPED_ANSWER}>
+              <Help>{question}</Help>
+              <Text dimColor={answer === SKIPPED_ANSWER}>
                 {answer === SKIPPED_ANSWER ? "Skipped" : answer}
               </Text>
             </Box>
           ))}
-        </Box>
+        </Card>
       );
 
     case "plan": {
@@ -151,19 +161,20 @@ function Row({
       return <ChildCard child={item} />;
     case "child-start":
       return (
-        <Text dimColor>
-          {item.name} started ·{" "}
-          {formatOutcomeTimestamp(item.timestamp, state.host)}
-        </Text>
+        <Box paddingX="xs">
+          <Marked mark={<Text dimColor>•</Text>}>
+            <Help>
+              {item.name} started ·{" "}
+              {formatOutcomeTimestamp(item.timestamp, state.host)}
+            </Help>
+          </Marked>
+        </Box>
       );
     case "note":
-      return (
-        <Text
-          {...(item.note === "failure" ? { color: "error" } : {})}
-          dimColor={item.note !== "failure"}
-        >
-          ── {item.text}
-        </Text>
+      return item.note === "failure" ? (
+        <Failure>{item.text}</Failure>
+      ) : (
+        <Divider label={item.text} />
       );
   }
 }
@@ -174,15 +185,19 @@ function WorkspaceNotice({ task }: { task: Task }) {
   if (!reason || noticeDismissed(FALLBACK_NOTICES, task.id)) return null;
 
   return (
-    <Notice>
-      <Text>{reason}</Text>
-      <Action
-        id="workspace-dismiss"
-        label="Dismiss"
-        quiet
-        onPress={() => dismissNotice(FALLBACK_NOTICES, task.id)}
-      />
-    </Notice>
+    <Card>
+      <Box columnGap="xs">
+        <Box flexGrow={1} flexShrink={1}>
+          <Text>{reason}</Text>
+        </Box>
+        <IconAction
+          id="workspace-dismiss"
+          icon="close"
+          label="Dismiss"
+          onPress={() => dismissNotice(FALLBACK_NOTICES, task.id)}
+        />
+      </Box>
+    </Card>
   );
 }
 
@@ -243,6 +258,20 @@ export function Timeline({ task, timeline }: TimelineProps) {
   );
 
   const rows: (RenderElement | null)[] = [];
+  /** The child agents' rows drawn since the last other row, which sit together. */
+  let children: (RenderElement | null)[] = [];
+
+  const stackChildren = () => {
+    if (!children.length) return;
+
+    rows.unshift(
+      <Box flexDirection="column" gap="xs">
+        {children}
+      </Box>,
+    );
+
+    children = [];
+  };
 
   // A full drawing cuts its last text, so draw the newest rows first.
   for (let index = items.length - 1; index >= first; index--) {
@@ -256,22 +285,33 @@ export function Timeline({ task, timeline }: TimelineProps) {
       />
     );
 
-    if (row) rows.unshift(row);
+    if (isChildRow(items[index])) {
+      if (row) children.unshift(row);
+    } else {
+      stackChildren();
+      if (row) rows.unshift(row);
+    }
 
     if (index === divider) {
+      stackChildren();
+
       rows.unshift(
         <Box key={NEW_MESSAGES_ID}>
-          <Text color="suggestion">── New ──</Text>
+          <Box flexDirection="column" flexGrow={1}>
+            <Divider label="New" color="suggestion" />
+          </Box>
         </Box>,
       );
     }
   }
 
+  stackChildren();
+
   return (
-    <Box flexDirection="column" gap={1}>
+    <Box flexDirection="column" gap="md">
       <Earlier task={task} chat={chat} hidden={first > 0} />
       <WorkspaceNotice task={task} />
-      {rows.length ? rows : <Help>No messages yet.</Help>}
+      {rows.length ? rows : <Empty>No messages yet.</Empty>}
       {chat.newer && (
         <Action
           id="chat-newer"

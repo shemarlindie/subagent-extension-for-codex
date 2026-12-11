@@ -30,7 +30,7 @@ export function WorktreeActions({ task, changes }: WorktreeActionsProps) {
     state.busy || running || changes.loading || Boolean(changes.error);
 
   return (
-    <Box columnGap={2}>
+    <Box columnGap="sm" alignItems="center">
       {task.workspace_removed ? (
         <Action
           id="delete-branch"

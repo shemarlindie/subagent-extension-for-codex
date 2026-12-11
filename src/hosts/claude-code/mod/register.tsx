@@ -194,10 +194,13 @@ export function register(on: On) {
     { component: "Pane", requestId: PANE },
     async (_$, event, next) => {
       const result = await next(event);
-      const { offset, bodyRows, contentRows } = event;
+      const { by, offset, bodyRows, contentRows } = event;
 
       if (!result.deny) {
-        panel?.reader.scrolled(offset + bodyRows >= contentRows);
+        panel?.reader.scrolled({
+          by,
+          below: contentRows - bodyRows - offset,
+        });
       }
 
       return result;

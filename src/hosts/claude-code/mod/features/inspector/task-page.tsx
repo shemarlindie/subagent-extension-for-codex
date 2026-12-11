@@ -1,15 +1,18 @@
 import { projectApproved } from "../../../../../panel/features/projects/selectors.ts";
 import { formatArchivedAt } from "../../../../../panel/features/tasks/archive/archived-at.ts";
 import type { Tab, Task } from "../../../../../panel/features/tasks/types.ts";
-import { Action } from "../../ui/action.tsx";
-import { Box, Button, Text } from "../../ui/elements.ts";
-import { Field } from "../../ui/field.tsx";
-import { MenuButton, MenuItems } from "../../ui/menu.tsx";
-import { clip } from "../../ui/text.ts";
+import { Frame } from "../../layout/frame.tsx";
+import { backGap } from "../../layout/page.tsx";
+import { Action, IconAction } from "../../ui/action.tsx";
+import { Box, Text } from "../../ui/elements.ts";
+import { Help } from "../../ui/feedback.tsx";
+import { Menu } from "../../ui/menu.tsx";
+import { RenameField } from "../../ui/rename-field.tsx";
+import { Tabs } from "../../ui/tabs.tsx";
 import { view } from "../../ui/view.ts";
 import { Activity } from "../activity/activity.tsx";
 import { Changes } from "../changes/changes.tsx";
-import { ChatFooter } from "../chat/chat-footer.tsx";
+import { ChatFooter, chatFooterRows } from "../chat/chat-footer.tsx";
 import { chatTimeline, Timeline } from "../chat/timeline.tsx";
 import { TaskDot } from "../tasks/task-row.tsx";
 import { Details } from "./details.tsx";
@@ -21,70 +24,47 @@ const TABS: Record<Tab, string> = {
   details: "Details",
 };
 
-/** The columns the title row's button, menu, dot and gaps take. */
-const TITLE_CHROME = 16;
+/** The title row and tabs. */
+const HEADER_ROWS = 3.4;
 
 const renameKey = (taskId: string) => `rename:${taskId}`;
 
-/** The task's title, or a field that renames it. */
-function Title({ task }: { task: Task }) {
-  const { controller, local, event } = view();
-  const key = renameKey(task.id);
-  const draft = local.get<string | undefined>(key, undefined);
-
-  if (draft === undefined) {
-    return (
-      <Text bold>
-        {clip(task.title, event.props.bodyColumns - TITLE_CHROME)}
-      </Text>
-    );
-  }
-
-  return (
-    <Field
-      id={key}
-      label="Title"
-      value={draft}
-      submitLabel="rename"
-      autoFocus
-      onInput={(value) => local.hold(key, value)}
-      onSubmit={async (value) => {
-        const title = value.trim();
-
-        if (title && title !== task.title) {
-          await controller.taskActions.rename(task, title);
-        }
-
-        local.set(key, undefined);
-      }}
-    />
-  );
-}
-
-/** The open task's title, menu and notices. */
+/** The open task's title and menu. */
 function TaskHeader({ task }: { task: Task }) {
   const { controller, local, state } = view();
   const { taskActions } = controller;
+  const draft = local.get<string | undefined>(renameKey(task.id), undefined);
 
-  const removed =
-    state.projectsLoaded && !projectApproved(state.projects, task.repository);
+  const rename = async (value: string) => {
+    const title = value.trim();
+    if (title && title !== task.title) await taskActions.rename(task, title);
+    local.set(renameKey(task.id), undefined);
+  };
 
   return (
-    <Box flexDirection="column">
-      <Box columnGap={1}>
-        <Action
-          id="task-back"
-          label="‹ Tasks"
-          quiet
-          onPress={() => controller.selection.back()}
-        />
-        <TaskDot task={task} />
-        <Box flexGrow={1}>
-          <Title task={task} />
+    <Box columnGap={backGap()} alignItems="center" minHeight={1.4}>
+      <IconAction
+        id="task-back"
+        icon="back"
+        label="Tasks"
+        onPress={() => controller.selection.back()}
+      />
+      {draft === undefined ? (
+        <Box columnGap={1} flexGrow={1} flexShrink={1} alignItems="center">
+          <Text size="heading" weight="semibold" wrap="truncate-end">
+            {task.title}
+          </Text>
+          <TaskDot task={task} />
         </Box>
-        <MenuButton id="task" />
-      </Box>
-      <MenuItems
+      ) : (
+        <RenameField
+          id={renameKey(task.id)}
+          placeholder="Task title"
+          draft={draft}
+          onSave={rename}
+        />
+      )}
+      <Menu
         id="task"
         items={[
           {
@@ -116,21 +96,34 @@ function TaskHeader({ task }: { task: Task }) {
           },
         ]}
       />
+    </Box>
+  );
+}
+
+/** Why the open task can't go on as usual. */
+function TaskNotices({ task }: { task: Task }) {
+  const { controller, state } = view();
+
+  const removed =
+    state.projectsLoaded && !projectApproved(state.projects, task.repository);
+
+  if (!task.archived_at && !removed) return null;
+
+  return (
+    <Box flexDirection="column" gap="xs">
       {task.archived_at && (
-        <Box columnGap={2}>
-          <Text dimColor>
-            Archived {formatArchivedAt(task.archived_at, state.host)}
-          </Text>
+        <Box columnGap="sm" alignItems="center">
+          <Help>Archived {formatArchivedAt(task.archived_at, state.host)}</Help>
           <Action
             id="task-unarchive"
             label="Unarchive"
             quiet
-            onPress={() => taskActions.archive.toggle(task)}
+            onPress={() => controller.taskActions.archive.toggle(task)}
           />
         </Box>
       )}
       {removed && (
-        <Text color="warning">
+        <Text color="warning" size="footnote">
           Add this project again before starting another turn. You can still
           view its task history.
         </Text>
@@ -140,35 +133,47 @@ function TaskHeader({ task }: { task: Task }) {
 }
 
 /** Switches between the task's views. */
-function Tabs({ task }: { task: Task }) {
+function TaskTabs({ task }: { task: Task }) {
   const { controller, state } = view();
   const { tab, changeCounts } = state;
 
   const files =
-    changeCounts?.task === task.id ? (changeCounts.data?.files ?? 0) : 0;
+    changeCounts?.task === task.id ? changeCounts.data?.files : undefined;
 
   return (
-    <Box columnGap={3}>
-      {(Object.keys(TABS) as Tab[]).map((id) => (
-        <Button
-          key={`tab-${id}`}
-          label={TABS[id]}
-          plain
-          onPress={() => controller.selection.setTab(id)}
-        >
-          <Text bold={id === tab} underline={id === tab} dimColor={id !== tab}>
-            {TABS[id]}
-            {id === "changes" && files > 0 ? ` ${files}` : ""}
-          </Text>
-        </Button>
-      ))}
+    <Tabs
+      id="tab"
+      tabs={(Object.keys(TABS) as Tab[]).map((id) => ({
+        id,
+        label: TABS[id],
+        ...(id === "changes" && files ? { detail: String(files) } : {}),
+      }))}
+      current={tab}
+      onSelect={(id) => controller.selection.setTab(id)}
+    />
+  );
+}
+
+/** Returns to the end of Chat or Activity. */
+function LatestButton({ task }: { task: Task }) {
+  const { reader, state } = view();
+  const unread = task.unread ? "Unread messages ↓" : "Latest message ↓";
+
+  return (
+    <Box justifyContent="center">
+      <Action
+        id="show-latest"
+        label={state.tab === "chat" ? unread : "Latest activity ↓"}
+        onPress={() => reader.showLatest()}
+      />
     </Box>
   );
 }
 
 /** The open task: its header, then one of its views. */
 export function TaskPage({ task }: { task: Task }) {
-  const { tab } = view().state;
+  const { reader, state } = view();
+  const { tab } = state;
   const timeline = tab === "chat" ? chatTimeline(task) : undefined;
 
   const content = {
@@ -179,13 +184,27 @@ export function TaskPage({ task }: { task: Task }) {
   };
 
   return (
-    <Box flexDirection="column">
-      <TaskHeader task={task} />
-      <Tabs task={task} />
-      <Box flexDirection="column" overflowY="scroll">
+    <Frame
+      headerRows={HEADER_ROWS}
+      header={
+        <Box flexDirection="column" gap="sm">
+          <TaskHeader task={task} />
+          <TaskTabs task={task} />
+        </Box>
+      }
+      {...(tab === "chat"
+        ? {
+            fromEnd: true,
+            footer: <ChatFooter task={task} timeline={timeline} />,
+            footerRows: chatFooterRows(task),
+          }
+        : {})}
+      {...(reader.atLatest ? {} : { above: <LatestButton task={task} /> })}
+    >
+      <Box flexDirection="column" gap="sm">
+        <TaskNotices task={task} />
         {content[tab]()}
       </Box>
-      {tab === "chat" && <ChatFooter task={task} timeline={timeline} />}
-    </Box>
+    </Frame>
   );
 }

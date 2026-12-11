@@ -2,7 +2,7 @@ import {
   pinnedPlan,
   planProgress,
 } from "../../../../../core/shared/tasks/plan.ts";
-import { labelFromKey } from "../../../../../core/shared/text.ts";
+import { titleCase } from "../../../../../core/shared/text.ts";
 import type { Task } from "../../../../../panel/app/state/types.ts";
 import { composerMode } from "../../../../../panel/features/tasks/chat/chat-model.ts";
 import {
@@ -11,25 +11,35 @@ import {
   type StatusTone,
 } from "../../../../../panel/features/tasks/list/task-status.ts";
 import { isPinned } from "../../../../../panel/features/tasks/pins/pin-order.ts";
-import { Box, Button, Text } from "../../ui/elements.ts";
-import { MenuButton, MenuItems } from "../../ui/menu.tsx";
+import { Box, Text } from "../../ui/elements.ts";
+import { Icon, type IconName } from "../../ui/icon.tsx";
+import { Marked } from "../../ui/marked.tsx";
+import { Menu } from "../../ui/menu.tsx";
+import { RowButton } from "../../ui/row-button.tsx";
 import { clip } from "../../ui/text.ts";
-import { view } from "../../ui/view.ts";
+import { isRoomy, view } from "../../ui/view.ts";
 
 /** The pane width from which rows name their worker. */
 const WORKER_COLUMNS = 70;
 
-/** The most of the width a row's details take, so titles keep the rest. */
-const DETAILS_SHARE = 0.4;
-
-/** The columns a row's dot, menu and gaps take. */
-const ROW_CHROME = 6;
+/** The most details show, so titles keep the rest of the row. */
+const DETAILS_CHARS = 40;
+const NARROW_DETAILS_CHARS = 16;
 
 const TONE_COLORS: Record<Exclude<StatusTone, "quiet">, string> = {
   working: "success",
   queued: "inactive",
   attention: "warning",
 };
+
+const WORKER_ICONS: Partial<Record<string, IconName>> = {
+  researcher: "researcher",
+  reviewer: "reviewer",
+  implementer: "implementer",
+};
+
+const workerIcon = (profile: string): IconName =>
+  WORKER_ICONS[profile] ?? "worker";
 
 type TaskRowProps = {
   task: Task;
@@ -53,12 +63,45 @@ function openAsk(task: Task) {
     : undefined;
 }
 
-/** A dot for a task that needs input, is working or has something unread. */
-export function TaskDot({ task }: { task: Task }) {
-  const tone = statusTone(rowStatus(task).kind);
-  if (tone !== "quiet") return <Text color={TONE_COLORS[tone]}>●</Text>;
+type TaskDotProps = {
+  task: Task;
+  /** Draws a muted dot for a task that has nothing to show. */
+  always?: boolean;
+};
 
-  return task.unread ? <Text color="suggestion">●</Text> : <Text> </Text>;
+/** A dot for a task that needs input, is working or has something unread. */
+export function TaskDot({ task, always = false }: TaskDotProps) {
+  const tone = statusTone(rowStatus(task).kind);
+  const unread = task.unread ? "suggestion" : undefined;
+  const color = tone === "quiet" ? unread : TONE_COLORS[tone];
+
+  if (!color && !always) return null;
+
+  return (
+    <Text size="footnote" {...(color ? { color } : { dimColor: true })}>
+      ●
+    </Text>
+  );
+}
+
+/** What a row says after its title, as far as it fits. */
+function rowDetails(task: Task, project: string | undefined) {
+  const { kind, label } = rowStatus(task);
+  const plan = pinnedPlan(task.plan);
+  const progress = plan && planProgress(plan.steps);
+
+  const details = [
+    project,
+    view().event.props.bodyColumns >= WORKER_COLUMNS &&
+      titleCase(task.worker_profile),
+    progress && `${progress.done}/${progress.total}`,
+    statusTone(kind) !== "quiet" && label,
+  ].filter((detail) => typeof detail === "string");
+
+  return clip(
+    details.join(" · "),
+    isRoomy() ? DETAILS_CHARS : NARROW_DETAILS_CHARS,
+  );
 }
 
 /** A task in the list, with its actions behind a menu. */
@@ -71,82 +114,105 @@ export function TaskRow({
   onPick,
   moves,
 }: TaskRowProps) {
-  const { controller, event } = view();
+  const { controller, state } = view();
   const { taskActions } = controller;
   const pinned = isPinned(task);
-  const { kind, label } = rowStatus(task);
-  const plan = pinnedPlan(task.plan);
-  const progress = plan && planProgress(plan.steps);
   const ask = openAsk(task);
   const selecting = picked !== undefined;
-  const columns = event.props.bodyColumns;
-
-  const details = [
-    project,
-    columns >= WORKER_COLUMNS && labelFromKey(task.worker_profile),
-    progress && `${progress.done}/${progress.total}`,
-    statusTone(kind) !== "quiet" && label,
-  ].filter((detail) => typeof detail === "string");
-
-  const aside = clip(details.join(" · "), Math.floor(columns * DETAILS_SHARE));
-
-  const room =
-    columns - ROW_CHROME - (aside ? aside.length + 1 : 0) - (selecting ? 4 : 0);
+  const details = rowDetails(task, project);
 
   return (
-    <Box key={task.id} flexDirection="column">
-      <Box columnGap={1}>
-        {selecting && <Text>{picked ? "[x]" : "[ ]"}</Text>}
-        <TaskDot task={task} />
-        <Box flexGrow={1} flexShrink={1}>
-          <Button
-            key={`task-${task.id}`}
-            label={task.title}
-            plain
-            onPress={selecting ? onPick : onOpen}
+    <Box key={task.id} alignItems="flex-start">
+      <Box flexDirection="column" flexGrow={1} flexShrink={1}>
+        <RowButton
+          id={`task-${task.id}`}
+          label={task.title}
+          onPress={selecting ? onPick : onOpen}
+        >
+          <Box
+            columnGap="sm"
+            alignItems="flex-start"
+            flexGrow={1}
+            flexShrink={1}
           >
-            <Text bold={current || Boolean(task.unread)}>
-              {clip(task.title, room)}
-            </Text>
-          </Button>
-        </Box>
-        {aside && <Text dimColor>{aside}</Text>}
-        {!selecting && <MenuButton id={`task-${task.id}`} />}
+            <Marked
+              lines
+              mark={
+                selecting ? (
+                  <Icon name={picked ? "checkbox-on" : "checkbox-off"} />
+                ) : (
+                  <TaskDot task={task} />
+                )
+              }
+            >
+              <Box
+                columnGap={1}
+                flexGrow={1}
+                flexShrink={1}
+                alignItems="flex-start"
+              >
+                {state.panelSettings.row_icons && (
+                  <Box height={1} alignItems="center" flexShrink={0}>
+                    <Icon name={workerIcon(task.worker_profile)} dim />
+                  </Box>
+                )}
+                <Box flexDirection="column" flexShrink={1}>
+                  <Text
+                    weight={current || task.unread ? "semibold" : "regular"}
+                    wrap="truncate-end"
+                  >
+                    {task.title}
+                  </Text>
+                  {ask && (
+                    <Text color="warning" size="footnote" wrap="truncate-end">
+                      {ask}
+                    </Text>
+                  )}
+                </Box>
+              </Box>
+            </Marked>
+            {details && (
+              <Box flexShrink={0} height={1} alignItems="center">
+                <Text dimColor size="footnote" tabular>
+                  {details}
+                </Text>
+              </Box>
+            )}
+          </Box>
+        </RowButton>
       </Box>
-      {ask && (
-        <Box paddingLeft={2}>
-          <Text color="warning" wrap="truncate-end">
-            {ask}
-          </Text>
+      {!selecting && (
+        // Centers the button on the row's first line.
+        <Box flexShrink={0} paddingTop={0.2}>
+          <Menu
+            id={`task-${task.id}`}
+            items={[
+              { id: "select", label: "Select", onPress: onPick },
+              {
+                id: "read",
+                label: task.unread ? "Mark read" : "Mark unread",
+                onPress: () => taskActions.unread.toggle(task),
+              },
+              {
+                id: "pin",
+                label: pinned ? "Unpin" : "Pin",
+                onPress: () => taskActions.pins.setPinned([task], !pinned),
+              },
+              ...(moves?.up
+                ? [{ id: "up", label: "Move up", onPress: moves.up }]
+                : []),
+              ...(moves?.down
+                ? [{ id: "down", label: "Move down", onPress: moves.down }]
+                : []),
+              {
+                id: "archive",
+                label: "Archive",
+                onPress: () => taskActions.archive.archive([task]),
+              },
+            ]}
+          />
         </Box>
       )}
-      <MenuItems
-        id={`task-${task.id}`}
-        items={[
-          { id: "select", label: "Select", onPress: onPick },
-          {
-            id: "read",
-            label: task.unread ? "Mark read" : "Mark unread",
-            onPress: () => taskActions.unread.toggle(task),
-          },
-          {
-            id: "pin",
-            label: pinned ? "Unpin" : "Pin",
-            onPress: () => taskActions.pins.setPinned([task], !pinned),
-          },
-          ...(moves?.up
-            ? [{ id: "up", label: "Move up", onPress: moves.up }]
-            : []),
-          ...(moves?.down
-            ? [{ id: "down", label: "Move down", onPress: moves.down }]
-            : []),
-          {
-            id: "archive",
-            label: "Archive",
-            onPress: () => taskActions.archive.archive([task]),
-          },
-        ]}
-      />
     </Box>
   );
 }

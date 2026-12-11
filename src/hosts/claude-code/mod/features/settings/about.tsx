@@ -15,7 +15,10 @@ import { Action } from "../../ui/action.tsx";
 import { CommandLine } from "../../ui/command-line.tsx";
 import { Disclosure } from "../../ui/disclosure.tsx";
 import { Box, Link, Text } from "../../ui/elements.ts";
-import { Help, Loading } from "../../ui/feedback.tsx";
+import { FactRow } from "../../ui/facts.tsx";
+import { Failure, Help, Loading } from "../../ui/feedback.tsx";
+import { Labeled } from "../../ui/labeled.tsx";
+import { Section } from "../../ui/section.tsx";
 import { view } from "../../ui/view.ts";
 
 const ATTEMPT = "page:about-attempt";
@@ -60,10 +63,11 @@ function Cli({ version, cli, pending, error, onRecheck }: CliProps) {
   return (
     <Disclosure
       id={`cli-${cliName}`}
-      title={`${cliName} CLI: ${version}`}
-      detail={status || undefined}
+      title={`${cliName} CLI`}
+      quiet
+      detail={[version, status].filter(Boolean).join(" · ")}
       content={() => (
-        <Box flexDirection="column">
+        <Box flexDirection="column" gap="xs">
           {readiness.message && <Text>{readiness.message}</Text>}
           {upgrade?.command && (
             <CommandLine label="Upgrade" command={upgrade.command} />
@@ -72,15 +76,15 @@ function Cli({ version, cli, pending, error, onRecheck }: CliProps) {
           {upgrade && updateUrl && (
             <Link href={updateUrl}>{cliName} update instructions</Link>
           )}
-          <Action
-            id={`recheck-${cliName}`}
-            label={pending ? "Checking…" : "Recheck version"}
-            disabled={pending}
-            onPress={onRecheck}
-          />
-          {error && (
-            <Text color="error">Couldn't recheck the CLI. {error}</Text>
-          )}
+          {error && <Failure>Couldn't recheck the CLI. {error}</Failure>}
+          <Box>
+            <Action
+              id={`recheck-${cliName}`}
+              label={pending ? "Checking…" : "Recheck version"}
+              disabled={pending}
+              onPress={onRecheck}
+            />
+          </Box>
         </Box>
       )}
     />
@@ -96,8 +100,8 @@ export function About({ search }: { search: SettingsSearch }) {
     return loading ? (
       <Loading />
     ) : (
-      <Box columnGap={2}>
-        <Text color="error">{error}</Text>
+      <Box columnGap="sm" alignItems="center">
+        <Failure>{error}</Failure>
         <Action id="about-retry" label="Retry" onPress={read} />
       </Box>
     );
@@ -113,40 +117,44 @@ export function About({ search }: { search: SettingsSearch }) {
     .filter(({ rows }) => rows.length);
 
   return (
-    <Box flexDirection="column" gap={1}>
+    <Box flexDirection="column" gap="lg">
       {visible.map(({ title, rows }) => (
-        <Box flexDirection="column">
-          <Text bold>{title}</Text>
-          {rows.map(({ label, value, cli, dataDirectory }) =>
-            cli ? (
-              <Cli
-                version={value}
-                cli={cli}
-                pending={loading}
-                error={error}
-                onRecheck={read}
-              />
-            ) : (
-              <Box columnGap={1}>
-                <Text dimColor>{label}:</Text>
-                <Box flexShrink={1}>
-                  <Text>{value}</Text>
-                </Box>
-                {dataDirectory && (
-                  <Action
-                    id="open-data-directory"
-                    label="Open"
-                    quiet
-                    onPress={() => controller.tool("app_open_data_directory")}
-                  />
-                )}
-              </Box>
-            ),
-          )}
-        </Box>
+        <Section title={title}>
+          <Box flexDirection="column" gap="xs">
+            {rows.map(({ label, value, cli, dataDirectory }) =>
+              cli ? (
+                <Cli
+                  version={value}
+                  cli={cli}
+                  pending={loading}
+                  error={error}
+                  onRecheck={read}
+                />
+              ) : (
+                <FactRow label={label}>
+                  <Text size="footnote">{value}</Text>
+                  {dataDirectory && (
+                    <Box paddingTop="xs">
+                      <Action
+                        id="open-data-directory"
+                        label="Open"
+                        onPress={() =>
+                          controller.tool("app_open_data_directory")
+                        }
+                      />
+                    </Box>
+                  )}
+                </FactRow>
+              ),
+            )}
+          </Box>
+        </Section>
       ))}
       {aboutDiagnosticsMatch(search) && (
-        <Box flexDirection="column">
+        <Labeled
+          label="Diagnostics"
+          help="Version and runtime details for bug reports, including the data directory and CLI path."
+        >
           <Action
             id="copy-diagnostics"
             label="Copy diagnostics"
@@ -157,11 +165,7 @@ export function About({ search }: { search: SettingsSearch }) {
               )
             }
           />
-          <Help>
-            Version and runtime details for bug reports. Includes the data
-            directory and, when available, the CLI path.
-          </Help>
-        </Box>
+        </Labeled>
       )}
     </Box>
   );

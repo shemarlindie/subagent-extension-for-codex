@@ -7,11 +7,9 @@ import {
 import { estimatedCostNote } from "../../../../../panel/features/tasks/shared/estimated-cost.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Box, Text } from "../../ui/elements.ts";
+import { Facts } from "../../ui/facts.tsx";
 import { view } from "../../ui/view.ts";
 import { WorktreeActions } from "../changes/worktree-actions.tsx";
-
-/** The columns the facts' labels take. */
-const LABEL_COLUMNS = 24;
 
 /** The Details tab: what the task is, where it runs and what it used. */
 export function Details({ task }: { task: Task }) {
@@ -29,23 +27,17 @@ export function Details({ task }: { task: Task }) {
   };
 
   return (
-    <Box flexDirection="column" gap={1}>
+    <Box flexDirection="column" gap="md" paddingTop="xs">
       <Text dimColor>{Object.values(taskMeta(task)).join(" · ")}</Text>
-      <Box flexDirection="column">
-        {Object.entries(facts).map(([label, value]) => (
-          <Box key={label} columnGap={1}>
-            <Box width={LABEL_COLUMNS} flexShrink={0}>
-              <Text dimColor>{label}</Text>
-            </Box>
-            <Box flexDirection="column" flexShrink={1}>
-              <Text>{String(value)}</Text>
-              {label === ESTIMATED_COST_LABEL && (
-                <Text dimColor>{estimatedCostNote("task")}</Text>
-              )}
-            </Box>
-          </Box>
-        ))}
-      </Box>
+      <Facts
+        facts={Object.entries(facts).map(([label, value]) => ({
+          label,
+          value: String(value),
+          ...(label === ESTIMATED_COST_LABEL
+            ? { note: estimatedCostNote("task") }
+            : {}),
+        }))}
+      />
       <WorktreeActions task={task} changes={counts} />
     </Box>
   );

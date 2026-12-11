@@ -9,8 +9,8 @@ import {
 } from "../../../../../panel/features/attachments/attachment-display.ts";
 import { readPreviewPages } from "../../../../../panel/features/file-preview/read-preview-pages.ts";
 import { Disclosure } from "../../ui/disclosure.tsx";
-import { Box, Link, Text } from "../../ui/elements.ts";
-import { Help, Loading } from "../../ui/feedback.tsx";
+import { Box, Link } from "../../ui/elements.ts";
+import { Failure, Help, Loading } from "../../ui/feedback.tsx";
 import { view } from "../../ui/view.ts";
 import { FileView } from "../files/file-view.tsx";
 import { fileUrl } from "../files/worker-markdown.tsx";
@@ -44,7 +44,7 @@ function AttachmentContent({ taskId, attachment }: AttachmentProps) {
 
   const content = () => {
     if (read.loading) return <Loading />;
-    if (read.error) return <Text color="error">{read.error}</Text>;
+    if (read.error) return <Failure>{read.error}</Failure>;
 
     if (read.value?.state !== "present") {
       return <Help>This attachment is no longer available.</Help>;
@@ -56,9 +56,9 @@ function AttachmentContent({ taskId, attachment }: AttachmentProps) {
   };
 
   return (
-    <Box flexDirection="column">
-      <Text dimColor>{attachmentOrigin(attachment)}</Text>
-      {attachment.summary && <Text dimColor>{attachment.summary}</Text>}
+    <Box flexDirection="column" gap="xs">
+      <Help>{attachmentOrigin(attachment)}</Help>
+      {attachment.summary && <Help>{attachment.summary}</Help>}
       {path.value && <Link href={fileUrl(path.value.path)} label="Open file" />}
       {content()}
     </Box>

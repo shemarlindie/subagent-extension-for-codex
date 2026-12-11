@@ -7,13 +7,18 @@ import {
   planCollapseChoice,
   planCollapsed,
 } from "../../../../../panel/features/tasks/plan/plan-collapse.ts";
-import { Box, Button, Text } from "../../ui/elements.ts";
+import { Card } from "../../ui/card.tsx";
+import { DisclosureRow } from "../../ui/disclosure.tsx";
+import { Box, Text } from "../../ui/elements.ts";
+import { Icon, type IconName } from "../../ui/icon.tsx";
+import { Marked } from "../../ui/marked.tsx";
+import { RowButton } from "../../ui/row-button.tsx";
 import { updateSession, view } from "../../ui/view.ts";
 
-const MARKS: Record<PlanStep["status"], string> = {
-  completed: "✓",
-  in_progress: "▸",
-  pending: "○",
+const ICONS: Record<PlanStep["status"], IconName> = {
+  completed: "done",
+  in_progress: "current",
+  pending: "pending",
 };
 
 type PlanStepsProps = {
@@ -24,28 +29,41 @@ type PlanStepsProps = {
 
 /** A plan's steps with their status, in order. */
 export const PlanSteps = ({ steps, only }: PlanStepsProps) => (
-  <Box flexDirection="column">
+  <Box flexDirection="column" gap={0.4}>
     {steps.map(
       ({ content, status }, index) =>
         (!only || only.includes(index)) && (
-          <Text
-            dimColor={status === "completed"}
-            bold={status === "in_progress"}
+          <Marked
+            lines
+            mark={<Icon name={ICONS[status]} dim={status !== "in_progress"} />}
           >
-            {MARKS[status]} {content}
-          </Text>
+            <Text
+              dimColor={status === "completed"}
+              weight={status === "in_progress" ? "medium" : "regular"}
+            >
+              {content}
+            </Text>
+          </Marked>
         ),
     )}
   </Box>
 );
 
+const isCollapsed = (taskId: string, plan: TaskPlan) =>
+  planCollapsed(
+    plan,
+    view().controller.session.get("task", taskId).planCollapse,
+  );
+
+/** The card's height while each step takes one line. */
+export const planCardRows = (taskId: string, plan: TaskPlan) =>
+  isCollapsed(taskId, plan) ? 2.8 : 3.3 + plan.steps.length * 1.2;
+
 type PlanCardProps = { taskId: string; plan: TaskPlan; working: boolean };
 
 /** The worker's plan above the composer while it has steps left. */
 export function PlanCard({ taskId, plan, working }: PlanCardProps) {
-  const { controller } = view();
-  const choice = controller.session.get("task", taskId).planCollapse;
-  const collapsed = planCollapsed(plan, choice);
+  const collapsed = isCollapsed(taskId, plan);
   const { done, total } = planProgress(plan.steps);
 
   const current =
@@ -56,29 +74,27 @@ export function PlanCard({ taskId, plan, working }: PlanCardProps) {
   const label = collapsed && !plan.stale ? (current?.content ?? title) : title;
 
   return (
-    <Box flexDirection="column">
-      <Button
-        key="plan"
+    <Card>
+      <RowButton
+        id="plan"
         label={title}
-        plain
         onPress={() =>
           updateSession("task", taskId, {
             planCollapse: planCollapseChoice(plan, !collapsed),
           })
         }
       >
-        <Text wrap="truncate-end">
-          {collapsed ? "▸" : "▾"} {label}
-          <Text dimColor>
-            {`  ${done} of ${total}${working || plan.stale ? "" : " · paused"}`}
-          </Text>
-        </Text>
-      </Button>
+        <DisclosureRow
+          open={!collapsed}
+          title={label}
+          detail={`${done} of ${total}${working || plan.stale ? "" : " · paused"}`}
+        />
+      </RowButton>
       {!collapsed && (
-        <Box paddingLeft={2}>
+        <Box paddingLeft="xs">
           <PlanSteps steps={plan.steps} />
         </Box>
       )}
-    </Box>
+    </Card>
   );
 }
