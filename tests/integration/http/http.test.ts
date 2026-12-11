@@ -434,7 +434,6 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
     const started = await client.callTool({
       name: "start_task",
       arguments: {
-        title: "Review [input]",
         description: "Review [input]",
         provider: "fixture",
         repository: dir,
@@ -718,7 +717,6 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
       const proxyStarted = await stdio.callTool({
         name: "start_task",
         arguments: {
-          title: "Review [input]",
           description: "Review [input]",
           provider: "fixture",
           repository: dir,
@@ -728,18 +726,22 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
 
       assert.equal(proxyStarted.isError, false);
 
-      const legacy = await stdio.callTool({
+      const misnamed = await stdio.callTool({
         name: "start_task",
         arguments: {
           description: "Review [input]",
           provider: "fixture",
           repository: dir,
-          context: ["excerpt"],
+          profile: "researcher",
         },
       });
 
-      assert.equal(legacy.isError, true);
-      assert.match(JSON.stringify(legacy.content), /replaced by attachments/);
+      assert.equal(misnamed.isError, true);
+
+      assert.match(
+        JSON.stringify(misnamed.content),
+        /Unrecognized key.*profile/,
+      );
 
       const proxyTask = panel(proxyStarted).result as {
         id: string;

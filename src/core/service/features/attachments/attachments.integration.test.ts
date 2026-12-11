@@ -176,7 +176,6 @@ test("each attachment kind is snapshotted with its generated title, and invalid 
 
   const rejected: [object, RegExp][] = [
     [{ attachments: ["text"] }, /Invalid input/],
-    [{ context: ["excerpt"] }, /replaced by attachments/],
     [{ attachments: [{ ...note, source: undefined }] }, /source/],
     [{ attachments: [{ ...note, summary: undefined }] }, /summary/],
     [{ attachments: [{ ...note, summary: "s".repeat(201) }] }, /one sentence/],

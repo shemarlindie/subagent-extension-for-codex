@@ -121,7 +121,7 @@ async function setup(t: TestContext) {
   return { c, rpc, post, request };
 }
 
-test("HTTP MCP resolves the extension permission setting regardless of host or argument permission metadata", async (t) => {
+test("HTTP MCP resolves the extension permission setting regardless of host metadata and rejects permission arguments", async (t) => {
   const { c, rpc, request } = await setup(t);
 
   c.settings.update("local", {
@@ -148,19 +148,8 @@ test("HTTP MCP resolves the extension permission setting regardless of host or a
     _meta: parentMeta,
   });
 
-  assert.equal(spoofed.result.isError, undefined, JSON.stringify(spoofed));
-
-  assert.equal(
-    spoofed.result.structuredContent.result.provider_options.claude
-      .permission_mode,
-    "auto",
-  );
-
-  assert.equal(
-    spoofed.result.structuredContent.result.provider_options.claude
-      .permission_source,
-    "setting",
-  );
+  assert.equal(spoofed.result.isError, true);
+  assert.match(JSON.stringify(spoofed.result.content), /parent_permissions/);
 });
 
 test("cookie-authenticated user tasks use the extension permission setting", async (t) => {

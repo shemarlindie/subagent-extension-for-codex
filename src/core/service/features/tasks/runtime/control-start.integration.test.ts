@@ -449,7 +449,6 @@ test("task tools honor defaults and explicit overrides without changing existing
 
   const other: any = await callTool(c, "bob", "start_task", {
     repository: repo,
-    title: "Other owner defaults",
     description: "Other owner defaults",
   });
 

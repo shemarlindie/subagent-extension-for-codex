@@ -60,7 +60,6 @@ export async function setup(
 export const input = (repository: string, description = "Investigate") => ({
   provider: "fixture",
   repository,
-  title: "Investigate task",
   description,
   workspace_strategy: "worktree",
 });
