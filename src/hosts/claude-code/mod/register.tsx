@@ -72,7 +72,24 @@ function engineHost($: Engine, directory: string): Host {
   };
 }
 
-/** Adds the Delegated Work pane and the command that opens it. */
+/** Opens the pane and returns what to tell whoever asked. */
+async function openPane($: Engine, options: { focus?: true } = {}) {
+  const { isPlaced, reason } = await $.ui.open({
+    id: PANE,
+    title: TITLE,
+    ...options,
+  });
+
+  if (isPlaced) return "Opened Delegated Work.";
+
+  // A command that starts a session can run before the app connects its
+  // display. The pane stays open and draws once it does.
+  return reason?.startsWith("no-surface")
+    ? "Delegated Work opens once the app connects to this session."
+    : (reason ?? "This surface can't show the panel.");
+}
+
+/** Adds the Delegated Work pane, with the command and tool that open it. */
 export function register(on: On) {
   let directory = "";
   let panel: Panel | undefined;
@@ -85,6 +102,17 @@ export function register(on: On) {
       name: "delegated-work",
       description: "Open the Delegated Work panel",
       immediate: true,
+    });
+
+    await $.tool.register({
+      name: "open_panel",
+      title: TITLE,
+      description:
+        "Open the Delegated Work panel beside this chat. Pass task_id to show an existing task. Task tools work without the panel.",
+      inputSchema: {
+        type: "object",
+        properties: { task_id: { type: "string" } },
+      },
     });
 
     return next(event);
@@ -116,27 +144,38 @@ export function register(on: On) {
     () => ({ isOffered: false }),
   );
 
-  on("command.run", { command: "delegated-work" }, async ($) => {
-    opening ??= openPanel(engineHost($, directory));
+  /** Starts the panel on its first opening and resumes its reads after. */
+  async function showPanel(host: Host) {
+    opening ??= openPanel(host);
     panel = await opening;
     panel.setShown(true);
 
-    const { isPlaced, reason } = await $.ui.open({
-      id: PANE,
-      title: TITLE,
-      focus: true,
-    });
+    return panel;
+  }
 
-    if (isPlaced) return { text: "Opened Delegated Work." };
+  on("command.run", { command: "delegated-work" }, async ($) => {
+    await showPanel(engineHost($, directory));
 
-    return {
-      // A command that starts a session can run before the app connects its
-      // display. The pane stays open and draws once it does.
-      text: reason?.startsWith("no-surface")
-        ? "Delegated Work opens once the app connects to this session."
-        : (reason ?? "This surface can't show the panel."),
-    };
+    return { text: await openPane($, { focus: true }) };
   });
+
+  on(
+    "tool.call",
+    { tool: "mcp__subagent-platform__open_panel" },
+    async ($, { task_id }) => {
+      const shown = await showPanel(engineHost($, directory));
+      // The user may be typing, so the pane doesn't take the keyboard.
+      const text = await openPane($);
+
+      try {
+        if (typeof task_id === "string") await shown.showTask(task_id);
+      } catch (error) {
+        return { deny: `${text} Could not show the task. ${String(error)}` };
+      }
+
+      return { result: text };
+    },
+  );
 
   on("ui.close", async (_$, event, next) => {
     if (event.id === PANE) panel?.setShown(false);

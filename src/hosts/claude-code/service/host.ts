@@ -20,7 +20,7 @@ export const claudeCodeHost: HostAdapter = {
   capabilities: {},
   instructions: serverInstructions(
     "Delegate work to Codex without leaving Claude Code.",
-    "The user opens the Delegated Work panel with /delegated-work.",
+    "Call open_panel when the user asks to see the Delegated Work panel or a task in it. They can also open it with /delegated-work.",
   ),
   hints(meta) {
     const directory = process.env.CLAUDE_PROJECT_DIR;

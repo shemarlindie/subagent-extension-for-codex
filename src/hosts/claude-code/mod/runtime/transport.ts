@@ -40,11 +40,16 @@ export class ModTransport implements Transport {
 
   /** Scopes the panel to the current session, which `/clear` replaces. */
   async rescope() {
-    const context = await this.tool<PanelData>("get_panel_context", {
-      conversation_id: await this.host.sessionId(),
-    });
+    await this.showContext({ conversation_id: await this.host.sessionId() });
+  }
 
-    this.events?.scope(context);
+  /** Shows a task in its own scope, which can be another session's. */
+  async showTask(id: string) {
+    await this.showContext({ task_id: id });
+  }
+
+  private async showContext(args: Record<string, unknown>) {
+    this.events?.scope(await this.tool<PanelData>("get_panel_context", args));
   }
 
   async tool<T>(

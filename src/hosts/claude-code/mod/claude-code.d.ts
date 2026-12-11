@@ -182,6 +182,15 @@ declare module "claude-code" {
         immediate?: true;
       }): Promise<unknown>;
     };
+    tool: {
+      /** Offers Claude a tool named `mcp__<plugin>__<name>`. */
+      register(tool: {
+        name: string;
+        title?: string;
+        description: string;
+        inputSchema?: Record<string, unknown>;
+      }): Promise<unknown>;
+    };
     mcp: {
       /** Calls a tool on a connected MCP server, named as `/mcp` lists it. */
       call(
@@ -248,6 +257,12 @@ declare module "claude-code" {
     isInteractive: boolean;
   };
 
+  /** A tool call, with the tool's arguments beside its name. */
+  type ToolCall = {
+    readonly tool: string;
+    readonly [argument: string]: unknown;
+  };
+
   /** The session a switch opened, or why a plugin or the engine refused it. */
   type SessionLoad =
     { id: string; skip?: undefined } | { id?: undefined; skip: string };
@@ -296,6 +311,15 @@ declare module "claude-code" {
         $: Engine,
         event: { args?: string },
       ) => Promise<{ text: string } | undefined>,
+    ): void;
+    (
+      event: "tool.call",
+      matcher: { tool: string },
+      /** Answers the call with a result, or with `deny` as an error. */
+      hook: (
+        $: Engine,
+        event: ToolCall,
+      ) => Promise<{ result: string } | { deny: string }>,
     ): void;
     (
       event: "tool.offer",

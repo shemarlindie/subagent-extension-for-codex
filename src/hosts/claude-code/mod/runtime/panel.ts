@@ -17,6 +17,8 @@ export type Panel = {
   reader: ChatReader;
   /** Follows the session that `/clear` or `/resume` puts under the panel. */
   rescope: () => void;
+  /** Opens a task, or throws if the service can't find it. */
+  showTask: (id: string) => Promise<void>;
   /** Pauses reads while the pane is closed. */
   setShown: (shown: boolean) => void;
 };
@@ -73,7 +75,7 @@ export async function openPanel(host: Host): Promise<Panel> {
   }, 1000);
 
   refreshOnReset(controller);
-  void controller.start();
+  const started = controller.start();
 
   return {
     host,
@@ -82,6 +84,12 @@ export async function openPanel(host: Host): Promise<Panel> {
     storage,
     reader,
     rescope: () => controller.run(() => transport.rescope()),
+    async showTask(id) {
+      // Connecting selects the session's scope, which would replace the task's.
+      await started;
+      await transport.showTask(id);
+      controller.backToTasks();
+    },
     setShown(next) {
       if (shown === next) return;
       shown = next;
