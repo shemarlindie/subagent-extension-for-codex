@@ -25,6 +25,10 @@ export type DraftFile = {
 export const draftFileIds = (files?: DraftFile[]) =>
   (files ?? []).map((file) => file.id).join();
 
+/** Whether any file is still loading, so a request would leave it out. */
+export const hasPendingFiles = (files?: readonly DraftFile[]) =>
+  Boolean(files?.some((file) => !file.upload));
+
 /** The hover preview's largest side at 2x pixel density. */
 const THUMBNAIL_SIZE = 400;
 

@@ -1,12 +1,15 @@
 import type { Delivery } from "../../../../../core/shared/tasks/model.ts";
 import type { Controller } from "../../../../app/state/controller.ts";
 import type { Task } from "../../../../app/state/types.ts";
-import { draftFileIds } from "../../../attachments/draft-file.ts";
+import {
+  draftFileIds,
+  hasPendingFiles,
+} from "../../../attachments/draft-file.ts";
 
 /**
  * Sends the task's composer draft and files, and records progress and any
- * failure in the task's session. It does nothing without a message or while
- * another action runs. `onStart` runs once a send begins.
+ * failure in the task's session. It does nothing without a message, or while a
+ * file loads or another action runs. `onStart` runs once a send begins.
  */
 export async function sendDraft(
   controller: Controller,
@@ -24,7 +27,14 @@ export async function sendDraft(
 
   const message = text.trim();
 
-  if (!message || composerSending || controller.getSnapshot().busy) return;
+  if (
+    !message ||
+    hasPendingFiles(files) ||
+    composerSending ||
+    controller.getSnapshot().busy
+  ) {
+    return;
+  }
 
   onStart?.();
 

@@ -241,6 +241,23 @@ test.each(["before rejection", "after rejection"])(
   },
 );
 
+test("Enter keeps the draft when a file starts loading before the next render", () => {
+  const { controller, input, type, enter, tool } = setup();
+  type("Review this");
+
+  // One render batch, so the composer still sees a draft without files.
+  act(() => {
+    controller.session.update("task", "task-1", {
+      files: [{ id: 1, name: "Spec.pdf", size: 8 }],
+    });
+
+    enter();
+  });
+
+  expect(tool).not.toHaveBeenCalled();
+  expect(input.value).toBe("Review this");
+});
+
 test("a timed out send reuses its ID until a same-named file replaces the attachment", async () => {
   vi.useFakeTimers();
 
