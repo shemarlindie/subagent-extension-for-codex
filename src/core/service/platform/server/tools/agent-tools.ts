@@ -122,6 +122,7 @@ export function agentTools(context: ToolContext) {
           budget: startSchema.shape.budget
             .unwrap()
             .extend(budgetRaiseSchema.shape)
+            .strict()
             .optional(),
         })
         // A misnamed field would otherwise start the task without it.

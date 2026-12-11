@@ -733,15 +733,14 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
           provider: "fixture",
           repository: dir,
           profile: "researcher",
+          budget: { max_cost: 5 },
         },
       });
 
       assert.equal(misnamed.isError, true);
-
-      assert.match(
-        JSON.stringify(misnamed.content),
-        /Unrecognized key.*profile/,
-      );
+      const misnamedError = JSON.stringify(misnamed.content);
+      assert.match(misnamedError, /Unrecognized key[^,]*profile/);
+      assert.match(misnamedError, /Unrecognized key[^,]*max_cost/);
 
       const proxyTask = panel(proxyStarted).result as {
         id: string;
