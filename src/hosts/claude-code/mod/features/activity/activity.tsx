@@ -15,8 +15,10 @@ import {
 import { messageAttachments } from "../../../../../panel/features/tasks/chat/chat-state.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action } from "../../ui/action.tsx";
+import { Dot } from "../../ui/dot.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Empty, Help, Loading } from "../../ui/feedback.tsx";
+import { Marked } from "../../ui/marked.tsx";
 import { RowBody } from "../../ui/row-button.tsx";
 import { view } from "../../ui/view.ts";
 import { MessageAttachments } from "../attachments/message-attachments.tsx";
@@ -37,11 +39,12 @@ function InitialRequest({ task, attachments }: InitialRequestProps) {
   return (
     <Box flexDirection="column">
       <Box paddingX="xs" paddingY="xs">
-        <ActivityHeading
-          title="Initial request"
-          state="info"
-          timestamp={task.created_at}
-        />
+        <Marked lines mark={<Dot tone="info" />}>
+          <ActivityHeading
+            title="Initial request"
+            timestamp={task.created_at}
+          />
+        </Marked>
       </Box>
       <RowBody>
         <CommandText text={conversation(task, [])[0].text} />

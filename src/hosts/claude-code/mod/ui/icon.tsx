@@ -121,6 +121,7 @@ export function Icon({ name, dim = false, spin }: IconProps) {
         alt=""
         width={width}
         height={16}
+        isInteractive={Boolean(spin)}
       />
     </Box>
   );

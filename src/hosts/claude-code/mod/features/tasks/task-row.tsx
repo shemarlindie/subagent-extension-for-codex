@@ -13,9 +13,8 @@ import { isPinned } from "../../../../../panel/features/tasks/pins/pin-order.ts"
 import { Dot } from "../../ui/dot.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Icon, type IconName } from "../../ui/icon.tsx";
-import { Marked } from "../../ui/marked.tsx";
 import { Menu } from "../../ui/menu.tsx";
-import { RowButton } from "../../ui/row-button.tsx";
+import { MarkedRowButton } from "../../ui/row-button.tsx";
 import { clip } from "../../ui/text.ts";
 import { isRoomy, view } from "../../ui/view.ts";
 
@@ -112,9 +111,16 @@ export function TaskRow({
   return (
     <Box key={task.id} alignItems="flex-start">
       <Box flexDirection="column" flexGrow={1} flexShrink={1}>
-        <RowButton
+        <MarkedRowButton
           id={`task-${task.id}`}
           label={task.title}
+          mark={
+            selecting ? (
+              <Icon name={picked ? "checkbox-on" : "checkbox-off"} />
+            ) : (
+              <TaskDot task={task} />
+            )
+          }
           onPress={selecting ? onPick : onOpen}
         >
           <Box
@@ -123,42 +129,31 @@ export function TaskRow({
             flexGrow={1}
             flexShrink={1}
           >
-            <Marked
-              lines
-              mark={
-                selecting ? (
-                  <Icon name={picked ? "checkbox-on" : "checkbox-off"} />
-                ) : (
-                  <TaskDot task={task} />
-                )
-              }
+            <Box
+              columnGap={1}
+              flexGrow={1}
+              flexShrink={1}
+              alignItems="flex-start"
             >
-              <Box
-                columnGap={1}
-                flexGrow={1}
-                flexShrink={1}
-                alignItems="flex-start"
-              >
-                {state.panelSettings.row_icons && (
-                  <Box height={1} alignItems="center" flexShrink={0}>
-                    <Icon name={workerIcon(task.worker_profile)} dim />
-                  </Box>
-                )}
-                <Box flexDirection="column" flexShrink={1}>
-                  <Text
-                    weight={current || task.unread ? "semibold" : "regular"}
-                    wrap="truncate-end"
-                  >
-                    {task.title}
-                  </Text>
-                  {ask && (
-                    <Text color="warning" size="footnote" wrap="truncate-end">
-                      {ask}
-                    </Text>
-                  )}
+              {state.panelSettings.row_icons && (
+                <Box height={1} alignItems="center" flexShrink={0}>
+                  <Icon name={workerIcon(task.worker_profile)} dim />
                 </Box>
+              )}
+              <Box flexDirection="column" flexShrink={1}>
+                <Text
+                  weight={current || task.unread ? "semibold" : "regular"}
+                  wrap="truncate-end"
+                >
+                  {task.title}
+                </Text>
+                {ask && (
+                  <Text color="warning" size="footnote" wrap="truncate-end">
+                    {ask}
+                  </Text>
+                )}
               </Box>
-            </Marked>
+            </Box>
             {details && (
               <Box flexShrink={0} height={1} alignItems="center">
                 <Text dimColor size="footnote" tabular>
@@ -167,7 +162,7 @@ export function TaskRow({
               </Box>
             )}
           </Box>
-        </RowButton>
+        </MarkedRowButton>
       </Box>
       {!selecting && (
         // Centers the button on the row's first line.

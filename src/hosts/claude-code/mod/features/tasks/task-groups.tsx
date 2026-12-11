@@ -89,7 +89,7 @@ function GroupSignals({ tasks }: { tasks: Task[] }) {
     <Box columnGap={0.4} alignItems="center">
       {unread && <Dot tone="unread" />}
       {attention && <Dot tone="attention" />}
-      {working && <Dot tone="working" />}
+      {working && <Dot tone="working" still />}
     </Box>
   );
 }

@@ -3,9 +3,10 @@ import type { ActivityGroup } from "../../../../../core/shared/tasks/activity/ac
 import { activityRow } from "../../../../../panel/features/tasks/activity/activity-row.ts";
 import { formatDuration } from "../../../../../panel/features/tasks/list/duration.ts";
 import { Card } from "../../ui/card.tsx";
+import { Dot } from "../../ui/dot.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
-import { RowBody, RowButton } from "../../ui/row-button.tsx";
+import { MarkedRowButton, RowBody } from "../../ui/row-button.tsx";
 import { view } from "../../ui/view.ts";
 import { MessageAttachments } from "../attachments/message-attachments.tsx";
 import { CommandText } from "../chat/message.tsx";
@@ -57,17 +58,14 @@ export function ActivityGroupRow({
 
   return (
     <Box key={`activity-${group.id}`} flexDirection="column">
-      <RowButton
+      <MarkedRowButton
         id={`activity-heading-${group.id}`}
         label={heading}
+        mark={<Dot tone={group.state} />}
         onPress={() => local.toggle(key)}
       >
-        <ActivityHeading
-          title={heading}
-          state={group.state}
-          timestamp={timestamp}
-        />
-      </RowButton>
+        <ActivityHeading title={heading} timestamp={timestamp} />
+      </MarkedRowButton>
       <RowBody>
         {row.users.map(({ text }) => (
           <CommandText text={text} />

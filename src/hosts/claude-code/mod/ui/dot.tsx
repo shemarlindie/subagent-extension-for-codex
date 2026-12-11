@@ -54,9 +54,15 @@ const MOVING: Partial<Record<DotTone, () => string>> = {
     `${motion("50% { opacity: .3 }", 2400, "ease-in-out")}<circle class="moving" cx="8" cy="8" r="8" fill="${GREEN}" opacity=".15"/><circle cx="8" cy="8" r="5" fill="${GREEN}"/>`,
 };
 
+type DotProps = {
+  tone: DotTone;
+  /** Holds still, for a dot inside a button. */
+  still?: boolean;
+};
+
 /** A task's or an activity's state, as the Codex panel draws it. */
-export function Dot({ tone }: { tone: DotTone }) {
-  const moving = MOVING[tone];
+export function Dot({ tone, still = false }: DotProps) {
+  const moving = still ? undefined : MOVING[tone];
 
   if (moving && !isTerminal()) {
     return (
@@ -65,6 +71,7 @@ export function Dot({ tone }: { tone: DotTone }) {
         alt=""
         width={16}
         height={16}
+        isInteractive
       />
     );
   }

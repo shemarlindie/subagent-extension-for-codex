@@ -153,6 +153,7 @@ declare module "claude-code" {
     /** CSS pixels. */
     width?: number;
     height?: number;
+    isInteractive?: boolean;
   };
 
   type ElementOf<Props> = (props: Props) => RenderElement;
