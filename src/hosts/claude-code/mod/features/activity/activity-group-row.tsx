@@ -47,14 +47,16 @@ export function ActivityGroupRow({
   const open = local.get(key, false);
   const elapsed = thinking && span ? Date.now() - span.start : 0;
 
-  const heading = [
-    row.title,
-    group.childAgent,
+  const title = [row.title, group.childAgent].filter(Boolean).join(" · ");
+
+  const badge = [
     row.badge,
     ...(elapsed >= 1000 ? [formatDuration(elapsed)] : []),
   ]
     .filter(Boolean)
     .join(" · ");
+
+  const heading = [title, badge].filter(Boolean).join(" · ");
 
   return (
     <Box key={`activity-${group.id}`} flexDirection="column">
@@ -64,7 +66,12 @@ export function ActivityGroupRow({
         mark={<Dot tone={group.state} />}
         onPress={() => local.toggle(key)}
       >
-        <ActivityHeading title={heading} timestamp={timestamp} />
+        <ActivityHeading
+          title={title}
+          badge={badge}
+          quiet={group.kind === "status" || row.quietThinking}
+          timestamp={timestamp}
+        />
       </MarkedRowButton>
       <RowBody>
         {row.users.map(({ text }) => (
