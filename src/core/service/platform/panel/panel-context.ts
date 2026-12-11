@@ -20,7 +20,7 @@ import {
   withHostRepository,
 } from "./host-context.ts";
 
-export const panelContextInput = z.object({
+export const panelContextInput = z.strictObject({
   conversation_id: z.string().min(1).max(256).nullable().optional(),
   repository: z.string().min(1).optional(),
   revision: z.string().min(1).optional(),

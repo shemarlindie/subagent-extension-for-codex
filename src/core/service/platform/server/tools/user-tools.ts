@@ -33,7 +33,7 @@ export function userTools(
       readOnly: true,
       description:
         "User interface only: extension build, SDK versions and local runtime diagnostics.",
-      schema: z.object({ refresh: z.boolean().default(false) }),
+      schema: z.strictObject({ refresh: z.boolean().default(false) }),
       run: ({ refresh }) => aboutInfo(c, refresh),
     }),
     app_open_data_directory: tool({

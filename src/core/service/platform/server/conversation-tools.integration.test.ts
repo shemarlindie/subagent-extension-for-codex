@@ -399,6 +399,16 @@ test("delivery, sender and queue ownership follow the calling tool", async () =>
       /waiting for input/,
     );
 
+    // Dropping the misnamed delivery would send this as a steer.
+    await assert.rejects(
+      parent("send_message", {
+        task_id: t.id,
+        message: "Queue",
+        mode: "queue",
+      }),
+      /Unrecognized key.*mode/,
+    );
+
     const queued = await parent<{ message_id: string; state: string }>(
       "send_message",
       { task_id: t.id, message: "Queued by parent", delivery: "queue" },
