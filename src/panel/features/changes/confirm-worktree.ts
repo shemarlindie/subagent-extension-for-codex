@@ -2,6 +2,18 @@ import type { Controller } from "../../app/state/controller.ts";
 import type { WorktreeDialog } from "../../app/state/types.ts";
 import type { WorktreeRemoval } from "./types.ts";
 
+/** What the dialog asks before removing a worktree the service kept. */
+export const removalConfirmation = (
+  result: Exclude<WorktreeRemoval, { status: "removed" }>,
+) =>
+  result.status === "confirmation_required"
+    ? { warning: result.warning, crashTurn: result.crash_turn }
+    : {
+        warning: undefined,
+        files: result.files,
+        changesVersion: result.changes_version,
+      };
+
 /**
  * Removes the confirmed worktree or deletes its branch, then reads the task's
  * changes again. Returns what to confirm next when the worktree changed or a
@@ -24,21 +36,9 @@ export async function confirmWorktree(
       },
     );
 
-    if (result.status === "confirmation_required") {
-      return {
-        ...confirmation,
-        warning: result.warning,
-        crashTurn: result.crash_turn,
-      };
-    }
-
-    if (result.status === "uncommitted") {
-      return {
-        ...confirmation,
-        warning: undefined,
-        files: result.files,
-        changesVersion: result.changes_version,
-      };
+    if (result.status !== "removed") {
+      // A confirmed crash stays confirmed while the changes are reviewed.
+      return { ...confirmation, ...removalConfirmation(result) };
     }
   } else {
     await controller.tool("app_delete_branch", { task_id: task.id });
