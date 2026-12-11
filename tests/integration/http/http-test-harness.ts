@@ -224,7 +224,6 @@ export async function httpFixture(t: TestContext) {
     const started = await transportClient.callTool({
       name: "start_task",
       arguments: {
-        title: "Global review [input]",
         description: "Global review [input]",
         provider: "fixture",
         repository: dir,

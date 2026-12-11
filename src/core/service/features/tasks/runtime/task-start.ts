@@ -5,7 +5,6 @@ import type { ModelCatalog } from "../../../../shared/providers/model-provider.t
 import { assertSelectedProviderOptions } from "../../../../shared/providers/options.ts";
 import { REQUEST_ID } from "../../../../shared/tasks/conversation/messages.ts";
 import {
-  assertNoLegacyContext,
   startSchema,
   type InputAuthority,
   type Task,
@@ -82,7 +81,6 @@ export async function startTask(
   guard: ProjectGuard,
   ...[owner, input, authority = "user", interaction]: StartArguments
 ) {
-  assertNoLegacyContext(input);
   const catalogs = await modelCatalogs(c, owner, input);
 
   const parsed = startSchema.parse(
