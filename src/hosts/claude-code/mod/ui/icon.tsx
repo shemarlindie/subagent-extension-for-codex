@@ -1,5 +1,6 @@
 import checkCircleFilled from "../../../../../assets/icons/check-circle-filled.svg";
 import chevronDown from "../../../../../assets/icons/chevron-down.svg";
+import childAgent from "../../../../../assets/icons/child-agent.svg";
 import circleDashed from "../../../../../assets/icons/circle-dashed.svg";
 import circleProgress from "../../../../../assets/icons/circle-progress.svg";
 import close from "../../../../../assets/icons/close.svg";
@@ -50,6 +51,7 @@ const ICONS = {
   reviewer: { text: "±", shapes: shared(diffSearch, 12) },
   implementer: { text: "<>", shapes: shared(code, 12) },
   worker: { text: "◇", shapes: shared(quietConstellation, 12) },
+  agent: { text: "•", shapes: shared(childAgent, 14) },
   attach: { text: "+", shapes: shared(paperclip, 12) },
   send: { text: "➤", shapes: shared(paperPlane, 12) },
   copy: { text: "⧉", shapes: shared(copy, 12) },

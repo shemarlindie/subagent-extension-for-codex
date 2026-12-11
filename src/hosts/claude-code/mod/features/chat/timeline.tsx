@@ -11,7 +11,6 @@ import {
   type TimelineItem,
 } from "../../../../../panel/features/tasks/chat/chat-model.ts";
 import { childTurns } from "../../../../../panel/features/tasks/chat/timeline/child-turns.ts";
-import { formatOutcomeTimestamp } from "../../../../../panel/features/tasks/chat/timeline/outcome-timestamp.ts";
 import { SKIPPED_ANSWER } from "../../../../../panel/features/tasks/controls/question-answers.ts";
 import { workspaceFallbackReason } from "../../../../../panel/features/tasks/task-workspace.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
@@ -19,12 +18,14 @@ import {
   NEW_MESSAGES_ID,
   newMessagesIndex,
 } from "../../../../../panel/features/tasks/unread/new-messages.ts";
+import { formatUserDateTime } from "../../../../../panel/shared/utils/user-date-time.ts";
 import { Action, IconAction } from "../../ui/action.tsx";
 import { Card } from "../../ui/card.tsx";
 import { Disclosure } from "../../ui/disclosure.tsx";
 import { Divider } from "../../ui/divider.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Empty, Failure, Help, Loading } from "../../ui/feedback.tsx";
+import { Icon } from "../../ui/icon.tsx";
 import { Marked } from "../../ui/marked.tsx";
 import { view } from "../../ui/view.ts";
 import { BudgetNotice } from "./budget-notice.tsx";
@@ -161,13 +162,25 @@ function Row({
       return <ChildCard child={item} />;
     case "child-start":
       return (
-        <Box paddingX="xs">
-          <Marked mark={<Text dimColor>•</Text>}>
+        <Box paddingX="xs" columnGap="sm" alignItems="center">
+          <Box flexGrow={1} flexShrink={1}>
+            <Marked mark={<Icon name="agent" dim />}>
+              <Text size="footnote" wrap="truncate-end">
+                <Text weight="medium">{item.name}</Text>
+                <Text dimColor>{" started"}</Text>
+              </Text>
+            </Marked>
+          </Box>
+          <Box flexShrink={0}>
             <Help>
-              {item.name} started ·{" "}
-              {formatOutcomeTimestamp(item.timestamp, state.host)}
+              {formatUserDateTime(item.timestamp, state.host, {
+                day: undefined,
+                month: undefined,
+                year: undefined,
+                timeZoneName: undefined,
+              })}
             </Help>
-          </Marked>
+          </Box>
         </Box>
       );
     case "note":
