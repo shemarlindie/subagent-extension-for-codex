@@ -7,6 +7,9 @@ import { isTerminal } from "./view.ts";
 /** Where a button's content starts in the terminal, which pads it further. */
 const TERMINAL_INSET = 2;
 
+/** The room before a row's content, for a row that isn't a button. */
+export const rowInset = () => (isTerminal() ? TERMINAL_INSET : "xs");
+
 type RowButtonProps = {
   id: string;
   /** Names the row for assistive tools. */
@@ -59,7 +62,7 @@ export function MarkedRowButton({ mark, children, ...row }: MarkedRowProps) {
 
 /** What a pressable marked row shows below it, in line with its text. */
 export const RowBody = ({ children }: { children?: RenderChildren }) => (
-  <Box paddingLeft={isTerminal() ? TERMINAL_INSET : "xs"}>
+  <Box paddingLeft={rowInset()}>
     <Box
       flexDirection="column"
       flexGrow={1}

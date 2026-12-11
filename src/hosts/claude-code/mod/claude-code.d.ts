@@ -53,6 +53,7 @@ declare module "claude-code" {
     paddingTop?: Space;
     paddingBottom?: Space;
     paddingLeft?: Space;
+    paddingRight?: Space;
     borderStyle?: string;
     borderColor?: string;
     borderDimColor?: boolean;

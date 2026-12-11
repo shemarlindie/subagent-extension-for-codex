@@ -19,7 +19,7 @@ import { Dot } from "../../ui/dot.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Empty, Help, Loading } from "../../ui/feedback.tsx";
 import { Marked } from "../../ui/marked.tsx";
-import { RowBody } from "../../ui/row-button.tsx";
+import { RowBody, rowInset } from "../../ui/row-button.tsx";
 import { view } from "../../ui/view.ts";
 import { MessageAttachments } from "../attachments/message-attachments.tsx";
 import { CommandText } from "../chat/message.tsx";
@@ -38,7 +38,7 @@ type InitialRequestProps = { task: Task; attachments?: MessageAttachment[] };
 function InitialRequest({ task, attachments }: InitialRequestProps) {
   return (
     <Box flexDirection="column">
-      <Box paddingX="xs" paddingY="xs">
+      <Box paddingLeft={rowInset()} paddingRight="xs" paddingY="xs">
         <Marked lines mark={<Dot tone="info" />}>
           <ActivityHeading
             title="Initial request"
