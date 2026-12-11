@@ -107,7 +107,7 @@ type Messages = {
   queued_messages: number;
 };
 
-test("tool names mark app-only tools and fit the host name budget", async () => {
+test("tools reject unknown fields, and their names mark app-only tools and fit the host name budget", async () => {
   const tools = definitions({} as Control, "alice");
 
   for (const [name, d] of Object.entries(tools)) {
@@ -116,6 +116,13 @@ test("tool names mark app-only tools and fit the host name budget", async () => 
     // Hosts qualify names as mcp__subagent-extension-for-codex__<tool> (31
     // characters) within a 64-character function-name limit.
     if (!d.userOnly) assert.ok(name.length <= 33, name);
+
+    // A dropped field would change what the call does without an error.
+    assert.match(
+      String(d.schema.safeParse({ unknown_field: 1 }).error),
+      /Unrecognized key.*unknown_field/,
+      name,
+    );
   }
 
   await expect(

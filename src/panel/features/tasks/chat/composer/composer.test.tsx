@@ -11,6 +11,7 @@ import {
   setup as setupController,
   task,
 } from "../../../../app/state/controller-test-harness.ts";
+import type { DraftFile } from "../../../attachments/draft-file.ts";
 import { Composer } from "./composer.tsx";
 
 function setup() {
@@ -53,7 +54,11 @@ function setup() {
   const type = (text: string) =>
     fireEvent.change(input, { target: { value: text } });
 
-  const enter = () => fireEvent.keyDown(input, { key: "Enter" });
+  const enter = () =>
+    act(async () => {
+      fireEvent.keyDown(input, { key: "Enter" });
+      await flush();
+    });
 
   return {
     controller,
@@ -77,10 +82,11 @@ test("a slow send shows progress and blocks repeated sends until acknowledgement
   type("Follow up");
 
   // Keep these in one render batch to also exercise the synchronous guard.
-  act(() => {
-    enter();
-    enter();
+  await act(async () => {
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.keyDown(input, { key: "Enter" });
     fireEvent.click(send);
+    await flush();
   });
 
   expect(tool).toHaveBeenCalledExactlyOnceWith("app_send_message", {
@@ -112,7 +118,7 @@ test("a slow send shows progress and blocks repeated sends until acknowledgement
     "true",
   );
 
-  enter();
+  await enter();
   expect(tool).toHaveBeenCalledOnce();
 
   await act(async () => {
@@ -128,7 +134,7 @@ test.each([false, true])(
       setup();
 
     type("Original message");
-    enter();
+    await enter();
     reopen();
 
     const input = view.getByRole("textbox", {
@@ -190,7 +196,7 @@ test.each(["before rejection", "after rejection"])(
   async (reopenWhen) => {
     const { view, type, enter, tool, write, reload, reopen } = setup();
     type("Retain this draft");
-    enter();
+    await enter();
     if (reopenWhen === "before rejection") reopen();
 
     await act(async () => {
@@ -222,9 +228,10 @@ test.each(["before rejection", "after rejection"])(
     const retry = deferred<unknown>();
     tool.mockReturnValue(retry.promise);
 
-    act(() => {
+    await act(async () => {
       fireEvent.click(send);
       fireEvent.keyDown(input, { key: "Enter" });
+      await flush();
     });
 
     expect(tool).toHaveBeenCalledTimes(2);
@@ -240,6 +247,58 @@ test.each(["before rejection", "after rejection"])(
     expect(view.getByRole("alert").textContent).toBe("Retry unavailable");
   },
 );
+
+test("a message sent while a file loads goes out with it", async () => {
+  const { controller, view, input, type, enter, tool, write } = setup();
+  const file = { id: 1, name: "Spec.pdf", size: 8 };
+
+  const upload = {
+    source: "upload" as const,
+    name: "Spec.pdf",
+    summary: "User attached Spec.pdf.",
+    data: btoa("%PDF-1.4"),
+  };
+
+  const attach = (files: DraftFile[]) =>
+    act(async () => {
+      controller.session.update("task", "task-1", { files });
+      await flush();
+    });
+
+  type("Review this");
+  await attach([file]);
+  await enter();
+  expect(tool).not.toHaveBeenCalled();
+  expect(view.getByText("Sending…")).toBeTruthy();
+
+  await attach([{ ...file, upload }]);
+  expect(tool.mock.lastCall?.[1]?.attachments).toEqual([upload]);
+
+  await act(async () => {
+    write.resolve({});
+    await flush();
+  });
+
+  expect(input.value).toBe("");
+});
+
+test("a file that fails to load stops the send and keeps the draft", async () => {
+  const { controller, view, input, type, enter, tool } = setup();
+  const files = [{ id: 1, name: "Spec.pdf", size: 8 }];
+  type("Review this");
+  act(() => controller.session.update("task", "task-1", { files }));
+  await enter();
+
+  await act(async () => {
+    controller.session.update("task", "task-1", { files: [] });
+    await flush();
+  });
+
+  expect(tool).not.toHaveBeenCalled();
+  expect(input.value).toBe("Review this");
+  expect(view.queryByText("Sending…")).toBeNull();
+  expect(view.getByText(/Nothing was sent/)).toBeTruthy();
+});
 
 test("a timed out send reuses its ID until a same-named file replaces the attachment", async () => {
   vi.useFakeTimers();
@@ -271,7 +330,7 @@ test("a timed out send reuses its ID until a same-named file replaces the attach
 
   type("Keep this message");
   attach(1, "first");
-  enter();
+  await enter();
   const original = tool.mock.calls[0]?.[1];
   await timeOut();
 
@@ -284,7 +343,7 @@ test("a timed out send reuses its ID until a same-named file replaces the attach
 
   const retry = deferred<unknown>();
   tool.mockReturnValue(retry.promise);
-  enter();
+  await enter();
   expect(tool.mock.calls[1]?.[1]).toEqual(original);
   await timeOut();
 
@@ -292,7 +351,7 @@ test("a timed out send reuses its ID until a same-named file replaces the attach
   attach(2, "other");
   const replacement = deferred<unknown>();
   tool.mockReturnValue(replacement.promise);
-  enter();
+  await enter();
   const edited = tool.mock.calls[2]?.[1];
   expect(edited?.request_id).not.toBe(original?.request_id);
   expect(edited?.attachments).toEqual([file(2, "other").upload]);
@@ -356,7 +415,7 @@ test("a draft file opens in the host through a staged copy that the send reuses"
 
   expect(openFile).toHaveBeenCalledWith(staged.path);
   type("Review the spec");
-  enter();
+  await enter();
   const { data: _, ...reference } = upload;
 
   expect(tool.mock.lastCall?.[1]?.attachments).toEqual([
@@ -389,7 +448,7 @@ test("a late acknowledgement clears the timed out draft and error, so the same t
 
   const { view, input, type, enter, tool, write } = setup();
   type("Continue");
-  enter();
+  await enter();
   const original = tool.mock.calls[0];
 
   await act(async () => {
@@ -412,7 +471,7 @@ test("a late acknowledgement clears the timed out draft and error, so the same t
   type("Continue");
 
   await act(async () => {
-    enter();
+    await enter();
     await flush();
   });
 
@@ -429,7 +488,7 @@ test("a late acknowledgement keeps a newer draft and a newer error", async () =>
 
   const { controller, view, input, type, enter, write } = setup();
   type("Continue");
-  enter();
+  await enter();
 
   await act(async () => {
     await vi.advanceTimersByTimeAsync(30000);

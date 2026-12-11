@@ -8,9 +8,11 @@ import { Icon } from "../../shared/components/icons/icons.tsx";
 import { TooltipWrapper } from "../../shared/components/tooltip.tsx";
 import { Progress } from "../file-preview/progress.tsx";
 import type { Task } from "../tasks/types.ts";
+import { CHANGES_NOTE, SCOPES, worktreeCommands } from "./changes-text.ts";
 import { changesSummary } from "./read-changes.ts";
-import type { ChangeScope, ChangesState } from "./types.ts";
-import { firstUnviewed, isViewed, useViewedFiles } from "./use-viewed-files.ts";
+import type { ChangesState } from "./types.ts";
+import { useViewedFiles } from "./use-viewed-files.ts";
+import { firstUnviewed, isViewed } from "./viewed-files.ts";
 import { WorktreeActions } from "./worktree-actions.tsx";
 
 type ChangesHeaderProps = {
@@ -18,26 +20,17 @@ type ChangesHeaderProps = {
   changes?: ChangesState;
 };
 
-const SCOPES: { value: ChangeScope; label: string }[] = [
-  { value: "task", label: "Whole task" },
-  { value: "turn", label: "This turn" },
-];
-
-const CHANGES_NOTE =
-  "Edits recorded from this task's tools, including committed edits. File previews show the file as it is now.";
-
 /** Where the changes are, how to get at them, and which part is shown. */
 export function ChangesHeader({ task, changes }: ChangesHeaderProps) {
   const controller = useController();
   const data = changes?.data;
-  const removed = task.workspace_removed;
   const loading = changes?.loading ?? (!data && !changes?.error);
 
   const summary = data
     ? changesSummary({ ...data, files: data.files.length })
     : "";
 
-  const branch = task.branch;
+  const commands = worktreeCommands(task);
   const [viewed] = useViewedFiles(task.id);
   const files = data?.files ?? [];
   const viewedCount = files.filter((file) => isViewed(viewed, file)).length;
@@ -117,43 +110,18 @@ export function ChangesHeader({ task, changes }: ChangesHeaderProps) {
           The worktree was removed. Recorded edits remain available.
         </p>
       )}
-      {task.workspace_strategy === "worktree" &&
-        branch &&
-        !task.branch_deleted && (
+      {commands.length > 0 && (
+        <>
           <div className="changes-commands">
-            <CommandLine label="Branch" command={branch} />
-            {removed ? (
-              <CommandLine
-                label="Check out"
-                command={`git checkout ${branch}`}
-              />
-            ) : (
-              task.workspace && (
-                <CommandLine
-                  label="Worktree"
-                  command={`cd ${task.workspace}`}
-                />
-              )
-            )}
-            {task.base_commit && (
-              <CommandLine
-                label="Compare"
-                command={`git diff ${task.base_commit}...${branch}`}
-              />
-            )}
-            <CommandLine
-              label="Push"
-              command={`git push -u origin ${branch}`}
-            />
+            {commands.map(({ label, command }) => (
+              <CommandLine key={label} label={label} command={command} />
+            ))}
           </div>
-        )}
-      {task.workspace_strategy === "worktree" &&
-        branch &&
-        !task.branch_deleted && (
           <div className="changes-worktree-actions">
             <WorktreeActions task={task} changes={changes} />
           </div>
-        )}
+        </>
+      )}
     </div>
   );
 }

@@ -6,37 +6,15 @@ import {
   type UseFormReturn,
 } from "react-hook-form";
 
-import { providerMetadata } from "../../../../core/shared/providers/metadata.ts";
 import type { Worker } from "../../../app/state/types.ts";
 import { AsyncControl } from "../../../shared/forms/async-control.tsx";
 import { FormSwitch } from "../../../shared/forms/form-switch.tsx";
+import {
+  costNote,
+  validateAmount,
+  validateCostMode,
+} from "../budget-limits.ts";
 import type { DelegateValues } from "../delegate-values.ts";
-
-/** Explains the cost limit for the selected worker, when there is something to explain. */
-function costNote(
-  provider: Worker | undefined,
-  workersReady: boolean,
-  mode: string,
-) {
-  if (!provider) {
-    return workersReady
-      ? "Choose a worker to see budget support."
-      : "Loading budget options.";
-  }
-
-  if (mode === "none") return undefined;
-
-  const costBudgetHelp = providerMetadata(
-    provider.provider,
-    provider.metadata,
-  )?.costBudgetHelp;
-
-  if (costBudgetHelp) return costBudgetHelp;
-
-  return provider.capabilities.cost_budget
-    ? undefined
-    : "This provider requires No cost limit.";
-}
 
 interface BudgetFieldsProps {
   form: UseFormReturn<DelegateValues>;
@@ -115,12 +93,7 @@ export const BudgetFields = memo(function BudgetFields({
                     aria-describedby={describedBy}
                     {...register(name, {
                       valueAsNumber: true,
-                      validate: (value) =>
-                        mode === "none" ||
-                        (typeof value === "number" &&
-                          Number.isFinite(value) &&
-                          value > 0) ||
-                        `${title} must be greater than zero.`,
+                      validate: (value) => validateAmount(title, mode, value),
                     })}
                   />
                 </AsyncControl>
@@ -132,10 +105,7 @@ export const BudgetFields = memo(function BudgetFields({
                 rules={
                   isCost
                     ? {
-                        validate: (value) =>
-                          value === "none" ||
-                          Boolean(provider?.capabilities.cost_budget) ||
-                          "This worker cannot enforce a cost budget. Choose No cost limit.",
+                        validate: (value) => validateCostMode(value, provider),
                       }
                     : undefined
                 }

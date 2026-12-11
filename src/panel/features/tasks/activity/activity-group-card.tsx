@@ -9,12 +9,7 @@ import {
 } from "react";
 
 import type { MessageAttachment } from "../../../../core/shared/attachments/model.ts";
-import { eventPayload } from "../../../../core/shared/events/payload.ts";
-import {
-  compactionSummary,
-  replyText,
-  type ActivityGroup,
-} from "../../../../core/shared/tasks/activity/activity-events.ts";
+import type { ActivityGroup } from "../../../../core/shared/tasks/activity/activity-events.ts";
 import { Icon } from "../../../shared/components/icons/icons.tsx";
 import { MotionContent } from "../../../shared/components/motion/motion-content.tsx";
 import { reducedMotion } from "../../../shared/components/motion/motion-utils.ts";
@@ -29,15 +24,9 @@ import { childLifecycleIcons } from "../shared/child-agent-icons.ts";
 import { MessageText } from "../shared/message-text.tsx";
 import { ActivityAttachments } from "./activity-attachments.tsx";
 import { ActivityContent } from "./activity-content.tsx";
+import { activityRow } from "./activity-row.ts";
 import { ActivitySummary } from "./activity-summary.tsx";
 import { ActivityTime } from "./activity-time.tsx";
-import {
-  activityMessages,
-  rateLimitStats,
-  summaryIsParentMessage,
-  summaryIsResponse,
-  turnStats,
-} from "./activity-utils.ts";
 import { EventBody, EventDetails } from "./event-details.tsx";
 import { TimelineDot, TimelineItem } from "./timeline.tsx";
 
@@ -86,7 +75,6 @@ function GroupCard({
   const headingRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const cancelReveal = useRef<(() => void) | undefined>(undefined);
-  const conversational = group.kind === "message" || group.kind === "stream";
 
   const revealPanel = () => {
     cancelReveal.current?.();
@@ -131,81 +119,21 @@ function GroupCard({
 
   useEffect(() => () => cancelReveal.current?.(), []);
 
-  // These results expand in place when their text exceeds the preview.
-  const preview = group.events.find(
-    (event) =>
-      replyText(event) !== undefined ||
-      compactionSummary(event) !== undefined ||
-      !!eventPayload(event, "tool.completed")?.preview,
-  );
-
-  const plan = eventPayload(group.events[0], "agent.plan");
-
-  const { users, visible, hasResponse, onlyThinking } = activityMessages(
-    group.events,
-  );
-
-  const quietThinking = conversational && onlyThinking;
-
-  // Messages, replies and event/status rows with a summary show their text above;
-  // tools and operations keep the structured debug body for their input and output.
-  const showsOwnText =
-    conversational ||
-    users.length > 0 ||
-    preview !== undefined ||
-    ((group.kind === "event" || group.kind === "status") &&
-      group.summary !== undefined);
-
-  const parentMessage =
-    group.summary !== undefined &&
-    summaryIsParentMessage(group.events, group.summary);
-
-  const responseSummary =
-    group.summary !== undefined &&
-    summaryIsResponse(group.events, group.summary);
-
-  // The heading and the debug toggle's label name the row the same way.
-  // A finished thinking row states its duration in place of "Thinking…".
-  const thoughtMs =
-    span?.end != null && (group.kind !== "message" || quietThinking)
-      ? span.end - span.start
-      : undefined;
-
-  let title = group.title;
-
-  if (runtimeMs !== undefined) {
-    title = `Task completed after ${formatDuration(runtimeMs)}`;
-  } else if (thoughtMs !== undefined) {
-    title =
-      thoughtMs >= 1000
-        ? `Thought for ${formatDuration(thoughtMs)}`
-        : "Thought";
-  } else if (quietThinking) {
-    title = "Thinking";
-  }
-
-  // A completed turn states its duration, tokens and cost without opening debug.
-  const completion = group.events.find(
-    (event) => event.type === "agent.completed",
-  );
-
-  const stats = completion
-    ? [turnStats(completion).join(" · ")].filter(Boolean)
-    : rateLimitStats(group.events, preferences);
-
-  let badge: string | undefined;
-
-  if (group.state === "running") {
-    badge = "Working";
-  } else if (group.state === "failed") {
-    badge = "Failed";
-  } else if (
-    group.state === "completed" &&
-    !conversational &&
-    !group.childLifecycle
-  ) {
-    badge = "Done";
-  }
+  const {
+    title,
+    badge,
+    users,
+    content,
+    startedResponse,
+    preview,
+    summary,
+    parentMessage,
+    responseSummary,
+    stats,
+    plan,
+    quietThinking,
+    showsOwnText,
+  } = activityRow(group, { span, runtimeMs, preferences });
 
   return (
     <Collapsible.Root
@@ -276,16 +204,13 @@ function GroupCard({
           <MessageText className="chat-bubble" text={message.text} />
         </div>
       ))}
-      {group.summary &&
-        group.summary !==
-          (preview && eventPayload(preview, "tool.completed")?.content) &&
-        users.length === 0 &&
+      {summary &&
         (parentMessage || responseSummary ? (
           // The worker's response and the parent agent's messages are written
           // in Markdown, and the parent's commands stand out.
           <MessageText
             className="activity-group-summary activity-markdown"
-            text={group.summary}
+            text={summary}
             markdown
             commands={parentMessage}
           />
@@ -296,7 +221,7 @@ function GroupCard({
                 ? "activity-group-secondary"
                 : "activity-group-summary"
             }
-            text={group.summary}
+            text={summary}
           />
         ))}
       {preview && (
@@ -319,12 +244,12 @@ function GroupCard({
           {text}
         </p>
       ))}
-      {hasResponse && !quietThinking && (
+      {startedResponse && (
         <p className="activity-group-secondary">Started a response...</p>
       )}
-      {conversational && !quietThinking && visible.length > 0 && (
+      {content.length > 0 && (
         <div className="activity-body">
-          {visible.map((item) => (
+          {content.map((item) => (
             <ActivityContent
               key={item.id}
               content={item.content}

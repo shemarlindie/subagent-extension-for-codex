@@ -14,6 +14,7 @@ import { BackButton } from "../../../shared/components/navigation/back-button.ts
 import { PageFrame } from "../../../shared/components/navigation/page-frame.tsx";
 import { ArchiveDeleteConfirm } from "./archive-delete-confirm.tsx";
 import { ArchivedTaskRow } from "./archived-task-row.tsx";
+import { readArchivedTasks } from "./project-archive.ts";
 
 type ProjectArchiveProps = {
   repository: string;
@@ -46,20 +47,7 @@ export function ProjectArchive({
   const [pending, setPending] = useState(false);
 
   const load = useCallback(async () => {
-    const { tasks: listed } = await controller.tool<{ tasks: Task[] }>(
-      "app_list_tasks",
-      {
-        conversation_id: null,
-        repository,
-        archived: "only",
-        read_completed: "all",
-      },
-    );
-
-    const archived = listed.sort((a, b) =>
-      (b.archived_at ?? "").localeCompare(a.archived_at ?? ""),
-    );
-
+    const archived = await readArchivedTasks(controller, repository);
     setTasks(archived);
 
     setChecked(

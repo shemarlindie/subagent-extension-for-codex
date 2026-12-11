@@ -15,7 +15,7 @@ import {
 } from "../../../app/state/controller-context.tsx";
 import {
   effectiveFilter,
-  FILTER_LABELS,
+  emptyListText,
   listedTask,
   listsReadCompleted,
   matchesFilter,
@@ -25,7 +25,7 @@ import {
   unloadedTasks,
   visibleTasks,
 } from "../../../app/state/selectors.ts";
-import type { Filter, Task } from "../../../app/state/types.ts";
+import type { Task } from "../../../app/state/types.ts";
 import { Button } from "../../../shared/components/button/button.tsx";
 import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap.tsx";
 import { useListMotion } from "../../../shared/components/motion/use-list-motion.ts";
@@ -49,15 +49,6 @@ import {
   WINDOWED_ROW_LIMIT,
   WindowedRows,
 } from "./windowed-rows.tsx";
-
-const EMPTY_FILTER: Record<Filter, string> = {
-  all: "No tasks yet.",
-  unread: "You're all caught up.",
-  active: "No working tasks.",
-  attention: "No tasks need attention.",
-  completed: "No finished tasks.",
-  failed: "No failed tasks.",
-};
 
 /**
  * Opens the focused element's context menu, or `menu`'s, on Shift+F10, which
@@ -117,7 +108,6 @@ export function TaskList() {
   const unsearched = { ...list, search: "" };
   const total = scopedTasks(unsearched).length + unloadedTasks(unsearched);
   const narrowed = count < total || Boolean(list.search);
-  const filterLabel = FILTER_LABELS[filter];
 
   const projectNames = new Map(
     projectChoices({ projects, repository: list.repository }).map((project) => [
@@ -285,11 +275,7 @@ export function TaskList() {
     }
 
     const empty = (
-      <p className="help empty-state">
-        {list.search
-          ? `No tasks match “${list.search}”${filter === "all" ? "" : ` in ${filterLabel}`}.`
-          : EMPTY_FILTER[filter]}
-      </p>
+      <p className="help empty-state">{emptyListText(list.search, filter)}</p>
     );
 
     if (!tasks.length) return empty;

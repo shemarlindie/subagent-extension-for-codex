@@ -1,32 +1,19 @@
 import type { ReactNode } from "react";
 
-import { fieldLabel, scalarText } from "../../../../core/shared/text.ts";
-
-// Keep prose blocks and structured metadata within the same nesting budget.
-export const MAX_VALUE_DEPTH = 6;
+import { scalarText } from "../../../../core/shared/text.ts";
+import {
+  fieldText,
+  isCodeField,
+  isEncodedField,
+  MAX_VALUE_DEPTH,
+  valueLabel,
+} from "./value-text.ts";
 
 export function NestedContentOmitted() {
   return (
     <span className="muted">Nested content omitted · inspect raw response</span>
   );
 }
-
-const fieldLabels: Record<string, string> = {
-  pre_tokens: "Tokens before compaction",
-  post_tokens: "Summary tokens",
-  context_tokens_after: "Tokens after compaction",
-  total_cost_usd: "Total cost",
-  cost_usd: "Cost",
-  duration_ms: "Duration",
-  duration_api_ms: "API duration",
-  retry_delay_ms: "Retry delay",
-  elapsed_time_seconds: "Elapsed time",
-  resetsAt: "Resets at",
-  overageResetsAt: "Overage resets at",
-  num_turns: "Turns",
-  max_retries: "Maximum retries",
-  file_path: "File path",
-};
 
 interface FieldValueProps {
   name: string;
@@ -35,68 +22,9 @@ interface FieldValueProps {
 }
 
 function FieldValue({ name, value, depth }: FieldValueProps): ReactNode {
-  if (typeof value === "number" && Number.isFinite(value)) {
-    if (name.endsWith("_usd")) {
-      return (
-        <span>
-          {new Intl.NumberFormat(undefined, {
-            style: "currency",
-            currency: "USD",
-            maximumFractionDigits: 4,
-          }).format(value)}
-        </span>
-      );
-    }
-
-    if (name.endsWith("_ms")) {
-      return <span>{(value / 1000).toLocaleString()} s</span>;
-    }
-
-    if (name === "elapsed_time_seconds") {
-      return <span>{value.toLocaleString()} s</span>;
-    }
-
-    if (name === "utilization") {
-      return <span>{(value * 100).toLocaleString()}%</span>;
-    }
-
-    if (name === "resetsAt" || name === "overageResetsAt") {
-      return <span>{new Date(value * 1000).toLocaleString()}</span>;
-    }
-
-    if (name.includes("tokens")) return <span>{value.toLocaleString()}</span>;
-  }
-
-  if (
-    typeof value === "string" &&
-    [
-      "command",
-      "old_string",
-      "new_string",
-      "diff",
-      "stdout",
-      "stderr",
-    ].includes(name)
-  ) {
-    return <pre>{value}</pre>;
-  }
-
-  if (
-    typeof value === "string" &&
-    [
-      "status",
-      "state",
-      "outcome",
-      "priority",
-      "trigger",
-      "rateLimitType",
-      "overageStatus",
-      "overageDisabledReason",
-      "stop_reason",
-    ].includes(name)
-  ) {
-    return <span>{fieldLabel(value)}</span>;
-  }
+  if (typeof value === "string" && isCodeField(name)) return <pre>{value}</pre>;
+  const text = fieldText(name, value);
+  if (text !== undefined) return <span>{text}</span>;
 
   return <StructuredValue value={value} depth={depth} />;
 }
@@ -146,11 +74,9 @@ export function StructuredValue({
     <dl className="value-fields">
       {fields.map(([key, item]) => (
         <div key={key}>
-          <dt>{fieldLabels[key] ?? fieldLabel(key)}</dt>
+          <dt>{valueLabel(key)}</dt>
           <dd>
-            {(["signature", "encrypted_content"].includes(key) ||
-              (key === "data" && "type" in value && value.type === "base64")) &&
-            typeof item === "string" ? (
+            {isEncodedField(value, key) ? (
               <span className="muted">
                 Encoded content · inspect raw response
               </span>

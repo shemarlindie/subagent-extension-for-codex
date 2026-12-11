@@ -24,7 +24,7 @@ import { randomId } from "../../../shared/utils/random-id.ts";
 import {
   draftFileIds,
   uploadArguments,
-  type DraftFile,
+  type LoadedFile,
 } from "../../attachments/draft-file.ts";
 import { ArchiveActions } from "../archive/archive-actions.ts";
 import { PinActions } from "../pins/pin-actions.ts";
@@ -165,7 +165,7 @@ export class TaskActions {
     message: string,
     delivery: Delivery,
     delivered?: () => void,
-    files?: DraftFile[],
+    files?: LoadedFile[],
   ) {
     // Refuse before reserving a request, so a refused send can't pin delivery.
     if (this.context.snapshot().busy || this.context.closed()) {

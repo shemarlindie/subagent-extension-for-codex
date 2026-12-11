@@ -2,7 +2,6 @@ import { useContext, useEffect, useState } from "react";
 
 import type { AboutInfo } from "../../../core/shared/about/types.ts";
 import { providerMetadata } from "../../../core/shared/providers/metadata.ts";
-import { providerDefinitions } from "../../../core/shared/providers/registry.ts";
 import { parentHost } from "../../app/parent-host.ts";
 import { useController } from "../../app/state/controller-context.tsx";
 import { Button } from "../../shared/components/button/button.tsx";
@@ -12,7 +11,7 @@ import { errorMessage } from "../../shared/utils/error-message.ts";
 import { SettingsSearchContext } from "./search/settings-search-context.ts";
 import type { settingsSearch } from "./search/settings-search.ts";
 import { SettingsAboutContent } from "./settings-about-content.tsx";
-import { aboutSearchMatches } from "./settings-about-search.ts";
+import { aboutProviders, aboutSearchMatches } from "./settings-about-search.ts";
 import { SettingsAboutSkeleton } from "./settings-about-skeleton.tsx";
 import type { SettingsSectionView } from "./settings-sections.tsx";
 
@@ -23,14 +22,7 @@ export function aboutSection(
   // The saved default provider, which the product line names.
   provider: string | undefined,
 ): SettingsSectionView {
-  // Until settings load, assume only the default worker is enabled.
-  const shown = enabled ?? [providerDefinitions()[0].id];
-
-  const providers = providerDefinitions().flatMap(
-    ({ id, metadata: { displayName, cliName } }) =>
-      cliName && shown.includes(id) ? [{ displayName, cliName }] : [],
-  );
-
+  const providers = aboutProviders(enabled);
   const matches = aboutSearchMatches(search, providers);
 
   return {

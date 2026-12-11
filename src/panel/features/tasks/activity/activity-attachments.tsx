@@ -8,11 +8,11 @@ import {
 import { Chevron } from "../../../shared/components/chevron.tsx";
 import { Icon } from "../../../shared/components/icons/icons.tsx";
 import {
-  attachmentIcon,
   attachmentOrigin,
   attachmentSize,
   displayTitle,
 } from "../../attachments/attachment-display.ts";
+import { attachmentIcon } from "../../attachments/attachment-icon.ts";
 import { useOpenAttachment } from "../../attachments/use-open-attachment.ts";
 
 type ActivityAttachmentsProps = {

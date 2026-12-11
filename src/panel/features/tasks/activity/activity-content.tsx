@@ -4,10 +4,10 @@ import { fieldLabel, scalarText } from "../../../../core/shared/text.ts";
 import { CodeBlock } from "../../file-preview/code-block.tsx";
 import { MarkdownView } from "../../file-preview/markdown/markdown-view.tsx";
 import {
-  MAX_VALUE_DEPTH,
   NestedContentOmitted,
   StructuredValue,
 } from "../shared/structured-value.tsx";
+import { MAX_VALUE_DEPTH } from "../shared/value-text.ts";
 import { record } from "./activity-utils.ts";
 
 // A closed ``` fence: group 1 is the optional info string and group 2 the code.

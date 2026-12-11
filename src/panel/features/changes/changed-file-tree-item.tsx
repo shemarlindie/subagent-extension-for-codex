@@ -4,7 +4,7 @@ import { Chevron } from "../../shared/components/chevron.tsx";
 import { Icon } from "../../shared/components/icons/icons.tsx";
 import { TooltipWrapper } from "../../shared/components/tooltip.tsx";
 import type { TreeNode } from "./changed-file-tree-nodes.ts";
-import { isViewed } from "./use-viewed-files.ts";
+import { isViewed } from "./viewed-files.ts";
 
 export type ChangedFileTreeItemProps = {
   node: TreeNode;

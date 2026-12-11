@@ -1,8 +1,6 @@
 import { memo, useContext } from "react";
 
 import type { MessageAttachment } from "../../../../core/shared/attachments/model.ts";
-import { eventPayload } from "../../../../core/shared/events/payload.ts";
-import type { ActivityGroup } from "../../../../core/shared/tasks/activity/activity-events.ts";
 import {
   activityRows,
   thinkingSpan,
@@ -15,6 +13,7 @@ import type { UserDateTimePreferences } from "../../../shared/utils/user-date-ti
 import type { ReadingState } from "../evidence/reading-state.ts";
 import { useReadingScroll } from "../evidence/use-reading-scroll.ts";
 import { ActivityGroupCard } from "./activity-group-card.tsx";
+import { groupAttachments } from "./activity-row.ts";
 import {
   describeDropped,
   EVENT_TAIL_SIZE,
@@ -58,25 +57,6 @@ interface EventListProps {
 }
 
 type ActivityRowFocus = { eventId: number; request: number };
-
-/**
- * The attachments of each message a row shows. Messages with the same text
- * share a row, and each keeps its own list, since positions count within one
- * message.
- */
-function groupAttachments(
-  group: ActivityGroup,
-  attachments: ReadonlyMap<string, MessageAttachment[]> | undefined,
-) {
-  const attached = group.events.flatMap((event) => {
-    const id = eventPayload(event, "task.instruction")?.message_id;
-    const list = id && attachments?.get(id);
-
-    return list ? [list] : [];
-  });
-
-  return attached.length ? attached : undefined;
-}
 
 // Polls keep the same events array when nothing changed, so a hidden tab skips work.
 export const EventList = memo(function EventList({

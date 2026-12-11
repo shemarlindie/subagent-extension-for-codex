@@ -251,7 +251,6 @@ export function panelViewTools(c: Control, owner: string) {
             message_id: z.string().max(200).optional(),
             after_length: z.number().int().nonnegative().default(0),
           })
-          .strict()
           .optional(),
         wait_ms: z.number().int().min(0).max(MAX_UPDATE_WAIT_MS).default(0),
         wait_id: z.string().max(200).optional(),

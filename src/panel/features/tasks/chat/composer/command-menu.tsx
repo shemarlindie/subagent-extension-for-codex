@@ -13,35 +13,12 @@ import {
 import type { ProviderCommand } from "../../../../../core/shared/providers/types.ts";
 import { useSessionState } from "../../../../app/state/session/use-session-state.ts";
 import { CommandHighlight, draftCommand } from "./command-highlight.tsx";
-
-/** The command a draft starts with, up to the first space, such as `/comp`. */
-const commandToken = (draft: string) => /^\/[^\s/]*(?=\s|$)/.exec(draft)?.[0];
-
-/** The partial command the caret is in, such as `comp` in `/com|p the plan`. */
-function commandQuery(draft: string, caret: number) {
-  const token = commandToken(draft);
-
-  return token && caret > 0 && caret <= token.length
-    ? token.slice(1)
-    : undefined;
-}
-
-/** Commands whose name, then an alias, starts with what's typed. */
-function matchingCommands(commands: ProviderCommand[], query: string) {
-  const typed = query.toLowerCase();
-  const starts = (name: string) => name.toLowerCase().startsWith(typed);
-
-  return [
-    ...commands.filter(({ name }) => starts(name)),
-    ...commands.filter(
-      ({ name, aliases }) => !starts(name) && aliases.some(starts),
-    ),
-  ];
-}
-
-/** A row's whole text, as its tooltip for when the row cuts it off. */
-const fullText = ({ name, argument_hint, description }: ProviderCommand) =>
-  [`/${name} ${argument_hint}`.trim(), description].filter(Boolean).join("\n");
+import {
+  commandQuery,
+  commandToken,
+  fullText,
+  matchingCommands,
+} from "./command-match.ts";
 
 type CommandMenuProps = {
   /** What the menu opens above. */

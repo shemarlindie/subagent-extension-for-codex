@@ -5,17 +5,15 @@ import {
   useSnapshot,
 } from "../../../app/state/controller-context.tsx";
 import type { Task } from "../../../app/state/types.ts";
-import { errorMessage } from "../../../shared/utils/error-message.ts";
 import {
-  taskBatchWarning,
-  type TaskBatchFailure,
-} from "../controls/task-batches.ts";
-import { isPinned } from "../pins/pin-order.ts";
-import { listedTask, visibleTasks } from "./selectors.ts";
+  applyToSelection,
+  selectionCounts,
+  selectionTargets,
+  type SelectionAction,
+} from "./selection-actions.ts";
+import { listedTask } from "./selectors.ts";
 
 export type TaskRowClick = "open" | "toggle" | "range";
-
-export type SelectionAction = "archive" | "read" | "unread" | "pin" | "unpin";
 
 type Selection = {
   ids: ReadonlySet<string>;
@@ -24,23 +22,6 @@ type Selection = {
   range?: string[];
   notice?: string;
 };
-
-const eligible = {
-  archive: () => true,
-  read: (task: Task) => Boolean(task.unread),
-  unread: (task: Task) => !task.unread,
-  pin: (task: Task) => !isPinned(task),
-  unpin: isPinned,
-};
-
-/** Names a failed selection action, such as "archive 2 tasks". */
-function attempt(action: SelectionAction, count: number) {
-  const tasks = count === 1 ? "1 task" : `${count} tasks`;
-
-  return action === "read" || action === "unread"
-    ? `mark ${tasks} ${action}`
-    : `${action} ${tasks}`;
-}
 
 function extendSelection(
   selection: Selection | undefined,
@@ -173,71 +154,29 @@ export function useTaskSelection(view: string, tasks: Task[], shown: Task[]) {
   const apply = async (action: SelectionAction) => {
     if (!selection || controller.getSnapshot().undoPending) return;
 
-    const current = visibleTasks(controller.getSnapshot());
-
-    const targets = current.filter(
-      (task) => selection.ids.has(task.id) && eligible[action](task),
-    );
-
+    const targets = selectionTargets(controller, action, selection.ids);
     if (!targets.length) return;
 
     setWorking(true);
     const pending = { ids: selection.ids, anchor: selection.anchor };
     setSelection(pending);
-    const skipped = selection.ids.size - targets.length;
 
-    const finish = (
-      ids: ReadonlySet<string>,
-      skipped: number,
-      failure?: TaskBatchFailure,
-    ) => {
-      if (failure) {
-        controller.reportActionFailure(
-          `Could not ${attempt(action, failure.count)}. ${errorMessage(failure.error)}`,
-        );
-      }
+    const result = await applyToSelection(
+      controller,
+      action,
+      pending.ids,
+      targets,
+    );
 
-      const notice = taskBatchWarning(skipped);
+    setSelection((current) =>
+      current === pending ? { ...pending, ...result } : current,
+    );
 
-      setSelection((current) =>
-        current === pending ? { ...pending, ids, notice } : current,
-      );
-    };
-
-    try {
-      if (action === "archive") {
-        // Tasks with pending work stay selected until the user confirms.
-        const result = await controller.taskActions.archive.archive(targets);
-
-        const ids = new Set(pending.ids);
-        for (const id of result.task_ids) ids.delete(id);
-
-        finish(ids, skipped + result.skipped.length, result.failure);
-      } else if (action === "pin" || action === "unpin") {
-        const result = await controller.taskActions.pins.setPinned(
-          targets,
-          action === "pin",
-        );
-
-        finish(pending.ids, skipped + result.skipped.length, result.failure);
-      } else {
-        const result = await controller.taskActions.unread.setMany(
-          targets,
-          action === "read",
-        );
-
-        finish(pending.ids, skipped, result.failure);
-      }
-    } catch (error) {
-      finish(pending.ids, skipped, { count: targets.length, error });
-    } finally {
-      setWorking(false);
-    }
+    setWorking(false);
   };
 
   const exit = useCallback(() => setSelection(undefined), []);
   const shownCount = shown.filter((task) => selection?.ids.has(task.id)).length;
-  const readCount = selected.filter(eligible.read).length;
 
   return {
     ids: selection?.ids,
@@ -247,11 +186,7 @@ export function useTaskSelection(view: string, tasks: Task[], shown: Task[]) {
     blocked,
     shownCount,
     hiddenCount: selected.length - shownCount,
-    archiveCount: selected.filter(eligible.archive).length,
-    readCount,
-    unreadCount: selected.length - readCount,
-    pinCount: selected.filter(eligible.pin).length,
-    unpinCount: selected.filter(eligible.unpin).length,
+    ...selectionCounts(selected),
     exit,
     clickRow,
     toggleShown,

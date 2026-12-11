@@ -25,6 +25,12 @@ export type DraftFile = {
 export const draftFileIds = (files?: DraftFile[]) =>
   (files ?? []).map((file) => file.id).join();
 
+/** A draft file whose content has loaded, so it can be sent. */
+export type LoadedFile = DraftFile & { upload: UploadInput };
+
+export const isLoaded = (file: DraftFile): file is LoadedFile =>
+  Boolean(file.upload);
+
 /** The hover preview's largest side at 2x pixel density. */
 const THUMBNAIL_SIZE = 400;
 
@@ -94,14 +100,13 @@ export function draftPreview(upload: UploadInput, mime?: string): PreviewFile {
  * The start or send request's `attachments`, left out when there are none. A
  * staged file sends its hash in place of its content.
  */
-export function uploadArguments(files: readonly DraftFile[] = []) {
-  const attachments = files.flatMap(
-    ({ upload, staged }): (UploadInput | StagedUploadInput)[] => {
-      if (!upload) return [];
-      if (!staged) return [upload];
+export function uploadArguments(files: readonly LoadedFile[] = []) {
+  const attachments = files.map(
+    ({ upload, staged }): UploadInput | StagedUploadInput => {
+      if (!staged) return upload;
       const { data: _, ...rest } = upload;
 
-      return [{ ...rest, staged }];
+      return { ...rest, staged };
     },
   );
 

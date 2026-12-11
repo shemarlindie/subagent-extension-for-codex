@@ -6,7 +6,7 @@ import { Field } from "../../../shared/forms/fields.tsx";
 import { FormSelect } from "../../../shared/forms/form-select.tsx";
 import type { DelegateValues } from "../delegate-values.ts";
 import type { TaskWorker } from "../delegation.ts";
-import { useTaskPermission } from "../task-permission.ts";
+import { useTaskPermission } from "../use-task-permission.ts";
 import { SandboxField } from "./sandbox-field.tsx";
 
 interface ApprovalFieldProps {

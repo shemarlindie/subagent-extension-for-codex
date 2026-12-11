@@ -441,7 +441,6 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
     const started = await client.callTool({
       name: "start_task",
       arguments: {
-        title: "Review [input]",
         description: "Review [input]",
         provider: "fixture",
         repository: dir,
@@ -517,7 +516,6 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
     const started = await claude.callTool({
       name: "start_task",
       arguments: {
-        title: "From Claude Code",
         description: "From Claude Code",
         provider: "fixture",
         repository: dir,
@@ -803,7 +801,6 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
       const proxyStarted = await stdio.callTool({
         name: "start_task",
         arguments: {
-          title: "Review [input]",
           description: "Review [input]",
           provider: "fixture",
           repository: dir,
@@ -813,18 +810,21 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
 
       assert.equal(proxyStarted.isError, false);
 
-      const legacy = await stdio.callTool({
+      const misnamed = await stdio.callTool({
         name: "start_task",
         arguments: {
           description: "Review [input]",
           provider: "fixture",
           repository: dir,
-          context: ["excerpt"],
+          profile: "researcher",
+          budget: { max_cost: 5 },
         },
       });
 
-      assert.equal(legacy.isError, true);
-      assert.match(JSON.stringify(legacy.content), /replaced by attachments/);
+      assert.equal(misnamed.isError, true);
+      const misnamedError = JSON.stringify(misnamed.content);
+      assert.match(misnamedError, /Unrecognized key[^,]*profile/);
+      assert.match(misnamedError, /Unrecognized key[^,]*max_cost/);
 
       const proxyTask = panel(proxyStarted).result as {
         id: string;

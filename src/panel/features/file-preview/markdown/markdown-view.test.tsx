@@ -7,7 +7,7 @@ import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { ControllerContext } from "../../../app/state/controller-context.tsx";
 import type { Controller } from "../../../app/state/controller.ts";
 import { FileLinkContext } from "./file-link-context.ts";
-import { linkKind } from "./markdown-urls.ts";
+import { linkKind } from "./link-kind.ts";
 import { MarkdownView } from "./markdown-view.tsx";
 
 Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {

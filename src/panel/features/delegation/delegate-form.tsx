@@ -16,7 +16,6 @@ import {
   useController,
   useSnapshot,
 } from "../../app/state/controller-context.tsx";
-import { useSessionState } from "../../app/state/session/use-session-state.ts";
 import type { DelegateDialog } from "../../app/state/types.ts";
 import { Button } from "../../shared/components/button/button.tsx";
 import { Presence } from "../../shared/components/motion/presence.tsx";
@@ -72,10 +71,6 @@ function DelegateForm({ dialog }: DelegateFormProps) {
     [controller, filesId],
   );
 
-  const [filesPending] = useSessionState("delegate", filesId, (state) =>
-    Boolean(state.files?.some((file) => !file.upload)),
-  );
-
   const { statuses, errors } = dialog;
   const loading = !delegateReadsReady(dialog);
   const defaults = formDefaults(dialog);
@@ -129,11 +124,7 @@ function DelegateForm({ dialog }: DelegateFormProps) {
   const { ready, info } = taskWorkerStatus(scope.workers, selectedWorker);
 
   const canSubmit =
-    ready &&
-    !loading &&
-    !project.pending &&
-    !filesPending &&
-    Boolean(repository.trim());
+    ready && !loading && !project.pending && Boolean(repository.trim());
 
   const [prompt, setPrompt] = useState<TrustPrompt>();
 
@@ -143,12 +134,10 @@ function DelegateForm({ dialog }: DelegateFormProps) {
   ) =>
     form.handleSubmit(async (values) => {
       const finished = await controller.submit(async () => {
-        const { files } = controller.session.get("delegate", filesId);
-
         const result = await controller.newTasks.requestTask(
           values,
           selectedWorker.provider,
-          files,
+          "delegate",
           decision,
           project.workers,
         );

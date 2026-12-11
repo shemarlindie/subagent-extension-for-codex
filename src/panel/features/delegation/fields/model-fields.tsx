@@ -12,7 +12,11 @@ import { FormSelect } from "../../../shared/forms/form-select.tsx";
 import { providerName } from "../../providers/provider-name.ts";
 import { pendingPlaceholder, type DelegateValues } from "../delegate-values.ts";
 import { advancedWorker, type TaskWorker } from "../delegation.ts";
-import { modelDefaults, validateReasoning } from "../model-defaults.ts";
+import {
+  modelDefaults,
+  reasoningUnknown,
+  validateReasoning,
+} from "../model-defaults.ts";
 import { ModelAutocomplete } from "./model-autocomplete.tsx";
 
 interface ModelFieldsProps {
@@ -66,7 +70,7 @@ export const ModelFields = memo(function ModelFields({
 
   const resolved = modelDefaults(defaults, workers, worker, selectedModel);
 
-  const { provider, reasoning, workerInfo, metadata, supported } = resolved;
+  const { provider, reasoning, workerInfo, supported } = resolved;
 
   // A blank model can run on another provider than the typed one, so the
   // placeholder and help name the model blank inherits there.
@@ -163,10 +167,7 @@ export const ModelFields = memo(function ModelFields({
         ) : (
           "Choose a model from the list or enter a model ID or alias."
         )}
-        {!workerInfo?.model_discovery_error &&
-          (!metadata ||
-            (metadata.supportsEffort !== false &&
-              metadata.supportedEffortLevels === undefined)) &&
+        {reasoningUnknown(resolved) &&
           " Reasoning support for this model is unknown."}
       </p>
     </div>

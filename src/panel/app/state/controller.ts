@@ -1,5 +1,6 @@
 import type { MessageAttachment } from "../../../core/shared/attachments/model.ts";
 import { panelLoadOperation } from "../../../core/shared/tasks/panel-timing.ts";
+import { loadedFiles } from "../../features/attachments/loaded-files.ts";
 import { ChangeLoader } from "../../features/changes/change-loader.ts";
 import { delegateReadsReady } from "../../features/delegation/delegate-reads.ts";
 import {
@@ -208,6 +209,7 @@ export class Controller {
     explicitSelection: () => this.selection.explicit,
     addChatProjectForTask: (repository) =>
       this.projects.addChatProjectForTask(repository),
+    loadedFiles: (form, id) => loadedFiles(this.session, form, id),
     leaveSelection: () => this.selection.leave(false),
     // Shows the started task on its Chat tab.
     created: async (task, arrival) => {

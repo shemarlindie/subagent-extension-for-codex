@@ -26,12 +26,12 @@ import { FormFieldHint } from "../../../../shared/forms/form-field-hint.tsx";
 import { descriptionIds } from "../../../../shared/utils/description-ids.ts";
 import { AttachFilesButton } from "../../../attachments/attach-files-button.tsx";
 import { DraftAttachments } from "../../../attachments/draft-attachments.tsx";
-import { draftFileIds } from "../../../attachments/draft-file.ts";
 import { useDraftFiles } from "../../../attachments/use-draft-files.ts";
 import { providerName } from "../../../providers/provider-name.ts";
 import { composerMode, spentBudget } from "../chat-model.ts";
 import { CommandMenu } from "./command-menu.tsx";
 import { composerLabels, expandLabel } from "./composer-labels.ts";
+import { sendDraft, stopTurn } from "./send-draft.ts";
 import { TaskRunSettings } from "./task-run-settings.tsx";
 import { useTaskCommands } from "./use-task-commands.ts";
 
@@ -100,7 +100,6 @@ export function Composer({
   );
 
   const attachments = useDraftFiles("task", sessionTaskId, disabled);
-  const canContinue = !spent && !attachments.pending;
   const commands = useTaskCommands(task, sessionTaskId);
 
   const [error] = useSessionState(
@@ -185,7 +184,7 @@ export function Composer({
       return;
     }
 
-    if (previousBudgetApply.current === budgetApplyVersion || !canContinue) {
+    if (previousBudgetApply.current === budgetApplyVersion || spent) {
       return;
     }
 
@@ -202,100 +201,29 @@ export function Composer({
     }
   }, [
     budgetApplyVersion,
-    canContinue,
     collapsed,
     disabled,
     hasMessage,
     inputRequest,
+    spent,
     updateComposerSession,
     updateSession,
   ]);
 
   const send = async (delivery: Delivery) => {
-    const {
-      composerDraft: text,
-      composerSending,
-      files,
-    } = controller.session.get("task", sessionTaskId);
+    if (disabled || !task || spent) return;
 
-    const message = text.trim();
-
-    if (
-      disabled ||
-      !task ||
-      !message ||
-      composerSending ||
-      controller.getSnapshot().busy ||
-      !canContinue
-    ) {
-      return;
-    }
-
-    // Resume following at the gesture, so a later acknowledgement cannot
-    // override a reader who scrolls away while delivery is pending.
-    onSend?.();
-
-    updateSession({
-      composerSending: true,
-      composerStopping: delivery === "interrupt",
-      composerError: undefined,
+    await sendDraft(controller, task, delivery, () => {
+      // Resume following at the gesture, so a later acknowledgement cannot
+      // override a reader who scrolls away while delivery is pending.
+      onSend?.();
+      setShowContinuePrompt(false);
     });
-
-    setShowContinuePrompt(false);
-
-    let failure: string | undefined;
-
-    // The textarea stays editable while sending. Only clear the draft that
-    // was acknowledged, including when this composer has since unmounted or
-    // the acknowledgement arrives after the send timed out.
-    const delivered = () => {
-      const session = controller.session.get("task", sessionTaskId);
-
-      updateSession({
-        ...(session.composerDraft === text &&
-        draftFileIds(session.files) === draftFileIds(files)
-          ? { composerDraft: "", files: undefined, fileErrors: undefined }
-          : {}),
-        ...(session.composerError === failure
-          ? { composerError: undefined }
-          : {}),
-      });
-    };
-
-    try {
-      failure = await controller.taskActions.sendMessage(
-        task,
-        message,
-        delivery,
-        delivered,
-        files,
-      );
-
-      updateSession({ composerError: failure });
-    } finally {
-      updateSession({
-        composerSending: undefined,
-        composerStopping: undefined,
-      });
-    }
   };
 
-  // Stopping with steers pending sends them at once as the next turn.
   const stop = async () => {
     if (disabled || !task) return;
-
-    updateSession({ composerStopping: true, composerError: undefined });
-
-    try {
-      updateSession({
-        composerError: await controller.taskActions.interruptTask(
-          task,
-          task.pending_steers.length > 0,
-        ),
-      });
-    } finally {
-      updateSession({ composerStopping: undefined });
-    }
+    await stopTurn(controller, task);
   };
 
   const keys = (event: KeyboardEvent) => {
@@ -431,7 +359,7 @@ export function Composer({
                         busy ||
                         sending ||
                         !hasMessage ||
-                        !canContinue
+                        Boolean(spent)
                       }
                       onClick={() => controller.run(() => send("steer"))}
                     >

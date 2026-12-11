@@ -1,4 +1,5 @@
 import type { GitState } from "../../../core/shared/tasks/model.ts";
+import { shellQuote } from "../../../core/shared/text.ts";
 import type { Snapshot } from "../../app/state/types.ts";
 import type { Project } from "./types.ts";
 
@@ -57,7 +58,7 @@ export function gitTag(git?: GitState) {
 
 /** A POSIX command to copy, so it can't set up whichever folder is current. */
 export const gitInitCommand = (folder: string) =>
-  `git init '${folder.replaceAll("'", `'\\''`)}'`;
+  `git init ${shellQuote(folder)}`;
 
 /** A project's path for a menu, with its tag when it has one. */
 export function projectPathLabel(project: Project) {

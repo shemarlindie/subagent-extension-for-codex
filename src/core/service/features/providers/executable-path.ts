@@ -16,10 +16,6 @@ export async function isFile(path: string, mode = constants.F_OK) {
   }
 }
 
-/** Quote a path for a copyable POSIX shell command. */
-export const shellQuote = (value: string) =>
-  `'${value.replaceAll("'", "'\\''")}'`;
-
 /** Resolve the first executable on an absolute PATH entry, keeping the launcher's original spelling. */
 export async function executableOnPath(
   name: string,

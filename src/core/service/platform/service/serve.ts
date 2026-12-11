@@ -70,7 +70,7 @@ export async function serve({
   mkdirSync(data, { recursive: true, mode: 0o700 });
   // mkdirSync's mode applies only on creation; tighten an existing directory too.
   chmodSync(data, 0o700);
-  const release = lease(data);
+  const release = await lease(data);
   process.once("exit", release);
 
   configureLogging(join(data, "service.jsonl"), setting("LOG_LEVEL"));

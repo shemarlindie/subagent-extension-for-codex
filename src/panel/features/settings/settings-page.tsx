@@ -26,6 +26,7 @@ import {
   changes,
   differs,
   fieldName,
+  saveButtonText,
   sectionPaths,
   sectionsForm,
   type Values,
@@ -39,13 +40,6 @@ import { transferSection } from "./settings-transfer.tsx";
 import { useEditableSettings } from "./use-editable-settings.ts";
 import { useSettingsDiscardPrompt } from "./use-settings-discard-prompt.ts";
 import { useSettingsStickyLayout } from "./use-settings-sticky-layout.ts";
-
-function saveButtonText(busy: boolean, total: number) {
-  if (busy) return "Working…";
-  if (!total) return "Save";
-
-  return `Save ${total} ${total === 1 ? "change" : "changes"}`;
-}
 
 /** The settings page keeps its draft and section selection across reads. */
 export function SettingsPage() {
