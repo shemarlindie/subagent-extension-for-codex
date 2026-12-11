@@ -12,15 +12,15 @@ const ENVELOPE = new Set([
   "parent_tool_use_id",
 ]);
 
-/** Fields whose text reads as prose. */
-const PROSE = new Set([
+/** Fields whose text reads as prose, in the order they show. */
+const PROSE = [
   "text",
   "summary",
   "description",
   "suggestion",
   "result",
   "content",
-]);
+];
 
 /** An event's prose, then its other fields, for events without their own view. */
 export function eventFields({ type, data }: Event) {
@@ -31,11 +31,11 @@ export function eventFields({ type, data }: Event) {
       !(key === "total_cost_usd" && data.cost_usd !== undefined),
   );
 
-  const isProse = ([key, value]: [string, unknown]) =>
-    PROSE.has(key) && typeof value === "string";
+  const fields = Object.fromEntries(entries);
+  const prose = PROSE.filter((key) => typeof fields[key] === "string");
 
   return {
-    prose: entries.filter(isProse).map(([, value]) => value),
-    fields: Object.fromEntries(entries.filter((entry) => !isProse(entry))),
+    prose: prose.map((key) => fields[key]),
+    fields: Object.fromEntries(entries.filter(([key]) => !prose.includes(key))),
   };
 }

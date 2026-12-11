@@ -7,8 +7,8 @@ import {
   runAfterTurns,
   upgradeInfo,
 } from "../../../../core/service/features/providers/about.ts";
-import { shellQuote } from "../../../../core/service/features/providers/executable-path.ts";
 import type { ProviderUpgradeInfo } from "../../../../core/shared/about/types.ts";
+import { shellQuote } from "../../../../core/shared/text.ts";
 import { locateClaudeCli, type ClaudeCliEnvironment } from "./executable.ts";
 
 /** Offer a command only when it updates the worker's own installation. */

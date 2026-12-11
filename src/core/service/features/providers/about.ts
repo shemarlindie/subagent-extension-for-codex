@@ -9,8 +9,9 @@ import type {
 } from "../../../shared/about/types.ts";
 import type { ProviderMetadata } from "../../../shared/providers/metadata.ts";
 import type { ProviderReadiness } from "../../../shared/providers/types.ts";
+import { shellQuote } from "../../../shared/text.ts";
 import { logEvent } from "../../platform/logging/logger.ts";
-import { isFile, shellQuote } from "./executable-path.ts";
+import { isFile } from "./executable-path.ts";
 
 /** What a provider supplies for its Settings → About entry. */
 export interface AboutSource {

@@ -280,7 +280,9 @@ To add a page:
 
 - **Component:** add one when a section has a clear responsibility, reused
   presentation or an independent interaction. Compose sections in the inspector
-  or shell. Keep networking and scope bookkeeping out of JSX.
+  or shell. Keep networking and scope bookkeeping out of JSX. Put computed text,
+  validation and tool calls in plain modules beside the component, without
+  React.
 - **Dropdown:** reuse the selection fields, and the project autocomplete for
   editable project suggestions. Pass `appearance="inline"` for a borderless
   trigger that reads as text, like the header's project scope.

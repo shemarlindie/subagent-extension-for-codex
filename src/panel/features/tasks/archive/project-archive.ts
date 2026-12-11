@@ -3,6 +3,23 @@ import type { Controller } from "../../../app/state/controller.ts";
 import { projectTaskArgs } from "../../../app/state/task-list-read.ts";
 import type { Snapshot, Task, TaskList } from "../../../app/state/types.ts";
 
+/** A project's archived tasks from every chat, newest archive first. */
+export async function readArchivedTasks(
+  controller: Controller,
+  repository: string,
+) {
+  const { tasks } = await controller.tool<TaskList>("app_list_tasks", {
+    conversation_id: null,
+    repository,
+    archived: "only",
+    read_completed: "all",
+  });
+
+  return tasks.sort((a, b) =>
+    (b.archived_at ?? "").localeCompare(a.archived_at ?? ""),
+  );
+}
+
 /**
  * Archives a project's completed tasks, or all its tasks, from its header menu
  * in the task list. It acts on every task of the project in the panel's scope,

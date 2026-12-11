@@ -7,6 +7,7 @@ import type {
 import { errorMessage } from "../../shared/utils/error-message.ts";
 import { sharedRequest } from "../../shared/utils/shared-request.ts";
 import { parseFileDiff } from "./changed-files.ts";
+import { removalConfirmation } from "./confirm-worktree.ts";
 import { changesKey, changesStale } from "./read-changes.ts";
 import type {
   ChangeCounts,
@@ -261,9 +262,7 @@ export class ChangeLoader {
         kind: "worktree",
         action: "remove",
         task,
-        ...(result.status === "confirmation_required"
-          ? { warning: result.warning, crashTurn: result.crash_turn }
-          : { files: result.files, changesVersion: result.changes_version }),
+        ...removalConfirmation(result),
       });
 
       return;

@@ -5,11 +5,9 @@ import {
   runAfterTurns,
   upgradeInfo,
 } from "../../../../core/service/features/providers/about.ts";
-import {
-  executableOnPath,
-  shellQuote,
-} from "../../../../core/service/features/providers/executable-path.ts";
+import { executableOnPath } from "../../../../core/service/features/providers/executable-path.ts";
 import type { ProviderUpgradeInfo } from "../../../../core/shared/about/types.ts";
+import { shellQuote } from "../../../../core/shared/text.ts";
 
 /** Offer a command only when it updates the worker's own installation. */
 export function codexUpgradeInfo(

@@ -1,7 +1,7 @@
 import { projectDisplayName } from "../../../../../panel/features/projects/selectors.ts";
 import {
   effectiveFilter,
-  FILTER_LABELS,
+  emptyListText,
   listedTask,
   listsReadCompleted,
   matchesFilter,
@@ -10,10 +10,7 @@ import {
   visibleTasks,
 } from "../../../../../panel/features/tasks/list/selectors.ts";
 import { isPinned } from "../../../../../panel/features/tasks/pins/pin-order.ts";
-import type {
-  Filter,
-  Task,
-} from "../../../../../panel/features/tasks/types.ts";
+import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action } from "../../ui/action.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Help, Loading } from "../../ui/feedback.tsx";
@@ -21,15 +18,6 @@ import { view } from "../../ui/view.ts";
 import { listSelection } from "./list-selection.ts";
 import { GroupHeader, projectGroups, ShowMore } from "./task-groups.tsx";
 import { TaskRow } from "./task-row.tsx";
-
-const EMPTY_FILTER: Record<Filter, string> = {
-  all: "No tasks yet.",
-  unread: "You're all caught up.",
-  active: "No working tasks.",
-  attention: "No tasks need attention.",
-  completed: "No finished tasks.",
-  failed: "No failed tasks.",
-};
 
 /** The project's name, or its folder's when the registry no longer has it. */
 export function projectName(repository: string) {
@@ -91,13 +79,7 @@ export function TaskList() {
     />
   );
 
-  const empty = (
-    <Help>
-      {state.search
-        ? `No tasks match “${state.search}”${filter === "all" ? "" : ` in ${FILTER_LABELS[filter]}`}.`
-        : EMPTY_FILTER[filter]}
-    </Help>
-  );
+  const empty = <Help>{emptyListText(state.search, filter)}</Help>;
 
   const rest = () => {
     if (!unpinned.length) {

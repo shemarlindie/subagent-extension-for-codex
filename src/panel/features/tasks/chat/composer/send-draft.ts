@@ -1,6 +1,7 @@
 import type { Delivery } from "../../../../../core/shared/tasks/model.ts";
 import type { Controller } from "../../../../app/state/controller.ts";
 import type { Task } from "../../../../app/state/types.ts";
+import { errorMessage } from "../../../../shared/utils/error-message.ts";
 import { draftFileIds } from "../../../attachments/draft-file.ts";
 
 /**
@@ -59,14 +60,15 @@ export async function sendDraft(
       delivered,
       files,
     );
-
-    session.update("task", task.id, { composerError: failure });
-  } finally {
-    session.update("task", task.id, {
-      composerSending: undefined,
-      composerStopping: undefined,
-    });
+  } catch (error) {
+    failure = errorMessage(error);
   }
+
+  session.update("task", task.id, {
+    composerError: failure,
+    composerSending: undefined,
+    composerStopping: undefined,
+  });
 }
 
 /** Stops the task's turn. Pending steers then go out at once as the next turn. */

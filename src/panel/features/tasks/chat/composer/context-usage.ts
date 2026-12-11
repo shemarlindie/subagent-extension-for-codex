@@ -19,7 +19,6 @@ export function contextUsage(task: Task) {
   if (!usage) return undefined;
 
   const share = usage.total_tokens / usage.window_tokens;
-  const used = percent(usage.total_tokens, usage.window_tokens);
   let note = `${formatCount(usage.total_tokens)} of ${formatCount(usage.window_tokens)} tokens used.`;
 
   if (usage.auto_compact_tokens === undefined) {
@@ -30,9 +29,8 @@ export function contextUsage(task: Task) {
 
   return {
     share,
-    used,
     warning: share >= WARNING_SHARE,
-    status: `Context window ${used}% full`,
+    status: `Context window ${percent(usage.total_tokens, usage.window_tokens)}% full`,
     note,
     categories: usage.categories.toSorted((a, b) => b.tokens - a.tokens),
   };

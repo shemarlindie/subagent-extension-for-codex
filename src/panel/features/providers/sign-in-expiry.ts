@@ -4,7 +4,7 @@ import type { Worker } from "./types.ts";
 /** Claude Code starts warning this long before a sign-in ends. */
 const WARN_MS = 10 * 86_400_000;
 
-export type SignInExpiry = {
+type SignInExpiry = {
   /** When the sign-in ends, as an ISO 8601 instant. */
   endsAt: string;
   ended: boolean;

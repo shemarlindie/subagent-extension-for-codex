@@ -21,15 +21,15 @@ const eligible = {
 
 /** How many of the selected tasks each action would change. */
 export function selectionCounts(selected: Task[]) {
-  const count = (action: SelectionAction) =>
-    selected.filter(eligible[action]).length;
+  const readCount = selected.filter(eligible.read).length;
+  const pinCount = selected.filter(eligible.pin).length;
 
   return {
-    archiveCount: count("archive"),
-    readCount: count("read"),
-    unreadCount: count("unread"),
-    pinCount: count("pin"),
-    unpinCount: count("unpin"),
+    archiveCount: selected.length,
+    readCount,
+    unreadCount: selected.length - readCount,
+    pinCount,
+    unpinCount: selected.length - pinCount,
   };
 }
 

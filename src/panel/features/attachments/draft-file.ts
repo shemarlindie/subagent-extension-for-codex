@@ -25,6 +25,10 @@ export type DraftFile = {
 export const draftFileIds = (files?: DraftFile[]) =>
   (files ?? []).map((file) => file.id).join();
 
+/** Whether any file is still loading, which blocks starting or sending. */
+export const hasPendingFiles = (files?: readonly DraftFile[]) =>
+  Boolean(files?.some((file) => !file.upload));
+
 /** The hover preview's largest side at 2x pixel density. */
 const THUMBNAIL_SIZE = 400;
 
@@ -92,16 +96,17 @@ export function draftPreview(upload: UploadInput, mime?: string): PreviewFile {
 
 /**
  * The start or send request's `attachments`, left out when there are none. A
- * staged file sends its hash in place of its content.
+ * staged file sends its hash in place of its content. Throws while a file is
+ * still loading, so a request never leaves one out.
  */
 export function uploadArguments(files: readonly DraftFile[] = []) {
-  const attachments = files.flatMap(
-    ({ upload, staged }): (UploadInput | StagedUploadInput)[] => {
-      if (!upload) return [];
-      if (!staged) return [upload];
+  const attachments = files.map(
+    ({ upload, staged }): UploadInput | StagedUploadInput => {
+      if (!upload) throw new Error("Wait for files to finish loading.");
+      if (!staged) return upload;
       const { data: _, ...rest } = upload;
 
-      return [{ ...rest, staged }];
+      return { ...rest, staged };
     },
   );
 

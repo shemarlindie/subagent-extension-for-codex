@@ -42,7 +42,7 @@ export function RunSettings({ task }: { task: Task }) {
   const summary = [
     titleCase(task.worker_profile),
     ...settings.map(({ compact, label }) => compact ?? label),
-    ...(usage ? [`${usage.used}% context`] : []),
+    ...(usage ? [`${Math.round(usage.share * 100)}% context`] : []),
     ...(cache?.state === "warm" ? [`cache ${cacheTimeLeft(cache.ms)}`] : []),
   ];
 

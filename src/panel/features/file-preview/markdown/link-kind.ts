@@ -1,5 +1,5 @@
 /** How a Markdown link's target is treated. */
-export type LinkKind = "fragment" | "external" | "file" | "text";
+type LinkKind = "fragment" | "external" | "file" | "text";
 
 /** A line suffix after a colon: `:42`, `:42-50` or `:42:7`. */
 export const COLON_LINE = String.raw`:\d+(?:[-:]\d+)?`;

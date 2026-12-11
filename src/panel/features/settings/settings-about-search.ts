@@ -30,6 +30,7 @@ const DIAGNOSTICS_KEYWORDS = "diagnostics copy bug report";
 
 const CLI_KEYWORDS: Record<string, string[]> = {
   "CLI status": ["ready", "readiness"],
+  "Minimum CLI version": ["required"],
   Installation: ["Homebrew", "native", "npm", "update", "upgrade"],
   Executable: ["path", "binary"],
 };

@@ -218,11 +218,7 @@ export function DelegateForm({ dialog }: { dialog: DelegateDialog }) {
   const prompt = local.get<TrustPrompt | undefined>(TRUST, undefined);
   const error = local.get<string | undefined>(ERROR, undefined);
 
-  const canSubmit =
-    ready &&
-    delegateReadsReady(dialog) &&
-    !project.pending &&
-    files.every(({ upload }) => upload);
+  const canSubmit = ready && delegateReadsReady(dialog) && !project.pending;
 
   const start = async (decision?: FolderDecision) => {
     const reason = invalidReason(draft);

@@ -27,6 +27,10 @@ export const fieldLabel = (key: string) => {
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
+/** Quote a path for a copyable POSIX shell command. */
+export const shellQuote = (value: string) =>
+  `'${value.replaceAll("'", "'\\''")}'`;
+
 const compactCount = new Intl.NumberFormat("en-US", {
   notation: "compact",
   maximumFractionDigits: 1,

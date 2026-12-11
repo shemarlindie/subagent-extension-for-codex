@@ -50,18 +50,20 @@ export function NewTaskPage({ newTask }: { newTask: NewTaskState }) {
   const prompt = local.get<TrustPrompt | undefined>(TRUST, undefined);
   const error = local.get<string | undefined>(NEW_TASK_ERROR, undefined);
 
-  const actionBusy = state.busy || files.some(({ upload }) => !upload);
-
   const canStart =
     ready &&
     reads.every((status) => status === "ready") &&
     !project.pending &&
-    !actionBusy &&
+    !state.busy &&
     Boolean(values.repository);
 
   const start = async (decision?: FolderDecision) => {
-    // The message can be newer than the last drawing.
-    const { draft: latest } = controller.session.get("newTask", id);
+    // The message and files can be newer than the last drawing.
+    const { draft: latest, files: latestFiles } = controller.session.get(
+      "newTask",
+      id,
+    );
+
     const description = latest.description?.trim();
     if (!canStart || !description) return;
     local.hold(NEW_TASK_ERROR, undefined);
@@ -76,7 +78,7 @@ export function NewTaskPage({ newTask }: { newTask: NewTaskState }) {
       },
       worker.provider,
       undefined,
-      files,
+      latestFiles,
       decision,
     );
 
@@ -159,7 +161,7 @@ export function NewTaskPage({ newTask }: { newTask: NewTaskState }) {
             id="new-task-advanced"
             label="More options…"
             quiet
-            disabled={actionBusy}
+            disabled={state.busy}
             onPress={advanced}
           />
         </Box>

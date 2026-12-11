@@ -88,13 +88,8 @@ function Commands({ task }: { task: Task }) {
 export function Composer({ task }: { task: Task }) {
   const { controller, reader, state, host } = view();
 
-  const {
-    composerDraft,
-    composerError,
-    composerSending,
-    composerStopping,
-    files = [],
-  } = controller.session.get("task", task.id);
+  const { composerDraft, composerError, composerSending, composerStopping } =
+    controller.session.get("task", task.id);
 
   const mode = composerMode(task);
   const spent = spentBudget(task);
@@ -103,7 +98,7 @@ export function Composer({ task }: { task: Task }) {
   const hasMessage = Boolean(composerDraft.trim());
 
   const send = async (delivery: Delivery) => {
-    if (blocked || files.some(({ upload }) => !upload)) return;
+    if (blocked) return;
 
     const sending = sendDraft(controller, task, delivery, () =>
       reader.showLatest(),

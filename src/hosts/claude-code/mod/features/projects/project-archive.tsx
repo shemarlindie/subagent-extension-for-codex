@@ -1,5 +1,6 @@
-import type { Task, TaskList } from "../../../../../panel/app/state/types.ts";
+import type { Task } from "../../../../../panel/app/state/types.ts";
 import { formatArchivedAt } from "../../../../../panel/features/tasks/archive/archived-at.ts";
+import { readArchivedTasks } from "../../../../../panel/features/tasks/archive/project-archive.ts";
 import { deleteTasks } from "../../../../../panel/features/tasks/controls/task-deletion.ts";
 import { Action } from "../../ui/action.tsx";
 import { Box, Text } from "../../ui/elements.ts";
@@ -89,18 +90,9 @@ export function ProjectArchive({
   const { controller, local, state } = view();
 
   // Undo can change the archive from outside this page, so it reads again.
-  const read = local.load(`${STATE}${state.undoRevision}`, async () => {
-    const { tasks } = await controller.tool<TaskList>("app_list_tasks", {
-      conversation_id: null,
-      repository,
-      archived: "only",
-      read_completed: "all",
-    });
-
-    return tasks.sort((a, b) =>
-      (b.archived_at ?? "").localeCompare(a.archived_at ?? ""),
-    );
-  });
+  const read = local.load(`${STATE}${state.undoRevision}`, () =>
+    readArchivedTasks(controller, repository),
+  );
 
   const tasks = read.value ?? [];
   const checked = new Set(local.get<string[]>(CHECKED, []));

@@ -168,7 +168,7 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
         },
         worker.provider,
         box.current?.offsetHeight,
-        attachments.files,
+        controller.session.get("newTask", sessionId).files,
         decision,
       );
 

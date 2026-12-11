@@ -1,6 +1,9 @@
 import { withEffortCap } from "../../../../../core/shared/providers/policy.ts";
 import { advancedWorker } from "../../../../../panel/features/delegation/delegation.ts";
-import { modelDefaults } from "../../../../../panel/features/delegation/model-defaults.ts";
+import {
+  modelDefaults,
+  reasoningUnknown,
+} from "../../../../../panel/features/delegation/model-defaults.ts";
 import { modelOptions } from "../../../../../panel/features/delegation/new-task/options/model-options.ts";
 import { providerName } from "../../../../../panel/features/providers/provider-name.ts";
 import { Action } from "../../ui/action.tsx";
@@ -17,7 +20,7 @@ export function ModelFields({ dialog, draft }: DelegateFieldProps) {
   const { statuses } = dialog;
   const { workers } = project;
   const resolved = modelDefaults(defaults, workers, worker, values.model);
-  const { provider, reasoning, workerInfo, metadata, supported } = resolved;
+  const { provider, reasoning, workerInfo, supported } = resolved;
   const discoveryFailed = workerInfo?.model_discovery_error;
 
   // A blank model can run on another provider than the chosen one, so name the
@@ -39,12 +42,6 @@ export function ModelFields({ dialog, draft }: DelegateFieldProps) {
 
   const models = modelOptions(workers);
   const listed = models.some(({ value }) => value === values.model);
-
-  const effortUnknown =
-    !discoveryFailed &&
-    (!metadata ||
-      (metadata.supportsEffort !== false &&
-        metadata.supportedEffortLevels === undefined));
 
   return (
     <Box flexDirection="column">
@@ -109,7 +106,9 @@ export function ModelFields({ dialog, draft }: DelegateFieldProps) {
         <Text dimColor>
           Runs on {providerName(provider, workers)}.
           {discoveryFailed ? " The model list is unavailable." : ""}
-          {effortUnknown ? " Reasoning support for this model is unknown." : ""}
+          {reasoningUnknown(resolved)
+            ? " Reasoning support for this model is unknown."
+            : ""}
         </Text>
         {discoveryFailed && (
           <Action

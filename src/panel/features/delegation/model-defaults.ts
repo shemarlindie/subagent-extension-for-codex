@@ -75,6 +75,19 @@ export function modelDefaults(
   };
 }
 
+/**
+ * Whether the selected model's reasoning support is unknown, as for a typed ID
+ * the model list lacks. False when the list itself couldn't load.
+ */
+export const reasoningUnknown = ({
+  workerInfo,
+  metadata,
+}: ReturnType<typeof modelDefaults>) =>
+  !workerInfo?.model_discovery_error &&
+  (!metadata ||
+    (metadata.supportsEffort !== false &&
+      metadata.supportedEffortLevels === undefined));
+
 /** Why a reasoning choice can't be used, or true when it can. */
 export function validateReasoning(
   value: string,
