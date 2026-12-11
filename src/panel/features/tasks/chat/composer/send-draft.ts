@@ -3,11 +3,12 @@ import type { Controller } from "../../../../app/state/controller.ts";
 import type { Task } from "../../../../app/state/types.ts";
 import { errorMessage } from "../../../../shared/utils/error-message.ts";
 import { draftFileIds } from "../../../attachments/draft-file.ts";
+import { loadedFiles } from "../../../attachments/loaded-files.ts";
 
 /**
- * Sends the task's composer draft and files, and records progress and any
- * failure in the task's session. It does nothing without a message or while
- * another action runs. `onStart` runs once a send begins.
+ * Sends the task's composer draft and files, once the files load, and records
+ * progress and any failure in the task's session. It does nothing without a
+ * message or while another action runs. `onStart` runs once a send begins.
  */
 export async function sendDraft(
   controller: Controller,
@@ -58,7 +59,7 @@ export async function sendDraft(
       message,
       delivery,
       delivered,
-      files,
+      await loadedFiles(session, "task", task.id),
     );
   } catch (error) {
     failure = errorMessage(error);

@@ -16,14 +16,12 @@ import {
   useController,
   useSnapshot,
 } from "../../app/state/controller-context.tsx";
-import { useSessionState } from "../../app/state/session/use-session-state.ts";
 import type { DelegateDialog } from "../../app/state/types.ts";
 import { Button } from "../../shared/components/button/button.tsx";
 import { Presence } from "../../shared/components/motion/presence.tsx";
 import { defineDialog } from "../../shared/dialogs/dialog-definition.ts";
 import { FormFooter } from "../../shared/forms/form-footer.tsx";
 import { usePersistedDialogForm } from "../../shared/forms/use-persisted-dialog-form.ts";
-import { hasPendingFiles } from "../attachments/draft-file.ts";
 import { FolderTrustDialog } from "../projects/folder-trust-dialog.tsx";
 import { runsInPlace } from "../projects/selectors.ts";
 import {
@@ -71,10 +69,6 @@ function DelegateForm({ dialog }: DelegateFormProps) {
   useEffect(
     () => () => controller.session.remove("delegate", filesId),
     [controller, filesId],
-  );
-
-  const [filesPending] = useSessionState("delegate", filesId, (state) =>
-    hasPendingFiles(state.files),
   );
 
   const { statuses, errors } = dialog;
@@ -130,11 +124,7 @@ function DelegateForm({ dialog }: DelegateFormProps) {
   const { ready, info } = taskWorkerStatus(scope.workers, selectedWorker);
 
   const canSubmit =
-    ready &&
-    !loading &&
-    !project.pending &&
-    !filesPending &&
-    Boolean(repository.trim());
+    ready && !loading && !project.pending && Boolean(repository.trim());
 
   const [prompt, setPrompt] = useState<TrustPrompt>();
 
@@ -144,12 +134,10 @@ function DelegateForm({ dialog }: DelegateFormProps) {
   ) =>
     form.handleSubmit(async (values) => {
       const finished = await controller.submit(async () => {
-        const { files } = controller.session.get("delegate", filesId);
-
         const result = await controller.newTasks.requestTask(
           values,
           selectedWorker.provider,
-          files,
+          "delegate",
           decision,
           project.workers,
         );
