@@ -13,6 +13,7 @@ import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action } from "../../ui/action.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Empty, Loading } from "../../ui/feedback.tsx";
+import { MARK_COLUMNS } from "../../ui/marked.tsx";
 import { view } from "../../ui/view.ts";
 import { listSelection } from "./list-selection.ts";
 import { TaskFilters } from "./task-filters.tsx";
@@ -114,15 +115,18 @@ export function TaskList() {
     return groups.map((group) => (
       <Box key={group.repository} flexDirection="column">
         <GroupHeader group={group} name={projectName(group.repository)} />
-        {group.open && group.shown.map((task) => row(task))}
         {group.open && (
-          <ShowMore
-            id={group.repository}
-            hidden={group.hidden}
-            unloaded={group.unloaded}
-            onShowMore={group.showMore}
-            onShowLess={group.canShowLess ? group.showLess : undefined}
-          />
+          // In line with the project's name.
+          <Box flexDirection="column" paddingLeft={MARK_COLUMNS}>
+            {group.shown.map((task) => row(task))}
+            <ShowMore
+              id={group.repository}
+              hidden={group.hidden}
+              unloaded={group.unloaded}
+              onShowMore={group.showMore}
+              onShowLess={group.canShowLess ? group.showLess : undefined}
+            />
+          </Box>
         )}
       </Box>
     ));

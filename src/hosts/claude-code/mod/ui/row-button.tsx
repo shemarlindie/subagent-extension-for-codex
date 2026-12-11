@@ -1,7 +1,7 @@
 import type { RenderChildren } from "claude-code";
 
 import { Box, Button } from "./elements.ts";
-import { MARK_COLUMNS, Marked } from "./marked.tsx";
+import { ICON_COLUMNS, MARK_COLUMNS, Marked } from "./marked.tsx";
 import { isTerminal } from "./view.ts";
 
 /** Where a button's content starts in the terminal, which pads it further. */
@@ -27,36 +27,86 @@ export const RowButton = ({ id, label, onPress, children }: RowButtonProps) => (
   </Button>
 );
 
+type RowWithDotProps = RowButtonProps & {
+  dot: RenderChildren;
+  /** Puts the dot at the row's end. */
+  end?: boolean;
+};
+
+/**
+ * A row with its dot behind the button, which can't hold a moving image. The
+ * dot's line takes no height. A positioned one would cover an open menu.
+ */
+const RowWithDot = ({
+  dot,
+  end = false,
+  children,
+  ...row
+}: RowWithDotProps) => (
+  <Box flexDirection="column">
+    <Box height={0} justifyContent={end ? "flex-end" : "flex-start"}>
+      <Box flexShrink={0} paddingX="xs" paddingY="xs">
+        {dot}
+      </Box>
+    </Box>
+    <RowButton {...row}>{children}</RowButton>
+  </Box>
+);
+
 type MarkedRowProps = RowButtonProps & {
   /** A dot or icon before the text, on its first line. */
   mark: RenderChildren;
 };
 
-/**
- * A pressable row that starts with a mark. A button can't hold a moving image,
- * so the mark sits behind the button, in a box that takes no width. A
- * positioned box would cover an open menu.
- */
-export function MarkedRowButton({ mark, children, ...row }: MarkedRowProps) {
-  const inside = isTerminal();
+/** A pressable row that starts with a mark. */
+export const MarkedRowButton = ({ mark, children, ...row }: MarkedRowProps) =>
+  isTerminal() ? (
+    <RowButton {...row}>
+      <Marked lines mark={mark}>
+        {children}
+      </Marked>
+    </RowButton>
+  ) : (
+    <RowWithDot {...row} dot={<Marked lines mark={mark} />}>
+      <Marked lines mark={null}>
+        {children}
+      </Marked>
+    </RowWithDot>
+  );
 
-  return (
-    <Box>
-      {!inside && (
-        <Box width={0} flexShrink={0}>
-          <Box flexShrink={0} paddingX="xs" paddingY="xs">
-            <Marked lines mark={mark} />
-          </Box>
-        </Box>
-      )}
-      <Box flexDirection="column" flexGrow={1} flexShrink={1}>
-        <RowButton {...row}>
-          <Marked lines mark={inside && mark}>
-            {children}
-          </Marked>
-        </RowButton>
-      </Box>
+/** A dot's place at a row's end, which stays when there is no dot. */
+const Signal = ({ children }: { children?: RenderChildren }) => (
+  <Box
+    width={ICON_COLUMNS}
+    height={1}
+    flexShrink={0}
+    alignItems="center"
+    justifyContent="center"
+  >
+    {children}
+  </Box>
+);
+
+type SignalRowProps = RowButtonProps & {
+  /** A dot at the end of the row's first line. */
+  signal: RenderChildren;
+};
+
+/** A pressable row that ends with a dot. */
+export function SignalRowButton({ signal, children, ...row }: SignalRowProps) {
+  const content = (dot: RenderChildren) => (
+    <Box columnGap={1} alignItems="flex-start" flexGrow={1} flexShrink={1}>
+      {children}
+      <Signal>{dot}</Signal>
     </Box>
+  );
+
+  return isTerminal() ? (
+    <RowButton {...row}>{content(signal)}</RowButton>
+  ) : (
+    <RowWithDot {...row} end dot={<Signal>{signal}</Signal>}>
+      {content(null)}
+    </RowWithDot>
   );
 }
 

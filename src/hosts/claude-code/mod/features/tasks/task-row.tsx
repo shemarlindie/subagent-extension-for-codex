@@ -10,16 +10,14 @@ import {
   statusTone,
 } from "../../../../../panel/features/tasks/list/task-status.ts";
 import { isPinned } from "../../../../../panel/features/tasks/pins/pin-order.ts";
+import { IconAction } from "../../ui/action.tsx";
 import { Dot } from "../../ui/dot.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Icon, type IconName } from "../../ui/icon.tsx";
 import { Menu } from "../../ui/menu.tsx";
-import { MarkedRowButton } from "../../ui/row-button.tsx";
+import { SignalRowButton } from "../../ui/row-button.tsx";
 import { clip } from "../../ui/text.ts";
 import { isRoomy, view } from "../../ui/view.ts";
-
-/** The pane width from which rows name their worker. */
-const WORKER_COLUMNS = 70;
 
 /** The most details show, so titles keep the rest of the row. */
 const DETAILS_CHARS = 40;
@@ -71,18 +69,25 @@ export function TaskDot({ task, always = false }: TaskDotProps) {
   return <Dot tone={tone} />;
 }
 
+/** Names a row for assistive tools, with what its icon and dot show. */
+const rowLabel = (task: Task) =>
+  [
+    task.title,
+    view().state.panelSettings.row_icons && titleCase(task.worker_profile),
+    task.unread && "Unread",
+    rowStatus(task).label,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
 /** What a row says after its title, as far as it fits. */
 function rowDetails(task: Task, project: string | undefined) {
-  const { kind, label } = rowStatus(task);
   const plan = pinnedPlan(task.plan);
   const progress = plan && planProgress(plan.steps);
 
   const details = [
     project,
-    view().event.props.bodyColumns >= WORKER_COLUMNS &&
-      titleCase(task.worker_profile),
     progress && `${progress.done}/${progress.total}`,
-    statusTone(kind) !== "quiet" && label,
   ].filter((detail) => typeof detail === "string");
 
   return clip(
@@ -111,16 +116,10 @@ export function TaskRow({
   return (
     <Box key={task.id} alignItems="flex-start">
       <Box flexDirection="column" flexGrow={1} flexShrink={1}>
-        <MarkedRowButton
+        <SignalRowButton
           id={`task-${task.id}`}
-          label={task.title}
-          mark={
-            selecting ? (
-              <Icon name={picked ? "checkbox-on" : "checkbox-off"} />
-            ) : (
-              <TaskDot task={task} />
-            )
-          }
+          label={rowLabel(task)}
+          signal={<TaskDot task={task} />}
           onPress={selecting ? onPick : onOpen}
         >
           <Box
@@ -148,7 +147,7 @@ export function TaskRow({
                   {task.title}
                 </Text>
                 {ask && (
-                  <Text color="warning" size="footnote" wrap="truncate-end">
+                  <Text dimColor size="footnote" wrap="truncate-end">
                     {ask}
                   </Text>
                 )}
@@ -162,11 +161,18 @@ export function TaskRow({
               </Box>
             )}
           </Box>
-        </MarkedRowButton>
+        </SignalRowButton>
       </Box>
-      {!selecting && (
-        // Centers the button on the row's first line.
-        <Box flexShrink={0} paddingTop={0.2}>
+      {/* Centers the button on the row's first line. */}
+      <Box flexShrink={0} paddingTop={0.2}>
+        {selecting ? (
+          <IconAction
+            id={`pick-${task.id}`}
+            icon={picked ? "checkbox-on" : "checkbox-off"}
+            label={`${picked ? "Deselect" : "Select"} ${task.title}`}
+            onPress={onPick}
+          />
+        ) : (
           <Menu
             id={`task-${task.id}`}
             items={[
@@ -194,8 +200,8 @@ export function TaskRow({
               },
             ]}
           />
-        </Box>
-      )}
+        )}
+      </Box>
     </Box>
   );
 }

@@ -6,7 +6,7 @@ import { Box } from "./elements.ts";
 export const MARK_COLUMNS = 3;
 
 /** The columns an icon takes, which center a dot on the icons around it. */
-const ICON_COLUMNS = 2;
+export const ICON_COLUMNS = 2;
 
 type MarkedProps = {
   /** A dot or icon before the text. */

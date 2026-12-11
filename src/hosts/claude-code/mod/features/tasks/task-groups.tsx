@@ -14,7 +14,6 @@ import { DisclosureRow } from "../../ui/disclosure.tsx";
 import { Dot } from "../../ui/dot.tsx";
 import { Box } from "../../ui/elements.ts";
 import { Loading } from "../../ui/feedback.tsx";
-import { MARK_COLUMNS } from "../../ui/marked.tsx";
 import { Menu } from "../../ui/menu.tsx";
 import { RowButton } from "../../ui/row-button.tsx";
 import { view } from "../../ui/view.ts";
@@ -158,12 +157,7 @@ export function ShowMore({
   if (view().state.readCompletedPages.loading === id) return <Loading />;
 
   return (
-    <Box
-      columnGap="sm"
-      alignItems="center"
-      paddingLeft={MARK_COLUMNS}
-      paddingY="xs"
-    >
+    <Box columnGap="sm" alignItems="center" paddingY="xs">
       {left > 0 && (
         <Action
           id={`more-${id}`}
