@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "subx": {
+      "command": "node",
+      "args": [
+        "--enable-source-maps",
+        "${CLAUDE_PLUGIN_ROOT}/dist/claude-code-stdio.js"
+      ]
+    }
+  }
+}

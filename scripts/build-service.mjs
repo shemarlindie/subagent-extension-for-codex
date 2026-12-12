@@ -24,6 +24,7 @@ if (plugin.version !== packageManifest.version) {
 const entries = {
   main: "src/main.ts",
   stdio: "src/hosts/codex/service/stdio.ts",
+  "claude-code-stdio": "src/hosts/claude-code/service/stdio.ts",
   "projects-cli": "src/core/service/projects-cli.ts",
 };
 

@@ -39,7 +39,7 @@ can't exceed the host's MCP startup timeout.
 
 - Tool calls wait up to 60 seconds for the connection.
 - Each connection holds a `/api/service/presence` stream open, which tells the
-  service a client remains. The proxy exits when Codex closes its stdin.
+  service a client remains. The proxy exits when the host closes its stdin.
 - When a call finds the service gone, the proxy starts a new one. It sends the
   call again when the service can't have received it, or when the call is
   read-only. See `src/core/service/platform/service/service-client.ts`.
@@ -69,15 +69,16 @@ can't exceed the host's MCP startup timeout.
 | `src/main.ts`                            | Service entrypoint                                                           |
 | `src/providers/codex`                    | Codex CLI discovery, native app-server sessions and browser-safe contracts   |
 | `src/providers/claude`                   | Claude SDK integration and browser-safe Claude contracts                     |
-| `src/hosts/codex/service`                | Codex host adapter, stdio proxy, tool instructions and mentions              |
-| `src/core/service/platform/host`         | The host adapter contract                                                    |
+| `src/hosts/codex/service`                | Codex host adapter, stdio proxy entry and mentions                           |
+| `src/hosts/claude-code/service`          | Claude Code host adapter and stdio proxy entry                               |
+| `src/core/service/platform/host`         | The host adapter contract and server instructions                            |
 | `src/core/service/features/tasks`        | Task lifecycle, scheduling, draft delivery, input and storage                |
 | `src/core/service/features/providers`    | Provider contracts, settings, task policy and registration                   |
 | `src/core/service/features/projects`     | Approved roots, registration and host-project policy                         |
 | `src/core/service/features/workspaces`   | Git worktree lifecycle and hardened service Git commands                     |
 | `src/core/service/features/changes`      | Recorded edits, running task and turn diffs, and change inspection           |
 | `src/core/service/features/settings`     | User defaults and settings document                                          |
-| `src/core/service/platform/server`       | HTTP and MCP authentication, transport and tool dispatch                     |
+| `src/core/service/platform/server`       | HTTP and MCP authentication, transport, tool dispatch and the stdio proxy    |
 | `src/core/service/platform/panel`        | Embedded resource, launch scope and optional host context                    |
 | `src/core/service/platform/service`      | Local runtime paths, launcher, lease and startup                             |
 | `src/core/service/platform/database`     | SQLite connection, migrations and transactions                               |
@@ -86,7 +87,8 @@ can't exceed the host's MCP startup timeout.
 | `src/panel/features`, `src/panel/shared` | Feature UI and reusable panel components and integrations                    |
 | `src/panel/transports`                   | Host bridge and standalone console transports                                |
 | `src/core/shared/<feature>`              | Browser-safe contracts and pure domain functions shared by service and panel |
-| `plugins/codex`                          | Codex plugin manifest, MCP server entry, skills and package name             |
+| `plugins/codex`, `plugins/claude-code`   | Each host's plugin manifest, MCP server entry and package name               |
+| `skills`                                 | The delegation skill both plugins ship                                       |
 | `dev/`                                   | Development tooling, the panel dev host and fixtures                         |
 
 [Panel architecture](panel-architecture.md) covers the panel's internal layout.
@@ -103,7 +105,7 @@ Oxlint also checks production imports by owner and runtime.
 - The service entrypoint in `src/main.ts` can import core, providers and hosts.
   Other production modules cannot import the entrypoint.
 
-The service entrypoint, panel entrypoint and Codex stdio proxy register the
+The service entrypoint, panel entrypoint and each stdio proxy entry register the
 browser-safe definitions through `src/providers/register.ts` before reading
 settings or tool schemas. Claude comes first and supplies the default worker.
 The fixture definition keeps its model settings available. Each service
@@ -134,9 +136,11 @@ through a `HostAdapter`, defined in
 - Its own tools for the tool API, and their registration on the service's `/mcp`
   server.
 
-`src/main.ts` passes the Codex adapter from `src/hosts/codex/service/host.ts` to
-the service, and the stdio proxy uses the same adapter. The service serves one
-host.
+`src/main.ts` passes every adapter to the service. Each host's stdio proxy names
+its adapter in the `X-Host` header, and the tool API uses it to read that host's
+hints. The first adapter, Codex, also serves the service's `/mcp` endpoint and
+requests without the header. The panel page carries its host's names, and the
+console picks the host from `?host=`.
 
 The proxy forwards the directory hint to the tool API in `X-Host-Directory`.
 Until the API version changes, it also sends `X-Codex-Host-Directory` for an

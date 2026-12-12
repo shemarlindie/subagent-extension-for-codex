@@ -359,13 +359,13 @@ the caller and returns the saved path. See
 
 ## Parent delegation protocol
 
-`src/hosts/codex/service/instructions.ts` defines the server instructions, and
-`src/core/shared/tasks/conversation/parent-protocol.ts` defines the parent
-protocol. Each rule appears once in what the model sees:
+`src/core/service/platform/host/instructions.ts` defines the server
+instructions, and `src/core/shared/tasks/conversation/parent-protocol.ts`
+defines the parent protocol. Each rule appears once in what the model sees:
 
-| Constant                      | Content                 | Delivered in                                 |
+| Source                        | Content                 | Delivered in                                 |
 | ----------------------------- | ----------------------- | -------------------------------------------- |
-| `SERVER_INSTRUCTIONS`         | The delegation workflow | Server instructions for both MCP entrypoints |
+| `serverInstructions`          | The delegation workflow | Server instructions for every MCP entrypoint |
 | `PARENT_SUPERVISION_PROTOCOL` | Polling and completion  | The `list_messages` description              |
 
 Tool descriptions own each tool's contract, because hosts can drop server

@@ -366,3 +366,15 @@ export function summarize(entry: LogEntry) {
 
   return typeof detail === "string" ? detail : (detail?.name ?? "");
 }
+
+/**
+ * The panel document. `?parent=claude-code` on the dev host previews the panel
+ * as Claude Code names it, through `preview-parent-host.ts`.
+ */
+export function panelSource(search: string) {
+  const parent = new URLSearchParams(search).get("parent");
+
+  return parent
+    ? `./panel.html?parent=${encodeURIComponent(parent)}`
+    : "./panel.html";
+}

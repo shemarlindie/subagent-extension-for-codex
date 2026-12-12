@@ -1,6 +1,7 @@
 import { useContext } from "react";
 
 import type { AboutInfo } from "../../../core/shared/about/types.ts";
+import { parentHost } from "../../app/parent-host.ts";
 import { useSnapshot } from "../../app/state/controller-context.tsx";
 import { CopyButton } from "../../shared/components/copy-button/copy-button.tsx";
 import { aboutDiagnostics, aboutSections } from "./about-details.ts";
@@ -32,7 +33,7 @@ export function SettingsAboutContent({
   const sections = aboutSections(info, host);
 
   // Diagnostics always copy every row, whatever search shows.
-  const diagnostics = aboutDiagnostics(info, sections);
+  const diagnostics = aboutDiagnostics(parentHost.plugin, info, sections);
 
   const visibleSections = sections
     .map(({ title, rows }) => ({

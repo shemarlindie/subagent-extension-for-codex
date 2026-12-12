@@ -1,4 +1,5 @@
 import type { ConversationMessage } from "../../../../../core/shared/tasks/conversation/messages.ts";
+import { parentHost } from "../../../../app/parent-host.ts";
 import {
   useController,
   useSnapshot,
@@ -38,7 +39,7 @@ export function AskReplyButton({
   return (
     <>
       <Button variant="text" underline className="chat-handoff" onClick={ask}>
-        Ask Codex about this reply
+        Ask {parentHost.name} about this reply
       </Button>
       {inline && <span aria-hidden="true">·</span>}
     </>

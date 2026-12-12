@@ -2,14 +2,21 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const packageName = "subagent-extension-for-codex";
+/**
+ * The names this package goes by: the dev checkout and the Codex release use
+ * the first, and the Claude Code release the second.
+ */
+const packageNames = [
+  "subagent-extension-for-codex",
+  "@subagent-platform/claude-code-plugin",
+];
 
 /** Default service port. */
 export const defaultPort = 17317;
 
 function isPackageManifest(path: string) {
   try {
-    return JSON.parse(readFileSync(path, "utf8")).name === packageName;
+    return packageNames.includes(JSON.parse(readFileSync(path, "utf8")).name);
   } catch {
     // Missing or unreadable manifests belong to directories between the module and the package.
     return false;
@@ -18,8 +25,8 @@ function isPackageManifest(path: string) {
 
 /**
  * The package root above a module: the nearest directory whose package.json
- * names this package. It holds for source modules, built entries and bundle
- * chunks alike, and never depends on the working directory.
+ * has one of this package's names. It holds for source modules, built entries
+ * and bundle chunks alike, and never depends on the working directory.
  */
 export function findPackageRoot(moduleUrl: string | URL) {
   const start = dirname(fileURLToPath(moduleUrl));
@@ -29,7 +36,7 @@ export function findPackageRoot(moduleUrl: string | URL) {
 
     if (dirname(directory) === directory) {
       throw new Error(
-        `No ${packageName} package.json found above ${start}; the installation is incomplete`,
+        `No ${packageNames.join(" or ")} package.json found above ${start}; the installation is incomplete`,
       );
     }
   }

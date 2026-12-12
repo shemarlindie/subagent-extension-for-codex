@@ -2,6 +2,7 @@ import { memo } from "react";
 import { useController, type UseFormReturn } from "react-hook-form";
 
 import { titleCase } from "../../../../core/shared/text.ts";
+import { parentHost } from "../../../app/parent-host.ts";
 import type { Worker } from "../../../app/state/types.ts";
 import { SelectField } from "../../../shared/components/select/select-field.tsx";
 import { Field } from "../../../shared/forms/fields.tsx";
@@ -59,7 +60,7 @@ export const ProfileField = memo(function ProfileField({
       <FormFieldError
         message={
           !loading && !error && !profiles.length
-            ? "No workers are available. Check service configuration in Codex."
+            ? `No workers are available. Check service configuration in ${parentHost.name}.`
             : undefined
         }
       />

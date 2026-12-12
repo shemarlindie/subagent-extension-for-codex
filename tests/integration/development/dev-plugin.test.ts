@@ -34,16 +34,26 @@ if (!codex && process.platform !== "win32") {
   } catch {}
 }
 
+let claude: string | undefined;
+
+if (process.platform !== "win32") {
+  try {
+    claude = execFileSync("which", ["claude"]).toString().trim();
+  } catch {}
+}
+
 // Exercise the real packaging and CLI with a tiny build and isolated state.
 async function fixture(t: TestContext) {
-  const cli = codex;
-  assert.ok(cli, "The suite runs only with the Codex CLI");
   const root = await realpath(await mkdtemp(join(tmpdir(), "dev-plugin-")));
   t.onTestFinished(() => rm(root, { recursive: true, force: true }));
   const checkout = join(root, "checkout");
   const data = join(root, "data");
   const codexHome = join(root, "codex-home");
-  for (const directory of [data, codexHome]) await mkdir(directory);
+  const claudeConfig = join(root, "claude-config");
+
+  for (const directory of [data, codexHome, claudeConfig]) {
+    await mkdir(directory);
+  }
 
   for (const file of [
     "scripts/dev-plugin.mjs",
@@ -52,6 +62,9 @@ async function fixture(t: TestContext) {
     ".agents/plugins/marketplace.json",
     "plugins/codex/package.json",
     "plugins/codex/plugin.json",
+    "plugins/claude-code/package.json",
+    "plugins/claude-code/.mcp.json",
+    "plugins/claude-code/.claude-plugin/plugin.json",
     "README.md",
     "LICENSE",
     "src/core/service/platform/service/environment.ts",
@@ -62,7 +75,7 @@ async function fixture(t: TestContext) {
     await copyFile(file, target);
   }
 
-  for (const directory of ["migrations", "assets"]) {
+  for (const directory of ["migrations", "assets", "skills"]) {
     await mkdir(join(checkout, directory));
   }
 
@@ -84,7 +97,7 @@ async function fixture(t: TestContext) {
 if (process.env.BUILD_FAIL) process.exit(1);
 rmSync("dist", { recursive: true, force: true });
 mkdirSync("dist");
-for (const file of ["main.js", "stdio.js", "app.html", process.env.BUILD_ID]) {
+for (const file of ["main.js", "stdio.js", "claude-code-stdio.js", "app.html", process.env.BUILD_ID]) {
   writeFileSync("dist/" + file, "");
 }
 `,
@@ -96,6 +109,7 @@ for (const file of ["main.js", "stdio.js", "app.html", process.env.BUILD_ID]) {
     ),
     CODEX_HOME: codexHome,
     CODEX_BIN: codex,
+    CLAUDE_CONFIG_DIR: claudeConfig,
     SUBAGENT_PLATFORM_DATA: data,
   };
 
@@ -106,7 +120,8 @@ for (const file of ["main.js", "stdio.js", "app.html", process.env.BUILD_ID]) {
         cwd: checkout,
         env: { ...env, ...extra },
       }),
-    codex: (...args: string[]) => exec(cli, args, { env }),
+    codex: (...args: string[]) => exec(codex ?? "codex", args, { env }),
+    claude: (...args: string[]) => exec(claude ?? "claude", args, { env }),
     installed: () =>
       readdir(
         join(codexHome, "plugins/cache/shemarlindie", name, version, "dist"),
@@ -206,6 +221,44 @@ describe.skipIf(!codex || process.platform === "win32")(
       );
 
       assert.equal(drains, 1);
+    });
+  },
+);
+
+describe.skipIf(!claude || process.platform === "win32")(
+  "dev plugin script in Claude Code",
+  () => {
+    test("updates a same-version build and uninstalls repeatedly", async (t) => {
+      const { run, claude } = await fixture(t);
+      const id = "subagent-platform@shemarlindie";
+
+      const installed = async () =>
+        (
+          JSON.parse((await claude("plugin", "list", "--json")).stdout) as {
+            id: string;
+            readFromFolder?: string;
+            installPath: string;
+          }[]
+        ).find((plugin) => plugin.id === id);
+
+      const host = "--host claude-code";
+      await run(`install ${host}`, { BUILD_ID: "old" });
+      await run(`update ${host}`, { BUILD_ID: "new" });
+
+      const plugin = await installed();
+      assert.ok(plugin);
+
+      // Claude Code reads a local marketplace's plugin from its folder.
+      const files = await readdir(
+        join(plugin.readFromFolder ?? plugin.installPath, "dist"),
+      );
+
+      assert.ok(files.includes("new"));
+      assert.ok(!files.includes("old"));
+
+      await run(`uninstall ${host}`);
+      await run(`uninstall ${host}`);
+      assert.equal(await installed(), undefined);
     });
   },
 );

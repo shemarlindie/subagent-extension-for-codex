@@ -1,6 +1,8 @@
 import { useContext, useEffect, useState } from "react";
 
 import type { AboutInfo } from "../../../core/shared/about/types.ts";
+import { providerMetadata } from "../../../core/shared/providers/metadata.ts";
+import { parentHost } from "../../app/parent-host.ts";
 import { useController } from "../../app/state/controller-context.tsx";
 import { Button } from "../../shared/components/button/button.tsx";
 import { Icon } from "../../shared/components/icons/icons.tsx";
@@ -17,6 +19,8 @@ export function aboutSection(
   search: ReturnType<typeof settingsSearch>,
   selected: string | undefined,
   enabled: string[] | undefined,
+  // The saved default provider, which the product line names.
+  provider: string | undefined,
 ): SettingsSectionView {
   const providers = aboutProviders(enabled);
   const matches = aboutSearchMatches(search, providers);
@@ -31,13 +35,20 @@ export function aboutSection(
       selected === "about" || (search.active && matches) ? (
         <SettingsAbout
           providers={providers.map(({ displayName }) => displayName)}
+          worker={provider && providerMetadata(provider)?.displayName}
         />
       ) : null,
   };
 }
 
 /** Read only diagnostics, loaded only while the About section is visible. */
-function SettingsAbout({ providers }: { providers: string[] }) {
+function SettingsAbout({
+  providers,
+  worker,
+}: {
+  providers: string[];
+  worker?: string;
+}) {
   const controller = useController();
   const [info, setInfo] = useState<AboutInfo>();
   const [error, setError] = useState<string>();
@@ -87,8 +98,11 @@ function SettingsAbout({ providers }: { providers: string[] }) {
             <Icon name="quiet-constellation" size={28} />
           </span>
           <div>
-            <h3>Subagent Extension for Codex</h3>
-            <p className="muted">Delegate to Claude without leaving Codex.</p>
+            <h3>{parentHost.plugin}</h3>
+            <p className="muted">
+              Delegate {worker ? `to ${worker} ` : ""}without leaving{" "}
+              {parentHost.name}.
+            </p>
           </div>
         </div>
       )}

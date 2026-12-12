@@ -2,7 +2,8 @@
 
 Use this guide to operate Delegated Work or check its user-visible behavior. The
 embedded panel and [standalone console](development.md#run-the-service) share
-one frontend.
+one frontend. The guide names Codex as the host. In Claude Code, labels such as
+**Bring to Codex** name Claude Code instead.
 
 - [Panel architecture](panel-architecture.md) covers implementation, including
   [loading and pending UI](panel-architecture.md#loading-and-pending-ui).

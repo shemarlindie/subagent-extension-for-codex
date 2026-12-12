@@ -56,7 +56,7 @@ export function mcp(
 
   host.register(server, c);
   // The host registers its own tools above, so these are the core tools only.
-  const tools = definitions(c, owner);
+  const tools = definitions(c, owner, "parent", host, false);
 
   for (const [name, d] of Object.entries(tools)) {
     server.registerTool(
@@ -87,7 +87,7 @@ export function mcp(
   }
 
   const panel = delegationPanel(
-    host.panel,
+    host,
     nativeHtmlPath,
     (scope) => panelTaskList(c, owner, scope, "none"),
     (args) => resolvePanelContext(c, owner, args),

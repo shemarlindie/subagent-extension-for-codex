@@ -1,33 +1,18 @@
 import { readFile } from "node:fs/promises";
 import { parseEnv } from "node:util";
 
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-
-import { type Control } from "../../../core/service/features/tasks/runtime/control.ts";
-import { readHints } from "../../../core/service/platform/host/host-adapter.ts";
-import { delegationPanel } from "../../../core/service/platform/panel/panel.ts";
-import { productGlyphIcons } from "../../../core/service/platform/server/product-glyph.ts";
 import {
-  definitions,
-  toolError,
-  toolRegistration,
-  toolStructuredContent,
-  withConversation,
-} from "../../../core/service/platform/server/tools.ts";
-import { connectService } from "../../../core/service/platform/service/launcher.ts";
+  runStdioProxy,
+  type ServiceToolCall,
+} from "../../../core/service/platform/server/stdio-proxy.ts";
 import {
   installRoot,
   packagePath,
-  packageVersion,
 } from "../../../core/service/platform/service/runtime.ts";
-import {
-  holdPresence,
-  serviceClient,
-} from "../../../core/service/platform/service/service-client.ts";
 
 import "../../../providers/register.ts";
+
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
 import { codexHost } from "./host.ts";
 import {
@@ -37,93 +22,17 @@ import {
   registerMentions,
   resolveMentionSearchEnv,
   searchAgentMentions,
+  type MentionSearchResult,
 } from "./mentions.ts";
 
-const service = serviceClient(async () => {
-  const connection = await connectService();
-  holdPresence(connection);
-
-  return connection;
-});
-
-// Definitions supply schemas only; the proxy forwards calls to the service.
-const tools = definitions({} as Control, "local", "parent", codexHost);
-
-/** Forwards a tool call to the service's tool API. */
-function postService(
-  name: string,
-  body: unknown,
-  timeout: number,
-  headers: Record<string, string> = {},
+/** Registers composer mentions on the proxy while they are enabled. */
+async function extendWithMentions(
+  server: McpServer,
+  serviceTool: ServiceToolCall,
 ) {
-  return service.post(
-    `${tools[name]?.userOnly ? "user-tools" : "tools"}/${name}`,
-    body,
-    { timeout, headers, readOnly: tools[name]?.readOnly === true },
-  );
-}
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Temporary feature gate.
+  if (!composerMentionsEnabled) return [];
 
-// Start finding or launching the service now. Calls wait for it.
-service.connect().catch(() => {});
-
-const server = new McpServer(
-  {
-    name: "subagent-extension-for-codex",
-    version: packageVersion,
-    icons: productGlyphIcons,
-  },
-  {
-    instructions: codexHost.instructions,
-    capabilities: codexHost.capabilities,
-  },
-);
-
-/**
- * How long a proxied call may take: the folder picker waits for the user,
- * and message and update reads wait as long as they were asked to, plus a
- * margin.
- */
-function serviceTimeout(name: string, args: Record<string, unknown>) {
-  if (name === "app_browse_project") return 150000;
-
-  if (name === "list_messages") {
-    return Math.min(Number(args.wait_seconds) || 0, 50) * 1000 + 10000;
-  }
-
-  if (name === "app_wait_for_updates") {
-    return Math.min(Number(args.wait_ms) || 0, 25000) + 10000;
-  }
-
-  return 30000;
-}
-
-/**
- * Forwards the directory hint. An older service with the same API version can
- * still serve the proxy while it drains, and it reads only
- * `X-Codex-Host-Directory`, so the proxy sends both names until the API
- * version changes.
- */
-function hostDirectoryHeaders(directory?: string): Record<string, string> {
-  if (!directory) return {};
-  const value = encodeURIComponent(directory);
-
-  return { "X-Host-Directory": value, "X-Codex-Host-Directory": value };
-}
-
-async function serviceTool(
-  name: string,
-  args: Record<string, unknown>,
-  fallback = "Service request failed",
-) {
-  const response = await postService(name, args, 30000);
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.error ?? fallback);
-
-  return body.result;
-}
-
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Temporary feature gate.
-if (composerMentionsEnabled) {
   let mentionSearchEnv = resolveMentionSearchEnv(process.env, {}, installRoot);
 
   try {
@@ -149,130 +58,15 @@ if (composerMentionsEnabled) {
     (query) =>
       mentionSearchEnv[mentionTestModeEnv] === "1"
         ? searchAgentMentions(query, [], mentionSearchEnv)
-        : serviceTool(mentionSearchToolName, { query }),
+        : serviceTool<MentionSearchResult>(mentionSearchToolName, { query }),
     mentionSearchEnv,
   );
+
+  return [mentionSearchToolName];
 }
 
-for (const [name, d] of Object.entries(tools)) {
-  if (name === mentionSearchToolName) continue;
-
-  server.registerTool(
-    name,
-    toolRegistration(d, codexHost),
-    async (
-      args,
-      extra: { _meta?: Record<string, unknown> },
-    ): Promise<CallToolResult> => {
-      const started = Date.now();
-
-      // Codex records proxy stderr. Messages can hold user content, so log only the outcome.
-      const fail = (outcome: string) =>
-        console.error(
-          `Proxy tool failed: ${name} ${outcome} after ${Date.now() - started} ms`,
-        );
-
-      try {
-        const hints = readHints(codexHost, extra._meta);
-
-        const response = await postService(
-          name,
-          withConversation(d.conversation, args, hints),
-          serviceTimeout(name, args),
-          hostDirectoryHeaders(hints.directory),
-        );
-
-        const body = await response.json();
-
-        if (!response.ok) {
-          fail(`HTTP ${response.status}`);
-
-          return toolError(
-            body.error ?? "Service request failed",
-            body.send_rejected === true,
-          );
-        }
-
-        return {
-          isError: false,
-          content: [{ type: "text", text: JSON.stringify(body) }],
-          structuredContent: toolStructuredContent(d, body.result),
-        };
-      } catch (error) {
-        fail(error instanceof Error ? error.name : "NonError");
-
-        return toolError(
-          `Subagent extension service unavailable: ${String(error)}`,
-        );
-      }
-    },
-  );
-}
-
-const panel = delegationPanel(
-  codexHost.panel,
-  packagePath("dist/app.html"),
-  undefined,
-  (args) => serviceTool("get_panel_context", args, "Panel context unavailable"),
-);
-
-server.registerTool(
-  panel.name,
-  panel.tool,
-  async (args, extra): Promise<CallToolResult> => {
-    try {
-      return await panel.open(
-        withConversation("panel", args, readHints(codexHost, extra._meta)),
-      );
-    } catch (error) {
-      return toolError(String(error));
-    }
-  },
-);
-
-server.registerResource(panel.title, panel.uri, panel.resource, panel.read);
-
-server.registerTool(
-  panel.global.name,
-  panel.global.tool,
-  async (): Promise<CallToolResult> => {
-    try {
-      return await panel.global.open();
-    } catch (error) {
-      return toolError(String(error));
-    }
-  },
-);
-
-// JSON parse errors can quote the message, which can hold user content.
-server.server.onerror = (error) =>
-  console.error(
-    `Proxy transport error: ${error instanceof SyntaxError ? "invalid JSON" : error.message}`,
-  );
-
-// The transport closes and stops reading once a message passes its buffer
-// limit, 10 MiB by default. Accept what the service's 70 MB tool routes take.
-await server.connect(
-  new StdioServerTransport(process.stdin, process.stdout, {
-    maxBufferSize: 70 * 1024 * 1024,
-  }),
-);
-
-// Codex records MCP server stderr, so these lines show how the proxy ended.
-function stdinClosed() {
-  console.error("Proxy stopping: stdin closed");
-  // Codex closes stdin to stop the proxy. The presence stream would otherwise
-  // keep it running.
-  process.exit(0);
-}
-
-process.stdin.once("end", stdinClosed);
-process.stdin.once("close", stdinClosed);
-
-for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.once(signal, () => {
-    console.error(`Proxy stopping: ${signal}`);
-    // The handler is gone now, so the signal ends the process as usual.
-    process.kill(process.pid, signal);
-  });
-}
+await runStdioProxy({
+  host: codexHost,
+  name: "subagent-extension-for-codex",
+  extend: extendWithMentions,
+});

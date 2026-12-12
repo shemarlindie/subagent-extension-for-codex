@@ -13,6 +13,7 @@ import { scalarText } from "../../../../shared/text.ts";
 import { now } from "../../../../shared/time.ts";
 import { projectRepository } from "../../projects/projects.ts";
 import { FolderTrustRequired } from "../../providers/folder-trust.ts";
+import type { SettingsHost } from "../../settings/settings.ts";
 import type { Control } from "./control.ts";
 import { logStartLimited } from "./execution-logging.ts";
 import { effortRequested } from "./policy-check.ts";
@@ -35,6 +36,8 @@ export type StartArguments = [
   input: unknown,
   authority?: InputAuthority,
   interaction?: true | FolderDecision,
+  // The requesting host, whose saved provider is the default.
+  host?: SettingsHost,
 ];
 
 /**
@@ -79,12 +82,12 @@ async function modelCatalogs(
 export async function startTask(
   c: StartContext,
   guard: ProjectGuard,
-  ...[owner, input, authority = "user", interaction]: StartArguments
+  ...[owner, input, authority = "user", interaction, host]: StartArguments
 ) {
   const catalogs = await modelCatalogs(c, owner, input);
 
   const parsed = startSchema.parse(
-    c.settings.taskInput(owner, input, catalogs),
+    c.settings.taskInput(owner, input, catalogs, host),
   );
 
   assertSelectedProviderOptions(parsed.provider, parsed.provider_options);
