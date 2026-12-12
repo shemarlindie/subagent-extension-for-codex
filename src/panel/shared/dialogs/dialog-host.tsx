@@ -9,11 +9,9 @@ import {
   useController,
   useSnapshot,
 } from "../../app/state/controller-context.tsx";
-import { ActionFailureBanner } from "../components/action-failure/action-failure-banner.tsx";
-import { buttonClass } from "../components/button/button.tsx";
-import { Icon } from "../components/icons/icons.tsx";
 import { useAnimatedHeight } from "../components/motion/use-animated-height.ts";
 import { DialogContent } from "./dialog-content.tsx";
+import { DialogHeading } from "./dialog-heading.tsx";
 import { dialogDefinition } from "./dialog-registry.ts";
 import { DialogSubtitle } from "./dialog-subtitle.tsx";
 
@@ -131,22 +129,14 @@ export function DialogHost({ suspended = false }: { suspended?: boolean }) {
           initialFocus={handleInitialFocus}
           finalFocus={handleFinalFocus}
         >
-          <div className="dialog-heading">
-            <Dialog.Title id="dialog-title">
-              {shownDialog && definition?.title(shownDialog)}
-            </Dialog.Title>
-            {shownDialog && definition?.headingActions?.(shownDialog)}
-            <Dialog.Close
-              type="button"
-              className={buttonClass("ghost", { className: "dialog-close" })}
-              aria-label="Close"
-              disabled={busy}
+          {shownDialog && (
+            <DialogHeading
+              title={definition?.title(shownDialog)}
+              subtitle={<DialogSubtitle dialog={shownDialog} />}
             >
-              <Icon name="close" size={10} />
-            </Dialog.Close>
-          </div>
-          {shownDialog && <DialogSubtitle dialog={shownDialog} />}
-          {activeDialog && <ActionFailureBanner />}
+              {definition?.headingActions?.(shownDialog)}
+            </DialogHeading>
+          )}
           {shownDialog && <DialogContent dialog={shownDialog} />}
         </Dialog.Popup>
       </Dialog.Portal>

@@ -113,8 +113,8 @@
   padding-left: 20px;
 }
 
-.task-deletion-targets > .task-deletion-plain {
-  padding: 8px 0 8px 20px;
+.task-deletion-plain {
+  padding: 4px 0 4px 20px;
 }
 
 .task-deletion-label code {
@@ -181,47 +181,85 @@
 .notice > .removal-review-trigger {
   margin-top: 0;
 }
-.removal-review-overlay {
-  z-index: 12;
+.dialog:has(.removal-review) {
+  padding: 0;
 }
-.dialog.removal-review {
-  z-index: 13;
+.removal-review {
+  display: flex;
+  flex-direction: column;
+  padding: var(--dialog-pad);
+  max-height: inherit;
+  min-height: 0;
   overflow-wrap: anywhere;
 }
 .removal-review .dialog-heading {
-  padding: var(--dialog-pad) var(--dialog-pad) 0 calc(var(--dialog-pad) - 10px);
-  margin-bottom: 14px;
+  padding-inline: calc(var(--dialog-pad) - 10px);
   align-items: center;
   gap: 6px;
+  margin-bottom: 10px;
+}
+.removal-review .dialog-close {
+  position: static;
+  flex: none;
+}
+.removal-review .back {
+  order: -1;
 }
 .removal-review h2 {
   margin-bottom: 0;
 }
-/* Keep the search field and pager still as results change. */
-.dialog.removal-review:has(.review-page) {
+.review-count {
   display: flex;
-  flex-direction: column;
-}
-.review-page {
-  height: 440px;
-  overflow: auto;
-}
-.review-page.review-folders {
-  height: 200px;
-}
-.removal-review footer {
   align-items: center;
-  gap: 6px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-}
-.removal-review button[aria-disabled="true"] {
-  opacity: 0.4;
-  cursor: default;
-}
-.removal-review footer span {
-  margin-right: auto;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
   color: var(--muted);
   font-size: var(--font-text-xs-size);
+}
+.review-count button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+}
+.review-count svg,
+.removal-review .changed-files {
+  color: var(--warn);
+}
+.review-results {
+  height: 440px;
+  min-height: 0;
+}
+.review-scroll {
+  height: 100%;
+  overflow: auto;
+  overflow-anchor: none;
+  border-top: 1px solid var(--line);
+}
+.review-scroll .task-deletion-targets {
+  position: relative;
+  margin: 0;
+}
+.review-scroll .task-deletion-targets > li {
+  position: absolute;
+  width: 100%;
+}
+.review-scroll .task-deletion-targets > li > code {
+  padding-block: 4px;
+}
+.removal-review .task-deletion-label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+.removal-review .review-location {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: var(--font-text-xs-size);
+}
+.review-location svg {
+  flex: none;
 }

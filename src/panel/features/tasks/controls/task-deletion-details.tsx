@@ -1,8 +1,9 @@
+import type { ReactNode } from "react";
+
 import { pendingWork } from "../../../../core/shared/tasks/pending-work.ts";
 import { useSnapshot } from "../../../app/state/controller-context.tsx";
 import { DeletionOption } from "./deletion-option.tsx";
 import { PendingWorkSummary } from "./pending-work-summary.tsx";
-import { RemovalReview, REVIEW_PAGE_SIZE } from "./removal-review.tsx";
 import { sessionAlreadyRemoved } from "./session-already-removed.ts";
 import { TaskDeletionSummary } from "./task-deletion-summary.tsx";
 import { TaskDeletionTargetItem } from "./task-deletion-target.tsx";
@@ -13,6 +14,7 @@ type TaskDeletionDetailsProps = {
   disabled: boolean;
   onIncludeSession: (include: boolean) => void;
   single?: boolean;
+  children?: ReactNode;
 };
 
 /** Show the session choice and the exact list affected by changing it. */
@@ -21,6 +23,7 @@ export function TaskDeletionDetails({
   disabled,
   onIncludeSession,
   single,
+  children,
 }: TaskDeletionDetailsProps) {
   const { preview, checking, error, reload } = review;
   const session = preview?.sessionDeletion;
@@ -85,7 +88,7 @@ export function TaskDeletionDetails({
           refreshDisabled={checking || disabled}
           onRefresh={reload}
         />
-        <TaskDeletionList review={review} />
+        {children ?? <TaskDeletionList review={review} />}
       </section>
     </div>
   );
@@ -96,18 +99,8 @@ function TaskDeletionList({
 }: Pick<TaskDeletionDetailsProps, "review">) {
   const { preview, checking } = review;
   if (!preview) return null;
-  const { tasks, project, missing } = preview;
+  const { tasks, missing } = preview;
   if (!tasks.length) return <p>No task records or worktrees remain.</p>;
-
-  if (tasks.length > REVIEW_PAGE_SIZE && (project || missing)) {
-    return (
-      <RemovalReview
-        items={tasks}
-        title="Tasks to remove"
-        label={`Review ${tasks.length.toLocaleString()} tasks`}
-      />
-    );
-  }
 
   return (
     <ul
@@ -116,12 +109,13 @@ function TaskDeletionList({
       aria-busy={checking}
     >
       {tasks.map((task) => (
-        <TaskDeletionTargetItem
-          key={task.id}
-          task={task}
-          showRepository={(missing?.length ?? 0) > 1}
-          defaultOpen={tasks.length === 1}
-        />
+        <li key={task.id}>
+          <TaskDeletionTargetItem
+            task={task}
+            showRepository={(missing?.length ?? 0) > 1}
+            defaultOpen={tasks.length === 1}
+          />
+        </li>
       ))}
     </ul>
   );

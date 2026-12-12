@@ -2,6 +2,8 @@ import { Collapsible } from "@base-ui/react/collapsible";
 
 import type { TaskDeletionTarget } from "../../../../core/shared/tasks/deletion-contract.ts";
 import { Chevron } from "../../../shared/components/chevron.tsx";
+import { Icon } from "../../../shared/components/icons/icons.tsx";
+import { CheckoutLabel } from "../../projects/checkout-label.tsx";
 import { sessionAlreadyRemoved } from "./session-already-removed.ts";
 import { SessionDeletionResources } from "./session-deletion-resources.tsx";
 import { removalCount } from "./task-deletion.ts";
@@ -9,8 +11,9 @@ import { TaskResourcesToRemove } from "./task-resources-to-remove.tsx";
 
 type TaskDeletionTargetItemProps = {
   task: TaskDeletionTarget;
-  defaultOpen: boolean;
+  defaultOpen?: boolean;
   showRepository?: boolean;
+  review?: { open: boolean; onOpenChange: (value: boolean) => void };
 };
 
 function changedFilesLabel(count: number, untracked = 0) {
@@ -25,6 +28,7 @@ export function TaskDeletionTargetItem({
   task,
   defaultOpen,
   showRepository,
+  review,
 }: TaskDeletionTargetItemProps) {
   const retained = task.retainedWorktree;
 
@@ -38,30 +42,20 @@ export function TaskDeletionTargetItem({
   const hasResources = task.worktree || task.branch || pendingSession;
 
   const label = (
-    <span className="task-deletion-label">
-      <strong>{task.title}</strong>
-      <code>{task.id}</code>
-      {showRepository && <code>{task.repository}</code>}
-      {task.changedFiles && (
-        <>
-          <code>{task.branch}</code>
-          <span className="form-note">
-            {changedFilesLabel(task.changedFiles, task.untrackedFiles)}
-          </span>
-        </>
-      )}
-      {removedSession && (
-        <span className="form-note">Provider session already removed</span>
-      )}
-    </span>
+    <TargetLabel
+      task={task}
+      review={review}
+      showRepository={showRepository}
+      removedSession={!!removedSession}
+    />
   );
 
-  if (!hasResources && !retained && !removedTree) {
-    return <li className="task-deletion-plain">{label}</li>;
+  if (!review && !hasResources && !retained && !removedTree) {
+    return <div className="task-deletion-plain">{label}</div>;
   }
 
   return (
-    <Collapsible.Root render={<li />} defaultOpen={defaultOpen}>
+    <Collapsible.Root defaultOpen={defaultOpen} {...review}>
       <Collapsible.Trigger className="task-deletion-trigger">
         <Chevron size={9} />
         {label}
@@ -73,6 +67,7 @@ export function TaskDeletionTargetItem({
       )}
       <Collapsible.Panel className="collapse-panel">
         <div className="task-deletion-resources">
+          {review && <code>{task.id}</code>}
           {hasResources && (
             <TaskResourcesToRemove task={task} session={pendingSession} />
           )}
@@ -111,5 +106,61 @@ export function TaskDeletionTargetItem({
         </div>
       </Collapsible.Panel>
     </Collapsible.Root>
+  );
+}
+
+type TargetLabelProps = Pick<
+  TaskDeletionTargetItemProps,
+  "task" | "showRepository" | "review"
+> & {
+  removedSession: boolean;
+};
+
+function TargetLabel({
+  task,
+  review,
+  showRepository,
+  removedSession,
+}: TargetLabelProps) {
+  const retained = task.retainedWorktree;
+  const branch = task.branch ?? retained?.branch;
+  const path = task.worktree ?? retained?.worktree ?? task.repository;
+
+  return (
+    <span className="task-deletion-label">
+      <strong>{task.title}</strong>
+      {!review && <code>{task.id}</code>}
+      {review &&
+        (branch ? (
+          <CheckoutLabel
+            className="review-location"
+            label={branch}
+            checkout={{
+              repository: path,
+              checkout_branch: branch,
+            }}
+          />
+        ) : (
+          <span className="review-location">
+            <Icon name="folder" size={11} />
+            {path}
+          </span>
+        ))}
+      {(showRepository ||
+        (review && !task.worktree && (branch || retained?.worktree))) && (
+        <code>{task.repository}</code>
+      )}
+      {task.changedFiles && (
+        <>
+          {!review && <code>{task.branch}</code>}
+          <span className="form-note changed-files">
+            {changedFilesLabel(task.changedFiles, task.untrackedFiles)}
+          </span>
+        </>
+      )}
+      {removedSession && (
+        <span className="form-note">Provider session already removed</span>
+      )}
+    </span>
   );
 }

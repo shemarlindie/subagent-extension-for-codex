@@ -1,57 +1,30 @@
-import { Dialog } from "@base-ui/react/dialog";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import type { TaskDeletionTarget } from "../../../../core/shared/tasks/deletion-contract.ts";
 import { Button } from "../../../shared/components/button/button.tsx";
+import { Icon } from "../../../shared/components/icons/icons.tsx";
 import { MotionContent } from "../../../shared/components/motion/motion-content.tsx";
 import { BackButton } from "../../../shared/components/navigation/back-button.tsx";
 import { SearchField } from "../../../shared/components/search/search-field.tsx";
-import { TaskDeletionTargetItem } from "./task-deletion-target.tsx";
+import { DialogHeading } from "../../../shared/dialogs/dialog-heading.tsx";
+import { ReviewRows } from "./review-rows.tsx";
+import { removalCount } from "./task-deletion.ts";
 
-export const REVIEW_PAGE_SIZE = 5;
-
-type RemovalReviewProps = {
-  items: TaskDeletionTarget[] | string[];
-  label: string;
-  title: string;
+const titles = {
+  tasks: "Tasks to remove",
+  changes: "Worktrees with changes",
+  folders: "Missing folders",
 };
 
-/** Only the review list is filtered. The confirmation always covers the full selection. */
-export function RemovalReview({ items, label, title }: RemovalReviewProps) {
-  const popup = useRef<HTMLDivElement>(null);
+export type ReviewKind = keyof typeof titles;
 
-  return (
-    <Dialog.Root>
-      <Dialog.Trigger className="removal-review-trigger">
-        {label}
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Backdrop
-          forceRender
-          className="dialog-overlay removal-review-overlay"
-        />
-        <Dialog.Popup
-          className="dialog removal-review"
-          ref={popup}
-          initialFocus={() =>
-            popup.current?.querySelector<HTMLInputElement>(
-              'input[type="search"]',
-            ) ?? true
-          }
-        >
-          <div className="dialog-heading">
-            <Dialog.Close
-              aria-label="Back to project removal"
-              render={<BackButton label="project removal" />}
-            />
-            <Dialog.Title>{title}</Dialog.Title>
-          </div>
-          <ReviewList items={items} />
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-}
+type RemovalReviewProps = {
+  initial: ReviewKind;
+  tasks: TaskDeletionTarget[];
+  changed: TaskDeletionTarget[];
+  folders?: string[];
+  onBack: () => void;
+};
 
 function matchesReview(item: TaskDeletionTarget | string, search: string) {
   if (typeof item === "string") return item.toLowerCase().includes(search);
@@ -69,83 +42,89 @@ function matchesReview(item: TaskDeletionTarget | string, search: string) {
   ].some((value) => value?.toLowerCase().includes(search));
 }
 
-function ReviewList({ items }: Pick<RemovalReviewProps, "items">) {
+/** Search only filters the review. The confirmation covers the full selection. */
+export function RemovalReview({
+  initial,
+  tasks,
+  changed,
+  folders = [],
+  onBack,
+}: RemovalReviewProps) {
+  const [kind, setKind] = useState(initial);
   const [query, setQuery] = useState("");
-  const [page, setPage] = useState(0);
+  const root = useRef<HTMLDivElement>(null);
+  const items = { tasks, changes: changed, folders }[kind];
   const search = query.trim().toLowerCase();
 
   const matches = search
     ? items.filter((item) => matchesReview(item, search))
     : items;
 
-  const last = Math.max(0, Math.ceil(matches.length / REVIEW_PAGE_SIZE) - 1);
-  const start = Math.min(page, last) * REVIEW_PAGE_SIZE;
-  const end = Math.min(start + REVIEW_PAGE_SIZE, matches.length);
-  const folders = typeof items[0] === "string";
-  const range = end > start + 1 ? `${(start + 1).toLocaleString()}–` : "";
-  const paged = items.length > REVIEW_PAGE_SIZE;
-  const pageClass = folders ? "review-page review-folders" : "review-page";
+  const unit = { tasks: "task", changes: "worktree", folders: "folder" }[kind];
 
-  function searchChanged(value: string) {
-    setQuery(value);
-    setPage(0);
+  useLayoutEffect(() => {
+    root.current?.querySelector("input")?.focus({ preventScroll: true });
+  }, [kind]);
+
+  function handleKey(event: KeyboardEvent) {
+    if (event.key !== "Escape") return;
+    event.stopPropagation();
+    onBack();
   }
 
+  function switchList() {
+    setKind(kind === "tasks" ? "changes" : "tasks");
+    setQuery("");
+  }
+
+  const total = removalCount(items.length, unit);
+
+  const count = search
+    ? matches.length.toLocaleString() + " of " + total
+    : total;
+
   return (
-    <>
-      {paged && (
-        <SearchField
-          label={
-            folders ? "Search folder paths" : "Search tasks, paths or branches"
-          }
-          clearLabel="Clear search"
-          value={query}
-          onValueChange={searchChanged}
+    <div
+      className="removal-review motion-swap"
+      tabIndex={-1}
+      ref={root}
+      onKeyDown={handleKey}
+    >
+      <DialogHeading title={titles[kind]}>
+        <BackButton
+          label="project removal"
+          aria-label="Back to project removal"
+          onClick={onBack}
         />
-      )}
-      <MotionContent
-        as="div"
-        changeKey={matches.length === 1 ? "single" : page}
-        className={paged ? pageClass : undefined}
-      >
-        <ul className="task-deletion-targets">
-          {matches.slice(start, end).map((item) =>
-            typeof item === "string" ? (
-              <li key={item}>
-                <code>{item}</code>
-              </li>
+      </DialogHeading>
+      <SearchField
+        label={
+          kind === "folders"
+            ? "Search folder paths"
+            : "Search tasks, paths or branches"
+        }
+        clearLabel="Clear search"
+        value={query}
+        onValueChange={setQuery}
+      />
+      <div className="review-count">
+        <span role="status">{matches.length ? count : "No matches"}</span>
+        {kind !== "folders" && changed.length > 0 && (
+          <Button variant="text" onClick={switchList}>
+            {kind === "changes" ? (
+              "All tasks"
             ) : (
-              <TaskDeletionTargetItem
-                key={item.id}
-                task={item}
-                showRepository={!item.worktree}
-                defaultOpen={matches.length === 1}
-              />
-            ),
-          )}
-        </ul>
+              <>
+                <Icon name="alert-triangle" size={12} />
+                {changed.length.toLocaleString()} with changes
+              </>
+            )}
+          </Button>
+        )}
+      </div>
+      <MotionContent as="div" className="review-results" changeKey={kind}>
+        <ReviewRows items={matches} search={search} />
       </MotionContent>
-      {paged && (
-        <footer>
-          <span role="status">
-            {matches.length
-              ? `${range}${end.toLocaleString()} of ${matches.length.toLocaleString()}`
-              : "No matches"}
-          </span>
-          <Button
-            aria-disabled={!start}
-            onClick={() => start && setPage(page - 1)}
-          >
-            Previous
-          </Button>
-          <Button
-            aria-disabled={end === matches.length}
-            onClick={() => page < last && setPage(page + 1)}
-          >
-            Next
-          </Button>
-        </footer>
-      )}
-    </>
+    </div>
   );
 }

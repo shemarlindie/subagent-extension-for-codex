@@ -48,7 +48,7 @@ function RemoveProjectForm({ dialog }: RemoveProjectFormProps) {
     (project.git === "ready" || project.git === "no_commits");
 
   return (
-    <ProjectRemovalForm dialog={dialog}>
+    <ProjectRemovalForm dialog={dialog} title="Remove project?">
       <p className="remove-project-name">
         <strong>{projectDisplayName(project)}</strong>
         <code className="managed-project-path">{project.repository}</code>
@@ -88,7 +88,7 @@ function RemoveProjectForm({ dialog }: RemoveProjectFormProps) {
 }
 
 export const removeProjectDialog = defineDialog<"remove-project">({
-  title: () => "Remove project?",
+  title: () => null,
   render: (dialog) => <RemoveProjectForm dialog={dialog} />,
   trigger: ({ project }) =>
     document.getElementById(
