@@ -66,6 +66,22 @@ test("panel bootstrap explicitly requests global scope; host scope skips bootstr
   }
 });
 
+test("a host scope supersedes a pending initial conversation", async (t) => {
+  const { controller, transport } = setup();
+  t.onTestFinished(() => controller.dispose());
+  const initial = deferred<string>();
+  transport.initialConversation = () => initial.promise;
+
+  const starting = controller.start();
+  await flush();
+  transport.events.scope({ panel_scope: { conversation_id: "new-chat" } });
+  initial.resolve("old-chat");
+  await starting;
+
+  assert.equal(controller.getSnapshot().conversation, "new-chat");
+  assert.ok(!transport.calls.some((call) => call.name === "get_panel_context"));
+});
+
 test("a project switch rejects an old list response and refreshes the current scope", async (t) => {
   const { controller, transport } = setup();
   t.onTestFinished(() => controller.dispose());
