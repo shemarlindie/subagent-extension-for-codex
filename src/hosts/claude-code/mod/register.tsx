@@ -11,6 +11,7 @@ import {
 } from "./panel-call.ts";
 import type { Host } from "./runtime/host.ts";
 import { createPanel, type Panel } from "./runtime/panel.ts";
+import { bindTimers } from "./runtime/timers.ts";
 import { Help } from "./ui/feedback.tsx";
 import { drawWith } from "./ui/view.ts";
 
@@ -107,6 +108,7 @@ export function register(on: On) {
   });
 
   on("session.start", async ($, event, next) => {
+    bindTimers($);
     directory = event.cwd;
     // A hot install can skip mcp.connect. Prepare for a subsequent reconnect.
     await publishPaneVerifier($);

@@ -9,6 +9,8 @@ const { metafile } = await build({
   entryPoints: ["src/hosts/claude-code/mod/register.tsx"],
   outfile: "dist/mod.js",
   bundle: true,
+  // Route shared panel timers through Claude Code without changing globals.
+  inject: ["src/hosts/claude-code/mod/runtime/timers.ts"],
   format: "esm",
   target: "es2023",
   platform: "neutral",

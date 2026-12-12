@@ -18,9 +18,9 @@ checked Claude Code's declarations, ran terminal sessions and simulated
 graphical surfaces on **2.1.341** and **2.1.345**. See
 [host verification](host-capabilities.md#claude-code) for live coverage.
 
-The declarations direct hooks to `$.clock` for timers. The pane uses
-`setTimeout` and `setInterval`, which ran in both terminal versions despite
-being absent from the declarations. Recheck them when upgrading.
+Use `setTimeout` and `setInterval` with a callback and a delay in milliseconds.
+The mod build maps them to `$.clock.after` and `$.clock.every`. Pass the
+returned handle to `clearTimeout` or `clearInterval` to cancel it.
 
 During `ui.render`, `register.tsx` calls
 [`$.ui.resolve(event)`](https://code.claude.com/docs/en/plugins/mods/interface)
