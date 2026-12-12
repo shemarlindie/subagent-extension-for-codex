@@ -11,8 +11,8 @@ import { Box, Text } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
 import { MARK_COLUMNS } from "../../ui/marked.tsx";
+import { Option } from "../../ui/option.tsx";
 import { RowButton } from "../../ui/row-button.tsx";
-import { Option } from "../../ui/toggle.tsx";
 import { view } from "../../ui/view.ts";
 
 type CheckoutChoiceProps = {
@@ -89,7 +89,7 @@ export function CheckoutChoice({
         <Box flexDirection="column">
           <Field
             id={id + "-search"}
-            placeholder="Search projects, paths or branches"
+            placeholder="Project, path or branch"
             value={query}
             onInput={(text) => local.set(key + ":query", text)}
           />

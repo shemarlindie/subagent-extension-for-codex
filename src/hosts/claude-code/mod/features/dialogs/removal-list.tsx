@@ -57,7 +57,7 @@ export function RemovalList(props: ListProps) {
         <Box flexDirection="column" gap="xs">
           <Field
             id={key}
-            placeholder={list.searchLabel}
+            placeholder={folders ? "Folder path" : "Task, path or branch"}
             value={query}
             onInput={(value) => update(":query", value)}
           />

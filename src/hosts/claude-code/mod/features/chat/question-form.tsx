@@ -11,8 +11,8 @@ import { Box, Text } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
 import { Notice } from "../../ui/notice.tsx";
+import { Option } from "../../ui/option.tsx";
 import { Tabs } from "../../ui/tabs.tsx";
-import { Option } from "../../ui/toggle.tsx";
 import { updateSession, view } from "../../ui/view.ts";
 
 /** A change to one question's answer. It also takes back a skip. */

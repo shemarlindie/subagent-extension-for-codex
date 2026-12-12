@@ -9,8 +9,8 @@ import { Box, Text } from "../../ui/elements.ts";
 import { Empty } from "../../ui/feedback.tsx";
 import { FormFooter } from "../../ui/form.tsx";
 import { MARK_COLUMNS } from "../../ui/marked.tsx";
+import { Checkbox } from "../../ui/option.tsx";
 import { clip } from "../../ui/text.ts";
-import { Toggle } from "../../ui/toggle.tsx";
 import { view } from "../../ui/view.ts";
 
 /** How much of an update's text its row shows. */
@@ -66,7 +66,7 @@ export function PendingUpdatesForm() {
 
         return (
           <Box flexDirection="column">
-            <Toggle
+            <Checkbox
               id={`updates-${task.task_id}`}
               label={task.title}
               help={
@@ -79,7 +79,7 @@ export function PendingUpdatesForm() {
             {!only && (
               <Box flexDirection="column" paddingLeft={MARK_COLUMNS}>
                 {rows.map(({ event_id: id, title, help }) => (
-                  <Toggle
+                  <Checkbox
                     id={`update-${id}`}
                     label={title}
                     help={help}

@@ -46,12 +46,17 @@ export function Option({
   );
 }
 
-type ToggleProps = Omit<OptionProps, "onPress" | "radio"> & {
+type CheckboxProps = Omit<OptionProps, "onPress" | "radio"> & {
   onChange: (checked: boolean) => void;
 };
 
-/** A choice that is on or off. */
-export const Toggle = ({ id, checked, onChange, ...props }: ToggleProps) => (
+/** A selectable row or an explicit confirmation. Use Switch for settings. */
+export const Checkbox = ({
+  id,
+  checked,
+  onChange,
+  ...props
+}: CheckboxProps) => (
   <Option
     {...props}
     id={`toggle-${id}`}

@@ -11,8 +11,8 @@ import { formatBytes } from "../../../../../panel/shared/utils/format.ts";
 import { Action, IconAction } from "../../ui/action.tsx";
 import { Box, Link, Text } from "../../ui/elements.ts";
 import { Failure, Help, Loading } from "../../ui/feedback.tsx";
+import { Checkbox } from "../../ui/option.tsx";
 import { Tabs } from "../../ui/tabs.tsx";
-import { Toggle } from "../../ui/toggle.tsx";
 import { view } from "../../ui/view.ts";
 import { FileView } from "../files/file-view.tsx";
 import { fileUrl } from "../files/worker-markdown.tsx";
@@ -130,7 +130,7 @@ export function FileDialogPage({ task, path }: FilePageProps) {
           />
         )}
         {file && (
-          <Toggle
+          <Checkbox
             id="file-viewed"
             label="Viewed"
             checked={isViewed(viewedChanges, file)}
