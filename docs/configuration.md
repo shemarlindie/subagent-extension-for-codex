@@ -84,13 +84,8 @@ service client as a trusted administrator.
 
 ## Repository access
 
-Tasks can run in approved folders. A main checkout's approval covers linked
-worktrees even outside its folder. The service verifies the link with Git before
-each turn. Removing the main approval ends inherited access. Separate approvals
-still apply.
-
-Choosing **Isolated worktree** creates a checkout for the task. It doesn't
-inherit project approval or appear in your projects by default.
+Linked worktrees inherit the main checkout's approval after Git verifies the
+link each turn. Isolated task worktrees don't inherit approval.
 
 Approve a folder through global **Manage projects… → Add project**, **Browse…**
 in Advanced task, **Allow tasks here** in a chat, or the local CLI:
@@ -109,17 +104,17 @@ first commit takes effect without adding it again:
 | `no_commits` | Git root without a commit | No        | Yes                 |
 | `none`       | Not inside a work tree    | No        | No                  |
 
-For Git projects, add the repository root. For folders without Git, only the
-exact folder you approve can run tasks. You can't add these as plain folders:
+Add Git repositories at their root. Without Git, only the exact folder you
+approve can run tasks. You can't approve the following as plain folders:
 
 - The filesystem root, your home directory or its ancestors
 - The data directory or any folder inside or containing it
 
-With the sandbox on, run `git init` yourself because a worker can't create
+With the sandbox on, run `git init` yourself because workers can't create
 `.git`.
 
-A task can reach everything inside its folder, including nested repositories
-that aren't separately approved.
+Tasks can access nested repositories. To start a task in one, approve it
+separately or approve a parent folder.
 
 macOS privacy controls can block the service from `~/Documents`, `~/Desktop` and
 `~/Downloads`. A folder the service can't read isn't added, and a task in one
@@ -127,40 +122,22 @@ stops before Claude runs. The error says where to allow access. Granting it may
 not be enough, because access in these locations hasn't been verified. Keep
 projects elsewhere if the error persists.
 
-To approve every repository under a directory:
+To approve all Git roots under a parent folder without listing each in project
+menus:
 
 ```sh
 node dist/projects-cli.js approve-parent /absolute/path/to/projects
 ```
 
-A parent approval alone doesn't list its repositories in project menus. Add the
-ones you want to see. Approving a repository doesn't approve nested
-repositories. The service checks canonical paths and symlinks.
-
-The service also saves parent approvals from `SUBAGENT_PLATFORM_ALLOWED_ROOTS`.
-To revoke one, remove it from the variable and from **Manage projects…**. While
-the variable still lists it, the next service start approves it again. See
-[Manage projects](panel-guide.md#manage-projects) for renaming, removal and task
-data cleanup.
+To revoke a parent approval set through `SUBAGENT_PLATFORM_ALLOWED_ROOTS`,
+remove it from both the variable and
+[Manage projects](panel-guide.md#manage-projects).
 
 **Automatically add chat projects** (`projects.auto_register_chat`, default
-`true`) is a user-only setting. When a task starts from a chat whose Git root is
-unapproved, it registers that root using the host's sandbox metadata. A chat's
-folder without Git is only offered through **Allow tasks here**.
-
-- Explicit task paths and `host_directory` hints never grant access.
-- Listing projects, discovering context and opening panels never register
-  anything.
-- Turning the setting off keeps existing approvals.
-
-Delivery of that metadata from a given host is unverified. See
-[Host capabilities](host-capabilities.md#project-context-and-registration).
-
-Read-only Git root validation probes time out after five seconds. A timeout
-keeps the approval requirement and reports a retryable validation failure.
-
-Existing tasks keep their original repository and workspace. See
-[Task tools](mcp-reference.md#task-tools) for how agents choose a repository.
+`true`) approves the chat's Git root when you start a task there, if the
+[host supplies the folder](host-capabilities.md#project-context-and-registration).
+Explicit paths and `host_directory` hints can't grant access. For a folder
+without Git, choose **Allow tasks here**.
 
 ## Task defaults
 

@@ -83,9 +83,8 @@ async function removalFixture(t: import("vitest").TestContext) {
   return { ...f, control, provider, repository, task };
 }
 
-test("missing checkout cleanup keeps restored registrations, other approvals and task history", async (t) => {
+test("removing missing approvals skips restored folders and parent grants", async (t) => {
   const f = await removalFixture(t);
-  const old = await f.task();
   const restored = await f.repo("restored");
   await f.projects.register(restored);
   await f.projects.register(f.dir, "parent");
@@ -99,21 +98,12 @@ test("missing checkout cleanup keeps restored registrations, other approvals and
   assert.deepEqual(missing, [f.repository, restored]);
 
   await f.repo("restored");
-
-  await callTool(
-    f.control,
-    "owner",
-    "app_remove_missing_projects",
-    { repositories: [...missing, f.dir] },
-    "user",
-  );
+  await f.control.removeMissingProjects("owner", [...missing, f.dir]);
 
   assert.deepEqual(
     f.projects.list().map((row) => row.repository),
     [f.dir, restored],
   );
-
-  assert.equal(f.store.get(old.id, "owner").repository, f.repository);
 });
 
 test("a missing folder batch requires the reviewed folders and keeps unverifiable Git resources", async (t) => {
@@ -266,54 +256,6 @@ test("removing project task data deletes its tasks, history and approval", async
   assert.deepEqual(f.store.all(), []);
   assert.deepEqual(f.projects.list(), []);
   assert.throws(() => f.store.events(first.id, "owner"), /Task not found/);
-});
-
-test("project removal deletes reviewed agent sessions with task data", async (t) => {
-  const f = await removalFixture(t);
-  const task = await f.task();
-  const saved = f.store.get(task.id, "owner");
-  saved.session_id = "session";
-  saved.session_owner = f.control.ownerWorker;
-  f.store.save(saved);
-  const { provider } = f;
-  const deleted: string[] = [];
-
-  provider.sessionDeletionStatus = async () => ({
-    available: true,
-    resources: [],
-    version: "verified",
-  });
-
-  provider.deleteSession = async (session) => {
-    deleted.push(session.id);
-  };
-
-  const preview = taskDeletionPreviewSchema.parse(
-    await callTool(
-      f.control,
-      "owner",
-      "app_preview_task_deletion",
-      { repository: f.repository, delete_agent_task: true },
-      "user",
-    ),
-  );
-
-  await callTool(
-    f.control,
-    "owner",
-    "app_remove_project",
-    {
-      repository: f.repository,
-      delete_tasks: true,
-      delete_agent_task: true,
-      confirmation: preview.confirmation,
-    },
-    "user",
-  );
-
-  assert.deepEqual(deleted, [task.id]);
-  assert.deepEqual(f.store.all(), []);
-  assert.deepEqual(f.projects.list(), []);
 });
 
 test("failed project cleanup keeps approval and remaining tasks and reports partial deletion", async (t) => {

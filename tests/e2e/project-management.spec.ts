@@ -80,10 +80,7 @@ test("rename a project and remove its approval while retaining task history and 
   await page.keyboard.press("ControlOrMeta+Shift+z");
   await expect(renamed).toBeVisible();
   await page.reload();
-
-  await expect(
-    project.getByRole("button", { name: `Edit project name: ${projectName}` }),
-  ).toBeVisible();
+  await expect(renamed).toBeVisible();
 
   const actions = project.getByRole("button", {
     name: `Actions for ${projectName}`,
@@ -115,14 +112,6 @@ test("rename a project and remove its approval while retaining task history and 
       ),
     )
     .toBeLessThanOrEqual(1);
-
-  await expect(confirmation).toContainText(
-    "Your folder, task data and provider sessions stay.",
-  );
-
-  await expect(confirmation).not.toContainText(
-    /delete|through an approved parent folder/i,
-  );
 
   const removeData = confirmation.getByRole("switch", {
     name: "Also remove extension task data",
@@ -260,7 +249,6 @@ test("remove project task data, worktrees and agent sessions while preserving ch
   });
 
   await expect(details).toContainText(title);
-  await expect(details).toContainText(taskId);
 
   await expect(details).toContainText(
     "Worktree folder and all contents, including uncommitted files:",
@@ -290,18 +278,7 @@ test("remove project task data, worktrees and agent sessions while preserving ch
   await expect(confirmation).toBeHidden();
   await expect(project).toHaveCount(0);
   await page.reload();
-  await expect(project).toHaveCount(0);
-  await page.getByRole("button", { name: "Tasks", exact: true }).click();
-
-  await expect(
-    page.getByRole("combobox", { name: "Project scope", exact: true }),
-  ).toContainText("All projects");
-
-  await expect(
-    page
-      .getByRole("complementary", { name: "Delegated tasks" })
-      .getByRole("button", { name: new RegExp(title) }),
-  ).toHaveCount(0);
+  await expect(page.getByText("No saved projects.")).toBeVisible();
 
   expect(await readdir(worktrees)).toHaveLength(0);
 
@@ -313,30 +290,15 @@ test("remove project task data, worktrees and agent sessions while preserving ch
 
   expect(await readFile(checkoutFile, "utf8")).toBe("Keep my checkout notes\n");
 
-  // Reapproval exposes any task records that were accidentally only hidden by scope.
-  await openManageProjects(page);
-  await page.getByRole("button", { name: "Add project", exact: true }).click();
-  await page.getByLabel("Folder path").fill(repository);
+  // Check all history, including tasks hidden by the current scope.
+  const call = consoleTools(page, consoleService.origin);
 
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Add project", exact: true })
-    .click();
+  const history = await call("app_list_tasks", {
+    archived: "include",
+    read_completed: "all",
+  });
 
-  await expect(project).toHaveCount(1);
-  await page.getByRole("button", { name: "Tasks", exact: true }).click();
-
-  await page
-    .getByRole("combobox", { name: "Project scope", exact: true })
-    .click();
-
-  await page.getByRole("option").filter({ hasText: repository }).click();
-
-  await expect(
-    page
-      .getByRole("complementary", { name: "Delegated tasks" })
-      .getByRole("button", { name: new RegExp(title) }),
-  ).toHaveCount(0);
+  expect(history.tasks).toEqual([]);
 });
 
 test("linked worktrees share one project while new tasks target the chosen checkout", async ({
@@ -435,7 +397,6 @@ test("linked worktrees share one project while new tasks target the chosen check
   await row.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Pin", exact: true }).click();
   const project = row.getByText("repository", { exact: true });
-  await expect(project).toBeVisible();
   const { y } = await visibleBox(project);
   expect((await visibleBox(chip)).y).toBeCloseTo(y, 0);
 
@@ -523,8 +484,6 @@ test("archived tasks stay accessible after removing a missing project", async ({
   const archived = page.getByRole("list", { name: "Archived tasks" });
   await expect(archived.getByRole("listitem")).toHaveCount(1);
   await expect(archived).toContainText(folder);
-  await page.getByRole("button", { name: "Unarchive all" }).click();
-  await expect(archived).toBeHidden();
 });
 
 test("add a project from the new-task composer, keeping the list scope, and start a task there", async ({

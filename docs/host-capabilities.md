@@ -141,15 +141,10 @@ desktop installation delivers this metadata.
 - Global launches ignore chat and directory context. Same-chat history can
   supply defaults, and unrelated global history cannot.
 
-### Registration
+### Folder picker
 
-A chat with no directory has no project candidate. Codex-generated chat folders
-follow the same rules as other folders. `get_current_project` reports whether
-the folder is approved and whether starting a task can add it. Reading context
-never grants [repository access](configuration.md#repository-access).
-
-The native macOS folder picker runs on the service machine and returns the
-chosen path for registration. Other platforms use the path field.
+The macOS folder picker runs on the service machine. On other platforms, enter
+the path.
 
 ## Composer mentions
 

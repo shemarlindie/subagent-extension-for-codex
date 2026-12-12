@@ -23,6 +23,7 @@ import {
 } from "../../platform/panel/host-context.ts";
 import { Control } from "../tasks/runtime/control.ts";
 import { Store } from "../tasks/storage/store.ts";
+import { git } from "../workspaces/git.ts";
 import { Workspaces } from "../workspaces/workspace.ts";
 import { autoRegisterChatProject, currentChatProject } from "./chat-project.ts";
 import { Projects } from "./projects.ts";
@@ -256,15 +257,7 @@ async function mainCheckout(t: TestContext) {
   await copyCommittedRepository(main);
 
   const add = (path: string) =>
-    execFileSync("git", [
-      "-C",
-      main,
-      "worktree",
-      "add",
-      "-q",
-      "--detach",
-      path,
-    ]);
+    git(main, ["worktree", "add", "-q", "--detach", path]);
 
   return { ...f, main, linked, add };
 }
@@ -272,12 +265,12 @@ async function mainCheckout(t: TestContext) {
 test("linked chat worktrees inherit only a live main approval", async (t) => {
   const { projects, control, main, linked, add, dir } = await mainCheckout(t);
   await projects.register(main, "parent");
-  add(linked);
+  await add(linked);
   await assert.rejects(projects.resolve(linked), /outside allowed roots/);
 
   await projects.register(main);
   const managed = join(dir, "worktrees", "task");
-  add(managed);
+  await add(managed);
 
   assert.equal(
     await autoRegisterChatProject(control, "alice", hostDirectory(linked)),
@@ -314,11 +307,11 @@ test("linked chat worktrees inherit only a live main approval", async (t) => {
 
 test("replaced or moved worktrees cannot inherit through stale Git entries", async (t) => {
   const { projects, main, linked, add, dir, repo } = await mainCheckout(t);
-  add(linked);
+  await add(linked);
   await projects.register(main);
   assert.equal(await projects.resolve(linked), linked);
   const sibling = join(dir, "sibling");
-  add(sibling);
+  await add(sibling);
   await copyFile(join(sibling, ".git"), join(linked, ".git"));
   await assert.rejects(projects.resolve(linked), /outside allowed roots/);
   const moved = join(dir, "moved");

@@ -295,11 +295,8 @@ or `models`.
 | **Inspector > Host settings**         | Holds the controls below.                                                                                                                                                                                                                                                           |
 
 In **Global** with **All**, search for `preview-mobile` to see linked, detached
-and missing checkouts. Open **New task** to switch checkouts. In **Manage
-projects**, compare the **Mobile app** archive with **Other archived tasks**.
-Use **Review…** for missing folders and **Inspector > Host settings > Reset
-projects** to restore approvals. Add `parent=1` to a fixture link to try an
-unlisted path under `/projects` in **Advanced task**.
+and missing checkouts. Add `parent=1` to try an unlisted path under `/projects`
+in **Advanced task**.
 
 In `projects-thread`, `/demo/docs` holds 60 read completed tasks, which **Done**
 and **All** load a page at a time.

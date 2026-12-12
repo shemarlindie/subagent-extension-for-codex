@@ -17,16 +17,15 @@ resources and stateless connections.
 
 To delegate a task:
 
-1. Use `get_current_project` for the chat's project and `list_projects` for
-   approved folders, Git status and linked worktrees. Skip `missing` folders.
-   For linked worktrees, `project` is the main checkout, `checkout_branch` is
-   the current branch when known and `inherited: true` means the main checkout
-   supplies approval.
-2. Pass the chosen checkout's absolute path as `repository` to `list_workers`
-   and `start_task`. Check `policy` for
-   [managed limits](configuration.md#managed-policy). If the folder needs
-   approval, follow `get_current_project`'s `next_step` for the chat project or
-   ask the user to [approve the folder](configuration.md#repository-access).
+1. Use `get_current_project` for the chat's project or `list_projects` for
+   approved checkouts. Skip `missing` folders. For linked worktrees, `project`
+   identifies the main checkout, `inherited` indicates approval through it and
+   `checkout_branch` gives the current branch when known.
+2. Pass the checkout's absolute path as `repository` to `list_workers` and
+   `start_task`. Check `policy` for
+   [managed limits](configuration.md#managed-policy). For
+   [approval](configuration.md#repository-access), follow `next_step` from
+   `get_current_project` or ask the user to approve the folder.
 3. Read replies with `list_messages`, which supports long polling. Read recorded
    edits with `get_changes`, using `scope: "turn"` for the latest turn. Use
    `list_tasks` for summaries and `get_task` for a task's full state.
@@ -246,17 +245,16 @@ included or newest. `read_completed` counts omissions by project. Set it to
 back in `read_completed_through`. Use `read_completed_page` for a project's next
 page and `search` to limit pages to matches.
 
-Before deleting task data, show the user the resources from
-`app_preview_task_deletion`. Pass its `confirmation` and the same
-`delete_agent_task` choice to the removal tool. Deletion stops pending work
-first. If resources change, preview again.
+Before deleting tasks, show the user the resources from
+`app_preview_task_deletion`. Reuse its `confirmation` and `delete_agent_task`
+choice. Preview again if resources change.
 
-- For `app_delete_tasks`, use the same `task_ids`.
-- For `app_remove_project`, preview and remove the same `repository`.
-- For `app_remove_missing_projects`, preview with `missing` and pass those paths
-  as `repositories`.
+- `app_delete_tasks` takes the same `task_ids`.
+- `app_remove_project` takes the same `repository`.
+- For `app_remove_missing_projects`, preview with `missing` and pass the same
+  paths as `repositories`.
 
-Both project tools keep task data unless you set `delete_tasks: true`.
+Both project tools require `delete_tasks: true` for task deletion.
 
 `app_get_original_response` reads an original response saved with
 [full-event recording](configuration.md#environment-variables). Pass `task_id`
