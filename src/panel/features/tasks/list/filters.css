@@ -71,6 +71,10 @@
   content: "·" / "";
   margin-inline-end: 4px;
 }
+/* Align the line boxes so the skeleton can't shift the text baseline. */
+.list-count .loading-swap-inline {
+  vertical-align: top;
+}
 .list-actions {
   display: inline-flex;
   flex: none;
