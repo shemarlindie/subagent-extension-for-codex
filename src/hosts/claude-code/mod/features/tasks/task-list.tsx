@@ -32,11 +32,9 @@ function pinMoves(pinned: Task[], index: number) {
   if (!task) return {};
 
   return {
-    ...(index > 0
-      ? { up: () => void pins.move(task, pinned[index - 1]?.id) }
-      : {}),
+    ...(index > 0 ? { up: () => pins.move(task, pinned[index - 1]?.id) } : {}),
     ...(index < pinned.length - 1
-      ? { down: () => void pins.move(task, pinned[index + 2]?.id) }
+      ? { down: () => pins.move(task, pinned[index + 2]?.id) }
       : {}),
   };
 }
@@ -83,14 +81,17 @@ export function TaskList() {
   const selection = listSelection(tasks, shown);
   const current = listedTask(state);
 
-  const row = (task: Task, project?: string, moves?: object) => (
+  const row = (
+    task: Task,
+    project?: string,
+    moves?: ReturnType<typeof pinMoves>,
+  ) => (
     <TaskRow
       task={task}
       current={task.id === current}
       picked={selection.active?.ids.has(task.id)}
       project={project}
       moves={moves}
-      onOpen={() => controller.run(() => controller.selection.select(task.id))}
       onPick={() => selection.pick(task.id)}
     />
   );

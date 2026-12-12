@@ -40,7 +40,6 @@ type TaskRowProps = {
   picked?: boolean;
   /** The task's project, where the list mixes projects. */
   project?: string;
-  onOpen: () => void;
   onPick: () => void;
   /** Moves a pinned task by one place, when it can. */
   moves?: { up?: () => void; down?: () => void };
@@ -104,7 +103,6 @@ export function TaskRow({
   current,
   picked,
   project,
-  onOpen,
   onPick,
   moves,
 }: TaskRowProps) {
@@ -123,7 +121,9 @@ export function TaskRow({
           id={`task-${task.id}`}
           label={rowLabel(task)}
           signal={<TaskDot task={task} />}
-          onPress={selecting ? onPick : onOpen}
+          onPress={
+            selecting ? onPick : () => controller.selection.select(task.id)
+          }
         >
           <Box
             columnGap="sm"

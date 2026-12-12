@@ -2,19 +2,14 @@ import {
   effectiveFilter,
   FILTER_LABELS,
   filterCounts,
+  FILTERS,
   visibleTasks,
 } from "../../../../../panel/features/tasks/list/selectors.ts";
-import type { Filter } from "../../../../../panel/features/tasks/types.ts";
 import { Action, IconAction } from "../../ui/action.tsx";
 import { Box } from "../../ui/elements.ts";
 import { Field } from "../../ui/field.tsx";
 import { Tabs } from "../../ui/tabs.tsx";
 import { view } from "../../ui/view.ts";
-
-/** Shorter names for a narrow pane, where a filter's long one would wrap. */
-const SHORT_LABELS: Partial<Record<Filter, string>> = {
-  attention: "Attention",
-};
 
 const SEARCHING = "task-search:open";
 
@@ -25,11 +20,14 @@ export function TaskFilters() {
   const current = effectiveFilter(state);
   const searching = Boolean(state.search) || local.get(SEARCHING, false);
 
-  const shown = (Object.keys(FILTER_LABELS) as Filter[]).filter(
+  const shown = FILTERS.filter(
     (filter) => filter === "all" || counts[filter] > 0 || filter === current,
   );
 
-  const unread = visibleTasks(state).filter((task) => task.unread);
+  const unread =
+    current === "unread"
+      ? visibleTasks(state).filter((task) => task.unread)
+      : [];
 
   return (
     <Box flexDirection="column" gap="xs">
@@ -59,7 +57,8 @@ export function TaskFilters() {
             id="filter"
             tabs={shown.map((filter) => ({
               id: filter,
-              label: SHORT_LABELS[filter] ?? FILTER_LABELS[filter],
+              label:
+                filter === "attention" ? "Attention" : FILTER_LABELS[filter],
               detail: String(counts[filter]),
             }))}
             current={current}
@@ -77,7 +76,7 @@ export function TaskFilters() {
           </Box>
         )}
       </Box>
-      {current === "unread" && unread.length > 0 && (
+      {unread.length > 0 && (
         <Box justifyContent="flex-end">
           <Action
             id="mark-all-read"

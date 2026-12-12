@@ -68,7 +68,7 @@ export function newTaskDraft(newTask: NewTaskState) {
     choices.find((row) => row.repository === values.repository)?.repository ??
     "";
 
-  const project = projectWorkers(repository || undefined, state.workers);
+  const project = projectWorkers(repository || undefined);
 
   const place = (target: Pick<DelegateValues, "profile" | "model">) =>
     composerWorker(target, defaults, project.workers);

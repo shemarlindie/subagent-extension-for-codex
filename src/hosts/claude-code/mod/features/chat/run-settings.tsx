@@ -25,7 +25,7 @@ export function RunSettings({ task }: { task: Task }) {
     state.chat?.task === task.id ? state.chat.items : undefined,
   );
 
-  const { workers } = projectWorkers(undefined, state.workers);
+  const { workers } = projectWorkers();
   const worker = workers.find(({ provider }) => provider === task.provider);
 
   const settings = runSettings(

@@ -39,7 +39,7 @@ export function delegateDraft(dialog: DelegateDialog) {
     state.projects.some((project) => project.repository === repository);
 
   const scope = listed && repository ? repository : undefined;
-  const project = projectWorkers(scope, state.workers);
+  const project = projectWorkers(scope);
 
   const place = (target: Pick<DelegateValues, "profile" | "model">) =>
     advancedWorker(target, defaults, project.workers);

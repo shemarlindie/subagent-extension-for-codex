@@ -1,14 +1,10 @@
-import type { Worker } from "../../../../../panel/app/state/types.ts";
 import { view } from "../../ui/view.ts";
 
 /**
  * Model choices and policy for an approved folder, or outside any project
  * without one. The controller reads each folder once for the current workers.
  */
-export function projectWorkers(
-  repository: string | undefined,
-  fallback: Worker[],
-) {
+export function projectWorkers(repository?: string) {
   const { controller, state, local } = view();
   const scope = repository ?? "";
   const basis = [state.projects, state.workers] as const;
@@ -23,7 +19,7 @@ export function projectWorkers(
   const loaded = state.projectWorkers[scope];
 
   return {
-    workers: loaded ?? (repository ? [] : fallback),
+    workers: loaded ?? (repository ? [] : state.workers),
     pending: !loaded,
   };
 }

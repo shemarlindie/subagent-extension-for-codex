@@ -1,5 +1,6 @@
 import type { RenderChildren } from "claude-code";
 
+import { actionPress } from "./action.tsx";
 import { Box, Button } from "./elements.ts";
 import { ICON_COLUMNS, MARK_COLUMNS, Marked } from "./marked.tsx";
 import { isTerminal } from "./view.ts";
@@ -20,7 +21,7 @@ type RowButtonProps = {
 
 /** A whole row to press, with room around its content for the hover fill. */
 export const RowButton = ({ id, label, onPress, children }: RowButtonProps) => (
-  <Button key={id} label={label} plain onPress={() => void onPress()}>
+  <Button key={id} label={label} plain onPress={actionPress(onPress)}>
     <Box paddingX="xs" paddingY="xs" columnGap="sm" alignItems="center">
       {children}
     </Box>
