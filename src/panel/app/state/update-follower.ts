@@ -8,6 +8,7 @@ import type { UpdateRead, ViewRequest } from "./panel-view.ts";
 
 interface UpdateContext {
   closed(): boolean;
+  hidden(): boolean;
   tool<T>(
     name: string,
     args: Record<string, unknown>,
@@ -46,10 +47,17 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  */
 export class UpdateFollower {
   private following = false;
+  private wake?: () => void;
   private revision?: string;
   /** The wait in flight, and the draft task it follows. */
   private held?: { task?: string; abort: AbortController };
   constructor(private context: UpdateContext) {}
+
+  /** Resume a paused loop or move a still-held wait to the visible draft. */
+  resume() {
+    if (this.wake) this.wake();
+    else this.retarget();
+  }
 
   /**
    * Ends the held wait when the draft target names another task, so the next
@@ -77,6 +85,17 @@ export class UpdateFollower {
     let replaces: string | undefined;
 
     while (!this.context.closed()) {
+      if (this.context.hidden()) {
+        await new Promise<void>((resolve) => {
+          this.wake = resolve;
+        });
+
+        this.wake = undefined;
+        // Omit "after" so one poll reads the current view immediately.
+        this.revision = undefined;
+        continue;
+      }
+
       // A view chosen while a wait holds is picked up on its next return.
       const target = this.context.draftTarget();
       const request = this.context.viewRequest();
@@ -120,6 +139,7 @@ export class UpdateFollower {
       if (this.context.closed()) return;
       replaces = undefined;
       retryMs = FIRST_RETRY_MS;
+      if (this.context.hidden()) continue;
       this.context.status(CONNECTION.connected);
       const changed = await this.apply(read, request, target);
 

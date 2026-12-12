@@ -379,7 +379,7 @@ test("reopening a running task's Chat moves a held update wait that follows no d
   assert.equal(reopened.replaces, list?.wait_id);
 });
 
-test("showing a hidden panel on a running task's Chat moves the held update wait to its draft", async (t) => {
+test("a panel started hidden first polls for the draft shown when it opens", async (t) => {
   const { controller, transport, environment } = setup(true);
   t.onTestFinished(() => controller.dispose());
   transport.tasks = [task("a")];
@@ -389,14 +389,15 @@ test("showing a hidden panel on a running task's Chat moves the held update wait
   await controller.selection.select("a");
   controller.selection.setTab("chat");
   await flush();
-  const hidden = held().at(-1);
-  assert.equal(hidden?.draft, undefined);
+  assert.equal(held().length, 0);
 
   environment.setHidden(false);
   await flush();
-  const shown = held().at(-1);
-  assert.equal(shown?.draft?.task_id, "a");
-  assert.equal(shown.replaces, hidden?.wait_id);
+
+  assert.deepEqual(
+    held().map((wait) => wait.draft?.task_id),
+    ["a"],
+  );
 });
 
 test("a draft cleared while a view is in flight stays until a later view's Chat holds its message", async (t) => {

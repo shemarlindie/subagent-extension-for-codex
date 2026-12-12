@@ -3,7 +3,13 @@ import assert from "node:assert/strict";
 import { expect, test, vi } from "vitest";
 
 import { panelSettingsDefaults } from "../../../core/shared/settings/settings-schema.ts";
-import { deferred, flush, setup, task } from "./controller-test-harness.ts";
+import {
+  deferred,
+  flush,
+  setup,
+  task,
+  type FakeTransport,
+} from "./controller-test-harness.ts";
 import type { Task } from "./types.ts";
 
 test.for(["loads", "fails"] as const)(
@@ -97,6 +103,61 @@ test("a startup view dropped for a scope change doesn't set the first wait's rev
   // Without a revision the service answers at once, so the new scope loads.
   assert.ok(wait);
   assert.equal(wait.args.after, undefined);
+});
+
+/** Holds the next long poll until the test supplies its revision and task. */
+function holdPoll(transport: FakeTransport) {
+  const poll = deferred<unknown>();
+
+  transport.handler = (name, args) =>
+    name === "app_wait_for_updates" && args.wait_ms ? poll.promise : undefined;
+
+  return (revision: string, id: string) => {
+    transport.handler = undefined;
+
+    poll.resolve({
+      revision,
+      view: {
+        built_at: Date.now(),
+        json_bytes: 0,
+        settings: panelSettingsDefaults,
+        projects: transport.projects,
+        list: { tasks: [task(id)] },
+      },
+    });
+  };
+}
+
+test("a poll that finishes while hidden resumes with one fresh view", async (t) => {
+  vi.useFakeTimers();
+  const { controller, transport, environment } = setup();
+
+  t.onTestFinished(() => {
+    controller.dispose();
+    vi.useRealTimers();
+  });
+
+  const finish = holdPoll(transport);
+
+  const reads = () =>
+    transport.calls.filter(({ name }) => name === "app_wait_for_updates");
+
+  await controller.start();
+  environment.setHidden(true);
+  transport.calls.length = 0;
+  finish("boot:2", "old");
+  await vi.advanceTimersByTimeAsync(30000);
+  assert.equal(reads().length, 0);
+  assert.equal(controller.getSnapshot().tasks.length, 0);
+
+  transport.tasks = [task("new")];
+  transport.revision = "boot:3";
+  environment.setHidden(false);
+  await vi.advanceTimersByTimeAsync(0);
+  assert.equal(controller.getSnapshot().tasks[0]?.id, "new");
+  assert.equal(reads().length, 1);
+  await vi.advanceTimersByTimeAsync(100);
+  assert.equal(reads().at(-1)?.args.after, transport.revision);
 });
 
 for (const phase of ["connect", "read", "poll"] as const) {
@@ -319,7 +380,7 @@ test("embedded startup retries through its update wait when its first read fails
   assert.equal(controller.getSnapshot().error, "");
 });
 
-test("an idle update wait retries missing scope when the panel reopens", async (t) => {
+test("the panel retries missing scope when it reopens", async (t) => {
   vi.useFakeTimers();
   const { controller, transport, environment } = setup();
 
@@ -348,7 +409,7 @@ test("an idle update wait retries missing scope when the panel reopens", async (
   await flush();
   assert.equal(attempts, 2);
   environment.setHidden(true);
-  // The next wait starts after the minimum gap between reads.
+  // The minimum gap passes while hidden.
   await vi.advanceTimersByTimeAsync(100);
   assert.equal(attempts, 2);
 
@@ -501,24 +562,12 @@ test("a held wait's view older than the one applied is ignored", async (t) => {
   t.onTestFinished(() => controller.dispose());
   transport.tasks = [task("current")];
   transport.revision = "boot:5";
-  const held = deferred<unknown>();
-
-  transport.handler = (name, args) =>
-    name === "app_wait_for_updates" && args.after ? held.promise : undefined;
+  const finish = holdPoll(transport);
 
   await controller.start();
 
   // Built before the read the panel already applied.
-  held.resolve({
-    revision: "boot:4",
-    view: {
-      built_at: Date.now(),
-      settings: panelSettingsDefaults,
-      projects: transport.projects,
-      list: { tasks: [task("older")] },
-    },
-  });
-
+  finish("boot:4", "older");
   await flush();
 
   assert.deepEqual(

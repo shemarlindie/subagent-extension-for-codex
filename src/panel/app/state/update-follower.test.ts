@@ -30,6 +30,7 @@ function fixture(
 
   const follower = new UpdateFollower({
     closed: () => closed,
+    hidden: () => false,
     tool: async <T>(
       name: string,
       { wait_id, ...args }: Record<string, unknown>,
@@ -114,7 +115,7 @@ test("a draft target goes with the wait, and its draft to the chat feature", asy
 
   assert.equal(drafts(), 1);
 
-  // Without a target, as while hidden, the wait carries on for revisions.
+  // Leaving Chat drops the draft target but keeps following revisions.
   setTarget(undefined);
   await vi.advanceTimersByTimeAsync(1000);
   assert.deepEqual(calls.at(-1), { after: "boot:1", wait_ms: 20000 });
