@@ -1,3 +1,4 @@
+import type { Project } from "../../../src/panel/features/projects/types.ts";
 import {
   claudeOverrideDefaults,
   resolveClaudePolicy,
@@ -21,6 +22,24 @@ export const mobileApp = {
   kind: "repository",
 };
 
+const mobileWorktree = (folder: string, checkout_branch?: string) => ({
+  ...mobileApp,
+  repository: "/demo/worktrees/" + folder + "/mobile",
+  project: mobileApp.repository,
+  checkout_branch,
+});
+
+export const mobileTrees = {
+  android: mobileWorktree(
+    "d104",
+    "feature/restore-navigation-after-restart-android",
+  ),
+  ios: mobileWorktree("b754", "feature/restore-navigation-after-restart-ios"),
+  short: mobileWorktree("ce21", "ui/tabs"),
+  detached: mobileWorktree("review"),
+  retired: { ...mobileApp, repository: "/demo/retired/mobile", missing: true },
+};
+
 export const docsSite = {
   repository: "/demo/docs",
   name: "Docs site",
@@ -31,21 +50,22 @@ export const notesFolder = {
   repository: "/demo/notes",
   name: "Field notes",
   kind: "repository",
-  git: "none",
+  git: "none" as const,
 };
 
 export const sketchFolder = {
   repository: "/demo/sketch",
   name: "Sketch",
   kind: "repository",
-  git: "no_commits",
+  git: "no_commits" as const,
 };
 
 /** Registered projects. Thread "dev-thread" has tasks in the first two. */
-export const previewProjects = [
+export const previewProjects: Project[] = [
   demoProject,
   demoWebsite,
   mobileApp,
+  ...Object.values(mobileTrees),
   docsSite,
   notesFolder,
   sketchFolder,

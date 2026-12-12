@@ -294,6 +294,12 @@ or `models`.
 | **Inspector > Bridge log**            | Lists tool calls, message and context requests, file downloads and display-mode changes, including those made while the inspector was closed. `served` names the source that answered each call.                                                                                    |
 | **Inspector > Host settings**         | Holds the controls below.                                                                                                                                                                                                                                                           |
 
+In **Global** with **All**, search for `preview-mobile` to see linked branches,
+a detached checkout and missing history. Open **New task** in **Mobile app** to
+switch checkouts. In **Manage projects**, **Other archived tasks** shows
+**Retire the old menu**. Try **Remove missing**, then use **Inspector > Host
+settings > Reset projects** to restore the registration.
+
 In `projects-thread`, `/demo/docs` holds 60 read completed tasks, which **Done**
 and **All** load a page at a time.
 

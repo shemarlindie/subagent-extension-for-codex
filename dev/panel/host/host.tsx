@@ -40,13 +40,13 @@ import {
   FIXTURE_SERVICE_TOOLS,
   fixtureCall,
   fixtureLaunchArgs,
+  fixtureProjectEdit,
   fixtureServiceCall,
   hasProjectEdits,
   HOST_SETTINGS_KEY,
   normalizeCwd,
   parseManagedPolicies,
   parseStyles,
-  removeFixtureProject,
   settingsFrom,
   summarize,
   threadLabel,
@@ -54,6 +54,7 @@ import {
   urlSettings,
   WIDTHS,
   type LogEntry,
+  type ProjectEdits,
   type Settings,
   type Thread,
 } from "./host-helpers.ts";
@@ -178,12 +179,12 @@ export function Host() {
   const [height, setHeight] = useState(240);
   const [bridge, setBridge] = useState<AppBridge>();
   const [liveThreads, setLiveThreads] = useState<Thread[]>([]);
-  // Read by the running session's tool calls, which a registration must not relaunch.
-  const added = useRef(settings.addedProjects);
 
-  const projectEdits = useRef({
-    removed: settings.removedProjects ?? [],
-    names: settings.projectNames ?? {},
+  // Read by the running session's tool calls, which a registration must not relaunch.
+  const projectEdits = useRef<ProjectEdits>({
+    addedProjects: settings.addedProjects,
+    removedProjects: settings.removedProjects,
+    projectNames: settings.projectNames,
   });
 
   const frame = useRef<HTMLIFrameElement>(null);
@@ -193,9 +194,13 @@ export function Host() {
 
   // Clearing projects changes what the panel was launched with, so relaunch.
   const resetProjects = () => {
-    added.current = [];
-    projectEdits.current = { removed: [], names: {} };
-    update({ addedProjects: [], removedProjects: [], projectNames: {} });
+    projectEdits.current = {
+      addedProjects: [],
+      removedProjects: [],
+      projectNames: {},
+    };
+
+    update(projectEdits.current);
     setSession((n) => n + 1);
   };
 
@@ -398,9 +403,7 @@ export function Host() {
           successfulBudgetUpdates: current.successfulBudgetUpdates,
           deferTaskList: current.slowAsyncReads,
           longTaskList: current.taskList === "long",
-          addedProjects: added.current,
-          removedProjects: projectEdits.current.removed,
-          projectNames: projectEdits.current.names,
+          ...projectEdits.current,
         });
       }
 
@@ -412,57 +415,17 @@ export function Host() {
         await new Promise((resolve) => setTimeout(resolve, fixtureReadDelayMs));
       }
 
-      // Fixture registrations persist until Reset, like the service's registry.
-      if (
-        source === "fixtures" &&
-        name === "app_register_project" &&
-        !result.isError
-      ) {
-        const { repository } = (
-          result.structuredContent as { result: { repository: string } }
-        ).result;
-
-        projectEdits.current.removed = projectEdits.current.removed.filter(
-          (path) => path !== repository,
+      if (source === "fixtures" && !result.isError) {
+        const edits = fixtureProjectEdit(
+          projectEdits.current,
+          name,
+          result.structuredContent?.result,
         );
 
-        update({ removedProjects: projectEdits.current.removed });
-
-        if (!added.current.includes(repository)) {
-          added.current = [...added.current, repository];
-          update({ addedProjects: added.current });
+        if (edits) {
+          projectEdits.current = edits;
+          update(edits);
         }
-      }
-
-      if (
-        source === "fixtures" &&
-        !result.isError &&
-        (name === "app_rename_project" || name === "app_remove_project")
-      ) {
-        const changed = (
-          result.structuredContent as {
-            result: { repository: string; name?: string };
-          }
-        ).result;
-
-        if (name === "app_rename_project") {
-          if (changed.name) {
-            projectEdits.current.names = {
-              ...projectEdits.current.names,
-              [changed.repository]: changed.name,
-            };
-          }
-        } else {
-          projectEdits.current = removeFixtureProject(
-            projectEdits.current,
-            changed.repository,
-          );
-        }
-
-        update({
-          removedProjects: projectEdits.current.removed,
-          projectNames: projectEdits.current.names,
-        });
       }
 
       record(

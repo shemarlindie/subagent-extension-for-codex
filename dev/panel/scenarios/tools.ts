@@ -13,7 +13,7 @@ import * as taskList from "../../../src/core/shared/tasks/task-list.ts";
 import { fixtureCommands } from "../../service/fixture-provider-metadata.ts";
 import { previewAbout, previewCodexWorker } from "./about.ts";
 import { PREVIEW_ARCHIVE_TOOLS, previewArchiveTool } from "./archive-tools.ts";
-import { previewProjects, previewTasks } from "./fixtures.ts";
+import { previewTasks } from "./fixtures.ts";
 import { livePreview, type PreviewData } from "./live-preview.ts";
 import {
   originalResponseResult,
@@ -35,6 +35,7 @@ import {
   previewSettings,
   previewSettingsDefaults,
 } from "./preview-settings.ts";
+import { projectsWith } from "./project-scenarios.ts";
 import { PREVIEW_QUEUE_TOOLS, previewQueueTool } from "./queue-tools.ts";
 import { previewTaskDeletion } from "./task-deletion-tools.ts";
 import {
@@ -80,29 +81,6 @@ export type PreviewOptions = {
 const tasksOf = (options: PreviewOptions) =>
   options.data?.tasks ?? previewTasks;
 
-const projectsWith = ({
-  addedProjects = [],
-  removedProjects = [],
-  projectNames = {},
-}: PreviewOptions) =>
-  [
-    ...previewProjects,
-    ...addedProjects
-      .filter((path) => !previewProjects.some((p) => p.repository === path))
-      .map((repository) => ({
-        repository,
-        name: repository.split("/").at(-1) ?? repository,
-        kind: "repository",
-        // Fixtures cannot run git, so the path says what it would find.
-        ...(repository.includes("no-git") ? { git: "none" } : {}),
-      })),
-  ]
-    .filter((project) => !removedProjects.includes(project.repository))
-    .map((project) => ({
-      ...project,
-      name: projectNames[project.repository] ?? project.name,
-    }));
-
 /**
  * Mirrors ProjectRegistry.register without touching the disk: an absolute
  * repository root. The caller decides whether to remember it.
@@ -146,17 +124,6 @@ function directoryPath(directory: unknown) {
   }
 }
 
-const registeredProject = (
-  path: string | undefined,
-  options: PreviewOptions,
-) =>
-  path === undefined
-    ? undefined
-    : projectsWith(options).find(
-        ({ repository }) =>
-          path === repository || path.startsWith(`${repository}/`),
-      )?.repository;
-
 /**
  * Mirrors resolvePanelContext in src/core/service/platform/panel/panel-context.ts: an explicit or
  * host-directory project wins, then the thread's latest task. Fixtures cannot
@@ -173,7 +140,13 @@ function panelContext(args: Record<string, unknown>, options: PreviewOptions) {
   const directory =
     args.task_id === undefined ? directoryPath(args.host_directory) : undefined;
 
-  const host = registeredProject(directory, options);
+  const projects = projectsWith(options);
+
+  const host = projects.find(
+    ({ repository, missing }) =>
+      !missing &&
+      (directory === repository || directory?.startsWith(repository + "/")),
+  );
 
   const conversation =
     args.conversation_id === null
@@ -189,7 +162,13 @@ function panelContext(args: Record<string, unknown>, options: PreviewOptions) {
       : undefined);
 
   const repository =
-    (args.repository as string | undefined) ?? host ?? source?.repository;
+    (args.repository as string | undefined) ??
+    host?.repository ??
+    source?.repository;
+
+  const project = target
+    ? target.project
+    : projects.find((row) => row.repository === repository)?.project;
 
   const candidate =
     !args.repository && !host && !target && args.conversation_id !== null
@@ -210,6 +189,7 @@ function panelContext(args: Record<string, unknown>, options: PreviewOptions) {
       ...(repository
         ? {
             repository,
+            ...(project && { project }),
             // An explicit revision wins; otherwise reuse the source task's.
             revision:
               (args.revision as string | undefined) ??
@@ -233,7 +213,9 @@ function openPanel(args: Record<string, unknown>, options: PreviewOptions) {
           newestFirst(tasksOf(options))
             .filter((task) =>
               listed(task, {
-                ...context.panel_scope,
+                conversation_id: context.panel_scope.conversation_id,
+                project:
+                  context.panel_scope.project ?? context.panel_scope.repository,
                 include: [context.panel_selection?.task_id],
               }),
             )
@@ -399,6 +381,16 @@ export function previewTool(
     throw new Error(
       "Task data deletion requires a service; fixture tasks are preserved.",
     );
+  }
+
+  if (name === "app_remove_missing_projects") {
+    const reviewed = new Set(args.repositories as string[]);
+
+    return {
+      removed: projectsWith(options)
+        .filter((row) => row.missing && reviewed.has(row.repository))
+        .map((row) => row.repository),
+    };
   }
 
   if (name === "app_remove_project") {
