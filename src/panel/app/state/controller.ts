@@ -149,6 +149,7 @@ export class Controller {
   private updates = new UpdateFollower({
     ...this.stateContext,
     status: (text) => this.showConnection(text),
+    needsScope: () => !this.state.scopeKnown,
     // A hidden panel would drop the view, so it waits for the revision alone.
     viewRequest: () =>
       this.state.scopeKnown && !this.environment.hidden()
@@ -574,9 +575,11 @@ export class Controller {
   private async ensureScope() {
     if (this.state.scopeKnown) return true;
     const version = this.state.scopeVersion;
+    const conversation = await this.transport.initialConversation?.();
+    if (this.stale(version)) return false;
 
     const context = await this.tool<PanelData>("get_panel_context", {
-      conversation_id: null,
+      conversation_id: conversation ?? null,
     });
 
     if (this.stale(version)) return false;

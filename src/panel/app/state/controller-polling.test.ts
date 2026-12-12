@@ -319,6 +319,45 @@ test("embedded startup retries through its update wait when its first read fails
   assert.equal(controller.getSnapshot().error, "");
 });
 
+test("an idle update wait retries missing scope when the panel reopens", async (t) => {
+  vi.useFakeTimers();
+  const { controller, transport, environment } = setup();
+
+  t.onTestFinished(() => {
+    controller.dispose();
+    vi.useRealTimers();
+  });
+
+  transport.initialConversation = () => Promise.resolve("chat");
+  let attempts = 0;
+
+  transport.handler = (name, args) => {
+    if (name === "app_wait_for_updates" && !args.view) {
+      return { revision: transport.revision };
+    }
+
+    if (name !== "get_panel_context") return undefined;
+    attempts++;
+    if (attempts <= 2) throw new Error("Context unavailable");
+
+    return { panel_scope: { conversation_id: args.conversation_id } };
+  };
+
+  // Both startup and the first revision failed to resolve the chat.
+  await controller.start();
+  await flush();
+  assert.equal(attempts, 2);
+  environment.setHidden(true);
+  // The next wait starts after the minimum gap between reads.
+  await vi.advanceTimersByTimeAsync(100);
+  assert.equal(attempts, 2);
+
+  environment.setHidden(false);
+  await flush();
+  assert.equal(controller.getSnapshot().conversation, "chat");
+  assert.equal(controller.getSnapshot().error, "");
+});
+
 test("the task list doesn't wait for workers, whose model discovery can take a while", async (t) => {
   const { controller, transport } = setup();
   t.onTestFinished(() => controller.dispose());
