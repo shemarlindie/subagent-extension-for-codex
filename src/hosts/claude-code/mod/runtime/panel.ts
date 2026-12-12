@@ -16,11 +16,11 @@ export type Panel = {
   storage: Storage;
   reader: ChatReader;
   /** Follows the session that `/clear` or `/resume` puts under the panel. */
-  rescope: () => void;
-  /** Opens a task, or throws if the service can't find it. */
-  showTask: (id: string) => Promise<void>;
+  showSession: (id?: string) => void;
+  /** Returns false if another scope replaced the requested task. */
+  showTask: (id: string) => Promise<boolean>;
   /** Pauses reads while the pane is closed. */
-  setShown: (shown: boolean) => void;
+  setVisible: (visible: boolean) => void;
 };
 
 /** The prefixes of view state that lasts as long as a dialog. */
@@ -30,16 +30,16 @@ const DIALOG_STATE = ["dialog:", "deletion:"];
 const PAGE_STATE = "page:";
 
 /** Starts the panel's controller over the plugin's MCP server. */
-export async function openPanel(host: Host): Promise<Panel> {
+export async function createPanel(host: Host): Promise<Panel> {
   const storage = await localStorageOver(host);
   const transport = new ModTransport(host);
   const visibility = new Set<() => void>();
-  let shown = true;
+  let visible = true;
 
   const controller = new Controller(
     transport,
     {
-      hidden: () => !shown,
+      hidden: () => !visible,
       // The pane shows the task list or a task, never both.
       wide: () => false,
       onVisibilityChange(listener) {
@@ -51,19 +51,19 @@ export async function openPanel(host: Host): Promise<Panel> {
     hostUiState({ localStorage: storage, sessionStorage: storage }),
   );
 
-  const reader = new ChatReader(controller, host, () => shown);
+  const reader = new ChatReader(controller, host, () => visible);
   const local = new LocalState(host.redraw);
   let { page } = controller.getSnapshot();
   let dialog = controller.getSnapshot().dialog?.kind;
 
   controller.subscribe(() => {
-    const { dialog: open, page: shownPage } = controller.getSnapshot();
+    const { dialog: open, page: currentPage } = controller.getSnapshot();
 
     // A closed dialog forgets its choices, so it reopens as new.
     if (dialog && dialog !== open?.kind) DIALOG_STATE.forEach(local.clear);
     dialog = open?.kind;
-    if (page !== shownPage) local.clear(PAGE_STATE);
-    page = shownPage;
+    if (page !== currentPage) local.clear(PAGE_STATE);
+    page = currentPage;
     host.redraw();
   });
 
@@ -71,11 +71,11 @@ export async function openPanel(host: Host): Promise<Panel> {
   setInterval(() => {
     const running = controller.getSnapshot().tasks.some(runtimeLive);
 
-    if (shown && (running || new Date().getSeconds() === 0)) host.redraw();
+    if (visible && (running || new Date().getSeconds() === 0)) host.redraw();
   }, 1000);
 
   refreshOnReset(controller);
-  const started = controller.start();
+  void controller.start();
 
   return {
     host,
@@ -83,17 +83,18 @@ export async function openPanel(host: Host): Promise<Panel> {
     local,
     storage,
     reader,
-    rescope: () => controller.run(() => transport.rescope()),
+    showSession: (id) => controller.run(() => transport.showSession(id)),
     async showTask(id) {
-      // Connecting selects the session's scope, which would replace the task's.
-      await started;
-      await transport.showTask(id);
+      if (!(await transport.showTask(id))) return false;
+      if (controller.getSnapshot().selected !== id) return false;
       controller.backToTasks();
+
+      return true;
     },
-    setShown(next) {
-      if (shown === next) return;
-      shown = next;
-      transport.setShown(next);
+    setVisible(next) {
+      if (visible === next) return;
+      visible = next;
+      transport.setVisible(next);
       visibility.forEach((listener) => listener());
       reader.update();
     },

@@ -1,5 +1,5 @@
 import type { Engine } from "claude-code";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { SendRejectedError } from "../../../../core/shared/tasks/conversation/send-errors.ts";
 import { callPanelTool } from "../panel-call.ts";
@@ -41,14 +41,14 @@ const json = (body: unknown) =>
 test("a closed pane holds its update wait until it opens again", async () => {
   const { transport, called } = transportOver(() => json({ result: {} }));
 
-  transport.setShown(false);
+  transport.setVisible(false);
   void transport.tool("app_wait_for_updates", {});
   await transport.tool("list_projects", {});
 
   // The later call goes out alone, so the wait is still held.
   expect(called).toEqual(["list_projects"]);
 
-  transport.setShown(true);
+  transport.setVisible(true);
 
   await expect
     .poll(() => called)
@@ -91,4 +91,75 @@ test("an aborted call rejects without waiting for its reply", async () => {
 
   abort.abort();
   await expect(call).rejects.toThrow("cancelled");
+});
+
+test("a cancelled wait never leaves the pane, even when it reopens", async () => {
+  const { transport, called } = transportOver(() => json({ result: {} }));
+  transport.setVisible(false);
+  const abort = new AbortController();
+  const wait = transport.tool("app_wait_for_updates", {}, abort.signal);
+  abort.abort();
+  await expect(wait).rejects.toThrow("cancelled");
+
+  transport.setVisible(true);
+
+  await expect(transport.tool("list_tasks", {}, abort.signal)).rejects.toThrow(
+    "cancelled",
+  );
+
+  expect(called).toEqual([]);
+});
+
+test("only the latest task or session request can change scope or report an error", async () => {
+  const first = Promise.withResolvers<unknown>();
+  const second = Promise.withResolvers<unknown>();
+
+  const callPanelTool = vi
+    .fn()
+    .mockReturnValueOnce(first.promise)
+    .mockReturnValueOnce(second.promise)
+    .mockResolvedValue({ panel_scope: { conversation_id: "new" } });
+
+  const sessionId = vi.fn().mockResolvedValue("original");
+
+  const transport = new ModTransport({
+    sessionId,
+    callPanelTool,
+    submit: vi.fn(),
+  });
+
+  const scope = vi.fn();
+  const status = vi.fn();
+
+  await transport.connect({
+    scope,
+    status,
+    host: vi.fn(),
+    teardown: vi.fn(),
+    login: vi.fn(),
+    draft: vi.fn(),
+    revision: vi.fn(),
+  });
+
+  expect(callPanelTool).not.toHaveBeenCalled();
+  expect(status).not.toHaveBeenCalled();
+  await expect(transport.initialConversation()).resolves.toBe("original");
+
+  const task = transport.showTask("old");
+  const session = transport.showSession("older");
+  await transport.showSession("new");
+  expect(sessionId).toHaveBeenCalledTimes(1);
+
+  expect(callPanelTool).toHaveBeenLastCalledWith("get_panel_context", {
+    conversation_id: "new",
+  });
+
+  first.resolve({ panel_selection: { task_id: "old" } });
+  second.reject(new Error("Obsolete"));
+  await expect(task).resolves.toBe(false);
+  await expect(session).resolves.toBe(false);
+
+  expect(scope).toHaveBeenCalledExactlyOnceWith({
+    panel_scope: { conversation_id: "new" },
+  });
 });

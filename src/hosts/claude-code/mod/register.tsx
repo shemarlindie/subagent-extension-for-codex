@@ -10,7 +10,7 @@ import {
   restorePaneKey,
 } from "./panel-call.ts";
 import type { Host } from "./runtime/host.ts";
-import { openPanel, type Panel } from "./runtime/panel.ts";
+import { createPanel, type Panel } from "./runtime/panel.ts";
 import { Help } from "./ui/feedback.tsx";
 import { drawWith } from "./ui/view.ts";
 
@@ -78,6 +78,23 @@ async function openPane($: Engine, options: { focus?: true } = {}) {
     : (reason ?? "This surface can't show the panel.");
 }
 
+// A session can switch while the pane is closed or the proxy is starting.
+let pendingSession: string | undefined;
+
+async function sendSessionHint($: Engine) {
+  const id = pendingSession;
+  if (!id) return;
+
+  try {
+    await callPanelTool($, "set_session_hint", { session_id: id });
+    if (pendingSession === id) pendingSession = undefined;
+  } catch {
+    $.ui.log("Session switch pending until subx reconnects.", {
+      to: "debug",
+    });
+  }
+}
+
 /** Adds the Delegated Work pane, with the command and tool that open it. */
 export function register(on: On) {
   let directory = "";
@@ -116,27 +133,44 @@ export function register(on: On) {
     return next(event);
   });
 
-  // `/clear` and `/resume` put another session under the same panel and MCP
-  // server. Both follow it, so the panel lists what Claude starts.
   on("session.load", async ($, event, next) => {
     const result = await next(event);
 
     if (result.id) {
-      panel?.rescope();
+      const id = result.id;
+      pendingSession = id;
 
-      await restorePaneKey($);
-
-      await callPanelTool($, "set_session_hint", {
-        session_id: result.id,
-      }).catch(() =>
-        $.ui.log("Session switch not sent.", {
-          to: "debug",
-        }),
+      // Queue switches behind any request already waiting for pane creation.
+      void opening?.then(
+        (active) => active.showSession(id),
+        () => {},
       );
+
+      await Promise.all([restorePaneKey($), sendSessionHint($)]);
     }
 
     return result;
   });
+
+  on(
+    "state.set",
+    { plugin: "engine", key: "servers" },
+    async ($, event, next) => {
+      const result = await next(event);
+
+      if (
+        pendingSession &&
+        event.value?.some(
+          (server) =>
+            server.name === MCP_SERVER && server.state === "connected",
+        )
+      ) {
+        await sendSessionHint($);
+      }
+
+      return result;
+    },
+  );
 
   // The pane's own route to the service, which carries the user's authority.
   on(
@@ -146,16 +180,22 @@ export function register(on: On) {
   );
 
   /** Starts the panel on its first opening and resumes its reads after. */
-  async function showPanel(host: Host) {
-    opening ??= openPanel(host);
-    panel = await opening;
-    panel.setShown(true);
+  function ensurePanel(host: Host) {
+    opening ??= createPanel(host).then(
+      (created) => (panel = created),
+      (error: unknown) => {
+        opening = undefined;
+        throw error;
+      },
+    );
 
-    return panel;
+    panel?.setVisible(true);
+
+    return opening;
   }
 
   on("command.run", { command: "delegated-work" }, async ($) => {
-    await showPanel(engineHost($, directory));
+    await ensurePanel(engineHost($, directory));
 
     return { text: await openPane($, { focus: true }) };
   });
@@ -164,28 +204,36 @@ export function register(on: On) {
     "tool.call",
     { tool: "mcp__subagent-platform__open_panel" },
     async ($, { task_id }) => {
-      const shown = await showPanel(engineHost($, directory));
+      const active = await ensurePanel(engineHost($, directory));
       // The user may be typing, so the pane doesn't take the keyboard.
-      const text = await openPane($);
+      const opened = openPane($);
 
-      // Claude Code doesn't check a plugin tool's input, so the reply has to
-      // reveal a misnamed field.
+      // Claude Code doesn't check a plugin tool's input, so reveal a misnamed field.
       if (typeof task_id !== "string") {
-        return { result: `${text} No task_id was given.` };
+        return { result: `${await opened} No task_id was given.` };
       }
 
       try {
-        await shown.showTask(task_id);
-      } catch (error) {
-        return { deny: `${text} Could not show the task. ${String(error)}` };
-      }
+        const [text, selected] = await Promise.all([
+          opened,
+          active.showTask(task_id),
+        ]);
 
-      return { result: `${text} Selected task ${task_id}.` };
+        return {
+          result: selected
+            ? `${text} Selected task ${task_id}.`
+            : `${text} Task ${task_id} was not selected.`,
+        };
+      } catch (error) {
+        return {
+          deny: `${await opened} Could not show the task. ${String(error)}`,
+        };
+      }
     },
   );
 
   on("ui.close", async (_$, event, next) => {
-    if (event.id === PANE_ID) panel?.setShown(false);
+    if (event.id === PANE_ID) panel?.setVisible(false);
 
     return next(event);
   });

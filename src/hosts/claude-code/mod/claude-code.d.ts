@@ -279,6 +279,10 @@ declare module "claude-code" {
     contentRows: number;
   };
 
+  type ServersChanged = {
+    value?: { name: string; state: string }[];
+  };
+
   type SessionStart = {
     cwd: string;
     surface: Surface | null;
@@ -299,6 +303,15 @@ declare module "claude-code" {
 
   /** Adds a hook. One overload for each event the mod hears. */
   export type On = {
+    (
+      event: "state.set",
+      matcher: { plugin: "engine"; key: "servers" },
+      hook: (
+        $: Engine,
+        event: ServersChanged,
+        next: Next<ServersChanged, unknown>,
+      ) => Promise<unknown>,
+    ): void;
     (
       event: "mcp.connect",
       hook: (
