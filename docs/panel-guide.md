@@ -40,9 +40,9 @@ parent approvals. A folder without Git or a repository with no commit shows a
 slashed icon beside its name, and its note explains the effect. **Back to
 Tasks** returns to the previous task view.
 
-- **Remove missing** lets you review checkouts marked **Missing**. It removes
-  only registrations for folders that are still missing. Task history and parent
-  approvals stay intact.
+- Choose **Review…** to see missing folders. Confirm with **Remove missing** to
+  remove their registrations. The service rechecks each path and keeps task
+  history and parent approvals.
 - **Add project** opens a dialog where you enter a path or use the service
   host's folder picker.
 - Click a project name to rename it. Enter or an outside click saves, and Escape

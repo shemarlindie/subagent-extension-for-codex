@@ -21,8 +21,7 @@ function RemoveMissingForm({ repositories }: { repositories: string[] }) {
   return (
     <form onSubmit={submit}>
       <p>
-        Remove saved approvals for these folders if they are still missing? Task
-        history and parent approvals stay.
+        This removes saved approvals only for folders that are still missing.
       </p>
       <ul>
         {repositories.map((path) => (
@@ -31,13 +30,19 @@ function RemoveMissingForm({ repositories }: { repositories: string[] }) {
           </li>
         ))}
       </ul>
+      <p className="form-note">
+        Task history and parent approvals stay intact.
+      </p>
       <FormFooter variant="danger" label="Remove missing" />
     </form>
   );
 }
 
 export const removeMissingDialog = defineDialog<"remove-missing">({
-  title: () => "Remove missing projects?",
+  title: ({ repositories }) =>
+    repositories.length === 1
+      ? "Remove missing project?"
+      : "Remove missing projects?",
   render: ({ repositories }) => (
     <RemoveMissingForm repositories={repositories} />
   ),

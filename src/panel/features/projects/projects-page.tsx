@@ -7,11 +7,13 @@ import {
   useSnapshot,
 } from "../../app/state/controller-context.tsx";
 import { Button } from "../../shared/components/button/button.tsx";
+import { Chevron } from "../../shared/components/chevron.tsx";
 import { EditableText } from "../../shared/components/editable-text/editable-text.tsx";
 import { Icon } from "../../shared/components/icons/icons.tsx";
 import { LoadingSwap } from "../../shared/components/loading-skeleton/loading-swap.tsx";
 import { BackButton } from "../../shared/components/navigation/back-button.tsx";
 import { PageFrame } from "../../shared/components/navigation/page-frame.tsx";
+import { Notice } from "../../shared/components/notice/notice.tsx";
 import { TooltipWrapper } from "../../shared/components/tooltip.tsx";
 import { ProjectArchive } from "../tasks/archive/project-archive.tsx";
 import { CheckoutLabel } from "./checkout-label.tsx";
@@ -19,6 +21,17 @@ import { ProjectActionsMenu } from "./project-actions-menu.tsx";
 import { ProjectGitIcon } from "./project-git-icon.tsx";
 import { ProjectListSkeleton } from "./project-list-skeleton.tsx";
 import { projectDisplayName } from "./selectors.ts";
+
+const OTHER_ARCHIVE = "Other archived tasks";
+
+/** The list can refresh after the dialog has returned focus to Review. */
+function restoreFocusOnRemoval(button: HTMLButtonElement | null) {
+  return () => {
+    if (button === document.activeElement) {
+      document.getElementById("project-add")?.focus();
+    }
+  };
+}
 
 export function ProjectsPage() {
   const controller = useController();
@@ -71,6 +84,7 @@ export function ProjectsPage() {
 
   return (
     <PageFrame
+      className="projects-page"
       title={PAGES.projects.label}
       headingId="projects-heading"
       back={
@@ -92,19 +106,17 @@ export function ProjectsPage() {
       }
     >
       <div className="project-manager">
-        <div className="project-tools">
-          <Button
-            className="managed-project-archive"
-            data-repository="other"
-            variant="ghost"
-            disabled={disabled}
-            onClick={() => setArchive({ name: "Other archived tasks" })}
-          >
-            <Icon name="archive-view" size={15} /> Other archived tasks
-          </Button>
-          {missing.length > 0 && (
+        {missing.length > 0 && (
+          <Notice tone="plain" className="missing-projects">
+            <Icon name="folder-x" size={15} className="muted" />
+            <span id="missing-project-count">
+              {missing.length === 1
+                ? "1 project folder is missing"
+                : `${missing.length} project folders are missing`}
+            </span>
             <Button
-              variant="default"
+              ref={restoreFocusOnRemoval}
+              aria-describedby="missing-project-count"
               disabled={disabled}
               onClick={() =>
                 controller.open({
@@ -113,12 +125,15 @@ export function ProjectsPage() {
                 })
               }
             >
-              Remove missing
+              Review…
             </Button>
-          )}
-        </div>
+          </Notice>
+        )}
         {projectsLoaded && !projects.length ? (
-          <p className="muted managed-projects-empty">No saved projects.</p>
+          <p className="muted managed-projects-empty">
+            <Icon name="folder" size={22} />
+            No saved projects.
+          </p>
         ) : null}
         <LoadingSwap
           className="managed-projects-loading-swap"
@@ -178,7 +193,7 @@ export function ProjectsPage() {
                           name={name}
                         />
                       </div>
-                      <code className="managed-project-path">
+                      <code className="managed-project-path muted">
                         {project.repository}
                       </code>
                     </div>
@@ -212,6 +227,26 @@ export function ProjectsPage() {
             })}
           </ul>
         </LoadingSwap>
+        <footer className="other-project-archive">
+          <Button
+            className="managed-project-archive"
+            data-repository="other"
+            aria-label={OTHER_ARCHIVE}
+            aria-describedby="other-archive-description"
+            variant="ghost"
+            disabled={disabled}
+            onClick={() => setArchive({ name: OTHER_ARCHIVE })}
+          >
+            <Icon name="archive-view" />
+            <span className="other-archive-label">
+              {OTHER_ARCHIVE}
+              <span id="other-archive-description" className="muted">
+                From folders outside this list
+              </span>
+            </span>
+            <Chevron size={10} />
+          </Button>
+        </footer>
       </div>
     </PageFrame>
   );

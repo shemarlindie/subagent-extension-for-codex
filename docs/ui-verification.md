@@ -296,9 +296,8 @@ or `models`.
 
 In **Global** with **All**, search for `preview-mobile` to see linked, detached
 and missing checkouts. In **Mobile app**, open **New task** to switch checkouts.
-In **Manage projects**, try **Other archived tasks** and **Remove missing**.
-Restore the removed registration with **Inspector > Host settings > Reset
-projects**.
+In **Manage projects**, try **Other archived tasks** and **Review…**. Restore
+the removed registration with **Inspector > Host settings > Reset projects**.
 
 In `projects-thread`, `/demo/docs` holds 60 read completed tasks, which **Done**
 and **All** load a page at a time.

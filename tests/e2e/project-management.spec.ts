@@ -467,13 +467,18 @@ test("cleaning up missing registrations leaves their archived tasks accessible",
   await rename(folder, join(consoleService.directory, "moved"));
   await page.goto("/");
   await openManageProjects(page);
-  const remove = page.getByRole("button", { name: "Remove missing" });
-  await remove.press("Enter");
-  const dialog = page.getByRole("dialog", { name: "Remove missing projects?" });
+  const review = page.getByRole("button", { name: "Review…" });
+  await review.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Remove missing project?" });
   await expect(dialog).toContainText(folder);
   await dialog.getByRole("button", { name: "Remove missing" }).click();
-  await expect(remove).toHaveCount(0);
-  await page.getByRole("button", { name: "Other archived tasks" }).click();
+  await expect(review).toHaveCount(0);
+  await expect(page.locator("#project-add")).toBeFocused();
+
+  await page
+    .getByRole("button", { name: "Other archived tasks", exact: true })
+    .click();
+
   const archived = page.getByRole("list", { name: "Archived tasks" });
   await expect(archived.getByRole("listitem")).toHaveCount(1);
   await expect(archived).toContainText(folder);
