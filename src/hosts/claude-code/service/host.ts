@@ -3,11 +3,11 @@ import { pathToFileURL } from "node:url";
 import type { HostAdapter } from "../../../core/service/platform/host/host-adapter.ts";
 import { serverInstructions } from "../../../core/service/platform/host/instructions.ts";
 
-let switchedSession: string | undefined;
+let sessionHint: string | undefined;
 
 /** Moves hints to the session that `/clear` or `/resume` opened. */
-export function followSession(id: string) {
-  switchedSession = id;
+export function setSessionHint(id: string) {
+  sessionHint = id;
 }
 
 /**
@@ -30,7 +30,7 @@ export const claudeCodeHost: HostAdapter = {
     // each later switch.
     const session =
       meta?.["claudecode/sessionId"] ??
-      switchedSession ??
+      sessionHint ??
       process.env.CLAUDE_CODE_SESSION_ID;
 
     return {

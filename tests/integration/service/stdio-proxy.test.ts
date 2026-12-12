@@ -241,6 +241,7 @@ test("a failed call gives the service's message and says when a send was rejecte
 
 test("the Claude Code pane's tool refuses Claude and runs user tools for the pane", async (t) => {
   const paths: string[] = [];
+  let listBody = "";
 
   const port = await stubService(t, (req, res) => {
     res.setHeader("Content-Type", "application/json");
@@ -248,6 +249,20 @@ test("the Claude Code pane's tool refuses Claude and runs user tools for the pan
 
     if (/^\/api\/(user-)?tools\//.test(req.url ?? "")) {
       paths.push(req.url ?? "");
+    }
+
+    if (req.url?.endsWith("/list_tasks")) {
+      req.setEncoding("utf8");
+      req.on("data", (chunk: string) => (listBody += chunk));
+
+      return req.on("end", () =>
+        res.end(JSON.stringify({ result: { tasks: [] } })),
+      );
+    }
+
+    if (req.url?.endsWith("/get_task")) {
+      // Under the text limit, over the wire limit after escaping backslashes twice.
+      return res.end(JSON.stringify({ result: "\\".repeat(4_200_000) }));
     }
 
     if (req.url?.endsWith("/app_send_message")) {
@@ -294,6 +309,29 @@ test("the Claude Code pane's tool refuses Claude and runs user tools for the pan
     ],
   });
 
+  assert.deepEqual(await call("get_task", "toolu_plugin_abc"), {
+    isError: true,
+    content: [{ type: "text", text: "The reply is too large for the pane." }],
+  });
+
+  assert.deepEqual(await call("set_session_hint", "toolu_plugin_abc"), {
+    content: [
+      { type: "text", text: JSON.stringify({ error: "Invalid session ID." }) },
+    ],
+  });
+
+  await client.callTool({
+    name: "panel_call",
+    arguments: {
+      name: "set_session_hint",
+      args: { session_id: "new-session" },
+    },
+    _meta: { "claudecode/toolUseId": "toolu_plugin_abc" },
+  });
+
+  await client.callTool({ name: "list_tasks", arguments: {} });
+  assert.equal(JSON.parse(listBody).conversation_id, "new-session");
+
   for (const name of ["app_unknown", "constructor"]) {
     assert.deepEqual(await call(name, "toolu_plugin_abc"), {
       content: [
@@ -309,7 +347,11 @@ test("the Claude Code pane's tool refuses Claude and runs user tools for the pan
   // projects only to check its token.
   assert.deepEqual(
     paths.filter((path) => !path.endsWith("/list_projects")),
-    ["/api/user-tools/app_send_message"],
+    [
+      "/api/user-tools/app_send_message",
+      "/api/tools/get_task",
+      "/api/tools/list_tasks",
+    ],
   );
 });
 

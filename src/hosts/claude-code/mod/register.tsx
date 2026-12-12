@@ -3,16 +3,14 @@ import type { Engine, On } from "claude-code";
 import "../../../providers/register.ts";
 
 import { App } from "./app/app.tsx";
+import { callPanelTool } from "./panel-call.ts";
 import type { Host } from "./runtime/host.ts";
 import { openPanel, type Panel } from "./runtime/panel.ts";
 import { Help } from "./ui/feedback.tsx";
 import { drawWith } from "./ui/view.ts";
 
-const PANE = "delegated-work";
-const TITLE = "Delegated Work";
-
-/** The plugin's MCP server, as Claude Code lists it. */
-const SERVER = "plugin:subagent-platform:subx";
+const PANE_ID = "delegated-work";
+const PANE_TITLE = "Delegated Work";
 
 /** The engine calls the panel needs, each spelled here as the engine requires. */
 function engineHost($: Engine, directory: string): Host {
@@ -30,15 +28,15 @@ function engineHost($: Engine, directory: string): Host {
       if (!isCopied) throw new Error(reason ?? "Could not copy the text.");
     },
     async scrollTo(to) {
-      await $.ui.scroll({ to, in: PANE });
+      await $.ui.scroll({ to, in: PANE_ID });
     },
     async focus(key) {
-      await $.ui.focus({ requestId: PANE, key });
+      await $.ui.focus({ requestId: PANE_ID, key });
     },
     async setExpanded(expanded) {
       await $.ui.open({
-        id: PANE,
-        title: TITLE,
+        id: PANE_ID,
+        title: PANE_TITLE,
         focus: true,
         ...(expanded ? { placement: "full" } : {}),
       });
@@ -54,25 +52,15 @@ function engineHost($: Engine, directory: string): Host {
     async forget(key) {
       await $.store.delete(key);
     },
-    async callService(name, args) {
-      const { isError, content } = await $.mcp.call(SERVER, "panel_call", {
-        name,
-        args,
-      });
-
-      return {
-        isError,
-        text: content.map((block) => block.text ?? "").join(""),
-      };
-    },
+    callPanelTool: (name, args) => callPanelTool($, name, args),
   };
 }
 
 /** Opens the pane and returns what to tell whoever asked. */
 async function openPane($: Engine, options: { focus?: true } = {}) {
   const { isPlaced, reason } = await $.ui.open({
-    id: PANE,
-    title: TITLE,
+    id: PANE_ID,
+    title: PANE_TITLE,
     ...options,
   });
 
@@ -102,7 +90,7 @@ export function register(on: On) {
 
     await $.tool.register({
       name: "open_panel",
-      title: TITLE,
+      title: PANE_TITLE,
       description:
         "Open the Delegated Work panel beside this chat. Pass task_id to show an existing task. Task tools work without the panel.",
       inputSchema: {
@@ -122,16 +110,13 @@ export function register(on: On) {
     if (result.id) {
       panel?.rescope();
 
-      await $.mcp
-        .call(SERVER, "panel_call", {
-          name: "follow_session",
-          args: { session_id: result.id },
-        })
-        .catch((error: unknown) =>
-          $.ui.log(`Session switch not sent: ${String(error)}`, {
-            to: "debug",
-          }),
-        );
+      await callPanelTool($, "set_session_hint", {
+        session_id: result.id,
+      }).catch((error: unknown) =>
+        $.ui.log(`Session switch not sent: ${String(error)}`, {
+          to: "debug",
+        }),
+      );
     }
 
     return result;
@@ -184,14 +169,14 @@ export function register(on: On) {
   );
 
   on("ui.close", async (_$, event, next) => {
-    if (event.id === PANE) panel?.setShown(false);
+    if (event.id === PANE_ID) panel?.setShown(false);
 
     return next(event);
   });
 
   on(
     "ui.scroll",
-    { component: "Pane", requestId: PANE },
+    { component: "Pane", requestId: PANE_ID },
     async (_$, event, next) => {
       const result = await next(event);
       const { by, offset, bodyRows, contentRows } = event;
@@ -207,11 +192,15 @@ export function register(on: On) {
     },
   );
 
-  on("ui.render", { component: "Pane", requestId: PANE }, async ($, event) => {
-    panel?.reader.drawn(event.props.scroll.offset);
+  on(
+    "ui.render",
+    { component: "Pane", requestId: PANE_ID },
+    async ($, event) => {
+      panel?.reader.drawn(event.props.scroll.offset);
 
-    return drawWith($.ui.resolve(event), panel, event, () =>
-      panel ? <App /> : <Help>Opening…</Help>,
-    );
-  });
+      return drawWith($.ui.resolve(event), panel, event, () =>
+        panel ? <App /> : <Help>Opening…</Help>,
+      );
+    },
+  );
 }

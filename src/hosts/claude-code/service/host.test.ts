@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test, vi } from "vitest";
 
-import { claudeCodeHost, followSession } from "./host.ts";
+import { claudeCodeHost, setSessionHint } from "./host.ts";
 
 test("Claude Code hints follow the current session", () => {
   vi.stubEnv("CLAUDE_PROJECT_DIR", "/project a");
@@ -13,7 +13,7 @@ test("Claude Code hints follow the current session", () => {
     conversation: "first",
   });
 
-  followSession("second");
+  setSessionHint("second");
   assert.equal(claudeCodeHost.hints(undefined).conversation, "second");
 
   assert.deepEqual(

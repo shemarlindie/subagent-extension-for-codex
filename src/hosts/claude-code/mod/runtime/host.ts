@@ -1,8 +1,5 @@
 import type { Surface } from "claude-code";
 
-/** The plugin's MCP server's answer to the pane, as the text it sent. */
-export type ServiceReply = { isError: boolean; text: string };
-
 /** Where the pane's window can move: either end, or a keyed element. */
 export type ScrollTarget = "start" | "end" | { key: string };
 
@@ -31,8 +28,8 @@ export type Host = {
   save: (key: string, value: unknown) => Promise<void>;
   forget: (key: string) => Promise<void>;
   /** Sends a service tool call through the plugin's MCP server. */
-  callService: (
+  callPanelTool: (
     name: string,
     args: Record<string, unknown>,
-  ) => Promise<ServiceReply>;
+  ) => Promise<unknown>;
 };

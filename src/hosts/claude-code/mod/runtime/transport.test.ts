@@ -1,21 +1,30 @@
+import type { Engine } from "claude-code";
 import { expect, test } from "vitest";
 
 import { SendRejectedError } from "../../../../core/shared/tasks/conversation/send-errors.ts";
-import type { ServiceReply } from "./host.ts";
+import { callPanelTool } from "../panel-call.ts";
 import { ModTransport } from "./transport.ts";
 
 /** A transport whose service calls answer with `answer`. */
-function transportOver(answer: (name: string) => Promise<ServiceReply>) {
+function transportOver(
+  answer: (name: string) => Promise<{ isError: boolean; text: string }>,
+) {
   const called: string[] = [];
+
+  const mcp: Engine["mcp"] = {
+    async call(_server, _tool, input) {
+      const name = String(input?.name);
+      called.push(name);
+      const { isError, text } = await answer(name);
+
+      return { isError, content: [{ type: "text", text }] };
+    },
+  };
 
   const transport = new ModTransport({
     sessionId: () => Promise.resolve("session"),
     submit: () => Promise.resolve(),
-    callService(name) {
-      called.push(name);
-
-      return answer(name);
-    },
+    callPanelTool: (name, args) => callPanelTool({ mcp }, name, args),
   });
 
   return { transport, called };

@@ -2,7 +2,9 @@
 // server answers its `panel_call` tool. No service or model runs.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { z } from "zod";
+
+import { SendRejectedError } from "../../src/core/shared/tasks/conversation/send-errors.ts";
+import { registerPanelCall } from "../../src/hosts/claude-code/service/panel-call.ts";
 
 import "../../src/providers/register.ts";
 
@@ -37,28 +39,18 @@ async function result(name: string, args: Record<string, unknown>) {
 
 const server = new McpServer({ name: "subx", version: "0" });
 
-server.registerTool(
-  "panel_call",
-  {
-    inputSchema: z.object({
-      name: z.string(),
-      args: z.record(z.string(), z.unknown()).default({}),
-    }),
-  },
-  async ({ name, args }) => {
-    const body =
-      name === "follow_session"
-        ? { result: null }
-        : await result(name, args).then(
-            (value) => ({ result: value }),
-            (error: unknown) => ({
-              error: error instanceof Error ? error.message : String(error),
-            }),
-          );
-
-    return { content: [{ type: "text", text: JSON.stringify(body) }] };
-  },
-);
+registerPanelCall(server, async (name, args) => {
+  try {
+    return { result: await result(name, args) };
+  } catch (error) {
+    return {
+      error: error instanceof Error ? error.message : String(error),
+      ...(error instanceof SendRejectedError && {
+        send_rejected: true as const,
+      }),
+    };
+  }
+});
 
 await server.connect(new StdioServerTransport());
 

@@ -54,8 +54,7 @@ can't exceed the host's MCP startup timeout.
   See
   [Updates and service handoff](task-continuation.md#updates-and-service-handoff).
 
-The Claude Code mod draws the panel in a Claude Code pane. It runs in Claude
-Code's module runtime, which has no Node, DOM or network access, so it sends
+The Claude Code mod draws the panel in a runtime without Node or a DOM. It sends
 each service call through `panel_call`, a tool on the plugin's own stdio proxy.
 The proxy already runs in every session and holds the service token, so the mod
 needs no process or token of its own. `panel_call` runs any tool the proxy
