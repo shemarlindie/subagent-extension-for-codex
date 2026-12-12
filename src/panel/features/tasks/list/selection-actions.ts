@@ -1,5 +1,5 @@
 import type { Controller } from "../../../app/state/controller.ts";
-import type { Task } from "../../../app/state/types.ts";
+import type { Filter, Task } from "../../../app/state/types.ts";
 import { errorMessage } from "../../../shared/utils/error-message.ts";
 import {
   taskBatchWarning,
@@ -9,6 +9,13 @@ import { isPinned } from "../pins/pin-order.ts";
 import { visibleTasks } from "./selectors.ts";
 
 export type SelectionAction = "archive" | "read" | "unread" | "pin" | "unpin";
+
+/** Selection belongs to one scope, search and status filter. */
+export const selectionView = (
+  scope: number,
+  search: string,
+  filter: Filter | null,
+) => JSON.stringify([scope, search, filter]);
 
 /** Whether an action changes a selected task. */
 const eligible = {

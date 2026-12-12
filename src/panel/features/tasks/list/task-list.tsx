@@ -35,6 +35,7 @@ import { isPinned } from "../pins/pin-order.ts";
 import { PinnedGroup } from "./pinned-group.tsx";
 import { ProjectGroups, useProjectGroups } from "./project-groups.tsx";
 import { keepRowFocus, visibleRow } from "./row-focus.ts";
+import { selectionView } from "./selection-actions.ts";
 import { ShowMoreRow } from "./show-more-row.tsx";
 import { TaskListCount } from "./task-list-count.tsx";
 import { TaskListScrollbar } from "./task-list-scrollbar.tsx";
@@ -140,7 +141,7 @@ export function TaskList() {
   ];
 
   const selection = useTaskSelection(
-    JSON.stringify([scopeVersion, list.search, list.filter]),
+    selectionView(scopeVersion, list.search, list.filter),
     tasks,
     shown,
   );
