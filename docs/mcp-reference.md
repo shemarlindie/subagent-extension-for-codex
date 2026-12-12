@@ -18,11 +18,13 @@ resources and stateless connections.
 To delegate a task:
 
 1. Find the chat's project with `get_current_project` and approved roots with
-   `list_projects`, which reports each one's `git` state. Inspect enabled
-   profiles with `list_workers`, passing the task's `repository` when known. Its
-   `policy` field reports what [managed policy](configuration.md#managed-policy)
-   limits. `start_task` fails with the reason when you ask for a mode or model
-   it rules out.
+   `list_projects`. It reports `git` when known and flags missing folders with
+   `missing`. A linked worktree's `project` groups tasks for display. Use its
+   exact `repository` for task starts. Inspect enabled profiles with
+   `list_workers`, passing the task's `repository` when known. Its `policy`
+   field reports what [managed policy](configuration.md#managed-policy) limits.
+   `start_task` fails with the reason when you ask for a mode or model it rules
+   out.
 2. Pass an approved root's absolute path as `repository` to `start_task`. For an
    unregistered root, the
    [task-start registration policy](configuration.md#repository-access) may
@@ -236,13 +238,15 @@ schema. App-only tools carry user authority:
 | `app_steer_queued_message`                                                | Moving a queued message into the running turn                              |
 
 Other `app_` tools serve panel reads and controls. `app_list_tasks` lists tasks
-without their conversations. Use `include` to request tasks outside the filters.
+without their conversations. Filter by `project` for a whole worktree group or
+`repository` for one checkout. Set `unregistered` to `true` for folders without
+an individual registration. Use `include` to request tasks outside the filters.
 By default, it omits read, completed tasks except pinned, included and newest
-tasks, and counts the omitted tasks by repository in `read_completed`. Set
-`read_completed` to `all` to list them, or to `page` to list 25 per repository.
-A page read returns each repository's cursor in `read_completed_through`, which
-the next read sends back. `read_completed_page` adds a repository's next page,
-and `search` limits pages to matching tasks.
+tasks, and counts the omitted tasks by project in `read_completed`. Set
+`read_completed` to `all` to list them, or to `page` to list 25 per project. A
+page read returns each project's cursor in `read_completed_through`, which the
+next read sends back. `read_completed_page` adds a project's next page, and
+`search` limits pages to matching tasks.
 
 Before deleting tasks, show the resources from `app_preview_task_deletion`. Send
 its `confirmation` to `app_delete_tasks` with the same task IDs and

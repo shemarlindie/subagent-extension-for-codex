@@ -39,8 +39,10 @@ function planUsageFor(c: Control, settings: SettingsValues, selected?: string) {
 export function panelViewTools(c: Control, owner: string) {
   const list = tool({
     readOnly: true,
-    description: `User interface only: { tasks, read_completed }, the tasks the panel lists, newest first by creation time, then the order they were made in. Each has its full state except the conversation, with its latest reply excerpt, live activity, draft, read state and archive time. include names tasks to list whatever the filters say. read_completed says how to list completed tasks the user has read, other than included, pinned and newest ones: none leaves them out, all lists them and page lists ${READ_COMPLETED_PAGE_SIZE} per repository, back to its cursor in read_completed_through when given. read_completed_page adds a repository's next page, and search limits pages to tasks whose title, description, worker profile or ID contains it. The result's read_completed counts the tasks left out by repository. A page read also returns each repository's cursor in read_completed_through and, with search, the left-out tasks that match in read_completed_matching.`,
+    description: `User interface only: { tasks, read_completed }, the tasks the panel lists by project across linked worktrees or by repository for one exact folder, newest first by creation time, then the order they were made in. unregistered limits the list to folders without an individual registration. Each has its full state except the conversation, with its latest reply excerpt, live activity, draft, read state and archive time. include names tasks to list whatever the filters say. read_completed says how to list completed tasks the user has read, other than included, pinned and newest ones: none leaves them out, all lists them and page lists ${READ_COMPLETED_PAGE_SIZE} per project, back to its cursor in read_completed_through when given. read_completed_page adds a project's next page, and search limits pages to tasks whose title, description, worker profile or ID contains it. The result's read_completed counts the tasks left out by project. A page read also returns each project's cursor in read_completed_through and, with search, the left-out tasks that match in read_completed_matching.`,
     schema: taskListInput.extend({
+      project: z.string().min(1).max(maxPathLength).optional(),
+      unregistered: z.boolean().optional(),
       include: z.array(z.string()).max(10).optional(),
       read_completed: z.enum(readCompletedModes).default("none"),
       read_completed_through: z
@@ -59,6 +61,8 @@ export function panelViewTools(c: Control, owner: string) {
         {
           conversation: a.conversation_id || undefined,
           repository: a.repository || undefined,
+          project: a.project,
+          unregistered: a.unregistered,
           archived: a.archived,
           include: a.include,
         },

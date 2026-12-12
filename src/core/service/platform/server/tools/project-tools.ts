@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { maxPathLength } from "../../../../shared/filesystem/path-limit.ts";
 import { folderDecision } from "../../../../shared/projects/folder-trust.ts";
+import { MAX_MISSING_CHECKOUTS } from "../../../../shared/projects/project-key.ts";
 import { browseProject } from "../../../features/projects/project-picker.ts";
 import type { Control } from "../../../features/tasks/runtime/control.ts";
 import { deletionConfirmation, tool } from "./definition.ts";
@@ -99,6 +100,17 @@ export function projectTools(c: Control, owner: string) {
         name: z.string().trim().min(1).max(200),
       }),
       run: (a) => projectManager(c).rename(a.repository, a.name),
+    }),
+    app_remove_missing_projects: tool({
+      description:
+        "User interface only: remove the reviewed registrations that are still missing. Keep all task data.",
+      schema: z.strictObject({
+        repositories: z
+          .array(z.string().min(1).max(maxPathLength))
+          .min(1)
+          .max(MAX_MISSING_CHECKOUTS),
+      }),
+      run: (a) => c.removeMissingProjects(a.repositories),
     }),
     app_remove_project: tool({
       description:

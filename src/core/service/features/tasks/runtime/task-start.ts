@@ -13,6 +13,7 @@ import { scalarText } from "../../../../shared/text.ts";
 import { now } from "../../../../shared/time.ts";
 import { projectRepository } from "../../projects/projects.ts";
 import { FolderTrustRequired } from "../../providers/folder-trust.ts";
+import { linkedCheckout } from "../../workspaces/checkout.ts";
 import type { Control } from "./control.ts";
 import { logStartLimited } from "./execution-logging.ts";
 import { effortRequested } from "./policy-check.ts";
@@ -130,6 +131,7 @@ export async function startTask(
     const t: Task = {
       ...req,
       ...workspace,
+      ...(await linkedCheckout(repository)),
       repository,
       id: `task_${randomUUID()}`,
       owner,

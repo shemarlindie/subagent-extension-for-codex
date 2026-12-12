@@ -83,6 +83,39 @@ async function removalFixture(t: import("vitest").TestContext) {
   return { ...f, control, provider, repository, task };
 }
 
+test("missing checkout cleanup keeps restored registrations, other approvals and task history", async (t) => {
+  const f = await removalFixture(t);
+  const old = await f.task();
+  const restored = await f.repo("restored");
+  await f.projects.register(restored);
+  await f.projects.register(f.dir, "parent");
+  await rm(f.repository, { recursive: true });
+  await rm(restored, { recursive: true });
+
+  const missing = (await f.projects.listWithGit())
+    .filter((row) => row.missing)
+    .map((row) => row.repository);
+
+  assert.deepEqual(missing, [f.repository, restored]);
+
+  await f.repo("restored");
+
+  await callTool(
+    f.control,
+    "owner",
+    "app_remove_missing_projects",
+    { repositories: [...missing, f.dir] },
+    "user",
+  );
+
+  assert.deepEqual(
+    f.projects.list().map((row) => row.repository),
+    [f.dir, restored],
+  );
+
+  assert.equal(f.store.get(old.id, "owner").repository, f.repository);
+});
+
 test("a pending folder trust change requires its project registration even under an approved parent", async (t) => {
   const f = await removalFixture(t);
   await f.projects.register(f.dir, "parent");

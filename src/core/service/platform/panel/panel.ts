@@ -13,6 +13,7 @@ type PanelContext = {
   panel_scope: {
     conversation_id: string | null;
     repository?: string;
+    project?: string;
     revision?: string;
   };
   panel_selection?: { task_id: string };
@@ -68,7 +69,9 @@ export function delegationPanel(
           ...(initialTasks
             ? initialTasks({
                 conversation: resolved.panel_scope.conversation_id ?? undefined,
-                repository: resolved.panel_scope.repository,
+                project:
+                  resolved.panel_scope.project ??
+                  resolved.panel_scope.repository,
                 archived: "exclude",
                 include: selected ? [selected] : [],
               })

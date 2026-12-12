@@ -63,6 +63,8 @@ export const tasks = sqliteTable(
     created_at: text().notNull(),
     conversation_id: text(),
     repository: text().notNull(),
+    /** Main checkout for list grouping. Older tasks may have lost their checkout. */
+    project: text(),
     created_by: text({ enum: ["user", "parent"] }).notNull(),
     provider: text().notNull(),
     /** Null when the provider chooses. */
@@ -90,12 +92,15 @@ export const tasks = sqliteTable(
     retry_pending: integer({ mode: "boolean" }).notNull().default(false),
   },
   (t) => [
-    index("tasks_list").on(
+    index("tasks_unresolved")
+      .on(t.repository)
+      .where(sql`${t.project} is null`),
+    index("tasks_by_project").on(
       t.owner,
       archivedOf(t),
       attentionOf(t),
       t.pin_position,
-      t.repository,
+      t.project,
       t.created_at,
       t.key,
       t.id,

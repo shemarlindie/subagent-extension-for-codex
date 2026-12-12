@@ -50,6 +50,8 @@ const storedTaskSchema = z.looseObject({
   approval_mode: approvalModeSchema.optional(),
   worker_profile: z.enum(roles),
   repository: z.string(),
+  project: z.string().nullable().optional(),
+  checkout_branch: z.string().optional(),
   revision: z.string(),
   workspace_strategy: z.enum(["worktree", "current_repo"]),
   no_git: z.literal(true).optional(),
@@ -94,6 +96,7 @@ const fieldColumns = {
   created_at: tasks.created_at,
   conversation_id: tasks.conversation_id,
   repository: tasks.repository,
+  project: tasks.project,
   created_by: tasks.created_by,
   provider: tasks.provider,
   model: tasks.model,
@@ -168,6 +171,7 @@ export const encodeTask = (t: Task) =>
     created_at: t.created_at,
     conversation_id: t.conversation_id ?? null,
     repository: t.repository,
+    project: t.project === undefined ? t.repository : t.project,
     created_by: t.created_by,
     provider: t.provider,
     model: t.model ?? null,
@@ -245,6 +249,9 @@ export function decodeTask(row: StoredTask, parts: TaskParts): Task {
     const value = row[field];
     if (value !== null && value !== false) task[field] = value;
   }
+
+  if (row.project === row.repository) delete task.project;
+  else task.project = row.project;
 
   if (row.removed_at !== null) task.workspace_removed = true;
   if (row.branch_deleted_at !== null) task.branch_deleted = true;

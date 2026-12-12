@@ -6,6 +6,7 @@ export const panelOutputSchema = z.object({
   panel_scope: z.object({
     conversation_id: z.string().nullable(),
     repository: z.string().optional(),
+    project: z.string().optional(),
     revision: z.string().optional(),
   }),
   panel_project_candidate: z

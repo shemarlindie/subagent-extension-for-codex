@@ -3,11 +3,12 @@ import { realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute } from "node:path";
 
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 
 import type { GitState } from "../../../shared/tasks/model.ts";
 import { type Database } from "../../platform/database/database.ts";
 import { dataDirectory } from "../../platform/service/environment.ts";
+import { linkedCheckout, missingCheckout } from "../workspaces/checkout.ts";
 import { gitState, gitWorkTreeRoot } from "../workspaces/git.ts";
 import {
   accessibleRealpath,
@@ -48,13 +49,28 @@ export function projectRepository(
   return projects ? projects.resolve(path) : workspaces.repository(path);
 }
 
+type CheckoutState = Awaited<ReturnType<typeof linkedCheckout>> & {
+  git?: GitState;
+  missing?: true;
+};
+
+async function checkoutState(repository: string): Promise<CheckoutState> {
+  if (await missingCheckout(repository)) return { missing: true };
+  const git = await gitState(repository).catch(() => undefined);
+  if (!git) return {};
+
+  return git === "none"
+    ? { git }
+    : { git, ...(await linkedCheckout(repository)) };
+}
+
 const GIT_STATE_REUSE_MS = 10_000;
 
 /** Only explicit user registration (UI/CLI) or configuration grants roots, never task arguments. */
 export class Projects {
   private gitStates = new Map<
     string,
-    { git: GitState | undefined; readAt: number }
+    { state: CheckoutState; readAt: number }
   >();
 
   /** `onChange` hears each committed registration, rename and removal. */
@@ -133,47 +149,91 @@ export class Projects {
    */
   async listWithGit() {
     return Promise.all(
-      this.list().map(
-        async (project): Promise<typeof project & { git?: GitState }> => {
-          if (project.kind !== "repository") return project;
-          const git = await this.recentGitState(project.repository);
-
-          return git ? { ...project, git } : project;
-        },
-      ),
+      this.list().map(async (project) => ({
+        ...project,
+        ...(project.kind === "repository" &&
+          (await this.recentGitState(project.repository))),
+      })),
     );
   }
 
-  /**
-   * The list now, with each repository's Git state from `known`, an earlier
-   * `listWithGit` result. A project added since has no Git state yet.
-   */
-  withKnownGit(known: { repository: string; git?: GitState }[]) {
+  /** Merge probes into the current registry without reviving removed or renamed rows. */
+  withKnownGit(
+    known: (CheckoutState & {
+      repository: string;
+      kind: string;
+      name: string;
+    })[],
+  ) {
     const states = new Map(
-      known.map((project) => [project.repository, project.git]),
+      known
+        .filter((row) => row.kind === "repository")
+        .map((row) => [row.repository, row]),
     );
 
-    return this.list().map((project): typeof project & { git?: GitState } => {
-      const git =
-        project.kind === "repository"
-          ? states.get(project.repository)
-          : undefined;
-
-      return git ? { ...project, git } : project;
-    });
+    return this.list().map((project) => ({
+      ...(project.kind === "repository" && states.get(project.repository)),
+      ...project,
+    }));
   }
 
   private async recentGitState(repository: string) {
     const recent = this.gitStates.get(repository);
 
     if (recent && Date.now() - recent.readAt < GIT_STATE_REUSE_MS) {
-      return recent.git;
+      return recent.state;
     }
 
-    const git = await gitState(repository).catch(() => undefined);
-    this.gitStates.set(repository, { git, readAt: Date.now() });
+    const state = await checkoutState(repository);
+    this.gitStates.set(repository, { state, readAt: Date.now() });
 
-    return git;
+    return state;
+  }
+
+  /** Recheck the reviewed set. Delete only exact repository keys, never parent grants. */
+  async removeMissing(
+    paths: string[],
+    beforeRemove: (repositories: string[]) => void,
+  ) {
+    const reviewed = new Set(paths);
+
+    const candidates = this.list().filter(
+      (row) => row.kind === "repository" && reviewed.has(row.repository),
+    );
+
+    const missing = await Promise.all(
+      candidates.map((row) => missingCheckout(row.repository)),
+    );
+
+    const missingPaths = new Set(
+      candidates.filter((_, i) => missing[i]).map((row) => row.repository),
+    );
+
+    const removed = this.database.transaction(() => {
+      const keys = this.list()
+        .filter(
+          (row) =>
+            row.kind === "repository" && missingPaths.has(row.repository),
+        )
+        .map((row) => row.repository);
+
+      beforeRemove(keys);
+
+      if (keys.length) {
+        this.database.orm
+          .delete(projectRoots)
+          .where(inArray(projectRoots.path, keys))
+          .run();
+      }
+
+      return keys;
+    });
+
+    this.gitStates.clear();
+    this.refresh();
+    if (removed.length) this.onChange();
+
+    return { removed };
   }
 
   rename(repository: string, name: string) {

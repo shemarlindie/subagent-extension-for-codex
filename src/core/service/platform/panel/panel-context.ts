@@ -14,6 +14,7 @@ import {
 import { projectRepository } from "../../features/projects/projects.ts";
 import type { Control } from "../../features/tasks/runtime/control.ts";
 import type { TaskFilters } from "../../features/tasks/storage/task-rows.ts";
+import { linkedCheckout } from "../../features/workspaces/checkout.ts";
 import {
   hostProjectCandidate,
   isGitRoot,
@@ -41,6 +42,7 @@ export function taskPanelContext(task: Task) {
     panel_scope: {
       conversation_id: task.conversation_id ?? null,
       repository: task.repository,
+      ...(task.project && { project: task.project }),
       revision: task.revision,
     },
     panel_selection: { task_id: task.id, tab: "chat" },
@@ -94,6 +96,12 @@ export async function resolvePanelContext(
     throw new Error("Task uses a different revision");
   }
 
+  let project = target?.project;
+
+  if (!target && repository) {
+    project = (await linkedCheckout(repository)).project;
+  }
+
   const candidate =
     !args.repository && !target && args.conversation_id !== null
       ? await hostProjectCandidate(c, args.host_directory)
@@ -117,6 +125,7 @@ export async function resolvePanelContext(
       ...(repository
         ? {
             repository,
+            ...(project && { project }),
             revision:
               args.revision ??
               (source?.repository === repository ? source.revision : "HEAD"),

@@ -83,10 +83,10 @@ export type PanelTaskMarks = {
 };
 
 /**
- * The panel's task list. `read_completed` counts, by repository, the
+ * The panel's task list. `read_completed` counts, by project, the
  * completed tasks the user has read that it leaves out, and
  * `read_completed_matching` those that match a paged read's search. A paged
- * read returns each repository's cursor in `read_completed_through`.
+ * read returns each project's cursor in `read_completed_through`.
  */
 export type PanelTaskList = {
   tasks: PanelTask[];

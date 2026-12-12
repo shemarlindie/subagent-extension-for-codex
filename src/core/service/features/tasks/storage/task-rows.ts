@@ -1,11 +1,13 @@
-import { and, eq, inArray, max, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNull, max, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import { eventPayload } from "../../../../shared/events/payload.ts";
 import type { Event } from "../../../../shared/events/types.ts";
+import { MISSING_CHECKOUTS } from "../../../../shared/projects/project-key.ts";
 import { READ_EVENTS } from "../../../../shared/tasks/conversation/unread.ts";
 import type { Task } from "../../../../shared/tasks/model.ts";
 import type { Database } from "../../../platform/database/database.ts";
+import { projectRoots } from "../../projects/schema.ts";
 import { eventColumns } from "./event-records.ts";
 import { readOpenRequests } from "./input-requests.ts";
 import { readWaiting } from "./message-store.ts";
@@ -37,6 +39,10 @@ export const archivedFilters = ["exclude", "include", "only"] as const;
 export interface TaskFilters {
   conversation?: string;
   repository?: string;
+  /** Panel grouping only. Repository filters always select one exact checkout. */
+  project?: string;
+  /** Checkouts with no individual registration, including those covered by a parent. */
+  unregistered?: boolean;
   /** Leaves archived tasks out, lists them too or lists only them. Omitted includes them. */
   archived?: (typeof archivedFilters)[number];
   /** Tasks to return whatever the other filters say. */
@@ -104,6 +110,13 @@ export function recordTurnEnd(orm: Database["orm"], task: Task, event: Event) {
     .run();
 }
 
+/** The missing group has no stored path. */
+export function inProject(project: string) {
+  return project === MISSING_CHECKOUTS
+    ? isNull(tasks.project)
+    : eq(tasks.project, project);
+}
+
 /** The condition for an owner's tasks that match `filters`. */
 export function taskFilters(owner: string, filters: TaskFilters) {
   const matching = and(
@@ -113,6 +126,10 @@ export function taskFilters(owner: string, filters: TaskFilters) {
     filters.repository === undefined
       ? undefined
       : eq(tasks.repository, filters.repository),
+    filters.project === undefined ? undefined : inProject(filters.project),
+    filters.unregistered
+      ? sql`not exists (select 1 from ${projectRoots} where ${projectRoots.path} = ${tasks.repository} and ${projectRoots.kind} = 'repository')`
+      : undefined,
     filters.archived === "only" ? sql`${archived} = 1` : undefined,
     filters.archived === "exclude" ? sql`${archived} = 0` : undefined,
     filters.ids === undefined ? undefined : inArray(tasks.id, [...filters.ids]),
@@ -138,11 +155,11 @@ export function taskExists(orm: Database["orm"], id: string) {
 /** Writes a task's row and the rows of its workspace, session and current turn. */
 export function saveTask(orm: Database["orm"], t: Task) {
   // These never change once the task exists.
-  const { id, owner, created_at, ...changes } = encodeTask(t);
+  const { id, owner, created_at, project, ...changes } = encodeTask(t);
 
   orm
     .insert(tasks)
-    .values({ id, owner, created_at, ...changes })
+    .values({ id, owner, created_at, project, ...changes })
     .onConflictDoUpdate({ target: tasks.id, set: changes })
     .run();
 

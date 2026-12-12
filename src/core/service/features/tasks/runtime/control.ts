@@ -465,6 +465,21 @@ export class Control {
     ).preview();
   }
 
+  /** Missing folders can lose approval, but cleanup never deletes their tasks. */
+  removeMissingProjects(paths: string[]) {
+    if (!this.projects) {
+      throw new Error("Project management is unavailable in this service.");
+    }
+
+    return this.projects.removeMissing(paths, (repositories) => {
+      if (repositories.some((path) => this.projectGuard.isRemoving(path))) {
+        throw new Error("Project task data is being removed");
+      }
+
+      for (const path of repositories) this.projectGuard.stopStarts(path);
+    });
+  }
+
   /** Holds the whole batch against scheduling and new tasks before cleanup yields. */
   async removeProject(
     owner: string,

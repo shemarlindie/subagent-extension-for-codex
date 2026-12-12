@@ -590,7 +590,14 @@ test("paged task lists take read completed tasks by cursor, ties included, and s
   const done = Array.from({ length: 30 }, (_, i) => {
     const id = `done_${String(i).padStart(2, "0")}`;
     const text = id === "done_03" ? "Fix the needle" : "Review";
-    f.seed(id, a, { status: "completed", title: text, description: text });
+
+    // One page spans both the main checkout and a linked checkout.
+    f.seed(id, i % 2 ? a : join(f.dir, "linked"), {
+      project: a,
+      status: "completed",
+      title: text,
+      description: text,
+    });
 
     return id;
   }).reverse();
@@ -632,6 +639,18 @@ test("paged task lists take read completed tasks by cursor, ties included, and s
   assert.equal(review.tasks.length, 26);
   assert.deepEqual(review.read_completed, { [a]: 5 });
   assert.deepEqual(review.read_completed_matching, { [a]: 4 });
+
+  f.seed("lost", join(f.dir, "gone"), { project: null, status: "completed" });
+  const counts = panelTaskList(f.c, "alice", {}, "none").read_completed;
+  assert.deepEqual(counts, { [a]: 30, missing: 1 });
+  const history = panelTaskList(f.c, "alice", { project: "missing" }, "page");
+
+  assert.deepEqual(
+    history.tasks.map((task) => task.id),
+    ["lost"],
+  );
+
+  assert.equal(history.read_completed_through?.missing?.key, 32);
 });
 
 test("a plain chat folder is a candidate that isn't added automatically", async (t) => {

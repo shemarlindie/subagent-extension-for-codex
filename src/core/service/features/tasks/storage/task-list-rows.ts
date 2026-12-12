@@ -2,7 +2,6 @@ import {
   and,
   count,
   desc,
-  eq,
   inArray,
   isNotNull,
   isNull,
@@ -10,6 +9,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 
+import { MISSING_CHECKOUTS } from "../../../../shared/projects/project-key.ts";
 import {
   READ_COMPLETED_PAGE_SIZE,
   type ReadCompletedCursor,
@@ -18,7 +18,7 @@ import {
 import { matchesSearch } from "../../../../shared/tasks/task-list.ts";
 import type { Database } from "../../../platform/database/database.ts";
 import { attention, tasks } from "./schema.ts";
-import { taskFilters, type TaskFilters } from "./task-rows.ts";
+import { inProject, taskFilters, type TaskFilters } from "./task-rows.ts";
 
 /** The SQL function `searchMatch` calls, registered by `registerTaskSearch`. */
 const SEARCH_FUNCTION = "task_matches_search";
@@ -150,7 +150,7 @@ function listedIds(orm: Database["orm"], scope: SQL | undefined) {
  * completed tasks that match the search back to its cursor, or a first page
  * without one, plus a page past the cursor for `paging.page`.
  *
- * `read_completed` counts, by repository, the read completed tasks left out,
+ * `read_completed` counts, by project, the read completed tasks left out,
  * whatever the search. With a search, `read_completed_matching` counts those
  * that match it. `read_completed_through` holds each project's cursor after
  * this read.
@@ -186,26 +186,27 @@ export function taskListRows(
   const through = { ...paging?.through };
 
   // Leaves a listed read completed task out of its project's counts.
-  const listed = (repository: string, id: string, match: boolean) => {
-    counts[repository] = (counts[repository] ?? 0) - 1;
-    if (match) matching[repository] = (matching[repository] ?? 0) - 1;
+  const listed = (group: string, id: string, match: boolean) => {
+    counts[group] = (counts[group] ?? 0) - 1;
+    if (match) matching[group] = (matching[group] ?? 0) - 1;
     ids.add(id);
   };
 
   const totals = orm
     .select({
-      repository: tasks.repository,
+      project: tasks.project,
       total: count(),
       matching: sql<number>`sum(${matches})`,
     })
     .from(tasks)
     .where(and(scope, readCompleted))
-    .groupBy(tasks.repository)
+    .groupBy(tasks.project)
     .all();
 
-  for (const { repository, total, matching: matched } of totals) {
-    counts[repository] = total;
-    matching[repository] = matched;
+  for (const { project, total, matching: matched } of totals) {
+    const group = groupKey(project);
+    counts[group] = total;
+    matching[group] = matched;
     if (!paging || !matched) continue;
 
     const { loaded, added } = projectPage(
@@ -213,18 +214,18 @@ export function taskListRows(
       and(
         scope,
         readCompleted,
-        eq(tasks.repository, repository),
+        inProject(group),
         search ? sql`${matches}` : undefined,
       ),
-      paging.through?.[repository],
-      paging.page === repository,
+      paging.through?.[group],
+      paging.page === group,
     );
 
-    for (const row of [...loaded, ...added]) listed(repository, row.id, true);
+    for (const row of [...loaded, ...added]) listed(group, row.id, true);
     const last = added.at(-1);
 
     if (last) {
-      through[repository] = { created_at: last.created_at, key: last.key };
+      through[group] = { created_at: last.created_at, key: last.key };
     }
   }
 
@@ -235,13 +236,13 @@ export function taskListRows(
     for (const row of orm
       .select({
         id: tasks.id,
-        repository: tasks.repository,
+        project: tasks.project,
         match: matches,
       })
       .from(tasks)
       .where(and(scope, readCompleted, inArray(tasks.id, kept)))
       .all()) {
-      listed(row.repository, row.id, !!row.match);
+      listed(groupKey(row.project), row.id, !!row.match);
     }
   }
 
@@ -252,6 +253,8 @@ export function taskListRows(
     ...(search && { read_completed_matching: nonZero(matching) }),
   };
 }
+
+const groupKey = (project: string | null) => project ?? MISSING_CHECKOUTS;
 
 const nonZero = (counts: Record<string, number>) =>
   Object.fromEntries(Object.entries(counts).filter(([, n]) => n > 0));
