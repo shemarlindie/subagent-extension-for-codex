@@ -27,21 +27,19 @@ import {
 import { waitForListening } from "../../support/helpers.ts";
 
 const exec = promisify(execFile);
-let codex = process.env.CODEX_BIN;
 
-if (!codex && process.platform !== "win32") {
+function findCli(name: string) {
+  if (process.platform === "win32") return;
+
   try {
-    codex = execFileSync("which", ["codex"]).toString().trim();
-  } catch {}
+    return execFileSync("which", [name]).toString().trim();
+  } catch {
+    return undefined;
+  }
 }
 
-let claude: string | undefined;
-
-if (process.platform !== "win32") {
-  try {
-    claude = execFileSync("which", ["claude"]).toString().trim();
-  } catch {}
-}
+const codex = process.env.CODEX_BIN || findCli("codex");
+const claude = findCli("claude");
 
 // Exercise the real packaging and CLI with a tiny build and isolated state.
 async function fixture(t: TestContext) {
@@ -223,43 +221,41 @@ describe.skipIf(!codex || process.platform === "win32")(
   },
 );
 
-describe.skipIf(!claude || process.platform === "win32")(
-  "dev plugin script in Claude Code",
-  () => {
-    test("updates a same-version build and uninstalls repeatedly", async (t) => {
-      const { run, claude } = await fixture(t);
-      const id = "subagent-platform@shemarlindie";
+test.skipIf(!claude)(
+  "Claude Code updates a same-version build and uninstalls repeatedly",
+  async (t) => {
+    const { run, claude } = await fixture(t);
+    const id = "subagent-platform@shemarlindie";
 
-      const installed = async () =>
-        (
-          JSON.parse((await claude("plugin", "list", "--json")).stdout) as {
-            id: string;
-            readFromFolder?: string;
-            installPath: string;
-          }[]
-        ).find((plugin) => plugin.id === id);
+    const installed = async () =>
+      (
+        JSON.parse((await claude("plugin", "list", "--json")).stdout) as {
+          id: string;
+          readFromFolder?: string;
+          installPath: string;
+        }[]
+      ).find((plugin) => plugin.id === id);
 
-      const host = "--host claude-code";
-      await run(`install ${host}`, { BUILD_ID: "old" });
-      await run(`update ${host}`, { BUILD_ID: "new" });
+    const host = "--host claude-code";
+    await run(`install ${host}`, { BUILD_ID: "old" });
+    await run(`update ${host}`, { BUILD_ID: "new" });
 
-      const plugin = await installed();
-      assert.ok(plugin);
+    const plugin = await installed();
+    assert.ok(plugin);
 
-      // Claude Code reads a local marketplace's plugin from its folder.
-      const files = await readdir(
-        join(plugin.readFromFolder ?? plugin.installPath, "dist"),
-      );
+    // Claude Code reads a local marketplace's plugin from its folder.
+    const files = await readdir(
+      join(plugin.readFromFolder ?? plugin.installPath, "dist"),
+    );
 
-      assert.ok(files.includes("new"));
-      assert.ok(!files.includes("old"));
-      assert.ok(files.includes("claude-code-stdio.js"));
-      assert.ok(files.includes("mod.js"));
-      assert.ok(!files.includes("stdio.js"));
+    assert.ok(files.includes("new"));
+    assert.ok(!files.includes("old"));
+    assert.ok(files.includes("claude-code-stdio.js"));
+    assert.ok(files.includes("mod.js"));
+    assert.ok(!files.includes("stdio.js"));
 
-      await run(`uninstall ${host}`);
-      await run(`uninstall ${host}`);
-      assert.equal(await installed(), undefined);
-    });
+    await run(`uninstall ${host}`);
+    await run(`uninstall ${host}`);
+    assert.equal(await installed(), undefined);
   },
 );

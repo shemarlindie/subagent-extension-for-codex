@@ -11,18 +11,14 @@ import {
   settingsImportOutputSchema,
   settingsTransferInputSchema,
 } from "../../../features/settings/settings-transfer.ts";
-import {
-  type Settings,
-  type SettingsHost,
-} from "../../../features/settings/settings.ts";
-import { tool } from "./definition.ts";
+import { tool, type ToolContext } from "./definition.ts";
 
 /** App-only settings transfer. File destinations and contents belong to the service. */
-export function settingsTransferTools(
-  settings: Settings,
-  owner: string,
-  host?: SettingsHost,
-) {
+export function settingsTransferTools({
+  c: { settings },
+  owner,
+  host,
+}: ToolContext) {
   return {
     app_export_settings: tool({
       readOnly: true,
