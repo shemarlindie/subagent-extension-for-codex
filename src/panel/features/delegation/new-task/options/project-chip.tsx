@@ -3,7 +3,9 @@ import { useController as useFieldController } from "react-hook-form";
 
 import { useController } from "../../../../app/state/controller-context.tsx";
 import type { Project } from "../../../../app/state/types.ts";
+import { MiddleEllipsis } from "../../../../shared/components/middle-ellipsis.tsx";
 import { ChipSelect } from "../../../../shared/components/select/chip-select.tsx";
+import { CheckoutDetails } from "../../../projects/checkout-details.tsx";
 import { checkoutName, projectPathLabel } from "../../../projects/selectors.ts";
 import type { DelegateValues } from "../../delegate-values.ts";
 
@@ -53,11 +55,22 @@ export function ProjectChip({
       onValueChange={field.onChange}
       loading={loading}
       disabled={disabled}
-      options={projects.map((project) => ({
-        value: project.repository,
-        label: checkoutName(project),
-        description: projectPathLabel(project),
-      }))}
+      options={projects.map((project) => {
+        const label = checkoutName(project);
+        const { checkout_branch, repository } = project;
+        const chipLabel = scoped && checkout_branch ? checkout_branch : label;
+
+        return {
+          value: repository,
+          label,
+          description: projectPathLabel(project),
+          chipLabel,
+          ...(project.project && {
+            chipContent: <MiddleEllipsis text={chipLabel} />,
+            tooltipContent: <CheckoutDetails checkout={project} />,
+          }),
+        };
+      })}
       action={
         scoped
           ? undefined

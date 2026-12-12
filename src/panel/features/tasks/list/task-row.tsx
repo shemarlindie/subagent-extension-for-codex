@@ -13,6 +13,7 @@ import { Icon } from "../../../shared/components/icons/icons.tsx";
 import { MenuPopup } from "../../../shared/components/menu-popup.tsx";
 import { reducedMotion } from "../../../shared/components/motion/motion-utils.ts";
 import { Presence } from "../../../shared/components/motion/presence.tsx";
+import { CheckoutLabel } from "../../projects/checkout-label.tsx";
 import { checkoutLabel } from "../../projects/selectors.ts";
 import { composerMode } from "../chat/chat-model.ts";
 import { isPinned } from "../pins/pin-order.ts";
@@ -142,6 +143,9 @@ export const TaskRow = memo(function TaskRow({
               aria-current={pressed === undefined ? current : undefined}
               aria-pressed={pressed}
               aria-disabled={disabled}
+              aria-description={
+                task.project !== undefined ? task.repository : undefined
+              }
               aria-keyshortcuts={reorder && "Alt+ArrowUp Alt+ArrowDown"}
               onClick={select}
               onFocus={repaceTitleSlide}
@@ -226,11 +230,11 @@ function TaskRowContent({ task, project }: TaskRowContentProps) {
         <span className="visually-hidden">{worker}</span>
       </span>
       {checkout && (
-        <span className="row-checkout" title={task.repository}>
-          <Icon name="git-merge" size={10} />
-          <span className="visually-hidden">Checkout </span>
-          <span className="text-ellipsis">{checkout}</span>
-        </span>
+        <CheckoutLabel
+          checkout={task}
+          label={checkout}
+          className="row-checkout"
+        />
       )}
       <TaskRowPlan task={task} />
       <TaskRowSignal task={task} />

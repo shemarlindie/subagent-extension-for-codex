@@ -49,6 +49,25 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Shrink the start first. Reserve space for a leading character and the ellipsis. */
+.middle-ellipsis:not(.text-ellipsis) {
+  --start-width: 3ch;
+  display: flex;
+  min-width: 0;
+  white-space: pre;
+}
+.middle-ellipsis > .text-ellipsis {
+  min-width: var(--start-width);
+  text-align: end;
+  white-space: inherit;
+}
+.middle-ellipsis > :last-child {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  max-width: calc(100% - var(--start-width));
+  overflow: hidden;
+}
 .grow {
   flex: 1;
 }

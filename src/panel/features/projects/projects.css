@@ -8,8 +8,37 @@
   flex-wrap: wrap;
 }
 .managed-branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   max-width: 42%;
 }
+.checkout-label-text {
+  min-width: 0;
+}
+.checkout-details {
+  display: grid;
+  gap: 6px;
+  max-width: min(292px, calc(100vw - 40px));
+}
+.checkout-details strong {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  font-size: 12px;
+  font-weight: 600;
+}
+.checkout-details svg,
+.managed-branch svg {
+  flex: none;
+}
+.checkout-details code {
+  font: 11px/1.5 var(--font-mono);
+}
+.checkout-details strong + code {
+  color: var(--muted);
+}
+
 .project-manager > .form-note {
   margin: 0;
 }

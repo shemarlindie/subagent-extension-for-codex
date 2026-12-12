@@ -14,6 +14,7 @@ import { BackButton } from "../../shared/components/navigation/back-button.tsx";
 import { PageFrame } from "../../shared/components/navigation/page-frame.tsx";
 import { TooltipWrapper } from "../../shared/components/tooltip.tsx";
 import { ProjectArchive } from "../tasks/archive/project-archive.tsx";
+import { CheckoutLabel } from "./checkout-label.tsx";
 import { ProjectActionsMenu } from "./project-actions-menu.tsx";
 import { ProjectGitIcon } from "./project-git-icon.tsx";
 import { ProjectListSkeleton } from "./project-list-skeleton.tsx";
@@ -165,12 +166,11 @@ export function ProjectsPage() {
                           <span className="muted">Missing</span>
                         )}
                         {project.checkout_branch && (
-                          <span
-                            title={project.checkout_branch}
-                            className="managed-branch muted text-ellipsis"
-                          >
-                            {project.checkout_branch}
-                          </span>
+                          <CheckoutLabel
+                            checkout={project}
+                            label={project.checkout_branch}
+                            className="managed-branch muted"
+                          />
                         )}
                         <ProjectGitIcon
                           git={project.git}

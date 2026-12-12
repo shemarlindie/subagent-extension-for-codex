@@ -330,6 +330,7 @@ test("linked worktrees share one project while new tasks target the chosen check
   repository,
 }) => {
   const linked = join(consoleService.directory, "linked");
+  const branch = "feature/restore-project-selection-after-restart-macos";
 
   execFileSync("git", [
     "-C",
@@ -337,7 +338,7 @@ test("linked worktrees share one project while new tasks target the chosen check
     "worktree",
     "add",
     "-qb",
-    "ui/sidebar",
+    branch,
     linked,
   ]);
 
@@ -361,7 +362,7 @@ test("linked worktrees share one project while new tasks target the chosen check
 
   await page.getByRole("button", { name: "New task", exact: true }).click();
   await page.getByRole("combobox", { name: /^Checkout:/ }).click();
-  await page.getByRole("option", { name: /ui\/sidebar/ }).click();
+  await page.getByRole("option", { name: new RegExp(branch) }).click();
 
   await page
     .getByRole("textbox", { name: "Task message" })
@@ -370,10 +371,18 @@ test("linked worktrees share one project while new tasks target the chosen check
   await page.getByRole("button", { name: "Start task", exact: true }).click();
 
   const row = list.getByRole("button", {
-    name: /^Review sidebar.*ui\/sidebar/,
+    name: new RegExp("^Review sidebar.*" + branch),
   });
 
   await expect(row).toHaveAccessibleName(/Completed$/);
+
+  await row.locator(".row-checkout").hover();
+  const tooltip = page.getByRole("tooltip");
+
+  await expect(tooltip).toContainText(branch);
+  await expect(tooltip).toContainText(linked);
+  await page.keyboard.press("Escape");
+  await expect(tooltip).toBeHidden();
 
   await expect(
     list.getByRole("button", { name: /^Review main/ }),
