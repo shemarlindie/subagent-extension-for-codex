@@ -98,7 +98,7 @@ export async function gitRepositoryRoot(cwd: string) {
           undefined,
           ROOT_PROBE_TIMEOUT_MS,
         )
-      ).trim(),
+      ).replace(/\r?\n$/, ""),
     );
   } catch (error) {
     throw probeError(error);
