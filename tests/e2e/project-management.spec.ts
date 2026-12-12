@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { openManageProjects } from "./console-actions.ts";
+import { openManageProjects, startTask } from "./console-actions.ts";
 import { createRepository, expect, test } from "./fixtures.ts";
 
 async function createProjectWorktree(page: Page, title: string) {
@@ -322,6 +322,148 @@ test("remove project task data, worktrees and agent sessions while preserving ch
       .getByRole("complementary", { name: "Delegated tasks" })
       .getByRole("button", { name: new RegExp(title) }),
   ).toHaveCount(0);
+});
+
+test("linked worktrees share one project while new tasks target the chosen checkout", async ({
+  consolePage: page,
+  consoleService,
+  repository,
+}) => {
+  const linked = join(consoleService.directory, "linked");
+
+  execFileSync("git", [
+    "-C",
+    repository,
+    "worktree",
+    "add",
+    "-qb",
+    "ui/sidebar",
+    linked,
+  ]);
+
+  const headers = {
+    Origin: consoleService.origin,
+    "X-Subagent-Extension-For-Codex": "1",
+  };
+
+  const registration = await page.request.post(
+    "/api/tools/app_register_project",
+    { headers, data: { repository: linked } },
+  );
+
+  await expect(registration).toBeOK();
+  await startTask(page, "Review main");
+  const list = page.getByRole("complementary", { name: "Delegated tasks" });
+
+  await expect(
+    list.getByRole("button", { name: /^Review main/ }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "New task", exact: true }).click();
+  await page.getByRole("combobox", { name: /^Checkout:/ }).click();
+  await page.getByRole("option", { name: /ui\/sidebar/ }).click();
+
+  await page
+    .getByRole("textbox", { name: "Task message" })
+    .fill("Review sidebar");
+
+  await page.getByRole("button", { name: "Start task", exact: true }).click();
+
+  const row = list.getByRole("button", {
+    name: /^Review sidebar.*ui\/sidebar/,
+  });
+
+  await expect(row).toHaveAccessibleName(/Completed$/);
+
+  await expect(
+    list.getByRole("button", { name: /^Review main/ }),
+  ).toBeVisible();
+
+  const exact = await page.request.post("/api/tools/app_list_tasks", {
+    headers,
+    data: { repository: linked, read_completed: "all" },
+  });
+
+  expect(
+    (await exact.json()).result.tasks.map((t: { title: string }) => t.title),
+  ).toEqual(["Review sidebar"]);
+
+  execFileSync("git", ["-C", repository, "worktree", "remove", linked]);
+  await page.getByRole("combobox", { name: "Project scope" }).click();
+  await page.getByRole("option", { name: "All projects" }).click();
+  await page.reload();
+  await page.getByRole("radio", { name: /^All, 2/ }).click();
+
+  await expect(
+    list.getByRole("button", { name: /^repository 2 tasks/ }),
+  ).toBeVisible();
+
+  await expect(row).toBeVisible();
+});
+
+test("cleaning up missing registrations leaves their archived tasks accessible", async ({
+  consolePage: page,
+  consoleService,
+  repository,
+}) => {
+  // Keep the panel from probing the checkout until after it moves.
+  await page.goto("about:blank");
+  const folder = join(consoleService.directory, "old");
+  await createRepository(folder);
+
+  const headers = {
+    Origin: consoleService.origin,
+    "X-Subagent-Extension-For-Codex": "1",
+  };
+
+  const call = async (tool: string, data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/tools/" + tool, {
+      headers,
+      data,
+    });
+
+    await expect(response).toBeOK();
+
+    return (await response.json()).result;
+  };
+
+  await call("app_register_project", { repository: folder });
+  const ids = [];
+
+  for (const path of [folder, repository]) {
+    const task = await call("app_start_task", {
+      repository: path,
+      description: "Review " + path,
+      worker_profile: "reviewer",
+    });
+
+    ids.push(task.id);
+  }
+
+  await expect
+    .poll(async () =>
+      (await call("app_list_tasks", { read_completed: "all" })).tasks.map(
+        (task: { status: string }) => task.status,
+      ),
+    )
+    .toEqual(["completed", "completed"]);
+
+  await call("app_set_tasks_archived", { task_ids: ids, archived: true });
+  await rename(folder, join(consoleService.directory, "moved"));
+  await page.goto("/");
+  await openManageProjects(page);
+  const remove = page.getByRole("button", { name: "Remove missing" });
+  await remove.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Remove missing projects?" });
+  await expect(dialog).toContainText(folder);
+  await dialog.getByRole("button", { name: "Remove missing" }).click();
+  await expect(remove).toHaveCount(0);
+  await page.getByRole("button", { name: "Other archived tasks" }).click();
+  const archived = page.getByRole("list", { name: "Archived tasks" });
+  await expect(archived.getByRole("listitem")).toHaveCount(1);
+  await expect(archived).toContainText(folder);
+  await page.getByRole("button", { name: "Unarchive all" }).click();
+  await expect(archived).toBeHidden();
 });
 
 test("add a project from the new-task composer, keeping the list scope, and start a task there", async ({

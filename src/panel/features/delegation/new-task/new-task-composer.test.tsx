@@ -151,6 +151,22 @@ test("opening the composer or choosing a project reads its latest workers", asyn
   await waitFor(() => expect(load).toHaveBeenCalledWith("/docs"));
 });
 
+test("a draft for an unavailable checkout waits for an explicit replacement", async () => {
+  const { view, user, start } = setup(
+    ready,
+    {},
+    { repository: "/removed", description: "Review" },
+  );
+
+  const send = view.getByRole("button", { name: "Start task" });
+  assert.ok(send.matches(":disabled"));
+  await user.click(view.getByRole("combobox", { name: /^Checkout/ }));
+  await user.click(await view.findByRole("option", { name: /^repo/ }));
+  await user.click(send);
+  await waitFor(() => expect(start).toHaveBeenCalledOnce());
+  expect(start.mock.calls[0]?.[0].repository).toBe("/repo");
+});
+
 test("a tagged model waits for its project's workers before starting", async () => {
   const load = vi
     .spyOn(ProjectWorkerReads.prototype, "load")

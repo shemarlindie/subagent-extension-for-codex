@@ -7,6 +7,7 @@ import { formatArchivedAt } from "./archived-at.ts";
 
 type ArchivedTaskRowProps = {
   task: Task;
+  showCheckout: boolean;
   checked: boolean;
   disabled: boolean;
   onCheck: (id: string, checked: boolean) => void;
@@ -15,6 +16,7 @@ type ArchivedTaskRowProps = {
 /** An archived task in a project's archive, with a box to select it. */
 export const ArchivedTaskRow = memo(function ArchivedTaskRow({
   task,
+  showCheckout,
   checked,
   disabled,
   onCheck,
@@ -35,6 +37,12 @@ export const ArchivedTaskRow = memo(function ArchivedTaskRow({
         />
         <span className="archived-task-text">
           <span className="archived-task-title">{task.title}</span>
+          {showCheckout && (
+            <span className="archived-task-meta archived-task-path">
+              {task.checkout_branch && `${task.checkout_branch} · `}
+              {task.repository}
+            </span>
+          )}
           {archived && (
             <span className="archived-task-meta">
               Archived <time dateTime={task.archived_at}>{archived}</time>

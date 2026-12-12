@@ -48,6 +48,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.archived-task-path {
+  overflow-wrap: anywhere;
+}
 .archived-task-meta,
 .archived-task-notice-date {
   color: var(--muted);

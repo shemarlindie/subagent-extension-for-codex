@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { MISSING_CHECKOUTS } from "../../../../core/shared/projects/project-key.ts";
 import {
   saveStrings,
   storedStrings,
@@ -7,29 +8,29 @@ import {
 
 const STORAGE_KEY = "dw_collapsed_projects";
 
-/**
- * The projects whose task list groups the viewer collapsed. Browser storage
- * keeps them across reloads wherever it is available.
- */
+/** Store deviations from the default. Only Missing checkouts starts closed. */
 export function useCollapsedProjects() {
-  const [collapsed, setCollapsed] = useState(() => storedStrings(STORAGE_KEY));
+  const [overrides, setOverrides] = useState(() => storedStrings(STORAGE_KEY));
+  useEffect(() => saveStrings(STORAGE_KEY, overrides), [overrides]);
 
-  useEffect(() => saveStrings(STORAGE_KEY, collapsed), [collapsed]);
+  const isOpen = (key: string) =>
+    overrides.has(key) === (key === MISSING_CHECKOUTS);
 
   const setGroupOpen = useCallback(
     (repository: string, open: boolean) =>
-      setCollapsed((current) => {
-        if (current.has(repository) !== open) return current;
+      setOverrides((current) => {
+        const override = open === (repository === MISSING_CHECKOUTS);
+        if (current.has(repository) === override) return current;
 
         const next = new Set(current);
 
-        if (open) next.delete(repository);
-        else next.add(repository);
+        if (override) next.add(repository);
+        else next.delete(repository);
 
         return next;
       }),
     [],
   );
 
-  return [collapsed, setGroupOpen] as const;
+  return [isOpen, setGroupOpen] as const;
 }

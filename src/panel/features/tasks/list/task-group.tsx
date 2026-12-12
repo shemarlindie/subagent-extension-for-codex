@@ -10,7 +10,7 @@ import { GroupSignals } from "./group-signals.tsx";
 import { ShowMoreRow } from "./show-more-row.tsx";
 
 type TaskGroupProps = {
-  repository: string;
+  project: string;
   name: string;
   /** Every task the group lists, including rows "Show more" hides. */
   tasks: Task[];
@@ -37,7 +37,7 @@ type TaskGroupProps = {
  * flag hidden unread tasks and tasks waiting on input.
  */
 export function TaskGroup({
-  repository,
+  project,
   name,
   tasks,
   shown,
@@ -57,12 +57,12 @@ export function TaskGroup({
 
   return (
     <Accordion.Item
-      value={repository}
+      value={project}
       className="task-group"
       role="group"
       aria-labelledby={id}
     >
-      <div className="task-group-header" data-task-group={repository}>
+      <div className="task-group-header" data-task-group={project}>
         <Accordion.Header className="task-group-heading">
           <Accordion.Trigger
             className={buttonClass("ghost", { className: "task-group-toggle" })}

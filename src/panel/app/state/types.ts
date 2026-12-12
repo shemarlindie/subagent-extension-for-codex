@@ -37,6 +37,7 @@ export type PanelData = {
   panel_scope?: {
     conversation_id?: unknown;
     repository?: unknown;
+    project?: unknown;
     revision?: string;
   };
   panel_project_candidate?: {
@@ -52,7 +53,7 @@ export type PanelData = {
 /** An `app_list_tasks` read. */
 export type TaskList = {
   tasks: Task[];
-  /** Completed tasks the user has read that `tasks` leaves out, by repository. */
+  /** Completed tasks the user has read that `tasks` leaves out, by project. */
   read_completed?: Record<string, number>;
   read_completed_matching?: Record<string, number>;
   read_completed_through?: Record<string, ReadCompletedCursor>;
@@ -176,7 +177,14 @@ export type WorktreeDialog = {
   scope: number;
 };
 
+type RemoveMissingDialog = {
+  kind: "remove-missing";
+  repositories: string[];
+  scope: number;
+};
+
 export type DialogState =
+  | RemoveMissingDialog
   | RemoveProjectDialog
   | ProjectDialog
   | SettingsPageDialog
@@ -195,6 +203,7 @@ type Unscoped<D> = D extends DialogState ? Omit<D, "scope"> : never;
 
 /** A dialog callers open directly. The controller adds the current scope. */
 export type OpenDialogRequest = Unscoped<
+  | RemoveMissingDialog
   | RespondDialog
   | HandoffDialog
   | DeleteDialog
@@ -217,7 +226,7 @@ export type NewMark = { task: string; through?: number; revision: number };
 export type Snapshot = {
   page: PageId;
   tasks: Task[];
-  /** Completed tasks the user has read that `tasks` leaves out, by repository. */
+  /** Completed tasks the user has read that `tasks` leaves out, by project. */
   readCompleted?: Record<string, number>;
   /** With a list search, the left-out read completed tasks that match it. */
   readCompletedMatching?: Record<string, number>;
@@ -266,6 +275,8 @@ export type Snapshot = {
   newTask?: NewTaskState;
   conversation?: string;
   repository?: string;
+  /** Main checkout when the scoped repository is a linked checkout. */
+  project?: string;
   projectCandidate?: string;
   projectCandidateAuto?: boolean;
   projectCandidateGit?: GitState;

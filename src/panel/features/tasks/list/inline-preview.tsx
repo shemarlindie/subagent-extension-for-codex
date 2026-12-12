@@ -1,3 +1,4 @@
+import { projectKey } from "../../../../core/shared/projects/project-key.ts";
 import {
   useController,
   useSnapshot,
@@ -12,7 +13,7 @@ import {
 import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap.tsx";
 import { MotionContent } from "../../../shared/components/motion/motion-content.tsx";
 import { TooltipWrapper } from "../../../shared/components/tooltip.tsx";
-import { projectDisplayName } from "../../projects/selectors.ts";
+import { projectGroupName } from "../../projects/selectors.ts";
 import { WorkerReadinessNotice } from "../../providers/worker-readiness-notice.tsx";
 import { TaskStatus } from "../shared/status.tsx";
 
@@ -21,6 +22,7 @@ export function InlinePreview() {
 
   const {
     tasks,
+    project: group,
     repository,
     selected,
     projects,
@@ -33,6 +35,7 @@ export function InlinePreview() {
     error,
   } = useSnapshot([
     "tasks",
+    "project",
     "repository",
     "selected",
     "projects",
@@ -47,7 +50,7 @@ export function InlinePreview() {
 
   // Summarize the whole scope, independent of the expanded view's list filters.
   const projectTasks = tasks.filter(
-    (task) => !repository || task.repository === repository,
+    (task) => !repository || projectKey(task) === (group ?? repository),
   );
 
   const attention = projectTasks.filter(
@@ -66,7 +69,8 @@ export function InlinePreview() {
     working.at(0) ??
     projectTasks.at(0);
 
-  const project = projects.find((project) => project.repository === repository);
+  const key = group ?? repository;
+  const project = projects.find((project) => project.repository === key);
 
   const counts = [
     projectTasks.length > 0 &&
@@ -107,9 +111,7 @@ export function InlinePreview() {
         )}
       </div>
       <p className="preview-scope muted">
-        {repository
-          ? projectDisplayName(project ?? { repository })
-          : "All projects"}
+        {key ? projectGroupName(key, project) : "All projects"}
         {" · "}
         {conversation ? "This conversation" : "All conversations"}
       </p>

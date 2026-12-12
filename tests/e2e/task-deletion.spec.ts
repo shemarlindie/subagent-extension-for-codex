@@ -398,7 +398,7 @@ test.describe("when the session location cannot be verified", () => {
 
     await expect(
       page.getByText(
-        "Tasks you archive in any chat in this project appear here.",
+        "Tasks you archive in any chat in this checkout appear here.",
         { exact: true },
       ),
     ).toBeVisible();
@@ -408,7 +408,7 @@ test.describe("when the session location cannot be verified", () => {
 
     await expect(
       page.getByText(
-        "Tasks you archive in any chat in this project appear here.",
+        "Tasks you archive in any chat in this checkout appear here.",
         { exact: true },
       ),
     ).toBeVisible();

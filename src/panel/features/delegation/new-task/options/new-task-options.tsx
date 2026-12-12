@@ -6,14 +6,14 @@ import {
   modelName,
 } from "../../../../../core/shared/providers/policy.ts";
 import { useSnapshot } from "../../../../app/state/controller-context.tsx";
-import type { NewTaskState } from "../../../../app/state/types.ts";
+import type { NewTaskState, Project } from "../../../../app/state/types.ts";
 import { useAutoList } from "../../../../shared/components/motion/auto-list.ts";
 import type { DelegateFormState } from "../../delegate-initial-values.ts";
 import type { DelegateValues } from "../../delegate-values.ts";
 import { workerFor, type TaskWorker } from "../../delegation.ts";
 import type { useProjectWorkers } from "../../use-project-workers.ts";
 import { useTaskPermission } from "../../use-task-permission.ts";
-import { newTaskProjects, profileValues } from "../new-task-values.ts";
+import { profileValues } from "../new-task-values.ts";
 import { ModelChip } from "./model-chip.tsx";
 import { PermissionChip } from "./permission-chip.tsx";
 import { ProfileChip } from "./profile-chip.tsx";
@@ -25,6 +25,8 @@ import { resolvedOptions, settingsSummary } from "./resolved-options.ts";
 type NewTaskOptionsProps = {
   newTask: NewTaskState;
   state: DelegateFormState;
+  choices: Project[];
+  repository: string;
   project: ReturnType<typeof useProjectWorkers>;
   worker: TaskWorker;
 };
@@ -37,6 +39,8 @@ type NewTaskOptionsProps = {
 export function NewTaskOptions({
   newTask,
   state,
+  choices,
+  repository,
   project,
   worker,
 }: NewTaskOptionsProps) {
@@ -124,9 +128,13 @@ export function NewTaskOptions({
       role="group"
       aria-label="Task options"
     >
-      {!state.repository && (
+      {(!state.repository ||
+        state.project ||
+        choices.length > 1 ||
+        repository !== state.repository) && (
         <ProjectChip
-          projects={newTaskProjects(state)}
+          projects={choices}
+          scoped={!!state.repository}
           added={newTask.addedProject}
           loading={
             statuses.projects === "loading" || statuses.context === "loading"

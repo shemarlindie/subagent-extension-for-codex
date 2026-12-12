@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
 
+import { projectKey } from "../../../../core/shared/projects/project-key.ts";
 import type { Task } from "../../../app/state/types.ts";
 import { Icon } from "../../../shared/components/icons/icons.tsx";
 import { usePinnedReorder, type RowReorder } from "./use-pinned-reorder.ts";
@@ -43,7 +44,7 @@ export function PinnedGroup({
       {tasks.map((task, index) =>
         renderRow(
           task,
-          projectName?.(task.repository),
+          projectName?.(projectKey(task)),
           reorder.row(task, index),
         ),
       )}

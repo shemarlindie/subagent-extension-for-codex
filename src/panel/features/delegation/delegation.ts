@@ -34,6 +34,10 @@ export function taskProjects(
   state: ProjectTargetState,
   projects = state.projects,
 ) {
+  if (projects.some((row) => row.missing)) {
+    projects = projects.filter((row) => !row.missing);
+  }
+
   const candidate = state.projectCandidateAuto
     ? state.projectCandidate
     : undefined;

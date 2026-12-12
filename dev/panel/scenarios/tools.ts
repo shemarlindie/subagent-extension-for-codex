@@ -444,6 +444,8 @@ export function previewTool(
   const lightEventsFor = (id: unknown) =>
     withoutOriginalResponses(eventsFor(id));
 
+  const projects = projectsWith(options);
+
   const fixtures: Record<string, unknown> = {
     app_get_about: options.claudeUnavailable
       ? previewAbout(previewClaudeUnavailable, true)
@@ -455,10 +457,19 @@ export function previewTool(
       options,
     ),
     get_panel_context: panelContext(args, options),
-    list_projects: projectsWith(options),
+    list_projects: projects,
     app_list_tasks: lightList(
       newestFirst(tasks)
-        .filter((task) => listed(task, args))
+        .filter(
+          (task) =>
+            listed(task, args) &&
+            (!args.unregistered ||
+              !projects.some(
+                (row) =>
+                  row.kind === "repository" &&
+                  row.repository === task.repository,
+              )),
+        )
         .map((task) => {
           const events = lightEventsFor(task.id);
 

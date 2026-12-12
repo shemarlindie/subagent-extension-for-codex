@@ -8,10 +8,7 @@ import { Field } from "../../../shared/forms/fields.tsx";
 import { FormFieldError } from "../../../shared/forms/form-field-error.tsx";
 import { FormFieldHint } from "../../../shared/forms/form-field-hint.tsx";
 import { FormSelect } from "../../../shared/forms/form-select.tsx";
-import {
-  projectDisplayName,
-  projectPathLabel,
-} from "../../projects/selectors.ts";
+import { checkoutName, projectPathLabel } from "../../projects/selectors.ts";
 import type { DelegateValues } from "../delegate-values.ts";
 import { ProjectAutocomplete } from "./project-autocomplete.tsx";
 
@@ -83,7 +80,7 @@ export const ProjectField = memo(function ProjectField({
               }}
               options={options.map((project) => ({
                 value: project.repository,
-                label: projectDisplayName(project),
+                label: checkoutName(project),
                 description: project.pending
                   ? `${projectPathLabel(project)} · Chat project, added when the task starts`
                   : projectPathLabel(project),

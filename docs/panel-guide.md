@@ -40,6 +40,9 @@ parent approvals. A folder without Git or a repository with no commit shows a
 slashed icon beside its name, and its note explains the effect. **Back to
 Tasks** returns to the previous task view.
 
+- **Missing** marks a saved checkout whose path is gone. **Remove missing** asks
+  you to review those paths, then removes only the registrations still missing.
+  It keeps task history and parent approvals.
 - **Add project** opens a dialog where you enter a path or use the service
   host's folder picker.
 - Click a project name to rename it. Enter or an outside click saves, and Escape
@@ -127,6 +130,16 @@ project and search filters. Press `/` to search and Escape to clear it.
 
 Under **All projects**, tasks group by project, ordered by each group's newest
 task. Project headers stay visible as their rows scroll.
+
+Linked Git worktrees share the main checkout's group, filter and archive
+actions. A label beside a task shows its checkout branch at launch or a path
+when the branch is unknown. Hover the label for the full path. Older tasks whose
+checkout is gone appear under **Missing checkouts**, collapsed by default. The
+service retries those paths on startup.
+
+In a scoped **New task**, the current checkout is the default. Use **Checkout**
+to choose another approved worktree in the group. **Manage projects** lists each
+checkout separately for approvals and folder trust.
 
 Each row shows the title, [plan](#chat-tab) progress such as `3/7`, and at most
 one dot: yellow when the task needs input or waits for a rate limit, gray while
@@ -228,8 +241,10 @@ that returns the task to the list restores the session when the task continues.
 A session that can't be archived doesn't stop the task archive.
 
 The **View archived tasks** icon beside a project on the Projects page lists
-that project's archived tasks from any chat, newest first. Select tasks to act
-on them, or select none to act on all.
+that checkout's archived tasks from any chat, newest first. **Other archived
+tasks** lists tasks from folders without individual registrations, including
+removed checkouts. Continuing a task still requires an approved folder. Select
+tasks to act on them, or select none to act on all.
 
 - **Unarchive** returns the tasks to the task list.
 - **Delete** asks first, then deletes the tasks like **Delete task**. Turn on

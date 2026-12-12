@@ -3,6 +3,7 @@ import { useRef } from "react";
 
 import { NewTaskButton } from "../features/delegation/new-task/new-task-button.tsx";
 import { ProjectScope } from "../features/projects/project-scope.tsx";
+import { projectGroupName } from "../features/projects/selectors.ts";
 import { PlanUsageMeter } from "../features/providers/plan-usage-meter.tsx";
 import { PendingUpdatesIndicator } from "../features/tasks/pending-updates/pending-updates-indicator.tsx";
 import { Button, buttonClass } from "../shared/components/button/button.tsx";
@@ -11,7 +12,6 @@ import { MenuPopup } from "../shared/components/menu-popup.tsx";
 import { TooltipWrapper } from "../shared/components/tooltip.tsx";
 import { HeaderStatus } from "./header-status.tsx";
 import { useController, useSnapshot } from "./state/controller-context.tsx";
-import { projectChoices } from "./state/selectors.ts";
 import {
   TaskListToggle,
   type TaskListToggleProps,
@@ -29,6 +29,7 @@ export function Header({ taskRail }: HeaderProps) {
     busy,
     conversation,
     projects,
+    project,
     repository,
     projectCandidate,
     scopeKnown,
@@ -37,6 +38,7 @@ export function Header({ taskRail }: HeaderProps) {
     "busy",
     "conversation",
     "projects",
+    "project",
     "repository",
     "projectCandidate",
     "scopeKnown",
@@ -63,12 +65,14 @@ export function Header({ taskRail }: HeaderProps) {
 
   const settings = () => controller.run(() => controller.settings());
 
-  const projectName =
-    projectChoices({ projects, repository }).find(
-      (project) => project.repository === repository,
-    )?.name ??
-    repository?.split("/").at(-1) ??
-    "All projects";
+  const group = project ?? repository;
+
+  const projectName = group
+    ? projectGroupName(
+        group,
+        projects.find((row) => row.repository === group),
+      )
+    : "All projects";
 
   return (
     <header>

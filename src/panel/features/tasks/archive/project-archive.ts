@@ -1,16 +1,17 @@
+import { projectKey } from "../../../../core/shared/projects/project-key.ts";
 import { archivable } from "../../../../core/shared/tasks/archive.ts";
 import type { Controller } from "../../../app/state/controller.ts";
 import { projectTaskArgs } from "../../../app/state/task-list-read.ts";
 import type { Snapshot, Task, TaskList } from "../../../app/state/types.ts";
 
-/** A project's archived tasks from every chat, newest archive first. */
+/** One checkout's archive, or the archive for checkouts without a registration. */
 export async function readArchivedTasks(
   controller: Controller,
-  repository: string,
+  repository?: string,
 ) {
   const { tasks } = await controller.tool<TaskList>("app_list_tasks", {
     conversation_id: null,
-    repository,
+    ...(repository ? { repository } : { unregistered: true }),
     archived: "only",
     read_completed: "all",
   });
@@ -34,7 +35,9 @@ export function projectArchive(
   const unloaded = readCompleted?.[repository] ?? 0;
 
   const inProject = (tasks: Task[]) =>
-    tasks.filter((task) => task.repository === repository && !task.archived_at);
+    tasks.filter(
+      (task) => projectKey(task) === repository && !task.archived_at,
+    );
 
   const listed = inProject(tasks);
 

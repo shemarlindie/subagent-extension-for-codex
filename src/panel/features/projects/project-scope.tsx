@@ -5,13 +5,14 @@ import {
 } from "../../app/state/controller-context.tsx";
 import { projectChoices } from "../../app/state/selectors.ts";
 import { LookupField } from "../../shared/components/select/lookup-field.tsx";
-import { projectDisplayName } from "./selectors.ts";
+import { projectGroupName } from "./selectors.ts";
 
 export function ProjectScope() {
   const controller = useController();
 
   const {
     repository,
+    project,
     projects,
     projectsLoaded,
     connected,
@@ -21,6 +22,7 @@ export function ProjectScope() {
   } = useSnapshot(
     [
       "repository",
+      "project",
       "projects",
       "projectsLoaded",
       "connected",
@@ -30,11 +32,10 @@ export function ProjectScope() {
     (state) => ({ manageable: canNavigate(state, "projects") }),
   );
 
-  const value = repository ?? "";
-  const choices = projectChoices({ projects, repository });
+  const value = project ?? repository ?? "";
+  const choices = projectChoices({ projects, repository, project });
 
-  const selectedOptionKnown =
-    value === "" || choices.some((project) => project.repository === value);
+  const selectedOptionKnown = value === "" || choices.has(value);
 
   const loading = !projectsLoaded && !selectedOptionKnown;
 
@@ -54,14 +55,19 @@ export function ProjectScope() {
         placeholder={loading ? "Loading…" : undefined}
         options={[
           { value: "", label: "All projects" },
-          ...choices.map((project) => ({
-            value: project.repository,
-            label: projectDisplayName(project),
+          ...[...choices].map(([key, project]) => ({
+            value: key,
+            label: projectGroupName(key, project),
             description: project.repository,
           })),
         ]}
         onValueChange={(value) =>
-          controller.run(() => controller.changeProject(value || undefined))
+          controller.run(() =>
+            controller.changeProject(
+              choices.get(value)?.repository,
+              choices.get(value)?.project,
+            ),
+          )
         }
         action={
           manageable

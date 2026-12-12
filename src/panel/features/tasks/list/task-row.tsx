@@ -13,6 +13,7 @@ import { Icon } from "../../../shared/components/icons/icons.tsx";
 import { MenuPopup } from "../../../shared/components/menu-popup.tsx";
 import { reducedMotion } from "../../../shared/components/motion/motion-utils.ts";
 import { Presence } from "../../../shared/components/motion/presence.tsx";
+import { checkoutLabel } from "../../projects/selectors.ts";
 import { composerMode } from "../chat/chat-model.ts";
 import { isPinned } from "../pins/pin-order.ts";
 import { UnreadDot } from "../unread/unread-dot.tsx";
@@ -208,6 +209,7 @@ type TaskRowContentProps = Pick<TaskRowProps, "task" | "project">;
 // only.
 function TaskRowContent({ task, project }: TaskRowContentProps) {
   const worker = labelFromKey(task.worker_profile);
+  const checkout = checkoutLabel(task);
 
   return (
     <>
@@ -223,6 +225,13 @@ function TaskRowContent({ task, project }: TaskRowContentProps) {
         />
         <span className="visually-hidden">{worker}</span>
       </span>
+      {checkout && (
+        <span className="row-checkout" title={task.repository}>
+          <Icon name="git-merge" size={10} />
+          <span className="visually-hidden">Checkout </span>
+          <span className="text-ellipsis">{checkout}</span>
+        </span>
+      )}
       <TaskRowPlan task={task} />
       <TaskRowSignal task={task} />
       {project && <span className="row-project text-ellipsis">{project}</span>}

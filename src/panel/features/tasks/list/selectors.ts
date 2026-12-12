@@ -1,3 +1,7 @@
+import {
+  MISSING_CHECKOUTS,
+  projectKey,
+} from "../../../../core/shared/projects/project-key.ts";
 import { matchesSearch } from "../../../../core/shared/tasks/task-list.ts";
 import type {
   Filter,
@@ -72,6 +76,7 @@ export const TASK_LIST_FIELDS = [
   "readCompletedMatching",
   "readCompletedPages",
   "repository",
+  "project",
   "search",
   "filter",
   "selected",
@@ -96,12 +101,13 @@ export const matchesFilter = (task: Task, filter: Filter) =>
 // Tasks in the chosen project and search, before the status filter applies.
 // Archived tasks are left out. The Projects page lists them.
 export function scopedTasks(
-  state: Pick<TaskListState, "tasks" | "repository" | "search">,
+  state: Pick<TaskListState, "tasks" | "repository" | "project" | "search">,
 ) {
   return state.tasks.filter(
     (task) =>
       !task.archived_at &&
-      (!state.repository || task.repository === state.repository) &&
+      (!state.repository ||
+        projectKey(task) === (state.project ?? state.repository)) &&
       matchesSearch(task, state.search),
   );
 }
@@ -143,20 +149,28 @@ export const visibleTasks = (state: TaskListState) => {
   ];
 };
 
-type ProjectTasks = { repository: string; tasks: Task[] };
+type ProjectTasks = { project: string; tasks: Task[] };
 
 // Groups keep the list's order: each project sits where its first task was.
 export function tasksByProject(tasks: Task[]): ProjectTasks[] {
   const groups = new Map<string, Task[]>();
 
   for (const task of tasks) {
-    const group = groups.get(task.repository);
+    const key = projectKey(task);
+    const group = groups.get(key);
 
     if (group) group.push(task);
-    else groups.set(task.repository, [task]);
+    else groups.set(key, [task]);
   }
 
-  return [...groups].map(([repository, tasks]) => ({ repository, tasks }));
+  const missing = groups.get(MISSING_CHECKOUTS);
+
+  if (missing) {
+    groups.delete(MISSING_CHECKOUTS);
+    groups.set(MISSING_CHECKOUTS, missing);
+  }
+
+  return [...groups].map(([project, tasks]) => ({ project, tasks }));
 }
 
 /** Rows a project group shows before "Show more" when several projects share the list. */
@@ -215,9 +229,10 @@ export function unloadedTasks(
     | "readCompletedMatching"
     | "readCompletedPages"
     | "repository"
+    | "project"
     | "search"
   >,
-  repository = state.repository,
+  repository = state.project ?? state.repository,
 ) {
   const counts =
     state.search && state.readCompletedPages.search === state.search

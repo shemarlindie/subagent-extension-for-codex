@@ -1,10 +1,7 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { useController, type Control } from "react-hook-form";
 
-import {
-  matchesProjectQuery,
-  projectDisplayName,
-} from "../../projects/selectors.ts";
+import { checkoutName, matchesProjectQuery } from "../../projects/selectors.ts";
 import type { Project } from "../../projects/types.ts";
 import type { DelegateValues } from "../delegate-values.ts";
 
@@ -77,7 +74,7 @@ export function ProjectAutocomplete({
                 >
                   <span className="select-item-text">
                     <span>
-                      {projectDisplayName(
+                      {checkoutName(
                         projectByRepository.get(repository) ?? { repository },
                       )}
                     </span>

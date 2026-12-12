@@ -7,6 +7,7 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 
+import { MISSING_CHECKOUTS } from "../../../../core/shared/projects/project-key.ts";
 import { CONNECTION } from "../../../app/state/connection.ts";
 import {
   useController,
@@ -30,7 +31,7 @@ import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading
 import { useListMotion } from "../../../shared/components/motion/use-list-motion.ts";
 import { animateScrollIntoView } from "../../../shared/utils/animate-scroll-into-view.ts";
 import { NewTaskRow } from "../../delegation/new-task/new-task-row.tsx";
-import { projectDisplayName } from "../../projects/selectors.ts";
+import { projectGroupName } from "../../projects/selectors.ts";
 import { isPinned } from "../pins/pin-order.ts";
 import { PinnedGroup } from "./pinned-group.tsx";
 import { ProjectGroups, useProjectGroups } from "./project-groups.tsx";
@@ -108,15 +109,16 @@ export function TaskList() {
   const total = scopedTasks(unsearched).length + unloadedTasks(unsearched);
   const narrowed = count < total || Boolean(list.search);
 
-  const projectNames = new Map(
-    projectChoices({ projects, repository: list.repository }).map((project) => [
-      project.repository,
-      projectDisplayName(project),
-    ]),
-  );
+  const choices = projectChoices({
+    projects,
+    repository: list.repository,
+    project: list.project,
+  });
 
-  const projectName = (repository: string) =>
-    projectNames.get(repository) ?? projectDisplayName({ repository });
+  const projectName = (key: string) =>
+    key === MISSING_CHECKOUTS
+      ? "Missing checkouts"
+      : projectGroupName(key, choices.get(key));
 
   const current = listedTask(list);
   const pinned = tasks.filter(isPinned);
@@ -315,7 +317,7 @@ export function TaskList() {
           : empty;
       }
 
-      const { repository } = list;
+      const repository = list.project ?? list.repository;
 
       if (repository) {
         return (
@@ -340,6 +342,7 @@ export function TaskList() {
       return (
         <ProjectGroups
           model={projectGroups}
+          choices={choices}
           projectName={projectName}
           loading={list.readCompletedPages.loading}
           renderRows={renderTasks}

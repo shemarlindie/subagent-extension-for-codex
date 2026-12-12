@@ -475,7 +475,7 @@ test("archive a completed task, restore it, and explicitly delete it", async ({
 
   await expect(
     page.getByText(
-      "Tasks you archive in any chat in this project appear here.",
+      "Tasks you archive in any chat in this checkout appear here.",
       { exact: true },
     ),
   ).toBeVisible();

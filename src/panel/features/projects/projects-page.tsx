@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
+import { MAX_MISSING_CHECKOUTS } from "../../../core/shared/projects/project-key.ts";
 import { PAGES } from "../../app/navigation/pages.ts";
 import {
   useController,
@@ -29,7 +30,7 @@ export function ProjectsPage() {
 
   // The project whose archive replaces the list, until the user goes back.
   const [archive, setArchive] = useState<{
-    repository: string;
+    repository?: string;
     name: string;
   }>();
 
@@ -52,11 +53,15 @@ export function ProjectsPage() {
     state.workers.some((worker) => worker.provider === "codex"),
   );
 
+  const missing = projects
+    .filter((row) => row.missing)
+    .map((row) => row.repository);
+
   const disabled = busy || !connected || !scopeKnown || dialogOpen;
 
   if (archive) {
     const closeArchive = () => {
-      closedArchive.current = archive.repository;
+      closedArchive.current = archive.repository ?? "other";
       setArchive(undefined);
     };
 
@@ -86,6 +91,31 @@ export function ProjectsPage() {
       }
     >
       <div className="project-manager">
+        <div className="project-tools">
+          <Button
+            className="managed-project-archive"
+            data-repository="other"
+            variant="ghost"
+            disabled={disabled}
+            onClick={() => setArchive({ name: "Other archived tasks" })}
+          >
+            <Icon name="archive-view" size={15} /> Other archived tasks
+          </Button>
+          {missing.length > 0 && (
+            <Button
+              variant="default"
+              disabled={disabled}
+              onClick={() =>
+                controller.open({
+                  kind: "remove-missing",
+                  repositories: missing.slice(0, MAX_MISSING_CHECKOUTS),
+                })
+              }
+            >
+              Remove missing
+            </Button>
+          )}
+        </div>
         {projectsLoaded && !projects.length ? (
           <p className="muted managed-projects-empty">No saved projects.</p>
         ) : null}
@@ -131,6 +161,17 @@ export function ProjectsPage() {
                         {project.kind === "parent" && (
                           <span className="muted">Parent approval</span>
                         )}
+                        {project.missing && (
+                          <span className="muted">Missing</span>
+                        )}
+                        {project.checkout_branch && (
+                          <span
+                            title={project.checkout_branch}
+                            className="managed-branch muted text-ellipsis"
+                          >
+                            {project.checkout_branch}
+                          </span>
+                        )}
                         <ProjectGitIcon
                           git={project.git}
                           folder={project.repository}
@@ -161,7 +202,7 @@ export function ProjectsPage() {
                       </TooltipWrapper>
                       <ProjectActionsMenu
                         project={project}
-                        hasCodex={hasCodex}
+                        hasCodex={hasCodex && !project.missing}
                         disabled={disabled}
                       />
                     </div>

@@ -348,6 +348,22 @@
   align-self: start;
   margin-block-start: 3px;
 }
+/* Keep checkout labels short enough to leave room for the title and actions. */
+.row-checkout {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  max-width: 36%;
+  padding: 1px 5px;
+  border-radius: 5px;
+  color: var(--muted);
+  background: var(--hover);
+  font-size: 11px;
+}
+.row-checkout svg {
+  flex: none;
+}
 /* The worker's plan progress, before the dot. */
 .row-plan {
   flex: none;

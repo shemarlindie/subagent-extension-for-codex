@@ -2,6 +2,14 @@
   display: grid;
   gap: 12px;
 }
+.project-tools {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.managed-branch {
+  max-width: 42%;
+}
 .project-manager > .form-note {
   margin: 0;
 }
