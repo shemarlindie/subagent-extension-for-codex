@@ -16,25 +16,8 @@
   flex-direction: column;
   min-width: 0;
 }
-.notice.missing-projects {
-  display: flex;
-  align-items: center;
-  gap: 9px;
+.missing-projects {
   margin: 14px 0 4px;
-  padding: 9px 10px;
-}
-.missing-projects > span {
-  flex: 1;
-  text-wrap: balance;
-}
-.missing-projects button {
-  padding-block: 5px;
-  background: var(--bg);
-  font-size: 12px;
-  font-weight: 500;
-}
-.missing-projects button:hover {
-  background: var(--hover);
 }
 /* Extend the footer divider across the page frame’s side padding. */
 .other-project-archive {
