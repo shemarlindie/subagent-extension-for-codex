@@ -247,16 +247,12 @@ Resolving it is read-only.
 owns precedence and registration rules. Task selection, forms and polling
 respect the current scope and discard stale responses.
 
-The Codex panel and Claude Code pane each send one `app_wait_for_updates` long
-poll at a time. They request a 20-second wait. The service can respond sooner
-with the requested view or just a draft update. When Codex hides the panel
-document or Claude Code closes the pane, the current poll can finish. New polls
-pause until the panel is visible again. The first poll after a pause requests
-the current view without waiting for a change.
+The Codex panel and Claude Code pane long-poll the service for updates. When
+hidden, they let the current poll finish and pause new polls until visible
+again. After a pause or connection failure, the next poll returns without
+waiting for a change.
 
-The browser console receives revision notices and draft updates through
-server-sent events (SSE). It refreshes the view over HTTP when the revision
-changes.
+The browser console receives updates through server-sent events (SSE).
 
 The parent can long-poll `list_messages` for worker results. The service records
 which updates the parent has read, and the panel can send the rest to the chat
