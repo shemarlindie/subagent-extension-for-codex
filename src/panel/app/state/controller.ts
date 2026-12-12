@@ -924,7 +924,7 @@ export class Controller {
     this.applyOpeningTasks(data, scope);
 
     this.contextRead("ready");
-    if (refresh) this.run(() => this.refresh());
+    if (refresh) this.revisions.due();
 
     return true;
   }

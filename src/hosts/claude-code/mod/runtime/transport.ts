@@ -69,7 +69,6 @@ export class ModTransport implements Transport {
     return !this.paused;
   }
 
-  /** Hold the next wait while closed. A wait already sent runs out on its own. */
   setVisible(visible: boolean) {
     if (visible) {
       this.paused?.resolve();
@@ -84,10 +83,6 @@ export class ModTransport implements Transport {
     args: Record<string, unknown> = {},
     signal?: AbortSignal,
   ): Promise<T> {
-    while (name === "app_wait_for_updates" && this.paused) {
-      await untilAborted(this.paused.promise, signal);
-    }
-
     if (signal?.aborted) throw new Error("The call was cancelled.");
 
     const reply = this.host.callPanelTool(userToolName(name), args);

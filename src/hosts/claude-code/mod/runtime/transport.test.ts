@@ -19,19 +19,13 @@ function setup() {
   return { transport, call, sessionId };
 }
 
-test("a closed pane holds startup and update waits until it opens", async () => {
-  const { transport, call, sessionId } = setup();
+test("startup waits for the first pane render", async () => {
+  const { transport, sessionId } = setup();
   const initial = transport.initialConversation();
-  const wait = transport.tool("app_wait_for_updates");
-  await transport.tool("list_projects");
-  expect(call).toHaveBeenCalledExactlyOnceWith("list_projects", {});
-
   expect(sessionId).not.toHaveBeenCalled();
+
   transport.setVisible(true);
   await expect(initial).resolves.toBe("session");
-  await wait;
-  expect(call).toHaveBeenCalledTimes(2);
-  expect(call).toHaveBeenLastCalledWith("app_wait_for_updates", {});
 });
 
 test("replies give the result, or throw the error the panel expects", async () => {
@@ -78,7 +72,6 @@ test("replies give the result, or throw the error the panel expects", async () =
 
 test("an aborted call rejects without waiting for its reply", async () => {
   const { transport, call } = setup();
-  transport.setVisible(true);
   call.mockReturnValue(new Promise(() => {}));
   const abort = new AbortController();
   const pending = transport.tool("app_wait_for_updates", {}, abort.signal);
@@ -88,20 +81,12 @@ test("an aborted call rejects without waiting for its reply", async () => {
   await expect(pending).rejects.toThrow("cancelled");
 });
 
-test("a cancelled wait never leaves the pane, even when it reopens", async () => {
+test("an already cancelled call never reaches the host", async () => {
   const { transport, call } = setup();
-  transport.setVisible(true);
-  transport.setVisible(false);
-  const abort = new AbortController();
-  const wait = transport.tool("app_wait_for_updates", {}, abort.signal);
-  abort.abort();
-  await expect(wait).rejects.toThrow("cancelled");
 
-  transport.setVisible(true);
-
-  await expect(transport.tool("list_tasks", {}, abort.signal)).rejects.toThrow(
-    "cancelled",
-  );
+  await expect(
+    transport.tool("list_tasks", {}, AbortSignal.abort()),
+  ).rejects.toThrow("cancelled");
 
   expect(call).not.toHaveBeenCalled();
 });

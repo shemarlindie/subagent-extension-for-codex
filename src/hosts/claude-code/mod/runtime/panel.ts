@@ -19,7 +19,7 @@ export type Panel = {
   showSession: (id?: string) => void;
   /** Returns false if another scope replaced the requested task. */
   showTask: (id: string) => Promise<boolean>;
-  /** Pauses reads while the pane is closed. */
+  /** Pauses polling while the pane is closed. */
   setVisible: (visible: boolean) => void;
 };
 

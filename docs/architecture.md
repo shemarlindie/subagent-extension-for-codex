@@ -249,8 +249,10 @@ respect the current scope and discard stale responses.
 
 The Codex panel and Claude Code pane each send one `app_wait_for_updates` long
 poll at a time. They request a 20-second wait. The service can respond sooner
-with the requested view or just a draft update. Closing the Claude Code pane
-lets the current poll finish and pauses new polls until the pane reopens.
+with the requested view or just a draft update. When Codex hides the panel
+document or Claude Code closes the pane, the current poll can finish. New polls
+pause until the panel is visible again. The first poll after a pause requests
+the current view without waiting for a change.
 
 The browser console receives revision notices and draft updates through
 server-sent events (SSE). It refreshes the view over HTTP when the revision
