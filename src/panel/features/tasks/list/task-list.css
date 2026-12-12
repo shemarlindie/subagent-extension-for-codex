@@ -216,12 +216,8 @@
 .task-row-container:has(:focus-visible) :is(.row-signal, .row-plan) {
   opacity: 0;
 }
-/* Archive covers the dot. Reserve Pin's space before it when the chip
-   shares the title line so the chip stays put on hover and focus. */
-.task-row-container:has(.row-actions):has(
-    :focus-visible,
-    .row > .row-checkout
-  ) {
+/* Archive covers the dot. Make room for Pin on the title line only. */
+.task-row-container:has(.row-actions):has(:focus-visible) {
   --row-pin-space: 26px;
 }
 @media (hover: hover) {
@@ -334,8 +330,8 @@
   transform: translateX(min(0px, 100cqw - 100%));
   transition: transform var(--row-title-slide-duration, 0.6s) ease-in-out 0.3s;
 }
-/* A pinned task's project and the worker's open question, each across the
-   whole line under the title. */
+/* The project and checkout share one line below the title. An open
+   question gets its own line below them. */
 .row:has(.row-ask, .row-project) {
   flex-wrap: wrap;
   row-gap: 0;
@@ -352,13 +348,16 @@
   gap: 6px;
   min-width: 0;
 }
-/* The actions stay on the title's line, and the grip stays centred. */
+/* Keep the full hit area above the second line and centre the icons
+   on the title. */
 .task-row-container:has(.row-ask, .row-project) .row-actions {
   align-self: start;
-  margin-block-start: 3px;
+  margin-block-start: 1px;
 }
-/* The chip fits the existing project line. Let long project names
-   use up to 40% of that line when they share it with a checkout. */
+.task-row-container:has(.row-ask, .row-project) .row-action {
+  padding-block-start: 4px;
+}
+/* Only cap the project name when it shares the line with a checkout. */
 .row-project > .text-ellipsis:has(+ .row-checkout) {
   flex: none;
   max-width: 40%;
@@ -367,15 +366,7 @@
   min-width: 0;
   padding: 0 5px;
   border-radius: 5px;
-  color: var(--muted);
   background: var(--hover);
-  font-size: 11px;
-}
-/* Leave room for the title and actions when the chip shares their line. */
-.row > .row-checkout {
-  flex: none;
-  max-width: 36%;
-  padding-block: 1px;
 }
 /* Plan progress already occupies Pin's space. */
 .row-plan {

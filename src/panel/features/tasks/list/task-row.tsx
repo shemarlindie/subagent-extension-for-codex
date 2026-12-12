@@ -213,17 +213,7 @@ type TaskRowContentProps = Pick<TaskRowProps, "task" | "project">;
 // only.
 function TaskRowContent({ task, project }: TaskRowContentProps) {
   const worker = labelFromKey(task.worker_profile);
-  const label = checkoutLabel(task);
-
-  const checkout = label && (
-    // On the project line the tooltip must clear the actions above it.
-    <CheckoutLabel
-      checkout={task}
-      label={label}
-      className="row-checkout"
-      sideOffset={project ? 28 : undefined}
-    />
-  );
+  const checkout = checkoutLabel(task);
 
   return (
     <>
@@ -239,13 +229,20 @@ function TaskRowContent({ task, project }: TaskRowContentProps) {
         />
         <span className="visually-hidden">{worker}</span>
       </span>
-      {!project && checkout}
       <TaskRowPlan task={task} />
       <TaskRowSignal task={task} />
-      {project && (
+      {(project || checkout) && (
         <span className="row-project">
-          <span className="text-ellipsis">{project}</span>
-          {checkout}
+          {project && <span className="text-ellipsis">{project}</span>}
+          {checkout && (
+            // Keep the tooltip clear of the row actions above it.
+            <CheckoutLabel
+              checkout={task}
+              label={checkout}
+              className="row-checkout"
+              sideOffset={28}
+            />
+          )}
         </span>
       )}
       <TaskRowAsk task={task} />

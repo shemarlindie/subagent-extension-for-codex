@@ -374,11 +374,15 @@ test("linked worktrees share one project while new tasks target the chosen check
     name: new RegExp("^Review sidebar.*" + branch),
   });
 
-  await expect(row).toHaveAccessibleName(/Completed$/);
+  await expect(row).toHaveAccessibleName(
+    new RegExp("Completed Checkout " + branch + "$"),
+  );
 
   const chip = row.locator(".row-checkout");
   await page.mouse.move(0, 0);
   const atRest = await visibleBox(chip);
+  const title = await visibleBox(row.locator(".row-title"));
+  expect(atRest.y).toBeGreaterThanOrEqual(title.y + title.height);
   await chip.hover();
   expect(await visibleBox(chip)).toEqual(atRest);
   const tooltip = page.getByRole("tooltip");
