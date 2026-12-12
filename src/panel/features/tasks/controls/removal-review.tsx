@@ -53,26 +53,29 @@ export function RemovalReview({ items, label, title }: RemovalReviewProps) {
   );
 }
 
+function matchesReview(item: TaskDeletionTarget | string, search: string) {
+  if (typeof item === "string") return item.toLowerCase().includes(search);
+
+  const { title, id, repository, worktree, branch, retainedWorktree } = item;
+
+  return [
+    title,
+    id,
+    repository,
+    worktree,
+    branch,
+    retainedWorktree?.worktree,
+    retainedWorktree?.branch,
+  ].some((value) => value?.toLowerCase().includes(search));
+}
+
 function ReviewList({ items }: Pick<RemovalReviewProps, "items">) {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const search = query.trim().toLowerCase();
 
   const matches = search
-    ? items.filter((item) =>
-        (typeof item === "string"
-          ? [item]
-          : [
-              item.title,
-              item.id,
-              item.repository,
-              item.worktree,
-              item.branch,
-              item.retainedWorktree?.worktree,
-              item.retainedWorktree?.branch,
-            ]
-        ).some((value) => value?.toLowerCase().includes(search)),
-      )
+    ? items.filter((item) => matchesReview(item, search))
     : items;
 
   const last = Math.max(0, Math.ceil(matches.length / REVIEW_PAGE_SIZE) - 1);

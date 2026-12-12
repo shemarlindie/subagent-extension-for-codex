@@ -4,6 +4,7 @@ import type { TaskDeletionTarget } from "../../../../core/shared/tasks/deletion-
 import { Chevron } from "../../../shared/components/chevron.tsx";
 import { sessionAlreadyRemoved } from "./session-already-removed.ts";
 import { SessionDeletionResources } from "./session-deletion-resources.tsx";
+import { removalCount } from "./task-deletion.ts";
 import { TaskResourcesToRemove } from "./task-resources-to-remove.tsx";
 
 type TaskDeletionTargetItemProps = {
@@ -13,8 +14,7 @@ type TaskDeletionTargetItemProps = {
 };
 
 function changedFilesLabel(count: number, untracked = 0) {
-  const files =
-    count === 1 ? "1 changed file" : `${count.toLocaleString()} changed files`;
+  const files = removalCount(count, "changed file");
 
   return untracked
     ? `${files} (${untracked.toLocaleString()} untracked)`

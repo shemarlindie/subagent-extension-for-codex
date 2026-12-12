@@ -44,11 +44,19 @@ export const deleteTasks = (
     confirmation,
   });
 
+function plural(label: string) {
+  return label + (label.toLowerCase() === "branch" ? "es" : "s");
+}
+
 function kept(count: number, label: string) {
   if (!count) return [];
-  const plural = label === "Branch" ? "Branches" : label + "s";
 
-  return [count === 1 ? label : `${plural} (${count})`];
+  return [count === 1 ? label : `${plural(label)} (${count.toLocaleString()})`];
+}
+
+/** Keep exact counts in removal summaries and actions. */
+export function removalCount(count: number, label: string) {
+  return `${count.toLocaleString()} ${count === 1 ? label : plural(label)}`;
 }
 
 /** Totals of what a removal deletes and keeps. */
@@ -103,10 +111,6 @@ export function deletionTotals(preview: TaskDeletionPreview | undefined) {
     ],
     removed: counts
       .filter(([count]) => count > 0)
-      .map(([count, label]) => {
-        const plural = label === "branch" ? "branches" : `${label}s`;
-
-        return `${count.toLocaleString()} ${count === 1 ? label : plural}`;
-      }),
+      .map(([count, label]) => removalCount(count, label)),
   };
 }

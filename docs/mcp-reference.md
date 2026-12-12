@@ -251,8 +251,8 @@ choice. Preview again if resources change.
 
 - `app_delete_tasks` takes the same `task_ids`.
 - `app_remove_project` takes the same `repository`. If a task reports
-  `changedFiles`, set `discard_changes: true` only after the user confirms
-  discarding those edits.
+  `changedFiles`, set `discard_changes: true` only after the user agrees to
+  discard those edits.
 - For `app_remove_missing_projects`, preview with `missing` and pass the same
   paths as `repositories`.
 

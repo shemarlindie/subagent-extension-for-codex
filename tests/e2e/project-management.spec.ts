@@ -282,6 +282,7 @@ test("remove project task data, worktrees and agent sessions while preserving ch
     exact: true,
   });
 
+  await expect(discard).not.toBeChecked();
   await expect(remove).toBeDisabled();
   await discard.check();
   await remove.click();

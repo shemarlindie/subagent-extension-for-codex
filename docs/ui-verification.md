@@ -301,9 +301,8 @@ in **Advanced task**.
 In `projects-thread`, `/demo/docs` holds 60 read completed tasks, which **Done**
 and **All** load a page at a time.
 
-Add `tasks=long` to see 12 extra missing folders and `/demo/history` with 3,000
-failed tasks. The host saves the choice, so add `tasks=standard` to remove them.
-Pins and archiving don't apply to those tasks.
+`tasks=long` adds 12 missing folders and 3,000 failed tasks in `/demo/history`.
+Those tasks can't be pinned or archived. Use `tasks=standard` to reset.
 
 Host settings:
 

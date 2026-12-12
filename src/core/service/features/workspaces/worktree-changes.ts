@@ -32,14 +32,12 @@ export async function worktreeChanges(
 > {
   if (mode === "project") await checkSubmodules(workspace);
 
-  const confirm = mode !== "list";
-
   const status = await git(workspace, [
     "status",
     "--porcelain",
     "-z",
     ...(mode === "project" ? ["--ignore-submodules=none"] : []),
-    ...(confirm ? ["--untracked-files=all"] : []),
+    ...(mode === "list" ? [] : ["--untracked-files=all"]),
   ]);
 
   const entries = status.split("\0");
@@ -56,7 +54,7 @@ export async function worktreeChanges(
 
   if (!files.length) return;
   const dirty = { status: "uncommitted" as const, files };
-  if (!confirm) return dirty;
+  if (mode === "list") return dirty;
   const version = createHash("sha256").update(identity).update(status);
 
   version.update(

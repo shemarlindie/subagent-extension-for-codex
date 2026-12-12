@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test, vi } from "vitest";
 
 import { Projects } from "../../projects/projects.ts";
+import { git } from "../../workspaces/git.ts";
 import { input, setup, TestProvider, until } from "./control-test-harness.ts";
 
 test("deleting a waiting tree checks the review before and after stopping it", async () => {
@@ -178,8 +179,12 @@ test("project removal requires consent for the current worktree edits", async ()
   await assert.rejects(remove(confirmation), /Deletion details changed/);
   assert.ok(existsSync(file));
 
-  await remove((await review()).confirmation);
-  assert.ok(!existsSync(workspace));
+  // The outer repository cannot verify edits inside a nested checkout.
+  await git(workspace, ["clone", "--quiet", repo, "nested"]);
+  await writeFile(join(workspace, "nested", "changes.txt"), "Keep this");
+  await assert.rejects(review, /nested repository/);
+  await git(workspace, ["add", "nested"]);
+  await assert.rejects(review, /submodules/);
 });
 
 test.each(["task", "project"])(

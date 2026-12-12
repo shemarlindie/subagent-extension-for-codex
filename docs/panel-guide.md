@@ -46,9 +46,8 @@ unchanged. A parent folder or main checkout can still grant
 for missing folders in bulk.
 
 **Also remove extension task data** [deletes tasks](#handoff-and-deletion)
-across all chats for the reviewed folders. Search filters the review list only.
-Confirm separately to discard uncommitted worktree edits or delete provider
-sessions.
+across all chats for the reviewed folders, including tasks hidden by search.
+Confirm separately to discard uncommitted edits or delete provider sessions.
 
 ## How tasks run
 
