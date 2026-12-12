@@ -163,41 +163,37 @@ in the panel. See
 
 ## Claude Code
 
-The Claude Code plugin needs Claude Code 2.1.341 or later. Claude delegates
-through its MCP server, `subx`. The panel opens in a pane when the user enters
-`/delegated-work` or Claude calls `open_panel`, which can show a given task. The
-pane is the plugin's only panel.
+Claude Code 2.1.341 or later can delegate through the plugin's `subx` MCP
+server. Enter `/delegated-work` to open the pane, or ask Claude to open a
+specific task with `open_panel`.
 
-The pane offers what the embedded panel does, with these differences:
+The pane differs from the [Codex panel](panel-guide.md) in a few ways. See
+[versions checked](claude-code-mod.md#claude-code-api).
 
-- A pane takes no pasted, dropped or picked files, so files attach by path.
-- **Open** links to each available visual. PNGs also appear inline, as do SVGs
-  outside the terminal.
-- Menus expand in place, since a pane has no context menus or tooltips. In the
-  terminal, an open menu takes the arrow keys and Enter.
-- In either task form, **Choose** opens a searchable list of checkouts. Expand a
-  project's worktree count or search directly for a branch or path.
-- Project removal reviews use **Previous** and **Next** for long lists. Search
-  filters the review. The final action still covers the full count it shows.
-- A **Queue** button and the **Undo** and **Redo** menu items replace the
-  keyboard shortcuts, and the task list has no Shift range selection.
+- **Attach** accepts a file path, absolute or relative to the session folder.
+  Type or paste the path. Each file can be up to 4 MiB.
+- The terminal keeps local **Open** links. Opening them depends on the terminal.
+  Desktop, VS Code and mobile receive plain text for `file:` links.
+- Desktop and supported terminals can display PNGs. VS Code and mobile show the
+  image description. The pane can display SVGs outside the terminal. HTML and
+  JPEG visuals have no inline preview.
+- Menus open in place in the terminal. Press Tab to move between buttons and
+  Enter to activate one. Use the arrow keys in selection fields.
+- In either task form, **Choose** searches checkouts by project, branch or path.
+- **Previous** and **Next** page through long removal previews. Search filters
+  the preview. Removal still applies to the full selection.
+- Use **Queue** and the **Undo** and **Redo** menu items in place of keyboard
+  shortcuts. The task list has no Shift range selection.
 
-If you install the plugin during a session and the pane can't connect, reconnect
-`subx` in `/mcp` or restart Claude Code. Chat delegation still works.
+In narrow terminals, Claude Code may defer a pane Claude opens. Enter
+`/delegated-work` to open it yourself. If the pane can't connect after a
+mid-session install, reconnect `subx` in `/mcp` or restart Claude Code.
 
-- **Hints.** The proxy reads `CLAUDE_PROJECT_DIR` and the session ID at startup.
-  Closing the pane pauses polling. The mod still sends the latest session ID
-  after `/clear` or `/resume`. If the proxy is still starting, the mod retries
-  when it connects.
-- **Narrow terminals.** Claude Code holds back a pane that Claude opens in a
-  terminal under 144 columns, or 110 once the user has opened it. Claude gets
-  the reason, and `/delegated-work` still opens the pane.
-- **Workers.** Claude workers don't load the plugin, so a worker can't delegate
-  again.
-
-The desktop app has opened the pane, started tasks from it and from chat, and
-sent worker updates to the chat. The terminal has run every page. VS Code and
-mobile have only drawn the main pages in Claude Code's plugin test runner.
+The proxy starts with `CLAUDE_PROJECT_DIR` and `CLAUDE_CODE_SESSION_ID`. The mod
+sends the new session ID after `/clear` or `/resume`, even when the pane is
+closed. Closing the pane pauses
+[long polling](architecture.md#context-and-result-delivery). Claude workers
+disable the plugin to prevent recursive delegation.
 
 ## Verification boundary
 

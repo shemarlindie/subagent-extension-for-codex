@@ -2,8 +2,8 @@
 
 Use this guide to operate Delegated Work or check its user-visible behavior. The
 embedded panel and [standalone console](development.md#run-the-service) share
-one frontend. The guide names Codex as the host. In Claude Code, labels such as
-**Bring to Codex** name Claude Code instead.
+one frontend. This guide uses Codex labels and controls. See
+[Claude Code](host-capabilities.md#claude-code) for differences in the pane.
 
 - [Panel architecture](panel-architecture.md) covers implementation, including
   [loading and pending UI](panel-architecture.md#loading-and-pending-ui).
@@ -329,11 +329,12 @@ behind **+N more**, and a chip opens its attachment in Codex's viewer, or the
 panel's file viewer in
 [hosts that can't open files](host-capabilities.md#opening-files).
 
-In **New task**, **Advanced task** or a follow-up, choose **Attach files**, drop
-files onto the message, or paste a copied file or screenshot. You can attach any
-file, up to 20 per message and 50 MiB in total. In a composer, select a chip to
-open its file before sending. The panel's own viewer previews text and images
-only. Workers open other files with their own tools.
+In **New task**, **Advanced task** or a follow-up, attach up to 20 files
+totaling 50 MiB per message. In the
+[Claude Code pane](host-capabilities.md#claude-code), attach files by path. In
+Codex or the browser, choose **Attach files**, drop files onto the message, or
+paste a file or screenshot. Select a chip to open its file before sending. The
+panel previews text and images. Workers open other files with their own tools.
 
 Your messages and the parent agent's offer **Copy message** and the time sent.
 Actions appear on hover or keyboard focus, and stay visible on touch devices.

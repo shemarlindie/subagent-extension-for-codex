@@ -55,9 +55,9 @@ Start the service with the same `SUBAGENT_PLATFORM_DATA` value, then check the
 task list. The data directory holds the database, worktrees and admin token.
 
 Disconnecting a client leaves its tasks running. A service the plugin started
-exits about 15 seconds after its last Codex proxy and console disconnect and its
-tasks finish. A task waiting for input counts as unfinished. Services started
-another way run until you stop them.
+exits about 15 seconds after its last proxy and console disconnect and its tasks
+finish. A task waiting for input counts as unfinished. Services started another
+way run until you stop them.
 
 A clean shutdown interrupts active turns. After an unexpected restart, turns
 show as interrupted. A message the worker hadn't received yet goes with the next

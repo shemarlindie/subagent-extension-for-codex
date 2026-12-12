@@ -1,0 +1,151 @@
+# Claude Code mod
+
+Use this guide when changing the Delegated Work pane in
+[`src/hosts/claude-code/mod/`](../src/hosts/claude-code/mod/). The pane shares
+the [panel controller and feature logic](panel-architecture.md). Claude Code
+runs the mod without React, a DOM or Node.js.
+
+- [Panel behavior](panel-guide.md) describes the workflows both panels share.
+- [Claude Code capabilities](host-capabilities.md#claude-code) covers controls
+  and host limits.
+- [Architecture](architecture.md#runtime-boundaries) explains how the pane
+  connects to the service.
+
+## Claude Code API
+
+Checked against Claude Code **2.1.341** and **2.1.345** on December 12, 2026
+using the engines' type declarations, terminal sessions and simulated graphical
+surfaces. The plugin requires 2.1.341 or later.
+
+During `ui.render`, `register.tsx` calls
+[`$.ui.resolve(event)`](https://code.claude.com/docs/en/plugins/mods/interface)
+to get the current surface's elements. Claude Code supplies the JSX factory `h`
+and `Fragment`. Components run synchronously. `ui/elements.ts` wraps elements
+such as `Box`, `Text` and `Button`. We build controls such as `Field`, `Switch`
+and `Menu` from them.
+
+Use type-only imports from `claude-code`. During `npm ci`,
+[`prepare-mod-types.mjs`](../scripts/prepare-mod-types.mjs) downloads
+Anthropic's declarations to `node_modules/.cache/claude-code.d.ts` and checks
+their SHA-256 digest. The plugin declares its own state in
+[`types.d.ts`](../plugins/claude-code/types.d.ts).
+
+When raising the minimum version, compare the upstream file with the
+[declarations Claude Code writes](https://code.claude.com/docs/en/plugins/mods/create#get-type-definitions-for-your-version)
+in the fixture plugin's `.claude-plugin/types/claude-code/index.d.ts`. Ignore
+the version header and trailing blank lines. Pin the matching commit and digest,
+then run `npm run prepare` and `npm run typecheck`.
+
+## Module boundaries
+
+Paths below are relative to the mod unless they start with `src/`.
+
+| Area           | Responsibility                                                       |
+| -------------- | -------------------------------------------------------------------- |
+| `register.tsx` | Claude Code hooks, commands and the adapter for engine calls         |
+| `runtime/`     | Panel lifetime, transport, storage and Chat reading position         |
+| `app/`         | Choosing a page or dialog from controller state                      |
+| `layout/`      | Page structure, scrolling, headers, footers and notices              |
+| `features/`    | Feature views, drafts and pane-specific interactions                 |
+| `ui/`          | Shared controls, layout primitives and access to the current drawing |
+
+Keep private rows with their parent. Move a control to `ui/` when features share
+its behavior and presentation.
+
+Keep engine calls behind `runtime/host.ts` and service calls behind the
+controller. Let `register.tsx` handle session changes and visibility. An open
+request can succeed before the pane appears, so polling starts on the first
+draw.
+
+## State ownership and component patterns
+
+Read `view().state` for the current drawing. Keep state according to how long it
+needs to survive.
+
+| What needs to survive                                           | Where to keep it                                                    |
+| --------------------------------------------------------------- | ------------------------------------------------------------------- |
+| A redraw, such as an open menu or a search query                | `view().local`                                                      |
+| Leaving a task and returning, such as the selected tab or draft | `controller.session`, keyed by scope and ID                         |
+| Reopening a saved dialog                                        | `controller.dialogs` and `dialogField`                              |
+| A restart, for preferences the panel already persists           | The shared view-state adapters backed by `runtime/local-storage.ts` |
+
+Choose local keys by lifetime. `runtime/panel.ts` clears `page:` when the page
+changes, `dialog:` and `deletion:` when a dialog closes or changes kind, and
+`preview:` when task selection changes. Include the item ID when two rows can
+hold different values. Closing the pane keeps the panel alive.
+
+Use `local.set` to change a value and request a redraw. Use `local.hold` when
+another operation already requests one. Use `updateSession` to patch session
+memory and redraw.
+
+## Shared controls and forms
+
+- Use `Action`, `IconAction` and `RowButton` for presses. Return the action's
+  promise so the controller can report failures. VS Code and mobile show only
+  the label for buttons containing a `Box`. Dimming alone leaves a button
+  active.
+- Use `Switch` for settings, `Checkbox` for selection or explicit consent and
+  `Choice` for a list of values.
+- Use `Tabs` for views and filters, `Menu` for secondary actions and
+  `Disclosure` for expandable content. Pass expensive content as a function so
+  closed sections do no work.
+
+Use `Field` for text. Echoing a value on every redraw can overwrite newer
+keystrokes. `Field` tracks what the surface already shows, calls `onInput`
+before `onSubmit` and requests a redraw. A local search field needs only
+`onInput={(text) => local.hold(key, text)}`.
+
+## Page navigation and layout
+
+Route pages in `app/app.tsx`. A modal dialog replaces the current page in
+`app/dialog-page.tsx`. Use `Page` for a title and back action. Use `Frame` when
+a view needs its own header or footer and `FormFooter` for dialog actions. Keep
+scroll positioning in `Frame` and Chat reading decisions in
+`runtime/chat-reader.ts`.
+
+Use `Box` and `Text` from `ui/elements.ts`. Give long labels room to shrink and
+keep actions visible. Let controls wrap or stack with `Labeled` and `isRoomy()`.
+Use `isTerminal()` for differences in rendering, such as whole-cell spacing. A
+narrow desktop pane still supports graphical controls.
+
+Use the host's spacing and color tokens. Reuse `Icon` with a terminal glyph and
+artwork from `assets/icons/` when available. Use `motion` to respect reduced
+motion. On desktop, `isInteractive` lets animated SVGs keep running across
+redraws. VS Code ignores the flag. Keep interactive SVGs outside buttons and
+supply a text alternative yourself in the terminal, which omits SVGs.
+
+## Loading and pending UI
+
+Show `Loading` where content will appear. Use `Failure` with a retry action for
+a failed read.
+
+For a pane-only read, use `local.load` with a key that identifies the result. It
+starts one read per key and redraws when it settles. Use `local.clear(prefix)`
+to retry a group of related reads. For an async action, check that its target is
+still current before applying a late result. See
+`features/tasks/list-selection.ts` for a bulk action that preserves a newer
+selection.
+
+Paginate long lists and defer full file previews until opened. Claude Code
+truncates drawing text after 100,000 UTF-16 code units and can drop later
+controls. `ui/view.ts` budgets 95,000 to leave room. A drawing can also fail if
+one SVG exceeds 131,072 characters or its images total more than 2 MiB decoded.
+See [file and preview support](host-capabilities.md#claude-code).
+
+## Build and verification
+
+Run [the fixture mod](development.md#choosing-a-development-tool) with
+`npm run dev:mod`. Rebuild and restart the session after changes. The
+[project checks](development.md#checks) enforce import rules and keep
+`dist/mod.js` within Claude Code's per-file limit of 1 MiB.
+
+Run `claude plugin validate --strict <plugin-dir>` on the built plugin. For
+isolated probes, write tests with `claude-code/testing` in a separate plugin and
+run `claude plugin test <plugin-dir>`. This checks the element tree and
+interactions for each surface you specify. Use Vitest for repository tests.
+
+Follow the [design review](ui-verification.md#design-review). For fields, type
+through a redraw and submit with Enter. For navigation, leave and return with a
+draft or a pending read. Check terminal controls and graphical rendering
+separately. A renderer replay can check layout. Verify focus, scrolling and
+session changes in the host before claiming support.

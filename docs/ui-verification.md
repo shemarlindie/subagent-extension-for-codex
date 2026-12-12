@@ -1,7 +1,8 @@
 # UI verification
 
-Use this guide to check panel changes in a browser and in Codex, in both the
-inline widget and the expanded panel.
+Use the [design review](#design-review) for both panels. For the Claude Code
+pane, follow [mod verification](claude-code-mod.md#build-and-verification). The
+browser workflow below covers the console and the Codex panel.
 [Local development](development.md#panel-dev-host) covers dev host setup, live
 service connections and [fixture recording](development.md#recorded-fixtures).
 
@@ -253,7 +254,7 @@ each side shows the expected behavior.
 
 ## Design review
 
-Check the rendered panel against these points during the workflow above:
+Check each affected surface at narrow and wide widths and in both themes.
 
 - The next step is obvious, and each state the workflow checks has a designed
   view, per
@@ -263,9 +264,9 @@ Check the rendered panel against these points during the workflow above:
   easy to miss, so check with **Slow async reads** or a recording with delayed
   reads.
 - Hierarchy, spacing, alignment and typography match nearby UI.
-- Controls reuse [Shared controls](panel-architecture.md#shared-controls),
-  icon-only controls have accessible names, and focus order and touch targets
-  work.
+- Controls follow the
+  [shared conventions](panel-architecture.md#shared-controls), icon-only
+  controls have accessible names, and focus order and touch targets work.
 - Text meets WCAG AA contrast (4.5:1 for body text, 3:1 for large text and UI
   components) in each host theme.
 
