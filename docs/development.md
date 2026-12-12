@@ -505,7 +505,8 @@ Development services are left alone. A failed requested stop returns exit 1 even
 if installation or removal succeeded.
 
 Restart the host to load the new proxy and skills. For same-version backend
-changes, stop the service too. The next proxy call starts it again.
+changes, stop the service too. The next proxy call starts it again. After
+uninstalling, close existing host connections so the service can exit when idle.
 
 The script honors `CODEX_BIN`, `CODEX_HOME` and the shell's
 `SUBAGENT_PLATFORM_DATA`. It ignores the checkout's `.env`.

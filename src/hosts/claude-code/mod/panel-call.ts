@@ -44,6 +44,7 @@ export async function restorePaneKey($: EngineInterface) {
 export async function publishPaneVerifier($: EngineInterface) {
   try {
     const bytes = new TextEncoder().encode(await getKey($));
+    // Claude Code's encoder type permits shared buffers, which digest rejects.
     const digest = await crypto.subtle.digest("SHA-256", bytes.slice());
 
     const verifier = Array.from(new Uint8Array(digest), (byte) =>

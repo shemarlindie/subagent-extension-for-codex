@@ -13,9 +13,14 @@ runs the mod without React, a DOM or Node.js.
 
 ## Claude Code API
 
-Checked against Claude Code **2.1.341** and **2.1.345** on December 12, 2026
-using the engines' type declarations, terminal sessions and simulated graphical
-surfaces. The plugin requires 2.1.341 or later.
+The plugin requires Claude Code **2.1.341** or later. On December 12, 2026, we
+checked Claude Code's declarations, ran terminal sessions and simulated
+graphical surfaces on **2.1.341** and **2.1.345**. See
+[host verification](host-capabilities.md#claude-code) for live coverage.
+
+The declarations direct hooks to `$.clock` for timers. The pane uses
+`setTimeout` and `setInterval`, which ran in both terminal versions despite
+being absent from the declarations. Recheck them when upgrading.
 
 During `ui.render`, `register.tsx` calls
 [`$.ui.resolve(event)`](https://code.claude.com/docs/en/plugins/mods/interface)
@@ -32,9 +37,10 @@ their SHA-256 digest. The plugin declares its own state in
 
 When raising the minimum version, compare the upstream file with the
 [declarations Claude Code writes](https://code.claude.com/docs/en/plugins/mods/create#get-type-definitions-for-your-version)
-in the fixture plugin's `.claude-plugin/types/claude-code/index.d.ts`. Ignore
-the version header and trailing blank lines. Pin the matching commit and digest,
-then run `npm run prepare` and `npm run typecheck`.
+to `.claude-plugin/types/claude-code/index.d.ts` inside the fixture plugin
+(`.subagent-extension-for-codex/dev-mod/`). Ignore the version header and
+trailing blank lines. Pin the matching commit and digest, then run
+`npm run prepare` and `npm run typecheck`.
 
 ## Module boundaries
 

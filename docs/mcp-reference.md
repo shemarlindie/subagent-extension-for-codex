@@ -294,8 +294,8 @@ restored messages.
 
 `app_wait_for_updates` waits up to 25 seconds for a revision or targeted reply
 draft to change. It returns immediately if you omit `after` or leave `wait_ms`
-at 0. Set `replaces` to the previous `wait_id` to end that wait, even if it
-arrives up to 30 seconds later.
+at 0. Set `replaces` to the previous `wait_id` to end that wait, even if the
+earlier request arrives up to 30 seconds after its replacement.
 
 A revision is `bootId:count`. Compare counts only within one boot. A service
 restart changes the boot ID. Saving settings advances the revision.

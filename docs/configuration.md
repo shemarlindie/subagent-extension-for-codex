@@ -192,9 +192,9 @@ keeps them saved.
 
 Open **Settings** and choose **Import and export**.
 
-Exports include the current host's default provider and inactive budget limits.
-Importing sets the provider for the receiving host only. Approve projects
-separately on each computer.
+Exports preserve your saved defaults, including the current host's provider and
+inactive budget amounts. Importing sets the provider for the receiving host
+only. Approve projects separately on each computer.
 
 **Export file** saves a JSON file. In a browser, it's a normal download that
 follows your browser's preferences. In a host that supports file downloads, the

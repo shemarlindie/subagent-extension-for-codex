@@ -167,8 +167,12 @@ Claude Code 2.1.341 or later can delegate through the plugin's `subx` MCP
 server. Enter `/delegated-work` to open the pane, or ask Claude to open a
 specific task with `open_panel`.
 
-The pane differs from the [Codex panel](panel-guide.md) in a few ways. See
+In the desktop app, we opened the pane, started tasks from the pane and chat,
+and received worker updates in chat. We ran every page in the terminal. For VS
+Code and mobile, we checked the main pages only in simulations. See
 [versions checked](claude-code-mod.md#claude-code-api).
+
+The pane differs from the [Codex panel](panel-guide.md) in a few ways.
 
 - **Attach** accepts a file path, absolute or relative to the session folder.
   Type or paste the path. Each file can be up to 4 MiB.
