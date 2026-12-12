@@ -218,9 +218,12 @@ Resolving it is read-only.
 owns precedence and registration rules. Task selection, forms and polling
 respect the current scope and discard stale responses.
 
-The console's SSE notifications only tell it when to read the panel's view
-again. The embedded panel holds one long poll, which returns that view with each
-change, so a change needs no read after the poll returns.
+The Codex panel and Claude Code pane long-poll the service for updates. When
+hidden, they let the current poll finish and pause new polls until visible
+again. After a pause or connection failure, the next poll returns without
+waiting for a change.
+
+The browser console receives updates through server-sent events (SSE).
 
 The parent learns of worker results by polling `list_messages`. The service
 records which updates the parent has read, and the panel can send the rest to
