@@ -128,6 +128,8 @@ export class UpdateFollower {
         }
 
         replaces = undefined;
+        // Confirm recovery without waiting for a change on an idle service.
+        this.revision = undefined;
         this.context.status(CONNECTION.reconnecting);
         await sleep(retryMs);
         retryMs = Math.min(retryMs * 2, MAX_RETRY_MS);

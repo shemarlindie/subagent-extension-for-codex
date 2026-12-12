@@ -131,9 +131,10 @@ test("a failed wait reports reconnecting and retries after 2 s, doubling to 30 s
     return { revision: "boot:1" };
   });
 
-  follower.follow();
+  follower.follow("boot:1");
   await vi.advanceTimersByTimeAsync(0);
   assert.equal(calls.length, 1);
+  assert.equal(calls[0]?.after, "boot:1");
   assert.deepEqual(statuses, ["Reconnecting…"]);
 
   for (const [delay, count] of [
@@ -148,6 +149,8 @@ test("a failed wait reports reconnecting and retries after 2 s, doubling to 30 s
     assert.equal(calls.length, count - 1);
     await vi.advanceTimersByTimeAsync(1);
     assert.equal(calls.length, count);
+    // Even an idle service must answer the retry immediately.
+    assert.equal(calls.at(-1)?.after, undefined);
   }
 
   assert.equal(statuses.at(-1), "Connected");
