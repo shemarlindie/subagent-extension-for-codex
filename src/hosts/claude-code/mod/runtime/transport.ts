@@ -37,7 +37,9 @@ export class ModTransport implements Transport {
     return Promise.resolve();
   }
 
-  initialConversation() {
+  async initialConversation() {
+    while (this.paused) await this.paused.promise;
+
     return this.host.sessionId();
   }
 

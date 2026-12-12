@@ -34,7 +34,8 @@ export async function createPanel(host: Host): Promise<Panel> {
   const storage = await localStorageOver(host);
   const transport = new ModTransport(host);
   const visibility = new Set<() => void>();
-  let visible = true;
+  let visible = false;
+  transport.setVisible(false);
 
   const controller = new Controller(
     transport,
@@ -53,25 +54,27 @@ export async function createPanel(host: Host): Promise<Panel> {
 
   const reader = new ChatReader(controller, host, () => visible);
   const local = new LocalState(host.redraw);
-  let { page } = controller.getSnapshot();
-  let dialog = controller.getSnapshot().dialog?.kind;
+  let previous = controller.getSnapshot();
 
   controller.subscribe(() => {
-    const { dialog: open, page: currentPage } = controller.getSnapshot();
+    const state = controller.getSnapshot();
 
     // A closed dialog forgets its choices, so it reopens as new.
-    if (dialog && dialog !== open?.kind) DIALOG_STATE.forEach(local.clear);
-    dialog = open?.kind;
-    if (page !== currentPage) local.clear(PAGE_STATE);
-    page = currentPage;
+    if (previous.dialog && previous.dialog.kind !== state.dialog?.kind) {
+      DIALOG_STATE.forEach(local.clear);
+    }
+
+    if (previous.page !== state.page) local.clear(PAGE_STATE);
+    previous = state;
     host.redraw();
   });
 
   // Running tasks show their elapsed time, and countdowns show minutes.
   setInterval(() => {
+    if (!visible) return;
     const running = controller.getSnapshot().tasks.some(runtimeLive);
 
-    if (visible && (running || new Date().getSeconds() === 0)) host.redraw();
+    if (running || new Date().getSeconds() === 0) host.redraw();
   }, 1000);
 
   refreshOnReset(controller);

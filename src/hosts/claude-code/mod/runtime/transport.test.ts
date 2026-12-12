@@ -19,14 +19,17 @@ function setup() {
   return { transport, call, sessionId };
 }
 
-test("a closed pane holds its update wait until it opens again", async () => {
-  const { transport, call } = setup();
+test("a closed pane holds startup and update waits until it opens", async () => {
+  const { transport, call, sessionId } = setup();
   transport.setVisible(false);
+  const initial = transport.initialConversation();
   const wait = transport.tool("app_wait_for_updates");
   await transport.tool("list_projects");
   expect(call).toHaveBeenCalledExactlyOnceWith("list_projects", {});
 
+  expect(sessionId).not.toHaveBeenCalled();
   transport.setVisible(true);
+  await expect(initial).resolves.toBe("session");
   await wait;
   expect(call).toHaveBeenCalledTimes(2);
   expect(call).toHaveBeenLastCalledWith("app_wait_for_updates", {});

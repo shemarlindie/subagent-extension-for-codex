@@ -58,7 +58,6 @@ declare module "claude-code" {
     borderColor?: string;
     borderDimColor?: boolean;
     backgroundColor?: string;
-    overflowX?: "visible" | "scroll";
     overflowY?: "scroll";
   };
 
@@ -72,12 +71,7 @@ declare module "claude-code" {
     mono?: boolean;
     /** Digits of one width, for numbers that change or line up. */
     tabular?: boolean;
-    italic?: boolean;
-    underline?: boolean;
-    strikethrough?: boolean;
-    inverse?: boolean;
     wrap?: "wrap" | "truncate-end" | "truncate-middle" | "truncate-start";
-    maxLines?: number;
   };
 
   export type ButtonProps = WithChildren & {
@@ -127,8 +121,6 @@ declare module "claude-code" {
     key?: string;
     text: string;
     dimColor?: boolean;
-    onLinkPress?: (link: { href: string }) => void | Promise<unknown>;
-    pressableLinks?: readonly string[];
   };
 
   export type ProgressProps = {
@@ -196,8 +188,6 @@ declare module "claude-code" {
         focus?: true;
         placement?: "widget" | "full";
       }): Promise<{ isPlaced: boolean; reason?: string }>;
-      close(pane: { id: string }): Promise<void>;
-      toast(text: string, options?: { timeoutMs?: number }): void;
       log(text: string, options?: { to: "debug" }): void;
       copy(args: {
         text: string;
@@ -206,7 +196,6 @@ declare module "claude-code" {
       scroll(args: {
         to: "start" | "end" | { key: string };
         in?: string;
-        block?: "start" | "center" | "end" | "nearest";
       }): Promise<unknown>;
       /** Moves focus within a pane that holds the keys, once the element draws. */
       focus(args: { requestId: string; key: string }): Promise<unknown>;
@@ -218,7 +207,6 @@ declare module "claude-code" {
       register(command: {
         name: string;
         description: string;
-        argumentHint?: string;
         immediate?: true;
       }): Promise<unknown>;
     };
@@ -251,9 +239,6 @@ declare module "claude-code" {
       delete(key: string): Promise<unknown>;
       keys(): Promise<string[]>;
     };
-    clock: {
-      every(ms: number, run: () => void): { cancel(): void };
-    };
     fs: {
       read(path: string, options: { as: "bytes" }): Promise<{ base64: string }>;
     };
@@ -261,9 +246,7 @@ declare module "claude-code" {
 
   export type PaneEvent = {
     surface: Surface;
-    viewport?: { columns: number; rows: number; isFullscreen?: boolean };
     props: {
-      isFocused: boolean;
       bodyColumns: number;
       placement: "dock" | "inline" | "widget" | "full";
       scroll: { offset: number; bodyRows: number };

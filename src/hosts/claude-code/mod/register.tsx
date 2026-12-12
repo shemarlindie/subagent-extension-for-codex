@@ -23,7 +23,6 @@ function engineHost($: Engine, directory: string): Host {
     directory,
     sessionId: () => $.session.id(),
     redraw: () => $.ui.invalidate("ui.render"),
-    toast: (text) => $.ui.toast(text),
     log: (text) => $.ui.log(text, { to: "debug" }),
     async submit(text) {
       await $.prompt.submit({ text, asUser: true });
@@ -177,7 +176,7 @@ export function register(on: On) {
     () => ({ isOffered: false }),
   );
 
-  /** Starts the panel on its first opening and resumes its reads after. */
+  /** Shares one panel across openings and retries a failed initialization. */
   function ensurePanel(host: Host) {
     opening ??= createPanel(host).then(
       (created) => (panel = created),
@@ -186,8 +185,6 @@ export function register(on: On) {
         throw error;
       },
     );
-
-    panel?.setVisible(true);
 
     return opening;
   }
@@ -258,6 +255,8 @@ export function register(on: On) {
     "ui.render",
     { component: "Pane", requestId: PANE_ID },
     async ($, event) => {
+      // Claude Code can defer placement until the terminal widens.
+      panel?.setVisible(true);
       panel?.reader.drawn(event.props.scroll.offset);
 
       return drawWith($.ui.resolve(event), panel, event, () =>

@@ -10,7 +10,6 @@ export type Host = {
   /** The current session, which `/clear` replaces. */
   sessionId: () => Promise<string>;
   redraw: () => void;
-  toast: (text: string) => void;
   log: (text: string) => void;
   /** Sends a prompt to this session as the user's own message. */
   submit: (text: string) => Promise<void>;
