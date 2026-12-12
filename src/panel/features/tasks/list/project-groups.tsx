@@ -1,15 +1,12 @@
 import { Accordion } from "@base-ui/react/accordion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import {
-  MISSING_CHECKOUTS,
-  projectKey,
-} from "../../../../core/shared/projects/project-key.ts";
+import { MISSING_CHECKOUTS } from "../../../../core/shared/projects/project-key.ts";
 import { READ_COMPLETED_PAGE_SIZE } from "../../../../core/shared/tasks/read-completed-pages.ts";
 import type { Project, Task } from "../../../app/state/types.ts";
 import { useCollapsedProjects } from "./collapsed-projects.ts";
 import { ProjectGroupMenu } from "./project-group-menu.tsx";
-import { GROUP_ROW_LIMIT, groupRows, tasksByProject } from "./selectors.ts";
+import { GROUP_ROW_LIMIT, groupRows, type ProjectTasks } from "./selectors.ts";
 import { TaskGroup } from "./task-group.tsx";
 
 /**
@@ -18,13 +15,12 @@ import { TaskGroup } from "./task-group.tsx";
  * loads its next page of them.
  */
 export function useProjectGroups(
-  tasks: Task[],
+  groups: ProjectTasks[],
   search: string,
-  current?: string,
-  unloaded: (project: string) => number = () => 0,
-  loadMore: (project: string) => void = () => {},
+  current: string | undefined,
+  unloaded: (project: string) => number,
+  loadMore: (project: string) => void,
 ) {
-  const groups = tasksByProject(tasks);
   const capped = !search && groups.length > 1;
   const [isOpen, setGroupOpen] = useCollapsedProjects();
   // How many rows each group shows, for groups that show more than the first few.
@@ -40,9 +36,12 @@ export function useProjectGroups(
 
     revealed.current = current;
 
-    const task = tasks.find((task) => task.id === current);
-    if (task) setGroupOpen(projectKey(task), true);
-  }, [current, tasks, setGroupOpen]);
+    const group = groups.find(({ tasks }) =>
+      tasks.some((task) => task.id === current),
+    );
+
+    if (group) setGroupOpen(group.project, true);
+  }, [current, groups, setGroupOpen]);
 
   const setOpenGroups = (open: string[]) => {
     for (const { project } of groups) {

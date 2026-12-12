@@ -35,11 +35,15 @@ export function ProjectScope() {
   const value = project ?? repository ?? "";
   const choices = projectChoices({ projects, repository, project });
 
-  const selectedOptionKnown = value === "" || choices.has(value);
-
-  const loading = !projectsLoaded && !selectedOptionKnown;
-
   const disabled = !connected || !scopeKnown || !projectsLoaded || busy;
+
+  const selectProject = (key: string) => {
+    const target = choices.get(key);
+
+    return controller.run(() =>
+      controller.changeProject(target?.repository, target?.project),
+    );
+  };
 
   return (
     <div className="project-scope">
@@ -50,9 +54,6 @@ export function ProjectScope() {
         appearance="inline"
         value={value}
         disabled={disabled}
-        loading={loading}
-        loadingLabel="Loading project options"
-        placeholder={loading ? "Loading…" : undefined}
         options={[
           { value: "", label: "All projects" },
           ...[...choices].map(([key, project]) => ({
@@ -61,14 +62,7 @@ export function ProjectScope() {
             description: project.repository,
           })),
         ]}
-        onValueChange={(value) =>
-          controller.run(() =>
-            controller.changeProject(
-              choices.get(value)?.repository,
-              choices.get(value)?.project,
-            ),
-          )
-        }
+        onValueChange={selectProject}
         action={
           manageable
             ? {

@@ -9,7 +9,7 @@ type PinnedGroupProps = {
   /** The pinned tasks shown, in the group's order. */
   tasks: Task[];
   /** Names each row's project, when the list spans several projects. */
-  projectName?: (repository: string) => string;
+  projectName?: (project: string) => string;
   /** Whether rows can move, which selecting tasks turns off. */
   reorderable: boolean;
   renderRow: (task: Task, project?: string, reorder?: RowReorder) => ReactNode;

@@ -22,7 +22,7 @@ export function CheckoutLabel({
       triggerLabel={null}
       content={<CheckoutDetails checkout={checkout} />}
     >
-      <span className={className}>
+      <span className={"checkout-label " + className}>
         <span className="visually-hidden">Checkout {label}</span>
         <Icon name="git-merge" size={10} />
         <span className="checkout-label-text" aria-hidden="true">

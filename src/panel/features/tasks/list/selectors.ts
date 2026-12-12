@@ -130,39 +130,38 @@ export const listedTask = (
  * filter, then the rest, grouped by project across projects. Under Unread,
  * the marked task stays listed once read, until another is chosen.
  */
-export const visibleTasks = (state: TaskListState) => {
+export function visibleTaskList(state: TaskListState) {
   const filter = effectiveFilter(state);
   const scoped = scopedTasks(state);
 
-  const tasks = scoped.filter(
+  const pinned = pinnedTasks(scoped);
+
+  const unpinned = scoped.filter(
     (task) =>
       !isPinned(task) &&
       (matchesFilter(task, filter) ||
         (filter === "unread" && task.id === listedTask(state))),
   );
 
-  return [
-    ...pinnedTasks(scoped),
-    ...(state.repository
-      ? tasks
-      : tasksByProject(tasks).flatMap((group) => group.tasks)),
+  const groups = state.repository ? [] : tasksByProject(unpinned);
+
+  const tasks = [
+    ...pinned,
+    ...(state.repository ? unpinned : groups.flatMap((group) => group.tasks)),
   ];
-};
 
-type ProjectTasks = { project: string; tasks: Task[] };
+  return { filter, pinned, unpinned, groups, tasks };
+}
 
-// Groups keep the list's order: each project sits where its first task was.
-export function tasksByProject(tasks: Task[]): ProjectTasks[] {
-  const groups = new Map<string, Task[]>();
+/** All listed rows in display order, including rows hidden by a collapsed group. */
+export const visibleTasks = (state: TaskListState) =>
+  visibleTaskList(state).tasks;
 
-  for (const task of tasks) {
-    const key = projectKey(task);
-    const group = groups.get(key);
+export type ProjectTasks = { project: string; tasks: Task[] };
 
-    if (group) group.push(task);
-    else groups.set(key, [task]);
-  }
-
+/** Keep groups in first-task order, with unresolved history last. */
+function tasksByProject(tasks: Task[]): ProjectTasks[] {
+  const groups = Map.groupBy(tasks, projectKey);
   const missing = groups.get(MISSING_CHECKOUTS);
 
   if (missing) {
@@ -232,16 +231,16 @@ export function unloadedTasks(
     | "project"
     | "search"
   >,
-  repository = state.project ?? state.repository,
+  project = state.project ?? state.repository,
 ) {
   const counts =
     state.search && state.readCompletedPages.search === state.search
       ? state.readCompletedMatching
       : state.readCompleted;
 
-  return Object.entries(counts ?? {})
-    .filter(([project]) => !repository || project === repository)
-    .reduce((total, [, count]) => total + count, 0);
+  if (project) return counts?.[project] ?? 0;
+
+  return Object.values(counts ?? {}).reduce((total, count) => total + count, 0);
 }
 
 // Done and All count read completed tasks the list hasn't loaded.

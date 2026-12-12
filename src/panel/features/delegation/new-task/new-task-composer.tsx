@@ -28,7 +28,7 @@ import { FolderTrustDialog } from "../../projects/folder-trust-dialog.tsx";
 import { DELEGATE_FORM_FIELDS } from "../delegate-initial-values.ts";
 import { readFailure } from "../delegate-reads.ts";
 import type { DelegateValues } from "../delegate-values.ts";
-import { composerWorker, projectGit, taskWorkerStatus } from "../delegation.ts";
+import { composerWorker, taskWorkerStatus } from "../delegation.ts";
 import { WorkspaceNoteView } from "../fields/workspace-note-view.tsx";
 import { useAsyncDefaults, useTaskWorker } from "../use-async-defaults.ts";
 import { useProjectWorkers } from "../use-project-workers.ts";
@@ -123,9 +123,8 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
   });
 
   // A removed checkout or a draft from another scope needs an explicit choice.
-  const repository =
-    choices.find((row) => row.repository === chosenRepository)?.repository ??
-    "";
+  const checkout = choices.find((row) => row.repository === chosenRepository);
+  const repository = checkout ? checkout.repository : "";
 
   const project = useProjectWorkers(repository, scope.workers);
 
@@ -301,7 +300,7 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
           <div className="chat-composer-field-feedback">
             <WorkspaceNoteView
               note={workspaceNote({
-                git: projectGit(scope, repository),
+                git: checkout?.git,
                 savedStrategy: newTask.defaults?.task.workspace_strategy,
                 readOnly: readOnlyRole(worker.profile),
               })}

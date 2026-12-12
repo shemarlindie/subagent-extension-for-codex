@@ -66,6 +66,14 @@ export function projectGroupName(key: string, target?: Project) {
   );
 }
 
+/** Name the current scope even when only a linked checkout is registered. */
+export function projectScopeName(key: string | undefined, projects: Project[]) {
+  if (!key) return "All projects";
+  const main = projects.find((row) => row.repository === key);
+
+  return projectGroupName(key, main);
+}
+
 /** Whether a project's tasks must run in place, because worktrees need a commit. */
 export const runsInPlace = (git?: GitState) =>
   git === "none" || git === "no_commits";

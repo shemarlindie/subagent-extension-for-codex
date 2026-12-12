@@ -3,7 +3,7 @@ import { useRef } from "react";
 
 import { NewTaskButton } from "../features/delegation/new-task/new-task-button.tsx";
 import { ProjectScope } from "../features/projects/project-scope.tsx";
-import { projectGroupName } from "../features/projects/selectors.ts";
+import { projectScopeName } from "../features/projects/selectors.ts";
 import { PlanUsageMeter } from "../features/providers/plan-usage-meter.tsx";
 import { PendingUpdatesIndicator } from "../features/tasks/pending-updates/pending-updates-indicator.tsx";
 import { Button, buttonClass } from "../shared/components/button/button.tsx";
@@ -65,15 +65,6 @@ export function Header({ taskRail }: HeaderProps) {
 
   const settings = () => controller.run(() => controller.settings());
 
-  const group = project ?? repository;
-
-  const projectName = group
-    ? projectGroupName(
-        group,
-        projects.find((row) => row.repository === group),
-      )
-    : "All projects";
-
   return (
     <header>
       <TaskListToggle rail={taskRail} />
@@ -81,7 +72,7 @@ export function Header({ taskRail }: HeaderProps) {
       <div className="brand">
         {threadMode ? (
           <strong id="project-name" title={repository}>
-            {projectName}
+            {projectScopeName(project ?? repository, projects)}
           </strong>
         ) : (
           <>

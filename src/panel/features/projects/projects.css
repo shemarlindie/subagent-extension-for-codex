@@ -8,10 +8,12 @@
   flex-wrap: wrap;
 }
 .managed-branch {
+  max-width: 42%;
+}
+.checkout-label {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  max-width: 42%;
 }
 .checkout-label-text {
   min-width: 0;
@@ -29,7 +31,7 @@
   font-weight: 600;
 }
 .checkout-details svg,
-.managed-branch svg {
+.checkout-label svg {
   flex: none;
 }
 .checkout-details code {

@@ -13,7 +13,7 @@ import {
 import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap.tsx";
 import { MotionContent } from "../../../shared/components/motion/motion-content.tsx";
 import { TooltipWrapper } from "../../../shared/components/tooltip.tsx";
-import { projectGroupName } from "../../projects/selectors.ts";
+import { projectScopeName } from "../../projects/selectors.ts";
 import { WorkerReadinessNotice } from "../../providers/worker-readiness-notice.tsx";
 import { TaskStatus } from "../shared/status.tsx";
 
@@ -22,7 +22,7 @@ export function InlinePreview() {
 
   const {
     tasks,
-    project: group,
+    project,
     repository,
     selected,
     projects,
@@ -49,9 +49,8 @@ export function InlinePreview() {
   ]);
 
   // Summarize the whole scope, independent of the expanded view's list filters.
-  const projectTasks = tasks.filter(
-    (task) => !repository || projectKey(task) === (group ?? repository),
-  );
+  const key = project ?? repository;
+  const projectTasks = tasks.filter((task) => !key || projectKey(task) === key);
 
   const attention = projectTasks.filter(
     (task) => statusFilter(task) === "attention",
@@ -68,9 +67,6 @@ export function InlinePreview() {
     attention.at(0) ??
     working.at(0) ??
     projectTasks.at(0);
-
-  const key = group ?? repository;
-  const project = projects.find((project) => project.repository === key);
 
   const counts = [
     projectTasks.length > 0 &&
@@ -111,7 +107,7 @@ export function InlinePreview() {
         )}
       </div>
       <p className="preview-scope muted">
-        {key ? projectGroupName(key, project) : "All projects"}
+        {projectScopeName(key, projects)}
         {" · "}
         {conversation ? "This conversation" : "All conversations"}
       </p>

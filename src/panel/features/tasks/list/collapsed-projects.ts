@@ -17,15 +17,15 @@ export function useCollapsedProjects() {
     overrides.has(key) === (key === MISSING_CHECKOUTS);
 
   const setGroupOpen = useCallback(
-    (repository: string, open: boolean) =>
+    (project: string, open: boolean) =>
       setOverrides((current) => {
-        const override = open === (repository === MISSING_CHECKOUTS);
-        if (current.has(repository) === override) return current;
+        const override = open === (project === MISSING_CHECKOUTS);
+        if (current.has(project) === override) return current;
 
         const next = new Set(current);
 
-        if (override) next.add(repository);
-        else next.delete(repository);
+        if (override) next.add(project);
+        else next.delete(project);
 
         return next;
       }),

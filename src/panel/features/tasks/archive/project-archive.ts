@@ -30,14 +30,12 @@ export async function readArchivedTasks(
 export function projectArchive(
   controller: Controller,
   { tasks, readCompleted }: Pick<Snapshot, "tasks" | "readCompleted">,
-  repository: string,
+  project: string,
 ) {
-  const unloaded = readCompleted?.[repository] ?? 0;
+  const unloaded = readCompleted?.[project] ?? 0;
 
   const inProject = (tasks: Task[]) =>
-    tasks.filter(
-      (task) => projectKey(task) === repository && !task.archived_at,
-    );
+    tasks.filter((task) => projectKey(task) === project && !task.archived_at);
 
   const listed = inProject(tasks);
 
@@ -49,7 +47,7 @@ export function projectArchive(
       ? (
           await controller.tool<TaskList>(
             "app_list_tasks",
-            projectTaskArgs(controller.getSnapshot(), repository),
+            projectTaskArgs(controller.getSnapshot(), project),
           )
         ).tasks
       : tasks;

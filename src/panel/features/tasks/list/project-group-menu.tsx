@@ -45,7 +45,7 @@ export function ProjectGroupMenu({
           </Menu.Item>
         )}
         {target && <Menu.Separator />}
-        <ProjectArchiveItems repository={project} />
+        <ProjectArchiveItems project={project} />
       </MenuPopup>
     </Menu.Root>
   );

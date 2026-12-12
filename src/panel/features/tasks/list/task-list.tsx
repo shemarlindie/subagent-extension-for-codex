@@ -14,7 +14,6 @@ import {
   useSnapshot,
 } from "../../../app/state/controller-context.tsx";
 import {
-  effectiveFilter,
   emptyListText,
   listedTask,
   listsReadCompleted,
@@ -23,7 +22,7 @@ import {
   scopedTasks,
   TASK_LIST_FIELDS,
   unloadedTasks,
-  visibleTasks,
+  visibleTaskList,
 } from "../../../app/state/selectors.ts";
 import type { Task } from "../../../app/state/types.ts";
 import { Button } from "../../../shared/components/button/button.tsx";
@@ -32,7 +31,6 @@ import { useListMotion } from "../../../shared/components/motion/use-list-motion
 import { animateScrollIntoView } from "../../../shared/utils/animate-scroll-into-view.ts";
 import { NewTaskRow } from "../../delegation/new-task/new-task-row.tsx";
 import { projectGroupName } from "../../projects/selectors.ts";
-import { isPinned } from "../pins/pin-order.ts";
 import { PinnedGroup } from "./pinned-group.tsx";
 import { ProjectGroups, useProjectGroups } from "./project-groups.tsx";
 import { keepRowFocus, visibleRow } from "./row-focus.ts";
@@ -100,8 +98,7 @@ export function TaskList() {
     (state) => ({ composing: Boolean(state.newTask) }),
   );
 
-  const tasks = visibleTasks(list);
-  const filter = effectiveFilter(list);
+  const { filter, tasks, pinned, unpinned, groups } = visibleTaskList(list);
   // The count includes read completed tasks the list hasn't loaded.
   const unloaded = listsReadCompleted(filter) ? unloadedTasks(list) : 0;
   const count = tasks.length + unloaded;
@@ -121,15 +118,13 @@ export function TaskList() {
       : projectGroupName(key, choices.get(key));
 
   const current = listedTask(list);
-  const pinned = tasks.filter(isPinned);
-  const unpinned = tasks.filter((task) => !isPinned(task));
 
   const projectGroups = useProjectGroups(
-    list.repository ? [] : unpinned,
+    groups,
     list.search,
     current,
-    (repository) => (unloaded ? unloadedTasks(list, repository) : 0),
-    (repository) => controller.readCompletedPaging.showMore(repository),
+    (project) => (unloaded ? unloadedTasks(list, project) : 0),
+    (project) => controller.readCompletedPaging.showMore(project),
   );
 
   const shown = [
@@ -317,9 +312,9 @@ export function TaskList() {
           : empty;
       }
 
-      const repository = list.project ?? list.repository;
+      const project = list.project ?? list.repository;
 
-      if (repository) {
+      if (project) {
         return (
           <>
             {renderTasks(unpinned)}
@@ -327,9 +322,9 @@ export function TaskList() {
               <div className="task-group-footer">
                 <ShowMoreRow
                   unloaded={unloaded}
-                  loading={list.readCompletedPages.loading === repository}
+                  loading={list.readCompletedPages.loading === project}
                   onShowMore={() =>
-                    controller.readCompletedPaging.showMore(repository)
+                    controller.readCompletedPaging.showMore(project)
                   }
                 />
               </div>
