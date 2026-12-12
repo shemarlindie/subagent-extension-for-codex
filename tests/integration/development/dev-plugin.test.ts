@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
 import {
   copyFile,
+  cp,
   mkdir,
   mkdtemp,
   readdir,
@@ -60,12 +61,6 @@ async function fixture(t: TestContext) {
     "scripts/dev-plugin-service.mjs",
     "scripts/assemble-release.mjs",
     ".agents/plugins/marketplace.json",
-    "plugins/codex/package.json",
-    "plugins/codex/plugin.json",
-    "plugins/claude-code/package.json",
-    "plugins/claude-code/hooks/hooks.json",
-    "plugins/claude-code/.mcp.json",
-    "plugins/claude-code/.claude-plugin/plugin.json",
     "README.md",
     "LICENSE",
     "src/core/service/platform/service/environment.ts",
@@ -75,6 +70,8 @@ async function fixture(t: TestContext) {
     await mkdir(dirname(target), { recursive: true });
     await copyFile(file, target);
   }
+
+  await cp("plugins", join(checkout, "plugins"), { recursive: true });
 
   for (const directory of ["migrations", "assets", "skills"]) {
     await mkdir(join(checkout, directory));
@@ -256,6 +253,9 @@ describe.skipIf(!claude || process.platform === "win32")(
 
       assert.ok(files.includes("new"));
       assert.ok(!files.includes("old"));
+      assert.ok(files.includes("claude-code-stdio.js"));
+      assert.ok(files.includes("mod.js"));
+      assert.ok(!files.includes("stdio.js"));
 
       await run(`uninstall ${host}`);
       await run(`uninstall ${host}`);

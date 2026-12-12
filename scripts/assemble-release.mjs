@@ -68,9 +68,6 @@ const copy = {
   filter: (path) => !junk.test(basename(path)),
 };
 
-/** The built files that only the Claude Code plugin loads. */
-const claudeCodeOnly = /^(mod|claude-code-stdio)\./;
-
 const allHosts = readdirSync("plugins", { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name);
@@ -93,15 +90,15 @@ for (const host of hosts) {
   const claudeManifest = join(source, ".claude-plugin/plugin.json");
   const forClaudeCode = existsSync(claudeManifest);
 
+  const exclude = forClaudeCode ? /^stdio\./ : /^(mod|claude-code-stdio)\./;
+
   rmSync(out, { recursive: true, force: true });
   cpSync(source, out, copy);
 
   for (const path of shared) {
     cpSync(path, join(out, path), {
       ...copy,
-      filter: (file) =>
-        copy.filter(file) &&
-        (forClaudeCode || !claudeCodeOnly.test(basename(file))),
+      filter: (file) => copy.filter(file) && !exclude.test(basename(file)),
     });
   }
 

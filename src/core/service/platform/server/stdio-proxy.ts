@@ -10,7 +10,6 @@ import { type Control } from "../../features/tasks/runtime/control.ts";
 import { readHints, type HostAdapter } from "../host/host-adapter.ts";
 import { delegationPanel } from "../panel/panel.ts";
 import { connectService } from "../service/launcher.ts";
-import { hostDirectoryHeaders, serviceTimeout } from "../service/proxy-call.ts";
 import { packagePath, packageVersion } from "../service/runtime.ts";
 import { holdPresence, serviceClient } from "../service/service-client.ts";
 import { productGlyphIcons } from "./product-glyph.ts";
@@ -21,6 +20,25 @@ import {
   toolStructuredContent,
   withConversation,
 } from "./tools.ts";
+
+/**
+ * How long a proxied call may take: the folder picker waits for the user,
+ * and message and update reads wait as long as they were asked to, plus a
+ * margin.
+ */
+function serviceTimeout(name: string, args: Record<string, unknown>) {
+  if (name === "app_browse_project") return 150000;
+
+  if (name === "list_messages") {
+    return Math.min(Number(args.wait_seconds) || 0, 50) * 1000 + 10000;
+  }
+
+  if (name === "app_wait_for_updates") {
+    return Math.min(Number(args.wait_ms) || 0, 25000) + 10000;
+  }
+
+  return 30000;
+}
 
 /** Forwards a known tool with the hints its host provided, including user tools. */
 export type ForwardTool = (
@@ -84,7 +102,9 @@ export async function runStdioProxy({ host, name, extend }: StdioProxyOptions) {
         {
           timeout: serviceTimeout(tool, args),
           headers: {
-            ...hostDirectoryHeaders(hints.directory),
+            ...(hints.directory && {
+              "X-Host-Directory": encodeURIComponent(hints.directory),
+            }),
             "X-Host": host.id,
           },
           readOnly: d.readOnly === true,

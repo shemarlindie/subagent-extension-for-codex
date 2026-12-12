@@ -160,9 +160,6 @@ hints. The first adapter, Codex, also serves the service's `/mcp` endpoint and
 requests without the header.
 
 The proxy forwards the directory hint to the tool API in `X-Host-Directory`.
-Until the API version changes, it also sends `X-Codex-Host-Directory` for an
-older service still draining, and the tool API accepts that name alone from a
-proxy of the previous release.
 
 ### Event payloads
 

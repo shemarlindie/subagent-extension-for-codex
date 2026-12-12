@@ -38,6 +38,4 @@ export const claudeCodeHost: HostAdapter = {
       ...(typeof session === "string" ? { conversation: session } : {}),
     };
   },
-  tools: () => ({}),
-  register: () => {},
 };
