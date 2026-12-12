@@ -16,6 +16,7 @@ import type {
 } from "../../app/state/types.ts";
 import { Button } from "../../shared/components/button/button.tsx";
 import { Checkbox } from "../../shared/components/checkbox/checkbox.tsx";
+import { Chevron } from "../../shared/components/chevron.tsx";
 import { Presence } from "../../shared/components/motion/presence.tsx";
 import { Notice } from "../../shared/components/notice/notice.tsx";
 import { DialogHeading } from "../../shared/dialogs/dialog-heading.tsx";
@@ -102,14 +103,24 @@ export function ProjectRemovalForm({
     setReview(kind);
   }
 
-  function reviewButton(kind: ReviewKind, label: string) {
+  function reviewButton(kind: ReviewKind) {
+    if (kind !== "folders" && tasks.length <= INLINE_LIMIT) return null;
+
+    const label = {
+      folders: removalCount(folders, "folder"),
+      tasks: "tasks",
+      changes: changed.length === 1 ? "worktree" : "worktrees",
+    }[kind];
+
     return (
       <Button
+        variant="text"
         className="removal-review-trigger"
         disabled={busy || (kind !== "folders" && deletion.checking)}
         onClick={(event) => openReview(kind, event.currentTarget)}
       >
         Review {label}
+        <Chevron size={8} />
       </Button>
     );
   }
@@ -160,11 +171,12 @@ export function ProjectRemovalForm({
     <>
       {review ? (
         <RemovalReview
-          initial={review}
+          key={review}
+          kind={review}
           tasks={tasks}
           changed={changed}
           folders={selection.missing}
-          onBack={() => setReview(undefined)}
+          onChange={setReview}
         />
       ) : (
         <DialogHeading title={title} />
@@ -177,7 +189,7 @@ export function ProjectRemovalForm({
         {children}
         {dialog.kind === "remove-missing" &&
           (folders > INLINE_LIMIT ? (
-            reviewButton("folders", removalCount(folders, "folder"))
+            reviewButton("folders")
           ) : (
             <ul>
               {dialog.repositories.map((path) => (
@@ -203,19 +215,16 @@ export function ProjectRemovalForm({
             review={deletion}
             disabled={busy}
             onIncludeSession={setDeleteAgentTasks}
-          >
-            {tasks.length > INLINE_LIMIT
-              ? reviewButton("tasks", removalCount(tasks.length, "task"))
-              : null}
-          </TaskDeletionDetails>
+            reviewAction={reviewButton("tasks")}
+          />
         </Presence>
         <Presence show={removeTasks && changed.length > 0}>
           <Notice
             tone="warning"
             heading="Uncommitted changes"
             message={`Removing task data will discard edits in ${worktrees}.`}
+            metadata={reviewButton("changes")}
           >
-            {tasks.length > INLINE_LIMIT && reviewButton("changes", worktrees)}
             <label className="discard-changes">
               <Checkbox
                 disabled={busy || !confirmation}

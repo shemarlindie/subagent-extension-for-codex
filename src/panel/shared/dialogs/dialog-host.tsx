@@ -11,9 +11,7 @@ import {
 } from "../../app/state/controller-context.tsx";
 import { useAnimatedHeight } from "../components/motion/use-animated-height.ts";
 import { DialogContent } from "./dialog-content.tsx";
-import { DialogHeading } from "./dialog-heading.tsx";
 import { dialogDefinition } from "./dialog-registry.ts";
-import { DialogSubtitle } from "./dialog-subtitle.tsx";
 
 export function DialogHost({ suspended = false }: { suspended?: boolean }) {
   const controller = useController();
@@ -24,13 +22,11 @@ export function DialogHost({ suspended = false }: { suspended?: boolean }) {
     "busy",
   ]);
 
-  // The closing animation keeps showing the last dialog rather than an empty box.
-  const lastDialog = useRef(isSettingsPageDialog(dialog) ? undefined : dialog);
-
   const settingsPageDialog = isSettingsPageDialog(dialog);
+  const activeDialog = settingsPageDialog ? undefined : dialog;
 
-  const activeDialog = isSettingsPageDialog(dialog) ? undefined : dialog;
-
+  // Keep the last dialog visible during its closing animation.
+  const lastDialog = useRef(activeDialog);
   if (activeDialog) lastDialog.current = activeDialog;
 
   const shownDialog =
@@ -46,29 +42,27 @@ export function DialogHost({ suspended = false }: { suspended?: boolean }) {
   // Replacing a dialog's contents keeps the popup open, so Base UI's opening
   // focus does not run again. Focus the replacement form or restored preview.
   useLayoutEffect(() => {
-    const currentDialog = isSettingsPageDialog(dialog) ? undefined : dialog;
-
     const previous = previousKind.current;
-    previousKind.current = currentDialog?.kind;
+    previousKind.current = activeDialog?.kind;
 
     if (
-      !currentDialog ||
+      !activeDialog ||
       !previous ||
-      currentDialog.kind === previous ||
+      activeDialog.kind === previous ||
       suspended
     ) {
       return;
     }
 
     const focus =
-      definition?.initialFocus?.(popup.current, currentDialog) ??
+      definition?.initialFocus?.(popup.current, activeDialog) ??
       popup.current?.querySelector<HTMLElement>(
         "button:not([disabled]), input, textarea, [tabindex='0']",
       ) ??
       popup.current;
 
     focus?.focus();
-  }, [dialog, definition, suspended]);
+  }, [activeDialog, definition, suspended]);
 
   // Switching forms or showing an error eases the height instead of snapping it.
   useAnimatedHeight(popup, `${shownDialog?.kind}:${formError}`);
@@ -129,14 +123,6 @@ export function DialogHost({ suspended = false }: { suspended?: boolean }) {
           initialFocus={handleInitialFocus}
           finalFocus={handleFinalFocus}
         >
-          {shownDialog && (
-            <DialogHeading
-              title={definition?.title(shownDialog)}
-              subtitle={<DialogSubtitle dialog={shownDialog} />}
-            >
-              {definition?.headingActions?.(shownDialog)}
-            </DialogHeading>
-          )}
           {shownDialog && <DialogContent dialog={shownDialog} />}
         </Dialog.Popup>
       </Dialog.Portal>

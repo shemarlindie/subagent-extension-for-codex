@@ -1,29 +1,40 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useState, type KeyboardEvent } from "react";
 
 import type { TaskDeletionTarget } from "../../../../core/shared/tasks/deletion-contract.ts";
 import { Button } from "../../../shared/components/button/button.tsx";
 import { Icon } from "../../../shared/components/icons/icons.tsx";
-import { MotionContent } from "../../../shared/components/motion/motion-content.tsx";
 import { BackButton } from "../../../shared/components/navigation/back-button.tsx";
 import { SearchField } from "../../../shared/components/search/search-field.tsx";
 import { DialogHeading } from "../../../shared/dialogs/dialog-heading.tsx";
 import { ReviewRows } from "./review-rows.tsx";
 import { removalCount } from "./task-deletion.ts";
 
-const titles = {
-  tasks: "Tasks to remove",
-  changes: "Worktrees with changes",
-  folders: "Missing folders",
+const lists = {
+  tasks: {
+    title: "Tasks to remove",
+    unit: "task",
+    searchLabel: "Search tasks, paths or branches",
+  },
+  changes: {
+    title: "Worktrees with changes",
+    unit: "worktree",
+    searchLabel: "Search worktrees with changes",
+  },
+  folders: {
+    title: "Missing folders",
+    unit: "folder",
+    searchLabel: "Search folder paths",
+  },
 };
 
-export type ReviewKind = keyof typeof titles;
+export type ReviewKind = keyof typeof lists;
 
 type RemovalReviewProps = {
-  initial: ReviewKind;
+  kind: ReviewKind;
   tasks: TaskDeletionTarget[];
   changed: TaskDeletionTarget[];
   folders?: string[];
-  onBack: () => void;
+  onChange: (kind?: ReviewKind) => void;
 };
 
 function matchesReview(item: TaskDeletionTarget | string, search: string) {
@@ -44,15 +55,13 @@ function matchesReview(item: TaskDeletionTarget | string, search: string) {
 
 /** Search only filters the review. The confirmation covers the full selection. */
 export function RemovalReview({
-  initial,
+  kind,
   tasks,
   changed,
   folders = [],
-  onBack,
+  onChange,
 }: RemovalReviewProps) {
-  const [kind, setKind] = useState(initial);
   const [query, setQuery] = useState("");
-  const root = useRef<HTMLDivElement>(null);
   const items = { tasks, changes: changed, folders }[kind];
   const search = query.trim().toLowerCase();
 
@@ -60,49 +69,36 @@ export function RemovalReview({
     ? items.filter((item) => matchesReview(item, search))
     : items;
 
-  const unit = { tasks: "task", changes: "worktree", folders: "folder" }[kind];
-
-  useLayoutEffect(() => {
-    root.current?.querySelector("input")?.focus({ preventScroll: true });
-  }, [kind]);
+  const { title, unit, searchLabel } = lists[kind];
 
   function handleKey(event: KeyboardEvent) {
     if (event.key !== "Escape") return;
     event.stopPropagation();
-    onBack();
-  }
-
-  function switchList() {
-    setKind(kind === "tasks" ? "changes" : "tasks");
-    setQuery("");
+    onChange();
   }
 
   const total = removalCount(items.length, unit);
 
   const count = search
-    ? matches.length.toLocaleString() + " of " + total
+    ? `${matches.length.toLocaleString()} of ${total}`
     : total;
 
   return (
     <div
       className="removal-review motion-swap"
       tabIndex={-1}
-      ref={root}
       onKeyDown={handleKey}
     >
-      <DialogHeading title={titles[kind]}>
+      <DialogHeading title={title}>
         <BackButton
           label="project removal"
           aria-label="Back to project removal"
-          onClick={onBack}
+          onClick={() => onChange()}
         />
       </DialogHeading>
       <SearchField
-        label={
-          kind === "folders"
-            ? "Search folder paths"
-            : "Search tasks, paths or branches"
-        }
+        autoFocus
+        label={searchLabel}
         clearLabel="Clear search"
         value={query}
         onValueChange={setQuery}
@@ -110,7 +106,10 @@ export function RemovalReview({
       <div className="review-count">
         <span role="status">{matches.length ? count : "No matches"}</span>
         {kind !== "folders" && changed.length > 0 && (
-          <Button variant="text" onClick={switchList}>
+          <Button
+            variant="text"
+            onClick={() => onChange(kind === "tasks" ? "changes" : "tasks")}
+          >
             {kind === "changes" ? (
               "All tasks"
             ) : (
@@ -122,9 +121,7 @@ export function RemovalReview({
           </Button>
         )}
       </div>
-      <MotionContent as="div" className="review-results" changeKey={kind}>
-        <ReviewRows items={matches} search={search} />
-      </MotionContent>
+      <ReviewRows items={matches} search={search} />
     </div>
   );
 }

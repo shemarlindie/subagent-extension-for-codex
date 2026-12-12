@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { pendingWork } from "../../../../core/shared/tasks/pending-work.ts";
 import { useSnapshot } from "../../../app/state/controller-context.tsx";
+import { IconButton } from "../../../shared/components/button/icon-button.tsx";
 import { DeletionOption } from "./deletion-option.tsx";
 import { PendingWorkSummary } from "./pending-work-summary.tsx";
 import { sessionAlreadyRemoved } from "./session-already-removed.ts";
@@ -14,7 +15,7 @@ type TaskDeletionDetailsProps = {
   disabled: boolean;
   onIncludeSession: (include: boolean) => void;
   single?: boolean;
-  children?: ReactNode;
+  reviewAction?: ReactNode;
 };
 
 /** Show the session choice and the exact list affected by changing it. */
@@ -23,7 +24,7 @@ export function TaskDeletionDetails({
   disabled,
   onIncludeSession,
   single,
-  children,
+  reviewAction,
 }: TaskDeletionDetailsProps) {
   const { preview, checking, error, reload } = review;
   const session = preview?.sessionDeletion;
@@ -60,6 +61,14 @@ export function TaskDeletionDetails({
           <span className="form-note" role="status">
             {checking ? "Checking…" : ""}
           </span>
+          <IconButton
+            label="Refresh removal list"
+            icon="refresh"
+            size={14}
+            className="toolbar-icon-button"
+            disabled={checking || disabled}
+            onClick={reload}
+          />
         </div>
         {error && (
           <p className="error" role="alert">
@@ -83,12 +92,8 @@ export function TaskDeletionDetails({
               : "Delete the selected Codex tasks and all their child sessions, including any added before deletion finishes?"}
           </p>
         )}
-        <TaskDeletionSummary
-          preview={preview}
-          refreshDisabled={checking || disabled}
-          onRefresh={reload}
-        />
-        {children ?? <TaskDeletionList review={review} />}
+        <TaskDeletionSummary preview={preview} reviewAction={reviewAction} />
+        {!reviewAction && <TaskDeletionList review={review} />}
       </section>
     </div>
   );

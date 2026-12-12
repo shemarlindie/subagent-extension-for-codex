@@ -1,6 +1,9 @@
 import { Collapsible } from "@base-ui/react/collapsible";
 
-import type { TaskDeletionTarget } from "../../../../core/shared/tasks/deletion-contract.ts";
+import type {
+  RetainedWorktree,
+  TaskDeletionTarget,
+} from "../../../../core/shared/tasks/deletion-contract.ts";
 import { Chevron } from "../../../shared/components/chevron.tsx";
 import { Icon } from "../../../shared/components/icons/icons.tsx";
 import { CheckoutLabel } from "../../projects/checkout-label.tsx";
@@ -42,12 +45,22 @@ export function TaskDeletionTargetItem({
   const hasResources = task.worktree || task.branch || pendingSession;
 
   const label = (
-    <TargetLabel
-      task={task}
-      review={review}
-      showRepository={showRepository}
-      removedSession={!!removedSession}
-    />
+    <span className="task-deletion-label">
+      <strong>{task.title}</strong>
+      {review ? <ReviewLocation task={task} /> : <code>{task.id}</code>}
+      {showRepository && <code>{task.repository}</code>}
+      {task.changedFiles && (
+        <>
+          {!review && <code>{task.branch}</code>}
+          <span className="form-note changed-files">
+            {changedFilesLabel(task.changedFiles, task.untrackedFiles)}
+          </span>
+        </>
+      )}
+      {removedSession && (
+        <span className="form-note">Provider session already removed</span>
+      )}
+    </span>
   );
 
   if (!review && !hasResources && !retained && !removedTree) {
@@ -81,86 +94,62 @@ export function TaskDeletionTargetItem({
               </ul>
             </>
           )}
-          {retained && (
-            <>
-              <span className="task-deletion-group" aria-hidden>
-                Will remain
-              </span>
-              <ul aria-label="Will remain">
-                {retained.worktree && (
-                  <li>
-                    {retained.missingCheckout
-                      ? "Worktree (checkout missing)"
-                      : "Worktree outside the managed folder"}
-                    : <code>{retained.worktree}</code>
-                  </li>
-                )}
-                {retained.branch && (
-                  <li>
-                    Local Git branch: <code>{retained.branch}</code>
-                  </li>
-                )}
-              </ul>
-            </>
-          )}
+          <RetainedResources retained={retained} />
         </div>
       </Collapsible.Panel>
     </Collapsible.Root>
   );
 }
 
-type TargetLabelProps = Pick<
-  TaskDeletionTargetItemProps,
-  "task" | "showRepository" | "review"
-> & {
-  removedSession: boolean;
-};
-
-function TargetLabel({
-  task,
-  review,
-  showRepository,
-  removedSession,
-}: TargetLabelProps) {
-  const retained = task.retainedWorktree;
-  const branch = task.branch ?? retained?.branch;
-  const path = task.worktree ?? retained?.worktree ?? task.repository;
+function ReviewLocation({ task }: Pick<TaskDeletionTargetItemProps, "task">) {
+  const branch = task.branch ?? task.retainedWorktree?.branch;
+  const worktree = task.worktree ?? task.retainedWorktree?.worktree;
+  const path = worktree ?? task.repository;
 
   return (
-    <span className="task-deletion-label">
-      <strong>{task.title}</strong>
-      {!review && <code>{task.id}</code>}
-      {review &&
-        (branch ? (
-          <CheckoutLabel
-            className="review-location"
-            label={branch}
-            checkout={{
-              repository: path,
-              checkout_branch: branch,
-            }}
-          />
-        ) : (
-          <span className="review-location">
-            <Icon name="folder" size={11} />
-            {path}
-          </span>
-        ))}
-      {(showRepository ||
-        (review && !task.worktree && (branch || retained?.worktree))) && (
-        <code>{task.repository}</code>
+    <>
+      {branch ? (
+        <CheckoutLabel
+          className="review-location"
+          label={branch}
+          checkout={{ repository: path, checkout_branch: branch }}
+        />
+      ) : (
+        <span className="review-location">
+          <Icon name="folder" size={11} />
+          {path}
+        </span>
       )}
-      {task.changedFiles && (
-        <>
-          {!review && <code>{task.branch}</code>}
-          <span className="form-note changed-files">
-            {changedFilesLabel(task.changedFiles, task.untrackedFiles)}
-          </span>
-        </>
-      )}
-      {removedSession && (
-        <span className="form-note">Provider session already removed</span>
-      )}
-    </span>
+      {!task.worktree && (branch || worktree) && <code>{task.repository}</code>}
+    </>
+  );
+}
+
+type RetainedResourcesProps = { retained?: RetainedWorktree };
+
+function RetainedResources({ retained }: RetainedResourcesProps) {
+  if (!retained) return null;
+
+  return (
+    <>
+      <span className="task-deletion-group" aria-hidden>
+        Will remain
+      </span>
+      <ul aria-label="Will remain">
+        {retained.worktree && (
+          <li>
+            {retained.missingCheckout
+              ? "Worktree (checkout missing)"
+              : "Worktree outside the managed folder"}
+            : <code>{retained.worktree}</code>
+          </li>
+        )}
+        {retained.branch && (
+          <li>
+            Local Git branch: <code>{retained.branch}</code>
+          </li>
+        )}
+      </ul>
+    </>
   );
 }

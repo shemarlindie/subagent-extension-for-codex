@@ -14,6 +14,7 @@ interface SearchFieldProps {
   value: string;
   onValueChange: (value: string) => void;
   disabled?: boolean;
+  autoFocus?: boolean;
   className?: string;
   /** Focus this field with "/" while its page is visible. */
   focusShortcut?: boolean;
@@ -34,6 +35,7 @@ export function SearchField({
   value,
   onValueChange,
   disabled,
+  autoFocus,
   className,
   focusShortcut = false,
   blurOnEmptyEscape = false,
@@ -92,6 +94,7 @@ export function SearchField({
       <Icon name="search" size={10} className="search-icon" />
       <Input
         ref={input}
+        autoFocus={autoFocus}
         className="search"
         type="search"
         aria-label={label}

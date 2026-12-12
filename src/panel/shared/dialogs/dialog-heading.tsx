@@ -18,7 +18,6 @@ export function DialogHeading({
   children,
 }: DialogHeadingProps) {
   const { busy, dialog } = useSnapshot(["busy", "dialog"]);
-  if (title == null) return null;
 
   return (
     <>
