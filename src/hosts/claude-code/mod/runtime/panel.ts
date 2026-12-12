@@ -65,6 +65,7 @@ export async function createPanel(host: Host): Promise<Panel> {
     }
 
     if (previous.page !== state.page) local.clear(PAGE_STATE);
+    if (previous.selected !== state.selected) local.clear("preview:");
     previous = state;
     host.redraw();
   });

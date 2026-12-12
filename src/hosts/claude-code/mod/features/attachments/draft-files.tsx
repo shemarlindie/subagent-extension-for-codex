@@ -1,11 +1,13 @@
-import { fileMime } from "../../../../../core/shared/attachments/file-type.ts";
 import { ATTACHMENT_LIMITS } from "../../../../../core/shared/attachments/model.ts";
 import {
   fileLimit,
   isLoaded,
   type DraftFile,
 } from "../../../../../panel/features/attachments/draft-file.ts";
-import { fileName } from "../../../../../panel/features/file-preview/file-format.ts";
+import {
+  base64Bytes,
+  fileName,
+} from "../../../../../panel/features/file-preview/file-format.ts";
 import { errorMessage } from "../../../../../panel/shared/utils/error-message.ts";
 import { formatBytes } from "../../../../../panel/shared/utils/format.ts";
 import { Action, IconAction } from "../../ui/action.tsx";
@@ -53,23 +55,21 @@ async function attach(draft: DraftFilesProps, input: string) {
       path.startsWith("/") ? path : `${host.directory}/${path}`,
     );
 
-    const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+    const size = base64Bytes(data);
     // Read now, since other files can arrive while this one loads.
     const files = currentFiles(draft);
     if (!files.includes(entry)) return;
 
     const problem = fileLimit(
-      { size: bytes.length },
+      { size },
       files.filter((file) => file !== entry),
     );
 
     if (problem) throw new Error(problem);
-    const mime = fileMime(bytes, name);
 
     const loaded: DraftFile = {
       ...entry,
-      size: bytes.length,
-      ...(mime ? { mime } : {}),
+      size,
       upload: {
         source: "upload",
         name,
