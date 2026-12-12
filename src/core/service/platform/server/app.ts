@@ -5,7 +5,11 @@ import express from "express";
 import type { DraftUpdate } from "../../../shared/tasks/conversation/drafts.ts";
 import { SendRejectedError } from "../../../shared/tasks/conversation/send-errors.ts";
 import { type Control } from "../../features/tasks/runtime/control.ts";
-import { boundedDirectory, type HostAdapter } from "../host/host-adapter.ts";
+import {
+  boundedDirectory,
+  requestHost,
+  type HostAdapters,
+} from "../host/host-adapter.ts";
 import { logError, logEvent } from "../logging/logger.ts";
 import { preloadPanelHtml, readPanelHtml } from "../panel/panel-html.ts";
 import {
@@ -40,7 +44,7 @@ function hostDirectory(headers: express.Request["headers"]) {
 export function application(
   c: Control,
   auth: Auth,
-  host: HostAdapter,
+  hosts: HostAdapters,
   origin: string,
   htmlPath: string,
   nativeHtmlPath = htmlPath,
@@ -209,7 +213,7 @@ export function application(
       : undefined;
 
   const handler = createMcpHandler(() =>
-    mcp(c, auth.owner, host, htmlPath, nativeHtmlPath),
+    mcp(c, auth.owner, hosts[0], htmlPath, nativeHtmlPath),
   );
 
   const nodeHandler = toNodeHandler(handler);
@@ -323,7 +327,7 @@ export function application(
           ? "user"
           : "parent",
         bearer(req) ? hostDirectory(req.headers) : undefined,
-        host,
+        requestHost(hosts, req.headers["x-host"]),
         userRoute,
       );
 

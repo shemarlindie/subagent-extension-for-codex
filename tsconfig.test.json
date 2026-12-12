@@ -6,6 +6,7 @@
     "src/**/*.test.ts",
     "src/**/*.test.tsx",
     "src/**/*-test-harness.ts",
+    "src/hosts/claude-code/mod/claude-code.d.ts",
     "dev",
     "vite.config.ts",
     "vitest.config.ts",

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 /** A schema without its default, prefault and optional wrappers. */
 export function unwrapped(schema: z.ZodType): z.ZodType {

@@ -72,6 +72,21 @@ function replaceCitations(node: MarkdownNode) {
 }
 
 /**
+ * Markdown with each file citation as a link to its path, and without private
+ * markers, for renderers that take Markdown text.
+ */
+export const linkCitations = (text: string) =>
+  text
+    .replace(PRIVATE_MARKER, "")
+    .replace(FILE_CITATION, (citation, attributes: string) => {
+      const path = PATH_ATTRIBUTE.exec(attributes)?.[1];
+
+      return path
+        ? `[${fileName(path)}](${encodeURI(path).replace(/[()]/g, encodeURIComponent)})`
+        : citation;
+    });
+
+/**
  * Renders Codex file citation directives in prose and hides private-use
  * markers, which have no source to show. Code keeps both literal, since its
  * text isn't a text node.

@@ -1,0 +1,40 @@
+import type { RenderChildren } from "claude-code";
+
+import { Box } from "./elements.ts";
+import { isTerminal } from "./view.ts";
+
+type CardProps = {
+  /** Colors the edge of a card that needs the user. */
+  tone?: "warning" | "info";
+  /** Fills the card without an edge, as messages from people are. */
+  filled?: boolean;
+  children?: RenderChildren;
+};
+
+const EDGES = { warning: "warning", info: "suggestion" };
+const FILL = "userMessageBackground";
+
+/** Content set apart from the page. */
+export function Card({ tone, filled = false, children }: CardProps) {
+  // A fill has square corners without an edge, which costs the terminal two rows.
+  const edge = !filled || !isTerminal();
+
+  return (
+    <Box
+      flexDirection="column"
+      gap="xs"
+      backgroundColor={FILL}
+      paddingX="md"
+      {...(edge
+        ? {
+            borderStyle: "round",
+            paddingY: "sm",
+            ...(filled ? { borderColor: FILL } : {}),
+            ...(tone ? { borderColor: EDGES[tone], borderDimColor: true } : {}),
+          }
+        : {})}
+    >
+      {children}
+    </Box>
+  );
+}

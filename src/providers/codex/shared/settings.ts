@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { contextUsageSchema } from "../../../core/shared/providers/session-reports.ts";
 import {

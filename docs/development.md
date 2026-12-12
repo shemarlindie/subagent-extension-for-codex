@@ -46,14 +46,19 @@ a chat registers its Git root. Use **Manage projects… → Add project** or
 
 ## Choosing a development tool
 
-| Command          | Use for                                                     | Worker                                                 |
-| ---------------- | ----------------------------------------------------------- | ------------------------------------------------------ |
-| `npm run dev:ui` | UI development, prepared scenarios and host/layout controls | Prepared fixtures, or a connected backend in live mode |
-| `npm run demo`   | Interactive service testing with disposable data            | Fixture worker with no model calls                     |
-| `npm run dev`    | Backend development                                         | Claude and Codex model calls can incur costs           |
+| Command           | Use for                                                     | Worker                                                 |
+| ----------------- | ----------------------------------------------------------- | ------------------------------------------------------ |
+| `npm run dev:ui`  | UI development, prepared scenarios and host/layout controls | Prepared fixtures, or a connected backend in live mode |
+| `npm run dev:mod` | The Claude Code mod in a terminal                           | Prepared fixtures                                      |
+| `npm run demo`    | Interactive service testing with disposable data            | Fixture worker with no model calls                     |
+| `npm run dev`     | Backend development                                         | Claude and Codex model calls can incur costs           |
 
 In the dev host, **Data: live** connects to the workers in the running service.
 [Demo](#demo) shows how to pair the dev host with the fixture worker.
+
+`npm run dev:mod` builds the mod and prints the `claude --plugin-dir` command
+that loads it. In that session, `/delegated-work` opens the pane. The fixture
+bridge refuses writes, so messages and settings don't save.
 
 ## Run the service
 
@@ -345,14 +350,15 @@ curl -s http://127.0.0.1:17317/api/tools/get_settings \
 
 ## What reloads when
 
-| Change                               | To see it                                                               |
-| ------------------------------------ | ----------------------------------------------------------------------- |
-| `src/panel/` in the dev host         | Nothing. Fast Refresh applies it                                        |
-| `src/panel/` in Codex or the console | `npm run build`, then reopen the panel or reload the page               |
-| Service code                         | `npm run dev` restarts automatically. Restart `npm start` after a build |
-| Shared modules                       | Refresh the panel as above. `npm run dev` restarts automatically        |
-| Tool metadata or panel resource URI  | Restart the service, then reload the MCP connection in Codex            |
-| `.env` or `vite.config.ts`           | Restart the affected processes                                          |
+| Change                                 | To see it                                                               |
+| -------------------------------------- | ----------------------------------------------------------------------- |
+| `src/panel/` in the dev host           | Nothing. Fast Refresh applies it                                        |
+| `src/panel/` in Codex or the console   | `npm run build`, then reopen the panel or reload the page               |
+| `src/panel/` or the mod in Claude Code | `npm run dev:mod`, then restart the session                             |
+| Service code                           | `npm run dev` restarts automatically. Restart `npm start` after a build |
+| Shared modules                         | Refresh the panel as above. `npm run dev` restarts automatically        |
+| Tool metadata or panel resource URI    | Restart the service, then reload the MCP connection in Codex            |
+| `.env` or `vite.config.ts`             | Restart the affected processes                                          |
 
 The service reads panel HTML from `dist/` on each resource request, so a rebuilt
 UI needs no restart.
@@ -424,13 +430,15 @@ rejects imports from the other runtime, development tooling and tests.
 - The service bundle includes its runtime packages, so an extracted package runs
   without `node_modules`. It ships no Claude Code binary and launches the
   installed [Claude Code CLI](claude-cli.md).
-- The entries `dist/main.js`, `dist/stdio.js` and `dist/projects-cli.js` print
-  what to install when Node is older than `engines.node`.
+- The entries `dist/main.js`, `dist/stdio.js`, `dist/mod-bridge.js` and
+  `dist/projects-cli.js` print what to install when Node is older than
+  `engines.node`.
+- `dist/mod.js` is the Claude Code mod.
 
-Each host's plugin files live in `plugins/<host>`. Codex is the only host so
-far. After a build, `npm run release:assemble` creates each host's package in
-`release/<host>`, which the release publishes to npm. The package holds only
-what the installed plugin runs or shows: the plugin folder's files, `dist/`,
+Each host's plugin files live in `plugins/<host>`. After a build,
+`npm run release:assemble` creates each host's package in `release/<host>`. The
+release publishes only the Codex package to npm. A package holds only what the
+installed plugin runs or shows: the plugin folder's files, `dist/`,
 `migrations/`, `assets/`, the README and `LICENSE`. Guides stay on GitHub, so
 the README's links to `docs/` don't resolve inside an extracted package.
 
@@ -438,7 +446,8 @@ The package's manifest has no scripts or dependencies. Its name, description and
 keywords come from `plugins/<host>/package.json`, and its version and other
 metadata from the root `package.json`, the version source. An
 `.agents/plugins/marketplace.json` lists the plugin with source `./`, so the
-directory is both a Codex marketplace and the plugin.
+directory is both a Codex marketplace and the plugin. The Claude Code package
+has the same layout with a `.claude-plugin/` folder.
 [Install a local build](#install-a-local-build) installs it, and
 [Releasing and CI](releasing.md) publishes it.
 
@@ -483,7 +492,8 @@ npm run dev:plugin -- uninstall
 ```
 
 Install and update build and assemble `./release/codex` before replacing the
-plugin and its `shemarlindie` marketplace. This also switches a published
+plugin and its `shemarlindie` marketplace. Add `--host claude-code` to install
+`./release/claude-code` in Claude Code instead. This also switches a published
 installation to the local build. Uninstall is safe to repeat and keeps task
 data.
 
@@ -495,7 +505,10 @@ turns get up to 10 minutes to finish before the rest are interrupted.
 Development services are left alone. A failed requested stop returns exit 1 even
 if installation or removal succeeded.
 
-Reopen the panel and restart Codex for the new proxy and skills. Same-version
+Both plugins share one service and its data, so install them from the same
+build.
+
+Reopen the panel and restart the host for the new proxy and skills. Same-version
 backend changes take effect after the service exits and the next proxy call
 starts it again. Close existing Codex connections after uninstalling.
 

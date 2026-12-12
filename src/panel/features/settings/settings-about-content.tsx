@@ -32,7 +32,11 @@ export function SettingsAboutContent({
   const sections = aboutSections(info, host);
 
   // Diagnostics always copy every row, whatever search shows.
-  const diagnostics = aboutDiagnostics(info, sections);
+  const diagnostics = aboutDiagnostics(
+    "Subagent Extension for Codex",
+    info,
+    sections,
+  );
 
   const visibleSections = sections
     .map(({ title, rows }) => ({

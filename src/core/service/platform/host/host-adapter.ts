@@ -38,16 +38,38 @@ export interface HostPanel {
 
 /** What a host supplies to the MCP servers that serve it. */
 export interface HostAdapter {
+  /** The host's ID, which its stdio proxy sends in `X-Host`. */
+  id: string;
+  /**
+   * The provider new tasks from this host use until the user saves another
+   * for it.
+   */
+  defaultProvider: string;
   /** MCP server capabilities beyond tools. */
   capabilities: Pick<ServerCapabilities, "experimental">;
   instructions: string;
   /** Reads the hints from a request's metadata. Callers use `readHints`. */
   hints(meta: Record<string, unknown> | undefined): HostHints;
-  panel: HostPanel;
+  /** The panel as an MCP App. A host whose plugin draws its own has none. */
+  panel?: HostPanel;
   /** App-only tools the host adds to the tool API. */
   tools(context: ToolContext): Record<string, AnyTool>;
   /** Registers the host's own tools and resources on the service's MCP server. */
   register(server: McpServer, c: Control): void;
+}
+
+/** A host that embeds the panel as an MCP App. */
+export type AppHostAdapter = HostAdapter & { panel: HostPanel };
+
+/** The hosts one service serves. The first serves `/mcp` and older proxies. */
+export type HostAdapters = readonly [AppHostAdapter, ...HostAdapter[]];
+
+/**
+ * The host a stdio proxy names in `X-Host`. Proxies from before the header
+ * name none, and they all serve the first host.
+ */
+export function requestHost(hosts: HostAdapters, id: unknown) {
+  return hosts.find((host) => host.id === id) ?? hosts[0];
 }
 
 /**

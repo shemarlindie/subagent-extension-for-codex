@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { panelAttachmentsSchema } from "../attachments/model.ts";
 import { splitModel } from "../providers/model-provider.ts";
@@ -80,7 +80,7 @@ export const startSchema = z.object({
     .string()
     .regex(/^[a-z][a-z0-9_-]{0,39}$/)
     .describe(
-      "Worker provider id from list_workers; only enabled providers can run. Omitted, the task runs on the provider its model belongs to, then the one its profile's saved model belongs to, then the default.",
+      "Worker provider id from list_workers; only enabled providers can run. Leave it out unless the user names a provider. Omitted, the task runs on the provider its model belongs to, then the one its profile's saved model belongs to, then the user's default provider.",
     ),
   worker_profile: z
     .enum(roles)

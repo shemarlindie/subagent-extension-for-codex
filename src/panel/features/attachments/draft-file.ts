@@ -113,7 +113,7 @@ export function uploadArguments(files: readonly LoadedFile[] = []) {
   return attachments.length ? { attachments } : {};
 }
 
-export function fileLimit(file: File, prior: DraftFile[]) {
+export function fileLimit(file: Pick<File, "size">, prior: DraftFile[]) {
   if (!file.size) return "Empty file or folder.";
 
   if (prior.length >= ATTACHMENT_LIMITS.count) {

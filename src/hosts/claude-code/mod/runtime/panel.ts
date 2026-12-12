@@ -1,0 +1,101 @@
+import { Controller } from "../../../../panel/app/state/controller.ts";
+import { hostUiState } from "../../../../panel/app/view-state.ts";
+import { runtimeLive } from "../../../../panel/features/tasks/list/duration.ts";
+import { refreshOnReset } from "../features/providers/plan-resets.ts";
+import { ChatReader } from "./chat-reader.ts";
+import type { Host } from "./host.ts";
+import { LocalState } from "./local-state.ts";
+import { localStorageOver } from "./local-storage.ts";
+import { ModTransport } from "./transport.ts";
+
+/** One session's panel: the shared controller with this mod's view state. */
+export type Panel = {
+  host: Host;
+  controller: Controller;
+  local: LocalState;
+  storage: Storage;
+  reader: ChatReader;
+  /** Follows the session that `/clear` or `/resume` puts under the panel. */
+  rescope: () => void;
+  /** Opens a task, or throws if the service can't find it. */
+  showTask: (id: string) => Promise<void>;
+  /** Pauses reads while the pane is closed. */
+  setShown: (shown: boolean) => void;
+};
+
+/** The prefixes of view state that lasts as long as a dialog. */
+const DIALOG_STATE = ["dialog:", "deletion:"];
+
+/** The prefix of view state that lasts until the user opens another page. */
+const PAGE_STATE = "page:";
+
+/** Starts the panel's controller over the bridge. */
+export async function openPanel(host: Host): Promise<Panel> {
+  const storage = await localStorageOver(host);
+  const transport = new ModTransport(host);
+  const visibility = new Set<() => void>();
+  let shown = true;
+
+  const controller = new Controller(
+    transport,
+    {
+      hidden: () => !shown,
+      // The pane shows the task list or a task, never both.
+      wide: () => false,
+      onVisibilityChange(listener) {
+        visibility.add(listener);
+
+        return () => visibility.delete(listener);
+      },
+    },
+    hostUiState({ localStorage: storage, sessionStorage: storage }),
+  );
+
+  const reader = new ChatReader(controller, host, () => shown);
+  const local = new LocalState(host.redraw);
+  let { page } = controller.getSnapshot();
+  let dialog = controller.getSnapshot().dialog?.kind;
+
+  controller.subscribe(() => {
+    const { dialog: open, page: shownPage } = controller.getSnapshot();
+
+    // A closed dialog forgets its choices, so it reopens as new.
+    if (dialog && dialog !== open?.kind) DIALOG_STATE.forEach(local.clear);
+    dialog = open?.kind;
+    if (page !== shownPage) local.clear(PAGE_STATE);
+    page = shownPage;
+    host.redraw();
+  });
+
+  // Running tasks show their elapsed time, and countdowns show minutes.
+  setInterval(() => {
+    const running = controller.getSnapshot().tasks.some(runtimeLive);
+
+    if (shown && (running || new Date().getSeconds() === 0)) host.redraw();
+  }, 1000);
+
+  refreshOnReset(controller);
+  const started = controller.start();
+
+  return {
+    host,
+    controller,
+    local,
+    storage,
+    reader,
+    rescope: () => controller.run(() => transport.rescope()),
+    async showTask(id) {
+      // Connecting selects the session's scope, which would replace the task's.
+      await started;
+      await transport.showTask(id);
+      controller.backToTasks();
+    },
+    setShown(next) {
+      if (shown === next) return;
+      shown = next;
+      transport.setShown(next);
+      visibility.forEach((listener) => listener());
+      reader.update();
+    },
+  };
+}

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { readOnlyRole } from "../../../core/shared/tasks/model.ts";
 import { titleCase } from "../../../core/shared/text.ts";

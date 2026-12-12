@@ -40,14 +40,18 @@ export function withConversation(
     : args;
 }
 
-/** The task tools. With `host`, they include the host's own tools. */
+/**
+ * The task tools for a request from `host`, which supplies the default
+ * provider. They include the host's own tools unless `hostTools` is false.
+ */
 export function definitions(
   c: Control,
   owner: string,
   authority: InputAuthority = "parent",
   host?: HostAdapter,
+  hostTools = true,
 ): Record<string, AnyTool> {
-  const context = { c, owner, authority, host };
+  const context = { c, owner, authority, host, hostTools };
   const agent = agentTools(context);
 
   const tools: Record<string, AnyTool> = { ...agent };
@@ -61,6 +65,8 @@ export function definitions(
 
 /** A task tool's MCP registration, shared by the HTTP and stdio servers. */
 export function toolRegistration(d: AnyTool, host: HostAdapter) {
+  const panel = d.panel ? host.panel : undefined;
+
   return {
     description: d.description,
     inputSchema: d.schema,
@@ -72,12 +78,12 @@ export function toolRegistration(d: AnyTool, host: HostAdapter) {
     },
     // Host metadata comes first, so it can't replace the core `ui` entry.
     _meta: {
-      ...(d.panel ? host.panel.taskToolMeta : {}),
+      ...panel?.taskToolMeta,
       ui: {
         visibility: d.userOnly
           ? (["app"] as const)
           : (["model", "app"] as const),
-        ...(d.panel ? { resourceUri: host.panel.uri } : {}),
+        ...(panel ? { resourceUri: panel.uri } : {}),
       },
     },
   };

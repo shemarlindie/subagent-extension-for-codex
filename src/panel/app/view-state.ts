@@ -133,7 +133,10 @@ function replaceUrl(win: Window, url: URL) {
   }
 }
 
-function pageStorage(win: Window): Storage | undefined {
+/** Where a page keeps its storage. The Claude Code mod supplies its own. */
+type StorageWindow = Pick<Window, "localStorage" | "sessionStorage">;
+
+function pageStorage(win: StorageWindow): Storage | undefined {
   try {
     return win.localStorage;
   } catch {
@@ -322,7 +325,7 @@ export function browserUiState(win: Window = window): UiStatePersistence {
  * Every panel in the host shares that storage, so view choices come from the
  * host's opening data instead.
  */
-export function hostUiState(win: Window = window): UiStatePersistence {
+export function hostUiState(win: StorageWindow = window): UiStatePersistence {
   const storage = pageStorage(win);
   const composerDrafts = browserComposerDrafts(storage);
   const dialogs = storedDialogs(storage);

@@ -19,11 +19,11 @@ export function workerInstructions(
   ...providerInstructions: string[]
 ) {
   const sections = [
-    `You are a delegated worker running inside Subagent Extension for Codex. The user communicates through the parent chat and the extension panel. Your parent agent reads your replies in the task conversation. Task ID: ${task.id}. Parent conversation: ${task.conversation_id ?? "unavailable"}. Workspace: ${task.workspace}.`,
+    `You are a delegated worker. The user communicates through the parent chat and the Delegated Work panel. Your parent agent reads your replies in the task conversation. Task ID: ${task.id}. Parent conversation: ${task.conversation_id ?? "unavailable"}. Workspace: ${task.workspace}.`,
     `You are an independent ${task.worker_profile}. Work only in the provided task workspace, apart from reading the files that messages attach, which are read-only. Read attached files as needed for the task. ${workspaceRule(task)}`,
     ...(readOnlyRole(task.worker_profile)
       ? [
-          "Report findings and recommended changes, and leave the edits to the user and Codex. Never offer to make them yourself, including in wrap_up.",
+          "Report findings and recommended changes, and leave the edits to the user and the parent agent. Never offer to make them yourself, including in wrap_up.",
         ]
       : []),
     "When you mention a workspace file, link it in Markdown with its workspace-relative path and an optional :line suffix, such as [queue.ts](src/queue.ts:42).",

@@ -172,6 +172,38 @@ The package has no lifecycle hooks or native settings entrypoint. Edit settings
 in the panel. See
 [plugin packaging](https://developers.openai.com/plugins/build/plugins).
 
+## Claude Code
+
+The Claude Code plugin needs Claude Code 2.1.341 or later. Claude delegates
+through its MCP server, `subx`. The panel opens in a pane when the user enters
+`/delegated-work` or Claude calls `open_panel`, which can show a given task. The
+pane is the plugin's only panel.
+
+The pane offers what the embedded panel does, with these differences:
+
+- A pane takes no pasted, dropped or picked files, so files attach by path.
+- HTML and SVG visuals open in the browser through a link.
+- Menus expand in place, since a pane has no context menus or tooltips. In the
+  terminal, an open menu takes the arrow keys and Enter.
+- A **Queue** button and the **Undo** and **Redo** menu items replace the
+  keyboard shortcuts, and the task list has no Shift range selection.
+
+The plugin connects to Claude Code as follows:
+
+- **Hints.** The directory is `CLAUDE_PROJECT_DIR`. The conversation is the
+  session ID Claude Code passes to the proxy when it starts. After `/clear` or
+  `/resume`, the mod sends the new one through `follow_session`, a tool it hides
+  from Claude.
+- **Narrow terminals.** Claude Code holds back a pane that Claude opens in a
+  terminal under 144 columns, or 110 once the user has opened it. Claude gets
+  the reason, and `/delegated-work` still opens the pane.
+- **Workers.** Claude workers don't load the plugin, so a worker can't delegate
+  again.
+
+The desktop app has opened the pane, started tasks from it and from chat, and
+sent worker updates to the chat. The terminal has run every page. VS Code and
+mobile have only drawn the main pages in Claude Code's plugin test runner.
+
 ## Verification boundary
 
 | Evidence                | Establishes                                                   |

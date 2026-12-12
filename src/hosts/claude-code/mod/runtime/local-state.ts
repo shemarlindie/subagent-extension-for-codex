@@ -1,0 +1,70 @@
+import { errorMessage } from "../../../../panel/shared/utils/error-message.ts";
+
+/** A read a view started: its value once it arrives, or why it failed. */
+export type Loaded<T> = { value?: T; error?: string; loading: boolean };
+
+/**
+ * View state such as open menus, expanded rows and unsaved fields, by key.
+ * Views are plain functions, so this takes the place of component state.
+ */
+export class LocalState {
+  private values = new Map<string, unknown>();
+  private loads = new Map<string, Loaded<unknown>>();
+
+  constructor(private redraw: () => void) {}
+
+  get(key: string, initial: boolean): boolean;
+  get(key: string, initial: number): number;
+  get<T>(key: string, initial: T): T;
+  get<T>(key: string, initial: T) {
+    return this.values.has(key) ? (this.values.get(key) as T) : initial;
+  }
+
+  set(key: string, value: unknown) {
+    this.values.set(key, value);
+    this.redraw();
+  }
+
+  /** Keeps what the user types without redrawing, which the field already shows. */
+  hold(key: string, value: unknown) {
+    this.values.set(key, value);
+  }
+
+  toggle(key: string, initial = false) {
+    this.set(key, !this.get(key, initial));
+  }
+
+  /** Forgets the values and reads whose keys start with `prefix`. */
+  clear = (prefix: string) => {
+    for (const map of [this.values, this.loads]) {
+      for (const key of map.keys()) {
+        if (key.startsWith(prefix)) map.delete(key);
+      }
+    }
+
+    this.redraw();
+  };
+
+  /** Reads once for a key and redraws when the read settles. */
+  load<T>(key: string, read: () => Promise<T>): Loaded<T> {
+    const started = this.loads.get(key);
+    if (started) return started as Loaded<T>;
+    const loading: Loaded<T> = { loading: true };
+    this.loads.set(key, loading);
+
+    const settle = (loaded: Loaded<T>) => {
+      // A cleared key may have started a newer read.
+      if (this.loads.get(key) !== loading) return;
+      this.loads.set(key, loaded);
+      this.redraw();
+    };
+
+    read().then(
+      (value) => settle({ value, loading: false }),
+      (error: unknown) =>
+        settle({ error: errorMessage(error), loading: false }),
+    );
+
+    return loading;
+  }
+}
