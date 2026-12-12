@@ -174,7 +174,19 @@ declare module "claude-code" {
     Svg: ElementOf<SvgProps>;
   };
 
+  type PaneKey = { plugin: "subagent-platform"; key: "paneKey" };
+
   export type Engine = {
+    state: {
+      get(ref: PaneKey): Promise<{ value?: string }>;
+      set(ref: PaneKey, value: string): Promise<unknown>;
+    };
+    env: {
+      set(
+        name: "SUBX_PANE_VERIFIER",
+        value: string,
+      ): Promise<{ deny?: string }>;
+    };
     ui: {
       resolve(event: PaneEvent): ElementTable;
       invalidate(event: "ui.render"): void;
@@ -287,6 +299,14 @@ declare module "claude-code" {
 
   /** Adds a hook. One overload for each event the mod hears. */
   export type On = {
+    (
+      event: "mcp.connect",
+      hook: (
+        $: Engine,
+        event: { server: string },
+        next: Next<{ server: string }, unknown>,
+      ) => Promise<unknown>,
+    ): void;
     (
       event: "ui.close",
       hook: (

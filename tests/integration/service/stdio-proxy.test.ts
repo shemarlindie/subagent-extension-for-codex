@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import {
   createServer,
@@ -240,7 +241,9 @@ test("a failed call gives the service's message and says when a send was rejecte
 });
 
 test("the Claude Code pane's tool refuses Claude and runs user tools for the pane", async (t) => {
+  const key = randomUUID();
   const paths: string[] = [];
+  let sendBody = "";
   let listBody = "";
 
   const port = await stubService(t, (req, res) => {
@@ -266,31 +269,40 @@ test("the Claude Code pane's tool refuses Claude and runs user tools for the pan
     }
 
     if (req.url?.endsWith("/app_send_message")) {
+      req.setEncoding("utf8");
+      req.on("data", (chunk: string) => (sendBody += chunk));
       res.statusCode = 400;
 
-      return res.end(
-        JSON.stringify({ error: "Send refused", send_rejected: true }),
+      return req.on("end", () =>
+        res.end(JSON.stringify({ error: "Send refused", send_rejected: true })),
       );
     }
 
     res.end(JSON.stringify({ result: { projects: [] } }));
   });
 
-  const { client } = await proxy(
+  const { client, stderr } = await proxy(
     t,
     { data: await data(t), port },
-    { SUBAGENT_PLATFORM_TOKEN: token },
+    {
+      SUBAGENT_PLATFORM_TOKEN: token,
+      SUBX_PANE_VERIFIER: createHash("sha256").update(key).digest("hex"),
+    },
     "dist/claude-code-stdio.js",
   );
 
-  const call = (name: string, toolUseId: string) =>
+  const call = (name: string, proof = key) =>
     client.callTool({
       name: "panel_call",
-      arguments: { name, args: { task_id: "task", message: "Next" } },
-      _meta: { "claudecode/toolUseId": toolUseId },
+      arguments: {
+        key: proof,
+        name,
+        args: { task_id: "task", message: "Next" },
+      },
+      _meta: { "claudecode/toolUseId": "toolu_plugin_abc" },
     });
 
-  assert.deepEqual(await call("app_send_message", "toolu_01abc"), {
+  assert.deepEqual(await call("app_send_message", randomUUID()), {
     isError: true,
     content: [
       {
@@ -300,7 +312,7 @@ test("the Claude Code pane's tool refuses Claude and runs user tools for the pan
     ],
   });
 
-  assert.deepEqual(await call("app_send_message", "toolu_plugin_abc"), {
+  assert.deepEqual(await call("app_send_message"), {
     content: [
       {
         type: "text",
@@ -309,12 +321,12 @@ test("the Claude Code pane's tool refuses Claude and runs user tools for the pan
     ],
   });
 
-  assert.deepEqual(await call("get_task", "toolu_plugin_abc"), {
+  assert.deepEqual(await call("get_task"), {
     isError: true,
     content: [{ type: "text", text: "The reply is too large for the pane." }],
   });
 
-  assert.deepEqual(await call("set_session_hint", "toolu_plugin_abc"), {
+  assert.deepEqual(await call("set_session_hint"), {
     content: [
       { type: "text", text: JSON.stringify({ error: "Invalid session ID." }) },
     ],
@@ -323,17 +335,17 @@ test("the Claude Code pane's tool refuses Claude and runs user tools for the pan
   await client.callTool({
     name: "panel_call",
     arguments: {
+      key,
       name: "set_session_hint",
       args: { session_id: "new-session" },
     },
-    _meta: { "claudecode/toolUseId": "toolu_plugin_abc" },
   });
 
   await client.callTool({ name: "list_tasks", arguments: {} });
   assert.equal(JSON.parse(listBody).conversation_id, "new-session");
 
   for (const name of ["app_unknown", "constructor"]) {
-    assert.deepEqual(await call(name, "toolu_plugin_abc"), {
+    assert.deepEqual(await call(name), {
       content: [
         {
           type: "text",
@@ -342,6 +354,9 @@ test("the Claude Code pane's tool refuses Claude and runs user tools for the pan
       ],
     });
   }
+
+  assert.deepEqual(JSON.parse(sendBody), { task_id: "task", message: "Next" });
+  assert.ok(!stderr().includes(key));
 
   // The pane's user tools carry the user's authority. The proxy lists
   // projects only to check its token.

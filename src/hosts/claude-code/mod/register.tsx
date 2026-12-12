@@ -3,7 +3,12 @@ import type { Engine, On } from "claude-code";
 import "../../../providers/register.ts";
 
 import { App } from "./app/app.tsx";
-import { callPanelTool } from "./panel-call.ts";
+import {
+  callPanelTool,
+  MCP_SERVER,
+  publishPaneVerifier,
+  restorePaneKey,
+} from "./panel-call.ts";
 import type { Host } from "./runtime/host.ts";
 import { openPanel, type Panel } from "./runtime/panel.ts";
 import { Help } from "./ui/feedback.tsx";
@@ -79,8 +84,17 @@ export function register(on: On) {
   let panel: Panel | undefined;
   let opening: Promise<Panel> | undefined;
 
+  // The engine can start the server before session.start finishes.
+  on("mcp.connect", async ($, event, next) => {
+    if (event.server === MCP_SERVER) await publishPaneVerifier($);
+
+    return next(event);
+  });
+
   on("session.start", async ($, event, next) => {
     directory = event.cwd;
+    // A hot install can skip mcp.connect. Prepare for a subsequent reconnect.
+    await publishPaneVerifier($);
 
     await $.command.register({
       name: "delegated-work",
@@ -110,10 +124,12 @@ export function register(on: On) {
     if (result.id) {
       panel?.rescope();
 
+      await restorePaneKey($);
+
       await callPanelTool($, "set_session_hint", {
         session_id: result.id,
-      }).catch((error: unknown) =>
-        $.ui.log(`Session switch not sent: ${String(error)}`, {
+      }).catch(() =>
+        $.ui.log("Session switch not sent.", {
           to: "debug",
         }),
       );

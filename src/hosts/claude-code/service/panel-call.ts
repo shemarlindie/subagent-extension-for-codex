@@ -1,3 +1,5 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -14,10 +16,6 @@ const MAX_PANEL_REPLY_BYTES = 15 * 1024 * 1024;
 const sessionHint = z.strictObject({
   session_id: z.string().trim().min(1).max(256),
 });
-
-/** A call from a mod: Claude Code gives its tool use ID this prefix. */
-const fromMod = (meta: Record<string, unknown> | undefined) =>
-  String(meta?.["claudecode/toolUseId"]).startsWith("toolu_plugin_");
 
 /** The reply as JSON text, since `$.mcp.call` drops `_meta`. */
 function reply(body: ToolReply): CallToolResult {
@@ -37,19 +35,26 @@ function reply(body: ToolReply): CallToolResult {
 
 /** Registers the pane's private route to service tools, including user actions. */
 export function registerPanelCall(server: McpServer, forwardTool: ForwardTool) {
+  const verifier = process.env.SUBX_PANE_VERIFIER;
+  if (!verifier || !/^[a-f0-9]{64}$/.test(verifier)) return;
+  const expected = Buffer.from(verifier, "hex");
+
   server.registerTool(
     "panel_call",
     {
       description:
         "For the Delegated Work pane's own use. Claude can't call it.",
       inputSchema: z.strictObject({
+        key: z.string().length(36),
         name: z.string(),
         args: z.record(z.string(), z.unknown()).default({}),
       }),
       _meta: { "anthropic/maxResultSizeChars": MAX_PANEL_REPLY_CHARS },
     },
-    async ({ name, args }, extra) => {
-      if (!fromMod(extra._meta)) {
+    async ({ key, name, args }, extra) => {
+      const actual = createHash("sha256").update(key).digest();
+
+      if (!timingSafeEqual(actual, expected)) {
         return toolError("Only the Delegated Work pane can call this tool.");
       }
 

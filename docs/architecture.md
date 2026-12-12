@@ -54,18 +54,17 @@ can't exceed the host's MCP startup timeout.
   See
   [Updates and service handoff](task-continuation.md#updates-and-service-handoff).
 
-The Claude Code mod draws the panel in a runtime without Node or a DOM. It sends
-each service call through `panel_call`, a tool on the plugin's own stdio proxy.
-The proxy already runs in every session and holds the service token, so the mod
-needs no process or token of its own. `panel_call` runs any tool the proxy
-defines, with the hints Claude's own calls get, and runs user tools with the
-user's authority.
+The Claude Code mod draws the panel in a runtime without Node or a DOM. It calls
+`panel_call` on the plugin's stdio proxy, which holds the service token. This
+private tool can perform user actions. The mod hides it from Claude with
+`tool.offer`.
 
-The mod hides `panel_call` from Claude with a `tool.offer` hook. That hook
-doesn't run when mods are off, so the proxy also refuses any call whose
-`claudecode/toolUseId` doesn't start with `toolu_plugin_`, the prefix Claude
-Code gives a mod's calls. The prefix is undocumented. If Claude Code changes it,
-the pane stops working and Claude still can't call the tool.
+The mod keeps a random key in session memory across reloads. It publishes only
+the SHA-256 digest in the environment at session start and before the proxy
+connects. The proxy registers `panel_call` only with a valid verifier, checks
+the key on every call and forwards only the tool arguments to the service. This
+separates ordinary model calls from pane calls. It assumes trusted local
+plugins, which can read each other's session state.
 
 [Task continuation](task-continuation.md) covers startup and recovery.
 

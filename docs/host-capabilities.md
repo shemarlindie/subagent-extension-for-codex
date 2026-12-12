@@ -188,6 +188,10 @@ The pane offers what the embedded panel does, with these differences:
 - A **Queue** button and the **Undo** and **Redo** menu items replace the
   keyboard shortcuts, and the task list has no Shift range selection.
 
+If the pane is unavailable after installing the plugin in a running session,
+reconnect `subx` in `/mcp` or restart Claude Code. The server can start before
+the mod prepares its verifier. Ordinary delegation still works.
+
 The plugin connects to Claude Code as follows:
 
 - **Hints.** The directory is `CLAUDE_PROJECT_DIR`. The conversation is the

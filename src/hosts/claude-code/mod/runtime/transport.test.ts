@@ -11,6 +11,11 @@ function transportOver(
 ) {
   const called: string[] = [];
 
+  const state: Engine["state"] = {
+    get: () => Promise.resolve({}),
+    set: () => Promise.resolve(),
+  };
+
   const mcp: Engine["mcp"] = {
     async call(_server, _tool, input) {
       const name = String(input?.name);
@@ -24,7 +29,7 @@ function transportOver(
   const transport = new ModTransport({
     sessionId: () => Promise.resolve("session"),
     submit: () => Promise.resolve(),
-    callPanelTool: (name, args) => callPanelTool({ mcp }, name, args),
+    callPanelTool: (name, args) => callPanelTool({ mcp, state }, name, args),
   });
 
   return { transport, called };
