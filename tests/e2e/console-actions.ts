@@ -31,21 +31,23 @@ export async function send(page: Page, message: string) {
 
 /**
  * Scrolls Chat up with the mouse wheel and waits for the scroll to settle.
- * Chat shows its scroll button on the wheel input, and a slow runner can apply
- * the scroll later, so only samples an interval apart that agree count.
+ * A slow runner can report the original position several times before the
+ * wheel takes effect. Wait for a new position to hold across two samples.
  */
 export async function scrollChatUp(page: Page, distance: number) {
   const history = page.getByRole("region", { name: "Chat history" });
+  const position = () => history.evaluate((element) => element.scrollTop);
   let last: number | undefined;
 
   await history.hover();
+  const start = await position();
   await page.mouse.wheel(0, -distance);
 
   await expect
     .poll(
       async () => {
-        const top = await history.evaluate((element) => element.scrollTop);
-        const settled = top === last;
+        const top = await position();
+        const settled = top !== start && top === last;
 
         last = top;
 
