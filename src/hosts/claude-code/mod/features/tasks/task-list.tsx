@@ -153,7 +153,7 @@ export function TaskList() {
       {selection.active ? (
         <SelectionBar selection={selection.active} />
       ) : (
-        <TaskFilters />
+        <TaskFilters tasks={tasks} />
       )}
       <Box flexDirection="column" gap="sm">
         {pinned.length > 0 && (
