@@ -549,9 +549,7 @@ export async function openAdvancedTask(
 export function selectedProjectPath() {
   const project = screen.getByRole("combobox", { name: "Project" });
 
-  return project instanceof HTMLInputElement
-    ? project.value
-    : (project.querySelector(".select-value-description")?.textContent ?? "");
+  return project.querySelector(".select-value-description")?.textContent ?? "";
 }
 
 /** Fill incidental text with one input event. Keyboard tests use user.type. */

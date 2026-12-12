@@ -58,6 +58,7 @@ import {
 /** Settings the dev host controls; the service reads them from user settings. */
 export type PreviewOptions = {
   autoRegisterChatProject?: boolean;
+  parentApproval?: boolean;
   /** Reports Claude as not ready, as the service does for an unsupported CLI. */
   claudeUnavailable?: boolean;
   /** Reports Claude's claude.ai sign-in ending within the warning period. */
@@ -96,8 +97,9 @@ function registerProject(path: unknown, options: PreviewOptions) {
 
   // A folder inside a known repository is not its Git root.
   if (
-    projectsWith(options).some(({ repository: root }) =>
-      repository.startsWith(`${root}/`),
+    projectsWith(options).some(
+      ({ repository: root, kind }) =>
+        kind === "repository" && repository.startsWith(`${root}/`),
     )
   ) {
     throw new Error("Use repository root");
@@ -163,7 +165,7 @@ function panelContext(args: Record<string, unknown>, options: PreviewOptions) {
 
   const repository =
     (args.repository as string | undefined) ??
-    host?.repository ??
+    (host?.kind === "parent" ? directory : host?.repository) ??
     source?.repository;
 
   const project = target

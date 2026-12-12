@@ -29,9 +29,13 @@ type LookupGroup = { value: string; items: string[] };
 
 /** A single selection with a separate search input in its popup. */
 export function LookupField(props: LookupFieldProps) {
-  const optionByValue = new Map(
-    props.options.map((option) => [option.value, option]),
-  );
+  const [query, setQuery] = useState("");
+  const optionByValue = new Map<string, SelectOption>();
+  const label = props.customValue?.label(query);
+
+  // Put an exact value first for Enter. A saved option replaces its temporary label.
+  if (label) optionByValue.set(query, { value: query, label });
+  for (const option of props.options) optionByValue.set(option.value, option);
 
   const [listRef] = useAutoList<HTMLDivElement>();
   const expandable = props.options.some((option) => option.disclosure);
@@ -42,11 +46,8 @@ export function LookupField(props: LookupFieldProps) {
     ? `No matching ${itemsLabel}`
     : `No ${itemsLabel} available`;
 
-  const items = [...optionByValue.keys()];
-  const [searching, setSearching] = useState(false);
-
   const groups = lookupGroups(
-    visibleLookupOptions([...optionByValue.values()], searching),
+    visibleLookupOptions([...optionByValue.values()], !!query.trim()),
   );
 
   const listed = action
@@ -99,9 +100,9 @@ export function LookupField(props: LookupFieldProps) {
   return (
     <Combobox.Root<string>
       {...rootProps}
-      value={props.value === "" && !items.includes("") ? null : props.value}
+      value={props.value === "" && !optionByValue.has("") ? null : props.value}
       onValueChange={choose}
-      onInputValueChange={(query) => setSearching(!!query.trim())}
+      onInputValueChange={setQuery}
     >
       {props.trigger ?? <SelectTrigger {...props} searchable />}
       <Combobox.Portal>
@@ -117,7 +118,7 @@ export function LookupField(props: LookupFieldProps) {
             <Combobox.Input
               className="lookup-search"
               aria-label={`Search ${props.label.toLowerCase()}`}
-              placeholder="Search…"
+              placeholder={props.customValue?.placeholder ?? "Search…"}
             />
             {action ? (
               <ActionLookupEmpty>{emptyMessage}</ActionLookupEmpty>

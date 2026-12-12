@@ -43,6 +43,11 @@ export type SelectFieldProps = {
   label: string;
   options: SelectOption[];
   searchable?: boolean;
+  /** Offer the search text as a value when the field supplies a label for it. */
+  customValue?: {
+    placeholder: string;
+    label: (query: string) => string | undefined;
+  };
   /** Plural noun for a search's empty message, such as "projects". */
   itemsLabel?: string;
   /** "inline" drops the border so the value reads as text, such as in a title. */

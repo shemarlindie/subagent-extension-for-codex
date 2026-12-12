@@ -79,6 +79,9 @@ const iconNames = Object.keys(ICONS) as IconName[];
 
 const fixtureReadDelayMs = 1200;
 
+const parentApproval =
+  new URLSearchParams(location.search).get("parent") === "1";
+
 // Keep mutations out of this list so the inspection toggle never delays writes.
 const fixtureReadTools = new Set([
   "get_changed_file",
@@ -395,6 +398,7 @@ export function Host() {
         result = await fixtureServiceCall(name, args);
       } else {
         result = fixtureCall(name, args, {
+          parentApproval,
           autoRegisterChatProject: current.autoRegister,
           claudeUnavailable: current.claudeUnavailable,
           claudeSignInEnding: current.claudeSignInEnding,

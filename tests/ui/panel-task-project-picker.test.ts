@@ -18,102 +18,40 @@ import {
   within,
 } from "./panel-test-support.ts";
 
-test("approved parent project suggestions allow an unlisted nested repository path", async (t) => {
-  const { transport, user } = await setupDelegate(t, (transport) => {
-    transport.projects.push({ repository: "/approved", kind: "parent" });
-  });
+test("parent approval allows paths but keeps names as search terms", async (t) => {
+  const path = "/approved/mobile app ";
 
-  await screen.findByRole("dialog");
-
-  const project = screen.getByRole("combobox", {
-    name: "Project",
-  });
-
-  await user.clear(project);
-  await pasteText(user, project, "/approved/new/nested-repo");
-  await user.keyboard("{Escape}");
-  assert.ok(screen.getByRole("dialog"));
-  await enterTask(user, "Review nested repository");
-  await user.click(screen.getByRole("button", { name: "Start task" }));
-
-  await waitFor(() =>
-    assert.equal(
-      transport.calls.find((call) => call.name === "start_task")?.args
-        .repository,
-      "/approved/new/nested-repo",
-    ),
-  );
-});
-
-test("approved parent project suggestions find saved names and submit the selected repository path", async (t) => {
   const { transport, user } = await setupDelegate(t, (transport) => {
     transport.projects.push(
       { repository: "/approved", kind: "parent" },
       {
-        repository: "/approved/client",
+        repository: path + "web",
         kind: "repository",
-        name: "Client Portal",
+        name: "Mobile portal",
       },
     );
   });
 
-  await screen.findByRole("dialog");
+  const project = await screen.findByRole("combobox", { name: "Project" });
+  await user.click(project);
 
-  const project = screen.getByRole("combobox", { name: "Project" });
-
-  await user.clear(project);
-  await pasteText(user, project, "CLIENT PORTAL");
-
-  const suggestion = await screen.findByRole("option", {
-    name: /Client Portal/,
+  const search = await screen.findByRole("combobox", {
+    name: "Search project",
   });
 
-  expect(screen.getAllByRole("option")).toHaveLength(1);
-  expect(suggestion.textContent).toContain("/approved/client");
-  await user.click(suggestion);
-  expect((project as HTMLInputElement).value).toBe("/approved/client");
-  await enterTask(user, "Review the client portal");
+  await pasteText(user, search, "Mobile portal");
+
+  expect(screen.getByRole("option").textContent).toContain(path + "web");
+
+  // Enter must choose the exact path over the similarly named saved project.
+  await user.clear(search);
+  await user.paste(path);
+  await user.keyboard("{Enter}");
+  expect(project.textContent).toBe(path);
+  await enterTask(user, "Review mobile");
   await user.click(screen.getByRole("button", { name: "Start task" }));
 
-  await waitFor(() =>
-    expect(
-      transport.calls.find((call) => call.name === "start_task")?.args
-        .repository,
-    ).toBe("/approved/client"),
-  );
-});
-
-test("expanding worktrees in path suggestions keeps the input until a checkout is chosen", async (t) => {
-  const { user } = await setupDelegate(t, (transport) => {
-    transport.projects.push(
-      { repository: "/approved", kind: "parent" },
-      {
-        repository: "/linked",
-        project: "/repo/a",
-        checkout_branch: "ui/tabs",
-        kind: "repository",
-        inherited: true,
-      },
-    );
-  });
-
-  await screen.findByRole("dialog");
-
-  const input = screen.getByRole<HTMLInputElement>("combobox", {
-    name: "Project",
-  });
-
-  await user.clear(input);
-  await user.click(input);
-
-  const toggle = await screen.findByRole("option", {
-    name: "1 linked worktree",
-  });
-
-  await user.click(toggle);
-  expect(input.value).toBe("");
-  await user.click(await screen.findByRole("option", { name: /ui\/tabs/ }));
-  expect(input.value).toBe("/linked");
+  expect((await startedTask(transport)).args.repository).toBe(path);
 });
 
 test("browsing a project inside delegation preserves the draft and starts only after Start task", async (t) => {

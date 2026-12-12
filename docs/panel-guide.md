@@ -304,6 +304,9 @@ conversation.
 the message to switch. In either form, expand the worktree count or search by
 branch or path. Replace an unavailable checkout before starting.
 
+For an unlisted repository inside an approved parent folder, open **Project** in
+**Advanced task**, enter the full path and choose **Use**.
+
 Selecting a profile resets the new task’s model, reasoning and permissions to
 that profile’s defaults. A permission change applies only to the current task.
 

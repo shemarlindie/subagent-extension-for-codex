@@ -191,8 +191,15 @@ export function missingTaskFolder(task: Task) {
   );
 }
 
+const parentFolder: Project = {
+  kind: "parent",
+  repository: "/projects",
+  name: "Projects",
+};
+
 /** Fixture registrations after edits in the host. */
 export const projectsWith = ({
+  parentApproval,
   addedProjects = [],
   removedProjects = [],
   projectNames = {},
@@ -208,6 +215,9 @@ export const projectsWith = ({
         // Fixtures cannot run git, so the path says what it would find.
         ...(repository.includes("no-git") ? { git: "none" as const } : {}),
       })),
+    ...(parentApproval && !addedProjects.includes(parentFolder.repository)
+      ? [parentFolder]
+      : []),
   ]
     .map((row) =>
       row.inherited &&
