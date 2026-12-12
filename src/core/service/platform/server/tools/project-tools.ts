@@ -121,7 +121,7 @@ export function projectTools(c: Control, owner: string) {
     }),
     app_remove_missing_projects: tool({
       description:
-        "User interface only: remove the reviewed registrations that are still missing. Keep task data unless delete_tasks requests the reviewed tasks for exactly those folders.",
+        "User interface only: revoke approvals for reviewed folders that are still missing. With delete_tasks, delete the reviewed folders' tasks only if all folders are still missing. Keep worktrees and branches.",
       schema: removal.safeExtend({ repositories: missingRepositories }),
       run: (a) =>
         c.removeMissingProjects(
@@ -133,7 +133,7 @@ export function projectTools(c: Control, owner: string) {
     }),
     app_remove_project: tool({
       description:
-        "User interface only: remove a saved project approval. With delete_tasks, also remove task data, worktrees and local branches, first stopping the tasks' turns and discarding their waiting messages. Project files stay intact.",
+        "User interface only: remove a saved project approval. With delete_tasks, stop pending work and delete the reviewed tasks, including any isolated worktrees and branches marked for removal. Project files stay intact.",
       schema: removal.safeExtend({
         repository: z.string().min(1).max(maxPathLength),
       }),

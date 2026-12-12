@@ -40,7 +40,7 @@ export function delegationPanel(
     uri: host.uri,
     tool: {
       description:
-        "Open the Delegated Work panel beside this chat when the host supports it. Pass task_id to show an existing task, or a registered repository and revision to prefill New task. Task tools work without the panel.",
+        "Open the Delegated Work panel beside this chat when the host supports it. Pass task_id to show an existing task, or an approved repository and revision to prefill New task. Task tools work without the panel.",
       title: "Delegated Work",
       icons: productGlyphIcons,
       inputSchema: panelContextInput,

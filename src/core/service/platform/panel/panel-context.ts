@@ -31,7 +31,7 @@ export const panelContextInput = z.strictObject({
     .max(maxPathLength)
     .optional()
     .describe(
-      "Optional local file URI directory hint. Validated against registered Git roots; never an access grant.",
+      "Optional local directory hint as a file URI. The service checks existing approvals. The hint never grants access.",
     ),
 });
 

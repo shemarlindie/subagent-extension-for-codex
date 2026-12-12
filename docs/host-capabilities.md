@@ -143,14 +143,10 @@ desktop installation delivers this metadata.
 
 ### Registration
 
-Reading context never registers a project, though it can suggest **Allow tasks
-here**. Registration needs a user action or the configured task-start policy,
-which adds Git roots only. A chat with no directory has no candidate.
-Directories Codex generates for chats outside a project are treated like any
-other folder. `get_current_project` reports registration and the task-start
-policy without changing either. Model-supplied paths cannot grant access or
-trigger automatic registration.
-[Repository access](configuration.md#repository-access) owns these rules.
+A chat with no directory has no project candidate. Codex-generated chat folders
+follow the same rules as other folders. `get_current_project` reports whether
+the folder is approved and whether starting a task can add it. Reading context
+never grants [repository access](configuration.md#repository-access).
 
 The native macOS folder picker runs on the service machine and returns the
 chosen path for registration. Other platforms use the path field.

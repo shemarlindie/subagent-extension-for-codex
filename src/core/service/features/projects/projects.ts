@@ -47,7 +47,7 @@ export async function assertPlainFolderAllowed(folder: string) {
   }
 }
 
-/** Resolve a registered project or, for a standalone worker, its configured roots. */
+/** Resolve an approved project or, for a standalone worker, its configured roots. */
 export function projectRepository(
   { projects, workspaces }: { projects?: Projects; workspaces: Workspaces },
   path: string,

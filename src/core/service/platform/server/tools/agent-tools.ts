@@ -85,7 +85,7 @@ export function agentTools(context: ToolContext) {
     get_current_project: tool({
       readOnly: true,
       description:
-        "Find the current chat's project from host directory metadata: its Git root, a registered folder containing it, or the directory itself. Reports whether it is registered and its Git state. Never registers. For an unregistered project, follow next_step.",
+        "Find the current chat's project from host directory metadata and report its Git state. The registered field indicates whether the project is approved, including through a parent folder or main checkout. If false, follow next_step. This tool never grants access.",
       schema: z.strictObject({}),
       run: (_, hostDirectory) => currentChatProject(c, owner, hostDirectory),
     }),

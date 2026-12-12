@@ -28,9 +28,8 @@ To delegate a task:
    approval, follow `get_current_project`'s `next_step` for the chat project or
    ask the user to [approve the folder](configuration.md#repository-access).
 3. Read replies with `list_messages`, which supports long polling. Read recorded
-   edits with `get_changes`, using `scope: "turn"` for the latest turn.
-   `list_tasks` returns summaries, without archived tasks unless `archived` asks
-   for them. Read a task's full state with `get_task`.
+   edits with `get_changes`, using `scope: "turn"` for the latest turn. Use
+   `list_tasks` for summaries and `get_task` for a task's full state.
 4. Continue with `send_message`. Inspect pending input before answering it with
    `submit_input` and its request ID. A supported command, such as `/compact`,
    runs in its own turn. See
@@ -234,10 +233,12 @@ schema. App-only tools carry user authority:
 | `app_mark_updates_seen`                                                   | [Pending updates](panel-guide.md#pending-worker-updates) Codex hasn't read |
 | `app_steer_queued_message`                                                | Moving a queued message into the running turn                              |
 
-Use `app_list_tasks` to read task summaries. Filter by `project` for a group or
-`repository` for one checkout. For archived tasks, set `archived: "only"` and
-`archive_root` to a saved path or `null` for **Other archived tasks**. `include`
-adds tasks outside the filters.
+For `list_tasks` and `app_list_tasks`, `archived` accepts `exclude` (default),
+`include` or `only`. Archived tasks carry `archived_at`.
+
+Filter `app_list_tasks` by `project` for a group or `repository` for one
+checkout. With `archived: "only"`, set `archive_root` to a saved path or `null`
+for **Other archived tasks**. `include` adds tasks outside the filters.
 
 By default, the list skips completed tasks you've read unless they're pinned,
 included or newest. `read_completed` counts omissions by project. Set it to
@@ -256,10 +257,6 @@ first. If resources change, preview again.
   as `repositories`.
 
 Both project tools keep task data unless you set `delete_tasks: true`.
-
-`list_tasks` and `app_list_tasks` take the same `archived` filter: `exclude`
-(the default) leaves archived tasks out, `include` lists them too and `only`
-lists just them. Archived tasks carry `archived_at`.
 
 `app_get_original_response` reads an original response saved with
 [full-event recording](configuration.md#environment-variables). Pass `task_id`

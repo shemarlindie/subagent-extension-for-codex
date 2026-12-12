@@ -84,15 +84,16 @@ service client as a trusted administrator.
 
 ## Repository access
 
-Tasks can run in approved folders and Git roots under approved parents. A main
-checkout's approval also covers linked worktrees, even outside its folder. The
-service verifies the link with Git before each turn. Removing the main approval
-ends inherited access. Separate approvals still apply. Service-managed task
-worktrees never inherit access.
+Tasks can run in approved folders. A main checkout's approval covers linked
+worktrees even outside its folder. The service verifies the link with Git before
+each turn. Removing the main approval ends inherited access. Separate approvals
+still apply.
 
-A model-supplied path never grants access. Approve a folder through global
-**Manage projects… → Add project**, **Browse…** in Advanced task, **Allow tasks
-here** in a chat, or the local CLI:
+Choosing **Isolated worktree** creates a checkout for the task. It doesn't
+inherit project approval or appear in your projects by default.
+
+Approve a folder through global **Manage projects… → Add project**, **Browse…**
+in Advanced task, **Allow tasks here** in a chat, or the local CLI:
 
 ```sh
 node dist/projects-cli.js register /absolute/path/to/folder
@@ -108,12 +109,14 @@ first commit takes effect without adding it again:
 | `no_commits` | Git root without a commit | No        | Yes                 |
 | `none`       | Not inside a work tree    | No        | No                  |
 
-Without Git, only the exact approved folder can run tasks. With the sandbox on,
-a worker can't create `.git`, so run `git init` yourself. Registration rejects:
+For Git projects, add the repository root. For folders without Git, only the
+exact folder you approve can run tasks. You can't add these as plain folders:
 
-- a folder inside a Git repository, and the error names the root to add
-- the filesystem root, the home directory and its ancestors
-- any path that contains or sits inside the data directory
+- The filesystem root, your home directory or its ancestors
+- The data directory or any folder inside or containing it
+
+With the sandbox on, run `git init` yourself because a worker can't create
+`.git`.
 
 A task can reach everything inside its folder, including nested repositories
 that aren't separately approved.
@@ -130,9 +133,9 @@ To approve every repository under a directory:
 node dist/projects-cli.js approve-parent /absolute/path/to/projects
 ```
 
-Add a repository individually to list it in project selectors. Approving a
-repository does not approve nested repositories. The service checks canonical
-paths and symlinks. Approvals persist in SQLite and take effect immediately.
+A parent approval alone doesn't list its repositories in project menus. Add the
+ones you want to see. Approving a repository doesn't approve nested
+repositories. The service checks canonical paths and symlinks.
 
 The service also saves parent approvals from `SUBAGENT_PLATFORM_ALLOWED_ROOTS`.
 To revoke one, remove it from the variable and from **Manage projects…**. While
