@@ -11,7 +11,7 @@ import { Bullet } from "../../ui/bullet.tsx";
 import { Card } from "../../ui/card.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
-import { Toggle } from "../../ui/toggle.tsx";
+import { Switch } from "../../ui/switch.tsx";
 import { view } from "../../ui/view.ts";
 import { PendingWork } from "./pending-work.tsx";
 import { RemovalList } from "./removal-list.tsx";
@@ -99,7 +99,7 @@ export function DeletionDetails({
 
   return (
     <Box flexDirection="column" gap="md">
-      <Toggle
+      <Switch
         id="delete-session"
         label={
           single ? "Also delete the agent task" : "Also delete the agent tasks"

@@ -14,7 +14,9 @@ import { removalCount } from "../../../../../panel/features/tasks/controls/task-
 import { Box, Text } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
 import { FormFooter } from "../../ui/form.tsx";
-import { Toggle } from "../../ui/toggle.tsx";
+import { Notice } from "../../ui/notice.tsx";
+import { Checkbox } from "../../ui/option.tsx";
+import { Switch } from "../../ui/switch.tsx";
 import { view } from "../../ui/view.ts";
 import {
   DeletionDetails,
@@ -76,6 +78,8 @@ export function RemoveProjectForm({ dialog }: { dialog: RemovalDialog }) {
   const tasks = preview?.tasks ?? [];
   const changed = tasks.filter((task) => task.changedFiles).length;
 
+  const worktrees = removalCount(changed, "worktree");
+
   const discardChanges =
     !!preview &&
     local.get<typeof preview | undefined>(DISCARD, undefined) === preview;
@@ -113,7 +117,7 @@ export function RemoveProjectForm({ dialog }: { dialog: RemovalDialog }) {
           ? "Only folders that are still missing lose approval."
           : "By default, only the saved approval is removed."}
       </Text>
-      <Toggle
+      <Switch
         id="remove-tasks"
         label="Also remove extension task data"
         help={
@@ -136,15 +140,25 @@ export function RemoveProjectForm({ dialog }: { dialog: RemovalDialog }) {
         />
       )}
       {changed > 0 && (
-        <Toggle
-          id="discard-changes"
-          label={`Discard uncommitted changes in ${removalCount(changed, "worktree")}`}
-          checked={discardChanges}
-          disabled={state.busy || !confirmation}
-          onChange={(checked) =>
-            local.set(DISCARD, checked ? preview : undefined)
-          }
-        />
+        <Notice
+          tone="warning"
+          heading="Uncommitted changes"
+          message={`Removing task data will discard edits in ${worktrees}.`}
+        >
+          <Checkbox
+            id="discard-changes"
+            label={
+              changed === 1
+                ? "Discard these changes"
+                : `Discard changes in all ${worktrees}`
+            }
+            checked={discardChanges}
+            disabled={state.busy || !confirmation}
+            onChange={(checked) =>
+              local.set(DISCARD, checked ? preview : undefined)
+            }
+          />
+        </Notice>
       )}
       <FormFooter
         label={removalLabel(selection.missing?.length ?? 1, tasks.length)}

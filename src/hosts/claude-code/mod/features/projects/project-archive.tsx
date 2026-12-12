@@ -9,7 +9,7 @@ import { Actions } from "../../ui/actions.tsx";
 import { Card } from "../../ui/card.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Empty, Failure, Loading } from "../../ui/feedback.tsx";
-import { Toggle } from "../../ui/toggle.tsx";
+import { Checkbox } from "../../ui/option.tsx";
 import { view } from "../../ui/view.ts";
 import {
   DeletionDetails,
@@ -144,7 +144,7 @@ export function ProjectArchive({
       {tasks.length > 0 && (
         <Box columnGap="xs" rowGap="xs" flexWrap="wrap" alignItems="center">
           <Box flexGrow={1}>
-            <Toggle
+            <Checkbox
               id="archive-select-all"
               label={
                 selected.length
@@ -184,7 +184,7 @@ export function ProjectArchive({
       )}
       <Box flexDirection="column" gap={0.4}>
         {tasks.map((task) => (
-          <Toggle
+          <Checkbox
             id={`archived-${task.id}`}
             label={[task.title, checkoutLabel(task)]
               .filter(Boolean)
