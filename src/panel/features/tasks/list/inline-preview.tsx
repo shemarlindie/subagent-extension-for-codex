@@ -11,6 +11,7 @@ import {
 } from "../../../shared/components/loading-skeleton/loading-skeleton.tsx";
 import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap.tsx";
 import { MotionContent } from "../../../shared/components/motion/motion-content.tsx";
+import { Notice } from "../../../shared/components/notice/notice.tsx";
 import { TooltipWrapper } from "../../../shared/components/tooltip.tsx";
 import { projectDisplayName } from "../../projects/selectors.ts";
 import { WorkerReadinessNotice } from "../../providers/worker-readiness-notice.tsx";
@@ -175,9 +176,7 @@ export function InlinePreview() {
       </LoadingSwap>
       <WorkerReadinessNotice />
       {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
+        <Notice tone="error" message={<span role="alert">{error}</span>} />
       )}
       {!host.canExpand && (
         <p className="muted">Expand this app using the chat controls.</p>

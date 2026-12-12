@@ -85,10 +85,10 @@ export function TaskInspector() {
                   </div>
                   <ArchivedTaskNotice task={task} />
                   {projectRemoved && (
-                    <Notice>
-                      Add this project again before starting another turn. You
-                      can still view its task history.
-                    </Notice>
+                    <Notice
+                      tone="warning"
+                      message="Add this project again before starting another turn. You can still view its task history."
+                    />
                   )}
                 </>
               ) : null}

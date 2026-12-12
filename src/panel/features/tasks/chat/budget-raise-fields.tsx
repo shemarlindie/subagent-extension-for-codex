@@ -26,11 +26,7 @@ export function BudgetRaiseFields({
   onApply,
 }: BudgetRaiseFieldsProps) {
   return (
-    <div
-      className="chat-budget-raise"
-      role="group"
-      aria-label="Raise budget limits"
-    >
+    <div role="group" aria-label="Raise budget limits">
       <div className="chat-budget-fields">
         {fields.map((field) => (
           <BudgetRaiseField
@@ -196,7 +192,7 @@ function BudgetRaiseField({
         </Button>
       </div>
       <FormFieldError
-        className="chat-budget-help chat-budget-error"
+        className="chat-budget-error"
         id={validationHelp ? `chat-budget-${field}-help` : undefined}
         message={activeError}
       />

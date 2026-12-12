@@ -4,6 +4,7 @@ import {
 } from "../../../app/state/controller-context.tsx";
 import { Button } from "../button/button.tsx";
 import { Presence } from "../motion/presence.tsx";
+import { Notice } from "../notice/notice.tsx";
 
 /**
  * A failed action's reason, kept until dismissed. The shell shows it, or the
@@ -16,16 +17,20 @@ export function ActionFailureBanner() {
   return (
     <Presence show={Boolean(actionFailure)}>
       {actionFailure && (
-        <div className="context-error action-failure">
-          <span role="alert">{actionFailure}</span>
-          <Button
-            variant="text"
-            aria-label="Dismiss action failure"
-            onClick={controller.dismissActionFailure}
-          >
-            Dismiss
-          </Button>
-        </div>
+        <Notice
+          tone="error"
+          className="context-error"
+          message={<span role="alert">{actionFailure}</span>}
+          inlineAction={
+            <Button
+              variant="text"
+              aria-label="Dismiss action failure"
+              onClick={controller.dismissActionFailure}
+            >
+              Dismiss
+            </Button>
+          }
+        />
       )}
     </Presence>
   );

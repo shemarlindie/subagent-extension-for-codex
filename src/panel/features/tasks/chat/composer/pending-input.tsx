@@ -52,21 +52,27 @@ export const PendingInput = memo(function PendingInput({
         )}
       </Presence>
       <Presence show={isQuestion && !hasQuestions}>
-        <Notice>
-          {/* A question without a questions list falls back to the generic review. */}
-          <strong>Input needed</strong>
-          <NoticeText>
-            {scalarText(pending?.input.description, pending?.tool)}
-          </NoticeText>
-          <Button
-            id="respond"
-            variant="primary"
-            disabled={busy}
-            onClick={() => controller.open({ kind: "respond", task })}
-          >
-            Review request
-          </Button>
-        </Notice>
+        {/* A question without a questions list falls back to the generic review. */}
+        <Notice
+          tone="info"
+          icon="help"
+          heading="Input needed"
+          message={
+            <NoticeText>
+              {scalarText(pending?.input.description, pending?.tool)}
+            </NoticeText>
+          }
+          actions={
+            <Button
+              id="respond"
+              variant="primary"
+              disabled={busy}
+              onClick={() => controller.open({ kind: "respond", task })}
+            >
+              Review request
+            </Button>
+          }
+        />
       </Presence>
     </>
   );

@@ -1,5 +1,5 @@
 import { Collapsible } from "@base-ui/react/collapsible";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { inputPresentation } from "../../../../core/shared/providers/input-presentation.ts";
 import {
@@ -10,7 +10,7 @@ import type { Task } from "../../../app/state/types.ts";
 import { Button } from "../../../shared/components/button/button.tsx";
 import { Icon } from "../../../shared/components/icons/icons.tsx";
 import { Notice } from "../../../shared/components/notice/notice.tsx";
-import { PermissionInputDetails } from "./permission-input-details.tsx";
+import { permissionInputDetails } from "./permission-input-details.tsx";
 
 type InlinePermissionRequestProps = {
   task: Task;
@@ -24,7 +24,8 @@ export function InlinePermissionRequest({
   const controller = useController();
   const busy = useSnapshot((state) => state.busy);
   const presentation = inputPresentation(request);
-  const titleId = useId();
+  const { description, details } = permissionInputDetails(request);
+  const heading = "Permission request";
   const [message, setMessage] = useState("");
   const [messageOpen, setMessageOpen] = useState(false);
   const messageInput = useRef<HTMLInputElement>(null);
@@ -53,30 +54,38 @@ export function InlinePermissionRequest({
     })();
 
   return (
-    <Notice className="permission-request">
-      <form
-        className="permission-request-form"
-        aria-labelledby={titleId}
-        onSubmit={(event) => event.preventDefault()}
+    <form
+      className="permission-request"
+      aria-label={`${heading}: ${request.tool}`}
+      onSubmit={(event) => event.preventDefault()}
+    >
+      <Notice
+        tone="plain"
+        icon="shield-check"
+        heading={heading}
+        metadata={request.tool}
+        message={
+          <>
+            {request.presentation?.description &&
+              presentation.description !== description && (
+                <div>{presentation.description}</div>
+              )}
+            {presentation.formMessage && <div>{presentation.formMessage}</div>}
+            {description}
+          </>
+        }
+        actions={
+          <>
+            <Button disabled={busy} onClick={decide(false)}>
+              Deny
+            </Button>
+            <Button variant="primary" disabled={busy} onClick={decide(true)}>
+              {presentation.approveLabel}
+            </Button>
+          </>
+        }
       >
-        <div className="permission-request-heading">
-          <h3 id={titleId}>
-            <code>{request.tool}</code>
-          </h3>
-          <span className="permission-request-label">Permission request</span>
-        </div>
-        {request.presentation?.description &&
-          request.presentation.description !== request.input.description && (
-            <p className="permission-request-description">
-              {presentation.description}
-            </p>
-          )}
-        {presentation.formMessage && (
-          <p className="permission-request-description">
-            {presentation.formMessage}
-          </p>
-        )}
-        <PermissionInputDetails request={request} />
+        {details}
         <Collapsible.Root
           className="permission-message"
           open={messageOpen}
@@ -110,15 +119,7 @@ export function InlinePermissionRequest({
             {error}
           </div>
         )}
-        <footer className="permission-actions">
-          <Button disabled={busy} onClick={decide(false)}>
-            Deny
-          </Button>
-          <Button variant="primary" disabled={busy} onClick={decide(true)}>
-            {presentation.approveLabel}
-          </Button>
-        </footer>
-      </form>
-    </Notice>
+      </Notice>
+    </form>
   );
 }
