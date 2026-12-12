@@ -1,6 +1,10 @@
-// Answers the Claude Code mod from the panel's fixtures, over the same JSON
-// lines as src/hosts/claude-code/service/mod-bridge.ts. No service or model runs.
-import { createInterface } from "node:readline";
+// Answers the Claude Code mod from the panel's fixtures, as the plugin's MCP
+// server answers its `panel_call` tool. No service or model runs.
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+
+import { SendRejectedError } from "../../src/core/shared/tasks/conversation/send-errors.ts";
+import { registerPanelCall } from "../../src/hosts/claude-code/service/panel-call.ts";
 
 import "../../src/providers/register.ts";
 
@@ -11,8 +15,6 @@ import {
 import { FIXTURE_SERVICE_TOOLS } from "../panel/host/host-helpers.ts";
 import { PREVIEW_THREAD } from "../panel/scenarios/scenario-context.ts";
 import { previewTool } from "../panel/scenarios/tools.ts";
-
-type Request = { id: number; name: string; args: Record<string, unknown> };
 
 /** Fixture waits return at once, so they pause to keep the panel from spinning. */
 const WAIT_PAUSE_MS = 400;
@@ -35,22 +37,24 @@ async function result(name: string, args: Record<string, unknown>) {
   return previewTool(name, scoped, { successfulBudgetUpdates: true });
 }
 
-const lines = createInterface({ input: process.stdin });
+const server = new McpServer({ name: "subx", version: "0" });
 
-lines.on("line", (line) => {
-  const { id, name, args } = JSON.parse(line) as Request;
-
-  const reply = (message: Record<string, unknown>) =>
-    process.stdout.write(`${JSON.stringify({ id, ...message })}\n`);
-
-  result(name, args).then(
-    (result) => reply({ result }),
-    (error: unknown) =>
-      reply({ error: error instanceof Error ? error.message : String(error) }),
-  );
+registerPanelCall(server, async (name, args) => {
+  try {
+    return { result: await result(name, args) };
+  } catch (error) {
+    return {
+      error: error instanceof Error ? error.message : String(error),
+      ...(error instanceof SendRejectedError && {
+        send_rejected: true as const,
+      }),
+    };
+  }
 });
 
-lines.on("close", () => {
+await server.connect(new StdioServerTransport());
+
+process.stdin.once("close", () => {
   closeFixtureService();
   process.exit(0);
 });

@@ -2,11 +2,14 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
+import {
+  unwrapToolReply,
+  type ToolReply,
+} from "../../../shared/panel/tool-reply.ts";
 import { type Control } from "../../features/tasks/runtime/control.ts";
 import { readHints, type HostAdapter } from "../host/host-adapter.ts";
 import { delegationPanel } from "../panel/panel.ts";
 import { connectService } from "../service/launcher.ts";
-import { hostDirectoryHeaders, serviceTimeout } from "../service/proxy-call.ts";
 import { packagePath, packageVersion } from "../service/runtime.ts";
 import { holdPresence, serviceClient } from "../service/service-client.ts";
 import { productGlyphIcons } from "./product-glyph.ts";
@@ -18,12 +21,31 @@ import {
   withConversation,
 } from "./tools.ts";
 
-/** Calls a service tool and returns its result, throwing its error. */
-export type ServiceToolCall = <T = unknown>(
-  name: string,
+/**
+ * How long a proxied call may take: the folder picker waits for the user,
+ * and message and update reads wait as long as they were asked to, plus a
+ * margin.
+ */
+function serviceTimeout(name: string, args: Record<string, unknown>) {
+  if (name === "app_browse_project") return 150000;
+
+  if (name === "list_messages") {
+    return Math.min(Number(args.wait_seconds) || 0, 50) * 1000 + 10000;
+  }
+
+  if (name === "app_wait_for_updates") {
+    return Math.min(Number(args.wait_ms) || 0, 25000) + 10000;
+  }
+
+  return 30000;
+}
+
+/** Forwards a known tool with the hints its host provided, including user tools. */
+export type ForwardTool = (
+  tool: string,
   args: Record<string, unknown>,
-  fallback?: string,
-) => Promise<T>;
+  meta?: Record<string, unknown>,
+) => Promise<ToolReply>;
 
 export interface StdioProxyOptions {
   host: HostAdapter;
@@ -36,8 +58,8 @@ export interface StdioProxyOptions {
    */
   extend?: (
     server: McpServer,
-    serviceTool: ServiceToolCall,
-  ) => Promise<string[]>;
+    forwardTool: ForwardTool,
+  ) => void | Promise<string[]>;
 }
 
 /**
@@ -56,34 +78,54 @@ export async function runStdioProxy({ host, name, extend }: StdioProxyOptions) {
   // Definitions supply schemas only; the proxy forwards calls to the service.
   const tools = definitions({} as Control, "local", "parent", host);
 
-  /** Forwards a tool call to the service's tool API, naming the host. */
-  function postService(
-    tool: string,
-    body: unknown,
-    timeout: number,
-    headers: Record<string, string> = {},
-  ) {
-    return service.post(
-      `${tools[tool]?.userOnly ? "user-tools" : "tools"}/${tool}`,
-      body,
-      {
-        timeout,
-        headers: { ...headers, "X-Host": host.id },
-        readOnly: tools[tool]?.readOnly === true,
-      },
-    );
-  }
+  const forwardTool: ForwardTool = async (tool, args, meta) => {
+    const d = Object.hasOwn(tools, tool) ? tools[tool] : undefined;
 
-  const serviceTool: ServiceToolCall = async <T>(
-    tool: string,
-    args: Record<string, unknown>,
-    fallback = "Service request failed",
-  ) => {
-    const response = await postService(tool, args, 30000);
-    const body = await response.json();
-    if (!response.ok) throw new Error(body.error ?? fallback);
+    if (!d) {
+      return { error: `Unknown tool: ${tool}` };
+    }
 
-    return body.result as T;
+    const started = Date.now();
+
+    // Hosts record proxy stderr. Messages can hold user content, so log only the outcome.
+    const fail = (outcome: string) =>
+      console.error(
+        `Proxy tool failed: ${tool} ${outcome} after ${Date.now() - started} ms`,
+      );
+
+    try {
+      const hints = readHints(host, meta);
+
+      const response = await service.post(
+        `${d.userOnly ? "user-tools" : "tools"}/${tool}`,
+        withConversation(d.conversation, args, hints),
+        {
+          timeout: serviceTimeout(tool, args),
+          headers: {
+            ...(hints.directory && {
+              "X-Host-Directory": encodeURIComponent(hints.directory),
+            }),
+            "X-Host": host.id,
+          },
+          readOnly: d.readOnly === true,
+        },
+      );
+
+      const body = await response.json();
+      if (response.ok) return { result: body.result };
+      fail(`HTTP ${response.status}`);
+
+      return {
+        error: body.error ?? "Service request failed",
+        ...(body.send_rejected === true && { send_rejected: true as const }),
+      };
+    } catch (error) {
+      fail(error instanceof Error ? error.name : "NonError");
+
+      return {
+        error: `Subagent extension service unavailable: ${String(error)}`,
+      };
+    }
   };
 
   // Start finding or launching the service now. Calls wait for it.
@@ -94,7 +136,7 @@ export async function runStdioProxy({ host, name, extend }: StdioProxyOptions) {
     { instructions: host.instructions, capabilities: host.capabilities },
   );
 
-  const extended = new Set(await extend?.(server, serviceTool));
+  const extended = new Set((await extend?.(server, forwardTool)) ?? []);
 
   for (const [tool, d] of Object.entries(tools)) {
     if (extended.has(tool)) continue;
@@ -108,47 +150,17 @@ export async function runStdioProxy({ host, name, extend }: StdioProxyOptions) {
         args,
         extra: { _meta?: Record<string, unknown> },
       ): Promise<CallToolResult> => {
-        const started = Date.now();
+        const reply = await forwardTool(tool, args, extra._meta);
 
-        // Hosts record proxy stderr. Messages can hold user content, so log only the outcome.
-        const fail = (outcome: string) =>
-          console.error(
-            `Proxy tool failed: ${tool} ${outcome} after ${Date.now() - started} ms`,
-          );
-
-        try {
-          const hints = readHints(host, extra._meta);
-
-          const response = await postService(
-            tool,
-            withConversation(d.conversation, args, hints),
-            serviceTimeout(tool, args),
-            hostDirectoryHeaders(hints.directory),
-          );
-
-          const body = await response.json();
-
-          if (!response.ok) {
-            fail(`HTTP ${response.status}`);
-
-            return toolError(
-              body.error ?? "Service request failed",
-              body.send_rejected === true,
-            );
-          }
-
-          return {
-            isError: false,
-            content: [{ type: "text", text: JSON.stringify(body) }],
-            structuredContent: toolStructuredContent(d, body.result),
-          };
-        } catch (error) {
-          fail(error instanceof Error ? error.name : "NonError");
-
-          return toolError(
-            `Subagent extension service unavailable: ${String(error)}`,
-          );
+        if ("error" in reply) {
+          return toolError(reply.error, reply.send_rejected);
         }
+
+        return {
+          isError: false,
+          content: [{ type: "text", text: JSON.stringify(reply) }],
+          structuredContent: toolStructuredContent(d, reply.result),
+        };
       },
     );
   }
@@ -158,8 +170,8 @@ export async function runStdioProxy({ host, name, extend }: StdioProxyOptions) {
       host.panel,
       packagePath("dist/app.html"),
       undefined,
-      (args) =>
-        serviceTool("get_panel_context", args, "Panel context unavailable"),
+      async (args) =>
+        unwrapToolReply(await forwardTool("get_panel_context", args)),
     );
 
     server.registerTool(

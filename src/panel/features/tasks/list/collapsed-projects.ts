@@ -4,17 +4,18 @@ import {
   saveStrings,
   storedStrings,
 } from "../../../shared/utils/stored-strings.ts";
-
-const STORAGE_KEY = "dw_collapsed_projects";
+import { COLLAPSED_PROJECTS_KEY } from "./paged-groups.ts";
 
 /**
  * The projects whose task list groups the viewer collapsed. Browser storage
  * keeps them across reloads wherever it is available.
  */
 export function useCollapsedProjects() {
-  const [collapsed, setCollapsed] = useState(() => storedStrings(STORAGE_KEY));
+  const [collapsed, setCollapsed] = useState(() =>
+    storedStrings(COLLAPSED_PROJECTS_KEY),
+  );
 
-  useEffect(() => saveStrings(STORAGE_KEY, collapsed), [collapsed]);
+  useEffect(() => saveStrings(COLLAPSED_PROJECTS_KEY, collapsed), [collapsed]);
 
   const setGroupOpen = useCallback(
     (repository: string, open: boolean) =>

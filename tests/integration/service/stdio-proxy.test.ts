@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import {
   createServer,
@@ -8,6 +9,7 @@ import {
 } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { json } from "node:stream/consumers";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -36,17 +38,18 @@ async function data(t: import("vitest").TestContext) {
   return dir;
 }
 
-/** Runs the built proxy against `service`, without the user's overrides. */
+/** Runs a built proxy against `service`, without the user's overrides. */
 async function proxy(
   t: import("vitest").TestContext,
   service: Service,
   overrides: Record<string, string> = {},
+  entry = "dist/stdio.js",
 ) {
   const client = new Client({ name: "stdio-proxy-test", version: "1" });
 
   const transport = new StdioClientTransport({
     command: process.execPath,
-    args: [resolve("dist/stdio.js")],
+    args: [resolve(entry)],
     env: serviceEnv(service, overrides),
     stderr: "pipe",
   });
@@ -238,7 +241,112 @@ test("a failed call gives the service's message and says when a send was rejecte
   );
 });
 
-test("the proxy forwards the directory hint under both header names, up to 4096 characters", async (t) => {
+test("the Claude Code pane's tool refuses Claude and runs user tools for the pane", async (t) => {
+  const key = randomUUID();
+  const forwarded: Promise<unknown>[] = [];
+
+  const port = await stubService(t, (req, res) => {
+    res.setHeader("Content-Type", "application/json");
+    const path = req.url;
+    if (path === "/health") return answerHealth(req, res);
+
+    // The proxy lists projects only to check its token.
+    if (
+      !path?.match(/^\/api\/(user-)?tools\//) ||
+      path.endsWith("/list_projects")
+    ) {
+      return res.end(JSON.stringify({ result: { projects: [] } }));
+    }
+
+    forwarded.push(json(req).then((body) => [path, body]));
+
+    if (path.endsWith("/get_task")) {
+      // Under the text limit, over the wire limit after escaping backslashes twice.
+      return res.end(JSON.stringify({ result: "\\".repeat(4_200_000) }));
+    }
+
+    if (path.endsWith("/app_send_message")) {
+      res.statusCode = 400;
+
+      return res.end(
+        JSON.stringify({ error: "Send refused", send_rejected: true }),
+      );
+    }
+
+    res.end(JSON.stringify({ result: { tasks: [] } }));
+  });
+
+  const { client, stderr } = await proxy(
+    t,
+    { data: await data(t), port },
+    {
+      SUBAGENT_PLATFORM_TOKEN: token,
+      SUBX_PANE_VERIFIER: createHash("sha256").update(key).digest("hex"),
+    },
+    "dist/claude-code-stdio.js",
+  );
+
+  const message = { task_id: "task", message: "Next" };
+
+  const call = (name: string, args: Record<string, unknown> = {}) =>
+    client.callTool({
+      name: "panel_call",
+      arguments: { key, name, args },
+    });
+
+  const content = (text: string) => [{ type: "text", text }];
+  const reply = (body: unknown) => ({ content: content(JSON.stringify(body)) });
+
+  const forged = await client.callTool({
+    name: "panel_call",
+    arguments: { key: randomUUID(), name: "app_send_message", args: message },
+    _meta: { "claudecode/toolUseId": "toolu_plugin_abc" },
+  });
+
+  assert.deepEqual(forged, {
+    isError: true,
+    content: content("Only the Delegated Work pane can call this tool."),
+  });
+
+  assert.deepEqual(
+    await call("app_send_message", message),
+    reply({ error: "Send refused", send_rejected: true }),
+  );
+
+  assert.deepEqual(await call("get_task", message), {
+    isError: true,
+    content: content("The reply is too large for the pane."),
+  });
+
+  for (const name of ["app_unknown", "constructor"]) {
+    assert.deepEqual(
+      await call(name),
+      reply({ error: `Unknown tool: ${name}` }),
+    );
+  }
+
+  assert.deepEqual(
+    await call("set_session_hint"),
+    reply({ error: "Invalid session ID." }),
+  );
+
+  assert.deepEqual(
+    await call("set_session_hint", { session_id: "new-session" }),
+    reply({ result: null }),
+  );
+
+  const listArgs = { archived: "exclude" };
+  await client.callTool({ name: "list_tasks", arguments: listArgs });
+  assert.ok(!stderr().includes(key));
+
+  assert.deepEqual(await Promise.all(forwarded), [
+    ["/api/user-tools/app_send_message", message],
+    ["/api/tools/get_task", message],
+    ["/api/tools/list_tasks", { ...listArgs, conversation_id: "new-session" }],
+  ]);
+});
+
+test("the proxy forwards the directory hint up to 4096 characters", async (t) => {
   const forwarded: unknown[] = [];
 
   const port = await stubService(t, (req, res) => {
@@ -246,10 +354,7 @@ test("the proxy forwards the directory hint under both header names, up to 4096 
     if (req.url === "/health") return answerHealth(req, res);
 
     if (req.url?.endsWith("/get_task")) {
-      forwarded.push([
-        req.headers["x-host-directory"],
-        req.headers["x-codex-host-directory"],
-      ]);
+      forwarded.push(req.headers["x-host-directory"]);
     }
 
     res.end(JSON.stringify({ result: { projects: [] } }));
@@ -269,11 +374,7 @@ test("the proxy forwards the directory hint under both header names, up to 4096 
     });
   }
 
-  // An older service with the same API version reads only the Codex name.
-  assert.deepEqual(forwarded, [
-    ["file%3A%2F%2F%2Fa%20b", "file%3A%2F%2F%2Fa%20b"],
-    [undefined, undefined],
-  ]);
+  assert.deepEqual(forwarded, ["file%3A%2F%2F%2Fa%20b", undefined]);
 });
 
 test(

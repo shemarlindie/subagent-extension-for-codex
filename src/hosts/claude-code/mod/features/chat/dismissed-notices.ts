@@ -1,17 +1,15 @@
+import {
+  saveStrings,
+  storedStrings,
+} from "../../../../../panel/shared/utils/stored-strings.ts";
 import { view } from "../../ui/view.ts";
 
-/** The task IDs whose notice the user dismissed, kept across sessions. */
-function dismissed(key: string): string[] {
-  const saved = view().storage.getItem(key);
-
-  return saved ? (JSON.parse(saved) as string[]) : [];
-}
-
+/** Whether the user dismissed this task's notice in any session. */
 export const noticeDismissed = (key: string, taskId: string) =>
-  dismissed(key).includes(taskId);
+  storedStrings(key, view().storage).has(taskId);
 
 export function dismissNotice(key: string, taskId: string) {
   const { storage, host } = view();
-  storage.setItem(key, JSON.stringify([...dismissed(key), taskId]));
+  saveStrings(key, storedStrings(key, storage).add(taskId), storage);
   host.redraw();
 }

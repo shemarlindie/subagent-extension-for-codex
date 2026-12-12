@@ -58,7 +58,6 @@ declare module "claude-code" {
     borderColor?: string;
     borderDimColor?: boolean;
     backgroundColor?: string;
-    overflowX?: "visible" | "scroll";
     overflowY?: "scroll";
   };
 
@@ -72,12 +71,7 @@ declare module "claude-code" {
     mono?: boolean;
     /** Digits of one width, for numbers that change or line up. */
     tabular?: boolean;
-    italic?: boolean;
-    underline?: boolean;
-    strikethrough?: boolean;
-    inverse?: boolean;
     wrap?: "wrap" | "truncate-end" | "truncate-middle" | "truncate-start";
-    maxLines?: number;
   };
 
   export type ButtonProps = WithChildren & {
@@ -127,8 +121,6 @@ declare module "claude-code" {
     key?: string;
     text: string;
     dimColor?: boolean;
-    onLinkPress?: (link: { href: string }) => void | Promise<unknown>;
-    pressableLinks?: readonly string[];
   };
 
   export type ProgressProps = {
@@ -174,9 +166,19 @@ declare module "claude-code" {
     Svg: ElementOf<SvgProps>;
   };
 
-  type ChildToken = { readonly __child: unique symbol };
+  type PaneKey = { plugin: "subagent-platform"; key: "paneKey" };
 
   export type Engine = {
+    state: {
+      get(ref: PaneKey): Promise<{ value?: string }>;
+      set(ref: PaneKey, value: string): Promise<unknown>;
+    };
+    env: {
+      set(
+        name: "SUBX_PANE_VERIFIER",
+        value: string,
+      ): Promise<{ deny?: string }>;
+    };
     ui: {
       resolve(event: PaneEvent): ElementTable;
       invalidate(event: "ui.render"): void;
@@ -186,8 +188,6 @@ declare module "claude-code" {
         focus?: true;
         placement?: "widget" | "full";
       }): Promise<{ isPlaced: boolean; reason?: string }>;
-      close(pane: { id: string }): Promise<void>;
-      toast(text: string, options?: { timeoutMs?: number }): void;
       log(text: string, options?: { to: "debug" }): void;
       copy(args: {
         text: string;
@@ -196,7 +196,6 @@ declare module "claude-code" {
       scroll(args: {
         to: "start" | "end" | { key: string };
         in?: string;
-        block?: "start" | "center" | "end" | "nearest";
       }): Promise<unknown>;
       /** Moves focus within a pane that holds the keys, once the element draws. */
       focus(args: { requestId: string; key: string }): Promise<unknown>;
@@ -208,7 +207,6 @@ declare module "claude-code" {
       register(command: {
         name: string;
         description: string;
-        argumentHint?: string;
         immediate?: true;
       }): Promise<unknown>;
     };
@@ -227,7 +225,10 @@ declare module "claude-code" {
         server: string,
         tool: string,
         args?: Record<string, unknown>,
-      ): Promise<unknown>;
+      ): Promise<{
+        content: { type: string; text?: string }[];
+        isError: boolean;
+      }>;
     };
     prompt: {
       submit(prompt: { text: string; asUser?: true }): Promise<unknown>;
@@ -238,36 +239,14 @@ declare module "claude-code" {
       delete(key: string): Promise<unknown>;
       keys(): Promise<string[]>;
     };
-    clock: {
-      every(ms: number, run: () => void): { cancel(): void };
-    };
     fs: {
       read(path: string, options: { as: "bytes" }): Promise<{ base64: string }>;
     };
-    process: {
-      hookEnv(): Promise<Record<string, string>>;
-      /** Absent before Claude Code 2.1.341. */
-      open(request: {
-        argv: readonly string[];
-        env?: Record<string, string>;
-      }): Promise<{ token: ChildToken }>;
-      send(args: { token: ChildToken; text: string }): Promise<void>;
-      read(args: {
-        token: ChildToken;
-      }): Promise<
-        | { stream: "stdout" | "stderr"; text: string }
-        | { exit: { code: number | null; signal: string | null } }
-      >;
-      close(args: { token: ChildToken }): Promise<void>;
-    };
-    plugin: { readonly root: string };
   };
 
   export type PaneEvent = {
     surface: Surface;
-    viewport?: { columns: number; rows: number; isFullscreen?: boolean };
     props: {
-      isFocused: boolean;
       bodyColumns: number;
       placement: "dock" | "inline" | "widget" | "full";
       scroll: { offset: number; bodyRows: number };
@@ -281,6 +260,10 @@ declare module "claude-code" {
     offset: number;
     bodyRows: number;
     contentRows: number;
+  };
+
+  type ServersChanged = {
+    value?: { name: string; state: string }[];
   };
 
   type SessionStart = {
@@ -299,43 +282,28 @@ declare module "claude-code" {
   type SessionLoad =
     { id: string; skip?: undefined } | { id?: undefined; skip: string };
 
-  type Next<Event, Result> = (event: Event) => Promise<Result>;
+  type Hook<Event, Result = unknown> = (
+    $: Engine,
+    event: Event,
+    next: (event: Event) => Promise<Result>,
+  ) => Promise<Result>;
 
   /** Adds a hook. One overload for each event the mod hears. */
   export type On = {
     (
-      event: "ui.close",
-      hook: (
-        $: Engine,
-        event: { id: string },
-        next: Next<{ id: string }, void>,
-      ) => Promise<void>,
+      event: "state.set",
+      matcher: { plugin: "engine"; key: "servers" },
+      hook: Hook<ServersChanged>,
     ): void;
+    (event: "mcp.connect", hook: Hook<{ server: string }>): void;
+    (event: "ui.close", hook: Hook<{ id: string }, void>): void;
     (
       event: "ui.scroll",
       matcher: { component: "Pane"; requestId: string },
-      hook: (
-        $: Engine,
-        event: PaneScroll,
-        next: Next<PaneScroll, { deny?: string }>,
-      ) => Promise<{ deny?: string }>,
+      hook: Hook<PaneScroll, { deny?: string }>,
     ): void;
-    (
-      event: "session.start",
-      hook: (
-        $: Engine,
-        event: SessionStart,
-        next: Next<SessionStart, unknown>,
-      ) => Promise<unknown>,
-    ): void;
-    (
-      event: "session.load",
-      hook: (
-        $: Engine,
-        event: unknown,
-        next: Next<unknown, SessionLoad>,
-      ) => Promise<SessionLoad>,
-    ): void;
+    (event: "session.start", hook: Hook<SessionStart>): void;
+    (event: "session.load", hook: Hook<unknown, SessionLoad>): void;
     (
       event: "command.run",
       matcher: { command: string },

@@ -19,7 +19,8 @@ import {
   newMessagesIndex,
 } from "../../../../../panel/features/tasks/unread/new-messages.ts";
 import { formatUserDateTime } from "../../../../../panel/shared/utils/user-date-time.ts";
-import { Action, IconAction } from "../../ui/action.tsx";
+import { NoticeLine } from "../../layout/notices.tsx";
+import { Action } from "../../ui/action.tsx";
 import { Card } from "../../ui/card.tsx";
 import { Disclosure } from "../../ui/disclosure.tsx";
 import { Divider } from "../../ui/divider.tsx";
@@ -199,17 +200,11 @@ function WorkspaceNotice({ task }: { task: Task }) {
 
   return (
     <Card>
-      <Box columnGap="xs">
-        <Box flexGrow={1} flexShrink={1}>
-          <Text>{reason}</Text>
-        </Box>
-        <IconAction
-          id="workspace-dismiss"
-          icon="close"
-          label="Dismiss"
-          onPress={() => dismissNotice(FALLBACK_NOTICES, task.id)}
-        />
-      </Box>
+      <NoticeLine
+        id="workspace"
+        text={reason}
+        onDismiss={() => dismissNotice(FALLBACK_NOTICES, task.id)}
+      />
     </Card>
   );
 }

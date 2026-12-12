@@ -1,7 +1,6 @@
-import { IconAction, type ActionProps } from "./action.tsx";
+import { actionPress, IconAction, type ActionProps } from "./action.tsx";
 import { Box, Button, Text } from "./elements.ts";
 import { Popover, popoverToggle } from "./popover.tsx";
-import { view } from "./view.ts";
 
 export type MenuItem = Pick<
   ActionProps,
@@ -17,13 +16,7 @@ const MenuItemButton = ({ id, item }: MenuItemButtonProps) => (
     key={id}
     label={item.label}
     plain
-    onPress={({ surface }) => {
-      if (item.disabled) return;
-
-      view().controller.run(async () => {
-        await item.onPress(surface);
-      });
-    }}
+    onPress={actionPress(item.onPress, item.disabled)}
   >
     <Box paddingX="sm" paddingY="xs">
       <Text dimColor={Boolean(item.disabled)} wrap="truncate-end">

@@ -33,7 +33,7 @@ export class ChatReader {
   private place = "";
   /** Activity's latest event is in view. */
   private atLatestEvent = true;
-  /** Waits for the next drawing's scroll offset. */
+  private timer?: ReturnType<typeof setTimeout>;
   private measuring?: (offset: number) => void;
 
   constructor(
@@ -62,6 +62,7 @@ export class ChatReader {
    * makes the engine follow the end.
    */
   scrolled({ by, below }: { by: number; below: number }) {
+    if (!this.shown() || this.controller.getSnapshot().dialog) return;
     const atLatest = by > 0 ? below <= 1 : this.atLatest && below <= 0;
     if (atLatest === this.atLatest) return;
 
@@ -84,8 +85,10 @@ export class ChatReader {
 
   /** Reports where the pane's window is, on each drawing. */
   drawn(offset: number) {
-    this.measuring?.(offset);
+    const measure = this.measuring;
+    if (measure) this.timer = undefined;
     this.measuring = undefined;
+    measure?.(offset);
   }
 
   /** Returns to the latest message, reading it first when Chat is short of it. */
@@ -114,10 +117,26 @@ export class ChatReader {
     const { controller } = this;
     const { unread } = controller.taskActions;
     const state = controller.getSnapshot();
-    const task = this.chatTask();
+
+    if (!this.shown() || state.dialog) {
+      // Resume an interrupted opening or divider measurement on return.
+      if (this.timer !== undefined) {
+        this.place = "";
+        if (this.opened && !this.opened.atLatest) this.opened.loaded = false;
+        this.cancelScroll();
+      }
+
+      unread.watch(undefined);
+
+      return;
+    }
+
     const place = `${state.page}:${state.selected ?? ""}:${state.tab}`;
     const moved = place !== this.place;
+    if (moved) this.cancelScroll();
     this.place = place;
+
+    const task = this.chatTask();
 
     if (!task) {
       if (moved) this.startPage();
@@ -128,9 +147,21 @@ export class ChatReader {
       return;
     }
 
+    this.followChat(task, moved);
+  }
+
+  private followChat(task: Task, moved: boolean) {
+    const { controller } = this;
+    const { unread } = controller.taskActions;
+    const state = controller.getSnapshot();
     const opened = this.open(task, state.newMark?.revision);
     const chat = state.chat?.task === task.id ? state.chat : undefined;
-    if (!chat) return;
+
+    if (!chat) {
+      unread.watch(undefined);
+
+      return;
+    }
 
     if (!opened.loaded) {
       this.arrive(opened, chat.items);
@@ -145,10 +176,10 @@ export class ChatReader {
     if (newMark?.task === task.id && newMark.revision !== opened.markRevision) {
       opened.markRevision = newMark.revision;
       opened.newFrom = newMark.through;
-      if (newMark.through !== undefined) void this.showNew(opened);
+      if (newMark.through !== undefined) this.showNew(opened);
     }
 
-    const reading = opened.atLatest && !chat.newer && this.shown();
+    const reading = opened.atLatest && !chat.newer;
     unread.watch(reading ? task.id : undefined);
 
     if (reading) {
@@ -190,7 +221,7 @@ export class ChatReader {
       opened.newFrom !== undefined &&
       newMessagesIndex(items, opened.newFrom) !== undefined
     ) {
-      void this.showNew(opened);
+      this.showNew(opened);
     } else {
       opened.newFrom = undefined;
       this.scroll("end");
@@ -222,33 +253,41 @@ export class ChatReader {
    * Shows the "New" divider. The engine doesn't say whether the end is in view
    * there, so compare the window's place with its place at the end.
    */
-  private async showNew(opened: Opened) {
+  private showNew(opened: Opened) {
     opened.atLatest = false;
-    const end = await this.offsetAt("end");
-    const divider = await this.offsetAt({ key: NEW_MESSAGES_ID });
-    if (this.opened !== opened) return;
-    opened.atLatest = divider >= end;
-    this.update();
-    this.host.redraw();
-  }
 
-  /** Moves the window and returns its first row. */
-  private async offsetAt(target: ScrollTarget) {
-    await delay(SCROLL_DELAY_MS);
-    await this.host.scrollTo(target);
-
-    return new Promise<number>((resolve) => {
-      this.measuring = resolve;
-      this.host.redraw();
+    this.scroll("end", (end) => {
+      this.scroll({ key: NEW_MESSAGES_ID }, (divider) => {
+        opened.atLatest = divider >= end;
+        this.update();
+        this.host.redraw();
+      });
     });
   }
 
-  private scroll(target: ScrollTarget) {
-    void delay(SCROLL_DELAY_MS).then(() => this.host.scrollTo(target));
+  private cancelScroll() {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    this.measuring = undefined;
+  }
+
+  /** Only the latest scroll may measure the next drawing. */
+  private scroll(target: ScrollTarget, measure?: (offset: number) => void) {
+    this.cancelScroll();
+
+    const timer = setTimeout(() => {
+      this.controller.run(async () => {
+        try {
+          await this.host.scrollTo(target);
+          if (timer !== this.timer || !measure) return;
+          this.measuring = measure;
+          this.host.redraw();
+        } finally {
+          if (timer === this.timer && !this.measuring) this.timer = undefined;
+        }
+      });
+    }, SCROLL_DELAY_MS);
+
+    this.timer = timer;
   }
 }
-
-const delay = (ms: number) =>
-  new Promise<void>((resolve) => {
-    setTimeout(resolve, ms);
-  });

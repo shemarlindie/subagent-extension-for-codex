@@ -63,7 +63,11 @@ export function TaskList() {
   const countsUnloaded = listsReadCompleted(filter);
   const pinned = tasks.filter(isPinned);
   const unpinned = tasks.filter((task) => !isPinned(task));
-  const groups = projectGroups(unpinned, countsUnloaded);
+
+  const groups = state.repository
+    ? []
+    : projectGroups(unpinned, countsUnloaded);
+
   const { repository } = state;
 
   const shown = [

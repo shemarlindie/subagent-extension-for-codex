@@ -1,4 +1,3 @@
-import { CONNECTION } from "../../../../panel/app/state/connection.ts";
 import type {
   PanelData,
   SaveResult,
@@ -7,28 +6,21 @@ import type {
 } from "../../../../panel/app/state/types.ts";
 import { decodePanelToolResult } from "../../../../panel/transports/event-decoding.ts";
 import { userToolName } from "../../../../panel/transports/user-tools.ts";
-import { Bridge } from "./bridge.ts";
 import type { Host } from "./host.ts";
 
 /** Connects the panel's controller to the service and this session. */
 export class ModTransport implements Transport {
   readonly embedded = true;
   private events?: TransportEvents;
-  private bridge: Bridge;
   /** Settles once a closed pane opens again. Absent while it is open. */
-  private reopened?: Promise<void>;
-  private reopen?: () => void;
+  private paused?: PromiseWithResolvers<void>;
+  private scopeRequest = 0;
 
   constructor(
-    private host: Pick<
-      Host,
-      "directory" | "log" | "startBridge" | "sessionId" | "submit"
-    >,
-  ) {
-    this.bridge = new Bridge(host);
-  }
+    private host: Pick<Host, "callPanelTool" | "sessionId" | "submit">,
+  ) {}
 
-  async connect(events: TransportEvents) {
+  connect(events: TransportEvents) {
     this.events = events;
     const { locale, timeZone } = Intl.DateTimeFormat().resolvedOptions();
 
@@ -42,39 +34,43 @@ export class ModTransport implements Transport {
       canOpenFiles: false,
     });
 
-    await this.rescope();
-    events.status(CONNECTION.connected);
+    return Promise.resolve();
   }
 
-  /** Scopes the panel to the current session, which `/clear` replaces. */
-  async rescope() {
-    await this.showContext({ conversation_id: await this.host.sessionId() });
+  async initialConversation() {
+    while (this.paused) await this.paused.promise;
+
+    return this.host.sessionId();
   }
 
-  /** Shows a task in its own scope, which can be another session's. */
-  async showTask(id: string) {
-    await this.showContext({ task_id: id });
-  }
+  /** Defaults to the current session. Only the latest request can change scope or report a failure. */
+  async showContext(args?: { task_id: string } | { conversation_id: string }) {
+    const request = ++this.scopeRequest;
 
-  private async showContext(args: Record<string, unknown>) {
-    this.events?.scope(await this.tool<PanelData>("get_panel_context", args));
-  }
+    try {
+      args ??= { conversation_id: await this.host.sessionId() };
+      if (request !== this.scopeRequest) return false;
 
-  /**
-   * A closed pane holds its next update wait until it opens again, so the
-   * bridge has no call open and its process can exit. A wait already sent
-   * runs out on its own.
-   */
-  setShown(shown: boolean) {
-    if (!shown) {
-      this.reopened ??= new Promise((resolve) => (this.reopen = resolve));
+      const data = await this.tool<PanelData>("get_panel_context", args);
+      if (request !== this.scopeRequest) return false;
 
-      return;
+      this.events?.scope(data);
+
+      return true;
+    } catch (error) {
+      if (request !== this.scopeRequest) return false;
+      throw error;
     }
+  }
 
-    this.reopen?.();
-    this.reopened = undefined;
-    this.reopen = undefined;
+  /** Hold the next wait while closed. A wait already sent runs out on its own. */
+  setVisible(visible: boolean) {
+    if (visible) {
+      this.paused?.resolve();
+      this.paused = undefined;
+    } else {
+      this.paused ??= Promise.withResolvers<void>();
+    }
   }
 
   async tool<T>(
@@ -82,9 +78,14 @@ export class ModTransport implements Transport {
     args: Record<string, unknown> = {},
     signal?: AbortSignal,
   ): Promise<T> {
-    if (name === "app_wait_for_updates") await this.reopened;
+    while (name === "app_wait_for_updates" && this.paused) {
+      await untilAborted(this.paused.promise, signal);
+    }
 
-    const result = await this.bridge.call(userToolName(name), args, signal);
+    if (signal?.aborted) throw new Error("The call was cancelled.");
+
+    const reply = this.host.callPanelTool(userToolName(name), args);
+    const result = await untilAborted(reply, signal);
 
     return decodePanelToolResult<T>(name, result, this.events?.timing);
   }
@@ -98,7 +99,21 @@ export class ModTransport implements Transport {
     return Promise.resolve("unsupported");
   }
 
-  dispose() {
-    this.bridge.dispose();
-  }
+  /** Calls hold nothing open, so a closed panel has nothing to end. */
+  dispose() {}
+}
+
+/** Settles as the call does, or rejects once the signal aborts. */
+function untilAborted<T>(call: Promise<T>, signal?: AbortSignal) {
+  if (!signal) return call;
+
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(new Error("The call was cancelled."));
+    if (signal.aborted) abort();
+    signal.addEventListener("abort", abort, { once: true });
+
+    call
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener("abort", abort));
+  });
 }

@@ -2,7 +2,6 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "src/hosts/codex/service/stdio.ts",
-    "src/hosts/claude-code/service/mod-bridge.ts",
     "src/hosts/claude-code/mod/register.tsx",
     "src/hosts/claude-code/service/stdio.ts",
     "src/core/service/projects-cli.ts",
@@ -16,7 +15,7 @@
     "dev/panel/capture/comparison.ts",
     "dev/panel/fixture-service/service.ts",
     "dev/service/demo-service.ts",
-    "dev/claude-code/fixture-bridge.ts",
+    "dev/claude-code/fixture-server.ts",
     "src/providers/claude/service/events/sdk-message-coverage.ts",
     "scripts/*.mjs"
   ],

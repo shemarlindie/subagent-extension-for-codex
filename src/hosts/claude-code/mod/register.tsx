@@ -3,16 +3,19 @@ import type { Engine, On } from "claude-code";
 import "../../../providers/register.ts";
 
 import { App } from "./app/app.tsx";
+import {
+  callPanelTool,
+  MCP_SERVER,
+  publishPaneVerifier,
+  restorePaneKey,
+} from "./panel-call.ts";
 import type { Host } from "./runtime/host.ts";
-import { openPanel, type Panel } from "./runtime/panel.ts";
+import { createPanel, type Panel } from "./runtime/panel.ts";
 import { Help } from "./ui/feedback.tsx";
 import { drawWith } from "./ui/view.ts";
 
-const PANE = "delegated-work";
-const TITLE = "Delegated Work";
-
-/** The plugin's MCP server, as Claude Code lists it. */
-const SERVER = "plugin:subagent-platform:subx";
+const PANE_ID = "delegated-work";
+const PANE_TITLE = "Delegated Work";
 
 /** The engine calls the panel needs, each spelled here as the engine requires. */
 function engineHost($: Engine, directory: string): Host {
@@ -20,7 +23,6 @@ function engineHost($: Engine, directory: string): Host {
     directory,
     sessionId: () => $.session.id(),
     redraw: () => $.ui.invalidate("ui.render"),
-    toast: (text) => $.ui.toast(text),
     log: (text) => $.ui.log(text, { to: "debug" }),
     async submit(text) {
       await $.prompt.submit({ text, asUser: true });
@@ -30,15 +32,15 @@ function engineHost($: Engine, directory: string): Host {
       if (!isCopied) throw new Error(reason ?? "Could not copy the text.");
     },
     async scrollTo(to) {
-      await $.ui.scroll({ to, in: PANE });
+      await $.ui.scroll({ to, in: PANE_ID });
     },
     async focus(key) {
-      await $.ui.focus({ requestId: PANE, key });
+      await $.ui.focus({ requestId: PANE_ID, key });
     },
     async setExpanded(expanded) {
       await $.ui.open({
-        id: PANE,
-        title: TITLE,
+        id: PANE_ID,
+        title: PANE_TITLE,
         focus: true,
         ...(expanded ? { placement: "full" } : {}),
       });
@@ -54,29 +56,15 @@ function engineHost($: Engine, directory: string): Host {
     async forget(key) {
       await $.store.delete(key);
     },
-    async startBridge() {
-      const { token } = await $.process
-        .open({ argv: ["node", `${$.plugin.root}/dist/mod-bridge.js`] })
-        .catch((error: unknown) => {
-          throw new Error(
-            `Could not start the panel's connection. ${String(error)}`,
-          );
-        });
-
-      return {
-        send: (text) => $.process.send({ token, text }),
-        read: () => $.process.read({ token }),
-        close: () => $.process.close({ token }),
-      };
-    },
+    callPanelTool: (name, args) => callPanelTool($, name, args),
   };
 }
 
 /** Opens the pane and returns what to tell whoever asked. */
 async function openPane($: Engine, options: { focus?: true } = {}) {
   const { isPlaced, reason } = await $.ui.open({
-    id: PANE,
-    title: TITLE,
+    id: PANE_ID,
+    title: PANE_TITLE,
     ...options,
   });
 
@@ -89,14 +77,39 @@ async function openPane($: Engine, options: { focus?: true } = {}) {
     : (reason ?? "This surface can't show the panel.");
 }
 
+// A session can switch while the pane is closed or the proxy is starting.
+let pendingSession: string | undefined;
+
+async function sendSessionHint($: Engine, id: string) {
+  pendingSession = id;
+
+  try {
+    await callPanelTool($, "set_session_hint", { session_id: id });
+    if (pendingSession === id) pendingSession = undefined;
+  } catch {
+    $.ui.log("Session switch pending until subx reconnects.", {
+      to: "debug",
+    });
+  }
+}
+
 /** Adds the Delegated Work pane, with the command and tool that open it. */
 export function register(on: On) {
   let directory = "";
   let panel: Panel | undefined;
   let opening: Promise<Panel> | undefined;
 
+  // The engine can start the server before session.start finishes.
+  on("mcp.connect", async ($, event, next) => {
+    if (event.server === MCP_SERVER) await publishPaneVerifier($);
+
+    return next(event);
+  });
+
   on("session.start", async ($, event, next) => {
     directory = event.cwd;
+    // A hot install can skip mcp.connect. Prepare for a subsequent reconnect.
+    await publishPaneVerifier($);
 
     await $.command.register({
       name: "delegated-work",
@@ -106,7 +119,7 @@ export function register(on: On) {
 
     await $.tool.register({
       name: "open_panel",
-      title: TITLE,
+      title: PANE_TITLE,
       description:
         "Open the Delegated Work panel beside this chat. Pass task_id to show an existing task. Task tools work without the panel.",
       inputSchema: {
@@ -118,43 +131,66 @@ export function register(on: On) {
     return next(event);
   });
 
-  // `/clear` and `/resume` put another session under the same panel and MCP
-  // server. Both follow it, so the panel lists what Claude starts.
   on("session.load", async ($, event, next) => {
     const result = await next(event);
 
     if (result.id) {
-      panel?.rescope();
+      const id = result.id;
 
-      await $.mcp
-        .call(SERVER, "follow_session", { session_id: result.id })
-        .catch((error: unknown) =>
-          $.ui.log(`Session switch not sent: ${String(error)}`, {
-            to: "debug",
-          }),
-        );
+      // Queue switches behind any request already waiting for pane creation.
+      void opening?.then(
+        (active) => active.showSession(id),
+        () => {},
+      );
+
+      await Promise.all([restorePaneKey($), sendSessionHint($, id)]);
     }
 
     return result;
   });
 
   on(
+    "state.set",
+    { plugin: "engine", key: "servers" },
+    async ($, event, next) => {
+      const result = await next(event);
+
+      if (
+        pendingSession &&
+        event.value?.some(
+          (server) =>
+            server.name === MCP_SERVER && server.state === "connected",
+        )
+      ) {
+        await sendSessionHint($, pendingSession);
+      }
+
+      return result;
+    },
+  );
+
+  // The pane's own route to the service, which carries the user's authority.
+  on(
     "tool.offer",
-    { tool: "mcp__plugin_subagent-platform_subx__follow_session" },
+    { tool: "mcp__plugin_subagent-platform_subx__panel_call" },
     () => ({ isOffered: false }),
   );
 
-  /** Starts the panel on its first opening and resumes its reads after. */
-  async function showPanel(host: Host) {
-    opening ??= openPanel(host);
-    panel = await opening;
-    panel.setShown(true);
+  /** Shares one panel across openings and retries a failed initialization. */
+  function ensurePanel(host: Host) {
+    opening ??= createPanel(host).then(
+      (created) => (panel = created),
+      (error: unknown) => {
+        opening = undefined;
+        throw error;
+      },
+    );
 
-    return panel;
+    return opening;
   }
 
   on("command.run", { command: "delegated-work" }, async ($) => {
-    await showPanel(engineHost($, directory));
+    await ensurePanel(engineHost($, directory));
 
     return { text: await openPane($, { focus: true }) };
   });
@@ -163,35 +199,43 @@ export function register(on: On) {
     "tool.call",
     { tool: "mcp__subagent-platform__open_panel" },
     async ($, { task_id }) => {
-      const shown = await showPanel(engineHost($, directory));
+      const active = await ensurePanel(engineHost($, directory));
       // The user may be typing, so the pane doesn't take the keyboard.
-      const text = await openPane($);
+      const opened = openPane($);
 
-      // Claude Code doesn't check a plugin tool's input, so the reply has to
-      // reveal a misnamed field.
+      // Claude Code doesn't check a plugin tool's input, so reveal a misnamed field.
       if (typeof task_id !== "string") {
-        return { result: `${text} No task_id was given.` };
+        return { result: `${await opened} No task_id was given.` };
       }
 
       try {
-        await shown.showTask(task_id);
-      } catch (error) {
-        return { deny: `${text} Could not show the task. ${String(error)}` };
-      }
+        const [text, selected] = await Promise.all([
+          opened,
+          active.showTask(task_id),
+        ]);
 
-      return { result: `${text} Selected task ${task_id}.` };
+        return {
+          result: selected
+            ? `${text} Selected task ${task_id}.`
+            : `${text} Task ${task_id} was not selected.`,
+        };
+      } catch (error) {
+        return {
+          deny: `${await opened} Could not show the task. ${String(error)}`,
+        };
+      }
     },
   );
 
   on("ui.close", async (_$, event, next) => {
-    if (event.id === PANE) panel?.setShown(false);
+    if (event.id === PANE_ID) panel?.setVisible(false);
 
     return next(event);
   });
 
   on(
     "ui.scroll",
-    { component: "Pane", requestId: PANE },
+    { component: "Pane", requestId: PANE_ID },
     async (_$, event, next) => {
       const result = await next(event);
       const { by, offset, bodyRows, contentRows } = event;
@@ -207,11 +251,17 @@ export function register(on: On) {
     },
   );
 
-  on("ui.render", { component: "Pane", requestId: PANE }, async ($, event) => {
-    panel?.reader.drawn(event.props.scroll.offset);
+  on(
+    "ui.render",
+    { component: "Pane", requestId: PANE_ID },
+    async ($, event) => {
+      // Claude Code can defer placement until the terminal widens.
+      panel?.setVisible(true);
+      panel?.reader.drawn(event.props.scroll.offset);
 
-    return drawWith($.ui.resolve(event), panel, event, () =>
-      panel ? <App /> : <Help>Opening…</Help>,
-    );
-  });
+      return drawWith($.ui.resolve(event), panel, event, () =>
+        panel ? <App /> : <Help>Opening…</Help>,
+      );
+    },
+  );
 }

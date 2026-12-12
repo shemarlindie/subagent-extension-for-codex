@@ -1,15 +1,5 @@
 import type { Surface } from "claude-code";
 
-/** The bridge process's private pipes. */
-export type BridgeProcess = {
-  send: (text: string) => Promise<void>;
-  /** The next output or the exit. */
-  read(): Promise<
-    { stream: "stdout" | "stderr"; text: string } | { exit: unknown }
-  >;
-  close: () => Promise<void>;
-};
-
 /** Where the pane's window can move: either end, or a keyed element. */
 export type ScrollTarget = "start" | "end" | { key: string };
 
@@ -20,7 +10,6 @@ export type Host = {
   /** The current session, which `/clear` replaces. */
   sessionId: () => Promise<string>;
   redraw: () => void;
-  toast: (text: string) => void;
   log: (text: string) => void;
   /** Sends a prompt to this session as the user's own message. */
   submit: (text: string) => Promise<void>;
@@ -37,6 +26,9 @@ export type Host = {
   load: (key: string) => Promise<unknown>;
   save: (key: string, value: unknown) => Promise<void>;
   forget: (key: string) => Promise<void>;
-  /** Starts the bridge to the service. */
-  startBridge: () => Promise<BridgeProcess>;
+  /** Sends a service tool call through the plugin's MCP server. */
+  callPanelTool: (
+    name: string,
+    args: Record<string, unknown>,
+  ) => Promise<unknown>;
 };

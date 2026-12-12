@@ -63,7 +63,7 @@ function ProjectScope() {
 
 /** The panel's scope and main actions. */
 export function Header() {
-  const { controller, state, rescope, host, event } = view();
+  const { controller, state, showSession, host, event } = view();
   const expanded = event.props.placement === "full";
   const blocked = !state.connected || state.busy;
   const { conversation, repository, projectCandidate } = state;
@@ -125,7 +125,7 @@ export function Header() {
                   id: "this",
                   label: "This conversation",
                   disabled: blocked,
-                  onPress: rescope,
+                  onPress: () => showSession(),
                 },
             ...(canNavigate(state, "projects")
               ? [

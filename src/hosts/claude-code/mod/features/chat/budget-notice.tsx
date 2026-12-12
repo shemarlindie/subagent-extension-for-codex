@@ -34,6 +34,8 @@ function Limit({ task, kind, allowed }: LimitProps) {
   const cost = kind === "cost";
 
   const apply = async (limit: number | null) => {
+    if (controller.getSnapshot().busy) return;
+
     if (limit !== null && !(Number.isFinite(limit) && limit > allowed)) {
       local.set(
         errorKey,

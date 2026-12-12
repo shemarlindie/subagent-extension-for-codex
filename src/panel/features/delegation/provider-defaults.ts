@@ -14,6 +14,19 @@ type PermissionWorker = {
   info?: Pick<Worker, "metadata" | "policy">;
 };
 
+/** Sandbox choices belong to a provider, permission choices to a provider and profile. */
+export function workerChanges(
+  before: PermissionWorker,
+  after: PermissionWorker,
+) {
+  const changedProvider = before.provider !== after.provider;
+
+  return {
+    changedProvider,
+    switched: changedProvider || before.profile !== after.profile,
+  };
+}
+
 export function providerOptionDefaults(
   { provider, profile, info }: PermissionWorker,
   settings: unknown,

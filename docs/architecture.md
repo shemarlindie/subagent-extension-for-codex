@@ -10,21 +10,23 @@ changing the extension.
 ## Runtime boundaries
 
 ```text
-Codex / MCP host       Standalone browser console       Claude Code mod
-       | stdio or HTTP MCP         | HTTP / SSE                | JSON lines
-       v                           v                           v
-stdio proxy -----------> shared loopback service <-------- mod bridge
-                                             |
-                           task control, projects, settings,
-                           workspaces, events and SQLite
-                                             |
-                          +------------------+------------------+
-                          |                                     |
-                    Claude provider                       Codex provider
-                          |                                     |
-                    Claude Agent SDK                      stdio JSON lines
-                          |                                     |
-                    Claude Code CLI                       Codex CLI app-server
+Codex / Claude Code      Standalone browser console      Claude Code mod
+       | stdio or HTTP MCP          | HTTP / SSE                 | $.mcp.call
+       v                            |                            | (panel_call)
+  stdio proxy <---------------------|----------------------------+
+       |                            v
+       +----------------> shared loopback service
+                                    |
+                    task control, projects, settings,
+                    workspaces, events and SQLite
+                                    |
+                 +------------------+------------------+
+                 |                                     |
+           Claude provider                       Codex provider
+                 |                                     |
+           Claude Agent SDK                      stdio JSON lines
+                 |                                     |
+           Claude Code CLI                       Codex CLI app-server
 ```
 
 One local service serves every host connection for one user. A data-directory
@@ -52,13 +54,17 @@ can't exceed the host's MCP startup timeout.
   See
   [Updates and service handoff](task-continuation.md#updates-and-service-handoff).
 
-The Claude Code mod draws the panel in a Claude Code pane. It runs in Claude
-Code's module runtime, which has no Node, DOM or network access, so it starts
-`dist/mod-bridge.js` with its first call. The bridge exits 30 seconds after its
-last call, so a closed pane holds no process, and the next call starts another.
-It finds or launches the service as the stdio proxy does, and keeps the service
-token out of the mod. It sends `app_*` tools with the user's authority, since
-only the mod can write to it.
+The Claude Code mod draws the panel in a runtime without Node or a DOM. It calls
+`panel_call` on the plugin's stdio proxy, which holds the service token. This
+private tool can perform user actions. The mod hides it from Claude with
+`tool.offer`.
+
+The mod keeps a random key in session memory across reloads. It publishes only
+the SHA-256 digest in the environment at session start and before the proxy
+connects. The proxy registers `panel_call` only with a valid verifier, checks
+the key on every call and forwards only the tool arguments to the service. This
+separates ordinary model calls from pane calls. It assumes trusted local
+plugins, which can read each other's session state.
 
 [Task continuation](task-continuation.md) covers startup and recovery.
 
@@ -78,7 +84,7 @@ only the mod can write to it.
 | `src/providers/codex`                    | Codex CLI discovery, native app-server sessions and browser-safe contracts   |
 | `src/providers/claude`                   | Claude SDK integration and browser-safe Claude contracts                     |
 | `src/hosts/codex/service`                | Codex host adapter, stdio proxy entry and mentions                           |
-| `src/hosts/claude-code/service`          | Claude Code host adapter, stdio proxy entry and the mod's bridge             |
+| `src/hosts/claude-code/service`          | Claude Code host adapter, stdio proxy entry and the pane's tool              |
 | `src/hosts/claude-code/mod`              | The Claude Code mod, which draws the panel in a pane                         |
 | `src/core/service/platform/host`         | The host adapter contract and server instructions                            |
 | `src/core/service/features/tasks`        | Task lifecycle, scheduling, draft delivery, input and storage                |
@@ -154,9 +160,6 @@ hints. The first adapter, Codex, also serves the service's `/mcp` endpoint and
 requests without the header.
 
 The proxy forwards the directory hint to the tool API in `X-Host-Directory`.
-Until the API version changes, it also sends `X-Codex-Host-Directory` for an
-older service still draining, and the tool API accepts that name alone from a
-proxy of the previous release.
 
 ### Event payloads
 

@@ -1,7 +1,9 @@
 /** The strings saved under `key`, or none when browser storage can't supply them. */
-export function storedStrings(key: string): ReadonlySet<string> {
+export function storedStrings(key: string, storage?: Storage) {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+    const saved: unknown = JSON.parse(
+      (storage ?? localStorage).getItem(key) ?? "[]",
+    );
 
     return new Set(
       Array.isArray(saved)
@@ -9,14 +11,18 @@ export function storedStrings(key: string): ReadonlySet<string> {
         : [],
     );
   } catch {
-    return new Set();
+    return new Set<string>();
   }
 }
 
 /** Saves `strings` under `key` wherever browser storage is available. */
-export function saveStrings(key: string, strings: ReadonlySet<string>) {
+export function saveStrings(
+  key: string,
+  strings: ReadonlySet<string>,
+  storage?: Storage,
+) {
   try {
-    localStorage.setItem(key, JSON.stringify([...strings]));
+    (storage ?? localStorage).setItem(key, JSON.stringify([...strings]));
   } catch {
     // The caller's state still lasts for this session.
   }

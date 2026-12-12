@@ -10,5 +10,6 @@
     "mcp-server",
     "model-context-protocol",
     "ai-agents"
-  ]
+  ],
+  "type": "module"
 }

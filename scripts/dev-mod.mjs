@@ -8,22 +8,31 @@ import { pathToFileURL } from "node:url";
 await import("./build-mod.mjs");
 
 const out = resolve(".subagent-extension-for-codex/dev-mod");
+const require = createRequire(import.meta.url);
 const url = (path) => JSON.stringify(pathToFileURL(path).href);
 
 rmSync(out, { recursive: true, force: true });
 cpSync("plugins/claude-code", out, { recursive: true });
-// The fixtures stand in for the service, which the MCP server would start.
-rmSync(join(out, ".mcp.json"));
+const manifest = require("../plugins/claude-code/.claude-plugin/plugin.json");
+const { version } = require("../package.json");
+
+writeFileSync(
+  join(out, ".claude-plugin/plugin.json"),
+  JSON.stringify({ ...manifest, version }),
+);
+
+cpSync(manifest.icon, join(out, manifest.icon));
 mkdirSync(join(out, "dist"));
 cpSync("dist/mod.js", join(out, "dist/mod.js"));
 
-// Stands in for the bridge and runs the fixtures from their source.
+// Stands in for the plugin's MCP server and runs the fixtures from their
+// source, so no service starts.
 writeFileSync(
-  join(out, "dist/mod-bridge.js"),
+  join(out, "dist/claude-code-stdio.js"),
   `process.chdir(${JSON.stringify(process.cwd())});
-const { register } = await import(${url(createRequire(import.meta.url).resolve("tsx/esm/api"))});
+const { register } = await import(${url(require.resolve("tsx/esm/api"))});
 register();
-await import(${url(resolve("dev/claude-code/fixture-bridge.ts"))});
+await import(${url(resolve("dev/claude-code/fixture-server.ts"))});
 `,
 );
 

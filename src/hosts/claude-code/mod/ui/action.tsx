@@ -20,6 +20,16 @@ export type ActionProps = {
   onPress: (surface: Surface) => unknown;
 };
 
+/** The mod handles disabled presses and reports errors for every kind of button. */
+export function actionPress(
+  onPress: ActionProps["onPress"],
+  disabled?: boolean,
+) {
+  return view().controller.handle(async ({ surface }: { surface: Surface }) => {
+    if (!disabled) await onPress(surface);
+  });
+}
+
 /** A labeled button. Failures show in the panel's error line. */
 export function Action({
   id,
@@ -31,8 +41,6 @@ export function Action({
   hotkey,
   onPress,
 }: ActionProps) {
-  const { controller } = view();
-
   return (
     <Button
       key={id}
@@ -41,13 +49,7 @@ export function Action({
       {...(primary && !disabled ? { variant: "primary" } : {})}
       {...(quiet ? { plain: true } : {})}
       {...(quiet || disabled ? { dimColor: true } : {})}
-      onPress={({ surface }) => {
-        if (disabled) return;
-
-        controller.run(async () => {
-          await onPress(surface);
-        });
-      }}
+      onPress={actionPress(onPress, disabled)}
     >
       {icon && (
         <Box paddingX="xs" paddingY="xs">
@@ -81,24 +83,20 @@ export function IconAction({
   disabled,
   onPress,
 }: IconActionProps) {
-  const { controller } = view();
-
   return (
     <Button
       key={id}
       label={label}
       plain
-      onPress={({ surface }) => {
-        if (disabled) return;
-
-        controller.run(async () => {
-          await onPress(surface);
-        });
-      }}
+      onPress={actionPress(onPress, disabled)}
     >
       <Box paddingX="xs" paddingY="xs" columnGap={0.5} alignItems="center">
-        <Icon name={icon} dim />
-        {text && <Text tabular>{text}</Text>}
+        <Icon name={icon} dim={disabled} />
+        {text && (
+          <Text tabular dimColor={Boolean(disabled)}>
+            {text}
+          </Text>
+        )}
       </Box>
     </Button>
   );

@@ -1,11 +1,10 @@
 import { Accordion } from "@base-ui/react/accordion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { READ_COMPLETED_PAGE_SIZE } from "../../../../core/shared/tasks/read-completed-pages.ts";
 import type { Task } from "../../../app/state/types.ts";
 import { useCollapsedProjects } from "./collapsed-projects.ts";
+import { pagedGroups } from "./paged-groups.ts";
 import { ProjectGroupMenu } from "./project-group-menu.tsx";
-import { GROUP_ROW_LIMIT, groupRows, tasksByProject } from "./selectors.ts";
 import { TaskGroup } from "./task-group.tsx";
 
 /**
@@ -20,15 +19,13 @@ export function useProjectGroups(
   unloaded: (repository: string) => number = () => 0,
   loadMore: (repository: string) => void = () => {},
 ) {
-  const groups = tasksByProject(tasks);
-  const capped = !search && groups.length > 1;
   const [collapsed, setGroupOpen] = useCollapsedProjects();
   // How many rows each group shows, for groups that show more than the first few.
   const [limits, setLimits] = useState<ReadonlyMap<string, number>>(new Map());
   const revealed = useRef(current);
 
   // An empty or single-project list unmounts the accordion.
-  if (!groups.length && limits.size) setLimits(new Map());
+  if (!tasks.length && limits.size) setLimits(new Map());
 
   // Choosing a task from outside the list, such as a toast, opens its group.
   useEffect(() => {
@@ -40,12 +37,6 @@ export function useProjectGroups(
     if (repository) setGroupOpen(repository, true);
   }, [current, tasks, setGroupOpen]);
 
-  const setOpenGroups = (open: string[]) => {
-    for (const { repository } of groups) {
-      setGroupOpen(repository, open.includes(repository));
-    }
-  };
-
   const setGroupLimit = (repository: string, limit?: number) =>
     setLimits((current) => {
       const next = new Map(current);
@@ -56,39 +47,21 @@ export function useProjectGroups(
       return next;
     });
 
+  const groups = pagedGroups(tasks, search, current, {
+    collapsed,
+    limit: (repository) => limits.get(repository),
+    setLimit: setGroupLimit,
+    unloaded,
+    loadMore,
+  });
+
   return {
-    groups: groups.map(({ repository, tasks }) => {
-      const limit = limits.get(repository) ?? GROUP_ROW_LIMIT;
-
-      const rows = capped
-        ? groupRows(tasks, current, limit)
-        : { shown: tasks, hidden: [] };
-
-      const left = unloaded(repository);
-
-      return {
-        repository,
-        tasks,
-        ...rows,
-        unloaded: left,
-        canShowLess:
-          capped &&
-          limit > GROUP_ROW_LIMIT &&
-          groupRows(tasks, current).hidden.length > 0,
-        open: !collapsed.has(repository),
-        // Shows the next rows, as many as a page of read completed tasks
-        // holds, and loads a page when the loaded rows can't fill them.
-        showMore: () => {
-          setGroupLimit(repository, limit + READ_COMPLETED_PAGE_SIZE);
-
-          if (left && rows.hidden.length < READ_COMPLETED_PAGE_SIZE) {
-            loadMore(repository);
-          }
-        },
-        showLess: () => setGroupLimit(repository),
-      };
-    }),
-    setOpenGroups,
+    groups,
+    setOpenGroups: (open: string[]) => {
+      for (const { repository } of groups) {
+        setGroupOpen(repository, open.includes(repository));
+      }
+    },
   };
 }
 
