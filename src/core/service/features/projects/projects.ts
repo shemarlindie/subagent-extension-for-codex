@@ -158,18 +158,8 @@ export class Projects {
   }
 
   /** Merge probes into the current registry without reviving removed or renamed rows. */
-  withKnownGit(
-    known: (CheckoutState & {
-      repository: string;
-      kind: string;
-      name: string;
-    })[],
-  ) {
-    const states = new Map(
-      known
-        .filter((row) => row.kind === "repository")
-        .map((row) => [row.repository, row]),
-    );
+  withKnownGit(known: Awaited<ReturnType<Projects["listWithGit"]>>) {
+    const states = new Map(known.map((row) => [row.repository, row]));
 
     return this.list().map((project) => ({
       ...(project.kind === "repository" && states.get(project.repository)),
@@ -195,28 +185,22 @@ export class Projects {
     paths: string[],
     beforeRemove: (repositories: string[]) => void,
   ) {
-    const reviewed = new Set(paths);
+    const registered = (wanted: Set<string>) =>
+      this.refresh()
+        .filter((row) => row.kind === "repository" && wanted.has(row.path))
+        .map((row) => row.path);
 
-    const candidates = this.list().filter(
-      (row) => row.kind === "repository" && reviewed.has(row.repository),
-    );
+    const missing = new Set<string>();
 
-    const missing = await Promise.all(
-      candidates.map((row) => missingCheckout(row.repository)),
-    );
-
-    const missingPaths = new Set(
-      candidates.filter((_, i) => missing[i]).map((row) => row.repository),
+    await Promise.all(
+      registered(new Set(paths)).map(async (path) => {
+        if (await missingCheckout(path)) missing.add(path);
+      }),
     );
 
     const removed = this.database.transaction(() => {
-      const keys = this.list()
-        .filter(
-          (row) =>
-            row.kind === "repository" && missingPaths.has(row.repository),
-        )
-        .map((row) => row.repository);
-
+      // An approval can change while the filesystem checks run.
+      const keys = registered(missing);
       beforeRemove(keys);
 
       if (keys.length) {
