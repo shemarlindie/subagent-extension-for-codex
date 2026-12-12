@@ -38,6 +38,7 @@ import {
 } from "./panel-environment.ts";
 import {
   viewArgs,
+  viewSettings,
   type UpdateRead,
   type ViewRead,
   type ViewRequest,
@@ -615,8 +616,7 @@ export class Controller {
   private async applyView({ view, request }: ViewRead): Promise<ApplyResult> {
     if (this.staleListRead(request.scope, request.projects)) return "dropped";
 
-    const { updating = false, settings, plan_usage } = view;
-    this.patch({ updating, panelSettings: settings, planUsage: plan_usage });
+    this.patch(viewSettings(view));
 
     const removedProjects = this.reconcileProjects(view.projects);
 

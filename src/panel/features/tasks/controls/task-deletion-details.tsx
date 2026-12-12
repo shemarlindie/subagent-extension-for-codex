@@ -2,6 +2,7 @@ import { pendingWork } from "../../../../core/shared/tasks/pending-work.ts";
 import { useSnapshot } from "../../../app/state/controller-context.tsx";
 import { DeletionOption } from "./deletion-option.tsx";
 import { PendingWorkSummary } from "./pending-work-summary.tsx";
+import { RemovalReview, REVIEW_PAGE_SIZE } from "./removal-review.tsx";
 import { sessionAlreadyRemoved } from "./session-already-removed.ts";
 import { TaskDeletionSummary } from "./task-deletion-summary.tsx";
 import { TaskDeletionTargetItem } from "./task-deletion-target.tsx";
@@ -27,8 +28,10 @@ export function TaskDeletionDetails({
   const listed = useSnapshot((state) => state.tasks);
 
   // Listed tasks follow work that ends while the dialog is open.
+  const byId = new Map(listed.map((task) => [task.id, task]));
+
   const work = tasks.map((target) => {
-    const task = listed.find((t) => t.id === target.id);
+    const task = byId.get(target.id);
 
     return task ? pendingWork(task) : target.pending;
   });
@@ -82,25 +85,44 @@ export function TaskDeletionDetails({
           refreshDisabled={checking || disabled}
           onRefresh={reload}
         />
-        {tasks.length > 0 ? (
-          <ul
-            className="task-deletion-targets"
-            aria-label="Selected task resources"
-            aria-busy={checking}
-          >
-            {tasks.map((task) => (
-              <TaskDeletionTargetItem
-                key={task.id}
-                task={task}
-                showRepository={(preview?.missing?.length ?? 0) > 1}
-                defaultOpen={tasks.length === 1}
-              />
-            ))}
-          </ul>
-        ) : (
-          preview && <p>No task records or worktrees remain.</p>
-        )}
+        <TaskDeletionList review={review} />
       </section>
     </div>
+  );
+}
+
+function TaskDeletionList({
+  review,
+}: Pick<TaskDeletionDetailsProps, "review">) {
+  const { preview, checking } = review;
+  if (!preview) return null;
+  const { tasks, project, missing } = preview;
+  if (!tasks.length) return <p>No task records or worktrees remain.</p>;
+
+  if (tasks.length > REVIEW_PAGE_SIZE && (project || missing)) {
+    return (
+      <RemovalReview
+        items={tasks}
+        title="Tasks to remove"
+        label={`Review ${tasks.length.toLocaleString()} tasks`}
+      />
+    );
+  }
+
+  return (
+    <ul
+      className="task-deletion-targets"
+      aria-label="Selected task resources"
+      aria-busy={checking}
+    >
+      {tasks.map((task) => (
+        <TaskDeletionTargetItem
+          key={task.id}
+          task={task}
+          showRepository={(missing?.length ?? 0) > 1}
+          defaultOpen={tasks.length === 1}
+        />
+      ))}
+    </ul>
   );
 }

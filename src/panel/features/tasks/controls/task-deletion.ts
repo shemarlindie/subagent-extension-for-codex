@@ -106,7 +106,7 @@ export function deletionTotals(preview: TaskDeletionPreview | undefined) {
       .map(([count, label]) => {
         const plural = label === "branch" ? "branches" : `${label}s`;
 
-        return `${count} ${count === 1 ? label : plural}`;
+        return `${count.toLocaleString()} ${count === 1 ? label : plural}`;
       }),
   };
 }

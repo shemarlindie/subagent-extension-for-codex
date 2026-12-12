@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 
 import { test, vi } from "vitest";
 
@@ -35,6 +37,7 @@ test("deleting a waiting tree checks the review before and after stopping it", a
     };
   };
 
+  await c.send("alice", task.id, "Keep this", "user", { delivery: "queue" });
   const initial = await read();
   assert.ok(initial.confirmation);
   children.push("second");
@@ -58,6 +61,7 @@ test("deleting a waiting tree checks the review before and after stopping it", a
   assert.deepEqual(children, ["first", "second", "third"]);
   assert.equal(c.active.has(task.id), false);
   assert.equal(store.get(task.id, "alice").pending_input, undefined);
+  assert.equal(store.get(task.id, "alice").queue.length, 1);
   assert.equal(native.mock.calls.length, 0);
   const updated = await read();
   assert.deepEqual(updated.tasks[0]?.session?.tree, { root, children });
@@ -152,6 +156,31 @@ test.each([false, true])(
     assert.deepEqual(c.projects.list(), []);
   },
 );
+
+test("project removal requires consent for the current worktree edits", async () => {
+  const { c, store, repo } = await setup();
+  c.projects = new Projects(store.database, c.workspaces);
+  const { repository } = await c.projects.register(repo);
+  const task = await c.start("alice", input(repository));
+  await until(() => store.get(task.id, "alice").status === "completed");
+  const { workspace } = store.get(task.id, "alice");
+  assert.ok(workspace);
+  const file = join(workspace, "draft.txt");
+  const review = () => c.taskDeletionPreview("alice", [], false, repository);
+
+  const remove = (confirmation?: string, discard = true) =>
+    c.removeProject("alice", repository, true, confirmation, false, discard);
+
+  await writeFile(file, "first draft");
+  const { confirmation } = await review();
+  await assert.rejects(remove(confirmation, false), /Confirm discarding/);
+  await writeFile(file, "revised draft");
+  await assert.rejects(remove(confirmation), /Deletion details changed/);
+  assert.ok(existsSync(file));
+
+  await remove((await review()).confirmation);
+  assert.ok(!existsSync(workspace));
+});
 
 test.each(["task", "project"])(
   "%s deletion refuses missing, stale or local-only consent before touching a recorded session",

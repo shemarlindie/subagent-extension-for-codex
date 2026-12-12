@@ -13,9 +13,15 @@ import type {
   RemoveMissingDialog,
   RemoveProjectDialog,
 } from "../../app/state/types.ts";
+import { Checkbox } from "../../shared/components/checkbox/checkbox.tsx";
 import { Presence } from "../../shared/components/motion/presence.tsx";
+import { Notice } from "../../shared/components/notice/notice.tsx";
 import { FormFooter } from "../../shared/forms/form-footer.tsx";
 import { DeletionOption } from "../tasks/controls/deletion-option.tsx";
+import {
+  RemovalReview,
+  REVIEW_PAGE_SIZE,
+} from "../tasks/controls/removal-review.tsx";
 import { TaskDeletionDetails } from "../tasks/controls/task-deletion-details.tsx";
 import { useTaskDeletionPreview } from "../tasks/controls/use-task-deletion-preview.ts";
 import { removeMissingProjects } from "./project-mutation.ts";
@@ -23,7 +29,6 @@ import { removeMissingProjects } from "./project-mutation.ts";
 type ProjectRemovalFormProps = {
   dialog: RemoveProjectDialog | RemoveMissingDialog;
   children: ReactNode;
-  note: ReactNode;
 };
 
 function removalSelection(dialog: ProjectRemovalFormProps["dialog"]) {
@@ -33,11 +38,27 @@ function removalSelection(dialog: ProjectRemovalFormProps["dialog"]) {
   return missing ? { missing: [repository] } : { repository };
 }
 
+function removalLabel(
+  dialog: ProjectRemovalFormProps["dialog"],
+  tasks: number,
+) {
+  const folders =
+    dialog.kind === "remove-missing" ? dialog.repositories.length : 1;
+
+  const label =
+    folders > 1
+      ? `Remove ${folders.toLocaleString()} projects`
+      : "Remove project";
+
+  if (!tasks) return label;
+
+  return `${label} and ${tasks.toLocaleString()} ${tasks === 1 ? "task" : "tasks"}`;
+}
+
 /** Both removal flows start with approvals only. The preview binds the optional deletion to exact folders. */
 export function ProjectRemovalForm({
   dialog,
   children,
-  note,
 }: ProjectRemovalFormProps) {
   const controller = useController();
   const { busy, scopeVersion } = useSnapshot(["busy", "scopeVersion"]);
@@ -51,6 +72,17 @@ export function ProjectRemovalForm({
     removeTasks,
   );
 
+  const [accepted, setAccepted] = useState<typeof deletion.preview>();
+
+  const changed =
+    deletion.preview?.tasks.filter((task) => task.changedFiles) ?? [];
+
+  const discardChanges = !!deletion.preview && accepted === deletion.preview;
+
+  const blocked =
+    removeTasks &&
+    (!deletion.confirmation || (changed.length > 0 && !discardChanges));
+
   useLayoutEffect(() => {
     setRemoveTasks(false);
     setDeleteAgentTasks(false);
@@ -58,18 +90,18 @@ export function ProjectRemovalForm({
 
   function toggleTasks(checked: boolean) {
     setRemoveTasks(checked);
-    if (!checked) setDeleteAgentTasks(false);
+
+    if (!checked) {
+      setDeleteAgentTasks(false);
+      setAccepted(undefined);
+    }
   }
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const { confirmation } = deletion;
 
-    if (
-      busy ||
-      dialog.scope !== scopeVersion ||
-      (removeTasks && !confirmation)
-    ) {
+    if (busy || dialog.scope !== scopeVersion || blocked) {
       return;
     }
 
@@ -77,6 +109,7 @@ export function ProjectRemovalForm({
       const removal = {
         deleteTasks: removeTasks,
         deleteAgentTasks,
+        discardChanges,
         confirmation,
       };
 
@@ -98,12 +131,7 @@ export function ProjectRemovalForm({
     });
   }
 
-  const label =
-    dialog.kind === "remove-missing" ? "Remove missing" : "Remove project";
-
-  const taskLabel = selection.missing
-    ? "Remove with tasks"
-    : "Remove project and tasks";
+  const count = deletion.preview?.tasks.length ?? 0;
 
   return (
     <form className="remove-project-form" onSubmit={submit}>
@@ -113,7 +141,7 @@ export function ProjectRemovalForm({
         help={
           selection.missing
             ? "Includes task history across all chats. Worktrees and branches stay. This can't be undone."
-            : "Across all chats for this folder, including managed task worktrees and uncommitted files. This can't be undone."
+            : "Across all chats for this folder, including isolated worktrees and their local branches. This can't be undone."
         }
         checked={removeTasks}
         disabled={busy}
@@ -126,11 +154,45 @@ export function ProjectRemovalForm({
           onIncludeSession={setDeleteAgentTasks}
         />
       </Presence>
-      <p className="form-note">{note}</p>
+      <Presence show={removeTasks && changed.length > 0}>
+        <Notice
+          tone="warning"
+          heading="Uncommitted changes"
+          message={
+            changed.length === 1
+              ? "Removing task data will discard edits in one worktree."
+              : `Removing these tasks will discard edits in ${changed.length.toLocaleString()} worktrees.`
+          }
+        >
+          {count > REVIEW_PAGE_SIZE && (
+            <RemovalReview
+              items={changed}
+              label={
+                changed.length === 1
+                  ? "Review worktree"
+                  : `Review ${changed.length.toLocaleString()} worktrees`
+              }
+              title="Worktrees with changes"
+            />
+          )}
+          <label className="discard-changes">
+            <Checkbox
+              disabled={busy || !deletion.confirmation}
+              checked={discardChanges}
+              onCheckedChange={(checked) =>
+                setAccepted(checked ? deletion.preview : undefined)
+              }
+            />
+            {changed.length === 1
+              ? "Discard these changes"
+              : `Discard changes in all ${changed.length.toLocaleString()} worktrees`}
+          </label>
+        </Notice>
+      </Presence>
       <FormFooter
         variant="danger"
-        label={removeTasks ? taskLabel : label}
-        disabled={removeTasks && !deletion.confirmation}
+        label={removalLabel(dialog, removeTasks ? count : 0)}
+        disabled={blocked}
       />
     </form>
   );

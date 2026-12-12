@@ -12,6 +12,15 @@ type TaskDeletionTargetItemProps = {
   showRepository?: boolean;
 };
 
+function changedFilesLabel(count: number, untracked = 0) {
+  const files =
+    count === 1 ? "1 changed file" : `${count.toLocaleString()} changed files`;
+
+  return untracked
+    ? `${files} (${untracked.toLocaleString()} untracked)`
+    : files;
+}
+
 export function TaskDeletionTargetItem({
   task,
   defaultOpen,
@@ -33,6 +42,14 @@ export function TaskDeletionTargetItem({
       <strong>{task.title}</strong>
       <code>{task.id}</code>
       {showRepository && <code>{task.repository}</code>}
+      {task.changedFiles && (
+        <>
+          <code>{task.branch}</code>
+          <span className="form-note">
+            {changedFilesLabel(task.changedFiles, task.untrackedFiles)}
+          </span>
+        </>
+      )}
       {removedSession && (
         <span className="form-note">Provider session already removed</span>
       )}

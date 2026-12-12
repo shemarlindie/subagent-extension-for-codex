@@ -1,4 +1,8 @@
 import { defineDialog } from "../../shared/dialogs/dialog-definition.ts";
+import {
+  RemovalReview,
+  REVIEW_PAGE_SIZE,
+} from "../tasks/controls/removal-review.tsx";
 import { ProjectRemovalForm } from "./project-removal-form.tsx";
 
 export const removeMissingDialog = defineDialog<"remove-missing">({
@@ -7,15 +11,23 @@ export const removeMissingDialog = defineDialog<"remove-missing">({
       ? "Remove missing project?"
       : "Remove missing projects?",
   render: (dialog) => (
-    <ProjectRemovalForm dialog={dialog} note="Parent approvals stay in place.">
+    <ProjectRemovalForm dialog={dialog}>
       <p>Only folders that are still missing lose approval.</p>
-      <ul>
-        {dialog.repositories.map((path) => (
-          <li key={path}>
-            <code className="managed-project-path">{path}</code>
-          </li>
-        ))}
-      </ul>
+      {dialog.repositories.length > REVIEW_PAGE_SIZE ? (
+        <RemovalReview
+          items={dialog.repositories}
+          title="Missing folders"
+          label={`Review ${dialog.repositories.length.toLocaleString()} folders`}
+        />
+      ) : (
+        <ul>
+          {dialog.repositories.map((path) => (
+            <li key={path}>
+              <code className="managed-project-path">{path}</code>
+            </li>
+          ))}
+        </ul>
+      )}
     </ProjectRemovalForm>
   ),
   restoreFocus: () => document.getElementById("project-add"),

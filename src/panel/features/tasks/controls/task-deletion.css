@@ -122,7 +122,7 @@
   font-size: 11px;
 }
 
-.task-deletion-details code {
+:is(.task-deletion-details, .removal-review) code {
   display: block;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -172,4 +172,55 @@
 
 .task-deletion-path-note code {
   white-space: normal;
+}
+
+.removal-review-trigger {
+  display: block;
+  margin: 10px 0 0 auto;
+}
+.notice > .removal-review-trigger {
+  margin-top: 0;
+}
+.removal-review-overlay {
+  z-index: 12;
+}
+.dialog.removal-review {
+  z-index: 13;
+  overflow-wrap: anywhere;
+}
+.removal-review .dialog-heading {
+  padding-right: var(--dialog-pad);
+  align-items: center;
+  padding-bottom: 14px;
+}
+.removal-review h2 {
+  margin-bottom: 0;
+}
+/* Keep the search field and pager still as results change. */
+.dialog.removal-review:has(.review-page) {
+  display: flex;
+  flex-direction: column;
+}
+.review-page {
+  height: 440px;
+  overflow: auto;
+}
+.review-page.review-folders {
+  height: 200px;
+}
+.removal-review footer {
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.removal-review button[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+.removal-review footer span {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: var(--font-text-xs-size);
 }

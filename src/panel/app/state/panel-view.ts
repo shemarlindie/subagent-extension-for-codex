@@ -31,6 +31,7 @@ export type PanelView = {
   /** The UTF-8 size of the view's other fields as JSON. */
   json_bytes: number;
   settings: PanelSettings;
+  auto_register_chat?: boolean;
   /** The account's plan usage, once read, when plan limits apply. */
   plan_usage?: PlanUsage;
   projects: Project[];
@@ -41,6 +42,16 @@ export type PanelView = {
   /** Set while a newer service waits for running turns to end before it takes over. */
   updating?: true;
 };
+
+/** Snapshot fields shared by every scope in the panel. */
+export function viewSettings(view: PanelView) {
+  return {
+    updating: view.updating ?? false,
+    panelSettings: view.settings,
+    autoRegisterChat: view.auto_register_chat,
+    planUsage: view.plan_usage,
+  };
+}
 
 /** An `app_wait_for_updates` result. */
 export type UpdateRead = {

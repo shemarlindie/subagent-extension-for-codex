@@ -38,6 +38,9 @@ export type TaskDeletionTarget = {
   repositorySymlinks?: PathSymlink[];
   worktree?: string;
   worktreeWarning?: string;
+  /** Git changes that project removal would discard. */
+  changedFiles?: number;
+  untrackedFiles?: number;
   worktreeSymlinks?: PathSymlink[];
   branch?: string;
   retainedWorktree?: RetainedWorktree;
