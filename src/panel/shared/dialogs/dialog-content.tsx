@@ -1,17 +1,28 @@
 import { memo } from "react";
 
 import type { ModalDialog } from "./dialog-definition.ts";
+import { DialogHeading } from "./dialog-heading.tsx";
 import { dialogDefinition } from "./dialog-registry.ts";
+import { DialogSubtitle } from "./dialog-subtitle.tsx";
 
 type DialogContentProps = { dialog: ModalDialog };
 
-/**
- * A dialog's form, which renders only when its dialog changes. The host also
- * renders for its busy and error state and while closing, which the form reads
- * itself or doesn't show.
- */
+/** Only rebuild the heading and form when the dialog changes. */
 export const DialogContent = memo(function DialogContent({
   dialog,
 }: DialogContentProps) {
-  return dialogDefinition(dialog).render(dialog);
+  const definition = dialogDefinition(dialog);
+  const title = definition.title(dialog);
+  const content = definition.render(dialog);
+  if (title == null) return content;
+  const subtitle = definition.subtitle && <DialogSubtitle dialog={dialog} />;
+
+  return (
+    <>
+      <DialogHeading title={title} subtitle={subtitle}>
+        {definition.headingActions?.(dialog)}
+      </DialogHeading>
+      {content}
+    </>
+  );
 });

@@ -1,18 +1,17 @@
+import type { ReactNode } from "react";
+
 import type { TaskDeletionPreview } from "../../../../core/shared/tasks/deletion-contract.ts";
-import { IconButton } from "../../../shared/components/button/icon-button.tsx";
 import { TaskDeletionPath } from "./task-deletion-path.tsx";
-import { deletionTotals } from "./task-deletion.ts";
+import { deletionTotals, removalCount } from "./task-deletion.ts";
 
 type TaskDeletionSummaryProps = {
   preview?: TaskDeletionPreview;
-  refreshDisabled: boolean;
-  onRefresh: () => void;
+  reviewAction?: ReactNode;
 };
 
 export function TaskDeletionSummary({
   preview,
-  refreshDisabled,
-  onRefresh,
+  reviewAction,
 }: TaskDeletionSummaryProps) {
   const tasks = preview?.tasks ?? [];
   const { repositories, retained, removed } = deletionTotals(preview);
@@ -35,30 +34,24 @@ export function TaskDeletionSummary({
           </ul>
         </div>
       )}
-      <div className="task-deletion-removal">
-        <div>
-          <h3 className="task-deletion-group">Will be removed</h3>
-          {preview && (
-            <ul className="task-deletion-counts" aria-label="Will be removed">
-              {removed.map((text) => (
-                <li key={text}>{text}</li>
-              ))}
-            </ul>
-          )}
-          {tasks.length > 0 && (
-            <p className="form-note">
-              Includes task history and recorded changes.
-            </p>
-          )}
-        </div>
-        <IconButton
-          label="Refresh removal list"
-          icon="refresh"
-          size={14}
-          className="toolbar-icon-button"
-          disabled={refreshDisabled}
-          onClick={onRefresh}
-        />
+      <div>
+        <h3 className="task-deletion-group">Will be removed</h3>
+        {preview && (
+          <ul className="task-deletion-counts" aria-label="Will be removed">
+            {removed.map(([count, label]) => (
+              <li key={label}>
+                {label === "task" && reviewAction
+                  ? reviewAction
+                  : removalCount(count, label)}
+              </li>
+            ))}
+          </ul>
+        )}
+        {tasks.length > 0 && (
+          <p className="form-note">
+            Includes task history and recorded changes.
+          </p>
+        )}
       </div>
     </div>
   );

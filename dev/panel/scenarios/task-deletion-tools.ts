@@ -4,7 +4,7 @@ import { withPendingWork } from "../../../src/core/shared/tasks/pending-work.ts"
 import { reportingSessionTree } from "./codex-reporting.ts";
 import { missingTaskFolder } from "./project-scenarios.ts";
 
-function gitResources(task: Task) {
+function gitResources(task: Task, projectRemoval: boolean) {
   if (
     task.workspace_strategy !== "worktree" ||
     (!task.workspace && !task.branch)
@@ -16,7 +16,12 @@ function gitResources(task: Task) {
 
   return missingTaskFolder(task)
     ? { retainedWorktree: { ...resources, missingCheckout: true as const } }
-    : resources;
+    : {
+        ...resources,
+        ...(projectRemoval &&
+          task.workspace &&
+          !task.workspace_removed && { changedFiles: 2, untrackedFiles: 1 }),
+      };
 }
 
 /** The reporting fixture has a known session tree. Other recorded sessions cannot be verified. */
@@ -71,7 +76,7 @@ export function previewTaskDeletion(
           id: task.id,
           title: task.title,
           repository: task.repository,
-          ...gitResources(task),
+          ...gitResources(task, !!repository),
           ...(task.error_code === "execution_lost"
             ? { worktreeWarning: task.error }
             : {}),

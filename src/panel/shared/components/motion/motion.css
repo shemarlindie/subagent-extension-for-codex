@@ -60,8 +60,7 @@
 .dialog-overlay {
   transition: opacity var(--motion-base) var(--ease-out);
 }
-#dialog.dialog,
-#login.dialog {
+.dialog {
   transition:
     opacity var(--motion-base) var(--ease-out),
     transform var(--motion-base) var(--ease-out);
@@ -70,16 +69,13 @@
 .dialog-overlay[data-ending-style] {
   opacity: 0;
 }
-#dialog.dialog[data-starting-style],
-#dialog.dialog[data-ending-style],
-#login.dialog[data-starting-style],
-#login.dialog[data-ending-style] {
+.dialog[data-starting-style],
+.dialog[data-ending-style] {
   opacity: 0;
   transform: translate(-50%, calc(-50% + 8px)) scale(0.97);
 }
 .dialog-overlay[data-ending-style],
-#dialog.dialog[data-ending-style],
-#login.dialog[data-ending-style] {
+.dialog[data-ending-style] {
   transition-duration: var(--motion-fast);
 }
 

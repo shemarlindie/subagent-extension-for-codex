@@ -1,65 +1,94 @@
 import { useSnapshot } from "../../app/state/controller-context.tsx";
 import type { RemoveProjectDialog } from "../../app/state/types.ts";
+import { Notice } from "../../shared/components/notice/notice.tsx";
 import { defineDialog } from "../../shared/dialogs/dialog-definition.ts";
 import { ProjectRemovalForm } from "./project-removal-form.tsx";
-import { projectApproved } from "./selectors.ts";
+import {
+  projectApproved,
+  projectDisplayName,
+  worktreeCount,
+} from "./selectors.ts";
 
 type RemoveProjectFormProps = { dialog: RemoveProjectDialog };
 
 function RemoveProjectForm({ dialog }: RemoveProjectFormProps) {
-  const projects = useSnapshot((state) => state.projects);
+  const { projects, autoRegisterChat } = useSnapshot([
+    "projects",
+    "autoRegisterChat",
+  ]);
+
   const { project } = dialog;
 
-  const hasWorktrees = projects.some(
+  const links = projects.filter(
     (row) => row.inherited && row.project === project.repository,
   );
 
-  const hasMain = projects.some(
+  const main = projects.find(
     (row) =>
       row.kind === "repository" &&
       row.repository === project.project &&
       !row.missing,
   );
 
-  const hasParentApproval = projectApproved(
-    projects.filter(
-      (item) =>
-        item.kind === "parent" && item.repository !== project.repository,
-    ),
-    project.repository,
+  const parent = projects.find(
+    (row) =>
+      row.kind === "parent" &&
+      !row.missing &&
+      row.repository !== project.repository &&
+      projectApproved([row], project.repository),
   );
 
+  const source = main ?? parent;
+
+  const auto =
+    autoRegisterChat &&
+    !project.missing &&
+    project.kind === "repository" &&
+    !source &&
+    (project.git === "ready" || project.git === "no_commits");
+
   return (
-    <ProjectRemovalForm
-      dialog={dialog}
-      note={
-        <>
-          {hasWorktrees &&
-            "Linked worktrees lose inherited access. Their folders, branches and tasks stay. "}
-          {hasMain &&
-            "This worktree can still inherit access from the main checkout. "}
-          {hasParentApproval &&
-            "An approved parent folder may still allow tasks here. "}
-          Starting a task may add this project again.{" "}
-          {project.kind === "parent" &&
-            "To prevent this parent approval from returning on restart, remove it from service configuration too."}
-        </>
-      }
-    >
+    <ProjectRemovalForm dialog={dialog} title="Remove project?">
       <p className="remove-project-name">
-        <strong>{project.name ?? project.repository}</strong>
+        <strong>{projectDisplayName(project)}</strong>
+        <code className="managed-project-path">{project.repository}</code>
       </p>
-      <code className="managed-project-path">{project.repository}</code>
-      <p className="form-note">
-        By default, only the saved approval is removed. Your folder, task data
-        and provider sessions stay.
-      </p>
+      <p>By default, only the saved approval is removed.</p>
+      {links.length > 0 && (
+        <Notice
+          tone="info"
+          message={`${worktreeCount(links.length)} will lose inherited access. Worktree files, branches and tasks stay.`}
+        />
+      )}
+      {source && !project.missing && (
+        <Notice
+          tone="info"
+          message={
+            main
+              ? "This worktree can still inherit access from the main checkout."
+              : "Tasks can still run here through the approved parent folder."
+          }
+          metadata={<code>{source.repository}</code>}
+        />
+      )}
+      {auto && (
+        <Notice
+          tone="info"
+          message="“Automatically add chat projects” is on. Starting a task from chat can add this project back."
+        />
+      )}
+      {project.kind === "parent" && (
+        <Notice
+          tone="info"
+          message="Remove this parent folder from the service configuration to keep it from returning on restart."
+        />
+      )}
     </ProjectRemovalForm>
   );
 }
 
 export const removeProjectDialog = defineDialog<"remove-project">({
-  title: () => "Remove project?",
+  title: () => null,
   render: (dialog) => <RemoveProjectForm dialog={dialog} />,
   trigger: ({ project }) =>
     document.getElementById(

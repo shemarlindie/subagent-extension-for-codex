@@ -912,6 +912,7 @@ test("an update wait returns the panel view as of its revision, except for draft
     });
 
     assert.deepEqual(Object.keys(missing.view ?? {}).sort(), [
+      "auto_register_chat",
       "built_at",
       "json_bytes",
       "list",
