@@ -57,7 +57,7 @@ firstReplyTest(
 
     await expect(taskRow).toHaveAttribute("aria-current", "true");
 
-    // A reply that arrives behind the list stays unread until Chat is visible.
+    // Returning to Chat holds the last message seen until the reader catches up.
     firstReply.release();
     await expect(taskRow).toContainText("Completed");
     await expect(taskRow).toContainText("Unread");
@@ -68,6 +68,17 @@ firstReplyTest(
     await expect(tasks).toBeHidden();
 
     await expect(history).toContainText("Fixture session turn: 1.");
+    const last = history.getByText("Fixture reply line 30.");
+
+    const unread = page.getByRole("button", {
+      name: "Scroll to unread messages",
+    });
+
+    await expect(unread).toBeVisible();
+    await expect(request).toBeInViewport();
+    await expect(last).not.toBeInViewport();
+    await unread.click();
+    await expect(last).toBeInViewport();
 
     // Mobile navigation must leave the desktop collapse preference alone.
     await page.setViewportSize({ width: 1000, height: 800 });
@@ -77,7 +88,15 @@ firstReplyTest(
     await expect(tasks).toBeHidden();
     await page.setViewportSize({ width: 420, height: 800 });
 
-    await expect(history.getByText("Fixture reply line 30.")).toBeInViewport();
+    // Without a new reply, opening the list keeps Chat pinned.
+    await showList.click();
+    await hideList.click();
+    await expect(last).toBeInViewport();
+
+    await expect(
+      page.getByRole("button", { name: "Scroll to latest message" }),
+    ).toBeHidden();
+
     await scrollChatUp(page, 300);
     const readingPosition = () => history.evaluate((node) => node.scrollTop);
     const top = await readingPosition();
