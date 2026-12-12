@@ -168,7 +168,12 @@ declare module "claude-code" {
 
   type PaneKey = { plugin: "subagent-platform"; key: "paneKey" };
 
+  export type Timer = { cancel: () => void };
+
+  type TimerCall = (ms: number, fn: () => void) => Timer;
+
   export type Engine = {
+    clock: { after: TimerCall; every: TimerCall };
     state: {
       get(ref: PaneKey): Promise<{ value?: string }>;
       set(ref: PaneKey, value: string): Promise<unknown>;
