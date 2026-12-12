@@ -109,8 +109,6 @@ export function deletionTotals(preview: TaskDeletionPreview | undefined) {
         "Provider session",
       ),
     ],
-    removed: counts
-      .filter(([count]) => count > 0)
-      .map(([count, label]) => removalCount(count, label)),
+    removed: counts.filter(([count]) => count > 0),
   };
 }

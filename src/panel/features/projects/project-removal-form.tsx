@@ -16,7 +16,6 @@ import type {
 } from "../../app/state/types.ts";
 import { Button } from "../../shared/components/button/button.tsx";
 import { Checkbox } from "../../shared/components/checkbox/checkbox.tsx";
-import { Chevron } from "../../shared/components/chevron.tsx";
 import { Presence } from "../../shared/components/motion/presence.tsx";
 import { Notice } from "../../shared/components/notice/notice.tsx";
 import { DialogHeading } from "../../shared/dialogs/dialog-heading.tsx";
@@ -77,6 +76,7 @@ export function ProjectRemovalForm({
   const { preview, confirmation } = deletion;
   const [accepted, setAccepted] = useState<typeof preview>();
   const tasks = preview?.tasks ?? [];
+  const reviewTasks = tasks.length > INLINE_LIMIT;
   const changed = tasks.filter((task) => task.changedFiles);
   const worktrees = removalCount(changed.length, "worktree");
   const folders = selection.missing?.length ?? 1;
@@ -103,24 +103,18 @@ export function ProjectRemovalForm({
     setReview(kind);
   }
 
-  function reviewButton(kind: ReviewKind) {
-    if (kind !== "folders" && tasks.length <= INLINE_LIMIT) return null;
-
-    const label = {
-      folders: removalCount(folders, "folder"),
-      tasks: "tasks",
-      changes: changed.length === 1 ? "worktree" : "worktrees",
-    }[kind];
-
+  function reviewButton(kind: ReviewKind, count: string) {
     return (
       <Button
         variant="text"
+        underline
         className="removal-review-trigger"
+        aria-label={`Review ${count}`}
         disabled={busy || (kind !== "folders" && deletion.checking)}
         onClick={(event) => openReview(kind, event.currentTarget)}
       >
-        Review {label}
-        <Chevron size={8} />
+        {kind === "folders" ? "Review " : null}
+        {count}
       </Button>
     );
   }
@@ -189,7 +183,7 @@ export function ProjectRemovalForm({
         {children}
         {dialog.kind === "remove-missing" &&
           (folders > INLINE_LIMIT ? (
-            reviewButton("folders")
+            reviewButton("folders", removalCount(folders, "folder"))
           ) : (
             <ul>
               {dialog.repositories.map((path) => (
@@ -215,15 +209,22 @@ export function ProjectRemovalForm({
             review={deletion}
             disabled={busy}
             onIncludeSession={setDeleteAgentTasks}
-            reviewAction={reviewButton("tasks")}
+            reviewAction={
+              reviewTasks &&
+              reviewButton("tasks", removalCount(tasks.length, "task"))
+            }
           />
         </Presence>
         <Presence show={removeTasks && changed.length > 0}>
           <Notice
             tone="warning"
             heading="Uncommitted changes"
-            message={`Removing task data will discard edits in ${worktrees}.`}
-            metadata={reviewButton("changes")}
+            message={
+              <>
+                Removing task data will discard edits in{" "}
+                {reviewTasks ? reviewButton("changes", worktrees) : worktrees}.
+              </>
+            }
           >
             <label className="discard-changes">
               <Checkbox

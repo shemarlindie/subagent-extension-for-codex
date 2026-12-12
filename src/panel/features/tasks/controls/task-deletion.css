@@ -58,6 +58,7 @@
 
 .task-deletion-counts {
   display: flex;
+  align-items: baseline;
   flex-wrap: wrap;
   gap: 4px 12px;
 }
@@ -169,18 +170,10 @@
 }
 
 .text-button.removal-review-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
   min-height: 24px;
-  color: var(--text);
-  font-size: var(--font-text-xs-size);
-}
-.removal-review-trigger:hover {
-  text-decoration: underline;
-}
-.removal-review-trigger .chevron {
-  transform: rotate(-90deg);
+  color: var(--accent);
+  text-underline-offset: 3px;
+  white-space: nowrap;
 }
 .dialog:has(.removal-review) {
   padding: 0;
