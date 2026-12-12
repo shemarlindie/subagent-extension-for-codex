@@ -14,10 +14,12 @@ interface UpdateContext {
     signal: AbortSignal,
   ): Promise<T>;
   status(text: ConnectionLabel): void;
+  /** While scope is missing, even an idle wait should trigger another lookup. */
+  needsScope(): boolean;
   /** The view to ask each wait for, or none while the panel can't use one. */
   viewRequest(): ViewRequest | undefined;
   /**
-   * Takes a wait that returned a view or a new revision. `request` is the
+   * Takes a wait that returned a view or needs a refresh. `request` is the
    * view it asked for, if any.
    */
   receive(read: UpdateRead, request?: ViewRequest): Promise<void>;
@@ -119,16 +121,7 @@ export class UpdateFollower {
       replaces = undefined;
       retryMs = FIRST_RETRY_MS;
       this.context.status(CONNECTION.connected);
-      let changed = read.revision !== this.revision;
-      this.revision = read.revision;
-
-      // The view goes first, so a draft that cleared finds its stored message.
-      if (changed || read.view) await this.context.receive(read, request);
-
-      if (target && read.draft !== undefined) {
-        const draft = { draft: read.draft, running: read.running ?? false };
-        changed = this.context.receiveDraft(target, draft) || changed;
-      }
+      const changed = await this.apply(read, request, target);
 
       // A wait that came back at once with nothing new pauses, so a loop
       // can't spin, and waits stay READ_GAP_MS apart.
@@ -137,5 +130,25 @@ export class UpdateFollower {
       if (!changed && elapsed < 500) await sleep(IDLE_PAUSE_MS);
       else if (elapsed < READ_GAP_MS) await sleep(READ_GAP_MS - elapsed);
     }
+  }
+
+  /** Applies the wait result and reports whether the revision or draft changed. */
+  private async apply(
+    read: UpdateRead,
+    request?: ViewRequest,
+    target?: DraftTarget,
+  ) {
+    const changed = read.revision !== this.revision;
+    this.revision = read.revision;
+
+    // The view goes first, so a draft that cleared finds its stored message.
+    if (changed || read.view || this.context.needsScope()) {
+      await this.context.receive(read, request);
+    }
+
+    if (!target || read.draft === undefined) return changed;
+    const draft = { draft: read.draft, running: read.running ?? false };
+
+    return this.context.receiveDraft(target, draft) || changed;
   }
 }

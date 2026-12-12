@@ -82,6 +82,7 @@ const viewReads: Record<string, string> = {
 
 export class FakeTransport implements Transport {
   embedded = true;
+  initialConversation?: Transport["initialConversation"];
   watch?: () => void;
   send?: Transport["send"];
   events!: TransportEvents;

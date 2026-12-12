@@ -88,15 +88,6 @@ function ChangedFile({ task, file, openByDefault }: FileProps) {
   return (
     <Box key={fileKey(path)} flexDirection="column">
       <Box alignItems="center">
-        <IconAction
-          id={`file-viewed-${path}`}
-          icon={viewed ? "checkbox-on" : "checkbox-off"}
-          label={viewed ? "Viewed" : "Mark viewed"}
-          onPress={() => {
-            markViewed(controller, task.id, file, !viewed);
-            host.redraw();
-          }}
-        />
         <Box flexDirection="column" flexGrow={1} flexShrink={1}>
           <RowButton id={`file-${path}`} label={path} onPress={toggle}>
             <Marked mark={<Icon name={open ? "open" : "closed"} dim />}>
@@ -113,6 +104,15 @@ function ChangedFile({ task, file, openByDefault }: FileProps) {
           icon="preview"
           label="Preview"
           onPress={() => controller.open({ kind: "file", task, path })}
+        />
+        <IconAction
+          id={`file-viewed-${path}`}
+          icon={viewed ? "checkbox-on" : "checkbox-off"}
+          label={viewed ? "Viewed" : "Mark viewed"}
+          onPress={() => {
+            markViewed(controller, task.id, file, !viewed);
+            host.redraw();
+          }}
         />
       </Box>
       {open && (
