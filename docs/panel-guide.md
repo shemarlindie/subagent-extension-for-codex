@@ -484,10 +484,6 @@ position holds as content streams or loads, and a button returns to the latest
 content. Each tab remembers its own position. Chat opens at its latest messages
 and loads earlier ones as you scroll up.
 
-In a narrow panel, opening the task list pauses following while replies keep
-streaming. If new content arrives, Chat holds your place when you return. Scroll
-to the end or use the down arrow to resume following.
-
 ## Activity timeline
 
 Codex Activity orders events by native time when available and by receipt time
