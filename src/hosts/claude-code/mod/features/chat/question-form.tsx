@@ -7,10 +7,10 @@ import type {
 import { questionAnswers } from "../../../../../panel/features/tasks/controls/question-answers.ts";
 import { Action } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
-import { Card } from "../../ui/card.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
+import { Notice } from "../../ui/notice.tsx";
 import { Tabs } from "../../ui/tabs.tsx";
 import { Option } from "../../ui/toggle.tsx";
 import { updateSession, view } from "../../ui/view.ts";
@@ -194,7 +194,7 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
   };
 
   return (
-    <Card tone="warning">
+    <Notice tone="info" heading="Input needed">
       {questions.length > 1 && (
         <Tabs
           id="question-step"
@@ -244,6 +244,6 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
           onPress={advance}
         />
       </Actions>
-    </Card>
+    </Notice>
   );
 }

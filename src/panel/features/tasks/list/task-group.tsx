@@ -1,16 +1,18 @@
 import { Accordion } from "@base-ui/react/accordion";
 import { useId, type ReactNode } from "react";
 
+import { MISSING_CHECKOUTS } from "../../../../core/shared/projects/project-key.ts";
 import type { Task } from "../../../app/state/types.ts";
 import {
   Button,
   buttonClass,
 } from "../../../shared/components/button/button.tsx";
+import { Icon } from "../../../shared/components/icons/icons.tsx";
 import { GroupSignals } from "./group-signals.tsx";
 import { ShowMoreRow } from "./show-more-row.tsx";
 
 type TaskGroupProps = {
-  repository: string;
+  project: string;
   name: string;
   /** Every task the group lists, including rows "Show more" hides. */
   tasks: Task[];
@@ -37,7 +39,7 @@ type TaskGroupProps = {
  * flag hidden unread tasks and tasks waiting on input.
  */
 export function TaskGroup({
-  repository,
+  project,
   name,
   tasks,
   shown,
@@ -52,21 +54,23 @@ export function TaskGroup({
   renderRows,
 }: TaskGroupProps) {
   const id = useId();
+  const missing = project === MISSING_CHECKOUTS;
   const count = tasks.length + unloaded;
   const more = hidden.length > 0 || unloaded > 0;
 
   return (
     <Accordion.Item
-      value={repository}
+      value={project}
       className="task-group"
       role="group"
       aria-labelledby={id}
     >
-      <div className="task-group-header" data-task-group={repository}>
+      <div className="task-group-header" data-task-group={project}>
         <Accordion.Header className="task-group-heading">
           <Accordion.Trigger
             className={buttonClass("ghost", { className: "task-group-toggle" })}
           >
+            {missing && <Icon name="circle-dashed" size={10} />}
             <span className="text-ellipsis" id={id} title={name}>
               {name}
             </span>
@@ -84,6 +88,13 @@ export function TaskGroup({
         {actions}
       </div>
       <Accordion.Panel className="task-group-panel collapse-panel">
+        {missing && (
+          <p className="task-group-note">
+            {count === 1
+              ? "This task couldn’t be matched to a project because its original folder is missing."
+              : "These tasks couldn’t be matched to a project because their original folders are missing."}
+          </p>
+        )}
         {renderRows(shown)}
         {(more || canShowLess) && (
           <div className="task-group-footer">

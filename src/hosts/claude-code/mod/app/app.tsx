@@ -36,5 +36,5 @@ export function App() {
   if (page === "settings") return <SettingsPage />;
   if (newTask) return <NewTaskPage newTask={newTask} />;
 
-  return task ? <TaskPage task={task} /> : <TaskListPage />;
+  return task && !state.browsing ? <TaskPage task={task} /> : <TaskListPage />;
 }

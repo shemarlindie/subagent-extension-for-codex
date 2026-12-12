@@ -203,6 +203,10 @@ export type GitState = "ready" | "no_commits" | "none";
 
 /** Attachments live in their own table, so the task body never holds them. */
 export interface Task extends Omit<Start, "attachments">, TurnState {
+  /** Main checkout for grouping. Omitted for an ordinary root, null for missing history. */
+  project?: string | null;
+  /** Linked checkout's branch at task start, independent of a managed workspace branch. */
+  checkout_branch?: string;
   title: string;
   /** Excerpts from tasks started before attachments. New tasks have none. */
   context?: string[];

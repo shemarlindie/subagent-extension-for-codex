@@ -1,18 +1,29 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmod, mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
+import {
+  chmod,
+  copyFile,
+  mkdir,
+  mkdtemp,
+  realpath,
+  rename,
+  rm,
+  symlink,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { test, type TestContext } from "vitest";
 
+import { copyCommittedRepository } from "../../../../../tests/support/repository-test-harness.ts";
 import {
   hostProjectCandidate,
   withHostRepository,
 } from "../../platform/panel/host-context.ts";
 import { Control } from "../tasks/runtime/control.ts";
 import { Store } from "../tasks/storage/store.ts";
+import { git } from "../workspaces/git.ts";
 import { Workspaces } from "../workspaces/workspace.ts";
 import { autoRegisterChatProject, currentChatProject } from "./chat-project.ts";
 import { Projects } from "./projects.ts";
@@ -237,6 +248,77 @@ test("disabling automatic registration preserves prior approval and stops approv
     f.projects.list().map((project) => project.repository),
     [prior],
   );
+});
+
+async function mainCheckout(t: TestContext) {
+  const f = await fixture(t);
+  const main = join(f.dir, "main");
+  const linked = join(f.dir, "linked");
+  await copyCommittedRepository(main);
+
+  const add = (path: string) =>
+    git(main, ["worktree", "add", "-q", "--detach", path]);
+
+  return { ...f, main, linked, add };
+}
+
+test("linked chat worktrees inherit only a live main approval", async (t) => {
+  const { projects, control, main, linked, add, dir } = await mainCheckout(t);
+  await projects.register(main, "parent");
+  await add(linked);
+  await assert.rejects(projects.resolve(linked), /outside allowed roots/);
+
+  await projects.register(main);
+  const managed = join(dir, "worktrees", "task");
+  await add(managed);
+
+  assert.equal(
+    await autoRegisterChatProject(control, "alice", hostDirectory(linked)),
+    linked,
+  );
+
+  assert.deepEqual(
+    projects.list().map((row) => row.repository),
+    [main],
+  );
+
+  const known = await projects.listWithGit();
+
+  assert.deepEqual(
+    known.filter((row) => row.inherited).map((row) => row.repository),
+    [linked],
+  );
+
+  await assert.rejects(projects.resolve(managed), /outside allowed roots/);
+
+  const access = await projects.access(linked);
+  projects.remove(main);
+  assert.throws(access.check, /outside allowed roots/);
+  assert.deepEqual(projects.withKnownGit(known), []);
+  await assert.rejects(projects.resolve(linked), /outside allowed roots/);
+
+  await projects.register(main);
+  await projects.register(linked);
+  assert.equal((await projects.listWithGit()).length, 2);
+  projects.remove(main);
+  assert.equal(await projects.resolve(linked), linked);
+  await assert.rejects(projects.resolve(main), /outside allowed roots/);
+});
+
+test("replaced or moved worktrees cannot inherit through stale Git entries", async (t) => {
+  const { projects, main, linked, add, dir, repo } = await mainCheckout(t);
+  await add(linked);
+  await projects.register(main);
+  assert.equal(await projects.resolve(linked), linked);
+  const sibling = join(dir, "sibling");
+  await add(sibling);
+  await copyFile(join(sibling, ".git"), join(linked, ".git"));
+  await assert.rejects(projects.resolve(linked), /outside allowed roots/);
+  const moved = join(dir, "moved");
+  await rename(sibling, moved);
+  await repo("sibling");
+  await assert.rejects(projects.resolve(sibling), /outside allowed roots/);
+  await assert.rejects(projects.resolve(moved), /outside allowed roots/);
 });
 
 test("automatic registration preserves existing parent grants", async (t) => {

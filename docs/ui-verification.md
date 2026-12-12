@@ -294,12 +294,15 @@ or `models`.
 | **Inspector > Bridge log**            | Lists tool calls, message and context requests, file downloads and display-mode changes, including those made while the inspector was closed. `served` names the source that answered each call.                                                                                    |
 | **Inspector > Host settings**         | Holds the controls below.                                                                                                                                                                                                                                                           |
 
+In **Global** with **All**, search for `preview-mobile` to see linked, detached
+and missing checkouts. Add `parent=1` to try an unlisted path under `/projects`
+in **Advanced task**.
+
 In `projects-thread`, `/demo/docs` holds 60 read completed tasks, which **Done**
 and **All** load a page at a time.
 
-Add `tasks=long` to a fixtures link to add a `/demo/history` project with 3,000
-failed tasks. The host saves the choice, so add `tasks=standard` to remove them.
-Pins and archiving don't apply to those tasks.
+`tasks=long` adds 12 missing folders and 3,000 failed tasks in `/demo/history`.
+Those tasks can't be pinned or archived. Use `tasks=standard` to reset.
 
 Host settings:
 

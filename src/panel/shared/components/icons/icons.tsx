@@ -80,6 +80,8 @@ const ICON_NAMES = [
   "reply",
   "paper-plane",
   "stop-solid",
+  "folder",
+  "folder-x",
   "file",
   "file-diff",
   "file-code",

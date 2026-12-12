@@ -5,13 +5,13 @@ import { isTerminal } from "./view.ts";
 
 type CardProps = {
   /** Colors the edge of a card that needs the user. */
-  tone?: "warning" | "info";
+  tone?: "warning" | "info" | "error";
   /** Fills the card without an edge, as messages from people are. */
   filled?: boolean;
   children?: RenderChildren;
 };
 
-const EDGES = { warning: "warning", info: "suggestion" };
+const EDGES = { warning: "warning", info: "suggestion", error: "error" };
 const FILL = "userMessageBackground";
 
 /** Content set apart from the page. */

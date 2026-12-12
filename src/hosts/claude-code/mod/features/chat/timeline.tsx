@@ -27,6 +27,7 @@ import { Box, Text } from "../../ui/elements.ts";
 import { Empty, Failure, Help, Loading } from "../../ui/feedback.tsx";
 import { Icon } from "../../ui/icon.tsx";
 import { Marked } from "../../ui/marked.tsx";
+import { Notice } from "../../ui/notice.tsx";
 import { view } from "../../ui/view.ts";
 import { BudgetNotice } from "./budget-notice.tsx";
 import { ChildCard } from "./child-agents.tsx";
@@ -198,19 +199,14 @@ function WorkspaceNotice({ task }: { task: Task }) {
   if (!reason || noticeDismissed(FALLBACK_NOTICES, task.id)) return null;
 
   return (
-    <Card>
-      <Box columnGap="xs">
-        <Box flexGrow={1} flexShrink={1}>
-          <Text>{reason}</Text>
-        </Box>
-        <IconAction
-          id="workspace-dismiss"
-          icon="close"
-          label="Dismiss"
-          onPress={() => dismissNotice(FALLBACK_NOTICES, task.id)}
-        />
-      </Box>
-    </Card>
+    <Notice tone="warning" message={reason}>
+      <IconAction
+        id="workspace-dismiss"
+        icon="close"
+        label="Dismiss"
+        onPress={() => dismissNotice(FALLBACK_NOTICES, task.id)}
+      />
+    </Notice>
   );
 }
 

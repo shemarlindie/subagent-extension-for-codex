@@ -59,7 +59,7 @@ test("browser view state seeds the first render, restores a task, and persists l
     // An archived restored task still opens.
     {
       conversation_id: null,
-      repository: "/repo/b",
+      project: "/repo/b",
       include: ["b"],
       // A restored search pages the read completed tasks it matches.
       read_completed: "page",

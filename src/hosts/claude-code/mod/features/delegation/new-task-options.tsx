@@ -8,7 +8,6 @@ import {
   workerFor,
   workerProfiles,
 } from "../../../../../panel/features/delegation/delegation.ts";
-import { newTaskProjects } from "../../../../../panel/features/delegation/new-task/new-task-values.ts";
 import {
   modelOption,
   modelOptions,
@@ -18,59 +17,55 @@ import {
   resolvedOptions,
   settingsSummary,
 } from "../../../../../panel/features/delegation/new-task/options/resolved-options.ts";
-import {
-  projectDisplayName,
-  projectPathLabel,
-} from "../../../../../panel/features/projects/selectors.ts";
 import { Action } from "../../ui/action.tsx";
 import { Choice } from "../../ui/choice.tsx";
 import { Disclosure } from "../../ui/disclosure.tsx";
 import { Box } from "../../ui/elements.ts";
 import { Help, Warning } from "../../ui/feedback.tsx";
 import { view } from "../../ui/view.ts";
+import { CheckoutChoice } from "./checkout-choice.tsx";
 import type { NewTaskDraft } from "./new-task-draft.ts";
 
 export const NEW_TASK_ERROR = "new-task:error";
 
 type NewTaskOptionsProps = { newTask: NewTaskState; draft: NewTaskDraft };
 
-/** Chooses the project, when the panel isn't scoped to one, or adds one. */
+/** Chooses among the checkouts in scope. */
 function ProjectChoice({ newTask, draft }: NewTaskOptionsProps) {
   const { controller, state } = view();
-  if (state.repository) return null;
-  const { statuses } = newTask;
-  const projects = newTaskProjects(state);
+  const projects = draft.choices;
 
-  const chosen = projects.find(
-    ({ repository }) => repository === draft.values.repository,
-  );
+  if (
+    state.repository &&
+    projects.length === 1 &&
+    !projects[0]?.project &&
+    draft.values.repository
+  ) {
+    return null;
+  }
+
+  const { statuses } = newTask;
 
   return (
-    <Choice
+    <CheckoutChoice
       id="new-task-project"
-      label="Project"
-      help={chosen && projectPathLabel(chosen)}
+      projects={projects}
       value={draft.values.repository}
       loading={
         statuses.projects === "loading" || statuses.context === "loading"
       }
       disabled={state.busy || statuses.projects !== "ready"}
-      options={[
-        ...(chosen ? [] : [{ value: "", label: "Choose project" }]),
-        ...projects.map((project) => ({
-          value: project.repository,
-          label: projectDisplayName(project),
-        })),
-      ]}
       onSelect={(repository) => draft.update({ repository })}
     >
-      <Action
-        id="new-task-add-project"
-        label="Add…"
-        disabled={state.busy}
-        onPress={() => controller.projects.add(true)}
-      />
-    </Choice>
+      {!state.repository && (
+        <Action
+          id="new-task-add-project"
+          label="Add…"
+          disabled={state.busy}
+          onPress={() => controller.projects.add(true)}
+        />
+      )}
+    </CheckoutChoice>
   );
 }
 

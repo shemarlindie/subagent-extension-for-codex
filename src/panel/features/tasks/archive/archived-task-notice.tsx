@@ -16,18 +16,22 @@ export function ArchivedTaskNotice({ task }: { task: Task }) {
   if (!archivedAt) return null;
 
   return (
-    <Notice tone="info" className="archived-task-notice">
-      <p>This task is archived.</p>
-      <p className="archived-task-notice-date">
+    <Notice
+      tone="info"
+      icon="archive"
+      message="This task is archived."
+      metadata={
         <time dateTime={archivedAt}>{formatArchivedAt(archivedAt, host)}</time>
-      </p>
-      <Button
-        onClick={() =>
-          controller.run(() => controller.taskActions.archive.toggle(task))
-        }
-      >
-        Unarchive
-      </Button>
-    </Notice>
+      }
+      inlineAction={
+        <Button
+          onClick={() =>
+            controller.run(() => controller.taskActions.archive.toggle(task))
+          }
+        >
+          Unarchive
+        </Button>
+      }
+    />
   );
 }

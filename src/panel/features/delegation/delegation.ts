@@ -34,6 +34,11 @@ export function taskProjects(
   state: ProjectTargetState,
   projects = state.projects,
 ) {
+  // Preserve the memoized project field's options when nothing is missing.
+  if (projects.some((row) => row.missing)) {
+    projects = projects.filter((row) => !row.missing);
+  }
+
   const candidate = state.projectCandidateAuto
     ? state.projectCandidate
     : undefined;

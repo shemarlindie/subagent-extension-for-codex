@@ -55,7 +55,7 @@ import { visualTasks, visualTimelines } from "./visual-scenarios.ts";
 import { wrapUpTasks, wrapUpTimelines } from "./wrap-up-scenarios.ts";
 
 export { previewStreamingDrafts } from "./live-scenarios.ts";
-export { PREVIEW_THREAD, previewProjects } from "./scenario-context.ts";
+export { PREVIEW_THREAD } from "./scenario-context.ts";
 
 /** Runs exported with fixture:record. */
 const recordedFixtures = [

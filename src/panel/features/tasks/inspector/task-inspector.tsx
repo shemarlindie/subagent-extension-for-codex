@@ -26,6 +26,7 @@ export function TaskInspector() {
         projectRemoved: Boolean(
           task &&
           state.projectsLoaded &&
+          !(state.chat?.task === task.id && state.chat.missing) &&
           !projectApproved(state.projects, task.repository),
         ),
       };
@@ -85,10 +86,10 @@ export function TaskInspector() {
                   </div>
                   <ArchivedTaskNotice task={task} />
                   {projectRemoved && (
-                    <Notice>
-                      Add this project again before starting another turn. You
-                      can still view its task history.
-                    </Notice>
+                    <Notice
+                      tone="warning"
+                      message="Add this project again before starting another turn. You can still view its task history."
+                    />
                   )}
                 </>
               ) : null}

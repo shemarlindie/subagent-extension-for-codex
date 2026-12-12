@@ -144,7 +144,16 @@ test("task list searches follow renames and deletions, ignoring case in any scri
   assert.deepEqual(matches("japan"), ["japanese"]);
   assert.deepEqual(matches("lé"), ["cafe"]);
 
-  store.save({ ...plain, title: "Merge the branch" });
+  store.save({
+    ...plain,
+    title: "Merge the branch",
+    repository: "/code/checkout",
+    checkout_branch: "ui/tabs",
+  });
+
+  assert.deepEqual(matches("/CHECKOUT"), ["plain"]);
+  assert.deepEqual(matches("UI/Tabs"), ["plain"]);
+  assert.deepEqual(matches("ui"), ["plain"]);
   assert.deepEqual(matches("view"), []);
   assert.deepEqual(matches("merge"), ["plain"]);
 

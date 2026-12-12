@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 import { attachmentsSchema } from "../../../../shared/attachments/model.ts";
+import { maxPathLength } from "../../../../shared/filesystem/path-limit.ts";
+import { MAX_MISSING_CHECKOUTS } from "../../../../shared/projects/project-key.ts";
 import {
   budgetRaiseSchema,
   deliveries,
@@ -16,6 +18,11 @@ import type { HostAdapter } from "../../host/host-adapter.ts";
  */
 export const taskId = z.strictObject({ task_id: z.string() });
 export const deletionConfirmation = z.string().regex(/^[0-9a-f]{64}$/);
+
+export const missingRepositories = z
+  .array(z.string().min(1).max(maxPathLength))
+  .min(1)
+  .max(MAX_MISSING_CHECKOUTS);
 
 const archivedFilter = z
   .enum(archivedFilters)

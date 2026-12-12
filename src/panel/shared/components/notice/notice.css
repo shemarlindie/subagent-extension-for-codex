@@ -1,0 +1,102 @@
+.notice {
+  container: notice / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  padding: 11px 13px;
+  border-radius: var(--radius);
+  background: var(--notice-bg);
+  color: var(--text);
+  font-size: var(--font-text-sm-size);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.notice[data-tone="info"] {
+  --notice-icon: var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--notice-bg));
+}
+.notice[data-tone="warning"] {
+  --notice-icon: var(--warn);
+  background: color-mix(in srgb, var(--status-input) 6%, var(--notice-bg));
+}
+.notice[data-tone="error"] {
+  --notice-icon: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, var(--notice-bg));
+}
+.notice-row,
+.notice-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.notice-summary {
+  flex: 1;
+  min-width: 0;
+  align-items: flex-start;
+  line-height: 20px;
+}
+.notice-icon {
+  flex: none;
+  margin-top: calc((1lh - 15px) / 2);
+  color: var(--notice-icon, var(--muted));
+}
+.notice-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px 10px;
+}
+.notice-copy h3 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+.notice-meta {
+  font-size: var(--font-text-xs-size);
+  line-height: 18px;
+  color: var(--muted);
+}
+.notice-row > .text-button {
+  font-size: var(--font-text-xs-size);
+}
+.notice-row > button {
+  flex: none;
+  min-height: 24px;
+}
+.notice-message code {
+  font-size: var(--font-text-xs-size);
+}
+/* Short metadata shares the heading row. Long names wrap to their own line. */
+@container notice (width > 295px) {
+  .notice-copy:has(> h3) {
+    flex-flow: row wrap;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .notice-copy h3 + .notice-message {
+    flex-basis: 100%;
+    order: 1;
+  }
+}
+.notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.notice-message:empty {
+  display: none;
+}
+.notice-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: 0;
+}
+.notice-text[data-open] {
+  display: block;
+}

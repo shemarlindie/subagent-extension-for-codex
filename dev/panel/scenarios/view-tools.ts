@@ -106,6 +106,7 @@ export function withPreviewView(
   read: WaitRead,
   readPart: PartRead,
   planUsage?: PlanUsage,
+  autoRegisterChat = true,
 ) {
   if (draftOnly(args, read)) return read;
 
@@ -115,6 +116,10 @@ export function withPreviewView(
 
   return {
     ...read,
-    view: { ...view, ...(planUsage && { plan_usage: planUsage }) },
+    view: {
+      ...view,
+      auto_register_chat: autoRegisterChat,
+      ...(planUsage && { plan_usage: planUsage }),
+    },
   };
 }

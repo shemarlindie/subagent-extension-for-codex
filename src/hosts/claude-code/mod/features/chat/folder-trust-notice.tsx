@@ -5,9 +5,9 @@ import {
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
-import { Card } from "../../ui/card.tsx";
 import { Text } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
+import { Notice } from "../../ui/notice.tsx";
 import { view } from "../../ui/view.ts";
 import { dismissNotice, noticeDismissed } from "./dismissed-notices.ts";
 
@@ -45,8 +45,7 @@ export function FolderTrustNotice({ task }: { task: Task }) {
   };
 
   return (
-    <Card tone="info">
-      <Text weight="semibold">Trust this folder in Codex?</Text>
+    <Notice tone="plain" heading="Trust this folder in Codex?">
       <Text wrap="truncate-middle">{task.repository}</Text>
       <Help>{folderTrustHelp}</Help>
       {error && <Failure>{error}</Failure>}
@@ -59,6 +58,6 @@ export function FolderTrustNotice({ task }: { task: Task }) {
         />
         <Action id="trust-folder" label="Trust folder" onPress={trust} />
       </Actions>
-    </Card>
+    </Notice>
   );
 }

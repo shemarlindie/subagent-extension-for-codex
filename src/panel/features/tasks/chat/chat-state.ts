@@ -5,6 +5,7 @@ import type { ChatItem } from "../../../../core/shared/tasks/conversation/chat.t
 /** The selected task's Chat as read so far. */
 export type ChatState = {
   task: string;
+  missing?: true;
   items: ChatItem[];
   /** The last event read; the next read asks only for what follows. */
   cursor: number;
@@ -21,7 +22,7 @@ export type ChatState = {
 };
 
 /** A view's Chat after a cursor. */
-export type ChatRead = ChatWindow & { next_cursor: number };
+export type ChatRead = ChatWindow & { next_cursor: number; missing?: true };
 
 /**
  * Adds a read to the Chat already shown. An earlier page goes first and a
@@ -56,6 +57,7 @@ export function mergeChat(
     task,
     items,
     cursor: read.next_cursor,
+    ...(read.missing && { missing: true }),
     ...(read.older && { older: true }),
     ...(loadingOlder && { loadingOlder: true }),
     ...(read.newer && { newer: true }),

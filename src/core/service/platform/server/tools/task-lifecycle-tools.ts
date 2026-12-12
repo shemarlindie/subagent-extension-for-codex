@@ -7,7 +7,12 @@ import {
   deleteTaskBranch,
   removeTaskWorktree,
 } from "../../../features/tasks/runtime/task-worktree.ts";
-import { deletionConfirmation, taskId, tool } from "./definition.ts";
+import {
+  deletionConfirmation,
+  missingRepositories,
+  taskId,
+  tool,
+} from "./definition.ts";
 
 const taskIds = z.array(z.string()).min(1).max(1000);
 
@@ -87,7 +92,7 @@ export function taskLifecycleTools(c: Control, owner: string) {
     }),
     app_set_tasks_archived: tool({
       description:
-        "User interface only: archive or unarchive tasks. Archived tasks leave the panel's task lists until unarchived or sent a message. Archiving skips tasks that haven't stopped or that have a pending request or queued messages, unless stop is true: then it first stops their turns and discards their waiting messages. An hour after archiving, the service removes archived tasks' worktrees that have no uncommitted changes, keeping their branches. Returns task_ids, the tasks changed, and skipped.",
+        "User interface only: archive or unarchive tasks. Archived tasks leave the panel's task lists until unarchived or sent a message. Archiving skips tasks that haven't stopped or that have a pending request or queued messages, unless stop is true: then it first stops their turns and discards their waiting messages. After an hour, the service removes clean isolated worktrees and keeps their branches. It skips worktrees where a command may still be running. Returns task_ids, the tasks changed, and skipped.",
       schema: z.strictObject({
         task_ids: taskIds,
         archived: z.boolean(),
@@ -119,24 +124,26 @@ export function taskLifecycleTools(c: Control, owner: string) {
     app_preview_task_deletion: tool({
       readOnly: true,
       description:
-        "User interface only: list the exact task records, worktrees, branches and optional provider sessions selected for deletion, including whole-tree consent for native session trees. Returns a confirmation tied to those resources. Show the resources to the user before app_delete_tasks.",
+        "User interface only: preview deletion by task_ids, repository or missing folder paths. Show the user the affected tasks, worktrees, branches and optional provider sessions, including any session trees. Pass the returned confirmation to the matching removal tool.",
       // Keep an object root so the MCP SDK preserves the tool's input metadata.
       schema: z
         .strictObject({
           task_ids: taskIds.optional(),
+          missing: missingRepositories.optional(),
           repository: z.string().min(1).max(maxPathLength).optional(),
           delete_agent_task: z.boolean().default(false),
         })
         .refine(
-          (a) => !!a.task_ids !== !!a.repository,
-          "Choose task IDs or a project, not both.",
+          (a) =>
+            [a.task_ids, a.repository, a.missing].filter(Boolean).length === 1,
+          "Choose task IDs, a project or missing folders.",
         ),
       run: (a) =>
         c.taskDeletionPreview(
           owner,
           a.task_ids ?? [],
           a.delete_agent_task,
-          a.repository,
+          a.missing ? { missing: a.missing } : a.repository,
         ),
     }),
     app_delete_tasks: tool({

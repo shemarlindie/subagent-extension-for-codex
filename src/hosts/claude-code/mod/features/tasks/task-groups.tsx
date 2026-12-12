@@ -1,12 +1,14 @@
+import { MISSING_CHECKOUTS } from "../../../../../core/shared/projects/project-key.ts";
 import { READ_COMPLETED_PAGE_SIZE } from "../../../../../core/shared/tasks/read-completed-pages.ts";
+import type { Project } from "../../../../../panel/app/state/types.ts";
 import { projectArchive } from "../../../../../panel/features/tasks/archive/project-archive.ts";
 import {
   GROUP_ROW_LIMIT,
   groupRows,
   groupSignals,
   listedTask,
-  tasksByProject,
   unloadedTasks,
+  type ProjectTasks,
 } from "../../../../../panel/features/tasks/list/selectors.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action } from "../../ui/action.tsx";
@@ -20,7 +22,7 @@ import { view } from "../../ui/view.ts";
 
 const COLLAPSED_KEY = "dw_collapsed_projects";
 
-/** The projects whose groups the user collapsed, kept across sessions. */
+/** Group visibility overrides. Only Missing checkouts starts closed. */
 function collapsedProjects() {
   const { storage, host } = view();
 
@@ -29,53 +31,54 @@ function collapsedProjects() {
   );
 
   return {
-    has: (repository: string) => collapsed.has(repository),
-    toggle(repository: string) {
-      if (!collapsed.delete(repository)) collapsed.add(repository);
+    isOpen: (project: string) =>
+      collapsed.has(project) === (project === MISSING_CHECKOUTS),
+    toggle(project: string) {
+      if (!collapsed.delete(project)) collapsed.add(project);
       storage.setItem(COLLAPSED_KEY, JSON.stringify([...collapsed]));
       host.redraw();
     },
   };
 }
 
-const limitKey = (repository: string) => `group-limit:${repository}`;
+const limitKey = (project: string) => `group-limit:${project}`;
 
 /** Each project's rows, as many as its group shows, and how to show more. */
-export function projectGroups(tasks: Task[], countsUnloaded: boolean) {
+export function projectGroups(groups: ProjectTasks[], countsUnloaded: boolean) {
   const { state, local, controller } = view();
-  const groups = tasksByProject(tasks);
+
   const capped = !state.search && groups.length > 1;
   const collapsed = collapsedProjects();
 
-  return groups.map(({ repository, tasks }) => {
-    const limit = local.get(limitKey(repository), GROUP_ROW_LIMIT);
+  return groups.map(({ project, tasks }) => {
+    const limit = local.get(limitKey(project), GROUP_ROW_LIMIT);
     const current = listedTask(state);
 
     const rows = capped
       ? groupRows(tasks, current, limit)
       : { shown: tasks, hidden: [] };
 
-    const unloaded = countsUnloaded ? unloadedTasks(state, repository) : 0;
+    const unloaded = countsUnloaded ? unloadedTasks(state, project) : 0;
 
     return {
-      repository,
+      project,
       tasks,
       ...rows,
       unloaded,
-      open: !collapsed.has(repository),
-      toggle: () => collapsed.toggle(repository),
+      open: collapsed.isOpen(project),
+      toggle: () => collapsed.toggle(project),
       canShowLess:
         capped &&
         limit > GROUP_ROW_LIMIT &&
         groupRows(tasks, current).hidden.length > 0,
       showMore: () => {
-        local.set(limitKey(repository), limit + READ_COMPLETED_PAGE_SIZE);
+        local.set(limitKey(project), limit + READ_COMPLETED_PAGE_SIZE);
 
         if (unloaded && rows.hidden.length < READ_COMPLETED_PAGE_SIZE) {
-          controller.readCompletedPaging.showMore(repository);
+          controller.readCompletedPaging.showMore(project);
         }
       },
-      showLess: () => local.set(limitKey(repository), GROUP_ROW_LIMIT),
+      showLess: () => local.set(limitKey(project), GROUP_ROW_LIMIT),
     };
   });
 }
@@ -96,17 +99,18 @@ function GroupSignals({ tasks }: { tasks: Task[] }) {
 type GroupHeaderProps = {
   group: ReturnType<typeof projectGroups>[number];
   name: string;
+  target?: Project;
 };
 
 /** A project's name and count, which collapse its tasks. */
-export function GroupHeader({ group, name }: GroupHeaderProps) {
+export function GroupHeader({ group, name, target }: GroupHeaderProps) {
   const { controller, state } = view();
-  const { repository, tasks, unloaded, open, toggle } = group;
+  const { project, tasks, unloaded, open, toggle } = group;
 
   return (
     <Box alignItems="center">
       <Box flexGrow={1} flexShrink={1} flexDirection="column">
-        <RowButton id={`group-${repository}`} label={name} onPress={toggle}>
+        <RowButton id={`group-${project}`} label={name} onPress={toggle}>
           <Box columnGap={1} alignItems="center">
             <DisclosureRow
               open={open}
@@ -117,19 +121,29 @@ export function GroupHeader({ group, name }: GroupHeaderProps) {
           </Box>
         </RowButton>
       </Box>
-      <Menu
-        id={`group-${repository}`}
-        items={[
-          {
-            id: "only",
-            label: "Show only",
-            onPress: () => controller.changeProject(repository),
-          },
-          ...projectArchive(controller, state, repository).map(
-            ({ run, ...item }) => ({ ...item, onPress: run }),
-          ),
-        ]}
-      />
+      {project !== MISSING_CHECKOUTS && (
+        <Menu
+          id={`group-${project}`}
+          items={[
+            ...(target
+              ? [
+                  {
+                    id: "only",
+                    label: "Show only",
+                    onPress: () =>
+                      controller.changeProject(
+                        target.repository,
+                        target.project,
+                      ),
+                  },
+                ]
+              : []),
+            ...projectArchive(controller, state, project).map(
+              ({ run, ...item }) => ({ ...item, onPress: run }),
+            ),
+          ]}
+        />
+      )}
     </Box>
   );
 }

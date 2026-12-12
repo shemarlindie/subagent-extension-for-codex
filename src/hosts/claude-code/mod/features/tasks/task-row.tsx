@@ -4,6 +4,7 @@ import {
 } from "../../../../../core/shared/tasks/plan.ts";
 import { titleCase } from "../../../../../core/shared/text.ts";
 import type { Task } from "../../../../../panel/app/state/types.ts";
+import { checkoutLabel } from "../../../../../panel/features/projects/selectors.ts";
 import { composerMode } from "../../../../../panel/features/tasks/chat/chat-model.ts";
 import {
   rowStatus,
@@ -73,6 +74,7 @@ export function TaskDot({ task, always = false }: TaskDotProps) {
 const rowLabel = (task: Task) =>
   [
     task.title,
+    checkoutLabel(task),
     view().state.panelSettings.row_icons && titleCase(task.worker_profile),
     task.unread && "Unread",
     rowStatus(task).label,
@@ -111,7 +113,8 @@ export function TaskRow({
   const pinned = isPinned(task);
   const ask = openAsk(task);
   const selecting = picked !== undefined;
-  const details = rowDetails(task, project);
+  const checkout = checkoutLabel(task);
+  const details = rowDetails(task, checkout ? undefined : project);
 
   return (
     <Box key={task.id} alignItems="flex-start">
@@ -146,6 +149,11 @@ export function TaskRow({
                 >
                   {task.title}
                 </Text>
+                {checkout && (
+                  <Text dimColor size="footnote">
+                    {[project, checkout].filter(Boolean).join(" · ")}
+                  </Text>
+                )}
                 {ask && (
                   <Text dimColor size="footnote" wrap="truncate-end">
                     {ask}

@@ -1,33 +1,29 @@
-import { projectDisplayName } from "../../../../../panel/features/projects/selectors.ts";
 import {
-  effectiveFilter,
+  MISSING_CHECKOUTS,
+  projectKey,
+} from "../../../../../core/shared/projects/project-key.ts";
+import {
+  projectChoices,
+  projectGroupName,
+} from "../../../../../panel/features/projects/selectors.ts";
+import {
   emptyListText,
   listedTask,
   listsReadCompleted,
   matchesFilter,
   unloadedTasks,
-  visibleTasks,
+  visibleTaskList,
 } from "../../../../../panel/features/tasks/list/selectors.ts";
-import { isPinned } from "../../../../../panel/features/tasks/pins/pin-order.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action } from "../../ui/action.tsx";
 import { Box, Text } from "../../ui/elements.ts";
-import { Empty, Loading } from "../../ui/feedback.tsx";
+import { Empty, Help, Loading } from "../../ui/feedback.tsx";
 import { MARK_COLUMNS } from "../../ui/marked.tsx";
 import { view } from "../../ui/view.ts";
 import { listSelection } from "./list-selection.ts";
 import { TaskFilters } from "./task-filters.tsx";
 import { GroupHeader, projectGroups, ShowMore } from "./task-groups.tsx";
 import { TaskRow } from "./task-row.tsx";
-
-/** The project's name, or its folder's when the registry no longer has it. */
-export function projectName(repository: string) {
-  const project = view().state.projects.find(
-    (known) => known.repository === repository,
-  );
-
-  return projectDisplayName(project ?? { repository });
-}
 
 /** Moves a pinned task one place up or down among the pinned rows. */
 function pinMoves(pinned: Task[], index: number) {
@@ -58,13 +54,24 @@ export function TaskList() {
     );
   }
 
-  const tasks = visibleTasks(state);
-  const filter = effectiveFilter(state);
+  const {
+    tasks,
+    pinned,
+    unpinned,
+    filter,
+    groups: byProject,
+  } = visibleTaskList(state);
+
   const countsUnloaded = listsReadCompleted(filter);
-  const pinned = tasks.filter(isPinned);
-  const unpinned = tasks.filter((task) => !isPinned(task));
-  const groups = projectGroups(unpinned, countsUnloaded);
+  const groups = projectGroups(byProject, countsUnloaded);
   const { repository } = state;
+  const scope = state.project ?? repository;
+  const choices = projectChoices(state);
+
+  const projectName = (key: string) =>
+    key === MISSING_CHECKOUTS
+      ? "Missing checkouts"
+      : projectGroupName(key, choices.get(key));
 
   const shown = [
     ...pinned,
@@ -95,17 +102,15 @@ export function TaskList() {
       return pinned.some((task) => matchesFilter(task, filter)) ? null : empty;
     }
 
-    if (repository) {
+    if (scope) {
       return (
         <Box flexDirection="column">
           {unpinned.map((task) => row(task))}
           {countsUnloaded && (
             <ShowMore
-              id={repository}
+              id={scope}
               unloaded={unloadedTasks(state)}
-              onShowMore={() =>
-                controller.readCompletedPaging.showMore(repository)
-              }
+              onShowMore={() => controller.readCompletedPaging.showMore(scope)}
             />
           )}
         </Box>
@@ -113,14 +118,24 @@ export function TaskList() {
     }
 
     return groups.map((group) => (
-      <Box key={group.repository} flexDirection="column">
-        <GroupHeader group={group} name={projectName(group.repository)} />
+      <Box key={group.project} flexDirection="column">
+        <GroupHeader
+          group={group}
+          name={projectName(group.project)}
+          target={choices.get(group.project)}
+        />
         {group.open && (
           // In line with the project's name.
           <Box flexDirection="column" paddingLeft={MARK_COLUMNS}>
+            {group.project === MISSING_CHECKOUTS && (
+              <Help>
+                These tasks could not be matched to a project because their
+                original folders are missing.
+              </Help>
+            )}
             {group.shown.map((task) => row(task))}
             <ShowMore
-              id={group.repository}
+              id={group.project}
               hidden={group.hidden}
               unloaded={group.unloaded}
               onShowMore={group.showMore}
@@ -150,7 +165,7 @@ export function TaskList() {
             {pinned.map((task, index) =>
               row(
                 task,
-                repository ? undefined : projectName(task.repository),
+                repository ? undefined : projectName(projectKey(task)),
                 pinMoves(pinned, index),
               ),
             )}

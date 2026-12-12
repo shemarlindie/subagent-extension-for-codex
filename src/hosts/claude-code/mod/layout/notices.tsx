@@ -5,6 +5,7 @@ import { Action, IconAction } from "../ui/action.tsx";
 import { Card } from "../ui/card.tsx";
 import { Box, Text } from "../ui/elements.ts";
 import { Help } from "../ui/feedback.tsx";
+import { Notice } from "../ui/notice.tsx";
 import { view } from "../ui/view.ts";
 
 type NoticeLineProps = {
@@ -77,11 +78,7 @@ export function PanelError() {
   const { error } = view().state;
   if (!error) return null;
 
-  return (
-    <Card>
-      <Text color="error">{error}</Text>
-    </Card>
-  );
+  return <Notice tone="error" message={error} />;
 }
 
 /** Whether something happened that the user hasn't dismissed. */
@@ -99,14 +96,14 @@ export function Notices() {
   return (
     <Box flexDirection="column" gap="xs">
       {actionFailure && (
-        <Card>
-          <NoticeLine
-            id="failure"
-            text={actionFailure}
-            failed
-            onDismiss={controller.dismissActionFailure}
+        <Notice tone="error" message={actionFailure}>
+          <IconAction
+            id="failure-dismiss"
+            label="Dismiss"
+            icon="close"
+            onPress={controller.dismissActionFailure}
           />
-        </Card>
+        </Notice>
       )}
       {taskArrival && (
         <Card>

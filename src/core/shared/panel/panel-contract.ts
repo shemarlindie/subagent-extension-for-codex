@@ -4,6 +4,7 @@ export interface PanelOutput {
   panel_scope: {
     conversation_id: string | null;
     repository?: string;
+    project?: string;
     revision?: string;
   };
   panel_project_candidate?: {
@@ -14,6 +15,6 @@ export interface PanelOutput {
   };
   panel_selection?: { task_id: string; tab: "chat" };
   tasks?: Record<string, unknown>[];
-  /** Completed tasks the user has read that `tasks` leaves out, by repository. */
+  /** Completed tasks the user has read that `tasks` leaves out, by project. */
   read_completed?: Record<string, number>;
 }

@@ -13,7 +13,7 @@ import { NEW_MESSAGES_ID } from "../unread/new-messages.ts";
 import { UnreadDot } from "../unread/unread-dot.tsx";
 import { useMarkRead } from "../unread/use-mark-read.ts";
 import { useNewMessagesFrom } from "../unread/use-new-messages-from.ts";
-import { composerMode } from "./chat-model.ts";
+import { chatEnd, composerMode } from "./chat-model.ts";
 import { ChatProgress } from "./chat-progress.tsx";
 import { Composer } from "./composer/composer.tsx";
 import { MessageQueue } from "./queue/message-queue.tsx";
@@ -77,6 +77,7 @@ export const ChatPanel = memo(function ChatPanel({
   const {
     viewportRef,
     pinned,
+    setFollowing,
     positionRestored,
     reconcileAfterContentChange,
     resumeFollowing,
@@ -104,6 +105,34 @@ export const ChatPanel = memo(function ChatPanel({
             reveal: divider.reveal,
           },
   });
+
+  // The task list disconnects Chat's effects. Compare the live conversation
+  // before the timeline follows it again, even if its first render is stale.
+  const covered = useRef<ReturnType<typeof chatEnd>>(undefined);
+
+  useLayoutEffect(
+    () => () => {
+      const state = controller.getSnapshot();
+
+      if (state.browsing && tab === "chat" && ready && pinned) {
+        covered.current = chatEnd(state);
+        setFollowing(false);
+      }
+    },
+    [controller, tab, ready, pinned, setFollowing],
+  );
+
+  const restoreChat = () => {
+    const before = covered.current;
+
+    if (before) {
+      covered.current = undefined;
+      const now = chatEnd(controller.getSnapshot());
+      if (before.id === now.id && before.text === now.text) setFollowing(true);
+    }
+
+    syncAfterRender();
+  };
 
   useMarkRead({
     task,
@@ -139,7 +168,7 @@ export const ChatPanel = memo(function ChatPanel({
         viewportRef={viewportRef}
         positionRestored={positionRestored}
         onContentChange={reconcileAfterContentChange}
-        onRendered={syncAfterRender}
+        onRendered={restoreChat}
         budgetRaise={budgetRaise}
         onBudgetRaiseChange={changeBudgetRaise}
         onBudgetApply={applyBudgetRaise}

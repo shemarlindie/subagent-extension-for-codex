@@ -12,12 +12,13 @@ export async function trustTaskFolder(
   const projects = c.projects;
   const trust = c.providers.get(task.provider)?.folderTrust;
   if (!projects || !trust) throw new Error("Folder trust is unavailable.");
-  const repository = await projects.resolve(task.repository);
 
-  return guard.start(repository, projects, async (checkProject) => {
+  const access = await projects.access(task.repository);
+
+  return guard.start(access, async (checkProject) => {
     const check = () => {
       checkProject();
-      projects.assertRegisteredRepository(task.repository, repository);
+      projects.assertRegisteredRepository(task.repository, access.repository);
       const current = currentTask();
 
       if (

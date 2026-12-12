@@ -66,6 +66,10 @@ export function Composer({
     "conversation",
   ]);
 
+  const missing = useSnapshot(
+    (state) => state.chat?.task === task?.id && state.chat?.missing,
+  );
+
   const provider = task ? providerName(task.provider, workers) : "agent";
   const sessionTaskId = task?.id ?? taskId ?? "loading";
   const mode = task ? composerMode(task) : "idle";
@@ -211,7 +215,7 @@ export function Composer({
   ]);
 
   const send = async (delivery: Delivery) => {
-    if (disabled || !task || spent) return;
+    if (disabled || !task || spent || missing) return;
 
     await sendDraft(controller, task, delivery, () => {
       // Resume following at the gesture, so a later acknowledgement cannot
@@ -276,7 +280,12 @@ export function Composer({
           >
             <Icon name="chevron-down" size={11} />
             <span>
-              {expandLabel(spent, hasMessage || attachments.files.length > 0)}
+              {missing
+                ? "Show composer (checkout missing)"
+                : expandLabel(
+                    spent,
+                    hasMessage || attachments.files.length > 0,
+                  )}
             </span>
           </Button>
           {task && <TaskRunSettings task={task} />}
@@ -313,7 +322,7 @@ export function Composer({
                   "aria-label": "Message",
                   disabled,
                   "aria-describedby": descriptionIds(
-                    spent ? undefined : "chat-composer-hint",
+                    spent && !missing ? undefined : "chat-composer-hint",
                     error ? "chat-composer-error" : undefined,
                   ),
                   rows: 1,
@@ -329,7 +338,7 @@ export function Composer({
                 {/* While a turn runs, an empty composer's button stops it. */}
                 {sending ||
                 mode === "idle" ||
-                (mode === "busy" && hasMessage) ? (
+                (mode === "busy" && hasMessage && !missing) ? (
                   <TooltipWrapper
                     label={
                       showContinuePrompt
@@ -359,6 +368,7 @@ export function Composer({
                         busy ||
                         sending ||
                         !hasMessage ||
+                        missing ||
                         Boolean(spent)
                       }
                       onClick={() => controller.run(() => send("steer"))}
@@ -380,7 +390,11 @@ export function Composer({
             <div role="status">
               <FormFieldHint
                 id="chat-composer-hint"
-                message={pendingFeedback ?? feedback}
+                message={
+                  missing
+                    ? "Restore the missing checkout to send messages."
+                    : (pendingFeedback ?? feedback)
+                }
               />
             </div>
             {task && <TaskRunSettings task={task} />}

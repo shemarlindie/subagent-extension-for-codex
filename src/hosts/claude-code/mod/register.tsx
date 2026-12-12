@@ -29,8 +29,8 @@ function engineHost($: Engine, directory: string): Host {
       const { isCopied, reason } = await $.ui.copy({ text, surface });
       if (!isCopied) throw new Error(reason ?? "Could not copy the text.");
     },
-    async scrollTo(to) {
-      await $.ui.scroll({ to, in: PANE });
+    async scrollTo(to, block) {
+      await $.ui.scroll({ to, in: PANE, block });
     },
     async focus(key) {
       await $.ui.focus({ requestId: PANE, key });

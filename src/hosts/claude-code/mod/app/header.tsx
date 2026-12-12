@@ -1,10 +1,12 @@
 import { canNavigate } from "../../../../panel/app/navigation/pages.ts";
 import { connectionTrouble } from "../../../../panel/app/state/connection.ts";
 import { projectChoices } from "../../../../panel/app/state/selectors.ts";
-import { projectDisplayName } from "../../../../panel/features/projects/selectors.ts";
+import {
+  projectGroupName,
+  projectScopeName,
+} from "../../../../panel/features/projects/selectors.ts";
 import { PlanUsageMeter } from "../features/providers/plan-usage-meter.tsx";
 import { PendingUpdatesButton } from "../features/tasks/pending-updates-button.tsx";
-import { projectName } from "../features/tasks/task-list.tsx";
 import { Action } from "../ui/action.tsx";
 import { Box, Select, Text } from "../ui/elements.ts";
 import { Menu } from "../ui/menu.tsx";
@@ -42,21 +44,26 @@ function Status() {
 function ProjectScope() {
   const { controller, state } = view();
   if (!state.projectsLoaded || state.busy) return null;
+  const choices = projectChoices(state);
 
   return (
     <Select
       key="project-scope"
-      value={state.repository ?? ""}
+      value={state.project ?? state.repository ?? ""}
       options={[
         { value: "", label: "All projects" },
-        ...projectChoices(state).map((project) => ({
-          value: project.repository,
-          label: projectDisplayName(project),
+        ...[...choices].map(([value, project]) => ({
+          value,
+          label: projectGroupName(value, project),
         })),
       ]}
-      onSelect={(value) =>
-        controller.run(() => controller.changeProject(value || undefined))
-      }
+      onSelect={(value) => {
+        const target = choices.get(value);
+
+        controller.run(() =>
+          controller.changeProject(target?.repository, target?.project),
+        );
+      }}
     />
   );
 }
@@ -73,7 +80,7 @@ export function Header() {
       <Box flexDirection="column" flexShrink={1}>
         {conversation ? (
           <Text size="heading" weight="semibold" wrap="truncate-end">
-            {repository ? projectName(repository) : "All projects"}
+            {projectScopeName(state.project ?? repository, state.projects)}
           </Text>
         ) : (
           <ProjectScope />

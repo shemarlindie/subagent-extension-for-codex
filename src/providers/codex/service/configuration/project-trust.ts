@@ -1,9 +1,7 @@
 import { realpath } from "node:fs/promises";
 
-import {
-  git,
-  gitWorkTreeRoot,
-} from "../../../../core/service/features/workspaces/git.ts";
+import { gitWorktrees } from "../../../../core/service/features/workspaces/checkout.ts";
+import { gitWorkTreeRoot } from "../../../../core/service/features/workspaces/git.ts";
 import { folderChoice } from "../../../../core/shared/projects/folder-trust.ts";
 
 /** The CLI consumes the projects table when building its config layers, before it applies dotted overrides. */
@@ -35,19 +33,11 @@ export async function folderDecisionSource(
   let source = [physical, cwd].find((path) => Object.hasOwn(projects, path));
 
   if (!source && (await gitWorkTreeRoot(physical))) {
-    const listing = await git(
-      physical,
-      ["worktree", "list", "--porcelain", "-z"],
-      undefined,
-      undefined,
-      5000,
-    );
+    const worktrees = await gitWorktrees(physical);
 
-    const paths = listing
-      .split("\0\0")
-      .map((entry) => entry.split("\0", 1)[0]?.slice("worktree ".length));
-
-    if (paths.includes(physical)) source = paths[0];
+    if (worktrees.some((entry) => entry.path === physical)) {
+      source = worktrees[0]?.path;
+    }
   }
 
   const choice = source && projects[source]?.trust_level;

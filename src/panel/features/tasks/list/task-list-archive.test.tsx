@@ -115,7 +115,13 @@ test("a project's header menu reads the read completed tasks the list left out b
   tool.mockImplementation((name) =>
     Promise.resolve(
       name === "app_list_tasks"
-        ? { tasks: [task("busy"), done("listed"), done("read")] }
+        ? {
+            tasks: [
+              task("busy"),
+              done("listed"),
+              done("read", { repository: "/worktrees/a", project: "/repo/a" }),
+            ],
+          }
         : { task_ids: [], skipped: [] },
     ),
   );
@@ -131,7 +137,7 @@ test("a project's header menu reads the read completed tasks the list left out b
       "app_list_tasks",
       {
         conversation_id: null,
-        repository: "/repo/a",
+        project: "/repo/a",
         read_completed: "all",
       },
     ],

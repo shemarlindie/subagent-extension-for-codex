@@ -1,44 +1,9 @@
 .permission-request {
   min-width: 0;
-  margin: 12px 0 16px;
-  padding: 12px;
 }
-.permission-request-form {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-}
-.permission-request-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 8px;
-}
-.permission-request-label {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 11px;
-  text-align: right;
-  white-space: nowrap;
-}
-.permission-request-heading h3 {
-  min-width: 0;
+.permission-request .permission-empty,
+.permission-request .form-error {
   margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.permission-request .permission-request-description,
-.permission-request .permission-empty {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
-}
-.permission-details {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
 }
 .permission-details > .value-fields {
   margin: 0;
@@ -52,9 +17,6 @@
   padding: 8px 10px;
   background: var(--bg);
 }
-.permission-request-heading code {
-  font: inherit;
-}
 .permission-message {
   display: grid;
   min-width: 0;
@@ -64,6 +26,7 @@
   align-items: center;
   gap: 4px;
   width: fit-content;
+  min-height: 24px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -97,22 +60,8 @@
   padding: 8px;
   line-height: 18px;
 }
-.permission-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 0;
-}
-@media (max-width: 440px) {
-  .permission-request {
-    padding: 12px;
-  }
-  .permission-actions {
-    justify-content: stretch;
-    margin-top: 8px;
-  }
-  .permission-actions button {
+@container notice (max-width: 295px) {
+  .permission-request .notice-actions button {
     flex: 1 1 auto;
   }
 }

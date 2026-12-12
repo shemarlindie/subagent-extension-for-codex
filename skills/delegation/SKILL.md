@@ -16,7 +16,7 @@ guess a path or use a global "last project".
 Delegation works on a real repository. Never substitute pasted README text or
 other excerpts and call it repository delegation.
 
-If the chat's project is unregistered and you are not starting a task there,
+If the chat's project needs approval and you aren't starting a task there,
 direct the user to **Add project** or **Browse** in the panel, or to the local
 projects CLI. Then reread the project list and use its canonical path.
 

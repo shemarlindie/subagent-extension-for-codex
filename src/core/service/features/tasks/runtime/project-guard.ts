@@ -1,6 +1,10 @@
-import type { Projects } from "../../projects/projects.ts";
+type ProjectAccess = {
+  repository: string;
+  inheritedFrom?: string;
+  check?: () => void;
+};
 
-type ProjectStart = { repository: string; stopped: boolean };
+type ProjectStart = { paths: string[]; stopped: boolean };
 
 /**
  * Keeps task starts and project removal apart. A removal stops the starts it
@@ -16,19 +20,19 @@ export class ProjectGuard {
    * it or the project lost its approval. Run it in the saving transaction.
    */
   async start<T>(
-    repository: string,
-    projects: Projects | undefined,
+    { repository, inheritedFrom, check: checkApproval }: ProjectAccess,
     run: (check: () => void) => Promise<T>,
   ) {
-    const start = { repository, stopped: false };
+    const paths = inheritedFrom ? [repository, inheritedFrom] : [repository];
+    const start = { paths, stopped: false };
     this.starting.add(start);
 
     const check = () => {
-      if (start.stopped || this.removing.has(repository)) {
+      if (start.stopped || paths.some((path) => this.removing.has(path))) {
         throw new Error("Project task data is being deleted");
       }
 
-      projects?.assertApproved(repository);
+      checkApproval?.();
     };
 
     try {
@@ -47,7 +51,7 @@ export class ProjectGuard {
   /** Stops the project's starts in progress from saving their tasks. */
   stopStarts(repository: string) {
     for (const start of this.starting) {
-      if (start.repository === repository) start.stopped = true;
+      if (start.paths.includes(repository)) start.stopped = true;
     }
   }
 

@@ -1,130 +1,68 @@
-import { useLayoutEffect, useState, type SubmitEvent } from "react";
-
-import {
-  useController,
-  useSnapshot,
-} from "../../app/state/controller-context.tsx";
+import { useSnapshot } from "../../app/state/controller-context.tsx";
 import type { RemoveProjectDialog } from "../../app/state/types.ts";
+import { Notice } from "../../shared/components/notice/notice.tsx";
 import { defineDialog } from "../../shared/dialogs/dialog-definition.ts";
-import { FormFooter } from "../../shared/forms/form-footer.tsx";
-import { DeletionOption } from "../tasks/controls/deletion-option.tsx";
-import { TaskDeletionDetails } from "../tasks/controls/task-deletion-details.tsx";
-import { useTaskDeletionPreview } from "../tasks/controls/use-task-deletion-preview.ts";
-import { projectApproved } from "./selectors.ts";
+import { ProjectRemovalForm } from "./project-removal-form.tsx";
+import { removalAccess } from "./project-removal.ts";
+import { projectDisplayName, worktreeCount } from "./selectors.ts";
 
-type RemoveProjectFormProps = {
-  dialog: RemoveProjectDialog;
-};
+type RemoveProjectFormProps = { dialog: RemoveProjectDialog };
 
 function RemoveProjectForm({ dialog }: RemoveProjectFormProps) {
-  const controller = useController();
-
-  const { projects, busy, scopeVersion } = useSnapshot([
+  const { projects, autoRegisterChat } = useSnapshot([
     "projects",
-    "busy",
-    "scopeVersion",
+    "autoRegisterChat",
   ]);
 
-  // A reopened confirmation always starts with task records retained.
-  const [removeTasks, setRemoveTasks] = useState(false);
-  const [deleteAgentTasks, setDeleteAgentTasks] = useState(false);
   const { project } = dialog;
 
-  const deletion = useTaskDeletionPreview(
-    { repository: project.repository },
-    deleteAgentTasks,
-    removeTasks,
-  );
-
-  // Only another parent registration survives removal of this entry.
-  const hasParentRegistration = projectApproved(
-    projects.filter(
-      (item) =>
-        item.kind === "parent" && item.repository !== project.repository,
-    ),
-    project.repository,
-  );
-
-  useLayoutEffect(() => {
-    setRemoveTasks(false);
-    setDeleteAgentTasks(false);
-  }, [dialog]);
-
-  const toggleRemoveTasks = (checked: boolean) => {
-    setRemoveTasks(checked);
-    if (!checked) setDeleteAgentTasks(false);
-  };
-
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
-    if (
-      !busy &&
-      dialog.scope === scopeVersion &&
-      (!removeTasks || deletion.confirmation)
-    ) {
-      controller.run(async () => {
-        const removed = await controller.projects.manage(
-          project.repository,
-          undefined,
-          {
-            deleteTasks: removeTasks,
-            deleteAgentTasks,
-            confirmation: deletion.confirmation,
-          },
-        );
-
-        if (!removed && removeTasks) deletion.reload();
-      });
-    }
-  };
+  const { links, main, source, auto } = removalAccess(project, {
+    projects,
+    autoRegisterChat,
+  });
 
   return (
-    <form className="remove-project-form" onSubmit={submit}>
+    <ProjectRemovalForm dialog={dialog} title="Remove project?">
       <p className="remove-project-name">
-        <strong>{project.name ?? project.repository}</strong>
+        <strong>{projectDisplayName(project)}</strong>
+        <code className="managed-project-path">{project.repository}</code>
       </p>
-      {!removeTasks && (
-        <>
-          <code className="managed-project-path">{project.repository}</code>
-          <p className="form-note">
-            Removes the saved registration. Your folder, task data and provider
-            sessions stay.
-          </p>
-        </>
-      )}
-      <DeletionOption
-        label="Also remove extension task data"
-        help="Across all chats, including worktrees and uncommitted files. This can't be undone."
-        checked={removeTasks}
-        disabled={busy}
-        onCheckedChange={toggleRemoveTasks}
-      />
-      {removeTasks && (
-        <TaskDeletionDetails
-          review={deletion}
-          disabled={busy}
-          onIncludeSession={setDeleteAgentTasks}
+      <p>By default, only the saved approval is removed.</p>
+      {links.length > 0 && (
+        <Notice
+          tone="info"
+          message={`${worktreeCount(links.length)} will lose inherited access. Worktree files, branches and tasks stay.`}
         />
       )}
-      <p className="form-note">
-        {hasParentRegistration &&
-          "This project may still be registered through an approved parent folder. "}
-        Starting a task may automatically register it again.{" "}
-        {project.kind === "parent" &&
-          "To prevent this parent approval from returning on restart, remove it from service configuration too."}
-      </p>
-      <FormFooter
-        variant="danger"
-        label={removeTasks ? "Remove project and tasks" : "Remove project"}
-        disabled={removeTasks && !deletion.confirmation}
-      />
-    </form>
+      {source && !project.missing && (
+        <Notice
+          tone="info"
+          message={
+            main
+              ? "This worktree can still inherit access from the main checkout."
+              : "Tasks can still run here through the approved parent folder."
+          }
+          metadata={<code>{source.repository}</code>}
+        />
+      )}
+      {auto && (
+        <Notice
+          tone="info"
+          message="“Automatically add chat projects” is on. Starting a task from chat can add this project back."
+        />
+      )}
+      {project.kind === "parent" && (
+        <Notice
+          tone="info"
+          message="Remove this parent folder from the service configuration to keep it from returning on restart."
+        />
+      )}
+    </ProjectRemovalForm>
   );
 }
 
 export const removeProjectDialog = defineDialog<"remove-project">({
-  title: () => "Remove project?",
+  title: () => null,
   render: (dialog) => <RemoveProjectForm dialog={dialog} />,
   trigger: ({ project }) =>
     document.getElementById(

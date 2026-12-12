@@ -5,9 +5,9 @@ import {
 } from "../../../../../core/shared/projects/folder-trust.ts";
 import { Action } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
-import { Card } from "../../ui/card.tsx";
 import { Text } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
+import { Notice } from "../../ui/notice.tsx";
 import { view } from "../../ui/view.ts";
 
 type FolderTrustPromptProps = {
@@ -37,10 +37,10 @@ export function FolderTrustPrompt({
   };
 
   return (
-    <Card tone="info">
-      <Text weight="semibold">
-        {starting ? "Trust this folder in Codex?" : "Codex folder trust"}
-      </Text>
+    <Notice
+      tone="plain"
+      heading={starting ? "Trust this folder in Codex?" : "Codex folder trust"}
+    >
       <Text mono size="footnote" wrap="truncate-middle">
         {repository ?? trust?.repository ?? ""}
       </Text>
@@ -82,6 +82,6 @@ export function FolderTrustPrompt({
           <Action id="folder-retry" label="Retry" onPress={onRetry} />
         )}
       </Actions>
-    </Card>
+    </Notice>
   );
 }

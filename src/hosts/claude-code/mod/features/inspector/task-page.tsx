@@ -5,8 +5,8 @@ import { Frame } from "../../layout/frame.tsx";
 import { backGap } from "../../layout/page.tsx";
 import { Action, IconAction } from "../../ui/action.tsx";
 import { Box, Text } from "../../ui/elements.ts";
-import { Help } from "../../ui/feedback.tsx";
 import { Menu } from "../../ui/menu.tsx";
+import { Notice } from "../../ui/notice.tsx";
 import { RenameField } from "../../ui/rename-field.tsx";
 import { Tabs } from "../../ui/tabs.tsx";
 import { view } from "../../ui/view.ts";
@@ -31,7 +31,7 @@ const renameKey = (taskId: string) => `rename:${taskId}`;
 
 /** The open task's title and menu. */
 function TaskHeader({ task }: { task: Task }) {
-  const { controller, local, state } = view();
+  const { controller, local, state, reader, event } = view();
   const { taskActions } = controller;
   const draft = local.get<string | undefined>(renameKey(task.id), undefined);
 
@@ -47,7 +47,7 @@ function TaskHeader({ task }: { task: Task }) {
         id="task-back"
         icon="back"
         label="Tasks"
-        onPress={() => controller.selection.back()}
+        onPress={() => reader.showList(event.props.scroll.offset)}
       />
       {draft === undefined ? (
         <Box columnGap={1} flexGrow={1} flexShrink={1} alignItems="center">
@@ -112,21 +112,23 @@ function TaskNotices({ task }: { task: Task }) {
   return (
     <Box flexDirection="column" gap="xs">
       {task.archived_at && (
-        <Box columnGap="sm" alignItems="center">
-          <Help>Archived {formatArchivedAt(task.archived_at, state.host)}</Help>
+        <Notice
+          tone="info"
+          message={`Archived ${formatArchivedAt(task.archived_at, state.host)}`}
+        >
           <Action
             id="task-unarchive"
             label="Unarchive"
             quiet
             onPress={() => controller.taskActions.archive.toggle(task)}
           />
-        </Box>
+        </Notice>
       )}
       {removed && (
-        <Text color="warning" size="footnote">
-          Add this project again before starting another turn. You can still
-          view its task history.
-        </Text>
+        <Notice
+          tone="warning"
+          message="Add this project again before starting another turn. You can still view its task history."
+        />
       )}
     </Box>
   );
