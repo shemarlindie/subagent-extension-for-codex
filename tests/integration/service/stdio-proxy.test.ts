@@ -13,7 +13,7 @@ import { json } from "node:stream/consumers";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { test } from "vitest";
+import { test, type TestContext } from "vitest";
 
 import {
   challengeHeader,
@@ -31,7 +31,7 @@ import {
 /** A short idle grace, so the tests don't wait out the real one. */
 const idleGrace = 500;
 
-async function data(t: import("vitest").TestContext) {
+async function data(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "stdio-proxy-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
 
@@ -40,7 +40,7 @@ async function data(t: import("vitest").TestContext) {
 
 /** Runs a built proxy against `service`, without the user's overrides. */
 async function proxy(
-  t: import("vitest").TestContext,
+  t: TestContext,
   service: Service,
   overrides: Record<string, string> = {},
   entry = "dist/stdio.js",
@@ -67,19 +67,36 @@ async function proxy(
 
 const token = "test-token";
 
-/** A loopback server standing in for the service. Returns its port. */
-async function stubService(
-  t: import("vitest").TestContext,
+/** Run a built proxy against a loopback service that the test controls. */
+async function proxyWithStub(
+  t: TestContext,
   listener: RequestListener,
+  paneKey?: string,
 ) {
-  const server = createServer(listener);
+  const server = createServer((req, res) => {
+    res.setHeader("Content-Type", "application/json");
+    listener(req, res);
+  });
+
   await waitForListening(server.listen(0, "127.0.0.1"));
 
   t.onTestFinished(
     () => new Promise<void>((done) => server.close(() => done())),
   );
 
-  return (server.address() as import("node:net").AddressInfo).port;
+  const { port } = server.address() as import("node:net").AddressInfo;
+
+  return proxy(
+    t,
+    { data: await data(t), port },
+    {
+      SUBAGENT_PLATFORM_TOKEN: token,
+      ...(paneKey && {
+        SUBX_PANE_VERIFIER: createHash("sha256").update(paneKey).digest("hex"),
+      }),
+    },
+    paneKey ? "dist/claude-code-stdio.js" : undefined,
+  );
 }
 
 function answerHealth(req: IncomingMessage, res: ServerResponse, ready = true) {
@@ -121,9 +138,7 @@ test("the proxy completes the MCP handshake while the service is still starting"
   let observeCall = false;
   let prematureRequests = 0;
 
-  const port = await stubService(t, (req, res) => {
-    res.setHeader("Content-Type", "application/json");
-
+  const { client, stderr } = await proxyWithStub(t, (req, res) => {
     if (req.url === "/health") {
       answerHealth(req, res, ready);
 
@@ -152,12 +167,6 @@ test("the proxy completes the MCP handshake while the service is still starting"
 
     res.end(JSON.stringify({ result: { projects: [] } }));
   });
-
-  const { client, stderr } = await proxy(
-    t,
-    { data: await data(t), port },
-    { SUBAGENT_PLATFORM_TOKEN: token },
-  );
 
   await starting.promise;
   const { tools } = await client.listTools();
@@ -194,8 +203,7 @@ test("the proxy completes the MCP handshake while the service is still starting"
 });
 
 test("a failed call gives the service's message and says when a send was rejected", async (t) => {
-  const port = await stubService(t, (req, res) => {
-    res.setHeader("Content-Type", "application/json");
+  const { client } = await proxyWithStub(t, (req, res) => {
     if (req.url === "/health") return answerHealth(req, res);
 
     // The proxy lists projects to check its token when it connects.
@@ -213,12 +221,6 @@ test("a failed call gives the service's message and says when a send was rejecte
       ),
     );
   });
-
-  const { client } = await proxy(
-    t,
-    { data: await data(t), port },
-    { SUBAGENT_PLATFORM_TOKEN: token },
-  );
 
   assert.deepEqual(
     await client.callTool({
@@ -241,12 +243,11 @@ test("a failed call gives the service's message and says when a send was rejecte
   );
 });
 
-test("the Claude Code pane's tool refuses Claude and runs user tools for the pane", async (t) => {
+test("panel_call checks the pane key before forwarding user actions or changing session hints", async (t) => {
   const key = randomUUID();
   const forwarded: Promise<unknown>[] = [];
 
-  const port = await stubService(t, (req, res) => {
-    res.setHeader("Content-Type", "application/json");
+  const service: RequestListener = (req, res) => {
     const path = req.url;
     if (path === "/health") return answerHealth(req, res);
 
@@ -274,19 +275,11 @@ test("the Claude Code pane's tool refuses Claude and runs user tools for the pan
     }
 
     res.end(JSON.stringify({ result: { tasks: [] } }));
-  });
+  };
 
-  const { client, stderr } = await proxy(
-    t,
-    { data: await data(t), port },
-    {
-      SUBAGENT_PLATFORM_TOKEN: token,
-      SUBX_PANE_VERIFIER: createHash("sha256").update(key).digest("hex"),
-    },
-    "dist/claude-code-stdio.js",
-  );
-
-  const message = { task_id: "task", message: "Next" };
+  const { client, stderr } = await proxyWithStub(t, service, key);
+  const task = { task_id: "task" };
+  const message = { ...task, message: "Next" };
 
   const call = (name: string, args: Record<string, unknown> = {}) =>
     client.callTool({
@@ -297,23 +290,28 @@ test("the Claude Code pane's tool refuses Claude and runs user tools for the pan
   const content = (text: string) => [{ type: "text", text }];
   const reply = (body: unknown) => ({ content: content(JSON.stringify(body)) });
 
-  const forged = await client.callTool({
-    name: "panel_call",
-    arguments: { key: randomUUID(), name: "app_send_message", args: message },
-    _meta: { "claudecode/toolUseId": "toolu_plugin_abc" },
-  });
+  for (const request of [
+    { name: "app_send_message", args: message },
+    { name: "set_session_hint", args: { session_id: "other" } },
+  ]) {
+    const forged = await client.callTool({
+      name: "panel_call",
+      arguments: { key: randomUUID(), ...request },
+      _meta: { "claudecode/toolUseId": "toolu_plugin_abc" },
+    });
 
-  assert.deepEqual(forged, {
-    isError: true,
-    content: content("Only the Delegated Work pane can call this tool."),
-  });
+    assert.deepEqual(forged, {
+      isError: true,
+      content: content("Only the Delegated Work pane can call this tool."),
+    });
+  }
 
   assert.deepEqual(
     await call("app_send_message", message),
     reply({ error: "Send refused", send_rejected: true }),
   );
 
-  assert.deepEqual(await call("get_task", message), {
+  assert.deepEqual(await call("get_task", task), {
     isError: true,
     content: content("The reply is too large for the pane."),
   });
@@ -341,7 +339,7 @@ test("the Claude Code pane's tool refuses Claude and runs user tools for the pan
 
   assert.deepEqual(await Promise.all(forwarded), [
     ["/api/user-tools/app_send_message", message],
-    ["/api/tools/get_task", message],
+    ["/api/tools/get_task", task],
     ["/api/tools/list_tasks", { ...listArgs, conversation_id: "new-session" }],
   ]);
 });
@@ -349,8 +347,7 @@ test("the Claude Code pane's tool refuses Claude and runs user tools for the pan
 test("the proxy forwards the directory hint up to 4096 characters", async (t) => {
   const forwarded: unknown[] = [];
 
-  const port = await stubService(t, (req, res) => {
-    res.setHeader("Content-Type", "application/json");
+  const { client } = await proxyWithStub(t, (req, res) => {
     if (req.url === "/health") return answerHealth(req, res);
 
     if (req.url?.endsWith("/get_task")) {
@@ -359,12 +356,6 @@ test("the proxy forwards the directory hint up to 4096 characters", async (t) =>
 
     res.end(JSON.stringify({ result: { projects: [] } }));
   });
-
-  const { client } = await proxy(
-    t,
-    { data: await data(t), port },
-    { SUBAGENT_PLATFORM_TOKEN: token },
-  );
 
   for (const directory of ["file:///a b", `file:///${"a".repeat(4096)}`]) {
     await client.callTool({

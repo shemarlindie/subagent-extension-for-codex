@@ -54,10 +54,9 @@ Use `npm run projects` to manage
 In the dev host, **Data: live** connects to the workers in the running service.
 [Demo](#demo) shows how to pair the dev host with the fixture worker.
 
-`npm run dev:mod` builds the mod and prints the `claude --plugin-dir` command
-that loads it. In that session, `/delegated-work` opens the pane. A fixture MCP
-server stands in for the plugin's own, and it refuses writes, so messages and
-settings don't save.
+Run `npm run dev:mod`, then the `claude --plugin-dir` command it prints. Enter
+`/delegated-work` to open the pane. The fixture MCP server doesn't save messages
+or settings.
 
 ## Run the service
 

@@ -12,8 +12,10 @@ import type { Host } from "./host.ts";
 export class ModTransport implements Transport {
   readonly embedded = true;
   private events?: TransportEvents;
-  /** Settles once a closed pane opens again. Absent while it is open. */
-  private paused?: PromiseWithResolvers<void>;
+  /** The host may accept an open request before it can display the pane. */
+  private paused: PromiseWithResolvers<void> | undefined =
+    Promise.withResolvers<void>();
+
   private scopeRequest = 0;
 
   constructor(
@@ -63,6 +65,10 @@ export class ModTransport implements Transport {
     }
   }
 
+  get visible() {
+    return !this.paused;
+  }
+
   /** Hold the next wait while closed. A wait already sent runs out on its own. */
   setVisible(visible: boolean) {
     if (visible) {
@@ -110,7 +116,7 @@ function untilAborted<T>(call: Promise<T>, signal?: AbortSignal) {
   return new Promise<T>((resolve, reject) => {
     const abort = () => reject(new Error("The call was cancelled."));
     if (signal.aborted) abort();
-    signal.addEventListener("abort", abort, { once: true });
+    else signal.addEventListener("abort", abort, { once: true });
 
     call
       .then(resolve, reject)

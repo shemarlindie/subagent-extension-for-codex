@@ -173,7 +173,8 @@ pane is the plugin's only panel.
 The pane offers what the embedded panel does, with these differences:
 
 - A pane takes no pasted, dropped or picked files, so files attach by path.
-- HTML and SVG visuals open in the browser through a link.
+- **Open** links to each available visual. PNGs also appear inline, as do SVGs
+  outside the terminal.
 - Menus expand in place, since a pane has no context menus or tooltips. In the
   terminal, an open menu takes the arrow keys and Enter.
 - In either task form, **Choose** opens a searchable list of checkouts. Expand a
@@ -183,17 +184,12 @@ The pane offers what the embedded panel does, with these differences:
 - A **Queue** button and the **Undo** and **Redo** menu items replace the
   keyboard shortcuts, and the task list has no Shift range selection.
 
-If the pane is unavailable after installing the plugin in a running session,
-reconnect `subx` in `/mcp` or restart Claude Code. The server can start before
-the mod prepares its verifier. Ordinary delegation still works.
+If you install the plugin during a session and the pane can't connect, reconnect
+`subx` in `/mcp` or restart Claude Code. Chat delegation still works.
 
-The plugin connects to Claude Code as follows:
-
-- **Hints.** The directory is `CLAUDE_PROJECT_DIR`. The conversation is the
-  session ID Claude Code passes to the proxy when it starts. After `/clear` or
-  `/resume`, the mod sends the new ID through `panel_call` even with the pane
-  closed. If the proxy is still starting, the mod sends the latest ID when the
-  proxy connects. See [Runtime boundaries](architecture.md#runtime-boundaries).
+- **Hints.** The proxy reads `CLAUDE_PROJECT_DIR` and the session ID at startup.
+  After `/clear` or `/resume`, the mod sends the latest ID even if the pane is
+  closed. If the proxy is still starting, the mod retries when it connects.
 - **Narrow terminals.** Claude Code holds back a pane that Claude opens in a
   terminal under 144 columns, or 110 once the user has opened it. Claude gets
   the reason, and `/delegated-work` still opens the pane.

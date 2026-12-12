@@ -21,7 +21,6 @@ function setup() {
 
 test("a closed pane holds startup and update waits until it opens", async () => {
   const { transport, call, sessionId } = setup();
-  transport.setVisible(false);
   const initial = transport.initialConversation();
   const wait = transport.tool("app_wait_for_updates");
   await transport.tool("list_projects");
@@ -48,14 +47,11 @@ test("replies give the result, or throw the error the panel expects", async () =
   };
 
   const mcp: Engine["mcp"] = {
-    call(_server, _tool, input) {
+    async call(_server, _tool, input) {
       const body = answers[String(input?.name)];
       const text = body ? JSON.stringify(body) : "Connection closed";
 
-      return Promise.resolve({
-        isError: !body,
-        content: [{ type: "text", text }],
-      });
+      return { isError: !body, content: [{ type: "text", text }] };
     },
   };
 
@@ -82,9 +78,11 @@ test("replies give the result, or throw the error the panel expects", async () =
 
 test("an aborted call rejects without waiting for its reply", async () => {
   const { transport, call } = setup();
+  transport.setVisible(true);
   call.mockReturnValue(new Promise(() => {}));
   const abort = new AbortController();
   const pending = transport.tool("app_wait_for_updates", {}, abort.signal);
+  expect(call).toHaveBeenCalledOnce();
 
   abort.abort();
   await expect(pending).rejects.toThrow("cancelled");
@@ -92,6 +90,7 @@ test("an aborted call rejects without waiting for its reply", async () => {
 
 test("a cancelled wait never leaves the pane, even when it reopens", async () => {
   const { transport, call } = setup();
+  transport.setVisible(true);
   transport.setVisible(false);
   const abort = new AbortController();
   const wait = transport.tool("app_wait_for_updates", {}, abort.signal);
@@ -134,12 +133,15 @@ test("only the latest task or session request can change scope or report an erro
 
   expect(call).not.toHaveBeenCalled();
   expect(status).not.toHaveBeenCalled();
-  await expect(transport.initialConversation()).resolves.toBe("session");
 
+  // Supersede "This conversation" while it is still reading the host session.
+  const current = transport.showContext();
   const task = transport.showContext({ task_id: "old" });
   const session = transport.showContext({ conversation_id: "older" });
   await transport.showContext(latest.panel_scope);
+  await expect(current).resolves.toBe(false);
   expect(sessionId).toHaveBeenCalledTimes(1);
+  expect(call).toHaveBeenCalledTimes(3);
 
   expect(call).toHaveBeenLastCalledWith("get_panel_context", {
     conversation_id: "new",

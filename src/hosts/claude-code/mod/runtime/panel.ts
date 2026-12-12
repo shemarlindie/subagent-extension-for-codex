@@ -34,13 +34,11 @@ export async function createPanel(host: Host): Promise<Panel> {
   const storage = await localStorageOver(host);
   const transport = new ModTransport(host);
   const visibility = new Set<() => void>();
-  let visible = false;
-  transport.setVisible(false);
 
   const controller = new Controller(
     transport,
     {
-      hidden: () => !visible,
+      hidden: () => !transport.visible,
       // The pane shows the task list or a task, never both.
       wide: () => false,
       onVisibilityChange(listener) {
@@ -52,7 +50,7 @@ export async function createPanel(host: Host): Promise<Panel> {
     hostUiState({ localStorage: storage, sessionStorage: storage }),
   );
 
-  const reader = new ChatReader(controller, host, () => visible);
+  const reader = new ChatReader(controller, host, () => transport.visible);
   const local = new LocalState(host.redraw);
   let previous = controller.getSnapshot();
 
@@ -72,7 +70,7 @@ export async function createPanel(host: Host): Promise<Panel> {
 
   // Running tasks show their elapsed time, and countdowns show minutes.
   setInterval(() => {
-    if (!visible) return;
+    if (!transport.visible) return;
     const running = controller.getSnapshot().tasks.some(runtimeLive);
 
     if (running || new Date().getSeconds() === 0) host.redraw();
@@ -99,8 +97,7 @@ export async function createPanel(host: Host): Promise<Panel> {
       return true;
     },
     setVisible(next) {
-      if (visible === next) return;
-      visible = next;
+      if (transport.visible === next) return;
       transport.setVisible(next);
       visibility.forEach((listener) => listener());
       reader.update();

@@ -10,29 +10,21 @@ changing the extension.
 ## Runtime boundaries
 
 ```text
-Codex / Claude Code      Standalone browser console      Claude Code mod
-       | stdio or HTTP MCP          | HTTP / SSE                 | $.mcp.call
-       v                            |                            | (panel_call)
-  stdio proxy <---------------------|----------------------------+
-       |                            v
-       +----------------> shared loopback service
-                                    |
-                    task control, projects, settings,
-                    workspaces, events and SQLite
-                                    |
-                 +------------------+------------------+
-                 |                                     |
-           Claude provider                       Codex provider
-                 |                                     |
-           Claude Agent SDK                      stdio JSON lines
-                 |                                     |
-           Claude Code CLI                       Codex CLI app-server
+Codex ----------- stdio MCP --> Codex proxy ---------+
+Claude Code ----- stdio MCP --> Claude Code proxy ---+
+Claude Code pane - panel_call -------^               |
+Other MCP clients ----- HTTP MCP --------------------+--> shared service
+Browser console ------- HTTP / SSE ------------------+
+
+Shared service
+  |-- Claude provider --> Claude Agent SDK --> Claude Code CLI
+  +-- Codex provider --- JSON lines ---------> Codex CLI app-server
 ```
 
-One local service serves every host connection for one user. A data-directory
-lease stops other processes from owning the same state. Closing a host
-connection leaves tasks running. A service the plugin started exits once no
-client remains and its tasks finish. See
+One local service manages tasks, projects, settings, workspaces and events for
+all of a user's hosts. A data-directory lease protects its SQLite database.
+Closing a host connection leaves tasks running. A service the plugin started
+exits once no client remains and its tasks finish. See
 [Reconnect after a restart](task-continuation.md#reconnect-after-a-restart).
 
 The packaged stdio proxy connects to the service or launches it. It answers the
@@ -54,17 +46,13 @@ can't exceed the host's MCP startup timeout.
   See
   [Updates and service handoff](task-continuation.md#updates-and-service-handoff).
 
-The Claude Code mod draws the panel in a runtime without Node or a DOM. It calls
-`panel_call` on the plugin's stdio proxy, which holds the service token. This
-private tool can perform user actions. The mod hides it from Claude with
-`tool.offer`.
+The Claude Code pane calls `panel_call` on the plugin's stdio proxy. The proxy
+holds the service token and can run tools with user authority.
 
-The mod keeps a random key in session memory across reloads. It publishes only
-the SHA-256 digest in the environment at session start and before the proxy
-connects. The proxy registers `panel_call` only with a valid verifier, checks
-the key on every call and forwards only the tool arguments to the service. This
-separates ordinary model calls from pane calls. It assumes trusted local
-plugins, which can read each other's session state.
+The mod hides `panel_call` from Claude with `tool.offer`. The proxy checks each
+call against the SHA-256 digest of a random key the mod keeps in session memory.
+Only the digest goes into the environment. Without a valid digest, the proxy
+omits the tool. Local plugins can read session state, so they must be trusted.
 
 [Task continuation](task-continuation.md) covers startup and recovery.
 
@@ -154,12 +142,9 @@ through a `HostAdapter`, defined in
 - Its own tools for the tool API, and their registration on the service's `/mcp`
   server.
 
-`src/main.ts` passes every adapter to the service. Each host's stdio proxy names
-its adapter in the `X-Host` header, and the tool API uses it to read that host's
-hints. The first adapter, Codex, also serves the service's `/mcp` endpoint and
-requests without the header.
-
-The proxy forwards the directory hint to the tool API in `X-Host-Directory`.
+`src/main.ts` passes every adapter to the service. Each stdio proxy sends its
+host in `X-Host` and its directory hint in `X-Host-Directory`. The first
+adapter, Codex, handles `/mcp` and requests without a host header.
 
 ### Event payloads
 
