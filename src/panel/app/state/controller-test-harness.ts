@@ -19,15 +19,7 @@ import type {
 } from "./types.ts";
 
 export function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: unknown) => void;
-
-  const promise = new Promise<T>((yes, no) => {
-    resolve = yes;
-    reject = no;
-  });
-
-  return { promise, resolve, reject };
+  return Promise.withResolvers<T>();
 }
 
 export const flush = async () => {
@@ -80,6 +72,13 @@ const viewReads: Record<string, string> = {
   list: "app_list_tasks",
 };
 
+type Poll = {
+  after?: string;
+  draft?: { task_id: string };
+  wait_id?: string;
+  replaces?: string;
+};
+
 export class FakeTransport implements Transport {
   embedded = true;
   initialConversation?: Transport["initialConversation"];
@@ -97,6 +96,18 @@ export class FakeTransport implements Transport {
   shared: Record<string, unknown>[] = [];
   /** The revision views return. */
   revision = "boot:1";
+
+  /** Includes immediate view and draft reads as well as long polls. */
+  get updateReads() {
+    return this.calls
+      .filter(({ name }) => name === "app_wait_for_updates")
+      .map(({ args }) => args);
+  }
+
+  get polls(): Poll[] {
+    return this.updateReads.filter((args) => args.wait_ms);
+  }
+
   async connect(events: TransportEvents) {
     this.events = events;
     await this.connectGate;
@@ -119,9 +130,8 @@ export class FakeTransport implements Transport {
     }
 
     if (name === "app_wait_for_updates") {
-      // A read at once returns the view. One that waits holds as if nothing
-      // changes, until the panel aborts it.
-      if (!args.view || (args.after !== undefined && args.wait_ms)) {
+      // Only a wait for changes since the current revision stays open.
+      if (args.wait_ms && args.after === this.revision) {
         return new Promise<T>((_, reject) =>
           signal?.addEventListener("abort", () => reject(new Error("Aborted"))),
         );
@@ -129,11 +139,17 @@ export class FakeTransport implements Transport {
 
       // The list and projects come from their tools. Tests hold or replace
       // another part through `view.<part>`.
-      const view = await composeHeldView(args.view, (part, partArgs) =>
-        this.tool(viewReads[part] ?? `view.${part}`, partArgs),
-      );
+      const view = args.view
+        ? await composeHeldView(args.view, (part, partArgs) =>
+            this.tool(viewReads[part] ?? `view.${part}`, partArgs),
+          )
+        : undefined;
 
-      return decodePanelToolResult<T>(name, { revision: this.revision, view });
+      return decodePanelToolResult<T>(name, {
+        revision: this.revision,
+        view,
+        ...(args.draft ? { draft: null, running: true } : {}),
+      });
     }
 
     const values: Record<string, unknown> = {

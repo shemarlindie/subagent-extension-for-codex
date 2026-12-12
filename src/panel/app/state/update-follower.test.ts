@@ -30,6 +30,7 @@ function fixture(
 
   const follower = new UpdateFollower({
     closed: () => closed,
+    hidden: () => false,
     tool: async <T>(
       name: string,
       { wait_id, ...args }: Record<string, unknown>,
@@ -114,7 +115,7 @@ test("a draft target goes with the wait, and its draft to the chat feature", asy
 
   assert.equal(drafts(), 1);
 
-  // Without a target, as while hidden, the wait carries on for revisions.
+  // Leaving Chat drops the draft target but keeps following revisions.
   setTarget(undefined);
   await vi.advanceTimersByTimeAsync(1000);
   assert.deepEqual(calls.at(-1), { after: "boot:1", wait_ms: 20000 });
@@ -130,9 +131,10 @@ test("a failed wait reports reconnecting and retries after 2 s, doubling to 30 s
     return { revision: "boot:1" };
   });
 
-  follower.follow();
+  follower.follow("boot:1");
   await vi.advanceTimersByTimeAsync(0);
   assert.equal(calls.length, 1);
+  assert.equal(calls[0]?.after, "boot:1");
   assert.deepEqual(statuses, ["Reconnecting…"]);
 
   for (const [delay, count] of [
@@ -147,6 +149,8 @@ test("a failed wait reports reconnecting and retries after 2 s, doubling to 30 s
     assert.equal(calls.length, count - 1);
     await vi.advanceTimersByTimeAsync(1);
     assert.equal(calls.length, count);
+    // Even an idle service must answer the retry immediately.
+    assert.equal(calls.at(-1)?.after, undefined);
   }
 
   assert.equal(statuses.at(-1), "Connected");
