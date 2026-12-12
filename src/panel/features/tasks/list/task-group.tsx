@@ -1,11 +1,13 @@
 import { Accordion } from "@base-ui/react/accordion";
 import { useId, type ReactNode } from "react";
 
+import { MISSING_CHECKOUTS } from "../../../../core/shared/projects/project-key.ts";
 import type { Task } from "../../../app/state/types.ts";
 import {
   Button,
   buttonClass,
 } from "../../../shared/components/button/button.tsx";
+import { Icon } from "../../../shared/components/icons/icons.tsx";
 import { GroupSignals } from "./group-signals.tsx";
 import { ShowMoreRow } from "./show-more-row.tsx";
 
@@ -52,6 +54,7 @@ export function TaskGroup({
   renderRows,
 }: TaskGroupProps) {
   const id = useId();
+  const missing = project === MISSING_CHECKOUTS;
   const count = tasks.length + unloaded;
   const more = hidden.length > 0 || unloaded > 0;
 
@@ -67,6 +70,7 @@ export function TaskGroup({
           <Accordion.Trigger
             className={buttonClass("ghost", { className: "task-group-toggle" })}
           >
+            {missing && <Icon name="circle-dashed" size={10} />}
             <span className="text-ellipsis" id={id} title={name}>
               {name}
             </span>
@@ -84,6 +88,11 @@ export function TaskGroup({
         {actions}
       </div>
       <Accordion.Panel className="task-group-panel collapse-panel">
+        {missing && (
+          <p className="task-group-note">
+            No project found for these missing folders.
+          </p>
+        )}
         {renderRows(shown)}
         {(more || canShowLess) && (
           <div className="task-group-footer">

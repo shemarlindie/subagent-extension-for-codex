@@ -132,8 +132,9 @@ Under **All projects**, tasks group by project, ordered by each group's newest
 task. Project headers stay visible as their rows scroll.
 
 Linked Git worktrees share the main checkout's group, filter and archive
-actions. A label beside a task shows its checkout branch at launch or a path
-when the branch is unknown. Long branches keep both ends visible. Hover the
+actions. A label shows the branch at launch or a path when the branch is
+unknown. It sits beside the project name on pinned tasks in **All projects** and
+beside the title elsewhere. Long branches keep both ends visible. Hover the
 label for the full branch name and checkout path. Older tasks whose checkout is
 gone appear under **Missing checkouts**, collapsed by default. The service
 retries those paths on startup.

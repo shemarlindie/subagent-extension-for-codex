@@ -8,6 +8,7 @@ type CheckoutLabelProps = {
   checkout: Pick<Project, "repository" | "checkout_branch">;
   label: string;
   className: string;
+  sideOffset?: number;
 };
 
 /** Keep the unsplit checkout name in the containing row's accessible name. */
@@ -15,11 +16,13 @@ export function CheckoutLabel({
   checkout,
   label,
   className,
+  sideOffset,
 }: CheckoutLabelProps) {
   return (
     <TooltipWrapper
       label={label}
       triggerLabel={null}
+      sideOffset={sideOffset}
       content={<CheckoutDetails checkout={checkout} />}
     >
       <span className={"checkout-label " + className}>

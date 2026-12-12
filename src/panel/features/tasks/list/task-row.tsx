@@ -172,7 +172,7 @@ export const TaskRow = memo(function TaskRow({
               label="Archive task"
               icon="archive"
               size={12}
-              className="row-action row-archive"
+              className="row-action"
               aria-description={task.title}
               onClick={archive}
             />
@@ -213,7 +213,17 @@ type TaskRowContentProps = Pick<TaskRowProps, "task" | "project">;
 // only.
 function TaskRowContent({ task, project }: TaskRowContentProps) {
   const worker = labelFromKey(task.worker_profile);
-  const checkout = checkoutLabel(task);
+  const label = checkoutLabel(task);
+
+  const checkout = label && (
+    // On the project line the tooltip must clear the actions above it.
+    <CheckoutLabel
+      checkout={task}
+      label={label}
+      className="row-checkout"
+      sideOffset={project ? 28 : undefined}
+    />
+  );
 
   return (
     <>
@@ -229,16 +239,15 @@ function TaskRowContent({ task, project }: TaskRowContentProps) {
         />
         <span className="visually-hidden">{worker}</span>
       </span>
-      {checkout && (
-        <CheckoutLabel
-          checkout={task}
-          label={checkout}
-          className="row-checkout"
-        />
-      )}
+      {!project && checkout}
       <TaskRowPlan task={task} />
       <TaskRowSignal task={task} />
-      {project && <span className="row-project text-ellipsis">{project}</span>}
+      {project && (
+        <span className="row-project">
+          <span className="text-ellipsis">{project}</span>
+          {checkout}
+        </span>
+      )}
       <TaskRowAsk task={task} />
     </>
   );

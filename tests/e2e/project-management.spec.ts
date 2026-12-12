@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 
 import { openManageProjects, startTask } from "./console-actions.ts";
-import { createRepository, expect, test } from "./fixtures.ts";
+import { createRepository, expect, test, visibleBox } from "./fixtures.ts";
 
 async function createProjectWorktree(page: Page, title: string) {
   await page.getByRole("button", { name: "More ways to start a task" }).click();
@@ -376,7 +376,11 @@ test("linked worktrees share one project while new tasks target the chosen check
 
   await expect(row).toHaveAccessibleName(/Completed$/);
 
-  await row.locator(".row-checkout").hover();
+  const chip = row.locator(".row-checkout");
+  await page.mouse.move(0, 0);
+  const atRest = await visibleBox(chip);
+  await chip.hover();
+  expect(await visibleBox(chip)).toEqual(atRest);
   const tooltip = page.getByRole("tooltip");
 
   await expect(tooltip).toContainText(branch);
@@ -408,6 +412,18 @@ test("linked worktrees share one project while new tasks target the chosen check
   ).toBeVisible();
 
   await expect(row).toBeVisible();
+  await row.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Pin", exact: true }).click();
+  const project = row.getByText("repository", { exact: true });
+  await expect(project).toBeVisible();
+  const { y } = await visibleBox(project);
+  expect((await visibleBox(chip)).y).toBeCloseTo(y, 0);
+
+  // The tooltip on the second line must leave the row actions reachable.
+  await chip.hover();
+  await expect(tooltip).toContainText(branch);
+  await list.getByRole("button", { name: "Unpin task" }).click();
+  await expect(project).toHaveCount(0);
 });
 
 test("cleaning up missing registrations leaves their archived tasks accessible", async ({
