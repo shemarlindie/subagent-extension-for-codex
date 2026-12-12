@@ -11,6 +11,7 @@
 @import "./primitives.css";
 @import "../shared/components/select/select-field.css";
 @import "../shared/components/clamped-text/clamped-text.css";
+@import "../shared/components/notice/notice.css";
 @import "../shared/components/select/chip-select.css";
 @import "../shared/components/loading-spinner/loading-spinner.css";
 @import "../shared/components/progress-bar/progress-bar.css";

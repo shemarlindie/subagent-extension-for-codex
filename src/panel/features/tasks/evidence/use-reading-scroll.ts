@@ -5,7 +5,7 @@ import { blockUserScroll } from "../../../shared/utils/block-user-scroll.ts";
 import { scrollContainer } from "../../../shared/utils/scroll-container.ts";
 import { useContainerScroll } from "../../../shared/utils/use-container-scroll.ts";
 import { followEnd } from "./end-follower.ts";
-import type { ReadingState } from "./reading-state.ts";
+import type { ReadingFocus, ReadingState } from "./reading-state.ts";
 import { animateRows, measureRows, type RowPosition } from "./row-motion.ts";
 import {
   anchorable,
@@ -64,13 +64,6 @@ export type ReadingScrollOptions = {
    * when only the rows change.
    */
   syncInChild?: boolean;
-};
-
-type ReadingFocus = {
-  id: string;
-  request: number;
-  /** Scroll only when the row is out of view, rather than to the top. */
-  reveal?: boolean;
 };
 
 /**
@@ -168,10 +161,14 @@ export function useReadingScroll({
         );
       }
 
-      // Ignore the scroll event this correction causes, so it cannot unpin
-      // the reader or cancel row animations. A pending reader scroll still
-      // needs its event judged.
-      if (!scrolled && Math.abs(container.scrollTop - before) >= 1) {
+      // Ignore our own corrections and layout clamps. A streamed paragraph
+      // can briefly shrink the old end and pin the reader again on reveal.
+      const clamped = saved && before < saved.top && before === end(container);
+
+      const corrected =
+        !scrolled && Math.abs(container.scrollTop - before) >= 1;
+
+      if (clamped || corrected) {
         correctedScrollTop.current = container.scrollTop;
       }
     },
@@ -540,6 +537,7 @@ export function useReadingScroll({
 
   useLayoutEffect(
     () => () => {
+      activeRef.current = false;
       endGlide();
       stopAnimations();
     },
@@ -549,6 +547,8 @@ export function useReadingScroll({
   return {
     viewportRef,
     pinned,
+    /** Change whether the next render follows the end without scrolling now. */
+    setFollowing: pin,
     positionRestored: !reportPositionRestored || positionRestored,
     reconcileAfterContentChange,
     resumeFollowing,

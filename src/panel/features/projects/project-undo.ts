@@ -71,7 +71,9 @@ function projectChange(
   const was = projectName(before);
 
   if (name === undefined) {
-    if (deleteTasks || before.kind === "parent") return undefined;
+    if (deleteTasks || before.missing || before.kind === "parent") {
+      return undefined;
+    }
 
     return {
       label: `Removed project ${quote(was)}`,

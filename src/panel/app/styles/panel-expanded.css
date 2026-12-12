@@ -43,31 +43,6 @@ body[data-expanded-panel="true"] .task-header h1:not(.task-title) {
   overflow: hidden;
   margin: 6px 0;
 }
-body[data-expanded-panel="true"] .task-header .notice {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 12px;
-  align-items: center;
-  margin-block: 12px;
-  padding: 10px 12px;
-}
-body[data-expanded-panel="true"] .task-header .notice > * {
-  grid-column: 1;
-}
-body[data-expanded-panel="true"] .task-header .notice > button {
-  grid-column: 2;
-  grid-row: 1 / span 3;
-}
-body[data-expanded-panel="true"] .notice-text {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  margin: 2px 0 0;
-}
-body[data-expanded-panel="true"] .notice-text[data-open] {
-  display: block;
-}
 body[data-expanded-panel="true"] .evidence {
   flex: 1;
   min-height: 0;
@@ -142,14 +117,6 @@ body[data-expanded-panel="true"] .activity-panel .activity-scroll-latest {
 @media (max-width: 640px) {
   body[data-expanded-panel="true"] .detail.has-task {
     --detail-pad: 18px;
-  }
-}
-@media (max-width: 400px) {
-  body[data-expanded-panel="true"] .task-header .notice > button {
-    grid-column: 1;
-    grid-row: auto;
-    justify-self: start;
-    margin-top: 8px;
   }
 }
 /* Too short for a fixed header: the whole inspector scrolls instead. */

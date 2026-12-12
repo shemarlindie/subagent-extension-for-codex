@@ -13,6 +13,8 @@ import { Icon } from "../../../shared/components/icons/icons.tsx";
 import { MenuPopup } from "../../../shared/components/menu-popup.tsx";
 import { reducedMotion } from "../../../shared/components/motion/motion-utils.ts";
 import { Presence } from "../../../shared/components/motion/presence.tsx";
+import { CheckoutLabel } from "../../projects/checkout-label.tsx";
+import { checkoutLabel } from "../../projects/selectors.ts";
 import { composerMode } from "../chat/chat-model.ts";
 import { isPinned } from "../pins/pin-order.ts";
 import { UnreadDot } from "../unread/unread-dot.tsx";
@@ -141,6 +143,9 @@ export const TaskRow = memo(function TaskRow({
               aria-current={pressed === undefined ? current : undefined}
               aria-pressed={pressed}
               aria-disabled={disabled}
+              aria-description={
+                task.project !== undefined ? task.repository : undefined
+              }
               aria-keyshortcuts={reorder && "Alt+ArrowUp Alt+ArrowDown"}
               onClick={select}
               onFocus={repaceTitleSlide}
@@ -167,7 +172,7 @@ export const TaskRow = memo(function TaskRow({
               label="Archive task"
               icon="archive"
               size={12}
-              className="row-action row-archive"
+              className="row-action"
               aria-description={task.title}
               onClick={archive}
             />
@@ -208,6 +213,7 @@ type TaskRowContentProps = Pick<TaskRowProps, "task" | "project">;
 // only.
 function TaskRowContent({ task, project }: TaskRowContentProps) {
   const worker = labelFromKey(task.worker_profile);
+  const checkout = checkoutLabel(task);
 
   return (
     <>
@@ -225,7 +231,20 @@ function TaskRowContent({ task, project }: TaskRowContentProps) {
       </span>
       <TaskRowPlan task={task} />
       <TaskRowSignal task={task} />
-      {project && <span className="row-project text-ellipsis">{project}</span>}
+      {(project || checkout) && (
+        <span className="row-project">
+          {project && <span className="text-ellipsis">{project}</span>}
+          {checkout && (
+            // Keep the tooltip clear of the row actions above it.
+            <CheckoutLabel
+              checkout={task}
+              label={checkout}
+              className="row-checkout"
+              sideOffset={28}
+            />
+          )}
+        </span>
+      )}
       <TaskRowAsk task={task} />
     </>
   );

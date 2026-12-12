@@ -1,3 +1,4 @@
+import alert from "../../../../../assets/icons/alert-triangle.svg";
 import checkCircleFilled from "../../../../../assets/icons/check-circle-filled.svg";
 import chevronDown from "../../../../../assets/icons/chevron-down.svg";
 import childAgent from "../../../../../assets/icons/child-agent.svg";
@@ -8,7 +9,9 @@ import code from "../../../../../assets/icons/code.svg";
 import copy from "../../../../../assets/icons/copy.svg";
 import diffSearch from "../../../../../assets/icons/diff-search.svg";
 import eye from "../../../../../assets/icons/eye.svg";
+import folder from "../../../../../assets/icons/folder-x.svg";
 import glasses from "../../../../../assets/icons/glasses.svg";
+import info from "../../../../../assets/icons/info.svg";
 import moreCircle from "../../../../../assets/icons/more-circle.svg";
 import moreHorizontal from "../../../../../assets/icons/more-horizontal.svg";
 import paperPlane from "../../../../../assets/icons/paper-plane.svg";
@@ -36,6 +39,9 @@ function shared(file: string, size: number, turn = 0) {
 }
 
 const ICONS = {
+  alert: { text: "!", shapes: shared(alert, 14) },
+  info: { text: "i", shapes: shared(info, 14) },
+  folder: { text: "×", shapes: shared(folder, 14) },
   back: { text: "‹", shapes: shared(chevronDown, 12, 90) },
   open: { text: "▾", shapes: shared(chevronDown, 9) },
   closed: { text: "▸", shapes: shared(chevronDown, 9, -90) },

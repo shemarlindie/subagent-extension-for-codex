@@ -14,7 +14,7 @@ import {
 } from "../../../shared/dialogs/dialog-definition.ts";
 import { Field } from "../../../shared/forms/fields.tsx";
 import { usePersistedDialogForm } from "../../../shared/forms/use-persisted-dialog-form.ts";
-import { PermissionInputDetails } from "./permission-input-details.tsx";
+import { permissionInputDetails } from "./permission-input-details.tsx";
 
 type PermissionFormProps = {
   task: Task;
@@ -32,6 +32,7 @@ function PermissionForm({ task, request }: PermissionFormProps) {
   );
 
   const presentation = inputPresentation(request);
+  const { description, details } = permissionInputDetails(request);
 
   const { register, handleSubmit } = usePersistedDialogForm("respond", {
     response: "",
@@ -62,7 +63,8 @@ function PermissionForm({ task, request }: PermissionFormProps) {
       {presentation.formMessage && (
         <p className="form-note">{presentation.formMessage}</p>
       )}
-      <PermissionInputDetails request={request} />
+      {description && <p>{description}</p>}
+      {details}
       <Field id="response" label="Message (optional)">
         <textarea id="response" maxLength={20000} {...register("response")} />
       </Field>

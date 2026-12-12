@@ -141,19 +141,10 @@ desktop installation delivers this metadata.
 - Global launches ignore chat and directory context. Same-chat history can
   supply defaults, and unrelated global history cannot.
 
-### Registration
+### Folder picker
 
-Reading context never registers a project, though it can suggest **Allow tasks
-here**. Registration needs a user action or the configured task-start policy,
-which adds Git roots only. A chat with no directory has no candidate.
-Directories Codex generates for chats outside a project are treated like any
-other folder. `get_current_project` reports registration and the task-start
-policy without changing either. Model-supplied paths cannot grant access or
-trigger automatic registration.
-[Repository access](configuration.md#repository-access) owns these rules.
-
-The native macOS folder picker runs on the service machine and returns the
-chosen path for registration. Other platforms use the path field.
+The macOS folder picker runs on the service machine. On other platforms, enter
+the path.
 
 ## Composer mentions
 
@@ -185,6 +176,10 @@ The pane offers what the embedded panel does, with these differences:
 - HTML and SVG visuals open in the browser through a link.
 - Menus expand in place, since a pane has no context menus or tooltips. In the
   terminal, an open menu takes the arrow keys and Enter.
+- In either task form, **Choose** opens a searchable list of checkouts. Expand a
+  project's worktree count or search directly for a branch or path.
+- Project removal reviews use **Previous** and **Next** for long lists. Search
+  filters the review. The final action still covers the full count it shows.
 - A **Queue** button and the **Undo** and **Redo** menu items replace the
   keyboard shortcuts, and the task list has no Shift range selection.
 

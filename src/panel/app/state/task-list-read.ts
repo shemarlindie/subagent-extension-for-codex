@@ -12,7 +12,7 @@ export function taskListArgs(state: Snapshot, restored?: string) {
 
   return {
     conversation_id: state.conversation ?? null,
-    ...(state.repository ? { repository: state.repository } : {}),
+    ...(state.repository ? { project: state.project ?? state.repository } : {}),
     include: [...include].filter(Boolean),
     ...(showsReadCompleted(state)
       ? {
@@ -52,10 +52,10 @@ export const pagesAfter = (
 /** The `app_list_tasks` arguments for every unarchived task of a project in the panel's scope. */
 export const projectTaskArgs = (
   state: Pick<Snapshot, "conversation">,
-  repository: string,
+  project: string,
 ) => ({
   conversation_id: state.conversation ?? null,
-  repository,
+  project,
   read_completed: "all" as const,
 });
 

@@ -22,6 +22,7 @@ import { RunError } from "../../providers/run-error.ts";
 import { type Provider } from "../../providers/types.ts";
 import { Settings } from "../../settings/settings.ts";
 import { Visuals } from "../../visuals/visuals.ts";
+import { missingCheckout } from "../../workspaces/checkout.ts";
 import { Workspaces } from "../../workspaces/workspace.ts";
 import { checkCommand, taskCommands } from "../conversation/command-policy.ts";
 import { Drafts } from "../conversation/drafts.ts";
@@ -77,7 +78,7 @@ import {
 } from "./send-requests.ts";
 import { decideDelivery, uncertainSteer } from "./steer-delivery.ts";
 import { TaskChanges } from "./task-changes.ts";
-import { DeletionSelection } from "./task-deletion.ts";
+import { DeletionSelection, type ProjectSelection } from "./task-deletion.ts";
 import { trustTaskFolder } from "./task-folder-trust.ts";
 import { startTask, type StartArguments } from "./task-start.ts";
 import { measureTaskWait, recordTaskTiming, sendRef } from "./timing.ts";
@@ -455,7 +456,7 @@ export class Control {
     owner: string,
     ids: string[],
     includeSession: boolean,
-    project?: string,
+    project?: ProjectSelection,
   ) {
     return new DeletionSelection(
       this,
@@ -465,6 +466,45 @@ export class Control {
     ).preview();
   }
 
+  /** By default, remove only approvals for folders that are still missing. */
+  removeMissingProjects(
+    owner: string,
+    paths: string[],
+    confirmation?: string,
+    deleteAgentTasks = false,
+  ) {
+    const { projects, projectGuard } = this;
+
+    if (!projects) {
+      throw new Error("Project management is unavailable in this service.");
+    }
+
+    if (paths.some((path) => projectGuard.isRemoving(path))) {
+      throw new Error("Project task data is being removed");
+    }
+
+    if (confirmation) {
+      const selection = new DeletionSelection(
+        this,
+        owner,
+        { missing: paths },
+        deleteAgentTasks,
+      );
+
+      return this.discardSelection(selection, confirmation, () =>
+        projects.removeMissing(paths, true),
+      );
+    }
+
+    return projects.removeMissing(paths, false, (repositories) => {
+      if (repositories.some((path) => projectGuard.isRemoving(path))) {
+        throw new Error("Project task data is being removed");
+      }
+
+      for (const path of repositories) projectGuard.stopStarts(path);
+    });
+  }
+
   /** Holds the whole batch against scheduling and new tasks before cleanup yields. */
   async removeProject(
     owner: string,
@@ -472,6 +512,7 @@ export class Control {
     deleteTasks = false,
     confirmation?: string,
     deleteAgentTasks = false,
+    discardChanges = false,
   ) {
     const projects = this.projects;
 
@@ -491,6 +532,7 @@ export class Control {
         owner,
         repository,
         deleteAgentTasks,
+        discardChanges,
       );
 
       return this.discardSelection(selection, confirmation, remove);
@@ -512,8 +554,8 @@ export class Control {
     finish: () => T,
   ) {
     const ids = selection.hold(this.deleting, confirmation);
-    const { project, owner } = selection;
-    if (project) this.projectGuard.beginRemoval(project);
+    const { repositories, owner } = selection;
+    for (const path of repositories) this.projectGuard.beginRemoval(path);
 
     try {
       await this.sessionArchiving.settle(ids);
@@ -524,10 +566,11 @@ export class Control {
       const busy = ids.filter((id) => this.busy(this.store.get(id, owner)));
 
       if (busy.length) {
-        // The selection's hold blocks the guarded lookup `stopTasks` uses.
+        // Keep queues on the task until deletion succeeds. Stopping can change the review.
         await this.stopEach(
           busy,
           (id) => this.active.get(id)?.task ?? this.store.get(id, owner),
+          false,
         );
 
         if (confirmation) await selection.preview(confirmation);
@@ -539,16 +582,16 @@ export class Control {
         await this.taskData.discard(id);
       }
 
-      return finish();
+      return await finish();
     } catch (error) {
-      if (!project) throw error;
+      if (!repositories.length) throw error;
       throw new Error(
-        `Project removal stopped; its approval is retained. Some extension task data may already be removed. ${error instanceof Error ? error.message : String(error)}`,
+        `Project removal stopped. Saved approvals were not removed. Some task data may already be removed. ${error instanceof Error ? error.message : String(error)}`,
         { cause: error },
       );
     } finally {
       for (const id of ids) this.deleting.delete(id);
-      if (project) this.projectGuard.endRemoval(project);
+      for (const path of repositories) this.projectGuard.endRemoval(path);
       void this.schedule();
     }
   }
@@ -644,6 +687,10 @@ export class Control {
       const t = this.mutableTask(owner, id);
       const inputs = options.attachments ?? [];
       refuseAttachedCommand(this.runsCommands(t), message, inputs.length);
+
+      if (this.projects && (await missingCheckout(t.repository))) {
+        throw new Error("Restore the missing checkout to send messages.");
+      }
 
       return sendAttached(this, t, m, inputs, (save) =>
         this.sendOnce(owner, id, m, save, options, record),
@@ -870,14 +917,18 @@ export class Control {
    * once every task has settled.
    */
   async stopTasks(owner: string, ids: string[]) {
-    await this.stopEach(ids, (id) => this.currentTask(owner, id));
+    await this.stopEach(ids, (id) => this.currentTask(owner, id), true);
   }
 
-  /** Stops each task as `stopTasks` does, reading it through `task`. */
-  private async stopEach(ids: string[], task: (id: string) => Task) {
+  private async stopEach(
+    ids: string[],
+    task: (id: string) => Task,
+    discardQueue: boolean,
+  ) {
     const stops = await Promise.allSettled(
       ids.map(async (id) => {
         if (this.busy(task(id))) await this.interruptTask(task(id));
+        if (!discardQueue) return;
 
         // Stopping moves steers the turn hadn't taken to the queue.
         const t = task(id);

@@ -48,12 +48,12 @@ export type Settings = {
   styles: string;
 };
 
-export function hasProjectEdits(
-  settings: Pick<
-    Settings,
-    "addedProjects" | "removedProjects" | "projectNames"
-  >,
-) {
+export type ProjectEdits = Pick<
+  Settings,
+  "addedProjects" | "removedProjects" | "projectNames"
+>;
+
+export function hasProjectEdits(settings: ProjectEdits) {
   return Boolean(
     settings.addedProjects.length ||
     settings.removedProjects?.length ||
@@ -61,14 +61,47 @@ export function hasProjectEdits(
   );
 }
 
-export function removeFixtureProject(
-  edits: { removed: string[]; names: Record<string, string> },
-  repository: string,
-) {
-  const names = { ...edits.names };
-  delete names[repository];
+/** Apply a successful registration change without relaunching the fixture panel. */
+export function fixtureProjectEdit(
+  edits: ProjectEdits,
+  tool: string,
+  result: unknown,
+): ProjectEdits | undefined {
+  const { addedProjects, removedProjects = [], projectNames = {} } = edits;
 
-  return { removed: [...new Set([...edits.removed, repository])], names };
+  if (tool === "app_register_project") {
+    const { repository } = result as { repository: string };
+
+    return {
+      ...edits,
+      addedProjects: [...new Set([...addedProjects, repository])],
+      removedProjects: removedProjects.filter((path) => path !== repository),
+    };
+  }
+
+  if (tool === "app_rename_project") {
+    const { repository, name } = result as { repository: string; name: string };
+
+    return { ...edits, projectNames: { ...projectNames, [repository]: name } };
+  }
+
+  if (tool !== "app_remove_project" && tool !== "app_remove_missing_projects") {
+    return;
+  }
+
+  const paths =
+    tool === "app_remove_project"
+      ? [(result as { repository: string }).repository]
+      : (result as { removed: string[] }).removed;
+
+  const names = { ...projectNames };
+  for (const path of paths) delete names[path];
+
+  return {
+    ...edits,
+    removedProjects: [...new Set([...removedProjects, ...paths])],
+    projectNames: names,
+  };
 }
 
 /** Codex sends cwd as a file URI, so convert typed paths before storing them. */

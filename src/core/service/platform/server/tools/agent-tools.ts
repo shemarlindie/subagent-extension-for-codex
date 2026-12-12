@@ -78,14 +78,14 @@ export function agentTools(context: ToolContext) {
     list_projects: tool({
       readOnly: true,
       description:
-        "List registered project roots. Pass one to start_task as the explicit absolute repository. git is ready, no_commits or none when known, and only ready supports worktrees. Never registers. If the chat's project is missing, ask the user to use Allow tasks here or Add project in the panel.",
+        "List approved folders and linked worktrees without granting access. Pass an available checkout's repository to start_task. Skip missing folders. For linked worktrees, project names the main checkout, inherited means it supplies approval, and checkout_branch names the current branch when known. Only git: ready supports new worktrees. For an unapproved chat project, follow get_current_project's next_step.",
       schema: z.strictObject({}),
       run: () => c.projects?.listWithGit() ?? [],
     }),
     get_current_project: tool({
       readOnly: true,
       description:
-        "Find the current chat's project from host directory metadata: its Git root, a registered folder containing it, or the directory itself. Reports whether it is registered and its Git state. Never registers. For an unregistered project, follow next_step.",
+        "Find the current chat's project from host directory metadata and report its Git state. The registered field indicates whether the project is approved, including through a parent folder or main checkout. If false, follow next_step. This tool never grants access.",
       schema: z.strictObject({}),
       run: (_, hostDirectory) => currentChatProject(c, owner, hostDirectory),
     }),

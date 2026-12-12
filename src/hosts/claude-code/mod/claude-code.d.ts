@@ -196,6 +196,7 @@ declare module "claude-code" {
       scroll(args: {
         to: "start" | "end" | { key: string };
         in?: string;
+        block?: "start";
       }): Promise<unknown>;
       /** Moves focus within a pane that holds the keys, once the element draws. */
       focus(args: { requestId: string; key: string }): Promise<unknown>;

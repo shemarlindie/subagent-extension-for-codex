@@ -97,8 +97,7 @@ function DelegateForm({ dialog }: DelegateFormProps) {
 
   const previous = useRef(repository);
 
-  // Models and policy follow a listed project or the panel's own folder. A
-  // path being typed reads nothing until it matches one.
+  // Only listed projects and the panel's own folder supply models and policy.
   const listed =
     repository === scope.repository ||
     scope.projects.some((project) => project.repository === repository);

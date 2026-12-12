@@ -2,6 +2,7 @@ import { Button } from "../shared/components/button/button.tsx";
 import { Icon } from "../shared/components/icons/icons.tsx";
 import { TooltipWrapper } from "../shared/components/tooltip.tsx";
 import { useController, useSnapshot } from "./state/controller-context.tsx";
+import { narrowInspectorShown } from "./state/selection.ts";
 import { visibleTasks } from "./state/selectors.ts";
 import type { TaskRail } from "./task-layout.tsx";
 
@@ -12,30 +13,28 @@ export type TaskListToggleProps = {
 export function TaskListToggle({ rail }: TaskListToggleProps) {
   const controller = useController();
 
-  const { selected, newTask, hasTasks } = useSnapshot(
-    ["selected", "newTask"],
-    (state) => ({ hasTasks: visibleTasks(state).length > 0 }),
-  );
+  const { inspectorShown, returnTo } = useSnapshot((state) => {
+    const inspectorShown = narrowInspectorShown(state);
+    if (state.selected) return { inspectorShown, returnTo: state.selected };
+    const tasks = visibleTasks(state);
+    const previous = tasks.find((task) => task.id === state.previousTask);
 
-  const listHidden = rail.narrow
-    ? Boolean(selected || newTask)
-    : rail.collapsed;
+    return {
+      inspectorShown,
+      returnTo: previous?.id ?? tasks[0]?.id,
+    };
+  });
 
+  const listHidden = rail.narrow ? inspectorShown : rail.collapsed;
   const label = listHidden ? "Show task list" : "Hide task list";
 
   function toggle() {
     if (!rail.narrow) return rail.toggle();
 
     if (listHidden) {
-      controller.selection.back();
-    } else {
-      const state = controller.getSnapshot();
-      const tasks = visibleTasks(state);
-
-      const task =
-        tasks.find((task) => task.id === state.previousTask) ?? tasks[0];
-
-      if (task) controller.run(() => controller.selection.select(task.id));
+      controller.selection.showList();
+    } else if (returnTo) {
+      controller.run(() => controller.selection.select(returnTo));
     }
   }
 
@@ -47,7 +46,7 @@ export function TaskListToggle({ rail }: TaskListToggleProps) {
         aria-label={label}
         aria-expanded={!listHidden}
         aria-controls="task-rail"
-        disabled={rail.narrow && !listHidden && !hasTasks}
+        disabled={rail.narrow && !listHidden && !returnTo}
         onClick={toggle}
       >
         <Icon name={listHidden ? "sidebar" : "sidebar-filled"} size={14} />

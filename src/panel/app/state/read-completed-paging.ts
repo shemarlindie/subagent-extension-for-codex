@@ -74,12 +74,10 @@ export class ReadCompletedPaging {
   }
 
   /** Loads the next page of a project's read completed tasks. */
-  showMore(repository: string) {
+  showMore(project: string) {
     const pages = this.context.snapshot().readCompletedPages;
     if (pages.loading) return;
-    const loading = { ...pages, loading: repository };
-
-    this.context.patch({ readCompletedPages: loading });
+    this.context.patch({ readCompletedPages: { ...pages, loading: project } });
     this.context.refresh();
   }
 

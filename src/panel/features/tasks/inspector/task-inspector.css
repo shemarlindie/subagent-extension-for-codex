@@ -1,5 +1,5 @@
 .task-header .notice {
-  margin-inline: var(--detail-pad);
+  margin: 12px var(--detail-pad);
 }
 /* Keep the title on the content edge. */
 .task-topline {

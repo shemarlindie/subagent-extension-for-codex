@@ -1,3 +1,7 @@
+import {
+  MISSING_CHECKOUTS,
+  projectKey,
+} from "../../../../core/shared/projects/project-key.ts";
 import { matchesSearch } from "../../../../core/shared/tasks/task-list.ts";
 import type {
   Filter,
@@ -72,6 +76,7 @@ export const TASK_LIST_FIELDS = [
   "readCompletedMatching",
   "readCompletedPages",
   "repository",
+  "project",
   "search",
   "filter",
   "selected",
@@ -96,12 +101,13 @@ export const matchesFilter = (task: Task, filter: Filter) =>
 // Tasks in the chosen project and search, before the status filter applies.
 // Archived tasks are left out. The Projects page lists them.
 export function scopedTasks(
-  state: Pick<TaskListState, "tasks" | "repository" | "search">,
+  state: Pick<TaskListState, "tasks" | "repository" | "project" | "search">,
 ) {
   return state.tasks.filter(
     (task) =>
       !task.archived_at &&
-      (!state.repository || task.repository === state.repository) &&
+      (!state.repository ||
+        projectKey(task) === (state.project ?? state.repository)) &&
       matchesSearch(task, state.search),
   );
 }
@@ -124,39 +130,46 @@ export const listedTask = (
  * filter, then the rest, grouped by project across projects. Under Unread,
  * the marked task stays listed once read, until another is chosen.
  */
-export const visibleTasks = (state: TaskListState) => {
+export function visibleTaskList(state: TaskListState) {
   const filter = effectiveFilter(state);
   const scoped = scopedTasks(state);
 
-  const tasks = scoped.filter(
+  const pinned = pinnedTasks(scoped);
+
+  const unpinned = scoped.filter(
     (task) =>
       !isPinned(task) &&
       (matchesFilter(task, filter) ||
         (filter === "unread" && task.id === listedTask(state))),
   );
 
-  return [
-    ...pinnedTasks(scoped),
-    ...(state.repository
-      ? tasks
-      : tasksByProject(tasks).flatMap((group) => group.tasks)),
+  const groups = state.repository ? [] : tasksByProject(unpinned);
+
+  const tasks = [
+    ...pinned,
+    ...(state.repository ? unpinned : groups.flatMap((group) => group.tasks)),
   ];
-};
 
-type ProjectTasks = { repository: string; tasks: Task[] };
+  return { filter, pinned, unpinned, groups, tasks };
+}
 
-// Groups keep the list's order: each project sits where its first task was.
-export function tasksByProject(tasks: Task[]): ProjectTasks[] {
-  const groups = new Map<string, Task[]>();
+/** All listed rows in display order, including rows hidden by a collapsed group. */
+export const visibleTasks = (state: TaskListState) =>
+  visibleTaskList(state).tasks;
 
-  for (const task of tasks) {
-    const group = groups.get(task.repository);
+export type ProjectTasks = { project: string; tasks: Task[] };
 
-    if (group) group.push(task);
-    else groups.set(task.repository, [task]);
+/** Keep groups in first-task order, with unresolved history last. */
+function tasksByProject(tasks: Task[]): ProjectTasks[] {
+  const groups = Map.groupBy(tasks, projectKey);
+  const missing = groups.get(MISSING_CHECKOUTS);
+
+  if (missing) {
+    groups.delete(MISSING_CHECKOUTS);
+    groups.set(MISSING_CHECKOUTS, missing);
   }
 
-  return [...groups].map(([repository, tasks]) => ({ repository, tasks }));
+  return [...groups].map(([project, tasks]) => ({ project, tasks }));
 }
 
 /** Rows a project group shows before "Show more" when several projects share the list. */
@@ -215,18 +228,19 @@ export function unloadedTasks(
     | "readCompletedMatching"
     | "readCompletedPages"
     | "repository"
+    | "project"
     | "search"
   >,
-  repository = state.repository,
+  project = state.project ?? state.repository,
 ) {
   const counts =
     state.search && state.readCompletedPages.search === state.search
       ? state.readCompletedMatching
       : state.readCompleted;
 
-  return Object.entries(counts ?? {})
-    .filter(([project]) => !repository || project === repository)
-    .reduce((total, [, count]) => total + count, 0);
+  if (project) return counts?.[project] ?? 0;
+
+  return Object.values(counts ?? {}).reduce((total, count) => total + count, 0);
 }
 
 // Done and All count read completed tasks the list hasn't loaded.

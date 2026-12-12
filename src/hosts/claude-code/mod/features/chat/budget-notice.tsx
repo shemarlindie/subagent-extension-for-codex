@@ -10,11 +10,11 @@ import {
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
-import { Card } from "../../ui/card.tsx";
-import { Box, Text } from "../../ui/elements.ts";
-import { Failure, Help } from "../../ui/feedback.tsx";
+import { Box } from "../../ui/elements.ts";
+import { Failure } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
 import { Labeled } from "../../ui/labeled.tsx";
+import { Notice } from "../../ui/notice.tsx";
 import { updateSession, view } from "../../ui/view.ts";
 
 type LimitProps = {
@@ -104,16 +104,16 @@ export function BudgetNotice({ task, spent }: BudgetNoticeProps) {
   ].filter(Boolean);
 
   return (
-    <Card tone="warning">
-      <Box flexDirection="column">
-        <Text weight="semibold">{limitTitle(spent)}</Text>
-        <Help>{used.join(" · ")}</Help>
-      </Box>
-      <Text>{limitDetail(spent)}</Text>
+    <Notice
+      tone="warning"
+      heading={limitTitle(spent)}
+      message={limitDetail(spent) ?? undefined}
+      metadata={used.join(" · ")}
+    >
       {cost && <Limit task={task} kind="cost" allowed={cost.allowed} />}
       {runtime && (
         <Limit task={task} kind="runtime" allowed={runtime.allowedMinutes} />
       )}
-    </Card>
+    </Notice>
   );
 }

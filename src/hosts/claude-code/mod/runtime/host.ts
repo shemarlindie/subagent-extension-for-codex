@@ -14,7 +14,7 @@ export type Host = {
   /** Sends a prompt to this session as the user's own message. */
   submit: (text: string) => Promise<void>;
   copy: (text: string, surface?: Surface) => Promise<void>;
-  scrollTo: (target: ScrollTarget) => Promise<void>;
+  scrollTo: (target: ScrollTarget, block?: "start") => Promise<void>;
   /** Focuses an element by its key, while the pane has the keyboard. */
   focus: (key: string) => Promise<void>;
   /** Gives the pane the whole window, or docks it again. */

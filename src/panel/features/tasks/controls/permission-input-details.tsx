@@ -1,28 +1,26 @@
 import type { Task } from "../../../app/state/types.ts";
 import { StructuredValue } from "../shared/structured-value.tsx";
 
-/**
- * Shows a permission request's input, or the provider's display input, in the
- * same layout as Activity. A `description` field reads as prose above it.
- */
-export function PermissionInputDetails({
-  request: { input, presentation },
-}: {
-  request: NonNullable<Task["pending_input"]>;
-}) {
+/** Keep the provider's display input together, with its description above the fields. */
+export function permissionInputDetails({
+  input,
+  presentation,
+}: NonNullable<Task["pending_input"]>) {
   const { description, ...fields } = presentation?.input ?? input;
-  const hasFields = Object.keys(fields).length > 0;
+  const text = typeof description === "string" ? description : undefined;
+  let details;
 
-  if (!hasFields && typeof description !== "string") {
-    return <p className="permission-empty">No additional details provided.</p>;
+  if (Object.keys(fields).length > 0) {
+    details = (
+      <div className="permission-details">
+        <StructuredValue value={fields} />
+      </div>
+    );
+  } else if (!text) {
+    details = (
+      <p className="permission-empty">No additional details provided.</p>
+    );
   }
 
-  return (
-    <div className="permission-details">
-      {typeof description === "string" && (
-        <p className="permission-request-description">{description}</p>
-      )}
-      {hasFields && <StructuredValue value={fields} />}
-    </div>
-  );
+  return { description: text, details };
 }

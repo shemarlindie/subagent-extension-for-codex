@@ -396,22 +396,16 @@ test.describe("when the session location cannot be verified", () => {
 
     await confirm.getByRole("button", { name: /^Delete/ }).click();
 
-    await expect(
-      page.getByText(
-        "Tasks you archive in any chat in this project appear here.",
-        { exact: true },
-      ),
-    ).toBeVisible();
+    const empty = page.getByText(
+      "Tasks you archive in this project and its worktrees appear here.",
+      { exact: true },
+    );
+
+    await expect(empty).toBeVisible();
 
     await page.reload();
     await project.getByRole("button", { name: /View archived tasks/ }).click();
-
-    await expect(
-      page.getByText(
-        "Tasks you archive in any chat in this project appear here.",
-        { exact: true },
-      ),
-    ).toBeVisible();
+    await expect(empty).toBeVisible();
   });
 });
 

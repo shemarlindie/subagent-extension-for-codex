@@ -381,51 +381,6 @@ body[data-expanded-panel="true"]
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.chat-timeline .notice {
-  margin: 0;
-}
-.workspace-fallback-notice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.notice.workspace-fallback-notice p {
-  margin: 0;
-}
-.chat-timeline .chat-budget-notice {
-  padding: 8px 10px;
-}
-.chat-budget-notice-content {
-  display: grid;
-  gap: 8px;
-  font-size: 12px;
-}
-.chat-budget-notice-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 12px;
-}
-.chat-budget-notice-header-detail {
-  color: var(--muted);
-  text-align: start;
-}
-.chat-budget-notice .chat-budget-raise {
-  margin-inline-start: 0;
-}
-.chat-budget-notice-detail {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 12px;
-  font-size: 11px;
-}
-.chat-budget-notice p {
-  margin: 0;
-  font-size: 11px;
-  color: var(--muted);
-}
 .chat-footer {
   --composer-caret-size: 28px;
   /* Center the chevron and status dot on the conversation's start edge. */
@@ -473,31 +428,6 @@ body[data-expanded-panel="true"]
 }
 .task-folder-trust {
   margin-inline: var(--detail-pad, 24px);
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-.task-folder-trust-header,
-.task-folder-trust-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.task-folder-trust-header strong {
-  font-weight: 600;
-}
-.task-folder-trust-header svg {
-  vertical-align: text-bottom;
-}
-.task-folder-trust-actions {
-  margin-inline-start: auto;
-}
-.task-folder-trust .command-value {
-  margin-top: 6px;
 }
 /* Keep the full path visible when the user decides which folder to trust. */
 .task-folder-trust .command {
@@ -505,11 +435,7 @@ body[data-expanded-panel="true"]
   overflow-wrap: anywhere;
 }
 .task-folder-trust p {
-  margin: 5px 0 0;
-  color: var(--muted);
-}
-.task-folder-trust .form-error {
-  color: var(--warn);
+  margin: 0;
 }
 
 .chat-footer > .chat-queue {
@@ -1113,14 +1039,6 @@ body[data-expanded-panel="true"]
   margin: 0;
   font-size: 12px;
 }
-.chat-budget-raise {
-  margin-inline-start: max(0px, calc(var(--detail-pad, 24px) - 8px));
-}
-.chat-budget-help {
-  margin: 0;
-  font-size: 11px;
-  color: var(--muted);
-}
 .chat-budget-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
@@ -1137,6 +1055,7 @@ body[data-expanded-panel="true"]
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
+  font-size: 12px;
 }
 .chat-budget-switch-control {
   color: var(--muted);
@@ -1193,12 +1112,9 @@ body[data-expanded-panel="true"]
   padding: 4px 8px;
   font-size: 11px;
 }
-.chat-budget-help {
-  overflow-wrap: anywhere;
-}
-.chat-budget-notice .chat-budget-error {
-  color: var(--danger);
-  margin-top: 4px;
+.chat-budget-error {
+  color: color-mix(in srgb, var(--danger) 80%, var(--text));
+  margin: 4px 0 0;
 }
 /* In the expanded panel the conversation scrolls on its own, above the composer. */
 body[data-expanded-panel="true"]

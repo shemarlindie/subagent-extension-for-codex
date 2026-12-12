@@ -300,17 +300,7 @@
   scroll-margin-block-start: 12px;
 }
 .settings-discard {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0 0 16px;
-  font-size: 12px;
-}
-.settings-discard strong {
-  flex: 1 0 100%;
-  font-size: 13px;
-  margin-bottom: 8px;
+  margin-bottom: 16px;
 }
 /* Rows stack label over control, then sit side by side when there is room. */
 .setting-row {

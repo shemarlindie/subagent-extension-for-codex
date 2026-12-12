@@ -2,6 +2,27 @@ import type { TaskDeletionPreview } from "../../../src/core/shared/tasks/deletio
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
 import { withPendingWork } from "../../../src/core/shared/tasks/pending-work.ts";
 import { reportingSessionTree } from "./codex-reporting.ts";
+import { missingTaskFolder } from "./project-scenarios.ts";
+
+function gitResources(task: Task, projectRemoval: boolean) {
+  if (
+    task.workspace_strategy !== "worktree" ||
+    (!task.workspace && !task.branch)
+  ) {
+    return;
+  }
+
+  const resources = { worktree: task.workspace, branch: task.branch };
+
+  return missingTaskFolder(task)
+    ? { retainedWorktree: { ...resources, missingCheckout: true as const } }
+    : {
+        ...resources,
+        ...(projectRemoval &&
+          task.workspace &&
+          !task.workspace_removed && { changedFiles: 2, untrackedFiles: 1 }),
+      };
+}
 
 /** The reporting fixture has a known session tree. Other recorded sessions cannot be verified. */
 export function previewTaskDeletion(
@@ -13,10 +34,16 @@ export function previewTaskDeletion(
   const repository =
     typeof args.repository === "string" ? args.repository : undefined;
 
+  const missing = Array.isArray(args.missing)
+    ? (args.missing as string[])
+    : undefined;
+
   const includeSession = args.delete_agent_task === true;
 
+  const paths = missing ?? (repository ? [repository] : undefined);
+
   const selected = tasks.filter((task) =>
-    repository ? task.repository === repository : ids.includes(task.id),
+    paths ? paths.includes(task.repository) : ids.includes(task.id),
   );
 
   const tree = selected.some(
@@ -49,9 +76,7 @@ export function previewTaskDeletion(
           id: task.id,
           title: task.title,
           repository: task.repository,
-          ...(task.workspace_strategy === "worktree"
-            ? { worktree: task.workspace, branch: task.branch }
-            : {}),
+          ...gitResources(task, !!repository),
           ...(task.error_code === "execution_lost"
             ? { worktreeWarning: task.error }
             : {}),
@@ -74,6 +99,7 @@ export function previewTaskDeletion(
     ),
     includeSession,
     ...(repository ? { project: repository } : {}),
+    ...(missing && { missing }),
     sessionDeletion: { available, message },
     ...(!includeSession || available ? { confirmation: "0".repeat(64) } : {}),
   };

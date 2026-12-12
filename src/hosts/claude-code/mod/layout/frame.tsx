@@ -1,5 +1,6 @@
 import type { RenderChildren } from "claude-code";
 
+import { READING_POSITION } from "../runtime/chat-reader.ts";
 import { Box } from "../ui/elements.ts";
 import { PopoverRoom } from "../ui/popover.tsx";
 import { view } from "../ui/view.ts";
@@ -85,6 +86,7 @@ export function Frame({
           overflowY="scroll"
           {...(desktop && fromEnd ? { justifyContent: "flex-end" } : {})}
         >
+          <ReadingPosition />
           {children}
         </Box>
         {!footerFloats && above}
@@ -151,3 +153,17 @@ const FloatingBottom = ({ row, children }: FloatingProps) => (
     </Box>
   </Box>
 );
+
+/** A temporary scroll target at the row the task list covered. */
+function ReadingPosition() {
+  const { restoreRow } = view().reader;
+
+  return restoreRow === undefined ? null : (
+    <Box
+      key={READING_POSITION}
+      position="absolute"
+      top={restoreRow}
+      height={1}
+    />
+  );
+}

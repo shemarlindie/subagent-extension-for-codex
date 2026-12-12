@@ -23,10 +23,6 @@ import {
   validateModel,
   validateReasoning,
 } from "../../../../../panel/features/delegation/model-defaults.ts";
-import {
-  projectDisplayName,
-  projectPathLabel,
-} from "../../../../../panel/features/projects/selectors.ts";
 import { Action } from "../../ui/action.tsx";
 import { Choice } from "../../ui/choice.tsx";
 import { Box } from "../../ui/elements.ts";
@@ -40,6 +36,7 @@ import { view } from "../../ui/view.ts";
 import { AttachButton, DraftFiles } from "../attachments/draft-files.tsx";
 import { FolderTrustPrompt } from "../projects/folder-trust-prompt.tsx";
 import { BudgetFields } from "./budget-fields.tsx";
+import { CheckoutChoice } from "./checkout-choice.tsx";
 import { delegateDraft, type DelegateDraft } from "./delegate-draft.ts";
 import { ModelFields } from "./model-fields.tsx";
 import { WorkspaceNote } from "./new-task-page.tsx";
@@ -60,7 +57,7 @@ function ProjectFields({ dialog, draft }: DelegateFieldProps) {
   const { values, update } = draft;
   const { repository } = values;
   const projects = taskProjects(state).filter((p) => p.kind === "repository");
-  const chosen = projects.find((p) => p.repository === repository);
+
   const allowParent = state.projects.some(({ kind }) => kind === "parent");
 
   const loading =
@@ -75,23 +72,12 @@ function ProjectFields({ dialog, draft }: DelegateFieldProps) {
 
   return (
     <Box flexDirection="column" gap="xs">
-      <Choice
+      <CheckoutChoice
         id="delegate-project"
-        label="Project"
-        help={
-          chosen &&
-          `${projectPathLabel(chosen)}${chosen.pending ? " · Chat project, added when the task starts" : ""}`
-        }
-        value={chosen ? repository : ""}
+        projects={projects}
+        value={repository}
         loading={loading}
         disabled={disabled}
-        options={[
-          ...(chosen ? [] : [{ value: "", label: "Choose a project" }]),
-          ...projects.map((project) => ({
-            value: project.repository,
-            label: projectDisplayName(project),
-          })),
-        ]}
         onSelect={(value) => update({ repository: value })}
       >
         <Action
@@ -100,7 +86,7 @@ function ProjectFields({ dialog, draft }: DelegateFieldProps) {
           disabled={state.busy || !delegateReadsReady(dialog)}
           onPress={browse}
         />
-      </Choice>
+      </CheckoutChoice>
       {allowParent && !disabled && (
         <Stacked
           label="Path"

@@ -21,11 +21,11 @@ import {
 import { Page } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
-import { Card } from "../../ui/card.tsx";
 import { Divider } from "../../ui/divider.tsx";
-import { Box, Select, Text } from "../../ui/elements.ts";
+import { Box, Select } from "../../ui/elements.ts";
 import { Failure, Help, Loading } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
+import { Notice } from "../../ui/notice.tsx";
 import { view } from "../../ui/view.ts";
 import { About } from "./about.tsx";
 import {
@@ -170,8 +170,7 @@ function DiscardPrompt() {
   const { controller, local } = view();
 
   return (
-    <Card tone="warning">
-      <Text weight="semibold">Discard unsaved changes?</Text>
+    <Notice tone="warning" heading="Discard unsaved changes?">
       <Actions>
         <Action
           id="settings-discard"
@@ -188,7 +187,7 @@ function DiscardPrompt() {
           onPress={() => local.set(DISCARDING, false)}
         />
       </Actions>
-    </Card>
+    </Notice>
   );
 }
 

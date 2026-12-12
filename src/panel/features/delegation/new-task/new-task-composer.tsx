@@ -28,7 +28,7 @@ import { FolderTrustDialog } from "../../projects/folder-trust-dialog.tsx";
 import { DELEGATE_FORM_FIELDS } from "../delegate-initial-values.ts";
 import { readFailure } from "../delegate-reads.ts";
 import type { DelegateValues } from "../delegate-values.ts";
-import { composerWorker, projectGit, taskWorkerStatus } from "../delegation.ts";
+import { composerWorker, taskWorkerStatus } from "../delegation.ts";
 import { WorkspaceNoteView } from "../fields/workspace-note-view.tsx";
 import { useAsyncDefaults, useTaskWorker } from "../use-async-defaults.ts";
 import { useProjectWorkers } from "../use-project-workers.ts";
@@ -36,6 +36,7 @@ import { workspaceNote } from "../workspace-note.ts";
 import {
   advancedDraft,
   newTaskInitialValues,
+  newTaskProjects,
   newTaskSessionId,
 } from "./new-task-values.ts";
 import { NewTaskOptions } from "./options/new-task-options.tsx";
@@ -68,7 +69,8 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
   );
 
   const attachments = useDraftFiles("newTask", sessionId, busy);
-  const initialValues = newTaskInitialValues(newTask, scope);
+  const choices = newTaskProjects(scope);
+  const initialValues = newTaskInitialValues(newTask, scope, choices);
 
   const form = useForm<DelegateValues>({
     defaultValues: { ...initialValues, ...savedAtMount },
@@ -120,8 +122,10 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
     compute: (description) => Boolean(description.trim()),
   });
 
-  // A scoped panel targets its project; the chip only shows for All projects.
-  const repository = scope.repository ?? chosenRepository;
+  // A removed checkout or a draft from another scope needs an explicit choice.
+  const checkout = choices.find((row) => row.repository === chosenRepository);
+  const repository = checkout ? checkout.repository : "";
+
   const project = useProjectWorkers(repository, scope.workers);
 
   const worker = useTaskWorker(
@@ -253,6 +257,8 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
                 <NewTaskOptions
                   newTask={newTask}
                   state={scope}
+                  choices={choices}
+                  repository={repository}
                   project={project}
                   worker={worker}
                 />
@@ -264,7 +270,12 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
                   <Button
                     variant="text"
                     className="new-task-more"
-                    disabled={busy || attachments.pending || dialogOpen}
+                    disabled={
+                      busy ||
+                      attachments.pending ||
+                      dialogOpen ||
+                      chosenRepository !== repository
+                    }
                     onClick={advanced}
                   >
                     More options…
@@ -289,7 +300,7 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
           <div className="chat-composer-field-feedback">
             <WorkspaceNoteView
               note={workspaceNote({
-                git: projectGit(scope, repository),
+                git: checkout?.git,
                 savedStrategy: newTask.defaults?.task.workspace_strategy,
                 readOnly: readOnlyRole(worker.profile),
               })}

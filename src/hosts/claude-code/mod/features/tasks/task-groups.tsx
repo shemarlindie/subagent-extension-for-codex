@@ -1,4 +1,6 @@
+import { MISSING_CHECKOUTS } from "../../../../../core/shared/projects/project-key.ts";
 import { READ_COMPLETED_PAGE_SIZE } from "../../../../../core/shared/tasks/read-completed-pages.ts";
+import type { Project } from "../../../../../panel/app/state/types.ts";
 import { projectArchive } from "../../../../../panel/features/tasks/archive/project-archive.ts";
 import {
   COLLAPSED_PROJECTS_KEY,
@@ -8,6 +10,7 @@ import {
   groupSignals,
   listedTask,
   unloadedTasks,
+  type ProjectTasks,
 } from "../../../../../panel/features/tasks/list/selectors.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import {
@@ -24,19 +27,16 @@ import { RowButton } from "../../ui/row-button.tsx";
 import { view } from "../../ui/view.ts";
 
 /** Project groups share the panel's paging rules and keep the pane's own limits. */
-export function projectGroups(tasks: Task[], countsUnloaded: boolean) {
+export function projectGroups(groups: ProjectTasks[], countsUnloaded: boolean) {
   const { state, local, controller, storage } = view();
-  const key = (repository: string) => `group-limit:${repository}`;
+  const key = (project: string) => `group-limit:${project}`;
 
-  return pagedGroups(tasks, state.search, listedTask(state), {
-    collapsed: storedStrings(COLLAPSED_PROJECTS_KEY, storage),
-    limit: (repository) =>
-      local.get<number | undefined>(key(repository), undefined),
-    setLimit: (repository, limit) => local.set(key(repository), limit),
-    unloaded: (repository) =>
-      countsUnloaded ? unloadedTasks(state, repository) : 0,
-    loadMore: (repository) =>
-      controller.readCompletedPaging.showMore(repository),
+  return pagedGroups(groups, state.search, listedTask(state), {
+    overrides: storedStrings(COLLAPSED_PROJECTS_KEY, storage),
+    limit: (project) => local.get<number | undefined>(key(project), undefined),
+    setLimit: (project, limit) => local.set(key(project), limit),
+    unloaded: (project) => (countsUnloaded ? unloadedTasks(state, project) : 0),
+    loadMore: (project) => controller.readCompletedPaging.showMore(project),
   });
 }
 
@@ -56,24 +56,25 @@ function GroupSignals({ tasks }: { tasks: Task[] }) {
 type GroupHeaderProps = {
   group: ReturnType<typeof projectGroups>[number];
   name: string;
+  target?: Project;
 };
 
 /** A project's name and count, which collapse its tasks. */
-export function GroupHeader({ group, name }: GroupHeaderProps) {
+export function GroupHeader({ group, name, target }: GroupHeaderProps) {
   const { controller, state, storage, host } = view();
-  const { repository, tasks, unloaded, open } = group;
+  const { project, tasks, unloaded, open } = group;
 
   const toggle = () => {
-    const collapsed = storedStrings(COLLAPSED_PROJECTS_KEY, storage);
-    if (!collapsed.delete(repository)) collapsed.add(repository);
-    saveStrings(COLLAPSED_PROJECTS_KEY, collapsed, storage);
+    const overrides = storedStrings(COLLAPSED_PROJECTS_KEY, storage);
+    if (!overrides.delete(project)) overrides.add(project);
+    saveStrings(COLLAPSED_PROJECTS_KEY, overrides, storage);
     host.redraw();
   };
 
   return (
     <Box alignItems="center">
       <Box flexGrow={1} flexShrink={1} flexDirection="column">
-        <RowButton id={`group-${repository}`} label={name} onPress={toggle}>
+        <RowButton id={`group-${project}`} label={name} onPress={toggle}>
           <Box columnGap={1} alignItems="center">
             <DisclosureRow
               open={open}
@@ -84,19 +85,29 @@ export function GroupHeader({ group, name }: GroupHeaderProps) {
           </Box>
         </RowButton>
       </Box>
-      <Menu
-        id={`group-${repository}`}
-        items={[
-          {
-            id: "only",
-            label: "Show only",
-            onPress: () => controller.changeProject(repository),
-          },
-          ...projectArchive(controller, state, repository).map(
-            ({ run, ...item }) => ({ ...item, onPress: run }),
-          ),
-        ]}
-      />
+      {project !== MISSING_CHECKOUTS && (
+        <Menu
+          id={`group-${project}`}
+          items={[
+            ...(target
+              ? [
+                  {
+                    id: "only",
+                    label: "Show only",
+                    onPress: () =>
+                      controller.changeProject(
+                        target.repository,
+                        target.project,
+                      ),
+                  },
+                ]
+              : []),
+            ...projectArchive(controller, state, project).map(
+              ({ run, ...item }) => ({ ...item, onPress: run }),
+            ),
+          ]}
+        />
+      )}
     </Box>
   );
 }

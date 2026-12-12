@@ -70,8 +70,19 @@ export type PersistedDialog = z.output<typeof reference> & {
 
 type PersistableDialog = Exclude<
   DialogState,
-  { kind: "attachment" | "draft-attachment" }
+  { kind: "attachment" | "draft-attachment" | "remove-missing" }
 >;
+
+/** Previews and a reviewed set of missing paths last only until reload. */
+export function canPersistDialog(
+  dialog: DialogState,
+): dialog is PersistableDialog {
+  return (
+    dialog.kind !== "attachment" &&
+    dialog.kind !== "draft-attachment" &&
+    dialog.kind !== "remove-missing"
+  );
+}
 
 /** Projects and tasks persist by identity. The schema selects each dialog's fields. */
 export function persistDialog(dialog: PersistableDialog): PersistedDialog {

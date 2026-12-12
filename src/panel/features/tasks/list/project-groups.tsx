@@ -1,10 +1,12 @@
 import { Accordion } from "@base-ui/react/accordion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import type { Task } from "../../../app/state/types.ts";
+import { MISSING_CHECKOUTS } from "../../../../core/shared/projects/project-key.ts";
+import type { Project, Task } from "../../../app/state/types.ts";
 import { useCollapsedProjects } from "./collapsed-projects.ts";
 import { pagedGroups } from "./paged-groups.ts";
 import { ProjectGroupMenu } from "./project-group-menu.tsx";
+import type { ProjectTasks } from "./selectors.ts";
 import { TaskGroup } from "./task-group.tsx";
 
 /**
@@ -13,19 +15,19 @@ import { TaskGroup } from "./task-group.tsx";
  * loads its next page of them.
  */
 export function useProjectGroups(
-  tasks: Task[],
+  groups: ProjectTasks[],
   search: string,
-  current?: string,
-  unloaded: (repository: string) => number = () => 0,
-  loadMore: (repository: string) => void = () => {},
+  current: string | undefined,
+  unloaded: (project: string) => number,
+  loadMore: (project: string) => void,
 ) {
-  const [collapsed, setGroupOpen] = useCollapsedProjects();
+  const [overrides, setGroupOpen] = useCollapsedProjects();
   // How many rows each group shows, for groups that show more than the first few.
   const [limits, setLimits] = useState<ReadonlyMap<string, number>>(new Map());
   const revealed = useRef(current);
 
   // An empty or single-project list unmounts the accordion.
-  if (!tasks.length && limits.size) setLimits(new Map());
+  if (!groups.length && limits.size) setLimits(new Map());
 
   // Choosing a task from outside the list, such as a toast, opens its group.
   useEffect(() => {
@@ -33,41 +35,45 @@ export function useProjectGroups(
 
     revealed.current = current;
 
-    const repository = tasks.find((task) => task.id === current)?.repository;
-    if (repository) setGroupOpen(repository, true);
-  }, [current, tasks, setGroupOpen]);
+    const group = groups.find(({ tasks }) =>
+      tasks.some((task) => task.id === current),
+    );
 
-  const setGroupLimit = (repository: string, limit?: number) =>
+    if (group) setGroupOpen(group.project, true);
+  }, [current, groups, setGroupOpen]);
+
+  const setOpenGroups = (open: string[]) => {
+    for (const { project } of groups) {
+      setGroupOpen(project, open.includes(project));
+    }
+  };
+
+  const setGroupLimit = (project: string, limit?: number) =>
     setLimits((current) => {
       const next = new Map(current);
 
-      if (limit) next.set(repository, limit);
-      else next.delete(repository);
+      if (limit) next.set(project, limit);
+      else next.delete(project);
 
       return next;
     });
 
-  const groups = pagedGroups(tasks, search, current, {
-    collapsed,
-    limit: (repository) => limits.get(repository),
-    setLimit: setGroupLimit,
-    unloaded,
-    loadMore,
-  });
-
   return {
-    groups,
-    setOpenGroups: (open: string[]) => {
-      for (const { repository } of groups) {
-        setGroupOpen(repository, open.includes(repository));
-      }
-    },
+    groups: pagedGroups(groups, search, current, {
+      overrides,
+      limit: (project) => limits.get(project),
+      setLimit: setGroupLimit,
+      unloaded,
+      loadMore,
+    }),
+    setOpenGroups,
   };
 }
 
 type ProjectGroupsProps = {
   model: ReturnType<typeof useProjectGroups>;
-  projectName: (repository: string) => string;
+  choices: Map<string, Project>;
+  projectName: (project: string) => string;
   /** The project whose next page of read completed tasks is loading. */
   loading?: string;
   renderRows: (tasks: Task[]) => ReactNode;
@@ -76,6 +82,7 @@ type ProjectGroupsProps = {
 /** The all-projects task list accordion. */
 export function ProjectGroups({
   model,
+  choices,
   projectName,
   loading,
   renderRows,
@@ -83,24 +90,27 @@ export function ProjectGroups({
   return (
     <Accordion.Root
       multiple
-      value={model.groups.flatMap(({ repository, open }) =>
-        open ? [repository] : [],
+      value={model.groups.flatMap(({ project, open }) =>
+        open ? [project] : [],
       )}
       onValueChange={model.setOpenGroups}
     >
       {model.groups.map(({ showMore, showLess, ...group }) => (
         <TaskGroup
-          key={group.repository}
+          key={group.project}
           {...group}
-          name={projectName(group.repository)}
-          loading={loading === group.repository}
+          name={projectName(group.project)}
+          loading={loading === group.project}
           onShowMore={showMore}
           onShowLess={showLess}
           actions={
-            <ProjectGroupMenu
-              repository={group.repository}
-              name={projectName(group.repository)}
-            />
+            group.project !== MISSING_CHECKOUTS && (
+              <ProjectGroupMenu
+                target={choices.get(group.project)}
+                project={group.project}
+                name={projectName(group.project)}
+              />
+            )
           }
           renderRows={renderRows}
         />

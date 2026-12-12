@@ -37,25 +37,8 @@
   background: var(--hover);
 }
 /* Long titles stop short of the row, so other chips still fit beside them. */
-.attachment-chip-title {
-  min-width: 0;
+.attachment-chip .middle-ellipsis {
   max-width: 16rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* A split title truncates its start and keeps its end. */
-.attachment-chip-title[data-split] {
-  display: flex;
-}
-.attachment-chip-title[data-split] > span {
-  flex: none;
-  white-space: pre;
-}
-.attachment-chip-title[data-split] > .attachment-chip-title-start {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 /* A cut-off title shows in full, muted, above the summary every chip shows. */
 .attachment-chip-tooltip-title {

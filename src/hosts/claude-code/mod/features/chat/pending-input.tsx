@@ -3,10 +3,10 @@ import { pendingQuestions } from "../../../../../panel/app/state/selectors.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
-import { Card } from "../../ui/card.tsx";
 import { Text } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
+import { Notice } from "../../ui/notice.tsx";
 import { view } from "../../ui/view.ts";
 import { ValueView } from "../files/value-view.tsx";
 import { QuestionForm } from "./question-form.tsx";
@@ -35,8 +35,7 @@ export function PermissionRequest({ task, request }: PermissionRequestProps) {
   };
 
   return (
-    <Card tone="warning">
-      <Text weight="semibold">Permission request: {request.tool}</Text>
+    <Notice tone="plain" heading="Permission request" metadata={request.tool}>
       {request.presentation?.description &&
         request.presentation.description !== request.input.description && (
           <Text>{presentation.description}</Text>
@@ -52,6 +51,7 @@ export function PermissionRequest({ task, request }: PermissionRequestProps) {
       )}
       <Field
         id={key}
+        label={`Permission request for ${request.tool}`}
         placeholder="Message to worker (optional)"
         value={local.get(key, "")}
         rows={2}
@@ -73,7 +73,7 @@ export function PermissionRequest({ task, request }: PermissionRequestProps) {
           onPress={() => decide(true)}
         />
       </Actions>
-    </Card>
+    </Notice>
   );
 }
 

@@ -19,8 +19,7 @@ import {
   newMessagesIndex,
 } from "../../../../../panel/features/tasks/unread/new-messages.ts";
 import { formatUserDateTime } from "../../../../../panel/shared/utils/user-date-time.ts";
-import { NoticeLine } from "../../layout/notices.tsx";
-import { Action } from "../../ui/action.tsx";
+import { Action, IconAction } from "../../ui/action.tsx";
 import { Card } from "../../ui/card.tsx";
 import { Disclosure } from "../../ui/disclosure.tsx";
 import { Divider } from "../../ui/divider.tsx";
@@ -28,6 +27,7 @@ import { Box, Text } from "../../ui/elements.ts";
 import { Empty, Failure, Help, Loading } from "../../ui/feedback.tsx";
 import { Icon } from "../../ui/icon.tsx";
 import { Marked } from "../../ui/marked.tsx";
+import { Notice } from "../../ui/notice.tsx";
 import { view } from "../../ui/view.ts";
 import { BudgetNotice } from "./budget-notice.tsx";
 import { ChildCard } from "./child-agents.tsx";
@@ -199,13 +199,14 @@ function WorkspaceNotice({ task }: { task: Task }) {
   if (!reason || noticeDismissed(FALLBACK_NOTICES, task.id)) return null;
 
   return (
-    <Card>
-      <NoticeLine
-        id="workspace"
-        text={reason}
-        onDismiss={() => dismissNotice(FALLBACK_NOTICES, task.id)}
+    <Notice tone="warning" message={reason}>
+      <IconAction
+        id="workspace-dismiss"
+        icon="close"
+        label="Dismiss"
+        onPress={() => dismissNotice(FALLBACK_NOTICES, task.id)}
       />
-    </Card>
+    </Notice>
   );
 }
 

@@ -59,8 +59,9 @@ test("permission request is actionable inline with a focused optional message", 
     </ControllerContext.Provider>,
   );
 
-  assert.ok(view.getByRole("heading", { name: "Bash" }));
-  assert.ok(view.getByText("Permission request"));
+  assert.ok(view.getByRole("heading", { name: "Permission request" }));
+  assert.ok(view.getByRole("form", { name: "Permission request: Bash" }));
+  assert.ok(view.getByText("Bash"));
   assert.ok(view.getByText("Command"));
   assert.equal(view.getByText("npm run typecheck").tagName, "PRE");
   assert.ok(view.getByRole("button", { name: "Deny" }));

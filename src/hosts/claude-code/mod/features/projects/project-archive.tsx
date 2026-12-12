@@ -1,4 +1,5 @@
 import type { Task } from "../../../../../panel/app/state/types.ts";
+import { checkoutLabel } from "../../../../../panel/features/projects/selectors.ts";
 import { formatArchivedAt } from "../../../../../panel/features/tasks/archive/archived-at.ts";
 import { readArchivedTasks } from "../../../../../panel/features/tasks/archive/project-archive.ts";
 import { deleteTasks } from "../../../../../panel/features/tasks/controls/task-deletion.ts";
@@ -75,7 +76,7 @@ function DeleteConfirm({ ids, onDone }: DeleteConfirmProps) {
 }
 
 type ProjectArchiveProps = {
-  repository: string;
+  repository?: string;
   name: string;
   onBack: () => void;
 };
@@ -124,8 +125,12 @@ export function ProjectArchive({
 
   return (
     <Page
-      title={`${name} archive`}
-      subtitle="Tasks archived from any chat in this project"
+      title={repository ? `${name} archive` : name}
+      subtitle={
+        repository
+          ? "Tasks archived from any chat in this project"
+          : "Tasks outside saved projects"
+      }
       backLabel="Projects"
       backDisabled={state.busy}
       onBack={() => {
@@ -135,11 +140,7 @@ export function ProjectArchive({
     >
       {read.loading && <Loading />}
       {read.error && <Failure>{read.error}</Failure>}
-      {read.value && !tasks.length && (
-        <Empty>
-          Tasks you archive in any chat in this project appear here.
-        </Empty>
-      )}
+      {read.value && !tasks.length && <Empty>No archived tasks here.</Empty>}
       {tasks.length > 0 && (
         <Box columnGap="xs" rowGap="xs" flexWrap="wrap" alignItems="center">
           <Box flexGrow={1}>
@@ -185,7 +186,9 @@ export function ProjectArchive({
         {tasks.map((task) => (
           <Toggle
             id={`archived-${task.id}`}
-            label={task.title}
+            label={[task.title, checkoutLabel(task)]
+              .filter(Boolean)
+              .join(" · ")}
             help={
               task.archived_at
                 ? `Archived ${formatArchivedAt(task.archived_at, state.host)}`

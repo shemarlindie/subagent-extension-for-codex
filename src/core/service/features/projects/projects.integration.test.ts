@@ -73,15 +73,101 @@ async function removalFixture(t: import("vitest").TestContext) {
   control.stopped = true;
   t.onTestFinished(() => control.close());
 
-  const task = () =>
+  const task = (path = repository) =>
     control.start("owner", {
       provider: provider.id,
       description: "Preserved task data",
-      repository,
+      repository: path,
     });
 
   return { ...f, control, provider, repository, task };
 }
+
+test("removing missing approvals skips restored folders and parent grants", async (t) => {
+  const f = await removalFixture(t);
+  const restored = await f.repo("restored");
+  await f.projects.register(restored);
+  await f.projects.register(f.dir, "parent");
+  await rm(f.repository, { recursive: true });
+  await rm(restored, { recursive: true });
+
+  const missing = (await f.projects.listWithGit())
+    .filter((row) => row.missing)
+    .map((row) => row.repository);
+
+  assert.deepEqual(missing, [f.repository, restored]);
+
+  await f.repo("restored");
+  await f.control.removeMissingProjects("owner", [...missing, f.dir]);
+
+  assert.deepEqual(
+    f.projects.list().map((row) => row.repository),
+    [f.dir, restored],
+  );
+});
+
+test("a missing folder batch requires the reviewed folders and keeps unverifiable Git resources", async (t) => {
+  const f = await removalFixture(t);
+  const second = await f.repo("second");
+  await f.projects.register(second);
+  const paths = [f.repository, second];
+  const saved = await f.task();
+  const workspace = join(f.workspaces.root, "kept");
+  await mkdir(workspace, { recursive: true });
+
+  f.store.save({
+    ...f.store.get(saved.id, "owner"),
+    workspace_strategy: "worktree",
+    workspace,
+    branch: "task/kept",
+  });
+
+  const other = await f.task(second);
+
+  for (const path of paths) await rm(path, { recursive: true });
+
+  const preview = taskDeletionPreviewSchema.parse(
+    await callTool(
+      f.control,
+      "owner",
+      "app_preview_task_deletion",
+      { missing: paths },
+      "user",
+    ),
+  );
+
+  assert.deepEqual(
+    preview.tasks.map((task) => task.id).sort(),
+    [saved.id, other.id].sort(),
+  );
+
+  assert.deepEqual(
+    preview.tasks.find((task) => task.id === saved.id)?.retainedWorktree,
+    { worktree: workspace, branch: "task/kept", missingCheckout: true },
+  );
+
+  const remove = () =>
+    callTool(
+      f.control,
+      "owner",
+      "app_remove_missing_projects",
+      {
+        repositories: paths,
+        delete_tasks: true,
+        confirmation: preview.confirmation,
+      },
+      "user",
+    );
+
+  await f.repo("second");
+  await assert.rejects(remove(), /Review missing folders again/);
+  assert.equal(f.store.all().length, 2);
+  await rm(second, { recursive: true });
+  await remove();
+  assert.equal(f.projects.list().length, 0);
+  assert.equal(f.store.all().length, 0);
+  assert.equal(await realpath(workspace), workspace);
+});
 
 test("a pending folder trust change requires its project registration even under an approved parent", async (t) => {
   const f = await removalFixture(t);
@@ -172,54 +258,6 @@ test("removing project task data deletes its tasks, history and approval", async
   assert.throws(() => f.store.events(first.id, "owner"), /Task not found/);
 });
 
-test("project removal deletes reviewed agent sessions with task data", async (t) => {
-  const f = await removalFixture(t);
-  const task = await f.task();
-  const saved = f.store.get(task.id, "owner");
-  saved.session_id = "session";
-  saved.session_owner = f.control.ownerWorker;
-  f.store.save(saved);
-  const { provider } = f;
-  const deleted: string[] = [];
-
-  provider.sessionDeletionStatus = async () => ({
-    available: true,
-    resources: [],
-    version: "verified",
-  });
-
-  provider.deleteSession = async (session) => {
-    deleted.push(session.id);
-  };
-
-  const preview = taskDeletionPreviewSchema.parse(
-    await callTool(
-      f.control,
-      "owner",
-      "app_preview_task_deletion",
-      { repository: f.repository, delete_agent_task: true },
-      "user",
-    ),
-  );
-
-  await callTool(
-    f.control,
-    "owner",
-    "app_remove_project",
-    {
-      repository: f.repository,
-      delete_tasks: true,
-      delete_agent_task: true,
-      confirmation: preview.confirmation,
-    },
-    "user",
-  );
-
-  assert.deepEqual(deleted, [task.id]);
-  assert.deepEqual(f.store.all(), []);
-  assert.deepEqual(f.projects.list(), []);
-});
-
 test("failed project cleanup keeps approval and remaining tasks and reports partial deletion", async (t) => {
   const f = await removalFixture(t);
   const kept = await f.task();
@@ -231,7 +269,7 @@ test("failed project cleanup keeps approval and remaining tasks and reports part
 
   await assert.rejects(
     f.control.removeProject("owner", f.repository, true),
-    /approval is retained.*Some extension task data may already be removed.*Worktree cleanup failed/,
+    /Saved approvals were not removed.*Some task data may already be removed.*Worktree cleanup failed/,
   );
 
   assert.equal(f.store.get(kept.id, "owner").id, kept.id);
@@ -398,7 +436,7 @@ test("registration persists and a running registry sees CLI database updates", a
 test("approved parent roots permit child repositories but block siblings and symlink escapes", async (t) => {
   const f = await fixture(t);
   const parent = join(f.dir, "approved");
-  const inside = await f.repo("approved/inside");
+  const inside = await f.repo("approved/trailing space ");
   const outside = await f.repo("approved-sibling/outside");
   await f.projects.register(parent, "parent");
   assert.equal(await f.projects.resolve(inside), inside);

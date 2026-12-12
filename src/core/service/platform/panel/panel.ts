@@ -13,6 +13,7 @@ type PanelContext = {
   panel_scope: {
     conversation_id: string | null;
     repository?: string;
+    project?: string;
     revision?: string;
   };
   panel_selection?: { task_id: string };
@@ -39,7 +40,7 @@ export function delegationPanel(
     uri: host.uri,
     tool: {
       description:
-        "Open the Delegated Work panel beside this chat when the host supports it. Pass task_id to show an existing task, or a registered repository and revision to prefill New task. Task tools work without the panel.",
+        "Open the Delegated Work panel beside this chat when the host supports it. Pass task_id to show an existing task, or an approved repository and revision to prefill New task. Task tools work without the panel.",
       title: "Delegated Work",
       icons: productGlyphIcons,
       inputSchema: panelContextInput,
@@ -68,7 +69,9 @@ export function delegationPanel(
           ...(initialTasks
             ? initialTasks({
                 conversation: resolved.panel_scope.conversation_id ?? undefined,
-                repository: resolved.panel_scope.repository,
+                project:
+                  resolved.panel_scope.project ??
+                  resolved.panel_scope.repository,
                 archived: "exclude",
                 include: selected ? [selected] : [],
               })

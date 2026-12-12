@@ -1,7 +1,10 @@
 import type { Controller } from "../../../../panel/app/state/controller.ts";
 import { selectedTask } from "../../../../panel/app/state/selectors.ts";
 import type { Task } from "../../../../panel/app/state/types.ts";
-import type { TimelineItem } from "../../../../panel/features/tasks/chat/chat-model.ts";
+import {
+  chatEnd,
+  type TimelineItem,
+} from "../../../../panel/features/tasks/chat/chat-model.ts";
 import {
   NEW_MESSAGES_ID,
   newMessagesIndex,
@@ -19,8 +22,16 @@ type Opened = {
   atLatest: boolean;
 };
 
+type Covered = {
+  task: string;
+  tab: string;
+  offset: number;
+  end: ReturnType<typeof chatEnd>;
+};
+
 /** Long enough for new rows to draw before the view moves to them. */
 const SCROLL_DELAY_MS = 120;
+export const READING_POSITION = "reading-position";
 
 /**
  * Follows the open task's Chat: opens it at its new messages or its end, keeps
@@ -31,6 +42,10 @@ export class ChatReader {
   private opened?: Opened;
   /** The page, task and tab on screen, each of which starts at its top. */
   private place = "";
+  private covered?: Covered;
+
+  /** The pane can scroll to a drawn key, but not directly to a row number. */
+  restoreRow?: number;
   /** Activity's latest event is in view. */
   private atLatestEvent = true;
   private timer?: ReturnType<typeof setTimeout>;
@@ -38,7 +53,7 @@ export class ChatReader {
 
   constructor(
     private controller: Controller,
-    private host: Host,
+    private host: Pick<Host, "scrollTo" | "redraw">,
     private shown: () => boolean,
   ) {
     controller.subscribe(() => this.update());
@@ -81,6 +96,22 @@ export class ChatReader {
     this.controller.taskActions.unread.release(opened.task);
     this.update();
     this.host.redraw();
+  }
+
+  /** Remember what was visible before the list takes over the pane. */
+  showList(offset: number) {
+    const state = this.controller.getSnapshot();
+
+    if (state.selected) {
+      this.covered = {
+        task: state.selected,
+        tab: state.tab,
+        offset,
+        end: chatEnd(state),
+      };
+    }
+
+    this.controller.selection.showList();
   }
 
   /** Reports where the pane's window is, on each drawing. */
@@ -131,10 +162,35 @@ export class ChatReader {
       return;
     }
 
-    const place = `${state.page}:${state.selected ?? ""}:${state.tab}`;
+    const place =
+      state.page === "tasks" && state.browsing && !state.newTask
+        ? "list"
+        : `${state.page}:${state.selected ?? ""}:${state.tab}`;
+
     const moved = place !== this.place;
-    if (moved) this.cancelScroll();
+
+    if (moved) {
+      this.cancelScroll();
+      this.restoreRow = undefined;
+    }
+
     this.place = place;
+
+    const covered = this.covered;
+
+    if (covered && (!state.browsing || covered.task !== state.selected)) {
+      this.covered = undefined;
+
+      if (
+        state.page === "tasks" &&
+        covered.task === state.selected &&
+        covered.tab === state.tab
+      ) {
+        this.restore(covered);
+
+        return;
+      }
+    }
 
     const task = this.chatTask();
 
@@ -148,6 +204,35 @@ export class ChatReader {
     }
 
     this.followChat(task, moved);
+  }
+
+  private restore(covered: Covered) {
+    const task = this.chatTask();
+
+    if (task) {
+      const end = chatEnd(this.controller.getSnapshot());
+
+      const unchanged =
+        end.id === covered.end.id && end.text === covered.end.text;
+
+      if (!this.opened?.loaded || (this.opened.atLatest && unchanged)) {
+        this.followChat(task, true);
+
+        return;
+      }
+
+      this.opened.atLatest = false;
+    } else if (this.followsEvents() && this.atLatestEvent) {
+      this.startPage();
+
+      return;
+    }
+
+    this.restoreRow = covered.offset;
+
+    this.scroll({ key: READING_POSITION }, () => {
+      this.restoreRow = undefined;
+    });
   }
 
   private followChat(task: Task, moved: boolean) {
@@ -234,6 +319,7 @@ export class ChatReader {
 
     return (
       state.page === "tasks" &&
+      !state.browsing &&
       state.tab === "activity" &&
       !state.newTask &&
       Boolean(selectedTask(state))
@@ -244,7 +330,10 @@ export class ChatReader {
   private chatTask(): Task | undefined {
     const state = this.controller.getSnapshot();
 
-    return state.page === "tasks" && state.tab === "chat" && !state.newTask
+    return state.page === "tasks" &&
+      !state.browsing &&
+      state.tab === "chat" &&
+      !state.newTask
       ? selectedTask(state)
       : undefined;
   }
@@ -278,7 +367,13 @@ export class ChatReader {
     const timer = setTimeout(() => {
       this.controller.run(async () => {
         try {
-          await this.host.scrollTo(target);
+          await this.host.scrollTo(
+            target,
+            typeof target === "object" && target.key === READING_POSITION
+              ? "start"
+              : undefined,
+          );
+
           if (timer !== this.timer || !measure) return;
           this.measuring = measure;
           this.host.redraw();

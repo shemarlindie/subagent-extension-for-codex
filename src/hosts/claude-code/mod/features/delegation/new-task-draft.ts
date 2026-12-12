@@ -8,6 +8,7 @@ import {
 } from "../../../../../panel/features/delegation/delegation.ts";
 import {
   newTaskInitialValues,
+  newTaskProjects,
   newTaskSessionId,
   profileValues,
 } from "../../../../../panel/features/delegation/new-task/new-task-values.ts";
@@ -59,10 +60,14 @@ export function newTaskDraft(newTask: NewTaskState) {
   }
 
   const { draft } = controller.session.get("newTask", id);
-  const values = { ...newTaskInitialValues(newTask, state), ...draft };
+  const choices = newTaskProjects(state);
+  const values = { ...newTaskInitialValues(newTask, state, choices), ...draft };
 
-  // A scoped panel targets its project.
-  const repository = state.repository ?? values.repository;
+  // A saved draft can name a checkout outside the current project.
+  const repository =
+    choices.find((row) => row.repository === values.repository)?.repository ??
+    "";
+
   const project = projectWorkers(repository || undefined, state.workers);
 
   const place = (target: Pick<DelegateValues, "profile" | "model">) =>
@@ -116,6 +121,7 @@ export function newTaskDraft(newTask: NewTaskState) {
 
   return {
     id,
+    choices,
     values: { ...values, repository },
     worker,
     project,

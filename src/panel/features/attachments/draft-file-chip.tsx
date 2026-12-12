@@ -4,10 +4,11 @@ import { OCTET_STREAM } from "../../../core/shared/attachments/file-type.ts";
 import { useSnapshot } from "../../app/state/controller-context.tsx";
 import { Icon } from "../../shared/components/icons/icons.tsx";
 import { LoadingSpinner } from "../../shared/components/loading-spinner/loading-spinner.tsx";
+import { MiddleEllipsis } from "../../shared/components/middle-ellipsis.tsx";
 import { TooltipWrapper } from "../../shared/components/tooltip.tsx";
 import { formatBytes } from "../../shared/utils/format.ts";
 import { useSingleFlight } from "../../shared/utils/use-single-flight.ts";
-import { AttachmentChipTitle, titleTruncated } from "./attachment-chip.tsx";
+import { titleTruncated } from "./attachment-chip.tsx";
 import { draftPreviewable, type DraftFile } from "./draft-file.ts";
 
 type DraftFileChipContentProps = {
@@ -44,7 +45,7 @@ export function DraftFileChipContent({
       >
         {lead}
       </span>
-      <AttachmentChipTitle title={file.name} />
+      <MiddleEllipsis keepEnd={12} text={file.name} />
       <span className="attachment-chip-size">{formatBytes(file.size)}</span>
     </>
   );

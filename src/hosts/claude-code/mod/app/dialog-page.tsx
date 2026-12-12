@@ -15,10 +15,8 @@ import {
   RespondForm,
   WorktreeForm,
 } from "../features/dialogs/task-dialogs.tsx";
-import {
-  ProjectForm,
-  RemoveProjectForm,
-} from "../features/projects/project-forms.tsx";
+import { ProjectForm } from "../features/projects/project-forms.tsx";
+import { RemoveProjectForm } from "../features/projects/remove-project-form.tsx";
 import { Page } from "../layout/page.tsx";
 import { view } from "../ui/view.ts";
 
@@ -71,9 +69,13 @@ function dialogContent(
       };
     case "project":
       return { title: "Add project", form: <ProjectForm dialog={dialog} /> };
+    case "remove-missing":
     case "remove-project":
       return {
-        title: "Remove project?",
+        title:
+          dialog.kind === "remove-missing"
+            ? "Remove missing projects?"
+            : "Remove project?",
         form: <RemoveProjectForm dialog={dialog} />,
       };
     case "delegate":

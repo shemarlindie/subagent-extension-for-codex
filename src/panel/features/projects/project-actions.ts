@@ -160,7 +160,7 @@ export class ProjectActions {
       if (change) this.context.undo.record(change);
 
       if (name === undefined) {
-        this.reconcileRemoval(repository, removal.deleteTasks);
+        this.reconcileRemoval(repository, removal.deleteTasks, projects);
       }
     } catch (error) {
       if (active()) this.patch({ formError: errorMessage(error) });
@@ -188,11 +188,21 @@ export class ProjectActions {
   }
 
   /** A removed approval or its deleted selected task returns to the global list. */
-  private reconcileRemoval(repository: string, deleteTasks: boolean) {
+  private reconcileRemoval(
+    repository: string,
+    deleteTasks: boolean,
+    previous: Project[],
+  ) {
     const state = this.state();
 
     if (
       state.repository === repository ||
+      previous.some(
+        (row) =>
+          row.inherited &&
+          row.project === repository &&
+          row.repository === state.repository,
+      ) ||
       (deleteTasks && selectedTask(state)?.repository === repository)
     ) {
       this.patch({ busy: false });
@@ -231,6 +241,14 @@ export class ProjectActions {
       const picked = await this.browse();
       // A picker can outlive its chat; only the original draft may register its selection.
       if (!picked.repository || !active()) return;
+
+      if (
+        this.state().projects.some(
+          (row) => row.inherited && row.repository === picked.repository,
+        )
+      ) {
+        return picked.repository;
+      }
 
       const registered = await this.registerAndList(picked.repository);
       if (!active()) return;

@@ -39,10 +39,8 @@ the checkout's service on port 17317, and a plugin update can
 [hand over](task-continuation.md#updates-and-service-handoff) a checkout service
 that a stdio proxy started.
 
-With **Automatically add chat projects** on (the default), starting a task from
-a chat registers its Git root. Use **Manage projects… → Add project** or
-`npm run projects` to register others. See
-[Repository access](configuration.md#repository-access).
+Use `npm run projects` to manage
+[repository access](configuration.md#repository-access) from the checkout.
 
 ## Choosing a development tool
 

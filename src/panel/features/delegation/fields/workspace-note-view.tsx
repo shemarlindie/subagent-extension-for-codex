@@ -15,10 +15,9 @@ export const WorkspaceNoteView = memo(function WorkspaceNoteView({
 
   return (
     <Notice
-      tone={note.warning ? "warning" : "plain"}
+      tone={note.warning ? "warning" : "info"}
       className="workspace-note"
-    >
-      <p>{note.message}</p>
-    </Notice>
+      message={note.message}
+    />
   );
 });

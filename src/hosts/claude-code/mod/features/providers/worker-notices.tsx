@@ -7,8 +7,8 @@ import {
 import type { Worker } from "../../../../../panel/features/providers/types.ts";
 import { formatUserDateTime } from "../../../../../panel/shared/utils/user-date-time.ts";
 import { IconAction } from "../../ui/action.tsx";
-import { Card } from "../../ui/card.tsx";
-import { Box, Text } from "../../ui/elements.ts";
+import { Box } from "../../ui/elements.ts";
+import { Notice } from "../../ui/notice.tsx";
 import { view } from "../../ui/view.ts";
 
 const DATE_ONLY = {
@@ -28,12 +28,14 @@ function SignInNotice({ worker }: { worker: Worker }) {
   const date = formatUserDateTime(expiry.endsAt, state.host, DATE_ONLY);
 
   return (
-    <Box columnGap="xs" alignItems="center">
-      <Text color="warning" size="footnote">
-        {expiry.ended
+    <Notice
+      tone="warning"
+      message={
+        expiry.ended
           ? `${name} sign-in may have ended. If tasks are refused, run ${command} in a terminal to sign in again.`
-          : `${name} sign-in ends by ${date}. Run ${command} in a terminal to sign in again.`}
-      </Text>
+          : `${name} sign-in ends by ${date}. Run ${command} in a terminal to sign in again.`
+      }
+    >
       <IconAction
         icon="close"
         id={`sign-in-dismiss-${worker.provider}`}
@@ -43,7 +45,7 @@ function SignInNotice({ worker }: { worker: Worker }) {
           host.redraw();
         }}
       />
-    </Box>
+    </Notice>
   );
 }
 
@@ -55,12 +57,11 @@ export function WorkerNotices() {
     <Box flexDirection="column">
       {workers.map(({ provider, readiness }) =>
         readiness?.ready === false ? (
-          <Card tone="warning">
-            <Text weight="semibold">
-              {providerName(provider, workers)} can't start tasks
-            </Text>
-            <Text>{readiness.message}</Text>
-          </Card>
+          <Notice
+            tone="error"
+            heading={`${providerName(provider, workers)} can't start tasks`}
+            message={readiness.message}
+          />
         ) : null,
       )}
       {workers.map((worker) => (

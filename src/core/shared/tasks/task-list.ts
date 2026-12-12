@@ -15,11 +15,20 @@ export const matchesSearch = (
     title?: string | null;
     description?: string | null;
     worker_profile?: string | null;
+    repository?: string;
+    checkout_branch?: string | null;
   },
   search: string,
 ) =>
   !search ||
-  [task.title, task.description, task.worker_profile, task.id]
+  [
+    task.title,
+    task.description,
+    task.worker_profile,
+    task.id,
+    task.repository,
+    task.checkout_branch,
+  ]
     .join(" ")
     .toLowerCase()
     .includes(search.toLowerCase());
@@ -83,10 +92,10 @@ export type PanelTaskMarks = {
 };
 
 /**
- * The panel's task list. `read_completed` counts, by repository, the
+ * The panel's task list. `read_completed` counts, by project, the
  * completed tasks the user has read that it leaves out, and
  * `read_completed_matching` those that match a paged read's search. A paged
- * read returns each repository's cursor in `read_completed_through`.
+ * read returns each project's cursor in `read_completed_through`.
  */
 export type PanelTaskList = {
   tasks: PanelTask[];

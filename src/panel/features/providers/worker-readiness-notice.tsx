@@ -19,14 +19,18 @@ export function WorkerReadinessNotice() {
       {unready.length > 0 && (
         <div className="worker-readiness" role="alert">
           {unready.map((worker) => (
-            <Notice key={worker.provider} tone="error">
-              <strong>
-                {providerMetadata(worker.provider, worker.metadata)
-                  ?.displayName ?? worker.provider}{" "}
-                can't start tasks
-              </strong>
-              <p>{worker.readiness.message}</p>
-            </Notice>
+            <Notice
+              key={worker.provider}
+              tone="error"
+              heading={
+                <>
+                  {providerMetadata(worker.provider, worker.metadata)
+                    ?.displayName ?? worker.provider}{" "}
+                  can't start tasks
+                </>
+              }
+              message={worker.readiness.message}
+            />
           ))}
         </div>
       )}
