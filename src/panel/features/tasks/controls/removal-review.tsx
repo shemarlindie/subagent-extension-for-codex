@@ -1,9 +1,10 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import type { TaskDeletionTarget } from "../../../../core/shared/tasks/deletion-contract.ts";
 import { Button } from "../../../shared/components/button/button.tsx";
 import { MotionContent } from "../../../shared/components/motion/motion-content.tsx";
+import { BackButton } from "../../../shared/components/navigation/back-button.tsx";
 import { SearchField } from "../../../shared/components/search/search-field.tsx";
 import { TaskDeletionTargetItem } from "./task-deletion-target.tsx";
 
@@ -17,6 +18,8 @@ type RemovalReviewProps = {
 
 /** Only the review list is filtered. The confirmation always covers the full selection. */
 export function RemovalReview({ items, label, title }: RemovalReviewProps) {
+  const popup = useRef<HTMLDivElement>(null);
+
   return (
     <Dialog.Root>
       <Dialog.Trigger className="removal-review-trigger">
@@ -27,10 +30,21 @@ export function RemovalReview({ items, label, title }: RemovalReviewProps) {
           forceRender
           className="dialog-overlay removal-review-overlay"
         />
-        <Dialog.Popup className="dialog removal-review">
+        <Dialog.Popup
+          className="dialog removal-review"
+          ref={popup}
+          initialFocus={() =>
+            popup.current?.querySelector<HTMLInputElement>(
+              'input[type="search"]',
+            ) ?? true
+          }
+        >
           <div className="dialog-heading">
+            <Dialog.Close
+              aria-label="Back to project removal"
+              render={<BackButton label="project removal" />}
+            />
             <Dialog.Title>{title}</Dialog.Title>
-            <Dialog.Close>Back</Dialog.Close>
           </div>
           <ReviewList items={items} />
         </Dialog.Popup>

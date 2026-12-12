@@ -189,9 +189,10 @@
   overflow-wrap: anywhere;
 }
 .removal-review .dialog-heading {
-  padding-right: var(--dialog-pad);
+  padding: var(--dialog-pad) var(--dialog-pad) 0 calc(var(--dialog-pad) - 10px);
+  margin-bottom: 14px;
   align-items: center;
-  padding-bottom: 14px;
+  gap: 6px;
 }
 .removal-review h2 {
   margin-bottom: 0;
