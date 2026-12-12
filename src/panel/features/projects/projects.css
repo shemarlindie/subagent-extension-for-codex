@@ -241,6 +241,37 @@
   color: var(--muted);
 }
 
+.dialog:has(.remove-project-form) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.remove-project-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.remove-project-options {
+  flex: 1;
+  overflow: auto;
+  margin-inline: calc(-1 * var(--dialog-pad));
+  padding-inline: var(--dialog-pad);
+}
+.remove-project-options > .notice {
+  margin-top: 12px;
+}
+.remove-project-form footer button {
+  text-wrap: balance;
+}
+.discard-changes {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
 .remove-project-name {
   overflow-wrap: anywhere;
 }

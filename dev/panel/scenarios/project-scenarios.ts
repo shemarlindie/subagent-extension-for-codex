@@ -213,7 +213,9 @@ export const projectsWith = ({
         name: repository.split("/").at(-1) ?? repository,
         kind: "repository",
         // Fixtures cannot run git, so the path says what it would find.
-        ...(repository.includes("no-git") ? { git: "none" as const } : {}),
+        ...(repository.startsWith("/demo/retired/")
+          ? { missing: true }
+          : { git: repository.includes("no-git") ? "none" : "ready" }),
       })),
     ...(parentApproval && !addedProjects.includes(parentFolder.repository)
       ? [parentFolder]

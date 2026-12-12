@@ -13,6 +13,7 @@ type DialogOf<K extends DialogKind> = Extract<DialogState, { kind: K }>;
 
 /** What a dialog variant contributes to the shared `DialogHost` shell. */
 export interface DialogDefinition<K extends DialogKind> {
+  /** A form with its own changing DialogHeading supplies null. */
   title: (dialog: DialogOf<K>) => ReactNode;
   /** A line under the title that describes the dialog. */
   subtitle?: (dialog: DialogOf<K>, state: Snapshot) => string | undefined;

@@ -512,6 +512,7 @@ export class Control {
     deleteTasks = false,
     confirmation?: string,
     deleteAgentTasks = false,
+    discardChanges = false,
   ) {
     const projects = this.projects;
 
@@ -531,6 +532,7 @@ export class Control {
         owner,
         repository,
         deleteAgentTasks,
+        discardChanges,
       );
 
       return this.discardSelection(selection, confirmation, remove);
@@ -564,10 +566,11 @@ export class Control {
       const busy = ids.filter((id) => this.busy(this.store.get(id, owner)));
 
       if (busy.length) {
-        // The selection's hold blocks the guarded lookup `stopTasks` uses.
+        // Keep queues on the task until deletion succeeds. Stopping can change the review.
         await this.stopEach(
           busy,
           (id) => this.active.get(id)?.task ?? this.store.get(id, owner),
+          false,
         );
 
         if (confirmation) await selection.preview(confirmation);
@@ -914,14 +917,18 @@ export class Control {
    * once every task has settled.
    */
   async stopTasks(owner: string, ids: string[]) {
-    await this.stopEach(ids, (id) => this.currentTask(owner, id));
+    await this.stopEach(ids, (id) => this.currentTask(owner, id), true);
   }
 
-  /** Stops each task as `stopTasks` does, reading it through `task`. */
-  private async stopEach(ids: string[], task: (id: string) => Task) {
+  private async stopEach(
+    ids: string[],
+    task: (id: string) => Task,
+    discardQueue: boolean,
+  ) {
     const stops = await Promise.allSettled(
       ids.map(async (id) => {
         if (this.busy(task(id))) await this.interruptTask(task(id));
+        if (!discardQueue) return;
 
         // Stopping moves steers the turn hadn't taken to the queue.
         const t = task(id);

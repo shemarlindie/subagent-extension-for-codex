@@ -252,7 +252,7 @@ export class Workspaces {
       const dirty = await worktreeChanges(
         t.workspace,
         resources.version,
-        t.error_code === "execution_lost",
+        t.error_code === "execution_lost" ? "crash" : "list",
       );
 
       if (dirty && (!force || changesVersion !== dirty.changes_version)) {
@@ -299,8 +299,8 @@ export class Workspaces {
    * Removes the task's worktree, including uncommitted files, and its branch.
    * A current_repo task's checkout stays as it is.
    */
-  async discard(t: Task, expectedVersion?: string) {
-    const resources = await this.deletion(t);
+  async discard(t: Task, expectedVersion?: string, projectRemoval = false) {
+    const resources = await this.deletion(t, projectRemoval);
 
     if (expectedVersion && expectedVersion !== resources.version) {
       throw new Error(
@@ -309,10 +309,13 @@ export class Workspaces {
     }
 
     if (resources.worktree) {
+      const force =
+        !projectRemoval || (expectedVersion && resources.changedFiles);
+
       await git(t.repository, [
         "worktree",
         "remove",
-        "--force",
+        ...(force ? ["--force"] : []),
         resources.worktree,
       ]);
     }
@@ -337,8 +340,25 @@ export class Workspaces {
     }
   }
 
-  deletion(t: Task) {
-    return workspaceDeletion(t, this.root);
+  /** Bind project removal to the edits in each verified managed worktree. */
+  async deletion(t: Task, projectRemoval = false) {
+    const resources = await workspaceDeletion(t, this.root);
+
+    const changes =
+      projectRemoval && resources.worktree
+        ? await worktreeChanges(
+            resources.worktree,
+            resources.version,
+            "project",
+          )
+        : undefined;
+
+    return {
+      ...resources,
+      changedFiles: changes?.files.length,
+      untrackedFiles: changes?.untrackedFiles,
+      version: changes?.changes_version ?? resources.version,
+    };
   }
 
   /** Worktree actions only change a worktree inside the managed folder. */

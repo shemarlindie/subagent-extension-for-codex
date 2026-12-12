@@ -19,6 +19,7 @@ const demoWebsite = {
 export const mobileApp = {
   repository: "/demo/mobile",
   name: "Mobile app",
+  git: "ready" as const,
   kind: "repository",
 };
 

@@ -133,8 +133,9 @@ export function projectTools(c: Control, owner: string) {
     }),
     app_remove_project: tool({
       description:
-        "User interface only: remove a saved project approval. With delete_tasks, stop pending work and delete the reviewed tasks, including any isolated worktrees and branches marked for removal. Project files stay intact.",
+        "User interface only: remove a saved project approval. With delete_tasks, stop pending work and delete the reviewed tasks, including any isolated worktrees and branches marked for removal. Set discard_changes only if the user confirmed discarding the previewed edits. Project files stay intact.",
       schema: removal.safeExtend({
+        discard_changes: z.boolean().default(false),
         repository: z.string().min(1).max(maxPathLength),
       }),
       run: (a) =>
@@ -144,6 +145,7 @@ export function projectTools(c: Control, owner: string) {
           a.delete_tasks,
           a.confirmation,
           a.delete_agent_task,
+          a.discard_changes,
         ),
     }),
   };

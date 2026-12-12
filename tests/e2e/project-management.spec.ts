@@ -261,6 +261,12 @@ test("remove project task data, worktrees and agent sessions while preserving ch
     details.getByRole("list", { name: "Will remain" }),
   ).toContainText("Provider session");
 
+  const discard = confirmation.getByRole("checkbox", {
+    name: "Discard these changes",
+  });
+
+  await discard.check();
+
   await confirmation
     .getByRole("switch", { name: "Also delete the agent tasks" })
     .check();
@@ -271,9 +277,15 @@ test("remove project task data, worktrees and agent sessions while preserving ch
     details.getByRole("list", { name: "Will remain" }),
   ).not.toContainText("Provider session");
 
-  await confirmation
-    .getByRole("button", { name: "Remove project and tasks", exact: true })
-    .click();
+  const remove = confirmation.getByRole("button", {
+    name: "Remove project and 1 task",
+    exact: true,
+  });
+
+  await expect(discard).not.toBeChecked();
+  await expect(remove).toBeDisabled();
+  await discard.check();
+  await remove.click();
 
   await expect(confirmation).toBeHidden();
   await expect(project).toHaveCount(0);
@@ -473,7 +485,11 @@ test("archived tasks stay accessible after removing a missing project", async ({
   await review.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Remove missing project?" });
   await expect(dialog).toContainText(folder);
-  await dialog.getByRole("button", { name: "Remove missing" }).click();
+
+  await dialog
+    .getByRole("button", { name: "Remove project", exact: true })
+    .click();
+
   await expect(review).toHaveCount(0);
   await expect(page.locator("#project-add")).toBeFocused();
 

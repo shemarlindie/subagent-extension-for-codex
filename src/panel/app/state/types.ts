@@ -301,6 +301,7 @@ export type Snapshot = {
   updating: boolean;
   /** The saved panel settings, from the latest view. */
   panelSettings: PanelSettings;
+  autoRegisterChat?: boolean;
   /** The account's plan usage, from the latest view, when plan limits apply. */
   planUsage?: PlanUsage;
   error: string;

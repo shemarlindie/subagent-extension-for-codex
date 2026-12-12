@@ -1,6 +1,7 @@
 export type ProjectRemoval = {
   deleteTasks: boolean;
   deleteAgentTasks?: boolean;
+  discardChanges?: boolean;
   confirmation?: string;
   missing?: boolean;
 };
@@ -54,6 +55,7 @@ export async function mutateProject(
   } else {
     await client.tool("app_remove_project", {
       repository,
+      ...(removal.discardChanges && { discard_changes: true }),
       ...removalArgs(removal),
     });
   }

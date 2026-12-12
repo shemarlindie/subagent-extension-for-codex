@@ -1,5 +1,8 @@
+import type { ReactNode } from "react";
+
 import { pendingWork } from "../../../../core/shared/tasks/pending-work.ts";
 import { useSnapshot } from "../../../app/state/controller-context.tsx";
+import { IconButton } from "../../../shared/components/button/icon-button.tsx";
 import { DeletionOption } from "./deletion-option.tsx";
 import { PendingWorkSummary } from "./pending-work-summary.tsx";
 import { sessionAlreadyRemoved } from "./session-already-removed.ts";
@@ -12,6 +15,7 @@ type TaskDeletionDetailsProps = {
   disabled: boolean;
   onIncludeSession: (include: boolean) => void;
   single?: boolean;
+  reviewAction?: ReactNode;
 };
 
 /** Show the session choice and the exact list affected by changing it. */
@@ -20,6 +24,7 @@ export function TaskDeletionDetails({
   disabled,
   onIncludeSession,
   single,
+  reviewAction,
 }: TaskDeletionDetailsProps) {
   const { preview, checking, error, reload } = review;
   const session = preview?.sessionDeletion;
@@ -27,8 +32,10 @@ export function TaskDeletionDetails({
   const listed = useSnapshot((state) => state.tasks);
 
   // Listed tasks follow work that ends while the dialog is open.
+  const byId = new Map(listed.map((task) => [task.id, task]));
+
   const work = tasks.map((target) => {
-    const task = listed.find((t) => t.id === target.id);
+    const task = byId.get(target.id);
 
     return task ? pendingWork(task) : target.pending;
   });
@@ -54,6 +61,14 @@ export function TaskDeletionDetails({
           <span className="form-note" role="status">
             {checking ? "Checking…" : ""}
           </span>
+          <IconButton
+            label="Refresh removal list"
+            icon="refresh"
+            size={14}
+            className="toolbar-icon-button"
+            disabled={checking || disabled}
+            onClick={reload}
+          />
         </div>
         {error && (
           <p className="error" role="alert">
@@ -77,30 +92,36 @@ export function TaskDeletionDetails({
               : "Delete the selected Codex tasks and all their child sessions, including any added before deletion finishes?"}
           </p>
         )}
-        <TaskDeletionSummary
-          preview={preview}
-          refreshDisabled={checking || disabled}
-          onRefresh={reload}
-        />
-        {tasks.length > 0 ? (
-          <ul
-            className="task-deletion-targets"
-            aria-label="Selected task resources"
-            aria-busy={checking}
-          >
-            {tasks.map((task) => (
-              <TaskDeletionTargetItem
-                key={task.id}
-                task={task}
-                showRepository={(preview?.missing?.length ?? 0) > 1}
-                defaultOpen={tasks.length === 1}
-              />
-            ))}
-          </ul>
-        ) : (
-          preview && <p>No task records or worktrees remain.</p>
-        )}
+        <TaskDeletionSummary preview={preview} reviewAction={reviewAction} />
+        {!reviewAction && <TaskDeletionList review={review} />}
       </section>
     </div>
+  );
+}
+
+function TaskDeletionList({
+  review,
+}: Pick<TaskDeletionDetailsProps, "review">) {
+  const { preview, checking } = review;
+  if (!preview) return null;
+  const { tasks, missing } = preview;
+  if (!tasks.length) return <p>No task records or worktrees remain.</p>;
+
+  return (
+    <ul
+      className="task-deletion-targets"
+      aria-label="Selected task resources"
+      aria-busy={checking}
+    >
+      {tasks.map((task) => (
+        <li key={task.id}>
+          <TaskDeletionTargetItem
+            task={task}
+            showRepository={(missing?.length ?? 0) > 1}
+            defaultOpen={tasks.length === 1}
+          />
+        </li>
+      ))}
+    </ul>
   );
 }

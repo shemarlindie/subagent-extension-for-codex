@@ -343,6 +343,7 @@ export function previewTool(
       previewTool(name, wait, options) as { revision: string },
       (part, partArgs) => previewViewPart(part, partArgs, options),
       previewPlanUsage(options.planUsage, selected?.provider),
+      options.autoRegisterChatProject,
     );
   }
 

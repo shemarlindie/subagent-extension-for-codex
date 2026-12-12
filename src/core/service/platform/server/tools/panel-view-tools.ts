@@ -130,6 +130,7 @@ export function panelViewTools(c: Control, owner: string) {
 
         const read = {
           settings: settings.panel,
+          auto_register_chat: settings.projects.auto_register_chat,
           ...(planUsage && { plan_usage: planUsage }),
           projects: c.projects?.withKnownGit(known) ?? [],
           list: list.run(parts.list),

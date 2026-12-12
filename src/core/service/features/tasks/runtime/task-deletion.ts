@@ -23,6 +23,7 @@ export class DeletionSelection {
     readonly owner: string,
     private scope: ProjectSelection | string[],
     private includeSession: boolean,
+    private discardChanges = false,
   ) {}
 
   /** Exact checkouts held against new starts during project removal. */
@@ -117,7 +118,12 @@ export class DeletionSelection {
       await provider.deleteSession(task, versions?.session);
     }
 
-    await c.workspaces.discard(task, versions?.workspace);
+    await c.workspaces.discard(
+      task,
+      versions?.workspace,
+      typeof this.scope === "string",
+    );
+
     c.store.delete(task.id, task.owner);
   }
 
@@ -155,7 +161,11 @@ export class DeletionSelection {
 
   /** Inspect local ownership before asking a provider about its recorded session. */
   private async target(task: Task, verifySession: boolean) {
-    const workspace = await this.c.workspaces.deletion(task);
+    const workspace = await this.c.workspaces.deletion(
+      task,
+      typeof this.scope === "string",
+    );
+
     const repositorySymlinks = await pathSymlinks(task.repository);
 
     const session =
@@ -167,6 +177,8 @@ export class DeletionSelection {
       repository: task.repository,
       ...(repositorySymlinks.length ? { repositorySymlinks } : {}),
       worktree: workspace.worktree,
+      changedFiles: workspace.changedFiles,
+      untrackedFiles: workspace.untrackedFiles,
       ...(workspace.worktree && task.error_code === "execution_lost"
         ? { worktreeWarning: task.error }
         : {}),
@@ -258,6 +270,16 @@ export class DeletionSelection {
     if (reviewed && confirmation !== reviewed) {
       throw new Error(
         "Deletion details changed. Review them again before deleting.",
+      );
+    }
+
+    if (
+      reviewed &&
+      !this.discardChanges &&
+      targets.some((task) => task.changedFiles)
+    ) {
+      throw new Error(
+        "Confirm discarding uncommitted changes before removing the project.",
       );
     }
 
