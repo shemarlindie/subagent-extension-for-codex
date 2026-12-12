@@ -1,4 +1,4 @@
-import type { Engine } from "claude-code";
+import type { EngineInterface } from "claude-code";
 
 import {
   unwrapToolReply,
@@ -12,7 +12,7 @@ const paneKey = { plugin: "subagent-platform", key: "paneKey" } as const;
 let key: Promise<string> | undefined;
 
 /** Session start and MCP startup can run concurrently. Both need the same key. */
-function getKey($: Pick<Engine, "state">) {
+function getKey($: Pick<EngineInterface, "state">) {
   key ??= loadKey($).catch((error: unknown) => {
     key = undefined;
     throw error;
@@ -22,7 +22,7 @@ function getKey($: Pick<Engine, "state">) {
 }
 
 /** Session state survives a mod reload without writing the key to the transcript. */
-async function loadKey($: Pick<Engine, "state">) {
+async function loadKey($: Pick<EngineInterface, "state">) {
   const { value } = await $.state.get(paneKey);
   if (value) return value;
   const fresh = crypto.randomUUID();
@@ -32,7 +32,7 @@ async function loadKey($: Pick<Engine, "state">) {
 }
 
 /** A session switch can clear the host's state while the proxy stays alive. */
-export async function restorePaneKey($: Engine) {
+export async function restorePaneKey($: EngineInterface) {
   try {
     await $.state.set(paneKey, await getKey($));
   } catch {
@@ -41,10 +41,10 @@ export async function restorePaneKey($: Engine) {
 }
 
 /** Only the verifier may reach the proxy and other child processes. */
-export async function publishPaneVerifier($: Engine) {
+export async function publishPaneVerifier($: EngineInterface) {
   try {
     const bytes = new TextEncoder().encode(await getKey($));
-    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    const digest = await crypto.subtle.digest("SHA-256", bytes.slice());
 
     const verifier = Array.from(new Uint8Array(digest), (byte) =>
       byte.toString(16).padStart(2, "0"),
@@ -61,7 +61,10 @@ export async function publishPaneVerifier($: Engine) {
 
 /** Calls the pane's private tool and handles both MCP and service failures. */
 export async function callPanelTool(
-  $: Pick<Engine, "mcp" | "state">,
+  $: {
+    state: EngineInterface["state"];
+    mcp: Pick<EngineInterface["mcp"], "call">;
+  },
   name: string,
   args: Record<string, unknown>,
 ) {

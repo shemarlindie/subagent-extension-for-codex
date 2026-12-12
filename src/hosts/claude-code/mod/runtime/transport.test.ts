@@ -1,4 +1,4 @@
-import type { Engine } from "claude-code";
+import type { EngineInterface } from "claude-code";
 import { expect, test, vi } from "vitest";
 
 import { SendRejectedError } from "../../../../core/shared/tasks/conversation/send-errors.ts";
@@ -30,8 +30,8 @@ test("startup waits for the first pane render", async () => {
 
 test("replies give the result, or throw the error the panel expects", async () => {
   const state = {
-    get: () => Promise.resolve({}),
-    set: () => Promise.resolve(),
+    get: () => Promise.resolve({ value: undefined, version: 0 }),
+    set: () => Promise.resolve({ isSet: true, version: 1 }),
   };
 
   const answers: Record<string, unknown> = {
@@ -40,7 +40,7 @@ test("replies give the result, or throw the error the panel expects", async () =
     list_projects: { result: "done" },
   };
 
-  const mcp: Engine["mcp"] = {
+  const mcp: Pick<EngineInterface["mcp"], "call"> = {
     async call(_server, _tool, input) {
       const body = answers[String(input?.name)];
       const text = body ? JSON.stringify(body) : "Connection closed";

@@ -1,4 +1,4 @@
-import type { Surface } from "claude-code";
+import type { RenderSurface } from "claude-code";
 
 import { Box, Button, Text } from "./elements.ts";
 import { Icon, type IconName } from "./icon.tsx";
@@ -17,7 +17,7 @@ export type ActionProps = {
   /** A picture before a quiet action's label. */
   icon?: IconName;
   hotkey?: string;
-  onPress: (surface: Surface) => unknown;
+  onPress: (surface: RenderSurface) => unknown;
 };
 
 /** The mod handles disabled presses and reports errors for every kind of button. */
@@ -25,9 +25,11 @@ export function actionPress(
   onPress: ActionProps["onPress"],
   disabled?: boolean,
 ) {
-  return view().controller.handle(async ({ surface }: { surface: Surface }) => {
-    if (!disabled) await onPress(surface);
-  });
+  return view().controller.handle(
+    async ({ surface }: { surface: RenderSurface }) => {
+      if (!disabled) await onPress(surface);
+    },
+  );
 }
 
 /** A labeled button. Failures show in the panel's error line. */

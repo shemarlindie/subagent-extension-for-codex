@@ -1,4 +1,4 @@
-import type { Engine } from "claude-code";
+import type { EngineInterface } from "claude-code";
 import { expect, test, vi } from "vitest";
 
 import { callPanelTool } from "./panel-call.ts";
@@ -6,14 +6,13 @@ import { callPanelTool } from "./panel-call.ts";
 test("concurrent pane calls share one key after a failed state read", async () => {
   const state = {
     get: vi
-      .fn<Engine["state"]["get"]>()
-      .mockRejectedValueOnce(new Error("State unavailable"))
-      .mockResolvedValue({}),
-    set: vi.fn<Engine["state"]["set"]>().mockResolvedValue(undefined),
+      .fn(async () => ({ value: undefined, version: 0 }))
+      .mockRejectedValueOnce(new Error("State unavailable")),
+    set: vi.fn(async () => ({ isSet: true, version: 1 })),
   };
 
   const mcp = {
-    call: vi.fn<Engine["mcp"]["call"]>().mockResolvedValue({
+    call: vi.fn<EngineInterface["mcp"]["call"]>().mockResolvedValue({
       isError: false,
       content: [{ type: "text", text: '{"result":null}' }],
     }),
@@ -26,11 +25,10 @@ test("concurrent pane calls share one key after a failed state read", async () =
 
   await Promise.all([call(), call()]);
   expect(state.set).toHaveBeenCalledTimes(1);
-  const key = state.set.mock.calls[0]?.[1];
+  const key = mcp.call.mock.calls[0]?.[2]?.key;
+  expect(state.set).toHaveBeenCalledWith(expect.anything(), key);
   expect(key).toHaveLength(36);
 
-  expect(mcp.call.mock.calls.map(([, , input]) => input?.key)).toEqual([
-    key,
-    key,
-  ]);
+  expect(mcp.call).toHaveBeenCalledTimes(2);
+  expect(mcp.call.mock.calls[1]?.[2]?.key).toBe(key);
 });

@@ -91,7 +91,7 @@ const isChildRow = (item: TimelineItem | undefined) =>
   item?.kind === "child" || item?.kind === "child-start";
 
 /** One row of Chat. An outcome shows with the reply before it. */
-function Row({
+function drawRow({
   task,
   items,
   index,
@@ -266,9 +266,9 @@ export function Timeline({ task, timeline }: TimelineProps) {
     divider ?? Infinity,
   );
 
-  const rows: (RenderElement | null)[] = [];
+  const rows: RenderElement[] = [];
   /** The child agents' rows drawn since the last other row, which sit together. */
-  let children: (RenderElement | null)[] = [];
+  let children: RenderElement[] = [];
 
   const stackChildren = () => {
     if (!children.length) return;
@@ -284,15 +284,13 @@ export function Timeline({ task, timeline }: TimelineProps) {
 
   // A full drawing cuts its last text, so draw the newest rows first.
   for (let index = items.length - 1; index >= first; index--) {
-    const row = (
-      <Row
-        task={task}
-        items={items}
-        index={index}
-        {...(writing ? { writing: writing.id } : {})}
-        {...(answerableTurn === undefined ? {} : { answerableTurn })}
-      />
-    );
+    const row = drawRow({
+      task,
+      items,
+      index,
+      writing: writing?.id,
+      answerableTurn,
+    });
 
     if (isChildRow(items[index])) {
       if (row) children.unshift(row);
