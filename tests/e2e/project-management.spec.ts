@@ -7,6 +7,22 @@ import type { Page } from "@playwright/test";
 import { openManageProjects, startTask } from "./console-actions.ts";
 import { createRepository, expect, test, visibleBox } from "./fixtures.ts";
 
+/** Call the console's project and task tools with the browser's login. */
+function consoleTools(page: Page, origin: string) {
+  const headers = { Origin: origin, "X-Subagent-Extension-For-Codex": "1" };
+
+  return async (tool: string, data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/tools/" + tool, {
+      headers,
+      data,
+    });
+
+    await expect(response).toBeOK();
+
+    return (await response.json()).result;
+  };
+}
+
 async function createProjectWorktree(page: Page, title: string) {
   await page.getByRole("button", { name: "More ways to start a task" }).click();
   await page.getByRole("menuitem", { name: /Advanced task/ }).click();
@@ -342,23 +358,12 @@ test("linked worktrees share one project while new tasks target the chosen check
     linked,
   ]);
 
-  const headers = {
-    Origin: consoleService.origin,
-    "X-Subagent-Extension-For-Codex": "1",
-  };
-
-  const registration = await page.request.post(
-    "/api/tools/app_register_project",
-    { headers, data: { repository: linked } },
-  );
-
-  await expect(registration).toBeOK();
+  const call = consoleTools(page, consoleService.origin);
+  await call("app_register_project", { repository: linked });
   await startTask(page, "Review main");
   const list = page.getByRole("complementary", { name: "Delegated tasks" });
-
-  await expect(
-    list.getByRole("button", { name: /^Review main/ }),
-  ).toBeVisible();
+  const main = list.getByRole("button", { name: /^Review main/ });
+  await expect(main).toBeVisible();
 
   await page.getByRole("button", { name: "New task", exact: true }).click();
   await page.getByRole("combobox", { name: /^Checkout:/ }).click();
@@ -391,19 +396,16 @@ test("linked worktrees share one project while new tasks target the chosen check
   await expect(tooltip).toContainText(linked);
   await page.keyboard.press("Escape");
   await expect(tooltip).toBeHidden();
+  await expect(main).toBeVisible();
 
-  await expect(
-    list.getByRole("button", { name: /^Review main/ }),
-  ).toBeVisible();
-
-  const exact = await page.request.post("/api/tools/app_list_tasks", {
-    headers,
-    data: { repository: linked, read_completed: "all" },
+  const exact = await call("app_list_tasks", {
+    repository: linked,
+    read_completed: "all",
   });
 
-  expect(
-    (await exact.json()).result.tasks.map((t: { title: string }) => t.title),
-  ).toEqual(["Review sidebar"]);
+  expect(exact.tasks.map((t: { title: string }) => t.title)).toEqual([
+    "Review sidebar",
+  ]);
 
   execFileSync("git", ["-C", repository, "worktree", "remove", linked]);
   await page.getByRole("combobox", { name: "Project scope" }).click();
@@ -415,7 +417,6 @@ test("linked worktrees share one project while new tasks target the chosen check
     list.getByRole("button", { name: /^repository 2 tasks/ }),
   ).toBeVisible();
 
-  await expect(row).toBeVisible();
   await row.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Pin", exact: true }).click();
   const project = row.getByText("repository", { exact: true });
@@ -440,22 +441,7 @@ test("cleaning up missing registrations leaves their archived tasks accessible",
   const folder = join(consoleService.directory, "old");
   await createRepository(folder);
 
-  const headers = {
-    Origin: consoleService.origin,
-    "X-Subagent-Extension-For-Codex": "1",
-  };
-
-  const call = async (tool: string, data: Record<string, unknown>) => {
-    const response = await page.request.post("/api/tools/" + tool, {
-      headers,
-      data,
-    });
-
-    await expect(response).toBeOK();
-
-    return (await response.json()).result;
-  };
-
+  const call = consoleTools(page, consoleService.origin);
   await call("app_register_project", { repository: folder });
   const ids = [];
 

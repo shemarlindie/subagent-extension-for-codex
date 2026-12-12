@@ -17,16 +17,15 @@ resources and stateless connections.
 
 To delegate a task:
 
-1. Find the chat's project with `get_current_project` and approved roots with
-   `list_projects`. It reports `git` when known and flags missing folders with
-   `missing`. A linked worktree's `project` groups tasks for display. Use its
-   exact `repository` for task starts. Inspect enabled profiles with
-   `list_workers`, passing the task's `repository` when known. Its `policy`
-   field reports what [managed policy](configuration.md#managed-policy) limits.
-   `start_task` fails with the reason when you ask for a mode or model it rules
-   out.
-2. Pass an approved root's absolute path as `repository` to `start_task`. For an
-   unregistered root, the
+1. Find the chat's project with `get_current_project`. Use `list_projects` for
+   approved roots, their `git` state when known and any `missing` folders. For
+   linked worktrees, `project` identifies the main checkout for grouping only.
+   Inspect enabled profiles with `list_workers`, passing the task's `repository`
+   when known. Its `policy` field shows
+   [managed limits](configuration.md#managed-policy). `start_task` explains why
+   a requested mode or model is blocked.
+2. Pass the chosen checkout's absolute path as `repository` to `start_task`. For
+   an unregistered root, the
    [task-start registration policy](configuration.md#repository-access) may
    apply. Otherwise, direct the user to **Allow tasks here**, **Add project**,
    **Browse** or the projects CLI and wait for registration.
@@ -237,16 +236,16 @@ schema. App-only tools carry user authority:
 | `app_mark_updates_seen`                                                   | [Pending updates](panel-guide.md#pending-worker-updates) Codex hasn't read |
 | `app_steer_queued_message`                                                | Moving a queued message into the running turn                              |
 
-Other `app_` tools serve panel reads and controls. `app_list_tasks` lists tasks
-without their conversations. Filter by `project` for a whole worktree group or
-`repository` for one checkout. Set `unregistered` to `true` for folders without
-an individual registration. Use `include` to request tasks outside the filters.
-By default, it omits read, completed tasks except pinned, included and newest
-tasks, and counts the omitted tasks by project in `read_completed`. Set
-`read_completed` to `all` to list them, or to `page` to list 25 per project. A
-page read returns each project's cursor in `read_completed_through`, which the
-next read sends back. `read_completed_page` adds a project's next page, and
-`search` limits pages to matching tasks.
+Other `app_` tools serve panel reads and controls. `app_list_tasks` returns task
+summaries. Filter by `project` for a group, `repository` for one checkout or
+`unregistered: true` for folders without an individual registration. Use
+`include` to request tasks outside the filters.
+
+By default, the list skips completed tasks you've read unless they're pinned,
+included or newest. The result counts omissions by project in `read_completed`.
+Set `read_completed` to `all` to include them or `page` for 25 per project. Send
+the returned cursors back in `read_completed_through`. Use `read_completed_page`
+to load a project's next page and `search` to limit pages to matches.
 
 Before deleting tasks, show the resources from `app_preview_task_deletion`. Send
 its `confirmation` to `app_delete_tasks` with the same task IDs and
