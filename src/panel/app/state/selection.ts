@@ -1,6 +1,13 @@
 import { terminal } from "./selectors.ts";
 import type { Snapshot, Task } from "./types.ts";
 
+/** Whether a narrow panel shows its inspector in place of the list. */
+export function narrowInspectorShown(
+  state: Pick<Snapshot, "selected" | "browsing" | "newTask">,
+) {
+  return Boolean(state.newTask || (state.selected && !state.browsing));
+}
+
 /**
  * Selects a task, or none, with its detail cleared: its chat and activity
  * show as loading until their first reads return. Selecting a task closes
@@ -12,6 +19,7 @@ export function selectionPatch(
 ) {
   return {
     selected,
+    browsing: false,
     taskArrival: undefined,
     ...(tab ? { tab } : {}),
     ...(selected ? { newTask: undefined, previousTask: undefined } : {}),
@@ -42,12 +50,11 @@ export function defaultTask(tasks: Task[]) {
 /** The task a wide or scoped panel opens unless the user is browsing or composing. */
 export function defaultSelection(
   tasks: Task[],
-  state: Pick<Snapshot, "conversation" | "repository" | "newTask">,
-  browsing: boolean,
+  state: Pick<Snapshot, "conversation" | "repository" | "newTask" | "browsing">,
   wide: boolean,
 ) {
   if (
-    browsing ||
+    state.browsing ||
     state.newTask ||
     !(wide || state.conversation || state.repository)
   ) {

@@ -6,6 +6,7 @@ import type { Snapshot } from "./types.ts";
 export function initialState(): Snapshot {
   return {
     page: DEFAULT_PAGE,
+    browsing: false,
     tasks: [],
     workers: [],
     projectWorkers: {},

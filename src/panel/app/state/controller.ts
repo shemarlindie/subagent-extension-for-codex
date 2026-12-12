@@ -56,7 +56,7 @@ import {
   tasksInScope,
 } from "./scope-reconciliation.ts";
 import { selectionPatch } from "./selection.ts";
-import { availableFilter, selectedTask } from "./selectors.ts";
+import { availableFilter, findTask } from "./selectors.ts";
 import { SessionStateStore } from "./session/session-state.ts";
 import { TaskArrivals, taskArrivalTarget } from "./task-arrivals.ts";
 import {
@@ -279,22 +279,19 @@ export class Controller {
     this.restoredView = viewState?.initial.view ?? {};
     const browsing = this.restoredView.browsing === true;
 
-    this.selection = new TaskSelection(
-      {
-        ...this.stateContext,
-        run: (action) => this.run(action),
-        refresh: () => this.refresh(),
-        share: () => this.share(),
-        forgetRestoredView: () => (this.restoredView = undefined),
-        wide: () => this.environment.wide(),
-        tabShown: () => {
-          this.draftFollower.show();
-          this.run(() => this.changes.loadChangesIfStale());
-        },
-        session: this.session,
+    this.selection = new TaskSelection({
+      ...this.stateContext,
+      run: (action) => this.run(action),
+      refresh: () => this.refresh(),
+      share: () => this.share(),
+      forgetRestoredView: () => (this.restoredView = undefined),
+      wide: () => this.environment.wide(),
+      tabShown: () => {
+        this.draftFollower.show();
+        this.run(() => this.changes.loadChangesIfStale());
       },
-      browsing,
-    );
+      session: this.session,
+    });
 
     this.dialogs = this.persistedDialogs = new PersistedDialogs(
       {
@@ -325,6 +322,7 @@ export class Controller {
       },
       tab: this.restoredView.tab ?? initial.tab,
       selected: restoredSelection,
+      browsing,
       loadingTaskHistory: restoredSelection,
     };
 
@@ -364,7 +362,7 @@ export class Controller {
 
   private saveViewState() {
     this.viewState?.save({
-      view: persistView(this.state, this.selection.browsing),
+      view: persistView(this.state),
       ...this.persistedDialogs.saved(),
     });
   }
@@ -758,7 +756,7 @@ export class Controller {
     }
 
     const taskArrival = this.arrivals.update(tasks, this.state, {
-      browsing: this.selection.browsing || Boolean(this.restoredView),
+      browsing: this.state.browsing || Boolean(this.restoredView),
       changedSelection: intent.selection !== this.selection.generation,
     });
 
@@ -834,10 +832,11 @@ export class Controller {
   /** Shares the selected task with the host's model. */
   async share() {
     if (this.disposed || !this.state.host.canShare) return;
-    const task = selectedTask(this.state);
+    const selected = this.state.browsing ? undefined : this.state.selected;
+    const task = selected ? findTask(this.state, selected) : undefined;
 
     await this.transport.share?.({
-      selected_task: this.state.selected ?? null,
+      selected_task: selected ?? null,
       selected_item: null,
       conversation_id: this.state.conversation ?? null,
       repository: task?.repository ?? this.state.repository ?? null,
@@ -876,6 +875,9 @@ export class Controller {
       taskListLoading: true,
       newTask: rescopedNewTask(this.state, patch, scopeVersion),
       ...selectionPatch(restoredSelection),
+      browsing:
+        this.restoredView?.browsing ??
+        (this.state.browsing && !this.environment.wide()),
       ...(this.state.busy
         ? {
             formError:

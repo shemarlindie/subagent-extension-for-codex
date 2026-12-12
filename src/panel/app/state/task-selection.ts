@@ -24,31 +24,20 @@ export class TaskSelection {
   private selectionGeneration = 0;
   /** Whether the user or host chose the selected task. */
   private explicitSelection = false;
-  /** Whether the user left the selection, so the list doesn't choose one again. */
-  private browsingList: boolean;
   /** Protects user task and tab choices from late task-list results. */
   private tabIntentRevision = 0;
   private tabIntentRevisionAtSelection = 0;
   /** Whether a task-list read changed the selection the host last saw. */
   private reconcileShare = false;
 
-  constructor(
-    private context: TaskSelectionContext,
-    browsing: boolean,
-  ) {
-    this.browsingList = browsing;
-  }
+  constructor(private context: TaskSelectionContext) {}
 
   get generation() {
     return this.selectionGeneration;
   }
 
   get explicit() {
-    return this.explicitSelection;
-  }
-
-  get browsing() {
-    return this.browsingList;
+    return this.explicitSelection && !this.state().browsing;
   }
 
   /** The tab intent revision, which view requests carry to keep a user's tab. */
@@ -60,7 +49,22 @@ export class TaskSelection {
     return this.context.snapshot();
   }
 
+  /** Shows the narrow list without discarding the mounted task or its reads. */
+  showList() {
+    if (!this.state().selected) return this.back();
+    this.context.patch({ browsing: true, taskArrival: undefined });
+    this.context.run(() => this.context.share());
+  }
+
   async select(id: string) {
+    const state = this.state();
+
+    if (state.browsing && state.selected === id) {
+      this.context.patch({ browsing: false });
+
+      return this.context.share();
+    }
+
     this.context.patch(this.chooseTask(id));
 
     await this.context.refresh();
@@ -76,11 +80,7 @@ export class TaskSelection {
   }
 
   back() {
-    const state = this.state();
-    const previousTask = state.selected ?? state.previousTask;
-
     this.leave(true);
-    this.context.patch({ previousTask });
   }
 
   setTab(tab: Tab) {
@@ -92,11 +92,22 @@ export class TaskSelection {
   /** Clears the selection. `browsing` keeps the list from choosing one again. */
   leave(browsing: boolean) {
     this.explicitSelection = false;
-    this.browsingList = browsing;
     ++this.selectionGeneration;
     this.tabIntentRevision++;
 
-    this.context.patch({ ...selectionPatch(undefined), newTask: undefined });
+    const state = this.state();
+    // Keep the row marked when opening the composer from the narrow list.
+    const remember = browsing || state.browsing;
+
+    this.context.patch({
+      ...selectionPatch(undefined),
+      previousTask: remember
+        ? (state.selected ?? state.previousTask)
+        : undefined,
+      browsing,
+      newTask: undefined,
+    });
+
     this.context.run(() => this.context.share());
   }
 
@@ -106,14 +117,12 @@ export class TaskSelection {
   }
 
   /**
-   * Forgets the selection's flags when the scope changes. A narrow panel still
-   * browsing its list stays there, since opening a task would hide it. `share`
-   * shares the selection once the next task-list read settles it.
+   * Forgets the selection's flags when the scope changes. `share` shares
+   * the selection once the next task-list read settles it.
    */
   reset(share = false) {
     this.invalidate();
     this.explicitSelection = false;
-    if (this.context.wide()) this.browsingList = false;
     if (share) this.reconcileShare = true;
   }
 
@@ -164,7 +173,6 @@ export class TaskSelection {
     if (restoredTask) {
       selected = restoredTask.id;
       this.explicitSelection = true;
-      this.browsingList = false;
 
       if (!preserveCurrentTab) {
         tab = restored?.tab ?? this.tabOf(selected);
@@ -172,7 +180,6 @@ export class TaskSelection {
     } else if (restored?.browsing) {
       selected = undefined;
       this.explicitSelection = false;
-      this.browsingList = true;
     }
 
     if (!selected) {
@@ -245,7 +252,6 @@ export class TaskSelection {
   private choose(newTabIntent = true) {
     ++this.selectionGeneration;
     this.explicitSelection = true;
-    this.browsingList = false;
     this.tabIntentRevision++;
 
     if (newTabIntent) {
@@ -258,11 +264,6 @@ export class TaskSelection {
   }
 
   private defaultSelection(tasks: Task[]) {
-    return defaultSelection(
-      tasks,
-      this.state(),
-      this.browsingList,
-      this.context.wide(),
-    );
+    return defaultSelection(tasks, this.state(), this.context.wide());
   }
 }

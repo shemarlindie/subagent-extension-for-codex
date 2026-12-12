@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
 
+import { scrollChatUp } from "./console-actions.ts";
+import { firstReplyTest } from "./first-reply-fixtures.ts";
 import { expect, test } from "./fixtures.ts";
 
 /** Whether the page scrolls sideways, which a narrow layout must avoid. */
@@ -10,65 +12,85 @@ const overflows = (page: Page) =>
       document.documentElement.clientWidth,
   );
 
-test("a narrow console switches between the list and the task, without overflowing", async ({
-  consolePage: page,
-}) => {
-  await page.setViewportSize({ width: 420, height: 800 });
-  const tasks = page.getByRole("complementary", { name: "Delegated tasks" });
+firstReplyTest(
+  "narrow panels keep Chat loaded behind the task list",
+  async ({ consolePage: page, firstReply }) => {
+    await page.setViewportSize({ width: 420, height: 800 });
+    const tasks = page.getByRole("complementary", { name: "Delegated tasks" });
 
-  // Header actions move into Panel actions.
-  await expect(
-    page.getByRole("button", { name: "Settings", exact: true }),
-  ).toBeHidden();
+    // Header actions move into Panel actions.
+    await expect(
+      page.getByRole("button", { name: "Settings", exact: true }),
+    ).toBeHidden();
 
-  await page.getByRole("button", { name: "Panel actions" }).click();
-  await page.getByRole("menuitem", { name: "New task", exact: true }).click();
+    await page.getByRole("button", { name: "Panel actions" }).click();
+    await page.getByRole("menuitem", { name: "New task", exact: true }).click();
 
-  await page
-    .getByRole("textbox", { name: "Task message" })
-    .fill("Check the narrow layout");
+    await page
+      .getByRole("textbox", { name: "Task message" })
+      .fill("Check the narrow layout [fixture:reply lines=30]");
 
-  // Enter starts the task once the composer's reads finish.
-  await expect(
-    page.getByRole("button", { name: "Start task", exact: true }),
-  ).toBeEnabled();
+    // Enter starts the task once the composer's reads finish.
+    await expect(
+      page.getByRole("button", { name: "Start task", exact: true }),
+    ).toBeEnabled();
 
-  await page.getByRole("textbox", { name: "Task message" }).press("Enter");
-  const history = page.getByRole("region", { name: "Chat history" });
-  await expect(history).toContainText("Fixture session turn: 1.");
-  await expect(tasks).toBeHidden();
-  expect(await overflows(page)).toBe(false);
+    await page.getByRole("textbox", { name: "Task message" }).press("Enter");
+    const history = page.getByRole("region", { name: "Chat history" });
+    await firstReply.held;
+    const request = history.getByText("Check the narrow layout");
+    await expect(request).toBeVisible();
+    await expect(tasks).toBeHidden();
+    expect(await overflows(page)).toBe(false);
 
-  const showList = page.getByRole("button", { name: "Show task list" });
-  const hideList = page.getByRole("button", { name: "Hide task list" });
-  await showList.click();
-  await expect(tasks).toBeVisible();
-  await expect(history).toBeHidden();
-  expect(await overflows(page)).toBe(false);
+    const original = await request.elementHandle();
+    const showList = page.getByRole("button", { name: "Show task list" });
+    const hideList = page.getByRole("button", { name: "Hide task list" });
+    await showList.click();
+    await expect(tasks).toBeVisible();
+    await expect(history).toBeHidden();
+    expect(await overflows(page)).toBe(false);
 
-  const taskRow = tasks.getByRole("button", {
-    name: /Check the narrow layout/,
-  });
+    const taskRow = tasks.getByRole("button", {
+      name: /Check the narrow layout/,
+    });
 
-  await expect(taskRow).toHaveAttribute("aria-current", "true");
-  await taskRow.click();
+    await expect(taskRow).toHaveAttribute("aria-current", "true");
 
-  await expect(history).toBeVisible();
-  await expect(tasks).toBeHidden();
+    // A reply that arrives behind the list stays unread until Chat is visible.
+    firstReply.release();
+    await expect(taskRow).toContainText("Completed");
+    await expect(taskRow).toContainText("Unread");
+    await taskRow.click();
 
-  // Mobile navigation must leave the desktop collapse preference alone.
-  await page.setViewportSize({ width: 1000, height: 800 });
-  await expect(tasks).toBeVisible();
-  await hideList.click();
-  await expect(tasks).toBeHidden();
-  await page.setViewportSize({ width: 420, height: 800 });
-  await showList.click();
-  await expect(tasks).toBeVisible();
-  await hideList.click();
-  await expect(history).toBeVisible();
-  await page.setViewportSize({ width: 1000, height: 800 });
-  await expect(tasks).toBeHidden();
-});
+    await expect(history).toBeVisible();
+    expect(await original.evaluate((node) => node.isConnected)).toBe(true);
+    await expect(tasks).toBeHidden();
+
+    await expect(history).toContainText("Fixture session turn: 1.");
+
+    // Mobile navigation must leave the desktop collapse preference alone.
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await expect(tasks).toBeVisible();
+    await expect(taskRow).not.toContainText("Unread");
+    await hideList.click();
+    await expect(tasks).toBeHidden();
+    await page.setViewportSize({ width: 420, height: 800 });
+
+    await expect(history.getByText("Fixture reply line 30.")).toBeInViewport();
+    await scrollChatUp(page, 300);
+    const readingPosition = () => history.evaluate((node) => node.scrollTop);
+    const top = await readingPosition();
+    expect(top).toBeGreaterThan(0);
+    await showList.click();
+    await expect(tasks).toBeVisible();
+    await hideList.click();
+    await expect(history).toBeVisible();
+    expect(await readingPosition()).toBe(top);
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await expect(tasks).toBeHidden();
+  },
+);
 
 test("keyboard users can search, open a task and move between its tabs", async ({
   consolePage: page,

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useInsertionEffect } from "react";
 
 import { LoginForm } from "../features/auth/login-form.tsx";
 import { InlinePreview } from "../features/tasks/list/inline-preview.tsx";
@@ -10,12 +10,16 @@ import { trackIdleScrollbars } from "../shared/utils/idle-scrollbars.ts";
 import { PageOutlet } from "./navigation/page-outlet.tsx";
 import { isSettingsPageDialog } from "./navigation/pages.ts";
 import { useController, useSnapshot } from "./state/controller-context.tsx";
+import { narrowInspectorShown } from "./state/selection.ts";
 import type { Snapshot } from "./state/types.ts";
 import { TaskArrivalToast } from "./task-arrival-toast.tsx";
 import { UndoToast } from "./undo-toast.tsx";
 import { useUndoShortcuts } from "./use-undo-shortcuts.ts";
 
-type BodyLayoutState = Pick<Snapshot, "selected" | "newTask" | "host">;
+type BodyLayoutState = Pick<
+  Snapshot,
+  "selected" | "browsing" | "newTask" | "host"
+>;
 
 /** Whether the panel shows only the inline preview of an embedded host. */
 function isCompact(state: Pick<Snapshot, "host">, embedded: boolean) {
@@ -28,8 +32,7 @@ function isCompact(state: Pick<Snapshot, "host">, embedded: boolean) {
  */
 export function applyBodyLayout(state: BodyLayoutState, embedded: boolean) {
   const { dataset } = document.body;
-  // Composing a task shows the inspector in place of the list, like a selection.
-  dataset.selected = String(Boolean(state.selected || state.newTask));
+  dataset.selected = String(narrowInspectorShown(state));
   dataset.displayMode = state.host.displayMode;
   dataset.expandedPanel = String(!isCompact(state, embedded));
 }
@@ -38,8 +41,9 @@ export function AppShell() {
   const controller = useController();
   const { embedded } = controller.transport;
 
-  const { selected, newTask, host, error, dialog } = useSnapshot([
+  const { selected, browsing, newTask, host, error, dialog } = useSnapshot([
     "selected",
+    "browsing",
     "newTask",
     "host",
     "error",
@@ -53,10 +57,10 @@ export function AppShell() {
   useUnreadTitle();
   useUndoShortcuts();
 
-  // Before paint, so a change never shows the previous layout.
-  useLayoutEffect(
-    () => applyBodyLayout({ selected, newTask, host }, embedded),
-    [selected, newTask, host, embedded],
+  // Apply the layout before the revealed inspector measures its scroll position.
+  useInsertionEffect(
+    () => applyBodyLayout({ selected, browsing, newTask, host }, embedded),
+    [selected, browsing, newTask, host, embedded],
   );
 
   return (
