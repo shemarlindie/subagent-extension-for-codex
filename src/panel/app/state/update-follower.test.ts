@@ -42,6 +42,7 @@ function fixture(
       return (await answer(args, signal)) as T;
     },
     status: (text) => statuses.push(text),
+    needsScope: () => false,
     viewRequest: () => request,
     receive: async (read: UpdateRead, asked?: ViewRequest) => {
       assert.equal(asked, request);

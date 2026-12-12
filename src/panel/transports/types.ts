@@ -36,6 +36,8 @@ export type TransportEvents = {
 export interface Transport {
   embedded: boolean;
   connect(events: TransportEvents): Promise<void>;
+  /** The chat to resolve until a scope arrives. Defaults to all chats. */
+  initialConversation?(): Promise<string>;
   /** `signal` ends the call here. The service may still run it. */
   tool<T>(
     name: string,
