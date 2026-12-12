@@ -128,37 +128,55 @@ function holdPoll(transport: FakeTransport) {
   };
 }
 
-test("a poll that finishes while hidden resumes with one fresh view", async (t) => {
-  vi.useFakeTimers();
-  const { controller, transport, environment } = setup();
+test.for(["hidden", "submitting"] as const)(
+  "the panel reads one fresh view on return after a poll finishes while %s",
+  async (phase, t) => {
+    vi.useFakeTimers();
+    const { controller, transport, environment } = setup();
 
-  t.onTestFinished(() => {
-    controller.dispose();
-    vi.useRealTimers();
-  });
+    t.onTestFinished(() => {
+      controller.dispose();
+      vi.useRealTimers();
+    });
 
-  const finish = holdPoll(transport);
+    const finish = holdPoll(transport);
 
-  const reads = () =>
-    transport.calls.filter(({ name }) => name === "app_wait_for_updates");
+    const reads = () =>
+      transport.calls.filter(({ name }) => name === "app_wait_for_updates");
 
-  await controller.start();
-  environment.setHidden(true);
-  transport.calls.length = 0;
-  finish("boot:2", "old");
-  await vi.advanceTimersByTimeAsync(30000);
-  assert.equal(reads().length, 0);
-  assert.equal(controller.getSnapshot().tasks.length, 0);
+    await controller.start();
 
-  transport.tasks = [task("new")];
-  transport.revision = "boot:3";
-  environment.setHidden(false);
-  await vi.advanceTimersByTimeAsync(0);
-  assert.equal(controller.getSnapshot().tasks[0]?.id, "new");
-  assert.equal(reads().length, 1);
-  await vi.advanceTimersByTimeAsync(100);
-  assert.equal(reads().at(-1)?.args.after, transport.revision);
-});
+    if (phase === "submitting") {
+      // A failed submission leaves the poll's refresh pending until we return.
+      controller.projects.add();
+
+      await controller.submit(async () => {
+        finish("boot:2", "old");
+        await flush();
+        environment.setHidden(true);
+
+        throw new Error("Submission failed");
+      });
+    } else {
+      environment.setHidden(true);
+      finish("boot:2", "old");
+    }
+
+    transport.calls.length = 0;
+    await vi.advanceTimersByTimeAsync(30000);
+    assert.equal(reads().length, 0);
+    assert.equal(controller.getSnapshot().tasks.length, 0);
+
+    transport.tasks = [task("new")];
+    transport.revision = "boot:3";
+    environment.setHidden(false);
+    await vi.advanceTimersByTimeAsync(0);
+    assert.equal(controller.getSnapshot().tasks[0]?.id, "new");
+    assert.equal(reads().length, 1);
+    await vi.advanceTimersByTimeAsync(100);
+    assert.equal(reads().at(-1)?.args.after, transport.revision);
+  },
+);
 
 for (const phase of ["connect", "read", "poll"] as const) {
   test(`host teardown during ${phase} stops further reads and refreshes`, async (t) => {

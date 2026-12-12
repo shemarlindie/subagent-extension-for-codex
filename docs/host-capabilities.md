@@ -39,8 +39,9 @@ panel to the loopback service. The panel sends all reads and writes through the
 authenticated MCP Apps bridge and needs no browser bearer token. It learns of
 changes and streaming replies through one `app_wait_for_updates` long poll at a
 time. When the host hides the document, the current poll can finish. New polls
-pause until the document becomes visible, then the first poll reads the latest
-view immediately. The standalone console uses HTTP and SSE.
+pause until the document becomes visible. The first poll after a pause or
+connection failure returns without waiting for a change. The panel defers view
+refreshes during submission. The standalone console uses HTTP and SSE.
 
 Host support for long-lived MCP calls needs separate verification. See the
 [MCP reference](mcp-reference.md#app-and-user-authority) for the wait contract

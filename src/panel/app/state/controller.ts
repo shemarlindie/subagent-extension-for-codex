@@ -150,7 +150,10 @@ export class Controller {
     ...this.stateContext,
     status: (text) => this.showConnection(text),
     needsScope: () => !this.state.scopeKnown,
-    viewRequest: () => (this.state.scopeKnown ? this.viewRequest() : undefined),
+    viewRequest: () =>
+      this.state.scopeKnown && !this.state.busy
+        ? this.viewRequest()
+        : undefined,
     receive: (read, request) => this.receive(read, request),
     draftTarget: () => this.draftFollower.target(),
     receiveDraft: (target, read) => this.draftFollower.receive(target, read),
@@ -428,8 +431,8 @@ export class Controller {
         // tasks created meanwhile, so it announces none of them.
         if (this.environment.hidden()) return;
         this.arrivals.reset();
-        this.updates.resume();
-        this.revisions.resume();
+        if (this.updates.resume()) this.revisions.clearPending();
+        else this.revisions.resume();
       });
 
       this.patch({ connected: true, loginRequired: false });
@@ -547,11 +550,8 @@ export class Controller {
    * now, or a wait that returned none, leaves a refresh due instead.
    */
   private async receive({ revision, view }: UpdateRead, request?: ViewRequest) {
-    if (!view || !request || this.state.busy) {
-      this.revisions.due();
-    } else {
-      await this.views.load({ revision, view, request }).catch(this.report);
-    }
+    if (!view || !request || this.state.busy) return this.revisions.due();
+    await this.views.load({ revision, view, request }).catch(this.report);
   }
 
   /** The view arguments for the panel now, with the counters that guard them. */
@@ -1191,7 +1191,6 @@ export class Controller {
     }
 
     this.patch({ busy: true, formError: "" });
-    let succeeded = false;
 
     try {
       const task = await operation();
@@ -1207,18 +1206,19 @@ export class Controller {
 
       afterSuccess?.();
       if (closeOnSuccess && task !== false) this.closeDialog();
-      succeeded = true;
+      // The post-submit read covers changes received while the form was busy.
+      this.revisions.clearPending();
     } catch (error) {
       this.patch({ formError: errorMessage(error) });
+
+      return false;
     } finally {
       this.patch({ busy: false });
     }
 
-    if (succeeded) {
-      await this.refresh().catch(this.report);
-      if (selectReturned) await this.share().catch(this.report);
-    }
+    await this.refresh().catch(this.report);
+    if (selectReturned) await this.share().catch(this.report);
 
-    return succeeded;
+    return true;
   }
 }

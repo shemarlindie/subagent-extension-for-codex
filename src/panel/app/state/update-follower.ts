@@ -53,10 +53,14 @@ export class UpdateFollower {
   private held?: { task?: string; abort: AbortController };
   constructor(private context: UpdateContext) {}
 
-  /** Resume a paused loop or move a still-held wait to the visible draft. */
+  /** Returns true if a paused loop will poll immediately on return. */
   resume() {
-    if (this.wake) this.wake();
+    const wake = this.wake;
+
+    if (wake) wake();
     else this.retarget();
+
+    return wake !== undefined;
   }
 
   /**
