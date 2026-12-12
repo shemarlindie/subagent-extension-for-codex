@@ -12,7 +12,10 @@ import {
   profileValues,
 } from "../../../../../panel/features/delegation/new-task/new-task-values.ts";
 import { resolvedOptions } from "../../../../../panel/features/delegation/new-task/options/resolved-options.ts";
-import { providerOptionDefaults } from "../../../../../panel/features/delegation/provider-defaults.ts";
+import {
+  providerOptionDefaults,
+  workerChanges,
+} from "../../../../../panel/features/delegation/provider-defaults.ts";
 import { permissionField } from "../../../../../panel/features/delegation/task-permission.ts";
 import { updateSession, view } from "../../ui/view.ts";
 import { projectWorkers } from "./project-workers.ts";
@@ -31,11 +34,9 @@ export function withoutWorkerChoices<T extends Partial<DelegateValues>>(
 ) {
   const next = { ...draft };
 
-  if (before.provider !== after.provider) delete next.sandbox;
-
-  if (before.provider !== after.provider || before.profile !== after.profile) {
-    delete next.permission_mode;
-  }
+  const { changedProvider, switched } = workerChanges(before, after);
+  if (changedProvider) delete next.sandbox;
+  if (switched) delete next.permission_mode;
 
   return next;
 }

@@ -32,7 +32,12 @@ export function ProjectForm({ dialog }: { dialog: ProjectDialog }) {
   );
 
   const browsing = local.get(BROWSING, false);
-  const add = () => controller.projects.register(repository.trim());
+
+  const add = async (value: string) => {
+    if (!local.get(BROWSING, false) && value.trim()) {
+      await controller.projects.register(value.trim());
+    }
+  };
 
   const browse = async () => {
     local.set(BROWSING, true);
@@ -62,13 +67,13 @@ export function ProjectForm({ dialog }: { dialog: ProjectDialog }) {
           rows={2}
           autoFocus
           onInput={setRepository}
-          onSubmit={(value) => controller.projects.register(value.trim())}
+          onSubmit={add}
         />
       </Stacked>
       <FormFooter
         label="Add project"
         disabled={browsing || !repository.trim()}
-        onSubmit={add}
+        onSubmit={() => add(repository)}
       >
         <Action
           id="project-browse"

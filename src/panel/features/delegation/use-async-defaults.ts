@@ -4,7 +4,7 @@ import { useWatch, type UseFormReturn } from "react-hook-form";
 import type { Defaults, Worker } from "../../app/state/types.ts";
 import type { DelegateValues } from "./delegate-values.ts";
 import type { advancedWorker } from "./delegation.ts";
-import { providerOptionDefaults } from "./provider-defaults.ts";
+import { providerOptionDefaults, workerChanges } from "./provider-defaults.ts";
 
 /**
  * Async defaults fill untouched fields while preserving saved and active
@@ -61,12 +61,10 @@ export function useTaskWorker(
     // A blank worker is a placeholder until settings load, not a profile.
     const previous = previousWorker.current;
 
-    const changedProvider =
-      previous.provider !== "" && previous.provider !== provider;
-
-    const switched =
-      changedProvider ||
-      (previous.provider !== "" && previous.profile !== profile);
+    const { changedProvider, switched } = workerChanges(
+      previous.provider ? previous : worker,
+      worker,
+    );
 
     previousWorker.current = worker;
     if (!provider) return;

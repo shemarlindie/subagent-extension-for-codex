@@ -155,6 +155,7 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
   };
 
   const advance = async () => {
+    if (controller.getSnapshot().busy) return;
     const now = current();
 
     const entries = questionAnswers(

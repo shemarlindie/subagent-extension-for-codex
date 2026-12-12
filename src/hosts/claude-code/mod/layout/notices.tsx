@@ -18,7 +18,7 @@ type NoticeLineProps = {
 };
 
 /** One thing that happened, until the user dismisses it. */
-const NoticeLine = ({
+export const NoticeLine = ({
   id,
   text,
   failed = false,
