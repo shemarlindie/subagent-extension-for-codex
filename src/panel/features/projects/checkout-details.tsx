@@ -12,10 +12,10 @@ export function CheckoutDetails({
   return (
     <span className="checkout-details">
       {branch && (
-        <strong>
-          <Icon name="git-merge" size={12} />
+        <span>
+          <Icon name="git-merge" size={10} />
           <span>{branch}</span>
-        </strong>
+        </span>
       )}
       <code>{repository}</code>
     </span>
