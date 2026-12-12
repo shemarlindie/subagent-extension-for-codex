@@ -1,3 +1,4 @@
+import { projectKey } from "../../../src/core/shared/projects/project-key.ts";
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
 import {
   READ_COMPLETED_PAGE_SIZE,
@@ -30,12 +31,13 @@ export const newestFirst = (tasks: Task[]) =>
 
 const inScope = (
   task: Task,
-  scope: { conversation_id?: unknown; repository?: unknown },
+  scope: { conversation_id?: unknown; repository?: unknown; project?: unknown },
 ) =>
   (typeof scope.conversation_id !== "string" ||
     task.conversation_id === scope.conversation_id) &&
   (typeof scope.repository !== "string" ||
-    task.repository === scope.repository);
+    task.repository === scope.repository) &&
+  (typeof scope.project !== "string" || projectKey(task) === scope.project);
 
 /** Mirrors `app_list_tasks`' archive and include filters on top of the scope. */
 export const listed = (task: Task, args: Record<string, unknown>) =>
@@ -49,6 +51,7 @@ type ListedTask = Pick<
   | "id"
   | "status"
   | "repository"
+  | "project"
   | "turn"
   | "created_at"
   | "title"
@@ -63,7 +66,7 @@ type ListedTask = Pick<
 /**
  * Mirrors `app_list_tasks`, which lists read completed tasks as its
  * `read_completed` argument asks, always listing included, pinned, blocked
- * and the newest ones, and counts those it leaves out by repository.
+ * and the newest ones, and counts those it leaves out by project.
  * `tasks` run newest first.
  */
 export function lightList<T extends ListedTask>(
@@ -76,7 +79,7 @@ export function lightList<T extends ListedTask>(
 
   const rows = tasks.map((task) => ({
     id: task.id,
-    repository: task.repository,
+    repository: projectKey(task),
     created_at: task.created_at,
     readCompleted:
       task.status === "completed" &&

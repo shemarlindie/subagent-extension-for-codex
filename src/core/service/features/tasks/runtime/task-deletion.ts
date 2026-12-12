@@ -12,6 +12,8 @@ import type { Control } from "./control.ts";
 
 const unavailable = (message: string) => ({ available: false, message });
 
+export type ProjectSelection = string | { missing: string[] };
+
 /** The owned tasks and resources that one deletion request may review or remove. */
 export class DeletionSelection {
   private versions = new Map<string, { workspace: string; session?: string }>();
@@ -19,13 +21,28 @@ export class DeletionSelection {
   constructor(
     private c: Control,
     readonly owner: string,
-    private scope: string | string[],
+    private scope: ProjectSelection | string[],
     private includeSession: boolean,
   ) {}
 
-  /** A project removal selects every task belonging to the project. */
-  get project() {
-    return typeof this.scope === "string" ? this.scope : undefined;
+  /** Exact checkouts held against new starts during project removal. */
+  get repositories() {
+    if (Array.isArray(this.scope)) return [];
+
+    return typeof this.scope === "string" ? [this.scope] : this.scope.missing;
+  }
+
+  private async checkMissing(repository?: string) {
+    if (typeof this.scope === "string" || Array.isArray(this.scope)) return;
+
+    if (!this.c.projects) {
+      throw new Error("Project management is unavailable in this service.");
+    }
+
+    await this.c.projects.missingRegistrations(
+      repository ? [repository] : this.scope.missing,
+      true,
+    );
   }
 
   private tasks(held?: Set<string>) {
@@ -40,7 +57,7 @@ export class DeletionSelection {
       });
     }
 
-    const tasks = c.store.all(scope);
+    const tasks = c.store.all(this.repositories);
 
     if (tasks.some((task) => task.owner !== owner)) {
       throw new Error(
@@ -66,7 +83,7 @@ export class DeletionSelection {
 
     const ids = tasks.map((task) => task.id);
 
-    if (this.project !== undefined && ids.some((id) => held.has(id))) {
+    if (this.repositories.length && ids.some((id) => held.has(id))) {
       throw new Error(
         "A project task is already being removed. Wait and retry.",
       );
@@ -82,6 +99,7 @@ export class DeletionSelection {
     const { c } = this;
     const task = c.store.get(id, this.owner);
     const versions = this.versions.get(id);
+    await this.checkMissing(task.repository);
 
     if (this.includeSession && task.session_id) {
       const provider = c.providers.get(task.provider);
@@ -154,7 +172,10 @@ export class DeletionSelection {
         : {}),
       worktreeSymlinks: workspace.worktreeSymlinks,
       branch: workspace.branch,
-      ...(workspace.retained ? { retainedWorktree: workspace.retained } : {}),
+      ...(workspace.retained &&
+      (workspace.retained.worktree || workspace.retained.branch)
+        ? { retainedWorktree: workspace.retained }
+        : {}),
     };
 
     if (!task.session_id) {
@@ -177,7 +198,9 @@ export class DeletionSelection {
   }
 
   async preview(reviewed?: string) {
-    const { owner, project, includeSession } = this;
+    const { owner, scope, includeSession } = this;
+    const project = Array.isArray(scope) ? undefined : scope;
+    await this.checkMissing();
     const targets: TaskDeletionTarget[] = [];
     const shown: TaskDeletionTarget[] = [];
     const tasks = this.tasks().sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -209,6 +232,8 @@ export class DeletionSelection {
       }
     }
 
+    if (reviewed) await this.checkMissing();
+
     const identity = [
       owner,
       project,
@@ -224,7 +249,7 @@ export class DeletionSelection {
 
     const preview: TaskDeletionPreview = {
       tasks: shown,
-      ...(project ? { project } : {}),
+      ...(typeof project === "string" ? { project } : project),
       includeSession,
       sessionDeletion: sessions,
       confirmation,

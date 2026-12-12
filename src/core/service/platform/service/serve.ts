@@ -9,6 +9,7 @@ import {
   flushTimingLog,
 } from "../../features/tasks/runtime/timing.ts";
 import { Store } from "../../features/tasks/storage/store.ts";
+import { fillTaskProjects } from "../../features/tasks/storage/task-projects.ts";
 import { Workspaces } from "../../features/workspaces/workspace.ts";
 import { backUpBeforeMigrating, maintainBackups } from "../database/backup.ts";
 import { useIncrementalVacuum } from "../database/database.ts";
@@ -180,6 +181,7 @@ export async function serve({
 
   try {
     const recoveryStarted = performance.now();
+    await fillTaskProjects(store, c.projects);
     await c.recover();
 
     logEvent("info", "service.recovered", {

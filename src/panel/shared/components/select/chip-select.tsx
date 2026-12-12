@@ -1,6 +1,6 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { Select } from "@base-ui/react/select";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { Chevron } from "../chevron.tsx";
 import { Icon, type IconName } from "../icons/icons.tsx";
@@ -17,6 +17,9 @@ import {
 type ChipOption = SelectOption & {
   /** Shorter text for the chip itself; the menu shows `label`. */
   chipLabel?: string;
+  /** Optional formatting for the selected value and its tooltip. */
+  chipContent?: ReactNode;
+  tooltipContent?: ReactNode;
 };
 
 type ChipSelectProps = {
@@ -180,7 +183,10 @@ function ChipSelectTrigger({
   const Trigger = searchable ? Combobox.Trigger : Select.Trigger;
 
   return (
-    <TooltipWrapper label={tooltip ?? name}>
+    <TooltipWrapper
+      label={tooltip ?? name}
+      content={loading || tooltip ? undefined : selected?.tooltipContent}
+    >
       <span className="chip-tooltip-anchor" {...anchor}>
         <Trigger
           id={id}
@@ -193,7 +199,7 @@ function ChipSelectTrigger({
         >
           <ChipSelectValue
             icon={selected?.icon}
-            text={loading ? label : text}
+            text={loading ? label : (selected?.chipContent ?? text)}
             loading={loading}
             iconOnly={iconOnly}
           />
@@ -205,7 +211,7 @@ function ChipSelectTrigger({
 
 type ChipSelectValueProps = {
   icon?: IconName;
-  text: string;
+  text: ReactNode;
   loading: boolean;
   iconOnly: boolean;
 };

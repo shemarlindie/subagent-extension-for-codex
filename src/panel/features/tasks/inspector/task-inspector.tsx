@@ -26,6 +26,7 @@ export function TaskInspector() {
         projectRemoved: Boolean(
           task &&
           state.projectsLoaded &&
+          !(state.chat?.task === task.id && state.chat.missing) &&
           !projectApproved(state.projects, task.repository),
         ),
       };

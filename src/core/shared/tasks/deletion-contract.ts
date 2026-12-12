@@ -13,8 +13,9 @@ export type TaskSessionDeletionTarget = {
   tree?: SessionDeletionTree;
 };
 
-/** A worktree outside the managed folder. It and its local branch stay. @strict */
+/** A worktree and branch that cannot be verified for removal. @strict */
 export type RetainedWorktree = {
+  missingCheckout?: true;
   worktree?: string;
   branch?: string;
 };
@@ -51,6 +52,7 @@ export type TaskDeletionTarget = {
 export type TaskDeletionPreview = {
   tasks: TaskDeletionTarget[];
   project?: string;
+  missing?: string[];
   includeSession: boolean;
   sessionDeletion: SessionDeletionStatus;
   confirmation?: string;

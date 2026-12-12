@@ -1,5 +1,5 @@
 import { Select } from "@base-ui/react/select";
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 
 import type { IconName } from "../icons/icons.tsx";
 import { LookupField } from "./lookup-field.tsx";
@@ -9,6 +9,8 @@ import { SelectTrigger } from "./select-trigger.tsx";
 export type SelectOption = {
   value: string;
   label: string;
+  /** Custom selected value when the menu label needs different formatting. */
+  valueContent?: ReactNode;
   /** Secondary text shown under the label in the menu. */
   description?: string;
   /** Also show the secondary text under the label after selection. */
@@ -21,6 +23,9 @@ export type SelectOption = {
   group?: string;
   /** What search matches in place of `value`, such as a model ID without its provider tag. */
   searchValue?: string;
+  /** Searchable lists only. A disclosure toggles its nested options without selecting a value. */
+  disclosure?: { expanded: boolean; toggle: () => void };
+  nested?: "collapsed" | "expanded";
 };
 
 /** A command listed after a select's options, such as "Add project…". */
@@ -38,6 +43,11 @@ export type SelectFieldProps = {
   label: string;
   options: SelectOption[];
   searchable?: boolean;
+  /** Offer the search text as a value when the field supplies a label for it. */
+  customValue?: {
+    placeholder: string;
+    label: (query: string) => string | undefined;
+  };
   /** Plural noun for a search's empty message, such as "projects". */
   itemsLabel?: string;
   /** "inline" drops the border so the value reads as text, such as in a title. */

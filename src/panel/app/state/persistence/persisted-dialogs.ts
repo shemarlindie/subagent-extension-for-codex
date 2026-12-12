@@ -6,7 +6,11 @@ import type {
   Snapshot,
   Task,
 } from "../types.ts";
-import { persistDialog, sameDialogReference } from "./dialog-persistence.ts";
+import {
+  canPersistDialog,
+  persistDialog,
+  sameDialogReference,
+} from "./dialog-persistence.ts";
 import { restoreDialog } from "./dialog-restoration.ts";
 
 interface PersistedDialogsContext {
@@ -120,7 +124,7 @@ export class PersistedDialogs {
    * starts a new stack.
    */
   shown(previous: DialogState | undefined, dialog: DialogState) {
-    if (dialog.kind === "attachment" || dialog.kind === "draft-attachment") {
+    if (!canPersistDialog(dialog)) {
       this.dialogs = [];
 
       return;
@@ -147,7 +151,7 @@ export class PersistedDialogs {
 
   /** Opens `dialog` with a seeded draft, above the open dialog when `stack` is set. */
   seed(dialog: DialogState, draft: PersistedDialogDraft, stack: boolean) {
-    if (dialog.kind === "attachment" || dialog.kind === "draft-attachment") {
+    if (!canPersistDialog(dialog)) {
       return;
     }
 

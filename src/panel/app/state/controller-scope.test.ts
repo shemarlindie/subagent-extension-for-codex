@@ -48,7 +48,7 @@ test("panel bootstrap explicitly requests global scope; host scope skips bootstr
       explicit
         ? {
             conversation_id: "chat-a",
-            repository: "/repo/a",
+            project: "/repo/a",
             include: [],
             read_completed: "none",
           }
@@ -89,7 +89,7 @@ test("a project switch rejects an old list response and refreshes the current sc
   const gate = deferred<{ tasks: Task[] }>();
 
   transport.handler = (name, args) => {
-    if (name === "app_list_tasks" && args.repository === "/repo/b") {
+    if (name === "app_list_tasks" && args.project === "/repo/b") {
       return { tasks: [task("new", "/repo/b")] };
     }
 
@@ -207,7 +207,7 @@ test("All chats preserves repository and discards a delayed conversation respons
       ?.args,
   ).toMatchObject({
     conversation_id: null,
-    repository: "/repo/a",
+    project: "/repo/a",
     read_completed: "none",
   });
 });

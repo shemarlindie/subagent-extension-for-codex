@@ -54,11 +54,6 @@
       "count": 1
     }
   },
-  "src/panel/features/delegation/fields/project-field.tsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/panel/features/tasks/activity/activity-content.tsx": {
     "complexity": {
       "count": 1

@@ -49,6 +49,22 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Each half takes only the space it needs. If both have to shrink,
+   keep the beginning and the end visible. */
+.middle-ellipsis:not(.text-ellipsis) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, max-content));
+  min-width: 0;
+  white-space: pre;
+}
+.middle-ellipsis > .text-ellipsis {
+  white-space: inherit;
+}
+.middle-ellipsis > :last-child {
+  display: flex;
+  justify-content: flex-end;
+  overflow: hidden;
+}
 .grow {
   flex: 1;
 }

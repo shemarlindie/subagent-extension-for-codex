@@ -252,11 +252,13 @@ export class Store {
     return taskListRows(this.orm, owner, filters, include, paging);
   }
 
-  /** Every owner's tasks, optionally for one project, newest first. */
-  all(repository?: string): Task[] {
+  /** Every owner's tasks, optionally for exact checkouts, newest first. */
+  all(repository?: string | string[]): Task[] {
     return readTasks(
       this.orm,
-      repository === undefined ? undefined : eq(tasks.repository, repository),
+      repository === undefined
+        ? undefined
+        : inArray(tasks.repository, [repository].flat()),
       newest,
     );
   }

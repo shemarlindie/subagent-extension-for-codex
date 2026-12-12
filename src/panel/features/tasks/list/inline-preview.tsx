@@ -1,3 +1,4 @@
+import { projectKey } from "../../../../core/shared/projects/project-key.ts";
 import {
   useController,
   useSnapshot,
@@ -13,7 +14,8 @@ import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading
 import { MotionContent } from "../../../shared/components/motion/motion-content.tsx";
 import { Notice } from "../../../shared/components/notice/notice.tsx";
 import { TooltipWrapper } from "../../../shared/components/tooltip.tsx";
-import { projectDisplayName } from "../../projects/selectors.ts";
+import { CheckoutLabel } from "../../projects/checkout-label.tsx";
+import { checkoutLabel, projectScopeName } from "../../projects/selectors.ts";
 import { WorkerReadinessNotice } from "../../providers/worker-readiness-notice.tsx";
 import { TaskStatus } from "../shared/status.tsx";
 
@@ -22,6 +24,7 @@ export function InlinePreview() {
 
   const {
     tasks,
+    project,
     repository,
     selected,
     projects,
@@ -34,6 +37,7 @@ export function InlinePreview() {
     error,
   } = useSnapshot([
     "tasks",
+    "project",
     "repository",
     "selected",
     "projects",
@@ -47,9 +51,8 @@ export function InlinePreview() {
   ]);
 
   // Summarize the whole scope, independent of the expanded view's list filters.
-  const projectTasks = tasks.filter(
-    (task) => !repository || task.repository === repository,
-  );
+  const key = project ?? repository;
+  const projectTasks = tasks.filter((task) => !key || projectKey(task) === key);
 
   const attention = projectTasks.filter(
     (task) => statusFilter(task) === "attention",
@@ -67,7 +70,7 @@ export function InlinePreview() {
     working.at(0) ??
     projectTasks.at(0);
 
-  const project = projects.find((project) => project.repository === repository);
+  const checkout = task && checkoutLabel(task);
 
   const counts = [
     projectTasks.length > 0 &&
@@ -108,9 +111,7 @@ export function InlinePreview() {
         )}
       </div>
       <p className="preview-scope muted">
-        {repository
-          ? projectDisplayName(project ?? { repository })
-          : "All projects"}
+        {projectScopeName(key, projects)}
         {" · "}
         {conversation ? "This conversation" : "All conversations"}
       </p>
@@ -163,6 +164,13 @@ export function InlinePreview() {
                   </span>
                   <small>
                     <TaskStatus task={task} />
+                    {checkout && (
+                      <CheckoutLabel
+                        checkout={task}
+                        label={checkout}
+                        className="row-checkout"
+                      />
+                    )}
                   </small>
                 </button>
               </MotionContent>

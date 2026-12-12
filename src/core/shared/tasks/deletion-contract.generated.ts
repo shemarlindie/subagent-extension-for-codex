@@ -16,6 +16,7 @@ const taskSessionDeletionTargetSchema = z.strictObject({
 });
 
 const retainedWorktreeSchema = z.strictObject({
+  missingCheckout: z.literal(true).optional(),
   worktree: z.string().optional(),
   branch: z.string().optional(),
 });
@@ -44,6 +45,7 @@ const taskDeletionTargetSchema = z.strictObject({
 export const taskDeletionPreviewSchema = z.strictObject({
   tasks: z.array(taskDeletionTargetSchema),
   project: z.string().optional(),
+  missing: z.array(z.string()).optional(),
   includeSession: z.boolean(),
   sessionDeletion: sessionDeletionStatusSchema,
   confirmation: z.string().optional(),

@@ -5,13 +5,14 @@ import {
 } from "../../app/state/controller-context.tsx";
 import { projectChoices } from "../../app/state/selectors.ts";
 import { LookupField } from "../../shared/components/select/lookup-field.tsx";
-import { projectDisplayName } from "./selectors.ts";
+import { projectGroupName } from "./selectors.ts";
 
 export function ProjectScope() {
   const controller = useController();
 
   const {
     repository,
+    project,
     projects,
     projectsLoaded,
     connected,
@@ -21,6 +22,7 @@ export function ProjectScope() {
   } = useSnapshot(
     [
       "repository",
+      "project",
       "projects",
       "projectsLoaded",
       "connected",
@@ -30,15 +32,18 @@ export function ProjectScope() {
     (state) => ({ manageable: canNavigate(state, "projects") }),
   );
 
-  const value = repository ?? "";
-  const choices = projectChoices({ projects, repository });
-
-  const selectedOptionKnown =
-    value === "" || choices.some((project) => project.repository === value);
-
-  const loading = !projectsLoaded && !selectedOptionKnown;
+  const value = project ?? repository ?? "";
+  const choices = projectChoices({ projects, repository, project });
 
   const disabled = !connected || !scopeKnown || !projectsLoaded || busy;
+
+  const selectProject = (key: string) => {
+    const target = choices.get(key);
+
+    return controller.run(() =>
+      controller.changeProject(target?.repository, target?.project),
+    );
+  };
 
   return (
     <div className="project-scope">
@@ -49,20 +54,15 @@ export function ProjectScope() {
         appearance="inline"
         value={value}
         disabled={disabled}
-        loading={loading}
-        loadingLabel="Loading project options"
-        placeholder={loading ? "Loading…" : undefined}
         options={[
           { value: "", label: "All projects" },
-          ...choices.map((project) => ({
-            value: project.repository,
-            label: projectDisplayName(project),
+          ...[...choices].map(([key, project]) => ({
+            value: key,
+            label: projectGroupName(key, project),
             description: project.repository,
           })),
         ]}
-        onValueChange={(value) =>
-          controller.run(() => controller.changeProject(value || undefined))
-        }
+        onValueChange={selectProject}
         action={
           manageable
             ? {

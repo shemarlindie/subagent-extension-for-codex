@@ -141,19 +141,10 @@ desktop installation delivers this metadata.
 - Global launches ignore chat and directory context. Same-chat history can
   supply defaults, and unrelated global history cannot.
 
-### Registration
+### Folder picker
 
-Reading context never registers a project, though it can suggest **Allow tasks
-here**. Registration needs a user action or the configured task-start policy,
-which adds Git roots only. A chat with no directory has no candidate.
-Directories Codex generates for chats outside a project are treated like any
-other folder. `get_current_project` reports registration and the task-start
-policy without changing either. Model-supplied paths cannot grant access or
-trigger automatic registration.
-[Repository access](configuration.md#repository-access) owns these rules.
-
-The native macOS folder picker runs on the service machine and returns the
-chosen path for registration. Other platforms use the path field.
+The macOS folder picker runs on the service machine. On other platforms, enter
+the path.
 
 ## Composer mentions
 

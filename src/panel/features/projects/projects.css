@@ -1,12 +1,107 @@
-.project-manager {
+.projects-page .page-frame-inner {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+.projects-page .page-frame-heading {
+  margin-bottom: 0;
+}
+.projects-page .page-frame-content {
   display: grid;
+  flex: 1;
+  width: 100%;
+}
+.project-manager {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.notice.missing-projects {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 14px 0 4px;
+  padding: 9px 10px;
+}
+.missing-projects > span {
+  flex: 1;
+  text-wrap: balance;
+}
+.missing-projects button {
+  padding-block: 5px;
+  background: var(--bg);
+  font-size: 12px;
+  font-weight: 500;
+}
+.missing-projects button:hover {
+  background: var(--hover);
+}
+/* Extend the footer divider across the page frame’s side padding. */
+.other-project-archive {
+  margin: auto -18px 0;
+  padding: 6px 8px;
+  border-top: 1px solid var(--line);
+}
+.other-project-archive button {
+  display: flex;
+  align-items: center;
   gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding-block: 9px;
 }
-.project-manager > .form-note {
-  margin: 0;
+.other-archive-label {
+  flex: 1;
+  color: var(--text);
+  font-weight: 500;
 }
+.other-project-archive .muted {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
+.other-project-archive .chevron {
+  transform: rotate(-90deg);
+}
+.checkout-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.selected-checkout {
+  max-width: 100%;
+  vertical-align: middle;
+}
+.checkout-label-text {
+  min-width: 0;
+}
+.checkout-details {
+  display: grid;
+  gap: 6px;
+  max-width: min(292px, calc(100vw - 40px));
+}
+.checkout-details > span {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  font-size: 12px;
+}
+.checkout-details svg,
+.checkout-label svg {
+  flex: none;
+}
+.checkout-details code {
+  font: 11px/1.5 var(--font-mono);
+}
+.checkout-details span + code {
+  color: var(--muted);
+}
+
 .managed-projects-empty {
-  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin: auto 0 0;
 }
 .managed-projects {
   list-style: none;
@@ -50,18 +145,74 @@
 /* Less on top, since the name's edit field and line height add space above it. */
 .managed-project {
   padding: 14px 0 18px;
-  border-bottom: 1px solid var(--line);
   min-width: 0;
+}
+.managed-project + .managed-project {
+  border-top: 1px solid var(--line);
 }
 .managed-project-heading {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: baseline;
+  gap: 0 6px;
   overflow-wrap: anywhere;
 }
-/* A long name wraps, with its tags still beside it. */
-.managed-project-heading > :not(.managed-project-title) {
-  flex: none;
+/* Keep a lone Git icon beside the name. Wrap longer details together. */
+.managed-project-heading:has(.managed-project-meta > span, .managed-worktrees) {
+  flex-wrap: wrap;
+}
+.managed-project-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.managed-project-meta:empty {
+  display: none;
+}
+.managed-project-meta:has(.project-git-icon:only-child) {
+  align-self: flex-start;
+  height: 28px;
+}
+.managed-project-meta:has(.managed-branch) {
+  flex: 1 0 42%;
+  min-width: 0;
+}
+.managed-branch {
+  min-width: 0;
+  align-items: baseline;
+}
+.managed-branch svg {
+  align-self: center;
+}
+.managed-worktrees {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-block: -4px;
+  padding: 4px 0;
+  line-height: inherit;
+}
+.managed-worktrees .chevron {
+  width: 8px;
+  height: 8px;
+  transition: transform var(--motion-base) var(--ease-out);
+}
+.managed-worktrees[aria-expanded="false"] .chevron {
+  transform: rotate(-90deg);
+}
+.managed-worktree-list {
+  display: grid;
+  list-style: none;
+  gap: 12px;
+  margin: 12px 0 0 4px;
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.managed-worktree-list .checkout-details {
+  min-width: 0;
+  gap: 2px;
+  max-width: none;
 }
 /* A touch-sized target around the icon, without changing the row's layout. */
 .managed-project-heading .project-git-icon {
@@ -85,7 +236,7 @@
 .managed-project-summary {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
 }
 .managed-project-info {
   flex: 1;

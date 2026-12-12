@@ -200,7 +200,7 @@ test("project menus and removal messages distinguish a repository from its appro
   await openRemoval(user, "a");
 
   expect(screen.getByRole("dialog").textContent).toContain(
-    "This project may still be registered through an approved parent folder.",
+    "An approved parent folder may still allow tasks here.",
   );
 
   await user.click(screen.getByRole("button", { name: "Cancel" }));
@@ -218,6 +218,6 @@ test("project menus and removal messages distinguish a repository from its appro
   await user.click(menu.getByRole("menuitem", { name: "Remove project" }));
 
   expect(screen.getByRole("dialog").textContent).not.toContain(
-    "through an approved parent folder",
+    "An approved parent folder may still allow tasks here.",
   );
 });

@@ -42,7 +42,10 @@ export function TaskFolderTrustNotice({
 
   const registered = useSnapshot((state) =>
     state.projects.some(
-      (row) => row.repository === repository && row.kind === "repository",
+      (row) =>
+        !row.inherited &&
+        row.repository === repository &&
+        row.kind === "repository",
     ),
   );
 

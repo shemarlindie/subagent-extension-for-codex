@@ -13,6 +13,7 @@ import { scalarText } from "../../../../shared/text.ts";
 import { now } from "../../../../shared/time.ts";
 import { projectRepository } from "../../projects/projects.ts";
 import { FolderTrustRequired } from "../../providers/folder-trust.ts";
+import { linkedCheckout } from "../../workspaces/checkout.ts";
 import type { Control } from "./control.ts";
 import { logStartLimited } from "./execution-logging.ts";
 import { effortRequested } from "./policy-check.ts";
@@ -91,16 +92,17 @@ export async function startTask(
   const provider = c.providers.get(parsed.provider);
   if (!provider) throw new Error("Provider is not enabled");
 
-  const project = projectRepository(c, parsed.repository);
+  const project = (c.projects ?? c.workspaces).access(parsed.repository);
 
   // Readiness can use an approved project's environment. A missing CLI can still be diagnosed without one.
   const readiness = await provider.readiness?.(
     { retryFailed: true },
-    await project.catch(() => undefined),
+    (await project.catch(() => undefined))?.repository,
   );
 
   if (readiness?.ready === false) throw new Error(readiness.message);
-  const repository = await project;
+  const access = await project;
+  const { repository } = access;
 
   const {
     req: { attachments, ...req },
@@ -118,7 +120,7 @@ export async function startTask(
   );
 
   // Repository resolution can yield while the project is being deleted.
-  return guard.start(repository, c.projects, async (check) => {
+  return guard.start(access, async (check) => {
     const workspace = await resolveProjectWorkspace(
       repository,
       req,
@@ -130,6 +132,7 @@ export async function startTask(
     const t: Task = {
       ...req,
       ...workspace,
+      ...(await linkedCheckout(repository)),
       repository,
       id: `task_${randomUUID()}`,
       owner,

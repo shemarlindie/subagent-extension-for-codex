@@ -65,7 +65,7 @@ export async function currentChatProject(
 
   if (!candidate) {
     throw new Error(
-      "The host supplied no usable local project directory. Use the actual absolute repository from the task context, and ask the user to use Add project in the panel if it is not registered.",
+      "The host supplied no usable local project directory. Use the absolute repository path from the task context. If it needs approval, direct the user to Add project in the panel.",
     );
   }
 

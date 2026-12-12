@@ -1,7 +1,11 @@
 import { Combobox } from "@base-ui/react/combobox";
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
-import { matchesLookupOption } from "./lookup-matching.ts";
+import { useAutoList } from "../motion/auto-list.ts";
+import {
+  matchesLookupOption,
+  visibleLookupOptions,
+} from "./lookup-matching.ts";
 import {
   SELECT_ACTION_VALUE,
   type SelectAction,
@@ -25,10 +29,16 @@ type LookupGroup = { value: string; items: string[] };
 
 /** A single selection with a separate search input in its popup. */
 export function LookupField(props: LookupFieldProps) {
-  const optionByValue = new Map(
-    props.options.map((option) => [option.value, option]),
-  );
+  const [query, setQuery] = useState("");
+  const optionByValue = new Map<string, SelectOption>();
+  const label = props.customValue?.label(query);
 
+  // Put an exact value first for Enter. A saved option replaces its temporary label.
+  if (label) optionByValue.set(query, { value: query, label });
+  for (const option of props.options) optionByValue.set(option.value, option);
+
+  const [listRef] = useAutoList<HTMLDivElement>();
+  const expandable = props.options.some((option) => option.disclosure);
   const { action } = props;
   const itemsLabel = props.itemsLabel ?? "options";
 
@@ -36,8 +46,9 @@ export function LookupField(props: LookupFieldProps) {
     ? `No matching ${itemsLabel}`
     : `No ${itemsLabel} available`;
 
-  const items = [...optionByValue.keys()];
-  const groups = lookupGroups([...optionByValue.values()]);
+  const groups = lookupGroups(
+    visibleLookupOptions([...optionByValue.values()], !!query.trim()),
+  );
 
   const listed = action
     ? [...groups, { value: SELECT_ACTION_VALUE, items: [SELECT_ACTION_VALUE] }]
@@ -46,7 +57,19 @@ export function LookupField(props: LookupFieldProps) {
   // Like ChipSelect, the action waits for the list to close and return focus.
   const actionChosen = useRef(false);
 
-  const choose = (value: string | null) => {
+  const choose = (
+    value: string | null,
+    details: Combobox.Root.ChangeEventDetails,
+  ) => {
+    const disclosure = value && optionByValue.get(value)?.disclosure;
+
+    if (disclosure) {
+      details.cancel();
+      disclosure.toggle();
+
+      return;
+    }
+
     if (value === SELECT_ACTION_VALUE) actionChosen.current = true;
     else props.onValueChange(value ?? "");
   };
@@ -77,8 +100,9 @@ export function LookupField(props: LookupFieldProps) {
   return (
     <Combobox.Root<string>
       {...rootProps}
-      value={props.value === "" && !items.includes("") ? null : props.value}
+      value={props.value === "" && !optionByValue.has("") ? null : props.value}
       onValueChange={choose}
+      onInputValueChange={setQuery}
     >
       {props.trigger ?? <SelectTrigger {...props} searchable />}
       <Combobox.Portal>
@@ -87,11 +111,14 @@ export function LookupField(props: LookupFieldProps) {
           sideOffset={6}
           align="start"
         >
-          <Combobox.Popup className="select-popup lookup-popup">
+          <Combobox.Popup
+            className="select-popup lookup-popup"
+            data-expandable={expandable || undefined}
+          >
             <Combobox.Input
               className="lookup-search"
               aria-label={`Search ${props.label.toLowerCase()}`}
-              placeholder="Search…"
+              placeholder={props.customValue?.placeholder ?? "Search…"}
             />
             {action ? (
               <ActionLookupEmpty>{emptyMessage}</ActionLookupEmpty>
@@ -123,6 +150,7 @@ export function LookupField(props: LookupFieldProps) {
                 return (
                   <Combobox.Group
                     key={group.value}
+                    ref={expandable && !group.value ? listRef : undefined}
                     items={group.items}
                     className="select-group"
                   >

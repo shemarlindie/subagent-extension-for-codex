@@ -30,7 +30,10 @@ export async function sendAttached<T>(
   inputs: AttachmentInput[],
   send: (save: () => void) => Promise<T>,
 ) {
-  if (inputs.length) await projects?.resolve(t.repository);
+  const approval = inputs.length
+    ? await projects?.access(t.repository)
+    : undefined;
+
   const snapshots = await attachments.prepare(t.id, t.repository, inputs, m.id);
 
   if (snapshots.length) {
@@ -39,7 +42,7 @@ export async function sendAttached<T>(
 
   const save = () => {
     if (!snapshots.length) return;
-    projects?.assertApproved(t.repository);
+    approval?.check();
     attachments.save(t.id, snapshots);
   };
 

@@ -22,6 +22,7 @@ import { RunError } from "../../providers/run-error.ts";
 import { type Provider } from "../../providers/types.ts";
 import { Settings } from "../../settings/settings.ts";
 import { Visuals } from "../../visuals/visuals.ts";
+import { missingCheckout } from "../../workspaces/checkout.ts";
 import { Workspaces } from "../../workspaces/workspace.ts";
 import { checkCommand, taskCommands } from "../conversation/command-policy.ts";
 import { Drafts } from "../conversation/drafts.ts";
@@ -77,7 +78,7 @@ import {
 } from "./send-requests.ts";
 import { decideDelivery, uncertainSteer } from "./steer-delivery.ts";
 import { TaskChanges } from "./task-changes.ts";
-import { DeletionSelection } from "./task-deletion.ts";
+import { DeletionSelection, type ProjectSelection } from "./task-deletion.ts";
 import { trustTaskFolder } from "./task-folder-trust.ts";
 import { startTask, type StartArguments } from "./task-start.ts";
 import { measureTaskWait, recordTaskTiming, sendRef } from "./timing.ts";
@@ -455,7 +456,7 @@ export class Control {
     owner: string,
     ids: string[],
     includeSession: boolean,
-    project?: string,
+    project?: ProjectSelection,
   ) {
     return new DeletionSelection(
       this,
@@ -463,6 +464,45 @@ export class Control {
       project || ids,
       includeSession,
     ).preview();
+  }
+
+  /** By default, remove only approvals for folders that are still missing. */
+  removeMissingProjects(
+    owner: string,
+    paths: string[],
+    confirmation?: string,
+    deleteAgentTasks = false,
+  ) {
+    const { projects, projectGuard } = this;
+
+    if (!projects) {
+      throw new Error("Project management is unavailable in this service.");
+    }
+
+    if (paths.some((path) => projectGuard.isRemoving(path))) {
+      throw new Error("Project task data is being removed");
+    }
+
+    if (confirmation) {
+      const selection = new DeletionSelection(
+        this,
+        owner,
+        { missing: paths },
+        deleteAgentTasks,
+      );
+
+      return this.discardSelection(selection, confirmation, () =>
+        projects.removeMissing(paths, true),
+      );
+    }
+
+    return projects.removeMissing(paths, false, (repositories) => {
+      if (repositories.some((path) => projectGuard.isRemoving(path))) {
+        throw new Error("Project task data is being removed");
+      }
+
+      for (const path of repositories) projectGuard.stopStarts(path);
+    });
   }
 
   /** Holds the whole batch against scheduling and new tasks before cleanup yields. */
@@ -512,8 +552,8 @@ export class Control {
     finish: () => T,
   ) {
     const ids = selection.hold(this.deleting, confirmation);
-    const { project, owner } = selection;
-    if (project) this.projectGuard.beginRemoval(project);
+    const { repositories, owner } = selection;
+    for (const path of repositories) this.projectGuard.beginRemoval(path);
 
     try {
       await this.sessionArchiving.settle(ids);
@@ -539,16 +579,16 @@ export class Control {
         await this.taskData.discard(id);
       }
 
-      return finish();
+      return await finish();
     } catch (error) {
-      if (!project) throw error;
+      if (!repositories.length) throw error;
       throw new Error(
-        `Project removal stopped; its approval is retained. Some extension task data may already be removed. ${error instanceof Error ? error.message : String(error)}`,
+        `Project removal stopped. Saved approvals were not removed. Some task data may already be removed. ${error instanceof Error ? error.message : String(error)}`,
         { cause: error },
       );
     } finally {
       for (const id of ids) this.deleting.delete(id);
-      if (project) this.projectGuard.endRemoval(project);
+      for (const path of repositories) this.projectGuard.endRemoval(path);
       void this.schedule();
     }
   }
@@ -644,6 +684,10 @@ export class Control {
       const t = this.mutableTask(owner, id);
       const inputs = options.attachments ?? [];
       refuseAttachedCommand(this.runsCommands(t), message, inputs.length);
+
+      if (this.projects && (await missingCheckout(t.repository))) {
+        throw new Error("Restore the missing checkout to send messages.");
+      }
 
       return sendAttached(this, t, m, inputs, (save) =>
         this.sendOnce(owner, id, m, save, options, record),

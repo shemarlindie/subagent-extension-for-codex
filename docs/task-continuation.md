@@ -9,10 +9,8 @@ across restarts, updates and backups.
 
 ## Start a task
 
-1. Choose an approved folder. Add it through **Manage projects… → Add project**
-   if needed. A chat's Git root can register automatically, depending on the
-   user setting and host metadata. See
-   [Repository access](configuration.md#repository-access).
+1. Choose an [approved folder](configuration.md#repository-access) or add one
+   through **Manage projects… → Add project**.
 2. Choose a workspace:
    - `current_repo`, the default, uses the approved folder, including staged,
      unstaged and untracked files. It accepts only revision `HEAD`.
@@ -46,9 +44,10 @@ A child’s reply does not wake the parent. If child agents were enabled when th
 parent was created, you can ask it to use `subx_child_result` to list its
 children or read a finished child’s exact answer, even after a restart.
 
-A worktree removed with **Remove worktree** or by archive cleanup is recreated
-on the next turn from the task's branch, or from its base commit if the branch
-was deleted too. Uncommitted changes discarded during removal do not return.
+An isolated worktree removed with **Remove worktree** or by archive cleanup is
+recreated on the next turn from the task's branch, or from its base commit if
+the branch was deleted too. Uncommitted changes discarded during removal do not
+return.
 
 ## Reconnect after a restart
 

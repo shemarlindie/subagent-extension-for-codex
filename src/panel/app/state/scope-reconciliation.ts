@@ -1,3 +1,4 @@
+import { projectKey } from "../../../core/shared/projects/project-key.ts";
 import { projectApproved } from "../../features/projects/selectors.ts";
 import type { PanelData, Project, Snapshot, Task } from "./types.ts";
 
@@ -21,6 +22,10 @@ export function parsePanelScope(scope: PanelData["panel_scope"]) {
   return {
     conversation: scope.conversation_id ?? undefined,
     repository: scope.repository,
+    project:
+      scope.repository && typeof scope.project === "string"
+        ? scope.project
+        : undefined,
     revision: scope.revision ?? "HEAD",
   };
 }
@@ -28,12 +33,16 @@ export function parsePanelScope(scope: PanelData["panel_scope"]) {
 /** Applies the same scope restriction to opening data and refreshed task lists. */
 export function tasksInScope(
   tasks: Task[],
-  { conversation, repository }: Pick<Snapshot, "conversation" | "repository">,
+  {
+    conversation,
+    repository,
+    project,
+  }: Pick<Snapshot, "conversation" | "repository" | "project">,
 ) {
   return tasks.filter(
     (task) =>
       (!conversation || task.conversation_id === conversation) &&
-      (!repository || task.repository === repository),
+      (!repository || projectKey(task) === (project ?? repository)),
   );
 }
 
@@ -66,7 +75,8 @@ export function projectRemovalReset(
     dialog?.kind === "remove-project" &&
     dialog.scope === scopeVersion &&
     !projects.some(
-      (project) => project.repository === dialog.project.repository,
+      (project) =>
+        !project.inherited && project.repository === dialog.project.repository,
     )
   ) {
     return "scope";

@@ -17,7 +17,7 @@ import { ArchivedTaskRow } from "./archived-task-row.tsx";
 import { readArchivedTasks } from "./project-archive.ts";
 
 type ProjectArchiveProps = {
-  repository: string;
+  repository?: string;
   name: string;
   onBack: () => void;
 };
@@ -114,14 +114,16 @@ export function ProjectArchive({
 
   return (
     <PageFrame
-      title={`${name} archive`}
+      title={repository ? `${name} archive` : name}
       headingId="project-archive-heading"
       back={<BackButton label="Projects" disabled={pending} onClick={onBack} />}
     >
       <div className="project-archive">
         {listed.length > 0 && (
           <p className="form-note">
-            Includes tasks archived from any chat in this project.
+            {repository
+              ? "Includes tasks from all chats and linked worktrees."
+              : "These tasks are outside your saved projects."}
           </p>
         )}
         <LoadingSwap loading={!tasks} skeleton={<LoadingSpinner />}>
@@ -176,6 +178,9 @@ export function ProjectArchive({
                   <ArchivedTaskRow
                     key={task.id}
                     task={task}
+                    showCheckout={
+                      task.repository !== repository || !!task.checkout_branch
+                    }
                     checked={checked.has(task.id)}
                     disabled={disabled || confirming}
                     onCheck={check}
@@ -185,7 +190,9 @@ export function ProjectArchive({
             </>
           ) : (
             <p className="help empty-state">
-              Tasks you archive in any chat in this project appear here.
+              {repository
+                ? "Tasks you archive in this project and its worktrees appear here."
+                : "No archived tasks outside your saved projects."}
             </p>
           )}
         </LoadingSwap>

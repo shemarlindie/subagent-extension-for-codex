@@ -17,21 +17,18 @@ resources and stateless connections.
 
 To delegate a task:
 
-1. Find the chat's project with `get_current_project` and approved roots with
-   `list_projects`, which reports each one's `git` state. Inspect enabled
-   profiles with `list_workers`, passing the task's `repository` when known. Its
-   `policy` field reports what [managed policy](configuration.md#managed-policy)
-   limits. `start_task` fails with the reason when you ask for a mode or model
-   it rules out.
-2. Pass an approved root's absolute path as `repository` to `start_task`. For an
-   unregistered root, the
-   [task-start registration policy](configuration.md#repository-access) may
-   apply. Otherwise, direct the user to **Allow tasks here**, **Add project**,
-   **Browse** or the projects CLI and wait for registration.
+1. Use `get_current_project` for the chat's project or `list_projects` for
+   approved checkouts. Skip `missing` folders. For linked worktrees, `project`
+   identifies the main checkout, `inherited` indicates approval through it and
+   `checkout_branch` gives the current branch when known.
+2. Pass the checkout's absolute path as `repository` to `list_workers` and
+   `start_task`. Check `policy` for
+   [managed limits](configuration.md#managed-policy). For
+   [approval](configuration.md#repository-access), follow `next_step` from
+   `get_current_project` or ask the user to approve the folder.
 3. Read replies with `list_messages`, which supports long polling. Read recorded
-   edits with `get_changes`, using `scope: "turn"` for the latest turn.
-   `list_tasks` returns summaries, without archived tasks unless `archived` asks
-   for them. Read a task's full state with `get_task`.
+   edits with `get_changes`, using `scope: "turn"` for the latest turn. Use
+   `list_tasks` for summaries and `get_task` for a task's full state.
 4. Continue with `send_message`. Inspect pending input before answering it with
    `submit_input` and its request ID. A supported command, such as `/compact`,
    runs in its own turn. See
@@ -228,34 +225,36 @@ schema. App-only tools carry user authority:
 | `app_register_project`, `app_browse_project`                              | Direct registration and folder browsing                                    |
 | `app_trust_task_folder`                                                   | Trust an undecided project for future turns of the selected task           |
 | `app_read_folder_trust`, `app_write_folder_trust`                         | Read and change native project trust                                       |
-| `app_rename_project`, `app_remove_project`                                | [Project management](panel-guide.md#manage-projects)                       |
+| `app_rename_project`, `app_remove_project`, `app_remove_missing_projects` | [Project management](panel-guide.md#manage-projects)                       |
 | `app_set_tasks_archived`, `app_preview_task_deletion`, `app_delete_tasks` | [Archive](panel-guide.md#archive-tasks) and deletion                       |
 | `app_set_task_read`, `app_mark_tasks_read`, `app_mark_task_unread_from`   | [Read state](panel-guide.md#read-and-unread-tasks)                         |
 | `app_set_task_pins`                                                       | [Pinned tasks](panel-guide.md#pin-tasks)                                   |
 | `app_mark_updates_seen`                                                   | [Pending updates](panel-guide.md#pending-worker-updates) Codex hasn't read |
 | `app_steer_queued_message`                                                | Moving a queued message into the running turn                              |
 
-Other `app_` tools serve panel reads and controls. `app_list_tasks` lists tasks
-without their conversations. Use `include` to request tasks outside the filters.
-By default, it omits read, completed tasks except pinned, included and newest
-tasks, and counts the omitted tasks by repository in `read_completed`. Set
-`read_completed` to `all` to list them, or to `page` to list 25 per repository.
-A page read returns each repository's cursor in `read_completed_through`, which
-the next read sends back. `read_completed_page` adds a repository's next page,
-and `search` limits pages to matching tasks.
+For `list_tasks` and `app_list_tasks`, `archived` accepts `exclude` (default),
+`include` or `only`. Archived tasks carry `archived_at`.
 
-Before deleting tasks, show the resources from `app_preview_task_deletion`. Send
-its `confirmation` to `app_delete_tasks` with the same task IDs and
-`delete_agent_task` choice. Deletion stops the tasks' pending work first.
-Changed resources require a fresh preview, including changes a stopping turn
-makes. For project task cleanup, preview with `repository` and send the
-confirmation to `app_remove_project` with `delete_tasks: true` and the same
-`delete_agent_task` choice. This removes only the saved registration with that
-exact repository path.
+Filter `app_list_tasks` by `project` for a group or `repository` for one
+checkout. With `archived: "only"`, set `archive_root` to a saved path or `null`
+for **Other archived tasks**. `include` adds tasks outside the filters.
 
-`list_tasks` and `app_list_tasks` take the same `archived` filter: `exclude`
-(the default) leaves archived tasks out, `include` lists them too and `only`
-lists just them. Archived tasks carry `archived_at`.
+By default, the list skips completed tasks you've read unless they're pinned,
+included or newest. `read_completed` counts omissions by project. Set it to
+`all` to include them or `page` for 25 per project. Pass the returned cursors
+back in `read_completed_through`. Use `read_completed_page` for a project's next
+page and `search` to limit pages to matches.
+
+Before deleting tasks, show the user the resources from
+`app_preview_task_deletion`. Reuse its `confirmation` and `delete_agent_task`
+choice. Preview again if resources change.
+
+- `app_delete_tasks` takes the same `task_ids`.
+- `app_remove_project` takes the same `repository`.
+- For `app_remove_missing_projects`, preview with `missing` and pass the same
+  paths as `repositories`.
+
+Both project tools require `delete_tasks: true` for task deletion.
 
 `app_get_original_response` reads an original response saved with
 [full-event recording](configuration.md#environment-variables). Pass `task_id`
@@ -303,6 +302,8 @@ settings are `values.panel` from `get_settings`, and saving settings changes the
 revision. The list takes `app_list_tasks` arguments and returns its shape, and
 the projects match `list_projects`. Chat and Activity take the selected
 `task_id` and an `after` cursor, and pending updates take a `conversation_id`.
+Chat returns `missing: true` when the checkout is missing.
+
 The first Chat read (cursor 0) returns the latest page, at least 50 items from
 the start of a turn. When an unread task's first unread item is earlier, it
 starts at that item's turn instead, unless the read passes `latest: true`.

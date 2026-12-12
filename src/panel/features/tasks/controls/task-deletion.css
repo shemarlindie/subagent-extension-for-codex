@@ -1,3 +1,7 @@
+.task-deletion-review {
+  display: flow-root;
+}
+
 .task-deletion-details {
   margin-block: 16px;
 }
@@ -94,6 +98,10 @@
 
 .task-deletion-trigger:focus-visible {
   outline-offset: -2px;
+}
+
+.task-deletion-trigger .chevron {
+  transition: transform var(--motion-base) var(--ease-out);
 }
 
 .task-deletion-trigger[aria-expanded="false"] .chevron {

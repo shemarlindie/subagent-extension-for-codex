@@ -4,7 +4,26 @@ import { maxPathLength } from "../../../../shared/filesystem/path-limit.ts";
 import { folderDecision } from "../../../../shared/projects/folder-trust.ts";
 import { browseProject } from "../../../features/projects/project-picker.ts";
 import type { Control } from "../../../features/tasks/runtime/control.ts";
-import { deletionConfirmation, tool } from "./definition.ts";
+import {
+  deletionConfirmation,
+  missingRepositories,
+  tool,
+} from "./definition.ts";
+
+const removal = z
+  .strictObject({
+    delete_tasks: z.boolean().default(false),
+    delete_agent_task: z.boolean().default(false),
+    confirmation: deletionConfirmation.optional(),
+  })
+  .refine(
+    (a) => !a.delete_tasks || !!a.confirmation,
+    "Review the task removal list before deleting project task data.",
+  )
+  .refine(
+    (a) => a.delete_tasks || !a.delete_agent_task,
+    "Provider sessions are removed only with project task data.",
+  );
 
 function projectManager(c: Control) {
   if (!c.projects) {
@@ -100,24 +119,24 @@ export function projectTools(c: Control, owner: string) {
       }),
       run: (a) => projectManager(c).rename(a.repository, a.name),
     }),
+    app_remove_missing_projects: tool({
+      description:
+        "User interface only: revoke approvals for reviewed folders that are still missing. With delete_tasks, delete the reviewed folders' tasks only if all folders are still missing. Keep worktrees and branches.",
+      schema: removal.safeExtend({ repositories: missingRepositories }),
+      run: (a) =>
+        c.removeMissingProjects(
+          owner,
+          a.repositories,
+          a.delete_tasks ? a.confirmation : undefined,
+          a.delete_agent_task,
+        ),
+    }),
     app_remove_project: tool({
       description:
-        "User interface only: remove a saved project approval. With delete_tasks, also remove task data, worktrees and local branches, first stopping the tasks' turns and discarding their waiting messages. Project files stay intact.",
-      schema: z
-        .strictObject({
-          repository: z.string().min(1).max(maxPathLength),
-          delete_tasks: z.boolean().default(false),
-          delete_agent_task: z.boolean().default(false),
-          confirmation: deletionConfirmation.optional(),
-        })
-        .refine(
-          (a) => !a.delete_tasks || !!a.confirmation,
-          "Review the task removal list before deleting project task data.",
-        )
-        .refine(
-          (a) => a.delete_tasks || !a.delete_agent_task,
-          "Provider sessions are removed only with project task data.",
-        ),
+        "User interface only: remove a saved project approval. With delete_tasks, stop pending work and delete the reviewed tasks, including any isolated worktrees and branches marked for removal. Project files stay intact.",
+      schema: removal.safeExtend({
+        repository: z.string().min(1).max(maxPathLength),
+      }),
       run: (a) =>
         c.removeProject(
           owner,

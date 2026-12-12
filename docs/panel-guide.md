@@ -12,7 +12,7 @@ one frontend.
 ## Project and chat integration
 
 - **Thread launch** shows the conversation's tasks and chat project. It offers
-  **Allow tasks here** when the project needs registration.
+  **Allow tasks here** when the project needs approval.
 - **Global launch** shows tasks across conversations and offers project
   selection and **All chats**.
 - Opening an owned task uses that task's scope.
@@ -21,9 +21,8 @@ Global history never selects a project. See
 [Host capabilities](host-capabilities.md#project-context-and-registration) for
 how the panel resolves context.
 
-Project dropdowns include a search field that matches saved names and repository
-paths. On narrow panels, header actions such as **Settings** move into **Panel
-actions**, with **Allow tasks here** first when needed.
+On narrow panels, **Panel actions** includes **Settings** and **Allow tasks
+here** when needed.
 
 Changing scope closes unsent forms. An action you already submitted still
 completes, but its result never selects work in the new scope.
@@ -34,43 +33,22 @@ mode keeps the selection and form drafts.
 
 ### Manage projects
 
-**Manage projects…** appears last in the global project dropdown. It opens a
-full-width Projects page that lists saved names and folder paths, including
-parent approvals. A folder without Git or a repository with no commit shows a
-slashed icon beside its name, and its note explains the effect. **Back to
-Tasks** returns to the previous task view.
+Open **Manage projects…** from the global project menu. Expand a project's
+worktree count to see inherited checkouts. Separately approved worktrees have
+their own rows.
 
-- **Add project** opens a dialog where you enter a path or use the service
-  host's folder picker.
-- Click a project name to rename it. Enter or an outside click saves, and Escape
-  cancels. Names may repeat because paths identify projects. Rename drafts
-  survive refresh and failed saves.
-- Open **…** at the right of a row to remove a project. With Codex enabled,
-  choose **Codex folder trust…** on an individually registered project to view
-  or change its trust. Linked checkouts can override the main checkout’s choice.
+Click a name to rename it. Use **…** to remove a project or change **Codex
+folder trust…** for a separately approved checkout.
 
-By default, removal deletes only the saved registration. Files, task history,
-worktrees and Codex folder trust remain. Running turns may finish, and later
-turns need approval again. Parent approvals still apply, and starting a task
-from the repository's chat can register it again. Parent approvals set in
-`SUBAGENT_PLATFORM_ALLOWED_ROOTS` return when the service restarts unless you
-remove them from that setting.
+Removing a project revokes its saved approval and leaves Codex folder trust
+unchanged. A parent folder or main checkout can still grant
+[access](configuration.md#repository-access). Use **Review…** to revoke
+approvals for missing folders in bulk.
 
-**Also remove extension task data** removes tasks for that exact repository
-across all chats, including their history, requests, managed worktrees and local
-branches. Deleting a worktree removes its uncommitted files. Project files stay.
-Pending work stops first. To remove their provider sessions too, select **Also
-delete the agent tasks**. Removing a parent approval leaves descendant
-repositories' tasks in place.
-
-- Dependent tasks in the same repository are removed first.
-- Dependent tasks in other projects block removal before cleanup starts.
-- If cleanup fails, the approval and remaining tasks stay available for retry.
-  The error warns that earlier removals cannot be undone.
-- The confirmation lists the project registration and each task resource it will
-  remove. If tasks or resources change, refresh the list and review it again.
-
-Removing the selected project returns the task list to **All projects**.
+**Also remove extension task data** [deletes tasks](#handoff-and-deletion)
+across all chats for the reviewed folders only. This can delete isolated
+worktrees with uncommitted files. Provider sessions require separate
+confirmation.
 
 ## How tasks run
 
@@ -79,10 +57,8 @@ Removing the selected project returns the task list to **All projects**.
   separate checkout. The service never merges changes. Worktrees separate
   checkouts but don't restrict commands, so they aren't security sandboxes. See
   [Worktree actions](#worktree-actions).
-- **Folders without commits.** Worktrees need a Git repository with a commit, so
-  tasks in other folders edit them directly. Without Git, those edits can't be
-  undone with Git. If your default is a worktree, the task uses the project
-  folder and warns you that it isn't isolated.
+- **Folders without commits.** Tasks use the project folder even when your
+  default is an isolated worktree.
 - **Permissions.** Reviewers and researchers run read only in Codex and start in
   plan mode in Claude. They recommend changes and leave the edits to you or
   Codex. See [Worker permissions](configuration.md#worker-permissions).
@@ -111,7 +87,8 @@ Use the upgrade icon beside a CLI version for installation guidance and
 
 ### Find and inspect tasks
 
-The task list offers search and these filters:
+Search matches task titles, descriptions, profiles, IDs, launch branches and
+checkout paths. The task list offers these filters:
 
 | Filter          | Tasks                                                                                       |
 | --------------- | ------------------------------------------------------------------------------------------- |
@@ -125,29 +102,14 @@ The task list offers search and these filters:
 The default is the first nonempty filter after Unread. Counts respect the
 project and search filters. Press `/` to search and Escape to clear it.
 
-Under **All projects**, tasks group by project, ordered by each group's newest
-task. Project headers stay visible as their rows scroll.
+Under **All projects**, linked worktrees share the main checkout's group. The
+label shows the launch branch or a short path. **Missing checkouts** holds older
+tasks with no known project.
 
-Each row shows the title, [plan](#chat-tab) progress such as `3/7`, and at most
-one dot: yellow when the task needs input or waits for a rate limit, gray while
-it is queued, pulsing gray while it works, and the accent color when it is
-unread. An idle task shows its worker's open question under the title. Hover a
-long title to see the rest. **Details** shows the task's total runtime.
-**Settings > Appearance** can show each task's worker icon before its title.
-
-- Click a project header to collapse its group. The panel remembers collapsed
-  groups across reloads where browser storage is available.
-- A collapsed header shows its task count, and dots when a hidden task needs
-  attention, works or is unread.
-- When several projects are listed, a long group shows its first five tasks and
-  **Show N more**, which shows up to 25 more and flags hidden tasks the same
-  way. **Show less** folds it back to five. The selected task always stays
-  listed. Searching shows every match.
-- **Done** and **All** load read completed tasks 25 per project at a time, and
-  **Show N more · M left** loads more. Counts and search include tasks not yet
-  loaded.
-- Choosing a task from outside the list, such as from a toast, opens its group.
-- **Show only this project** in the header's actions menu selects that project.
+A task's dot is yellow when it needs input or waits for a rate limit, gray when
+queued, pulsing gray while working and the accent color when unread. Dots on
+collapsed groups flag activity in hidden tasks. Search and counts include tasks
+beyond the current page.
 
 While you view a task, a toast announces new tasks in the current scope. If
 several tasks arrive together, the toast shows the newest one. Notifications
@@ -204,38 +166,23 @@ count. Codex reading replies through `list_messages` doesn't mark tasks read.
 
 ### Archive tasks
 
-Archiving hides a task from the task list. When a task is running, waiting for
-you or has queued messages, Archive first asks to stop it, listing what that
-stops and discards. Undo unarchives the task but doesn't restore that work.
+Archiving stops pending work and discards queued messages after confirmation.
+Undo restores the task but can't recover that work.
 
-- Hover over a task row or focus it with the keyboard to reveal **Archive
-  task**. You can also choose **Archive** from **Task actions** or from the
-  row’s context menu (right-click or long-press).
-- Under **All projects**, each project header has an actions menu. **Archive
-  completed** archives the project's completed tasks in the current scope, and
-  **Archive all** archives every task. Search and filters don't limit either
-  action.
+Under **All projects**, **Archive completed** and **Archive all** in a project's
+menu ignore search and filters.
 
-An archived task keeps its worktree and pin for an hour, so unarchiving or
-undoing in that time restores it unchanged. Then the service unpins it and
-removes the worktree if it has no uncommitted changes, keeping its branch.
-Unarchiving later leaves them removed, and the next message recreates the
-worktree.
+The service also tries to archive the provider session and any Codex child
+sessions. Sending a message to an archived task reopens it.
 
-Archiving a Claude or Codex task also archives its native session. Codex
-includes spawned child sessions. Unarchiving or undoing unarchives it. A message
-that returns the task to the list restores the session when the task continues.
-A session that can't be archived doesn't stop the task archive.
+After an hour, the service unpins archived tasks and removes their isolated
+worktrees unless they have uncommitted changes or a command may still be
+running. It keeps the branch. The next message recreates a removed worktree.
 
-The **View archived tasks** icon beside a project on the Projects page lists
-that project's archived tasks from any chat, newest first. Select tasks to act
-on them, or select none to act on all.
-
-- **Unarchive** returns the tasks to the task list.
-- **Delete** asks first, then deletes the tasks like **Delete task**. Turn on
-  **Also delete the agent tasks** to include provider sessions.
-
-A task also returns to the task list when Codex sends it a message.
+In **Projects**, choose **View archived tasks** for the main checkout to see
+tasks across chats and worktrees. If the main checkout isn't listed, check the
+worktree's own archive or **Other archived tasks**. With no selection, actions
+apply to the entire archive.
 
 ### Undo and redo
 
@@ -253,8 +200,8 @@ You can undo these changes:
 - Marking tasks read or unread, including **Mark unread from here** and **Mark
   all read**. Undo puts back each task's **New** divider.
 - Removing, clearing, editing and reordering queued messages.
-- Adding, renaming and removing projects. Removing a project's tasks with it and
-  removing a parent folder grant can't be undone.
+- Adding, renaming and removing projects. Undo can't restore a parent approval,
+  a missing folder's approval or deleted tasks.
 - Changing the composer's model or reasoning. Undo restores the previous default
   and updates the selection in the composer if the profile and choice haven't
   changed.
@@ -264,10 +211,6 @@ Undo and redo always show a toast that says what changed, and name the task when
 it isn't on screen. Pressing them again while the toast is open adds each step
 to its list, and the toast's **Undo** or **Redo** button reverses every step it
 lists. Quick presses all count, in order.
-
-Archiving or unarchiving, removing or clearing queued messages, removing a
-project, and bulk read changes show an **Undo** toast. Bulk changes list up to
-three affected tasks or messages.
 
 - If undo or redo fails, a warning toast says why, for example when a queued
   message was already sent. The panel forgets a change that failed entirely.
@@ -290,6 +233,10 @@ budgets and deleting can't be undone.
 **New task** and **Advanced task…** are on the split button, or in **Panel
 actions** on narrow panels. In a thread panel, new tasks belong to that
 conversation.
+
+To switch checkouts in **New task**, click the project or branch below the
+message. For an unlisted repository under an approved parent folder, enter its
+full path in **Advanced task → Project**.
 
 Selecting a profile resets the new task’s model, reasoning and permissions to
 that profile’s defaults. A permission change applies only to the current task.
@@ -630,10 +577,9 @@ excerpt and the identifiers needed to read the rest.
 Nothing sends until you submit. Hosts without message delivery offer the text to
 copy instead.
 
-**Task actions** in the task heading includes handoff and deletion. **Delete
-task** removes the task's history, requests, recorded edits, worktree and local
-branch. Files in the project folder and remote branches stay intact. Pending
-work stops first, and the dialog lists it.
+**Task actions → Delete task** stops pending work and removes task history,
+requests, recorded edits, the isolated worktree and its local branch. Project
+files and remote branches stay intact.
 
 - Turn on **Also delete the agent task** to remove provider sessions. The
   service must verify every recorded session in the selection. If session
@@ -644,7 +590,8 @@ work stops first, and the dialog lists it.
   review it again. If another client holds a writer, release it there and retry.
 - Folder removal includes all contents. If a listed resource changes, refresh
   the removal list and review it again before deleting.
-- A worktree outside the managed worktree folder and its local branch stay.
+- If the original checkout is missing or a worktree is outside the managed
+  folder, the worktree and its local branch stay.
 - A later cleanup failure can leave earlier resources removed. On retry, the
   dialog labels a session the provider confirms is gone as **Provider session
   already removed** and counts only the remaining resources.

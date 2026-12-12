@@ -1,19 +1,16 @@
 import { memo } from "react";
-import type { UseFormReturn } from "react-hook-form";
+import { useWatch, type UseFormReturn } from "react-hook-form";
 
 import type { Project } from "../../../app/state/types.ts";
 import { Button } from "../../../shared/components/button/button.tsx";
-import { AsyncControl } from "../../../shared/forms/async-control.tsx";
+import type { SelectOption } from "../../../shared/components/select/select-field.tsx";
 import { Field } from "../../../shared/forms/fields.tsx";
 import { FormFieldError } from "../../../shared/forms/form-field-error.tsx";
 import { FormFieldHint } from "../../../shared/forms/form-field-hint.tsx";
 import { FormSelect } from "../../../shared/forms/form-select.tsx";
-import {
-  projectDisplayName,
-  projectPathLabel,
-} from "../../projects/selectors.ts";
+import { CheckoutLabel } from "../../projects/checkout-label.tsx";
 import type { DelegateValues } from "../delegate-values.ts";
-import { ProjectAutocomplete } from "./project-autocomplete.tsx";
+import { useCheckoutOptions } from "./use-checkout-options.ts";
 
 interface ProjectFieldProps {
   form: UseFormReturn<DelegateValues>;
@@ -28,6 +25,13 @@ interface ProjectFieldProps {
   onBrowse?: () => void;
 }
 
+// The service checks the canonical path against approved folders at task start.
+const projectPath = {
+  placeholder: "Search or enter a path…",
+  label: (query: string) =>
+    query.startsWith("/") ? `Use “${query}”` : undefined,
+};
+
 export const ProjectField = memo(function ProjectField({
   form: { control },
   projects,
@@ -40,57 +44,68 @@ export const ProjectField = memo(function ProjectField({
   browseDisabled = disabled,
   onBrowse,
 }: ProjectFieldProps) {
-  const options = projects.filter((project) => project.kind === "repository");
+  const value = useWatch({ control, name: "repository" });
+
+  const options: SelectOption[] = useCheckoutOptions(
+    projects.filter((project) => project.kind === "repository"),
+    value,
+  ).map((option) =>
+    option.project.project && !option.disclosure
+      ? {
+          ...option,
+          valueContent: (
+            <CheckoutLabel
+              checkout={option.project}
+              label={option.label}
+              className="selected-checkout"
+            />
+          ),
+        }
+      : option,
+  );
+
+  // A draft or the current chat can point to an unlisted repository.
+  if (
+    allowParent &&
+    value &&
+    !options.some((option) => option.value === value)
+  ) {
+    options.push({ value, label: value });
+  }
+
+  const pending = loading || contextLoading;
+
+  const emptyHint =
+    !pending && !error && !options.length
+      ? "Add a project before starting a task."
+      : undefined;
 
   return (
     <Field id="repository" label="Project">
       <div className="project-selection">
         <div className="project-selection-control">
-          {allowParent ? (
-            <AsyncControl
-              loading={loading || contextLoading}
-              label={
-                loading
-                  ? "Loading approved projects"
-                  : "Resolving project context"
-              }
-            >
-              <ProjectAutocomplete
-                control={control}
-                disabled={disabled || loading || contextLoading}
-                projects={options}
-              />
-            </AsyncControl>
-          ) : (
-            <FormSelect
-              searchable
-              control={control}
-              name="repository"
-              id="repository"
-              label="Project"
-              itemsLabel="projects"
-              required
-              disabled={disabled || loading || contextLoading}
-              loading={loading || contextLoading}
-              loadingLabel={
-                loading
-                  ? "Loading approved projects"
-                  : "Resolving project context"
-              }
-              placeholder="Choose a project"
-              rules={{
-                required: "Choose a project before starting a task.",
-              }}
-              options={options.map((project) => ({
-                value: project.repository,
-                label: projectDisplayName(project),
-                description: project.pending
-                  ? `${projectPathLabel(project)} · Chat project, added when the task starts`
-                  : projectPathLabel(project),
-                showDescriptionInValue: true,
-              }))}
-            />
-          )}
+          <FormSelect
+            searchable
+            customValue={allowParent ? projectPath : undefined}
+            control={control}
+            name="repository"
+            id="repository"
+            label="Project"
+            itemsLabel="projects"
+            required
+            disabled={disabled || pending}
+            loading={pending}
+            loadingLabel={
+              loading
+                ? "Loading approved projects"
+                : "Resolving project context"
+            }
+            placeholder="Choose a project"
+            rules={{
+              required: "Choose a project before starting a task.",
+            }}
+            options={options}
+          />
         </div>
         {onBrowse && (
           <Button
@@ -112,21 +127,11 @@ export const ProjectField = memo(function ProjectField({
       />
       <FormFieldHint
         message={
-          !loading &&
-          !contextLoading &&
-          !error &&
-          !options.length &&
-          !allowParent
-            ? "Add a project before starting a task."
-            : undefined
+          allowParent
+            ? "Choose a saved project or enter a path inside an approved parent folder."
+            : emptyHint
         }
       />
-      {allowParent && (
-        <p className="help">
-          Use a registered Git root or a Git repository inside an approved
-          parent.
-        </p>
-      )}
     </Field>
   );
 });

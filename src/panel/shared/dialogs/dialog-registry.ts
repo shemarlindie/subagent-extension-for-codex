@@ -6,6 +6,7 @@ import { changedFileDialog } from "../../features/changes/changed-file-preview.t
 import { worktreeDialog } from "../../features/changes/worktree-form.tsx";
 import { delegateDialog } from "../../features/delegation/delegate-form.tsx";
 import { projectDialog } from "../../features/projects/project-form.tsx";
+import { removeMissingDialog } from "../../features/projects/remove-missing-form.tsx";
 import { removeProjectDialog } from "../../features/projects/remove-project-form.tsx";
 import { archiveDialog } from "../../features/tasks/archive/archive-form.tsx";
 import { deleteTaskDialog } from "../../features/tasks/controls/delete-task-form.tsx";
@@ -21,6 +22,7 @@ import type {
 // A new dialog variant fails to compile until it is registered here.
 const registry: { [K in DialogKind]: DialogDefinition<K> } = {
   "remove-project": removeProjectDialog,
+  "remove-missing": removeMissingDialog,
   project: projectDialog,
   delegate: delegateDialog,
   respond: permissionDialog,

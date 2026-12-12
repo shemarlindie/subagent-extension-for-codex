@@ -648,8 +648,7 @@ export class Controller {
       return "dropped";
     }
 
-    const { conversation, repository } = this.state;
-    const tasks = tasksInScope(view.list.tasks, { conversation, repository });
+    const tasks = tasksInScope(view.list.tasks, this.state);
 
     const merged = this.timing.merge("view", view.list.tasks.length, () => {
       if (!this.acceptTaskList(tasks, view.list, request)) {
@@ -716,12 +715,16 @@ export class Controller {
   private restoreProject(projects: Project[]) {
     const repository = this.restoredView?.repository;
 
-    if (
-      repository &&
-      repository !== this.state.repository &&
-      projects.some((project) => project.repository === repository)
-    ) {
-      this.invalidateScope({ repository, revision: "HEAD" });
+    const row = projects.find(
+      (row) => row.repository === repository && !row.missing,
+    );
+
+    if (row && repository !== this.state.repository) {
+      this.invalidateScope({
+        repository,
+        project: row.project,
+        revision: "HEAD",
+      });
     }
   }
 
@@ -890,7 +893,11 @@ export class Controller {
   /** Forgets a removed project in the current and reload-restored view. */
   private clearProjectScope() {
     this.restoredView = undefined;
-    this.invalidateScope({ repository: undefined, revision: "HEAD" }, true);
+
+    this.invalidateScope(
+      { repository: undefined, project: undefined, revision: "HEAD" },
+      true,
+    );
   }
 
   /** Applies host or service scope data; returns false when it carries no valid scope. */
@@ -899,21 +906,20 @@ export class Controller {
     const scope = parsePanelScope(data.panel_scope);
     if (!scope) return false;
 
-    const { conversation, repository, revision } = scope;
+    const { conversation, repository, project, revision } = scope;
 
     if (
       !this.state.scopeKnown ||
       conversation !== this.state.conversation ||
       repository !== this.state.repository ||
+      project !== this.state.project ||
       revision !== this.state.revision
     ) {
       this.invalidateScope({
-        conversation,
         ...(conversation && PAGES[this.state.page].globalOnly
           ? { page: DEFAULT_PAGE }
           : {}),
-        repository,
-        revision,
+        ...scope,
         scopeKnown: true,
       });
     }
@@ -930,7 +936,7 @@ export class Controller {
   /** Opening data can show tasks before refresh while respecting a restored view. */
   private applyOpeningTasks(
     data: PanelData,
-    scope: Pick<Snapshot, "conversation" | "repository">,
+    scope: Pick<Snapshot, "conversation" | "repository" | "project">,
   ) {
     const restored = this.restoredView;
     const restoredTaskView = restored?.selected || restored?.browsing;
@@ -976,6 +982,7 @@ export class Controller {
       tasks: [task, ...this.state.tasks.filter((item) => item.id !== task.id)],
       ...this.selection.chooseTask(task.id),
       repository: task.repository,
+      project: task.project ?? undefined,
       revision: task.revision,
     });
   }
@@ -998,9 +1005,13 @@ export class Controller {
     this.newTasks.contextRead(status, error);
   }
 
-  async changeProject(repository?: string) {
+  async changeProject(
+    repository?: string,
+    project = this.state.projects.find((row) => row.repository === repository)
+      ?.project,
+  ) {
     if (this.state.busy) return;
-    this.invalidateScope({ repository, revision: "HEAD" });
+    this.invalidateScope({ repository, project, revision: "HEAD" });
     await this.refresh();
     await this.share();
   }

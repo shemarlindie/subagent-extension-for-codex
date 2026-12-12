@@ -18,6 +18,7 @@ import { providerOptionDefaults } from "./provider-defaults.ts";
 const DELEGATE_SCOPE_FIELDS = [
   "workers",
   "scopeKnown",
+  "project",
   "repository",
   "revision",
 ] as const;

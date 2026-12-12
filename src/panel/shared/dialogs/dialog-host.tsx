@@ -107,7 +107,9 @@ export function DialogHost({ suspended = false }: { suspended?: boolean }) {
       );
     }
 
-    if (trigger.current?.isConnected) return trigger.current;
+    if (trigger.current?.isConnected && !trigger.current.closest("[inert]")) {
+      return trigger.current;
+    }
 
     return definition?.restoreFocus?.() ?? document.getElementById("delegate");
   };

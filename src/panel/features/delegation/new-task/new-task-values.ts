@@ -1,3 +1,4 @@
+import { projectKey } from "../../../../core/shared/projects/project-key.ts";
 import {
   modelProvider,
   splitModel,
@@ -13,7 +14,7 @@ import {
   type DelegateFormState,
 } from "../delegate-initial-values.ts";
 import type { DelegateValues } from "../delegate-values.ts";
-import { taskProjects, type ProjectTargetState } from "../delegation.ts";
+import { taskProjects } from "../delegation.ts";
 
 /** The session-memory entry that keeps the composer's draft, one per chat. */
 export function newTaskSessionId(conversation?: string) {
@@ -26,8 +27,24 @@ export function draftTitle(description = "") {
 }
 
 /** Projects a composed task can target. */
-export function newTaskProjects(state: ProjectTargetState) {
-  return taskProjects(state).filter((project) => project.kind === "repository");
+export function newTaskProjects(state: DelegateFormState) {
+  const group = state.project ?? state.repository;
+
+  const choices = taskProjects(state).filter(
+    (row) => row.kind === "repository" && (!group || projectKey(row) === group),
+  );
+
+  // A scoped checkout can be approved through its parent alone.
+  const { repository, project } = state;
+
+  if (
+    repository &&
+    !state.projects.some((row) => row.repository === repository)
+  ) {
+    choices.unshift({ repository, project, kind: "repository" });
+  }
+
+  return choices;
 }
 
 /** A saved model tagged with its provider, or blank when that provider is disabled. */
@@ -68,9 +85,8 @@ export function profileValues(
 export function newTaskInitialValues(
   newTask: NewTaskState,
   state: DelegateFormState,
+  projects: ReturnType<typeof newTaskProjects>,
 ): DelegateValues {
-  const projects = newTaskProjects(state);
-
   const repository =
     state.repository ??
     (projects.length === 1 ? projects[0]?.repository : undefined);

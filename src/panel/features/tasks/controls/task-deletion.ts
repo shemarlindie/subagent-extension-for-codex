@@ -4,7 +4,8 @@ import type { Controller } from "../../../app/state/controller.ts";
 import { sessionAlreadyRemoved } from "./session-already-removed.ts";
 
 /** Tasks by ID, or every task of a project. */
-export type DeletionSelection = string[] | { repository: string };
+export type DeletionSelection =
+  string[] | { repository: string } | { missing: string[] };
 
 type Tools = Pick<Controller, "tool">;
 
@@ -43,13 +44,23 @@ export const deleteTasks = (
     confirmation,
   });
 
+function kept(count: number, label: string) {
+  if (!count) return [];
+  const plural = label === "Branch" ? "Branches" : label + "s";
+
+  return [count === 1 ? label : `${plural} (${count})`];
+}
+
 /** Totals of what a removal deletes and keeps. */
 export function deletionTotals(preview: TaskDeletionPreview | undefined) {
   const tasks = preview?.tasks ?? [];
   const project = preview?.project;
 
   const repositories = new Map(
-    tasks.map((task) => [task.repository, task.repositorySymlinks]),
+    (preview?.missing ? [] : tasks).map((task) => [
+      task.repository,
+      task.repositorySymlinks,
+    ]),
   );
 
   if (project && !repositories.has(project)) {
@@ -61,7 +72,7 @@ export function deletionTotals(preview: TaskDeletionPreview | undefined) {
   );
 
   const counts: [number, string][] = [
-    [project ? 1 : 0, "project registration"],
+    [preview?.missing?.length ?? (project ? 1 : 0), "project approval"],
     [tasks.length, "task"],
     [tasks.filter((task) => task.worktree).length, "worktree"],
     [tasks.filter((task) => task.branch).length, "branch"],
@@ -75,9 +86,21 @@ export function deletionTotals(preview: TaskDeletionPreview | undefined) {
   return {
     /** Project folders, which always stay. */
     repositories,
-    retainedSessions: tasks.filter(
-      (task) => !task.session && task.sessionRecorded !== false,
-    ).length,
+    retained: [
+      ...kept(
+        tasks.filter((task) => task.retainedWorktree?.worktree).length,
+        "Worktree",
+      ),
+      ...kept(
+        tasks.filter((task) => task.retainedWorktree?.branch).length,
+        "Branch",
+      ),
+      ...kept(
+        tasks.filter((task) => !task.session && task.sessionRecorded !== false)
+          .length,
+        "Provider session",
+      ),
+    ],
     removed: counts
       .filter(([count]) => count > 0)
       .map(([count, label]) => {

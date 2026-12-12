@@ -209,8 +209,6 @@
 :where(.task-row-container:hover) > .row {
   background: var(--hover);
 }
-/* The actions cover the dot and plan progress. With two, the row's end
-   makes room for the second, so it never covers the title. */
 .task-row-container:has(:focus-visible) .row-action {
   opacity: 1;
   pointer-events: auto;
@@ -218,8 +216,9 @@
 .task-row-container:has(:focus-visible) :is(.row-signal, .row-plan) {
   opacity: 0;
 }
-.task-row-container:has(.row-archive):has(:focus-visible) > .row {
-  padding-inline-end: 34px;
+/* Archive covers the dot. Make room for Pin on the title line only. */
+.task-row-container:has(.row-actions):has(:focus-visible) {
+  --row-pin-space: 26px;
 }
 @media (hover: hover) {
   .task-row-container:hover .row-action {
@@ -229,8 +228,8 @@
   .task-row-container:hover :is(.row-signal, .row-plan) {
     opacity: 0;
   }
-  .task-row-container:hover:has(.row-archive) > .row {
-    padding-inline-end: 34px;
+  .task-row-container:hover:has(.row-actions) {
+    --row-pin-space: 26px;
   }
 }
 /* A movable pinned row's grip shows in the list's start padding. */
@@ -331,8 +330,8 @@
   transform: translateX(min(0px, 100cqw - 100%));
   transition: transform var(--row-title-slide-duration, 0.6s) ease-in-out 0.3s;
 }
-/* A pinned task's project and the worker's open question, each across the
-   whole line under the title. */
+/* The project and checkout share one line below the title. An open
+   question gets its own line below them. */
 .row:has(.row-ask, .row-project) {
   flex-wrap: wrap;
   row-gap: 0;
@@ -343,19 +342,46 @@
   color: var(--muted);
   font-size: 11px;
 }
-/* The actions stay on the title's line, and the grip stays centred. */
+.row-project {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+/* Keep the full hit area above the second line and centre the icons
+   on the title. */
 .task-row-container:has(.row-ask, .row-project) .row-actions {
   align-self: start;
-  margin-block-start: 3px;
+  margin-block-start: 1px;
 }
-/* The worker's plan progress, before the dot. */
+.task-row-container:has(.row-ask, .row-project) .row-action {
+  padding-block-start: 4px;
+}
+/* Only cap the project name when it shares the line with a checkout. */
+.row-project > .text-ellipsis:has(+ .row-checkout) {
+  flex: none;
+  max-width: 40%;
+}
+.row-checkout {
+  color: var(--muted);
+  font-size: 11px;
+  min-width: 0;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--hover);
+}
+/* Plan progress already occupies Pin's space. */
 .row-plan {
   flex: none;
+  min-width: 18px;
   color: var(--muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.08em;
   transition: opacity var(--motion-base) var(--ease-out);
+}
+.row-plan ~ .row-signal {
+  margin-inline-start: 0;
 }
 /* A fixed slot keeps every dot centred in the same place. It fades while
    Archive shows over it. */
@@ -364,6 +390,7 @@
   flex: none;
   justify-content: center;
   width: 12px;
+  margin-inline-start: var(--row-pin-space, 0px);
   transition: opacity var(--motion-base) var(--ease-out);
 }
 /* Project groups in the all-projects list. Muted bold headers sit back from
@@ -385,6 +412,11 @@
   background: var(--sidebar-bg);
   font-size: 11px;
   line-height: 13px;
+}
+.task-group-note {
+  margin: 0 8px 2px;
+  color: var(--muted);
+  font-size: 11px;
 }
 .task-group-heading {
   grid-area: 1 / 1;

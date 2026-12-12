@@ -34,7 +34,7 @@ export function TaskDeletionDetails({
   });
 
   return (
-    <>
+    <div className="task-deletion-review">
       <DeletionOption
         label={
           single ? "Also delete the agent task" : "Also delete the agent tasks"
@@ -92,14 +92,15 @@ export function TaskDeletionDetails({
               <TaskDeletionTargetItem
                 key={task.id}
                 task={task}
+                showRepository={(preview?.missing?.length ?? 0) > 1}
                 defaultOpen={tasks.length === 1}
               />
             ))}
           </ul>
         ) : (
-          preview?.project && <p>No task records or worktrees remain.</p>
+          preview && <p>No task records or worktrees remain.</p>
         )}
       </section>
-    </>
+    </div>
   );
 }

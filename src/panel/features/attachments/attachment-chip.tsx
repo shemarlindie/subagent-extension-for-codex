@@ -2,6 +2,7 @@ import { useRef, useState, type CSSProperties } from "react";
 
 import type { MessageAttachment } from "../../../core/shared/attachments/model.ts";
 import { Icon } from "../../shared/components/icons/icons.tsx";
+import { MiddleEllipsis } from "../../shared/components/middle-ellipsis.tsx";
 import { TooltipWrapper } from "../../shared/components/tooltip.tsx";
 import { useSingleFlight } from "../../shared/utils/use-single-flight.ts";
 import {
@@ -10,31 +11,6 @@ import {
   displayTitle,
 } from "./attachment-display.ts";
 import { attachmentIcon } from "./attachment-icon.ts";
-
-/** Characters a long title keeps visible at its end, such as its extension. */
-const TITLE_END = 12;
-
-type AttachmentChipTitleProps = { title: string };
-
-/** A chip's title. A long one truncates in the middle, so its extension stays visible. */
-export function AttachmentChipTitle({ title }: AttachmentChipTitleProps) {
-  const split = title.length > TITLE_END * 2;
-
-  return (
-    <span className="attachment-chip-title" data-split={split || undefined}>
-      {split ? (
-        <>
-          <span className="attachment-chip-title-start">
-            {title.slice(0, -TITLE_END)}
-          </span>
-          <span>{title.slice(-TITLE_END)}</span>
-        </>
-      ) : (
-        title
-      )}
-    </span>
-  );
-}
 
 type AttachmentChipContentProps = { attachment: MessageAttachment };
 
@@ -45,7 +21,7 @@ export function AttachmentChipContent({
   return (
     <>
       <Icon name={attachmentIcon(attachment)} size={11} />
-      <AttachmentChipTitle title={displayTitle(attachment)} />
+      <MiddleEllipsis keepEnd={12} text={displayTitle(attachment)} />
       <span className="attachment-chip-size">
         {attachment.source === "diff" ? (
           <>
@@ -62,7 +38,7 @@ export function AttachmentChipContent({
 
 /** Whether the title, or a split title's start, is cut off. */
 export function titleTruncated(chip: HTMLElement | null) {
-  const title = chip?.querySelector<HTMLElement>(".attachment-chip-title");
+  const title = chip?.querySelector<HTMLElement>(".middle-ellipsis");
 
   return [title, ...(title?.children ?? [])].some(
     (part) => part && part.scrollWidth > part.clientWidth,
