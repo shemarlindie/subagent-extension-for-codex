@@ -5,7 +5,11 @@ import type { HostAdapter, HostHints } from "../host/host-adapter.ts";
 import { taskPanelContext } from "../panel/panel-context.ts";
 import { observeTool } from "./tool-logging.ts";
 import { agentTools } from "./tools/agent-tools.ts";
-import type { AnyTool, ConversationHints } from "./tools/definition.ts";
+import type {
+  AnyTool,
+  ConversationHints,
+  ToolContext,
+} from "./tools/definition.ts";
 import { userTools } from "./tools/user-tools.ts";
 
 /** Optional host conversation correlation is a UI scope, never an access grant. */
@@ -40,18 +44,14 @@ export function withConversation(
     : args;
 }
 
-/**
- * The task tools for a request from `host`, which supplies the default
- * provider. They include the host's own tools unless `hostTools` is false.
- */
+/** The task tools for a host, including any tools it supplies. */
 export function definitions(
   c: Control,
   owner: string,
   authority: InputAuthority = "parent",
-  host?: HostAdapter,
-  hostTools = true,
+  host?: ToolContext["host"],
 ): Record<string, AnyTool> {
-  const context = { c, owner, authority, host, hostTools };
+  const context = { c, owner, authority, host };
   const agent = agentTools(context);
 
   const tools: Record<string, AnyTool> = { ...agent };

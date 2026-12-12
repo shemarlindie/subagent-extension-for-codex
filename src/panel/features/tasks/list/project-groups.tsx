@@ -2,11 +2,11 @@ import { Accordion } from "@base-ui/react/accordion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { MISSING_CHECKOUTS } from "../../../../core/shared/projects/project-key.ts";
-import { READ_COMPLETED_PAGE_SIZE } from "../../../../core/shared/tasks/read-completed-pages.ts";
 import type { Project, Task } from "../../../app/state/types.ts";
 import { useCollapsedProjects } from "./collapsed-projects.ts";
+import { pagedGroups } from "./paged-groups.ts";
 import { ProjectGroupMenu } from "./project-group-menu.tsx";
-import { GROUP_ROW_LIMIT, groupRows, type ProjectTasks } from "./selectors.ts";
+import type { ProjectTasks } from "./selectors.ts";
 import { TaskGroup } from "./task-group.tsx";
 
 /**
@@ -21,8 +21,7 @@ export function useProjectGroups(
   unloaded: (project: string) => number,
   loadMore: (project: string) => void,
 ) {
-  const capped = !search && groups.length > 1;
-  const [isOpen, setGroupOpen] = useCollapsedProjects();
+  const [overrides, setGroupOpen] = useCollapsedProjects();
   // How many rows each group shows, for groups that show more than the first few.
   const [limits, setLimits] = useState<ReadonlyMap<string, number>>(new Map());
   const revealed = useRef(current);
@@ -60,36 +59,12 @@ export function useProjectGroups(
     });
 
   return {
-    groups: groups.map(({ project, tasks }) => {
-      const limit = limits.get(project) ?? GROUP_ROW_LIMIT;
-
-      const rows = capped
-        ? groupRows(tasks, current, limit)
-        : { shown: tasks, hidden: [] };
-
-      const left = unloaded(project);
-
-      return {
-        project,
-        tasks,
-        ...rows,
-        unloaded: left,
-        canShowLess:
-          capped &&
-          limit > GROUP_ROW_LIMIT &&
-          groupRows(tasks, current).hidden.length > 0,
-        open: isOpen(project),
-        // Shows the next rows, as many as a page of read completed tasks
-        // holds, and loads a page when the loaded rows can't fill them.
-        showMore: () => {
-          setGroupLimit(project, limit + READ_COMPLETED_PAGE_SIZE);
-
-          if (left && rows.hidden.length < READ_COMPLETED_PAGE_SIZE) {
-            loadMore(project);
-          }
-        },
-        showLess: () => setGroupLimit(project),
-      };
+    groups: pagedGroups(groups, search, current, {
+      overrides,
+      limit: (project) => limits.get(project),
+      setLimit: setGroupLimit,
+      unloaded,
+      loadMore,
     }),
     setOpenGroups,
   };

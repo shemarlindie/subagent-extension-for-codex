@@ -26,7 +26,7 @@ export function userTools(
   context: ToolContext,
   tools: ReturnType<typeof agentTools>,
 ) {
-  const { c, owner, host, hostTools } = context;
+  const { c, owner, host } = context;
 
   return {
     app_get_about: tool({
@@ -42,7 +42,7 @@ export function userTools(
       schema: z.strictObject({}),
       run: () => openDataDirectory(),
     }),
-    ...(hostTools && host?.tools(context)),
+    ...host?.tools?.(context),
     ...projectTools(c, owner),
     app_start_task: tool({
       ...tools.start_task,

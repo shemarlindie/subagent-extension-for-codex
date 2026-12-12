@@ -2,6 +2,7 @@ import {
   VISUAL_SERIES_COUNT,
   type VisualToken,
 } from "../../../../../core/shared/tasks/visual.ts";
+import { TOKEN_ALIASES } from "../../../../../panel/features/tasks/chat/visual/visual-aliases.ts";
 
 /** The text color, faded. */
 const faded = (percent: number) =>
@@ -27,25 +28,6 @@ const TOKENS: Record<VisualToken, string> = {
   "--font-mono": "ui-monospace, monospace",
 };
 
-/** Claude Code's names for the same colors, which workers also use. */
-const ALIASES: Record<string, string> = {
-  "--text-primary": "var(--text)",
-  "--text-secondary": "var(--muted)",
-  "--text-muted": "var(--muted)",
-  "--surface-0": "var(--surface)",
-  "--surface-1": "var(--background)",
-  "--surface-2": "var(--background)",
-  "--bg-neutral": "var(--fill)",
-  "--border-strong": faded(25),
-  ...Object.fromEntries(
-    ["accent", "success", "warning", "danger"].flatMap((role) => [
-      [`--text-${role}`, `var(--${role})`],
-      [`--border-${role}`, `var(--${role})`],
-      [`--bg-${role}`, `color-mix(in srgb, var(--${role}) 15%, transparent)`],
-    ]),
-  ),
-};
-
 /** Categorical colors that read on a light or a dark page. */
 const SERIES = [
   "#3987e5",
@@ -61,11 +43,11 @@ const SERIES = [
 };
 
 const variables = [
-  ...Object.entries({ ...TOKENS, ...ALIASES }),
+  ...Object.entries(TOKENS),
   ...SERIES.map((color, index) => [`--series-${index + 1}`, color]),
 ].map(([name, value]) => `${name}:${value}`);
 
-const STYLE = `<style>:root{${variables.join(";")}}</style>`;
+const STYLE = `<style>:root{${variables.join(";")};${TOKEN_ALIASES}}</style>`;
 
 /** The root's opening tag, past any ">" inside its attributes. */
 const ROOT = /<svg\b((?:"[^"]*"|'[^']*'|[^"'>])*)>/;

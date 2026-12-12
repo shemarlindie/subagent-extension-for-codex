@@ -5,7 +5,7 @@ import { Card } from "../../ui/card.tsx";
 import { Box, Link, Text } from "../../ui/elements.ts";
 import { Failure, Help, Loading } from "../../ui/feedback.tsx";
 import { view } from "../../ui/view.ts";
-import { FileView } from "../files/file-view.tsx";
+import { canDrawImage, FileView } from "../files/file-view.tsx";
 import { fileUrl } from "../files/worker-markdown.tsx";
 
 type VisualProps = { taskId: string; item: ChatVisual };
@@ -14,15 +14,23 @@ type VisualProps = { taskId: string; item: ChatVisual };
 export function Visual({ taskId, item }: VisualProps) {
   const { controller, local } = view();
 
-  const read = local.load(`visual:${taskId}:${item.file}`, () =>
-    readPreviewPages((cursor) =>
+  const inline = canDrawImage(item.mime_type);
+  const key = `preview:visual:${taskId}:${item.file}:${inline}`;
+
+  const read = local.load<VisualPage>(key, async () => {
+    const fetchPage = (cursor?: string) =>
       controller.tool<VisualPage>("app_get_visual", {
         task_id: taskId,
         file: item.file,
         ...(cursor ? { cursor } : {}),
-      }),
-    ),
-  );
+      });
+
+    if (inline) return readPreviewPages(fetchPage);
+    // The first page gives the verified path. Nothing else needs to stay in memory.
+    const { state, path, mime_type } = await fetchPage();
+
+    return { state, path, mime_type };
+  });
 
   const page = read.value;
   const present = page?.state === "present" ? page : undefined;
@@ -42,7 +50,7 @@ export function Visual({ taskId, item }: VisualProps) {
       {read.loading && <Loading />}
       {!read.loading && !page && <Failure>{read.error}</Failure>}
       {page && !present && <Help>This visual is no longer available.</Help>}
-      {present && present.mime_type !== "text/html" && (
+      {present && inline && (
         <FileView
           file={{
             path: item.file,

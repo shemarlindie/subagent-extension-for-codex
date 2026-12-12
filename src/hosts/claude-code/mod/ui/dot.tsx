@@ -62,9 +62,10 @@ type DotProps = {
 
 /** A task's or an activity's state, as the Codex panel draws it. */
 export function Dot({ tone, still = false }: DotProps) {
+  const terminal = isTerminal();
   const moving = still ? undefined : MOVING[tone];
 
-  if (moving && !isTerminal()) {
+  if (moving && !terminal) {
     return (
       <Svg
         source={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">${moving()}</svg>`}
@@ -77,11 +78,8 @@ export function Dot({ tone, still = false }: DotProps) {
   }
 
   return (
-    <Text
-      size="footnote"
-      color={(isTerminal() ? TERMINAL_COLORS : COLORS)[tone]}
-    >
-      ●
+    <Text size="footnote" color={(terminal ? TERMINAL_COLORS : COLORS)[tone]}>
+      {terminal ? "⏺" : "●"}
     </Text>
   );
 }

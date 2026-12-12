@@ -148,6 +148,8 @@ test.for(["hidden", "submitting"] as const)(
         throw new Error("Submission failed");
       });
     } else {
+      // Stay on the list so the new session needs no task detail reads.
+      controller.selection.showList();
       environment.setHidden(true);
       finish("boot:2", "old");
     }
@@ -157,7 +159,14 @@ test.for(["hidden", "submitting"] as const)(
     assert.equal(transport.updateReads.length, 0);
     assert.equal(controller.getSnapshot().tasks.length, 0);
 
-    transport.tasks = [task("new")];
+    if (phase === "hidden") {
+      transport.events.scope({ panel_scope: { conversation_id: "next" } });
+      await flush();
+      assert.equal(controller.getSnapshot().conversation, "next");
+      assert.equal(transport.updateReads.length, 0);
+    }
+
+    transport.tasks = [task("new", "/repo/a", "next")];
     transport.revision = "boot:3";
     environment.setHidden(false);
     await vi.advanceTimersByTimeAsync(0);

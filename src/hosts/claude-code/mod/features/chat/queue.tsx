@@ -45,6 +45,7 @@ function QueuedRow({ task, message, index, steerable }: QueuedRowProps) {
   const disabled = state.busy;
 
   const save = async () => {
+    if (controller.getSnapshot().busy) return;
     const text = local.get(editKey, "").trim();
     if (!text) return;
 

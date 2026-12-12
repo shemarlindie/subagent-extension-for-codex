@@ -477,13 +477,15 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
           SUBAGENT_PLATFORM_TOKEN: "private-token",
           CLAUDE_PROJECT_DIR: dir,
           CLAUDE_CODE_SESSION_ID: "claude-session",
+          SUBX_PANE_VERIFIER: "",
         },
         stderr: "pipe",
       }),
     );
 
-    // The mod draws the panel, so the server leaves out the panel's own tools.
+    // Without the mod's verifier, only ordinary delegation tools are present.
     const { tools } = await claude.listTools();
+
     assert.ok(!tools.some(({ name }) => /^(app|open)_|panel/.test(name)));
 
     const started = await claude.callTool({

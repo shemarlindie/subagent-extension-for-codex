@@ -43,7 +43,7 @@ type OriginalResponseResult = { available: boolean; original?: unknown };
 function OriginalResponse({ event }: { event: Event }) {
   const { controller, local } = view();
 
-  const read = local.load(`original:${event.task_id}:${event.id}`, () =>
+  const read = local.load(`preview:original:${event.task_id}:${event.id}`, () =>
     controller.tool<OriginalResponseResult>("app_get_original_response", {
       task_id: event.task_id,
       response_ref: event.data.response_ref,

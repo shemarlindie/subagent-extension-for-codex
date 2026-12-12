@@ -12,7 +12,7 @@ import { Disclosure } from "../../ui/disclosure.tsx";
 import { Box, Link } from "../../ui/elements.ts";
 import { Failure, Help, Loading } from "../../ui/feedback.tsx";
 import { view } from "../../ui/view.ts";
-import { FileView } from "../files/file-view.tsx";
+import { canDrawImage, FileView } from "../files/file-view.tsx";
 import { fileUrl } from "../files/worker-markdown.tsx";
 
 type AttachmentProps = { taskId: string; attachment: MessageAttachment };
@@ -29,20 +29,32 @@ function AttachmentContent({ taskId, attachment }: AttachmentProps) {
 
   const id = `${taskId}:${attachment.message_id}:${attachment.position}`;
 
-  const read = local.load(`attachment:${id}`, () =>
-    readPreviewPages((cursor) =>
-      controller.tool<AttachmentPage>(
-        "app_get_attachment",
-        cursor ? { ...args, cursor } : args,
-      ),
-    ),
-  );
+  const linkOnly =
+    attachment.format === "document" ||
+    (attachment.format === "image" && !canDrawImage(attachment.mime_type));
 
-  const path = local.load(`attachment-path:${id}`, () =>
+  const read = linkOnly
+    ? undefined
+    : local.load(`preview:attachment:${id}`, () =>
+        readPreviewPages((cursor) =>
+          controller.tool<AttachmentPage>(
+            "app_get_attachment",
+            cursor ? { ...args, cursor } : args,
+          ),
+        ),
+      );
+
+  const path = local.load(`preview:attachment-path:${id}`, () =>
     controller.tool<{ path: string }>("app_get_attachment_path", args),
   );
 
   const content = () => {
+    if (!read) {
+      if (path.loading) return <Loading />;
+
+      return path.error ? <Failure>{path.error}</Failure> : null;
+    }
+
     if (read.loading) return <Loading />;
     if (read.error) return <Failure>{read.error}</Failure>;
 

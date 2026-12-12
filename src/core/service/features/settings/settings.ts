@@ -95,6 +95,11 @@ const storedSchema = z.looseObject({
   host_providers: z.record(z.string(), z.string()).optional(),
 });
 
+type SavedSettings = {
+  values: SettingsValues;
+  hostProviders: Record<string, string>;
+};
+
 export class Settings {
   readonly providers: () => [string, ...string[]];
   constructor(
@@ -134,31 +139,34 @@ export class Settings {
    * host, the task provider is the one saved for that host, or its default.
    */
   values(owner: string, host?: SettingsHost): SettingsValues {
-    const saved = this.saved(owner);
-    const values = saved?.values ?? this.defaults();
+    return this.effective(this.saved(owner), host);
+  }
 
-    if (host) {
-      values.task.provider =
-        saved?.hostProviders[host.id] ?? host.defaultProvider;
-    }
+  /** Applies the requested host to a freshly read or merged settings object. */
+  private effective(
+    { values, hostProviders }: SavedSettings,
+    host?: SettingsHost,
+  ) {
+    const provider = host
+      ? (hostProviders[host.id] ?? host.defaultProvider)
+      : values.task.provider;
 
     // A saved provider can disappear when the service configuration changes.
-    if (!this.providers().includes(values.task.provider)) {
-      values.task.provider = this.providers()[0];
-    }
+    const enabled = this.providers();
+
+    values.task.provider = enabled.includes(provider) ? provider : enabled[0];
 
     return values;
   }
 
-  /** The owner's stored settings row, if any. */
-  private saved(owner: string) {
+  private saved(owner: string): SavedSettings {
     const row = this.database.orm
       .select({ body: userSettings.body })
       .from(userSettings)
       .where(eq(userSettings.owner, owner))
       .get();
 
-    if (!row) return undefined;
+    if (!row) return { values: this.defaults(), hostProviders: {} };
 
     const record = `settings for ${owner}`;
 
@@ -312,15 +320,16 @@ export class Settings {
     }
 
     // Synchronous read/merge/write preserves omitted fields across concurrent requests.
-    const current = this.values(owner);
-    let hostProviders = this.saved(owner)?.hostProviders ?? {};
+    const saved = this.saved(owner);
+    const current = this.effective(saved);
+    const { hostProviders } = saved;
 
     const values = settingsSchema().parse(
       mergeSettings(current, z.record(z.string(), z.unknown()).parse(set)),
     );
 
     if (host && provider !== undefined) {
-      hostProviders = { ...hostProviders, [host.id]: scalarText(provider) };
+      hostProviders[host.id] = scalarText(provider);
       values.task.provider = current.task.provider;
     }
 
@@ -334,7 +343,9 @@ export class Settings {
 
     this.changed(owner);
 
-    return { values: this.shown(this.values(owner, host)) };
+    return {
+      values: this.shown(this.effective({ values, hostProviders }, host)),
+    };
   }
 
   /**

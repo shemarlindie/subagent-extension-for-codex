@@ -3,14 +3,20 @@ import { READ_COMPLETED_PAGE_SIZE } from "../../../../../core/shared/tasks/read-
 import type { Project } from "../../../../../panel/app/state/types.ts";
 import { projectArchive } from "../../../../../panel/features/tasks/archive/project-archive.ts";
 import {
-  GROUP_ROW_LIMIT,
-  groupRows,
+  COLLAPSED_PROJECTS_KEY,
+  pagedGroups,
+} from "../../../../../panel/features/tasks/list/paged-groups.ts";
+import {
   groupSignals,
   listedTask,
   unloadedTasks,
   type ProjectTasks,
 } from "../../../../../panel/features/tasks/list/selectors.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
+import {
+  saveStrings,
+  storedStrings,
+} from "../../../../../panel/shared/utils/stored-strings.ts";
 import { Action } from "../../ui/action.tsx";
 import { DisclosureRow } from "../../ui/disclosure.tsx";
 import { Dot } from "../../ui/dot.tsx";
@@ -20,66 +26,17 @@ import { Menu } from "../../ui/menu.tsx";
 import { RowButton } from "../../ui/row-button.tsx";
 import { view } from "../../ui/view.ts";
 
-const COLLAPSED_KEY = "dw_collapsed_projects";
-
-/** Group visibility overrides. Only Missing checkouts starts closed. */
-function collapsedProjects() {
-  const { storage, host } = view();
-
-  const collapsed = new Set<string>(
-    JSON.parse(storage.getItem(COLLAPSED_KEY) ?? "[]") as string[],
-  );
-
-  return {
-    isOpen: (project: string) =>
-      collapsed.has(project) === (project === MISSING_CHECKOUTS),
-    toggle(project: string) {
-      if (!collapsed.delete(project)) collapsed.add(project);
-      storage.setItem(COLLAPSED_KEY, JSON.stringify([...collapsed]));
-      host.redraw();
-    },
-  };
-}
-
-const limitKey = (project: string) => `group-limit:${project}`;
-
-/** Each project's rows, as many as its group shows, and how to show more. */
+/** Project groups share the panel's paging rules and keep the pane's own limits. */
 export function projectGroups(groups: ProjectTasks[], countsUnloaded: boolean) {
-  const { state, local, controller } = view();
+  const { state, local, controller, storage } = view();
+  const key = (project: string) => `group-limit:${project}`;
 
-  const capped = !state.search && groups.length > 1;
-  const collapsed = collapsedProjects();
-
-  return groups.map(({ project, tasks }) => {
-    const limit = local.get(limitKey(project), GROUP_ROW_LIMIT);
-    const current = listedTask(state);
-
-    const rows = capped
-      ? groupRows(tasks, current, limit)
-      : { shown: tasks, hidden: [] };
-
-    const unloaded = countsUnloaded ? unloadedTasks(state, project) : 0;
-
-    return {
-      project,
-      tasks,
-      ...rows,
-      unloaded,
-      open: collapsed.isOpen(project),
-      toggle: () => collapsed.toggle(project),
-      canShowLess:
-        capped &&
-        limit > GROUP_ROW_LIMIT &&
-        groupRows(tasks, current).hidden.length > 0,
-      showMore: () => {
-        local.set(limitKey(project), limit + READ_COMPLETED_PAGE_SIZE);
-
-        if (unloaded && rows.hidden.length < READ_COMPLETED_PAGE_SIZE) {
-          controller.readCompletedPaging.showMore(project);
-        }
-      },
-      showLess: () => local.set(limitKey(project), GROUP_ROW_LIMIT),
-    };
+  return pagedGroups(groups, state.search, listedTask(state), {
+    overrides: storedStrings(COLLAPSED_PROJECTS_KEY, storage),
+    limit: (project) => local.get<number | undefined>(key(project), undefined),
+    setLimit: (project, limit) => local.set(key(project), limit),
+    unloaded: (project) => (countsUnloaded ? unloadedTasks(state, project) : 0),
+    loadMore: (project) => controller.readCompletedPaging.showMore(project),
   });
 }
 
@@ -104,8 +61,15 @@ type GroupHeaderProps = {
 
 /** A project's name and count, which collapse its tasks. */
 export function GroupHeader({ group, name, target }: GroupHeaderProps) {
-  const { controller, state } = view();
-  const { project, tasks, unloaded, open, toggle } = group;
+  const { controller, state, storage, host } = view();
+  const { project, tasks, unloaded, open } = group;
+
+  const toggle = () => {
+    const overrides = storedStrings(COLLAPSED_PROJECTS_KEY, storage);
+    if (!overrides.delete(project)) overrides.add(project);
+    saveStrings(COLLAPSED_PROJECTS_KEY, overrides, storage);
+    host.redraw();
+  };
 
   return (
     <Box alignItems="center">

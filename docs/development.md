@@ -54,9 +54,9 @@ Use `npm run projects` to manage
 In the dev host, **Data: live** connects to the workers in the running service.
 [Demo](#demo) shows how to pair the dev host with the fixture worker.
 
-`npm run dev:mod` builds the mod and prints the `claude --plugin-dir` command
-that loads it. In that session, `/delegated-work` opens the pane. The fixture
-bridge refuses writes, so messages and settings don't save.
+Run `npm run dev:mod`, then the `claude --plugin-dir` command it prints. Enter
+`/delegated-work` to open the pane. The fixture MCP server doesn't save messages
+or settings.
 
 ## Run the service
 
@@ -428,7 +428,7 @@ rejects imports from the other runtime, development tooling and tests.
 - The service bundle includes its runtime packages, so an extracted package runs
   without `node_modules`. It ships no Claude Code binary and launches the
   installed [Claude Code CLI](claude-cli.md).
-- The entries `dist/main.js`, `dist/stdio.js`, `dist/mod-bridge.js` and
+- The entries `dist/main.js`, `dist/stdio.js`, `dist/claude-code-stdio.js` and
   `dist/projects-cli.js` print what to install when Node is older than
   `engines.node`.
 - `dist/mod.js` is the Claude Code mod.

@@ -23,15 +23,9 @@ import { mcp } from "./mcp.ts";
 import { authRejectionLogger, requestLogging } from "./request-logging.ts";
 import { callTool } from "./tools.ts";
 
-/**
- * The host directory a stdio proxy forwards. Malformed values are ignored.
- * Proxies from before the neutral name send only `X-Codex-Host-Directory` to
- * a service with the same API version. Drop it when the API version changes.
- */
+/** The host directory a stdio proxy forwards. Malformed values are ignored. */
 function hostDirectory(headers: express.Request["headers"]) {
-  const header =
-    headers["x-host-directory"] ?? headers["x-codex-host-directory"];
-
+  const header = headers["x-host-directory"];
   if (typeof header !== "string") return undefined;
 
   try {

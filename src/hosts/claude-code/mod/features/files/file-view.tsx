@@ -53,6 +53,10 @@ function pngRows(png: string, columns: number) {
   return Math.max(1, Math.min(IMAGE_ROWS, Math.ceil(rows)));
 }
 
+/** Only fetch image content that the current surface can draw. */
+export const canDrawImage = (mime: string | undefined) =>
+  mime === "image/png" || (mime === "image/svg+xml" && !isTerminal());
+
 /** A picture where the surface has one, or what it shows. */
 function Picture({ file }: { file: PreviewFile }) {
   const { event } = view();

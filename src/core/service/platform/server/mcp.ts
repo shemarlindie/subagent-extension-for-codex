@@ -56,7 +56,8 @@ export function mcp(
 
   host.register(server, c);
   // The host registers its own tools above, so these are the core tools only.
-  const tools = definitions(c, owner, "parent", host, false);
+  const { id, defaultProvider } = host;
+  const tools = definitions(c, owner, "parent", { id, defaultProvider });
 
   for (const [name, d] of Object.entries(tools)) {
     server.registerTool(

@@ -53,21 +53,19 @@ export interface HostAdapter {
   /** The panel as an MCP App. A host whose plugin draws its own has none. */
   panel?: HostPanel;
   /** App-only tools the host adds to the tool API. */
-  tools(context: ToolContext): Record<string, AnyTool>;
+  tools?(context: ToolContext): Record<string, AnyTool>;
+}
+
+/** A host that embeds the panel as an MCP App. */
+export interface AppHostAdapter extends HostAdapter {
+  panel: HostPanel;
   /** Registers the host's own tools and resources on the service's MCP server. */
   register(server: McpServer, c: Control): void;
 }
 
-/** A host that embeds the panel as an MCP App. */
-export type AppHostAdapter = HostAdapter & { panel: HostPanel };
-
-/** The hosts one service serves. The first serves `/mcp` and older proxies. */
+/** The first host serves `/mcp` and requests without a host header. */
 export type HostAdapters = readonly [AppHostAdapter, ...HostAdapter[]];
 
-/**
- * The host a stdio proxy names in `X-Host`. Proxies from before the header
- * name none, and they all serve the first host.
- */
 export function requestHost(hosts: HostAdapters, id: unknown) {
   return hosts.find((host) => host.id === id) ?? hosts[0];
 }
