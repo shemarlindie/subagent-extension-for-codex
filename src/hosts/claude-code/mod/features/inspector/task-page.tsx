@@ -43,14 +43,23 @@ function TaskHeader({ task }: { task: Task }) {
 
   return (
     <Box columnGap={backGap()} alignItems="center" minHeight={1.4}>
-      <IconAction
-        id="task-back"
-        icon="back"
-        label="Tasks"
-        onPress={() => controller.selection.back()}
-      />
+      {/* VS Code top-aligns a bare button. Center its box with the title. */}
+      <Box flexShrink={0}>
+        <IconAction
+          id="task-back"
+          icon="back"
+          label="Tasks"
+          onPress={() => controller.selection.back()}
+        />
+      </Box>
       {draft === undefined ? (
-        <Box columnGap={1} flexGrow={1} flexShrink={1} alignItems="center">
+        <Box
+          width={0}
+          flexGrow={1}
+          flexWrap="nowrap"
+          columnGap={1}
+          alignItems="center"
+        >
           <Text size="heading" weight="semibold" wrap="truncate-end">
             {task.title}
           </Text>
