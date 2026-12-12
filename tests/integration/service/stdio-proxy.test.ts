@@ -294,14 +294,16 @@ test("the Claude Code pane's tool refuses Claude and runs user tools for the pan
     ],
   });
 
-  assert.deepEqual(await call("app_unknown", "toolu_plugin_abc"), {
-    content: [
-      {
-        type: "text",
-        text: JSON.stringify({ error: "Unknown tool: app_unknown" }),
-      },
-    ],
-  });
+  for (const name of ["app_unknown", "constructor"]) {
+    assert.deepEqual(await call(name, "toolu_plugin_abc"), {
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify({ error: `Unknown tool: ${name}` }),
+        },
+      ],
+    });
+  }
 
   // The pane's user tools carry the user's authority. The proxy lists
   // projects only to check its token.

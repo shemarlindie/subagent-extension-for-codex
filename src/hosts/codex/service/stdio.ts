@@ -3,12 +3,13 @@ import { parseEnv } from "node:util";
 
 import {
   runStdioProxy,
-  type ServiceToolCall,
+  type ForwardTool,
 } from "../../../core/service/platform/server/stdio-proxy.ts";
 import {
   installRoot,
   packagePath,
 } from "../../../core/service/platform/service/runtime.ts";
+import { unwrapToolReply } from "../../../core/shared/panel/tool-reply.ts";
 
 import "../../../providers/register.ts";
 
@@ -26,10 +27,7 @@ import {
 } from "./mentions.ts";
 
 /** Registers composer mentions on the proxy while they are enabled. */
-async function extendWithMentions(
-  server: McpServer,
-  serviceTool: ServiceToolCall,
-) {
+async function extendWithMentions(server: McpServer, forwardTool: ForwardTool) {
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Temporary feature gate.
   if (!composerMentionsEnabled) return [];
 
@@ -55,10 +53,12 @@ async function extendWithMentions(
 
   registerMentions(
     server,
-    (query) =>
+    async (query) =>
       mentionSearchEnv[mentionTestModeEnv] === "1"
         ? searchAgentMentions(query, [], mentionSearchEnv)
-        : serviceTool<MentionSearchResult>(mentionSearchToolName, { query }),
+        : unwrapToolReply<MentionSearchResult>(
+            await forwardTool(mentionSearchToolName, { query }),
+          ),
     mentionSearchEnv,
   );
 

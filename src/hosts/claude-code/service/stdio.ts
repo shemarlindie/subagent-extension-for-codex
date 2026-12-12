@@ -4,8 +4,7 @@ import { z } from "zod";
 
 import {
   runStdioProxy,
-  type ProxyToolCall,
-  type ServiceToolCall,
+  type ForwardTool,
 } from "../../../core/service/platform/server/stdio-proxy.ts";
 import { toolError } from "../../../core/service/platform/server/tools.ts";
 
@@ -42,11 +41,7 @@ function reply(body: Record<string, unknown>): CallToolResult {
  * sessions where mods are off. It runs tools with the user's authority, as the
  * pane is the user's.
  */
-function extendWithPanel(
-  server: McpServer,
-  _serviceTool: ServiceToolCall,
-  proxyTool: ProxyToolCall,
-) {
+function extendWithPanel(server: McpServer, forwardTool: ForwardTool) {
   server.registerTool(
     "panel_call",
     {
@@ -70,26 +65,9 @@ function extendWithPanel(
         return reply({ result: null });
       }
 
-      try {
-        const answer = await proxyTool(name, args, extra._meta);
-
-        return reply(
-          answer.ok
-            ? { result: answer.result }
-            : {
-                error: answer.error,
-                ...(answer.sendRejected && { send_rejected: true }),
-              },
-        );
-      } catch (error) {
-        return reply({
-          error: `Subagent extension service unavailable: ${String(error)}`,
-        });
-      }
+      return reply(await forwardTool(name, args, extra._meta));
     },
   );
-
-  return Promise.resolve([]);
 }
 
 await runStdioProxy({
