@@ -2,9 +2,11 @@ import { createHash } from "node:crypto";
 import { lstat, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 
+import type { RetainedWorktree } from "../../../shared/tasks/deletion-contract.ts";
 import type { Task } from "../../../shared/tasks/model.ts";
 import { entryAt } from "../../platform/filesystem/entry-at.ts";
 import { pathSymlinks } from "../../platform/filesystem/path-symlinks.ts";
+import { missingCheckout } from "./checkout.ts";
 import { git, gitRepositoryRoot } from "./git.ts";
 
 /** Verifies the task still owns the worktree and branch selected for removal. */
@@ -18,12 +20,16 @@ export async function workspaceDeletion(task: Task, managedRoot: string) {
 
   const root = resolve(managedRoot);
 
+  // A missing checkout cannot prove ownership of its recorded Git resources.
+  const missing = await missingCheckout(task.repository);
+
   if (
+    missing ||
     !task.workspace ||
     !task.branch ||
     dirname(resolve(task.workspace)) !== root
   ) {
-    const retained = retainedWorktree(task);
+    const retained = retainedWorktree(task, missing);
 
     return { retained, version: JSON.stringify(retained) };
   }
@@ -105,9 +111,10 @@ export async function workspaceDeletion(task: Task, managedRoot: string) {
   };
 }
 
-/** Outside the managed folder, the worktree and its branch stay with the user. */
-function retainedWorktree(task: Task) {
+/** Keep the recorded resources without touching Git. */
+function retainedWorktree(task: Task, missing: boolean): RetainedWorktree {
   return {
+    ...(missing && { missingCheckout: true }),
     ...(!task.workspace_removed ? { worktree: task.workspace } : {}),
     ...(!task.branch_deleted ? { branch: task.branch } : {}),
   };

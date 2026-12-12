@@ -13,7 +13,8 @@ import {
 import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap.tsx";
 import { MotionContent } from "../../../shared/components/motion/motion-content.tsx";
 import { TooltipWrapper } from "../../../shared/components/tooltip.tsx";
-import { projectScopeName } from "../../projects/selectors.ts";
+import { CheckoutLabel } from "../../projects/checkout-label.tsx";
+import { checkoutLabel, projectScopeName } from "../../projects/selectors.ts";
 import { WorkerReadinessNotice } from "../../providers/worker-readiness-notice.tsx";
 import { TaskStatus } from "../shared/status.tsx";
 
@@ -67,6 +68,8 @@ export function InlinePreview() {
     attention.at(0) ??
     working.at(0) ??
     projectTasks.at(0);
+
+  const checkout = task && checkoutLabel(task);
 
   const counts = [
     projectTasks.length > 0 &&
@@ -160,6 +163,13 @@ export function InlinePreview() {
                   </span>
                   <small>
                     <TaskStatus task={task} />
+                    {checkout && (
+                      <CheckoutLabel
+                        checkout={task}
+                        label={checkout}
+                        className="row-checkout"
+                      />
+                    )}
                   </small>
                 </button>
               </MotionContent>

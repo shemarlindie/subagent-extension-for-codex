@@ -7,7 +7,12 @@ import {
   deleteTaskBranch,
   removeTaskWorktree,
 } from "../../../features/tasks/runtime/task-worktree.ts";
-import { deletionConfirmation, taskId, tool } from "./definition.ts";
+import {
+  deletionConfirmation,
+  missingRepositories,
+  taskId,
+  tool,
+} from "./definition.ts";
 
 const taskIds = z.array(z.string()).min(1).max(1000);
 
@@ -124,19 +129,21 @@ export function taskLifecycleTools(c: Control, owner: string) {
       schema: z
         .strictObject({
           task_ids: taskIds.optional(),
+          missing: missingRepositories.optional(),
           repository: z.string().min(1).max(maxPathLength).optional(),
           delete_agent_task: z.boolean().default(false),
         })
         .refine(
-          (a) => !!a.task_ids !== !!a.repository,
-          "Choose task IDs or a project, not both.",
+          (a) =>
+            [a.task_ids, a.repository, a.missing].filter(Boolean).length === 1,
+          "Choose task IDs, a project or missing folders.",
         ),
       run: (a) =>
         c.taskDeletionPreview(
           owner,
           a.task_ids ?? [],
           a.delete_agent_task,
-          a.repository,
+          a.missing ? { missing: a.missing } : a.repository,
         ),
     }),
     app_delete_tasks: tool({

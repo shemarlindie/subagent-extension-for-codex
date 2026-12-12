@@ -2,32 +2,61 @@ export type ProjectRemoval = {
   deleteTasks: boolean;
   deleteAgentTasks?: boolean;
   confirmation?: string;
+  missing?: boolean;
 };
 
 type ProjectMutationClient = {
   tool<T>(name: string, args: Record<string, unknown>): Promise<T>;
 };
 
+function removalArgs({
+  deleteTasks,
+  deleteAgentTasks = false,
+  confirmation,
+}: ProjectRemoval) {
+  return {
+    delete_tasks: deleteTasks,
+    ...(deleteTasks && { confirmation, delete_agent_task: deleteAgentTasks }),
+  };
+}
+
+/** A folder that came back keeps its approval, including when removed from its own row. */
+export async function removeMissingProjects(
+  client: ProjectMutationClient,
+  repositories: string[],
+  removal: ProjectRemoval,
+) {
+  const { removed } = await client.tool<{ removed: string[] }>(
+    "app_remove_missing_projects",
+    { repositories, ...removalArgs(removal) },
+  );
+
+  if (!removed.length) {
+    throw new Error(
+      "The project list changed. Close this dialog and review it again.",
+    );
+  }
+}
+
 /** Keeps reviewed removal arguments separate from rename arguments. */
-export function mutateProject(
+export async function mutateProject(
   client: ProjectMutationClient,
   repository: string,
   name: string | undefined,
-  { deleteTasks, deleteAgentTasks = false, confirmation }: ProjectRemoval,
-) {
-  const request =
-    name === undefined
-      ? {
-          tool: "app_remove_project",
-          args: {
-            repository,
-            delete_tasks: deleteTasks,
-            ...(deleteTasks
-              ? { confirmation, delete_agent_task: deleteAgentTasks }
-              : {}),
-          },
-        }
-      : { tool: "app_rename_project", args: { repository, name } };
+  removal: ProjectRemoval,
+): Promise<{ name?: string }> {
+  if (name !== undefined) {
+    return client.tool("app_rename_project", { repository, name });
+  }
 
-  return client.tool<{ name?: string }>(request.tool, request.args);
+  if (removal.missing) {
+    await removeMissingProjects(client, [repository], removal);
+  } else {
+    await client.tool("app_remove_project", {
+      repository,
+      ...removalArgs(removal),
+    });
+  }
+
+  return {};
 }

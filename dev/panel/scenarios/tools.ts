@@ -35,7 +35,7 @@ import {
   previewSettings,
   previewSettingsDefaults,
 } from "./preview-settings.ts";
-import { projectsWith } from "./project-scenarios.ts";
+import { missingTaskFolder, projectsWith } from "./project-scenarios.ts";
 import { PREVIEW_QUEUE_TOOLS, previewQueueTool } from "./queue-tools.ts";
 import { previewTaskDeletion } from "./task-deletion-tools.ts";
 import {
@@ -314,7 +314,10 @@ function previewViewPart(
 
   if (!task) return { items: [], next_cursor: 0 };
 
-  return previewChat(taskFor(task), events, args);
+  return {
+    ...previewChat(taskFor(task), events, args),
+    ...(missingTaskFolder(task) && { missing: true }),
+  };
 }
 
 /**
@@ -375,7 +378,9 @@ export function previewTool(
 
   const deletesTasks =
     name === "app_delete_tasks" ||
-    (name === "app_remove_project" && args.delete_tasks);
+    ((name === "app_remove_project" ||
+      name === "app_remove_missing_projects") &&
+      args.delete_tasks);
 
   if (deletesTasks) {
     throw new Error(
@@ -438,6 +443,10 @@ export function previewTool(
 
   const projects = projectsWith(options);
 
+  const saved = new Set(
+    projects.filter((row) => !row.inherited).map((row) => row.repository),
+  );
+
   const fixtures: Record<string, unknown> = {
     app_get_about: options.claudeUnavailable
       ? previewAbout(previewClaudeUnavailable, true)
@@ -455,12 +464,11 @@ export function previewTool(
         .filter(
           (task) =>
             listed(task, args) &&
-            (!args.unregistered ||
-              !projects.some(
-                (row) =>
-                  row.kind === "repository" &&
-                  row.repository === task.repository,
-              )),
+            (args.archive_root === undefined ||
+              args.archive_root ===
+                ([task.project, task.repository].find(
+                  (path) => path && saved.has(path),
+                ) ?? null)),
         )
         .map((task) => {
           const events = lightEventsFor(task.id);

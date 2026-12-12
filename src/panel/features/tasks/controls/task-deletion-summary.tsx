@@ -15,11 +15,11 @@ export function TaskDeletionSummary({
   onRefresh,
 }: TaskDeletionSummaryProps) {
   const tasks = preview?.tasks ?? [];
-  const { repositories, retainedSessions, removed } = deletionTotals(preview);
+  const { repositories, retained, removed } = deletionTotals(preview);
 
   return (
     <div className="task-deletion-summary">
-      {repositories.size > 0 && (
+      {(retained.length > 0 || repositories.size > 0) && (
         <div>
           <h3 className="task-deletion-group">Will remain</h3>
           <ul className="task-deletion-retained" aria-label="Will remain">
@@ -29,13 +29,9 @@ export function TaskDeletionSummary({
                 <TaskDeletionPath path={path} symlinks={symlinks} />
               </li>
             ))}
-            {retainedSessions > 0 && (
-              <li>
-                {retainedSessions === 1
-                  ? "Provider session"
-                  : `Provider sessions (${retainedSessions})`}
-              </li>
-            )}
+            {retained.map((text) => (
+              <li key={text}>{text}</li>
+            ))}
           </ul>
         </div>
       )}

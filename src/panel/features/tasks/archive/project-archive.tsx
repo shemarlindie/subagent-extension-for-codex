@@ -122,8 +122,8 @@ export function ProjectArchive({
         {listed.length > 0 && (
           <p className="form-note">
             {repository
-              ? "Includes tasks archived from any chat in this checkout."
-              : "These folders have no individual registration."}
+              ? "Includes tasks from all chats and linked worktrees."
+              : "These tasks are outside your saved projects."}
           </p>
         )}
         <LoadingSwap loading={!tasks} skeleton={<LoadingSpinner />}>
@@ -178,7 +178,9 @@ export function ProjectArchive({
                   <ArchivedTaskRow
                     key={task.id}
                     task={task}
-                    showCheckout={!repository}
+                    showCheckout={
+                      task.repository !== repository || !!task.checkout_branch
+                    }
                     checked={checked.has(task.id)}
                     disabled={disabled || confirming}
                     onCheck={check}
@@ -189,8 +191,8 @@ export function ProjectArchive({
           ) : (
             <p className="help empty-state">
               {repository
-                ? "Tasks you archive in any chat in this checkout appear here."
-                : "No archived tasks from folders without an individual registration."}
+                ? "Tasks you archive in this project and its worktrees appear here."
+                : "No archived tasks outside your saved projects."}
             </p>
           )}
         </LoadingSwap>

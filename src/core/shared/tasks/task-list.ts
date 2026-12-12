@@ -15,11 +15,20 @@ export const matchesSearch = (
     title?: string | null;
     description?: string | null;
     worker_profile?: string | null;
+    repository?: string;
+    checkout_branch?: string | null;
   },
   search: string,
 ) =>
   !search ||
-  [task.title, task.description, task.worker_profile, task.id]
+  [
+    task.title,
+    task.description,
+    task.worker_profile,
+    task.id,
+    task.repository,
+    task.checkout_branch,
+  ]
     .join(" ")
     .toLowerCase()
     .includes(search.toLowerCase());

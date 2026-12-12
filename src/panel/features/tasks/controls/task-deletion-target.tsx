@@ -9,11 +9,13 @@ import { TaskResourcesToRemove } from "./task-resources-to-remove.tsx";
 type TaskDeletionTargetItemProps = {
   task: TaskDeletionTarget;
   defaultOpen: boolean;
+  showRepository?: boolean;
 };
 
 export function TaskDeletionTargetItem({
   task,
   defaultOpen,
+  showRepository,
 }: TaskDeletionTargetItemProps) {
   const retained = task.retainedWorktree;
 
@@ -26,19 +28,18 @@ export function TaskDeletionTargetItem({
   const pendingSession = removedSession ? undefined : task.session;
   const hasResources = task.worktree || task.branch || pendingSession;
 
-  const hasRetained = retained?.worktree || retained?.branch;
-
   const label = (
     <span className="task-deletion-label">
       <strong>{task.title}</strong>
       <code>{task.id}</code>
+      {showRepository && <code>{task.repository}</code>}
       {removedSession && (
         <span className="form-note">Provider session already removed</span>
       )}
     </span>
   );
 
-  if (!hasResources && !hasRetained && !removedTree) {
+  if (!hasResources && !retained && !removedTree) {
     return <li className="task-deletion-plain">{label}</li>;
   }
 
@@ -53,40 +54,44 @@ export function TaskDeletionTargetItem({
           {task.worktreeWarning}
         </p>
       )}
-      <Collapsible.Panel className="task-deletion-resources">
-        {hasResources && (
-          <TaskResourcesToRemove task={task} session={pendingSession} />
-        )}
-        {removedTree && (
-          <>
-            <span className="task-deletion-group" aria-hidden>
-              Already removed
-            </span>
-            <ul aria-label={`Already removed sessions for ${task.title}`}>
-              <SessionDeletionResources session={removedSession} />
-            </ul>
-          </>
-        )}
-        {hasRetained && (
-          <>
-            <span className="task-deletion-group" aria-hidden>
-              Will remain
-            </span>
-            <ul aria-label="Will remain">
-              {retained.worktree && (
-                <li>
-                  Worktree outside the managed folder:{" "}
-                  <code>{retained.worktree}</code>
-                </li>
-              )}
-              {retained.branch && (
-                <li>
-                  Local Git branch: <code>{retained.branch}</code>
-                </li>
-              )}
-            </ul>
-          </>
-        )}
+      <Collapsible.Panel className="collapse-panel">
+        <div className="task-deletion-resources">
+          {hasResources && (
+            <TaskResourcesToRemove task={task} session={pendingSession} />
+          )}
+          {removedTree && (
+            <>
+              <span className="task-deletion-group" aria-hidden>
+                Already removed
+              </span>
+              <ul aria-label={`Already removed sessions for ${task.title}`}>
+                <SessionDeletionResources session={removedSession} />
+              </ul>
+            </>
+          )}
+          {retained && (
+            <>
+              <span className="task-deletion-group" aria-hidden>
+                Will remain
+              </span>
+              <ul aria-label="Will remain">
+                {retained.worktree && (
+                  <li>
+                    {retained.missingCheckout
+                      ? "Worktree (checkout missing)"
+                      : "Worktree outside the managed folder"}
+                    : <code>{retained.worktree}</code>
+                  </li>
+                )}
+                {retained.branch && (
+                  <li>
+                    Local Git branch: <code>{retained.branch}</code>
+                  </li>
+                )}
+              </ul>
+            </>
+          )}
+        </div>
       </Collapsible.Panel>
     </Collapsible.Root>
   );

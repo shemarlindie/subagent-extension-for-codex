@@ -363,6 +363,8 @@
   max-width: 40%;
 }
 .row-checkout {
+  color: var(--muted);
+  font-size: 11px;
   min-width: 0;
   padding: 0 5px;
   border-radius: 5px;

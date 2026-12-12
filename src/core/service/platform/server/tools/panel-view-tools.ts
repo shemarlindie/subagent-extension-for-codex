@@ -13,6 +13,7 @@ import { chatRead } from "../../../features/tasks/conversation/chat-read.ts";
 import { pendingUpdates } from "../../../features/tasks/conversation/parent-updates.ts";
 import { waitForUpdates } from "../../../features/tasks/conversation/updates.ts";
 import type { Control } from "../../../features/tasks/runtime/control.ts";
+import { missingCheckout } from "../../../features/workspaces/checkout.ts";
 import { panelTaskList } from "../../panel/panel-context.ts";
 import { taskId, taskListInput, tool } from "./definition.ts";
 
@@ -39,10 +40,10 @@ function planUsageFor(c: Control, settings: SettingsValues, selected?: string) {
 export function panelViewTools(c: Control, owner: string) {
   const list = tool({
     readOnly: true,
-    description: `User interface only: { tasks, read_completed }, the tasks the panel lists by project across linked worktrees or by repository for one exact folder, newest first by creation time, then the order they were made in. unregistered limits the list to folders without an individual registration. Each has its full state except the conversation, with its latest reply excerpt, live activity, draft, read state and archive time. include names tasks to list whatever the filters say. read_completed says how to list completed tasks the user has read, other than included, pinned and newest ones: none leaves them out, all lists them and page lists ${READ_COMPLETED_PAGE_SIZE} per project, back to its cursor in read_completed_through when given. read_completed_page adds a project's next page, and search limits pages to tasks whose title, description, worker profile or ID contains it. The result's read_completed counts the tasks left out by project. A page read also returns each project's cursor in read_completed_through and, with search, the left-out tasks that match in read_completed_matching.`,
+    description: `User interface only: { tasks, read_completed }, the tasks the panel lists by project across linked worktrees or by repository for one exact folder, newest first by creation time, then the order they were made in. archive_root selects a saved project's archive or null for history outside saved projects. Each has its full state except the conversation, with its latest reply excerpt, live activity, draft, read state and archive time. include names tasks to list whatever the filters say. read_completed says how to list completed tasks the user has read, other than included, pinned and newest ones: none leaves them out, all lists them and page lists ${READ_COMPLETED_PAGE_SIZE} per project, back to its cursor in read_completed_through when given. read_completed_page adds a project's next page, and search limits pages to tasks whose title, description, worker profile, ID, checkout branch or path contains it. The result's read_completed counts the tasks left out by project. A page read also returns each project's cursor in read_completed_through and, with search, the left-out tasks that match in read_completed_matching.`,
     schema: taskListInput.extend({
       project: z.string().min(1).max(maxPathLength).optional(),
-      unregistered: z.boolean().optional(),
+      archive_root: z.string().min(1).max(maxPathLength).nullable().optional(),
       include: z.array(z.string()).max(10).optional(),
       read_completed: z.enum(readCompletedModes).default("none"),
       read_completed_through: z
@@ -62,7 +63,7 @@ export function panelViewTools(c: Control, owner: string) {
           conversation: a.conversation_id || undefined,
           repository: a.repository || undefined,
           project: a.project,
-          unregistered: a.unregistered,
+          archiveRoot: a.archive_root,
           archived: a.archived,
           include: a.include,
         },
@@ -95,19 +96,26 @@ export function panelViewTools(c: Control, owner: string) {
   });
 
   /**
-   * Git state is read first, since it waits on Git. Everything else, the
-   * project list included, reads in one synchronous section, so it matches
-   * the revision.
+   * Read Git state and checkout availability first. Read the rest synchronously
+   * so it matches the revision.
    */
   const readView = async (parts: z.output<typeof view>) => {
     const known = (await c.projects?.listWithGit()) ?? [];
     const { chat, activity, pending } = parts;
+    // A linked checkout can disappear from the project list while its task stays open.
+    const repository = chat && c.store.find(chat.task_id, owner)?.repository;
+    const missing = repository && (await missingCheckout(repository));
 
     return () => {
       const read = c.store.reads.measure("view", (work) => {
         // A selected task that is gone or not the owner's has no details.
         const chatTask = chat && c.store.find(chat.task_id, owner);
-        const activityTask = activity && c.store.find(activity.task_id, owner);
+
+        const activityTask =
+          activity &&
+          (activity.task_id === chat?.task_id
+            ? chatTask
+            : c.store.find(activity.task_id, owner));
 
         const settings = c.settings.values(owner);
 
@@ -127,7 +135,10 @@ export function panelViewTools(c: Control, owner: string) {
           list: list.run(parts.list),
           ...(chat &&
             chatTask && {
-              chat: chatRead(c.store, c.attachments, chatTask, chat),
+              chat: {
+                ...chatRead(c.store, c.attachments, chatTask, chat),
+                ...(missing && { missing: true }),
+              },
             }),
           ...(activity &&
             activityTask && {

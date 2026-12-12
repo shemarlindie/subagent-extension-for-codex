@@ -90,8 +90,8 @@ export function ProjectAutocomplete({
         >
           <Autocomplete.Popup className="autocomplete-popup">
             <Autocomplete.Empty className="autocomplete-empty">
-              No matching registered root. You can enter a repository inside an
-              approved parent.
+              No matching project. You can enter a repository inside an approved
+              parent folder.
             </Autocomplete.Empty>
             <Autocomplete.List ref={listRef}>
               {(option: SelectOption) => (

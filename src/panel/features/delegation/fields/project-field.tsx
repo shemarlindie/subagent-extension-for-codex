@@ -8,6 +8,7 @@ import { Field } from "../../../shared/forms/fields.tsx";
 import { FormFieldError } from "../../../shared/forms/form-field-error.tsx";
 import { FormFieldHint } from "../../../shared/forms/form-field-hint.tsx";
 import { FormSelect } from "../../../shared/forms/form-select.tsx";
+import { CheckoutLabel } from "../../projects/checkout-label.tsx";
 import type { DelegateValues } from "../delegate-values.ts";
 import { ProjectAutocomplete } from "./project-autocomplete.tsx";
 import { useCheckoutOptions } from "./use-checkout-options.ts";
@@ -81,7 +82,20 @@ export const ProjectField = memo(function ProjectField({
               rules={{
                 required: "Choose a project before starting a task.",
               }}
-              options={options}
+              options={options.map((option) =>
+                option.project.project && !option.disclosure
+                  ? {
+                      ...option,
+                      valueContent: (
+                        <CheckoutLabel
+                          checkout={option.project}
+                          label={option.label}
+                          className="selected-checkout"
+                        />
+                      ),
+                    }
+                  : option,
+              )}
             />
           )}
         </div>
@@ -116,8 +130,8 @@ export const ProjectField = memo(function ProjectField({
       />
       {allowParent && (
         <p className="help">
-          Use a registered Git root or a Git repository inside an approved
-          parent.
+          Choose a saved project or enter a repository inside an approved parent
+          folder.
         </p>
       )}
     </Field>

@@ -41,8 +41,8 @@ export interface TaskFilters {
   repository?: string;
   /** Panel grouping only. Repository filters always select one exact checkout. */
   project?: string;
-  /** Checkouts with no individual registration, including those covered by a parent. */
-  unregistered?: boolean;
+  /** Saved project archive, or null for history outside saved projects. */
+  archiveRoot?: string | null;
   /** Leaves archived tasks out, lists them too or lists only them. Omitted includes them. */
   archived?: (typeof archivedFilters)[number];
   /** Tasks to return whatever the other filters say. */
@@ -117,6 +117,23 @@ export function inProject(project: string) {
     : eq(tasks.project, project);
 }
 
+/** Prefer the main checkout's archive. Fall back to a separately saved folder. */
+function archiveRoot(path: string | null) {
+  const roots = sql`(select ${projectRoots.path} from ${projectRoots})`;
+
+  if (path === null) {
+    return sql`(${tasks.project} is null or ${tasks.project} not in ${roots}) and ${tasks.repository} not in ${roots}`;
+  }
+
+  return or(
+    eq(tasks.project, path),
+    and(
+      eq(tasks.repository, path),
+      sql`(${tasks.project} is null or ${tasks.project} not in ${roots})`,
+    ),
+  );
+}
+
 /** The condition for an owner's tasks that match `filters`. */
 export function taskFilters(owner: string, filters: TaskFilters) {
   const matching = and(
@@ -127,9 +144,9 @@ export function taskFilters(owner: string, filters: TaskFilters) {
       ? undefined
       : eq(tasks.repository, filters.repository),
     filters.project === undefined ? undefined : inProject(filters.project),
-    filters.unregistered
-      ? sql`not exists (select 1 from ${projectRoots} where ${projectRoots.path} = ${tasks.repository} and ${projectRoots.kind} = 'repository')`
-      : undefined,
+    filters.archiveRoot === undefined
+      ? undefined
+      : archiveRoot(filters.archiveRoot),
     filters.archived === "only" ? sql`${archived} = 1` : undefined,
     filters.archived === "exclude" ? sql`${archived} = 0` : undefined,
     filters.ids === undefined ? undefined : inArray(tasks.id, [...filters.ids]),

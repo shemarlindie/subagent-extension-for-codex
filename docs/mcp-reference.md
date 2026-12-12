@@ -229,7 +229,7 @@ schema. App-only tools carry user authority:
 | `app_register_project`, `app_browse_project`                              | Direct registration and folder browsing                                    |
 | `app_trust_task_folder`                                                   | Trust an undecided project for future turns of the selected task           |
 | `app_read_folder_trust`, `app_write_folder_trust`                         | Read and change native project trust                                       |
-| `app_rename_project`, `app_remove_project`                                | [Project management](panel-guide.md#manage-projects)                       |
+| `app_rename_project`, `app_remove_project`, `app_remove_missing_projects` | [Project management](panel-guide.md#manage-projects)                       |
 | `app_set_tasks_archived`, `app_preview_task_deletion`, `app_delete_tasks` | [Archive](panel-guide.md#archive-tasks) and deletion                       |
 | `app_set_task_read`, `app_mark_tasks_read`, `app_mark_task_unread_from`   | [Read state](panel-guide.md#read-and-unread-tasks)                         |
 | `app_set_task_pins`                                                       | [Pinned tasks](panel-guide.md#pin-tasks)                                   |
@@ -237,9 +237,9 @@ schema. App-only tools carry user authority:
 | `app_steer_queued_message`                                                | Moving a queued message into the running turn                              |
 
 Other `app_` tools serve panel reads and controls. `app_list_tasks` returns task
-summaries. Filter by `project` for a group, `repository` for one checkout or
-`unregistered: true` for folders without an individual registration. Use
-`include` to request tasks outside the filters.
+summaries. Filter by `project` for a group or `repository` for one checkout. Set
+`archive_root` to a saved path for its archive or `null` for **Other archived
+tasks**. Use `include` to request tasks outside the filters.
 
 By default, the list skips completed tasks you've read unless they're pinned,
 included or newest. The result counts omissions by project in `read_completed`.
@@ -251,10 +251,12 @@ Before deleting tasks, show the resources from `app_preview_task_deletion`. Send
 its `confirmation` to `app_delete_tasks` with the same task IDs and
 `delete_agent_task` choice. Deletion stops the tasks' pending work first.
 Changed resources require a fresh preview, including changes a stopping turn
-makes. For project task cleanup, preview with `repository` and send the
-confirmation to `app_remove_project` with `delete_tasks: true` and the same
-`delete_agent_task` choice. This removes only the saved registration with that
-exact repository path.
+makes.
+
+For project cleanup, preview with `repository` for `app_remove_project` or
+`missing` for `app_remove_missing_projects`. Pass the reviewed missing paths as
+`repositories`. Both tools require `delete_tasks: true`, the confirmation and
+the same `delete_agent_task` choice to remove task data.
 
 `list_tasks` and `app_list_tasks` take the same `archived` filter: `exclude`
 (the default) leaves archived tasks out, `include` lists them too and `only`

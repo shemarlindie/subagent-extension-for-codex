@@ -347,7 +347,9 @@ export class Workspaces {
 
     if (resources.retained) {
       throw new Error(
-        "The recorded worktree is outside this task's managed location.",
+        resources.retained.missingCheckout
+          ? "Restore the missing checkout before changing its worktree or branch."
+          : "The recorded worktree is outside this task's managed location.",
       );
     }
 

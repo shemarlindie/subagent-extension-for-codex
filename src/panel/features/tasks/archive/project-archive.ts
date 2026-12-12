@@ -4,14 +4,14 @@ import type { Controller } from "../../../app/state/controller.ts";
 import { projectTaskArgs } from "../../../app/state/task-list-read.ts";
 import type { Snapshot, Task, TaskList } from "../../../app/state/types.ts";
 
-/** One checkout's archive, or the archive for checkouts without a registration. */
+/** A saved project's archive, or history outside the saved projects. */
 export async function readArchivedTasks(
   controller: Controller,
   repository?: string,
 ) {
   const { tasks } = await controller.tool<TaskList>("app_list_tasks", {
     conversation_id: null,
-    ...(repository ? { repository } : { unregistered: true }),
+    archive_root: repository ?? null,
     archived: "only",
     read_completed: "all",
   });

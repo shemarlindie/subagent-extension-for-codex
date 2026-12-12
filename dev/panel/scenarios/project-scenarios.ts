@@ -50,17 +50,21 @@ export const projectTasks: Task[] = [
     "failed",
     31,
   ),
-  project(
-    {
-      ...mobileTrees.retired,
-      project: mobileApp.repository,
-      checkout_branch: "perf/bundle",
-    },
-    "preview-mobile-3",
-    "Trim the app bundle",
-    "completed",
-    32,
-  ),
+  {
+    ...project(
+      {
+        ...mobileTrees.retired,
+        project: mobileApp.repository,
+        checkout_branch: "perf/bundle",
+      },
+      "preview-mobile-3",
+      "Trim the app bundle",
+      "completed",
+      32,
+    ),
+    workspace: "/demo/tasks/bundle",
+    branch: "task/bundle",
+  },
   project(
     mobileTrees.detached,
     "preview-mobile-4",
@@ -102,6 +106,13 @@ export const projectTasks: Task[] = [
     "Check the legacy build",
     "completed",
     29,
+  ),
+  project(
+    { repository: "/demo/old/site", project: null },
+    "preview-legacy-archived",
+    "Archive the first site",
+    "completed",
+    27,
   ),
   project(
     {
@@ -168,6 +179,17 @@ export const projectTasks: Task[] = [
     workspace_fallback: "no_commits",
   },
 ];
+
+/** Missing folders stay missing after their approvals are removed. */
+export function missingTaskFolder(task: Task) {
+  return (
+    task.project === null ||
+    task.repository === "/demo/removed/mobile" ||
+    previewProjects.some(
+      (row) => row.repository === task.repository && row.missing,
+    )
+  );
+}
 
 /** Fixture registrations after edits in the host. */
 export const projectsWith = ({

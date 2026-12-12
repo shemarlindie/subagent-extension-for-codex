@@ -43,13 +43,26 @@
   display: grid;
   min-width: 0;
 }
+.archived-task-checkout {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, max-content);
+  align-items: center;
+  justify-content: start;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+  margin-block: 2px;
+}
+.archived-task-checkout code {
+  min-width: 0;
+  color: var(--muted);
+  font: 11px/1.5 var(--font-mono);
+}
 .archived-task-title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.archived-task-path {
-  overflow-wrap: anywhere;
 }
 .archived-task-meta,
 .archived-task-notice-date {

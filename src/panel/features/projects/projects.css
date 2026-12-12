@@ -68,6 +68,10 @@
   align-items: center;
   gap: 4px;
 }
+.selected-checkout {
+  max-width: 100%;
+  vertical-align: middle;
+}
 .checkout-label-text {
   min-width: 0;
 }

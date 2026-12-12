@@ -67,6 +67,7 @@ export function taskFacts(
     ...(task.branch ? { Branch: task.branch } : {}),
     Changes: "",
     Repository: task.repository,
+    ...(task.checkout_branch ? { "Launch branch": task.checkout_branch } : {}),
     "Workspace strategy":
       task.workspace_strategy === "current_repo"
         ? ["Project folder", workspaceFallbackReason(task)]

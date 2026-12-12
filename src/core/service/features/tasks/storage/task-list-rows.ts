@@ -39,7 +39,7 @@ export function registerTaskSearch(database: Database) {
   database.client.function(
     SEARCH_FUNCTION,
     { deterministic: true },
-    (id, title, description, workerProfile, search) =>
+    (id, title, description, workerProfile, repository, branch, search) =>
       Number(
         matchesSearch(
           {
@@ -47,6 +47,8 @@ export function registerTaskSearch(database: Database) {
             title: title as string | null,
             description: description as string | null,
             worker_profile: workerProfile as string | null,
+            repository: String(repository),
+            checkout_branch: branch as string | null,
           },
           String(search),
         ),
@@ -68,7 +70,7 @@ const indexed = (search: string) => [...search].length >= INDEXED_SEARCH_LENGTH;
 const searchMatch = (search: string) =>
   indexed(search)
     ? sql<number>`(+${tasks.key} in temp.task_search_hits)`
-    : sql<number>`${sql.raw(SEARCH_FUNCTION)}(${tasks.id}, ${bodyText("title")}, ${bodyText("description")}, ${bodyText("worker_profile")}, ${search})`;
+    : sql<number>`${sql.raw(SEARCH_FUNCTION)}(${tasks.id}, ${bodyText("title")}, ${bodyText("description")}, ${bodyText("worker_profile")}, ${tasks.repository}, ${bodyText("checkout_branch")}, ${search})`;
 
 /**
  * Replaces the search hits with the keys of the tasks whose searched text

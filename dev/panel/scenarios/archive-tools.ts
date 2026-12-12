@@ -6,6 +6,7 @@ export const PREVIEW_ARCHIVE_TOOLS = ["app_set_tasks_archived"];
 
 // Cover both Other archived tasks and a registered checkout's archive.
 const archived = new Map([
+  ["preview-legacy-archived", "2026-12-05T15:39:00.000Z"],
   ["preview-mobile-archived", "2026-12-05T15:40:00.000Z"],
   ["preview-docs-archived", "2026-12-05T15:42:00.000Z"],
 ]);

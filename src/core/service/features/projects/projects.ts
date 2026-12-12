@@ -261,28 +261,50 @@ export class Projects {
     return entry;
   }
 
-  /** Recheck the reviewed set. Delete only exact repository keys, never parent grants. */
-  async removeMissing(
-    paths: string[],
-    beforeRemove: (repositories: string[]) => void,
-  ) {
-    const registered = (wanted: Set<string>) =>
-      this.refresh()
-        .filter((row) => row.kind === "repository" && wanted.has(row.path))
-        .map((row) => row.path);
+  private registered(wanted: Set<string>) {
+    return this.refresh()
+      .filter((row) => row.kind === "repository" && wanted.has(row.path))
+      .map((row) => row.path);
+  }
 
+  /** A destructive review covers the entire set. Never silently shrink it. */
+  async missingRegistrations(paths: string[], requireAll: boolean) {
     const missing = new Set<string>();
 
     await Promise.all(
-      registered(new Set(paths)).map(async (path) => {
+      this.registered(new Set(paths)).map(async (path) => {
         if (await missingCheckout(path)) missing.add(path);
       }),
     );
 
+    if (requireAll && this.registered(missing).length !== paths.length) {
+      throw new Error(
+        "A folder returned or its approval changed. Review missing folders again.",
+      );
+    }
+
+    return missing;
+  }
+
+  /** Recheck the reviewed set. Delete only exact repository keys, never parent grants. */
+  async removeMissing(
+    paths: string[],
+    requireAll: boolean,
+    beforeRemove?: (repositories: string[]) => void,
+  ) {
+    const missing = await this.missingRegistrations(paths, requireAll);
+
     const removed = this.database.transaction(() => {
       // An approval can change while the filesystem checks run.
-      const keys = registered(missing);
-      beforeRemove(keys);
+      const keys = this.registered(missing);
+
+      if (requireAll && keys.length !== paths.length) {
+        throw new Error(
+          "Project approvals changed. Review missing folders again.",
+        );
+      }
+
+      beforeRemove?.(keys);
 
       if (keys.length) {
         this.database.orm

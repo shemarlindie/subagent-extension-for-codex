@@ -1,6 +1,5 @@
-import { Icon } from "../../shared/components/icons/icons.tsx";
-import { MiddleEllipsis } from "../../shared/components/middle-ellipsis.tsx";
 import { TooltipWrapper } from "../../shared/components/tooltip.tsx";
+import { CheckoutBadge } from "./checkout-badge.tsx";
 import { CheckoutDetails } from "./checkout-details.tsx";
 import type { Project } from "./types.ts";
 
@@ -11,7 +10,7 @@ type CheckoutLabelProps = {
   sideOffset?: number;
 };
 
-/** Keep the unsplit checkout name in the containing row's accessible name. */
+/** A compact checkout badge with its full branch and path on hover. */
 export function CheckoutLabel({
   checkout,
   label,
@@ -25,13 +24,7 @@ export function CheckoutLabel({
       sideOffset={sideOffset}
       content={<CheckoutDetails checkout={checkout} />}
     >
-      <span className={"checkout-label " + className}>
-        <span className="visually-hidden">Checkout {label}</span>
-        <Icon name="git-merge" size={10} />
-        <span className="checkout-label-text" aria-hidden="true">
-          <MiddleEllipsis text={label} />
-        </span>
-      </span>
+      <CheckoutBadge label={label} className={className} />
     </TooltipWrapper>
   );
 }

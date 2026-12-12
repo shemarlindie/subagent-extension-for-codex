@@ -12,7 +12,7 @@ one frontend.
 ## Project and chat integration
 
 - **Thread launch** shows the conversation's tasks and chat project. It offers
-  **Allow tasks here** when the project needs registration.
+  **Allow tasks here** when the project needs approval.
 - **Global launch** shows tasks across conversations and offers project
   selection and **All chats**.
 - Opening an owned task uses that task's scope.
@@ -42,38 +42,39 @@ own rows. A folder without Git or a repository with no commit shows a slashed
 icon beside its name, and its note explains the effect. **Back to Tasks**
 returns to the previous task view.
 
-- Choose **Review…** to see missing folders. Confirm with **Remove missing** to
-  remove their registrations. The service rechecks each path and keeps task
-  history and parent approvals.
+- Choose **Review…** to see missing folders. **Remove missing** drops only
+  approvals for folders that are still missing. Parent approvals stay. If you
+  also select task data, a restored folder stops the cleanup.
 - **Add project** opens a dialog where you enter a path or use the service
   host's folder picker.
 - Click a project name to rename it. Enter or an outside click saves, and Escape
   cancels. Names may repeat because paths identify projects. Rename drafts
   survive refresh and failed saves.
 - Open **…** at the right of a row to remove a project. With Codex enabled,
-  choose **Codex folder trust…** on an individually registered project to view
-  or change its trust. Linked checkouts can override the main checkout’s choice.
+  choose **Codex folder trust…** on a separately approved project to view or
+  change its trust. Linked checkouts can override the main checkout’s choice.
 
-By default, removal deletes only the saved registration. Files, task history,
-worktrees and Codex folder trust remain. Running turns may finish, and later
-turns need approval. Other approvals still apply, and starting a task from the
-repository's chat can register it again. Parent approvals set in
+By default, removing a project revokes only its saved approval. Files, task
+history, worktrees and Codex folder trust remain. Running turns may finish, and
+later turns need approval. Other approvals still apply, and starting a task from
+the repository's chat can add it again. Parent approvals set in
 `SUBAGENT_PLATFORM_ALLOWED_ROOTS` return when the service restarts unless you
 remove them from that setting.
 
-**Also remove extension task data** removes tasks for that exact repository
+**Also remove extension task data** removes tasks for the reviewed folders
 across all chats, including their history, requests, managed worktrees and local
-branches. Deleting a worktree removes its uncommitted files. Project files stay.
-Pending work stops first. To remove their provider sessions too, select **Also
-delete the agent tasks**. Removing a parent approval leaves descendant
-repositories' tasks in place.
+branches. If the original checkout is missing, worktrees and branches stay.
+Deleting a worktree removes its uncommitted files. Project files stay. Pending
+work stops first. To remove their provider sessions too, select **Also delete
+the agent tasks**. Removing a parent approval leaves descendant repositories'
+tasks in place.
 
 - Dependent tasks in the same repository are removed first.
 - Dependent tasks in other projects block removal before cleanup starts.
 - If cleanup fails, the approval and remaining tasks stay available for retry.
   The error warns that earlier removals cannot be undone.
-- The confirmation lists the project registration and each task resource it will
-  remove. If tasks or resources change, refresh the list and review it again.
+- The confirmation lists the approvals and task resources to remove. If tasks or
+  resources change, refresh the list and review it again.
 
 Removing the selected project returns the task list to **All projects**.
 
@@ -116,7 +117,8 @@ Use the upgrade icon beside a CLI version for installation guidance and
 
 ### Find and inspect tasks
 
-The task list offers search and these filters:
+Search matches task titles, descriptions, profiles, IDs, launch branches and
+checkout paths. The task list offers these filters:
 
 | Filter          | Tasks                                                                                       |
 | --------------- | ------------------------------------------------------------------------------------------- |
@@ -242,10 +244,9 @@ that returns the task to the list restores the session when the task continues.
 A session that can't be archived doesn't stop the task archive.
 
 The **View archived tasks** icon beside a project on the Projects page lists
-that checkout's archived tasks across chats, newest first. **Other archived
-tasks** lists tasks from folders without individual registrations. Continuing a
-task requires an approved folder. Select tasks to act on them or select none to
-act on all.
+archived tasks across chats and linked worktrees, newest first. Without a saved
+main checkout, tasks appear under their own saved folder or **Other archived
+tasks**. Select tasks to act on them or select none to act on all.
 
 - **Unarchive** returns the tasks to the task list.
 - **Delete** asks first, then deletes the tasks like **Delete task**. Turn on
@@ -379,6 +380,9 @@ session. Open dialogs and their drafts also survive a reload. See
 each host keeps.
 
 ## Chat tab
+
+If the checkout is missing, Chat keeps your draft. Restore the folder to send
+it.
 
 The inspector offers Chat, Activity, Changes and Details. Chat shows requests,
 follow-ups, worker messages, replies and turn outcomes. Reports the worker sends
@@ -665,7 +669,8 @@ work stops first, and the dialog lists it.
   review it again. If another client holds a writer, release it there and retry.
 - Folder removal includes all contents. If a listed resource changes, refresh
   the removal list and review it again before deleting.
-- A worktree outside the managed worktree folder and its local branch stay.
+- If the original checkout is missing or a worktree is outside the managed
+  folder, the worktree and its local branch stay.
 - A later cleanup failure can leave earlier resources removed. On retry, the
   dialog labels a session the provider confirms is gone as **Provider session
   already removed** and counts only the remaining resources.

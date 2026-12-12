@@ -2,6 +2,10 @@ import { useLayoutEffect, useState, type RefObject } from "react";
 
 import { canAnimate } from "../motion/motion-utils.ts";
 
+function clippedHorizontally(element: HTMLElement) {
+  return element.scrollWidth > element.clientWidth + 1;
+}
+
 /**
  * Whether CSS cuts off some of `ref`'s text, with a line clamp or on one
  * `nowrap` line. Measures while `active`, and again when `content` or the
@@ -30,7 +34,13 @@ export function useClampOverflow(
 
       setOverflowing(
         oneLine
-          ? element.scrollWidth > element.clientWidth + 1
+          ? clippedHorizontally(element) ||
+              // MiddleEllipsis clips each half inside the line.
+              Array.from(
+                element.querySelectorAll<HTMLElement>(
+                  ".middle-ellipsis > span, .middle-ellipsis.text-ellipsis",
+                ),
+              ).some(clippedHorizontally)
           : element.scrollHeight > element.clientHeight + 1,
       );
     };

@@ -447,6 +447,32 @@ test("linked worktrees share one project while new tasks target the chosen check
   await expect(tooltip).toContainText(branch);
   await list.getByRole("button", { name: "Unpin task" }).click();
   await expect(project).toHaveCount(0);
+
+  await row.click();
+  const message = page.getByRole("textbox", { name: "Message", exact: true });
+  await message.fill("Keep this draft");
+  await message.press("Enter");
+
+  await expect(
+    page.getByRole("button", { name: "Send", exact: true }),
+  ).toBeDisabled();
+
+  await expect(message).toHaveValue("Keep this draft");
+
+  await call("app_set_tasks_archived", {
+    task_ids: [exact.tasks[0].id],
+    archived: true,
+  });
+
+  await openManageProjects(page);
+
+  await page
+    .getByRole("button", { name: /View archived tasks in repository/ })
+    .click();
+
+  const archived = page.getByRole("list", { name: "Archived tasks" });
+  await expect(archived).toContainText(branch);
+  await expect(archived).toContainText(linked);
 });
 
 test("cleaning up missing registrations leaves their archived tasks accessible", async ({

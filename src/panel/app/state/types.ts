@@ -177,7 +177,7 @@ export type WorktreeDialog = {
   scope: number;
 };
 
-type RemoveMissingDialog = {
+export type RemoveMissingDialog = {
   kind: "remove-missing";
   repositories: string[];
   scope: number;

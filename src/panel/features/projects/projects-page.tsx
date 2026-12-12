@@ -44,6 +44,7 @@ export function ProjectsPage() {
 
   // The project whose archive replaces the list, until the user goes back.
   const [archive, setArchive] = useState<{
+    trigger?: string;
     repository?: string;
     name: string;
   }>();
@@ -92,7 +93,7 @@ export function ProjectsPage() {
 
   if (archive) {
     const closeArchive = () => {
-      closedArchive.current = archive.repository ?? "other";
+      closedArchive.current = archive.trigger ?? "other";
       setArchive(undefined);
     };
 
@@ -169,6 +170,10 @@ export function ProjectsPage() {
               const label = checkoutLabel(project);
 
               const links = inherited.get(project.repository);
+
+              const main =
+                project.project &&
+                registered.find((row) => row.repository === project.project);
 
               const saveName = async (value: string) => {
                 controller.projects.clearError();
@@ -250,7 +255,13 @@ export function ProjectsPage() {
                           aria-label={`View archived tasks in ${name}`}
                           data-repository={project.repository}
                           onClick={() =>
-                            setArchive({ repository: project.repository, name })
+                            setArchive({
+                              trigger: project.repository,
+                              repository: main
+                                ? main.repository
+                                : project.repository,
+                              name: main ? projectDisplayName(main) : name,
+                            })
                           }
                         >
                           <Icon name="archive-view" size={15} />

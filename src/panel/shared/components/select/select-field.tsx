@@ -1,5 +1,5 @@
 import { Select } from "@base-ui/react/select";
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 
 import type { IconName } from "../icons/icons.tsx";
 import { LookupField } from "./lookup-field.tsx";
@@ -9,6 +9,8 @@ import { SelectTrigger } from "./select-trigger.tsx";
 export type SelectOption = {
   value: string;
   label: string;
+  /** Custom selected value when the menu label needs different formatting. */
+  valueContent?: ReactNode;
   /** Secondary text shown under the label in the menu. */
   description?: string;
   /** Also show the secondary text under the label after selection. */
