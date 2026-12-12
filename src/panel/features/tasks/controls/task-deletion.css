@@ -182,7 +182,7 @@
   display: flex;
   flex-direction: column;
   padding: var(--dialog-pad);
-  max-height: inherit;
+  flex: 1;
   min-height: 0;
   overflow-wrap: anywhere;
 }
@@ -222,7 +222,7 @@
   color: var(--warn);
 }
 .review-scroll {
-  height: 440px;
+  flex: 1;
   overflow: auto;
   overflow-anchor: none;
   border-top: 1px solid var(--line);

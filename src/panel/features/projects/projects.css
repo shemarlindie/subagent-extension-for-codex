@@ -241,7 +241,24 @@
   color: var(--muted);
 }
 
-.remove-project-form > .notice {
+.dialog:has(.remove-project-form) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.remove-project-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.remove-project-options {
+  flex: 1;
+  overflow: auto;
+  margin-inline: calc(-1 * var(--dialog-pad));
+  padding-inline: var(--dialog-pad);
+}
+.remove-project-options > .notice {
   margin-top: 12px;
 }
 .remove-project-form footer button {
