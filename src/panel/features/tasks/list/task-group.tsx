@@ -90,8 +90,9 @@ export function TaskGroup({
       <Accordion.Panel className="task-group-panel collapse-panel">
         {missing && (
           <p className="task-group-note">
-            The original folders are missing, so the extension can’t tell which
-            projects these tasks belong to.
+            {count === 1
+              ? "This task couldn’t be matched to a project because its original folder is missing."
+              : "These tasks couldn’t be matched to a project because their original folders are missing."}
           </p>
         )}
         {renderRows(shown)}
