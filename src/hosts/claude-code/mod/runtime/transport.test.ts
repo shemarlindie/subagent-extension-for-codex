@@ -3,71 +3,64 @@ import { expect, test, vi } from "vitest";
 
 import { SendRejectedError } from "../../../../core/shared/tasks/conversation/send-errors.ts";
 import { callPanelTool } from "../panel-call.ts";
+import type { Host } from "./host.ts";
 import { ModTransport } from "./transport.ts";
 
-/** A transport whose service calls answer with `answer`. */
-function transportOver(
-  answer: (name: string) => Promise<{ isError: boolean; text: string }>,
-) {
-  const called: string[] = [];
+function setup() {
+  const sessionId = vi.fn().mockResolvedValue("session");
+  const call = vi.fn<Host["callPanelTool"]>().mockResolvedValue({});
 
-  const state: Engine["state"] = {
+  const transport = new ModTransport({
+    sessionId,
+    callPanelTool: call,
+    submit: vi.fn(),
+  });
+
+  return { transport, call, sessionId };
+}
+
+test("a closed pane holds its update wait until it opens again", async () => {
+  const { transport, call } = setup();
+  transport.setVisible(false);
+  const wait = transport.tool("app_wait_for_updates");
+  await transport.tool("list_projects");
+  expect(call).toHaveBeenCalledExactlyOnceWith("list_projects", {});
+
+  transport.setVisible(true);
+  await wait;
+  expect(call).toHaveBeenCalledTimes(2);
+  expect(call).toHaveBeenLastCalledWith("app_wait_for_updates", {});
+});
+
+test("replies give the result, or throw the error the panel expects", async () => {
+  const state = {
     get: () => Promise.resolve({}),
     set: () => Promise.resolve(),
   };
 
-  const mcp: Engine["mcp"] = {
-    async call(_server, _tool, input) {
-      const name = String(input?.name);
-      called.push(name);
-      const { isError, text } = await answer(name);
+  const answers: Record<string, unknown> = {
+    app_send_message: { error: "Busy", send_rejected: true },
+    get_task: { error: "Not found" },
+    list_projects: { result: "done" },
+  };
 
-      return { isError, content: [{ type: "text", text }] };
+  const mcp: Engine["mcp"] = {
+    call(_server, _tool, input) {
+      const body = answers[String(input?.name)];
+      const text = body ? JSON.stringify(body) : "Connection closed";
+
+      return Promise.resolve({
+        isError: !body,
+        content: [{ type: "text", text }],
+      });
     },
   };
 
-  const transport = new ModTransport({
-    sessionId: () => Promise.resolve("session"),
-    submit: () => Promise.resolve(),
-    callPanelTool: (name, args) => callPanelTool({ mcp, state }, name, args),
-  });
+  const { transport, call } = setup();
 
-  return { transport, called };
-}
-
-const json = (body: unknown) =>
-  Promise.resolve({ isError: false, text: JSON.stringify(body) });
-
-test("a closed pane holds its update wait until it opens again", async () => {
-  const { transport, called } = transportOver(() => json({ result: {} }));
-
-  transport.setVisible(false);
-  void transport.tool("app_wait_for_updates", {});
-  await transport.tool("list_projects", {});
-
-  // The later call goes out alone, so the wait is still held.
-  expect(called).toEqual(["list_projects"]);
-
-  transport.setVisible(true);
-
-  await expect
-    .poll(() => called)
-    .toEqual(["list_projects", "app_wait_for_updates"]);
-});
-
-test("replies give the result, or throw the error the panel expects", async () => {
-  const { transport } = transportOver(async (name) => {
-    if (name === "app_send_message") {
-      return json({ error: "Busy", send_rejected: true });
-    }
-
-    if (name === "get_task") return json({ error: "Not found" });
-
-    // The tool's refusal and a dead server answer in plain text.
-    return name === "list_projects"
-      ? json({ result: "done" })
-      : { isError: true, text: "Connection closed" };
-  });
+  call.mockImplementation((name, args) =>
+    callPanelTool({ mcp, state }, name, args),
+  );
 
   await expect(transport.tool("list_projects")).resolves.toBe("done");
 
@@ -85,16 +78,17 @@ test("replies give the result, or throw the error the panel expects", async () =
 });
 
 test("an aborted call rejects without waiting for its reply", async () => {
-  const { transport } = transportOver(() => new Promise(() => {}));
+  const { transport, call } = setup();
+  call.mockReturnValue(new Promise(() => {}));
   const abort = new AbortController();
-  const call = transport.tool("app_wait_for_updates", {}, abort.signal);
+  const pending = transport.tool("app_wait_for_updates", {}, abort.signal);
 
   abort.abort();
-  await expect(call).rejects.toThrow("cancelled");
+  await expect(pending).rejects.toThrow("cancelled");
 });
 
 test("a cancelled wait never leaves the pane, even when it reopens", async () => {
-  const { transport, called } = transportOver(() => json({ result: {} }));
+  const { transport, call } = setup();
   transport.setVisible(false);
   const abort = new AbortController();
   const wait = transport.tool("app_wait_for_updates", {}, abort.signal);
@@ -107,26 +101,20 @@ test("a cancelled wait never leaves the pane, even when it reopens", async () =>
     "cancelled",
   );
 
-  expect(called).toEqual([]);
+  expect(call).not.toHaveBeenCalled();
 });
 
 test("only the latest task or session request can change scope or report an error", async () => {
   const first = Promise.withResolvers<unknown>();
   const second = Promise.withResolvers<unknown>();
 
-  const callPanelTool = vi
-    .fn()
+  const { transport, call, sessionId } = setup();
+  const latest = { panel_scope: { conversation_id: "new" } };
+
+  call
     .mockReturnValueOnce(first.promise)
     .mockReturnValueOnce(second.promise)
-    .mockResolvedValue({ panel_scope: { conversation_id: "new" } });
-
-  const sessionId = vi.fn().mockResolvedValue("original");
-
-  const transport = new ModTransport({
-    sessionId,
-    callPanelTool,
-    submit: vi.fn(),
-  });
+    .mockResolvedValue(latest);
 
   const scope = vi.fn();
   const status = vi.fn();
@@ -141,16 +129,16 @@ test("only the latest task or session request can change scope or report an erro
     revision: vi.fn(),
   });
 
-  expect(callPanelTool).not.toHaveBeenCalled();
+  expect(call).not.toHaveBeenCalled();
   expect(status).not.toHaveBeenCalled();
-  await expect(transport.initialConversation()).resolves.toBe("original");
+  await expect(transport.initialConversation()).resolves.toBe("session");
 
-  const task = transport.showTask("old");
-  const session = transport.showSession("older");
-  await transport.showSession("new");
+  const task = transport.showContext({ task_id: "old" });
+  const session = transport.showContext({ conversation_id: "older" });
+  await transport.showContext(latest.panel_scope);
   expect(sessionId).toHaveBeenCalledTimes(1);
 
-  expect(callPanelTool).toHaveBeenLastCalledWith("get_panel_context", {
+  expect(call).toHaveBeenLastCalledWith("get_panel_context", {
     conversation_id: "new",
   });
 
@@ -159,7 +147,5 @@ test("only the latest task or session request can change scope or report an erro
   await expect(task).resolves.toBe(false);
   await expect(session).resolves.toBe(false);
 
-  expect(scope).toHaveBeenCalledExactlyOnceWith({
-    panel_scope: { conversation_id: "new" },
-  });
+  expect(scope).toHaveBeenCalledExactlyOnceWith(latest);
 });

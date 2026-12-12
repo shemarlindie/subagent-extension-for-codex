@@ -81,9 +81,8 @@ async function openPane($: Engine, options: { focus?: true } = {}) {
 // A session can switch while the pane is closed or the proxy is starting.
 let pendingSession: string | undefined;
 
-async function sendSessionHint($: Engine) {
-  const id = pendingSession;
-  if (!id) return;
+async function sendSessionHint($: Engine, id: string) {
+  pendingSession = id;
 
   try {
     await callPanelTool($, "set_session_hint", { session_id: id });
@@ -138,7 +137,6 @@ export function register(on: On) {
 
     if (result.id) {
       const id = result.id;
-      pendingSession = id;
 
       // Queue switches behind any request already waiting for pane creation.
       void opening?.then(
@@ -146,7 +144,7 @@ export function register(on: On) {
         () => {},
       );
 
-      await Promise.all([restorePaneKey($), sendSessionHint($)]);
+      await Promise.all([restorePaneKey($), sendSessionHint($, id)]);
     }
 
     return result;
@@ -165,7 +163,7 @@ export function register(on: On) {
             server.name === MCP_SERVER && server.state === "connected",
         )
       ) {
-        await sendSessionHint($);
+        await sendSessionHint($, pendingSession);
       }
 
       return result;

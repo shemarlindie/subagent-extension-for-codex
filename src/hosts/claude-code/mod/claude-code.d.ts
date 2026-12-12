@@ -299,60 +299,28 @@ declare module "claude-code" {
   type SessionLoad =
     { id: string; skip?: undefined } | { id?: undefined; skip: string };
 
-  type Next<Event, Result> = (event: Event) => Promise<Result>;
+  type Hook<Event, Result = unknown> = (
+    $: Engine,
+    event: Event,
+    next: (event: Event) => Promise<Result>,
+  ) => Promise<Result>;
 
   /** Adds a hook. One overload for each event the mod hears. */
   export type On = {
     (
       event: "state.set",
       matcher: { plugin: "engine"; key: "servers" },
-      hook: (
-        $: Engine,
-        event: ServersChanged,
-        next: Next<ServersChanged, unknown>,
-      ) => Promise<unknown>,
+      hook: Hook<ServersChanged>,
     ): void;
-    (
-      event: "mcp.connect",
-      hook: (
-        $: Engine,
-        event: { server: string },
-        next: Next<{ server: string }, unknown>,
-      ) => Promise<unknown>,
-    ): void;
-    (
-      event: "ui.close",
-      hook: (
-        $: Engine,
-        event: { id: string },
-        next: Next<{ id: string }, void>,
-      ) => Promise<void>,
-    ): void;
+    (event: "mcp.connect", hook: Hook<{ server: string }>): void;
+    (event: "ui.close", hook: Hook<{ id: string }, void>): void;
     (
       event: "ui.scroll",
       matcher: { component: "Pane"; requestId: string },
-      hook: (
-        $: Engine,
-        event: PaneScroll,
-        next: Next<PaneScroll, { deny?: string }>,
-      ) => Promise<{ deny?: string }>,
+      hook: Hook<PaneScroll, { deny?: string }>,
     ): void;
-    (
-      event: "session.start",
-      hook: (
-        $: Engine,
-        event: SessionStart,
-        next: Next<SessionStart, unknown>,
-      ) => Promise<unknown>,
-    ): void;
-    (
-      event: "session.load",
-      hook: (
-        $: Engine,
-        event: unknown,
-        next: Next<unknown, SessionLoad>,
-      ) => Promise<SessionLoad>,
-    ): void;
+    (event: "session.start", hook: Hook<SessionStart>): void;
+    (event: "session.load", hook: Hook<unknown, SessionLoad>): void;
     (
       event: "command.run",
       matcher: { command: string },

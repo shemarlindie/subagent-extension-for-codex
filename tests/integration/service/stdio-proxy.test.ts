@@ -9,6 +9,7 @@ import {
 } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { json } from "node:stream/consumers";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -242,43 +243,37 @@ test("a failed call gives the service's message and says when a send was rejecte
 
 test("the Claude Code pane's tool refuses Claude and runs user tools for the pane", async (t) => {
   const key = randomUUID();
-  const paths: string[] = [];
-  let sendBody = "";
-  let listBody = "";
+  const forwarded: Promise<unknown>[] = [];
 
   const port = await stubService(t, (req, res) => {
     res.setHeader("Content-Type", "application/json");
-    if (req.url === "/health") return answerHealth(req, res);
+    const path = req.url;
+    if (path === "/health") return answerHealth(req, res);
 
-    if (/^\/api\/(user-)?tools\//.test(req.url ?? "")) {
-      paths.push(req.url ?? "");
+    // The proxy lists projects only to check its token.
+    if (
+      !path?.match(/^\/api\/(user-)?tools\//) ||
+      path.endsWith("/list_projects")
+    ) {
+      return res.end(JSON.stringify({ result: { projects: [] } }));
     }
 
-    if (req.url?.endsWith("/list_tasks")) {
-      req.setEncoding("utf8");
-      req.on("data", (chunk: string) => (listBody += chunk));
+    forwarded.push(json(req).then((body) => [path, body]));
 
-      return req.on("end", () =>
-        res.end(JSON.stringify({ result: { tasks: [] } })),
-      );
-    }
-
-    if (req.url?.endsWith("/get_task")) {
+    if (path.endsWith("/get_task")) {
       // Under the text limit, over the wire limit after escaping backslashes twice.
       return res.end(JSON.stringify({ result: "\\".repeat(4_200_000) }));
     }
 
-    if (req.url?.endsWith("/app_send_message")) {
-      req.setEncoding("utf8");
-      req.on("data", (chunk: string) => (sendBody += chunk));
+    if (path.endsWith("/app_send_message")) {
       res.statusCode = 400;
 
-      return req.on("end", () =>
-        res.end(JSON.stringify({ error: "Send refused", send_rejected: true })),
+      return res.end(
+        JSON.stringify({ error: "Send refused", send_rejected: true }),
       );
     }
 
-    res.end(JSON.stringify({ result: { projects: [] } }));
+    res.end(JSON.stringify({ result: { tasks: [] } }));
   });
 
   const { client, stderr } = await proxy(
@@ -291,83 +286,64 @@ test("the Claude Code pane's tool refuses Claude and runs user tools for the pan
     "dist/claude-code-stdio.js",
   );
 
-  const call = (name: string, proof = key) =>
+  const message = { task_id: "task", message: "Next" };
+
+  const call = (name: string, args: Record<string, unknown> = {}) =>
     client.callTool({
       name: "panel_call",
-      arguments: {
-        key: proof,
-        name,
-        args: { task_id: "task", message: "Next" },
-      },
-      _meta: { "claudecode/toolUseId": "toolu_plugin_abc" },
+      arguments: { key, name, args },
     });
 
-  assert.deepEqual(await call("app_send_message", randomUUID()), {
-    isError: true,
-    content: [
-      {
-        type: "text",
-        text: "Only the Delegated Work pane can call this tool.",
-      },
-    ],
-  });
+  const content = (text: string) => [{ type: "text", text }];
+  const reply = (body: unknown) => ({ content: content(JSON.stringify(body)) });
 
-  assert.deepEqual(await call("app_send_message"), {
-    content: [
-      {
-        type: "text",
-        text: JSON.stringify({ error: "Send refused", send_rejected: true }),
-      },
-    ],
-  });
-
-  assert.deepEqual(await call("get_task"), {
-    isError: true,
-    content: [{ type: "text", text: "The reply is too large for the pane." }],
-  });
-
-  assert.deepEqual(await call("set_session_hint"), {
-    content: [
-      { type: "text", text: JSON.stringify({ error: "Invalid session ID." }) },
-    ],
-  });
-
-  await client.callTool({
+  const forged = await client.callTool({
     name: "panel_call",
-    arguments: {
-      key,
-      name: "set_session_hint",
-      args: { session_id: "new-session" },
-    },
+    arguments: { key: randomUUID(), name: "app_send_message", args: message },
+    _meta: { "claudecode/toolUseId": "toolu_plugin_abc" },
   });
 
-  await client.callTool({ name: "list_tasks", arguments: {} });
-  assert.equal(JSON.parse(listBody).conversation_id, "new-session");
+  assert.deepEqual(forged, {
+    isError: true,
+    content: content("Only the Delegated Work pane can call this tool."),
+  });
+
+  assert.deepEqual(
+    await call("app_send_message", message),
+    reply({ error: "Send refused", send_rejected: true }),
+  );
+
+  assert.deepEqual(await call("get_task", message), {
+    isError: true,
+    content: content("The reply is too large for the pane."),
+  });
 
   for (const name of ["app_unknown", "constructor"]) {
-    assert.deepEqual(await call(name), {
-      content: [
-        {
-          type: "text",
-          text: JSON.stringify({ error: `Unknown tool: ${name}` }),
-        },
-      ],
-    });
+    assert.deepEqual(
+      await call(name),
+      reply({ error: `Unknown tool: ${name}` }),
+    );
   }
 
-  assert.deepEqual(JSON.parse(sendBody), { task_id: "task", message: "Next" });
+  assert.deepEqual(
+    await call("set_session_hint"),
+    reply({ error: "Invalid session ID." }),
+  );
+
+  assert.deepEqual(
+    await call("set_session_hint", { session_id: "new-session" }),
+    reply({ result: null }),
+  );
+
+  const listArgs = { archived: "exclude" };
+  await client.callTool({ name: "list_tasks", arguments: listArgs });
   assert.ok(!stderr().includes(key));
 
-  // The pane's user tools carry the user's authority. The proxy lists
-  // projects only to check its token.
-  assert.deepEqual(
-    paths.filter((path) => !path.endsWith("/list_projects")),
-    [
-      "/api/user-tools/app_send_message",
-      "/api/tools/get_task",
-      "/api/tools/list_tasks",
-    ],
-  );
+  assert.deepEqual(await Promise.all(forwarded), [
+    ["/api/user-tools/app_send_message", message],
+    ["/api/tools/get_task", message],
+    ["/api/tools/list_tasks", { ...listArgs, conversation_id: "new-session" }],
+  ]);
 });
 
 test("the proxy forwards the directory hint under both header names, up to 4096 characters", async (t) => {

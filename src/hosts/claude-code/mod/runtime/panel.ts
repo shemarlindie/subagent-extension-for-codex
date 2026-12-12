@@ -83,10 +83,13 @@ export async function createPanel(host: Host): Promise<Panel> {
     local,
     storage,
     reader,
-    showSession: (id) => controller.run(() => transport.showSession(id)),
+    showSession: (id) =>
+      controller.run(() =>
+        transport.showContext(id ? { conversation_id: id } : undefined),
+      ),
     async showTask(id) {
-      if (!(await transport.showTask(id))) return false;
-      if (controller.getSnapshot().selected !== id) return false;
+      const applied = await transport.showContext({ task_id: id });
+      if (!applied || controller.getSnapshot().selected !== id) return false;
       controller.backToTasks();
 
       return true;

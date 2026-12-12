@@ -41,20 +41,8 @@ export class ModTransport implements Transport {
     return this.host.sessionId();
   }
 
-  /** A switch supplies its session ID. The menu follows the current session. */
-  showSession(id?: string) {
-    return this.showContext(id ? { conversation_id: id } : undefined);
-  }
-
-  /** Shows a task in its own scope, which can be another session's. */
-  showTask(id: string) {
-    return this.showContext({ task_id: id });
-  }
-
-  /** A newer request supersedes both the result and any failure of this one. */
-  private async showContext(
-    args?: { task_id: string } | { conversation_id: string },
-  ) {
+  /** Defaults to the current session. Only the latest request can change scope or report a failure. */
+  async showContext(args?: { task_id: string } | { conversation_id: string }) {
     const request = ++this.scopeRequest;
 
     try {
@@ -75,14 +63,12 @@ export class ModTransport implements Transport {
 
   /** Hold the next wait while closed. A wait already sent runs out on its own. */
   setVisible(visible: boolean) {
-    if (!visible) {
+    if (visible) {
+      this.paused?.resolve();
+      this.paused = undefined;
+    } else {
       this.paused ??= Promise.withResolvers<void>();
-
-      return;
     }
-
-    this.paused?.resolve();
-    this.paused = undefined;
   }
 
   async tool<T>(
@@ -91,15 +77,13 @@ export class ModTransport implements Transport {
     signal?: AbortSignal,
   ): Promise<T> {
     while (name === "app_wait_for_updates" && this.paused) {
-      const { promise } = this.paused;
-      await (signal ? untilAborted(promise, signal) : promise);
+      await untilAborted(this.paused.promise, signal);
     }
 
     if (signal?.aborted) throw new Error("The call was cancelled.");
 
     const reply = this.host.callPanelTool(userToolName(name), args);
-
-    const result = await (signal ? untilAborted(reply, signal) : reply);
+    const result = await untilAborted(reply, signal);
 
     return decodePanelToolResult<T>(name, result, this.events?.timing);
   }
@@ -118,7 +102,9 @@ export class ModTransport implements Transport {
 }
 
 /** Settles as the call does, or rejects once the signal aborts. */
-function untilAborted<T>(call: Promise<T>, signal: AbortSignal) {
+function untilAborted<T>(call: Promise<T>, signal?: AbortSignal) {
+  if (!signal) return call;
+
   return new Promise<T>((resolve, reject) => {
     const abort = () => reject(new Error("The call was cancelled."));
     if (signal.aborted) abort();
