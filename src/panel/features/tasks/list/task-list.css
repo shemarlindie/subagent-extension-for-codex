@@ -45,8 +45,8 @@
   align-items: center;
   gap: 6px;
 }
-.inline-preview .error {
-  overflow-wrap: anywhere;
+.inline-preview > .notice {
+  margin-top: 8px;
 }
 .inline-preview .worker-readiness {
   padding: 8px 0;

@@ -336,13 +336,22 @@ export function SettingsPage() {
             keepMounted
             role={showDiscard ? "alert" : undefined}
           >
-            <Notice className="settings-discard">
-              <strong>Discard unsaved changes?</strong>
-              <Button variant="primary" onClick={() => setDiscarding(false)}>
-                Keep editing
-              </Button>
-              <Button onClick={discard}>Discard</Button>
-            </Notice>
+            <Notice
+              tone="warning"
+              className="settings-discard"
+              message="Discard unsaved changes?"
+              actions={
+                <>
+                  <Button
+                    variant="primary"
+                    onClick={() => setDiscarding(false)}
+                  >
+                    Keep editing
+                  </Button>
+                  <Button onClick={discard}>Discard</Button>
+                </>
+              }
+            />
           </Collapsible.Panel>
         </Collapsible.Root>
         <fieldset

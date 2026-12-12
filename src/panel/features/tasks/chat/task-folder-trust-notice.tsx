@@ -10,7 +10,7 @@ import {
 } from "../../../app/state/controller-context.tsx";
 import { Button } from "../../../shared/components/button/button.tsx";
 import { CopyableCode } from "../../../shared/components/command-line/copyable-code.tsx";
-import { Icon } from "../../../shared/components/icons/icons.tsx";
+import { Notice } from "../../../shared/components/notice/notice.tsx";
 import { errorMessage } from "../../../shared/utils/error-message.ts";
 import { FolderTrustStatus } from "../../projects/folder-trust-status.tsx";
 import { useDismissedNotices } from "./timeline/dismissed-notices.ts";
@@ -92,22 +92,25 @@ export function TaskFolderTrustNotice({
   if (!visible) return null;
 
   return (
-    <div ref={card} className="task-folder-trust">
-      <div className="task-folder-trust-header">
-        <strong>
-          <Icon name="shield-check" size={14} /> Trust this folder in Codex?
-        </strong>
-        <div className="task-folder-trust-actions">
+    <Notice
+      ref={card}
+      className="task-folder-trust"
+      tone="plain"
+      icon="shield-check"
+      heading="Trust this folder in Codex?"
+      message={folderTrustHelp}
+      actions={
+        <>
           <Button variant="text" aria-disabled={busy} onClick={dismissNotice}>
             Dismiss
           </Button>
           <Button aria-disabled={busy} onClick={() => void save()}>
             {busy ? "Saving…" : "Trust folder"}
           </Button>
-        </div>
-      </div>
+        </>
+      }
+    >
       <CopyableCode text={repository} copyLabel="Copy folder path" />
-      <p>{folderTrustHelp}</p>
       {review?.folder_trust && (
         <FolderTrustStatus state={review.folder_trust} />
       )}
@@ -116,6 +119,6 @@ export function TaskFolderTrustNotice({
           {review.error}
         </p>
       )}
-    </div>
+    </Notice>
   );
 }

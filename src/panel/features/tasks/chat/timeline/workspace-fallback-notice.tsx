@@ -18,11 +18,14 @@ export const WorkspaceFallbackNotice = memo(function WorkspaceFallbackNotice({
   if (!reason || dismissed.has(task.id)) return null;
 
   return (
-    <Notice className="workspace-fallback-notice">
-      <p>{reason}</p>
-      <Button variant="text" onClick={() => dismiss(task.id)}>
-        Dismiss
-      </Button>
-    </Notice>
+    <Notice
+      tone="warning"
+      message={reason}
+      inlineAction={
+        <Button variant="text" onClick={() => dismiss(task.id)}>
+          Dismiss
+        </Button>
+      }
+    />
   );
 });

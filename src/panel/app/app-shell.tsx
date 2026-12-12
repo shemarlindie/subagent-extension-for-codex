@@ -5,6 +5,7 @@ import { InlinePreview } from "../features/tasks/list/inline-preview.tsx";
 import { useUnreadTitle } from "../features/tasks/unread/use-unread-title.ts";
 import { ActionFailureBanner } from "../shared/components/action-failure/action-failure-banner.tsx";
 import { Presence } from "../shared/components/motion/presence.tsx";
+import { Notice } from "../shared/components/notice/notice.tsx";
 import { DialogHost } from "../shared/dialogs/dialog-host.tsx";
 import { trackIdleScrollbars } from "../shared/utils/idle-scrollbars.ts";
 import { PageOutlet } from "./navigation/page-outlet.tsx";
@@ -67,9 +68,12 @@ export function AppShell() {
         <>
           <Presence show={Boolean(error)}>
             {error && (
-              <div id="error" className="context-error" role="alert">
-                {error}
-              </div>
+              <Notice
+                id="error"
+                className="context-error"
+                tone="error"
+                message={<span role="alert">{error}</span>}
+              />
             )}
           </Presence>
           {!modal && <ActionFailureBanner />}

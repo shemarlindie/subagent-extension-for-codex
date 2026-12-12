@@ -32,12 +32,16 @@ export function SignInExpiryNotice({ worker }: { worker: Worker }) {
     <Presence show={Boolean(signIn) && !hidden}>
       {signIn && (
         <div className="worker-readiness" role="status">
-          <Notice className="sign-in-expiry">
-            <p>{expiryText(signIn, host)}</p>
-            <Button variant="text" onClick={dismiss}>
-              Dismiss
-            </Button>
-          </Notice>
+          <Notice
+            tone="warning"
+            icon="clock"
+            message={expiryText(signIn, host)}
+            inlineAction={
+              <Button variant="text" onClick={dismiss}>
+                Dismiss
+              </Button>
+            }
+          />
         </div>
       )}
     </Presence>

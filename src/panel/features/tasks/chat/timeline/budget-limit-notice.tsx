@@ -20,51 +20,36 @@ export function BudgetLimitNotice({
   onChange,
   onApply,
 }: BudgetLimitNoticeProps) {
+  const { cost, runtime } = spent;
   const fields: ("cost" | "runtime")[] = [];
-  if (spent.cost) fields.push("cost");
-  if (spent.runtime) fields.push("runtime");
+  if (cost) fields.push("cost");
+  if (runtime) fields.push("runtime");
 
-  const title = limitTitle(spent);
-  const detail = limitDetail(spent);
+  const usage = [
+    cost && `${formatCost(cost.used)} of ${formatCost(cost.allowed)} used`,
+    runtime &&
+      `${Math.round(runtime.usedMinutes)} of ${runtime.allowedMinutes} mins used`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <Notice tone="warning" className="chat-budget-notice">
-      <div
-        data-chat-item={`budget-limit-${taskId}`}
-        className="chat-budget-notice-content"
-      >
-        <div className="chat-budget-notice-header">
-          <strong role="status">{title}</strong>
-          {(spent.cost || spent.runtime) && (
-            <span className="chat-budget-notice-header-detail">
-              {spent.cost && (
-                <>
-                  {formatCost(spent.cost.used)} of{" "}
-                  {formatCost(spent.cost.allowed)} used
-                </>
-              )}
-              {spent.cost && spent.runtime && " · "}
-              {spent.runtime && (
-                <>
-                  {Math.round(spent.runtime.usedMinutes)} of{" "}
-                  {spent.runtime.allowedMinutes} mins used
-                </>
-              )}
-            </span>
-          )}
-        </div>
-        <div className="chat-budget-notice-detail">{detail}</div>
-        {fields.length > 0 && (
-          <BudgetRaiseFields
-            key={taskId}
-            fields={fields}
-            spent={spent}
-            value={value}
-            onChange={onChange}
-            onApply={onApply}
-          />
-        )}
-      </div>
+    <Notice
+      data-chat-item={`budget-limit-${taskId}`}
+      tone="warning"
+      icon={cost ? "alert-triangle" : "timer-off"}
+      heading={<span role="status">{limitTitle(spent)}</span>}
+      message={limitDetail(spent)}
+      metadata={usage}
+    >
+      <BudgetRaiseFields
+        key={taskId}
+        fields={fields}
+        spent={spent}
+        value={value}
+        onChange={onChange}
+        onApply={onApply}
+      />
     </Notice>
   );
 }

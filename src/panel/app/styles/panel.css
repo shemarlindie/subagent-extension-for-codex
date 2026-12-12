@@ -66,44 +66,19 @@ header .brand > span {
   display: flex;
   min-width: 0;
 }
-/* Padding, not the notice's margin, so Presence animates the whole height. */
 .worker-readiness {
+  display: grid;
+  gap: 8px;
   padding: 8px;
 }
-.worker-readiness .notice {
-  margin: 0;
-}
-.worker-readiness .notice p {
-  margin-bottom: 0;
-  overflow-wrap: anywhere;
-}
-.worker-readiness .notice code {
+.worker-readiness code {
   white-space: nowrap;
 }
-.sign-in-expiry {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.worker-readiness .sign-in-expiry p {
-  margin: 0;
-}
-.sign-in-expiry > button {
-  flex: none;
-}
 .context-error {
-  padding: 8px 12px;
-  min-width: 0;
-  color: var(--warn);
-  font-size: 12px;
-  overflow-wrap: anywhere;
+  margin: 8px;
 }
-.action-failure {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+.dialog .context-error {
+  margin-inline: 0;
 }
 /* The scope reads as the title's project name, like the thread header.
    The negative margin lines its text up with that name while the hover fill keeps its padding. */
@@ -453,27 +428,6 @@ h3 {
   font-size: 11px;
   color: var(--muted);
 }
-/* Notices differ only by tone: the accent colors the left bar and nothing else. */
-.notice {
-  --notice-accent: var(--warn);
-  border-left: 2px solid var(--notice-accent);
-  border-radius: var(--radius);
-  padding: 12px 14px;
-  margin: 16px 0;
-  background: var(--notice-bg);
-}
-.notice[data-tone="error"] {
-  --notice-accent: var(--danger);
-}
-.notice[data-tone="info"] {
-  --notice-accent: var(--accent);
-}
-.notice[data-tone="plain"] {
-  --notice-accent: transparent;
-}
-.notice p {
-  margin: 4px 0 10px;
-}
 .tabs {
   position: relative;
   display: flex;
@@ -635,9 +589,6 @@ pre {
 }
 .task-fact-multiline {
   white-space: pre-wrap;
-}
-#error {
-  color: var(--warn);
 }
 label {
   display: block;
