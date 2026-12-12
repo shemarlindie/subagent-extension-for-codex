@@ -78,7 +78,7 @@ export function agentTools(context: ToolContext) {
     list_projects: tool({
       readOnly: true,
       description:
-        "List registered checkouts. Pass the exact repository field of an available checkout to start_task. missing means the folder could not be found. For linked worktrees, project is the main path for grouping only and checkout_branch is the current branch. git is ready, no_commits or none when known, and only ready supports worktrees. Never registers. If the chat's project is missing, ask the user to use Allow tasks here or Add project in the panel.",
+        "List registered folders and inherited worktrees. Pass the exact repository field of an available checkout to start_task. missing means the folder could not be found. For linked worktrees, project is the main checkout, inherited means it supplies approval, and checkout_branch is the current branch. git is ready, no_commits or none when known, and only ready supports worktrees. Never registers. If the chat's project is missing, ask the user to use Allow tasks here or Add project in the panel.",
       schema: z.strictObject({}),
       run: () => c.projects?.listWithGit() ?? [],
     }),

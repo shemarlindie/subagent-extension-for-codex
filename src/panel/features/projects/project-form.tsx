@@ -73,9 +73,8 @@ function ProjectForm({ dialog }: ProjectFormProps) {
   return (
     <form onSubmit={submit}>
       <p className="form-note">
-        Adding a folder allows delegated tasks to access it until you remove it.
-        Enter a path on the computer running the service. Browse opens a folder
-        picker on that computer.
+        Adding a main checkout also allows tasks in its linked Git worktrees,
+        even outside this folder. Enter a path or browse on the service host.
       </p>
       <Field id="project-repository" label="Folder path">
         <div className="project-path-entry">

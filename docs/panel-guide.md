@@ -36,9 +36,11 @@ mode keeps the selection and form drafts.
 
 **Manage projects…** appears last in the global project dropdown. It opens a
 full-width Projects page that lists saved names and folder paths, including
-parent approvals. A folder without Git or a repository with no commit shows a
-slashed icon beside its name, and its note explains the effect. **Back to
-Tasks** returns to the previous task view.
+parent approvals. Expand the worktree count to see branches and paths that
+inherit access from the main checkout. Separately approved worktrees have their
+own rows. A folder without Git or a repository with no commit shows a slashed
+icon beside its name, and its note explains the effect. **Back to Tasks**
+returns to the previous task view.
 
 - Choose **Review…** to see missing folders. Confirm with **Remove missing** to
   remove their registrations. The service rechecks each path and keeps task
@@ -54,8 +56,8 @@ Tasks** returns to the previous task view.
 
 By default, removal deletes only the saved registration. Files, task history,
 worktrees and Codex folder trust remain. Running turns may finish, and later
-turns need approval again. Parent approvals still apply, and starting a task
-from the repository's chat can register it again. Parent approvals set in
+turns need approval. Other approvals still apply, and starting a task from the
+repository's chat can register it again. Parent approvals set in
 `SUBAGENT_PLATFORM_ALLOWED_ROOTS` return when the service restarts unless you
 remove them from that setting.
 
@@ -305,9 +307,10 @@ budgets and deleting can't be undone.
 actions** on narrow panels. In a thread panel, new tasks belong to that
 conversation.
 
-**New task** defaults to the current checkout. Use **Checkout** to switch
-worktrees within a project. If a draft's checkout is unavailable, choose a
-replacement before starting.
+**New task** defaults to the current checkout. Click the project or branch name
+below the message to switch. In both task forms, expand a project's worktree
+count or search by branch or path. If a draft's checkout is unavailable, choose
+a replacement before starting.
 
 Selecting a profile resets the new task’s model, reasoning and permissions to
 that profile’s defaults. A permission change applies only to the current task.

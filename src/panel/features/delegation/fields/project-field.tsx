@@ -1,5 +1,5 @@
 import { memo } from "react";
-import type { UseFormReturn } from "react-hook-form";
+import { useWatch, type UseFormReturn } from "react-hook-form";
 
 import type { Project } from "../../../app/state/types.ts";
 import { Button } from "../../../shared/components/button/button.tsx";
@@ -8,9 +8,9 @@ import { Field } from "../../../shared/forms/fields.tsx";
 import { FormFieldError } from "../../../shared/forms/form-field-error.tsx";
 import { FormFieldHint } from "../../../shared/forms/form-field-hint.tsx";
 import { FormSelect } from "../../../shared/forms/form-select.tsx";
-import { checkoutName, projectPathLabel } from "../../projects/selectors.ts";
 import type { DelegateValues } from "../delegate-values.ts";
 import { ProjectAutocomplete } from "./project-autocomplete.tsx";
+import { useCheckoutOptions } from "./use-checkout-options.ts";
 
 interface ProjectFieldProps {
   form: UseFormReturn<DelegateValues>;
@@ -37,7 +37,10 @@ export const ProjectField = memo(function ProjectField({
   browseDisabled = disabled,
   onBrowse,
 }: ProjectFieldProps) {
-  const options = projects.filter((project) => project.kind === "repository");
+  const options = useCheckoutOptions(
+    projects.filter((project) => project.kind === "repository"),
+    useWatch({ control, name: "repository" }),
+  );
 
   return (
     <Field id="repository" label="Project">
@@ -55,7 +58,7 @@ export const ProjectField = memo(function ProjectField({
               <ProjectAutocomplete
                 control={control}
                 disabled={disabled || loading || contextLoading}
-                projects={options}
+                options={options}
               />
             </AsyncControl>
           ) : (
@@ -78,14 +81,7 @@ export const ProjectField = memo(function ProjectField({
               rules={{
                 required: "Choose a project before starting a task.",
               }}
-              options={options.map((project) => ({
-                value: project.repository,
-                label: checkoutName(project),
-                description: project.pending
-                  ? `${projectPathLabel(project)} · Chat project, added when the task starts`
-                  : projectPathLabel(project),
-                showDescriptionInValue: true,
-              }))}
+              options={options}
             />
           )}
         </div>

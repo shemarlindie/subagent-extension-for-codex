@@ -3,6 +3,7 @@ import { isAbsolute, join, relative, sep } from "node:path";
 
 import { type Task } from "../../../shared/tasks/model.ts";
 import { logEvent } from "../../platform/logging/logger.ts";
+import { listedWorktrees, worktreeMain } from "./checkout.ts";
 import {
   git,
   gitRepositoryRoot,
@@ -105,22 +106,50 @@ export class Workspaces {
   ) {}
 
   async repository(path: string) {
-    const actual = await accessibleRealpath(path);
-    const roots = await realRoots(this.allowedRoots);
+    return (await this.access(path)).repository;
+  }
 
-    if (!roots.some((root) => root !== undefined && within(root, actual))) {
-      throw new Error("Repository outside allowed roots");
+  /** Return the grant used for this check so callers can recheck it at commit. */
+  async access(path: string) {
+    const actual = await accessibleRealpath(path);
+    const { allowedRoots, exactRoots } = this;
+    const roots = await realRoots(allowedRoots);
+    const exact = exactRoots.filter((root) => roots.includes(root));
+    const registered = exact.includes(actual);
+
+    const belowParent = allowedRoots.some((path, index) => {
+      const root = roots[index];
+
+      return (
+        root !== undefined && !exactRoots.includes(path) && within(root, actual)
+      );
+    });
+
+    let inheritedFrom: string | undefined;
+
+    if (!registered && !belowParent) {
+      const main =
+        exact.length && !within(this.root, actual)
+          ? await worktreeMain(actual, exact).catch(() => undefined)
+          : undefined;
+
+      const linked = main ? await listedWorktrees(main).catch(() => []) : [];
+
+      if (!linked.some((entry) => entry.path === actual)) {
+        throw new Error("Repository outside allowed roots");
+      }
+
+      inheritedFrom = main;
     }
 
-    // Only an exact approved root may run without Git, so a parent approval
-    // never reaches a plain folder inside it.
-    const root = (await realRoots(this.exactRoots)).includes(actual)
+    // Only an exact approved root may run without Git.
+    const root = registered
       ? ((await gitWorkTreeRoot(actual)) ?? actual)
       : await gitRepositoryRoot(actual);
 
     if (root !== actual) throw new Error("Use repository root");
 
-    return actual;
+    return { repository: actual, inheritedFrom };
   }
 
   /**

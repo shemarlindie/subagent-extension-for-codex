@@ -21,6 +21,9 @@ export type SelectOption = {
   group?: string;
   /** What search matches in place of `value`, such as a model ID without its provider tag. */
   searchValue?: string;
+  /** Searchable lists only. A disclosure toggles its nested options without selecting a value. */
+  disclosure?: { expanded: boolean; toggle: () => void };
+  nested?: "collapsed" | "expanded";
 };
 
 /** A command listed after a select's options, such as "Add project…". */

@@ -6,8 +6,9 @@ import type { Project } from "../../../../app/state/types.ts";
 import { MiddleEllipsis } from "../../../../shared/components/middle-ellipsis.tsx";
 import { ChipSelect } from "../../../../shared/components/select/chip-select.tsx";
 import { CheckoutDetails } from "../../../projects/checkout-details.tsx";
-import { checkoutName, projectPathLabel } from "../../../projects/selectors.ts";
+import { checkoutName } from "../../../projects/selectors.ts";
 import type { DelegateValues } from "../../delegate-values.ts";
+import { useCheckoutOptions } from "../../fields/use-checkout-options.ts";
 
 type ProjectChipProps = {
   projects: Project[];
@@ -35,6 +36,8 @@ export function ProjectChip({
     name: "repository",
   });
 
+  const options = useCheckoutOptions(projects, field.value);
+
   // Starts at the current addition, so a remount keeps the restored choice.
   const applied = useRef(added);
   const { onChange } = field;
@@ -55,15 +58,14 @@ export function ProjectChip({
       onValueChange={field.onChange}
       loading={loading}
       disabled={disabled}
-      options={projects.map((project) => {
-        const label = checkoutName(project);
-        const { checkout_branch, repository } = project;
-        const chipLabel = scoped && checkout_branch ? checkout_branch : label;
+      searchable={options.some((option) => option.disclosure)}
+      itemsLabel={scoped ? "checkouts" : "projects"}
+      options={options.map((option) => {
+        const { project, label } = option;
+        const chipLabel = scoped ? label : checkoutName(project);
 
         return {
-          value: repository,
-          label,
-          description: projectPathLabel(project),
+          ...option,
           chipLabel,
           ...(project.project && {
             chipContent: <MiddleEllipsis text={chipLabel} />,

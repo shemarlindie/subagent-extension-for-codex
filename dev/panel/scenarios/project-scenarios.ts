@@ -179,7 +179,7 @@ export const projectsWith = ({
     ...previewProjects,
     ...addedProjects
       .filter((path) => !previewProjects.some((p) => p.repository === path))
-      .map((repository) => ({
+      .map((repository): Project => ({
         repository,
         name: repository.split("/").at(-1) ?? repository,
         kind: "repository",
@@ -187,7 +187,19 @@ export const projectsWith = ({
         ...(repository.includes("no-git") ? { git: "none" as const } : {}),
       })),
   ]
-    .filter((project) => !removedProjects.includes(project.repository))
+    .map((row) =>
+      row.inherited &&
+      addedProjects.includes(row.repository) &&
+      !removedProjects.includes(row.repository)
+        ? { ...row, inherited: false }
+        : row,
+    )
+    .filter(
+      (row) =>
+        !removedProjects.includes(
+          row.inherited && row.project ? row.project : row.repository,
+        ),
+    )
     .map((project) => ({
       ...project,
       name: projectNames[project.repository] ?? project.name,

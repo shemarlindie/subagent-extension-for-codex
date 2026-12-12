@@ -83,6 +83,39 @@ test("approved parent project suggestions find saved names and submit the select
   );
 });
 
+test("expanding worktrees in path suggestions keeps the input until a checkout is chosen", async (t) => {
+  const { user } = await setupDelegate(t, (transport) => {
+    transport.projects.push(
+      { repository: "/approved", kind: "parent" },
+      {
+        repository: "/linked",
+        project: "/repo/a",
+        checkout_branch: "ui/tabs",
+        kind: "repository",
+        inherited: true,
+      },
+    );
+  });
+
+  await screen.findByRole("dialog");
+
+  const input = screen.getByRole<HTMLInputElement>("combobox", {
+    name: "Project",
+  });
+
+  await user.clear(input);
+  await user.click(input);
+
+  const toggle = await screen.findByRole("option", {
+    name: "1 linked worktree",
+  });
+
+  await user.click(toggle);
+  expect(input.value).toBe("");
+  await user.click(await screen.findByRole("option", { name: /ui\/tabs/ }));
+  expect(input.value).toBe("/linked");
+});
+
 test("browsing a project inside delegation preserves the draft and starts only after Start task", async (t) => {
   const { controller, transport, user } = await setup(t, (transport) =>
     configureProjectRegistration(transport, {

@@ -359,15 +359,22 @@ test("linked worktrees share one project while new tasks target the chosen check
   ]);
 
   const call = consoleTools(page, consoleService.origin);
-  await call("app_register_project", { repository: linked });
   await startTask(page, "Review main");
   const list = page.getByRole("complementary", { name: "Delegated tasks" });
   const main = list.getByRole("button", { name: /^Review main/ });
   await expect(main).toBeVisible();
 
   await page.getByRole("button", { name: "New task", exact: true }).click();
-  await page.getByRole("combobox", { name: /^Checkout:/ }).click();
-  await page.getByRole("option", { name: new RegExp(branch) }).click();
+  const picker = page.getByRole("combobox", { name: /^Checkout:/ });
+  await picker.click();
+  const option = page.getByRole("option", { name: new RegExp(branch) });
+  await expect(option).toHaveCount(0);
+  await page.getByRole("option", { name: "1 linked worktree" }).click();
+  await option.click();
+
+  await picker.click();
+  await expect(option).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Escape");
 
   await page
     .getByRole("textbox", { name: "Task message" })
@@ -406,6 +413,17 @@ test("linked worktrees share one project while new tasks target the chosen check
   expect(exact.tasks.map((t: { title: string }) => t.title)).toEqual([
     "Review sidebar",
   ]);
+
+  await openManageProjects(page);
+  const saved = page.getByRole("list", { name: "Saved projects" });
+  await expect(saved.getByRole("listitem")).toHaveCount(1);
+  await expect(saved).toContainText(repository);
+  const links = saved.getByRole("button", { name: "1 linked worktree" });
+  await expect(saved).not.toContainText(linked);
+  await links.click();
+  await expect(saved).toContainText(linked);
+  await expect(saved).toContainText(branch);
+  await page.getByRole("button", { name: "Tasks", exact: true }).click();
 
   execFileSync("git", ["-C", repository, "worktree", "remove", linked]);
   await page.getByRole("combobox", { name: "Project scope" }).click();

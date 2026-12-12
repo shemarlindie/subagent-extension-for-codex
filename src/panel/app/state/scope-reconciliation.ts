@@ -75,7 +75,8 @@ export function projectRemovalReset(
     dialog?.kind === "remove-project" &&
     dialog.scope === scopeVersion &&
     !projects.some(
-      (project) => project.repository === dialog.project.repository,
+      (project) =>
+        !project.inherited && project.repository === dialog.project.repository,
     )
   ) {
     return "scope";

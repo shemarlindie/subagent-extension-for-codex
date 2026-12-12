@@ -36,7 +36,17 @@ function RemoveProjectForm({ dialog }: RemoveProjectFormProps) {
     removeTasks,
   );
 
-  // Only another parent registration survives removal of this entry.
+  const hasWorktrees = projects.some(
+    (row) => row.inherited && row.project === project.repository,
+  );
+
+  const hasMain = projects.some(
+    (row) =>
+      row.kind === "repository" &&
+      row.repository === project.project &&
+      !row.missing,
+  );
+
   const hasParentRegistration = projectApproved(
     projects.filter(
       (item) =>
@@ -95,7 +105,7 @@ function RemoveProjectForm({ dialog }: RemoveProjectFormProps) {
       )}
       <DeletionOption
         label="Also remove extension task data"
-        help="Across all chats, including worktrees and uncommitted files. This can't be undone."
+        help="Across all chats for this folder, including managed task worktrees and uncommitted files. This can't be undone."
         checked={removeTasks}
         disabled={busy}
         onCheckedChange={toggleRemoveTasks}
@@ -108,6 +118,10 @@ function RemoveProjectForm({ dialog }: RemoveProjectFormProps) {
         />
       )}
       <p className="form-note">
+        {hasWorktrees &&
+          "Linked worktrees lose inherited access. Their folders, branches and tasks stay. "}
+        {hasMain &&
+          "This worktree can still inherit access from the main checkout. "}
         {hasParentRegistration &&
           "This project may still be registered through an approved parent folder. "}
         Starting a task may automatically register it again.{" "}

@@ -63,9 +63,6 @@
 .other-project-archive .chevron {
   transform: rotate(-90deg);
 }
-.managed-branch {
-  max-width: 42%;
-}
 .checkout-label {
   display: inline-flex;
   align-items: center;
@@ -151,13 +148,67 @@
 }
 .managed-project-heading {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: baseline;
+  gap: 0 6px;
   overflow-wrap: anywhere;
 }
-/* A long name wraps, with its tags still beside it. */
-.managed-project-heading > :not(.managed-project-title) {
-  flex: none;
+/* Keep a lone Git icon beside the name. Wrap longer details together. */
+.managed-project-heading:has(.managed-project-meta > span, .managed-worktrees) {
+  flex-wrap: wrap;
+}
+.managed-project-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.managed-project-meta:empty {
+  display: none;
+}
+.managed-project-meta:has(.project-git-icon:only-child) {
+  align-self: flex-start;
+  height: 28px;
+}
+.managed-project-meta:has(.managed-branch) {
+  flex: 1 0 42%;
+  min-width: 0;
+}
+.managed-branch {
+  min-width: 0;
+  align-items: baseline;
+}
+.managed-branch svg {
+  align-self: center;
+}
+.managed-worktrees {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-block: -4px;
+  padding: 4px 0;
+  line-height: inherit;
+}
+.managed-worktrees .chevron {
+  width: 8px;
+  height: 8px;
+  transition: transform var(--motion-base) var(--ease-out);
+}
+.managed-worktrees[aria-expanded="false"] .chevron {
+  transform: rotate(-90deg);
+}
+.managed-worktree-list {
+  display: grid;
+  list-style: none;
+  gap: 12px;
+  margin: 12px 0 0 4px;
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.managed-worktree-list .checkout-details {
+  min-width: 0;
+  gap: 2px;
+  max-width: none;
 }
 /* A touch-sized target around the icon, without changing the row's layout. */
 .managed-project-heading .project-git-icon {
@@ -181,7 +232,7 @@
 .managed-project-summary {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
 }
 .managed-project-info {
   flex: 1;

@@ -26,6 +26,7 @@ const mobileWorktree = (folder: string, checkout_branch?: string) => ({
   ...mobileApp,
   repository: "/demo/worktrees/" + folder + "/mobile",
   project: mobileApp.repository,
+  inherited: true,
   checkout_branch,
 });
 
@@ -37,7 +38,12 @@ export const mobileTrees = {
   ios: mobileWorktree("b754", "feature/restore-navigation-after-restart-ios"),
   short: mobileWorktree("ce21", "ui/tabs"),
   detached: mobileWorktree("review"),
-  retired: { ...mobileApp, repository: "/demo/retired/mobile", missing: true },
+  retired: {
+    ...mobileApp,
+    name: "Mobile preview",
+    repository: "/demo/retired/mobile",
+    missing: true,
+  },
 };
 
 export const docsSite = {

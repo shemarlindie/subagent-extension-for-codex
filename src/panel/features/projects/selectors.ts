@@ -12,17 +12,6 @@ export function projectDisplayName(
   return project.name || pathName || project.repository;
 }
 
-export function matchesProjectQuery(
-  project: Pick<Project, "name" | "repository">,
-  query: string,
-) {
-  const text = query.trim().toLowerCase();
-
-  return [project.repository, projectDisplayName(project)].some((part) =>
-    part.toLowerCase().includes(text),
-  );
-}
-
 /** Presentation of canonical registry paths; the service still validates access. */
 export function projectApproved(projects: Project[], repository: string) {
   return projects.some(
@@ -110,6 +99,10 @@ export function checkoutLabel(item: {
   return item.project && folder !== item.project.split(/[\\/]/).at(-1)
     ? folder
     : parts.slice(-2).join("/");
+}
+
+export function worktreeCount(count: number) {
+  return count + (count === 1 ? " linked worktree" : " linked worktrees");
 }
 
 export function checkoutName(

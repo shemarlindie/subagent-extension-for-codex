@@ -19,11 +19,11 @@ To delegate a task:
 
 1. Find the chat's project with `get_current_project`. Use `list_projects` for
    approved roots, their `git` state when known and any `missing` folders. For
-   linked worktrees, `project` identifies the main checkout for grouping only.
-   Inspect enabled profiles with `list_workers`, passing the task's `repository`
-   when known. Its `policy` field shows
-   [managed limits](configuration.md#managed-policy). `start_task` explains why
-   a requested mode or model is blocked.
+   linked worktrees, `project` identifies the main checkout. `inherited: true`
+   means that checkout supplies the approval. Inspect enabled profiles with
+   `list_workers`, passing the task's `repository` when known. Its `policy`
+   field shows [managed limits](configuration.md#managed-policy). `start_task`
+   explains why a requested mode or model is blocked.
 2. Pass the chosen checkout's absolute path as `repository` to `start_task`. For
    an unregistered root, the
    [task-start registration policy](configuration.md#repository-access) may

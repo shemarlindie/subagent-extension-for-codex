@@ -1,6 +1,7 @@
-import { realpath, stat } from "node:fs/promises";
-import { join, normalize } from "node:path";
+import { lstat, readFile, realpath, stat } from "node:fs/promises";
+import { dirname, join, normalize, resolve } from "node:path";
 
+import { maxPathLength } from "../../../shared/filesystem/path-limit.ts";
 import { git } from "./git.ts";
 
 /** Only a missing path qualifies for cleanup. Permission and Git errors don't. */
@@ -35,12 +36,71 @@ export async function gitWorktrees(repository: string) {
     return [
       {
         path: normalize(line.slice("worktree ".length)),
+        hasCommit: fields.some(
+          (field) => field.startsWith("HEAD ") && !/^HEAD 0+$/.test(field),
+        ),
         branch: fields
           .find((field) => field.startsWith(prefix))
           ?.slice(prefix.length),
       },
     ];
   });
+}
+
+/** A Git worktree add or removal changes this directory before the panel cache expires. */
+export async function worktreesChangedAt(main: string) {
+  return (await stat(join(main, ".git", "worktrees")).catch(() => undefined))
+    ?.mtimeMs;
+}
+
+/** Git stores one path per pointer. Ignore devices, symlinks and oversized files. */
+async function gitPointer(path: string) {
+  const file = await lstat(path);
+  if (!file.isFile() || file.size > 4 * maxPathLength) return;
+
+  return (await readFile(path, "utf8")).replace(/\r?\n$/, "");
+}
+
+/**
+ * Match both directions before running Git in a candidate folder. A stale
+ * listing can survive a move or a .git file copied from a sibling worktree.
+ */
+export async function worktreeMain(repository: string, approved: string[]) {
+  const file = join(repository, ".git");
+  const pointer = await gitPointer(file);
+  if (!pointer?.startsWith("gitdir: ")) return;
+
+  const admin = await realpath(
+    resolve(repository, pointer.slice("gitdir: ".length)),
+  );
+
+  const main = approved.find(
+    (root) => dirname(admin) === join(root, ".git", "worktrees"),
+  );
+
+  if (!main) return;
+
+  const back = await gitPointer(join(admin, "gitdir"));
+  const common = await gitPointer(join(admin, "commondir"));
+
+  if (
+    back &&
+    common &&
+    resolve(admin, back) === file &&
+    resolve(admin, common) === join(main, ".git")
+  ) {
+    return main;
+  }
+
+  return undefined;
+}
+
+/** Verify the canonical main from its own side. Ignore stale or redirected entries. */
+export async function listedWorktrees(main: string) {
+  if ((await realpath(main)) !== main) return [];
+  const [first, ...linked] = await gitWorktrees(main);
+
+  return first?.path === main ? linked : [];
 }
 
 /** Display identity only. A failed probe leaves a task under its own folder. */

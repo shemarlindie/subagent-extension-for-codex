@@ -8,7 +8,13 @@ import { eq, inArray } from "drizzle-orm";
 import type { GitState } from "../../../shared/tasks/model.ts";
 import { type Database } from "../../platform/database/database.ts";
 import { dataDirectory } from "../../platform/service/environment.ts";
-import { linkedCheckout, missingCheckout } from "../workspaces/checkout.ts";
+import {
+  linkedCheckout,
+  listedWorktrees,
+  missingCheckout,
+  worktreeMain,
+  worktreesChangedAt,
+} from "../workspaces/checkout.ts";
 import { gitState, gitWorkTreeRoot } from "../workspaces/git.ts";
 import {
   accessibleRealpath,
@@ -54,6 +60,13 @@ type CheckoutState = Awaited<ReturnType<typeof linkedCheckout>> & {
   missing?: true;
 };
 
+type ProjectTarget = CheckoutState & {
+  repository: string;
+  name: string;
+  kind: string;
+  inherited?: true;
+};
+
 async function checkoutState(repository: string): Promise<CheckoutState> {
   if (await missingCheckout(repository)) return { missing: true };
   const git = await gitState(repository).catch(() => undefined);
@@ -66,11 +79,16 @@ async function checkoutState(repository: string): Promise<CheckoutState> {
 
 const GIT_STATE_REUSE_MS = 10_000;
 
-/** Only explicit user registration (UI/CLI) or configuration grants roots, never task arguments. */
+/** Saved approvals and the Git checkouts they cover. Task arguments never grant access. */
 export class Projects {
   private gitStates = new Map<
     string,
-    { state: CheckoutState; readAt: number }
+    {
+      state: CheckoutState;
+      worktrees: ProjectTarget[];
+      changedAt?: number;
+      readAt: number;
+    }
   >();
 
   /** `onChange` hears each committed registration, rename and removal. */
@@ -148,36 +166,99 @@ export class Projects {
    * always read the folder.
    */
   async listWithGit() {
-    return Promise.all(
-      this.list().map(async (project) => ({
-        ...project,
-        ...(project.kind === "repository" &&
-          (await this.recentGitState(project.repository))),
-      })),
+    const rows = await Promise.all(
+      this.list().map(async (project) => {
+        if (project.kind !== "repository") return [project];
+
+        const { state, worktrees } = await this.recentGitState(
+          project.repository,
+        );
+
+        return [{ ...project, ...state }, ...worktrees];
+      }),
     );
+
+    return this.withKnownGit(rows.flat());
   }
 
-  /** Merge probes into the current registry without reviving removed or renamed rows. */
-  withKnownGit(known: Awaited<ReturnType<Projects["listWithGit"]>>) {
-    const states = new Map(known.map((row) => [row.repository, row]));
+  /** A removed main checkout cannot supply inherited targets to an older read. */
+  withKnownGit(known: ProjectTarget[]): ProjectTarget[] {
+    const states = new Map(
+      known.filter((row) => !row.inherited).map((row) => [row.repository, row]),
+    );
 
-    return this.list().map((project) => ({
+    const registered = this.list();
+    const roots = new Map(registered.map((row) => [row.repository, row.kind]));
+
+    const rows: ProjectTarget[] = registered.map((project) => ({
       ...(project.kind === "repository" && states.get(project.repository)),
       ...project,
     }));
+
+    for (const row of known) {
+      if (
+        row.inherited &&
+        row.project &&
+        roots.get(row.project) === "repository" &&
+        !roots.has(row.repository)
+      ) {
+        rows.push(row);
+      }
+    }
+
+    return rows;
   }
 
   private async recentGitState(repository: string) {
     const recent = this.gitStates.get(repository);
+    const changedAt = await worktreesChangedAt(repository);
 
-    if (recent && Date.now() - recent.readAt < GIT_STATE_REUSE_MS) {
-      return recent.state;
+    if (
+      recent &&
+      recent.changedAt === changedAt &&
+      Date.now() - recent.readAt < GIT_STATE_REUSE_MS
+    ) {
+      return recent;
     }
 
     const state = await checkoutState(repository);
-    this.gitStates.set(repository, { state, readAt: Date.now() });
+    const worktrees: ProjectTarget[] = [];
 
-    return state;
+    if (
+      changedAt !== undefined &&
+      state.git &&
+      state.git !== "none" &&
+      !state.project
+    ) {
+      const links = await listedWorktrees(repository).catch(() => []);
+
+      for (const { path, branch, hasCommit } of links) {
+        if (within(this.workspaces.root, path)) continue;
+
+        try {
+          if ((await realpath(path)) !== path) continue;
+          await assertPlainFolderAllowed(path);
+          if (!(await worktreeMain(path, [repository]))) continue;
+        } catch {
+          continue;
+        }
+
+        worktrees.push({
+          repository: path,
+          project: repository,
+          ...(branch && { checkout_branch: branch }),
+          name: basename(path),
+          kind: "repository",
+          inherited: true,
+          git: hasCommit ? "ready" : "no_commits",
+        });
+      }
+    }
+
+    const entry = { state, worktrees, changedAt, readAt: Date.now() };
+    this.gitStates.set(repository, entry);
+
+    return entry;
   }
 
   /** Recheck the reviewed set. Delete only exact repository keys, never parent grants. */
@@ -281,11 +362,11 @@ export class Projects {
     }
   }
 
-  /** Reads the stored roots, which the CLI can change. */
-  assertApproved(actual: string) {
+  /** Read saved approvals again inside the write transaction to catch revocation. */
+  private assertApproved(actual: string, inheritedFrom?: string) {
     const approved = this.refresh().some((root) =>
       root.kind === "repository"
-        ? root.path === actual
+        ? root.path === actual || root.path === inheritedFrom
         : within(root.path, actual),
     );
 
@@ -297,16 +378,20 @@ export class Projects {
   }
 
   async resolve(path: string) {
+    return (await this.access(path)).repository;
+  }
+
+  /** Only a freshly verified link can supply a main checkout for the recheck. */
+  async access(path: string) {
     if (!isAbsolute(path)) throw new Error("Use an absolute repository path");
-    const actual = await realpath(path);
-    this.assertApproved(actual);
+    this.refresh();
 
-    // Keep the existing canonical-path containment and Git-root validation too.
-    const repository = await this.workspaces.repository(actual);
+    const { repository, inheritedFrom } = await this.workspaces.access(path);
 
-    // Revocation may happen while Git validation yields.
-    this.assertApproved(actual);
+    if (inheritedFrom) await assertPlainFolderAllowed(repository);
+    const check = () => this.assertApproved(repository, inheritedFrom);
+    check();
 
-    return repository;
+    return { repository, inheritedFrom, check };
   }
 }

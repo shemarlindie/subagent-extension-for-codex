@@ -84,10 +84,14 @@ service client as a trusted administrator.
 
 ## Repository access
 
-A task target must be an approved folder, or a Git repository root under an
-approved parent. A model-supplied path never grants access. Approve a folder
-through global **Manage projects… → Add project**, **Browse…** in Advanced task,
-**Allow tasks here** in a chat, or the local CLI:
+Existing and new approvals for a main checkout cover its linked Git worktrees,
+even outside its folder. The service verifies each link with Git before a turn.
+Removing the main approval ends inherited access. Separate approvals still
+apply. Service-managed task worktrees never inherit access.
+
+A model-supplied path never grants access. Approve a folder through global
+**Manage projects… → Add project**, **Browse…** in Advanced task, **Allow tasks
+here** in a chat, or the local CLI:
 
 ```sh
 node dist/projects-cli.js register /absolute/path/to/folder
@@ -126,10 +130,11 @@ To approve every repository under a directory:
 node dist/projects-cli.js approve-parent /absolute/path/to/projects
 ```
 
-A parent approval permits validated descendant roots. Register a child to list
-it in project selectors. Registering a repository does not approve independent
-repositories nested inside it. Canonical path and symlink containment checks
-apply. Approvals persist in SQLite and take effect without a restart.
+A parent approval covers only Git roots inside that folder. Register a child to
+list it in project selectors. Registering a repository does not approve
+independent repositories nested inside it. Canonical path and symlink
+containment checks apply. Approvals persist in SQLite and take effect without a
+restart.
 
 The service also saves parent approvals from `SUBAGENT_PLATFORM_ALLOWED_ROOTS`.
 To revoke one, remove it from the variable and from **Manage projects…**. While
