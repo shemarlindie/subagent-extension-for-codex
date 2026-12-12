@@ -9,16 +9,57 @@ changing the extension.
 
 ## Runtime boundaries
 
-```text
-Codex ----------- stdio MCP --> Codex proxy ---------+
-Claude Code ----- stdio MCP --> Claude Code proxy ---+
-Claude Code pane - panel_call -------^               |
-Other MCP clients ----- HTTP MCP --------------------+--> shared service
-Browser console ------- HTTP / SSE ------------------+
+```mermaid
+---
+config:
+  themeCSS: |
+    .edgeLabel, .labelBkg { background: transparent; }
+    .edgeLabel p { padding: 3px 8px; border-radius: 6px; font-size: 14px; }
+  flowchart:
+    diagramPadding: 24
+    padding: 12
+    nodeSpacing: 36
+    rankSpacing: 52
+    subGraphTitleMargin:
+      top: 10
+      bottom: 10
+---
+flowchart TB
+    accTitle: Client connections and worker runtimes
+    accDescr {
+        Claude Code chat and the pane share a proxy. Codex uses its own.
+        The Codex panel and Claude Code pane long-poll through their proxies.
+        HTTP MCP clients and the browser console connect directly to the service.
+        The console receives updates over SSE.
+        The service stores state in SQLite and runs both providers.
+    }
 
-Shared service
-  |-- Claude provider --> Claude Agent SDK --> Claude Code CLI
-  +-- Codex provider --- JSON lines ---------> Codex CLI app-server
+    codex[Codex] -->|MCP over stdio| codexProxy[Codex proxy]
+
+    subgraph host[Claude Code]
+        chat[Chat]
+        pane[Delegated Work pane]
+    end
+    chat -->|MCP over stdio| claudeProxy[Claude Code proxy]
+    pane -->|panel_call| claudeProxy
+
+    codexProxy -->|HTTP + long polling| service[Shared local service]
+    claudeProxy -->|HTTP + long polling| service
+    client[MCP client] --->|HTTP /mcp| service
+    browser[Browser console] <--->|HTTP + SSE| service
+
+    service --> codexProvider[Codex provider]
+    service --- db[(SQLite)]
+    service --> claudeProvider[Claude provider]
+    codexProvider -->|JSON lines| app[Codex CLI app-server]
+    claudeProvider -->|Claude Agent SDK| cli[Claude Code CLI]
+
+    classDef default fill:#8497ad12,stroke:#75869a,rx:10px,ry:10px
+    classDef adapter fill:#4b85c71c,stroke:#5385ba,rx:10px,ry:10px
+    class codexProxy,claudeProxy,codexProvider,claudeProvider adapter
+    style host fill:#8497ad0a,stroke:#8497ad70,rx:14px,ry:14px
+    style service fill:#14b8a626,stroke:#0d9488,stroke-width:2px
+    linkStyle default stroke:#718399,stroke-width:1.4px
 ```
 
 One local service manages tasks, projects, settings, workspaces and events for
@@ -206,12 +247,17 @@ Resolving it is read-only.
 owns precedence and registration rules. Task selection, forms and polling
 respect the current scope and discard stale responses.
 
-The console's SSE notifications only tell it when to read the panel's view
-again. The embedded panel holds one long poll, which returns that view with each
-change, so a change needs no read after the poll returns.
+The Codex panel and Claude Code pane each send one `app_wait_for_updates` long
+poll at a time. They request a 20-second wait. The service can respond sooner
+with the requested view or just a draft update. Closing the Claude Code pane
+lets the current poll finish and pauses new polls until the pane reopens.
 
-The parent learns of worker results by polling `list_messages`. The service
-records which updates the parent has read, and the panel can send the rest to
-the chat on request. See
-[Pending worker updates](panel-guide.md#pending-worker-updates) and
+The browser console receives revision notices and draft updates through
+server-sent events (SSE). It refreshes the view over HTTP when the revision
+changes.
+
+The parent can long-poll `list_messages` for worker results. The service records
+which updates the parent has read, and the panel can send the rest to the chat
+on request. See [Pending worker updates](panel-guide.md#pending-worker-updates)
+and
 [Panel messages to the parent chat](host-capabilities.md#panel-messages-to-the-parent-chat).
