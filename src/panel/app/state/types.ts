@@ -260,6 +260,8 @@ export type Snapshot = {
   /** A change is saving or an undo step running, so undo, redo and bulk actions wait. */
   undoPending?: boolean;
   selected?: string;
+  /** The user is browsing the list. A narrow panel can keep a task open behind it. */
+  browsing: boolean;
   /** The last task closed, which the list keeps marked until another opens. */
   previousTask?: string;
   /** Set while the inspector shows the new-task composer instead of a task. */

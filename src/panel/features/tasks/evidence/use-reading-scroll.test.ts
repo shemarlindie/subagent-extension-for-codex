@@ -275,6 +275,22 @@ test("a pinned view stays pinned when a shrinking row clamps its scroll position
   ).toBeNull();
 });
 
+test("a layout clamp does not restart following when Chat reopens at the old end", () => {
+  const reading: ReadingState = { position: { top: 400, pinned: false } };
+  const view = render(createElement(Chat, { reading, items }));
+  const viewport = view.getByTestId("chat");
+
+  // The streaming row briefly loses a pixel before the new paragraphs expand.
+  viewportHeight++;
+  viewport.scrollTop = 399;
+  act(resize);
+  fireEvent.scroll(viewport);
+  view.rerender(createElement(Chat, { reading, items: [...items, "g"] }));
+
+  expect(viewport.scrollTop).toBe(399);
+  expect(reading.position?.pinned).toBe(false);
+});
+
 test("a reader scroll to the end before its event repins once the event arrives", () => {
   const reading: ReadingState = {};
   const view = render(createElement(Chat, { reading, items }));
