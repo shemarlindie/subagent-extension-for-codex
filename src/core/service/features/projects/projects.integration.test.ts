@@ -73,11 +73,11 @@ async function removalFixture(t: import("vitest").TestContext) {
   control.stopped = true;
   t.onTestFinished(() => control.close());
 
-  const task = () =>
+  const task = (path = repository) =>
     control.start("owner", {
       provider: provider.id,
       description: "Preserved task data",
-      repository,
+      repository: path,
     });
 
   return { ...f, control, provider, repository, task };
@@ -132,11 +132,7 @@ test("a missing folder batch requires the reviewed folders and keeps unverifiabl
     branch: "task/kept",
   });
 
-  const other = await f.control.start("owner", {
-    provider: f.provider.id,
-    description: "Second task",
-    repository: second,
-  });
+  const other = await f.task(second);
 
   for (const path of paths) await rm(path, { recursive: true });
 

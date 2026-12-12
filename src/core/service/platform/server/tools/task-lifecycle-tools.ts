@@ -124,7 +124,7 @@ export function taskLifecycleTools(c: Control, owner: string) {
     app_preview_task_deletion: tool({
       readOnly: true,
       description:
-        "User interface only: list the exact task records, worktrees, branches and optional provider sessions selected for deletion, including whole-tree consent for native session trees. Returns a confirmation tied to those resources. Show the resources to the user before app_delete_tasks.",
+        "User interface only: preview deletion by task_ids, repository or missing folder paths. Show the user the affected tasks, worktrees, branches and optional provider sessions, including any session trees. Pass the returned confirmation to the matching removal tool.",
       // Keep an object root so the MCP SDK preserves the tool's input metadata.
       schema: z
         .strictObject({

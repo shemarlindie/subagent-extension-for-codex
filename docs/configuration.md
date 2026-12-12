@@ -84,10 +84,11 @@ service client as a trusted administrator.
 
 ## Repository access
 
-Existing and new approvals for a main checkout cover its linked Git worktrees,
-even outside its folder. The service verifies each link with Git before a turn.
-Removing the main approval ends inherited access. Separate approvals still
-apply. Service-managed task worktrees never inherit access.
+Tasks can run in approved folders and Git roots under approved parents. A main
+checkout's approval also covers linked worktrees, even outside its folder. The
+service verifies the link with Git before each turn. Removing the main approval
+ends inherited access. Separate approvals still apply. Service-managed task
+worktrees never inherit access.
 
 A model-supplied path never grants access. Approve a folder through global
 **Manage projects… → Add project**, **Browse…** in Advanced task, **Allow tasks
@@ -107,9 +108,8 @@ first commit takes effect without adding it again:
 | `no_commits` | Git root without a commit | No        | Yes                 |
 | `none`       | Not inside a work tree    | No        | No                  |
 
-Without Git, only the exact approved folder can run tasks. A subfolder of it
-can't, and parent approvals permit only Git roots. With the sandbox on, a worker
-can't create `.git`, so run `git init` yourself. Registration rejects:
+Without Git, only the exact approved folder can run tasks. With the sandbox on,
+a worker can't create `.git`, so run `git init` yourself. Registration rejects:
 
 - a folder inside a Git repository, and the error names the root to add
 - the filesystem root, the home directory and its ancestors
@@ -130,11 +130,9 @@ To approve every repository under a directory:
 node dist/projects-cli.js approve-parent /absolute/path/to/projects
 ```
 
-A parent approval covers only Git roots inside that folder. Register a child to
-list it in project selectors. Registering a repository does not approve
-independent repositories nested inside it. Canonical path and symlink
-containment checks apply. Approvals persist in SQLite and take effect without a
-restart.
+Add a repository individually to list it in project selectors. Approving a
+repository does not approve nested repositories. The service checks canonical
+paths and symlinks. Approvals persist in SQLite and take effect immediately.
 
 The service also saves parent approvals from `SUBAGENT_PLATFORM_ALLOWED_ROOTS`.
 To revoke one, remove it from the variable and from **Manage projects…**. While

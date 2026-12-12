@@ -4,7 +4,12 @@ import { join } from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { openManageProjects, startTask } from "./console-actions.ts";
+import {
+  openAdvancedTask,
+  openManageProjects,
+  send,
+  startTask,
+} from "./console-actions.ts";
 import { createRepository, expect, test, visibleBox } from "./fixtures.ts";
 
 /** Call the console's project and task tools with the browser's login. */
@@ -24,13 +29,7 @@ function consoleTools(page: Page, origin: string) {
 }
 
 async function createProjectWorktree(page: Page, title: string) {
-  await page.getByRole("button", { name: "More ways to start a task" }).click();
-  await page.getByRole("menuitem", { name: /Advanced task/ }).click();
-
-  await page
-    .getByLabel("Description", { exact: true })
-    .fill(`${title} [fixture:change]`);
-
+  await openAdvancedTask(page, `${title} [fixture:change]`);
   await page.getByRole("combobox", { name: "Workspace", exact: true }).click();
   await page.getByRole("option", { name: /worktree/i }).click();
   await page.getByRole("button", { name: "Start task", exact: true }).click();
@@ -382,9 +381,7 @@ test("linked worktrees share one project while new tasks target the chosen check
 
   await page.getByRole("button", { name: "Start task", exact: true }).click();
 
-  const row = list.getByRole("button", {
-    name: new RegExp("^Review sidebar.*" + branch),
-  });
+  const row = list.getByRole("button", { name: /^Review sidebar/ });
 
   await expect(row).toHaveAccessibleName(
     new RegExp("Completed Checkout " + branch + "$"),
@@ -449,15 +446,15 @@ test("linked worktrees share one project while new tasks target the chosen check
   await expect(project).toHaveCount(0);
 
   await row.click();
-  const message = page.getByRole("textbox", { name: "Message", exact: true });
-  await message.fill("Keep this draft");
-  await message.press("Enter");
+  await send(page, "Keep this draft");
 
   await expect(
     page.getByRole("button", { name: "Send", exact: true }),
   ).toBeDisabled();
 
-  await expect(message).toHaveValue("Keep this draft");
+  await expect(
+    page.getByRole("textbox", { name: "Message", exact: true }),
+  ).toHaveValue("Keep this draft");
 
   await call("app_set_tasks_archived", {
     task_ids: [exact.tasks[0].id],
@@ -475,7 +472,7 @@ test("linked worktrees share one project while new tasks target the chosen check
   await expect(archived).toContainText(linked);
 });
 
-test("cleaning up missing registrations leaves their archived tasks accessible", async ({
+test("archived tasks stay accessible after removing a missing project", async ({
   consolePage: page,
   consoleService,
   repository,

@@ -34,17 +34,15 @@ mode keeps the selection and form drafts.
 
 ### Manage projects
 
-**Manage projects…** appears last in the global project dropdown. It opens a
-full-width Projects page that lists saved names and folder paths, including
-parent approvals. Expand the worktree count to see branches and paths that
-inherit access from the main checkout. Separately approved worktrees have their
-own rows. A folder without Git or a repository with no commit shows a slashed
-icon beside its name, and its note explains the effect. **Back to Tasks**
-returns to the previous task view.
+Open **Manage projects…** at the bottom of the global project menu. The page
+lists saved projects and parent approvals. Expand the worktree count to see
+branches and paths that inherit access. Separately approved worktrees have their
+own rows. A slashed Git icon indicates a folder without Git or a repository with
+no commits.
 
-- Choose **Review…** to see missing folders. **Remove missing** drops only
-  approvals for folders that are still missing. Parent approvals stay. If you
-  also select task data, a restored folder stops the cleanup.
+- Choose **Review…** to check missing folders. **Remove missing** revokes
+  approval only for folders still missing. Parent approvals stay. If you also
+  select task data, a restored folder stops cleanup.
 - **Add project** opens a dialog where you enter a path or use the service
   host's folder picker.
 - Click a project name to rename it. Enter or an outside click saves, and Escape
@@ -54,29 +52,24 @@ returns to the previous task view.
   choose **Codex folder trust…** on a separately approved project to view or
   change its trust. Linked checkouts can override the main checkout’s choice.
 
-By default, removing a project revokes only its saved approval. Files, task
-history, worktrees and Codex folder trust remain. Running turns may finish, and
-later turns need approval. Other approvals still apply, and starting a task from
-the repository's chat can add it again. Parent approvals set in
-`SUBAGENT_PLATFORM_ALLOWED_ROOTS` return when the service restarts unless you
-remove them from that setting.
+By default, removal revokes only the project's approval. Files, worktrees,
+tasks, provider sessions and Codex folder trust stay. Running turns can finish.
+Later turns need approval. A parent folder may still cover the project, and
+starting a task from its chat can add it again.
 
-**Also remove extension task data** removes tasks for the reviewed folders
-across all chats, including their history, requests, managed worktrees and local
-branches. If the original checkout is missing, worktrees and branches stay.
-Deleting a worktree removes its uncommitted files. Project files stay. Pending
-work stops first. To remove their provider sessions too, select **Also delete
-the agent tasks**. Removing a parent approval leaves descendant repositories'
-tasks in place.
+**Also remove extension task data** deletes tasks across all chats for the exact
+folders you review. It stops pending work and removes task history, requests,
+managed worktrees (including uncommitted files) and local branches. Tasks in
+other checkouts stay. If a checkout is missing, its worktrees and branches stay.
+Select **Also delete the agent tasks** to remove verified provider sessions too.
 
-- Dependent tasks in the same repository are removed first.
-- Dependent tasks in other projects block removal before cleanup starts.
-- If cleanup fails, the approval and remaining tasks stay available for retry.
-  The error warns that earlier removals cannot be undone.
-- The confirmation lists the approvals and task resources to remove. If tasks or
-  resources change, refresh the list and review it again.
+Review what stays and what will be removed. If anything changes, refresh the
+list. If cleanup fails, approvals stay in place. You can retry the remaining
+tasks, but earlier deletions are permanent.
 
-Removing the selected project returns the task list to **All projects**.
+Removing the selected project returns you to **All projects**. To revoke a
+configured parent approval, also
+[update the service configuration](configuration.md#repository-access).
 
 ## How tasks run
 
@@ -135,14 +128,13 @@ project and search filters. Press `/` to search and Escape to clear it.
 Under **All projects**, tasks group by project, ordered by each group's newest
 task. Project headers stay visible as their rows scroll.
 
-Linked Git worktrees share the main checkout's group, filter and archive
-actions. The label below a linked task's title shows its branch at launch or a
-short path if the branch is unknown. Hover for the full path and any known
-branch.
+Linked worktrees share the main checkout's group and filter. The label below a
+task's title shows its launch branch or a short path. Hover for the full path
+and any known branch.
 
-Older tasks with no saved project and a missing folder appear under **Missing
-checkouts**. This group starts collapsed. The service checks those paths again
-at startup.
+Older tasks with a missing folder and no saved project appear under **Missing
+checkouts**. This group starts collapsed. The service retries those paths at
+startup.
 
 Each row shows the title, [plan](#chat-tab) progress such as `3/7`, and at most
 one dot: yellow when the task needs input or waits for a rate limit, gray while
@@ -243,9 +235,9 @@ includes spawned child sessions. Unarchiving or undoing unarchives it. A message
 that returns the task to the list restores the session when the task continues.
 A session that can't be archived doesn't stop the task archive.
 
-The **View archived tasks** icon beside a project on the Projects page lists
-archived tasks across chats and linked worktrees, newest first. Without a saved
-main checkout, tasks appear under their own saved folder or **Other archived
+In **Projects**, choose **View archived tasks** for the main checkout to see
+tasks across chats and linked worktrees, newest first. Without a saved main
+checkout, look under the worktree's own saved folder or **Other archived
 tasks**. Select tasks to act on them or select none to act on all.
 
 - **Unarchive** returns the tasks to the task list.
@@ -270,8 +262,8 @@ You can undo these changes:
 - Marking tasks read or unread, including **Mark unread from here** and **Mark
   all read**. Undo puts back each task's **New** divider.
 - Removing, clearing, editing and reordering queued messages.
-- Adding, renaming and removing projects. Removing a project's tasks with it and
-  removing a parent folder grant can't be undone.
+- Adding, renaming and removing projects. Undo can't restore a parent approval,
+  a missing folder's approval or deleted tasks.
 - Changing the composer's model or reasoning. Undo restores the previous default
   and updates the selection in the composer if the profile and choice haven't
   changed.
@@ -282,9 +274,9 @@ it isn't on screen. Pressing them again while the toast is open adds each step
 to its list, and the toast's **Undo** or **Redo** button reverses every step it
 lists. Quick presses all count, in order.
 
-Archiving or unarchiving, removing or clearing queued messages, removing a
-project, and bulk read changes show an **Undo** toast. Bulk changes list up to
-three affected tasks or messages.
+Reversible project removals, archive changes, queued message removals and bulk
+read changes show an **Undo** toast. Bulk changes list up to three affected
+tasks or messages.
 
 - If undo or redo fails, a warning toast says why, for example when a queued
   message was already sent. The panel forgets a change that failed entirely.
@@ -308,10 +300,9 @@ budgets and deleting can't be undone.
 actions** on narrow panels. In a thread panel, new tasks belong to that
 conversation.
 
-**New task** defaults to the current checkout. Click the project or branch name
-below the message to switch. In both task forms, expand a project's worktree
-count or search by branch or path. If a draft's checkout is unavailable, choose
-a replacement before starting.
+**New task** defaults to the current checkout. Click the project or branch below
+the message to switch. In either form, expand the worktree count or search by
+branch or path. Replace an unavailable checkout before starting.
 
 Selecting a profile resets the new task’s model, reasoning and permissions to
 that profile’s defaults. A permission change applies only to the current task.
@@ -381,9 +372,6 @@ each host keeps.
 
 ## Chat tab
 
-If the checkout is missing, Chat keeps your draft. Restore the folder to send
-it.
-
 The inspector offers Chat, Activity, Changes and Details. Chat shows requests,
 follow-ups, worker messages, replies and turn outcomes. Reports the worker sends
 to Codex appear in Activity only. Worker and parent-agent text renders as
@@ -442,6 +430,9 @@ diagrams and images, show in Chat in the panel's theme.
 | Shift+Enter                       | Insert a newline.                                      |
 | `/` at the start of a message     | List the task's commands. Enter or Tab completes one.  |
 | Waiting for a question/permission | Messages can only be queued.                           |
+
+If the checkout is missing, Chat keeps your draft. Restore the folder to send
+it.
 
 If a send fails, your message stays in the composer with the error. Unless the
 service confirms that it rejected the message, the error says delivery could not

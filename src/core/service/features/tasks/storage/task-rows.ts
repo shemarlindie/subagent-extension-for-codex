@@ -121,17 +121,14 @@ export function inProject(project: string) {
 function archiveRoot(path: string | null) {
   const roots = sql`(select ${projectRoots.path} from ${projectRoots})`;
 
-  if (path === null) {
-    return sql`(${tasks.project} is null or ${tasks.project} not in ${roots}) and ${tasks.repository} not in ${roots}`;
-  }
+  const noSavedProject = sql`(${tasks.project} is null or ${tasks.project} not in ${roots})`;
 
-  return or(
-    eq(tasks.project, path),
-    and(
-      eq(tasks.repository, path),
-      sql`(${tasks.project} is null or ${tasks.project} not in ${roots})`,
-    ),
-  );
+  return path === null
+    ? and(noSavedProject, sql`${tasks.repository} not in ${roots}`)
+    : or(
+        eq(tasks.project, path),
+        and(eq(tasks.repository, path), noSavedProject),
+      );
 }
 
 /** The condition for an owner's tasks that match `filters`. */
