@@ -8,6 +8,7 @@ import type { UpdateRead, ViewRequest } from "./panel-view.ts";
 
 interface UpdateContext {
   closed(): boolean;
+  hidden(): boolean;
   tool<T>(
     name: string,
     args: Record<string, unknown>,
@@ -46,10 +47,21 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  */
 export class UpdateFollower {
   private following = false;
+  private wake?: () => void;
   private revision?: string;
   /** The wait in flight, and the draft task it follows. */
   private held?: { task?: string; abort: AbortController };
   constructor(private context: UpdateContext) {}
+
+  /** Returns true if a paused loop will poll immediately on return. */
+  resume() {
+    const wake = this.wake;
+
+    if (wake) wake();
+    else this.retarget();
+
+    return wake !== undefined;
+  }
 
   /**
    * Ends the held wait when the draft target names another task, so the next
@@ -77,6 +89,17 @@ export class UpdateFollower {
     let replaces: string | undefined;
 
     while (!this.context.closed()) {
+      if (this.context.hidden()) {
+        await new Promise<void>((resolve) => {
+          this.wake = resolve;
+        });
+
+        this.wake = undefined;
+        // Omit "after" so one poll reads the current view immediately.
+        this.revision = undefined;
+        continue;
+      }
+
       // A view chosen while a wait holds is picked up on its next return.
       const target = this.context.draftTarget();
       const request = this.context.viewRequest();
@@ -109,6 +132,8 @@ export class UpdateFollower {
         }
 
         replaces = undefined;
+        // Confirm recovery without waiting for a change on an idle service.
+        this.revision = undefined;
         this.context.status(CONNECTION.reconnecting);
         await sleep(retryMs);
         retryMs = Math.min(retryMs * 2, MAX_RETRY_MS);
@@ -120,6 +145,7 @@ export class UpdateFollower {
       if (this.context.closed()) return;
       replaces = undefined;
       retryMs = FIRST_RETRY_MS;
+      if (this.context.hidden()) continue;
       this.context.status(CONNECTION.connected);
       const changed = await this.apply(read, request, target);
 

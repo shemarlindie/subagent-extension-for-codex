@@ -38,6 +38,11 @@ export class RevisionTrigger {
     this.resume();
   }
 
+  /** An immediate view read already covers the deferred refresh. */
+  clearPending() {
+    this.pending = false;
+  }
+
   /** Runs a pending refresh once the panel is visible and not busy. */
   resume() {
     const context = this.context;
