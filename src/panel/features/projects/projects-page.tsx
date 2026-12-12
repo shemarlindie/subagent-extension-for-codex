@@ -125,29 +125,35 @@ export function ProjectsPage() {
     >
       <div className="project-manager">
         <Presence show={missing.length > 0}>
-          <Notice tone="plain" className="missing-projects">
-            <Icon name="folder-x" size={15} className="muted" />
-            <span id="missing-project-count">
-              <MotionContent changeKey={missing.length}>
-                {missing.length === 1
-                  ? "1 project folder is missing"
-                  : `${missing.length} project folders are missing`}
-              </MotionContent>
-            </span>
-            <Button
-              ref={review}
-              aria-describedby="missing-project-count"
-              disabled={disabled}
-              onClick={() =>
-                controller.open({
-                  kind: "remove-missing",
-                  repositories: missing.slice(0, MAX_MISSING_CHECKOUTS),
-                })
-              }
-            >
-              Review…
-            </Button>
-          </Notice>
+          <Notice
+            className="missing-projects"
+            tone="plain"
+            icon="folder-x"
+            message={
+              <span id="missing-project-count">
+                <MotionContent changeKey={missing.length}>
+                  {missing.length === 1
+                    ? "1 project folder is missing"
+                    : `${missing.length} project folders are missing`}
+                </MotionContent>
+              </span>
+            }
+            inlineAction={
+              <Button
+                ref={review}
+                aria-describedby="missing-project-count"
+                disabled={disabled}
+                onClick={() =>
+                  controller.open({
+                    kind: "remove-missing",
+                    repositories: missing.slice(0, MAX_MISSING_CHECKOUTS),
+                  })
+                }
+              >
+                Review
+              </Button>
+            }
+          />
         </Presence>
         <Presence show={projectsLoaded && !registered.length}>
           <p className="muted managed-projects-empty">

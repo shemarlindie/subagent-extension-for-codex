@@ -42,8 +42,8 @@ folder trust…** for a separately approved checkout.
 
 Removing a project revokes its saved approval and leaves Codex folder trust
 unchanged. A parent folder or main checkout can still grant
-[access](configuration.md#repository-access). Use **Review…** to revoke
-approvals for missing folders in bulk.
+[access](configuration.md#repository-access). Use **Review** to revoke approvals
+for missing folders in bulk.
 
 **Also remove extension task data** [deletes tasks](#handoff-and-deletion)
 across all chats for the reviewed folders only. This can delete isolated

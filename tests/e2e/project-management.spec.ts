@@ -469,7 +469,7 @@ test("archived tasks stay accessible after removing a missing project", async ({
   await rename(folder, join(consoleService.directory, "moved"));
   await page.goto("/");
   await openManageProjects(page);
-  const review = page.getByRole("button", { name: "Review…" });
+  const review = page.getByRole("button", { name: "Review", exact: true });
   await review.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Remove missing project?" });
   await expect(dialog).toContainText(folder);
