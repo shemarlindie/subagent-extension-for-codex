@@ -5,13 +5,7 @@ import { expect, test, vi } from "vitest";
 import { decodedEvent } from "../../../core/shared/events/decode.ts";
 import { panelSettingsDefaults } from "../../../core/shared/settings/settings-schema.ts";
 import { windowActivity } from "../../../core/shared/tasks/activity/activity-tail.ts";
-import {
-  deferred,
-  flush,
-  setup,
-  task,
-  type FakeTransport,
-} from "./controller-test-harness.ts";
+import { deferred, flush, setup, task } from "./controller-test-harness.ts";
 import type { PanelView, UpdateRead } from "./panel-view.ts";
 import { taskListArgs } from "./task-list-read.ts";
 
@@ -295,51 +289,27 @@ const storedReply = (id: string, text: string) => ({
   next_cursor: 3,
 });
 
-type HeldWait = {
-  draft?: { task_id: string };
-  wait_id?: string;
-  replaces?: string;
-};
-
-/** Answers draft reads, and lists the update waits the panel held. */
-function followDrafts(transport: FakeTransport) {
-  transport.handler = (name, args) =>
-    name === "app_wait_for_updates" && !args.wait_ms && args.draft
-      ? { revision: transport.revision, draft: null, running: true }
-      : undefined;
-
-  const held = () =>
-    transport.calls
-      .filter(
-        ({ name, args }) => name === "app_wait_for_updates" && args.wait_ms,
-      )
-      .map(({ args }) => args as HeldWait);
-
-  return { held };
-}
-
 test("selecting another running task or opening its Chat moves the held update wait to its draft at once", async (t) => {
   const { controller, transport } = setup(true);
   t.onTestFinished(() => controller.dispose());
   transport.tasks = [task("a"), task("b")];
-  const { held } = followDrafts(transport);
   // The panel opens on Activity, so its first wait follows no draft.
   controller.selection.setTab("activity");
   await controller.start();
   await flush();
-  const activity = held().at(-1);
+  const activity = transport.polls.at(-1);
   assert.equal(controller.getSnapshot().selected, "a");
   assert.equal(activity?.draft, undefined);
 
   controller.selection.setTab("chat");
   await flush();
-  const chat = held().at(-1);
+  const chat = transport.polls.at(-1);
   assert.equal(chat?.draft?.task_id, "a");
   assert.equal(chat.replaces, activity?.wait_id);
 
   await controller.selection.select("b");
   await flush();
-  const other = held().at(-1);
+  const other = transport.polls.at(-1);
   assert.equal(other?.draft?.task_id, "b");
   assert.equal(other.replaces, chat.wait_id);
 });
@@ -348,33 +318,31 @@ test("reopening a running task's Chat moves a held update wait that follows no d
   const { controller, transport } = setup(true);
   t.onTestFinished(() => controller.dispose());
   transport.tasks = [task("a")];
-  const { held } = followDrafts(transport);
-  const draftRead = transport.handler;
   const answered = deferred<unknown>();
 
   transport.handler = (name, args) =>
     name === "app_wait_for_updates" && args.wait_ms && args.draft
       ? answered.promise
-      : draftRead?.(name, args);
+      : undefined;
 
   await controller.start();
   await controller.selection.select("a");
   controller.selection.setTab("chat");
   await flush();
-  const chat = held().length;
-  assert.equal(held().at(-1)?.draft?.task_id, "a");
+  const chat = transport.polls.length;
+  assert.equal(transport.polls.at(-1)?.draft?.task_id, "a");
 
   // The wait that follows the draft returns while the list shows.
   controller.selection.back();
   transport.revision = "boot:2";
   answered.resolve({ revision: "boot:2", draft: null, running: true });
-  await vi.waitFor(() => assert.ok(held().length > chat));
-  const list = held().at(-1);
+  await vi.waitFor(() => assert.ok(transport.polls.length > chat));
+  const list = transport.polls.at(-1);
   assert.equal(list?.draft, undefined);
 
   await controller.selection.select("a");
   await flush();
-  const reopened = held().at(-1);
+  const reopened = transport.polls.at(-1);
   assert.equal(reopened?.draft?.task_id, "a");
   assert.equal(reopened.replaces, list?.wait_id);
 });
@@ -383,21 +351,20 @@ test("a panel started hidden first polls for the draft shown when it opens", asy
   const { controller, transport, environment } = setup(true);
   t.onTestFinished(() => controller.dispose());
   transport.tasks = [task("a")];
-  const { held } = followDrafts(transport);
   environment.setHidden(true);
   await controller.start();
   await controller.selection.select("a");
   controller.selection.setTab("chat");
   await flush();
-  assert.equal(held().length, 0);
+  assert.equal(transport.polls.length, 0);
 
   environment.setHidden(false);
   await flush();
 
-  assert.deepEqual(
-    held().map((wait) => wait.draft?.task_id),
-    ["a"],
-  );
+  assert.equal(transport.polls.length, 1);
+  const [first] = transport.polls;
+  assert.equal(first?.draft?.task_id, "a");
+  assert.equal(first.after, undefined);
 });
 
 test("a draft cleared while a view is in flight stays until a later view's Chat holds its message", async (t) => {
