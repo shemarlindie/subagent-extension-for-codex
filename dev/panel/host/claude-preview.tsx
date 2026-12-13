@@ -4,7 +4,35 @@ import type {
   PreviewCommand,
   PreviewEvent,
 } from "../../claude-code/dev-host.ts";
+import { previewTasks } from "../scenarios/fixtures.ts";
 import type { ProjectEdits, Settings } from "./host-helpers.ts";
+
+function linkedView(task?: string) {
+  const params = new URLSearchParams(location.search);
+  const page = params.get("dw_page");
+  const tab = params.get("dw_tab");
+  const section = params.get("dw_section");
+  if (page === "settings") return { section: section ?? "" };
+
+  if (page || section) {
+    throw new Error("Use dw_page=settings to open a settings section.");
+  }
+
+  if (task && !previewTasks.some((t) => t.id === task)) {
+    throw new Error("Unknown fixture task: " + task);
+  }
+
+  if (
+    tab &&
+    (!task || !["chat", "changes", "activity", "details"].includes(tab))
+  ) {
+    throw new Error(
+      "Use dw_task with dw_tab=chat, changes, activity or details.",
+    );
+  }
+
+  return { task, tab: tab ?? undefined };
+}
 
 type Props = {
   settings: Settings;
@@ -90,17 +118,19 @@ export function ClaudePreview({ settings, task, record, onEdits }: Props) {
               return call.promise;
             };
 
-            void desktop.measured.then((fields) => {
-              if (!closed) {
-                send({
-                  action: "open",
-                  host: settings,
-                  task,
-                  size: desktop.viewport,
-                  fields,
-                });
-              }
-            });
+            void desktop.measured
+              .then((fields) => {
+                if (!closed) {
+                  send({
+                    action: "open",
+                    host: settings,
+                    ...linkedView(task),
+                    size: desktop.viewport,
+                    fields,
+                  });
+                }
+              })
+              .catch((e: Error) => fail(e.message));
           };
 
           iframe.srcdoc = event.html;

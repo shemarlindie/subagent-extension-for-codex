@@ -356,15 +356,19 @@ inspector. Changing theme or width keeps the current session. Changing launch
 scope or fixture options starts a new one. The host saves settings in browser
 storage. Links can override them with `launch`, `theme` and `width`.
 
-Choose **Launch > Task** to pick a fixture on either surface. For Claude Code,
-try `/?surface=claude&dw_task=preview-plan`. The Bridge log shows completed
-fixture calls and errors, omitting successful update polls. Switching surfaces
-or closing the tab ends the CLI session.
+Choose **Launch > Task** to pick a fixture on either surface. Links can open a
+task tab (`chat`, `activity`, `changes` or `details`) or a settings section.
 
-Codex opens by default. It also accepts `data`, `display` and the panel's `dw_*`
-params. Try `/?display=fullscreen&launch=global&dw_task=<id>&dw_tab=chat`. Add
-`dw_page=settings&dw_section=<id>` to open a Settings section, such as `about`
-or `models`. The following table includes Codex host capabilities.
+- Codex opens by default. Try
+  `/?display=fullscreen&launch=global&dw_task=preview-plan&dw_tab=chat`.
+- For Claude Code, try
+  `/?surface=claude&dw_task=preview-edit-log&dw_tab=changes` or
+  `/?surface=claude&dw_page=settings&dw_section=about`. The Bridge log skips
+  successful update polls. Switching surfaces or closing the tab ends the CLI
+  session.
+
+Codex also accepts `data`, `display` and the panel's other `dw_*` parameters.
+The following table includes Codex host capabilities.
 
 | Control                               | Use                                                                                                                                                                                                                                                                                 |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

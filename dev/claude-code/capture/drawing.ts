@@ -7,7 +7,7 @@ import type { Size } from "../../panel/capture/panel-layout.ts";
 import { cli, type Session } from "./session.ts";
 
 type Element = {
-  props?: { key?: string; label?: string };
+  props?: { key?: string; label?: string; options?: { value: string }[] };
   press?: { plugin: string; handle: number };
   children?: (Element | string)[];
 };
@@ -140,7 +140,7 @@ export async function drawing(
   session: Session,
   surface: string,
   { width: columns, height: rows }: Size,
-  steps: (string | { wait: string; absent?: string })[],
+  steps: Step[],
   onFrame: (tree: object) => void,
   page?: Page,
 ) {
@@ -163,40 +163,84 @@ export async function drawing(
     scroll: { offset: 0, bodyRows: rows },
   };
 
+  const frame = await navigate(
+    request,
+    {
+      placement: "dock",
+      component: "Pane",
+      instance_id: "delegated-work",
+      props,
+    },
+    steps,
+    onFrame,
+  );
+
+  if (page) {
+    await page.exposeFunction("relay", request);
+    active = true;
+  }
+
+  return frame;
+}
+
+type Step = string | { wait: string; absent?: string; select?: string };
+
+/** Use the same CLI controls for capture scenes and dev host links. */
+export async function navigate(
+  request: Awaited<ReturnType<typeof openPane>>,
+  fields: object,
+  steps: Step[],
+  onFrame?: (tree: object) => void,
+) {
+  const render = async () => {
+    const tree = (await request("ui_render", fields))?.tree;
+    if (tree) onFrame?.(tree);
+
+    return tree;
+  };
+
   let frame: Element | undefined;
 
   for (const step of steps) {
-    const { wait: key, absent } =
-      typeof step === "string" ? { wait: step } : step;
+    const {
+      wait: key,
+      absent,
+      select,
+    } = typeof step === "string" ? { wait: step } : step;
 
     const deadline = Date.now() + 10000;
 
     for (;;) {
-      const view = await request("ui_render", {
-        placement: "dock",
-        component: "Pane",
-        instance_id: "delegated-work",
-        props,
-      });
+      frame = await render();
+      const target = frame && find(frame, key);
 
-      const tree = view?.tree;
-      if (tree) onFrame(tree);
-      const target = tree && find(tree, key);
+      if (frame && target && !(absent && find(frame, absent))) {
+        if (typeof step === "string") {
+          const press = await request("ui_press", {
+            ...target.press,
+            key,
+            press_id: crypto.randomUUID(),
+          });
 
-      if (tree && target && !(absent && find(tree, absent))) {
-        if (typeof step !== "string") {
-          frame = tree;
-          break;
-        }
+          if (!press?.handled) {
+            throw new Error("Claude Code missed the press on " + key);
+          }
 
-        const press = await request("ui_press", {
-          ...target.press,
-          key,
-          press_id: crypto.randomUUID(),
-        });
+          frame = undefined;
+        } else if (select !== undefined) {
+          if (!target.props?.options?.some((o) => o.value === select)) {
+            throw new Error("Unknown settings section: " + select);
+          }
 
-        if (!press?.handled) {
-          throw new Error(`Claude Code missed the press on ${key}`);
+          await request("ui_select", {
+            ...target.press,
+            key,
+            value: select,
+            component: "Pane",
+            instance_id: "delegated-work",
+          });
+
+          frame = undefined;
         }
 
         break;
@@ -212,12 +256,8 @@ export async function drawing(
     }
   }
 
-  if (!frame) throw new Error("Missing capture target");
-
-  if (page) {
-    await page.exposeFunction("relay", request);
-    active = true;
-  }
+  frame ??= await render();
+  if (!frame) throw new Error("Claude Code did not draw the pane.");
 
   return frame;
 }

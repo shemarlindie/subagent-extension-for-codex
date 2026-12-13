@@ -2,7 +2,7 @@ import type { Plugin, WebSocketClient } from "vite";
 
 import type { Size } from "../panel/capture/panel-layout.ts";
 import type { Settings } from "../panel/host/host-helpers.ts";
-import { openPane } from "./capture/drawing.ts";
+import { navigate, openPane } from "./capture/drawing.ts";
 import { renderer } from "./capture/renderer.ts";
 import { withSession, type FixtureCall } from "./capture/session.ts";
 
@@ -10,9 +10,24 @@ type Launch = {
   action: "open";
   host: Settings;
   task?: string;
+  tab?: string;
+  section?: string;
   size: Size;
   fields: object;
 };
+
+function linkSteps({ tab, section, host }: Launch) {
+  if (section !== undefined) {
+    return [
+      ...(host.launch === "global" ? [] : ["task-back"]),
+      "menu-panel",
+      "panel-settings",
+      { wait: "settings-section", select: section || undefined },
+    ];
+  }
+
+  return tab && tab !== "chat" ? ["tab-" + tab] : [];
+}
 
 export type PreviewCommand =
   | { action: "renderer" }
@@ -92,13 +107,13 @@ export function claudePreview(): Plugin {
               done.resolve,
             );
 
-            const first = await current.relay("ui_render", command.fields);
+            const tree = await navigate(
+              current.relay,
+              command.fields,
+              linkSteps(command),
+            );
 
-            if (!first?.tree) {
-              throw new Error("Claude Code did not draw the pane.");
-            }
-
-            send({ type: "ready", tree: first.tree });
+            send({ type: "ready", tree });
             await done.promise;
           },
           { host: command.host, task: command.task },
