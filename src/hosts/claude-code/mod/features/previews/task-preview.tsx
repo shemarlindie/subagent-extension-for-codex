@@ -49,7 +49,7 @@ export function TaskPreview({ task }: TaskPreviewProps) {
         <IconAction
           id="open-sidebar"
           quiet
-          icon="sidebar"
+          icon="expand-diagonal"
           label={`Open in sidebar, ${task.title}, ${rowStatus(task).label}`}
           onPress={async () => {
             if (!previews.task(task.id)) return;

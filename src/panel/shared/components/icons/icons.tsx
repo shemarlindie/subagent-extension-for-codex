@@ -27,6 +27,7 @@ const ICON_NAMES = [
   "shield-check",
   "settings",
   "expand",
+  "expand-diagonal",
   "more-horizontal",
   "more-vertical",
   "more-circle",

@@ -8,6 +8,7 @@ import close from "../../../../../assets/icons/close.svg";
 import code from "../../../../../assets/icons/code.svg";
 import copy from "../../../../../assets/icons/copy.svg";
 import diffSearch from "../../../../../assets/icons/diff-search.svg";
+import expandDiagonal from "../../../../../assets/icons/expand-diagonal.svg";
 import eye from "../../../../../assets/icons/eye.svg";
 import folder from "../../../../../assets/icons/folder-x.svg";
 import glasses from "../../../../../assets/icons/glasses.svg";
@@ -28,7 +29,7 @@ import { isTerminal } from "./view.ts";
 /** An icon's shapes on a grid 16 high, and the terminal's text for it. */
 type IconShape = { text: string; shapes: string; width?: number };
 
-/** A Codex panel icon, drawn `size` wide in the middle of the grid. */
+/** A shared icon, drawn `size` wide in the middle of the grid. */
 function shared(file: string, size: number, turn = 0) {
   const start = (16 - size) / 2;
 
@@ -43,10 +44,7 @@ function shared(file: string, size: number, turn = 0) {
 const ICONS = {
   pin: { text: "✧", shapes: shared(pin, 14) },
   unpin: { text: "×", shapes: shared(pinOff, 14) },
-  sidebar: {
-    text: "↗",
-    shapes: '<path stroke-width="1.4" d="M9 2h5v5m0-5L9 7M7 14H2V9m0 5 5-5"/>',
-  },
+  "expand-diagonal": { text: "↗", shapes: shared(expandDiagonal, 13.4) },
   alert: { text: "!", shapes: shared(alert, 14) },
   info: { text: "i", shapes: shared(info, 14) },
   folder: { text: "×", shapes: shared(folder, 14) },
