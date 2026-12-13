@@ -100,6 +100,7 @@ async function sendSessionHint($: EngineInterface, id: string) {
 /** Adds the Delegated Work pane, with the command and tool that open it. */
 export function register(on: On) {
   const desktops = new Set<string>();
+  let generation = 0;
   let directory = "";
   let panel: Panel | undefined;
   let opening: Promise<Panel> | undefined;
@@ -142,6 +143,7 @@ export function register(on: On) {
 
     if (result.id) {
       const id = result.id;
+      generation++;
 
       // Queue switches behind any request already waiting for pane creation.
       void opening?.then(
@@ -165,13 +167,13 @@ export function register(on: On) {
       const result = await next(event);
 
       if (
-        pendingSession &&
         event.value?.some(
           (server) =>
             server.name === MCP_SERVER && server.state === "connected",
         )
       ) {
-        await sendSessionHint($, pendingSession);
+        if (pendingSession) await sendSessionHint($, pendingSession);
+        panel?.previews?.refresh();
       }
 
       return result;
@@ -199,33 +201,56 @@ export function register(on: On) {
   }
 
   on("session.attach", { surface: "desktop" }, async ($, event, next) => {
+    const version = generation;
     desktops.add(event.clientId);
     const result = await next(event);
 
     void Promise.all([ensurePanel(engineHost($, directory)), $.session.id()])
       .then(([active, id]) => {
-        if (desktops.has(event.clientId)) active.previewSession(id);
+        if (desktops.has(event.clientId) && version === generation) {
+          active.previewSession(id);
+        }
       })
       .catch(() => $.ui.log("Could not open task previews.", { to: "debug" }));
 
     return result;
   });
 
-  on("session.detach", { surface: "desktop" }, (_$, event, next) => {
+  on("session.detach", { surface: "desktop" }, async ($, event, next) => {
     desktops.delete(event.clientId);
-    if (!desktops.size) panel?.previewSession();
+
+    if (!desktops.size) {
+      panel?.previewSession();
+
+      const surfaces = await $.session.surfaces();
+
+      if (
+        !desktops.size &&
+        surfaces.every((surface) => surface === "desktop")
+      ) {
+        panel?.setVisible(false);
+      }
+    }
 
     return next(event);
   });
 
   on(
     "tool.call",
-    { tool: "mcp__plugin_subagent-platform_subx__start_task" },
+    {
+      tool: [
+        "mcp__plugin_subagent-platform_subx__start_task",
+        "mcp__plugin_subagent-platform_subx__send_message",
+        "mcp__plugin_subagent-platform_subx__submit_input",
+        "mcp__plugin_subagent-platform_subx__interrupt_task",
+        "mcp__plugin_subagent-platform_subx__remove_queued_message",
+      ],
+    },
     async (_$, event, next) => {
       const result = await next(event);
 
       if (!result.deny && !result.isError) {
-        void panel?.previews?.refresh().catch(() => {});
+        panel?.previews?.refresh();
       }
 
       return result;
@@ -267,7 +292,7 @@ export function register(on: On) {
     "ui.render",
     { component: "AbovePrompt", surface: "desktop" },
     ($, event, next) => {
-      const task = panel?.previews?.summary();
+      const task = panel?.previews?.summary;
       if (!task) return next(event);
 
       return drawWith($.ui.resolve(event), panel, event, () => (
@@ -280,9 +305,10 @@ export function register(on: On) {
     "ui.render",
     { component: "BesidePrompt", surface: "desktop" },
     ($, event, next) => {
-      if (event.props.view.isScrolledBack || panel?.previews?.summary()) {
+      if (event.props.view.isScrolledBack || panel?.previews?.summary) {
         return next(event);
       }
+
       const { Box, Client } = $.ui.resolve(event);
 
       // A zero-width cell floats above the right edge even without a gutter.

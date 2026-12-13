@@ -43,15 +43,26 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * Follows the service on transports that can't stream changes: one wait at a
  * time returns the panel's view when the revision changes or the wait runs
  * out, and the shown draft when that changes, so the panel holds a single
- * long poll and needs no read after it returns.
+ * long poll. A compact surface can follow revisions without requesting a view.
  */
 export class UpdateFollower {
+  private background?: () => Promise<void>;
   private following = false;
   private wake?: () => void;
   private revision?: string;
   /** The wait in flight, and the draft task it follows. */
   private held?: { task?: string; abort: AbortController };
   constructor(private context: UpdateContext) {}
+
+  /** A compact view can follow just revisions while the panel is hidden. */
+  followWhileHidden(refresh?: () => Promise<void>) {
+    this.background = refresh;
+
+    if (refresh && this.context.hidden()) {
+      this.follow();
+      this.wake?.();
+    }
+  }
 
   /** Returns true if a paused loop will poll immediately on return. */
   resume() {
@@ -83,13 +94,17 @@ export class UpdateFollower {
     void this.loop().finally(() => (this.following = false));
   }
 
+  private paused() {
+    return this.context.hidden() && !this.background;
+  }
+
   private async loop() {
     let retryMs = FIRST_RETRY_MS;
     /** The wait the panel ended, which the service may still hold. */
     let replaces: string | undefined;
 
     while (!this.context.closed()) {
-      if (this.context.hidden()) {
+      if (this.paused()) {
         await new Promise<void>((resolve) => {
           this.wake = resolve;
         });
@@ -101,16 +116,17 @@ export class UpdateFollower {
       }
 
       // A view chosen while a wait holds is picked up on its next return.
-      const target = this.context.draftTarget();
-      const request = this.context.viewRequest();
+      const hidden = this.context.hidden();
+      const target = hidden ? undefined : this.context.draftTarget();
+      const request = hidden ? undefined : this.context.viewRequest();
       const started = Date.now();
       const id = randomId();
       const abort = new AbortController();
       this.held = { task: target?.task_id, abort };
-      let read: UpdateRead;
+      let changed: boolean;
 
       try {
-        read = await this.context.tool<UpdateRead>(
+        const read = await this.context.tool<UpdateRead>(
           "app_wait_for_updates",
           {
             ...(this.revision === undefined ? {} : { after: this.revision }),
@@ -122,6 +138,11 @@ export class UpdateFollower {
           },
           abort.signal,
         );
+
+        if (this.context.closed()) return;
+        if (this.paused()) continue;
+
+        changed = await this.apply(read, request, target);
       } catch {
         if (this.context.closed()) return;
 
@@ -145,9 +166,6 @@ export class UpdateFollower {
       if (this.context.closed()) return;
       replaces = undefined;
       retryMs = FIRST_RETRY_MS;
-      if (this.context.hidden()) continue;
-      this.context.status(CONNECTION.connected);
-      const changed = await this.apply(read, request, target);
 
       // A wait that came back at once with nothing new pauses, so a loop
       // can't spin, and waits stay READ_GAP_MS apart.
@@ -165,6 +183,15 @@ export class UpdateFollower {
     target?: DraftTarget,
   ) {
     const changed = read.revision !== this.revision;
+
+    if (this.context.hidden()) {
+      if (changed) await this.background?.();
+      this.revision = read.revision;
+
+      return changed;
+    }
+
+    this.context.status(CONNECTION.connected);
     this.revision = read.revision;
 
     // The view goes first, so a draft that cleared finds its stored message.

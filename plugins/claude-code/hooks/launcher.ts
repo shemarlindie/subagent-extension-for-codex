@@ -10,6 +10,7 @@ const Launcher: ClientModule<{ title: string }, boolean> = (
 
   surface.onPointer(({ type, button }) => {
     if (type === "up" && button === "left") surface.post("open");
+
     if (type === "enter" || type === "leave") {
       surface.setState(type === "enter");
     }

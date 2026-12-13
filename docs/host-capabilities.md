@@ -167,10 +167,16 @@ Claude Code 2.1.341 or later can delegate through the plugin's `subx` MCP
 server. Enter `/delegated-work` to open the pane, or ask Claude to open a
 specific task with `open_panel`.
 
-An earlier desktop build started tasks from chat and the pane and delivered
-updates to chat. We checked the redesign in the terminal and replayed graphical
-views in Chromium. The redesign still needs native checks on desktop, VS Code
-and mobile. See [versions checked](claude-code-mod.md#claude-code-api).
+On Desktop, click **Delegated Work** above the composer to open the pane. A task
+that needs input or is still working replaces the shortcut. **Pin** keeps that
+task there through completion. Use **Open in sidebar** above the composer or on
+a task's original chat preview to return to that task. Chat previews require a
+successful `start_task` result with a task ID for this conversation.
+
+We checked the pane in the terminal and replayed graphical views in Chromium. We
+also checked the shortcut and preview controls on Desktop with fixtures. Live
+delegation with previews, VS Code and mobile still need native checks. See
+[versions checked](claude-code-mod.md#claude-code-api).
 
 - **Attach** accepts a file path, absolute or relative to the session folder.
   Each file can be up to 4 MiB.
@@ -195,8 +201,8 @@ mid-session install, reconnect `subx` in `/mcp` or restart Claude Code.
 
 The proxy starts with `CLAUDE_PROJECT_DIR` and `CLAUDE_CODE_SESSION_ID`. The mod
 sends the new session ID after `/clear` or `/resume`, even when the pane is
-closed. Closing the pane pauses
-[long polling](architecture.md#context-and-result-delivery). Claude workers
+closed. When the pane is closed and no tasks are running, work started elsewhere
+appears on the next refresh, such as when you reopen the pane. Claude workers
 disable the plugin to prevent recursive delegation.
 
 ## Verification boundary

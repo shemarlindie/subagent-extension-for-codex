@@ -1,51 +1,128 @@
+import { busyStatuses } from "../../../../core/shared/tasks/model.ts";
 import type { Controller } from "../../../../panel/app/state/controller.ts";
-import type { Task, TaskList } from "../../../../panel/app/state/types.ts";
+import type {
+  Snapshot,
+  Task,
+  TaskList,
+} from "../../../../panel/app/state/types.ts";
 import { statusFilter } from "../../../../panel/features/tasks/list/selectors.ts";
 import { sharedRequest } from "../../../../panel/shared/utils/shared-request.ts";
+import type { Host } from "./host.ts";
 
-/** The current conversation's previews, independent of list filters and paging. */
+/** One conversation's task summaries, independent of pane filters and paging. */
 export class Previews {
   private tasks = new Map<string, Task>();
+  private detached = false;
+  private version = 0;
+  pinned?: string;
+  summary?: Task;
+
   constructor(
     readonly session: string,
-    private controller: Controller,
-    private redraw: () => void,
+    private controller: Pick<Controller, "tool" | "followWhileHidden">,
+    private host: Pick<Host, "redraw" | "log">,
   ) {}
 
-  pinned?: string;
-
   pin(id: string) {
+    if (!this.tasks.has(id)) return;
     this.pinned = this.pinned === id ? undefined : id;
-    this.redraw();
-  }
-
-  /** A pin wins over a request for input, then the newest working task. */
-  summary() {
-    const tasks = [...this.tasks.values()];
-
-    return (
-      (this.pinned ? this.task(this.pinned) : undefined) ??
-      tasks.find((task) => statusFilter(task) === "attention") ??
-      tasks.find((task) => statusFilter(task) === "active")
-    );
+    this.select();
+    this.host.redraw();
   }
 
   task(id: string) {
     return this.tasks.get(id);
   }
 
-  refresh = sharedRequest(async () => {
-    const { tasks } = await this.controller.tool<TaskList>("app_list_tasks", {
-      conversation_id: this.session,
-      read_completed: "all",
-    });
+  /** A pin wins over a request for input, then the newest working task. */
+  private select() {
+    const tasks = [...this.tasks.values()];
 
-    this.tasks = new Map(
+    this.summary =
+      (this.pinned ? this.task(this.pinned) : undefined) ??
+      tasks.find((task) => statusFilter(task) === "attention") ??
+      tasks.find((task) => statusFilter(task) === "active");
+  }
+
+  detach() {
+    this.detached = true;
+    this.version++;
+    this.tasks.clear();
+    this.summary = undefined;
+    this.pinned = undefined;
+    this.controller.followWhileHidden();
+  }
+
+  /** Reuse pane rows. A project filter or completion can hide a live task. */
+  fromPane(state: Snapshot) {
+    if (state.taskListLoading || !state.scopeKnown) return;
+
+    const rows = this.rows(state.tasks);
+
+    // Read completions can fall off the pane's page while still in chat.
+    let missing = false;
+
+    for (const task of this.tasks.values()) {
+      if (rows.has(task.id)) continue;
+      if (busyStatuses.includes(task.status)) missing = true;
+      rows.set(task.id, task);
+    }
+
+    this.version++;
+    this.apply(rows);
+    if (missing) this.refresh();
+  }
+
+  private rows(tasks: Task[]) {
+    return new Map(
       tasks
-        .filter((task) => task.conversation_id === this.session)
+        .filter(
+          (task) => task.conversation_id === this.session && !task.archived_at,
+        )
         .map((task) => [task.id, task]),
     );
+  }
 
-    this.redraw();
+  private apply(rows: Map<string, Task>) {
+    this.tasks = rows;
+    if (this.pinned && !rows.has(this.pinned)) this.pinned = undefined;
+    this.select();
+
+    this.controller.followWhileHidden(
+      [...rows.values()].some((task) => busyStatuses.includes(task.status))
+        ? this.read
+        : undefined,
+    );
+  }
+
+  refresh() {
+    void this.read().catch(() =>
+      this.host.log("Could not load task previews."),
+    );
+  }
+
+  /** A change during a list read needs one more pass, even if several arrive. */
+  private read = () => {
+    this.version++;
+
+    return this.load();
+  };
+
+  private load = sharedRequest(async () => {
+    while (!this.detached) {
+      const version = this.version;
+
+      const { tasks } = await this.controller.tool<TaskList>("app_list_tasks", {
+        conversation_id: this.session,
+        read_completed: "all",
+      });
+
+      // A newer pane update, local change or detach supersedes this read.
+      if (version !== this.version) continue;
+      this.apply(this.rows(tasks));
+      this.host.redraw();
+
+      return;
+    }
   });
 }

@@ -55,9 +55,14 @@ Keep private rows with their parent. Move a control to `ui/` when features share
 its behavior and presentation.
 
 Keep engine calls behind `runtime/host.ts` and service calls behind the
-controller. Let `register.tsx` handle session changes and visibility. An open
-request can succeed before the pane appears, so polling starts on the first
-draw.
+controller. Let `register.tsx` handle session changes and visibility. The pane
+requests its full view on the first draw. Desktop previews share the
+[update poll](architecture.md#context-and-result-delivery) and keep the
+conversation's pin in `runtime/previews.ts`.
+
+The floating shortcut receives pointer events through a
+[client module](../plugins/claude-code/hooks/launcher.ts). It sends the open
+action back to the mod. Keep `/delegated-work` available for keyboard access.
 
 ## State ownership and component patterns
 

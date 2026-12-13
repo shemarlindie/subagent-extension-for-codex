@@ -540,6 +540,10 @@ export class Controller {
     );
   }
 
+  /** Lets a compact host view follow revisions while the panel is hidden. */
+  followWhileHidden = (read?: () => Promise<void>) =>
+    this.updates.followWhileHidden(read);
+
   /** Reads and applies the panel's view at once. */
   async refresh(): Promise<void> {
     await this.views.load();

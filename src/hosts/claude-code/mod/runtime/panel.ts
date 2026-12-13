@@ -22,7 +22,7 @@ export type Panel = {
   showSession: (id?: string) => void;
   /** Returns false if another scope replaced the requested task. */
   showTask: (id: string) => Promise<boolean>;
-  /** Pauses polling while the pane is closed. */
+  /** Follows the full view only while the pane is open. */
   setVisible: (visible: boolean) => void;
 };
 
@@ -61,34 +61,35 @@ export async function createPanel(host: Host): Promise<Panel> {
 
     if (previous.page !== state.page) local.clear("page:");
     if (previous.selected !== state.selected) local.clear("preview:");
+
+    if (transport.visible && previous.tasks !== state.tasks) {
+      panel.previews?.fromPane(state);
+    }
+
     previous = state;
     host.redraw();
   });
 
   // Running tasks show their elapsed time, and countdowns show minutes.
-  setInterval(() => {
-    if (!transport.visible) return;
+  let clock: ReturnType<typeof setInterval> | undefined;
+
+  function tick() {
     const running = controller.getSnapshot().tasks.some(runtimeLive);
 
     if (running || new Date().getSeconds() === 0) host.redraw();
-  }, 1000);
+  }
 
   refreshOnReset(controller);
-  void controller.start();
 
   const panel: Panel = {
     previewSession(id) {
-      panel.previews = id
-        ? new Previews(id, controller, host.redraw)
-        : undefined;
-
-      host.redraw();
-
-      if (panel.previews) {
-        void panel.previews
-          .refresh()
-          .catch(() => host.log("Could not load task previews."));
+      if (panel.previews?.session !== id) {
+        panel.previews?.detach();
+        panel.previews = id ? new Previews(id, controller, host) : undefined;
+        host.redraw();
       }
+
+      panel.previews?.refresh();
     },
     host,
     controller,
@@ -109,10 +110,19 @@ export async function createPanel(host: Host): Promise<Panel> {
     setVisible(next) {
       if (transport.visible === next) return;
       transport.setVisible(next);
+      if (next) clock = setInterval(tick, 1000);
+      else clearInterval(clock);
+
+      if (next && controller.getSnapshot().scopeKnown && panel.previews) {
+        controller.run(() => controller.refresh());
+      }
+
       visibility.forEach((listener) => listener());
       reader.update();
     },
   };
+
+  void controller.start();
 
   return panel;
 }
