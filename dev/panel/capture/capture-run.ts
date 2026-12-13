@@ -126,6 +126,9 @@ export async function captureRun(
     }
 
     stage = "";
+  } catch (error) {
+    report.error = error instanceof Error ? error.message : String(error);
+    throw error;
   } finally {
     await writeFile(
       join(out, "report.json"),

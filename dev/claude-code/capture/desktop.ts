@@ -45,6 +45,22 @@ export async function desktop(
   const grid = (await viewport.jsonValue()) as Size;
   const frame = await draw(grid);
 
+  await paint(page, frame, interactive);
+
+  if (discard) {
+    await page
+      .getByText("Discard changes in all", { exact: false })
+      .last()
+      .evaluate((el) => el.scrollIntoView({ block: "center" }));
+  }
+
+  await page.evaluate(() => document.fonts.ready);
+  if (errors.length) throw new Error(errors.join(", "));
+
+  return { asset: assets.asset, grid };
+}
+
+export async function paint(page: Page, frame: object, interactive: boolean) {
   await page.evaluate(
     ({ frame, interactive }) =>
       (
@@ -60,18 +76,6 @@ export async function desktop(
       .querySelector("[data-plugin-drawn]")
       ?.shadowRoot?.textContent.trim(),
   );
-
-  if (discard) {
-    await page
-      .getByText("Discard changes in all", { exact: false })
-      .last()
-      .evaluate((el) => el.scrollIntoView({ block: "center" }));
-  }
-
-  await page.evaluate(() => document.fonts.ready);
-  if (errors.length) throw new Error(errors.join(", "));
-
-  return { asset: assets.asset, grid };
 }
 
 /** Target controls by their mod key or a Playwright selector inside the pane. */

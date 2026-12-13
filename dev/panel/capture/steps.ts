@@ -84,6 +84,37 @@ export type Driver = {
   log: () => Promise<unknown>;
 };
 
+const output = ({ action }: Step) =>
+  ["out", "aria", "log", "inspect"].includes(action);
+
+export function failurePath(steps: Step[], final?: string, base = false) {
+  const first = steps.find((s) => output(s) && s.value);
+
+  return (
+    (base ? final : (first?.value ?? final))?.replace(
+      /(\.[^./]*)?$/,
+      "-failure",
+    ) ?? "capture-failure"
+  );
+}
+
+export async function saveFailure(
+  page: Page,
+  panel: Driver["panel"],
+  path: string,
+) {
+  await page
+    .screenshot({ path: path + ".png", fullPage: true })
+    .then(() => console.error("Saved " + path + ".png"))
+    .catch(() => {});
+
+  await panel
+    .locator("body")
+    .ariaSnapshot({ timeout: 2000 })
+    .then((t) => writeFile(path + ".yml", t))
+    .catch(() => {});
+}
+
 /** Replay the same ordered actions in the Codex iframe or the desktop pane. */
 export async function runSteps(
   {
@@ -133,11 +164,6 @@ export async function runSteps(
       save(file, JSON.stringify(await log(), null, 2) + "\n"),
   };
 
-  const output = ({ action }: Step) =>
-    ["out", "aria", "log", "inspect"].includes(action);
-
-  const first = steps.find((s) => output(s) && s.value);
-
   try {
     for (const step of steps) {
       const { action, value } = step;
@@ -170,21 +196,7 @@ export async function runSteps(
       await run.out(final);
     }
   } catch (error) {
-    const path =
-      (base ? final : (first?.value ?? final))?.replace(
-        /(\.[^./]*)?$/,
-        "-failure",
-      ) ?? "capture-failure";
-
-    await page
-      .screenshot({ path: path + ".png", fullPage: true })
-      .then(() => console.error("Saved " + path + ".png"))
-      .catch(() => {});
-
-    await tree()
-      .then((t) => save(path + ".yml", t))
-      .catch(() => {});
-
+    await saveFailure(page, panel, failurePath(steps, final, base));
     throw error;
   }
 }

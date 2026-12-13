@@ -37,7 +37,9 @@ Both commands accept the following options.
   optional `--pad <px>`. Use `--target ''` to return to the whole panel.
 - If a step fails, look for `*-failure.png` and `*-failure.yml` beside the first
   output. With only `--inspect`, look for `capture-failure.*` in the working
-  directory.
+  directory. If a Claude Code scene fails to open, check the last drawing in
+  `*-failure.json` when available. With `--dir`, startup errors appear in
+  `report.json`.
 
 ### Compare revisions
 

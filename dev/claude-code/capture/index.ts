@@ -10,12 +10,14 @@ import { DEFAULT_SCALE, type Size } from "../../panel/capture/panel-layout.ts";
 import {
   captureOptions,
   captureSteps,
+  failurePath,
   hostSettings,
   runSteps,
+  saveFailure,
   usage,
 } from "../../panel/capture/steps.ts";
 import { DEFAULT_THEME, DEFAULT_WIDTH } from "../../panel/presets.ts";
-import { desktop, desktopDriver } from "./desktop.ts";
+import { desktop, desktopDriver, paint } from "./desktop.ts";
 import { drawing } from "./drawing.ts";
 import { captureScenes, sceneTask } from "./scenes.ts";
 import { baseBundle, cli, withSession } from "./session.ts";
@@ -113,8 +115,6 @@ if (
 }
 
 const size = { width, height };
-const version = execFileSync(cli, ["--version"], { encoding: "utf8" }).trim();
-
 let method = "Simulated " + surface + " using desktop replay";
 if (tree) method = "CLI drawing";
 else if (tty) method = "Terminal recording";
@@ -125,7 +125,7 @@ const report = {
   method,
   theme,
   size,
-  version,
+  version: "",
   host,
   task,
   steps,
@@ -137,7 +137,22 @@ const route = task
   ? [{ wait: "task-back", absent: "Loading messages…" }]
   : scenes[scene as keyof typeof scenes];
 
+function saveDrawing(file: string, frame: object) {
+  return writeFile(
+    file,
+    JSON.stringify(
+      frame,
+      (key, value) => (key === "handle" ? undefined : value),
+      2,
+    ) + "\n",
+  );
+}
+
 async function capture(file?: string, root?: string) {
+  report.version ||= execFileSync(cli, ["--version"], {
+    encoding: "utf8",
+  }).trim();
+
   const bundle = root ? baseBundle(root) : undefined;
 
   const run = (page?: Page) =>
@@ -149,27 +164,36 @@ async function capture(file?: string, root?: string) {
           return writeFile(file, await terminal(page, session, size, theme));
         }
 
-        const draw = (grid: Size) =>
-          drawing(
-            session,
-            surface,
-            grid,
-            route,
-            steps.length ? page : undefined,
-          );
+        const draw = async (grid: Size) => {
+          let last: object | undefined;
 
-        if (!page && file) {
-          const frame = await draw(size);
+          try {
+            return await drawing(
+              session,
+              surface,
+              grid,
+              route,
+              (tree) => {
+                last = tree;
+              },
+              steps.length ? page : undefined,
+            );
+          } catch (error) {
+            if (last) {
+              const path = failurePath(steps, file, !!root);
+              await saveDrawing(path + ".json", last).catch(console.error);
 
-          return writeFile(
-            file,
-            JSON.stringify(
-              frame,
-              (key, value) => (key === "handle" ? undefined : value),
-              2,
-            ) + "\n",
-          );
-        }
+              if (page) {
+                await paint(page, last, false).catch(console.error);
+                await saveFailure(page, page, path);
+              }
+            }
+
+            throw error;
+          }
+        };
+
+        if (!page && file) return saveDrawing(file, await draw(size));
 
         if (!page) throw new Error("Missing capture page");
 

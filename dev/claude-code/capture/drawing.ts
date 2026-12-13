@@ -141,6 +141,7 @@ export async function drawing(
   surface: string,
   { width: columns, height: rows }: Size,
   steps: (string | { wait: string; absent?: string })[],
+  onFrame: (tree: object) => void,
   page?: Page,
 ) {
   let active = false;
@@ -179,6 +180,7 @@ export async function drawing(
       });
 
       const tree = view?.tree;
+      if (tree) onFrame(tree);
       const target = tree && find(tree, key);
 
       if (tree && target && !(absent && find(tree, absent))) {
