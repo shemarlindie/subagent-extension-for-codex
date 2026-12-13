@@ -21,7 +21,7 @@ import { Box, Text } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
 import { RowButton } from "../../ui/row-button.tsx";
-import { updateSession, view } from "../../ui/view.ts";
+import { isTerminal, updateSession, view } from "../../ui/view.ts";
 import { AttachButton, DraftFiles } from "../attachments/draft-files.tsx";
 import { RunSettings } from "./run-settings.tsx";
 
@@ -173,24 +173,28 @@ export function Composer({ task }: { task: Task }) {
     );
   }
 
+  const input = (
+    <Field
+      id={`composer:${task.id}`}
+      placeholder={
+        spent
+          ? "Raise the limit to continue"
+          : `Work with ${providerName(task.provider, state.workers)}`
+      }
+      value={composerDraft}
+      rows={FIELD_ROWS}
+      onInput={(value) =>
+        updateSession("task", task.id, { composerDraft: value })
+      }
+      onSubmit={submit}
+    />
+  );
+
   return (
     <Box flexDirection="column" gap="xs">
       <Commands task={task} />
       <DraftFiles scope="task" id={task.id} />
-      <Field
-        id={`composer:${task.id}`}
-        placeholder={
-          spent
-            ? "Raise the limit to continue"
-            : `Work with ${providerName(task.provider, state.workers)}`
-        }
-        value={composerDraft}
-        rows={FIELD_ROWS}
-        onInput={(value) =>
-          updateSession("task", task.id, { composerDraft: value })
-        }
-        onSubmit={submit}
-      />
+      {isTerminal() ? <Card appearance="filled">{input}</Card> : input}
       <Box columnGap="xs" alignItems="center">
         <AttachButton scope="task" id={task.id} />
         <Box flexGrow={1}>{status && <Help>{status}</Help>}</Box>

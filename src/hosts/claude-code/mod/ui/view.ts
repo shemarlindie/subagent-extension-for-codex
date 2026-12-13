@@ -67,10 +67,24 @@ export function view() {
 const ROOMY_COLUMNS = 48;
 
 /** Whether the pane has room for more than one thing in a row. */
-export const isRoomy = () => view().event.props.bodyColumns >= ROOMY_COLUMNS;
+export const isRoomy = () => contentColumns() >= ROOMY_COLUMNS;
 
 /** Whether the surface draws text alone, in whole character cells. */
 export const isTerminal = () => view().event.surface === "terminal";
+
+/** Whether there is room for extra rows between controls in the terminal. */
+export const isTallTerminal = () =>
+  isTerminal() && view().event.props.scroll.bodyRows >= 32;
+
+/** Separate sections by a full row where smaller gaps round to zero. */
+export const sectionGap = () => (isTerminal() ? "md" : "sm");
+
+/** Leave a column on either side of the centered page in the terminal. */
+export function contentColumns() {
+  const { bodyColumns } = view().event.props;
+
+  return isTerminal() ? Math.max(1, bodyColumns - 2) : bodyColumns;
+}
 
 /** The drawing surface's elements. */
 export const surfaceElements = () => elements;

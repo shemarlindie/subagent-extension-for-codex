@@ -18,7 +18,8 @@ const FILL = "userMessageBackground";
 export function Card({ tone, appearance, children }: CardProps) {
   // A fill has square corners without an edge, which costs the terminal two rows.
   const filled = appearance === "filled";
-  const edge = !filled || !isTerminal();
+  const terminal = isTerminal();
+  const edge = !filled || !terminal;
 
   return (
     <Box
@@ -27,12 +28,12 @@ export function Card({ tone, appearance, children }: CardProps) {
       {...(appearance === "outline"
         ? { borderDimColor: true }
         : { backgroundColor: FILL })}
-      paddingX={filled && edge ? 1.3 : "md"}
+      paddingX={terminal && edge ? "sm" : "md"}
       {...(edge
         ? {
             borderStyle: "round",
             paddingY: filled ? 0.825 : "sm",
-            ...(filled ? { borderColor: FILL } : {}),
+            ...(filled ? { borderColor: FILL, paddingX: 1.3 } : {}),
             ...(tone ? { borderColor: EDGES[tone], borderDimColor: true } : {}),
           }
         : {})}

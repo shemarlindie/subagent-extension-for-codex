@@ -8,7 +8,7 @@ import {
 import { parseDelimited } from "../../../../../panel/features/file-preview/table/delimited-format.ts";
 import { Code, Image, Markdown, Svg } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
-import { isTerminal, view } from "../../ui/view.ts";
+import { contentColumns, isTerminal } from "../../ui/view.ts";
 import { themedSvg } from "./themed-svg.ts";
 
 /** The most table rows one drawing shows. */
@@ -59,7 +59,6 @@ export const canDrawImage = (mime: string | undefined) =>
 
 /** A picture where the surface has one, or what it shows. */
 function Picture({ file }: { file: PreviewFile }) {
-  const { event } = view();
   const mime = baseMime(file);
 
   if (mime === "image/svg+xml" && !isTerminal()) {
@@ -68,7 +67,7 @@ function Picture({ file }: { file: PreviewFile }) {
 
   if (mime === "image/png") {
     const png = file.content.trim();
-    const columns = Math.min(80, event.props.bodyColumns);
+    const columns = Math.min(80, contentColumns());
 
     return (
       <Image

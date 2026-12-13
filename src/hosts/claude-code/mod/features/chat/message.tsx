@@ -10,7 +10,7 @@ import { Card } from "../../ui/card.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
 import { Icon } from "../../ui/icon.tsx";
-import { isTerminal, view } from "../../ui/view.ts";
+import { contentColumns, isTerminal, view } from "../../ui/view.ts";
 import { MessageAttachments } from "../attachments/message-attachments.tsx";
 import { WorkerMarkdown } from "../files/worker-markdown.tsx";
 import { MessageActions } from "./message-actions.tsx";
@@ -83,8 +83,6 @@ type SentBubbleProps = {
 
 /** Leave room on the left and let short messages fit their contents. */
 export function SentBubble({ parent, children }: SentBubbleProps) {
-  const { bodyColumns } = view().event.props;
-
   return (
     <Box flexDirection="column" gap="xs">
       {parent && (
@@ -95,7 +93,10 @@ export function SentBubble({ parent, children }: SentBubbleProps) {
       <Box
         alignSelf="flex-end"
         justifyContent="flex-end"
-        width={Math.min(MAX_BUBBLE_COLUMNS, Math.floor(bodyColumns * 0.85))}
+        width={Math.min(
+          MAX_BUBBLE_COLUMNS,
+          Math.floor(contentColumns() * 0.85),
+        )}
       >
         <Card appearance={parent ? "outline" : "filled"}>{children}</Card>
       </Box>
@@ -164,6 +165,7 @@ export function Message({
     <Box
       flexDirection="column"
       gap="xs"
+      paddingX={fromWorker && isTerminal() ? "md" : 0}
       {...(fromWorker && outcome ? { key: outcome.id } : {})}
     >
       {fromWorker ? (

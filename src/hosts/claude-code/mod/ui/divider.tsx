@@ -1,5 +1,5 @@
 import { Box, Text } from "./elements.ts";
-import { isTerminal, view } from "./view.ts";
+import { contentColumns, isTerminal } from "./view.ts";
 
 /** A line across the page, in the color of a card's edge. */
 const Line = ({ color }: { color: string }) => (
@@ -13,15 +13,13 @@ const LINE_COLUMNS = 14;
 
 /** A label between two lines that splits a conversation. One that wraps goes without them. */
 export function Divider({ label, color }: DividerProps) {
-  const { bodyColumns } = view().event.props;
-
   const text = (
     <Text size="footnote" {...(color ? { color } : { dimColor: true })}>
       {label}
     </Text>
   );
 
-  if (label.length > bodyColumns - LINE_COLUMNS) return text;
+  if (label.length > contentColumns() - LINE_COLUMNS) return text;
 
   // The terminal has no part of a row to draw a line with.
   if (isTerminal()) {

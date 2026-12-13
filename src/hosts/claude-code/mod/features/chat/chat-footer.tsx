@@ -5,7 +5,8 @@ import { rowStatus } from "../../../../../panel/features/tasks/list/task-status.
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Box, Text } from "../../ui/elements.ts";
 import { Marked } from "../../ui/marked.tsx";
-import { view } from "../../ui/view.ts";
+import { rowInset } from "../../ui/row-button.tsx";
+import { isTallTerminal, isTerminal, view } from "../../ui/view.ts";
 import { TaskDot } from "../tasks/task-row.tsx";
 import { LiveChildren } from "./child-agents.tsx";
 import { Composer, composerRows } from "./composer.tsx";
@@ -65,7 +66,11 @@ export function ChatFooter({ task, timeline }: ChatFooterProps) {
         />
       )}
       {status && (
-        <Box paddingX="xs">
+        <Box
+          paddingX={rowInset()}
+          marginTop={plan && isTallTerminal() ? "md" : 0}
+          marginBottom={isTerminal() ? "md" : 0}
+        >
           <Marked mark={<TaskDot task={task} always />}>
             <Text dimColor size="footnote" wrap="truncate-end">
               {status.label}

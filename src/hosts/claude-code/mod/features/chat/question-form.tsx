@@ -13,7 +13,12 @@ import { Field } from "../../ui/field.tsx";
 import { Notice } from "../../ui/notice.tsx";
 import { Option } from "../../ui/option.tsx";
 import { Tabs } from "../../ui/tabs.tsx";
-import { updateSession, view } from "../../ui/view.ts";
+import {
+  isTallTerminal,
+  isTerminal,
+  updateSession,
+  view,
+} from "../../ui/view.ts";
 
 /** A change to one question's answer. It also takes back a skip. */
 type Change = { preset?: string | string[]; custom?: string };
@@ -65,7 +70,7 @@ function Choices({
   };
 
   return (
-    <Box flexDirection="column" gap={0.4}>
+    <Box flexDirection="column" gap={isTallTerminal() ? "md" : 0.4}>
       {options.map(({ label, description }, index) => (
         <Option
           id={`${id}-option-${index}`}
@@ -208,7 +213,11 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
           onSelect={(index) => show(Number(index))}
         />
       )}
-      <Box flexDirection="column">
+      <Box
+        flexDirection="column"
+        marginTop={isTerminal() ? "md" : 0}
+        marginBottom={isTallTerminal() ? "md" : 0}
+      >
         <Text weight="semibold">{question.question}</Text>
         {question.options?.length ? (
           <Help>{question.multiSelect ? "Choose any" : "Choose one"}</Help>
