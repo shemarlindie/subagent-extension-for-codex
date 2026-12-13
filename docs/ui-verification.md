@@ -244,14 +244,21 @@ await withPanel(
 
 Add `--base <ref>` to replay the same actions against a trusted Git revision and
 the working tree. Each side uses the current fixtures and dependencies. The
-folder gets `comparison.mp4`, `comparison.png` and `report.json`. Use `--start`
-and `--play` to set the fixture clock in milliseconds. Each side polls and
-renders independently, so a streamed paragraph can appear a few frames apart.
+folder gets `comparison.mp4`, `comparison.png` and `report.json`.
+
+For layout checks, freeze the fixture clock at `--start <ms>` and inspect
+`comparison.png`. This example holds the reply at 22 seconds. With `--base`,
+`--play 0` is the default. Interactions and UI animations still run.
 
 ```sh
 npm run panel:record -- '/?surface=claude&dw_task=preview-live-conversation' \
-  --base HEAD --start 20000 --play 5000 --dir replies
+  --base HEAD --start 22000 --play 0 --dir replies
 ```
+
+For motion and scrolling, use `--start 20000 --play 5000` to play five seconds
+from the 20-second mark. Review `comparison.mp4`. Each side polls and renders
+independently, so even identical builds can show different text for over a
+second.
 
 `withComparison` records one fixture scenario on several versions of the panel
 and joins them side by side into a video, stills or both. Each side shows a

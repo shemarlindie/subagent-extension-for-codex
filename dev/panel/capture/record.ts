@@ -27,7 +27,11 @@ const usage =
   "npm run panel:record -- <fixture-link> --dir <folder> [--size WxH|--width px] [--play ms] [--base ref [--start ms]] [--click|--hover|--wait|--wait-hidden <selector>] [--type <text>] [--press <key>]";
 
 if (values.help) {
-  console.log(usage);
+  console.log(`${usage}
+Without --base, --play sets the minimum recording duration in milliseconds.
+With --base, --start sets the fixture time (default 0 ms).
+Use --play 0 (default) to freeze that time or --play <ms> to advance it.`);
+
   process.exit(0);
 }
 
