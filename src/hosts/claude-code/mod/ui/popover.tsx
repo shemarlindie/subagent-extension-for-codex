@@ -1,7 +1,7 @@
 import type { RenderChildren } from "claude-code";
 
 import { Box } from "./elements.ts";
-import { isTerminal, openPopover, setPopover, view } from "./view.ts";
+import { contentColumns, isTerminal, openPopover, setPopover } from "./view.ts";
 
 /** The rows a popover may need below its button. */
 const ROOM_ROWS = 14;
@@ -28,8 +28,6 @@ export function Popover({
   trigger,
   content,
 }: PopoverProps) {
-  const { event } = view();
-
   return (
     <Box
       flexDirection="column"
@@ -42,7 +40,7 @@ export function Popover({
           flexDirection="column"
           borderStyle="round"
           backgroundColor="userMessageBackground"
-          width={Math.min(width, event.props.bodyColumns)}
+          width={Math.min(width, contentColumns())}
           paddingX="xs"
           paddingY="xs"
           {...(isTerminal()

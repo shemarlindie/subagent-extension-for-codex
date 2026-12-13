@@ -7,7 +7,7 @@ import { Action, IconAction } from "../../ui/action.tsx";
 import { Card } from "../../ui/card.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
-import { view } from "../../ui/view.ts";
+import { isTerminal, view } from "../../ui/view.ts";
 import { MessageAttachments } from "../attachments/message-attachments.tsx";
 import { WorkerMarkdown } from "../files/worker-markdown.tsx";
 import { AskAboutReply, Outcome } from "./outcome.tsx";
@@ -126,7 +126,11 @@ export function Message({
   return (
     <Box flexDirection="column" gap="xs">
       {fromWorker ? (
-        <Box flexDirection="column" gap={0.4}>
+        <Box
+          flexDirection="column"
+          gap={0.4}
+          paddingX={isTerminal() ? "md" : 0}
+        >
           {worker && (
             <Text weight="semibold" size="footnote">
               {worker}

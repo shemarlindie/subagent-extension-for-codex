@@ -19,7 +19,7 @@ import { Action } from "../../ui/action.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Empty, Help, Loading } from "../../ui/feedback.tsx";
 import { MARK_COLUMNS } from "../../ui/marked.tsx";
-import { view } from "../../ui/view.ts";
+import { sectionGap, view } from "../../ui/view.ts";
 import { listSelection } from "./list-selection.ts";
 import { TaskFilters } from "./task-filters.tsx";
 import { GroupHeader, projectGroups, ShowMore } from "./task-groups.tsx";
@@ -149,7 +149,7 @@ export function TaskList() {
   };
 
   return (
-    <Box flexDirection="column" gap="sm">
+    <Box flexDirection="column" gap={sectionGap()}>
       {selection.active ? (
         <SelectionBar selection={selection.active} />
       ) : (

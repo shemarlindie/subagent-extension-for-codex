@@ -12,7 +12,7 @@ import { DisclosureRow } from "../../ui/disclosure.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Icon, type IconName } from "../../ui/icon.tsx";
 import { Marked } from "../../ui/marked.tsx";
-import { RowButton } from "../../ui/row-button.tsx";
+import { RowButton, rowInset } from "../../ui/row-button.tsx";
 import { updateSession, view } from "../../ui/view.ts";
 
 const ICONS: Record<PlanStep["status"], IconName> = {
@@ -99,7 +99,7 @@ export function PlanCard({ taskId, plan, working }: PlanCardProps) {
         />
       </RowButton>
       {!collapsed && (
-        <Box paddingLeft="xs">
+        <Box paddingLeft={rowInset()}>
           <PlanSteps steps={plan.steps} working={working && !plan.stale} />
         </Box>
       )}

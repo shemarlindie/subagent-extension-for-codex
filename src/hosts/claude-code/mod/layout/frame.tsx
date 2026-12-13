@@ -3,7 +3,7 @@ import type { RenderChildren } from "claude-code";
 import { READING_POSITION } from "../runtime/chat-reader.ts";
 import { Box } from "../ui/elements.ts";
 import { PopoverRoom } from "../ui/popover.tsx";
-import { view } from "../ui/view.ts";
+import { contentColumns, sectionGap, view } from "../ui/view.ts";
 import { hasNotices, Notices, PanelError } from "./notices.tsx";
 
 /** The widest a page gets, so a row's two ends stay near each other. */
@@ -43,7 +43,7 @@ export function Frame({
   above,
 }: FrameProps) {
   const { event } = view();
-  const { bodyColumns, scroll } = event.props;
+  const { scroll } = event.props;
   const desktop = event.surface === "desktop";
   const headerFloats = desktop && scroll.offset > 0;
   const notices = hasNotices() && <Notices />;
@@ -53,8 +53,8 @@ export function Frame({
     <Box justifyContent="center">
       <Box
         flexDirection="column"
-        gap="sm"
-        width={Math.min(bodyColumns, PAGE_COLUMNS)}
+        gap={sectionGap()}
+        width={Math.min(contentColumns(), PAGE_COLUMNS)}
         {...(desktop
           ? { minHeight: scroll.bodyRows, paddingTop: FOCUS_RING_ROOM }
           : {})}

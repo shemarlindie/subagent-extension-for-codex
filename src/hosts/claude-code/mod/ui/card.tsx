@@ -17,14 +17,15 @@ const FILL = "userMessageBackground";
 /** Content set apart from the page. */
 export function Card({ tone, filled = false, children }: CardProps) {
   // A fill has square corners without an edge, which costs the terminal two rows.
-  const edge = !filled || !isTerminal();
+  const terminal = isTerminal();
+  const edge = !filled || !terminal;
 
   return (
     <Box
       flexDirection="column"
       gap="xs"
       backgroundColor={FILL}
-      paddingX="md"
+      paddingX={terminal && edge ? "sm" : "md"}
       {...(edge
         ? {
             borderStyle: "round",
