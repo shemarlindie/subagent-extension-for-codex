@@ -4,7 +4,10 @@ import type {
   QuestionDraft,
   Task,
 } from "../../../../../panel/app/state/types.ts";
-import { questionAnswers } from "../../../../../panel/features/tasks/controls/question-answers.ts";
+import {
+  emptyAnswers,
+  questionAnswers,
+} from "../../../../../panel/features/tasks/controls/question-answers.ts";
 import { Action } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
 import { Box, Text } from "../../ui/elements.ts";
@@ -24,15 +27,7 @@ import {
 type Change = { preset?: string | string[]; custom?: string };
 
 const emptyDraft = (questions: Question[]): QuestionDraft => ({
-  values: {
-    answers: Object.fromEntries(
-      questions.map((question, index) => [
-        index,
-        question.multiSelect ? [] : "",
-      ]),
-    ),
-    custom: {},
-  },
+  values: emptyAnswers(questions),
   skipped: [],
   active: 0,
 });

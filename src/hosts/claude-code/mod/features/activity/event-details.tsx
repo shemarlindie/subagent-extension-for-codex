@@ -10,6 +10,7 @@ import {
 import { fieldLabel, scalarText } from "../../../../../core/shared/text.ts";
 import {
   eventTitle,
+  eventToolNames,
   responsePreview,
 } from "../../../../../panel/features/tasks/activity/activity-utils.ts";
 import { eventFields } from "../../../../../panel/features/tasks/activity/event-fields.ts";
@@ -199,25 +200,18 @@ type EventDetailsProps = {
 
 /** Every event behind a row, newest first, with its recorded data. */
 export function EventDetails({ events, rawOnly }: EventDetailsProps) {
-  const toolNames = new Map(
-    events.flatMap((event) => {
-      const tool = eventPayload(event, "tool.started");
-
-      return tool?.id ? [[tool.id, tool.name ?? "Tool"]] : [];
-    }),
-  );
+  const tools = eventToolNames(events);
 
   return (
     <Box flexDirection="column" gap="sm">
       {events.toReversed().map((event, index) => {
         const failed = activityFailed(event);
-        const id = eventPayload(event, "tool.completed")?.id;
 
         return (
           <Box flexDirection="column">
             {!rawOnly && (
               <Text weight="medium" {...(failed ? { color: "error" } : {})}>
-                {eventTitle(event, failed, id ? toolNames.get(id) : undefined)}
+                {eventTitle(event, failed, tools)}
               </Text>
             )}
             {!rawOnly && <EventBody event={event} />}

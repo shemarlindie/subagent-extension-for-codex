@@ -17,6 +17,7 @@ import { StructuredValue } from "../shared/structured-value.tsx";
 import { ActivityContent } from "./activity-content.tsx";
 import {
   eventTitle,
+  eventToolNames,
   RESPONSE_PREVIEW_LENGTH,
   responsePreview,
 } from "./activity-utils.ts";
@@ -198,13 +199,7 @@ export function EventDetails({
 }: EventDetailsProps) {
   const [initialNewestId] = useState(() => events.at(-1)?.id);
 
-  const toolNames = new Map(
-    events.flatMap((event) => {
-      const tool = eventPayload(event, "tool.started");
-
-      return tool?.id ? [[tool.id, tool.name ?? "Tool"]] : [];
-    }),
-  );
+  const tools = eventToolNames(events);
 
   return (
     <>
@@ -214,7 +209,6 @@ export function EventDetails({
         </p>
       )}
       {[...events].reverse().map((event) => {
-        const id = eventPayload(event, "tool.completed")?.id;
         const failed = activityFailed(event);
 
         return (
@@ -225,13 +219,7 @@ export function EventDetails({
             <div className="activity-body">
               {!rawOnly && (
                 <>
-                  <strong>
-                    {eventTitle(
-                      event,
-                      failed,
-                      id ? toolNames.get(id) : undefined,
-                    )}
-                  </strong>
+                  <strong>{eventTitle(event, failed, tools)}</strong>
                   <EventBody event={event} />
                 </>
               )}

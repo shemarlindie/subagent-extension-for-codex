@@ -13,6 +13,7 @@ import {
   delegateReadsReady,
   readFailure,
 } from "../../../../../panel/features/delegation/delegate-reads.ts";
+import { workspaceOptions } from "../../../../../panel/features/delegation/delegate-values.ts";
 import {
   taskProjects,
   taskWorkerStatus,
@@ -127,22 +128,7 @@ function WorkspaceFields({ dialog, draft }: DelegateFieldProps) {
         value={values.workspace_strategy}
         loading={statuses.settings === "loading" && !values.workspace_strategy}
         disabled={statuses.settings !== "ready"}
-        options={
-          inPlace
-            ? [
-                {
-                  value: "current_repo",
-                  label: "Project folder (edits apply directly)",
-                },
-              ]
-            : [
-                { value: "worktree", label: "Isolated worktree" },
-                {
-                  value: "current_repo",
-                  label: "Project folder (uncommitted changes)",
-                },
-              ]
-        }
+        options={workspaceOptions(inPlace)}
         onSelect={(value) =>
           update({
             workspace_strategy: value === "worktree" ? value : "current_repo",

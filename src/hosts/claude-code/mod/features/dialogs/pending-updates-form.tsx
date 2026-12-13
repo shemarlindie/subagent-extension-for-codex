@@ -2,6 +2,7 @@ import { formatOutcomeTimestamp } from "../../../../../panel/features/tasks/chat
 import { pendingUpdates } from "../../../../../panel/features/tasks/pending-updates/pending-update-tracker.ts";
 import {
   pendingUpdatesMessage,
+  selectedUpdates,
   UPDATE_LABELS,
 } from "../../../../../panel/features/tasks/pending-updates/pending-updates-message.ts";
 import { Action } from "../../ui/action.tsx";
@@ -28,14 +29,7 @@ export function PendingUpdatesForm() {
   const unchecked = new Set(local.get<number[]>(UNCHECKED, []));
   const tasks = pendingUpdates(state);
 
-  const selected = tasks
-    .map((task) => ({
-      ...task,
-      updates: task.updates.filter((u) => !unchecked.has(u.event_id)),
-    }))
-    .filter((task) => task.updates.length);
-
-  const ids = selected.flatMap((task) => task.updates.map((u) => u.event_id));
+  const { selected, ids } = selectedUpdates(tasks, unchecked);
 
   const check = (eventIds: number[]) => (checked: boolean) => {
     for (const id of eventIds) {
