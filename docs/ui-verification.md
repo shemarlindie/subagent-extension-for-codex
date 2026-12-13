@@ -32,9 +32,10 @@ Both commands accept the following options.
   one element. Use `--wait-hidden` to wait until all matches disappear. `--type`
   types into the focused field. `--press` presses a key such as `Enter`.
 - Repeat `--out file.png`, `--aria tree.yml` or `--log calls.json` at any step.
-  The log shows Codex bridge entries or Claude fixture tool names and arguments
-  in completion order. `--target <selector>` crops subsequent screenshots with
-  optional `--pad <px>`. Use `--target ''` to return to the whole panel.
+  The log shows Codex bridge entries or Claude fixture calls with arguments,
+  results and errors in completion order. It omits uploads and file pages.
+  `--target <selector>` crops subsequent screenshots with optional `--pad <px>`.
+  Use `--target ''` to return to the whole panel.
 - If a step fails, look for `*-failure.png` and `*-failure.yml` beside the first
   output. With only `--inspect`, look for `capture-failure.*` in the working
   directory. If a Claude Code scene fails to open, check the last drawing in

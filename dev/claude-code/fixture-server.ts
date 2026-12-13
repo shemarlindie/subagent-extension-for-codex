@@ -21,6 +21,10 @@ import {
   type ProjectEdits,
   type Settings,
 } from "../panel/host/host-helpers.ts";
+import {
+  inspectToolArgs,
+  inspectToolResult,
+} from "../panel/host/inspect-tool.ts";
 import { PREVIEW_THREAD } from "../panel/scenarios/scenario-context.ts";
 
 const {
@@ -76,7 +80,7 @@ registerPanelCall(server, async (name, args) => {
     log &&
     fetch(log, {
       method: "POST",
-      body: JSON.stringify({ name, args, ...extra }),
+      body: JSON.stringify({ name, args: inspectToolArgs(args), ...extra }),
     });
 
   let value;
@@ -98,7 +102,10 @@ registerPanelCall(server, async (name, args) => {
   if (host.slowAsyncReads) await delayFixtureRead(name);
   const change = fixtureProjectEdit(edits, name, value);
   if (change) edits = change;
-  await report({ edits: change });
+
+  if (name !== "app_wait_for_updates") {
+    await report({ edits: change, result: inspectToolResult(name, value) });
+  }
 
   return { result: value };
 });

@@ -17,6 +17,7 @@ import type { ProjectEdits } from "../../panel/host/host-helpers.ts";
 export type FixtureCall = {
   name: string;
   args: Record<string, unknown>;
+  result?: unknown;
   edits?: ProjectEdits;
   error?: string;
 };

@@ -5,7 +5,6 @@ import type {
   PreviewEvent,
 } from "../../claude-code/dev-host.ts";
 import type { ProjectEdits, Settings } from "./host-helpers.ts";
-import { inspectToolArgs } from "./panel-bridge.ts";
 
 type Props = {
   settings: Settings;
@@ -117,12 +116,13 @@ export function ClaudePreview({ settings, task, record, onEdits }: Props) {
           break;
 
         case "call": {
-          const { name, args, error, edits } = event.call;
+          const { name, args, result, error, edits } = event.call;
           if (edits) onEdits(edits);
 
           record(error ? "tool error" : "tool", {
             name,
-            arguments: inspectToolArgs(args),
+            arguments: args,
+            result,
             error,
           });
 

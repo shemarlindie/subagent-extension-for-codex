@@ -104,11 +104,7 @@ export function claudePreview(): Plugin {
           { host: command.host, task: command.task },
           {
             closed: done.promise,
-            onCall(call) {
-              if (call.name !== "app_wait_for_updates" || call.error) {
-                send({ type: "call", call });
-              }
-            },
+            onCall: (call) => send({ type: "call", call }),
           },
         );
 
