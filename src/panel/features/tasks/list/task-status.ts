@@ -1,11 +1,5 @@
 import type { RowKind } from "../../../../core/shared/tasks/task-status.ts";
 
-export {
-  rowStatus,
-  statusLabel,
-  stopped,
-} from "../../../../core/shared/tasks/task-status.ts";
-
 /**
  * A working task's dot pulses gray, and a queued one stays gray. One that
  * needs input or is paused by a rate limit needs attention and shows yellow.

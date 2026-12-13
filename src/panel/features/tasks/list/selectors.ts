@@ -3,7 +3,11 @@ import {
   projectKey,
 } from "../../../../core/shared/projects/project-key.ts";
 import { matchesSearch } from "../../../../core/shared/tasks/task-list.ts";
-import type { RowKind } from "../../../../core/shared/tasks/task-status.ts";
+import {
+  rowStatus,
+  stopped,
+  type RowKind,
+} from "../../../../core/shared/tasks/task-status.ts";
 import type {
   Filter,
   Question,
@@ -11,14 +15,7 @@ import type {
   Task,
 } from "../../../app/state/types.ts";
 import { isPinned, pinnedTasks } from "../pins/pin-order.ts";
-import {
-  rowStatus,
-  statusTone,
-  stopped,
-  type StatusTone,
-} from "./task-status.ts";
-
-export { statusLabel } from "./task-status.ts";
+import { statusTone, type StatusTone } from "./task-status.ts";
 
 /** Filter labels in display order. */
 export const FILTER_LABELS: Record<Filter, string> = {

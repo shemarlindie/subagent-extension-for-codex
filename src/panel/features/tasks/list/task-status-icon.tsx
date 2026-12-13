@@ -1,13 +1,11 @@
 import { memo } from "react";
 
-import { statusTone, type rowStatus } from "./task-status.ts";
+import type { RowKind } from "../../../../core/shared/tasks/task-status.ts";
+import { statusTone } from "./task-status.ts";
 
-type StatusPresentation = ReturnType<typeof rowStatus>;
-
-interface TaskStatusIconProps extends Pick<
-  StatusPresentation,
-  "kind" | "label"
-> {
+interface TaskStatusIconProps {
+  kind: RowKind;
+  label: string;
   decorative?: boolean;
 }
 

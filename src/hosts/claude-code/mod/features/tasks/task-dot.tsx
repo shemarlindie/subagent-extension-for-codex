@@ -1,9 +1,7 @@
 import type { PreviewTask } from "../../../../../core/shared/tasks/task-previews.ts";
+import { rowStatus } from "../../../../../core/shared/tasks/task-status.ts";
 import type { Task } from "../../../../../panel/app/state/types.ts";
-import {
-  rowStatus,
-  statusTone,
-} from "../../../../../panel/features/tasks/list/task-status.ts";
+import { statusTone } from "../../../../../panel/features/tasks/list/task-status.ts";
 import { Dot } from "../../ui/dot.tsx";
 
 type TaskDotProps = {

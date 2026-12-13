@@ -2,11 +2,11 @@ import {
   pinnedPlan,
   planProgress,
 } from "../../../../../core/shared/tasks/plan.ts";
+import { rowStatus } from "../../../../../core/shared/tasks/task-status.ts";
 import { titleCase } from "../../../../../core/shared/text.ts";
 import type { Task } from "../../../../../panel/app/state/types.ts";
 import { checkoutLabel } from "../../../../../panel/features/projects/selectors.ts";
 import { composerMode } from "../../../../../panel/features/tasks/chat/chat-model.ts";
-import { rowStatus } from "../../../../../panel/features/tasks/list/task-status.ts";
 import { taskWorkerIconName } from "../../../../../panel/features/tasks/list/worker-profile-icons.ts";
 import { isPinned } from "../../../../../panel/features/tasks/pins/pin-order.ts";
 import { IconAction } from "../../ui/action.tsx";

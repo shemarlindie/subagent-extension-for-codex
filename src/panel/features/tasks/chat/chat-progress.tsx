@@ -1,10 +1,10 @@
 import { currentActivityStatus } from "../../../../core/shared/tasks/activity/activity-status.ts";
 import { pinnedPlan } from "../../../../core/shared/tasks/plan.ts";
+import { rowStatus } from "../../../../core/shared/tasks/task-status.ts";
 import { useSnapshot } from "../../../app/state/controller-context.tsx";
 import type { Task } from "../../../app/state/types.ts";
 import { Presence } from "../../../shared/components/motion/presence.tsx";
 import { TaskStatusIcon } from "../list/task-status-icon.tsx";
-import { rowStatus } from "../list/task-status.ts";
 import { PlanCard } from "../plan/plan-card.tsx";
 import { composerMode } from "./chat-model.ts";
 

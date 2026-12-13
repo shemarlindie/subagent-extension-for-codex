@@ -1,7 +1,7 @@
 import { currentActivityStatus } from "../../../../../core/shared/tasks/activity/activity-status.ts";
 import { pinnedPlan } from "../../../../../core/shared/tasks/plan.ts";
+import { rowStatus } from "../../../../../core/shared/tasks/task-status.ts";
 import { composerMode } from "../../../../../panel/features/tasks/chat/chat-model.ts";
-import { rowStatus } from "../../../../../panel/features/tasks/list/task-status.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Box, Text } from "../../ui/elements.ts";
 import { Marked } from "../../ui/marked.tsx";

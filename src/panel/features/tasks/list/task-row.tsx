@@ -5,6 +5,7 @@ import {
   pinnedPlan,
   planProgress,
 } from "../../../../core/shared/tasks/plan.ts";
+import { rowStatus } from "../../../../core/shared/tasks/task-status.ts";
 import { labelFromKey } from "../../../../core/shared/text.ts";
 import { useController } from "../../../app/state/controller-context.tsx";
 import type { Task } from "../../../app/state/types.ts";
@@ -19,7 +20,7 @@ import { composerMode } from "../chat/chat-model.ts";
 import { isPinned } from "../pins/pin-order.ts";
 import { UnreadDot } from "../unread/unread-dot.tsx";
 import { TaskStatusIcon } from "./task-status-icon.tsx";
-import { rowStatus, statusTone } from "./task-status.ts";
+import { statusTone } from "./task-status.ts";
 import type { RowReorder } from "./use-pinned-reorder.ts";
 import type { TaskRowClick } from "./use-task-selection.ts";
 import { taskWorkerIconName } from "./worker-profile-icons.ts";
