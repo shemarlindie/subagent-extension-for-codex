@@ -34,6 +34,7 @@ const NoticeLine = ({
     <IconAction
       id={`${id}-dismiss`}
       icon="close"
+      iconSize={9}
       label="Dismiss"
       onPress={onDismiss}
     />
@@ -101,6 +102,7 @@ export function Notices() {
             id="failure-dismiss"
             label="Dismiss"
             icon="close"
+            iconSize={9}
             onPress={controller.dismissActionFailure}
           />
         </Notice>

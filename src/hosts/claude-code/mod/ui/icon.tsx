@@ -27,7 +27,9 @@ import { motion } from "./motion.ts";
 import { isTerminal } from "./view.ts";
 
 /** An icon's shapes on a grid 16 high, and the terminal's text for it. */
-type IconShape = { text: string; shapes: string; width?: number };
+type IconShape = { text: string; width?: number } & (
+  { file: string; turn?: number } | { shapes: string }
+);
 
 /** A shared icon, drawn `size` wide in the middle of the grid. */
 function shared(file: string, size: number, turn = 0) {
@@ -42,40 +44,39 @@ function shared(file: string, size: number, turn = 0) {
 }
 
 const ICONS = {
-  pin: { text: "✧", shapes: shared(pin, 14) },
-  unpin: { text: "×", shapes: shared(pinOff, 14) },
-  "expand-diagonal": { text: "↗", shapes: shared(expandDiagonal, 13.4) },
-  alert: { text: "!", shapes: shared(alert, 14) },
-  info: { text: "i", shapes: shared(info, 14) },
-  folder: { text: "×", shapes: shared(folder, 14) },
-  back: { text: "‹", shapes: shared(chevronDown, 12, 90) },
-  open: { text: "▾", shapes: shared(chevronDown, 9) },
-  closed: { text: "▸", shapes: shared(chevronDown, 9, -90) },
-  up: { text: "▴", shapes: shared(chevronDown, 9, 180) },
-  more: { text: "⋯", shapes: shared(moreHorizontal, 14) },
-  done: { text: "✓", shapes: shared(checkCircleFilled, 14) },
-  current: { text: "▸", shapes: shared(moreCircle, 14) },
-  progress: { text: "▸", shapes: shared(circleProgress, 14) },
-  pending: { text: "○", shapes: shared(circleDashed, 14) },
-  close: { text: "×", shapes: shared(close, 9) },
-  search: { text: "⌕", shapes: shared(search, 12) },
-  glasses: { text: "∞", shapes: shared(glasses, 12) },
-  "diff-search": { text: "±", shapes: shared(diffSearch, 12) },
-  code: { text: "<>", shapes: shared(code, 12) },
-  "quiet-constellation": { text: "◇", shapes: shared(quietConstellation, 12) },
-  agent: { text: "•", shapes: shared(childAgent, 14) },
-  attach: { text: "+", shapes: shared(paperclip, 12) },
-  send: { text: "➤", shapes: shared(paperPlane, 12) },
-  copy: { text: "⧉", shapes: shared(copy, 12) },
-  copySmall: { text: "⧉", shapes: shared(copy, 10) },
+  pin: { text: "✧", file: pin },
+  unpin: { text: "×", file: pinOff },
+  "expand-diagonal": { text: "↗", file: expandDiagonal },
+  alert: { text: "!", file: alert },
+  info: { text: "i", file: info },
+  folder: { text: "×", file: folder },
+  back: { text: "‹", file: chevronDown, turn: 90 },
+  open: { text: "▾", file: chevronDown },
+  closed: { text: "▸", file: chevronDown, turn: -90 },
+  up: { text: "▴", file: chevronDown, turn: 180 },
+  more: { text: "⋯", file: moreHorizontal },
+  done: { text: "✓", file: checkCircleFilled },
+  current: { text: "▸", file: moreCircle },
+  progress: { text: "▸", file: circleProgress },
+  pending: { text: "○", file: circleDashed },
+  close: { text: "×", file: close },
+  search: { text: "⌕", file: search },
+  glasses: { text: "∞", file: glasses },
+  "diff-search": { text: "±", file: diffSearch },
+  code: { text: "<>", file: code },
+  "quiet-constellation": { text: "◇", file: quietConstellation },
+  agent: { text: "•", file: childAgent },
+  attach: { text: "+", file: paperclip },
+  send: { text: "➤", file: paperPlane },
+  copy: { text: "⧉", file: copy },
   separator: {
     text: "|",
     width: 4,
     shapes:
       '<path d="M2 3v10" stroke-width="1" stroke-linecap="butt" opacity=".5"/>',
   },
-  refresh: { text: "↻", shapes: shared(refresh, 12) },
-  preview: { text: "⤢", shapes: shared(eye, 14) },
+  refresh: { text: "↻", file: refresh },
+  preview: { text: "⤢", file: eye },
   // The app has no such controls for a mod, so these are drawn here.
   "checkbox-off": {
     text: "☐",
@@ -112,15 +113,21 @@ export type IconName = keyof typeof ICONS;
 
 type IconProps = {
   name: IconName;
+  /** Size of a shared SVG inside the fixed 16 px slot. */
+  size?: number;
   dim?: boolean;
   /** Turns the icon, taking this many milliseconds each time around. */
   spin?: number;
 };
 
 /** A small picture in the text's color. Its button or text says what it means. */
-export function Icon({ name, dim = false, spin }: IconProps) {
-  const { text, shapes, width = 16 }: IconShape = ICONS[name];
+export function Icon({ name, size = 12, dim = false, spin }: IconProps) {
+  const icon: IconShape = ICONS[name];
+  const { text, width = 16 } = icon;
   if (isTerminal()) return <Text dimColor={dim}>{text}</Text>;
+
+  const shapes =
+    "file" in icon ? shared(icon.file, size, icon.turn) : icon.shapes;
 
   const drawn = spin
     ? `${motion("to { transform: rotate(1turn) }", spin, "linear")}<g class="moving">${shapes}</g>`

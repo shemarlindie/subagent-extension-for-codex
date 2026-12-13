@@ -166,6 +166,7 @@ export function FileDialogPage({ task, path }: FilePageProps) {
             <IconAction
               id="file-next"
               icon="closed"
+              iconSize={9}
               label="Next file"
               disabled={!next}
               onPress={() => next && show(next.path)}

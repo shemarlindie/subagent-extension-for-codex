@@ -126,7 +126,8 @@ function SentMessage({ message }: { message: ConversationMessage }) {
         <Box columnGap={0.7} alignItems="center" justifyContent="flex-end">
           <IconAction
             id={copyKey}
-            icon="copySmall"
+            icon="copy"
+            iconSize={10}
             inline
             label="Copy"
             onPress={(surface) => host.copy(message.text, surface)}

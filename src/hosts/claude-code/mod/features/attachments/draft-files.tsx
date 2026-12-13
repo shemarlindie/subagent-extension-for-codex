@@ -131,6 +131,7 @@ export function DraftFiles(draft: DraftFilesProps) {
           <IconAction
             id={`${key}-remove-${file.id}`}
             icon="close"
+            iconSize={9}
             label={`Remove ${file.name}`}
             onPress={() =>
               updateSession(scope, id, {

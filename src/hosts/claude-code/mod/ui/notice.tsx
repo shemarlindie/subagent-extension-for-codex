@@ -28,7 +28,10 @@ export function Notice({
 
   return (
     <Card tone={tone === "plain" ? undefined : tone}>
-      <Marked lines mark={<Icon name={icon ?? (warning ? "alert" : "info")} />}>
+      <Marked
+        lines
+        mark={<Icon name={icon ?? (warning ? "alert" : "info")} size={14} />}
+      >
         <Box flexDirection="column" flexShrink={1}>
           {heading && <Text weight="semibold">{heading}</Text>}
           {message && <Text>{message}</Text>}

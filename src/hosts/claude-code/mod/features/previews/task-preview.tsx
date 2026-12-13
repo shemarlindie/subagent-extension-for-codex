@@ -43,6 +43,7 @@ export function TaskPreview({ task }: TaskPreviewProps) {
           id="pin-preview"
           quiet
           icon={pinned ? "unpin" : "pin"}
+          iconSize={14}
           label={pinned ? "Unpin" : "Pin"}
           onPress={() => previews.pin(task.id)}
         />
@@ -50,6 +51,7 @@ export function TaskPreview({ task }: TaskPreviewProps) {
           id="open-sidebar"
           quiet
           icon="expand-diagonal"
+          iconSize={13.4}
           label={`Open in sidebar, ${task.title}, ${rowStatus(task).label}`}
           onPress={async () => {
             if (!previews.task(task.id)) return;
