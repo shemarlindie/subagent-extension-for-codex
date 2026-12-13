@@ -1,6 +1,6 @@
 import type { McpUiDisplayMode } from "@modelcontextprotocol/ext-apps/app-bridge";
 
-import { PANEL_THEMES, PANEL_WIDTHS } from "../presets.ts";
+import { CLAUDE_CODE, PANEL_THEMES, PANEL_WIDTHS } from "../presets.ts";
 import { previewTasks } from "../scenarios/fixtures.ts";
 import { threadLabel, type Settings, type Thread } from "./host-helpers.ts";
 
@@ -64,11 +64,11 @@ export function HostToolbar({
       <label>
         Surface
         <select
-          value={claude ? "claude" : "codex"}
-          onChange={(e) => onSurface(e.target.value === "claude")}
+          value={claude ? CLAUDE_CODE : "codex"}
+          onChange={(e) => onSurface(e.target.value === CLAUDE_CODE)}
         >
           <option value="codex">Codex</option>
-          <option value="claude">Claude Code</option>
+          <option value={CLAUDE_CODE}>Claude Code</option>
         </select>
       </label>
       {!claude && (

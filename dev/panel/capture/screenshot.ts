@@ -1,71 +1,14 @@
-import { parseArgs } from "node:util";
-
 import type { Page } from "@playwright/test";
 
-import { captureRun, checkOptions } from "./capture-run.ts";
+import { CLAUDE_CODE } from "../presets.ts";
+import {
+  captureRun,
+  captureSurface,
+  type CaptureRequest,
+} from "./capture-run.ts";
 import { preparePanelHost } from "./comparison-sources.ts";
 import { withPanel } from "./panel-video.ts";
-import {
-  captureOptions,
-  captureSteps,
-  hostSettings,
-  runSteps,
-  usage,
-} from "./steps.ts";
-
-const { values, positionals, tokens } = parseArgs({
-  allowPositionals: true,
-  tokens: true,
-  options: captureOptions,
-});
-
-const steps = captureSteps(tokens);
-const help = "npm run panel:screenshot -- [<link>] " + usage;
-
-if (values.help) {
-  console.log(help);
-  process.exit(0);
-}
-
-if (positionals.length > 1) throw new Error(help);
-await checkOptions(values);
-const host = hostSettings(values.host);
-
-const url = new URL(
-  positionals[0] ?? "/?display=fullscreen",
-  "http://127.0.0.1",
-);
-
-const [width, height] = values.size?.split("x").map(Number) ?? [];
-const panelSize = values.size ? { width, height } : undefined;
-
-if (values.task) {
-  url.searchParams.set("dw_task", values.task);
-  url.searchParams.set("dw_tab", "chat");
-
-  if (!url.searchParams.has("display")) {
-    url.searchParams.set("display", "fullscreen");
-  }
-
-  if (!url.searchParams.has("launch")) url.searchParams.set("launch", "global");
-}
-
-if (values.width) url.searchParams.set("width", values.width);
-if (values.theme) url.searchParams.set("theme", values.theme);
-
-if (values.base || values.task) {
-  if (url.searchParams.get("data") === "live" || host?.source === "live") {
-    throw new Error("Use fixtures with --base or --task.");
-  }
-
-  url.searchParams.set("data", "fixtures");
-}
-
-if (values.base && url.searchParams.get("surface") === "claude") {
-  throw new Error("Use mod:capture --base for Claude Code screenshots.");
-}
-
-const path = url.pathname + url.search;
+import { runSteps } from "./steps.ts";
 
 const LOG_POLL_MS = 250;
 const LOG_POLLS = 20;
@@ -92,28 +35,77 @@ async function log(page: Page) {
   return entries.reverse();
 }
 
-async function capture(file?: string, root?: string) {
-  if (root) await preparePanelHost(root);
+/** Capture a dev host link or open a Codex fixture by task ID. */
+export async function captureHost(
+  { values, host, steps }: CaptureRequest,
+  link?: string,
+) {
+  const url = new URL(link ?? "/?display=fullscreen", "http://127.0.0.1");
 
-  await withPanel(
-    path,
-    (session) =>
-      runSteps(
-        { ...session, log: () => log(session.page) },
-        steps,
-        Number(values.pad),
-        file,
-        !!root,
-      ),
-    { host, root, panelSize },
+  const [width, height] = values.size?.split("x").map(Number) ?? [];
+  const panelSize = values.size ? { width, height } : undefined;
+
+  if (values.task) {
+    url.searchParams.set("dw_task", values.task);
+    url.searchParams.set("dw_tab", "chat");
+
+    if (!url.searchParams.has("display")) {
+      url.searchParams.set("display", "fullscreen");
+    }
+
+    if (!url.searchParams.has("launch")) {
+      url.searchParams.set("launch", "global");
+    }
+  }
+
+  if (values.width) url.searchParams.set("width", values.width);
+  if (values.theme) url.searchParams.set("theme", values.theme);
+
+  if (values.base || values.task) {
+    if (url.searchParams.get("data") === "live" || host?.source === "live") {
+      throw new Error("Use fixtures with --base or --task.");
+    }
+
+    url.searchParams.set("data", "fixtures");
+  }
+
+  const surface = captureSurface(url.searchParams.get("surface"));
+
+  if (values.surface && values.surface !== surface) {
+    throw new Error("The link and --surface select different panels.");
+  }
+
+  if (values.base && surface === CLAUDE_CODE) {
+    throw new Error(
+      "Use --surface claude-code without a link to compare Claude Code screenshots.",
+    );
+  }
+
+  const path = url.pathname + url.search;
+
+  async function capture(file?: string, root?: string) {
+    if (root) await preparePanelHost(root);
+
+    await withPanel(
+      path,
+      (session) =>
+        runSteps(
+          { ...session, log: () => log(session.page) },
+          steps,
+          Number(values.pad),
+          file,
+          !!root,
+        ),
+      { host, root, panelSize },
+    );
+  }
+
+  await captureRun(
+    {
+      scene: "panel",
+      options: values,
+      report: { surface, path, host, panelSize, steps, pad: values.pad },
+    },
+    capture,
   );
 }
-
-await captureRun(
-  {
-    scene: "panel",
-    options: values,
-    report: { path, host, panelSize, steps, pad: values.pad },
-  },
-  capture,
-);

@@ -1,4 +1,5 @@
-// The dev host and standalone screenshots start with the same layout.
+// Shared by the dev host and capture commands.
+export const CLAUDE_CODE = "claude-code";
 export const DEFAULT_THEME = "light";
 export const PANEL_THEMES = { light: "Light", dark: "Dark" };
 export const DEFAULT_WIDTH = "480";

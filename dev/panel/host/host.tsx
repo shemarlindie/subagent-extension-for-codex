@@ -24,7 +24,7 @@ import {
   ICONS,
   type IconName,
 } from "../../../src/panel/shared/components/icons/icons.tsx";
-import { DEFAULT_THEME, DEFAULT_WIDTH } from "../presets.ts";
+import { CLAUDE_CODE, DEFAULT_THEME, DEFAULT_WIDTH } from "../presets.ts";
 import { PREVIEW_THREAD } from "../scenarios/fixtures.ts";
 import {
   previewPlanUsageStates,
@@ -165,7 +165,7 @@ const fixtureThreads = threadsOf(
 // The only export, so Fast Refresh can swap it in place. main.tsx mounts it.
 export function Host() {
   const [claude, setClaude] = useState(
-    () => new URLSearchParams(location.search).get("surface") === "claude",
+    () => new URLSearchParams(location.search).get("surface") === CLAUDE_CODE,
   );
 
   const [settings, setSettings] = useState(loadSettings);
@@ -492,7 +492,7 @@ export function Host() {
 
     updateLink(
       {
-        surface: next ? "claude" : "",
+        surface: next ? CLAUDE_CODE : "",
         ...(selected && {
           data: "fixtures",
           launch: "task",

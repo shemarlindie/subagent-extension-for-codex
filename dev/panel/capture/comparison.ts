@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { FrameLocator, Page } from "@playwright/test";
 
 import { baseBundle } from "../../claude-code/capture/session.ts";
+import { CLAUDE_CODE } from "../presets.ts";
 import {
   devServer,
   withBrowser,
@@ -114,7 +115,7 @@ async function recordSide(
 
   const claude =
     new URL(options.path, "http://127.0.0.1").searchParams.get("surface") ===
-    "claude";
+    CLAUDE_CODE;
 
   const checkout =
     revision ?? (source && "checkout" in source ? source.checkout : undefined);

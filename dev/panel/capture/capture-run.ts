@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { parseArgs } from "node:util";
 
-import { PANEL_THEMES, PANEL_WIDTHS } from "../presets.ts";
+import { CLAUDE_CODE, PANEL_THEMES, PANEL_WIDTHS } from "../presets.ts";
 import { withBrowser } from "./capture-browser.ts";
 import { compare } from "./compare.ts";
 import {
@@ -10,11 +10,28 @@ import {
   resolveCommit,
   withRevision,
 } from "./comparison-sources.ts";
-import type { captureOptions } from "./steps.ts";
+import type { captureOptions, captureSteps } from "./steps.ts";
 
 type Options = ReturnType<
   typeof parseArgs<{ options: typeof captureOptions }>
 >["values"];
+
+export type CaptureRequest = {
+  values: Options;
+  host?: Record<string, unknown>;
+  steps: ReturnType<typeof captureSteps>;
+};
+
+/** Reject typos before a capture silently falls back to the Codex panel. */
+export function captureSurface(value?: string | null) {
+  const surface = value ?? "codex";
+
+  if (surface !== "codex" && surface !== CLAUDE_CODE) {
+    throw new Error("Choose codex or claude-code for the panel surface.");
+  }
+
+  return surface;
+}
 
 export async function checkOptions({ width, theme, task, size, pad }: Options) {
   if (!Number.isFinite(Number(pad)) || Number(pad) < 0) {
@@ -49,13 +66,12 @@ export async function checkOptions({ width, theme, task, size, pad }: Options) {
 type Run = {
   scene: string;
   options: Options;
-  tree?: boolean;
   report: Record<string, unknown>;
 };
 
 /** Compare the final view using one fixture setup and this checkout's dependencies. */
 export async function captureRun(
-  { scene, options, tree, report }: Run,
+  { scene, options, report }: Run,
   capture: (file?: string, root?: string) => Promise<void>,
 ) {
   if (
@@ -72,7 +88,7 @@ export async function captureRun(
   await mkdir(dir, { recursive: true });
   const out = await mkdtemp(join(dir, scene + "-"));
   console.log(out);
-  const ext = tree ? ".json" : ".png";
+  const ext = options.tree ? ".json" : ".png";
   const after = join(out, (base ? "after" : scene) + ext);
   const before = join(out, "before" + ext);
   let stage = "working tree";
@@ -94,7 +110,7 @@ export async function captureRun(
 
       changed = !a.equals(b);
 
-      if (!tree && changed) {
+      if (!options.tree && changed) {
         const result = await withBrowser(undefined, (browser) =>
           compare(browser, a, b),
         );

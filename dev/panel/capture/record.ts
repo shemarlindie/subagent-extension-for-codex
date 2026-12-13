@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 
 import { DEFAULT_WIDTH } from "../presets.ts";
-import { checkOptions } from "./capture-run.ts";
+import { captureSurface, checkOptions } from "./capture-run.ts";
 import { withComparison } from "./comparison.ts";
 import { playActions, withPanel } from "./panel-video.ts";
 import { captureOptions, interactionOptions, interactions } from "./steps.ts";
@@ -46,6 +46,7 @@ if (!Number.isFinite(playMs) || playMs < 0) {
 }
 
 const url = new URL(link, "http://127.0.0.1");
+captureSurface(url.searchParams.get("surface"));
 
 if (url.searchParams.get("data") === "live") {
   throw new Error("Record fixtures only.");

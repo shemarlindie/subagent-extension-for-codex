@@ -4,6 +4,7 @@
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 
 import { HOST_SETTINGS_KEY } from "../host/host-helpers.ts";
+import { CLAUDE_CODE } from "../presets.ts";
 import {
   cropWithinViewport,
   rectangleBounds,
@@ -188,7 +189,7 @@ export async function playActions(
 export async function waitForPanel(page: Page, panel: FrameLocator) {
   const params = new URL(page.url()).searchParams;
 
-  if (params.get("surface") !== "claude") {
+  if (params.get("surface") !== CLAUDE_CODE) {
     await panel.locator("body *").first().waitFor();
 
     return;

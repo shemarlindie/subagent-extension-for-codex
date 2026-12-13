@@ -8,17 +8,19 @@ service connections and [fixture recording](development.md#recorded-fixtures).
 
 ## Drive either panel
 
-Find a task ID with `npm run panel:fixtures`. Start with `--inspect` to see
-roles and names. Use `--help` for command options.
+`npm run panel:capture` defaults to Codex. Add `--surface claude-code` for
+Claude Code. Find task IDs with `npm run panel:fixtures`. Use `--inspect` for
+roles and names or `--help` for options.
 
 ```sh
-npm run panel:screenshot -- --task preview-plan --inspect
-npm run mod:capture -- --task preview-plan --inspect
-npm run mod:capture -- list --click open-search --type config --press Enter \
+npm run panel:capture -- --task preview-plan --inspect
+npm run panel:capture -- --surface claude-code --task preview-plan --inspect
+npm run panel:capture -- --surface claude-code list \
+  --click open-search --type config --press Enter \
   --click task-preview-question --wait 'role=button[name="YAML"]' --out question.png
 ```
 
-Both commands accept the following options.
+Both panels support these options.
 
 - `--task <id>` opens a fixture's Chat. Choose `--width 360`, `480` or `760`, or
   set `--size WIDTHxHEIGHT` in pixels. Use `--theme light` or `dark`.
@@ -45,11 +47,11 @@ Both commands accept the following options.
 ### Compare revisions
 
 ```sh
-npm run panel:screenshot -- --task preview-plan --base HEAD
-npm run mod:capture -- --task preview-plan --base HEAD
+npm run panel:capture -- --task preview-plan --base HEAD
+npm run panel:capture -- --surface claude-code --task preview-plan --base HEAD
 ```
 
-Without an explicit output, each command prints a new directory containing the
+Without an explicit output, the command prints a new directory containing the
 final view and `report.json`. Use `--dir <folder>` to choose its parent.
 `--base <ref>` replays the steps against a trusted Git revision using the
 current fixtures and dependencies. It compares the final view and saves
@@ -63,9 +65,9 @@ The default is 480 px wide and 900 px high in the light theme. Check 360 px for
 narrow layouts and 760 px for wide ones.
 
 ```sh
-npm run mod:capture -- task
-npm run mod:capture -- checkout --width 360 --theme dark --base HEAD
-npm run mod:capture -- discard --width 760
+npm run panel:capture -- --surface claude-code task
+npm run panel:capture -- --surface claude-code checkout --width 360 --theme dark --base HEAD
+npm run panel:capture -- --surface claude-code discard --width 760
 ```
 
 Install [Claude Code](claude-code-mod.md#claude-code-api) on your PATH or set
@@ -87,10 +89,10 @@ Omit `--task` to use a prepared scene. Choose `task` (default), `list`, `chat`,
 Choose a different mode when checking host behavior.
 
 - `--tree` saves the CLI drawing as JSON without the app or Chromium.
-- `--surface terminal` records the interactive CLI and renders its output with
+- `--platform terminal` records the interactive CLI and renders its output with
   xterm.js. It requires Unix and Python 3 and supports only `task`. Terminal and
   tree captures take `--size` in columns and rows and skip browser steps.
-- `--surface vscode` and `--surface mobile` request separate CLI drawings.
+- `--platform vscode` and `--platform mobile` request separate CLI drawings.
   Screenshots simulate them with the desktop renderer. Verify native behavior in
   each app.
 
@@ -130,10 +132,12 @@ where they look different.
 
 ### Screenshot command
 
-For one panel state, pass a dev host link and the steps that reach the state:
+A dev host link selects the panel through its `surface` parameter. Pass the link
+without `--surface`. For Claude Code screenshot comparisons, use
+`--surface claude-code` with a scene or task instead of a link.
 
 ```sh
-npm run panel:screenshot -- "/?data=fixtures&display=fullscreen&dw_page=settings&dw_section=about" \
+npm run panel:capture -- "/?data=fixtures&display=fullscreen&dw_page=settings&dw_section=about" \
   --click 'role=region[name="Codex"] >> role=button[name=/CLI upgrade/]' \
   --wait 'role=region[name="Codex"] >> text="Upgrade"' \
   --target 'role=region[name="Codex"]' --pad 12 --out codex.png
@@ -200,7 +204,7 @@ host link and ordered actions. The command saves `panel.mp4` in `--dir`. Use
 `--play <ms>` for a minimum playback duration.
 
 ```sh
-npm run panel:record -- '/?surface=claude&dw_task=preview-edit-log' \
+npm run panel:record -- '/?surface=claude-code&dw_task=preview-edit-log' \
   --click '[data-press-key="tab-changes"]' --wait 'text=added.txt' --dir tabs
 ```
 
@@ -251,7 +255,7 @@ For layout checks, freeze the fixture clock at `--start <ms>` and inspect
 `--play 0` is the default. Interactions and UI animations still run.
 
 ```sh
-npm run panel:record -- '/?surface=claude&dw_task=preview-live-conversation' \
+npm run panel:record -- '/?surface=claude-code&dw_task=preview-live-conversation' \
   --base HEAD --start 22000 --play 0 --dir replies
 ```
 
@@ -390,10 +394,10 @@ task tab (`chat`, `activity`, `changes` or `details`) or a settings section.
 - Codex opens by default. Try
   `/?display=fullscreen&launch=global&dw_task=preview-plan&dw_tab=chat`.
 - For Claude Code, try
-  `/?surface=claude&dw_task=preview-edit-log&dw_tab=changes` or
-  `/?surface=claude&dw_page=settings&dw_section=about`. The Bridge log skips
-  successful update polls. Switching surfaces or closing the tab ends the CLI
-  session.
+  `/?surface=claude-code&dw_task=preview-edit-log&dw_tab=changes` or
+  `/?surface=claude-code&dw_page=settings&dw_section=about`. The Bridge log
+  skips successful update polls. Switching surfaces or closing the tab ends the
+  CLI session.
 
 Codex also accepts `data`, `display` and the panel's other `dw_*` parameters.
 The following table includes Codex host capabilities.

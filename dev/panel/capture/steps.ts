@@ -26,6 +26,9 @@ const actions = {
 
 export const captureOptions = {
   ...actions,
+  surface: { type: "string" },
+  platform: { type: "string" },
+  tree: { type: "boolean" },
   pad: { type: "string", default: "0" },
   host: { type: "string" },
   task: { type: "string" },
@@ -36,12 +39,6 @@ export const captureOptions = {
   dir: { type: "string" },
   help: { type: "boolean" },
 } as const;
-
-export const usage = `[--task <fixture-id>] [--width <px>|--size WxH] [--theme light|dark] [--host '<json>']
-  [--click|--hover|--wait|--wait-hidden <selector>] [--type <text>] [--press <key>]
-  [--target <selector>] [--pad <px>] [--inspect] [--aria|--log|--out <file>]...
-  [--base <ref>] [--dir <folder>]
-Run npm run panel:fixtures for task IDs. See docs/ui-verification.md.`;
 
 type Action = keyof typeof actions;
 

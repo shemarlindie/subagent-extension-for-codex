@@ -59,7 +59,7 @@ Use `npm run projects` to manage
 In the Codex dev host, **Data: live** connects to the workers in the running
 service. [Demo](#demo) shows how to pair the dev host with the fixture worker.
 
-Use `npm run panel:screenshot` or `npm run mod:capture` to
+Use `npm run panel:capture` to
 [drive either panel](ui-verification.md#drive-either-panel) with fixtures. For
 terminal checks, run `npm run dev:mod`, then the `claude --plugin-dir` command
 it prints. Enter `/delegated-work` to open the pane. Panel settings last only
