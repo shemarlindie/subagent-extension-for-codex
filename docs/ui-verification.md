@@ -195,9 +195,17 @@ final state, so record them instead.
 
 ## Recordings
 
-Run a [script](#screenshot-scripts) that calls `record`. Install Playwright
-Chromium and FFmpeg. For example, record a streamed reply from the chat
-timeline:
+Install Playwright Chromium and FFmpeg. Record either fixture panel with a dev
+host link and ordered actions. The command saves `panel.mp4` in `--dir`. Use
+`--play <ms>` for a minimum playback duration.
+
+```sh
+npm run panel:record -- '/?surface=claude&dw_task=preview-edit-log' \
+  --click '[data-press-key="tab-changes"]' --wait 'text=added.txt' --dir tabs
+```
+
+For custom captures, run a [script](#screenshot-scripts) that calls `record`.
+For example, record a streamed reply from the chat timeline:
 
 ```ts
 import { withPanel } from "./dev/panel/capture/panel-video.ts";

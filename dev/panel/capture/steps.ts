@@ -6,13 +6,17 @@ import type { ScreenshotOptions } from "./panel-screenshot.ts";
 
 const step = { type: "string", multiple: true } as const;
 
-const actions = {
+export const interactionOptions = {
   click: step,
   hover: step,
   wait: step,
   "wait-hidden": step,
   type: step,
   press: step,
+} as const;
+
+const actions = {
+  ...interactionOptions,
   target: step,
   out: step,
   aria: step,
@@ -115,24 +119,48 @@ export async function saveFailure(
     .catch(() => {});
 }
 
+export function interactions({
+  page,
+  panel,
+  locate = (selector) => panel.locator(selector),
+  type = (value) => page.keyboard.type(value),
+  click = (element) => element.click(),
+  hover = (element) => element.hover(),
+}: Pick<Driver, "page" | "panel"> & Partial<Driver>) {
+  return {
+    click: (value) => click(locate(value)),
+    hover: (value) => hover(locate(value)),
+    wait: (value) => locate(value).waitFor(),
+    "wait-hidden": (value) =>
+      locate(value)
+        .filter({ visible: true })
+        .first()
+        .waitFor({ state: "hidden" }),
+    type,
+    press: (value) => page.keyboard.press(value),
+  } satisfies Record<
+    keyof typeof interactionOptions,
+    (value: string) => Promise<unknown>
+  >;
+}
+
 /** Replay the same ordered actions in the Codex iframe or the desktop pane. */
 export async function runSteps(
-  {
-    page,
-    panel,
-    locate = (selector) => panel.locator(selector),
-    type = (value) => page.keyboard.type(value),
-    click,
-    hover,
-    waitForAnimations,
-    screenshot,
-    log,
-  }: Driver,
+  driver: Driver,
   steps: Step[],
   pad: number,
   final?: string,
   base = false,
 ) {
+  const {
+    page,
+    panel,
+    locate = (selector: string) => panel.locator(selector),
+    waitForAnimations,
+    screenshot,
+    log,
+  } = driver;
+
   page.setDefaultTimeout(10000);
 
   const tree = () => panel.locator("body").ariaSnapshot({ timeout: 2000 });
@@ -144,16 +172,7 @@ export async function runSteps(
   };
 
   const run: Record<Action, (value: string) => Promise<unknown> | void> = {
-    click: (value) => click(locate(value)),
-    hover: (value) => hover(locate(value)),
-    wait: (value) => locate(value).waitFor(),
-    "wait-hidden": (value) =>
-      locate(value)
-        .filter({ visible: true })
-        .first()
-        .waitFor({ state: "hidden" }),
-    type,
-    press: (value) => page.keyboard.press(value),
+    ...interactions(driver),
     target: (value) => {
       target = value ? locate(value) : undefined;
     },

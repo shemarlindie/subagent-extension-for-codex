@@ -171,6 +171,43 @@ async function recordPanel(
   });
 }
 
+/** The desktop shell loads before its CLI session draws the first pane. */
+export async function waitForPanel(page: Page, panel: FrameLocator) {
+  const params = new URL(page.url()).searchParams;
+
+  if (params.get("surface") !== "claude") {
+    await panel.locator("body *").first().waitFor();
+
+    return;
+  }
+
+  await page.locator(".frame iframe").waitFor();
+
+  await page
+    .locator(".preview-status[role=status]")
+    .waitFor({ state: "hidden" });
+
+  const error = await page
+    .locator(".preview-status[role=alert]")
+    .allTextContents();
+
+  if (error.length) throw new Error(error.join(", "));
+
+  if (params.has("dw_task") && !params.has("dw_page")) {
+    await panel.locator('[data-press-key="task-back"]').waitFor();
+  } else {
+    await panel.locator("[data-press-key]").first().waitFor();
+
+    await panel
+      .getByText("Loading tasks…", { exact: true })
+      .waitFor({ state: "hidden" });
+  }
+
+  await panel
+    .getByText("Loading messages…", { exact: true })
+    .waitFor({ state: "hidden" });
+}
+
 /**
  * Opens a dev host path, such as `/?display=fullscreen&dw_task=<id>`. `host`
  * settings are saved in the host's storage before the page loads, and the
@@ -238,7 +275,7 @@ export async function withPanel(
 
     // Fixtures render with the first frame. Wait for fonts and entry
     // animations, but not for a fixture that keeps streaming.
-    await panel.locator("body *").first().waitFor();
+    await waitForPanel(page, panel);
 
     await panel
       .locator("body")
