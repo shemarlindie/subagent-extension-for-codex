@@ -173,9 +173,6 @@ task there through completion. Use **Open in sidebar** above the composer or on
 a task's original chat preview to return to that task. Chat previews require a
 successful `start_task` result with a task ID for this conversation.
 
-Previews during live delegation on Desktop and pane support in VS Code and on
-mobile remain unverified.
-
 - **Attach** accepts a file path, absolute or relative to the session folder.
   Each file can be up to 4 MiB.
 - The terminal keeps local **Open** links. Opening them depends on the terminal.
