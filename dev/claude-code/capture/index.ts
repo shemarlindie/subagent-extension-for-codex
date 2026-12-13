@@ -17,7 +17,7 @@ import {
 import { DEFAULT_THEME, DEFAULT_WIDTH } from "../../panel/presets.ts";
 import { desktop, desktopDriver } from "./desktop.ts";
 import { drawing } from "./drawing.ts";
-import { scenes } from "./scenes.ts";
+import { captureScenes, sceneTask } from "./scenes.ts";
 import { baseBundle, cli, withSession } from "./session.ts";
 import { terminal } from "./terminal.ts";
 
@@ -30,6 +30,9 @@ const { values, positionals, tokens } = parseArgs({
     tree: { type: "boolean" },
   },
 });
+
+const host = hostSettings(values.host);
+const scenes = captureScenes(host?.launch === "global");
 
 if (values.help) {
   console.log(
@@ -44,7 +47,6 @@ if (values.help) {
 
 const { surface, theme = DEFAULT_THEME, tree, task } = values;
 const steps = captureSteps(tokens);
-const host = hostSettings(values.host);
 
 if (host?.source !== undefined && host.source !== "fixtures") {
   throw new Error("Claude Code captures use fixtures only.");
@@ -199,7 +201,7 @@ async function capture(file?: string, root?: string) {
           !!root,
         );
       },
-      { host, task },
+      { host, task: task ?? sceneTask(scene) },
     );
 
   if (tree) return run();
