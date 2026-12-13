@@ -319,7 +319,7 @@ export function register(on: On) {
             anchor="above"
             bottom={0.5}
             right={1.25}
-            width={22}
+            width={19}
             height={2}
           >
             <Client

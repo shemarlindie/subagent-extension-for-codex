@@ -20,6 +20,7 @@ const Launcher: ClientModule<{ title: string }, boolean> = (
     width: "100%",
     height: "100%",
     flexDirection: "row",
+    paddingX: 0,
     gap: 1,
     alignItems: "center",
     justifyContent: "center",
