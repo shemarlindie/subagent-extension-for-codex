@@ -1,10 +1,10 @@
 # UI verification
 
-Use the [design review](#design-review) for both panels. For the Claude Code
-pane, follow [mod verification](claude-code-mod.md#build-and-verification). The
-[interactive browser workflow](#workflow) covers both panels.
-[Local development](development.md#panel-dev-host) covers dev host setup, live
-service connections and [fixture recording](development.md#recorded-fixtures).
+Check both panels against the [design review](#design-review). For interactive
+checks, see the [browser workflow](#workflow) and
+[Claude Code verification](claude-code-mod.md#build-and-verification).
+[Local development](development.md#panel-dev-host) covers setup and
+[fixture recording](development.md#recorded-fixtures).
 
 ## Drive either panel
 
@@ -19,8 +19,6 @@ npm run panel:capture -- --surface claude-code list \
   --click open-search --type config --press Enter \
   --click task-preview-question --wait 'role=button[name="YAML"]' --out question.png
 ```
-
-Both panels support these options.
 
 - `--task <id>` opens a fixture's Chat. Choose `--width 360`, `480` or `760`, or
   set `--size WIDTHxHEIGHT` in pixels. Use `--theme light` or `dark`.
@@ -60,9 +58,8 @@ from the working tree. Differences do not fail the command.
 
 ## Claude Code pane captures
 
-Start with a desktop replay. Use the same widths as the Codex panel dev host.
-The default is 480 px wide and 900 px high in the light theme. Check 360 px for
-narrow layouts and 760 px for wide ones.
+Start with desktop replay (480 × 900 px, light theme). Check 360 px for narrow
+layouts and 760 px for wide ones.
 
 ```sh
 npm run panel:capture -- --surface claude-code task
@@ -80,16 +77,14 @@ another location, set `CLAUDE_DESKTOP_ASAR` to the path to `ion-dist.asar`.
 Desktop updates can break replay. Terminal captures and `--tree` work without
 Claude Desktop.
 
-The command and dev host run the built mod in a temporary home and project with
-the fixture MCP server. A local endpoint rejects model calls. For desktop steps,
-use Playwright selectors or control keys such as `open-search`. The replay sends
-input to the CLI and redraws when it receives updates. Verify native focus,
-scrolling and app shortcuts in the host.
+Captures and the dev host run the mod in an isolated project with a fixture MCP
+server. A local endpoint rejects model calls. For desktop steps, use Playwright
+selectors or control keys such as `open-search`. The replay sends input to the
+CLI and redraws when it receives updates. Verify native focus, scrolling and app
+shortcuts in the host.
 
 Omit `--task` to use a prepared scene. Choose `task` (default), `list`, `chat`,
 `changes`, `settings`, `checkout`, `projects`, `removal` or `discard`.
-
-Choose a different mode when checking host behavior.
 
 - `--tree` saves the CLI drawing as JSON without Chromium.
 - `--platform terminal` records the interactive CLI and renders its output with

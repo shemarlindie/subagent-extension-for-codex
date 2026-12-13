@@ -11,7 +11,7 @@ establish compatibility with every desktop release.
 
 ## Panel surfaces
 
-The panel advertises `inline` and `fullscreen` display modes and prefers
+The Codex panel advertises `inline` and `fullscreen` display modes and prefers
 `inline`. Display modes are hints, and the host owns placement.
 
 | Entrypoint                                     | Opens                                     |
@@ -167,20 +167,20 @@ Claude Code 2.1.341 or later can delegate through the plugin's `subx` MCP
 server. Enter `/delegated-work` to open the pane, or ask Claude to open a
 specific task with `open_panel`.
 
-In the desktop app, we opened the pane, started tasks from the pane and chat,
-and received worker updates in chat. We ran every page in the terminal. For VS
-Code and mobile, we checked the main pages only in simulations. See
-[versions checked](claude-code-mod.md#claude-code-api).
-
-The pane differs from the [Codex panel](panel-guide.md) in a few ways.
+An earlier desktop build started tasks from chat and the pane and delivered
+updates to chat. We checked the redesign in the terminal and replayed graphical
+views in Chromium. The redesign still needs native checks on desktop, VS Code
+and mobile. See [versions checked](claude-code-mod.md#claude-code-api).
 
 - **Attach** accepts a file path, absolute or relative to the session folder.
-  Type or paste the path. Each file can be up to 4 MiB.
+  Each file can be up to 4 MiB.
 - The terminal keeps local **Open** links. Opening them depends on the terminal.
   Desktop, VS Code and mobile receive plain text for `file:` links.
 - Desktop and supported terminals can display PNGs. VS Code and mobile show the
   image description. The pane can display SVGs outside the terminal. HTML and
   JPEG visuals have no inline preview.
+- Desktop shows message actions on hover or keyboard focus. The terminal keeps
+  them visible.
 - Menus open in place in the terminal. Press Tab to move between buttons and
   Enter to activate one. Use the arrow keys in selection fields.
 - In either task form, **Choose** searches checkouts by project, branch or path.
@@ -189,7 +189,7 @@ The pane differs from the [Codex panel](panel-guide.md) in a few ways.
 - Use **Queue** and the **Undo** and **Redo** menu items in place of keyboard
   shortcuts. The task list has no Shift range selection.
 
-In narrow terminals, Claude Code may defer a pane Claude opens. Enter
+In narrow terminals, Claude Code may delay opening the pane. Enter
 `/delegated-work` to open it yourself. If the pane can't connect after a
 mid-session install, reconnect `subx` in `/mcp` or restart Claude Code.
 

@@ -323,18 +323,17 @@ Expand a child to read its tools, messages and result. Finished, failed and
 interrupted children move into history. If the parent turn ends without a
 recorded outcome for a child, its card shows **Outcome not reported**.
 
-[Attachments](mcp-reference.md#attachments) on the request or a follow-up show
-as chips under it, with a summary on hover or focus. Chips that don't fit fold
-behind **+N more**, and a chip opens its attachment in Codex's viewer, or the
-panel's file viewer in
-[hosts that can't open files](host-capabilities.md#opening-files).
+In **New task**, **Advanced task** or a follow-up,
+[attach up to 20 files](mcp-reference.md#attachments) totaling 50 MiB per
+message.
 
-In **New task**, **Advanced task** or a follow-up, attach up to 20 files
-totaling 50 MiB per message. In the
-[Claude Code pane](host-capabilities.md#claude-code), attach files by path. In
-Codex or the browser, choose **Attach files**, drop files onto the message, or
-paste a file or screenshot. Select a chip to open its file before sending. The
-panel previews text and images. Workers open other files with their own tools.
+- In [Claude Code](host-capabilities.md#claude-code), enter a file path. Expand
+  a sent attachment to inspect it.
+- In Codex or the browser, choose **Attach files**, drop files onto the message
+  or paste a file or screenshot. Select a chip to preview text and images before
+  sending. After sending, hover or focus for a summary. Select a chip to open
+  the file in [the available viewer](host-capabilities.md#opening-files). Extra
+  chips fold behind **+N more**.
 
 Your messages and the parent agent's offer **Copy message** and the time sent.
 Actions appear on hover or keyboard focus, and stay visible on touch devices.

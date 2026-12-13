@@ -56,9 +56,6 @@ Use `npm run projects` to manage
 | `npm run demo`    | Interactive service testing with disposable data            | Fixture worker with no model calls                     |
 | `npm run dev`     | Backend development                                         | Claude and Codex model calls can incur costs           |
 
-In the Codex dev host, **Data: live** connects to the workers in the running
-service. [Demo](#demo) shows how to pair the dev host with the fixture worker.
-
 Use `npm run panel:capture` to
 [drive either panel](ui-verification.md#drive-either-panel) with fixtures. For
 terminal checks, run `npm run dev:mod`, then the `claude --plugin-dir` command
@@ -151,8 +148,9 @@ at `/service`. The proxy adds the admin token server-side and drops the browser
   `admin-token`.
 - Start the service first, and restart Vite after the service changes ports.
 
-For Claude execution against throwaway data, give both processes the same data
-directory. The dev host reads the service's port from `service.json`:
+For a fixture worker, follow [Demo](#demo). For Claude execution against
+throwaway data, give both processes the same data directory. The dev host reads
+the service's port from `service.json`:
 
 ```sh
 SUBAGENT_PLATFORM_DATA=/tmp/panel-dev PORT=4399 npm run dev
@@ -325,8 +323,8 @@ To pair fixture worker tasks with UI hot reload:
    SUBAGENT_PLATFORM_URL=http://127.0.0.1:17317 npm run dev:ui
    ```
 
-3. Open `http://127.0.0.1:5317`, choose **Data: live** and **Launch: global**,
-   then **Relaunch**.
+3. Open `http://127.0.0.1:5317`, choose **Codex**, **Data: live** and **Launch:
+   global**, then **Relaunch**.
 4. Select the demo repository in New task.
 
 The panel sends real requests, so you can create tasks, send follow-ups, answer
@@ -362,15 +360,16 @@ curl -s http://127.0.0.1:17317/api/tools/get_settings \
 
 ## What reloads when
 
-| Change                                 | To see it                                                               |
-| -------------------------------------- | ----------------------------------------------------------------------- |
-| `src/panel/` in the dev host           | Nothing. Fast Refresh applies it                                        |
-| `src/panel/` in Codex or the console   | `npm run build`, then reopen the panel or reload the page               |
-| `src/panel/` or the mod in Claude Code | `npm run dev:mod`, then restart the session                             |
-| Service code                           | `npm run dev` restarts automatically. Restart `npm start` after a build |
-| Shared modules                         | Refresh the panel as above. `npm run dev` restarts automatically        |
-| Tool metadata or panel resource URI    | Restart the service, then reload the MCP connection in Codex            |
-| `.env` or `vite.config.ts`             | Restart the affected processes                                          |
+| Change                               | To see it                                                               |
+| ------------------------------------ | ----------------------------------------------------------------------- |
+| `src/panel/` in the Codex dev host   | Nothing. Fast Refresh applies it                                        |
+| `src/panel/` in Codex or the console | `npm run build`, then reopen the panel or reload the page               |
+| Claude Code pane in the dev host     | Choose **Relaunch**                                                     |
+| Claude Code terminal fixture         | Run `npm run dev:mod`, then restart the session                         |
+| Service code                         | `npm run dev` restarts automatically. Restart `npm start` after a build |
+| Shared modules                       | Refresh the panel as above. `npm run dev` restarts automatically        |
+| Tool metadata or panel resource URI  | Restart the service, then reload the MCP connection in Codex            |
+| `.env` or `vite.config.ts`           | Restart the affected processes                                          |
 
 The service reads panel HTML from `dist/` on each resource request, so a rebuilt
 UI needs no restart.
@@ -517,8 +516,9 @@ Restart the host to load the new proxy and skills. For same-version backend
 changes, stop the service too. The next proxy call starts it again. After
 uninstalling, close existing host connections so the service can exit when idle.
 
-The script honors `CODEX_BIN`, `CODEX_HOME` and the shell's
-`SUBAGENT_PLATFORM_DATA`. It ignores the checkout's `.env`.
+The script reads `SUBAGENT_PLATFORM_DATA` from the shell and ignores `.env`. For
+Codex it honors `CODEX_BIN` and `CODEX_HOME`. For Claude Code it runs `claude`
+from `PATH`.
 
 ## Checks
 

@@ -23,16 +23,10 @@ they start with `src/`.
 
 ## State ownership and component patterns
 
-`Controller` (`app/state/controller.ts`) owns scope and async coordination, and
-delegates feature work to loaders and actions. `ViewRefresh`
-(`app/state/view-refresh.ts`) runs view reads one at a time and drops views
-older than the last one, and the controller applies the parts that still fit.
-`TaskDetailLoader` (`features/tasks/task-detail-loader.ts`) merges Chat and
-Activity from the panel's views and reads turn history. `TaskSelection`
-(`app/state/task-selection.ts`) decides which task and tab the panel shows and
-keeps selection generations, which make outdated detail reads obsolete. The
-controller retains scope invalidation and resets the selection when the scope
-changes. Components use these entry points:
+`Controller` owns scope and coordinates reads and actions. `ViewRefresh` runs
+one view read at a time and drops stale views. `TaskDetailLoader` merges Chat
+and Activity and reads turn history. `TaskSelection` tracks the current task and
+tab so outdated reads cannot replace a newer selection.
 
 - `controller.selection` selects tasks and tabs, and leaves the selection.
 - `controller.taskActions` runs task mutations.

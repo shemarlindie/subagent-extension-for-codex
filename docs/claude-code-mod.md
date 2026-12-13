@@ -1,15 +1,10 @@
 # Claude Code mod
 
-Use this guide when changing the Delegated Work pane in
-[`src/hosts/claude-code/mod/`](../src/hosts/claude-code/mod/). The pane shares
-the [panel controller and feature logic](panel-architecture.md). Claude Code
-runs the mod without React, a DOM or Node.js.
-
-- [Panel behavior](panel-guide.md) describes the workflows both panels share.
-- [Claude Code capabilities](host-capabilities.md#claude-code) covers controls
-  and host limits.
-- [Architecture](architecture.md#runtime-boundaries) explains how the pane
-  connects to the service.
+Claude Code runs the [Delegated Work pane](../src/hosts/claude-code/mod/)
+without React, a DOM or Node.js. The mod shares the
+[controller and feature logic](panel-architecture.md) with the React panel. See
+[pane controls and limits](host-capabilities.md#claude-code) and
+[service connections](architecture.md#runtime-boundaries).
 
 ## Claude Code API
 
@@ -22,12 +17,12 @@ Use `setTimeout` and `setInterval` with a callback and a delay in milliseconds.
 The mod build maps them to `$.clock.after` and `$.clock.every`. Pass the
 returned handle to `clearTimeout` or `clearInterval` to cancel it.
 
-During `ui.render`, `register.tsx` calls
+During `ui.render`,
 [`$.ui.resolve(event)`](https://code.claude.com/docs/en/plugins/mods/interface)
-to get the current surface's elements. Claude Code supplies the JSX factory `h`
-and `Fragment`. Components run synchronously. `ui/elements.ts` wraps elements
-such as `Box`, `Text` and `Button`. We build controls such as `Field`, `Switch`
-and `Menu` from them.
+provides the surface's elements. Claude Code supplies `h` and `Fragment`.
+Components run synchronously. `ui/elements.ts` wraps host elements such as
+`Box`, `Text` and `Button`. The mod builds controls such as `Field` and `Switch`
+from them.
 
 Use type-only imports from `claude-code`. During `npm ci`,
 [`prepare-mod-types.mjs`](../scripts/prepare-mod-types.mjs) downloads
@@ -76,10 +71,10 @@ needs to survive.
 | Reopening a saved dialog                                        | `controller.dialogs` and `dialogField`                              |
 | A restart, for preferences the panel already persists           | The shared view-state adapters backed by `runtime/local-storage.ts` |
 
-Choose local keys by lifetime. `runtime/panel.ts` clears `page:` when the page
-changes, `dialog:` and `deletion:` when a dialog closes or changes kind, and
-`preview:` when task selection changes. Include the item ID when two rows can
-hold different values. Closing the pane keeps the panel alive.
+Prefix local keys by lifetime. `runtime/panel.ts` clears `page:` when the page
+changes, `dialog:` when a dialog closes or changes kind, and `preview:` when the
+task changes. Include a row ID for independent values. Closing the pane keeps
+the panel alive.
 
 Use `local.set` to change a value and request a redraw. Use `local.hold` when
 another operation already requests one. Use `updateSession` to patch session

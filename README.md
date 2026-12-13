@@ -74,10 +74,13 @@ adding the marketplace.
 
 ### Claude Code
 
-The Claude Code plugin requires Claude Code 2.1.341 or later. Until publication,
-install a [local build](docs/development.md#install-a-local-build) with
-`npm run dev:plugin -- install --host claude-code`. Enter `/delegated-work` to
-open the [pane](docs/host-capabilities.md#claude-code).
+The Claude Code plugin is available as a
+[local build](docs/development.md#install-a-local-build). Use Claude Code
+2.1.341+ with Node.js 24+ on its `PATH`. Run
+`npm run dev:plugin -- install --host claude-code`, restart Claude Code and
+enter `/delegated-work` to open the
+[pane](docs/host-capabilities.md#claude-code). The default worker is
+[Codex](docs/codex-cli.md).
 
 ## Start a task
 
