@@ -4,6 +4,8 @@ import "../../../providers/register.ts";
 
 import { App } from "./app/app.tsx";
 import { focusMessageAction } from "./features/chat/message-actions.tsx";
+import { startedTask } from "./features/previews/history.ts";
+import { HistoryCard } from "./features/previews/task-preview.tsx";
 import {
   callPanelTool,
   MCP_SERVER,
@@ -97,6 +99,7 @@ async function sendSessionHint($: EngineInterface, id: string) {
 
 /** Adds the Delegated Work pane, with the command and tool that open it. */
 export function register(on: On) {
+  const desktops = new Set<string>();
   let directory = "";
   let panel: Panel | undefined;
   let opening: Promise<Panel> | undefined;
@@ -142,7 +145,10 @@ export function register(on: On) {
 
       // Queue switches behind any request already waiting for pane creation.
       void opening?.then(
-        (active) => active.showSession(id),
+        (active) => {
+          if (desktops.size) active.previewSession(id);
+          active.showSession(id);
+        },
         () => {},
       );
 
@@ -191,6 +197,71 @@ export function register(on: On) {
 
     return opening;
   }
+
+  on("session.attach", { surface: "desktop" }, async ($, event, next) => {
+    desktops.add(event.clientId);
+    const result = await next(event);
+
+    void Promise.all([ensurePanel(engineHost($, directory)), $.session.id()])
+      .then(([active, id]) => {
+        if (desktops.has(event.clientId)) active.previewSession(id);
+      })
+      .catch(() => $.ui.log("Could not open task previews.", { to: "debug" }));
+
+    return result;
+  });
+
+  on("session.detach", { surface: "desktop" }, (_$, event, next) => {
+    desktops.delete(event.clientId);
+    if (!desktops.size) panel?.previewSession();
+
+    return next(event);
+  });
+
+  on(
+    "tool.call",
+    { tool: "mcp__plugin_subagent-platform_subx__start_task" },
+    async (_$, event, next) => {
+      const result = await next(event);
+
+      if (!result.deny && !result.isError) {
+        void panel?.previews?.refresh().catch(() => {});
+      }
+
+      return result;
+    },
+  );
+
+  on(
+    "ui.render",
+    { component: "ToolUse", surface: "desktop" },
+    async ($, event, next) => {
+      const native = await next(event);
+      const { tool, isRunning, isInterrupted, isErrored, output } = event.props;
+
+      if (
+        tool !== "mcp__plugin_subagent-platform_subx__start_task" ||
+        isRunning ||
+        isInterrupted ||
+        isErrored ||
+        !panel?.previews
+      ) {
+        return native;
+      }
+
+      const id = startedTask(output, panel.previews.session);
+      const task = id && panel.previews.task(id);
+      if (!task) return native;
+      const table = $.ui.resolve(event);
+
+      return drawWith(table, panel, event, () =>
+        table.Box({
+          flexDirection: "column",
+          children: [native, <HistoryCard task={task} />],
+        }),
+      );
+    },
+  );
 
   on("command.run", { command: "delegated-work" }, async ($) => {
     await ensurePanel(engineHost($, directory));

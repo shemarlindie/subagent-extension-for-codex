@@ -11,6 +11,7 @@ import type { Panel } from "../runtime/panel.ts";
 type View = Panel & {
   state: Snapshot;
   event: RenderInput<"Pane">;
+  surface: RenderSurface;
   frame: number;
 };
 
@@ -38,18 +39,23 @@ const frames = new Map<RenderSurface, number>();
 export function drawWith<T>(
   table: ElementTable,
   panel: Panel | undefined,
-  event: RenderInput<"Pane">,
+  event: RenderInput<"Pane" | "ToolUse" | "AbovePrompt">,
   draw: () => T,
 ) {
   const frame = (frames.get(event.surface) ?? 0) + 1;
-  frames.set(event.surface, frame);
+  if (event.component === "Pane") frames.set(event.surface, frame);
   elements = table;
   room = DRAWING_CHARS;
 
   current = panel && {
     ...panel,
     state: panel.controller.getSnapshot(),
-    event,
+    get event() {
+      if (event.component !== "Pane") throw new Error("Not drawing a pane.");
+
+      return event;
+    },
+    surface: event.surface,
     frame,
   };
 
@@ -70,7 +76,7 @@ const ROOMY_COLUMNS = 48;
 export const isRoomy = () => contentColumns() >= ROOMY_COLUMNS;
 
 /** Whether the surface draws text alone, in whole character cells. */
-export const isTerminal = () => view().event.surface === "terminal";
+export const isTerminal = () => view().surface === "terminal";
 
 /** Whether there is room for extra rows between controls in the terminal. */
 export const isTallTerminal = () =>

@@ -6,6 +6,7 @@ import { ChatReader } from "./chat-reader.ts";
 import type { Host } from "./host.ts";
 import { LocalState } from "./local-state.ts";
 import { localStorageOver } from "./local-storage.ts";
+import { Previews } from "./previews.ts";
 import { ModTransport } from "./transport.ts";
 
 /** One session's panel: the shared controller with this mod's view state. */
@@ -15,6 +16,8 @@ export type Panel = {
   local: LocalState;
   storage: Storage;
   reader: ChatReader;
+  previews?: Previews;
+  previewSession: (id?: string) => void;
   /** Follows the session that `/clear` or `/resume` puts under the panel. */
   showSession: (id?: string) => void;
   /** Returns false if another scope replaced the requested task. */
@@ -73,7 +76,20 @@ export async function createPanel(host: Host): Promise<Panel> {
   refreshOnReset(controller);
   void controller.start();
 
-  return {
+  const panel: Panel = {
+    previewSession(id) {
+      panel.previews = id
+        ? new Previews(id, controller, host.redraw)
+        : undefined;
+
+      host.redraw();
+
+      if (panel.previews) {
+        void panel.previews
+          .refresh()
+          .catch(() => host.log("Could not load task previews."));
+      }
+    },
     host,
     controller,
     local,
@@ -97,4 +113,6 @@ export async function createPanel(host: Host): Promise<Panel> {
       reader.update();
     },
   };
+
+  return panel;
 }

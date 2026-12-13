@@ -39,6 +39,10 @@ function shared(file: string, size: number, turn = 0) {
 }
 
 const ICONS = {
+  sidebar: {
+    text: "↗",
+    shapes: '<path stroke-width="1.4" d="M9 2h5v5m0-5L9 7M7 14H2V9m0 5 5-5"/>',
+  },
   alert: { text: "!", shapes: shared(alert, 14) },
   info: { text: "i", shapes: shared(info, 14) },
   folder: { text: "×", shapes: shared(folder, 14) },
