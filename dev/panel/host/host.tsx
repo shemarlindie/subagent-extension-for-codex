@@ -106,13 +106,21 @@ const defaults: Settings = {
   styles: "",
 };
 
-function updateLink(name: string, value: string) {
+function updateLink(changes: Record<string, string>, clearView = false) {
   const url = new URL(location.href);
-  if (value) url.searchParams.set(name, value);
-  else url.searchParams.delete(name);
-  history.replaceState(history.state, "", url);
 
-  return url;
+  if (clearView) {
+    for (const key of [...url.searchParams.keys()]) {
+      if (key.startsWith("dw_")) url.searchParams.delete(key);
+    }
+  }
+
+  for (const [name, value] of Object.entries(changes)) {
+    if (value) url.searchParams.set(name, value);
+    else url.searchParams.delete(name);
+  }
+
+  history.replaceState(history.state, "", url);
 }
 
 function loadSettings(): Settings {
@@ -160,15 +168,21 @@ export function Host() {
     () => new URLSearchParams(location.search).get("surface") === "claude",
   );
 
-  const [task, setTask] = useState(() =>
-    claude ? (new URLSearchParams(location.search).get("dw_task") ?? "") : "",
-  );
+  const [settings, setSettings] = useState(loadSettings);
+
+  const [task, setTask] = useState(() => {
+    const params = new URLSearchParams(location.search);
+
+    return claude ||
+      (settings.source === "fixtures" && params.get("launch") === "task")
+      ? (params.get("dw_task") ?? "")
+      : "";
+  });
 
   const inspectorTabs = claude
     ? tabs.filter((tab) => tab.id !== "icon-catalog")
     : tabs;
 
-  const [settings, setSettings] = useState(loadSettings);
   const [viewState] = useState(() => browserUiState());
 
   const [activeInspectorTab, setActiveInspectorTab] =
@@ -177,7 +191,7 @@ export function Host() {
   const [session, setSession] = useState(0);
   const [log, setLog] = useState<LogEntry[]>([]);
   const [height, setHeight] = useState(240);
-  const [bridge, setBridge] = useState<AppBridge>();
+  const bridge = useRef<AppBridge | undefined>(undefined);
   const [liveThreads, setLiveThreads] = useState<Thread[]>([]);
 
   // Read by the running session's tool calls, which a registration must not relaunch.
@@ -442,20 +456,20 @@ export function Host() {
       // Codex renders the panel as the result of its launch tool.
       launch: () =>
         call(
-          launch === "global"
+          !task && launch === "global"
             ? "app_open_subagent_extension_for_codex_global"
             : "open_subagent_extension_for_codex",
-          source === "live" ? {} : fixtureLaunchArgs(current),
+          source === "live" ? {} : fixtureLaunchArgs(current, task),
         ),
       record,
       onDisplayMode: (mode) => update({ displayMode: mode }),
       onHeight: setHeight,
     });
 
-    setBridge(next);
+    bridge.current = next;
 
     return () => {
-      setBridge(undefined);
+      bridge.current = undefined;
       void next.close();
       void client?.then((connection) => connection.close());
     };
@@ -467,20 +481,29 @@ export function Host() {
   const { theme, displayMode, styles } = settings;
 
   useEffect(() => {
-    bridge?.setHostContext(hostContext(settings));
+    bridge.current?.setHostContext(hostContext(settings));
     // Only these settings are part of the host context.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bridge, theme, displayMode, styles]);
+  }, [theme, displayMode, styles]);
 
   const changeSurface = (next: boolean) => {
-    const url = updateLink("surface", next ? "claude" : "");
+    const params = new URLSearchParams(location.search);
+    const selected = source === "fixtures" ? (params.get("dw_task") ?? "") : "";
 
-    setTask(
-      next && source === "fixtures"
-        ? (url.searchParams.get("dw_task") ?? "")
-        : "",
+    updateLink(
+      {
+        surface: next ? "claude" : "",
+        ...(selected && {
+          data: "fixtures",
+          launch: "task",
+          display: "fullscreen",
+        }),
+      },
+      !selected,
     );
 
+    if (selected) update({ source: "fixtures", displayMode: "fullscreen" });
+    setTask(selected);
     setClaude(next);
     setLog([]);
 
@@ -489,9 +512,18 @@ export function Host() {
     }
   };
 
-  const changeTask = (id: string) => {
-    updateLink("dw_task", id);
+  const changeTask = (id: string, scope = launch) => {
+    updateLink(
+      {
+        dw_task: id,
+        launch: id ? "task" : scope,
+        ...(id && { display: "fullscreen", data: "fixtures" }),
+      },
+      true,
+    );
+
     setTask(id);
+    update({ launch: scope, ...(id && { displayMode: "fullscreen" }) });
   };
 
   const inline = !claude && displayMode === "inline";
@@ -622,7 +654,7 @@ export function Host() {
                     <input
                       key={`cwd-${session}-${cwd}`}
                       defaultValue={cwd}
-                      disabled={launch === "global"}
+                      disabled={launch === "global" || Boolean(task)}
                       placeholder="file:///path/to/repository"
                       onBlur={(e) =>
                         update({ cwd: normalizeCwd(e.target.value) })

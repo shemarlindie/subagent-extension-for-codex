@@ -15,7 +15,7 @@ type Props = {
   claude: boolean;
   onSurface: (claude: boolean) => void;
   task: string;
-  onTask: (id: string) => void;
+  onTask: (id: string, scope?: Settings["launch"]) => void;
   settings: Settings;
   update: (patch: Partial<Settings>) => void;
   knownThreads: Thread[];
@@ -46,12 +46,16 @@ export function HostToolbar({
     ? knownThreads
     : [{ id: threadId, latest: "", tasks: 0 }, ...knownThreads];
 
+  const changeSource = (value: string) => {
+    if (task) onTask("");
+    update({ source: value as Settings["source"] });
+  };
+
   const changeLaunch = (value: string) => {
     if (value === "task") {
       onTask("preview-question");
     } else {
-      if (task) onTask("");
-      update({ launch: value as Settings["launch"] });
+      onTask("", value as Settings["launch"]);
     }
   };
 
@@ -70,12 +74,7 @@ export function HostToolbar({
       {!claude && (
         <label>
           Data
-          <select
-            value={source}
-            onChange={(e) =>
-              update({ source: e.target.value as Settings["source"] })
-            }
-          >
+          <select value={source} onChange={(e) => changeSource(e.target.value)}>
             <option value="fixtures">Fixtures</option>
             <option value="live">Live service</option>
           </select>
@@ -89,7 +88,7 @@ export function HostToolbar({
         >
           <option value="thread">Thread</option>
           <option value="global">Global</option>
-          {claude && <option value="task">Task</option>}
+          {source === "fixtures" && <option value="task">Task</option>}
         </select>
       </label>
       {task ? (

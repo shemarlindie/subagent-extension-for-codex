@@ -355,10 +355,10 @@ inspector. Changing theme or width keeps the current session. Changing launch
 scope or fixture options starts a new one. The host saves settings in browser
 storage. Links can override them with `launch`, `theme` and `width`.
 
-For Claude Code, open `/?surface=claude&dw_task=preview-plan` or choose
-**Launch > Task** and pick a fixture. The Bridge log shows completed fixture
-calls and errors, omitting successful update polls. Switching surfaces or
-closing the tab ends the CLI session.
+Choose **Launch > Task** to pick a fixture on either surface. For Claude Code,
+try `/?surface=claude&dw_task=preview-plan`. The Bridge log shows completed
+fixture calls and errors, omitting successful update polls. Switching surfaces
+or closing the tab ends the CLI session.
 
 Codex opens by default. It also accepts `data`, `display` and the panel's `dw_*`
 params. Try `/?display=fullscreen&launch=global&dw_task=<id>&dw_tab=chat`. Add

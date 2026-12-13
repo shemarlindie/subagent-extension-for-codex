@@ -220,7 +220,9 @@ export function codexMeta(
  */
 export function fixtureLaunchArgs(
   settings: Pick<Settings, "launch" | "threadId" | "cwd">,
+  task?: string,
 ) {
+  if (task) return { task_id: task };
   const meta = codexMeta(settings);
   if (!meta) return {};
 
