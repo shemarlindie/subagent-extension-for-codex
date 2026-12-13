@@ -61,6 +61,13 @@ const ICONS = {
   attach: { text: "+", shapes: shared(paperclip, 12) },
   send: { text: "➤", shapes: shared(paperPlane, 12) },
   copy: { text: "⧉", shapes: shared(copy, 12) },
+  copySmall: { text: "⧉", shapes: shared(copy, 10) },
+  separator: {
+    text: "|",
+    width: 4,
+    shapes:
+      '<path d="M2 3v10" stroke-width="1" stroke-linecap="butt" opacity=".5"/>',
+  },
   refresh: { text: "↻", shapes: shared(refresh, 12) },
   preview: { text: "⤢", shapes: shared(eye, 14) },
   // The app has no such controls for a mod, so these are drawn here.

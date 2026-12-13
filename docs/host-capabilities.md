@@ -183,6 +183,9 @@ The pane differs from the [Codex panel](panel-guide.md) in a few ways.
   JPEG visuals have no inline preview.
 - Menus open in place in the terminal. Press Tab to move between buttons and
   Enter to activate one. Use the arrow keys in selection fields.
+- In Chat, hover over a message or Tab to its controls on desktop to see the
+  timestamp and copy action. The terminal keeps both visible. Timestamps in the
+  pane have no tooltip.
 - In either task form, **Choose** searches checkouts by project, branch or path.
 - **Previous** and **Next** page through long removal previews. Search filters
   the preview. Removal still applies to the full selection.

@@ -3,6 +3,7 @@ import type { EngineInterface, On } from "claude-code";
 import "../../../providers/register.ts";
 
 import { App } from "./app/app.tsx";
+import { focusMessageAction } from "./features/chat/message-actions.tsx";
 import {
   callPanelTool,
   MCP_SERVER,
@@ -234,6 +235,17 @@ export function register(on: On) {
 
     return next(event);
   });
+
+  on(
+    "ui.focus",
+    { component: "Pane", requestId: PANE_ID },
+    async (_$, event, next) => {
+      const result = await next(event);
+      if (panel && !result.deny) focusMessageAction(panel.local, event.element);
+
+      return result;
+    },
+  );
 
   on(
     "ui.scroll",
