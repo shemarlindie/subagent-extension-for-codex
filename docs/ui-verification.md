@@ -72,10 +72,13 @@ npm run panel:capture -- --surface claude-code discard --width 760
 
 Install [Claude Code](claude-code-mod.md#claude-code-api) on your PATH or set
 `SUBAGENT_PLATFORM_CLAUDE_PATH` to its executable. For screenshots, install
-Chromium with `npx playwright install chromium`. Desktop replay uses the
-renderer in `/Applications/Claude.app`. For another installation, set
-`CLAUDE_DESKTOP_ASAR` to the path to `ion-dist.asar`. Its private exports can
-change on upgrade.
+Chromium with `npx playwright install chromium`.
+
+The Claude Code dev host and graphical captures require a compatible Claude
+Desktop renderer. Both look in `/Applications/Claude.app` by default. For
+another location, set `CLAUDE_DESKTOP_ASAR` to the path to `ion-dist.asar`.
+Desktop updates can break replay. Terminal captures and `--tree` work without
+Claude Desktop.
 
 The command and dev host run the built mod in a temporary home and project with
 the fixture MCP server. A local endpoint rejects model calls. For desktop steps,
@@ -88,7 +91,7 @@ Omit `--task` to use a prepared scene. Choose `task` (default), `list`, `chat`,
 
 Choose a different mode when checking host behavior.
 
-- `--tree` saves the CLI drawing as JSON without the app or Chromium.
+- `--tree` saves the CLI drawing as JSON without Chromium.
 - `--platform terminal` records the interactive CLI and renders its output with
   xterm.js. It requires Unix and Python 3 and supports only `task`. Terminal and
   tree captures take `--size` in columns and rows and skip browser steps.
