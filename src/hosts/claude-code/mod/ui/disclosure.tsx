@@ -78,7 +78,7 @@ export const DisclosureRow = ({
   color,
   quiet = false,
 }: DisclosureRowProps) => (
-  <Marked mark={<Icon name={open ? "open" : "closed"} dim />}>
+  <Marked mark={<Icon name={open ? "open" : "closed"} size={9} dim />}>
     <Box columnGap={1} flexWrap="wrap" alignItems="center" flexShrink={1}>
       <Text
         {...(color ? { color } : { dimColor: quiet })}

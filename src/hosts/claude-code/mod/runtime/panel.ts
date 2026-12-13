@@ -6,6 +6,7 @@ import { ChatReader } from "./chat-reader.ts";
 import type { Host } from "./host.ts";
 import { LocalState } from "./local-state.ts";
 import { localStorageOver } from "./local-storage.ts";
+import { Previews } from "./previews.ts";
 import { ModTransport } from "./transport.ts";
 
 /** One session's panel: the shared controller with this mod's view state. */
@@ -15,11 +16,14 @@ export type Panel = {
   local: LocalState;
   storage: Storage;
   reader: ChatReader;
+  previews?: Previews;
+  /** Follows the attached Desktop session. Omit the ID on last detach. */
+  previewSession: (id?: string) => void;
   /** Follows the session that `/clear` or `/resume` puts under the panel. */
   showSession: (id?: string) => void;
   /** Returns false if another scope replaced the requested task. */
   showTask: (id: string) => Promise<boolean>;
-  /** Pauses polling while the pane is closed. */
+  /** Follows the full view only while the pane is open. */
   setVisible: (visible: boolean) => void;
 };
 
@@ -58,22 +62,31 @@ export async function createPanel(host: Host): Promise<Panel> {
 
     if (previous.page !== state.page) local.clear("page:");
     if (previous.selected !== state.selected) local.clear("preview:");
+
     previous = state;
     host.redraw();
   });
 
   // Running tasks show their elapsed time, and countdowns show minutes.
-  setInterval(() => {
-    if (!transport.visible) return;
+  let clock: ReturnType<typeof setInterval> | undefined;
+
+  function tick() {
     const running = controller.getSnapshot().tasks.some(runtimeLive);
 
     if (running || new Date().getSeconds() === 0) host.redraw();
-  }, 1000);
+  }
 
   refreshOnReset(controller);
-  void controller.start();
 
-  return {
+  const panel: Panel = {
+    previewSession(id) {
+      if (panel.previews?.session !== id) {
+        panel.previews = id ? new Previews(id, host.redraw) : undefined;
+        host.redraw();
+      }
+
+      controller.followPreviews(panel.previews);
+    },
     host,
     controller,
     local,
@@ -93,8 +106,15 @@ export async function createPanel(host: Host): Promise<Panel> {
     setVisible(next) {
       if (transport.visible === next) return;
       transport.setVisible(next);
+      if (next) clock = setInterval(tick, 1000);
+      else clearInterval(clock);
+
       visibility.forEach((listener) => listener());
       reader.update();
     },
   };
+
+  void controller.start();
+
+  return panel;
 }

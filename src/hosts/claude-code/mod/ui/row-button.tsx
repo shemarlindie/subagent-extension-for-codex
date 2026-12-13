@@ -35,8 +35,8 @@ type RowWithDotProps = RowButtonProps & {
 };
 
 /**
- * A row with its dot behind the button, which can't hold a moving image. The
- * dot's line takes no height. A positioned one would cover an open menu.
+ * Keep the dot outside the button so clients that draw only its label can
+ * still show the dot. A positioned dot would cover an open menu.
  */
 const RowWithDot = ({
   dot,
@@ -63,12 +63,12 @@ type MarkedRowProps = RowButtonProps & {
 export const MarkedRowButton = ({ mark, children, ...row }: MarkedRowProps) =>
   isTerminal() ? (
     <RowButton {...row}>
-      <Marked lines mark={mark}>
+      <Marked dot lines mark={mark}>
         {children}
       </Marked>
     </RowButton>
   ) : (
-    <RowWithDot {...row} dot={<Marked lines mark={mark} />}>
+    <RowWithDot {...row} dot={<Marked dot lines mark={mark} />}>
       <Marked lines mark={null}>
         {children}
       </Marked>
@@ -96,7 +96,7 @@ type SignalRowProps = RowButtonProps & {
 /** A pressable row that ends with a dot. */
 export function SignalRowButton({ signal, children, ...row }: SignalRowProps) {
   const content = (dot: RenderChildren) => (
-    <Box columnGap={1} alignItems="flex-start" flexGrow={1} flexShrink={1}>
+    <Box columnGap={0.5} alignItems="flex-start" flexGrow={1} flexShrink={1}>
       {children}
       <Signal>{dot}</Signal>
     </Box>

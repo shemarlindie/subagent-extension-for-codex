@@ -30,7 +30,7 @@ const statusEvents = new Set([
 /** Authoritative task state takes precedence over a retained tail's stale progress. */
 export function currentActivityStatus(
   events: Event[],
-  task?: TaskView,
+  task?: Pick<TaskView, "status" | "pending_input">,
 ): { text: string; state: ActivityState } {
   if (task) {
     if (task.status === "failed" || task.status === "completed") {

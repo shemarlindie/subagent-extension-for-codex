@@ -3,6 +3,11 @@ import {
   projectKey,
 } from "../../../../core/shared/projects/project-key.ts";
 import { matchesSearch } from "../../../../core/shared/tasks/task-list.ts";
+import {
+  rowStatus,
+  stopped,
+  type RowKind,
+} from "../../../../core/shared/tasks/task-status.ts";
 import type {
   Filter,
   Question,
@@ -10,14 +15,7 @@ import type {
   Task,
 } from "../../../app/state/types.ts";
 import { isPinned, pinnedTasks } from "../pins/pin-order.ts";
-import {
-  rowStatus,
-  statusTone,
-  stopped,
-  type StatusTone,
-} from "./task-status.ts";
-
-export { statusLabel } from "./task-status.ts";
+import { statusTone, type StatusTone } from "./task-status.ts";
 
 /** Filter labels in display order. */
 export const FILTER_LABELS: Record<Filter, string> = {
@@ -65,9 +63,15 @@ export const terminal = (task: Task) =>
  * turns.
  */
 export function statusFilter(task: Task): Exclude<Filter, "all" | "unread"> {
-  const { kind } = rowStatus(task);
+  return rowFilter(rowStatus(task).kind, stopped(task));
+}
+
+export function rowFilter(
+  kind: RowKind,
+  wasStopped = false,
+): Exclude<Filter, "all" | "unread"> {
   if (statusTone(kind) === "attention") return "attention";
-  if (kind === "completed" || stopped(task)) return "completed";
+  if (kind === "completed" || wasStopped) return "completed";
   if (kind === "failed" || kind === "interrupted") return "failed";
 
   return "active";

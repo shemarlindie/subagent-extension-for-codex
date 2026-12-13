@@ -39,6 +39,7 @@ export function TaskFilters({ tasks }: { tasks?: Task[] }) {
           <IconAction
             id="clear-search"
             icon="close"
+            iconSize={9}
             label="Close search"
             onPress={() => {
               controller.setSearch("");

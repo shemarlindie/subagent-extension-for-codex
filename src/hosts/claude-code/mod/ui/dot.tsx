@@ -1,4 +1,4 @@
-import { Svg, Text } from "./elements.ts";
+import { Box, Svg, Text } from "./elements.ts";
 import { motion } from "./motion.ts";
 import { isTerminal } from "./view.ts";
 
@@ -44,42 +44,58 @@ const TERMINAL_COLORS: Record<DotTone, string> = {
   completed: "success",
 };
 
-/** Moving dots, as large as the ones drawn as text. */
-const MOVING: Partial<Record<DotTone, () => string>> = {
-  // Fades in and out.
-  working: () =>
-    `${motion("50% { opacity: .3 }", 1600, "ease-in-out")}<circle class="moving" cx="8" cy="8" r="5" fill="${GRAY}"/>`,
-  // Glows around a steady dot.
-  running: () =>
-    `${motion("50% { opacity: .3 }", 2400, "ease-in-out")}<circle class="moving" cx="8" cy="8" r="8" fill="${GREEN}" opacity=".15"/><circle cx="8" cy="8" r="5" fill="${GREEN}"/>`,
-};
-
 type DotProps = {
   tone: DotTone;
-  /** Holds still, for a dot inside a button. */
+  /** Holds still inside a button. */
   still?: boolean;
 };
 
-/** A task's or an activity's state, as the Codex panel draws it. */
-export function Dot({ tone, still = false }: DotProps) {
-  const terminal = isTerminal();
-  const moving = still ? undefined : MOVING[tone];
-
-  if (moving && !terminal) {
+/** One cell in the terminal, an 8 px core on graphical surfaces. */
+export function Dot({ tone, still }: DotProps) {
+  if (isTerminal()) {
     return (
-      <Svg
-        source={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">${moving()}</svg>`}
-        alt=""
-        width={16}
-        height={16}
-        isInteractive
+      <Text size="footnote" color={TERMINAL_COLORS[tone]}>
+        ⏺
+      </Text>
+    );
+  }
+
+  const color = COLORS[tone];
+
+  if (still || (tone !== "working" && tone !== "running")) {
+    return (
+      <Box
+        padding={0}
+        width={1}
+        height={0.4}
+        flexShrink={0}
+        borderStyle="round"
+        borderColor={color}
+        backgroundColor={color}
       />
     );
   }
 
+  // An image stays transparent in dark mode. Interactive SVG frames can paint white.
+  const glow = tone === "running";
+  const size = glow ? 16 : 8;
+
+  const animation = motion(
+    "50% { opacity: .3 }",
+    glow ? 2400 : 1600,
+    "ease-in-out",
+  );
+
+  const circles = glow
+    ? '<circle class="moving" r="8" opacity=".15"/><circle r="4"/>'
+    : '<circle class="moving" r="4"/>';
+
   return (
-    <Text size="footnote" color={(terminal ? TERMINAL_COLORS : COLORS)[tone]}>
-      {terminal ? "⏺" : "●"}
-    </Text>
+    <Svg
+      alt=""
+      width={size}
+      height={size}
+      source={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-size / 2} ${-size / 2} ${size} ${size}" fill="${color}">${animation}${circles}</svg>`}
+    />
   );
 }

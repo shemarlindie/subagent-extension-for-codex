@@ -35,6 +35,7 @@ export const Menu = ({ id, items }: { id: string; items: MenuItem[] }) => (
       <IconAction
         id={`menu-${id}`}
         icon="more"
+        iconSize={14}
         label="More actions"
         onPress={popoverToggle(id)}
       />

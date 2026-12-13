@@ -2,6 +2,7 @@ import {
   and,
   count,
   desc,
+  eq,
   inArray,
   isNotNull,
   isNull,
@@ -15,10 +16,18 @@ import {
   type ReadCompletedCursor,
   type ReadCompletedPaging,
 } from "../../../../shared/tasks/read-completed-pages.ts";
-import { matchesSearch } from "../../../../shared/tasks/task-list.ts";
+import {
+  matchesSearch,
+  type PanelTask,
+} from "../../../../shared/tasks/task-list.ts";
 import type { Database } from "../../../platform/database/database.ts";
-import { attention, tasks } from "./schema.ts";
-import { inProject, taskFilters, type TaskFilters } from "./task-rows.ts";
+import { attention, openRequest, taskInputRequests, tasks } from "./schema.ts";
+import {
+  inProject,
+  readFields,
+  taskFilters,
+  type TaskFilters,
+} from "./task-rows.ts";
 
 /** The SQL function `searchMatch` calls, registered by `registerTaskSearch`. */
 const SEARCH_FUNCTION = "task_matches_search";
@@ -57,7 +66,7 @@ export function registerTaskSearch(database: Database) {
 }
 
 const bodyText = (field: string) =>
-  sql`json_extract(${tasks.body}, ${`$.${field}`})`;
+  sql<string>`json_extract(${tasks.body}, ${`$.${field}`})`;
 
 /** Whether the full-text index can match a search. */
 const indexed = (search: string) => [...search].length >= INDEXED_SEARCH_LENGTH;
@@ -260,3 +269,31 @@ const groupKey = (project: string | null) => project ?? MISSING_CHECKOUTS;
 
 const nonZero = (counts: Record<string, number>) =>
   Object.fromEntries(Object.entries(counts).filter(([, n]) => n > 0));
+
+/** Read unarchived preview fields across all projects and pages of a conversation. */
+export function previewRows(
+  orm: Database["orm"],
+  owner: string,
+  conversation: string,
+) {
+  return orm
+    .select({
+      id: tasks.id,
+      title: bodyText("title"),
+      status: sql<PanelTask["status"]>`${tasks.status}`,
+      turn: tasks.current_turn,
+      blocked: tasks.turn_blocked_on_owner,
+      error: tasks.error,
+      error_code: tasks.error_code,
+      unread: readFields.unread,
+      pending_input: { tool: taskInputRequests.tool },
+    })
+    .from(tasks)
+    .leftJoin(
+      taskInputRequests,
+      and(eq(tasks.key, taskInputRequests.task_key), openRequest),
+    )
+    .where(taskFilters(owner, { conversation, archived: "exclude" }))
+    .orderBy(...newestFirst)
+    .all();
+}

@@ -39,9 +39,13 @@ export const PlanSteps = ({ steps, only, working = false }: PlanStepsProps) => (
             lines
             mark={
               working && status === "in_progress" ? (
-                <Icon name="progress" spin={2400} />
+                <Icon name="progress" size={14} spin={2400} />
               ) : (
-                <Icon name={ICONS[status]} dim={status !== "in_progress"} />
+                <Icon
+                  name={ICONS[status]}
+                  size={14}
+                  dim={status !== "in_progress"}
+                />
               )
             }
           >

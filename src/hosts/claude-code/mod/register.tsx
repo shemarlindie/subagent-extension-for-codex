@@ -4,20 +4,21 @@ import "../../../providers/register.ts";
 
 import { App } from "./app/app.tsx";
 import { focusMessageAction } from "./features/chat/message-actions.tsx";
+import { startedTask } from "./features/previews/history.ts";
+import { HistoryCard, TaskPreview } from "./features/previews/task-preview.tsx";
 import {
   callPanelTool,
   MCP_SERVER,
   publishPaneVerifier,
   restorePaneKey,
 } from "./panel-call.ts";
-import type { Host } from "./runtime/host.ts";
+import { PANE_TITLE, type Host } from "./runtime/host.ts";
 import { createPanel, type Panel } from "./runtime/panel.ts";
 import { bindTimers } from "./runtime/timers.ts";
 import { Help } from "./ui/feedback.tsx";
 import { drawWith } from "./ui/view.ts";
 
 const PANE_ID = "delegated-work";
-const PANE_TITLE = "Delegated Work";
 
 /** The engine calls the panel needs, each spelled here as the engine requires. */
 function engineHost($: EngineInterface, directory: string): Host {
@@ -39,13 +40,20 @@ function engineHost($: EngineInterface, directory: string): Host {
     async focus(key) {
       await $.ui.focus({ requestId: PANE_ID, key });
     },
-    async setExpanded(expanded) {
-      await $.ui.open({
+    async openPane({ focus = true, expanded = false } = {}) {
+      const result = await $.ui.open({
         id: PANE_ID,
         title: PANE_TITLE,
-        focus: true,
-        ...(expanded ? { placement: "full" } : {}),
+        ...(focus && { focus: true }),
+        ...(expanded && { placement: "full" }),
       });
+
+      if (result.isPlaced) return `Opened ${PANE_TITLE}.`;
+
+      // A command can run before the first display connects.
+      return result.reason.startsWith("no-surface")
+        ? `${PANE_TITLE} opens once the app connects to this session.`
+        : result.reason;
     },
     async readFile(path) {
       return (await $.fs.read(path, { as: "bytes" })).base64;
@@ -60,23 +68,6 @@ function engineHost($: EngineInterface, directory: string): Host {
     },
     callPanelTool: (name, args) => callPanelTool($, name, args),
   };
-}
-
-/** Opens the pane and returns what to tell whoever asked. */
-async function openPane($: EngineInterface, options: { focus?: true } = {}) {
-  const result = await $.ui.open({
-    id: PANE_ID,
-    title: PANE_TITLE,
-    ...options,
-  });
-
-  if (result.isPlaced) return "Opened Delegated Work.";
-
-  // A command that starts a session can run before the app connects its
-  // display. The pane stays open and draws once it does.
-  return result.reason.startsWith("no-surface")
-    ? "Delegated Work opens once the app connects to this session."
-    : result.reason;
 }
 
 // A session can switch while the pane is closed or the proxy is starting.
@@ -97,9 +88,15 @@ async function sendSessionHint($: EngineInterface, id: string) {
 
 /** Adds the Delegated Work pane, with the command and tool that open it. */
 export function register(on: On) {
+  const desktops = new Set<string>();
+  let generation = 0;
   let directory = "";
   let panel: Panel | undefined;
   let opening: Promise<Panel> | undefined;
+
+  function refreshPreviews() {
+    if (panel?.previews) panel.controller.followPreviews(panel.previews);
+  }
 
   // The engine can start the server before session.start finishes.
   on("mcp.connect", async ($, event, next) => {
@@ -139,10 +136,14 @@ export function register(on: On) {
 
     if (result.id) {
       const id = result.id;
+      generation++;
 
       // Queue switches behind any request already waiting for pane creation.
       void opening?.then(
-        (active) => active.showSession(id),
+        (active) => {
+          if (desktops.size) active.previewSession(id);
+          active.showSession(id);
+        },
         () => {},
       );
 
@@ -159,13 +160,13 @@ export function register(on: On) {
       const result = await next(event);
 
       if (
-        pendingSession &&
         event.value?.some(
           (server) =>
             server.name === MCP_SERVER && server.state === "connected",
         )
       ) {
-        await sendSessionHint($, pendingSession);
+        if (pendingSession) await sendSessionHint($, pendingSession);
+        refreshPreviews();
       }
 
       return result;
@@ -192,11 +193,159 @@ export function register(on: On) {
     return opening;
   }
 
-  on("command.run", { command: "delegated-work" }, async ($) => {
-    await ensurePanel(engineHost($, directory));
+  async function launch(host: Host) {
+    await ensurePanel(host);
 
-    return { text: await openPane($, { focus: true }) };
+    return host.openPane();
+  }
+
+  on("session.attach", { surface: "desktop" }, async ($, event, next) => {
+    const version = generation;
+    desktops.add(event.clientId);
+    const result = await next(event);
+
+    void Promise.all([ensurePanel(engineHost($, directory)), $.session.id()])
+      .then(([active, id]) => {
+        if (desktops.has(event.clientId) && version === generation) {
+          active.previewSession(id);
+        }
+      })
+      .catch(() => $.ui.log("Could not open task previews.", { to: "debug" }));
+
+    return result;
   });
+
+  on("session.detach", { surface: "desktop" }, async ($, event, next) => {
+    desktops.delete(event.clientId);
+
+    if (!desktops.size) {
+      panel?.previewSession();
+
+      const surfaces = await $.session.surfaces();
+
+      if (
+        !desktops.size &&
+        surfaces.every((surface) => surface === "desktop")
+      ) {
+        panel?.setVisible(false);
+      }
+    }
+
+    return next(event);
+  });
+
+  on(
+    "tool.call",
+    {
+      tool: [
+        "mcp__plugin_subagent-platform_subx__start_task",
+        "mcp__plugin_subagent-platform_subx__send_message",
+        "mcp__plugin_subagent-platform_subx__remove_queued_message",
+      ],
+    },
+    async (_$, event, next) => {
+      const result = await next(event);
+
+      if (!result.deny && !result.isError) refreshPreviews();
+
+      return result;
+    },
+  );
+
+  on(
+    "ui.render",
+    { component: "ToolUse", surface: "desktop" },
+    async ($, event, next) => {
+      const native = await next(event);
+      const previews = panel?.previews;
+      const { tool, isRunning, isInterrupted, isErrored, output } = event.props;
+
+      if (
+        tool !== "mcp__plugin_subagent-platform_subx__start_task" ||
+        isRunning ||
+        isInterrupted ||
+        isErrored ||
+        !previews
+      ) {
+        return native;
+      }
+
+      const id = startedTask(output, previews.session);
+      const task = id && previews.task(id);
+      if (!task) return native;
+      const table = $.ui.resolve(event);
+
+      return drawWith(table, panel, event, () =>
+        table.Box({
+          flexDirection: "column",
+          children: [native, <HistoryCard task={task} previews={previews} />],
+        }),
+      );
+    },
+  );
+
+  on(
+    "ui.render",
+    { component: "AbovePrompt", surface: "desktop" },
+    ($, event, next) => {
+      const previews = panel?.previews;
+      if (!previews?.summary) return next(event);
+      const task = previews.summary;
+
+      return drawWith($.ui.resolve(event), panel, event, () => (
+        <TaskPreview task={task} previews={previews} />
+      ));
+    },
+  );
+
+  on(
+    "ui.render",
+    { component: "BesidePrompt", surface: "desktop" },
+    ($, event, next) => {
+      if (event.props.view.isScrolledBack || panel?.previews?.summary) {
+        return next(event);
+      }
+
+      const { Box, Client } = $.ui.resolve(event);
+
+      // A zero-width cell floats above the right edge even without a gutter.
+      return (
+        <Box width={0} height={0}>
+          <Box
+            position="absolute"
+            anchor="above"
+            bottom={0.5}
+            right={1.25}
+            width={19}
+            height={2}
+          >
+            <Client
+              key="launcher"
+              module="../hooks/launcher.ts"
+              width="100%"
+              height="100%"
+              props={{ title: PANE_TITLE }}
+            />
+          </Box>
+        </Box>
+      );
+    },
+  );
+
+  on(
+    "ui.message",
+    { component: "BesidePrompt", element: "launcher" },
+    async ($, event, next) => {
+      if (event.data !== "open") return next(event);
+      await launch(engineHost($, directory));
+
+      return {};
+    },
+  );
+
+  on("command.run", { command: "delegated-work" }, async ($) => ({
+    text: await launch(engineHost($, directory)),
+  }));
 
   on(
     "tool.call",
@@ -204,7 +353,7 @@ export function register(on: On) {
     async ($, { task_id }) => {
       const active = await ensurePanel(engineHost($, directory));
       // The user may be typing, so the pane doesn't take the keyboard.
-      const opened = openPane($);
+      const opened = active.host.openPane({ focus: false });
 
       // Claude Code doesn't check a plugin tool's input, so reveal a misnamed field.
       if (typeof task_id !== "string") {

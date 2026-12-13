@@ -146,7 +146,7 @@ export function Header() {
             {
               id: "expand",
               label: expanded ? "Dock" : "Expand",
-              onPress: () => host.setExpanded(!expanded),
+              onPress: () => host.openPane({ expanded: !expanded }),
             },
             {
               id: "undo",

@@ -45,7 +45,7 @@ function GroupSignals({ tasks }: { tasks: Task[] }) {
   const { attention, working, unread } = groupSignals(tasks);
 
   return (
-    <Box columnGap={0.4} alignItems="center">
+    <Box columnGap={1} alignItems="center">
       {unread && <Dot tone="unread" />}
       {attention && <Dot tone="attention" />}
       {working && <Dot tone="working" still />}

@@ -1,9 +1,11 @@
 import type { ActivityState } from "../../../../core/shared/tasks/activity/activity-events.ts";
-import { statusLabel } from "../../../app/state/selectors.ts";
+import {
+  rowStatus,
+  statusLabel,
+} from "../../../../core/shared/tasks/task-status.ts";
 import type { Task } from "../../../app/state/types.ts";
 import { MotionContent } from "../../../shared/components/motion/motion-content.tsx";
 import { TaskStatusIcon } from "../list/task-status-icon.tsx";
-import { rowStatus } from "../list/task-status.ts";
 
 interface TaskStatusProps {
   task: Task;
@@ -11,6 +13,8 @@ interface TaskStatusProps {
 }
 
 export function TaskStatus({ task, activity }: TaskStatusProps) {
+  const label = statusLabel(task);
+
   const presentation = rowStatus(
     activity ? { ...task, live_activity: activity } : task,
   );
@@ -22,9 +26,7 @@ export function TaskStatus({ task, activity }: TaskStatusProps) {
         label={presentation.label}
         decorative
       />
-      <MotionContent changeKey={statusLabel(task)}>
-        {statusLabel(task)}
-      </MotionContent>
+      <MotionContent changeKey={label}>{label}</MotionContent>
     </>
   );
 }

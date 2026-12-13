@@ -12,10 +12,11 @@ export type ActionProps = {
   /** Dims the button and ignores presses, since the engine has no disabled state. */
   disabled?: boolean;
   primary?: boolean;
-  /** Draws muted text without a button's shape. */
+  /** Mutes the label or icon on a plain button. */
   quiet?: boolean;
   /** A picture before a quiet action's label. */
   icon?: IconName;
+  iconSize?: number;
   hotkey?: string;
   onPress: (surface: RenderSurface) => unknown;
 };
@@ -40,6 +41,7 @@ export function Action({
   primary,
   quiet,
   icon,
+  iconSize,
   hotkey,
   onPress,
 }: ActionProps) {
@@ -55,7 +57,7 @@ export function Action({
     >
       {icon && (
         <Box paddingX="xs" paddingY="xs">
-          <Marked mark={<Icon name={icon} dim />}>
+          <Marked mark={<Icon name={icon} size={iconSize} dim />}>
             <Text dimColor>{label}</Text>
           </Marked>
         </Box>
@@ -66,7 +68,7 @@ export function Action({
 
 type IconActionProps = Pick<
   ActionProps,
-  "id" | "label" | "disabled" | "onPress"
+  "id" | "label" | "disabled" | "onPress" | "quiet" | "iconSize"
 > & {
   icon: IconName;
   /** A muted icon that fits within a line of supporting text. */
@@ -82,7 +84,9 @@ type IconActionProps = Pick<
 export function IconAction({
   id,
   icon,
+  iconSize,
   label,
+  quiet,
   inline,
   text,
   disabled,
@@ -100,7 +104,7 @@ export function IconAction({
         columnGap={0.5}
         alignItems="center"
       >
-        <Icon name={icon} dim={inline || disabled} />
+        <Icon name={icon} size={iconSize} dim={quiet || inline || disabled} />
         {text && (
           <Text tabular dimColor={Boolean(disabled)}>
             {text}

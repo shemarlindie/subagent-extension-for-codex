@@ -90,7 +90,9 @@ function ChangedFile({ task, file, openByDefault }: FileProps) {
       <Box alignItems="center">
         <Box flexDirection="column" flexGrow={1} flexShrink={1}>
           <RowButton id={`file-${path}`} label={path} onPress={toggle}>
-            <Marked mark={<Icon name={open ? "open" : "closed"} dim />}>
+            <Marked
+              mark={<Icon name={open ? "open" : "closed"} size={9} dim />}
+            >
               <FilePath path={path} dim={viewed} />
             </Marked>
             {notes.slice(0, isRoomy() ? notes.length : 1).map((note) => (
@@ -102,6 +104,7 @@ function ChangedFile({ task, file, openByDefault }: FileProps) {
         <IconAction
           id={`file-preview-${path}`}
           icon="preview"
+          iconSize={14}
           label="Preview"
           onPress={() => controller.open({ kind: "file", task, path })}
         />

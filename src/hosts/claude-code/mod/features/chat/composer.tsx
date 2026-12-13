@@ -162,6 +162,7 @@ export function Composer({ task }: { task: Task }) {
             label={status ?? `Queue a message${hasMessage ? " (draft)" : "…"}`}
             quiet
             icon="up"
+            iconSize={9}
             onPress={() =>
               local.set(openedKey(task.id), task.pending_input?.id)
             }
