@@ -5,7 +5,7 @@ import "../../../providers/register.ts";
 import { App } from "./app/app.tsx";
 import { focusMessageAction } from "./features/chat/message-actions.tsx";
 import { startedTask } from "./features/previews/history.ts";
-import { HistoryCard } from "./features/previews/task-preview.tsx";
+import { HistoryCard, TaskPreview } from "./features/previews/task-preview.tsx";
 import {
   callPanelTool,
   MCP_SERVER,
@@ -260,6 +260,64 @@ export function register(on: On) {
           children: [native, <HistoryCard task={task} />],
         }),
       );
+    },
+  );
+
+  on(
+    "ui.render",
+    { component: "AbovePrompt", surface: "desktop" },
+    ($, event, next) => {
+      const task = panel?.previews?.summary();
+      if (!task) return next(event);
+
+      return drawWith($.ui.resolve(event), panel, event, () => (
+        <TaskPreview task={task} />
+      ));
+    },
+  );
+
+  on(
+    "ui.render",
+    { component: "BesidePrompt", surface: "desktop" },
+    ($, event, next) => {
+      if (event.props.view.isScrolledBack || panel?.previews?.summary()) {
+        return next(event);
+      }
+      const { Box, Client } = $.ui.resolve(event);
+
+      // A zero-width cell floats above the right edge even without a gutter.
+      return (
+        <Box width={0} height={0}>
+          <Box
+            position="absolute"
+            anchor="above"
+            bottom={0.5}
+            right={1.25}
+            width={22}
+            height={2}
+          >
+            <Client
+              key="launcher"
+              module="../hooks/launcher.ts"
+              width="100%"
+              height="100%"
+              props={{ title: PANE_TITLE }}
+            />
+          </Box>
+        </Box>
+      );
+    },
+  );
+
+  on(
+    "ui.message",
+    { component: "BesidePrompt", element: "launcher" },
+    async ($, event, next) => {
+      if (event.data !== "open") return next(event);
+      await ensurePanel(engineHost($, directory));
+      await openPane($, { focus: true });
+
+      return {};
     },
   );
 

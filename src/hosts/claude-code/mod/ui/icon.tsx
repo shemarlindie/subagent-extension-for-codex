@@ -16,6 +16,8 @@ import moreCircle from "../../../../../assets/icons/more-circle.svg";
 import moreHorizontal from "../../../../../assets/icons/more-horizontal.svg";
 import paperPlane from "../../../../../assets/icons/paper-plane.svg";
 import paperclip from "../../../../../assets/icons/paperclip.svg";
+import pinOff from "../../../../../assets/icons/pin-off.svg";
+import pin from "../../../../../assets/icons/pin.svg";
 import quietConstellation from "../../../../../assets/icons/quiet-constellation.svg";
 import refresh from "../../../../../assets/icons/refresh.svg";
 import search from "../../../../../assets/icons/search.svg";
@@ -39,6 +41,8 @@ function shared(file: string, size: number, turn = 0) {
 }
 
 const ICONS = {
+  pin: { text: "✧", shapes: shared(pin, 14) },
+  unpin: { text: "×", shapes: shared(pinOff, 14) },
   sidebar: {
     text: "↗",
     shapes: '<path stroke-width="1.4" d="M9 2h5v5m0-5L9 7M7 14H2V9m0 5 5-5"/>',

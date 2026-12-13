@@ -9,7 +9,9 @@ type TaskPreviewProps = { task: Task };
 
 /** Show the full title and status to readers even when the drawing truncates it. */
 export function TaskPreview({ task }: TaskPreviewProps) {
-  const { host, showTask } = view();
+  const { host, showTask, previews } = view();
+  if (!previews) return null;
+  const pinned = previews.pinned === task.id;
 
   return (
     <Box
@@ -37,6 +39,12 @@ export function TaskPreview({ task }: TaskPreviewProps) {
         </Box>
       </Box>
       <Box flexShrink={0} alignItems="center" gap="xs">
+        <IconAction
+          id="pin-preview"
+          icon={pinned ? "unpin" : "pin"}
+          label={pinned ? "Unpin" : "Pin"}
+          onPress={() => previews.pin(task.id)}
+        />
         <IconAction
           id="open-sidebar"
           icon="sidebar"
