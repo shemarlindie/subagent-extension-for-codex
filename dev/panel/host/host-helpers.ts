@@ -294,6 +294,62 @@ export async function fixtureServiceCall(
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
+// Keep mutations out of this list so the inspection toggle never delays writes.
+const fixtureReadTools = new Set([
+  "get_changed_file",
+  "get_panel_context",
+  "get_settings",
+  "app_get_about",
+  "app_get_attachment",
+  "app_get_visual",
+  "app_get_original_response",
+  "app_get_change_counts",
+  "app_get_change_list",
+  "app_get_file_change",
+  "app_get_turn_activity",
+  "app_list_commands",
+  "list_projects",
+  "app_list_tasks",
+  "list_workers",
+  "app_refresh_plan_usage",
+  "app_wait_for_updates",
+]);
+
+export async function delayFixtureRead(name: string) {
+  if (fixtureReadTools.has(name)) {
+    await new Promise<void>((resolve) => setTimeout(resolve, 1200));
+  }
+}
+
+/** Translate the host controls shared by browser and Claude Code fixtures. */
+export function fixtureOptions(settings: Partial<Settings>) {
+  return {
+    autoRegisterChatProject: settings.autoRegister,
+    claudeUnavailable: settings.claudeUnavailable,
+    claudeSignInEnding: settings.claudeSignInEnding,
+    managedPolicy: settings.managedPolicy
+      ? parseManagedPolicies(settings.managedPolicy)
+      : undefined,
+    planUsage: settings.planUsage,
+    successfulBudgetUpdates: settings.successfulBudgetUpdates,
+    deferTaskList: settings.slowAsyncReads,
+    longTaskList: settings.taskList === "long",
+  };
+}
+
+type FixtureOptions = PreviewOptions & { longTaskList?: boolean };
+
+/** Both hosts keep panel settings for the lifetime of the fixture session. */
+export function fixtureResult(
+  name: string,
+  args: Record<string, unknown>,
+  { longTaskList, ...options }: FixtureOptions,
+) {
+  return name === "app_update_settings"
+    ? saveSettings(args.set)
+    : previewTool(name, args, longTaskList ? withLongList(options) : options);
+}
+
 /**
  * A fixture result shaped like the service's MCP tool result. `longTaskList`
  * adds the long task list fixture.
@@ -301,18 +357,10 @@ const errorText = (error: unknown) =>
 export function fixtureCall(
   name: string,
   args: Record<string, unknown>,
-  { longTaskList, ...options }: PreviewOptions & { longTaskList?: boolean },
+  options: FixtureOptions,
 ): CallToolResult {
   try {
-    // Fixtures keep panel settings, so preview toggles such as Wrap lines stick.
-    const result =
-      name === "app_update_settings"
-        ? saveSettings(args.set)
-        : previewTool(
-            name,
-            args,
-            longTaskList ? withLongList(options) : options,
-          );
+    const result = fixtureResult(name, args, options);
 
     // The openers and settings tools return their payload unwrapped.
     const unwrapped =

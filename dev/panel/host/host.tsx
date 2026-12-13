@@ -43,15 +43,16 @@ import { previewTool } from "../scenarios/tools.ts";
 import { FixtureCheck } from "./fixture-check.tsx";
 import {
   codexMeta,
+  delayFixtureRead,
   FIXTURE_SERVICE_TOOLS,
   fixtureCall,
   fixtureLaunchArgs,
+  fixtureOptions,
   fixtureProjectEdit,
   fixtureServiceCall,
   hasProjectEdits,
   HOST_SETTINGS_KEY,
   normalizeCwd,
-  parseManagedPolicies,
   parseStyles,
   settingsFrom,
   summarize,
@@ -82,31 +83,8 @@ const inspectorTabs: { id: InspectorTab; label: string }[] = [
 
 const iconNames = Object.keys(ICONS) as IconName[];
 
-const fixtureReadDelayMs = 1200;
-
 const parentApproval =
   new URLSearchParams(location.search).get("parent") === "1";
-
-// Keep mutations out of this list so the inspection toggle never delays writes.
-const fixtureReadTools = new Set([
-  "get_changed_file",
-  "get_panel_context",
-  "get_settings",
-  "app_get_about",
-  "app_get_attachment",
-  "app_get_visual",
-  "app_get_original_response",
-  "app_get_change_counts",
-  "app_get_change_list",
-  "app_get_file_change",
-  "app_get_turn_activity",
-  "app_list_commands",
-  "list_projects",
-  "app_list_tasks",
-  "list_workers",
-  "app_refresh_plan_usage",
-  "app_wait_for_updates",
-]);
 
 const defaults: Settings = {
   source: "fixtures",
@@ -404,24 +382,13 @@ export function Host() {
       } else {
         result = fixtureCall(name, args, {
           parentApproval,
-          autoRegisterChatProject: current.autoRegister,
-          claudeUnavailable: current.claudeUnavailable,
-          claudeSignInEnding: current.claudeSignInEnding,
-          managedPolicy: parseManagedPolicies(current.managedPolicy),
-          planUsage: current.planUsage,
-          successfulBudgetUpdates: current.successfulBudgetUpdates,
-          deferTaskList: current.slowAsyncReads,
-          longTaskList: current.taskList === "long",
+          ...fixtureOptions(current),
           ...projectEdits.current,
         });
       }
 
-      if (
-        source === "fixtures" &&
-        current.slowAsyncReads &&
-        fixtureReadTools.has(name)
-      ) {
-        await new Promise((resolve) => setTimeout(resolve, fixtureReadDelayMs));
+      if (source === "fixtures" && current.slowAsyncReads) {
+        await delayFixtureRead(name);
       }
 
       if (source === "fixtures" && !result.isError) {
