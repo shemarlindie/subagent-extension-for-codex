@@ -238,11 +238,11 @@ Resolving it is read-only.
 owns precedence and registration rules. Task selection, forms and polling
 respect the current scope and discard stale responses.
 
-The Codex panel and Claude Code pane long-poll the service for updates. When
-hidden, they let the current poll finish. Claude Desktop keeps the same poll
-going for active tasks in the conversation. It requests only the revision and
-reloads the list when it changes. Otherwise polling pauses until the panel
-reopens. After a pause or connection failure, the next poll returns immediately.
+The Codex panel and Claude Code pane long-poll the service for updates. Hidden
+panels let the current poll finish and pause until they reopen. Claude Desktop
+keeps the same poll running while the conversation has active tasks. It receives
+compact task previews only when they change. After a pause or connection
+failure, the next poll returns immediately.
 
 The browser console receives updates through server-sent events (SSE).
 

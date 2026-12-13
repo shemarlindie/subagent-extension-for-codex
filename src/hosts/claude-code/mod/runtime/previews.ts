@@ -1,22 +1,23 @@
-import { projectKey } from "../../../../core/shared/projects/project-key.ts";
-import { busyStatuses } from "../../../../core/shared/tasks/model.ts";
-import type { Controller } from "../../../../panel/app/state/controller.ts";
 import type {
-  Snapshot,
-  Task,
-  TaskList,
-} from "../../../../panel/app/state/types.ts";
-import { statusFilter } from "../../../../panel/features/tasks/list/selectors.ts";
-import { sharedRequest } from "../../../../panel/shared/utils/shared-request.ts";
+  PreviewTask,
+  TaskPreviews,
+} from "../../../../core/shared/tasks/task-previews.ts";
+import type { Controller } from "../../../../panel/app/state/controller.ts";
+import {
+  olderRevision,
+  type UpdateRead,
+} from "../../../../panel/app/state/panel-view.ts";
+import { rowFilter } from "../../../../panel/features/tasks/list/selectors.ts";
 import type { Host } from "./host.ts";
 
-/** One conversation's task summaries, independent of pane filters and paging. */
+/** One Desktop conversation, independent of pane filters and paging. */
 export class Previews {
-  private tasks = new Map<string, Task>();
+  private snapshot?: TaskPreviews;
+  private revision?: string;
   private detached = false;
-  private version = 0;
+  private refreshing?: "reading" | "again";
   pinned?: string;
-  summary?: Task;
+  summary?: PreviewTask;
 
   constructor(
     readonly session: string,
@@ -25,115 +26,83 @@ export class Previews {
   ) {}
 
   pin(id: string) {
-    if (!this.tasks.has(id)) return;
+    if (!this.task(id)) return;
     this.pinned = this.pinned === id ? undefined : id;
     this.select();
-    this.host.redraw();
   }
 
   task(id: string) {
-    return this.tasks.get(id);
+    return this.snapshot?.tasks.find((task) => task.id === id);
   }
 
   /** A pin wins over a request for input, then the newest working task. */
   private select() {
-    const tasks = [...this.tasks.values()];
+    const tasks = this.snapshot?.tasks;
+    const pinned = this.pinned && this.task(this.pinned);
+    if (!pinned) this.pinned = undefined;
 
     this.summary =
-      (this.pinned ? this.task(this.pinned) : undefined) ??
-      tasks.find((task) => statusFilter(task) === "attention") ??
-      tasks.find((task) => statusFilter(task) === "active");
+      pinned ||
+      tasks?.find((task) => rowFilter(task.kind) === "attention") ||
+      tasks?.find((task) => rowFilter(task.kind) === "active");
+
+    this.host.redraw();
   }
 
   detach() {
     this.detached = true;
-    this.version++;
-    this.tasks.clear();
+    this.snapshot = undefined;
     this.summary = undefined;
     this.pinned = undefined;
     this.controller.followWhileHidden();
   }
 
-  /** Reuse pane rows without treating paging or a scope change as deletion. */
-  fromPane(state: Snapshot, previous: Snapshot) {
-    if (state.taskListLoading || !state.scopeKnown) return;
-
-    const rows = this.rows(state.tasks);
-
-    // Confirm removals before changing a pin or picking an older task.
-    if (previous.tasks.some(({ id }) => this.tasks.has(id) && !rows.has(id))) {
-      return this.refresh();
-    }
-
-    for (const task of this.tasks.values()) {
-      if (rows.has(task.id)) continue;
-      // A task can also disappear from an unloaded page.
-      const key = projectKey(task);
-
-      if (
-        busyStatuses.includes(task.status) ||
-        (previous.readCompleted?.[key] ?? 0) > (state.readCompleted?.[key] ?? 0)
-      ) {
-        return this.refresh();
-      }
-
-      rows.set(task.id, task);
-    }
-
-    this.version++;
-    this.apply(rows);
-  }
-
-  private rows(tasks: Task[]) {
-    return new Map(
-      tasks
-        .filter(
-          (task) => task.conversation_id === this.session && !task.archived_at,
-        )
-        .map((task) => [task.id, task]),
-    );
-  }
-
-  private apply(rows: Map<string, Task>) {
-    this.tasks = rows;
-    if (this.pinned && !rows.has(this.pinned)) this.pinned = undefined;
-    this.select();
-
-    this.controller.followWhileHidden(
-      [...rows.values()].some((task) => busyStatuses.includes(task.status))
-        ? this.read
-        : undefined,
-    );
-  }
-
+  /** Changes during an immediate read need just one more pass. */
   refresh() {
-    void this.read().catch(() =>
-      this.host.log("Could not load task previews."),
-    );
-  }
-
-  /** A change during a list read needs one more pass, even if several arrive. */
-  private read = () => {
-    this.version++;
-
-    return this.load();
-  };
-
-  private load = sharedRequest(async () => {
-    while (!this.detached) {
-      const version = this.version;
-
-      const { tasks } = await this.controller.tool<TaskList>("app_list_tasks", {
-        conversation_id: this.session,
-        read_completed: "all",
-      });
-
-      // A newer pane update, local change or detach supersedes this read.
-      if (version !== this.version) continue;
-      this.apply(this.rows(tasks));
-      this.host.redraw();
+    if (this.refreshing) {
+      this.refreshing = "again";
 
       return;
     }
-  });
+
+    this.refreshing = "reading";
+
+    void this.controller
+      .tool("app_wait_for_updates")
+      .catch(() => this.host.log("Could not load task previews."))
+      .finally(() => {
+        const again = this.refreshing === "again";
+        this.refreshing = undefined;
+        if (again && !this.detached) this.refresh();
+      });
+  }
+
+  /** An omitted snapshot matches the hash sent with this particular request. */
+  request() {
+    const previous = this.snapshot;
+    const atRequest = this.revision;
+
+    return {
+      args: {
+        conversation_id: this.session,
+        ...(previous && {
+          known: { revision: atRequest, hash: previous.hash },
+        }),
+      },
+      receive: ({ revision, previews }: UpdateRead) => {
+        if (this.detached) return;
+        if (olderRevision(revision, this.revision, atRequest)) return;
+        this.revision = revision;
+        const next = previews ?? previous;
+        if (next?.hash === this.snapshot?.hash) return;
+        this.snapshot = next;
+
+        this.controller.followWhileHidden(
+          next?.tasks.some((task) => task.busy) ? revision : undefined,
+        );
+
+        this.select();
+      },
+    };
+  }
 }

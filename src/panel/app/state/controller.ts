@@ -536,8 +536,8 @@ export class Controller {
   }
 
   /** Lets a compact host view follow revisions while the panel is hidden. */
-  followWhileHidden = (read?: () => Promise<void>) =>
-    this.updates.followWhileHidden(read);
+  followWhileHidden = (revision?: string) =>
+    this.updates.followWhileHidden(revision);
 
   /** Defer a hidden panel's refresh so a resuming poll can satisfy it. */
   requestRefresh() {

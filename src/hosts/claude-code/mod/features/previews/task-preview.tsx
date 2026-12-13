@@ -1,12 +1,11 @@
-import type { Task } from "../../../../../panel/app/state/types.ts";
-import { rowStatus } from "../../../../../panel/features/tasks/list/task-status.ts";
+import type { PreviewTask } from "../../../../../core/shared/tasks/task-previews.ts";
 import type { Previews } from "../../runtime/previews.ts";
 import { IconAction } from "../../ui/action.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { view } from "../../ui/view.ts";
 import { TaskDot } from "../tasks/task-dot.tsx";
 
-type TaskPreviewProps = { task: Task; previews: Previews };
+type TaskPreviewProps = { task: PreviewTask; previews: Previews };
 
 /** Show the full title and status to readers even when the drawing truncates it. */
 export function TaskPreview({ task, previews }: TaskPreviewProps) {
@@ -52,7 +51,7 @@ export function TaskPreview({ task, previews }: TaskPreviewProps) {
           quiet
           icon="expand-diagonal"
           iconSize={13.4}
-          label={`Open in sidebar, ${task.title}, ${rowStatus(task).label}`}
+          label={`Open in sidebar, ${task.title}, ${task.label}`}
           onPress={async () => {
             if (!previews.task(task.id)) return;
             await Promise.all([host.setExpanded(false), showTask(task.id)]);

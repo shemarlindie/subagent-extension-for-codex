@@ -46,7 +46,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * long poll. A compact surface can follow revisions without requesting a view.
  */
 export class UpdateFollower {
-  private background?: () => Promise<void>;
+  private backgroundRevision?: string;
   private following = false;
   private wake?: () => void;
   private revision?: string;
@@ -54,12 +54,12 @@ export class UpdateFollower {
   private held?: { task?: string; abort: AbortController };
   constructor(private context: UpdateContext) {}
 
-  /** A compact view can follow just revisions while the panel is hidden. */
-  followWhileHidden(refresh?: () => Promise<void>) {
-    this.background = refresh;
+  /** Follow a compact view from its last read while the panel is hidden. */
+  followWhileHidden(revision?: string) {
+    this.backgroundRevision = revision;
 
-    if (refresh && this.context.hidden()) {
-      this.follow();
+    if (revision && this.context.hidden()) {
+      this.follow(revision);
       this.wake?.();
     }
   }
@@ -95,7 +95,7 @@ export class UpdateFollower {
   }
 
   private paused() {
-    return this.context.hidden() && !this.background;
+    return this.context.hidden() && !this.backgroundRevision;
   }
 
   private async loop() {
@@ -110,8 +110,12 @@ export class UpdateFollower {
         });
 
         this.wake = undefined;
-        // Omit "after" so one poll reads the current view immediately.
-        this.revision = undefined;
+
+        // A reopened panel needs its view immediately. A preview already read its tasks.
+        this.revision = this.context.hidden()
+          ? this.backgroundRevision
+          : undefined;
+
         continue;
       }
 
@@ -184,15 +188,10 @@ export class UpdateFollower {
   ) {
     const changed = read.revision !== this.revision;
 
-    if (this.context.hidden()) {
-      if (changed) await this.background?.();
-      this.revision = read.revision;
-
-      return changed;
-    }
+    this.revision = read.revision;
+    if (this.context.hidden()) return changed;
 
     this.context.status(CONNECTION.connected);
-    this.revision = read.revision;
 
     // The view goes first, so a draft that cleared finds its stored message.
     if (changed || read.view || this.context.needsScope()) {

@@ -16,7 +16,7 @@ export type Panel = {
   local: LocalState;
   storage: Storage;
   reader: ChatReader;
-  previews?: Previews;
+  readonly previews?: Previews;
   /** Follows the attached Desktop session. Omit the ID on last detach. */
   previewSession: (id?: string) => void;
   /** Follows the session that `/clear` or `/resume` puts under the panel. */
@@ -63,10 +63,6 @@ export async function createPanel(host: Host): Promise<Panel> {
     if (previous.page !== state.page) local.clear("page:");
     if (previous.selected !== state.selected) local.clear("preview:");
 
-    if (transport.visible && previous.tasks !== state.tasks) {
-      panel.previews?.fromPane(state, previous);
-    }
-
     previous = state;
     host.redraw();
   });
@@ -83,10 +79,17 @@ export async function createPanel(host: Host): Promise<Panel> {
   refreshOnReset(controller);
 
   const panel: Panel = {
+    get previews() {
+      return transport.previews;
+    },
     previewSession(id) {
       if (panel.previews?.session !== id) {
         panel.previews?.detach();
-        panel.previews = id ? new Previews(id, controller, host) : undefined;
+
+        transport.previews = id
+          ? new Previews(id, controller, host)
+          : undefined;
+
         host.redraw();
       }
 

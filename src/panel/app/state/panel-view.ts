@@ -2,6 +2,7 @@ import type { PlanUsage } from "../../../core/shared/providers/plan-usage.ts";
 import type { PanelSettings } from "../../../core/shared/settings/settings-schema.ts";
 import type { ActivityPage } from "../../../core/shared/tasks/activity/activity-tail.ts";
 import type { PendingTaskUpdates } from "../../../core/shared/tasks/conversation/parent-updates.ts";
+import type { TaskPreviews } from "../../../core/shared/tasks/task-previews.ts";
 import type { ChatRead } from "../../features/tasks/chat/chat-state.ts";
 import type { DraftRead } from "../../features/tasks/chat/drafts/draft-follower.ts";
 import { detailReads } from "../../features/tasks/task-detail-loader.ts";
@@ -57,6 +58,7 @@ export function viewSettings(view: PanelView) {
 export type UpdateRead = {
   revision: string;
   view?: PanelView;
+  previews?: TaskPreviews;
 } & Partial<DraftRead>;
 
 /**
@@ -92,15 +94,21 @@ export function viewArgs(state: Snapshot, restored?: string): ViewArgs {
 }
 
 /**
- * Whether `revision` is older than `than`: a revision is `bootId:count`, and
- * the count only grows within a boot, so only one boot's revisions compare.
+ * Compare counts within a service boot. If the client saw a restart during
+ * the request, a reply from the original boot is also stale.
  */
-export function olderRevision(revision: string, than?: string) {
+export function olderRevision(
+  revision: string,
+  than?: string,
+  atRequest?: string,
+) {
   if (than === undefined) return false;
   const [boot, count] = parts(revision);
   const [thanBoot, thanCount] = parts(than);
 
-  return boot === thanBoot && count < thanCount;
+  if (boot === thanBoot) return count < thanCount;
+
+  return atRequest !== undefined && boot === parts(atRequest)[0];
 }
 
 function parts(revision: string) {

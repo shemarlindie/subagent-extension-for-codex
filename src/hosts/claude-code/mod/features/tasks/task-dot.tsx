@@ -1,3 +1,4 @@
+import type { PreviewTask } from "../../../../../core/shared/tasks/task-previews.ts";
 import type { Task } from "../../../../../panel/app/state/types.ts";
 import {
   rowStatus,
@@ -6,14 +7,14 @@ import {
 import { Dot } from "../../ui/dot.tsx";
 
 type TaskDotProps = {
-  task: Task;
+  task: Task | PreviewTask;
   /** Draws a muted dot for a task that has nothing to show. */
   always?: boolean;
 };
 
 /** A dot for a task that needs input, is working or has something unread. */
 export function TaskDot({ task, always = false }: TaskDotProps) {
-  const status = statusTone(rowStatus(task).kind);
+  const status = statusTone("kind" in task ? task.kind : rowStatus(task).kind);
   const tone = status === "quiet" && task.unread ? "unread" : status;
   if (tone === "quiet" && !always) return null;
 
