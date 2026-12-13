@@ -260,6 +260,7 @@ export function register(on: On) {
     { component: "ToolUse", surface: "desktop" },
     async ($, event, next) => {
       const native = await next(event);
+      const previews = panel?.previews;
       const { tool, isRunning, isInterrupted, isErrored, output } = event.props;
 
       if (
@@ -267,20 +268,20 @@ export function register(on: On) {
         isRunning ||
         isInterrupted ||
         isErrored ||
-        !panel?.previews
+        !previews
       ) {
         return native;
       }
 
-      const id = startedTask(output, panel.previews.session);
-      const task = id && panel.previews.task(id);
+      const id = startedTask(output, previews.session);
+      const task = id && previews.task(id);
       if (!task) return native;
       const table = $.ui.resolve(event);
 
       return drawWith(table, panel, event, () =>
         table.Box({
           flexDirection: "column",
-          children: [native, <HistoryCard task={task} />],
+          children: [native, <HistoryCard task={task} previews={previews} />],
         }),
       );
     },
@@ -290,11 +291,12 @@ export function register(on: On) {
     "ui.render",
     { component: "AbovePrompt", surface: "desktop" },
     ($, event, next) => {
-      const task = panel?.previews?.summary;
-      if (!task) return next(event);
+      const previews = panel?.previews;
+      if (!previews?.summary) return next(event);
+      const task = previews.summary;
 
       return drawWith($.ui.resolve(event), panel, event, () => (
-        <TaskPreview task={task} />
+        <TaskPreview task={task} previews={previews} />
       ));
     },
   );

@@ -69,7 +69,7 @@ export const MarkedRowButton = ({ mark, children, ...row }: MarkedRowProps) =>
     </RowButton>
   ) : (
     <RowWithDot {...row} dot={<Marked dot lines mark={mark} />}>
-      <Marked dot lines mark={null}>
+      <Marked lines mark={null}>
         {children}
       </Marked>
     </RowWithDot>

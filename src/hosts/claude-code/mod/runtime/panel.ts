@@ -17,6 +17,7 @@ export type Panel = {
   storage: Storage;
   reader: ChatReader;
   previews?: Previews;
+  /** Follows the attached Desktop session. Omit the ID on last detach. */
   previewSession: (id?: string) => void;
   /** Follows the session that `/clear` or `/resume` puts under the panel. */
   showSession: (id?: string) => void;

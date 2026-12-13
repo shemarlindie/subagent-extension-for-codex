@@ -1,16 +1,16 @@
 import type { Task } from "../../../../../panel/app/state/types.ts";
 import { rowStatus } from "../../../../../panel/features/tasks/list/task-status.ts";
+import type { Previews } from "../../runtime/previews.ts";
 import { IconAction } from "../../ui/action.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { view } from "../../ui/view.ts";
 import { TaskDot } from "../tasks/task-dot.tsx";
 
-type TaskPreviewProps = { task: Task };
+type TaskPreviewProps = { task: Task; previews: Previews };
 
 /** Show the full title and status to readers even when the drawing truncates it. */
-export function TaskPreview({ task }: TaskPreviewProps) {
-  const { host, showTask, previews } = view();
-  if (!previews) return null;
+export function TaskPreview({ task, previews }: TaskPreviewProps) {
+  const { host, showTask } = view();
   const pinned = previews.pinned === task.id;
 
   return (
@@ -64,7 +64,7 @@ export function TaskPreview({ task }: TaskPreviewProps) {
 }
 
 /** Only the transcript needs a card. The composer supplies its own. */
-export function HistoryCard({ task }: TaskPreviewProps) {
+export function HistoryCard(props: TaskPreviewProps) {
   return (
     <Box
       flexDirection="column"
@@ -76,7 +76,7 @@ export function HistoryCard({ task }: TaskPreviewProps) {
       marginTop={0.4}
       marginBottom={0.25}
     >
-      <TaskPreview task={task} />
+      <TaskPreview {...props} />
     </Box>
   );
 }
