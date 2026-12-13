@@ -3,9 +3,10 @@ import { Fragment, useMemo } from "react";
 import { titleCase, withFinalPeriod } from "../../../../../core/shared/text.ts";
 import { useSnapshot } from "../../../../app/state/controller-context.tsx";
 import type { Task } from "../../../../app/state/types.ts";
+import { Icon } from "../../../../shared/components/icons/icons.tsx";
 import { TooltipWrapper } from "../../../../shared/components/tooltip.tsx";
 import { useProjectWorkers } from "../../../delegation/use-project-workers.ts";
-import { WorkerProfileIcon } from "../../list/worker-profile-icon.tsx";
+import { taskWorkerIconName } from "../../list/worker-profile-icons.ts";
 import { ContextUsageMeter } from "./context-usage-meter.tsx";
 import { PromptCacheTimer } from "./prompt-cache-timer.tsx";
 import {
@@ -91,7 +92,7 @@ export function TaskRunSettings({ task }: TaskRunSettingsProps) {
       >
         <li className="task-run-summary run-setting-trigger" tabIndex={0}>
           <span className="task-run-profile">
-            <WorkerProfileIcon profile={task.worker_profile} />
+            <Icon name={taskWorkerIconName(task.worker_profile)} size={10} />
             <span className="visually-hidden">{profile}</span>
           </span>
           {settings.map(({ name, label, compact }) => (

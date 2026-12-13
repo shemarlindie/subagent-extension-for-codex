@@ -22,7 +22,7 @@ import { TaskStatusIcon } from "./task-status-icon.tsx";
 import { rowStatus, statusTone } from "./task-status.ts";
 import type { RowReorder } from "./use-pinned-reorder.ts";
 import type { TaskRowClick } from "./use-task-selection.ts";
-import { WorkerProfileIcon } from "./worker-profile-icon.tsx";
+import { taskWorkerIconName } from "./worker-profile-icons.ts";
 
 interface TaskRowProps {
   task: Task;
@@ -223,8 +223,9 @@ function TaskRowContent({ task, project }: TaskRowContentProps) {
         </span>
       </span>
       <span className="row-worker" title={worker}>
-        <WorkerProfileIcon
-          profile={task.worker_profile}
+        <Icon
+          name={taskWorkerIconName(task.worker_profile)}
+          size={10}
           className="row-worker-icon"
         />
         <span className="visually-hidden">{worker}</span>
