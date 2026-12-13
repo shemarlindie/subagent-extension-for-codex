@@ -39,7 +39,7 @@ function InitialRequest({ task, attachments }: InitialRequestProps) {
   return (
     <Box flexDirection="column">
       <Box paddingLeft={rowInset()} paddingRight="xs" paddingY="xs">
-        <Marked lines mark={<Dot tone="info" />}>
+        <Marked dot lines mark={<Dot tone="info" />}>
           <ActivityHeading
             title="Initial request"
             timestamp={task.created_at}

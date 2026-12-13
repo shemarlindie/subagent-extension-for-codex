@@ -6,19 +6,16 @@ import { titleCase } from "../../../../../core/shared/text.ts";
 import type { Task } from "../../../../../panel/app/state/types.ts";
 import { checkoutLabel } from "../../../../../panel/features/projects/selectors.ts";
 import { composerMode } from "../../../../../panel/features/tasks/chat/chat-model.ts";
-import {
-  rowStatus,
-  statusTone,
-} from "../../../../../panel/features/tasks/list/task-status.ts";
+import { rowStatus } from "../../../../../panel/features/tasks/list/task-status.ts";
 import { isPinned } from "../../../../../panel/features/tasks/pins/pin-order.ts";
 import { IconAction } from "../../ui/action.tsx";
-import { Dot } from "../../ui/dot.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Icon, type IconName } from "../../ui/icon.tsx";
 import { Menu } from "../../ui/menu.tsx";
 import { SignalRowButton } from "../../ui/row-button.tsx";
 import { clip } from "../../ui/text.ts";
 import { isRoomy, view } from "../../ui/view.ts";
+import { TaskDot } from "./task-dot.tsx";
 
 /** The most details show, so titles keep the rest of the row. */
 const DETAILS_CHARS = 40;
@@ -52,21 +49,6 @@ function openAsk(task: Task) {
   return reply?.turn === task.turn && composerMode(task) === "idle"
     ? reply.ask
     : undefined;
-}
-
-type TaskDotProps = {
-  task: Task;
-  /** Draws a muted dot for a task that has nothing to show. */
-  always?: boolean;
-};
-
-/** A dot for a task that needs input, is working or has something unread. */
-export function TaskDot({ task, always = false }: TaskDotProps) {
-  const status = statusTone(rowStatus(task).kind);
-  const tone = status === "quiet" && task.unread ? "unread" : status;
-  if (tone === "quiet" && !always) return null;
-
-  return <Dot tone={tone} />;
 }
 
 /** Names a row for assistive tools, with what its icon and dot show. */

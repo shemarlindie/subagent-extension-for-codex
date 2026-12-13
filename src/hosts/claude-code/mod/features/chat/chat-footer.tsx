@@ -7,7 +7,7 @@ import { Box, Text } from "../../ui/elements.ts";
 import { Marked } from "../../ui/marked.tsx";
 import { rowInset } from "../../ui/row-button.tsx";
 import { isTallTerminal, isTerminal, view } from "../../ui/view.ts";
-import { TaskDot } from "../tasks/task-row.tsx";
+import { TaskDot } from "../tasks/task-dot.tsx";
 import { LiveChildren } from "./child-agents.tsx";
 import { Composer, composerRows } from "./composer.tsx";
 import { FolderTrustNotice } from "./folder-trust-notice.tsx";
@@ -71,7 +71,7 @@ export function ChatFooter({ task, timeline }: ChatFooterProps) {
           marginTop={plan && isTallTerminal() ? "md" : 0}
           marginBottom={isTerminal() ? "md" : 0}
         >
-          <Marked mark={<TaskDot task={task} always />}>
+          <Marked dot mark={<TaskDot task={task} always />}>
             <Text dimColor size="footnote" wrap="truncate-end">
               {status.label}
             </Text>

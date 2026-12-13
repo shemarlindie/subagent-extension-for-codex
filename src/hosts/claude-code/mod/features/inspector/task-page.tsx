@@ -14,7 +14,7 @@ import { Activity } from "../activity/activity.tsx";
 import { Changes } from "../changes/changes.tsx";
 import { ChatFooter, chatFooterRows } from "../chat/chat-footer.tsx";
 import { chatTimeline, Timeline } from "../chat/timeline.tsx";
-import { TaskDot } from "../tasks/task-row.tsx";
+import { TaskDot } from "../tasks/task-dot.tsx";
 import { Details } from "./details.tsx";
 
 const TABS: Record<Tab, string> = {
