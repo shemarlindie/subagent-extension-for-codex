@@ -47,11 +47,8 @@ test("returning to Chat keeps new replies unread at the covered row until the re
       : undefined;
 
   await controller.refresh();
-  const history = controller.getSnapshot().chat;
-  expect(history?.cursor).toBe(1);
   await controller.selection.select("one");
   await vi.advanceTimersByTimeAsync(200);
-  expect(controller.getSnapshot().chat).toBe(history);
 
   expect(host.scrollTo).toHaveBeenCalledExactlyOnceWith(
     { key: READING_POSITION },

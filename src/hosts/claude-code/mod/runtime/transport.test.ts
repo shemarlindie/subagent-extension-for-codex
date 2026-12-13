@@ -28,7 +28,7 @@ test("startup waits for the first pane render", async () => {
   await expect(initial).resolves.toBe("session");
 });
 
-test("replies give the result, or throw the error the panel expects", async () => {
+test("only confirmed send rejections are safe to retry", async () => {
   const state = {
     get: () => Promise.resolve({ value: undefined, version: 0 }),
     set: () => Promise.resolve({ isSet: true, version: 1 }),
@@ -70,25 +70,20 @@ test("replies give the result, or throw the error the panel expects", async () =
   );
 });
 
-test("an aborted call rejects without waiting for its reply", async () => {
+test("cancellation stops a pending wait and prevents another call", async () => {
   const { transport, call } = setup();
   call.mockReturnValue(new Promise(() => {}));
   const abort = new AbortController();
   const pending = transport.tool("app_wait_for_updates", {}, abort.signal);
-  expect(call).toHaveBeenCalledOnce();
 
   abort.abort();
   await expect(pending).rejects.toThrow("cancelled");
-});
 
-test("an already cancelled call never reaches the host", async () => {
-  const { transport, call } = setup();
+  await expect(transport.tool("list_tasks", {}, abort.signal)).rejects.toThrow(
+    "cancelled",
+  );
 
-  await expect(
-    transport.tool("list_tasks", {}, AbortSignal.abort()),
-  ).rejects.toThrow("cancelled");
-
-  expect(call).not.toHaveBeenCalled();
+  expect(call).toHaveBeenCalledExactlyOnceWith("app_wait_for_updates", {});
 });
 
 test("only the latest task or session request can change scope or report an error", async () => {
