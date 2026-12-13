@@ -1,3 +1,9 @@
+import * as z from "zod";
+
+const startResult = z.object({
+  result: z.object({ id: z.string(), conversation_id: z.string() }),
+});
+
 /** The proxy sends structured content. Claude Code also stores it as JSON text. */
 export function startedTask(output: unknown, session: string) {
   let data = output;
@@ -10,21 +16,11 @@ export function startedTask(output: unknown, session: string) {
     }
   }
 
-  if (!data || typeof data !== "object") return;
-  if ("structuredContent" in data) data = data.structuredContent;
-  if (!data || typeof data !== "object" || !("result" in data)) return;
-  const task = data.result;
-
-  if (
-    task &&
-    typeof task === "object" &&
-    "id" in task &&
-    typeof task.id === "string" &&
-    "conversation_id" in task &&
-    task.conversation_id === session
-  ) {
-    return task.id;
+  if (data && typeof data === "object" && "structuredContent" in data) {
+    data = data.structuredContent;
   }
 
-  return undefined;
+  const task = startResult.safeParse(data).data?.result;
+
+  return task?.conversation_id === session ? task.id : undefined;
 }
