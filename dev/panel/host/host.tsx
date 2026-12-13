@@ -99,6 +99,7 @@ const defaults: Settings = {
   planUsage: "normal",
   successfulBudgetUpdates: false,
   slowAsyncReads: false,
+  taskList: "standard",
   addedProjects: [],
   removedProjects: [],
   projectNames: {},
