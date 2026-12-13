@@ -113,8 +113,8 @@ export async function createPanel(host: Host): Promise<Panel> {
       if (next) clock = setInterval(tick, 1000);
       else clearInterval(clock);
 
-      if (next && controller.getSnapshot().scopeKnown && panel.previews) {
-        controller.run(() => controller.refresh());
+      if (!next && panel.previews && controller.getSnapshot().scopeKnown) {
+        controller.requestRefresh();
       }
 
       visibility.forEach((listener) => listener());
