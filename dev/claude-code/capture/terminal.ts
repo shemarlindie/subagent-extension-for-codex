@@ -101,17 +101,32 @@ export async function terminal(
 
       if (!box) throw new Error("Terminal did not render");
 
-      const lines = Array.from(
-        { length: rows },
-        (_, i) => term.buffer.active.getLine(i)?.translateToString() ?? "",
+      const lines = Array.from({ length: rows }, (_, i) =>
+        term.buffer.active.getLine(i),
       );
 
-      const heading = lines.find((line) => line.includes("Plan the sign-in"));
-      const start = (heading?.lastIndexOf("│") ?? -1) + 1;
-      if (!start) throw new Error("Could not locate terminal pane");
-      const x = (box.width * start) / columns;
+      const heading = lines.find((line) =>
+        line?.translateToString().includes("Plan the sign-in"),
+      );
 
-      return { x, y: 0, width: box.width - x, height: box.height };
+      // The divider stops above the main CLI prompt. Measure cells, since
+      // wide characters can span multiple columns.
+      let divider = columns - 1;
+
+      while (divider >= 0 && heading?.getCell(divider)?.getChars() !== "│") {
+        divider--;
+      }
+
+      if (divider < 0) throw new Error("Could not locate terminal pane");
+
+      const last = lines.findLastIndex(
+        (line) => line?.getCell(divider)?.getChars() === "│",
+      );
+
+      const x = (box.width * (divider + 1)) / columns;
+      const height = (box.height * (last + 1)) / rows;
+
+      return { x, y: 0, width: box.width - x, height };
     },
     { columns, rows, data, theme },
   );
