@@ -12,14 +12,13 @@ import {
   publishPaneVerifier,
   restorePaneKey,
 } from "./panel-call.ts";
-import type { Host } from "./runtime/host.ts";
+import { PANE_TITLE, type Host } from "./runtime/host.ts";
 import { createPanel, type Panel } from "./runtime/panel.ts";
 import { bindTimers } from "./runtime/timers.ts";
 import { Help } from "./ui/feedback.tsx";
 import { drawWith } from "./ui/view.ts";
 
 const PANE_ID = "delegated-work";
-const PANE_TITLE = "Delegated Work";
 
 /** The engine calls the panel needs, each spelled here as the engine requires. */
 function engineHost($: EngineInterface, directory: string): Host {
@@ -41,13 +40,20 @@ function engineHost($: EngineInterface, directory: string): Host {
     async focus(key) {
       await $.ui.focus({ requestId: PANE_ID, key });
     },
-    async setExpanded(expanded) {
-      await $.ui.open({
+    async openPane({ focus = true, expanded = false } = {}) {
+      const result = await $.ui.open({
         id: PANE_ID,
         title: PANE_TITLE,
-        focus: true,
-        ...(expanded ? { placement: "full" } : {}),
+        ...(focus && { focus: true }),
+        ...(expanded && { placement: "full" }),
       });
+
+      if (result.isPlaced) return `Opened ${PANE_TITLE}.`;
+
+      // A command can run before the first display connects.
+      return result.reason.startsWith("no-surface")
+        ? `${PANE_TITLE} opens once the app connects to this session.`
+        : result.reason;
     },
     async readFile(path) {
       return (await $.fs.read(path, { as: "bytes" })).base64;
@@ -62,23 +68,6 @@ function engineHost($: EngineInterface, directory: string): Host {
     },
     callPanelTool: (name, args) => callPanelTool($, name, args),
   };
-}
-
-/** Opens the pane and returns what to tell whoever asked. */
-async function openPane($: EngineInterface, options: { focus?: true } = {}) {
-  const result = await $.ui.open({
-    id: PANE_ID,
-    title: PANE_TITLE,
-    ...options,
-  });
-
-  if (result.isPlaced) return "Opened Delegated Work.";
-
-  // A command that starts a session can run before the app connects its
-  // display. The pane stays open and draws once it does.
-  return result.reason.startsWith("no-surface")
-    ? "Delegated Work opens once the app connects to this session."
-    : result.reason;
 }
 
 // A session can switch while the pane is closed or the proxy is starting.
@@ -202,6 +191,12 @@ export function register(on: On) {
     );
 
     return opening;
+  }
+
+  async function launch(host: Host) {
+    await ensurePanel(host);
+
+    return host.openPane();
   }
 
   on("session.attach", { surface: "desktop" }, async ($, event, next) => {
@@ -342,18 +337,15 @@ export function register(on: On) {
     { component: "BesidePrompt", element: "launcher" },
     async ($, event, next) => {
       if (event.data !== "open") return next(event);
-      await ensurePanel(engineHost($, directory));
-      await openPane($, { focus: true });
+      await launch(engineHost($, directory));
 
       return {};
     },
   );
 
-  on("command.run", { command: "delegated-work" }, async ($) => {
-    await ensurePanel(engineHost($, directory));
-
-    return { text: await openPane($, { focus: true }) };
-  });
+  on("command.run", { command: "delegated-work" }, async ($) => ({
+    text: await launch(engineHost($, directory)),
+  }));
 
   on(
     "tool.call",
@@ -361,7 +353,7 @@ export function register(on: On) {
     async ($, { task_id }) => {
       const active = await ensurePanel(engineHost($, directory));
       // The user may be typing, so the pane doesn't take the keyboard.
-      const opened = openPane($);
+      const opened = active.host.openPane({ focus: false });
 
       // Claude Code doesn't check a plugin tool's input, so reveal a misnamed field.
       if (typeof task_id !== "string") {

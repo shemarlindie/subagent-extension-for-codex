@@ -1,5 +1,7 @@
 import type { RenderSurface } from "claude-code";
 
+export const PANE_TITLE = "Delegated Work";
+
 /** Where the pane's window can move: either end, or a keyed element. */
 export type ScrollTarget = "start" | "end" | { key: string };
 
@@ -17,8 +19,11 @@ export type Host = {
   scrollTo: (target: ScrollTarget, block?: "start") => Promise<void>;
   /** Focuses an element by its key, while the pane has the keyboard. */
   focus: (key: string) => Promise<void>;
-  /** Gives the pane the whole window, or docks it again. */
-  setExpanded: (expanded: boolean) => Promise<void>;
+  /** Opens the sidebar by default and reports placement to the caller. */
+  openPane: (options?: {
+    focus?: boolean;
+    expanded?: boolean;
+  }) => Promise<string>;
   /** A local file's contents in base64. */
   readFile: (path: string) => Promise<string>;
   /** The keys saved across sessions, with how to read, write and remove one. */

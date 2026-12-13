@@ -1,4 +1,5 @@
 import type { PreviewTask } from "../../../../../core/shared/tasks/task-previews.ts";
+import { PANE_TITLE } from "../../runtime/host.ts";
 import type { Previews } from "../../runtime/previews.ts";
 import { IconAction } from "../../ui/action.tsx";
 import { Box, Text } from "../../ui/elements.ts";
@@ -28,7 +29,7 @@ export function TaskPreview({ task, previews }: TaskPreviewProps) {
         marginY={-0.2}
       >
         <Text size="footnote" dimColor wrap="truncate-end" maxLines={1}>
-          Delegated Work
+          {PANE_TITLE}
         </Text>
         <Box alignItems="center" minWidth={0} flexWrap="nowrap" columnGap={1}>
           <Text weight="semibold" wrap="truncate-end" maxLines={1}>
@@ -54,7 +55,7 @@ export function TaskPreview({ task, previews }: TaskPreviewProps) {
           label={`Open in sidebar, ${task.title}, ${task.label}`}
           onPress={async () => {
             if (!previews.task(task.id)) return;
-            await Promise.all([host.setExpanded(false), showTask(task.id)]);
+            await Promise.all([host.openPane(), showTask(task.id)]);
           }}
         />
       </Box>
