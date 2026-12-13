@@ -74,7 +74,7 @@ export function RemoveProjectForm({ dialog }: { dialog: RemovalDialog }) {
     : undefined;
 
   const preview = review?.value;
-  const confirmation = preview?.confirmation;
+  const confirmation = review?.confirmation;
   const tasks = preview?.tasks ?? [];
   const changed = tasks.filter((task) => task.changedFiles).length;
 

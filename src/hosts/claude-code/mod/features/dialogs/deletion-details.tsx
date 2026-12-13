@@ -1,7 +1,6 @@
-import { pendingWork } from "../../../../../core/shared/tasks/pending-work.ts";
-import { sessionAlreadyRemoved } from "../../../../../panel/features/tasks/controls/session-already-removed.ts";
 import {
   deletionTotals,
+  deletionWarnings,
   readDeletionPreview,
   removalCount,
   type DeletionSelection,
@@ -17,21 +16,26 @@ import { PendingWork } from "./pending-work.tsx";
 import { RemovalList } from "./removal-list.tsx";
 import { hasResources, Path, Target } from "./removal-target.tsx";
 
-const READS = "deletion:";
-
 /** Reads exactly what the open confirmation removes, for the choice shown. */
 export function deletionReview(
   selection: DeletionSelection,
   includeSession: boolean,
+  scope = "dialog",
 ) {
   const { controller, local } = view();
+  const reads = `${scope}:deletion:`;
 
   const read = local.load(
-    `${READS}${JSON.stringify(selection)}:${includeSession}`,
+    `${reads}${JSON.stringify(selection)}:${includeSession}`,
     () => readDeletionPreview(controller, selection, includeSession),
   );
 
-  return { ...read, includeSession, reload: () => local.clear(READS) };
+  return {
+    ...read,
+    confirmation: read.value?.confirmation,
+    includeSession,
+    reload: () => local.clear(reads),
+  };
 }
 
 /** What the deletion keeps and what it removes. */
@@ -86,16 +90,7 @@ export function DeletionDetails({
   const tasks = preview?.tasks ?? [];
   const totals = deletionTotals(preview);
 
-  // Listed tasks follow work that ends while the form is open.
-  const work = tasks.map((target) => {
-    const task = state.tasks.find(({ id }) => id === target.id);
-
-    return task ? pendingWork(task) : target.pending;
-  });
-
-  const trees = tasks.some(
-    ({ session }) => session?.tree && !sessionAlreadyRemoved(session),
-  );
+  const { work, lead, treeWarning } = deletionWarnings(preview, state.tasks);
 
   return (
     <Box flexDirection="column" gap="md">
@@ -131,21 +126,8 @@ export function DeletionDetails({
           )}
         </Box>
         {error && <Failure>{error}</Failure>}
-        <PendingWork
-          lead={
-            tasks.length === 1
-              ? "Deleting the task first does the following:"
-              : "Deleting these tasks first does the following:"
-          }
-          work={work}
-        />
-        {trees && (
-          <Text>
-            {tasks.length === 1
-              ? "Delete this task and all its child sessions, including any added before deletion finishes?"
-              : "Delete the selected Codex tasks and all their child sessions, including any added before deletion finishes?"}
-          </Text>
-        )}
+        <PendingWork lead={lead} work={work} />
+        {treeWarning && <Text>{treeWarning}</Text>}
         <Totals totals={totals} />
         {tasks.length > 0 && (
           <Help>Includes task history and recorded changes.</Help>

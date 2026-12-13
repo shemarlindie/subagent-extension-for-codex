@@ -23,12 +23,6 @@ export type Panel = {
   setVisible: (visible: boolean) => void;
 };
 
-/** The prefixes of view state that lasts as long as a dialog. */
-const DIALOG_STATE = ["dialog:", "deletion:"];
-
-/** The prefix of view state that lasts until the user opens another page. */
-const PAGE_STATE = "page:";
-
 /** Starts the panel's controller over the plugin's MCP server. */
 export async function createPanel(host: Host): Promise<Panel> {
   const storage = await localStorageOver(host);
@@ -59,10 +53,10 @@ export async function createPanel(host: Host): Promise<Panel> {
 
     // A closed dialog forgets its choices, so it reopens as new.
     if (previous.dialog && previous.dialog.kind !== state.dialog?.kind) {
-      DIALOG_STATE.forEach(local.clear);
+      local.clear("dialog:");
     }
 
-    if (previous.page !== state.page) local.clear(PAGE_STATE);
+    if (previous.page !== state.page) local.clear("page:");
     if (previous.selected !== state.selected) local.clear("preview:");
     previous = state;
     host.redraw();

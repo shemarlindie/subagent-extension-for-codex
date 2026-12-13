@@ -17,10 +17,10 @@ import {
 } from "../dialogs/deletion-details.tsx";
 
 /** View state that lasts while one project's archive is open. */
-const STATE = "project-archive:";
+const STATE = "page:project-archive:";
 const CHECKED = `${STATE}checked`;
 const CONFIRMING = `${STATE}confirming`;
-const SESSIONS = `${STATE}sessions`;
+const SESSIONS = `${CONFIRMING}:sessions`;
 
 type DeleteConfirmProps = { ids: string[]; onDone: () => Promise<unknown> };
 
@@ -28,20 +28,11 @@ type DeleteConfirmProps = { ids: string[]; onDone: () => Promise<unknown> };
 function DeleteConfirm({ ids, onDone }: DeleteConfirmProps) {
   const { controller, local, state } = view();
   const includeSession = local.get(SESSIONS, false);
-  const review = deletionReview(ids, includeSession);
-  const confirmation = review.value?.confirmation;
+  const review = deletionReview(ids, includeSession, CONFIRMING);
   const single = ids.length === 1;
 
   const remove = async () => {
-    if (!confirmation) return;
-
-    try {
-      await deleteTasks(controller, ids, includeSession, confirmation);
-    } catch (error) {
-      review.reload();
-      throw error;
-    }
-
+    await deleteTasks(controller, ids, review);
     await onDone();
   };
 
@@ -61,13 +52,13 @@ function DeleteConfirm({ ids, onDone }: DeleteConfirmProps) {
           id="archive-delete-cancel"
           label="Cancel"
           quiet
-          onPress={() => local.set(CONFIRMING, false)}
+          onPress={() => local.clear(CONFIRMING)}
         />
         <Action
           id="archive-delete-confirm"
           label={single ? "Delete task" : `Delete ${ids.length} tasks`}
           primary
-          disabled={state.busy || !confirmation}
+          disabled={state.busy || !review.confirmation}
           onPress={remove}
         />
       </Actions>

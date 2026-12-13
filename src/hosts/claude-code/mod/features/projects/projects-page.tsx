@@ -26,7 +26,7 @@ import { view } from "../../ui/view.ts";
 import { FolderTrustPrompt } from "./folder-trust-prompt.tsx";
 import { ProjectArchive } from "./project-archive.tsx";
 
-const ARCHIVE = "projects:archive";
+const ARCHIVE = "page:projects:archive";
 
 const renameKey = (repository: string) => `project-name:${repository}`;
 const trustKey = (repository: string) => `project-trust:${repository}`;

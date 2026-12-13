@@ -68,20 +68,10 @@ export function DeleteForm({ dialog }: { dialog: DeleteDialog }) {
   );
 
   const review = deletionReview(ids, includeSession);
-  const confirmation = review.value?.confirmation;
 
   const remove = () =>
     controller.submit(
-      async () => {
-        if (!confirmation) return;
-
-        try {
-          await deleteTasks(controller, ids, includeSession, confirmation);
-        } catch (error) {
-          review.reload();
-          throw error;
-        }
-      },
+      () => deleteTasks(controller, ids, review),
       false,
       () => controller.selection.back(),
     );
@@ -98,7 +88,7 @@ export function DeleteForm({ dialog }: { dialog: DeleteDialog }) {
       />
       <FormFooter
         label="Delete task"
-        disabled={!confirmation}
+        disabled={!review.confirmation}
         onSubmit={remove}
       />
     </Box>

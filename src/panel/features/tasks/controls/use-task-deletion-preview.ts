@@ -79,18 +79,7 @@ export function useTaskRemoval(ids: string[], includeSession: boolean) {
   const controller = useController();
   const review = useTaskDeletionPreview(ids, includeSession);
 
-  async function remove() {
-    if (!review.confirmation) {
-      throw new Error("Review the removal list before deleting.");
-    }
-
-    try {
-      await deleteTasks(controller, ids, includeSession, review.confirmation);
-    } catch (error) {
-      review.reload();
-      throw error;
-    }
-  }
+  const remove = () => deleteTasks(controller, ids, review);
 
   return { ...review, remove };
 }
