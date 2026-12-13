@@ -151,8 +151,9 @@ isolated probes, write tests with `claude-code/testing` in a separate plugin and
 run `claude plugin test <plugin-dir>`. This checks the element tree and
 interactions for each surface you specify. Use Vitest for repository tests.
 
-Follow the [design review](ui-verification.md#design-review). For fields, type
-through a redraw and submit with Enter. For navigation, leave and return with a
-draft or a pending read. Check terminal controls and graphical rendering
-separately. A renderer replay can check layout. Verify focus, scrolling and
-session changes in the host before claiming support.
+Use [pane captures](ui-verification.md#claude-code-pane-captures) to compare
+layouts. Follow the [design review](ui-verification.md#design-review). For
+fields, type through a redraw and submit with Enter. For navigation, leave and
+return with a draft or a pending read. Check terminal controls and graphical
+rendering separately. Verify focus, scrolling and session changes in the host
+before claiming support.

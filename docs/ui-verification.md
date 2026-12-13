@@ -6,6 +6,41 @@ browser workflow below covers the console and the Codex panel.
 [Local development](development.md#panel-dev-host) covers dev host setup, live
 service connections and [fixture recording](development.md#recorded-fixtures).
 
+## Claude Code pane captures
+
+Install [Claude Code](claude-code-mod.md#claude-code-api) on your PATH or set
+`SUBAGENT_PLATFORM_CLAUDE_PATH` to its executable. The command runs the built
+mod in a temporary home and project with the fixture MCP server. A local
+endpoint rejects model calls.
+
+```sh
+npm run mod:capture -- task --size 340x790 --theme dark --base HEAD
+npm run mod:capture -- checkout --surface mobile --tree
+npm run mod:capture -- task --surface terminal --size 160x45
+```
+
+Choose `task`, `list`, `chat`, `changes`, `settings`, `checkout`, `projects`,
+`removal` or `discard`. The default is a light desktop screenshot at 520×900 px.
+For screenshots, install Chromium with `npx playwright install chromium`.
+
+- Desktop replays the CLI drawing in Chromium with the installed Claude Desktop
+  renderer. On macOS the command looks in `/Applications/Claude.app`. Set
+  `CLAUDE_DESKTOP_ASAR` to the path to `ion-dist.asar` for another installation.
+  The renderer uses private exports that can change on upgrade.
+- `--surface mobile` and `--surface vscode` simulate those layouts with the
+  desktop renderer. Use `--tree` on any graphical surface to save the CLI
+  drawing as JSON without the app or Chromium. Size it in columns and rows.
+- `--surface terminal` records the interactive CLI in a Unix terminal and
+  renders its output with xterm.js. It requires Python 3 and supports the `task`
+  scene only. Size it in columns and rows.
+
+The command prints the output directory. Use `--out` to choose its parent.
+`report.json` records the scene, capture settings, CLI version and revision. Use
+`--base <ref>` with a trusted revision that contains the mod. Both builds use
+the current fixtures and dependencies. Compare `before` and `after` in the same
+run. For changed screenshots, `diff.png` highlights changed pixels in red.
+Differences are for review and do not fail the command.
+
 ## Workflow
 
 1. Reuse the `panel-dev` server from `.claude/launch.json` (port 5317), or start

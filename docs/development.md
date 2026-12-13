@@ -61,7 +61,9 @@ In the dev host, **Data: live** connects to the workers in the running service.
 
 Run `npm run dev:mod`, then the `claude --plugin-dir` command it prints. Enter
 `/delegated-work` to open the pane with fixture data. The fixture doesn't save
-messages or settings.
+messages or settings. To
+[capture or compare pane layouts](ui-verification.md#claude-code-pane-captures),
+use `npm run mod:capture`.
 
 ## Run the service
 
