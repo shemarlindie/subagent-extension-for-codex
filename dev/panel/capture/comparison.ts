@@ -1,17 +1,18 @@
 // Records one fixture scenario on several versions of the panel and joins them
 // side by side. See docs/ui-verification.md#comparison-recordings.
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { FrameLocator, Page } from "@playwright/test";
 
+import { baseBundle } from "../../claude-code/capture/session.ts";
+import { CLAUDE_CODE } from "../presets.ts";
 import {
   devServer,
   withBrowser,
   type CaptureServer,
 } from "./capture-browser.ts";
-import { withCleanup } from "./capture-cleanup.ts";
+import { withTempDir } from "./capture-cleanup.ts";
 import { composeComparison, type Recorded } from "./comparison-compose.ts";
 import {
   addHeader,
@@ -23,16 +24,19 @@ import {
   checkoutState,
   fixtureClockPlugin,
   overlayPlugin,
+  preparePanelHost,
   readOverlay,
+  resolveCommit,
   startFixtureClock,
   typeCheckOverlay,
+  withRevision,
   type ComparisonSource,
   type FixtureClock,
 } from "./comparison-sources.ts";
+import type { Size } from "./panel-layout.ts";
 import { validateOutputCanvas } from "./panel-mp4.ts";
+import { playActions, waitForPanel } from "./panel-video.ts";
 import { capturePngFrames } from "./screencast.ts";
-
-type Size = { width: number; height: number };
 
 type ComparisonSide = {
   label: string;
@@ -94,23 +98,42 @@ type SideReport = {
   result?: unknown;
 };
 
-const LEAD_MS = 500;
-const TAIL_MS = 800;
-
 type Overlay = Awaited<ReturnType<typeof readOverlay>>;
 
 async function recordSide(
-  options: ComparisonOptions & { size: Size; playMs: number },
+  options: ComparisonOptions & { size: Size; playMs: number; epoch: number },
   side: ComparisonSide,
   overlay: Overlay | undefined,
   dir: string,
   report: SideReport,
+  revision?: string,
 ) {
   const { clock, size, playMs } = options;
   const { source } = side;
   const speed = clock.speed ?? 1;
   const loaded = new Set<string>();
-  const root = source && "checkout" in source ? source.checkout : ".";
+
+  const claude =
+    new URL(options.path, "http://127.0.0.1").searchParams.get("surface") ===
+    CLAUDE_CODE;
+
+  const checkout =
+    revision ?? (source && "checkout" in source ? source.checkout : undefined);
+
+  if (claude && overlay) {
+    throw new Error("Use a full Git ref to compare Claude Code builds.");
+  }
+
+  if (revision && !claude) await preparePanelHost(revision);
+  const root = claude ? "." : (checkout ?? ".");
+
+  const fixture = fixtureClockPlugin(
+    clock,
+    playMs,
+    root,
+    options.epoch,
+    claude && checkout ? baseBundle(checkout) : undefined,
+  );
 
   // A running dev host keeps its own clock.
   const server: CaptureServer =
@@ -118,10 +141,7 @@ async function recordSide(
       ? { origin: source.origin }
       : await devServer(
           "/",
-          [
-            fixtureClockPlugin(clock, playMs, root),
-            ...(overlay ? [overlayPlugin(overlay.files, loaded)] : []),
-          ],
+          [fixture, ...(overlay ? [overlayPlugin(overlay.files, loaded)] : [])],
           root,
         );
 
@@ -129,7 +149,7 @@ async function recordSide(
     page.on("pageerror", (error) => report.errors.push(error.message));
     const panel = page.frameLocator(".frame iframe");
     await page.goto(`${server.origin}${options.path}`);
-    await panel.locator("body *").first().waitFor();
+    await waitForPanel(page, panel);
 
     if (options.animationSpeed !== undefined) {
       const cdp = await page.context().newCDPSession(page);
@@ -164,13 +184,11 @@ async function recordSide(
       report.frames = await capturePngFrames(
         page,
         join(dir, "frames"),
-        async () => {
-          await page.waitForTimeout(LEAD_MS);
-          await startFixtureClock(page);
-          await Promise.all([actions?.(), page.waitForTimeout(playMs / speed)]);
-
-          await page.waitForTimeout(TAIL_MS);
-        },
+        () =>
+          playActions(page, playMs / speed, actions, async () => {
+            await startFixtureClock(page);
+            fixture.api.start();
+          }),
         size,
       );
 
@@ -240,6 +258,8 @@ export async function withComparison(options: ComparisonOptions) {
   const playMs = options.playMs ?? 0;
   const size = options.size ?? { width: 640, height: 900 };
 
+  const epoch = Date.now();
+
   const report = {
     path,
     clock,
@@ -272,47 +292,62 @@ export async function withComparison(options: ComparisonOptions) {
       runs.push({ side, overlay });
     }
 
-    const recordings = await mkdtemp(join(tmpdir(), "panel-comparison-"));
-    const recorded: Recorded[] = [];
+    await withTempDir("panel-comparison-", async (recordings) => {
+      const recorded: Recorded[] = [];
 
-    await withCleanup(
-      async () => {
-        for (const { side, overlay } of runs) {
-          const state =
-            side.source && "checkout" in side.source
-              ? await checkoutState(side.source.checkout)
-              : { commit: overlay?.commit };
+      for (const { side, overlay } of runs) {
+        const state =
+          side.source && "checkout" in side.source
+            ? await checkoutState(side.source.checkout)
+            : { commit: overlay?.commit };
 
-          const entry: SideReport = {
-            label: side.label,
-            source: side.source && { ...side.source, ...state },
-            stills: [],
-            errors: [],
-          };
+        const entry: SideReport = {
+          label: side.label,
+          source: side.source && { ...side.source, ...state },
+          stills: [],
+          errors: [],
+        };
 
-          report.sides.push(entry);
-          const dir = join(recordings, String(recorded.length));
-          await mkdir(dir);
+        report.sides.push(entry);
+        const dir = join(recordings, String(recorded.length));
+        await mkdir(dir);
 
-          await recordSide(
-            { ...options, size, playMs },
+        const capture = (root?: string) =>
+          recordSide(
+            { ...options, size, playMs, epoch },
             side,
             overlay,
             dir,
             entry,
+            root,
           );
 
-          recorded.push({
-            dir,
-            played: entry.frames !== undefined,
-            stills: entry.stills,
-          });
+        try {
+          const source = entry.source;
+
+          if (source && "ref" in source && !("paths" in source)) {
+            source.commit = await resolveCommit(source.ref);
+            await withRevision(source.commit, capture);
+          } else {
+            await capture();
+          }
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : String(error);
+
+          entry.errors.push(message);
+          throw new Error(side.label + ": " + message, { cause: error });
         }
 
-        await composeComparison(recorded, size.width, out);
-      },
-      () => rm(recordings, { recursive: true, force: true }),
-    );
+        recorded.push({
+          dir,
+          played: entry.frames !== undefined,
+          stills: entry.stills,
+        });
+      }
+
+      await composeComparison(recorded, size.width, out);
+    });
   } catch (error) {
     report.error = error instanceof Error ? error.message : String(error);
     throw error;

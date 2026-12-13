@@ -2,17 +2,110 @@
 
 Use the [design review](#design-review) for both panels. For the Claude Code
 pane, follow [mod verification](claude-code-mod.md#build-and-verification). The
-browser workflow below covers the console and the Codex panel.
+[interactive browser workflow](#workflow) covers both panels.
 [Local development](development.md#panel-dev-host) covers dev host setup, live
 service connections and [fixture recording](development.md#recorded-fixtures).
+
+## Drive either panel
+
+`npm run panel:capture` defaults to Codex. Add `--surface claude-code` for
+Claude Code. Find task IDs with `npm run panel:fixtures`. Use `--inspect` for
+roles and names or `--help` for options.
+
+```sh
+npm run panel:capture -- --task preview-plan --inspect
+npm run panel:capture -- --surface claude-code --task preview-plan --inspect
+npm run panel:capture -- --surface claude-code list \
+  --click open-search --type config --press Enter \
+  --click task-preview-question --wait 'role=button[name="YAML"]' --out question.png
+```
+
+Both panels support these options.
+
+- `--task <id>` opens a fixture's Chat. Choose `--width 360`, `480` or `760`, or
+  set `--size WIDTHxHEIGHT` in pixels. Use `--theme light` or `dark`.
+- `--host '{"planUsage":"limited"}'` sets fixture options. Both support
+  `claudeUnavailable`, `claudeSignInEnding`, `managedPolicy`, `planUsage`,
+  `successfulBudgetUpdates`, `slowAsyncReads`, `taskList`, `addedProjects`,
+  `removedProjects` and `projectNames`. See
+  [host controls](#scope-and-host-controls) for values.
+- Steps run in order. `--click`, `--hover` and `--wait` take a
+  [Playwright selector](https://playwright.dev/docs/other-locators) that matches
+  one element. Use `--wait-hidden` to wait until all matches disappear. `--type`
+  types into the focused field. `--press` presses a key such as `Enter`.
+- Repeat `--out file.png`, `--aria tree.yml` or `--log calls.json` at any step.
+  The log shows Codex bridge entries or Claude fixture calls with arguments,
+  results and errors in completion order. It omits uploads and file pages.
+  `--target <selector>` crops subsequent screenshots with optional `--pad <px>`.
+  Use `--target ''` to return to the whole panel.
+- If a step fails, look for `*-failure.png` and `*-failure.yml` beside the first
+  output. With only `--inspect`, look for `capture-failure.*` in the working
+  directory. If a Claude Code scene fails to open, check the last drawing in
+  `*-failure.json` when available. With `--dir`, startup errors appear in
+  `report.json`.
+
+### Compare revisions
+
+```sh
+npm run panel:capture -- --task preview-plan --base HEAD
+npm run panel:capture -- --surface claude-code --task preview-plan --base HEAD
+```
+
+Without an explicit output, the command prints a new directory containing the
+final view and `report.json`. Use `--dir <folder>` to choose its parent.
+`--base <ref>` replays the steps against a trusted Git revision using the
+current fixtures and dependencies. It compares the final view and saves
+`before`, `after` and a red `diff.png` for changed pixels. Explicit outputs come
+from the working tree. Differences do not fail the command.
+
+## Claude Code pane captures
+
+Start with a desktop replay. Use the same widths as the Codex panel dev host.
+The default is 480 px wide and 900 px high in the light theme. Check 360 px for
+narrow layouts and 760 px for wide ones.
+
+```sh
+npm run panel:capture -- --surface claude-code task
+npm run panel:capture -- --surface claude-code checkout --width 360 --theme dark --base HEAD
+npm run panel:capture -- --surface claude-code discard --width 760
+```
+
+Install [Claude Code](claude-code-mod.md#claude-code-api) on your PATH or set
+`SUBAGENT_PLATFORM_CLAUDE_PATH` to its executable. For screenshots, install
+Chromium with `npx playwright install chromium`.
+
+The Claude Code dev host and graphical captures require a compatible Claude
+Desktop renderer. Both look in `/Applications/Claude.app` by default. For
+another location, set `CLAUDE_DESKTOP_ASAR` to the path to `ion-dist.asar`.
+Desktop updates can break replay. Terminal captures and `--tree` work without
+Claude Desktop.
+
+The command and dev host run the built mod in a temporary home and project with
+the fixture MCP server. A local endpoint rejects model calls. For desktop steps,
+use Playwright selectors or control keys such as `open-search`. The replay sends
+input to the CLI and redraws when it receives updates. Verify native focus,
+scrolling and app shortcuts in the host.
+
+Omit `--task` to use a prepared scene. Choose `task` (default), `list`, `chat`,
+`changes`, `settings`, `checkout`, `projects`, `removal` or `discard`.
+
+Choose a different mode when checking host behavior.
+
+- `--tree` saves the CLI drawing as JSON without Chromium.
+- `--platform terminal` records the interactive CLI and renders its output with
+  xterm.js. It requires Unix and Python 3 and supports only `task`. Terminal and
+  tree captures take `--size` in columns and rows and skip browser steps.
+- `--platform vscode` and `--platform mobile` request separate CLI drawings.
+  Screenshots simulate them with the desktop renderer. Verify native behavior in
+  each app.
 
 ## Workflow
 
 1. Reuse the `panel-dev` server from `.claude/launch.json` (port 5317), or start
    `npm run dev:ui`. Start `service-dev` (port 17317) only for live data. Start
    or restart a server without asking, and tell the user when you do.
-2. Open `http://127.0.0.1:5317`, set **Data** to **Fixtures**, and **Relaunch**.
-   The iframe may stay blank briefly.
+2. Open `http://127.0.0.1:5317` and choose **Surface**. For Codex, set **Data**
+   to **Fixtures**. Claude Code always uses fixtures.
 3. Check the relevant scenarios at narrow and wide widths, and in both themes
    when layout or styling changes. Check keyboard navigation, focus, loading,
    error and empty states when the change involves them.
@@ -42,10 +135,12 @@ where they look different.
 
 ### Screenshot command
 
-For one panel state, pass a dev host link and the steps that reach the state:
+A dev host link selects the panel through its `surface` parameter. Pass the link
+without `--surface`. For Claude Code screenshot comparisons, use
+`--surface claude-code` with a scene or task instead of a link.
 
 ```sh
-npm run panel:screenshot -- "/?data=fixtures&display=fullscreen&dw_page=settings&dw_section=about" \
+npm run panel:capture -- "/?data=fixtures&display=fullscreen&dw_page=settings&dw_section=about" \
   --click 'role=region[name="Codex"] >> role=button[name=/CLI upgrade/]' \
   --wait 'role=region[name="Codex"] >> text="Upgrade"' \
   --target 'role=region[name="Codex"]' --pad 12 --out codex.png
@@ -58,23 +153,11 @@ npm run panel:screenshot -- "/?data=fixtures&display=fullscreen&dw_page=settings
   Settings that hold JSON, such as `managedPolicy`, take it as a string:
   `--host '{"managedPolicy":"{\"claude\":{\"prompts_denied\":true}}"}'`. Link
   params apply over these, and unknown keys are ignored.
-- Steps run in the order given. `--click`, `--hover` and `--wait` take a
-  [Playwright selector](https://playwright.dev/docs/other-locators) in the panel
-  that matches one element. `--type` types text into the focused element, and
-  `--press` presses a key, such as `Escape`.
-- Each `--out` saves a PNG at its point in the steps. Each `--aria` saves the
-  panel's accessibility tree as text, which lists the roles and names to use in
-  selectors and is enough to check text without a screenshot.
-- Each `--log` saves the dev host's Bridge log as JSON, oldest first, once no
-  new entry arrives. Use it to check the tool calls and host requests a step
-  made, such as an `open file` entry after **Open**.
-- `--target` sets the area of the `--out` captures after it, and the whole panel
-  is the default. `--pad` adds CSS pixels around every target.
-- The command waits for animations before each pointer step and capture, and
-  grows the viewport until the target fits uncovered. A step whose element
-  doesn't appear fails after 10 seconds. The command then saves the whole page
-  and the panel's tree beside the first `--out`, `--aria` or `--log` file, as
-  `<name>-failure.png` and `<name>-failure.yml`.
+- The [shared steps](#drive-either-panel) run inside the iframe. The command
+  grows the viewport to fit the target. Claude Code keeps its measured viewport,
+  so increase `--size` if the target cannot fit.
+- The Bridge log waits for calls to settle. Check it for host requests such as
+  `open file` after **Open**.
 - Console and page errors print as they happen.
 
 ### Screenshot scripts
@@ -119,9 +202,17 @@ final state, so record them instead.
 
 ## Recordings
 
-Run a [script](#screenshot-scripts) that calls `record`. Install Playwright
-Chromium and FFmpeg. For example, record a streamed reply from the chat
-timeline:
+Install Playwright Chromium and FFmpeg. Record either fixture panel with a dev
+host link and ordered actions. The command saves `panel.mp4` in `--dir`. Use
+`--play <ms>` for a minimum playback duration.
+
+```sh
+npm run panel:record -- '/?surface=claude-code&dw_task=preview-edit-log' \
+  --click '[data-press-key="tab-changes"]' --wait 'text=added.txt' --dir tabs
+```
+
+For custom captures, run a [script](#screenshot-scripts) that calls `record`.
+For example, record a streamed reply from the chat timeline:
 
 ```ts
 import { withPanel } from "./dev/panel/capture/panel-video.ts";
@@ -157,6 +248,24 @@ await withPanel(
   `-safe 0 -f concat -i <dir>/frames.ffconcat`.
 
 ### Comparison recordings
+
+Add `--base <ref>` to replay the same actions against a trusted Git revision and
+the working tree. Each side uses the current fixtures and dependencies. The
+folder gets `comparison.mp4`, `comparison.png` and `report.json`.
+
+For layout checks, freeze the fixture clock at `--start <ms>` and inspect
+`comparison.png`. This example holds the reply at 22 seconds. With `--base`,
+`--play 0` is the default. Interactions and UI animations still run.
+
+```sh
+npm run panel:record -- '/?surface=claude-code&dw_task=preview-live-conversation' \
+  --base HEAD --start 22000 --play 0 --dir replies
+```
+
+For motion and scrolling, use `--start 20000 --play 5000` to play five seconds
+from the 20-second mark. Review `comparison.mp4`. Each side polls and renders
+independently, so even identical builds can show different text for over a
+second.
 
 `withComparison` records one fixture scenario on several versions of the panel
 and joins them side by side into a video, stills or both. Each side shows a
@@ -206,6 +315,8 @@ await withComparison({
 - A side's `source` sets the code it shows. Without one, it serves the working
   tree. Pick the source, or another approach, that isolates the change best, and
   say in the PR which you used:
+  - **Git revision**, `{ ref }`, builds the selected panel with the current
+    fixtures. Use this for Claude Code. File overlays apply only to Codex.
   - **Swapped files**, `{ ref, paths }` or `{ folder, paths }`, put those files
     at a Git ref or from a folder into today's panel and fixtures. This suits a
     change in a few files whose imports still match. The run fails if the
@@ -275,14 +386,24 @@ silent, recommend a fix and leave the rules as they are.
 
 ## Scope and host controls
 
-The dev host saves its settings in browser storage. Changing a setting
-relaunches the panel. A link can also set **Data**, **Launch**, **Theme**,
-**Display** and **Width** with the `data`, `launch`, `theme`, `display` and
-`width` params, using the toolbar's values. Each load applies them and saves
-them. With the panel's `dw_*` params, one link opens a view, such as
-`/?display=fullscreen&launch=global&dw_task=<id>&dw_tab=chat`. Add
-`dw_page=settings&dw_section=<id>` to open a Settings section, such as `about`
-or `models`.
+Both panels share **Launch**, **Theme**, **Width**, fixture options and the
+inspector. Changing theme or width keeps the current session. Changing launch
+scope or fixture options starts a new one. The host saves settings in browser
+storage. Links can override them with `launch`, `theme` and `width`.
+
+Choose **Launch > Task** to pick a fixture on either surface. Links can open a
+task tab (`chat`, `activity`, `changes` or `details`) or a settings section.
+
+- Codex opens by default. Try
+  `/?display=fullscreen&launch=global&dw_task=preview-plan&dw_tab=chat`.
+- For Claude Code, try
+  `/?surface=claude-code&dw_task=preview-edit-log&dw_tab=changes` or
+  `/?surface=claude-code&dw_page=settings&dw_section=about`. The Bridge log
+  skips successful update polls. Switching surfaces or closing the tab ends the
+  CLI session.
+
+Codex also accepts `data`, `display` and the panel's other `dw_*` parameters.
+The following table includes Codex host capabilities.
 
 | Control                               | Use                                                                                                                                                                                                                                                                                 |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

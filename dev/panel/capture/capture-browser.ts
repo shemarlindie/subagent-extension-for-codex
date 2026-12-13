@@ -68,9 +68,9 @@ export async function devServer(
   }
 }
 
-/** Runs `capture` with a browser, then closes the browser and `server`. */
+/** Runs `capture` with a browser, then closes the browser and any owned dev server. */
 export async function withBrowser<T>(
-  server: CaptureServer,
+  server: CaptureServer | undefined,
   capture: (browser: Browser) => Promise<T>,
 ) {
   return withCleanup(
@@ -87,7 +87,7 @@ export async function withBrowser<T>(
       );
     },
     async () => {
-      await server.close?.();
+      await server?.close?.();
     },
   );
 }
