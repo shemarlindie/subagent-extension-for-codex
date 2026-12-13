@@ -31,16 +31,17 @@ and `Menu` from them.
 
 Use type-only imports from `claude-code`. During `npm ci`,
 [`prepare-mod-types.mjs`](../scripts/prepare-mod-types.mjs) downloads
-Anthropic's declarations to `node_modules/.cache/claude-code.d.ts` and checks
-their SHA-256 digest. The plugin declares its own state in
+[Anthropic's declarations](https://github.com/anthropics/claude-code/blob/v2.1.341/mods/types/claude-code.d.ts)
+to `node_modules/.cache/claude-code.d.ts` and checks their SHA-256 digest. The
+plugin declares its own state in
 [`types.d.ts`](../plugins/claude-code/types.d.ts).
 
-When raising the minimum version, compare the upstream file with the
+When raising the minimum version, compare the tagged file with the
 [declarations Claude Code writes](https://code.claude.com/docs/en/plugins/mods/create#get-type-definitions-for-your-version)
 to `.claude-plugin/types/claude-code/index.d.ts` inside the fixture plugin
-(`.subagent-extension-for-codex/dev-mod/`). Ignore the version header and
-trailing blank lines. Pin the matching commit and digest, then run
-`npm run prepare` and `npm run typecheck`.
+(`.subagent-extension-for-codex/dev-mod/`). Check any API differences that
+affect the pane. Update the tag and digest in `prepare-mod-types.mjs` and the
+link above. Run `npm run prepare` and `npm run typecheck`.
 
 ## Module boundaries
 
