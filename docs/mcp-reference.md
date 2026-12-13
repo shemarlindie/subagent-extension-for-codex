@@ -300,6 +300,11 @@ earlier request arrives up to 30 seconds after its replacement.
 A revision is `bootId:count`. Compare counts only within one boot. A service
 restart changes the boot ID. Saving settings advances the revision.
 
+With `previews.conversation_id`, the reply includes the conversation's
+unarchived task previews and their hash, independent of the pane's filters and
+paging. Pass the last revision and hash in `previews.known` to omit unchanged
+previews. An empty list clears the conversation's previews.
+
 With `view`, the reply includes a snapshot at that revision unless only the
 draft changed. It includes `values.panel` from `get_settings`, projects from
 `list_projects` and a list with the same inputs and result as `app_list_tasks`.

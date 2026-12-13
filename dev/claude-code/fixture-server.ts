@@ -3,7 +3,13 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 
+import {
+  changedPreviews,
+  type PreviewTarget,
+} from "../../src/core/service/features/tasks/conversation/task-previews.ts";
 import { SendRejectedError } from "../../src/core/shared/tasks/conversation/send-errors.ts";
+import type { PanelTaskList } from "../../src/core/shared/tasks/task-list.ts";
+import { taskPreview } from "../../src/core/shared/tasks/task-previews.ts";
 import { registerPanelCall } from "../../src/hosts/claude-code/service/panel-call.ts";
 
 import "../../src/providers/register.ts";
@@ -87,7 +93,26 @@ async function result(name: string, args: Record<string, unknown>) {
     data = { ...livePreview(elapsed, epoch), tasks: previewTasks };
   }
 
-  return fixtureResult(name, args, { ...options, ...edits, data });
+  const fixtures = { ...options, ...edits, data };
+  const result = fixtureResult(name, args, fixtures);
+  if (name !== "app_wait_for_updates" || !args.previews) return result;
+  const { known } = args.previews as PreviewTarget;
+  const read = result as { revision: string };
+  if (known?.revision === read.revision) return read;
+
+  const list = fixtureResult(
+    "app_list_tasks",
+    {
+      conversation_id: host.threadId ?? PREVIEW_THREAD,
+      read_completed: "all",
+    },
+    fixtures,
+  ) as PanelTaskList;
+
+  return {
+    ...read,
+    previews: changedPreviews(list.tasks.map(taskPreview), known?.hash),
+  };
 }
 
 const server = new McpServer({ name: "subx", version: "0" });

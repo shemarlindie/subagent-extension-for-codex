@@ -124,7 +124,7 @@ test("draft-only changes and wait replacement both release an update wait", asyn
   assert.equal(store.bus.listenerCount("draft"), 0);
 });
 
-test("a view and its revision include a write that lands while the view waits for projects", async (t) => {
+test("the view and previews include a write that lands while the view waits for projects", async (t) => {
   const store = new Store(":memory:");
   t.onTestFinished(() => store.close());
 
@@ -135,11 +135,12 @@ test("a view and its revision include a write that lands while the view waits fo
     new Drafts(store.bus),
     new UpdateWaits(),
     "alice",
-    { wait_ms: 0 },
+    { wait_ms: 0, previews: { conversation_id: "chat" } },
     async () => {
-      store.save({ ...task, title: "Renamed" });
+      store.save({ ...task, conversation_id: "chat", title: "Renamed" });
 
       return () => ({
+        list: { tasks: [] },
         revision: store.revision("alice"),
         title: store.get(task.id, "alice").title,
       });
@@ -147,5 +148,14 @@ test("a view and its revision include a write that lands while the view waits fo
   );
 
   const revision = store.revision("alice");
-  assert.deepEqual(read, { revision, view: { revision, title: "Renamed" } });
+
+  assert.equal(read.revision, revision);
+
+  assert.deepEqual(read.view, {
+    list: { tasks: [] },
+    revision,
+    title: "Renamed",
+  });
+
+  assert.equal(read.previews?.tasks[0]?.title, "Renamed");
 });
