@@ -67,14 +67,17 @@ export async function loadFile(file: File, name: string) {
     binary += String.fromCharCode(...bytes.subarray(i, i + 16384));
   }
 
-  const upload: UploadInput = {
+  return { upload: draftUpload(name, btoa(binary)), mime, thumbnail };
+}
+
+/** Creates an upload from the file name and base64 contents. */
+export function draftUpload(name: string, data: string): UploadInput {
+  return {
     source: "upload",
     name,
     summary: `User attached ${name}.`.slice(0, ATTACHMENT_LIMITS.summaryChars),
-    data: btoa(binary),
+    data,
   };
-
-  return { upload, mime, thumbnail };
 }
 
 /** Whether the panel can preview the file. Documents have no viewer. */

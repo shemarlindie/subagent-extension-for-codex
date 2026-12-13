@@ -6,5 +6,9 @@
     "jsxFactory": "h",
     "jsxFragmentFactory": "Fragment"
   },
+  "files": [
+    "node_modules/.cache/claude-code.d.ts",
+    "plugins/claude-code/types.d.ts"
+  ],
   "include": ["src/hosts/claude-code/mod"]
 }

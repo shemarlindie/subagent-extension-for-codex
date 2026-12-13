@@ -21,6 +21,11 @@ npm ci
 cp -n .env.example .env
 ```
 
+`npm ci` downloads the
+[Claude Code mod types](claude-code-mod.md#claude-code-api). Run
+`npm run prepare` if you skipped install scripts or switched to a branch that
+uses a different version of the types.
+
 `npm run dev`, `npm start`, `npm run projects`, `npm run dev:reset` and
 `npm run dev:ui` load `.env` when present. Shell variables take precedence.
 `.env` is gitignored, and the example keeps data in
@@ -55,8 +60,8 @@ In the dev host, **Data: live** connects to the workers in the running service.
 [Demo](#demo) shows how to pair the dev host with the fixture worker.
 
 Run `npm run dev:mod`, then the `claude --plugin-dir` command it prints. Enter
-`/delegated-work` to open the pane. The fixture MCP server doesn't save messages
-or settings.
+`/delegated-work` to open the pane with fixture data. The fixture doesn't save
+messages or settings.
 
 ## Run the service
 
@@ -421,9 +426,10 @@ types into this generator.
 
 ## Build
 
-`npm run build` regenerates validation schemas, cleans `dist/`, type checks the
-service, and builds the service entrypoints and `dist/app.html`. Each build
-rejects imports from the other runtime, development tooling and tests.
+`npm run build` regenerates schemas, cleans `dist/`, type checks the service and
+builds the service, browser panel (`dist/app.html`) and Claude Code mod
+(`dist/mod.js`). The builds enforce runtime boundaries and exclude tests and
+development tools.
 
 - The service bundle includes its runtime packages, so an extracted package runs
   without `node_modules`. It ships no Claude Code binary and launches the
@@ -431,23 +437,16 @@ rejects imports from the other runtime, development tooling and tests.
 - The entries `dist/main.js`, `dist/stdio.js`, `dist/claude-code-stdio.js` and
   `dist/projects-cli.js` print what to install when Node is older than
   `engines.node`.
-- `dist/mod.js` is the Claude Code mod.
 
-Each host's plugin files live in `plugins/<host>`. After a build,
-`npm run release:assemble` creates each host's package in `release/<host>`. The
-release publishes only the Codex package to npm. A package holds only what the
-installed plugin runs or shows: the plugin folder's files, `dist/`,
-`migrations/`, `assets/`, the README and `LICENSE`. Guides stay on GitHub, so
-the README's links to `docs/` don't resolve inside an extracted package.
+`npm run release:assemble` builds a local marketplace in `release/<host>` for
+each plugin in `plugins/<host>`. Both packages include the service, browser
+panel, migrations, assets, delegation skill, README and license. Each ships its
+own proxy. Only the Claude Code package includes the mod.
 
-The package's manifest has no scripts or dependencies. Its name, description and
-keywords come from `plugins/<host>/package.json`, and its version and other
-metadata from the root `package.json`, the version source. An
-`.agents/plugins/marketplace.json` lists the plugin with source `./`, so the
-directory is both a Codex marketplace and the plugin. The Claude Code package
-has the same layout with a `.claude-plugin/` folder.
-[Install a local build](#install-a-local-build) installs it, and
-[Releasing and CI](releasing.md) publishes it.
+The package name, description and keywords come from
+`plugins/<host>/package.json`. The root `package.json` supplies the version and
+other metadata. Packages omit scripts, dependencies and the guides under
+`docs/`. The [release workflow](releasing.md) publishes only the Codex package.
 
 Adding the checkout itself (`codex plugin marketplace add ./`) adds `main`'s
 marketplace, which installs the version it lists from npm, so test local builds
@@ -457,7 +456,7 @@ The assembled marketplace takes its name and display name from `main`'s. The
 name `shemarlindie` is part of the plugin ID and its `PLUGIN_DATA` path, so it
 must not change.
 
-Two package suites in `npm test` cover the result:
+Two suites in `npm test` check the Codex package:
 
 - `tests/integration/package/packed-artifact.test.ts` checks startup,
   transports, CLI readiness and restarts from an extracted package outside the
@@ -489,11 +488,13 @@ npm run dev:plugin -- update
 npm run dev:plugin -- uninstall
 ```
 
-Install and update build and assemble `./release/codex` before replacing the
-plugin and its `shemarlindie` marketplace. Add `--host claude-code` to install
-`./release/claude-code` in Claude Code instead. This also switches a published
-installation to the local build. Uninstall is safe to repeat and keeps task
-data.
+These commands target Codex. Append `--host claude-code` to any command for
+Claude Code. Both plugins share a service and data, so install the same build in
+both hosts.
+
+Install and update replace the plugin and its `shemarlindie` marketplace with
+the local build from `release/<host>`. Uninstall keeps task data and is safe to
+repeat.
 
 A terminal prompt offers to stop the running plugin service, defaulting to No.
 Noninteractive runs leave it alone. Add `--stop-service` to any command to stop
@@ -503,12 +504,9 @@ turns get up to 10 minutes to finish before the rest are interrupted.
 Development services are left alone. A failed requested stop returns exit 1 even
 if installation or removal succeeded.
 
-Both plugins share one service and its data, so install them from the same
-build.
-
-Reopen the panel and restart the host for the new proxy and skills. Same-version
-backend changes take effect after the service exits and the next proxy call
-starts it again. Close existing Codex connections after uninstalling.
+Restart the host to load the new proxy and skills. For same-version backend
+changes, stop the service too. The next proxy call starts it again. After
+uninstalling, close existing host connections so the service can exit when idle.
 
 The script honors `CODEX_BIN`, `CODEX_HOME` and the shell's
 `SUBAGENT_PLATFORM_DATA`. It ignores the checkout's `.env`.
@@ -525,8 +523,8 @@ Install Chromium once after setup, and again when a Playwright upgrade needs it.
 - `npm run typecheck` checks schema freshness and TypeScript across production,
   development and test code.
 - `npm test` checks schema freshness, then runs formatting, lint, unused code
-  and all three TypeScript projects alongside the build and tests. Every check
-  and test must pass.
+  and TypeScript checks alongside the build and tests. Every check and test must
+  pass.
 - `npm run check` runs the checks and build without tests. It checks schemas
   without rewriting them and builds fresh bundles without repeating type checks.
 
@@ -536,14 +534,14 @@ own.
 
 For focused checks during iteration:
 
-| Command                      | Runs                                                                |
-| ---------------------------- | ------------------------------------------------------------------- |
-| `npm run test:e2e`           | Browser flows, after a build                                        |
-| `npm run test:unit`          | Vitest `unit` and `unit-dom` projects                               |
-| `npm run test:integration`   | Vitest `integration` project                                        |
-| `npx vitest run <test-file>` | One test file                                                       |
-| `npm run test:watch`         | Vitest in watch mode                                                |
-| `npm run report:renders`     | [Render report](panel-architecture.md#render-report), informational |
+| Command                      | Runs                                                         |
+| ---------------------------- | ------------------------------------------------------------ |
+| `npm run test:e2e`           | Browser flows, after a build                                 |
+| `npm run test:unit`          | Vitest `unit` and `unit-dom` projects                        |
+| `npm run test:integration`   | Vitest `integration` project                                 |
+| `npx vitest run <test-file>` | One test file                                                |
+| `npm run test:watch`         | Vitest in watch mode                                         |
+| `npm run report:renders`     | [Render report](react-panel.md#render-report), informational |
 
 The Vitest commands skip the `npm test` preflight. Regenerate schemas after
 contract edits, and build first when a test reads `dist/`. Vitest hides console

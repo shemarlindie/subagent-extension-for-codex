@@ -88,12 +88,11 @@ can't exceed the host's MCP startup timeout.
   [Updates and service handoff](task-continuation.md#updates-and-service-handoff).
 
 The Claude Code pane calls `panel_call` on the plugin's stdio proxy. The proxy
-holds the service token and can run tools with user authority.
-
-The mod hides `panel_call` from Claude with `tool.offer`. The proxy checks each
-call against the SHA-256 digest of a random key the mod keeps in session memory.
-Only the digest goes into the environment. Without a valid digest, the proxy
-omits the tool. Local plugins can read session state, so they must be trusted.
+keeps the service token and verifies the mod's random session key on each call
+before using user authority. Only the key's SHA-256 digest enters the
+environment. Without a valid digest, the proxy omits the tool. The mod hides the
+tool from Claude. Local plugins must be trusted because they can read session
+state.
 
 [Task continuation](task-continuation.md) covers startup and recovery.
 
@@ -135,7 +134,9 @@ omits the tool. Local plugins can read session state, so they must be trusted.
 | `skills`                                 | The delegation skill both plugins ship                                       |
 | `dev/`                                   | Development tooling, the panel dev host and fixtures                         |
 
-[Panel architecture](panel-architecture.md) covers the panel's internal layout.
+[Panel architecture](panel-architecture.md) covers the controller and feature
+logic shared by the [React panel](react-panel.md) and
+[Claude Code mod](claude-code-mod.md).
 
 ### Import rules
 
@@ -151,12 +152,10 @@ Oxlint also checks production imports by owner and runtime.
 - The service entrypoint in `src/main.ts` can import core, providers and hosts.
   Other production modules cannot import the entrypoint.
 
-The service entrypoint, panel entrypoint, Claude Code mod and each stdio proxy
-entry register the browser-safe definitions through `src/providers/register.ts`
-before reading settings or tool schemas. Claude comes first and supplies the
-default worker. The fixture definition keeps its model settings available. Each
-service entrypoint chooses which workers to construct through its runtime
-registrations.
+The service, both panels and both proxies load provider definitions from
+`src/providers/register.ts` before reading settings or tool schemas. Each host
+sets its [default provider](configuration.md#provider-selection). The service
+chooses which workers to run.
 
 Service code runs in Node. Panel and shared modules cannot import service code
 or Node built-ins. Shared modules cannot import database or Claude SDK runtime
@@ -170,22 +169,14 @@ placement.
 
 ### Host adapters
 
-Core reads no host-specific metadata, headers or names. A host supplies them
-through a `HostAdapter`, defined in
-`src/core/service/platform/host/host-adapter.ts`:
+Each [host adapter](../src/core/service/platform/host/host-adapter.ts) defines
+the host's default provider, MCP capabilities, instructions and request hints.
+Codex also supplies MCP App tools and resources.
 
-- MCP server capabilities and instructions.
-- Hints from each request's metadata: the chat's directory and conversation.
-  Each MCP call reads them once through `readHints`, which drops a directory
-  over the path limit. They correlate and suggest, and never grant access.
-- The panel's tool names and resource URI, and the metadata for the panel tools,
-  the panel resource and task tools that open the panel.
-- Its own tools for the tool API, and their registration on the service's `/mcp`
-  server.
-
-`src/main.ts` passes every adapter to the service. Each stdio proxy sends its
-host in `X-Host` and its directory hint in `X-Host-Directory`. The first
-adapter, Codex, handles `/mcp` and requests without a host header.
+Each proxy sends its host in `X-Host` and its directory hint in
+`X-Host-Directory`. The first adapter, Codex, handles `/mcp` and requests
+without a host header. Directory and conversation hints establish context
+without granting access.
 
 ### Event payloads
 

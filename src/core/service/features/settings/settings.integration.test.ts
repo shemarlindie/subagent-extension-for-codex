@@ -1195,17 +1195,12 @@ test("each host saves its own task provider, starting from its default", async (
   f.setProviders(["claude", "codex"]);
   const codex = { id: "codex", defaultProvider: "claude" };
   const claudeCode = { id: "claude-code", defaultProvider: "codex" };
-  const start = { description: "Review" };
 
-  assert.equal(
-    f.settings.taskInput("alice", start, [], codex).provider,
-    "claude",
-  );
+  const initialProvider = (host: typeof codex) =>
+    f.settings.taskInput("alice", { description: "Review" }, [], host).provider;
 
-  assert.equal(
-    f.settings.taskInput("alice", start, [], claudeCode).provider,
-    "codex",
-  );
+  assert.equal(initialProvider(codex), "claude");
+  assert.equal(initialProvider(claudeCode), "codex");
 
   // Each host keeps the provider it saved last.
   for (const [host, provider] of [
@@ -1216,18 +1211,7 @@ test("each host saves its own task provider, starting from its default", async (
   }
 
   assert.equal(f.settings.values("alice", codex).task.provider, "codex");
-
-  assert.equal(
-    settingAt(f.settings.read("alice", [], claudeCode).values, "task.provider"),
-    "claude",
-  );
-
-  // Resets restore the host's own default.
-  assert.equal(
-    settingAt(
-      f.settings.read("alice", [], claudeCode).defaults,
-      "task.provider",
-    ),
-    "codex",
-  );
+  const { values, defaults } = f.settings.read("alice", [], claudeCode);
+  assert.equal(settingAt(values, "task.provider"), "claude");
+  assert.equal(settingAt(defaults, "task.provider"), "codex");
 });

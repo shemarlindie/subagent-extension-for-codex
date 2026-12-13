@@ -1,5 +1,4 @@
-// Assembles each host's package from the build, the package the release
-// publishes to npm. Each one is a marketplace for its host that is also the plugin.
+// Assemble a standalone plugin and local marketplace for each host.
 // Run after `npm run build`:
 //   node scripts/assemble-release.mjs [--host codex] [--out release]
 // Writes <out>/<host> for every folder in plugins/, or only for --host.
@@ -129,10 +128,7 @@ for (const host of hosts) {
       .map((key) => [key, manifest[key]]),
   );
 
-  writeFileSync(
-    join(out, "package.json"),
-    `${JSON.stringify(slim, null, 2)}\n`,
-  );
+  writeJson(join(out, "package.json"), slim);
 
   let plugin = manifest.name;
 

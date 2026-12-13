@@ -122,7 +122,7 @@ that exists only in the chat, such as decisions or another task's result.
   other binary files are stored as `application/octet-stream`, and a line range
   needs a text file. Path checks are best-effort and do not provide filesystem
   isolation.
-- One message's attachments together allow 50 MB. Errors name the attachment and
+- Attachments can total up to 50 MiB per message. Errors name the attachment and
   suggest `paths` or a line range.
 
 The panel also accepts [local files](panel-guide.md#chat-tab) with a user
@@ -292,22 +292,20 @@ would pass the [waiting message limit](#waiting-message-limit) fails and changes
 nothing. `app_clear_queue` takes optional `message_ids` so redo removes only the
 restored messages.
 
-`app_wait_for_updates` returns immediately if you omit `after` or leave
-`wait_ms` at its default of 0. Otherwise, it waits up to 25 seconds for the
-owner's revision or a targeted reply draft to change. A later wait whose
-`replaces` names an earlier wait's `wait_id` ends that wait at once, or as soon
-as it arrives within 30 seconds.
+`app_wait_for_updates` waits up to 25 seconds for a revision or targeted reply
+draft to change. It returns immediately if you omit `after` or leave `wait_ms`
+at 0. Set `replaces` to the previous `wait_id` to end that wait, even if the
+earlier request arrives up to 30 seconds after its replacement.
 
-A revision is `bootId:count`. The boot ID changes after a service restart, and
-the count only grows within a boot, so compare counts only between revisions of
-the same boot. Given `view`, the wait also returns the panel's settings,
-projects, task list, selected task's Chat and Activity, and pending updates as
-of the returned revision, unless only the draft changed. The settings are
-`values.panel` from `get_settings`, and saving settings changes the revision.
-The list takes `app_list_tasks` arguments and returns its shape, and the
-projects match `list_projects`. Chat and Activity take the selected `task_id`
-and an `after` cursor, and pending updates take a `conversation_id`. Chat
-returns `missing: true` when the checkout is missing.
+A revision is `bootId:count`. Compare counts only within one boot. A service
+restart changes the boot ID. Saving settings advances the revision.
+
+With `view`, the reply includes a snapshot at that revision unless only the
+draft changed. It includes `values.panel` from `get_settings`, projects from
+`list_projects` and a list with the same inputs and result as `app_list_tasks`.
+Request Chat or Activity with `task_id` and an `after` cursor, and pending
+updates with `conversation_id`. Chat returns `missing: true` for a missing
+checkout.
 
 The first Chat read (cursor 0) returns the latest page, at least 50 items from
 the start of a turn. When an unread task's first unread item is earlier, it

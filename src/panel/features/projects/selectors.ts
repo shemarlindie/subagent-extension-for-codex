@@ -1,8 +1,38 @@
-import { projectKey } from "../../../core/shared/projects/project-key.ts";
+import {
+  MAX_MISSING_CHECKOUTS,
+  projectKey,
+} from "../../../core/shared/projects/project-key.ts";
 import type { GitState } from "../../../core/shared/tasks/model.ts";
 import { shellQuote } from "../../../core/shared/text.ts";
 import type { Snapshot } from "../../app/state/types.ts";
 import type { Project } from "./types.ts";
+
+/** Registered folders, their linked checkouts and the next batch to review. */
+export function managedProjects(projects: Project[]) {
+  const registered = projects.filter((row) => !row.inherited);
+
+  const inherited = Map.groupBy(
+    projects.filter((row) => row.inherited),
+    (row) => row.project,
+  );
+
+  const missing = registered.filter((row) => row.missing);
+
+  return {
+    registered,
+    inherited,
+    missing: {
+      count: missing.length,
+      message:
+        missing.length === 1
+          ? "1 project folder is missing"
+          : `${missing.length} project folders are missing`,
+      repositories: missing
+        .slice(0, MAX_MISSING_CHECKOUTS)
+        .map((row) => row.repository),
+    },
+  };
+}
 
 export function projectDisplayName(
   project: Pick<Project, "name" | "repository">,

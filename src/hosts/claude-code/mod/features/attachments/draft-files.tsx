@@ -1,5 +1,5 @@
-import { ATTACHMENT_LIMITS } from "../../../../../core/shared/attachments/model.ts";
 import {
+  draftUpload,
   fileLimit,
   isLoaded,
   type DraftFile,
@@ -70,15 +70,7 @@ async function attach(draft: DraftFilesProps, input: string) {
     const loaded: DraftFile = {
       ...entry,
       size,
-      upload: {
-        source: "upload",
-        name,
-        summary: `User attached ${name}.`.slice(
-          0,
-          ATTACHMENT_LIMITS.summaryChars,
-        ),
-        data,
-      },
+      upload: draftUpload(name, data),
     };
 
     updateSession(scope, id, {

@@ -3,11 +3,11 @@ import type {
   FolderTrust,
   TrustPrompt,
 } from "../../../../../core/shared/projects/folder-trust.ts";
-import { MAX_MISSING_CHECKOUTS } from "../../../../../core/shared/projects/project-key.ts";
 import {
   checkoutLabel,
   gitInitCommand,
   gitTag,
+  managedProjects,
   projectDisplayName,
   worktreeCount,
 } from "../../../../../panel/features/projects/selectors.ts";
@@ -221,16 +221,7 @@ function ProjectRow({
 export function ProjectsPage() {
   const { controller, local, state } = view();
   const { projects, projectsLoaded, busy, formError } = state;
-  const registered = projects.filter((row) => !row.inherited);
-
-  const inherited = Map.groupBy(
-    projects.filter((row) => row.inherited),
-    (row) => row.project,
-  );
-
-  const missing = registered
-    .filter((row) => row.missing)
-    .map((row) => row.repository);
+  const { registered, inherited, missing } = managedProjects(projects);
 
   const archive = local.get<string | undefined>(ARCHIVE, undefined);
   const row = registered.find(({ repository }) => repository === archive);
@@ -266,16 +257,8 @@ export function ProjectsPage() {
     >
       {formError && <Failure>{formError}</Failure>}
       {!projectsLoaded && <Loading />}
-      {missing.length > 0 && (
-        <Notice
-          tone="plain"
-          icon="folder"
-          message={
-            missing.length === 1
-              ? "1 project folder is missing"
-              : `${missing.length} project folders are missing`
-          }
-        >
+      {missing.count > 0 && (
+        <Notice tone="plain" icon="folder" message={missing.message}>
           <Action
             id="review-missing"
             label="Review"
@@ -283,7 +266,7 @@ export function ProjectsPage() {
             onPress={() =>
               controller.open({
                 kind: "remove-missing",
-                repositories: missing.slice(0, MAX_MISSING_CHECKOUTS),
+                repositories: missing.repositories,
               })
             }
           />

@@ -26,6 +26,7 @@ import { startSchema } from "../../../src/core/shared/tasks/model.ts";
 import { now } from "../../../src/core/shared/time.ts";
 import { codexHost } from "../../../src/hosts/codex/service/host.ts";
 import { waitForListening } from "../../support/helpers.ts";
+import { serviceEnv } from "../../support/service.ts";
 import { until } from "../../support/until.ts";
 import {
   httpFixture,
@@ -458,29 +459,43 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
     await checkGlobalCreation(client);
   });
 
+  function proxyTransport(entry: string, env: Record<string, string>) {
+    return new StdioClientTransport({
+      command: process.execPath,
+      args: [resolve("dist", entry)],
+      env: serviceEnv(
+        { data: fixture.dir },
+        {
+          SUBAGENT_PLATFORM_URL: fixture.base,
+          SUBAGENT_PLATFORM_TOKEN: "private-token",
+          ...env,
+        },
+      ),
+      stderr: "pipe",
+    });
+  }
+
   test("a Claude Code proxy shares the service and takes its session's project and conversation", async (t) => {
-    const { base, client, dir } = fixture;
+    const { client, dir } = fixture;
     const claude = new Client({ name: "claude-code-test", version: "1" });
     t.onTestFinished(() => claude.close());
 
     await claude.connect(
-      new StdioClientTransport({
-        command: process.execPath,
-        args: [resolve("dist/claude-code-stdio.js")],
-        env: {
-          ...Object.fromEntries(
-            Object.entries(process.env).filter(
-              (e): e is [string, string] => typeof e[1] === "string",
-            ),
-          ),
-          SUBAGENT_PLATFORM_URL: base,
-          SUBAGENT_PLATFORM_TOKEN: "private-token",
-          CLAUDE_PROJECT_DIR: dir,
-          CLAUDE_CODE_SESSION_ID: "claude-session",
-          SUBX_PANE_VERIFIER: "",
-        },
-        stderr: "pipe",
+      proxyTransport("claude-code-stdio.js", {
+        CLAUDE_PROJECT_DIR: dir,
+        CLAUDE_CODE_SESSION_ID: "claude-session",
+        SUBX_PANE_VERIFIER: "",
       }),
+    );
+
+    const project = await claude.callTool({
+      name: "get_current_project",
+      arguments: {},
+    });
+
+    assert.equal(
+      (panel(project).result as { repository: string }).repository,
+      dir,
     );
 
     // Without the mod's verifier, only ordinary delegation tools are present.
@@ -504,7 +519,7 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
 
     assert.equal(task.conversation_id, "claude-session");
 
-    // Codex lists it in the all-chats view.
+    // The shared service exposes the task to the Codex HTTP client.
     const listed = await client.callTool({
       name: "list_tasks",
       arguments: { conversation_id: null },
@@ -520,7 +535,6 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
 
   test("stdio preserves HTTP metadata, scope and task creation behavior", async () => {
     const {
-      base,
       tools,
       opener,
       readUi,
@@ -537,20 +551,8 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
 
     try {
       await stdio.connect(
-        new StdioClientTransport({
-          command: process.execPath,
-          args: [resolve("dist/stdio.js")],
-          env: {
-            ...Object.fromEntries(
-              Object.entries(process.env).filter(
-                (e): e is [string, string] => typeof e[1] === "string",
-              ),
-            ),
-            SUBAGENT_PLATFORM_URL: base,
-            SUBAGENT_PLATFORM_TOKEN: "private-token",
-            SUBAGENT_PLATFORM_MENTION_TEST_MODE: "0",
-          },
-          stderr: "pipe",
+        proxyTransport("stdio.js", {
+          SUBAGENT_PLATFORM_MENTION_TEST_MODE: "0",
         }),
       );
 

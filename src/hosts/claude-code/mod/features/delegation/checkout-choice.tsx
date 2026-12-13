@@ -91,7 +91,7 @@ export function CheckoutChoice({
             id={id + "-search"}
             placeholder="Project, path or branch"
             value={query}
-            onInput={(text) => local.set(key + ":query", text)}
+            onInput={(text) => local.hold(key + ":query", text)}
           />
           {!shown.length && <Help>No matching checkouts</Help>}
           {shown.map(({ project, label, disclosure, description, nested }) =>

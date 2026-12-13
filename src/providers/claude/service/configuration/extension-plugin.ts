@@ -25,19 +25,19 @@ export async function extensionPluginOff(
   workspace: string,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<Record<string, false>> {
-  const keys = new Set<string>();
+  const disabled: Record<string, false> = {};
 
   for (const path of settingsFiles(workspace, env)) {
     try {
       const { enabledPlugins } = JSON.parse(await readFile(path, "utf8"));
 
       for (const key of Object.keys(enabledPlugins ?? {})) {
-        if (key.startsWith(`${extensionPlugin}@`)) keys.add(key);
+        if (key.startsWith(`${extensionPlugin}@`)) disabled[key] = false;
       }
     } catch {
       // Claude Code enables nothing from a missing or unreadable file.
     }
   }
 
-  return Object.fromEntries([...keys].map((key) => [key, false]));
+  return disabled;
 }

@@ -10,10 +10,11 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { json } from "node:stream/consumers";
+import { pathToFileURL } from "node:url";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { test, type TestContext } from "vitest";
+import { test, vi, type TestContext } from "vitest";
 
 import {
   challengeHeader,
@@ -244,6 +245,9 @@ test("a failed call gives the service's message and says when a send was rejecte
 });
 
 test("panel_call checks the pane key before forwarding user actions or changing session hints", async (t) => {
+  const project = resolve("project a");
+  vi.stubEnv("CLAUDE_PROJECT_DIR", project);
+  vi.stubEnv("CLAUDE_CODE_SESSION_ID", "launch");
   const key = randomUUID();
   const forwarded: Promise<unknown>[] = [];
 
@@ -259,7 +263,9 @@ test("panel_call checks the pane key before forwarding user actions or changing 
       return res.end(JSON.stringify({ result: { projects: [] } }));
     }
 
-    forwarded.push(json(req).then((body) => [path, body]));
+    forwarded.push(
+      json(req).then((body) => [path, body, req.headers["x-host-directory"]]),
+    );
 
     if (path.endsWith("/get_task")) {
       // Under the text limit, over the wire limit after escaping backslashes twice.
@@ -328,19 +334,35 @@ test("panel_call checks the pane key before forwarding user actions or changing 
     reply({ error: "Invalid session ID." }),
   );
 
+  // The forged hint did not replace the launch session.
+  const listArgs = { archived: "exclude" };
+  await client.callTool({ name: "list_tasks", arguments: listArgs });
+
   assert.deepEqual(
     await call("set_session_hint", { session_id: "new-session" }),
     reply({ result: null }),
   );
 
-  const listArgs = { archived: "exclude" };
   await client.callTool({ name: "list_tasks", arguments: listArgs });
+
+  await client.callTool({
+    name: "list_tasks",
+    arguments: listArgs,
+    _meta: { "claudecode/sessionId": "current" },
+  });
+
   assert.ok(!stderr().includes(key));
 
+  const directory = encodeURIComponent(pathToFileURL(project).href);
+
   assert.deepEqual(await Promise.all(forwarded), [
-    ["/api/user-tools/app_send_message", message],
-    ["/api/tools/get_task", task],
-    ["/api/tools/list_tasks", { ...listArgs, conversation_id: "new-session" }],
+    ["/api/user-tools/app_send_message", message, directory],
+    ["/api/tools/get_task", task, directory],
+    ...["launch", "new-session", "current"].map((conversation_id) => [
+      "/api/tools/list_tasks",
+      { ...listArgs, conversation_id },
+      directory,
+    ]),
   ]);
 });
 

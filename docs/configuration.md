@@ -184,17 +184,17 @@ support before the task runs. See
 [Raise a task budget](task-continuation.md#raise-a-task-budget) for existing
 tasks.
 
-Codex and Claude Code each save their own provider. Model defaults for a
-disabled provider stay saved but hidden. If the saved provider becomes
-unavailable, new tasks use the first enabled provider.
+Each host saves its own default provider. If you disable it, new tasks use the
+first enabled provider. The panel hides disabled providers’ model defaults but
+keeps them saved.
 
 ### Copy settings between computers
 
 Open **Settings** and choose **Import and export**.
 
-Exports include your saved defaults, including the amounts of budget limits that
-are off. Approved projects aren't included. Add them separately on each
-computer.
+Exports preserve your saved defaults, including the current host's provider and
+inactive budget amounts. Importing sets the provider for the receiving host
+only. Approve projects separately on each computer.
 
 **Export file** saves a JSON file. In a browser, it's a normal download that
 follows your browser's preferences. In a host that supports file downloads, the

@@ -8,7 +8,7 @@ import { Markdown } from "../../ui/elements.ts";
 /** An inline link's target, without a title. */
 const LINK_TARGET = /\]\(([^()\s]+)\)/g;
 
-/** The file's address for the surface to open. */
+/** A file URL for surfaces that support local links. */
 export const fileUrl = (path: string) =>
   `file://${encodeURI(path.replaceAll("\\", "/")).replace(/[?#()]/g, encodeURIComponent)}`;
 
@@ -30,7 +30,7 @@ type WorkerMarkdownProps = {
   folder?: string;
 };
 
-/** Markdown from an agent, with links to files that open. */
+/** Resolves relative file references in worker Markdown. */
 export const WorkerMarkdown = ({ text, folder }: WorkerMarkdownProps) => (
   <Markdown text={linkFiles(text, folder)} />
 );

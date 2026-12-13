@@ -1,4 +1,4 @@
-import type { Surface } from "claude-code";
+import type { RenderSurface } from "claude-code";
 
 /** Where the pane's window can move: either end, or a keyed element. */
 export type ScrollTarget = "start" | "end" | { key: string };
@@ -13,7 +13,7 @@ export type Host = {
   log: (text: string) => void;
   /** Sends a prompt to this session as the user's own message. */
   submit: (text: string) => Promise<void>;
-  copy: (text: string, surface?: Surface) => Promise<void>;
+  copy: (text: string, surface?: RenderSurface) => Promise<void>;
   scrollTo: (target: ScrollTarget, block?: "start") => Promise<void>;
   /** Focuses an element by its key, while the pane has the keyboard. */
   focus: (key: string) => Promise<void>;

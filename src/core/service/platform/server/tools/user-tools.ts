@@ -122,7 +122,7 @@ export function userTools(
         "User interface only: save delegation defaults, including native permission mode and approval decision maker.",
       run: (a) => c.settings.update(owner, a, "user", host),
     }),
-    ...settingsTransferTools(c.settings, owner, host),
+    ...settingsTransferTools(context),
     ...activityTools(c, owner),
     app_record_timing: panelTimingTool(),
     ...taskLifecycleTools(c, owner),

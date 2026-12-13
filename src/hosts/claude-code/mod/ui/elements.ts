@@ -1,4 +1,4 @@
-import type { ElementTable, RenderChildren } from "claude-code";
+import type { ElementTable, RenderChildren, SvgProps } from "claude-code";
 
 import { openPopover, setPopover, surfaceElements, takeText } from "./view.ts";
 
@@ -43,7 +43,7 @@ export const Select: ElementTable["Select"] = (props) =>
     ...props,
     options: props.options.map(({ value, label }) => ({
       value,
-      label: takeText(label),
+      label: takeText(label ?? value),
     })),
   });
 
@@ -62,4 +62,8 @@ export const Progress: ElementTable["Progress"] = (props) =>
 export const Image: ElementTable["Image"] = (props) =>
   surfaceElements().Image(props);
 
-export const Svg: ElementTable["Svg"] = (props) => surfaceElements().Svg(props);
+export function Svg(props: SvgProps) {
+  const table = surfaceElements();
+
+  return "Svg" in table ? table.Svg(props) : null;
+}

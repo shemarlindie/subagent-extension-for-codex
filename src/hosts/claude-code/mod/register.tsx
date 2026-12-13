@@ -1,4 +1,4 @@
-import type { Engine, On } from "claude-code";
+import type { EngineInterface, On } from "claude-code";
 
 import "../../../providers/register.ts";
 
@@ -19,7 +19,7 @@ const PANE_ID = "delegated-work";
 const PANE_TITLE = "Delegated Work";
 
 /** The engine calls the panel needs, each spelled here as the engine requires. */
-function engineHost($: Engine, directory: string): Host {
+function engineHost($: EngineInterface, directory: string): Host {
   return {
     directory,
     sessionId: () => $.session.id(),
@@ -29,8 +29,8 @@ function engineHost($: Engine, directory: string): Host {
       await $.prompt.submit({ text, asUser: true });
     },
     async copy(text, surface) {
-      const { isCopied, reason } = await $.ui.copy({ text, surface });
-      if (!isCopied) throw new Error(reason ?? "Could not copy the text.");
+      const result = await $.ui.copy({ text, surface });
+      if (!result.isCopied) throw new Error(result.reason);
     },
     async scrollTo(to, block) {
       await $.ui.scroll({ to, in: PANE_ID, block });
@@ -62,26 +62,26 @@ function engineHost($: Engine, directory: string): Host {
 }
 
 /** Opens the pane and returns what to tell whoever asked. */
-async function openPane($: Engine, options: { focus?: true } = {}) {
-  const { isPlaced, reason } = await $.ui.open({
+async function openPane($: EngineInterface, options: { focus?: true } = {}) {
+  const result = await $.ui.open({
     id: PANE_ID,
     title: PANE_TITLE,
     ...options,
   });
 
-  if (isPlaced) return "Opened Delegated Work.";
+  if (result.isPlaced) return "Opened Delegated Work.";
 
   // A command that starts a session can run before the app connects its
   // display. The pane stays open and draws once it does.
-  return reason?.startsWith("no-surface")
+  return result.reason.startsWith("no-surface")
     ? "Delegated Work opens once the app connects to this session."
-    : (reason ?? "This surface can't show the panel.");
+    : result.reason;
 }
 
 // A session can switch while the pane is closed or the proxy is starting.
 let pendingSession: string | undefined;
 
-async function sendSessionHint($: Engine, id: string) {
+async function sendSessionHint($: EngineInterface, id: string) {
   pendingSession = id;
 
   try {

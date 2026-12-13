@@ -19,7 +19,7 @@ import {
 
 export { statusLabel } from "./task-status.ts";
 
-// Display order of the filters; the panel hides "attention" without the capability.
+/** Filter labels in display order. */
 export const FILTER_LABELS: Record<Filter, string> = {
   unread: "Unread",
   attention: "Needs attention",
@@ -46,7 +46,11 @@ export function emptyListText(search: string, filter: Filter) {
   return `No tasks match “${search}”${within}.`;
 }
 
-const FILTERS = Object.keys(FILTER_LABELS) as Filter[];
+export const FILTERS = Object.keys(FILTER_LABELS) as Filter[];
+
+/** Keep All and the current filter visible even when no tasks match. */
+export const showFilter = (filter: Filter, current: Filter, count: number) =>
+  filter === "all" || filter === current || count > 0;
 
 // Reading a task changes Unread's count, so the list never opens on it by itself.
 const DEFAULT_FILTERS = FILTERS.filter((filter) => filter !== "unread");

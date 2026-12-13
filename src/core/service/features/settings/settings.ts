@@ -47,6 +47,7 @@ import {
 import { scalarText } from "../../../shared/text.ts";
 import { type Database } from "../../platform/database/database.ts";
 import { checkStored, decodeStored } from "../../platform/database/decode.ts";
+import type { HostAdapter } from "../../platform/host/host-adapter.ts";
 import { userSettings } from "./schema.ts";
 import {
   settingsReadOutputSchema,
@@ -81,14 +82,8 @@ function enabledEntries<T>(record: Record<string, T>, ids: string[]) {
 const limit = ({ enabled, amount }: { enabled: boolean; amount: number }) =>
   enabled ? amount : null;
 
-/**
- * The host a settings request comes from. Each host saves its own task
- * provider, which starts as the host's default.
- */
-export interface SettingsHost {
-  id: string;
-  defaultProvider: string;
-}
+/** Each host saves its own default task provider. */
+export type SettingsHost = Pick<HostAdapter, "id" | "defaultProvider">;
 
 /** The stored body: the values, plus each host's saved task provider. */
 const storedSchema = z.looseObject({

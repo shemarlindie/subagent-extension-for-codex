@@ -2,34 +2,28 @@ import {
   effectiveFilter,
   FILTER_LABELS,
   filterCounts,
-  visibleTasks,
+  FILTERS,
+  showFilter,
 } from "../../../../../panel/features/tasks/list/selectors.ts";
-import type { Filter } from "../../../../../panel/features/tasks/types.ts";
+import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action, IconAction } from "../../ui/action.tsx";
 import { Box } from "../../ui/elements.ts";
 import { Field } from "../../ui/field.tsx";
 import { Tabs } from "../../ui/tabs.tsx";
 import { view } from "../../ui/view.ts";
 
-/** Shorter names for a narrow pane, where a filter's long one would wrap. */
-const SHORT_LABELS: Partial<Record<Filter, string>> = {
-  attention: "Attention",
-};
-
 const SEARCHING = "task-search:open";
 
 /** The task list's status filters with their counts, and its search. */
-export function TaskFilters() {
+export function TaskFilters({ tasks }: { tasks?: Task[] }) {
   const { controller, local, state } = view();
   const counts = filterCounts(state);
   const current = effectiveFilter(state);
   const searching = Boolean(state.search) || local.get(SEARCHING, false);
 
-  const shown = (Object.keys(FILTER_LABELS) as Filter[]).filter(
-    (filter) => filter === "all" || counts[filter] > 0 || filter === current,
+  const shown = FILTERS.filter((filter) =>
+    showFilter(filter, current, counts[filter]),
   );
-
-  const unread = visibleTasks(state).filter((task) => task.unread);
 
   return (
     <Box flexDirection="column" gap="xs">
@@ -59,7 +53,8 @@ export function TaskFilters() {
             id="filter"
             tabs={shown.map((filter) => ({
               id: filter,
-              label: SHORT_LABELS[filter] ?? FILTER_LABELS[filter],
+              label:
+                filter === "attention" ? "Attention" : FILTER_LABELS[filter],
               detail: String(counts[filter]),
             }))}
             current={current}
@@ -77,13 +72,13 @@ export function TaskFilters() {
           </Box>
         )}
       </Box>
-      {current === "unread" && unread.length > 0 && (
+      {tasks && current === "unread" && counts.unread > 0 && (
         <Box justifyContent="flex-end">
           <Action
             id="mark-all-read"
             label="Mark all read"
             quiet
-            onPress={() => controller.taskActions.unread.markAllRead(unread)}
+            onPress={() => controller.taskActions.unread.markAllRead(tasks)}
           />
         </Box>
       )}

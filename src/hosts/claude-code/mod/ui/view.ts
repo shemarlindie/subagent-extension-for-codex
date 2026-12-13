@@ -1,4 +1,4 @@
-import type { ElementTable, PaneEvent, Surface } from "claude-code";
+import type { ElementTable, RenderInput, RenderSurface } from "claude-code";
 
 import type {
   SessionScope,
@@ -8,12 +8,16 @@ import type { Snapshot } from "../../../../panel/app/state/types.ts";
 import type { Panel } from "../runtime/panel.ts";
 
 /** What one drawing shows. */
-type View = Panel & { state: Snapshot; event: PaneEvent; frame: number };
+type View = Panel & {
+  state: Snapshot;
+  event: RenderInput<"Pane">;
+  frame: number;
+};
 
 /** The local state key that holds the open popover's ID. */
 const OPEN_POPOVER = "popover";
 
-/** The engine refuses a drawing over 100,000 characters. This leaves slack. */
+/** Leave room for later controls before Claude Code truncates drawing text. */
 const DRAWING_CHARS = 95_000;
 
 /** Control characters other than tabs and newlines, which the engine refuses. */
@@ -25,7 +29,7 @@ let current: View | undefined;
 let room = DRAWING_CHARS;
 
 /** Each surface's drawing count, which tells a field whether it was just added. */
-const frames = new Map<Surface, number>();
+const frames = new Map<RenderSurface, number>();
 
 /**
  * Draws with one surface's elements. Drawing is synchronous, so components
@@ -34,7 +38,7 @@ const frames = new Map<Surface, number>();
 export function drawWith<T>(
   table: ElementTable,
   panel: Panel | undefined,
-  event: PaneEvent,
+  event: RenderInput<"Pane">,
   draw: () => T,
 ) {
   const frame = (frames.get(event.surface) ?? 0) + 1;

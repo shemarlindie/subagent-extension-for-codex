@@ -45,11 +45,6 @@ export function RemovalList(props: ListProps) {
   const start = page * INLINE_LIMIT;
   const end = Math.min(rows.length, start + INLINE_LIMIT);
 
-  const update = (suffix: string, value: boolean | string) => {
-    local.hold(key, 0);
-    local.set(key + suffix, value);
-  };
-
   return (
     <Box flexDirection="column" gap="xs">
       <Text weight="medium">{list.title}</Text>
@@ -59,13 +54,19 @@ export function RemovalList(props: ListProps) {
             id={key}
             placeholder={folders ? "Folder path" : "Task, path or branch"}
             value={query}
-            onInput={(value) => update(":query", value)}
+            onInput={(value) => {
+              local.hold(key, 0);
+              local.hold(key + ":query", value);
+            }}
           />
           {changes && (
             <Action
               id="review-changes"
               label={onlyChanges ? "All tasks" : "Worktrees with changes"}
-              onPress={() => update(":changes", !onlyChanges)}
+              onPress={() => {
+                local.hold(key, 0);
+                local.set(key + ":changes", !onlyChanges);
+              }}
             />
           )}
           <Help>
