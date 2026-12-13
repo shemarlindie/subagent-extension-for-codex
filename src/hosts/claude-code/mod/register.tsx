@@ -241,8 +241,6 @@ export function register(on: On) {
       tool: [
         "mcp__plugin_subagent-platform_subx__start_task",
         "mcp__plugin_subagent-platform_subx__send_message",
-        "mcp__plugin_subagent-platform_subx__submit_input",
-        "mcp__plugin_subagent-platform_subx__interrupt_task",
         "mcp__plugin_subagent-platform_subx__remove_queued_message",
       ],
     },
