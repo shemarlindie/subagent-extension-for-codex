@@ -12,7 +12,7 @@ export type ActionProps = {
   /** Dims the button and ignores presses, since the engine has no disabled state. */
   disabled?: boolean;
   primary?: boolean;
-  /** Draws muted text without a button's shape. */
+  /** Mutes the label or icon on a plain button. */
   quiet?: boolean;
   /** A picture before a quiet action's label. */
   icon?: IconName;
@@ -66,7 +66,7 @@ export function Action({
 
 type IconActionProps = Pick<
   ActionProps,
-  "id" | "label" | "disabled" | "onPress"
+  "id" | "label" | "disabled" | "onPress" | "quiet"
 > & {
   icon: IconName;
   /** A muted icon that fits within a line of supporting text. */
@@ -83,6 +83,7 @@ export function IconAction({
   id,
   icon,
   label,
+  quiet,
   inline,
   text,
   disabled,
@@ -100,7 +101,7 @@ export function IconAction({
         columnGap={0.5}
         alignItems="center"
       >
-        <Icon name={icon} dim={inline || disabled} />
+        <Icon name={icon} dim={quiet || inline || disabled} />
         {text && (
           <Text tabular dimColor={Boolean(disabled)}>
             {text}

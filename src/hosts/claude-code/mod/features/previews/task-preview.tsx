@@ -41,12 +41,14 @@ export function TaskPreview({ task }: TaskPreviewProps) {
       <Box flexShrink={0} alignItems="center" gap="xs">
         <IconAction
           id="pin-preview"
+          quiet
           icon={pinned ? "unpin" : "pin"}
           label={pinned ? "Unpin" : "Pin"}
           onPress={() => previews.pin(task.id)}
         />
         <IconAction
           id="open-sidebar"
+          quiet
           icon="sidebar"
           label={`Open in sidebar, ${task.title}, ${rowStatus(task).label}`}
           onPress={async () => {
@@ -61,14 +63,12 @@ export function TaskPreview({ task }: TaskPreviewProps) {
 
 /** Only the transcript needs a card. The composer supplies its own. */
 export function HistoryCard({ task }: TaskPreviewProps) {
-  const fill = "rgba(128,128,128,0.12)";
-
   return (
     <Box
       flexDirection="column"
       borderStyle="round"
-      backgroundColor={fill}
-      borderColor={fill}
+      borderColor="rgba(0,0,0,0)"
+      backgroundColor="rgba(128,128,128,0.12)"
       paddingY={0.85}
       paddingX={0.75}
       marginTop={0.4}
