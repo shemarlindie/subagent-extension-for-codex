@@ -142,7 +142,7 @@ export function formatActivityTime(
   preferences: UserDateTimePreferences = {},
 ) {
   const options: Intl.DateTimeFormatOptions = {
-    hour: "2-digit",
+    hour: "numeric",
     minute: "2-digit",
   };
 
