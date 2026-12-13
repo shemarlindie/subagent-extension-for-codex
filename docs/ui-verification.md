@@ -2,7 +2,7 @@
 
 Use the [design review](#design-review) for both panels. For the Claude Code
 pane, follow [mod verification](claude-code-mod.md#build-and-verification). The
-[interactive browser workflow](#workflow) covers the console and Codex.
+[interactive browser workflow](#workflow) covers both panels.
 [Local development](development.md#panel-dev-host) covers dev host setup, live
 service connections and [fixture recording](development.md#recorded-fixtures).
 
@@ -33,7 +33,7 @@ Both commands accept the following options.
   types into the focused field. `--press` presses a key such as `Enter`.
 - Repeat `--out file.png`, `--aria tree.yml` or `--log calls.json` at any step.
   The log shows Codex bridge entries or Claude fixture tool names and arguments
-  in call order. `--target <selector>` crops subsequent screenshots with
+  in completion order. `--target <selector>` crops subsequent screenshots with
   optional `--pad <px>`. Use `--target ''` to return to the whole panel.
 - If a step fails, look for `*-failure.png` and `*-failure.yml` beside the first
   output. With only `--inspect`, look for `capture-failure.*` in the working
@@ -72,9 +72,9 @@ renderer in `/Applications/Claude.app`. For another installation, set
 `CLAUDE_DESKTOP_ASAR` to the path to `ion-dist.asar`. Its private exports can
 change on upgrade.
 
-The command runs the built mod in a temporary home and project with the fixture
-MCP server. A local endpoint rejects model calls. For desktop steps, use
-Playwright selectors or control keys such as `open-search`. The replay sends
+The command and dev host run the built mod in a temporary home and project with
+the fixture MCP server. A local endpoint rejects model calls. For desktop steps,
+use Playwright selectors or control keys such as `open-search`. The replay sends
 input to the CLI and redraws when it receives updates. Verify native focus,
 scrolling and app shortcuts in the host.
 
@@ -96,8 +96,8 @@ Choose a different mode when checking host behavior.
 1. Reuse the `panel-dev` server from `.claude/launch.json` (port 5317), or start
    `npm run dev:ui`. Start `service-dev` (port 17317) only for live data. Start
    or restart a server without asking, and tell the user when you do.
-2. Open `http://127.0.0.1:5317`, set **Data** to **Fixtures**, and **Relaunch**.
-   The iframe may stay blank briefly.
+2. Open `http://127.0.0.1:5317` and choose **Surface**. For Codex, set **Data**
+   to **Fixtures**. Claude Code always uses fixtures.
 3. Check the relevant scenarios at narrow and wide widths, and in both themes
    when layout or styling changes. Check keyboard navigation, focus, loading,
    error and empty states when the change involves them.
@@ -348,14 +348,20 @@ silent, recommend a fix and leave the rules as they are.
 
 ## Scope and host controls
 
-The dev host saves its settings in browser storage. Changing a setting
-relaunches the panel. A link can also set **Data**, **Launch**, **Theme**,
-**Display** and **Width** with the `data`, `launch`, `theme`, `display` and
-`width` params, using the toolbar's values. Each load applies them and saves
-them. With the panel's `dw_*` params, one link opens a view, such as
-`/?display=fullscreen&launch=global&dw_task=<id>&dw_tab=chat`. Add
+Both panels share **Launch**, **Theme**, **Width**, fixture options and the
+inspector. Changing theme or width keeps the current session. Changing launch
+scope or fixture options starts a new one. The host saves settings in browser
+storage. Links can override them with `launch`, `theme` and `width`.
+
+For Claude Code, open `/?surface=claude&dw_task=preview-plan` or choose
+**Launch > Task** and pick a fixture. The Bridge log shows completed fixture
+calls and errors, omitting successful update polls. Switching surfaces or
+closing the tab ends the CLI session.
+
+Codex opens by default. It also accepts `data`, `display` and the panel's `dw_*`
+params. Try `/?display=fullscreen&launch=global&dw_task=<id>&dw_tab=chat`. Add
 `dw_page=settings&dw_section=<id>` to open a Settings section, such as `about`
-or `models`.
+or `models`. The following table includes Codex host capabilities.
 
 | Control                               | Use                                                                                                                                                                                                                                                                                 |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

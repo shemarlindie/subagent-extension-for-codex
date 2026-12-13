@@ -53,8 +53,10 @@ compares the options. For fixture verification:
   Use `npm run panel:fixtures` for task IDs, then `--task <id> --inspect` with
   `npm run panel:screenshot --` or `npm run mod:capture --`. For Claude Code,
   use desktop first and verify native behavior separately.
-- Use `npm run dev:ui` with **Data: Fixtures** for layout, styling, prepared
-  states and host controls.
+- Use `npm run dev:ui` for interactive checks. Choose **Codex** with
+  **Data: Fixtures** or **Claude Code** with the installed desktop renderer.
+  Open `/?surface=claude&dw_task=<id>` to start on a Claude fixture. Use
+  **Relaunch** to rebuild after mod edits.
 - Use `npm run demo` for task controls and settings changes that need a real
   service. Its fake worker makes no model calls. Put fixture markers in task
   descriptions or follow-ups.
@@ -100,7 +102,7 @@ link with the URL param:
 | Display | `display` | `inline`, `fullscreen`      |
 | Width   | `width`   | `360`, `480`, `760`, `fill` |
 
-Open a view directly with one link that adds the panel's `dw_*` params, such as
+Open a Codex view directly with one link that adds the panel's `dw_*` params, such as
 `/?display=fullscreen&launch=global&dw_task=<id>&dw_tab=chat`, with an id from
 `npm run panel:fixtures`. Without params, a
 fresh browser starts with **Launch: Thread** and **Display: inline**. Use

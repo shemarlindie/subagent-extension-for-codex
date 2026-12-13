@@ -1,11 +1,7 @@
-// Mock MCP Apps host for panel development. It embeds the panel the way Codex
-// does (panel-bridge.ts) and answers tool calls from fixtures or the running
-// service over MCP.
 import "./host.css";
 
 import type {
   AppBridge,
-  McpUiDisplayMode,
   McpUiHostCapabilities,
   McpUiHostContext,
 } from "@modelcontextprotocol/ext-apps/app-bridge";
@@ -28,18 +24,14 @@ import {
   ICONS,
   type IconName,
 } from "../../../src/panel/shared/components/icons/icons.tsx";
-import {
-  DEFAULT_THEME,
-  DEFAULT_WIDTH,
-  PANEL_THEMES,
-  PANEL_WIDTHS,
-} from "../presets.ts";
+import { DEFAULT_THEME, DEFAULT_WIDTH } from "../presets.ts";
 import { PREVIEW_THREAD } from "../scenarios/fixtures.ts";
 import {
   previewPlanUsageStates,
   type PreviewPlanUsageState,
 } from "../scenarios/plan-usage.ts";
 import { previewTool } from "../scenarios/tools.ts";
+import { ClaudePreview } from "./claude-preview.tsx";
 import { FixtureCheck } from "./fixture-check.tsx";
 import {
   codexMeta,
@@ -56,7 +48,6 @@ import {
   parseStyles,
   settingsFrom,
   summarize,
-  threadLabel,
   threadsOf,
   urlSettings,
   type LogEntry,
@@ -64,6 +55,7 @@ import {
   type Settings,
   type Thread,
 } from "./host-helpers.ts";
+import { HostToolbar } from "./host-toolbar.tsx";
 import { ManagedPolicyField } from "./managed-policy-field.tsx";
 import { connectPanel, inspectToolCall } from "./panel-bridge.ts";
 
@@ -75,7 +67,7 @@ type DevHostWindow = Window & {
   __SUBAGENT_PLATFORM_DEV_BRIDGE_LOG__?: LogEntry[];
 };
 
-const inspectorTabs: { id: InspectorTab; label: string }[] = [
+const tabs: { id: InspectorTab; label: string }[] = [
   { id: "bridge-log", label: "Bridge log" },
   { id: "host-settings", label: "Host settings" },
   { id: "icon-catalog", label: "Icon catalog" },
@@ -112,6 +104,15 @@ const defaults: Settings = {
   projectNames: {},
   styles: "",
 };
+
+function updateLink(name: string, value: string) {
+  const url = new URL(location.href);
+  if (value) url.searchParams.set(name, value);
+  else url.searchParams.delete(name);
+  history.replaceState(history.state, "", url);
+
+  return url;
+}
 
 function loadSettings(): Settings {
   const linked = urlSettings(location.search);
@@ -154,6 +155,18 @@ const fixtureThreads = threadsOf(
 
 // The only export, so Fast Refresh can swap it in place. main.tsx mounts it.
 export function Host() {
+  const [claude, setClaude] = useState(
+    () => new URLSearchParams(location.search).get("surface") === "claude",
+  );
+
+  const [task, setTask] = useState(() =>
+    claude ? (new URLSearchParams(location.search).get("dw_task") ?? "") : "",
+  );
+
+  const inspectorTabs = claude
+    ? tabs.filter((tab) => tab.id !== "icon-catalog")
+    : tabs;
+
   const [settings, setSettings] = useState(loadSettings);
   const [viewState] = useState(() => browserUiState());
 
@@ -178,15 +191,19 @@ export function Host() {
   const update = (patch: Partial<Settings>) =>
     setSettings((current) => ({ ...current, ...patch }));
 
+  const applyEdits = (edits: ProjectEdits) => {
+    projectEdits.current = edits;
+    update(edits);
+  };
+
   // Clearing projects changes what the panel was launched with, so relaunch.
   const resetProjects = () => {
-    projectEdits.current = {
+    applyEdits({
       addedProjects: [],
       removedProjects: [],
       projectNames: {},
-    };
+    });
 
-    update(projectEdits.current);
     setSession((n) => n + 1);
   };
 
@@ -264,6 +281,10 @@ export function Host() {
   }, [log]);
 
   // Settings fixed at initialization; changing one starts a new panel session.
+  const currentSettings: Settings = claude
+    ? { ...settings, source: "fixtures" }
+    : settings;
+
   const {
     source,
     launch,
@@ -280,10 +301,13 @@ export function Host() {
     planUsage,
     successfulBudgetUpdates,
     slowAsyncReads,
-  } = settings;
+  } = currentSettings;
 
   const sessionKey = JSON.stringify([
     session,
+    claude,
+    task,
+    settings.taskList,
     source,
     launch,
     canSend,
@@ -398,10 +422,7 @@ export function Host() {
           result.structuredContent?.result,
         );
 
-        if (edits) {
-          projectEdits.current = edits;
-          update(edits);
-        }
+        if (edits) applyEdits(edits);
       }
 
       record(
@@ -450,174 +471,45 @@ export function Host() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bridge, theme, displayMode, styles]);
 
-  const inline = displayMode === "inline";
-  const knownThreads = source === "live" ? liveThreads : fixtureThreads;
+  const changeSurface = (next: boolean) => {
+    const url = updateLink("surface", next ? "claude" : "");
 
-  // Keep a typed-in Thread ID selectable even when it has no tasks yet.
-  const threadOptions = knownThreads.some((thread) => thread.id === threadId)
-    ? knownThreads
-    : [{ id: threadId, latest: "", tasks: 0 }, ...knownThreads];
+    setTask(
+      next && source === "fixtures"
+        ? (url.searchParams.get("dw_task") ?? "")
+        : "",
+    );
+
+    setClaude(next);
+    setLog([]);
+
+    if (activeInspectorTab === "icon-catalog") {
+      setActiveInspectorTab("bridge-log");
+    }
+  };
+
+  const changeTask = (id: string) => {
+    updateLink("dw_task", id);
+    setTask(id);
+  };
+
+  const inline = !claude && displayMode === "inline";
+  const knownThreads = source === "live" ? liveThreads : fixtureThreads;
 
   return (
     <div
       className={`host${settings.showInspector ? " inspector-open" : " inspector-closed"}`}
     >
-      <header className="toolbar">
-        <label>
-          Data
-          <select
-            value={source}
-            onChange={(e) =>
-              update({ source: e.target.value as Settings["source"] })
-            }
-          >
-            <option value="fixtures">Fixtures</option>
-            <option value="live">Live service</option>
-          </select>
-        </label>
-        <label>
-          Launch
-          <select
-            value={launch}
-            onChange={(e) =>
-              update({ launch: e.target.value as Settings["launch"] })
-            }
-          >
-            <option value="thread">Thread</option>
-            <option value="global">Global</option>
-          </select>
-        </label>
-        {launch === "thread" && (
-          <label>
-            Thread
-            <select
-              className="thread"
-              value={threadId}
-              onChange={(e) => update({ threadId: e.target.value })}
-            >
-              {threadOptions.map((thread) => (
-                <option key={thread.id} value={thread.id} title={thread.id}>
-                  {threadLabel(thread)}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <label>
-          Theme
-          <select
-            value={theme}
-            onChange={(e) =>
-              update({ theme: e.target.value as Settings["theme"] })
-            }
-          >
-            {Object.entries(PANEL_THEMES).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Display
-          <select
-            value={displayMode}
-            onChange={(e) =>
-              update({ displayMode: e.target.value as McpUiDisplayMode })
-            }
-          >
-            <option value="inline">Inline</option>
-            <option value="fullscreen">Fullscreen</option>
-          </select>
-        </label>
-        <label>
-          Width
-          <select
-            value={settings.width}
-            onChange={(e) => update({ width: e.target.value })}
-          >
-            {PANEL_WIDTHS.map((width) => (
-              <option key={width} value={width}>
-                {width}px
-              </option>
-            ))}
-            <option value="fill">Fill</option>
-          </select>
-        </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={canSend}
-            onChange={(e) => update({ canSend: e.target.checked })}
-          />
-          Send messages
-        </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={canShare}
-            onChange={(e) => update({ canShare: e.target.checked })}
-          />
-          Update context
-        </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={canDownload}
-            onChange={(e) => update({ canDownload: e.target.checked })}
-          />
-          File downloads
-        </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={canOpenFiles}
-            onChange={(e) => update({ canOpenFiles: e.target.checked })}
-          />
-          Open files
-        </label>
-        {source === "fixtures" && (
-          <label
-            className="check"
-            title="Simulates successful limit updates in preview fixtures."
-          >
-            <input
-              type="checkbox"
-              checked={successfulBudgetUpdates}
-              onChange={(e) =>
-                update({ successfulBudgetUpdates: e.target.checked })
-              }
-            />
-            Successful limit updates
-          </label>
-        )}
-        {source === "fixtures" && (
-          <label
-            className="check"
-            title="Delays fixture content reads by 1.2 seconds so loading placeholders can be inspected."
-          >
-            <input
-              type="checkbox"
-              checked={settings.slowAsyncReads}
-              onChange={(e) => update({ slowAsyncReads: e.target.checked })}
-            />
-            Slow async reads
-          </label>
-        )}
-        <button type="button" onClick={() => setSession((n) => n + 1)}>
-          Relaunch
-        </button>
-        <button
-          id="inspector-toggle"
-          type="button"
-          className={`inspector-toggle${settings.showInspector ? " active" : ""}`}
-          aria-expanded={settings.showInspector}
-          aria-controls="inspector-pane"
-          onClick={() => update({ showInspector: !settings.showInspector })}
-        >
-          Inspector
-        </button>
-      </header>
+      <HostToolbar
+        claude={claude}
+        onSurface={changeSurface}
+        task={task}
+        onTask={changeTask}
+        knownThreads={knownThreads}
+        settings={currentSettings}
+        update={update}
+        relaunch={() => setSession((n) => n + 1)}
+      />
       <main className="stage">
         <div
           className={`frame ${inline ? "inline" : "fullscreen"}`}
@@ -629,7 +521,17 @@ export function Host() {
             } as CSSProperties
           }
         >
-          <iframe ref={frame} key={sessionKey} title="Delegated Work" />
+          {claude ? (
+            <ClaudePreview
+              key={sessionKey}
+              settings={currentSettings}
+              task={task}
+              record={record}
+              onEdits={applyEdits}
+            />
+          ) : (
+            <iframe ref={frame} key={sessionKey} title="Delegated Work" />
+          )}
         </div>
       </main>
       <aside
@@ -708,28 +610,34 @@ export function Host() {
                 <input
                   key={`thread-${session}-${threadId}`}
                   defaultValue={threadId}
-                  disabled={launch === "global"}
+                  disabled={launch === "global" || Boolean(task)}
                   onBlur={(e) => update({ threadId: e.target.value.trim() })}
                 />
               </label>
-              <label>
-                Sandbox cwd
-                <input
-                  key={`cwd-${session}-${cwd}`}
-                  defaultValue={cwd}
-                  disabled={launch === "global"}
-                  placeholder="file:///path/to/repository"
-                  onBlur={(e) => update({ cwd: normalizeCwd(e.target.value) })}
-                />
-              </label>
-              <FixtureCheck
-                checked={autoRegister}
-                live={source === "live"}
-                liveTitle="The live service uses your own setting."
-                onChange={(checked) => update({ autoRegister: checked })}
-              >
-                Automatically add chat projects
-              </FixtureCheck>
+              {!claude && (
+                <>
+                  <label>
+                    Sandbox cwd
+                    <input
+                      key={`cwd-${session}-${cwd}`}
+                      defaultValue={cwd}
+                      disabled={launch === "global"}
+                      placeholder="file:///path/to/repository"
+                      onBlur={(e) =>
+                        update({ cwd: normalizeCwd(e.target.value) })
+                      }
+                    />
+                  </label>
+                  <FixtureCheck
+                    checked={autoRegister}
+                    live={source === "live"}
+                    liveTitle="The live service uses your own setting."
+                    onChange={(checked) => update({ autoRegister: checked })}
+                  >
+                    Automatically add chat projects
+                  </FixtureCheck>
+                </>
+              )}
               <FixtureCheck
                 checked={claudeUnavailable}
                 live={source === "live"}
@@ -796,19 +704,21 @@ export function Host() {
                   Reset projects
                 </button>
               </div>
-              <label>
-                Host style variable overrides (JSON)
-                <textarea
-                  rows={6}
-                  value={styles}
-                  placeholder='{"--color-background-primary": "#fff"}'
-                  onChange={(e) => update({ styles: e.target.value })}
-                />
-                <small>
-                  Leave blank to omit host style variables. Captured light and
-                  dark maps are available as development references.
-                </small>
-              </label>
+              {!claude && (
+                <label>
+                  Host style variable overrides (JSON)
+                  <textarea
+                    rows={6}
+                    value={styles}
+                    placeholder='{"--color-background-primary": "#fff"}'
+                    onChange={(e) => update({ styles: e.target.value })}
+                  />
+                  <small>
+                    Leave blank to omit host style variables. Captured light and
+                    dark maps are available as development references.
+                  </small>
+                </label>
+              )}
             </div>
           )}
           {activeInspectorTab === "icon-catalog" && (

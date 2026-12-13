@@ -142,9 +142,10 @@ See [file and preview support](host-capabilities.md#claude-code).
 ## Build and verification
 
 Start with [desktop captures](ui-verification.md#claude-code-pane-captures) for
-layout changes. Use
-[the fixture mod](development.md#choosing-a-development-tool) for interactive
-terminal checks. Rebuild and restart the session after changes. The
+layout changes. For interactive checks, use the
+[dev host](development.md#panel-dev-host) for desktop or
+[the fixture mod](development.md#choosing-a-development-tool) for the terminal.
+Restart the terminal session after rebuilding. The
 [project checks](development.md#checks) enforce import rules and keep
 `dist/mod.js` within Claude Code's per-file limit of 1 MiB.
 

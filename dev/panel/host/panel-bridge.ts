@@ -30,7 +30,7 @@ export type PanelBridgeOptions = {
 };
 
 /** Keep local file contents out of the development inspector. */
-function inspectToolArgs(args: Record<string, unknown>) {
+export function inspectToolArgs(args: Record<string, unknown>) {
   return Array.isArray(args.attachments)
     ? {
         ...args,

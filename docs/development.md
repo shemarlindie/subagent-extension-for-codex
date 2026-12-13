@@ -56,8 +56,8 @@ Use `npm run projects` to manage
 | `npm run demo`    | Interactive service testing with disposable data            | Fixture worker with no model calls                     |
 | `npm run dev`     | Backend development                                         | Claude and Codex model calls can incur costs           |
 
-In the dev host, **Data: live** connects to the workers in the running service.
-[Demo](#demo) shows how to pair the dev host with the fixture worker.
+In the Codex dev host, **Data: live** connects to the workers in the running
+service. [Demo](#demo) shows how to pair the dev host with the fixture worker.
 
 Use `npm run panel:screenshot` or `npm run mod:capture` to
 [drive either panel](ui-verification.md#drive-either-panel) with fixtures. For
@@ -118,11 +118,18 @@ Windows, stop the service manually first.
 npm run dev:ui
 ```
 
-This starts Vite at `http://127.0.0.1:5317` with React Fast Refresh and CSS hot
-replacement. The page hosts the real panel and lets you vary launch scope,
-theme, display mode, width and host capabilities.
-[UI verification](ui-verification.md) covers the workflow, host controls,
-fixture catalogue and style variables.
+Open `http://127.0.0.1:5317` and choose a **Surface**. Both panels share fixture
+settings, launch scope, theme, width and the inspector.
+[UI verification](ui-verification.md#scope-and-host-controls) covers controls
+and direct links.
+
+- **Codex** supports React Fast Refresh, CSS hot replacement and live data.
+- **Claude Code** uses the
+  [desktop renderer](ui-verification.md#claude-code-pane-captures) and an
+  isolated fixture session on localhost. Choose **Relaunch** to rebuild the mod
+  after edits.
+
+### Codex data sources
 
 **Data: fixtures** checks the UI without a production service. Prepared fixtures
 cannot start provider tasks, but supported Chat interactions update simulated
