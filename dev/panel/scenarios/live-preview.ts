@@ -14,6 +14,7 @@ export function livePreview(elapsed = Date.now() - startedAt, epoch?: number) {
     task.id === live.task.id
       ? {
           ...task,
+          created_at: live.task.created_at,
           status: live.task.status,
           turn: live.task.turn,
           run_started_at: live.task.run_started_at,

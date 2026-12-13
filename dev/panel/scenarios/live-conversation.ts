@@ -305,6 +305,7 @@ export function liveConversationSnapshot(elapsedMs: number, epoch = startedAt) {
 
   const task: Task = {
     ...liveConversationTask,
+    created_at: new Date(epoch).toISOString(),
     turn: cycle + 1,
     status: offset >= 28_000 ? "completed" : "running",
     run_started_at: new Date(
