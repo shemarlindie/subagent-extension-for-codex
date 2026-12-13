@@ -2,7 +2,6 @@ import type { RenderElement } from "claude-code";
 
 import type { ChatChild } from "../../../../../core/shared/tasks/conversation/child-chat.ts";
 import { planProgress } from "../../../../../core/shared/tasks/plan.ts";
-import { providerName } from "../../../../../panel/features/providers/provider-name.ts";
 import {
   composerMode,
   draftRow,
@@ -20,7 +19,6 @@ import {
 } from "../../../../../panel/features/tasks/unread/new-messages.ts";
 import { formatUserDateTime } from "../../../../../panel/shared/utils/user-date-time.ts";
 import { Action, IconAction } from "../../ui/action.tsx";
-import { Card } from "../../ui/card.tsx";
 import { Disclosure } from "../../ui/disclosure.tsx";
 import { Divider } from "../../ui/divider.tsx";
 import { Box, Text } from "../../ui/elements.ts";
@@ -28,11 +26,11 @@ import { Empty, Failure, Help, Loading } from "../../ui/feedback.tsx";
 import { Icon } from "../../ui/icon.tsx";
 import { Marked } from "../../ui/marked.tsx";
 import { Notice } from "../../ui/notice.tsx";
-import { view } from "../../ui/view.ts";
+import { isTerminal, view } from "../../ui/view.ts";
 import { BudgetNotice } from "./budget-notice.tsx";
 import { ChildCard } from "./child-agents.tsx";
 import { dismissNotice, noticeDismissed } from "./dismissed-notices.ts";
-import { Message } from "./message.tsx";
+import { Message, SentBubble } from "./message.tsx";
 import { Outcome } from "./outcome.tsx";
 import { PendingInput } from "./pending-input.tsx";
 import { PlanSteps } from "./plan.tsx";
@@ -83,12 +81,21 @@ type RowProps = {
   answerableTurn?: number;
 };
 
-/** Whether a row goes on with the worker's messages, which are named once. */
-const continues = (previous: TimelineItem | undefined) =>
-  previous?.kind === "message" && previous.message.from === "worker";
+/** Rows that sit closer together when consecutive. */
+function rowGroup(item: TimelineItem | undefined) {
+  if (item?.kind === "child" || item?.kind === "child-start") return "children";
 
-const isChildRow = (item: TimelineItem | undefined) =>
-  item?.kind === "child" || item?.kind === "child-start";
+  // Keep the terminal's blank line below each always-visible timestamp.
+  if (
+    item?.kind === "message" &&
+    item.message.from === "user" &&
+    !isTerminal()
+  ) {
+    return "user";
+  }
+
+  return undefined;
+}
 
 /** One row of Chat. An outcome shows with the reply before it. */
 function drawRow({
@@ -110,9 +117,6 @@ function drawRow({
         <Message
           task={task}
           message={item.message}
-          {...(continues(items[index - 1])
-            ? {}
-            : { worker: providerName(task.provider, state.workers) })}
           streaming={item.id === writing}
           {...(outcome ? { outcome } : {})}
           answerable={
@@ -129,10 +133,7 @@ function drawRow({
       );
     case "answers":
       return (
-        <Card filled>
-          <Text weight="semibold" size="footnote">
-            {item.from === "parent" ? "Parent agent" : "You"}
-          </Text>
+        <SentBubble parent={item.from === "parent"}>
           {item.answers.map(({ question, answer }) => (
             <Box flexDirection="column">
               <Help>{question}</Help>
@@ -141,7 +142,7 @@ function drawRow({
               </Text>
             </Box>
           ))}
-        </Card>
+        </SentBubble>
       );
 
     case "plan": {
@@ -267,19 +268,19 @@ export function Timeline({ task, timeline }: TimelineProps) {
   );
 
   const rows: RenderElement[] = [];
-  /** The child agents' rows drawn since the last other row, which sit together. */
-  let children: RenderElement[] = [];
+  let group: ReturnType<typeof rowGroup>;
+  let grouped: RenderElement[] = [];
 
-  const stackChildren = () => {
-    if (!children.length) return;
+  const stackRows = () => {
+    if (!grouped.length) return;
 
     rows.unshift(
-      <Box flexDirection="column" gap="xs">
-        {children}
+      <Box flexDirection="column" gap={group === "children" ? "xs" : 0}>
+        {grouped}
       </Box>,
     );
 
-    children = [];
+    grouped = [];
   };
 
   // A full drawing cuts its last text, so draw the newest rows first.
@@ -292,15 +293,13 @@ export function Timeline({ task, timeline }: TimelineProps) {
       answerableTurn,
     });
 
-    if (isChildRow(items[index])) {
-      if (row) children.unshift(row);
-    } else {
-      stackChildren();
-      if (row) rows.unshift(row);
-    }
+    const nextGroup = rowGroup(items[index]);
+    if (nextGroup !== group) stackRows();
+    group = nextGroup;
+    if (row) (group ? grouped : rows).unshift(row);
 
     if (index === divider) {
-      stackChildren();
+      stackRows();
 
       rows.unshift(
         <Box key={NEW_MESSAGES_ID}>
@@ -312,7 +311,7 @@ export function Timeline({ task, timeline }: TimelineProps) {
     }
   }
 
-  stackChildren();
+  stackRows();
 
   return (
     <Box flexDirection="column" gap="md">
