@@ -8,31 +8,37 @@ service connections and [fixture recording](development.md#recorded-fixtures).
 
 ## Claude Code pane captures
 
-Install [Claude Code](claude-code-mod.md#claude-code-api) on your PATH or set
-`SUBAGENT_PLATFORM_CLAUDE_PATH` to its executable. The command runs the built
-mod in a temporary home and project with the fixture MCP server. A local
-endpoint rejects model calls.
+Start with a desktop replay. Use the same widths as the Codex panel dev host.
+The default is 480 px wide and 900 px high in the light theme. Check 360 px for
+narrow layouts and 760 px for wide ones.
 
 ```sh
-npm run mod:capture -- task --size 340x790 --theme dark --base HEAD
-npm run mod:capture -- checkout --surface mobile --tree
-npm run mod:capture -- task --surface terminal --size 160x45
+npm run mod:capture -- task
+npm run mod:capture -- checkout --width 360 --theme dark --base HEAD
+npm run mod:capture -- discard --width 760
 ```
 
-Choose `task`, `list`, `chat`, `changes`, `settings`, `checkout`, `projects`,
-`removal` or `discard`. The default is a light desktop screenshot at 520×900 px.
-For screenshots, install Chromium with `npx playwright install chromium`.
+Install [Claude Code](claude-code-mod.md#claude-code-api) on your PATH or set
+`SUBAGENT_PLATFORM_CLAUDE_PATH` to its executable. For screenshots, install
+Chromium with `npx playwright install chromium`. Desktop replay uses the
+renderer in `/Applications/Claude.app`. For another installation, set
+`CLAUDE_DESKTOP_ASAR` to the path to `ion-dist.asar`. Its private exports can
+change on upgrade.
 
-- Desktop replays the CLI drawing in Chromium with the installed Claude Desktop
-  renderer. On macOS the command looks in `/Applications/Claude.app`. Set
-  `CLAUDE_DESKTOP_ASAR` to the path to `ion-dist.asar` for another installation.
-  The renderer uses private exports that can change on upgrade.
-- `--surface mobile` and `--surface vscode` simulate those layouts with the
-  desktop renderer. Use `--tree` on any graphical surface to save the CLI
-  drawing as JSON without the app or Chromium. Size it in columns and rows.
-- `--surface terminal` records the interactive CLI in a Unix terminal and
-  renders its output with xterm.js. It requires Python 3 and supports the `task`
-  scene only. Size it in columns and rows.
+The command runs the built mod in a temporary home and project with the fixture
+MCP server. A local endpoint rejects model calls. Choose `task`, `list`, `chat`,
+`changes`, `settings`, `checkout`, `projects`, `removal` or `discard`. Use
+`--size WIDTHxHEIGHT` in pixels for an exact viewport.
+
+Choose a different mode when checking host behavior.
+
+- `--tree` saves the CLI drawing as JSON without the app or Chromium.
+- `--surface terminal` records the interactive CLI and renders its output with
+  xterm.js. It requires Unix and Python 3 and supports only `task`. Terminal and
+  tree captures take `--size` in columns and rows.
+- `--surface vscode` and `--surface mobile` request separate CLI drawings.
+  Screenshots simulate them with the desktop renderer. Verify native behavior in
+  each app.
 
 The command prints the output directory. Use `--out` to choose its parent.
 `report.json` records the scene, capture settings, CLI version and revision. Use

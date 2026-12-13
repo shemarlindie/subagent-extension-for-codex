@@ -6,6 +6,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { ProviderPolicy } from "../../../src/core/shared/providers/types.ts";
 import { SendRejectedError } from "../../../src/core/shared/tasks/conversation/send-errors.ts";
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
+import { PANEL_WIDTHS } from "../presets.ts";
 import { withLongList } from "../scenarios/long-list-scenarios.ts";
 import type { PreviewPlanUsageState } from "../scenarios/plan-usage.ts";
 import { previewTool, type PreviewOptions } from "../scenarios/tools.ts";
@@ -115,20 +116,13 @@ export function normalizeCwd(value: string) {
   return url.href;
 }
 
-export const WIDTHS = [
-  ["360", "360px"],
-  ["480", "480px"],
-  ["760", "760px"],
-  ["fill", "Fill"],
-] as const;
-
 // Each URL param names a toolbar choice and the values it accepts.
 const URL_SETTINGS: Record<string, [keyof Settings, readonly string[]]> = {
   data: ["source", ["fixtures", "live"]],
   launch: ["launch", ["thread", "global"]],
   theme: ["theme", ["light", "dark"]],
   display: ["displayMode", ["inline", "fullscreen"]],
-  width: ["width", WIDTHS.map(([value]) => value)],
+  width: ["width", [...PANEL_WIDTHS, "fill"]],
   tasks: ["taskList", ["standard", "long"]],
 };
 

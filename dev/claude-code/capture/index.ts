@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import { chromium, type Browser } from "@playwright/test";
 
 import { checkoutState } from "../../panel/capture/comparison-sources.ts";
+import { DEFAULT_WIDTH, PANEL_WIDTHS } from "../../panel/presets.ts";
 import { compare } from "./compare.ts";
 import { desktop } from "./desktop.ts";
 import { drawing } from "./drawing.ts";
@@ -18,6 +19,7 @@ const { values, positionals } = parseArgs({
   options: {
     surface: { type: "string", default: "desktop" },
     theme: { type: "string", default: "light" },
+    width: { type: "string" },
     size: { type: "string" },
     base: { type: "string" },
     tree: { type: "boolean" },
@@ -49,10 +51,22 @@ if (tty && (scene !== "task" || tree)) {
   throw new Error("The terminal supports the task screenshot only.");
 }
 
+if (values.width !== undefined) {
+  if (tty || tree || values.size !== undefined) {
+    throw new Error(
+      "Use --width for graphical screenshots or --size for exact dimensions.",
+    );
+  }
+
+  if (!PANEL_WIDTHS.includes(values.width)) {
+    throw new Error("Choose a width in pixels: " + PANEL_WIDTHS.join(", "));
+  }
+}
+
 const bounds = {
   terminal: ["160x45", 120, 220, 45, 80],
   drawing: ["55x43", 20, 200, 10, 100],
-  pixels: ["520x900", 300, 1600, 480, 1800],
+  pixels: [(values.width ?? DEFAULT_WIDTH) + "x900", 300, 1600, 480, 1800],
 } as const;
 
 const graphical = tree ? bounds.drawing : bounds.pixels;

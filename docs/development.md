@@ -59,11 +59,11 @@ Use `npm run projects` to manage
 In the dev host, **Data: live** connects to the workers in the running service.
 [Demo](#demo) shows how to pair the dev host with the fixture worker.
 
-Run `npm run dev:mod`, then the `claude --plugin-dir` command it prints. Enter
-`/delegated-work` to open the pane with fixture data. The fixture doesn't save
-messages or settings. To
-[capture or compare pane layouts](ui-verification.md#claude-code-pane-captures),
-use `npm run mod:capture`.
+For Claude Code, start with `npm run mod:capture` to
+[compare desktop layouts](ui-verification.md#claude-code-pane-captures). For
+terminal checks, run `npm run dev:mod`, then the `claude --plugin-dir` command
+it prints. Enter `/delegated-work` to open the pane. The fixture doesn't save
+messages or settings.
 
 ## Run the service
 

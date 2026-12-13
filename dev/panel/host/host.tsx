@@ -28,6 +28,7 @@ import {
   ICONS,
   type IconName,
 } from "../../../src/panel/shared/components/icons/icons.tsx";
+import { DEFAULT_WIDTH, PANEL_WIDTHS } from "../presets.ts";
 import { PREVIEW_THREAD } from "../scenarios/fixtures.ts";
 import {
   previewPlanUsageStates,
@@ -52,7 +53,6 @@ import {
   threadLabel,
   threadsOf,
   urlSettings,
-  WIDTHS,
   type LogEntry,
   type ProjectEdits,
   type Settings,
@@ -108,7 +108,7 @@ const defaults: Settings = {
   launch: "thread",
   theme: "light",
   displayMode: "inline",
-  width: "480",
+  width: DEFAULT_WIDTH,
   canSend: true,
   canShare: true,
   canDownload: true,
@@ -561,11 +561,12 @@ export function Host() {
             value={settings.width}
             onChange={(e) => update({ width: e.target.value })}
           >
-            {WIDTHS.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
+            {PANEL_WIDTHS.map((width) => (
+              <option key={width} value={width}>
+                {width}px
               </option>
             ))}
+            <option value="fill">Fill</option>
           </select>
         </label>
         <label className="check">
