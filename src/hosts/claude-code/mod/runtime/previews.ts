@@ -1,3 +1,4 @@
+import { projectKey } from "../../../../core/shared/projects/project-key.ts";
 import { busyStatuses } from "../../../../core/shared/tasks/model.ts";
 import type { Controller } from "../../../../panel/app/state/controller.ts";
 import type {
@@ -53,24 +54,34 @@ export class Previews {
     this.controller.followWhileHidden();
   }
 
-  /** Reuse pane rows. A project filter or completion can hide a live task. */
-  fromPane(state: Snapshot) {
+  /** Reuse pane rows without treating paging or a scope change as deletion. */
+  fromPane(state: Snapshot, previous: Snapshot) {
     if (state.taskListLoading || !state.scopeKnown) return;
 
     const rows = this.rows(state.tasks);
 
-    // Read completions can fall off the pane's page while still in chat.
-    let missing = false;
+    // Confirm removals before changing a pin or picking an older task.
+    if (previous.tasks.some(({ id }) => this.tasks.has(id) && !rows.has(id))) {
+      return this.refresh();
+    }
 
     for (const task of this.tasks.values()) {
       if (rows.has(task.id)) continue;
-      if (busyStatuses.includes(task.status)) missing = true;
+      // A task can also disappear from an unloaded page.
+      const key = projectKey(task);
+
+      if (
+        busyStatuses.includes(task.status) ||
+        (previous.readCompleted?.[key] ?? 0) > (state.readCompleted?.[key] ?? 0)
+      ) {
+        return this.refresh();
+      }
+
       rows.set(task.id, task);
     }
 
     this.version++;
     this.apply(rows);
-    if (missing) this.refresh();
   }
 
   private rows(tasks: Task[]) {

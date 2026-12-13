@@ -63,7 +63,7 @@ export async function createPanel(host: Host): Promise<Panel> {
     if (previous.selected !== state.selected) local.clear("preview:");
 
     if (transport.visible && previous.tasks !== state.tasks) {
-      panel.previews?.fromPane(state);
+      panel.previews?.fromPane(state, previous);
     }
 
     previous = state;

@@ -105,3 +105,38 @@ test("a session switch loads immediately and ignores the old conversation's late
   await flush();
   expect(transport.calls).toHaveLength(count);
 });
+
+test("a completed pin survives paging but clears when the task leaves the conversation", async (t) => {
+  const { controller, transport } = setup();
+  t.onTestFinished(() => controller.dispose());
+
+  const previews = new Previews("chat", controller, {
+    redraw: vi.fn(),
+    log: vi.fn(),
+  });
+
+  const row = task("done", "/repo", "chat");
+  row.status = "completed";
+  transport.tasks = [row];
+  previews.refresh();
+  await flush();
+  previews.pin(row.id);
+
+  const empty = {
+    ...controller.getSnapshot(),
+    scopeKnown: true,
+    taskListLoading: false,
+  };
+
+  const paged = { ...empty, readCompleted: { "/repo": 1 } };
+
+  previews.fromPane(paged, { ...empty, tasks: [row] });
+  await flush();
+  expect(previews.pinned).toBe(row.id);
+
+  transport.tasks = [];
+  previews.fromPane(empty, paged);
+  await flush();
+  expect(previews.pinned).toBeUndefined();
+  expect(previews.task(row.id)).toBeUndefined();
+});
