@@ -36,13 +36,13 @@ function find(tree: Element, key: string): Element | undefined {
   return undefined;
 }
 
-/** Keep the CLI's stream-json UI protocol out of the scenario definitions. */
-export async function drawing(
+/** Open a pane in an isolated Claude Code stream-json session. */
+export async function openPane(
   { plugin, start }: Session,
   surface: string,
   { width: columns, height: rows }: Size,
-  steps: (string | { wait: string; absent?: string })[],
-  page?: Page,
+  invalidate: () => void,
+  onClose?: () => void,
 ) {
   const child = start(cli, [
     "-p",
@@ -63,7 +63,7 @@ export async function drawing(
   // Desktop can request a redraw while an input acknowledgement is in flight.
   const pending = new Map<string, PromiseWithResolvers<Reply["response"]>>();
   const lines = createInterface({ input: child.stdout });
-  let active = false;
+
   let closed = false;
 
   lines.on("line", (line) => {
@@ -73,9 +73,7 @@ export async function drawing(
       response?: Reply;
     };
 
-    if (active && msg.subtype === "ui_invalidate") {
-      void page?.evaluate("window.invalidate()").catch(() => {});
-    }
+    if (msg.subtype === "ui_invalidate") invalidate();
 
     if (msg.type !== "control_response" || !msg.response) return;
     const reply = msg.response;
@@ -85,10 +83,16 @@ export async function drawing(
     else call?.resolve(reply.response);
   });
 
-  const stopped = new Error("Claude Code stopped during capture");
+  const stopped = new Error("Claude Code stopped. Check the CLI installation.");
+
+  lines.on("error", (error) => {
+    for (const call of pending.values()) call.reject(error);
+    lines.close();
+  });
 
   lines.on("close", () => {
     closed = true;
+    onClose?.();
     for (const call of pending.values()) call.reject(stopped);
   });
 
@@ -101,7 +105,7 @@ export async function drawing(
     send({
       type: "control_request",
       request_id: id,
-      request: { subtype, ...fields },
+      request: { ...fields, subtype },
     });
 
     return call.promise;
@@ -119,6 +123,36 @@ export async function drawing(
 
   await request("ui_panes", client);
   send({ type: "user", message: { role: "user", content: "/delegated-work" } });
+
+  return async (subtype: string, fields: object) => {
+    const reply = await request(subtype, { ...fields, ...client });
+
+    if (reply?.handled === false) {
+      throw new Error("Claude Code did not handle " + subtype);
+    }
+
+    return reply;
+  };
+}
+
+/** Keep the CLI's stream-json UI protocol out of the scenario definitions. */
+export async function drawing(
+  session: Session,
+  surface: string,
+  { width: columns, height: rows }: Size,
+  steps: (string | { wait: string; absent?: string })[],
+  page?: Page,
+) {
+  let active = false;
+
+  const request = await openPane(
+    session,
+    surface,
+    { width: columns, height: rows },
+    () => {
+      if (active) void page?.evaluate("window.invalidate()").catch(() => {});
+    },
+  );
 
   const props = {
     title: "Delegated Work",
@@ -138,7 +172,6 @@ export async function drawing(
 
     for (;;) {
       const view = await request("ui_render", {
-        ...client,
         placement: "dock",
         component: "Pane",
         instance_id: "delegated-work",
@@ -155,7 +188,6 @@ export async function drawing(
         }
 
         const press = await request("ui_press", {
-          ...client,
           ...target.press,
           key,
           press_id: crypto.randomUUID(),
@@ -181,19 +213,7 @@ export async function drawing(
   if (!frame) throw new Error("Missing capture target");
 
   if (page) {
-    await page.exposeFunction(
-      "relay",
-      async (subtype: string, fields: object) => {
-        const reply = await request(subtype, { ...fields, ...client });
-
-        if (reply?.handled === false) {
-          throw new Error("Claude Code did not handle " + subtype);
-        }
-
-        return reply;
-      },
-    );
-
+    await page.exposeFunction("relay", request);
     active = true;
   }
 

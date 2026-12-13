@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
+import { claudePreview } from "./dev/claude-code/dev-host.ts";
 import {
   DEV_HOST,
   DEV_HOST_CHECKOUT_HEADER,
@@ -52,7 +53,7 @@ function serviceToken() {
 
 export default defineConfig({
   root: "dev/panel/host",
-  plugins: [react(), fixtureServicePlugin()],
+  plugins: [react(), fixtureServicePlugin(), claudePreview()],
   define: {
     // Codex sends sandboxCwd as a file URI; plain paths are ignored.
     __DEV_HOST_CWD__: JSON.stringify(pathToFileURL(root).href),

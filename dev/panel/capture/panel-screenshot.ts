@@ -167,6 +167,13 @@ export async function screenshotPanel(
         )
       : undefined;
 
-  await page.screenshot({ path: out, clip, caret: "hide" });
+  await page.screenshot({
+    path: out,
+    clip,
+    // Desktop redraws can restart transitions and restore the caret mid-capture.
+    style:
+      "* { transition: none !important; caret-color: transparent !important; }",
+  });
+
   console.log(out);
 }

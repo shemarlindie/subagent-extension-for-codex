@@ -1,4 +1,5 @@
 import {
+  execFile,
   execFileSync,
   spawn,
   type ChildProcessWithoutNullStreams,
@@ -8,10 +9,21 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { json } from "node:stream/consumers";
+import { promisify } from "node:util";
+
+import type { ProjectEdits } from "../../panel/host/host-helpers.ts";
+
+export type FixtureCall = {
+  name: string;
+  args: Record<string, unknown>;
+  edits?: ProjectEdits;
+  error?: string;
+};
 
 export type Session = {
   plugin: string;
-  log: string;
+  log: FixtureCall[];
   start: (command: string, args: string[]) => ChildProcessWithoutNullStreams;
 };
 
@@ -32,6 +44,7 @@ export async function withSession<T>(
   bundle: string | undefined,
   capture: (session: Session) => Promise<T>,
   fixtures: { host?: Record<string, unknown>; task?: string } = {},
+  preview?: { closed: Promise<void>; onCall: (call: FixtureCall) => void },
 ) {
   const home = await mkdtemp(join(await realpath(tmpdir()), "mod-capture-"));
   const cwd = join(home, "project");
@@ -39,7 +52,23 @@ export async function withSession<T>(
   const config = join(home, ".claude");
   const calls = { model: false };
 
+  const log: FixtureCall[] = [];
+  const endpoint = "/" + crypto.randomUUID();
+
   const mock = createServer((req, res) => {
+    if (req.method === "POST" && req.url === endpoint) {
+      void json(req)
+        .then((value) => {
+          const call = value as FixtureCall;
+          if (preview) preview.onCall(call);
+          else log.push(call);
+          res.writeHead(204).end();
+        })
+        .catch(() => res.writeHead(400).end());
+
+      return;
+    }
+
     if (req.url?.includes("/messages")) calls.model = true;
     res.writeHead(400).end();
   });
@@ -47,7 +76,7 @@ export async function withSession<T>(
   let child: ChildProcessWithoutNullStreams | undefined;
 
   try {
-    execFileSync(process.execPath, [
+    await promisify(execFile)(process.execPath, [
       "scripts/dev-mod.mjs",
       "--capture",
       plugin,
@@ -81,16 +110,15 @@ export async function withSession<T>(
       throw new Error("No fixture endpoint");
     }
 
-    const log = join(home, "calls.jsonl");
-    await writeFile(log, "");
+    const origin = `http://127.0.0.1:${addr.port}`;
 
     const env = {
-      MOD_CAPTURE: JSON.stringify({ ...fixtures, log }),
+      MOD_CAPTURE: JSON.stringify({ ...fixtures, log: origin + endpoint }),
       PATH: process.env.PATH,
       HOME: home,
       CLAUDE_CONFIG_DIR: config,
       ANTHROPIC_API_KEY: "fixture",
-      ANTHROPIC_BASE_URL: `http://127.0.0.1:${addr.port}`,
+      ANTHROPIC_BASE_URL: origin,
       CLAUDE_CODE_ENTRYPOINT: "subagent-platform",
       CLAUDE_CODE_ENABLE_MODS: "1",
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
@@ -102,11 +130,16 @@ export async function withSession<T>(
       LANG: "en_US.UTF-8",
     };
 
-    const result = await capture({
+    const running = capture({
       plugin,
       log,
       start(command, args) {
-        child = spawn(command, args, { cwd, env, timeout: 120000 });
+        child = spawn(command, args, {
+          cwd,
+          env,
+          timeout: preview ? undefined : 120000,
+        });
+
         child.on("error", (err) => child?.stdout.destroy(err));
         child.stderr.resume();
 
@@ -114,7 +147,14 @@ export async function withSession<T>(
       },
     });
 
-    if (calls.model) throw new Error("Unexpected model request from fixture");
+    // The tab can close while the CLI is still starting.
+    const result = await (preview
+      ? Promise.race([running, preview.closed])
+      : running);
+
+    if (calls.model) {
+      throw new Error("Unexpected model request from fixture");
+    }
 
     return result;
   } finally {

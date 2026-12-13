@@ -1,7 +1,5 @@
 // Answers the Claude Code mod from the panel's fixtures, as the plugin's MCP
 // server answers its `panel_call` tool. No service or model runs.
-import { appendFileSync } from "node:fs";
-
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 
@@ -57,10 +55,13 @@ async function result(name: string, args: Record<string, unknown>) {
 
   // Only the launch request selects a task. Later scope changes belong to the pane.
   if (name === "get_panel_context" && args.conversation_id) {
-    args =
-      opening && task
-        ? { task_id: task }
-        : { ...args, conversation_id: host.threadId ?? PREVIEW_THREAD };
+    if (opening && task) {
+      args = { task_id: task };
+    } else if (opening && host.launch === "global") {
+      args = { conversation_id: null };
+    } else {
+      args = { ...args, conversation_id: host.threadId ?? PREVIEW_THREAD };
+    }
 
     opening = false;
   }
@@ -71,21 +72,35 @@ async function result(name: string, args: Record<string, unknown>) {
 const server = new McpServer({ name: "subx", version: "0" });
 
 registerPanelCall(server, async (name, args) => {
-  try {
-    if (log) appendFileSync(log, JSON.stringify({ name, args }) + "\n");
-    const value = await result(name, args);
-    if (host.slowAsyncReads) await delayFixtureRead(name);
-    edits = fixtureProjectEdit(edits, name, value) ?? edits;
+  const report = (extra: object) =>
+    log &&
+    fetch(log, {
+      method: "POST",
+      body: JSON.stringify({ name, args, ...extra }),
+    });
 
-    return { result: value };
+  let value;
+
+  try {
+    value = await result(name, args);
   } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await report({ error: message });
+
     return {
-      error: error instanceof Error ? error.message : String(error),
+      error: message,
       ...(error instanceof SendRejectedError && {
         send_rejected: true as const,
       }),
     };
   }
+
+  if (host.slowAsyncReads) await delayFixtureRead(name);
+  const change = fixtureProjectEdit(edits, name, value);
+  if (change) edits = change;
+  await report({ edits: change });
+
+  return { result: value };
 });
 
 await server.connect(new StdioServerTransport());

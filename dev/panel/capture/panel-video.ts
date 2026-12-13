@@ -64,12 +64,11 @@ type PanelSession = {
 };
 
 /** Stops waiting after `timeoutMs`, such as while a fixture streams. */
-export function waitForPanelAnimations(
-  panel: FrameLocator | Page,
-  timeoutMs?: number,
-) {
+export function waitForPanelAnimations(root: Locator, timeoutMs?: number) {
   // Page arguments drop `undefined`, so `null` means no limit.
-  return panel.locator("body").evaluate(async (_body, timeoutMs) => {
+  return root.evaluate(async (element, timeoutMs) => {
+    const scope = element.shadowRoot ?? document;
+
     const deadline =
       timeoutMs === null ? undefined : performance.now() + timeoutMs;
 
@@ -81,7 +80,7 @@ export function waitForPanelAnimations(
       await new Promise(requestAnimationFrame);
       await new Promise(requestAnimationFrame);
 
-      ending = document
+      ending = scope
         .getAnimations()
         .filter(
           (animation) =>
@@ -215,7 +214,7 @@ export async function withPanel(
       console.error(`Page error: ${error.message}`),
     );
 
-    // Let in-flight fixture reads finish before closing their Vite server.
+    // Track fixture reads for screenshots and server shutdown.
     const reads = new Set<Promise<unknown>>();
 
     page.on("request", (request) => {
@@ -227,7 +226,13 @@ export async function withPanel(
 
     const iframe = page.locator(".frame iframe");
     const panel = page.frameLocator(".frame iframe");
-    const waitForAnimations = () => waitForPanelAnimations(panel);
+
+    const waitForAnimations = async () => {
+      // A cold fixture service can return tab counts after the entry animation.
+      if (!host?.slowAsyncReads) await Promise.allSettled(reads);
+      await waitForPanelAnimations(panel.locator("body"));
+    };
+
     await page.goto(`${server.origin}${path}`);
     await applyPanelLayout(page, layout);
 
@@ -239,7 +244,7 @@ export async function withPanel(
       .locator("body")
       .evaluate(() => document.fonts.ready.then(() => undefined));
 
-    await waitForPanelAnimations(panel, 1000);
+    await waitForPanelAnimations(panel.locator("body"), 1000);
 
     const center = async (element: Locator) => {
       const box = await iframe.boundingBox();

@@ -2,6 +2,10 @@
 <html lang="en" data-theme="claude" class="cds-root h-screen antialiased">
   <head>
     <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:"
+    />
     <!-- assets -->
     <style>
       body {
@@ -20,6 +24,8 @@
       document.documentElement.dataset.mode = window.theme;
       // Let the installed renderer measure its pane before the CLI draws it.
       const drawing = Promise.withResolvers();
+      const measured = Promise.withResolvers();
+      window.measured = measured.promise;
       let live = false;
       window.paint = (tree, interactive) => {
         drawing.resolve(tree);
@@ -53,6 +59,7 @@
               width: props.bodyColumns,
               height: props.scroll.bodyRows,
             };
+            measured.resolve(fields);
             return {
               props,
               rewritten: false,
