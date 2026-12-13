@@ -25,16 +25,20 @@ import {
   inspectToolArgs,
   inspectToolResult,
 } from "../panel/host/inspect-tool.ts";
+import { previewTasks } from "../panel/scenarios/fixtures.ts";
+import { livePreview } from "../panel/scenarios/live-preview.ts";
 import { PREVIEW_THREAD } from "../panel/scenarios/scenario-context.ts";
 
 const {
   host = {},
   task,
   log,
+  clock,
 } = JSON.parse(process.env.MOD_CAPTURE ?? "{}") as {
   host?: Partial<Settings>;
   task?: string;
   log?: string;
+  clock?: boolean;
 };
 
 const options = fixtureOptions({ successfulBudgetUpdates: true, ...host });
@@ -70,7 +74,20 @@ async function result(name: string, args: Record<string, unknown>) {
     opening = false;
   }
 
-  return fixtureResult(name, args, { ...options, ...edits });
+  let data;
+
+  if (clock && log) {
+    const response = await fetch(log);
+
+    const { elapsed, epoch } = (await response.json()) as {
+      elapsed: number;
+      epoch: number;
+    };
+
+    data = { ...livePreview(elapsed, epoch), tasks: previewTasks };
+  }
+
+  return fixtureResult(name, args, { ...options, ...edits, data });
 }
 
 const server = new McpServer({ name: "subx", version: "0" });

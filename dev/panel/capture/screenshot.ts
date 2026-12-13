@@ -1,10 +1,9 @@
-import { cp, symlink } from "node:fs/promises";
-import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 import type { Page } from "@playwright/test";
 
 import { captureRun, checkOptions } from "./capture-run.ts";
+import { preparePanelHost } from "./comparison-sources.ts";
 import { withPanel } from "./panel-video.ts";
 import {
   captureOptions,
@@ -62,6 +61,10 @@ if (values.base || values.task) {
   url.searchParams.set("data", "fixtures");
 }
 
+if (values.base && url.searchParams.get("surface") === "claude") {
+  throw new Error("Use mod:capture --base for Claude Code screenshots.");
+}
+
 const path = url.pathname + url.search;
 
 const LOG_POLL_MS = 250;
@@ -90,13 +93,7 @@ async function log(page: Page) {
 }
 
 async function capture(file?: string, root?: string) {
-  if (root) {
-    await symlink(resolve("node_modules"), join(root, "node_modules"));
-
-    for (const name of ["dev", "vite.config.ts", "package.json"]) {
-      await cp(name, join(root, name), { recursive: true });
-    }
-  }
+  if (root) await preparePanelHost(root);
 
   await withPanel(
     path,

@@ -1,13 +1,15 @@
-import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { parseArgs } from "node:util";
 
 import { PANEL_THEMES, PANEL_WIDTHS } from "../presets.ts";
 import { withBrowser } from "./capture-browser.ts";
-import { withTempDir } from "./capture-cleanup.ts";
 import { compare } from "./compare.ts";
-import { checkoutState, resolveCommit } from "./comparison-sources.ts";
+import {
+  checkoutState,
+  resolveCommit,
+  withRevision,
+} from "./comparison-sources.ts";
 import type { captureOptions } from "./steps.ts";
 
 type Options = ReturnType<
@@ -83,27 +85,7 @@ export async function captureRun(
     if (base) {
       stage = "base revision";
 
-      await withTempDir(
-        "capture-base-",
-        async (root) => {
-          const archive = join(root, "source.tar");
-
-          execFileSync("git", [
-            "archive",
-            "--output",
-            archive,
-            base,
-            "src",
-            "assets",
-            "migrations",
-            "tsconfig*.json",
-          ]);
-
-          execFileSync("tar", ["-xf", archive, "-C", root]);
-          await capture(before, root);
-        },
-        ".subagent-extension-for-codex",
-      );
+      await withRevision(base, (root) => capture(before, root));
 
       stage = "comparison";
 

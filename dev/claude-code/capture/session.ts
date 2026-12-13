@@ -45,7 +45,11 @@ export async function withSession<T>(
   bundle: string | undefined,
   capture: (session: Session) => Promise<T>,
   fixtures: { host?: Record<string, unknown>; task?: string } = {},
-  preview?: { closed: Promise<void>; onCall: (call: FixtureCall) => void },
+  preview?: {
+    time?: () => { elapsed: number; epoch: number };
+    closed: Promise<void>;
+    onCall: (call: FixtureCall) => void;
+  },
 ) {
   const home = await mkdtemp(join(await realpath(tmpdir()), "mod-capture-"));
   const cwd = join(home, "project");
@@ -57,6 +61,12 @@ export async function withSession<T>(
   const endpoint = "/" + crypto.randomUUID();
 
   const mock = createServer((req, res) => {
+    if (req.method === "GET" && req.url === endpoint && preview?.time) {
+      res.end(JSON.stringify(preview.time()));
+
+      return;
+    }
+
     if (req.method === "POST" && req.url === endpoint) {
       void json(req)
         .then((value) => {
@@ -114,7 +124,11 @@ export async function withSession<T>(
     const origin = `http://127.0.0.1:${addr.port}`;
 
     const env = {
-      MOD_CAPTURE: JSON.stringify({ ...fixtures, log: origin + endpoint }),
+      MOD_CAPTURE: JSON.stringify({
+        ...fixtures,
+        log: origin + endpoint,
+        clock: !!preview?.time,
+      }),
       PATH: process.env.PATH,
       HOME: home,
       CLAUDE_CONFIG_DIR: config,

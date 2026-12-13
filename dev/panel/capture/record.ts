@@ -4,7 +4,8 @@ import { parseArgs } from "node:util";
 
 import { DEFAULT_WIDTH } from "../presets.ts";
 import { checkOptions } from "./capture-run.ts";
-import { withPanel } from "./panel-video.ts";
+import { withComparison } from "./comparison.ts";
+import { playActions, withPanel } from "./panel-video.ts";
 import { captureOptions, interactionOptions, interactions } from "./steps.ts";
 
 const { values, positionals, tokens } = parseArgs({
@@ -15,13 +16,15 @@ const { values, positionals, tokens } = parseArgs({
     size: captureOptions.size,
     width: captureOptions.width,
     dir: captureOptions.dir,
+    base: captureOptions.base,
+    start: { type: "string" },
     help: captureOptions.help,
     play: { type: "string", default: "0" },
   },
 });
 
 const usage =
-  "npm run panel:record -- <fixture-link> --dir <folder> [--size WxH|--width px] [--play ms] [--click|--hover|--wait|--wait-hidden <selector>] [--type <text>] [--press <key>]";
+  "npm run panel:record -- <fixture-link> --dir <folder> [--size WxH|--width px] [--play ms] [--base ref [--start ms]] [--click|--hover|--wait|--wait-hidden <selector>] [--type <text>] [--press <key>]";
 
 if (values.help) {
   console.log(usage);
@@ -71,21 +74,38 @@ async function perform(session: Parameters<typeof interactions>[0]) {
   }
 }
 
-await mkdir(out, { recursive: true });
+if (values.base) {
+  const startMs = Number(values.start ?? 0);
 
-await withPanel(
-  path,
-  async (session) => {
-    await session.record(join(out, "panel.mp4"), async () => {
-      await session.page.waitForTimeout(500);
+  if (!Number.isFinite(startMs) || startMs < 0) {
+    throw new Error("Use a nonnegative --start time.");
+  }
 
-      await Promise.all([
-        perform(session),
-        session.page.waitForTimeout(playMs),
-      ]);
+  await withComparison({
+    sides: [
+      { label: values.base, color: "#6453a2", source: { ref: values.base } },
+      { label: "Working tree", color: "#23745c" },
+    ],
+    path,
+    size,
+    out,
+    clock: { startMs },
+    playMs,
+    scenario: async (session) => {
+      await session.play(() => perform(session));
+      await session.still();
+    },
+  });
+} else {
+  if (values.start !== undefined) throw new Error("--start requires --base.");
+  await mkdir(out, { recursive: true });
 
-      await session.page.waitForTimeout(800);
-    });
-  },
-  { panelSize: size, scale: 1 },
-);
+  await withPanel(
+    path,
+    (session) =>
+      session.record(join(out, "panel.mp4"), () =>
+        playActions(session.page, playMs, () => perform(session)),
+      ),
+    { panelSize: size, scale: 1 },
+  );
+}

@@ -1,5 +1,6 @@
 import type { Plugin, WebSocketClient } from "vite";
 
+import type { fixtureClockPlugin } from "../panel/capture/comparison-sources.ts";
 import type { Size } from "../panel/capture/panel-layout.ts";
 import type { Settings } from "../panel/host/host-helpers.ts";
 import { navigate, openPane } from "./capture/drawing.ts";
@@ -51,6 +52,7 @@ type Tab = {
 
 /** One fixture CLI per local Vite connection. A remount replaces the session. */
 export function claudePreview(): Plugin {
+  let comparison: ReturnType<typeof fixtureClockPlugin>["api"] | undefined;
   const prefix = "/__mod-" + crypto.randomUUID();
   let assets: Awaited<ReturnType<typeof renderer>> | undefined;
   const tabs = new Map<WebSocketClient, Tab>();
@@ -95,7 +97,7 @@ export function claudePreview(): Plugin {
 
         await withSession(
           command.host.theme,
-          undefined,
+          comparison?.bundle,
           async (session) => {
             if (tabs.get(client) !== current) return;
 
@@ -118,6 +120,7 @@ export function claudePreview(): Plugin {
           },
           { host: command.host, task: command.task },
           {
+            time: comparison?.time,
             closed: done.promise,
             onCall: (call) => send({ type: "call", call }),
           },
@@ -160,6 +163,10 @@ export function claudePreview(): Plugin {
     name: "claude-preview",
     apply: "serve",
     configureServer(server) {
+      comparison = server.config.plugins.find(
+        (p) => p.name === "comparison-fixture-clock",
+      )?.api;
+
       server.middlewares.use(prefix, (req, res) => {
         const file = assets?.file(req.url?.split("?")[0] ?? "");
 

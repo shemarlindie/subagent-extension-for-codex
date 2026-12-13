@@ -242,6 +242,17 @@ await withPanel(
 
 ### Comparison recordings
 
+Add `--base <ref>` to replay the same actions against a trusted Git revision and
+the working tree. Each side uses the current fixtures and dependencies. The
+folder gets `comparison.mp4`, `comparison.png` and `report.json`. Use `--start`
+and `--play` to set the fixture clock in milliseconds. Each side polls and
+renders independently, so a streamed paragraph can appear a few frames apart.
+
+```sh
+npm run panel:record -- '/?surface=claude&dw_task=preview-live-conversation' \
+  --base HEAD --start 20000 --play 5000 --dir replies
+```
+
 `withComparison` records one fixture scenario on several versions of the panel
 and joins them side by side into a video, stills or both. Each side shows a
 header with its label, an optional note, a shared caption and live readouts. For
@@ -290,6 +301,8 @@ await withComparison({
 - A side's `source` sets the code it shows. Without one, it serves the working
   tree. Pick the source, or another approach, that isolates the change best, and
   say in the PR which you used:
+  - **Git revision**, `{ ref }`, builds the selected panel with the current
+    fixtures. Use this for Claude Code. File overlays apply only to Codex.
   - **Swapped files**, `{ ref, paths }` or `{ folder, paths }`, put those files
     at a Git ref or from a folder into today's panel and fixtures. This suits a
     change in a few files whose imports still match. The run fails if the

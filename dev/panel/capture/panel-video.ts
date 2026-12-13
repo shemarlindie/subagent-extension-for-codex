@@ -171,6 +171,19 @@ async function recordPanel(
   });
 }
 
+/** Leave time to see the initial and final states on every recording. */
+export async function playActions(
+  page: Page,
+  duration: number,
+  actions: (() => Promise<unknown>) | undefined,
+  start?: () => Promise<void>,
+) {
+  await page.waitForTimeout(500);
+  await start?.();
+  await Promise.all([actions?.(), page.waitForTimeout(duration)]);
+  await page.waitForTimeout(800);
+}
+
 /** The desktop shell loads before its CLI session draws the first pane. */
 export async function waitForPanel(page: Page, panel: FrameLocator) {
   const params = new URL(page.url()).searchParams;
