@@ -49,6 +49,10 @@ These areas need setup the tables don't describe:
 [Choosing a development tool](../../../docs/development.md#choosing-a-development-tool)
 compares the options. For fixture verification:
 
+- Start with [the shared capture commands](../../../docs/ui-verification.md#drive-either-panel).
+  Use `npm run panel:fixtures` for task IDs, then `--task <id> --inspect` with
+  `npm run panel:screenshot --` or `npm run mod:capture --`. For Claude Code,
+  use desktop first and verify native behavior separately.
 - Use `npm run dev:ui` with **Data: Fixtures** for layout, styling, prepared
   states and host controls.
 - Use `npm run demo` for task controls and settings changes that need a real

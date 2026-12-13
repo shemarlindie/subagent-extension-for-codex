@@ -16,12 +16,12 @@ export async function compare(browser: Browser, before: Buffer, after: Buffer) {
         }),
       );
 
-      if (!a || !b || a.width !== b.width || a.height !== b.height) {
-        throw new Error("Capture dimensions differ");
-      }
+      if (!a || !b) throw new Error("Missing capture image");
 
       const canvas = document.createElement("canvas");
-      const { width, height } = a;
+      // Targets can grow or shrink between revisions.
+      const width = Math.max(a.width, b.width);
+      const height = Math.max(a.height, b.height);
       canvas.width = width;
       canvas.height = height;
       const ctx = canvas.getContext("2d");

@@ -1,6 +1,8 @@
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 
+import type { Page } from "@playwright/test";
+
 import type { Size } from "../../panel/capture/panel-layout.ts";
 import { cli, type Session } from "./session.ts";
 
@@ -40,6 +42,7 @@ export async function drawing(
   surface: string,
   { width: columns, height: rows }: Size,
   steps: (string | { wait: string; absent?: string })[],
+  page?: Page,
 ) {
   const child = start(cli, [
     "-p",
@@ -57,12 +60,43 @@ export async function drawing(
   const send = (message: object) =>
     child.stdin.write(JSON.stringify(message) + "\n");
 
-  const lines = createInterface({ input: child.stdout })[
-    Symbol.asyncIterator
-  ]();
+  // Desktop can request a redraw while an input acknowledgement is in flight.
+  const pending = new Map<string, PromiseWithResolvers<Reply["response"]>>();
+  const lines = createInterface({ input: child.stdout });
+  let active = false;
+  let closed = false;
 
-  const request = async (subtype: string, fields: object = {}) => {
+  lines.on("line", (line) => {
+    const msg = JSON.parse(line) as {
+      type: string;
+      subtype?: string;
+      response?: Reply;
+    };
+
+    if (active && msg.subtype === "ui_invalidate") {
+      void page?.evaluate("window.invalidate()").catch(() => {});
+    }
+
+    if (msg.type !== "control_response" || !msg.response) return;
+    const reply = msg.response;
+    const call = pending.get(reply.request_id);
+    pending.delete(reply.request_id);
+    if (reply.error) call?.reject(new Error(reply.error));
+    else call?.resolve(reply.response);
+  });
+
+  const stopped = new Error("Claude Code stopped during capture");
+
+  lines.on("close", () => {
+    closed = true;
+    for (const call of pending.values()) call.reject(stopped);
+  });
+
+  function request(subtype: string, fields: object = {}) {
+    if (closed) throw stopped;
     const id = crypto.randomUUID();
+    const call = Promise.withResolvers<Reply["response"]>();
+    pending.set(id, call);
 
     send({
       type: "control_request",
@@ -70,20 +104,8 @@ export async function drawing(
       request: { subtype, ...fields },
     });
 
-    for (;;) {
-      const { done, value } = await lines.next();
-      if (done) throw new Error(`Claude Code stopped during ${subtype}`);
-      const msg = JSON.parse(value) as { type: string; response?: Reply };
-
-      if (msg.type !== "control_response" || msg.response?.request_id !== id) {
-        continue;
-      }
-
-      if (msg.response.error) throw new Error(msg.response.error);
-
-      return msg.response.response;
-    }
-  };
+    return call.promise;
+  }
 
   const client = { client_id: "capture", surface };
 
@@ -157,6 +179,23 @@ export async function drawing(
   }
 
   if (!frame) throw new Error("Missing capture target");
+
+  if (page) {
+    await page.exposeFunction(
+      "relay",
+      async (subtype: string, fields: object) => {
+        const reply = await request(subtype, { ...fields, ...client });
+
+        if (reply?.handled === false) {
+          throw new Error("Claude Code did not handle " + subtype);
+        }
+
+        return reply;
+      },
+    );
+
+    active = true;
+  }
 
   return frame;
 }

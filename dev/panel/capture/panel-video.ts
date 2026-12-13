@@ -64,7 +64,10 @@ type PanelSession = {
 };
 
 /** Stops waiting after `timeoutMs`, such as while a fixture streams. */
-function waitForPanelAnimations(panel: FrameLocator, timeoutMs?: number) {
+export function waitForPanelAnimations(
+  panel: FrameLocator | Page,
+  timeoutMs?: number,
+) {
   // Page arguments drop `undefined`, so `null` means no limit.
   return panel.locator("body").evaluate(async (_body, timeoutMs) => {
     const deadline =
@@ -177,10 +180,14 @@ async function recordPanel(
 export async function withPanel(
   path: string,
   script: (session: PanelSession) => Promise<unknown>,
-  { host, ...setup }: PanelSetup & { host?: Record<string, unknown> } = {},
+  {
+    host,
+    root,
+    ...setup
+  }: PanelSetup & { host?: Record<string, unknown>; root?: string } = {},
 ) {
   const layout = panelLayout(setup);
-  const server = await devServer("/");
+  const server = await devServer("/", [], root);
 
   await withBrowser(server, async (browser) => {
     const page = await browser.newPage({
@@ -207,6 +214,16 @@ export async function withPanel(
     page.on("pageerror", (error) =>
       console.error(`Page error: ${error.message}`),
     );
+
+    // Let in-flight fixture reads finish before closing their Vite server.
+    const reads = new Set<Promise<unknown>>();
+
+    page.on("request", (request) => {
+      if (request.url().startsWith(server.origin + "/fixture-service/")) {
+        const read = request.response().finally(() => reads.delete(read));
+        reads.add(read);
+      }
+    });
 
     const iframe = page.locator(".frame iframe");
     const panel = page.frameLocator(".frame iframe");
@@ -247,23 +264,27 @@ export async function withPanel(
       return center(element);
     };
 
-    await script({
-      page,
-      panel,
-      center,
-      click: async (element) => {
-        const { x, y } = await pointAt(element);
-        await page.mouse.click(x, y);
-      },
-      hover: async (element) => {
-        const { x, y } = await pointAt(element);
-        await page.mouse.move(x, y);
-      },
-      waitForAnimations,
-      screenshot: (out, options = {}) =>
-        screenshotPanel(page, iframe, layout.scale, out, options),
-      record: (out, actions, options = {}) =>
-        recordPanel(page, iframe, out, actions, options),
-    });
+    await withCleanup(
+      () =>
+        script({
+          page,
+          panel,
+          center,
+          click: async (element) => {
+            const { x, y } = await pointAt(element);
+            await page.mouse.click(x, y);
+          },
+          hover: async (element) => {
+            const { x, y } = await pointAt(element);
+            await page.mouse.move(x, y);
+          },
+          waitForAnimations,
+          screenshot: (out, options = {}) =>
+            screenshotPanel(page, iframe, layout.scale, out, options),
+          record: (out, actions, options = {}) =>
+            recordPanel(page, iframe, out, actions, options),
+        }),
+      () => Promise.allSettled(reads),
+    );
   });
 }

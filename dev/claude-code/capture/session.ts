@@ -11,28 +11,14 @@ import { join, resolve } from "node:path";
 
 export type Session = {
   plugin: string;
+  log: string;
   start: (command: string, args: string[]) => ChildProcessWithoutNullStreams;
 };
 
 export const cli = process.env.SUBAGENT_PLATFORM_CLAUDE_PATH || "claude";
 
 /** Build just the other revision's mod. Both sides use this checkout's fixture server. */
-export async function baseBundle(dir: string, commit: string) {
-  const archive = join(dir, "source.tar");
-
-  execFileSync("git", [
-    "archive",
-    "--output",
-    archive,
-    commit,
-    "src",
-    "assets",
-    "tsconfig.mod.json",
-    "tsconfig.panel.json",
-  ]);
-
-  execFileSync("tar", ["-xf", archive, "-C", dir]);
-
+export function baseBundle(dir: string) {
   execFileSync(process.execPath, [resolve("scripts/build-mod.mjs")], {
     cwd: dir,
   });
@@ -45,6 +31,7 @@ export async function withSession<T>(
   theme: string,
   bundle: string | undefined,
   capture: (session: Session) => Promise<T>,
+  fixtures: { host?: Record<string, unknown>; task?: string } = {},
 ) {
   const home = await mkdtemp(join(await realpath(tmpdir()), "mod-capture-"));
   const cwd = join(home, "project");
@@ -94,7 +81,11 @@ export async function withSession<T>(
       throw new Error("No fixture endpoint");
     }
 
+    const log = join(home, "calls.jsonl");
+    await writeFile(log, "");
+
     const env = {
+      MOD_CAPTURE: JSON.stringify({ ...fixtures, log }),
       PATH: process.env.PATH,
       HOME: home,
       CLAUDE_CONFIG_DIR: config,
@@ -113,8 +104,9 @@ export async function withSession<T>(
 
     const result = await capture({
       plugin,
+      log,
       start(command, args) {
-        child = spawn(command, args, { cwd, env, timeout: 20000 });
+        child = spawn(command, args, { cwd, env, timeout: 120000 });
         child.on("error", (err) => child?.stdout.destroy(err));
         child.stderr.resume();
 

@@ -20,12 +20,35 @@
       document.documentElement.dataset.mode = window.theme;
       // Let the installed renderer measure its pane before the CLI draws it.
       const drawing = Promise.withResolvers();
-      window.paint = drawing.resolve;
+      let live = false;
+      window.paint = (tree, interactive) => {
+        drawing.resolve(tree);
+        live = interactive;
+      };
+      const subscribers = new Set();
+      window.invalidate = () => {
+        if (live) for (const cb of subscribers) cb("preview", "invalidate");
+      };
+
+      // Keep renderer errors visible even when the host catches a rejected input.
+      const dispatch = async (method, fields) => {
+        try {
+          return await relay(method, fields);
+        } catch (error) {
+          window.captureError = error.message;
+          throw error;
+        }
+      };
       const listen = () => () => {};
       window["claude.web"] = { LocalSessions: { onOnEvent: listen } };
       window["claude.engineSurface"] = {
         EngineSurface: {
-          uiRender: async (_, { props }) => {
+          uiPress: (_, fields) => dispatch("ui_press", fields),
+          uiInput: (_, fields) => dispatch("ui_input", fields),
+          uiSelect: (_, fields) => dispatch("ui_select", fields),
+          uiRender: async (_, fields) => {
+            if (live) return dispatch("ui_render", fields);
+            const { props } = fields;
             window.viewport = {
               width: props.bodyColumns,
               height: props.scroll.bodyRows,
@@ -43,7 +66,10 @@
           uiScroll: async () => ({}),
           uiFocus: async () => ({}),
           onUiScrolled: listen,
-          onUiSessionChanged: listen,
+          onUiSessionChanged: (cb) => {
+            subscribers.add(cb);
+            return () => subscribers.delete(cb);
+          },
           onUiPanesChanged: listen,
         },
       };

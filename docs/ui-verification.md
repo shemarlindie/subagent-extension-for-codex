@@ -2,9 +2,56 @@
 
 Use the [design review](#design-review) for both panels. For the Claude Code
 pane, follow [mod verification](claude-code-mod.md#build-and-verification). The
-browser workflow below covers the console and the Codex panel.
+[interactive browser workflow](#workflow) covers the console and Codex.
 [Local development](development.md#panel-dev-host) covers dev host setup, live
 service connections and [fixture recording](development.md#recorded-fixtures).
+
+## Drive either panel
+
+Find a task ID with `npm run panel:fixtures`. Start with `--inspect` to see
+roles and names. Use `--help` for command options.
+
+```sh
+npm run panel:screenshot -- --task preview-plan --inspect
+npm run mod:capture -- --task preview-plan --inspect
+npm run mod:capture -- list --click open-search --type config --press Enter \
+  --click task-preview-question --wait 'role=button[name="YAML"]' --out question.png
+```
+
+Both commands accept the following options.
+
+- `--task <id>` opens a fixture's Chat. Choose `--width 360`, `480` or `760`, or
+  set `--size WIDTHxHEIGHT` in pixels. Use `--theme light` or `dark`.
+- `--host '{"planUsage":"limited"}'` sets fixture options. Both support
+  `claudeUnavailable`, `claudeSignInEnding`, `managedPolicy`, `planUsage`,
+  `successfulBudgetUpdates`, `slowAsyncReads`, `taskList`, `addedProjects`,
+  `removedProjects` and `projectNames`. See
+  [host controls](#scope-and-host-controls) for values.
+- Steps run in order. `--click`, `--hover` and `--wait` take a
+  [Playwright selector](https://playwright.dev/docs/other-locators) that matches
+  one element. Use `--wait-hidden` to wait until all matches disappear. `--type`
+  types into the focused field. `--press` presses a key such as `Enter`.
+- Repeat `--out file.png`, `--aria tree.yml` or `--log calls.json` at any step.
+  The log shows Codex bridge entries or Claude fixture tool names and arguments
+  in call order. `--target <selector>` crops subsequent screenshots with
+  optional `--pad <px>`. Use `--target ''` to return to the whole panel.
+- If a step fails, look for `*-failure.png` and `*-failure.yml` beside the first
+  output. With only `--inspect`, look for `capture-failure.*` in the working
+  directory.
+
+### Compare revisions
+
+```sh
+npm run panel:screenshot -- --task preview-plan --base HEAD
+npm run mod:capture -- --task preview-plan --base HEAD
+```
+
+Without an explicit output, each command prints a new directory containing the
+final view and `report.json`. Use `--dir <folder>` to choose its parent.
+`--base <ref>` replays the steps against a trusted Git revision using the
+current fixtures and dependencies. It compares the final view and saves
+`before`, `after` and a red `diff.png` for changed pixels. Explicit outputs come
+from the working tree. Differences do not fail the command.
 
 ## Claude Code pane captures
 
@@ -26,26 +73,23 @@ renderer in `/Applications/Claude.app`. For another installation, set
 change on upgrade.
 
 The command runs the built mod in a temporary home and project with the fixture
-MCP server. A local endpoint rejects model calls. Choose `task`, `list`, `chat`,
-`changes`, `settings`, `checkout`, `projects`, `removal` or `discard`. Use
-`--size WIDTHxHEIGHT` in pixels for an exact viewport.
+MCP server. A local endpoint rejects model calls. For desktop steps, use
+Playwright selectors or control keys such as `open-search`. The replay sends
+input to the CLI and redraws when it receives updates. Verify native focus,
+scrolling and app shortcuts in the host.
+
+Omit `--task` to use a prepared scene. Choose `task` (default), `list`, `chat`,
+`changes`, `settings`, `checkout`, `projects`, `removal` or `discard`.
 
 Choose a different mode when checking host behavior.
 
 - `--tree` saves the CLI drawing as JSON without the app or Chromium.
 - `--surface terminal` records the interactive CLI and renders its output with
   xterm.js. It requires Unix and Python 3 and supports only `task`. Terminal and
-  tree captures take `--size` in columns and rows.
+  tree captures take `--size` in columns and rows and skip browser steps.
 - `--surface vscode` and `--surface mobile` request separate CLI drawings.
   Screenshots simulate them with the desktop renderer. Verify native behavior in
   each app.
-
-The command prints the output directory. Use `--out` to choose its parent.
-`report.json` records the scene, capture settings, CLI version and revision. Use
-`--base <ref>` with a trusted revision that contains the mod. Both builds use
-the current fixtures and dependencies. Compare `before` and `after` in the same
-run. For changed screenshots, `diff.png` highlights changed pixels in red.
-Differences are for review and do not fail the command.
 
 ## Workflow
 
@@ -99,23 +143,11 @@ npm run panel:screenshot -- "/?data=fixtures&display=fullscreen&dw_page=settings
   Settings that hold JSON, such as `managedPolicy`, take it as a string:
   `--host '{"managedPolicy":"{\"claude\":{\"prompts_denied\":true}}"}'`. Link
   params apply over these, and unknown keys are ignored.
-- Steps run in the order given. `--click`, `--hover` and `--wait` take a
-  [Playwright selector](https://playwright.dev/docs/other-locators) in the panel
-  that matches one element. `--type` types text into the focused element, and
-  `--press` presses a key, such as `Escape`.
-- Each `--out` saves a PNG at its point in the steps. Each `--aria` saves the
-  panel's accessibility tree as text, which lists the roles and names to use in
-  selectors and is enough to check text without a screenshot.
-- Each `--log` saves the dev host's Bridge log as JSON, oldest first, once no
-  new entry arrives. Use it to check the tool calls and host requests a step
-  made, such as an `open file` entry after **Open**.
-- `--target` sets the area of the `--out` captures after it, and the whole panel
-  is the default. `--pad` adds CSS pixels around every target.
-- The command waits for animations before each pointer step and capture, and
-  grows the viewport until the target fits uncovered. A step whose element
-  doesn't appear fails after 10 seconds. The command then saves the whole page
-  and the panel's tree beside the first `--out`, `--aria` or `--log` file, as
-  `<name>-failure.png` and `<name>-failure.yml`.
+- The [shared steps](#drive-either-panel) run inside the iframe. The command
+  grows the viewport to fit the target. Claude Code keeps its measured viewport,
+  so increase `--size` if the target cannot fit.
+- The Bridge log waits for calls to settle. Check it for host requests such as
+  `open file` after **Open**.
 - Console and page errors print as they happen.
 
 ### Screenshot scripts

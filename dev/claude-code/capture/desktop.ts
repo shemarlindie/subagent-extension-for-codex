@@ -6,6 +6,9 @@ import { extractFile, listPackage } from "@electron/asar";
 import type { Page } from "@playwright/test";
 
 import type { Size } from "../../panel/capture/panel-layout.ts";
+import { screenshotPanel } from "../../panel/capture/panel-screenshot.ts";
+import { waitForPanelAnimations } from "../../panel/capture/panel-video.ts";
+import type { Driver } from "../../panel/capture/steps.ts";
 
 const archive =
   process.env.CLAUDE_DESKTOP_ASAR ||
@@ -26,6 +29,7 @@ export async function desktop(
   draw: (size: Size) => Promise<object>,
   theme: string,
   discard: boolean,
+  interactive: boolean,
 ) {
   if (!existsSync(archive)) {
     throw new Error(
@@ -108,9 +112,13 @@ export async function desktop(
   const frame = await draw(grid);
 
   await page.evaluate(
-    (frame) =>
-      (window as unknown as { paint: (value: object) => void }).paint(frame),
-    frame,
+    ({ frame, interactive }) =>
+      (
+        window as unknown as {
+          paint: (value: object, interactive: boolean) => void;
+        }
+      ).paint(frame, interactive),
+    { frame, interactive },
   );
 
   await page.waitForFunction(() =>
@@ -130,4 +138,41 @@ export async function desktop(
   if (errors.length) throw new Error(errors.join(", "));
 
   return { asset: modules.pane, grid };
+}
+
+/** Target controls by their mod key or a Playwright selector inside the pane. */
+export function desktopDriver(page: Page, log: string): Driver {
+  return {
+    page,
+    panel: page,
+    locate: (value) =>
+      /^[a-zA-Z][\w./-]*$/.test(value)
+        ? page.locator(
+            `[data-press-key="${value}"],[data-held-field="${value}"]`,
+          )
+        : page.locator(value),
+    type: async (value) => {
+      // Typing before autofocus lands can trigger pane shortcuts.
+      await page
+        .locator("input:focus,textarea:focus,[contenteditable=true]:focus")
+        .first()
+        .waitFor();
+
+      await page.keyboard.type(value);
+    },
+    click: (element) => element.click(),
+    hover: (element) => element.hover(),
+    waitForAnimations: async () => {
+      await waitForPanelAnimations(page);
+      const error = await page.evaluate("window.captureError");
+      if (typeof error === "string") throw new Error(error);
+    },
+    screenshot: (out, options) =>
+      screenshotPanel(page, undefined, 1, out, options),
+    log: async () =>
+      (await readFile(log, "utf8"))
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line)),
+  };
 }
