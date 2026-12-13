@@ -1,8 +1,5 @@
 // Opens the dev host's panel for scripted screenshots and MP4 recordings. See
 // docs/ui-verification.md#screenshots and #recordings.
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 
@@ -13,7 +10,7 @@ import {
   watchBounds,
 } from "./capture-bounds.ts";
 import { devServer, withBrowser } from "./capture-browser.ts";
-import { withCleanup } from "./capture-cleanup.ts";
+import { withCleanup, withTempDir } from "./capture-cleanup.ts";
 import {
   applyPanelLayout,
   panelLayout,
@@ -147,33 +144,29 @@ async function recordPanel(
   }
 
   const selected = target ?? iframe;
-  const frames = await mkdtemp(join(tmpdir(), "panel-video-"));
 
-  await withCleanup(
-    async () => {
-      const capture = () => capturePngFrames(page, frames, actions, viewport);
-      let result: string;
-      let crop: CaptureRect;
+  await withTempDir("panel-video-", async (frames) => {
+    const capture = () => capturePngFrames(page, frames, actions, viewport);
+    let result: string;
+    let crop: CaptureRect;
 
-      if ("width" in selected) {
-        crop = cropWithinViewport(rectangleBounds(selected), viewport);
-        result = await capture();
-      } else {
-        const captured = await captureTarget(
-          selected,
-          target === undefined,
-          capture,
-        );
+    if ("width" in selected) {
+      crop = cropWithinViewport(rectangleBounds(selected), viewport);
+      result = await capture();
+    } else {
+      const captured = await captureTarget(
+        selected,
+        target === undefined,
+        capture,
+      );
 
-        result = captured.result;
-        crop = cropWithinViewport(captured.bounds, viewport);
-      }
+      result = captured.result;
+      crop = cropWithinViewport(captured.bounds, viewport);
+    }
 
-      await encodePanelMp4(frames, out, crop, output);
-      console.log(`${out} (${result})`);
-    },
-    () => rm(frames, { recursive: true, force: true }),
-  );
+    await encodePanelMp4(frames, out, crop, output);
+    console.log(`${out} (${result})`);
+  });
 }
 
 /**

@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 
-type Size = { width: number; height: number };
+export const DEFAULT_SCALE = 2;
+
+export type Size = { width: number; height: number };
 
 export type PanelSetup = {
   /** Dev host viewport in CSS pixels. The default is 800 × 640. */
@@ -19,7 +21,11 @@ function positivePixels(value: number, label: string) {
   return value;
 }
 
-export function panelLayout({ viewport, panelSize, scale = 2 }: PanelSetup) {
+export function panelLayout({
+  viewport,
+  panelSize,
+  scale = DEFAULT_SCALE,
+}: PanelSetup) {
   if (!Number.isFinite(scale) || scale <= 0) {
     throw new Error("Capture scale must be a positive number");
   }

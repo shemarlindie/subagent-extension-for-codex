@@ -1,7 +1,6 @@
 // Records one fixture scenario on several versions of the panel and joins them
 // side by side. See docs/ui-verification.md#comparison-recordings.
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { FrameLocator, Page } from "@playwright/test";
@@ -11,7 +10,7 @@ import {
   withBrowser,
   type CaptureServer,
 } from "./capture-browser.ts";
-import { withCleanup } from "./capture-cleanup.ts";
+import { withTempDir } from "./capture-cleanup.ts";
 import { composeComparison, type Recorded } from "./comparison-compose.ts";
 import {
   addHeader,
@@ -29,10 +28,9 @@ import {
   type ComparisonSource,
   type FixtureClock,
 } from "./comparison-sources.ts";
+import type { Size } from "./panel-layout.ts";
 import { validateOutputCanvas } from "./panel-mp4.ts";
 import { capturePngFrames } from "./screencast.ts";
-
-type Size = { width: number; height: number };
 
 type ComparisonSide = {
   label: string;
@@ -272,47 +270,43 @@ export async function withComparison(options: ComparisonOptions) {
       runs.push({ side, overlay });
     }
 
-    const recordings = await mkdtemp(join(tmpdir(), "panel-comparison-"));
-    const recorded: Recorded[] = [];
+    await withTempDir("panel-comparison-", async (recordings) => {
+      const recorded: Recorded[] = [];
 
-    await withCleanup(
-      async () => {
-        for (const { side, overlay } of runs) {
-          const state =
-            side.source && "checkout" in side.source
-              ? await checkoutState(side.source.checkout)
-              : { commit: overlay?.commit };
+      for (const { side, overlay } of runs) {
+        const state =
+          side.source && "checkout" in side.source
+            ? await checkoutState(side.source.checkout)
+            : { commit: overlay?.commit };
 
-          const entry: SideReport = {
-            label: side.label,
-            source: side.source && { ...side.source, ...state },
-            stills: [],
-            errors: [],
-          };
+        const entry: SideReport = {
+          label: side.label,
+          source: side.source && { ...side.source, ...state },
+          stills: [],
+          errors: [],
+        };
 
-          report.sides.push(entry);
-          const dir = join(recordings, String(recorded.length));
-          await mkdir(dir);
+        report.sides.push(entry);
+        const dir = join(recordings, String(recorded.length));
+        await mkdir(dir);
 
-          await recordSide(
-            { ...options, size, playMs },
-            side,
-            overlay,
-            dir,
-            entry,
-          );
+        await recordSide(
+          { ...options, size, playMs },
+          side,
+          overlay,
+          dir,
+          entry,
+        );
 
-          recorded.push({
-            dir,
-            played: entry.frames !== undefined,
-            stills: entry.stills,
-          });
-        }
+        recorded.push({
+          dir,
+          played: entry.frames !== undefined,
+          stills: entry.stills,
+        });
+      }
 
-        await composeComparison(recorded, size.width, out);
-      },
-      () => rm(recordings, { recursive: true, force: true }),
-    );
+      await composeComparison(recorded, size.width, out);
+    });
   } catch (error) {
     report.error = error instanceof Error ? error.message : String(error);
     throw error;

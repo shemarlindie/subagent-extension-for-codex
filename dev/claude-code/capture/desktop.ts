@@ -5,7 +5,7 @@ import { extname } from "node:path";
 import { extractFile, listPackage } from "@electron/asar";
 import type { Page } from "@playwright/test";
 
-import type { Size } from "./session.ts";
+import type { Size } from "../../panel/capture/panel-layout.ts";
 
 const archive =
   process.env.CLAUDE_DESKTOP_ASAR ||

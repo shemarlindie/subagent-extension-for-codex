@@ -1,7 +1,8 @@
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { cli, type Session, type Size } from "./session.ts";
+import type { Size } from "../../panel/capture/panel-layout.ts";
+import { cli, type Session } from "./session.ts";
 
 type Element = {
   props?: { key?: string; label?: string };

@@ -3,7 +3,8 @@ import { createRequire } from "node:module";
 import type { Page } from "@playwright/test";
 import type { Terminal } from "@xterm/xterm";
 
-import { cli, type Session, type Size } from "./session.ts";
+import type { Size } from "../../panel/capture/panel-layout.ts";
+import { cli, type Session } from "./session.ts";
 
 const require = createRequire(import.meta.url);
 

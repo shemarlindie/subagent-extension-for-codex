@@ -6,7 +6,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { ProviderPolicy } from "../../../src/core/shared/providers/types.ts";
 import { SendRejectedError } from "../../../src/core/shared/tasks/conversation/send-errors.ts";
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
-import { PANEL_WIDTHS } from "../presets.ts";
+import { PANEL_THEMES, PANEL_WIDTHS } from "../presets.ts";
 import { withLongList } from "../scenarios/long-list-scenarios.ts";
 import type { PreviewPlanUsageState } from "../scenarios/plan-usage.ts";
 import { previewTool, type PreviewOptions } from "../scenarios/tools.ts";
@@ -15,7 +15,7 @@ import { saveSettings } from "../scenarios/view-tools.ts";
 export type Settings = {
   source: "fixtures" | "live";
   launch: "thread" | "global";
-  theme: "light" | "dark";
+  theme: keyof typeof PANEL_THEMES;
   displayMode: McpUiDisplayMode;
   width: string;
   canSend: boolean;
@@ -120,7 +120,7 @@ export function normalizeCwd(value: string) {
 const URL_SETTINGS: Record<string, [keyof Settings, readonly string[]]> = {
   data: ["source", ["fixtures", "live"]],
   launch: ["launch", ["thread", "global"]],
-  theme: ["theme", ["light", "dark"]],
+  theme: ["theme", Object.keys(PANEL_THEMES)],
   display: ["displayMode", ["inline", "fullscreen"]],
   width: ["width", [...PANEL_WIDTHS, "fill"]],
   tasks: ["taskList", ["standard", "long"]],

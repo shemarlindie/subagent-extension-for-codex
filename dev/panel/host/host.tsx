@@ -28,7 +28,12 @@ import {
   ICONS,
   type IconName,
 } from "../../../src/panel/shared/components/icons/icons.tsx";
-import { DEFAULT_WIDTH, PANEL_WIDTHS } from "../presets.ts";
+import {
+  DEFAULT_THEME,
+  DEFAULT_WIDTH,
+  PANEL_THEMES,
+  PANEL_WIDTHS,
+} from "../presets.ts";
 import { PREVIEW_THREAD } from "../scenarios/fixtures.ts";
 import {
   previewPlanUsageStates,
@@ -106,7 +111,7 @@ const fixtureReadTools = new Set([
 const defaults: Settings = {
   source: "fixtures",
   launch: "thread",
-  theme: "light",
+  theme: DEFAULT_THEME,
   displayMode: "inline",
   width: DEFAULT_WIDTH,
   canSend: true,
@@ -539,8 +544,11 @@ export function Host() {
               update({ theme: e.target.value as Settings["theme"] })
             }
           >
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
+            {Object.entries(PANEL_THEMES).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </select>
         </label>
         <label>

@@ -1,24 +1,38 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 
-import { chromium, type Browser } from "@playwright/test";
+import type { Browser } from "@playwright/test";
 
-import { checkoutState } from "../../panel/capture/comparison-sources.ts";
-import { DEFAULT_WIDTH, PANEL_WIDTHS } from "../../panel/presets.ts";
+import { withBrowser } from "../../panel/capture/capture-browser.ts";
+import {
+  withCleanup,
+  withTempDir,
+} from "../../panel/capture/capture-cleanup.ts";
+import {
+  checkoutState,
+  resolveCommit,
+} from "../../panel/capture/comparison-sources.ts";
+import { DEFAULT_SCALE, type Size } from "../../panel/capture/panel-layout.ts";
+import {
+  DEFAULT_THEME,
+  DEFAULT_WIDTH,
+  PANEL_THEMES,
+  PANEL_WIDTHS,
+} from "../../panel/presets.ts";
 import { compare } from "./compare.ts";
 import { desktop } from "./desktop.ts";
 import { drawing } from "./drawing.ts";
 import { scenes } from "./scenes.ts";
-import { baseBundle, cli, withSession, type Size } from "./session.ts";
+import { baseBundle, cli, withSession } from "./session.ts";
 import { terminal } from "./terminal.ts";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     surface: { type: "string", default: "desktop" },
-    theme: { type: "string", default: "light" },
+    theme: { type: "string", default: DEFAULT_THEME },
     width: { type: "string" },
     size: { type: "string" },
     base: { type: "string" },
@@ -40,7 +54,7 @@ if (!Object.hasOwn(scenes, scene) || positionals.length > 1) {
 
 if (
   !["terminal", "desktop", "mobile", "vscode"].includes(surface) ||
-  !["light", "dark"].includes(theme)
+  !Object.hasOwn(PANEL_THEMES, theme)
 ) {
   throw new Error(
     "Use desktop, vscode, mobile or terminal with light or dark.",
@@ -94,14 +108,7 @@ if (
 const size = { width, height };
 const version = execFileSync(cli, ["--version"], { encoding: "utf8" }).trim();
 
-const base =
-  values.base &&
-  execFileSync(
-    "git",
-    ["rev-parse", "--verify", "--end-of-options", values.base + "^{commit}"],
-    { encoding: "utf8" },
-  ).trim();
-
+const base = values.base && (await resolveCommit(values.base));
 const source = await checkoutState(".");
 
 let method = "Simulated " + surface + " using desktop replay";
@@ -112,52 +119,51 @@ else if (surface === "desktop") method = "Desktop replay";
 await mkdir(values.out, { recursive: true });
 const out = await mkdtemp(join(values.out, scene + "-"));
 console.log(method, out);
-let browser: Browser | undefined;
 let renderer: Awaited<ReturnType<typeof desktop>> | undefined;
 
-async function capture(bundle?: string) {
+async function capture(browser?: Browser, bundle?: string) {
   const page = await browser?.newPage({
     viewport: tty ? { width: width * 12, height: height * 22 } : size,
-    deviceScaleFactor: 2,
+    deviceScaleFactor: DEFAULT_SCALE,
     reducedMotion: "reduce",
   });
 
   page?.setDefaultTimeout(8000);
 
-  try {
-    return await withSession(theme, bundle, async (session) => {
-      if (tty && page) return terminal(page, session, size, theme);
+  return withCleanup(
+    () =>
+      withSession(theme, bundle, async (session) => {
+        if (tty && page) return terminal(page, session, size, theme);
 
-      const draw = (grid: Size) =>
-        drawing(session, surface, grid, scenes[scene as keyof typeof scenes]);
+        const draw = (grid: Size) =>
+          drawing(session, surface, grid, scenes[scene as keyof typeof scenes]);
 
-      if (!page) {
-        return Buffer.from(
-          JSON.stringify(
-            await draw(size),
-            (key, value) => (key === "handle" ? undefined : value),
-            2,
-          ) + "\n",
-        );
-      }
+        if (!page) {
+          return Buffer.from(
+            JSON.stringify(
+              await draw(size),
+              (key, value) => (key === "handle" ? undefined : value),
+              2,
+            ) + "\n",
+          );
+        }
 
-      const result = await desktop(page, draw, theme, scene === "discard");
+        const result = await desktop(page, draw, theme, scene === "discard");
 
-      if (
-        renderer &&
-        (renderer.grid.width !== result.grid.width ||
-          renderer.grid.height !== result.grid.height)
-      ) {
-        throw new Error("Renderer dimensions changed between captures");
-      }
+        if (
+          renderer &&
+          (renderer.grid.width !== result.grid.width ||
+            renderer.grid.height !== result.grid.height)
+        ) {
+          throw new Error("Renderer dimensions changed between captures");
+        }
 
-      renderer = result;
+        renderer = result;
 
-      return page.screenshot({ animations: "disabled", caret: "hide" });
-    });
-  } finally {
-    await page?.close();
-  }
+        return page.screenshot({ animations: "disabled", caret: "hide" });
+      }),
+    async () => page?.close(),
+  );
 }
 
 const report = { scene, surface, method, theme, size, version, source, base };
@@ -167,39 +173,40 @@ let stage = "browser";
 let changed: boolean | undefined;
 let pixels: number | undefined;
 
-try {
-  if (!tree) browser = await chromium.launch();
+async function run(browser?: Browser) {
   stage = "working tree";
-  const after = await capture();
+  const after = await capture(browser);
   await writeFile(join(out, base ? "after" + ext : scene + ext), after);
+  if (!base) return;
 
-  if (base) {
-    stage = "base revision";
-    const dir = await mkdtemp(".subagent-extension-for-codex/mod-base-");
+  stage = "base revision";
 
-    try {
-      const before = await capture(await baseBundle(dir, base));
-      await writeFile(join(out, "before" + ext), before);
-      stage = "comparison";
-      changed = !before.equals(after);
+  // Keep the base build below this checkout so it resolves the same dependencies.
+  const before = await withTempDir(
+    "mod-base-",
+    async (dir) => capture(browser, await baseBundle(dir, base)),
+    ".subagent-extension-for-codex",
+  );
 
-      if (browser && changed) {
-        const result = await compare(browser, before, after);
-        pixels = result.changed;
-        changed = pixels > 0;
-        if (changed) await writeFile(join(out, "diff.png"), result.diff);
-      }
+  await writeFile(join(out, "before" + ext), before);
+  stage = "comparison";
+  changed = !before.equals(after);
 
-      console.log(scene, changed ? "changed" : "unchanged");
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+  if (browser && changed) {
+    const result = await compare(browser, before, after);
+    pixels = result.changed;
+    changed = pixels > 0;
+    if (changed) await writeFile(join(out, "diff.png"), result.diff);
   }
 
+  console.log(scene, changed ? "changed" : "unchanged");
+}
+
+try {
+  if (tree) await run();
+  else await withBrowser(undefined, run);
   stage = "";
 } finally {
-  await browser?.close();
-
   await writeFile(
     join(out, "report.json"),
     JSON.stringify(

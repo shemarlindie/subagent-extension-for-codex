@@ -9,8 +9,6 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-export type Size = { width: number; height: number };
-
 export type Session = {
   plugin: string;
   start: (command: string, args: string[]) => ChildProcessWithoutNullStreams;
