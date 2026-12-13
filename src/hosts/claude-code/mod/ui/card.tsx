@@ -6,8 +6,8 @@ import { isTerminal } from "./view.ts";
 type CardProps = {
   /** Colors the edge of a card that needs the user. */
   tone?: "warning" | "info" | "error";
-  /** Fills the card without an edge, as messages from people are. */
-  filled?: boolean;
+  /** The default card has both an edge and a fill. */
+  appearance?: "outline" | "filled";
   children?: RenderChildren;
 };
 
@@ -15,8 +15,9 @@ const EDGES = { warning: "warning", info: "suggestion", error: "error" };
 const FILL = "userMessageBackground";
 
 /** Content set apart from the page. */
-export function Card({ tone, filled = false, children }: CardProps) {
+export function Card({ tone, appearance, children }: CardProps) {
   // A fill has square corners without an edge, which costs the terminal two rows.
+  const filled = appearance === "filled";
   const terminal = isTerminal();
   const edge = !filled || !terminal;
 
@@ -24,13 +25,15 @@ export function Card({ tone, filled = false, children }: CardProps) {
     <Box
       flexDirection="column"
       gap="xs"
-      backgroundColor={FILL}
+      {...(appearance === "outline"
+        ? { borderDimColor: true }
+        : { backgroundColor: FILL })}
       paddingX={terminal && edge ? "sm" : "md"}
       {...(edge
         ? {
             borderStyle: "round",
-            paddingY: "sm",
-            ...(filled ? { borderColor: FILL } : {}),
+            paddingY: filled ? 0.825 : "sm",
+            ...(filled ? { borderColor: FILL, paddingX: 1.3 } : {}),
             ...(tone ? { borderColor: EDGES[tone], borderDimColor: true } : {}),
           }
         : {})}

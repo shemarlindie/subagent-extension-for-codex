@@ -1,3 +1,5 @@
+import type { RenderChildren } from "claude-code";
+
 import type { TurnOutcome } from "../../../../../core/shared/tasks/conversation/chat.ts";
 import { slashCommand } from "../../../../../core/shared/tasks/conversation/commands.ts";
 import type { ConversationMessage } from "../../../../../core/shared/tasks/conversation/messages.ts";
@@ -7,18 +9,22 @@ import { Action, IconAction } from "../../ui/action.tsx";
 import { Card } from "../../ui/card.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
-import { isTerminal, view } from "../../ui/view.ts";
+import { Icon } from "../../ui/icon.tsx";
+import { contentColumns, isTerminal, view } from "../../ui/view.ts";
 import { MessageAttachments } from "../attachments/message-attachments.tsx";
 import { WorkerMarkdown } from "../files/worker-markdown.tsx";
+import { MessageActions } from "./message-actions.tsx";
 import { AskAboutReply, Outcome } from "./outcome.tsx";
 
+type CommandTextProps = { text: string; size?: "body" | "footnote" };
+
 /** Text with its leading slash command, if any, standing out. */
-export function CommandText({ text }: { text: string }) {
+export function CommandText({ text, size = "body" }: CommandTextProps) {
   const command = slashCommand(text);
-  if (!command) return <Text>{text}</Text>;
+  if (!command) return <Text size={size}>{text}</Text>;
 
   return (
-    <Text>
+    <Text size={size}>
       <Text color="suggestion">/{command}</Text>
       {text.slice(command.length + 1)}
     </Text>
@@ -67,44 +73,77 @@ function WrapUp({ task, message, answerable }: WrapUpProps) {
   );
 }
 
+/** About 560 px in the desktop pane, matching the Codex panel. */
+const MAX_BUBBLE_COLUMNS = 66;
+
+type SentBubbleProps = {
+  parent: boolean;
+  children: RenderChildren;
+};
+
+/** Leave room on the left and let short messages fit their contents. */
+export function SentBubble({ parent, children }: SentBubbleProps) {
+  return (
+    <Box flexDirection="column" gap="xs">
+      {parent && (
+        <Box justifyContent="flex-end">
+          <Help>Parent agent</Help>
+        </Box>
+      )}
+      <Box
+        alignSelf="flex-end"
+        justifyContent="flex-end"
+        width={Math.min(
+          MAX_BUBBLE_COLUMNS,
+          Math.floor(contentColumns() * 0.85),
+        )}
+      >
+        <Card appearance={parent ? "outline" : "filled"}>{children}</Card>
+      </Box>
+    </Box>
+  );
+}
+
 /** A message someone sent the worker, set apart from its replies. */
 function SentMessage({ message }: { message: ConversationMessage }) {
   const { state, host } = view();
   const parent = message.from === "parent";
-  const command = slashCommand(message.text) !== undefined;
+  const copyKey = `copy-sent-${message.id}`;
 
   return (
-    <Card filled>
-      <Box flexDirection="column">
-        <Box columnGap="xs" alignItems="center">
-          <Text weight="semibold" size="footnote">
-            {parent ? "Parent agent" : "You"}
-          </Text>
-          <Box flexGrow={1}>
-            <Help>{formatOutcomeTimestamp(message.timestamp, state.host)}</Help>
-          </Box>
+    <Box key={message.id} flexDirection="column">
+      <SentBubble parent={parent}>
+        {parent && !slashCommand(message.text) ? (
+          <WorkerMarkdown text={message.text} />
+        ) : (
+          <CommandText
+            text={message.text}
+            size={parent ? "body" : "footnote"}
+          />
+        )}
+      </SentBubble>
+      <MessageActions copyKey={copyKey}>
+        <Box columnGap={0.7} alignItems="center" justifyContent="flex-end">
           <IconAction
-            id={`copy-${message.id}`}
-            icon="copy"
+            id={copyKey}
+            icon="copySmall"
+            inline
             label="Copy"
             onPress={(surface) => host.copy(message.text, surface)}
           />
+          <Icon name="separator" dim />
+          <Text size="caption" dimColor>
+            {formatOutcomeTimestamp(message.timestamp, state.host)}
+          </Text>
         </Box>
-        {parent && !command ? (
-          <WorkerMarkdown text={message.text} />
-        ) : (
-          <CommandText text={message.text} />
-        )}
-      </Box>
-    </Card>
+      </MessageActions>
+    </Box>
   );
 }
 
 type MessageProps = {
   task: Task;
   message: ConversationMessage;
-  /** The worker's name, such as Claude, unless the row above already says it. */
-  worker?: string;
   /** Still being written. */
   streaming: boolean;
   outcome?: TurnOutcome;
@@ -116,7 +155,6 @@ type MessageProps = {
 export function Message({
   task,
   message,
-  worker,
   streaming,
   outcome,
   answerable,
@@ -124,23 +162,18 @@ export function Message({
   const fromWorker = message.from === "worker";
 
   return (
-    <Box flexDirection="column" gap="xs">
+    <Box
+      flexDirection="column"
+      gap="xs"
+      paddingX={fromWorker && isTerminal() ? "md" : 0}
+      {...(fromWorker && outcome ? { key: outcome.id } : {})}
+    >
       {fromWorker ? (
-        <Box
-          flexDirection="column"
-          gap={0.4}
-          paddingX={isTerminal() ? "md" : 0}
-        >
-          {worker && (
-            <Text weight="semibold" size="footnote">
-              {worker}
-            </Text>
-          )}
-          <WorkerMarkdown
-            text={message.text}
-            folder={task.workspace ?? task.repository}
-          />
-        </Box>
+        <WorkerMarkdown
+          text={message.text}
+          dim={message.kind === "message" && !streaming && !isTerminal()}
+          folder={task.workspace ?? task.repository}
+        />
       ) : (
         <SentMessage message={message} />
       )}

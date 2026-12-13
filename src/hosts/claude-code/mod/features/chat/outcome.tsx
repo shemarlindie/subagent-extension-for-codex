@@ -9,6 +9,7 @@ import { Box, Text } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
 import { Menu, type MenuItem } from "../../ui/menu.tsx";
 import { view } from "../../ui/view.ts";
+import { MessageActions } from "./message-actions.tsx";
 
 const OUTCOMES: Record<TurnOutcome["outcome"], string> = {
   completed: "Responded",
@@ -65,33 +66,46 @@ export function Outcome({ task, outcome, response }: OutcomeProps) {
       : []),
   ];
 
+  const copyKey = `copy-response-${outcome.id}`;
+  const menuId = `turn-${outcome.id}`;
+
+  const actions = (
+    <Box alignItems="center">
+      {/* One text, so a narrow pane wraps the facts after the outcome. */}
+      <Box flexGrow={1} flexShrink={1}>
+        <Help>
+          {outcome.outcome !== "completed" && (
+            <Text
+              weight="medium"
+              color={outcome.outcome === "failed" ? "error" : "warning"}
+            >
+              {`${OUTCOMES[outcome.outcome]}  `}
+            </Text>
+          )}
+          {facts.join(" · ")}
+        </Help>
+      </Box>
+      {response && (
+        <IconAction
+          id={copyKey}
+          icon="copy"
+          label="Copy"
+          onPress={(surface) => host.copy(response.text, surface)}
+        />
+      )}
+      <Menu id={menuId} items={menu} />
+    </Box>
+  );
+
   return (
     <Box flexDirection="column">
-      <Box alignItems="center">
-        {/* One text, so a narrow pane wraps the facts after the outcome. */}
-        <Box flexGrow={1} flexShrink={1}>
-          <Help>
-            {outcome.outcome !== "completed" && (
-              <Text
-                weight="medium"
-                color={outcome.outcome === "failed" ? "error" : "warning"}
-              >
-                {`${OUTCOMES[outcome.outcome]}  `}
-              </Text>
-            )}
-            {facts.join(" · ")}
-          </Help>
-        </Box>
-        {response && (
-          <IconAction
-            id={`copy-${outcome.id}`}
-            icon="copy"
-            label="Copy"
-            onPress={(surface) => host.copy(response.text, surface)}
-          />
-        )}
-        <Menu id={`turn-${outcome.id}`} items={menu} />
-      </Box>
+      {response && outcome.outcome === "completed" ? (
+        <MessageActions copyKey={copyKey} menuId={menuId}>
+          {actions}
+        </MessageActions>
+      ) : (
+        actions
+      )}
       {outcome.error && <Failure>{outcome.error}</Failure>}
     </Box>
   );

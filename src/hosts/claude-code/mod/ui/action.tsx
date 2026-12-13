@@ -69,6 +69,8 @@ type IconActionProps = Pick<
   "id" | "label" | "disabled" | "onPress"
 > & {
   icon: IconName;
+  /** A muted icon that fits within a line of supporting text. */
+  inline?: boolean;
   /** A few characters after the picture, such as a count. */
   text?: string;
 };
@@ -81,6 +83,7 @@ export function IconAction({
   id,
   icon,
   label,
+  inline,
   text,
   disabled,
   onPress,
@@ -92,8 +95,12 @@ export function IconAction({
       plain
       onPress={actionPress(onPress, disabled)}
     >
-      <Box paddingX="xs" paddingY="xs" columnGap={0.5} alignItems="center">
-        <Icon name={icon} dim={disabled} />
+      <Box
+        {...(inline ? {} : { paddingX: "xs", paddingY: "xs" })}
+        columnGap={0.5}
+        alignItems="center"
+      >
+        <Icon name={icon} dim={inline || disabled} />
         {text && (
           <Text tabular dimColor={Boolean(disabled)}>
             {text}

@@ -194,7 +194,7 @@ export function Composer({ task }: { task: Task }) {
     <Box flexDirection="column" gap="xs">
       <Commands task={task} />
       <DraftFiles scope="task" id={task.id} />
-      {isTerminal() ? <Card filled>{input}</Card> : input}
+      {isTerminal() ? <Card appearance="filled">{input}</Card> : input}
       <Box columnGap="xs" alignItems="center">
         <AttachButton scope="task" id={task.id} />
         <Box flexGrow={1}>{status && <Help>{status}</Help>}</Box>

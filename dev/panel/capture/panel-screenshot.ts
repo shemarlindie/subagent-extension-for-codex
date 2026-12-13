@@ -60,6 +60,7 @@ function fitTarget(target: Locator) {
     await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
 
+    if (!node.isConnected) return null;
     node.scrollIntoView(center);
 
     const { left, top, right, bottom } = node.getBoundingClientRect();
@@ -69,7 +70,9 @@ function fitTarget(target: Locator) {
       top >= 0 &&
       bottom <= innerHeight &&
       [top + 1, bottom - 1].every((y) => {
-        const hit = document.elementFromPoint(x, y);
+        const hit = (
+          node.getRootNode() as Document | ShadowRoot
+        ).elementFromPoint(x, y);
 
         return hit !== null && node.contains(hit);
       });
@@ -84,7 +87,7 @@ function fitTarget(target: Locator) {
  */
 export async function screenshotPanel(
   page: Page,
-  iframe: Locator,
+  iframe: Locator | undefined,
   scale: number,
   out: string,
   { target, pad = 0 }: ScreenshotOptions,
@@ -98,8 +101,18 @@ export async function screenshotPanel(
   for (let attempt = 1; target && !rect; attempt++) {
     const fit = await fitTarget(target);
 
+    if (!fit) {
+      if (attempt === FIT_ATTEMPTS) {
+        throw new Error("The target kept moving during capture.");
+      }
+
+      continue;
+    }
+
     if (fit.visible) {
       rect = fit.rect;
+    } else if (!iframe) {
+      throw new Error("The target is cut off or covered. Use a larger --size.");
     } else if (attempt === FIT_ATTEMPTS) {
       throw new Error(
         "The screenshot target is still cut off or covered after growing the viewport",
@@ -115,7 +128,10 @@ export async function screenshotPanel(
     }
   }
 
-  const box = await iframe.boundingBox();
+  const box = iframe
+    ? await iframe.boundingBox()
+    : { x: 0, y: 0, ...viewportSize(page) };
+
   if (!box) throw new Error("The panel iframe has no layout box");
 
   const frame = {
@@ -138,16 +154,26 @@ export async function screenshotPanel(
       )
     : frame;
 
-  const clip = cropWithinViewport(
-    {
-      left: Math.max(area.left, frame.left),
-      top: Math.max(area.top, frame.top),
-      right: Math.min(area.right, frame.right),
-      bottom: Math.min(area.bottom, frame.bottom),
-    },
-    viewportSize(page),
-  );
+  const clip =
+    iframe || rect
+      ? cropWithinViewport(
+          {
+            left: Math.max(area.left, frame.left),
+            top: Math.max(area.top, frame.top),
+            right: Math.min(area.right, frame.right),
+            bottom: Math.min(area.bottom, frame.bottom),
+          },
+          viewportSize(page),
+        )
+      : undefined;
 
-  await page.screenshot({ path: out, clip });
+  await page.screenshot({
+    path: out,
+    clip,
+    // Desktop redraws can restart transitions and restore the caret mid-capture.
+    style:
+      "* { transition: none !important; caret-color: transparent !important; }",
+  });
+
   console.log(out);
 }

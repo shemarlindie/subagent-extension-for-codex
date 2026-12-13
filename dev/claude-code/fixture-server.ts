@@ -12,9 +12,42 @@ import {
   closeFixtureService,
   fixtureServiceTool,
 } from "../panel/fixture-service/service.ts";
-import { FIXTURE_SERVICE_TOOLS } from "../panel/host/host-helpers.ts";
+import {
+  delayFixtureRead,
+  FIXTURE_SERVICE_TOOLS,
+  fixtureOptions,
+  fixtureProjectEdit,
+  fixtureResult,
+  type ProjectEdits,
+  type Settings,
+} from "../panel/host/host-helpers.ts";
+import {
+  inspectToolArgs,
+  inspectToolResult,
+} from "../panel/host/inspect-tool.ts";
+import { previewTasks } from "../panel/scenarios/fixtures.ts";
+import { livePreview } from "../panel/scenarios/live-preview.ts";
 import { PREVIEW_THREAD } from "../panel/scenarios/scenario-context.ts";
-import { previewTool } from "../panel/scenarios/tools.ts";
+
+const {
+  host = {},
+  task,
+  log,
+  clock,
+} = JSON.parse(process.env.MOD_CAPTURE ?? "{}") as {
+  host?: Partial<Settings>;
+  task?: string;
+  log?: string;
+  clock?: boolean;
+};
+
+const options = fixtureOptions({ successfulBudgetUpdates: true, ...host });
+let edits: ProjectEdits = {
+  addedProjects: host.addedProjects ?? [],
+  removedProjects: host.removedProjects,
+  projectNames: host.projectNames,
+};
+let opening = true;
 
 /** Fixture waits return at once, so they pause to keep the panel from spinning. */
 const WAIT_PAUSE_MS = 400;
@@ -28,28 +61,70 @@ async function result(name: string, args: Record<string, unknown>) {
     await new Promise((resolve) => setTimeout(resolve, WAIT_PAUSE_MS));
   }
 
-  // The session's own ID has no fixtures, so it stands for the fixture thread.
-  const scoped =
-    name === "get_panel_context" && args.conversation_id
-      ? { ...args, conversation_id: PREVIEW_THREAD }
-      : args;
+  // Only the launch request selects a task. Later scope changes belong to the pane.
+  if (name === "get_panel_context" && args.conversation_id) {
+    if (opening && task) {
+      args = { task_id: task };
+    } else if (opening && host.launch === "global") {
+      args = { conversation_id: null };
+    } else {
+      args = { ...args, conversation_id: host.threadId ?? PREVIEW_THREAD };
+    }
 
-  return previewTool(name, scoped, { successfulBudgetUpdates: true });
+    opening = false;
+  }
+
+  let data;
+
+  if (clock && log) {
+    const response = await fetch(log);
+
+    const { elapsed, epoch } = (await response.json()) as {
+      elapsed: number;
+      epoch: number;
+    };
+
+    data = { ...livePreview(elapsed, epoch), tasks: previewTasks };
+  }
+
+  return fixtureResult(name, args, { ...options, ...edits, data });
 }
 
 const server = new McpServer({ name: "subx", version: "0" });
 
 registerPanelCall(server, async (name, args) => {
+  const report = (extra: object) =>
+    log &&
+    fetch(log, {
+      method: "POST",
+      body: JSON.stringify({ name, args: inspectToolArgs(args), ...extra }),
+    });
+
+  let value;
+
   try {
-    return { result: await result(name, args) };
+    value = await result(name, args);
   } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await report({ error: message });
+
     return {
-      error: error instanceof Error ? error.message : String(error),
+      error: message,
       ...(error instanceof SendRejectedError && {
         send_rejected: true as const,
       }),
     };
   }
+
+  if (host.slowAsyncReads) await delayFixtureRead(name);
+  const change = fixtureProjectEdit(edits, name, value);
+  if (change) edits = change;
+
+  if (name !== "app_wait_for_updates") {
+    await report({ edits: change, result: inspectToolResult(name, value) });
+  }
+
+  return { result: value };
 });
 
 await server.connect(new StdioServerTransport());
