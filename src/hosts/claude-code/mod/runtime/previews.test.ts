@@ -1,45 +1,28 @@
 import { expect, onTestFinished, test, vi } from "vitest";
 
 import {
-  deferred,
   flush,
+  setup,
 } from "../../../../panel/app/state/controller-test-harness.ts";
-import { Controller } from "../../../../panel/app/state/controller.ts";
-import type { Host } from "./host.ts";
 import { Previews } from "./previews.ts";
-import { ModTransport } from "./transport.ts";
 
-function setup() {
-  const call = vi.fn<Host["callPanelTool"]>();
+function hiddenPanel() {
+  vi.useFakeTimers();
+  const { controller, environment, transport } = setup();
+  environment.setHidden(true);
+  const call = vi.fn<NonNullable<typeof transport.handler>>();
+  transport.handler = call;
 
-  const transport = new ModTransport({
-    callPanelTool: call,
-    sessionId: vi.fn(),
-    submit: vi.fn(),
+  onTestFinished(() => {
+    controller.dispose();
+    vi.useRealTimers();
   });
 
-  const controller = new Controller(transport, {
-    hidden: () => true,
-    wide: () => false,
-  });
-
-  onTestFinished(() => controller.dispose());
-
-  const attach = (session: string) => {
-    transport.previews?.detach();
-
-    const previews = new Previews(session, controller, {
-      redraw: vi.fn(),
-      log: vi.fn(),
-    });
-
-    transport.previews = previews;
-    previews.refresh();
-
-    return previews;
+  return {
+    call,
+    previews: new Previews("chat", vi.fn()),
+    follow: controller.followPreviews,
   };
-
-  return { call, attach, controller };
 }
 
 const done = {
@@ -54,15 +37,8 @@ const initial = {
   previews: { hash: "done", tasks: [done] },
 };
 
-test("a hidden preview shares the update wait and stops polling when a pin finishes", async () => {
-  vi.useFakeTimers();
-
-  onTestFinished(() => {
-    vi.useRealTimers();
-  });
-
-  const { call, attach } = setup();
-  const wait = deferred<unknown>();
+test("a hidden preview follows work, keeps the finished pin and stops polling", async () => {
+  const { call, previews, follow } = hiddenPanel();
 
   call
     .mockResolvedValueOnce({
@@ -72,89 +48,66 @@ test("a hidden preview shares the update wait and stops polling when a pin finis
         tasks: [{ ...done, kind: "running", label: "Working", busy: true }],
       },
     })
-    .mockReturnValueOnce(wait.promise);
+    .mockResolvedValueOnce(initial);
 
-  const previews = attach("chat");
+  follow(previews);
   await flush();
   previews.pin(done.id);
 
+  await vi.advanceTimersByTimeAsync(100);
+
   expect(call).toHaveBeenLastCalledWith("app_wait_for_updates", {
     after: "boot:0",
-    previews: {
-      conversation_id: "chat",
-      known: { revision: "boot:0", hash: "working" },
-    },
+    previews: { conversation_id: "chat", hash: "working" },
     wait_ms: expect.any(Number),
     wait_id: expect.any(String),
   });
 
-  wait.resolve(initial);
   await vi.advanceTimersByTimeAsync(20000);
   expect(call).toHaveBeenCalledTimes(2);
   expect(previews.summary?.kind).toBe("completed");
   previews.pin(done.id);
   expect(previews.summary).toBeUndefined();
+
+  previews.pin(done.id);
+  previews.receive({ hash: "empty", tasks: [] });
+  expect(previews.pinned).toBeUndefined();
 });
 
-test("a session switch loads immediately and ignores the old conversation's late replies", async () => {
-  const { call, attach } = setup();
-  const late = deferred<unknown>();
-  call.mockReturnValueOnce(late.promise).mockResolvedValueOnce(initial);
-  const before = attach("before");
-  const current = attach("current");
-  await flush();
-  current.pin(done.id);
+test("a replaced first read cannot restore a task after a restart", async () => {
+  const { call, previews, follow } = hiddenPanel();
+  const receive = vi.spyOn(previews, "receive");
 
-  late.resolve({
-    revision: "boot:2",
-    previews: { hash: "old", tasks: [{ ...done, id: "old" }] },
+  call.mockResolvedValueOnce(initial).mockResolvedValueOnce({
+    revision: "restart:0",
+    previews: { hash: "empty", tasks: [] },
   });
 
+  follow(previews);
+  follow(previews);
   await flush();
-  expect(before.task("old")).toBeUndefined();
-  expect(current.pinned).toBe(done.id);
+
+  expect(call.mock.calls[1]?.[1].replaces).toBe(
+    call.mock.calls[0]?.[1].wait_id,
+  );
+
+  expect(receive).toHaveBeenCalledTimes(1);
+  expect(previews.target.hash).toBe("empty");
+  expect(previews.task(done.id)).toBeUndefined();
 });
 
-test.each(["boot:3", "restart:0"])(
-  "a preview removal at %s clears a filtered pin despite a late view",
-  async (revision) => {
-    const { call, attach, controller } = setup();
-    const late = deferred<unknown>();
+test("switching sessions interrupts a reconnect delay", async () => {
+  const { call, previews, follow } = hiddenPanel();
 
-    call
-      .mockResolvedValueOnce(initial)
-      .mockReturnValueOnce(late.promise)
-      .mockResolvedValueOnce({
-        revision,
-        previews: { hash: "empty", tasks: [] },
-      });
+  call
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce(initial);
 
-    const previews = attach("chat");
-    await flush();
-    previews.pin(done.id);
-    const view = { list: { project: "/elsewhere" } };
-    const first = controller.tool("app_wait_for_updates", { view });
-    await controller.tool("app_wait_for_updates", { view });
-    expect(previews.pinned).toBeUndefined();
-    late.resolve({ revision: "boot:2" });
-    await first;
-    expect(previews.task(done.id)).toBeUndefined();
-  },
-);
-
-test("an unchanged response uses its own baseline when a concurrent rename is undone", async () => {
-  const { call, attach } = setup();
-  call.mockResolvedValueOnce(initial);
-  const previews = attach("chat");
+  follow(previews);
   await flush();
-  const held = previews.request();
-
-  previews.request().receive({
-    revision: "boot:2",
-    previews: { hash: "changed", tasks: [{ ...done, title: "Renamed" }] },
-  });
-
-  expect(previews.task(done.id)?.title).toBe("Renamed");
-  held.receive({ revision: "boot:3" });
-  expect(previews.task(done.id)?.title).toBe(done.title);
+  const current = new Previews("next", vi.fn());
+  follow(current);
+  await flush();
+  expect(current.task(done.id)).toEqual(done);
+  expect(previews.task(done.id)).toBeUndefined();
 });

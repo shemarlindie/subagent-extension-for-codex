@@ -833,7 +833,7 @@ test("an update wait returns the panel view as of its revision, except for draft
 
     const previews = {
       conversation_id: "chat",
-      known: { revision: first.revision, hash: first.previews.hash },
+      hash: first.previews.hash,
     };
 
     assert.equal(first.revision, store.revision("alice"));
@@ -907,7 +907,7 @@ test("an update wait returns the panel view as of its revision, except for draft
       after: changed.revision,
       previews: {
         conversation_id: "chat",
-        known: { revision: changed.revision, hash: changed.previews.hash },
+        hash: changed.previews.hash,
       },
       view: parts,
       wait_ms: 5000,

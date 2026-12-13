@@ -4,6 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { test, type TestContext } from "vitest";
 
 import { startSchema, type Task } from "../../../../shared/tasks/model.ts";
+import { ArchiveStore } from "../storage/archive-store.ts";
 import { Store } from "../storage/store.ts";
 import { Drafts } from "./drafts.ts";
 import { UpdateWaits, waitForUpdates, type UpdateRequest } from "./updates.ts";
@@ -72,6 +73,7 @@ function completedTask(store: Store) {
       description: "Move them",
     }),
     id: "task",
+    conversation_id: "chat",
     title: "Move them",
     owner: "alice",
     created_by: "user",
@@ -124,6 +126,25 @@ test("draft-only changes and wait replacement both release an update wait", asyn
   assert.equal(store.bus.listenerCount("draft"), 0);
 });
 
+test("previews span projects but exclude archived tasks and other chats", async (t) => {
+  const { store, wait } = replacementHarness(t);
+  const task = completedTask(store);
+  store.save({ ...task, id: "second", project: "/second" });
+  store.save({ ...task, id: "archived" });
+  store.save({ ...task, id: "other", conversation_id: "other" });
+  new ArchiveStore(store).setArchived("alice", ["archived"], true);
+
+  const read = await wait("alice", {
+    wait_ms: 0,
+    previews: { conversation_id: "chat" },
+  });
+
+  assert.deepEqual(
+    read.previews?.tasks.map((t) => t.id),
+    ["second", task.id],
+  );
+});
+
 test("the view and previews include a write that lands while the view waits for projects", async (t) => {
   const store = new Store(":memory:");
   t.onTestFinished(() => store.close());
@@ -137,7 +158,7 @@ test("the view and previews include a write that lands while the view waits for 
     "alice",
     { wait_ms: 0, previews: { conversation_id: "chat" } },
     async () => {
-      store.save({ ...task, conversation_id: "chat", title: "Renamed" });
+      store.save({ ...task, title: "Renamed" });
 
       return () => ({
         list: { tasks: [] },

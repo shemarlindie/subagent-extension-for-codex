@@ -94,21 +94,15 @@ export function viewArgs(state: Snapshot, restored?: string): ViewArgs {
 }
 
 /**
- * Compare counts within a service boot. If the client saw a restart during
- * the request, a reply from the original boot is also stale.
+ * Whether `revision` is older than `than`: a revision is `bootId:count`, and
+ * the count only grows within a boot, so only one boot's revisions compare.
  */
-export function olderRevision(
-  revision: string,
-  than?: string,
-  atRequest?: string,
-) {
+export function olderRevision(revision: string, than?: string) {
   if (than === undefined) return false;
   const [boot, count] = parts(revision);
   const [thanBoot, thanCount] = parts(than);
 
-  if (boot === thanBoot) return count < thanCount;
-
-  return atRequest !== undefined && boot === parts(atRequest)[0];
+  return boot === thanBoot && count < thanCount;
 }
 
 function parts(revision: string) {

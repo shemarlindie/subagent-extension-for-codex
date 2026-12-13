@@ -16,7 +16,7 @@ export type Panel = {
   local: LocalState;
   storage: Storage;
   reader: ChatReader;
-  readonly previews?: Previews;
+  previews?: Previews;
   /** Follows the attached Desktop session. Omit the ID on last detach. */
   previewSession: (id?: string) => void;
   /** Follows the session that `/clear` or `/resume` puts under the panel. */
@@ -79,21 +79,13 @@ export async function createPanel(host: Host): Promise<Panel> {
   refreshOnReset(controller);
 
   const panel: Panel = {
-    get previews() {
-      return transport.previews;
-    },
     previewSession(id) {
       if (panel.previews?.session !== id) {
-        panel.previews?.detach();
-
-        transport.previews = id
-          ? new Previews(id, controller, host)
-          : undefined;
-
+        panel.previews = id ? new Previews(id, host.redraw) : undefined;
         host.redraw();
       }
 
-      panel.previews?.refresh();
+      controller.followPreviews(panel.previews);
     },
     host,
     controller,
@@ -116,10 +108,6 @@ export async function createPanel(host: Host): Promise<Panel> {
       transport.setVisible(next);
       if (next) clock = setInterval(tick, 1000);
       else clearInterval(clock);
-
-      if (!next && panel.previews && controller.getSnapshot().scopeKnown) {
-        controller.requestRefresh();
-      }
 
       visibility.forEach((listener) => listener());
       reader.update();

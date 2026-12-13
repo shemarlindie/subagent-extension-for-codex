@@ -4,15 +4,11 @@ import { currentActivityStatus } from "../../../../shared/tasks/activity/activit
 import type { PanelTask } from "../../../../shared/tasks/task-list.ts";
 import {
   taskPreview,
+  type PreviewTarget,
   type PreviewTask,
 } from "../../../../shared/tasks/task-previews.ts";
 import type { Store } from "../storage/store.ts";
 import { previewRows } from "../storage/task-list-rows.ts";
-
-export type PreviewTarget = {
-  conversation_id: string;
-  known?: { revision: string; hash: string };
-};
 
 /** Return all unarchived previews when any preview changes. */
 export function conversationPreviews(
@@ -42,7 +38,7 @@ export function conversationPreviews(
     });
   });
 
-  return changedPreviews(previews, target.known?.hash);
+  return changedPreviews(previews, target.hash);
 }
 
 /** Hash the exact fields the client receives, in display order. */

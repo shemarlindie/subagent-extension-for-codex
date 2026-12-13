@@ -3,9 +3,10 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { DraftUpdate } from "../../../../shared/tasks/conversation/drafts.ts";
 import { busyStatuses } from "../../../../shared/tasks/model.ts";
 import type { PanelTaskList } from "../../../../shared/tasks/task-list.ts";
+import type { PreviewTarget } from "../../../../shared/tasks/task-previews.ts";
 import type { Store } from "../storage/store.ts";
 import type { Drafts } from "./drafts.ts";
-import { conversationPreviews, type PreviewTarget } from "./task-previews.ts";
+import { conversationPreviews } from "./task-previews.ts";
 
 /** The draft a panel shows, and how much of it the panel already has. */
 type DraftTarget = {
@@ -109,7 +110,7 @@ export async function waitForUpdates<V extends { list: PanelTaskList }>(
   const panel = !draftOnly ? readView?.() : undefined;
 
   const previews =
-    preview && preview.known?.revision !== revision
+    preview && (!preview.hash || after !== revision)
       ? conversationPreviews(store, owner, preview, panel?.list.tasks)
       : undefined;
 
@@ -164,7 +165,7 @@ async function waitForChange(
     if (
       wait_ms > 0 &&
       after === store.revision(owner) &&
-      (!preview || preview.known?.revision === after) &&
+      (!preview || preview.hash) &&
       (!known ||
         (store.find(known.task_id, owner) &&
           !drafts.differs(known.task_id, known)))

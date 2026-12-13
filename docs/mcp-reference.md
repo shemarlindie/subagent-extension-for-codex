@@ -302,8 +302,8 @@ restart changes the boot ID. Saving settings advances the revision.
 
 With `previews.conversation_id`, the reply includes the conversation's
 unarchived task previews and their hash, independent of the pane's filters and
-paging. Pass the last revision and hash in `previews.known` to omit unchanged
-previews. An empty list clears the conversation's previews.
+paging. Pass the last poll’s revision in `after` and its preview hash in
+`previews.hash` to omit unchanged previews. An empty list clears the previews.
 
 With `view`, the reply includes a snapshot at that revision unless only the
 draft changed. It includes `values.panel` from `get_settings`, projects from

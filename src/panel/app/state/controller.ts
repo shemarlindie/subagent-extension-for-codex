@@ -82,7 +82,7 @@ import type {
   Worker,
 } from "./types.ts";
 import { UndoHistory } from "./undo-history.ts";
-import { UpdateFollower } from "./update-follower.ts";
+import { UpdateFollower, type PreviewFeed } from "./update-follower.ts";
 import {
   ViewRefresh,
   type ApplyResult,
@@ -535,14 +535,7 @@ export class Controller {
     );
   }
 
-  /** Lets a compact host view follow revisions while the panel is hidden. */
-  followWhileHidden = (revision?: string) =>
-    this.updates.followWhileHidden(revision);
-
-  /** Defer a hidden panel's refresh so a resuming poll can satisfy it. */
-  requestRefresh() {
-    this.revisions.due();
-  }
+  followPreviews = (feed?: PreviewFeed) => this.updates.followPreviews(feed);
 
   /** Reads and applies the panel's view at once. */
   async refresh(): Promise<void> {
@@ -554,6 +547,11 @@ export class Controller {
    * now, or a wait that returned none, leaves a refresh due instead.
    */
   private async receive({ revision, view }: UpdateRead, request?: ViewRequest) {
+    // A preview wait can finish on either side of the first view read.
+    if (!request && (this.views.starting || this.views.revision === revision)) {
+      return;
+    }
+
     if (!view || !request || this.state.busy) return this.revisions.due();
     await this.views.load({ revision, view, request }).catch(this.report);
   }

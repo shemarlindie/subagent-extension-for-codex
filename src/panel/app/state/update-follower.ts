@@ -1,10 +1,20 @@
 import type {
+  PreviewTarget,
+  TaskPreviews,
+} from "../../../core/shared/tasks/task-previews.ts";
+import type {
   DraftRead,
   DraftTarget,
 } from "../../features/tasks/chat/drafts/draft-follower.ts";
 import { randomId } from "../../shared/utils/random-id.ts";
 import { CONNECTION, type ConnectionLabel } from "./connection.ts";
 import type { UpdateRead, ViewRequest } from "./panel-view.ts";
+
+export interface PreviewFeed {
+  readonly target: PreviewTarget;
+  readonly busy: boolean;
+  receive(snapshot: TaskPreviews): void;
+}
 
 interface UpdateContext {
   closed(): boolean;
@@ -37,7 +47,6 @@ const READ_GAP_MS = 100;
 const IDLE_PAUSE_MS = 1000;
 const FIRST_RETRY_MS = 2000;
 const MAX_RETRY_MS = 30000;
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Follows the service on transports that can't stream changes: one wait at a
@@ -46,7 +55,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * long poll. A compact surface can follow revisions without requesting a view.
  */
 export class UpdateFollower {
-  private backgroundRevision?: string;
+  private previews?: PreviewFeed;
   private following = false;
   private wake?: () => void;
   private revision?: string;
@@ -54,24 +63,36 @@ export class UpdateFollower {
   private held?: { task?: string; abort: AbortController };
   constructor(private context: UpdateContext) {}
 
-  /** Follow a compact view from its last read while the panel is hidden. */
-  followWhileHidden(revision?: string) {
-    this.backgroundRevision = revision;
-
-    if (revision && this.context.hidden()) {
-      this.follow(revision);
-      this.wake?.();
+  /** Attach a conversation or refresh it after a host event. */
+  followPreviews(feed?: PreviewFeed) {
+    // A visible pane already follows changes for this conversation.
+    if (feed === this.previews && this.revision && !this.context.hidden()) {
+      return;
     }
+
+    this.previews = feed;
+    this.restart();
+    if (feed) this.follow();
   }
 
-  /** Returns true if a paused loop will poll immediately on return. */
+  /** Replace a held wait or wake a paused one for an immediate read. */
+  private restart() {
+    this.revision = undefined;
+    this.held?.abort.abort();
+    this.wake?.();
+  }
+
+  /** Whether the resumed poll will read a fresh view. */
   resume() {
-    const wake = this.wake;
+    if (this.previews || this.wake) {
+      this.restart();
 
-    if (wake) wake();
-    else this.retarget();
+      return true;
+    }
 
-    return wake !== undefined;
+    this.retarget();
+
+    return false;
   }
 
   /**
@@ -88,14 +109,38 @@ export class UpdateFollower {
 
   /** Starts following from `revision`, the one the panel last read, if any. */
   follow(revision?: string) {
-    if (this.following) return;
+    if (this.following) {
+      // The preview poll may have advanced past the first pane read.
+      if (this.previews && this.revision && this.revision !== revision) {
+        this.restart();
+      }
+
+      return;
+    }
+
     this.following = true;
     this.revision = revision;
     void this.loop().finally(() => (this.following = false));
   }
 
   private paused() {
-    return this.context.hidden() && !this.backgroundRevision;
+    if (!this.context.hidden()) return false;
+    if (!this.previews) return true;
+
+    return this.revision !== undefined && !this.previews.busy;
+  }
+
+  /** A host event can end any delay early, including a retry. */
+  private async pause(ms?: number) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    await new Promise<void>((resolve) => {
+      this.wake = resolve;
+      if (ms !== undefined) timer = setTimeout(resolve, ms);
+    });
+
+    clearTimeout(timer);
+    this.wake = undefined;
   }
 
   private async loop() {
@@ -105,17 +150,7 @@ export class UpdateFollower {
 
     while (!this.context.closed()) {
       if (this.paused()) {
-        await new Promise<void>((resolve) => {
-          this.wake = resolve;
-        });
-
-        this.wake = undefined;
-
-        // A reopened panel needs its view immediately. A preview already read its tasks.
-        this.revision = this.context.hidden()
-          ? this.backgroundRevision
-          : undefined;
-
+        await this.pause();
         continue;
       }
 
@@ -136,6 +171,7 @@ export class UpdateFollower {
             ...(this.revision === undefined ? {} : { after: this.revision }),
             ...(target ? { draft: target } : {}),
             ...(request ? { view: request.args } : {}),
+            ...(this.previews && { previews: this.previews.target }),
             wait_ms: WAIT_MS,
             wait_id: id,
             ...(replaces === undefined ? {} : { replaces }),
@@ -144,7 +180,7 @@ export class UpdateFollower {
         );
 
         if (this.context.closed()) return;
-        if (this.paused()) continue;
+        abort.signal.throwIfAborted();
 
         changed = await this.apply(read, request, target);
       } catch {
@@ -160,7 +196,7 @@ export class UpdateFollower {
         // Confirm recovery without waiting for a change on an idle service.
         this.revision = undefined;
         this.context.status(CONNECTION.reconnecting);
-        await sleep(retryMs);
+        await this.pause(retryMs);
         retryMs = Math.min(retryMs * 2, MAX_RETRY_MS);
         continue;
       } finally {
@@ -175,8 +211,8 @@ export class UpdateFollower {
       // can't spin, and waits stay READ_GAP_MS apart.
       const elapsed = Date.now() - started;
 
-      if (!changed && elapsed < 500) await sleep(IDLE_PAUSE_MS);
-      else if (elapsed < READ_GAP_MS) await sleep(READ_GAP_MS - elapsed);
+      if (!changed && elapsed < 500) await this.pause(IDLE_PAUSE_MS);
+      else if (elapsed < READ_GAP_MS) await this.pause(READ_GAP_MS - elapsed);
     }
   }
 
@@ -189,6 +225,7 @@ export class UpdateFollower {
     const changed = read.revision !== this.revision;
 
     this.revision = read.revision;
+    if (read.previews) this.previews?.receive(read.previews);
     if (this.context.hidden()) return changed;
 
     this.context.status(CONNECTION.connected);

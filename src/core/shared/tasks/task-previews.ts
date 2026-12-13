@@ -1,6 +1,11 @@
 import { busyStatuses } from "./model.ts";
 import { rowStatus, type TaskStatusFields } from "./task-status.ts";
 
+export type PreviewTarget = {
+  conversation_id: string;
+  hash?: string;
+};
+
 /** Only the fields needed to show a task and follow its turn. */
 export function taskPreview(
   task: TaskStatusFields & {

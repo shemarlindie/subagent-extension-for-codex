@@ -105,6 +105,10 @@ export function register(on: On) {
   let panel: Panel | undefined;
   let opening: Promise<Panel> | undefined;
 
+  function refreshPreviews() {
+    if (panel?.previews) panel.controller.followPreviews(panel.previews);
+  }
+
   // The engine can start the server before session.start finishes.
   on("mcp.connect", async ($, event, next) => {
     if (event.server === MCP_SERVER) await publishPaneVerifier($);
@@ -173,7 +177,7 @@ export function register(on: On) {
         )
       ) {
         if (pendingSession) await sendSessionHint($, pendingSession);
-        panel?.previews?.refresh();
+        refreshPreviews();
       }
 
       return result;
@@ -247,9 +251,7 @@ export function register(on: On) {
     async (_$, event, next) => {
       const result = await next(event);
 
-      if (!result.deny && !result.isError) {
-        panel?.previews?.refresh();
-      }
+      if (!result.deny && !result.isError) refreshPreviews();
 
       return result;
     },

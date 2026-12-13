@@ -1,4 +1,3 @@
-import type { UpdateRead } from "../../../../panel/app/state/panel-view.ts";
 import type {
   PanelData,
   SaveResult,
@@ -8,12 +7,10 @@ import type {
 import { decodePanelToolResult } from "../../../../panel/transports/event-decoding.ts";
 import { userToolName } from "../../../../panel/transports/user-tools.ts";
 import type { Host } from "./host.ts";
-import type { Previews } from "./previews.ts";
 
 /** Connects the panel's controller to the service and this session. */
 export class ModTransport implements Transport {
   readonly embedded = true;
-  previews?: Previews;
   private events?: TransportEvents;
   /** The host may accept an open request before it can display the pane. */
   private paused: PromiseWithResolvers<void> | undefined =
@@ -88,23 +85,10 @@ export class ModTransport implements Transport {
   ): Promise<T> {
     if (signal?.aborted) throw new Error("The call was cancelled.");
 
-    // Share the pane's waits and view reads, skipping standalone draft reads.
-    const request =
-      name === "app_wait_for_updates" && (!args.draft || args.wait_ms)
-        ? this.previews?.request()
-        : undefined;
-
-    const reply = this.host.callPanelTool(
-      userToolName(name),
-      request ? { ...args, previews: request.args } : args,
-    );
-
+    const reply = this.host.callPanelTool(userToolName(name), args);
     const result = await untilAborted(reply, signal);
 
-    const read = decodePanelToolResult<T>(name, result, this.events?.timing);
-    request?.receive(read as UpdateRead);
-
-    return read;
+    return decodePanelToolResult<T>(name, result, this.events?.timing);
   }
 
   send(message: string) {

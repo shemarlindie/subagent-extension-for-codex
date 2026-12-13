@@ -3,13 +3,13 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 
-import {
-  changedPreviews,
-  type PreviewTarget,
-} from "../../src/core/service/features/tasks/conversation/task-previews.ts";
+import { changedPreviews } from "../../src/core/service/features/tasks/conversation/task-previews.ts";
 import { SendRejectedError } from "../../src/core/shared/tasks/conversation/send-errors.ts";
 import type { PanelTaskList } from "../../src/core/shared/tasks/task-list.ts";
-import { taskPreview } from "../../src/core/shared/tasks/task-previews.ts";
+import {
+  taskPreview,
+  type PreviewTarget,
+} from "../../src/core/shared/tasks/task-previews.ts";
 import { registerPanelCall } from "../../src/hosts/claude-code/service/panel-call.ts";
 
 import "../../src/providers/register.ts";
@@ -96,9 +96,9 @@ async function result(name: string, args: Record<string, unknown>) {
   const fixtures = { ...options, ...edits, data };
   const result = fixtureResult(name, args, fixtures);
   if (name !== "app_wait_for_updates" || !args.previews) return result;
-  const { known } = args.previews as PreviewTarget;
+  const { hash } = args.previews as PreviewTarget;
   const read = result as { revision: string };
-  if (known?.revision === read.revision) return read;
+  if (hash && args.after === read.revision) return read;
 
   const list = fixtureResult(
     "app_list_tasks",
@@ -111,7 +111,7 @@ async function result(name: string, args: Record<string, unknown>) {
 
   return {
     ...read,
-    previews: changedPreviews(list.tasks.map(taskPreview), known?.hash),
+    previews: changedPreviews(list.tasks.map(taskPreview), hash),
   };
 }
 
