@@ -1,0 +1,197 @@
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { parseArgs } from "node:util";
+
+import { chromium, type Browser } from "@playwright/test";
+
+import { checkoutState } from "../../panel/capture/comparison-sources.ts";
+import { compare } from "./compare.ts";
+import { desktop } from "./desktop.ts";
+import { drawing } from "./drawing.ts";
+import { scenes } from "./scenes.ts";
+import { baseBundle, cli, withSession, type Size } from "./session.ts";
+import { terminal } from "./terminal.ts";
+
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    surface: { type: "string", default: "desktop" },
+    theme: { type: "string", default: "light" },
+    size: { type: "string" },
+    base: { type: "string" },
+    tree: { type: "boolean" },
+    out: {
+      type: "string",
+      default: ".subagent-extension-for-codex/mod-captures",
+    },
+  },
+});
+
+const { surface, theme, tree } = values;
+const tty = surface === "terminal";
+const scene = positionals[0] ?? "task";
+
+if (!Object.hasOwn(scenes, scene) || positionals.length > 1) {
+  throw new Error("Choose a scene: " + Object.keys(scenes).join(", "));
+}
+
+if (
+  !["terminal", "desktop", "mobile", "vscode"].includes(surface) ||
+  !["light", "dark"].includes(theme)
+) {
+  throw new Error(
+    "Use desktop, vscode, mobile or terminal with light or dark.",
+  );
+}
+
+if (tty && (scene !== "task" || tree)) {
+  throw new Error("The terminal supports the task screenshot only.");
+}
+
+const bounds = {
+  terminal: ["160x45", 120, 220, 45, 80],
+  drawing: ["55x43", 20, 200, 10, 100],
+  pixels: ["520x900", 300, 1600, 480, 1800],
+} as const;
+
+const graphical = tree ? bounds.drawing : bounds.pixels;
+
+const [fallback, minWidth, maxWidth, minHeight, maxHeight] = tty
+  ? bounds.terminal
+  : graphical;
+
+const dimensions = values.size ?? fallback;
+const [width = 0, height = 0] = dimensions.split("x").map(Number);
+
+if (
+  !/^\d+x\d+$/.test(dimensions) ||
+  width < minWidth ||
+  width > maxWidth ||
+  height < minHeight ||
+  height > maxHeight
+) {
+  const unit = tree || tty ? "columns and rows" : "pixels";
+  throw new Error(
+    `Use ${minWidth}x${minHeight} to ${maxWidth}x${maxHeight} in ${unit}.`,
+  );
+}
+
+const size = { width, height };
+const version = execFileSync(cli, ["--version"], { encoding: "utf8" }).trim();
+
+const base =
+  values.base &&
+  execFileSync(
+    "git",
+    ["rev-parse", "--verify", "--end-of-options", values.base + "^{commit}"],
+    { encoding: "utf8" },
+  ).trim();
+
+const source = await checkoutState(".");
+
+let method = "Simulated " + surface + " using desktop replay";
+if (tree) method = "CLI drawing";
+else if (tty) method = "Terminal recording";
+else if (surface === "desktop") method = "Desktop replay";
+
+await mkdir(values.out, { recursive: true });
+const out = await mkdtemp(join(values.out, scene + "-"));
+console.log(method, out);
+let browser: Browser | undefined;
+let renderer: Awaited<ReturnType<typeof desktop>> | undefined;
+
+async function capture(bundle?: string) {
+  const page = await browser?.newPage({
+    viewport: tty ? { width: width * 12, height: height * 22 } : size,
+    deviceScaleFactor: 2,
+    reducedMotion: "reduce",
+  });
+
+  page?.setDefaultTimeout(8000);
+
+  try {
+    return await withSession(theme, bundle, async (session) => {
+      if (tty && page) return terminal(page, session, size, theme);
+
+      const draw = (grid: Size) =>
+        drawing(session, surface, grid, scenes[scene as keyof typeof scenes]);
+
+      if (!page) {
+        return Buffer.from(
+          JSON.stringify(
+            await draw(size),
+            (key, value) => (key === "handle" ? undefined : value),
+            2,
+          ) + "\n",
+        );
+      }
+
+      const result = await desktop(page, draw, theme, scene === "discard");
+
+      if (
+        renderer &&
+        (renderer.grid.width !== result.grid.width ||
+          renderer.grid.height !== result.grid.height)
+      ) {
+        throw new Error("Renderer dimensions changed between captures");
+      }
+
+      renderer = result;
+
+      return page.screenshot({ animations: "disabled", caret: "hide" });
+    });
+  } finally {
+    await page?.close();
+  }
+}
+
+const report = { scene, surface, method, theme, size, version, source, base };
+const ext = tree ? ".json" : ".png";
+
+let stage = "browser";
+let changed: boolean | undefined;
+let pixels: number | undefined;
+
+try {
+  if (!tree) browser = await chromium.launch();
+  stage = "working tree";
+  const after = await capture();
+  await writeFile(join(out, base ? "after" + ext : scene + ext), after);
+
+  if (base) {
+    stage = "base revision";
+    const dir = await mkdtemp(".subagent-extension-for-codex/mod-base-");
+
+    try {
+      const before = await capture(await baseBundle(dir, base));
+      await writeFile(join(out, "before" + ext), before);
+      stage = "comparison";
+      changed = !before.equals(after);
+
+      if (browser && changed) {
+        const result = await compare(browser, before, after);
+        pixels = result.changed;
+        changed = pixels > 0;
+        if (changed) await writeFile(join(out, "diff.png"), result.diff);
+      }
+
+      console.log(scene, changed ? "changed" : "unchanged");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+
+  stage = "";
+} finally {
+  await browser?.close();
+
+  await writeFile(
+    join(out, "report.json"),
+    JSON.stringify(
+      { ...report, renderer, changed, pixels, failedAt: stage || undefined },
+      null,
+      2,
+    ) + "\n",
+  );
+}

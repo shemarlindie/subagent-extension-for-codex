@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en" data-theme="claude" class="cds-root h-screen antialiased">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- assets -->
+    <style>
+      body {
+        margin: 0;
+        background: var(--cds-surface-1);
+      }
+      #pane {
+        height: 100vh;
+        background: var(--cds-surface-0, var(--cds-surface-1));
+      }
+    </style>
+  </head>
+  <body>
+    <div id="pane" data-pane-root></div>
+    <script>
+      document.documentElement.dataset.mode = window.theme;
+      // Let the installed renderer measure its pane before the CLI draws it.
+      const drawing = Promise.withResolvers();
+      window.paint = drawing.resolve;
+      const listen = () => () => {};
+      window["claude.web"] = { LocalSessions: { onOnEvent: listen } };
+      window["claude.engineSurface"] = {
+        EngineSurface: {
+          uiRender: async (_, { props }) => {
+            window.viewport = {
+              width: props.bodyColumns,
+              height: props.scroll.bodyRows,
+            };
+            return {
+              props,
+              rewritten: false,
+              hooked: true,
+              drawn_by: ["subagent-platform"],
+              tree: await drawing.promise,
+            };
+          },
+          uiAttach: async () => ({}),
+          uiPanes: async () => ({}),
+          uiScroll: async () => ({}),
+          uiFocus: async () => ({}),
+          onUiScrolled: listen,
+          onUiSessionChanged: listen,
+          onUiPanesChanged: listen,
+        },
+      };
+    </script>
+    <script type="module">
+      // These exports belong to the installed desktop build and can change on upgrade.
+      import { yq as createRoot, gl as jsx } from "frame";
+      import { Iw as events, $O as Pane, iq as roster } from "pane";
+      import { ST as IntlProvider } from "vendor";
+
+      const pane = {
+        id: "delegated-work",
+        title: "Delegated Work",
+        plugin: "subagent-platform",
+      };
+      await document.fonts.ready;
+      events.start();
+      roster.getState().setRoster("preview", {
+        panes: [pane],
+        shownId: pane.id,
+        focusedId: pane.id,
+      });
+      const intl = {
+        locale: "en",
+        defaultLocale: "en",
+        messages: {},
+        formatMessage: ({ defaultMessage = "" }, values) =>
+          defaultMessage.replace(/\{(\w+)\}/g, (_, k) => values?.[k] ?? ""),
+        formatNumber: String,
+        formatDate: String,
+        formatTime: String,
+      };
+      createRoot(document.querySelector("#pane")).render(
+        jsx(IntlProvider, {
+          value: intl,
+          children: jsx(Pane, {
+            sessionId: "preview",
+            pane,
+            placement: "dock",
+            lightsHovers: false,
+          }),
+        }),
+      );
+    </script>
+  </body>
+</html>
