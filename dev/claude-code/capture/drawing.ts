@@ -1,8 +1,9 @@
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 
-import type { Page } from "@playwright/test";
+import type { FrameLocator, Page } from "@playwright/test";
 
+import { MCP_SERVER } from "../../../src/hosts/claude-code/mod/panel-call.ts";
 import type { Size } from "../../panel/capture/panel-layout.ts";
 import { cli, type Session } from "./session.ts";
 
@@ -15,7 +16,11 @@ type Element = {
 type Reply = {
   request_id: string;
   error?: string;
-  response?: { tree?: Element; handled?: boolean };
+  response?: {
+    tree?: Element;
+    handled?: boolean;
+    mcpServers?: { name: string; status: string }[];
+  };
 };
 
 function find(tree: Element, key: string): Element | undefined {
@@ -120,6 +125,25 @@ export async function openPane(
     viewport: { columns, rows, isFullscreen: true },
     draws: ["Pane"],
   });
+
+  // A cold fixture server can still be starting when the CLI accepts commands.
+  const deadline = Date.now() + 10_000;
+
+  for (;;) {
+    const status = (await request("mcp_status"))?.mcpServers?.find(
+      (server) => server.name === MCP_SERVER,
+    )?.status;
+
+    if (status === "connected") break;
+
+    if (status === "failed" || Date.now() >= deadline) {
+      throw new Error(
+        `Claude Code fixture server did not connect (${status ?? "missing"}).`,
+      );
+    }
+
+    await delay(80);
+  }
 
   await request("ui_panes", client);
   send({ type: "user", message: { role: "user", content: "/delegated-work" } });
@@ -260,4 +284,37 @@ export async function navigate(
   if (!frame) throw new Error("Claude Code did not draw the pane.");
 
   return frame;
+}
+
+/** Wait for the host frame and the requested mod view. */
+export async function waitForClaudePane(
+  page: Page,
+  panel: FrameLocator,
+  params: URLSearchParams,
+) {
+  await page.locator(".frame iframe").waitFor();
+
+  await page
+    .locator(".preview-status[role=status]")
+    .waitFor({ state: "hidden" });
+
+  const error = await page
+    .locator(".preview-status[role=alert]")
+    .allTextContents();
+
+  if (error.length) throw new Error(error.join(", "));
+
+  if (params.has("dw_task") && !params.has("dw_page")) {
+    await panel.locator('[data-press-key="task-back"]').waitFor();
+  } else {
+    await panel.locator("[data-press-key]").first().waitFor();
+
+    await panel
+      .getByText("Loading tasks…", { exact: true })
+      .waitFor({ state: "hidden" });
+  }
+
+  await panel
+    .getByText("Loading messages…", { exact: true })
+    .waitFor({ state: "hidden" });
 }

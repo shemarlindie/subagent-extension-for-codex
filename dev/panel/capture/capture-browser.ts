@@ -72,13 +72,20 @@ export async function devServer(
 export async function withBrowser<T>(
   server: CaptureServer | undefined,
   capture: (browser: Browser) => Promise<T>,
+  { reducedMotion = false } = {},
 ) {
   return withCleanup(
     async () => {
       // Metal GPU rendering on macOS. Headless Chromium otherwise renders on
       // the CPU, which drops frames at 2x.
       const browser = await chromium.launch({
-        args: ["--use-angle=metal", "--ignore-gpu-blocklist", "--enable-gpu"],
+        args: [
+          "--use-angle=metal",
+          "--ignore-gpu-blocklist",
+          "--enable-gpu",
+          // SVG images inherit the browser preference, even with page emulation.
+          ...(reducedMotion ? ["--force-prefers-reduced-motion"] : []),
+        ],
       });
 
       return withCleanup(

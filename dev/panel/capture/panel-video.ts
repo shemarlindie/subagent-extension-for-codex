@@ -3,6 +3,7 @@
 
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 
+import { waitForClaudePane } from "../../claude-code/capture/drawing.ts";
 import { HOST_SETTINGS_KEY } from "../host/host-helpers.ts";
 import { CLAUDE_CODE } from "../presets.ts";
 import {
@@ -195,31 +196,7 @@ export async function waitForPanel(page: Page, panel: FrameLocator) {
     return;
   }
 
-  await page.locator(".frame iframe").waitFor();
-
-  await page
-    .locator(".preview-status[role=status]")
-    .waitFor({ state: "hidden" });
-
-  const error = await page
-    .locator(".preview-status[role=alert]")
-    .allTextContents();
-
-  if (error.length) throw new Error(error.join(", "));
-
-  if (params.has("dw_task") && !params.has("dw_page")) {
-    await panel.locator('[data-press-key="task-back"]').waitFor();
-  } else {
-    await panel.locator("[data-press-key]").first().waitFor();
-
-    await panel
-      .getByText("Loading tasks…", { exact: true })
-      .waitFor({ state: "hidden" });
-  }
-
-  await panel
-    .getByText("Loading messages…", { exact: true })
-    .waitFor({ state: "hidden" });
+  await waitForClaudePane(page, panel, params);
 }
 
 /**

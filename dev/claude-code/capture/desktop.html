@@ -26,6 +26,17 @@
       const drawing = Promise.withResolvers();
       const measured = Promise.withResolvers();
       window.measured = measured.promise;
+      // A missing module export stops the renderer before it can measure.
+      const failed = (event) =>
+        measured.reject(
+          new Error(
+            `Claude Desktop renderer failed to load. ${event.message} Use --tree to inspect the CLI drawing.`,
+          ),
+        );
+      window.addEventListener("error", failed);
+      window.addEventListener("load", () =>
+        window.removeEventListener("error", failed),
+      );
       let live = false;
       window.paint = (tree, interactive) => {
         drawing.resolve(tree);

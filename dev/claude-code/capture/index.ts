@@ -232,18 +232,22 @@ export async function captureClaudeCode(
 
     if (tree) return run();
 
-    await withBrowser(undefined, async (browser) => {
-      const page = await browser.newPage({
-        viewport: tty
-          ? { width: size.width * 12, height: size.height * 22 }
-          : size,
-        deviceScaleFactor: DEFAULT_SCALE,
-        reducedMotion: "reduce",
-      });
+    await withBrowser(
+      undefined,
+      async (browser) => {
+        const page = await browser.newPage({
+          viewport: tty
+            ? { width: size.width * 12, height: size.height * 22 }
+            : size,
+          deviceScaleFactor: DEFAULT_SCALE,
+          reducedMotion: "reduce",
+        });
 
-      page.setDefaultTimeout(8000);
-      await run(page);
-    });
+        page.setDefaultTimeout(8000);
+        await run(page);
+      },
+      { reducedMotion: true },
+    );
   }
 
   await captureRun({ scene, options: values, report }, capture);
