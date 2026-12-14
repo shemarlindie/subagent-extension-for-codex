@@ -12,8 +12,6 @@
     "dev/panel/host/panel.ts",
     "dev/panel/host/field-error-demo.tsx",
     "dev/panel/host/showcase.ts",
-    "dev/panel/capture/panel-video.ts",
-    "dev/panel/capture/comparison.ts",
     "dev/panel/fixture-service/service.ts",
     "dev/service/demo-service.ts",
     "dev/claude-code/fixture-server.ts",
