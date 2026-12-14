@@ -24,7 +24,6 @@ type Opened = {
 
 type Covered = {
   task: string;
-  tab: string;
   offset: number;
   end: ReturnType<typeof chatEnd>;
 };
@@ -55,9 +54,8 @@ export class ChatReader {
     private controller: Controller,
     private host: Pick<Host, "scrollTo" | "redraw">,
     private shown: () => boolean,
-  ) {
-    controller.subscribe(() => this.update());
-  }
+    private page: () => string,
+  ) {}
 
   /** The event the "New" divider follows, in the open task. */
   get newFrom() {
@@ -98,20 +96,17 @@ export class ChatReader {
     this.host.redraw();
   }
 
-  /** Remember what was visible before the list takes over the pane. */
-  showList(offset: number) {
+  /** Remember what was visible before leaving the conversation. */
+  cover(offset: number) {
     const state = this.controller.getSnapshot();
 
     if (state.selected) {
       this.covered = {
         task: state.selected,
-        tab: state.tab,
         offset,
         end: chatEnd(state),
       };
     }
-
-    this.controller.selection.showList();
   }
 
   /** Reports where the pane's window is, on each drawing. */
@@ -162,10 +157,12 @@ export class ChatReader {
       return;
     }
 
+    const page = this.page();
+
     const place =
       state.page === "tasks" && state.browsing && !state.newTask
         ? "list"
-        : `${state.page}:${state.selected ?? ""}:${state.tab}`;
+        : `${state.page}:${state.selected ?? ""}:${page}`;
 
     const moved = place !== this.place;
 
@@ -178,21 +175,16 @@ export class ChatReader {
 
     const covered = this.covered;
 
-    if (covered && (!state.browsing || covered.task !== state.selected)) {
-      this.covered = undefined;
-
-      if (
-        state.page === "tasks" &&
-        covered.task === state.selected &&
-        covered.tab === state.tab
-      ) {
-        this.restore(covered);
-
-        return;
-      }
-    }
-
     const task = this.chatTask();
+
+    if (covered && covered.task !== state.selected) {
+      this.covered = undefined;
+    } else if (covered && task) {
+      this.covered = undefined;
+      this.restore(covered, task);
+
+      return;
+    }
 
     if (!task) {
       if (moved) this.startPage();
@@ -206,29 +198,26 @@ export class ChatReader {
     this.followChat(task, moved);
   }
 
-  private restore(covered: Covered) {
-    const task = this.chatTask();
+  private restore(covered: Covered, task: Task) {
+    const end = chatEnd(this.controller.getSnapshot());
 
-    if (task) {
-      const end = chatEnd(this.controller.getSnapshot());
+    const unchanged =
+      end.id === covered.end.id && end.text === covered.end.text;
 
-      const unchanged =
-        end.id === covered.end.id && end.text === covered.end.text;
-
-      if (!this.opened?.loaded || (this.opened.atLatest && unchanged)) {
-        this.followChat(task, true);
-
-        return;
-      }
-
-      this.opened.atLatest = false;
-    } else if (this.followsEvents() && this.atLatestEvent) {
-      this.startPage();
+    if (!this.opened?.loaded || (this.opened.atLatest && unchanged)) {
+      this.followChat(task, true);
 
       return;
     }
 
-    this.restoreRow = covered.offset;
+    this.opened.atLatest = false;
+    this.restorePosition(covered.offset);
+  }
+
+  /** Return to the reader's row even if new activity displaced its original item. */
+  restorePosition(offset: number) {
+    if (this.followsEvents()) this.atLatestEvent = false;
+    this.restoreRow = offset;
 
     this.scroll({ key: READING_POSITION }, () => {
       this.restoreRow = undefined;
@@ -273,7 +262,7 @@ export class ChatReader {
   }
 
   /** Shows a page from its top, or Activity from its end. */
-  private startPage() {
+  startPage() {
     const events = this.followsEvents();
     if (events) this.atLatestEvent = true;
     this.scroll(events ? "end" : "start");
@@ -320,7 +309,7 @@ export class ChatReader {
     return (
       state.page === "tasks" &&
       !state.browsing &&
-      state.tab === "activity" &&
+      this.page() === "activity" &&
       !state.newTask &&
       Boolean(selectedTask(state))
     );
@@ -332,7 +321,7 @@ export class ChatReader {
 
     return state.page === "tasks" &&
       !state.browsing &&
-      state.tab === "chat" &&
+      this.page() === "conversation" &&
       !state.newTask
       ? selectedTask(state)
       : undefined;

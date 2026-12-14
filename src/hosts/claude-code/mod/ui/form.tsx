@@ -27,7 +27,7 @@ export function FormFooter({
   const { controller, state } = view();
 
   return (
-    <Box flexDirection="column">
+    <Box flexDirection="column" gap="xs">
       {state.formError && <Failure>{state.formError}</Failure>}
       <Actions>
         <Action

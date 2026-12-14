@@ -31,6 +31,8 @@ export async function desktop(
     return file ? route.fulfill(file) : route.abort();
   });
 
+  // Code blocks read the browser theme independently of the pane.
+  await page.emulateMedia({ colorScheme: theme === "dark" ? "dark" : "light" });
   await page.addInitScript((theme) => Object.assign(window, { theme }), theme);
 
   const errors: string[] = [];

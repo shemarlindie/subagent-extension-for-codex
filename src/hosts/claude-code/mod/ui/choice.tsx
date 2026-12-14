@@ -13,8 +13,6 @@ type ChoiceProps = {
   loading?: boolean;
   disabled?: boolean;
   onSelect: (value: string) => void;
-  /** Other controls after the menu. */
-  children?: RenderChildren;
 };
 
 /** A labeled menu of options, or its choice as text while it can't change. */
@@ -27,7 +25,6 @@ export function Choice({
   loading,
   disabled,
   onSelect,
-  children,
 }: ChoiceProps) {
   const chosen = options.find((option) => option.value === value);
 
@@ -45,7 +42,6 @@ export function Choice({
           onSelect={onSelect}
         />
       )}
-      {children}
     </Labeled>
   );
 }

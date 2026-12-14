@@ -2,16 +2,14 @@ import { Choice } from "../../ui/choice.tsx";
 import { Box } from "../../ui/elements.ts";
 import { Help, Warning } from "../../ui/feedback.tsx";
 import { Switch } from "../../ui/switch.tsx";
-import type { DelegateFieldProps } from "./delegate-form.tsx";
+import type { DelegateDraft } from "./delegate-draft.ts";
 
 /** What the worker may do without asking, and who answers when it asks. */
-export function PermissionFields({ dialog, draft }: DelegateFieldProps) {
+export function PermissionFields({ draft }: { draft: DelegateDraft }) {
   const { values, worker, project, permission, update } = draft;
   const { permissions, options, requiredLabel, help, blocked } = permission;
-  const { statuses } = dialog;
 
-  const disabled =
-    statuses.workers !== "ready" || statuses.settings !== "ready";
+  const disabled = !draft.profiles.ready;
 
   if (!worker.info) {
     return disabled || project.pending ? (
@@ -20,7 +18,7 @@ export function PermissionFields({ dialog, draft }: DelegateFieldProps) {
   }
 
   return (
-    <Box flexDirection="column" gap="xs">
+    <Box flexDirection="column" gap="sm">
       {options ? (
         <Choice
           id="delegate-permission"

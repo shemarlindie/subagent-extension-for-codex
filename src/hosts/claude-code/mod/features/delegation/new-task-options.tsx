@@ -4,27 +4,28 @@ import {
 } from "../../../../../core/shared/providers/policy.ts";
 import { titleCase } from "../../../../../core/shared/text.ts";
 import type { NewTaskState } from "../../../../../panel/app/state/types.ts";
-import {
-  workerFor,
-  workerProfiles,
-} from "../../../../../panel/features/delegation/delegation.ts";
+import { isLoaded } from "../../../../../panel/features/attachments/draft-file.ts";
+import { workerFor } from "../../../../../panel/features/delegation/delegation.ts";
+import { advancedDraft } from "../../../../../panel/features/delegation/new-task/new-task-values.ts";
 import {
   modelOption,
   modelOptions,
 } from "../../../../../panel/features/delegation/new-task/options/model-options.ts";
 import { chooseProfileSetting } from "../../../../../panel/features/delegation/new-task/options/profile-choice.ts";
-import {
-  resolvedOptions,
-  settingsSummary,
-} from "../../../../../panel/features/delegation/new-task/options/resolved-options.ts";
+import { resolvedOptions } from "../../../../../panel/features/delegation/new-task/options/resolved-options.ts";
+import { Page } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
+import { Actions } from "../../ui/actions.tsx";
 import { Choice } from "../../ui/choice.tsx";
-import { Disclosure } from "../../ui/disclosure.tsx";
-import { Box } from "../../ui/elements.ts";
-import { Help, Warning } from "../../ui/feedback.tsx";
+import { Box, Text } from "../../ui/elements.ts";
+import { Failure, Help, Warning } from "../../ui/feedback.tsx";
+import { Labeled } from "../../ui/labeled.tsx";
+import { NavRow } from "../../ui/nav-row.tsx";
+import { Section } from "../../ui/section.tsx";
 import { view } from "../../ui/view.ts";
 import { CheckoutChoice } from "./checkout-choice.tsx";
 import type { NewTaskDraft } from "./new-task-draft.ts";
+import { workspaceSummary } from "./task-summary.ts";
 
 type NewTaskOptionsProps = { newTask: NewTaskState; draft: NewTaskDraft };
 
@@ -33,13 +34,18 @@ function ProjectChoice({ newTask, draft }: NewTaskOptionsProps) {
   const { controller, state } = view();
   const projects = draft.choices;
 
+  // The panel's own checkout, when it is the only one, can't change.
   if (
     state.repository &&
     projects.length === 1 &&
     !projects[0]?.project &&
     draft.values.repository
   ) {
-    return null;
+    return (
+      <Labeled label="Project">
+        <Text dimColor>{workspaceSummary(draft.values).label}</Text>
+      </Labeled>
+    );
   }
 
   const { statuses } = newTask;
@@ -72,16 +78,11 @@ function ProjectChoice({ newTask, draft }: NewTaskOptionsProps) {
 function ProfileSettings({ newTask, draft }: NewTaskOptionsProps) {
   const { controller, state } = view();
   const { values, worker, project, options, permission, update } = draft;
-  const { statuses, defaults } = newTask;
+  const { defaults } = newTask;
   const models = modelOptions(project.workers);
 
-  const loading =
-    statuses.workers === "loading" ||
-    statuses.settings === "loading" ||
-    project.pending;
-
-  const disabled =
-    state.busy || statuses.settings !== "ready" || statuses.workers !== "ready";
+  const loading = draft.profiles.loading || project.pending;
+  const disabled = state.busy || !draft.profiles.ready;
 
   // Default returns the profile to the default provider, so it names that
   // provider's model.
@@ -133,7 +134,7 @@ function ProfileSettings({ newTask, draft }: NewTaskOptionsProps) {
   };
 
   return (
-    <Box flexDirection="column" gap="xs">
+    <Box flexDirection="column" gap="sm">
       <Choice
         id="new-task-model"
         label="Model"
@@ -205,47 +206,71 @@ function ProfileSettings({ newTask, draft }: NewTaskOptionsProps) {
   );
 }
 
-/** The composer's options, with the profile's own settings folded away. */
-export function NewTaskOptions(props: NewTaskOptionsProps) {
-  const { state } = view();
-  const { newTask, draft } = props;
-  const { statuses } = newTask;
-  const { values, project, options, permission } = draft;
+type TaskOptionsProps = NewTaskOptionsProps & { onDone: () => unknown };
 
-  const loading =
-    statuses.workers === "loading" || statuses.settings === "loading";
+/**
+ * The composer's project and worker settings, with a way on to the Advanced
+ * form for the rest. Choices apply as they're made.
+ */
+export function NewTaskOptions({ onDone, ...props }: TaskOptionsProps) {
+  const { controller, state } = view();
+  const { draft } = props;
+  const { id, values, profiles } = draft;
+  const { files = [] } = controller.session.get("newTask", id);
 
-  const { summary } = settingsSummary(options, project.workers, permission, [
-    values.model,
-    values.reasoning_effort,
-    permission.value,
-  ]);
+  const advanced = () => {
+    // The files go with the draft, replacing any an earlier form left.
+    controller.session.update("delegate", id, { files, fileErrors: undefined });
+
+    return controller.delegate(advancedDraft(values, profiles.ready));
+  };
 
   return (
-    <Box flexDirection="column" gap="xs">
-      <ProjectChoice {...props} />
-      <Choice
-        id="new-task-profile"
-        label="Profile"
-        value={values.profile}
-        loading={loading && !values.profile}
-        disabled={
-          state.busy ||
-          statuses.settings !== "ready" ||
-          statuses.workers !== "ready"
-        }
-        options={workerProfiles(state.workers).map((profile) => ({
-          value: profile,
-          label: titleCase(profile),
-        }))}
-        onSelect={draft.chooseProfile}
+    <Page
+      title="Task options"
+      subtitle={[
+        values.repository && workspaceSummary(values).label,
+        state.conversation ? "This conversation" : undefined,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+      backLabel="New task"
+      backDisabled={state.busy}
+      onBack={onDone}
+      footer={
+        <Actions>
+          <Action
+            id="new-task-options-done"
+            label="Done"
+            primary
+            onPress={onDone}
+          />
+        </Actions>
+      }
+    >
+      <Section title="Workspace">
+        <ProjectChoice {...props} />
+      </Section>
+      <Section title="Worker">
+        <Choice
+          id="new-task-profile"
+          label="Profile"
+          value={values.profile}
+          loading={profiles.loading && !values.profile}
+          disabled={state.busy || !profiles.ready}
+          options={profiles.options}
+          onSelect={draft.chooseProfile}
+        />
+        <ProfileSettings {...props} />
+        {draft.feedback.error && <Failure>{draft.feedback.error}</Failure>}
+      </Section>
+      <NavRow
+        id="new-task-advanced"
+        label="Advanced task"
+        subtitle="Checkout, revision, permissions and limits"
+        disabled={state.busy || !files.every(isLoaded)}
+        onPress={advanced}
       />
-      <Disclosure
-        id="new-task-settings"
-        title={loading || project.pending ? "Loading settings…" : summary}
-        quiet
-        content={() => <ProfileSettings {...props} />}
-      />
-    </Box>
+    </Page>
   );
 }

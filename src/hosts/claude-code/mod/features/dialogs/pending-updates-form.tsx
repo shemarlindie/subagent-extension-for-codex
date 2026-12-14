@@ -1,4 +1,3 @@
-import { formatOutcomeTimestamp } from "../../../../../panel/features/tasks/chat/timeline/outcome-timestamp.ts";
 import { pendingUpdates } from "../../../../../panel/features/tasks/pending-updates/pending-update-tracker.ts";
 import {
   pendingUpdatesMessage,
@@ -13,6 +12,7 @@ import { MARK_COLUMNS } from "../../ui/marked.tsx";
 import { Checkbox } from "../../ui/option.tsx";
 import { clip } from "../../ui/text.ts";
 import { view } from "../../ui/view.ts";
+import { messageTime } from "../chat/chat-timeline.ts";
 
 /** How much of an update's text its row shows. */
 const SUMMARY_CHARS = 160;
@@ -52,7 +52,7 @@ export function PendingUpdatesForm() {
         const rows = task.updates.map(({ kind, text, timestamp, ...row }) => ({
           ...row,
           title: UPDATE_LABELS[kind],
-          help: `${formatOutcomeTimestamp(timestamp, state.host)} · ${clip(text, SUMMARY_CHARS)}`,
+          help: `${messageTime(timestamp)} · ${clip(text, SUMMARY_CHARS)}`,
         }));
 
         // The task's box alone selects its only update.

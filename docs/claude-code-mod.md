@@ -78,9 +78,9 @@ changes, `dialog:` when a dialog closes or changes kind, and `preview:` when the
 task changes. Closing the composer clears `new-task:`. Include a row ID for
 independent values. Closing the pane keeps the panel alive.
 
-Use `local.set` to change a value and request a redraw. Use `local.hold` when
-another operation already requests one. Use `updateSession` to patch session
-memory and redraw.
+Use `local.set` or `updateSession` to save and redraw. Use `local.hold` or
+`controller.session.update` to save without redrawing. Use `liveTime` for a
+visible clock so updates stop when the user leaves the page.
 
 ## Shared controls and forms
 
@@ -91,23 +91,27 @@ memory and redraw.
   button active.
 - Use `Switch` for settings, `Checkbox` for selection or explicit consent and
   `Choice` for a list of values.
-- Use `Tabs` for views and filters, `Menu` for secondary actions and
-  `Disclosure` for expandable content. Pass expensive content as a function so
-  closed sections do no work.
+- Use `Tabs` to switch views and `NavRow` for destinations. Set `immediate` for
+  actions that stay on the page.
+- Use `Disclosure` for expandable content. Pass expensive content as a function
+  so closed sections do no work.
 
-Use `Field` for text. Echoing a value on every redraw can overwrite newer
-keystrokes. `Field` tracks what the surface already shows, calls `onInput`
-before `onSubmit` and leaves the redraw to the handler. Use
-`onInput={(text) => local.set(key, text)}` for local fields.
+Use `Field` for text. Desktop replaces the input on every redraw. Save drafts
+without redrawing and read the latest value when submitting. Add
+`redrawOn={hasText}` when a button needs to know whether the field is empty.
+Redraw on each edit for live results such as search.
 
 ## Page navigation and layout
 
 Route pages in `app/app.tsx`. A modal dialog replaces the current page in
-`app/dialog-page.tsx`. Use `Page` for a title and back action. Use `Frame` when
-a view needs its own header or footer and `FormFooter` for dialog actions. The
-terminal scrolls the body independently. On Desktop, keep controls in the page
-flow and put navigation at the end of Chat and Activity. Keep reading position
-in `runtime/chat-reader.ts`.
+`app/dialog-page.tsx`. Use `Page` for a title and back action, `Frame` for a
+custom header and `FormFooter` for dialog actions. Desktop scrolls the whole
+page. The terminal scrolls the body independently. Keep controls in the page
+flow and put the composer in the footer.
+
+Route task pages in `features/inspector/task-page.tsx`. The desk and
+Conversation share the Chat data. Only the full Conversation marks messages
+read. Keep scrolling and reading position in `runtime/chat-reader.ts`.
 
 Use `Box` and `Text` from `ui/elements.ts`. Give long labels room to shrink and
 keep actions visible. Let controls wrap or stack with `Labeled` and `isRoomy()`.
@@ -116,9 +120,9 @@ narrow desktop pane still supports graphical controls.
 
 Use the host's spacing and color tokens. Reuse `Icon` with a terminal glyph and
 artwork from `assets/icons/` when available. Use `motion` to respect reduced
-motion. On desktop, `isInteractive` lets animated SVGs keep running across
-redraws. VS Code ignores the flag. Keep interactive SVGs outside buttons and
-supply a text alternative yourself in the terminal, which omits SVGs.
+motion. Use non-interactive SVGs for icons. Interactive frames can show a white
+background in dark mode. Supply a text alternative in the terminal, which omits
+SVGs.
 
 ## Loading and pending UI
 

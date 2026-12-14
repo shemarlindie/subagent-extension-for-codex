@@ -2,9 +2,8 @@ import { Action } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
 import { Box } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
-import { Field } from "../../ui/field.tsx";
-import { Labeled } from "../../ui/labeled.tsx";
-import { Stacked } from "../../ui/stacked.tsx";
+import { Field, hasText } from "../../ui/field.tsx";
+import { Labeled, Stacked } from "../../ui/labeled.tsx";
 import { view } from "../../ui/view.ts";
 
 const PASTED = "page:pasted";
@@ -83,13 +82,14 @@ export function Transfer({ edited }: { edited: boolean }) {
           placeholder="Paste copied settings"
           rows={6}
           value={pasted}
-          onInput={(text) => local.set(PASTED, text)}
+          onInput={(text) => local.hold(PASTED, text)}
+          redrawOn={hasText}
         />
         <Actions>
           <Action
             id="settings-import"
             label="Import"
-            disabled={disabled || !pasted.trim()}
+            disabled={disabled || !hasText(pasted)}
             onPress={importPasted}
           />
         </Actions>

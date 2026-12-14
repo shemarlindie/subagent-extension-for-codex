@@ -1,25 +1,40 @@
-import type { FolderDecision } from "../../../../../core/shared/projects/folder-trust.ts";
 import { readOnlyRole } from "../../../../../core/shared/tasks/model.ts";
-import type { NewTaskState } from "../../../../../panel/app/state/types.ts";
-import { isLoaded } from "../../../../../panel/features/attachments/draft-file.ts";
-import { readFailure } from "../../../../../panel/features/delegation/delegate-reads.ts";
+import type {
+  DialogReadStatus,
+  NewTaskState,
+} from "../../../../../panel/app/state/types.ts";
+import { initialDelegateStatuses } from "../../../../../panel/features/delegation/delegate-reads.ts";
 import {
   projectGit,
-  taskWorkerStatus,
   THREAD_TASK_NOTE,
 } from "../../../../../panel/features/delegation/delegation.ts";
-import { advancedDraft } from "../../../../../panel/features/delegation/new-task/new-task-values.ts";
 import { workspaceNote } from "../../../../../panel/features/delegation/workspace-note.ts";
+import { providerName } from "../../../../../panel/features/providers/provider-name.ts";
 import { Page } from "../../layout/page.tsx";
+import type { Loaded } from "../../runtime/local-state.ts";
 import { Action } from "../../ui/action.tsx";
-import { Box } from "../../ui/elements.ts";
-import { Failure, Help, Warning } from "../../ui/feedback.tsx";
-import { Field } from "../../ui/field.tsx";
+import { Box, Text } from "../../ui/elements.ts";
+import { Help, Warning } from "../../ui/feedback.tsx";
+import { NavRow } from "../../ui/nav-row.tsx";
 import { view } from "../../ui/view.ts";
-import { AttachButton, DraftFiles } from "../attachments/draft-files.tsx";
-import { FolderTrustPrompt } from "../projects/folder-trust-prompt.tsx";
+import {
+  TrustNotice,
+  TrustReview,
+  TrustStartActions,
+} from "./folder-trust-review.tsx";
 import { newTaskDraft } from "./new-task-draft.ts";
 import { NewTaskOptions } from "./new-task-options.tsx";
+import { QuickComposer } from "./quick-composer.tsx";
+import { workerSummary, workspaceSummary } from "./task-summary.ts";
+
+/** The composer's local page: its options or the folder trust a start waits on. */
+const VIEW = "new-task:view";
+
+/**
+ * The task list's settings reads. Leaving for another page, such as Settings,
+ * or changing scope reads them again.
+ */
+const QUICK_SETTINGS = "page:quick-start:settings:";
 
 /** Says how a task will edit a project with no commit, when it matters. */
 export const WorkspaceNote = (props: Parameters<typeof workspaceNote>[0]) => {
@@ -35,131 +50,174 @@ export const WorkspaceNote = (props: Parameters<typeof workspaceNote>[0]) => {
 };
 
 /**
- * Starts a task from a first message, sent with Enter. **More options** opens
- * the Advanced task form with the same choices.
+ * Starts a task from a first message, sent with Enter. Rows above it show the
+ * workspace and worker, and open their options and the Advanced task form.
  */
 export function NewTaskPage({ newTask }: { newTask: NewTaskState }) {
-  const { controller, state } = view();
+  const { controller, state, local } = view();
   const draft = newTaskDraft(newTask);
-  const { id, values, worker, project } = draft;
-  const { files = [] } = controller.session.get("newTask", id);
-  const { statuses, defaults, errors } = newTask;
-  const reads = Object.values(statuses);
-  const { ready, info } = taskWorkerStatus(state.workers, worker);
-  const { prompt, error, set } = draft.feedback;
+  const { values, worker, project, options, profiles, feedback } = draft;
+  const { prompt } = feedback;
+  const show = (page?: "options" | "trust") => local.navigate(VIEW, page);
+  const page = local.get<string>(VIEW);
 
-  const canStart =
-    ready &&
-    reads.every((status) => status === "ready") &&
-    !project.pending &&
-    !state.busy &&
-    Boolean(values.repository);
-
-  const start = async (decision?: FolderDecision) => {
-    // The message can be newer than the last drawing.
-    const { draft: latest } = controller.session.get("newTask", id);
-    const description = latest.description?.trim();
-    if (!canStart || !description) return;
-    set();
-
-    const failure = await controller.newTasks.start(
-      {
-        ...values,
-        description,
-        // Another project's checkout starts from its own HEAD.
-        revision:
-          values.repository === state.repository ? values.revision : "HEAD",
-      },
-      worker.provider,
-      undefined,
-      decision,
+  if (page === "options") {
+    return (
+      <NewTaskOptions newTask={newTask} draft={draft} onDone={() => show()} />
     );
+  }
 
-    set(failure);
-  };
+  if (page === "trust" && prompt) {
+    const cancel = () => {
+      feedback.set();
+      show();
+    };
 
-  const advanced = () => {
-    // The files go with the draft, replacing any an earlier form left.
-    controller.session.update("delegate", id, { files, fileErrors: undefined });
-
-    return controller.delegate(
-      advancedDraft(
-        values,
-        statuses.settings === "ready" && statuses.workers === "ready",
-      ),
+    return (
+      <Page
+        title="Folder trust"
+        subtitle={`${providerName("codex", state.workers)} · ${workspaceSummary(values).label}`}
+        backLabel="New task"
+        backDisabled={state.busy}
+        onBack={() => show()}
+        footer={
+          <TrustStartActions
+            prompt={prompt}
+            onChoose={draft.start}
+            onCancel={cancel}
+          />
+        }
+      >
+        <TrustReview prompt={prompt} />
+      </Page>
     );
-  };
+  }
+
+  const loading = profiles.loading || project.pending;
 
   return (
     <Page
       title="New task"
-      fromEnd
       subtitle={state.conversation ? THREAD_TASK_NOTE : undefined}
       backLabel="Tasks"
       backDisabled={state.busy}
       onBack={() => controller.selection.back()}
-    >
-      <Box flexDirection="column" gap="xs">
-        <Field
-          id="new-task-message"
-          placeholder="What would you like to work on?"
-          rows={5}
-          value={values.description}
-          autoFocus
-          onInput={(description) => draft.update({ description })}
-          onSubmit={() => start()}
-        />
-        <DraftFiles scope="newTask" id={id} />
-        <Box columnGap="xs" alignItems="center">
-          <Box flexGrow={1}>
-            <AttachButton scope="newTask" id={id} />
-          </Box>
-          <Action
-            id="new-task-advanced"
-            label="More options…"
-            quiet
-            disabled={state.busy || !files.every(isLoaded)}
-            onPress={advanced}
-          />
-          <Action
-            id="new-task-start"
-            label={state.busy ? "Starting…" : "Start task"}
-            primary
-            disabled={!canStart || !values.description.trim()}
-            onPress={() => start()}
+      footer={
+        <Box flexDirection="column" gap="xs">
+          <Help>Quick start</Help>
+          <QuickComposer
+            id="new-task"
+            newTask={newTask}
+            draft={draft}
+            placeholder="What would you like to work on?"
+            rows={4}
+            autoFocus
+            onRetry={() => controller.newTasks.retry(newTask.request)}
           />
         </Box>
-        {info?.readiness?.ready === false ? (
-          <Failure>{info.readiness.message}</Failure>
-        ) : (
-          error && <Failure>{error}</Failure>
-        )}
-        {reads.includes("error") && (
-          <Box columnGap="sm" alignItems="center">
-            <Failure>{readFailure(errors)}</Failure>
-            <Action
-              id="new-task-retry"
-              label="Retry loading"
-              onPress={() => controller.newTasks.retry(newTask.request)}
-            />
-          </Box>
-        )}
-        {prompt && (
-          <FolderTrustPrompt
-            prompt={prompt}
-            onChoose={start}
-            onCancel={() => set()}
-          />
-        )}
-      </Box>
-      <Box flexDirection="column" gap="xs">
-        <NewTaskOptions newTask={newTask} draft={draft} />
-        <WorkspaceNote
-          git={projectGit(state, values.repository)}
-          savedStrategy={defaults?.task.workspace_strategy}
-          readOnly={readOnlyRole(worker.profile)}
+      }
+    >
+      <Box flexDirection="column">
+        <NavRow
+          id="new-task-workspace"
+          icon="code"
+          {...workspaceSummary(values)}
+          detail="Workspace"
+          disabled={state.busy}
+          onPress={() => show("options")}
+        />
+        <NavRow
+          id="new-task-worker"
+          icon="agent"
+          {...workerSummary(draft, loading ? undefined : options)}
+          detail="Options"
+          disabled={state.busy}
+          onPress={() => show("options")}
         />
       </Box>
+      <WorkspaceNote
+        git={projectGit(state, values.repository)}
+        savedStrategy={newTask.defaults?.task.workspace_strategy}
+        readOnly={readOnlyRole(worker.profile)}
+      />
+      {prompt && <TrustNotice prompt={prompt} onReview={() => show("trust")} />}
     </Page>
+  );
+}
+
+/** A pane read's status, as a form's reads report theirs. */
+function readStatus({ loading, error }: Loaded<unknown>): DialogReadStatus {
+  if (loading) return "loading";
+
+  return error ? "error" : "ready";
+}
+
+/**
+ * The task list's composer, which starts a task without leaving the list. It
+ * shares the New task page's draft, and **More options** opens that page.
+ */
+export function QuickStart() {
+  const { controller, state, local } = view();
+
+  // The list keeps projects, workers and context current. The loader keeps
+  // the latest settings read with the profile choices saved since.
+  const read = local.load(QUICK_SETTINGS + state.scopeVersion, () =>
+    controller.newTasks.readDefaults(),
+  );
+
+  const settings = readStatus(read);
+
+  const defaults =
+    settings === "ready" ? controller.newTasks.savedDefaults() : undefined;
+
+  const newTask: NewTaskState = {
+    scope: state.scopeVersion,
+    request: 0,
+    statuses: { ...initialDelegateStatuses(state), settings },
+    ...(defaults ? { defaults } : {}),
+    ...(read.error ? { errors: { settings: read.error } } : {}),
+  };
+
+  const draft = newTaskDraft(newTask);
+  const { prompt } = draft.feedback;
+  const workspace = workspaceSummary(draft.values);
+
+  return (
+    <Box flexDirection="column" gap="xs">
+      <Box columnGap="sm" alignItems="center">
+        <Box flexGrow={1} flexShrink={1}>
+          <Text weight="medium">Quick start</Text>
+        </Box>
+        <Action
+          id="quick-start-more"
+          hotkey="n"
+          label="More options"
+          disabled={!state.connected || state.busy}
+          onPress={() => controller.newTasks.open()}
+        />
+      </Box>
+      <Text dimColor size="footnote" wrap="truncate-end">
+        {[workspace.label, workspace.subtitle].filter(Boolean).join(" · ")}
+      </Text>
+      {prompt ? (
+        <Box flexDirection="column" gap="sm">
+          <TrustReview prompt={prompt} />
+          <TrustStartActions
+            prompt={prompt}
+            onChoose={draft.start}
+            onCancel={() => draft.feedback.set()}
+          />
+        </Box>
+      ) : (
+        <QuickComposer
+          id="quick-start"
+          newTask={newTask}
+          draft={draft}
+          placeholder="Describe a task…"
+          rows={2}
+          onRetry={() => local.clear(QUICK_SETTINGS)}
+        />
+      )}
+    </Box>
   );
 }

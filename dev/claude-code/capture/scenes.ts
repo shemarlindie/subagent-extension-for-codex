@@ -5,24 +5,24 @@ export function captureScenes(global: boolean) {
     { wait: "task-preview-stacked-questions" },
   ];
 
-  const menu = [...list, "menu-panel"];
+  const menu = [...list, "list-manage"];
 
   const projects = [
     ...menu,
     ...(global
       ? []
       : [
-          "panel-all",
-          { wait: "All conversations", absent: "panel-all" },
-          "menu-panel",
+          "manage-all",
+          { wait: "All conversations", absent: "manage-all" },
+          "list-manage",
         ]),
-    "panel-projects",
+    "manage-projects",
   ];
 
   const removal = [
     ...projects,
-    "menu-project-/demo/project",
-    "project-/demo/project-remove",
+    "project-/demo/project",
+    "project-remove",
     "toggle-remove-tasks",
     { wait: "toggle-discard-changes" },
   ];
@@ -30,26 +30,35 @@ export function captureScenes(global: boolean) {
   return {
     task: [
       ...(global ? ["task-preview-stacked-questions"] : []),
+      { wait: "review-request", absent: "Loading messages…" },
+    ],
+    input: [
+      ...(global ? ["task-preview-stacked-questions"] : []),
+      "review-request",
       { wait: "question-step-0" },
     ],
     list,
-    chat: [{ wait: "plan", absent: "Loading messages…" }],
-    changes: ["tab-changes", { wait: "file-added.txt", absent: "Loading…" }],
+    chat: [
+      "conversation",
+      { wait: "conversation-activity", absent: "Loading messages…" },
+    ],
+    changes: ["tab-changes", { wait: "added.txt", absent: "Loading…" }],
     settings: [
       ...menu,
-      "panel-settings",
+      "manage-settings",
+      "settings-task",
       { wait: "setting-task-worktree_branch_prefix" },
     ],
     checkout: [
       ...menu,
-      "panel-advanced",
+      "manage-advanced",
       "delegate-project",
       "delegate-project-group-/demo/mobile",
       { wait: "delegate-project-/demo/worktrees/d104/mobile" },
     ],
     projects: [
       ...projects,
-      "disclosure-worktrees-/demo/mobile",
+      "project-/demo/mobile",
       { wait: "/demo/worktrees/d104/mobile" },
     ],
     removal,

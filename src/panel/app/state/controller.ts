@@ -213,7 +213,7 @@ export class Controller {
     // Shows the started task on its Chat tab.
     created: async (task, arrival) => {
       this.session.update("task", task.id, arrival);
-      this.selectStarted(task);
+      this.selectStarted(task, true);
       await this.refresh().catch(this.report);
       await this.share().catch(this.report);
     },
@@ -970,9 +970,9 @@ export class Controller {
   }
 
   /** Lists and selects a task this panel just started. */
-  private selectStarted(task: Task) {
+  private selectStarted(task: Task, sentDraft = Boolean(this.state.newTask)) {
     // Starting a task while composing, here or from Advanced, sends the draft.
-    if (this.state.newTask) {
+    if (sentDraft) {
       this.session.remove("newTask", newTaskSessionId(this.state.conversation));
     }
 

@@ -1,9 +1,9 @@
 import type { ProjectDialog } from "../../../../../panel/app/state/types.ts";
 import { Action } from "../../ui/action.tsx";
 import { Box } from "../../ui/elements.ts";
-import { Field } from "../../ui/field.tsx";
+import { Field, hasText } from "../../ui/field.tsx";
 import { FormFooter } from "../../ui/form.tsx";
-import { Stacked } from "../../ui/stacked.tsx";
+import { Stacked } from "../../ui/labeled.tsx";
 import { view } from "../../ui/view.ts";
 import { dialogField } from "../dialogs/dialog-field.ts";
 
@@ -13,7 +13,7 @@ const BROWSING = "dialog:browsing";
 export function ProjectForm({ dialog }: { dialog: ProjectDialog }) {
   const { controller, local, state } = view();
 
-  const [repository, setRepository] = dialogField(
+  const repository = dialogField(
     "project",
     "repository",
     dialog.repository ?? "",
@@ -35,7 +35,7 @@ export function ProjectForm({ dialog }: { dialog: ProjectDialog }) {
 
       // The form may have closed while the picker was open.
       if (picked.repository && controller.getSnapshot().dialog === dialog) {
-        setRepository(picked.repository);
+        repository.save(picked.repository);
       }
     } finally {
       local.set(BROWSING, false);
@@ -51,17 +51,18 @@ export function ProjectForm({ dialog }: { dialog: ProjectDialog }) {
         <Field
           id="project-repository"
           placeholder="/absolute/path/to/folder"
-          value={repository}
+          value={repository.value}
           rows={2}
           autoFocus
-          onInput={setRepository}
+          onInput={repository.save}
+          redrawOn={hasText}
           onSubmit={add}
         />
       </Stacked>
       <FormFooter
         label="Add project"
-        disabled={browsing || !repository.trim()}
-        onSubmit={() => add(repository)}
+        disabled={browsing || !hasText(repository.value)}
+        onSubmit={() => add(repository.value)}
       >
         <Action
           id="project-browse"

@@ -173,6 +173,14 @@ task there through completion. Use **Open in sidebar** above the composer or on
 a task's original chat preview to return to that task. Chat previews require a
 successful `start_task` result with a task ID for this conversation.
 
+- Start from **Quick start** under the list. **More options** keeps the draft
+  and files. Open **Task options** for the worker and project, then **Advanced
+  task** for the checkout, revision, permissions and limits.
+- A task opens on its latest update, plan and any request for input. Open
+  **Conversation** for full replies or a single turn. **More** shows reply
+  actions. **Activity** opens individual events and their data.
+- **Changes** summarizes recorded edits for the task or its latest turn. Use
+  **Ask Claude Code** to draft a review request. Send it when ready.
 - Review oversized requests in the standalone console. You can still deny a
   permission request in the pane.
 - **Attach** accepts a file path, absolute or relative to the session folder.
@@ -183,17 +191,12 @@ successful `start_task` result with a task ID for this conversation.
   image description. The pane can display SVGs outside the terminal. HTML and
   JPEG visuals have no inline preview. If an image exceeds the drawing limit,
   the pane shows a message in its place.
-- On Desktop, use the selector below Chat or Activity to switch views. The back
-  arrow beside the task title returns to the list.
-- Desktop shows message actions on hover or keyboard focus. The terminal keeps
-  them visible.
-- Menus open in place in the terminal. Press Tab to move between buttons and
-  Enter to activate one. Use the arrow keys in selection fields.
-- In either task form, **Choose** searches checkouts by project, branch or path.
+- In the terminal, press Tab to move between buttons and Enter to activate one.
+  Use the arrow keys in selection fields.
 - **Previous** and **Next** page through long removal previews. Search filters
   the preview. Removal still applies to the full selection.
-- Use **Queue** and the **Undo** and **Redo** menu items in place of keyboard
-  shortcuts. The task list has no Shift range selection.
+- Use **Queue** for later messages and **Manage** for **Undo** and **Redo**. Use
+  **Select** for bulk actions. The list has no Shift range selection.
 
 In narrow terminals, Claude Code may delay opening the pane. Enter
 `/delegated-work` to open it yourself. If the pane can't connect after a

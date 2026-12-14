@@ -5,8 +5,7 @@ import type {
   SettingsPageDialog,
 } from "../../../../panel/app/state/types.ts";
 import { THREAD_TASK_NOTE } from "../../../../panel/features/delegation/delegation.ts";
-import { FileDialogPage } from "../features/changes/file-dialog.tsx";
-import { DelegateForm } from "../features/delegation/delegate-form.tsx";
+import { delegateContent } from "../features/delegation/delegate-form.tsx";
 import { PendingUpdatesForm } from "../features/dialogs/pending-updates-form.tsx";
 import {
   ArchiveForm,
@@ -21,16 +20,28 @@ import { view } from "../ui/view.ts";
 
 type ModalDialog = Exclude<DialogState, SettingsPageDialog>;
 
+function handoffSubtitle(dialog: Extract<ModalDialog, { kind: "handoff" }>) {
+  if (dialog.target?.kind !== "changes") return dialog.task.title;
+
+  return dialog.target.scope === "turn"
+    ? "Changes · This turn"
+    : "Changes · Whole task";
+}
+
 /** A dialog's title and form. */
-function dialogContent(
-  dialog: ModalDialog,
-): { title: string; subtitle?: string; form: RenderChildren } | undefined {
+function dialogContent(dialog: ModalDialog):
+  | {
+      title: string;
+      subtitle?: string;
+      form: RenderChildren;
+      footer?: RenderChildren;
+    }
+  | undefined {
   switch (dialog.kind) {
     case "handoff":
       return {
-        title: dialog.target
-          ? `Ask Claude Code about this ${dialog.target.kind}`
-          : "Bring task to Claude Code",
+        title: dialog.target ? "Ask Claude Code" : "Bring to Claude Code",
+        subtitle: handoffSubtitle(dialog),
         form: <HandoffForm dialog={dialog} />,
       };
     case "pending-updates":
@@ -47,11 +58,6 @@ function dialogContent(
             ? "Stop and archive task?"
             : `Stop and archive ${dialog.tasks.length} tasks?`,
         form: <ArchiveForm dialog={dialog} />,
-      };
-    case "file":
-      return {
-        title: dialog.path,
-        form: <FileDialogPage task={dialog.task} path={dialog.path} />,
       };
     case "worktree":
       return {
@@ -76,9 +82,10 @@ function dialogContent(
       return {
         title: "Advanced task",
         ...(view().state.conversation ? { subtitle: THREAD_TASK_NOTE } : {}),
-        form: <DelegateForm dialog={dialog} />,
+        ...delegateContent(dialog),
       };
-    // Requests and attachments open in place.
+    // The pane uses its own request and preview pages.
+    case "file":
     case "respond":
     case "attachment":
     case "draft-attachment":
@@ -96,6 +103,7 @@ export function DialogPage({ dialog }: { dialog: ModalDialog }) {
     <Page
       title={content.title}
       subtitle={content.subtitle}
+      footer={content.footer}
       backLabel="Back"
       backDisabled={state.busy}
       onBack={() => controller.dismiss()}

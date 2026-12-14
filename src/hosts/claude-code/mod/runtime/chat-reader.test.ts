@@ -19,14 +19,29 @@ test("returning to Chat keeps new replies unread at the covered row until the re
   });
 
   const host = { scrollTo: vi.fn(async () => {}), redraw: vi.fn() };
-  const reader = new ChatReader(controller, host, () => true);
+  let page = "desk";
+
+  const reader = new ChatReader(
+    controller,
+    host,
+    () => true,
+    () => page,
+  );
+
+  controller.subscribe(() => reader.update());
 
   const read = vi
     .spyOn(controller.taskActions.unread, "readThrough")
     .mockResolvedValue();
 
   reader.update();
-  reader.showList(19);
+  expect(read).not.toHaveBeenCalled();
+  page = "conversation";
+  reader.update();
+  reader.cover(19);
+  page = "desk";
+  reader.update();
+  controller.selection.showList();
   read.mockClear();
 
   transport.handler = (name) =>
@@ -48,6 +63,9 @@ test("returning to Chat keeps new replies unread at the covered row until the re
 
   await controller.refresh();
   await controller.selection.select("one");
+  expect(read).not.toHaveBeenCalled();
+  page = "conversation";
+  reader.update();
   await vi.advanceTimersByTimeAsync(200);
 
   expect(host.scrollTo).toHaveBeenCalledExactlyOnceWith(

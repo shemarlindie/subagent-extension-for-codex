@@ -7,36 +7,28 @@ import { titleCase } from "../../../../../core/shared/text.ts";
 import type { Task } from "../../../../../panel/app/state/types.ts";
 import { checkoutLabel } from "../../../../../panel/features/projects/selectors.ts";
 import { openAsk } from "../../../../../panel/features/tasks/chat/chat-model.ts";
+import { pendingQuestions } from "../../../../../panel/features/tasks/list/selectors.ts";
 import { taskWorkerIconName } from "../../../../../panel/features/tasks/list/worker-profile-icons.ts";
-import { isPinned } from "../../../../../panel/features/tasks/pins/pin-order.ts";
-import { IconAction } from "../../ui/action.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Icon } from "../../ui/icon.tsx";
-import { Menu } from "../../ui/menu.tsx";
-import { SignalRowButton } from "../../ui/row-button.tsx";
-import { clip } from "../../ui/text.ts";
-import { isRoomy, view } from "../../ui/view.ts";
-import { TaskDot } from "./task-dot.tsx";
-
-/** The most details show, so titles keep the rest of the row. */
-const DETAILS_CHARS = 40;
-const NARROW_DETAILS_CHARS = 16;
+import { RowButton } from "../../ui/row-button.tsx";
+import { view } from "../../ui/view.ts";
+import { TaskTitle } from "./task-dot.tsx";
 
 type TaskRowProps = {
   task: Task;
+  /** The open task, or the last one closed, which the list marks. */
   current: boolean;
-  /** Whether the task is selected, while selecting. */
-  picked?: boolean;
   /** The task's project, where the list mixes projects. */
   project?: string;
-  onPick: () => void;
-  /** Moves a pinned task by one place, when it can. */
-  moves?: { up?: () => void; down?: () => void };
+  /** Turns the row into a checkbox, while selecting. */
+  pick?: { picked: boolean; toggle: () => void };
 };
 
-/** Names a row for assistive tools, with what its icon and dot show. */
-const rowLabel = (task: Task) =>
+/** Names a row for assistive tools, and for clients that show only labels. */
+const rowLabel = (task: Task, picked?: boolean) =>
   [
+    picked !== undefined && (picked ? "Selected" : "Not selected"),
     task.title,
     checkoutLabel(task),
     view().state.panelSettings.row_icons && titleCase(task.worker_profile),
@@ -46,135 +38,55 @@ const rowLabel = (task: Task) =>
     .filter(Boolean)
     .join(", ");
 
-/** What a row says after its title, as far as it fits. */
-function rowDetails(task: Task, project: string | undefined) {
+/** What the task is doing or waiting for, in a few words. */
+function statusDetail(task: Task) {
+  const questions = pendingQuestions(task).length;
+
+  if (questions) {
+    return questions === 1 ? "1 question" : `${questions} questions`;
+  }
+
+  if (task.pending_input) return `Needs input · ${task.pending_input.tool}`;
+
+  if (task.status === "running" && task.live_activity) {
+    return task.live_activity.text;
+  }
+
+  return openAsk(task) ?? rowStatus(task).label;
+}
+
+/** A task in the list, which opens it, or picks it while selecting. */
+export function TaskRow({ task, current, project, pick }: TaskRowProps) {
+  const { controller, state } = view();
   const plan = pinnedPlan(task.plan);
   const progress = plan && planProgress(plan.steps);
 
-  const details = [
-    project,
-    progress && `${progress.done}/${progress.total}`,
-  ].filter((detail) => typeof detail === "string");
-
-  return clip(
-    details.join(" · "),
-    isRoomy() ? DETAILS_CHARS : NARROW_DETAILS_CHARS,
-  );
-}
-
-/** A task in the list, with its actions behind a menu. */
-export function TaskRow({
-  task,
-  current,
-  picked,
-  project,
-  onPick,
-  moves,
-}: TaskRowProps) {
-  const { controller, state } = view();
-  const { taskActions } = controller;
-  const pinned = isPinned(task);
-  const ask = openAsk(task);
-  const selecting = picked !== undefined;
-  const checkout = checkoutLabel(task);
-  const details = rowDetails(task, checkout ? undefined : project);
+  const subtitle = [statusDetail(task), project, checkoutLabel(task)]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <Box key={task.id} alignItems="flex-start">
+    <RowButton
+      id={`task-${task.id}`}
+      label={rowLabel(task, pick?.picked)}
+      onPress={pick ? pick.toggle : () => controller.selection.select(task.id)}
+    >
+      {pick && <Icon name={pick.picked ? "checkbox-on" : "checkbox-off"} />}
+      {state.panelSettings.row_icons && (
+        <Icon name={taskWorkerIconName(task.worker_profile)} dim />
+      )}
       <Box flexDirection="column" flexGrow={1} flexShrink={1}>
-        <SignalRowButton
-          id={`task-${task.id}`}
-          label={rowLabel(task)}
-          signal={<TaskDot task={task} />}
-          onPress={
-            selecting ? onPick : () => controller.selection.select(task.id)
-          }
-        >
-          <Box
-            columnGap="sm"
-            alignItems="flex-start"
-            flexGrow={1}
-            flexShrink={1}
-          >
-            <Box
-              columnGap={1}
-              flexGrow={1}
-              flexShrink={1}
-              alignItems="flex-start"
-            >
-              {state.panelSettings.row_icons && (
-                <Box height={1} alignItems="center" flexShrink={0}>
-                  <Icon name={taskWorkerIconName(task.worker_profile)} dim />
-                </Box>
-              )}
-              <Box flexDirection="column" flexShrink={1}>
-                <Text
-                  weight={current || task.unread ? "semibold" : "regular"}
-                  wrap="truncate-end"
-                >
-                  {task.title}
-                </Text>
-                {checkout && (
-                  <Text dimColor size="footnote">
-                    {[project, checkout].filter(Boolean).join(" · ")}
-                  </Text>
-                )}
-                {ask && (
-                  <Text dimColor size="footnote" wrap="truncate-end">
-                    {ask}
-                  </Text>
-                )}
-              </Box>
-            </Box>
-            {details && (
-              <Box flexShrink={0} height={1} alignItems="center">
-                <Text dimColor size="footnote" tabular>
-                  {details}
-                </Text>
-              </Box>
-            )}
-          </Box>
-        </SignalRowButton>
+        <TaskTitle task={task} current={current} />
+        <Text dimColor size="footnote" wrap="truncate-end">
+          {subtitle}
+        </Text>
       </Box>
-      {/* Centers the button on the row's first line. */}
-      <Box flexShrink={0} paddingTop={0.2}>
-        {selecting ? (
-          <IconAction
-            id={`pick-${task.id}`}
-            icon={picked ? "checkbox-on" : "checkbox-off"}
-            label={`${picked ? "Deselect" : "Select"} ${task.title}`}
-            onPress={onPick}
-          />
-        ) : (
-          <Menu
-            id={`task-${task.id}`}
-            items={[
-              { id: "select", label: "Select", onPress: onPick },
-              {
-                id: "read",
-                label: task.unread ? "Mark read" : "Mark unread",
-                onPress: () => taskActions.unread.toggle(task),
-              },
-              {
-                id: "pin",
-                label: pinned ? "Unpin" : "Pin",
-                onPress: () => taskActions.pins.setPinned([task], !pinned),
-              },
-              moves?.up && { id: "up", label: "Move up", onPress: moves.up },
-              moves?.down && {
-                id: "down",
-                label: "Move down",
-                onPress: moves.down,
-              },
-              {
-                id: "archive",
-                label: "Archive",
-                onPress: () => taskActions.archive.archive([task]),
-              },
-            ]}
-          />
-        )}
-      </Box>
-    </Box>
+      {progress && (
+        <Text dimColor size="footnote" tabular>
+          {`${progress.done}/${progress.total}`}
+        </Text>
+      )}
+      {!pick && <Icon name="closed" size={13} dim />}
+    </RowButton>
   );
 }

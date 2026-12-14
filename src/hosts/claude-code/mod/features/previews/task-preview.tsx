@@ -43,7 +43,6 @@ export function TaskPreview({ task, previews }: TaskPreviewProps) {
           id="pin-preview"
           quiet
           icon={pinned ? "unpin" : "pin"}
-          iconSize={14}
           label={pinned ? "Unpin" : "Pin"}
           onPress={() => previews.pin(task.id)}
         />

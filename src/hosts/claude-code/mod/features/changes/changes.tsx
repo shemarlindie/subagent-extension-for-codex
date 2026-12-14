@@ -1,160 +1,247 @@
-import {
-  CHANGES_NOTE,
-  SCOPES,
-  worktreeCommands,
-} from "../../../../../panel/features/changes/changes-text.ts";
-import { changesSummary } from "../../../../../panel/features/changes/read-changes.ts";
-import type { ChangesState } from "../../../../../panel/features/changes/types.ts";
-import {
-  firstUnviewed,
-  isViewed,
-} from "../../../../../panel/features/changes/viewed-files.ts";
+import { SCOPES } from "../../../../../panel/features/changes/changes-text.ts";
+import type {
+  ChangeList,
+  ChangesState,
+} from "../../../../../panel/features/changes/types.ts";
 import { gitInitCommand } from "../../../../../panel/features/projects/selectors.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
+import { Page } from "../../layout/page.tsx";
 import { Action, IconAction } from "../../ui/action.tsx";
 import { CommandLine } from "../../ui/command-line.tsx";
 import { Box, Select, Text } from "../../ui/elements.ts";
-import { Empty, Failure, Help, Loading } from "../../ui/feedback.tsx";
+import { Facts, type Fact } from "../../ui/facts.tsx";
+import { Failure, Help, Loading } from "../../ui/feedback.tsx";
+import { Icon } from "../../ui/icon.tsx";
+import { Marked } from "../../ui/marked.tsx";
 import { view } from "../../ui/view.ts";
-import { ChangedFiles } from "./changed-files.tsx";
-import { WorktreeActions } from "./worktree-actions.tsx";
+import { showPage, taskHeading } from "../inspector/navigation.ts";
+import {
+  Counts,
+  countWidth,
+  fileCount,
+  fileLine,
+  FileList,
+} from "./file-list.tsx";
+import { worktreeCleanup } from "./worktree-actions.tsx";
 
 type ChangesProps = { task: Task; changes: ChangesState | undefined };
 
-/** Where the changes are, how to get at them, and which part is shown. */
-function ChangesHeader({ task, changes }: ChangesProps) {
+/** The scope picker, with the refresh that reads the scope again. */
+function ScopeRow({ task, changes }: ChangesProps) {
   const { controller } = view();
-  const data = changes?.data;
-  const files = data?.files ?? [];
-  const { viewedChanges } = controller.session.get("task", task.id);
-  const loading = changes?.loading ?? (!data && !changes?.error);
-  const viewed = files.filter((file) => isViewed(viewedChanges, file)).length;
-  const resumeAt = firstUnviewed(viewedChanges, files);
-  const commands = worktreeCommands(task);
-
-  const summary = [
-    ...(data ? [changesSummary({ ...data, files: files.length })] : []),
-    ...(files.length ? [`${viewed} of ${files.length} viewed`] : []),
-    ...(loading && data ? ["Refreshing…"] : []),
-  ].join(" · ");
-
-  const totals = <Text weight="medium">{summary}</Text>;
+  const loading = changes?.loading ?? !changes?.error;
 
   return (
-    <Box flexDirection="column" gap="xs">
-      <Box columnGap="xs" alignItems="center">
-        <Box flexGrow={1} flexShrink={1}>
-          {task.turn > 1 ? (
-            <Select
-              key="changes-scope"
-              value={changes?.scope ?? "task"}
-              options={SCOPES}
-              onSelect={(value) =>
-                controller.run(() =>
-                  controller.changes.loadChanges(
-                    value === "turn" ? "turn" : "task",
-                  ),
-                )
-              }
-            />
-          ) : (
-            totals
-          )}
-        </Box>
-        {resumeAt && (
-          <Action
-            id="preview-all"
-            label="Review files"
-            onPress={() =>
-              controller.open({ kind: "file", task, path: resumeAt.path })
-            }
-          />
-        )}
-        <IconAction
-          id="changes-refresh"
-          icon="refresh"
-          label="Refresh"
-          disabled={loading}
-          onPress={() => controller.changes.loadChanges()}
+    <Box columnGap="xs" alignItems="center">
+      {task.turn > 1 ? (
+        <Select
+          key="changes-scope"
+          value={changes?.scope ?? "task"}
+          options={SCOPES}
+          onSelect={(value) =>
+            controller.run(() =>
+              controller.changes.loadChanges(
+                value === "turn" ? "turn" : "task",
+              ),
+            )
+          }
         />
-      </Box>
-      <Box flexDirection="column">
-        {task.turn > 1 && totals}
-        <Help>{CHANGES_NOTE}</Help>
-      </Box>
-      {task.workspace_removed && (
-        <Help>The worktree was removed. Recorded edits remain available.</Help>
+      ) : (
+        <Help>Whole task</Help>
       )}
-      {commands.length > 0 && (
-        <Box flexDirection="column">
-          {commands.map((command) => (
-            <CommandLine {...command} />
-          ))}
-        </Box>
-      )}
-      <WorktreeActions task={task} changes={changes} />
+      <Box flexGrow={1} />
+      {loading && changes?.data && <Help>Updating…</Help>}
+      <IconAction
+        id="changes-refresh"
+        icon="refresh"
+        label="Refresh"
+        disabled={loading}
+        onPress={() => controller.changes.loadChanges()}
+      />
     </Box>
   );
 }
 
-/** The Changes tab: what the task changed, from recorded tool edits. */
-export function Changes({ task }: { task: Task }) {
-  const { state } = view();
-  const changes = state.changes?.task === task.id ? state.changes : undefined;
+/** Why some edits are missing from the list, and how Git would record them. */
+function MissingEdits({ task, data }: { task: Task; data: ChangeList }) {
+  if (!data.unrecorded_commands) return null;
+
+  if (!task.no_git) {
+    return (
+      <Marked mark={<Icon name="alert" />}>
+        <Box flexShrink={1}>
+          <Help>Some changes made by commands weren’t recorded.</Help>
+        </Box>
+      </Marked>
+    );
+  }
+
+  return (
+    <Box flexDirection="column" gap="xs">
+      <Text weight="semibold">No Git repository</Text>
+      <Text>
+        Edits made by commands weren’t recorded because this folder has no Git.
+        Initialize Git to record them from the next turn.
+      </Text>
+      <CommandLine
+        label="Set up Git"
+        command={gitInitCommand(task.repository)}
+      />
+    </Box>
+  );
+}
+
+/** The scope's files and totals, or what stands in for them. */
+function RecordedFiles({ task, changes }: ChangesProps) {
+  const { controller } = view();
   const data = changes?.data;
 
-  const missing = () => {
-    if (!data?.unrecorded_commands) return null;
-
-    if (!task.no_git) {
-      return <Help>Some changes made by commands weren't recorded.</Help>;
-    }
+  if (!data) {
+    if (!changes?.error) return <Loading label="Reading changes…" />;
 
     return (
-      <Box flexDirection="column">
-        <Help>
-          Edits made by commands may be missing because this folder has no Git.
-          git init records them from the next turn.
-        </Help>
-        <CommandLine
-          label="Set up Git"
-          command={gitInitCommand(task.repository)}
+      <Box columnGap="sm" alignItems="center">
+        <Box flexShrink={1}>
+          <Failure>{changes.error}</Failure>
+        </Box>
+        <Action
+          id="changes-retry"
+          label="Retry"
+          disabled={changes.loading}
+          onPress={() => controller.changes.loadChanges()}
         />
       </Box>
     );
-  };
+  }
 
-  const content = () => {
-    if (!data) {
-      return changes?.error ? null : <Loading label="Reading changes…" />;
-    }
-
-    if (data.files.length) {
-      return <ChangedFiles task={task} files={data.files} />;
-    }
-
-    return (
-      <Empty>
-        {data.scope === "turn"
-          ? "No recorded edits from this turn."
-          : "No recorded edits."}
-      </Empty>
-    );
-  };
+  const { files } = data;
+  const turn = data.scope === "turn";
+  const width = countWidth(data);
 
   return (
     <Box flexDirection="column" gap="sm">
-      <ChangesHeader task={task} changes={changes} />
-      {changes?.error && (
+      {changes.error && (
         <Failure>
-          {data
-            ? "Couldn’t refresh changes. Showing the last loaded changes. "
-            : ""}
+          Couldn’t refresh changes. Showing the last loaded changes.{" "}
           {changes.error}
         </Failure>
       )}
-      {missing()}
-      {content()}
+      {files.length ? (
+        <Box columnGap={1} alignItems="center">
+          <Box flexGrow={1} flexShrink={1}>
+            <Text size="heading" weight="semibold">
+              {fileCount(files.length)} changed
+            </Text>
+          </Box>
+          <Counts counts={data} width={width} />
+        </Box>
+      ) : (
+        <Box flexDirection="column">
+          <Text size="heading" weight="semibold">
+            {turn ? "No edits recorded this turn" : "No edits recorded"}
+          </Text>
+          {turn && task.turn > 1 && (
+            <Help>Choose Whole task to see earlier edits.</Help>
+          )}
+        </Box>
+      )}
+      <MissingEdits task={task} data={data} />
+      <FileList id={`${task.id}:${data.scope}`} files={files} width={width} />
     </Box>
+  );
+}
+
+/** Where the task's edits live. */
+function workspaceFacts(task: Task) {
+  const branch = task.branch ?? task.checkout_branch;
+
+  const worktree =
+    task.workspace_strategy === "worktree" &&
+    (task.workspace_removed ? "Removed" : task.workspace);
+
+  const facts: Fact[] = [];
+
+  if (branch) {
+    facts.push({
+      label: "Branch",
+      value: branch,
+      note: task.branch_deleted ? "Deleted" : undefined,
+    });
+  }
+
+  if (worktree) facts.push({ label: "Worktree", value: worktree });
+
+  return facts;
+}
+
+/** Worktree cleanup and the request to review the recorded files, when either applies. */
+function changesFooter({ task, changes }: ChangesProps) {
+  const { controller, state } = view();
+  const data = changes?.data;
+  const ask = Boolean(state.conversation && data?.files.length);
+  const { action } = worktreeCleanup(task, changes);
+  if (!ask && !action) return undefined;
+
+  return (
+    <Box columnGap="xs" alignItems="center">
+      {action && <Action {...action} quiet />}
+      <Box flexGrow={1} />
+      {ask && data && (
+        <Action
+          id="changes-ask"
+          label="Ask Claude Code"
+          disabled={state.busy || changes.loading}
+          onPress={() =>
+            controller.prepareHandoff(
+              task,
+              { kind: "changes", scope: data.scope },
+              data.files.map(fileLine).join("\n"),
+            )
+          }
+        />
+      )}
+    </Box>
+  );
+}
+
+/** The Changes tab: the files the task's tools recorded, by scope. */
+export function Changes({ task }: { task: Task }) {
+  const { state } = view();
+  const changes = state.changes?.task === task.id ? state.changes : undefined;
+  const facts = workspaceFacts(task);
+  const hasFiles = Boolean(changes?.data?.files.length);
+
+  return (
+    <Page
+      title="Changes"
+      {...taskHeading(task)}
+      actions={
+        <Action
+          id="changes-details"
+          label="Details"
+          quiet
+          onPress={() => showPage("details")}
+        />
+      }
+      footer={changesFooter({ task, changes })}
+    >
+      <Box flexDirection="column" gap="sm">
+        <ScopeRow task={task} changes={changes} />
+        <RecordedFiles task={task} changes={changes} />
+      </Box>
+      {(facts.length > 0 || hasFiles) && (
+        <Box flexDirection="column" gap="sm">
+          {facts.length > 0 && <Facts facts={facts} />}
+          {hasFiles && (
+            <Help>
+              Includes committed edits.
+              {state.conversation
+                ? " Ask Claude Code to review the recorded changes."
+                : ""}
+            </Help>
+          )}
+        </Box>
+      )}
+    </Page>
   );
 }

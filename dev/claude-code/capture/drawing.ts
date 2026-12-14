@@ -8,7 +8,7 @@ import type { Size } from "../../panel/capture/panel-layout.ts";
 import { cli, type Session } from "./session.ts";
 
 type Element = {
-  props?: { key?: string; label?: string; options?: { value: string }[] };
+  props?: { key?: string; label?: string };
   press?: { plugin: string; handle: number };
   children?: (Element | string)[];
 };
@@ -207,7 +207,7 @@ export async function drawing(
   return frame;
 }
 
-type Step = string | { wait: string; absent?: string; select?: string };
+type Step = string | { wait: string; absent?: string };
 
 /** Use the same CLI controls for capture scenes and dev host links. */
 export async function navigate(
@@ -226,11 +226,8 @@ export async function navigate(
   let frame: Element | undefined;
 
   for (const step of steps) {
-    const {
-      wait: key,
-      absent,
-      select,
-    } = typeof step === "string" ? { wait: step } : step;
+    const { wait: key, absent } =
+      typeof step === "string" ? { wait: step } : step;
 
     const deadline = Date.now() + 10000;
 
@@ -249,20 +246,6 @@ export async function navigate(
           if (!press?.handled) {
             throw new Error("Claude Code missed the press on " + key);
           }
-
-          frame = undefined;
-        } else if (select !== undefined) {
-          if (!target.props?.options?.some((o) => o.value === select)) {
-            throw new Error("Unknown settings section: " + select);
-          }
-
-          await request("ui_select", {
-            ...target.press,
-            key,
-            value: select,
-            component: "Pane",
-            instance_id: "delegated-work",
-          });
 
           frame = undefined;
         }
@@ -305,7 +288,8 @@ export async function waitForClaudePane(
   if (error.length) throw new Error(error.join(", "));
 
   if (params.has("dw_task") && !params.has("dw_page")) {
-    await panel.locator('[data-press-key="task-back"]').waitFor();
+    const key = params.has("dw_tab") ? "page-back" : "task-back";
+    await panel.locator(`[data-press-key="${key}"]`).waitFor();
   } else {
     await panel.locator("[data-press-key]").first().waitFor();
 

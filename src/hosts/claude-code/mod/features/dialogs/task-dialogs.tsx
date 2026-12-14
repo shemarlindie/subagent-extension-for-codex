@@ -11,7 +11,7 @@ import { deleteTasks } from "../../../../../panel/features/tasks/controls/task-d
 import { Bullet } from "../../ui/bullet.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Help, Warning } from "../../ui/feedback.tsx";
-import { Field } from "../../ui/field.tsx";
+import { Field, hasText } from "../../ui/field.tsx";
 import { FormFooter } from "../../ui/form.tsx";
 import { view } from "../../ui/view.ts";
 import { DeletionDetails, deletionReview } from "./deletion-details.tsx";
@@ -22,7 +22,7 @@ import { PendingWork } from "./pending-work.tsx";
 export function HandoffForm({ dialog }: { dialog: HandoffDialog }) {
   const { controller } = view();
 
-  const [message, setMessage] = dialogField(
+  const message = dialogField(
     "handoff",
     "message",
     handoffMessage(dialog.task, dialog.target),
@@ -30,7 +30,7 @@ export function HandoffForm({ dialog }: { dialog: HandoffDialog }) {
 
   const send = () =>
     controller.submit(async () => {
-      await controller.transport.send?.(message);
+      await controller.transport.send?.(message.value);
     });
 
   return (
@@ -39,13 +39,14 @@ export function HandoffForm({ dialog }: { dialog: HandoffDialog }) {
         id="handoff-message"
         placeholder="Message"
         rows={12}
-        value={message}
-        onInput={setMessage}
+        value={message.value}
+        onInput={message.save}
+        redrawOn={hasText}
       />
       <FormFooter
         label="Send to conversation"
         dismissLabel="Close"
-        disabled={!message.trim()}
+        disabled={!hasText(message.value)}
         onSubmit={send}
       />
     </Box>
@@ -54,16 +55,12 @@ export function HandoffForm({ dialog }: { dialog: HandoffDialog }) {
 
 /** Confirms deleting a task, with a choice to delete the provider's session too. */
 export function DeleteForm({ dialog }: { dialog: DeleteDialog }) {
-  const { controller } = view();
+  const { controller, host } = view();
   const ids = [dialog.task.id];
 
-  const [includeSession, setIncludeSession] = dialogField(
-    "delete",
-    "deleteAgentTask",
-    false,
-  );
+  const includeSession = dialogField("delete", "deleteAgentTask", false);
 
-  const review = deletionReview(ids, includeSession);
+  const review = deletionReview(ids, includeSession.value);
 
   const remove = () =>
     controller.submit(
@@ -80,7 +77,10 @@ export function DeleteForm({ dialog }: { dialog: DeleteDialog }) {
       <DeletionDetails
         single
         review={review}
-        onIncludeSession={setIncludeSession}
+        onIncludeSession={(value) => {
+          includeSession.save(value);
+          host.redraw();
+        }}
       />
       <FormFooter
         label="Delete task"

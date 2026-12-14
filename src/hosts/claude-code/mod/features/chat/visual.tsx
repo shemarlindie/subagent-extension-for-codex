@@ -1,17 +1,18 @@
 import type { ChatVisual } from "../../../../../core/shared/tasks/conversation/chat.ts";
 import type { VisualPage } from "../../../../../core/shared/tasks/visual.ts";
 import { readPreviewPages } from "../../../../../panel/features/file-preview/read-preview-pages.ts";
-import { Card } from "../../ui/card.tsx";
-import { Box, Link, Text } from "../../ui/elements.ts";
+import type { Task } from "../../../../../panel/features/tasks/types.ts";
+import { Box } from "../../ui/elements.ts";
 import { Failure, Help, Loading } from "../../ui/feedback.tsx";
 import { view } from "../../ui/view.ts";
+import { FileActions } from "../files/file-actions.tsx";
 import { canDrawImage, FileView } from "../files/file-view.tsx";
-import { fileUrl } from "../files/worker-markdown.tsx";
 
-type VisualProps = { taskId: string; item: ChatVisual };
+type VisualProps = { task: Task; item: ChatVisual };
 
 /** A visual the worker showed: a picture in place, or a link to its page. */
-export function Visual({ taskId, item }: VisualProps) {
+export function Visual({ task, item }: VisualProps) {
+  const taskId = task.id;
   const { controller, local } = view();
 
   const inline = canDrawImage(item.mime_type);
@@ -36,17 +37,7 @@ export function Visual({ taskId, item }: VisualProps) {
   const present = page?.state === "present" ? page : undefined;
 
   return (
-    <Card>
-      <Box columnGap="sm" justifyContent="space-between">
-        <Box flexShrink={1}>
-          <Text weight="semibold">{item.title}</Text>
-        </Box>
-        {present && (
-          <Box flexShrink={0}>
-            <Link href={fileUrl(present.path)} label="Open" />
-          </Box>
-        )}
-      </Box>
+    <Box flexDirection="column" gap="sm">
       {read.loading && <Loading />}
       {!read.loading && !page && <Failure>{read.error}</Failure>}
       {page && !present && <Help>This visual is no longer available.</Help>}
@@ -59,6 +50,9 @@ export function Visual({ taskId, item }: VisualProps) {
           }}
         />
       )}
-    </Card>
+      {present && (
+        <FileActions task={task} path={present.path} title={item.title} />
+      )}
+    </Box>
   );
 }

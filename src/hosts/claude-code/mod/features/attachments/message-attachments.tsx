@@ -8,17 +8,20 @@ import {
   displayTitle,
 } from "../../../../../panel/features/attachments/attachment-display.ts";
 import { readPreviewPages } from "../../../../../panel/features/file-preview/read-preview-pages.ts";
-import { Disclosure } from "../../ui/disclosure.tsx";
-import { Box, Link } from "../../ui/elements.ts";
+import type { Task } from "../../../../../panel/features/tasks/types.ts";
+import { Box } from "../../ui/elements.ts";
 import { Failure, Help, Loading } from "../../ui/feedback.tsx";
+import { NavRow } from "../../ui/nav-row.tsx";
 import { view } from "../../ui/view.ts";
+import { FileActions } from "../files/file-actions.tsx";
 import { canDrawImage, FileView } from "../files/file-view.tsx";
-import { fileUrl } from "../files/worker-markdown.tsx";
+import { inspect } from "../inspector/preview.ts";
 
-type AttachmentProps = { taskId: string; attachment: MessageAttachment };
+type AttachmentProps = { task: Task; attachment: MessageAttachment };
 
 /** An open attachment's content, with a link to its file. */
-function AttachmentContent({ taskId, attachment }: AttachmentProps) {
+export function AttachmentContent({ task, attachment }: AttachmentProps) {
+  const taskId = task.id;
   const { controller, local } = view();
 
   const args = {
@@ -71,8 +74,14 @@ function AttachmentContent({ taskId, attachment }: AttachmentProps) {
     <Box flexDirection="column" gap="xs">
       <Help>{attachmentOrigin(attachment)}</Help>
       {attachment.summary && <Help>{attachment.summary}</Help>}
-      {path.value && <Link href={fileUrl(path.value.path)} label="Open file" />}
       {content()}
+      {path.value && (
+        <FileActions
+          task={task}
+          path={path.value.path}
+          title={displayTitle(attachment)}
+        />
+      )}
     </Box>
   );
 }
@@ -82,20 +91,19 @@ type MessageAttachmentsProps = {
   attachments: MessageAttachment[];
 };
 
-/** The files sent with a message, each opening in place. */
+/** The files sent with a message, each opening on its own page. */
 export const MessageAttachments = ({
   taskId,
   attachments,
 }: MessageAttachmentsProps) => (
   <Box flexDirection="column">
     {attachments.map((attachment) => (
-      <Disclosure
+      <NavRow
+        icon="attach"
         id={`attachment:${taskId}:${attachment.message_id}:${attachment.position}`}
-        title={displayTitle(attachment)}
+        label={displayTitle(attachment)}
         detail={attachment.format}
-        content={() => (
-          <AttachmentContent taskId={taskId} attachment={attachment} />
-        )}
+        onPress={() => inspect({ kind: "attachment", attachment })}
       />
     ))}
   </Box>

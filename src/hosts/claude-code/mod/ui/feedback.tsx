@@ -14,7 +14,7 @@ export const Help = ({ children }: { children?: RenderChildren }) => (
 /** Text that stands in for content while it loads. */
 export const Loading = ({ label = "Loading…" }: { label?: string }) => (
   <Box columnGap={1} alignItems="center">
-    {!isTerminal() && <Icon name="progress" size={14} dim spin={700} />}
+    {!isTerminal() && <Icon name="progress" dim />}
     <Text dimColor>{label}</Text>
   </Box>
 );

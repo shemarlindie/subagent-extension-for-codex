@@ -13,10 +13,9 @@ type View = Panel & {
   event: RenderInput<"Pane">;
   surface: RenderSurface;
   frame: number;
+  /** Earliest time a visible label changes, in epoch milliseconds. */
+  nextChange?: number;
 };
-
-/** The local state key that holds the open popover's ID. */
-const OPEN_POPOVER = "popover";
 
 /** Leave room for later controls before Claude Code truncates drawing text. */
 const DRAWING_CHARS = 95_000;
@@ -69,7 +68,10 @@ export function drawWith<T>(
     frame,
   };
 
-  return draw();
+  const result = draw();
+  if (event.component === "Pane") panel?.setClock(current?.nextChange);
+
+  return result;
 }
 
 /** The current drawing's view, for components drawn once the panel is open. */
@@ -77,6 +79,21 @@ export function view() {
   if (!current) throw new Error("The panel isn't open.");
 
   return current;
+}
+
+/** Ask for one redraw when a visible value changes. */
+export function redrawAt(at: number) {
+  const frame = view();
+  frame.nextChange = Math.min(frame.nextChange ?? at, at);
+}
+
+/** Read the time and update the display on the next second or minute. */
+export function liveTime(unit: "second" | "minute") {
+  const now = Date.now();
+  const period = unit === "second" ? 1000 : 60_000;
+  redrawAt(now + period - (now % period));
+
+  return now;
 }
 
 /** The pane width from which a row fits a label beside any control. */
@@ -87,6 +104,9 @@ export const isRoomy = () => contentColumns() >= ROOMY_COLUMNS;
 
 /** Whether the surface draws text alone, in whole character cells. */
 export const isTerminal = () => view().surface === "terminal";
+
+/** Prefer one-line previews when the full desk would push the composer offscreen. */
+export const isShort = () => view().event.props.scroll.bodyRows < 31;
 
 /** Whether there is room for extra rows between controls in the terminal. */
 export const isTallTerminal = () =>
@@ -134,10 +154,3 @@ export function updateSession<S extends SessionScope>(
   controller.session.update(scope, id, patch);
   host.redraw();
 }
-
-/** The open popover's ID, or nothing while none is open. */
-export const openPopover = () => view().local.get<string>(OPEN_POPOVER);
-
-/** Opens a popover in place of any other, or closes the open one. */
-export const setPopover = (id: string | undefined) =>
-  view().local.set(OPEN_POPOVER, id);

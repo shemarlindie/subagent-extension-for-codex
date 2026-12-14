@@ -9,7 +9,7 @@ import { Action } from "../../ui/action.tsx";
 import { disclosureLabel, DisclosureRow } from "../../ui/disclosure.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
-import { Field } from "../../ui/field.tsx";
+import { SearchField } from "../../ui/field.tsx";
 import { MARK_COLUMNS } from "../../ui/marked.tsx";
 import { Option } from "../../ui/option.tsx";
 import { RowButton } from "../../ui/row-button.tsx";
@@ -68,7 +68,7 @@ export function CheckoutChoice({
 
   return (
     <Box flexDirection="column" gap="xs">
-      <Box flexDirection="column" gap="xs">
+      <Box columnGap="sm" rowGap="xs" alignItems="center" flexWrap="wrap">
         <Box flexDirection="column" flexGrow={1} flexShrink={1}>
           <Text>
             {loading
@@ -88,8 +88,8 @@ export function CheckoutChoice({
         </Box>
       </Box>
       {open && (
-        <Box flexDirection="column">
-          <Field
+        <Box flexDirection="column" gap="xs">
+          <SearchField
             id={id + "-search"}
             placeholder="Project, path or branch"
             value={query}

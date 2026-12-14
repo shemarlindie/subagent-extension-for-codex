@@ -6,7 +6,7 @@ import {
 import type { Worker } from "./types.ts";
 
 /** Claude Code starts warning this long before a sign-in ends. */
-const WARN_MS = 10 * 86_400_000;
+export const SIGN_IN_WARNING_MS = 10 * 86_400_000;
 
 type SignInExpiry = {
   /** When the sign-in ends, as an ISO 8601 instant. */
@@ -25,7 +25,7 @@ export function signInExpiry(
   if (!expiresAt) return;
   const endsAt = Date.parse(expiresAt);
   // An unparsable date fails this check too.
-  if (!(endsAt - now <= WARN_MS)) return;
+  if (!(endsAt - now <= SIGN_IN_WARNING_MS)) return;
 
   return { endsAt: expiresAt, ended: endsAt <= now };
 }

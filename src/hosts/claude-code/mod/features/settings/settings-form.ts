@@ -45,10 +45,12 @@ function formValues({
   const saved = local.get<Saved>(SAVED);
   const baseline = saved?.doc === settings ? saved.values : initial;
 
-  const edits = sections.map((section) => editCount(section, form, baseline));
-  const total = edits.reduce((sum, count) => sum + count, 0);
+  const total = sections.reduce(
+    (sum, section) => sum + editCount(section, form, baseline),
+    0,
+  );
 
-  return { settings, sections, initial, form, baseline, edits, total };
+  return { settings, sections, initial, form, baseline, total };
 }
 
 /** Why each setting that can't be saved is refused, by field name. */
@@ -112,6 +114,17 @@ export function settingsForm() {
     set: (name: string, value: string) => apply({ [name]: value }),
     /** Applies several values at once, such as a section's defaults. */
     apply,
+    /** Puts back the saved values of the given sections. */
+    revert: (shown: SettingSection[]) =>
+      apply(
+        Object.fromEntries(
+          shown
+            .flatMap(sectionPaths)
+            .map((path) => [fieldName(path), baseline[fieldName(path)] ?? ""]),
+        ),
+      ),
+    /** How many of a section's settings have unsaved edits. */
+    edits: (section: SettingSection) => editCount(section, form, baseline),
     /** Saves the edits, or returns the section that holds the first error. */
     async save(): Promise<string | undefined> {
       const refused = sections.find((section) =>

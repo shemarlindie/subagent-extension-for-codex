@@ -12,11 +12,11 @@ import { Action } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
-import { Field } from "../../ui/field.tsx";
-import { Notice } from "../../ui/notice.tsx";
+import { Field, hasText } from "../../ui/field.tsx";
 import { Option } from "../../ui/option.tsx";
 import { Tabs } from "../../ui/tabs.tsx";
 import {
+  isShort,
   isTallTerminal,
   isTerminal,
   updateSession,
@@ -65,7 +65,7 @@ function Choices({
   };
 
   return (
-    <Box flexDirection="column" gap={isTallTerminal() ? "md" : 0.4}>
+    <Box flexDirection="column" gap={isTallTerminal() ? "md" : 0}>
       {options.map(({ label, description }, index) => (
         <Option
           id={`${id}-option-${index}`}
@@ -116,8 +116,7 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
   if (!question) return null;
   const skipped = new Set(draft.skipped);
   const answers = questionAnswers(questions, skipped, draft.values);
-  const unanswered = answers.findIndex(([, answer]) => !answer);
-  const sending = active === questions.length - 1 || unanswered < 0;
+  const sending = active === questions.length - 1;
 
   const save = (patch: Partial<QuestionDraft>, failure?: string) => {
     local.hold(errorKey, failure);
@@ -145,11 +144,23 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
       if (custom !== undefined) typed[active] = custom;
     }
 
-    save({
+    const updated = {
       values: { answers, custom: typed },
       skipped: [...next],
       active: skip ? Math.min(active + 1, questions.length - 1) : step,
-    });
+    };
+
+    // Continuing a custom answer leaves the selection and step mark unchanged.
+    if (
+      !error &&
+      custom &&
+      hasText(custom) &&
+      hasText(values.custom[active] ?? "")
+    ) {
+      session.update("question", request.id, { draft: updated });
+    } else {
+      save(updated);
+    }
   };
 
   const advance = async () => {
@@ -162,11 +173,10 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
       now.values,
     );
 
+    if (!sending) return show(active + 1);
     const missing = entries.findIndex(([, answer]) => !answer);
 
     if (missing >= 0) {
-      if (active < questions.length - 1) return show(active + 1);
-
       return save(
         { active: missing },
         questions.length > 1
@@ -175,27 +185,35 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
       );
     }
 
-    local.set(
-      errorKey,
-      await controller.taskActions.answer(task, Object.fromEntries(entries)),
+    const failure = await controller.taskActions.answer(
+      task,
+      Object.fromEntries(entries),
     );
+
+    if (!failure && controller.getSnapshot().selected === task.id) {
+      local.hold("preview:answered", request.id);
+    }
+
+    local.set(errorKey, failure);
   };
 
   const status = (index: number) => {
-    if (skipped.has(index)) return "–";
+    if (skipped.has(index)) return { symbol: "–", label: "skipped" };
 
-    return answers[index]?.[1] ? "✓" : "";
+    return answers[index]?.[1]
+      ? { symbol: "✓", label: "answered" }
+      : { symbol: "○", label: "unanswered" };
   };
 
   return (
-    <Notice tone="info" heading="Input needed">
+    <Box flexDirection="column" gap={isShort() ? "xs" : "sm"}>
       {questions.length > 1 && (
         <Tabs
           id="question-step"
           tabs={questions.map(({ header }, index) => ({
             id: String(index),
             label: header || `Question ${index + 1}`,
-            detail: status(index),
+            mark: status(index),
           }))}
           current={String(active)}
           onSelect={(index) => show(Number(index))}
@@ -230,18 +248,18 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
         {active > 0 && (
           <Action
             id="question-back"
-            label="Back"
+            label="Previous"
             onPress={() => show(active - 1)}
           />
         )}
         <Action
           id="question-next"
-          label={sending ? "Respond" : "Next"}
+          label={sending ? "Send answers" : "Next"}
           primary
           disabled={state.busy}
           onPress={advance}
         />
       </Actions>
-    </Notice>
+    </Box>
   );
 }

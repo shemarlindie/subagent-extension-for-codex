@@ -1,13 +1,7 @@
 import type { ElementTable, RenderChildren, SvgProps } from "claude-code";
 
 import { base64Bytes } from "../../../../panel/features/file-preview/file-format.ts";
-import {
-  openPopover,
-  reservePng,
-  setPopover,
-  surfaceElements,
-  takeText,
-} from "./view.ts";
+import { reservePng, surfaceElements, takeText } from "./view.ts";
 
 /** Text within the engine's rules, however deeply it nests. */
 function drawn(children: RenderChildren): RenderChildren {
@@ -26,18 +20,11 @@ export const Box: ElementTable["Box"] = (props) =>
 export const Text: ElementTable["Text"] = (props) =>
   surfaceElements().Text({ ...props, children: drawn(props.children) });
 
-/** A button. Any press also closes the open popover. */
-export const Button: ElementTable["Button"] = (props) => {
-  return surfaceElements().Button({
+export const Button: ElementTable["Button"] = (props) =>
+  surfaceElements().Button({
     ...props,
     ...(props.label === undefined ? {} : { label: takeText(props.label) }),
-    onPress(event) {
-      if (openPopover()) setPopover(undefined);
-
-      return props.onPress(event);
-    },
   });
-};
 
 export const Input: ElementTable["Input"] = (props) =>
   surfaceElements().Input({

@@ -17,12 +17,11 @@ import {
   saveStrings,
   storedStrings,
 } from "../../../../../panel/shared/utils/stored-strings.ts";
-import { Action } from "../../ui/action.tsx";
+import { Action, IconAction } from "../../ui/action.tsx";
 import { disclosureLabel, DisclosureRow } from "../../ui/disclosure.tsx";
 import { Dot } from "../../ui/dot.tsx";
 import { Box } from "../../ui/elements.ts";
 import { Loading } from "../../ui/feedback.tsx";
-import { Menu } from "../../ui/menu.tsx";
 import { RowButton } from "../../ui/row-button.tsx";
 import { view } from "../../ui/view.ts";
 
@@ -61,7 +60,7 @@ type GroupHeaderProps = {
 
 /** A project's name and count, which collapse its tasks. */
 export function GroupHeader({ group, name, target }: GroupHeaderProps) {
-  const { controller, state, storage, host } = view();
+  const { controller, state, storage, host, local } = view();
   const { project, tasks, unloaded, open } = group;
 
   const toggle = () => {
@@ -71,39 +70,71 @@ export function GroupHeader({ group, name, target }: GroupHeaderProps) {
     host.redraw();
   };
 
+  const key = "page:project-actions";
+  const expanded = local.get(key) === project;
+  const close = () => local.set(key, undefined);
+
   return (
-    <Box alignItems="center">
-      <Box flexGrow={1} flexShrink={1} flexDirection="column">
-        <RowButton
-          id={`group-${project}`}
-          label={disclosureLabel(name, open)}
-          onPress={toggle}
-        >
-          <Box columnGap={1} alignItems="center">
-            <DisclosureRow
-              open={open}
-              title={name}
-              detail={String(tasks.length + unloaded)}
-            />
-            {!open && <GroupSignals tasks={tasks} />}
-          </Box>
-        </RowButton>
+    <Box flexDirection="column">
+      <Box alignItems="center">
+        <Box flexGrow={1} flexShrink={1} flexDirection="column">
+          <RowButton
+            id={`group-${project}`}
+            label={disclosureLabel(name, open)}
+            onPress={toggle}
+          >
+            <Box columnGap={1} alignItems="center">
+              <DisclosureRow
+                open={open}
+                title={name}
+                detail={String(tasks.length + unloaded)}
+              />
+              {!open && <GroupSignals tasks={tasks} />}
+            </Box>
+          </RowButton>
+        </Box>
+        {project !== MISSING_CHECKOUTS && (
+          <IconAction
+            id={`group-actions-${project}`}
+            label={expanded ? "Hide project actions" : "Project actions"}
+            icon={expanded ? "close" : "more"}
+            onPress={expanded ? close : () => local.set(key, project)}
+          />
+        )}
       </Box>
-      {project !== MISSING_CHECKOUTS && (
-        <Menu
-          id={`group-${project}`}
-          items={[
-            target && {
-              id: "only",
-              label: "Show only",
-              onPress: () =>
-                controller.changeProject(target.repository, target.project),
-            },
-            ...projectArchive(controller, state, project).map(
-              ({ run, ...item }) => ({ ...item, onPress: run }),
+      {expanded && (
+        <Box columnGap="xs" flexWrap="wrap">
+          {target && (
+            <Action
+              id={`group-${project}-only`}
+              label="Show only"
+              quiet
+              onPress={() => {
+                close();
+
+                return controller.changeProject(
+                  target.repository,
+                  target.project,
+                );
+              }}
+            />
+          )}
+          {projectArchive(controller, state, project).map(
+            ({ id, label, disabled, run }) => (
+              <Action
+                id={`group-${project}-${id}`}
+                label={label}
+                quiet
+                disabled={disabled || state.busy}
+                onPress={() => {
+                  close();
+
+                  return run();
+                }}
+              />
             ),
-          ]}
-        />
+          )}
+        </Box>
       )}
     </Box>
   );

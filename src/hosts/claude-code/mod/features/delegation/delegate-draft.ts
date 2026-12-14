@@ -8,14 +8,16 @@ import type { DelegateValues } from "../../../../../panel/features/delegation/de
 import {
   advancedWorker,
   projectGit,
+  taskWorkerStatus,
 } from "../../../../../panel/features/delegation/delegation.ts";
 import { newTaskSessionId } from "../../../../../panel/features/delegation/new-task/new-task-values.ts";
 import { providerOptionDefaults } from "../../../../../panel/features/delegation/provider-defaults.ts";
 import { permissionField } from "../../../../../panel/features/delegation/task-permission.ts";
 import { runsInPlace } from "../../../../../panel/features/projects/selectors.ts";
 import { view } from "../../ui/view.ts";
+import { dialogField } from "../dialogs/dialog-field.ts";
 import { withoutWorkerChoices } from "./new-task-draft.ts";
-import { projectWorkers } from "./project-workers.ts";
+import { profileChoices, projectWorkers } from "./project-workers.ts";
 
 /** The saved fields the user changed. A cleared field is saved as undefined. */
 const savedDraft = (draft: Record<string, unknown> = {}) =>
@@ -88,9 +90,12 @@ export function delegateDraft(dialog: DelegateDialog) {
   return {
     filesId: newTaskSessionId(state.conversation),
     defaults,
+    description: dialogField("delegate", "description", values.description),
     values,
     worker,
     project,
+    profiles: profileChoices(dialog.statuses),
+    status: taskWorkerStatus(state.workers, worker),
     scope,
     permission,
     git,

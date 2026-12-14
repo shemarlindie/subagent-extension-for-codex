@@ -4,7 +4,10 @@ import { LocalState } from "../../runtime/local-state.ts";
 import { startFeedback } from "./start-feedback.ts";
 
 test("changing checkout or reopening the form drops old trust prompts and late errors", () => {
-  const local = new LocalState(() => {});
+  const local = new LocalState(
+    () => {},
+    () => {},
+  );
 
   const form = (request: number, path = "/a/") =>
     startFeedback(local, "new-task", request, path, "codex");

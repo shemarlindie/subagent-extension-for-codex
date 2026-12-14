@@ -6,13 +6,12 @@ import { composerMode } from "../../../../../panel/features/tasks/chat/chat-mode
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
-import { Card } from "../../ui/card.tsx";
+import { EditField, type EditDraft } from "../../ui/edit-field.tsx";
 import { Box, Text } from "../../ui/elements.ts";
-import { Failure } from "../../ui/feedback.tsx";
-import { Field } from "../../ui/field.tsx";
-import { Menu } from "../../ui/menu.tsx";
+import { Failure, Help } from "../../ui/feedback.tsx";
 import { clip } from "../../ui/text.ts";
 import { view } from "../../ui/view.ts";
+import { showPage } from "../inspector/navigation.ts";
 
 /** More than one line of a message shows in any pane. */
 const TEXT_CHARS = 200;
@@ -20,10 +19,7 @@ const TEXT_CHARS = 200;
 /** Runs a queue change and keeps its failure beside the queue. */
 async function change(taskId: string, action: Promise<string | undefined>) {
   const { local } = view();
-  const failure = await action;
-  local.set(`queue:${taskId}:error`, failure);
-
-  return !failure;
+  local.set(`queue:${taskId}:error`, await action);
 }
 
 type QueuedRowProps = {
@@ -39,50 +35,19 @@ function QueuedRow({ task, message, index, first, steerable }: QueuedRowProps) {
   const { controller, local, state } = view();
   const { taskActions } = controller;
   const editKey = `queue:${task.id}:${message.id}:edit`;
-  const draft = local.get<string>(editKey);
+  const draft = local.get<EditDraft>(editKey);
   const { recorded } = message;
   const disabled = state.busy;
 
-  const save = async () => {
-    if (controller.getSnapshot().busy) return;
-    const text = local.get(editKey, "").trim();
-    if (!text) return;
-
-    const saved = await change(
-      task.id,
-      taskActions.editQueued(task, message.id, text),
-    );
-
-    if (saved) local.set(editKey, undefined);
-  };
-
   if (draft !== undefined) {
     return (
-      <Box flexDirection="column" gap="xs">
-        <Field
-          id={editKey}
-          value={draft}
-          rows={2}
-          autoFocus
-          onInput={(value) => local.set(editKey, value)}
-          onSubmit={save}
-        />
-        <Actions>
-          <Action
-            id={`${editKey}-cancel`}
-            label="Cancel"
-            quiet
-            onPress={() => local.set(editKey, undefined)}
-          />
-          <Action
-            id={`${editKey}-save`}
-            label="Save"
-            primary
-            disabled={disabled}
-            onPress={save}
-          />
-        </Actions>
-      </Box>
+      <EditField
+        id={editKey}
+        draft={draft}
+        original={message.message}
+        rows={2}
+        onSave={(text) => taskActions.editQueued(task, message.id, text)}
+      />
     );
   }
 
@@ -97,54 +62,60 @@ function QueuedRow({ task, message, index, first, steerable }: QueuedRowProps) {
       : "",
   ].join("");
 
-  const move = (to: number) => () =>
-    change(task.id, taskActions.moveQueued(task, message.id, to));
+  const key = `queued-${message.id}`;
+
+  const move = (to: number) => {
+    const up = to < index;
+
+    return (
+      <Action
+        id={`${key}-${up ? "up" : "down"}`}
+        label={up ? "Move up" : "Move down"}
+        quiet
+        disabled={disabled}
+        onPress={() =>
+          change(task.id, taskActions.moveQueued(task, message.id, to))
+        }
+      />
+    );
+  };
 
   return (
-    <Box columnGap="xs" alignItems="center">
-      <Box flexGrow={1} flexShrink={1}>
-        <Text wrap="truncate-end">{clip(text, TEXT_CHARS)}</Text>
-      </Box>
-      <Menu
-        id={`queued-${message.id}`}
-        items={[
-          !recorded &&
-            steerable && {
-              id: "steer",
-              label: "Steer",
-              disabled,
-              onPress: () =>
-                change(task.id, taskActions.steerQueued(task, message.id)),
-            },
-          !recorded && {
-            id: "edit",
-            label: "Edit",
-            disabled,
-            onPress: () => local.set(editKey, message.message),
-          },
-          !recorded &&
-            index > first && {
-              id: "up",
-              label: "Move up",
-              disabled,
-              onPress: move(index - 1),
-            },
-          !recorded &&
-            index < task.queue.length - 1 && {
-              id: "down",
-              label: "Move down",
-              disabled,
-              onPress: move(index + 1),
-            },
-          {
-            id: "remove",
-            label: "Remove",
-            disabled,
-            onPress: () =>
-              change(task.id, taskActions.removeQueued(task, message.id)),
-          },
-        ]}
-      />
+    <Box flexDirection="column" gap="xs">
+      <Text>
+        {index + 1}. {clip(text, TEXT_CHARS)}
+      </Text>
+      <Actions>
+        {!recorded && steerable && (
+          <Action
+            id={`${key}-steer`}
+            label="Steer"
+            disabled={disabled}
+            onPress={() =>
+              change(task.id, taskActions.steerQueued(task, message.id))
+            }
+          />
+        )}
+        {!recorded && (
+          <Action
+            id={`${key}-edit`}
+            label="Edit"
+            disabled={disabled}
+            onPress={() => local.set(editKey, { text: message.message })}
+          />
+        )}
+        {!recorded && index > first && move(index - 1)}
+        {!recorded && index < task.queue.length - 1 && move(index + 1)}
+        <Action
+          id={`${key}-remove`}
+          label="Remove"
+          quiet
+          disabled={disabled}
+          onPress={() =>
+            change(task.id, taskActions.removeQueued(task, message.id))
+          }
+        />
+      </Actions>
     </Box>
   );
 }
@@ -152,11 +123,12 @@ function QueuedRow({ task, message, index, first, steerable }: QueuedRowProps) {
 type UncertainRowProps = {
   task: Task;
   message: QueuedMessage;
+  index: number;
   resolvable: boolean;
 };
 
 /** A steer whose delivery the service couldn't confirm. */
-function UncertainRow({ task, message, resolvable }: UncertainRowProps) {
+function UncertainRow({ task, message, index, resolvable }: UncertainRowProps) {
   const { controller, state } = view();
 
   const resolve = (resend: boolean) => () =>
@@ -166,10 +138,12 @@ function UncertainRow({ task, message, resolvable }: UncertainRowProps) {
     );
 
   return (
-    <Box flexDirection="column">
-      <Text wrap="truncate-end">{clip(message.message, TEXT_CHARS)}</Text>
+    <Box flexDirection="column" gap="xs">
+      <Text>
+        {index + 1}. {clip(message.message, TEXT_CHARS)}
+      </Text>
       <Text color="warning" size="footnote">
-        The worker may already have this message
+        Delivery unconfirmed. Check the conversation before sending again.
       </Text>
       {resolvable && (
         <Actions>
@@ -195,11 +169,9 @@ type QueueHeadingProps = { title: string; children?: RenderChildren };
 
 /** What the messages below it wait for, and what can be done with all of them. */
 const QueueHeading = ({ title, children }: QueueHeadingProps) => (
-  <Box columnGap="xs" alignItems="center">
+  <Box columnGap="xs" alignItems="center" flexWrap="wrap">
     <Box flexGrow={1}>
-      <Text weight="semibold" size="footnote">
-        {title}
-      </Text>
+      <Text weight="semibold">{title}</Text>
     </Box>
     {children}
   </Box>
@@ -210,18 +182,25 @@ export function MessageQueue({ task }: { task: Task }) {
   const { controller, local, state } = view();
   const { pending_steers: steers, queue, queue_paused: paused } = task;
   const retry = task.retry_pending;
-  if (!steers.length && !queue.length && !retry) return null;
+
+  if (!steers.length && !queue.length && !retry) {
+    return <Help>No queued messages.</Help>;
+  }
+
   const { taskActions } = controller;
   // Steers the worker already has lead the queue and stay there.
   const first = queue.filter((queued) => queued.recorded).length;
   const uncertain = queue.find(({ submission }) => submission === "uncertain");
-  const steerable = composerMode(task) === "busy" && !uncertain;
+
+  const steerable =
+    composerMode(task) === "busy" && !uncertain && !steers.length;
+
   const errorKey = `queue:${task.id}:error`;
   const error = local.get<string>(errorKey);
   const resume = () => change(task.id, taskActions.resumeQueue(task));
 
   return (
-    <Card>
+    <Box flexDirection="column" gap="sm">
       {retry && !uncertain && (
         <QueueHeading title="The last turn didn’t start">
           <Action
@@ -253,7 +232,7 @@ export function MessageQueue({ task }: { task: Task }) {
           title={`${paused ? "Queue paused" : "Queued"} · ${queue.length}`}
         >
           {paused && !uncertain && !retry && (
-            <>
+            <Box columnGap="xs">
               <Action
                 id="queue-clear"
                 label="Clear"
@@ -267,13 +246,14 @@ export function MessageQueue({ task }: { task: Task }) {
                 disabled={state.busy}
                 onPress={resume}
               />
-            </>
+            </Box>
           )}
         </QueueHeading>
       )}
       {queue.map((message, index) =>
         message.submission === "uncertain" ? (
           <UncertainRow
+            index={index}
             task={task}
             message={message}
             resolvable={message.id === uncertain?.id}
@@ -289,6 +269,37 @@ export function MessageQueue({ task }: { task: Task }) {
         ),
       )}
       {error && <Failure>{error}</Failure>}
-    </Card>
+    </Box>
   );
+}
+
+/** Surface delivery problems ahead of the ordinary queue count. */
+export function QueueButton({ task }: { task: Task }) {
+  const { queue, pending_steers: steers } = task;
+
+  const label = () => {
+    if (queue.some((message) => message.submission === "uncertain")) {
+      return "Delivery unconfirmed";
+    }
+
+    if (task.retry_pending) return "Retry turn…";
+    if (steers.length) return "Steering";
+
+    if (queue.length) {
+      return task.queue_paused ? "Queue paused" : `${queue.length} queued`;
+    }
+
+    return undefined;
+  };
+
+  const text = label();
+
+  return text ? (
+    <Action
+      id="show-queue"
+      label={text}
+      quiet={!task.queue_paused}
+      onPress={() => showPage("queue")}
+    />
+  ) : null;
 }

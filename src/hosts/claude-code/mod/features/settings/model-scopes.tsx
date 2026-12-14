@@ -1,21 +1,24 @@
 import { unsupportedEffortWarning } from "../../../../../core/shared/settings/settings-document.ts";
-import type { SettingsSearch } from "../../../../../panel/features/settings/search/settings-search.ts";
+import type { SettingsSearchMatch } from "../../../../../panel/features/settings/search/settings-search.ts";
 import {
   fieldName,
   type ModelScope,
 } from "../../../../../panel/features/settings/settings-layout.ts";
 import { Choice } from "../../ui/choice.tsx";
 import { Disclosure } from "../../ui/disclosure.tsx";
-import { Box, Text } from "../../ui/elements.ts";
+import { Box } from "../../ui/elements.ts";
 import { Failure, Help, Warning } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
 import { Labeled } from "../../ui/labeled.tsx";
+import { Section } from "../../ui/section.tsx";
 import { helpText } from "./setting-row.tsx";
 import type { SettingsForm } from "./settings-form.ts";
 
-type ScopeMatch = ReturnType<
-  SettingsSearch["sectionResult"]
->["rows"][number]["scopes"][number];
+/** A scope, and what a search found in it. */
+type ScopeMatch = {
+  scope: ModelScope;
+  match?: SettingsSearchMatch | undefined;
+};
 
 type ModelScopeProps = { scope: ModelScope; form: SettingsForm };
 
@@ -70,8 +73,7 @@ function ScopeRow({ scope, match, form }: ScopeMatch & { form: SettingsForm }) {
   ];
 
   return (
-    <Box flexDirection="column" gap="xs">
-      <Text weight="semibold">{scope.label}</Text>
+    <Section title={scope.label}>
       {model.options ? (
         <Choice
           id={`setting-${modelName}`}
@@ -109,11 +111,11 @@ function ScopeRow({ scope, match, form }: ScopeMatch & { form: SettingsForm }) {
         form={form}
         open={Boolean(match?.expandInstructions)}
       />
-    </Box>
+    </Section>
   );
 }
 
-/** Model and reasoning defaults, one block for each scope a search keeps. */
+/** Model and reasoning defaults, one block for each scope. */
 export const ModelScopes = ({
   scopes,
   form,
@@ -121,9 +123,9 @@ export const ModelScopes = ({
   scopes: ScopeMatch[];
   form: SettingsForm;
 }) => (
-  <Box flexDirection="column" gap="lg">
-    {scopes.map((entry) =>
-      entry.match ? <ScopeRow {...entry} form={form} /> : null,
-    )}
+  <Box flexDirection="column" gap="md">
+    {scopes.map((entry) => (
+      <ScopeRow {...entry} form={form} />
+    ))}
   </Box>
 );

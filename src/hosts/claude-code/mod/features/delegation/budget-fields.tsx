@@ -29,7 +29,7 @@ export function BudgetFields({ dialog, draft }: DelegateFieldProps) {
   );
 
   return (
-    <Box flexDirection="column" gap="xs">
+    <Box flexDirection="column" gap="sm">
       {LIMITS.map(({ name, mode, label, unit }) => {
         const limited = values[mode] === "limited";
         // What the user types, such as "0.", can differ from its number.

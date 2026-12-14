@@ -16,13 +16,12 @@ import { Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
 import { Labeled } from "../../ui/labeled.tsx";
 import { view } from "../../ui/view.ts";
-import type { DelegateFieldProps } from "./delegate-form.tsx";
+import type { DelegateDraft } from "./delegate-draft.ts";
 
 /** Chooses a listed model or types an ID, and the reasoning it supports. */
-export function ModelFields({ dialog, draft }: DelegateFieldProps) {
+export function ModelFields({ draft }: { draft: DelegateDraft }) {
   const { controller } = view();
   const { values, worker, project, defaults, scope, update } = draft;
-  const { statuses } = dialog;
   const { workers } = project;
   const resolved = modelDefaults(defaults, workers, worker, values.model);
   const { provider, reasoning, workerInfo, supported } = resolved;
@@ -41,19 +40,15 @@ export function ModelFields({ dialog, draft }: DelegateFieldProps) {
     fallback.model &&
     modelName(fallback.workerInfo?.models ?? [], fallback.model);
 
-  const loading =
-    statuses.workers === "loading" ||
-    statuses.settings === "loading" ||
-    project.pending;
+  const loading = draft.profiles.loading || project.pending;
 
-  const disabled =
-    statuses.workers !== "ready" || statuses.settings !== "ready";
+  const disabled = !draft.profiles.ready;
 
   const models = modelOptions(workers);
   const listed = models.some(({ value }) => value === values.model);
 
   return (
-    <Box flexDirection="column" gap="xs">
+    <Box flexDirection="column" gap="sm">
       <Choice
         id="delegate-model"
         label="Model"

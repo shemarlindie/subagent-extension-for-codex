@@ -21,13 +21,15 @@ function linkSteps({ tab, section, host }: Launch) {
   if (section !== undefined) {
     return [
       ...(host.launch === "global" ? [] : ["task-back"]),
-      "menu-panel",
-      "panel-settings",
-      { wait: "settings-section", select: section || undefined },
+      "list-manage",
+      "manage-settings",
+      ...(section ? ["settings-" + section] : [{ wait: "settings-task" }]),
     ];
   }
 
-  return tab && tab !== "chat" ? ["tab-" + tab] : [];
+  if (tab === "chat") return ["conversation"];
+
+  return tab ? ["tab-" + tab] : [];
 }
 
 export type PreviewCommand =

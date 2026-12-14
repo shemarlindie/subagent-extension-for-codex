@@ -3,7 +3,6 @@ import type { RenderChildren } from "claude-code";
 import { READING_POSITION } from "../runtime/chat-reader.ts";
 import { Action } from "../ui/action.tsx";
 import { Box } from "../ui/elements.ts";
-import { PopoverRoom } from "../ui/popover.tsx";
 import { contentColumns, sectionGap, view } from "../ui/view.ts";
 import { Notices, PanelError } from "./notices.tsx";
 
@@ -16,8 +15,6 @@ const FOCUS_RING_ROOM = 0.2;
 type FrameProps = {
   header: RenderChildren;
   children: RenderChildren;
-  /** Rests the content on the footer when it doesn't fill the pane. */
-  fromEnd?: boolean;
   /** Sits at the pane's end. */
   footer?: RenderChildren;
 };
@@ -41,11 +38,11 @@ function BackToTop() {
 }
 
 /** Desktop scrolls the whole page. The terminal scrolls the body alone. */
-export function Frame({ header, children, fromEnd, footer }: FrameProps) {
+export function Frame({ header, children, footer }: FrameProps) {
   const { event } = view();
   const desktop = event.surface === "desktop";
   // Place notices where this page opens, near the controls that act on it.
-  const noticesFirst = desktop && !footer && !fromEnd;
+  const noticesFirst = desktop && !footer;
 
   return (
     <Box justifyContent="center">
@@ -60,27 +57,22 @@ export function Frame({ header, children, fromEnd, footer }: FrameProps) {
             }
           : {})}
       >
+        {desktop && <ReadingPosition />}
         <PanelError />
         {header}
         {noticesFirst && <Notices />}
-        <Box
-          flexDirection="column"
-          flexGrow={1}
-          overflowY="scroll"
-          {...(desktop && fromEnd ? { justifyContent: "flex-end" } : {})}
-        >
-          <ReadingPosition />
+        <Box flexDirection="column" flexGrow={1} overflowY="scroll">
+          {!desktop && <ReadingPosition />}
           {children}
         </Box>
         {!noticesFirst && <Notices />}
         {footer || <BackToTop />}
-        {!footer && <PopoverRoom />}
       </Box>
     </Box>
   );
 }
 
-/** A temporary scroll target at the row the task list covered. */
+/** A temporary scroll target at the row the reader left. */
 function ReadingPosition() {
   const { restoreRow } = view().reader;
 

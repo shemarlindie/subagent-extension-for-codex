@@ -1,4 +1,5 @@
-import { Input } from "./elements.ts";
+import { IconAction } from "./action.tsx";
+import { Box, Input } from "./elements.ts";
 import { view } from "./view.ts";
 
 type FieldProps = {
@@ -12,9 +13,14 @@ type FieldProps = {
   /** Takes the focus each time the field appears. */
   autoFocus?: true;
   onInput: (value: string) => void;
+  /** For storage-only handlers, what the controls around this field depend on. */
+  redrawOn?: (text: string) => boolean | string | undefined;
   /** Runs on Enter, after `onInput`. */
   onSubmit?: (value: string) => unknown;
 };
+
+/** Whether a draft enables its action. */
+export const hasText = (text: string) => Boolean(text.trim());
 
 /** What a field drew last, and the text the user has typed since. */
 type Drawn = { frame: number; value: string; typed: string };
@@ -32,6 +38,7 @@ export function Field({
   value,
   autoFocus,
   onInput,
+  redrawOn,
   onSubmit,
   ...props
 }: FieldProps) {
@@ -64,6 +71,8 @@ export function Field({
     const now = local.get(key, drawn);
     local.hold(key, { ...now, typed: text });
     onInput(text);
+    // Desktop replaces even an unchanged input when the pane redraws.
+    if (redrawOn && redrawOn(text) !== redrawOn(now.typed)) host.redraw();
   };
 
   return (
@@ -78,5 +87,31 @@ export function Field({
         if (onSubmit) controller.run(async () => void (await onSubmit(text)));
       }}
     />
+  );
+}
+
+/** A single-line query with a clear action next to the native field. */
+export function SearchField(props: FieldProps) {
+  const { host } = view();
+
+  const clear = () => {
+    props.onInput("");
+
+    return host.focus(props.id);
+  };
+
+  return (
+    <Box alignItems="center" columnGap="xs">
+      <Field {...props} />
+      {props.value && (
+        <IconAction
+          id={props.id + "-clear"}
+          icon="close"
+          label="Clear search"
+          quiet
+          onPress={clear}
+        />
+      )}
+    </Box>
   );
 }

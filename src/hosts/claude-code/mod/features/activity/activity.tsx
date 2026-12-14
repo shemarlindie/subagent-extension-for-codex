@@ -1,91 +1,55 @@
-import type { MessageAttachment } from "../../../../../core/shared/attachments/model.ts";
 import { activityRows } from "../../../../../core/shared/tasks/activity/activity-timeline.ts";
 import {
   conversation,
   REQUEST_ID,
 } from "../../../../../core/shared/tasks/conversation/messages.ts";
 import { activityGroupProps } from "../../../../../panel/features/tasks/activity/activity-row.ts";
+import { formatActivityTime } from "../../../../../panel/features/tasks/activity/activity-utils.ts";
 import {
   describeDropped,
   EVENT_TAIL_SIZE,
 } from "../../../../../panel/features/tasks/activity/event-history.ts";
 import { messageAttachments } from "../../../../../panel/features/tasks/chat/chat-state.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
+import { errorMessage } from "../../../../../panel/shared/utils/error-message.ts";
+import { Page, PageLinks } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
-import { Dot } from "../../ui/dot.tsx";
-import { Box, Text } from "../../ui/elements.ts";
-import { Empty, Help, Loading } from "../../ui/feedback.tsx";
-import { Marked } from "../../ui/marked.tsx";
-import { RowBody, rowInset } from "../../ui/row-button.tsx";
+import { Box, Select } from "../../ui/elements.ts";
+import { Empty, Failure, Help, Loading } from "../../ui/feedback.tsx";
+import { NavRow } from "../../ui/nav-row.tsx";
 import { view } from "../../ui/view.ts";
 import { MessageAttachments } from "../attachments/message-attachments.tsx";
 import { CommandText } from "../chat/message.tsx";
-import { ActivityGroupRow } from "./activity-group-row.tsx";
-import { ActivityHeading } from "./activity-heading.tsx";
+import { showConversation, showDesk } from "../inspector/navigation.ts";
+import { ActivityGroupRow, oneLine, rowPage } from "./activity-group-row.tsx";
+import {
+  activityRange,
+  rangeTurns,
+  type ActivityRange,
+} from "./activity-range.ts";
+import {
+  EventFooter,
+  EventPage,
+  openEvent,
+  shownEvent,
+} from "./event-page.tsx";
 
-/** How many rows one drawing shows before the reader asks for more. */
-const SHOWN_ROWS = 60;
+/** The first message is task data with no recorded event, so it has its own page. */
+const REQUEST = "request";
 
-/** Less than the room in a row's button, which already sets rows apart. */
-const ROW_GAP = 0.4;
+const LATEST = "latest";
 
-type InitialRequestProps = { task: Task; attachments?: MessageAttachment[] };
+const requestText = (task: Task) => conversation(task, [])[0].text;
 
-/** The task's first message, which is task data and has no recorded event. */
-function InitialRequest({ task, attachments }: InitialRequestProps) {
-  return (
-    <Box flexDirection="column">
-      <Box paddingLeft={rowInset()} paddingRight="xs" paddingY="xs">
-        <Marked dot lines mark={<Dot tone="info" />}>
-          <ActivityHeading
-            title="Initial request"
-            timestamp={task.created_at}
-          />
-        </Marked>
-      </Box>
-      <RowBody>
-        <CommandText text={conversation(task, [])[0].text} />
-        {attachments && (
-          <MessageAttachments taskId={task.id} attachments={attachments} />
-        )}
-      </RowBody>
-    </Box>
-  );
-}
-
-type ShownEvents = ReturnType<typeof shownEvents>;
-
-/** The events Activity shows: one turn's own, or the latest. */
-function shownEvents(task: Task) {
-  const { state } = view();
-
-  const focus =
-    state.activityFocus?.task === task.id ? state.activityFocus : undefined;
-
-  const range = focus?.range;
-
-  if (focus && range && range !== "loading") {
-    return {
-      turn: focus.turn,
-      loading: false,
-      events: range.events,
-      dropped: range.dropped,
-    };
-  }
-
-  return {
-    ...(focus && range ? { turn: focus.turn } : {}),
-    loading:
-      range === "loading" ||
-      (state.loadingTaskHistory === task.id &&
-        !state.events.some((event) => event.task_id === task.id)),
-    events: state.events,
-    dropped: state.droppedEvents,
-  };
+/** Returns to the latest activity at its newest events. */
+function showLatest() {
+  const { controller, reader } = view();
+  controller.taskDetails.showLatest();
+  reader.showLatest();
 }
 
 /** Says that older events are missing, and what they were. */
-function TrimmedNote({ turn, dropped }: Partial<ShownEvents>) {
+function TrimmedNote({ turn, dropped }: ActivityRange) {
   const tally = dropped ? describeDropped(dropped) : undefined;
 
   return (
@@ -101,43 +65,160 @@ function TrimmedNote({ turn, dropped }: Partial<ShownEvents>) {
   );
 }
 
-/** What the task did, oldest first, from its recorded events. */
-export function Activity({ task }: { task: Task }) {
-  const { controller, state, local } = view();
-  const { turn, events, dropped, loading } = shownEvents(task);
+/** The task's first message and its files. */
+function InitialRequest({ task }: { task: Task }) {
+  const { state } = view();
+  const files = messageAttachments(state.chat, task.id).get(REQUEST_ID);
 
-  const banner = turn !== undefined && (
-    <Box columnGap="sm" alignItems="center">
-      <Text>
-        {loading ? "Loading activity for" : "Showing activity for"}{" "}
-        <Text weight="semibold">turn {turn}</Text>
-      </Text>
-      <Action
-        id="activity-latest"
-        label="Show latest activity"
-        quiet
-        onPress={() => controller.taskDetails.showLatest()}
-      />
+  return (
+    <Page
+      title="Initial request"
+      subtitle={`Turn 1 · ${formatActivityTime(task.created_at, state.host)}`}
+      backLabel="Activity"
+      onBack={() => openEvent()}
+      footer={<EventFooter />}
+    >
+      <Box flexDirection="column" gap="sm">
+        <CommandText text={requestText(task)} />
+        {files && <MessageAttachments taskId={task.id} attachments={files} />}
+      </Box>
+    </Page>
+  );
+}
+
+/** A turn whose read failed, kept until the reader chooses again. */
+const FAILED_TURN = "preview:activity-failed";
+
+type FailedTurn = { turn: number; error: string };
+
+type RangePickerProps = {
+  task: Task;
+  range: ActivityRange;
+  rows: ReturnType<typeof activityRows>;
+};
+
+/** Chooses the latest activity or one turn's, with the times it spans. */
+function RangePicker({ task, range, rows }: RangePickerProps) {
+  const { controller, state, local } = view();
+  const { turn, loading } = range;
+  const turns = rangeTurns(task, turn);
+  const failed = local.get<FailedTurn>(FAILED_TURN);
+
+  const times = [
+    ...new Set(
+      [rows[0], rows.at(-1)].flatMap((row) =>
+        row ? [formatActivityTime(row.timestamp, state.host)] : [],
+      ),
+    ),
+  ].join(" to ");
+
+  // A turn reads from its start, the latest activity from its newest events.
+  const choose = async (value: string) => {
+    local.hold(FAILED_TURN, undefined);
+    if (value === LATEST) return showLatest();
+    const next = Number(value);
+
+    try {
+      await controller.taskDetails.viewTurn(next);
+    } catch (error) {
+      // The controller returns to the latest activity, so offer the turn again.
+      const current = controller.getSnapshot();
+      if (current.selected !== task.id || current.activityFocus) return;
+
+      local.set(FAILED_TURN, {
+        turn: next,
+        error: errorMessage(error),
+      } satisfies FailedTurn);
+    }
+  };
+
+  return (
+    <Box flexDirection="column" gap="xs">
+      <Box
+        columnGap="sm"
+        alignItems="center"
+        justifyContent="space-between"
+        flexWrap="wrap"
+      >
+        {turns.length > 0 && (
+          <Select
+            key="activity-range"
+            value={turn === undefined ? LATEST : String(turn)}
+            options={[
+              { value: LATEST, label: "Latest events" },
+              ...turns.map((item) => ({
+                value: String(item),
+                label: `Turn ${item}`,
+              })),
+            ]}
+            onSelect={(value) => controller.run(() => choose(value))}
+          />
+        )}
+        {!loading && times && <Help>{times}</Help>}
+      </Box>
+      {failed && turn === undefined && (
+        <Box columnGap="sm" alignItems="center" flexWrap="wrap">
+          <Failure>
+            Couldn’t load turn {failed.turn} activity. {failed.error}
+          </Failure>
+          <Action
+            id="activity-retry"
+            label="Retry"
+            quiet
+            onPress={() => choose(String(failed.turn))}
+          />
+        </Box>
+      )}
     </Box>
   );
+}
 
-  if (loading) {
-    return (
-      <Box flexDirection="column" gap="sm">
-        {banner}
-        <Loading label="Loading activity…" />
+type ActivityFooterProps = { latest: boolean; earlier?: () => void };
+
+/** Reveal older events before offering to leave a historical turn. */
+function ActivityFooter({ latest, earlier }: ActivityFooterProps) {
+  const { host } = view();
+
+  return (
+    <PageLinks>
+      <Box>
+        {(earlier || !latest) && (
+          <Action
+            id={earlier ? "activity-earlier" : "activity-latest"}
+            icon="back"
+            label={earlier ? "Earlier events" : "Latest events"}
+            quiet
+            onPress={() => {
+              if (!earlier) return showLatest();
+              earlier();
+
+              return host.scrollTo("start");
+            }}
+          />
+        )}
       </Box>
-    );
-  }
+      <Action
+        id={latest ? "activity-task" : "activity-conversation"}
+        label={latest ? "Back to task" : "Conversation"}
+        onPress={latest ? showDesk : showConversation}
+      />
+    </PageLinks>
+  );
+}
 
-  const rows = activityRows(events, task.provider === "codex");
+/**
+ * What the task did, oldest first, from its recorded events. Each row opens
+ * its own page.
+ */
+export function Activity({ task }: { task: Task }) {
+  const { state } = view();
+  const shown = shownEvent();
+  if (shown?.group === REQUEST) return <InitialRequest task={task} />;
+
+  const range = activityRange(task, state);
+  const { turn, events, dropped, loading } = range;
+  const rows = loading ? [] : activityRows(events, task.provider === "codex");
   const attachments = messageAttachments(state.chat, task.id);
-  const trimmed = events.length === EVENT_TAIL_SIZE;
-  const showRequest = !dropped && (turn === undefined || turn === 1);
-  const requestFiles = attachments.get(REQUEST_ID);
-  const shownKey = `activity-rows:${task.id}:${turn ?? ""}`;
-  const shown = local.get(shownKey, SHOWN_ROWS);
-  const first = Math.max(0, rows.length - shown);
 
   const context = {
     events,
@@ -147,39 +228,92 @@ export function Activity({ task }: { task: Task }) {
     runtimeMs: task.runtime_ms,
   };
 
-  const earlier = first > 0 && (
-    <Box justifyContent="center">
-      <Action
-        id="activity-earlier"
-        label="Show earlier activity"
-        onPress={() => local.set(shownKey, shown + SHOWN_ROWS)}
-      />
-    </Box>
-  );
+  const rowProps = (row: (typeof rows)[number]) =>
+    activityGroupProps(row, context);
 
-  // Draw newest first so older rows give up text space first.
-  const drawn = rows
-    .slice(first)
-    .reverse()
-    .map((row) => <ActivityGroupRow {...activityGroupProps(row, context)} />)
-    .reverse();
+  if (shown && !loading) {
+    return (
+      <EventPage
+        task={task}
+        range={range}
+        rows={rows}
+        rowProps={rowProps}
+        shown={shown}
+      />
+    );
+  }
+
+  const page = rowPage(`activity-rows:${task.id}:${turn ?? ""}`, rows);
+  const { earlier } = page;
+  const latest = turn === undefined;
+  const showRequest = !earlier && !dropped && (turn ?? 1) === 1;
+
+  const content = () => {
+    if (loading) {
+      return (
+        <Loading
+          label={
+            latest ? "Loading activity…" : `Loading turn ${turn} activity…`
+          }
+        />
+      );
+    }
+
+    if (!rows.length && !showRequest) {
+      return (
+        <Empty>
+          {latest
+            ? "No activity recorded yet."
+            : `No activity recorded for turn ${turn}.`}
+        </Empty>
+      );
+    }
+
+    return (
+      <Box flexDirection="column">
+        {showRequest && (
+          <NavRow
+            id="activity-request"
+            icon="current"
+            label="Initial request"
+            subtitle={oneLine(requestText(task))}
+            detail={formatActivityTime(task.created_at, state.host)}
+            onPress={() => openEvent({ group: REQUEST })}
+          />
+        )}
+        {page.rows.map((row) => (
+          <ActivityGroupRow
+            {...rowProps(row)}
+            onPress={() => openEvent({ group: row.group.id })}
+          />
+        ))}
+      </Box>
+    );
+  };
 
   return (
-    <Box flexDirection="column" gap={ROW_GAP}>
-      {banner}
-      {trimmed && <TrimmedNote turn={turn} dropped={dropped} />}
-      {earlier}
-      {first === 0 && showRequest && (
-        <InitialRequest
-          task={task}
-          {...(requestFiles ? { attachments: requestFiles } : {})}
-        />
-      )}
-      {drawn.length || showRequest ? (
-        drawn
-      ) : (
-        <Empty>No activity recorded yet.</Empty>
-      )}
-    </Box>
+    <Page
+      title="Activity"
+      subtitle={task.title}
+      backLabel={latest ? "Task" : "Latest events"}
+      onBack={latest ? showDesk : showLatest}
+      actions={
+        latest && (
+          <Action
+            id="activity-conversation-link"
+            label="Conversation"
+            quiet
+            onPress={showConversation}
+          />
+        )
+      }
+      footer={<ActivityFooter latest={latest} earlier={earlier} />}
+    >
+      <Box flexDirection="column" gap="sm">
+        <RangePicker task={task} range={range} rows={rows} />
+        {events.length === EVENT_TAIL_SIZE && <TrimmedNote {...range} />}
+      </Box>
+      {content()}
+    </Page>
   );
 }

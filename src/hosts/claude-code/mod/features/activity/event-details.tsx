@@ -10,59 +10,11 @@ import {
   type ResultPreviewProps,
 } from "../../../../../panel/features/tasks/activity/event-fields.ts";
 import { Action } from "../../ui/action.tsx";
-import { Disclosure } from "../../ui/disclosure.tsx";
-import { Box, Code, Text } from "../../ui/elements.ts";
-import { Failure, Help, Loading } from "../../ui/feedback.tsx";
+import { Box, Text } from "../../ui/elements.ts";
+import { Failure, Help } from "../../ui/feedback.tsx";
 import { view } from "../../ui/view.ts";
 import { ValueView } from "../files/value-view.tsx";
 import { ActivityContent } from "./activity-content.tsx";
-
-/** How much of an event's raw data one drawing shows. */
-const RAW_CHARS = 12_000;
-
-function Json({ value }: { value: unknown }) {
-  const text = JSON.stringify(value ?? null, null, 2);
-
-  return (
-    <Box flexDirection="column">
-      <Code source={text.slice(0, RAW_CHARS)} language="json" />
-      {text.length > RAW_CHARS && (
-        <Help>{`${text.length - RAW_CHARS} more characters`}</Help>
-      )}
-    </Box>
-  );
-}
-
-type OriginalResponseResult = { available: boolean; original?: unknown };
-
-/** The provider's own response, read when its event's data opens. */
-function OriginalResponse({ event }: { event: Event }) {
-  const { controller, local } = view();
-
-  const read = local.load(`preview:original:${event.task_id}:${event.id}`, () =>
-    controller.tool<OriginalResponseResult>("app_get_original_response", {
-      task_id: event.task_id,
-      response_ref: event.data.response_ref,
-    }),
-  );
-
-  const content = () => {
-    if (read.loading) return <Loading label="Loading original response…" />;
-
-    return read.value?.available ? (
-      <Json value={read.value.original} />
-    ) : (
-      <Help>Original response unavailable.</Help>
-    );
-  };
-
-  return (
-    <Box flexDirection="column" gap="xs">
-      <Text weight="medium">Original response</Text>
-      {content()}
-    </Box>
-  );
-}
 
 /** A result's first or last lines, with the rest one press away. */
 function ResultPreview({
@@ -130,43 +82,25 @@ export function EventBody({ event }: { event: Event }) {
   );
 }
 
-type EventDetailsProps = {
-  events: Event[];
-  /** Leaves out content the row already shows. */
-  rawOnly: boolean;
-};
-
-/** Every event behind a row, newest first, with its recorded data. */
-export function EventDetails({ events, rawOnly }: EventDetailsProps) {
+/** Each event behind a row with what it says, oldest first. */
+export function EventSteps({ events }: { events: Event[] }) {
   const tools = eventToolNames(events);
 
   return (
     <Box flexDirection="column" gap="sm">
-      {events.toReversed().map((event, index) => {
+      {events.map((event) => {
+        if (event.type === "tool.started" || event.type === "tool.completed") {
+          return <EventBody event={event} />;
+        }
+
         const failed = activityFailed(event);
 
         return (
           <Box flexDirection="column">
-            {!rawOnly && (
-              <Text weight="medium" {...(failed ? { color: "error" } : {})}>
-                {eventTitle(event, failed, tools)}
-              </Text>
-            )}
-            {!rawOnly && <EventBody event={event} />}
-            <Disclosure
-              id={`raw:${event.task_id}:${event.id}`}
-              title="Event data"
-              quiet
-              initiallyOpen={index === 0}
-              content={() => (
-                <Box flexDirection="column" gap="xs">
-                  <Json value={event.data} />
-                  {typeof event.data.response_ref === "string" && (
-                    <OriginalResponse event={event} />
-                  )}
-                </Box>
-              )}
-            />
+            <Text weight="medium" {...(failed ? { color: "error" } : {})}>
+              {eventTitle(event, failed, tools)}
+            </Text>
+            <EventBody event={event} />
           </Box>
         );
       })}

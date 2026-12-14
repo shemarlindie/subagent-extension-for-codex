@@ -76,7 +76,6 @@ export function Dot({ tone, still }: DotProps) {
     );
   }
 
-  // An image stays transparent in dark mode. Interactive SVG frames can paint white.
   const glow = tone === "running";
   const size = glow ? 16 : 8;
 

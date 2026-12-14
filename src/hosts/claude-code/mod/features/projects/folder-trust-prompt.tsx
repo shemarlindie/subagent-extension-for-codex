@@ -1,87 +1,101 @@
 import {
   folderTrustHelp,
   type FolderDecision,
-  type TrustPrompt,
+  type FolderTrust,
 } from "../../../../../core/shared/projects/folder-trust.ts";
 import { Action } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
-import { Text } from "../../ui/elements.ts";
-import { Failure, Help } from "../../ui/feedback.tsx";
-import { Notice } from "../../ui/notice.tsx";
+import { Card } from "../../ui/card.tsx";
+import { Box, Text } from "../../ui/elements.ts";
+import { Help } from "../../ui/feedback.tsx";
 import { view } from "../../ui/view.ts";
 
-type FolderTrustPromptProps = {
-  /** The project being managed. Task starts leave it out. */
-  repository?: string;
-  prompt: Partial<TrustPrompt>;
+/** The folder's trust, and the folder it comes from when inherited. */
+const TrustStatus = ({ trust }: { trust: FolderTrust }) => (
+  <Text>
+    Current status: {trust.effective ?? "undecided"}
+    {trust.source && trust.source !== trust.repository
+      ? ` (inherited from ${trust.source})`
+      : ""}
+  </Text>
+);
+
+type Choice = FolderDecision["choice"];
+
+type TrustActionsProps = {
+  /** The trust being changed, once it is read. */
+  trust: FolderTrust | undefined;
+  labels: Record<Choice, string>;
+  /** Holds the choices while one is being saved. */
+  saving?: boolean;
   onChoose: (decision: FolderDecision) => unknown;
-  onCancel: () => void;
-  onRetry?: () => unknown;
+  onCancel: () => unknown;
 };
 
-/** Asks whether Codex may trust a folder, before a task or from its project. */
-export function FolderTrustPrompt({
-  repository,
-  prompt,
+/** Cancel, then a button for each choice, which records the trust it saw. */
+export function TrustActions({
+  trust,
+  labels,
+  saving = false,
   onChoose,
   onCancel,
-  onRetry,
-}: FolderTrustPromptProps) {
+}: TrustActionsProps) {
   const { busy } = view().state;
-  const { folder_trust: trust, error } = prompt;
-  const starting = repository === undefined;
-
-  const labels = {
-    trusted: starting ? "Trust folder and start" : "Trust folder",
-    untrusted: starting ? "Keep untrusted and start" : "Mark untrusted",
-  };
 
   return (
-    <Notice
-      tone="plain"
-      heading={starting ? "Trust this folder in Codex?" : "Codex folder trust"}
-    >
-      <Text mono size="footnote" wrap="truncate-middle">
-        {repository ?? trust?.repository ?? ""}
-      </Text>
-      {trust && (!starting || error) && (
-        <Text>
-          Current status: {trust.effective ?? "undecided"}
-          {trust.source && trust.source !== trust.repository
-            ? ` (inherited from ${trust.source})`
-            : ""}
+    <Actions>
+      <Action
+        id="folder-cancel"
+        label="Cancel"
+        quiet
+        disabled={busy || saving}
+        onPress={onCancel}
+      />
+      {trust &&
+        (["untrusted", "trusted"] as const).map((choice) => (
+          <Action
+            id={`folder-${choice}`}
+            label={labels[choice]}
+            primary={choice === "trusted"}
+            disabled={busy || saving}
+            onPress={() =>
+              onChoose({
+                repository: trust.repository,
+                version: trust.version,
+                choice,
+              })
+            }
+          />
+        ))}
+    </Actions>
+  );
+}
+
+type FolderTrustProps = {
+  name: string;
+  repository: string;
+  trust?: FolderTrust;
+};
+
+/** Show the full folder and the consequences before the user chooses. */
+export function FolderTrustDetails({
+  name,
+  repository,
+  trust,
+}: FolderTrustProps) {
+  return (
+    <Box flexDirection="column" gap="sm">
+      <Box flexDirection="column" gap="xs">
+        <Text weight="semibold">Trust this folder?</Text>
+        <Help>{folderTrustHelp}</Help>
+      </Box>
+      <Card appearance="outline">
+        <Text weight="medium">{name}</Text>
+        <Text mono size="footnote">
+          {repository}
         </Text>
-      )}
-      <Help>{folderTrustHelp}</Help>
-      {error && <Failure>{error}</Failure>}
-      {!trust && !error && <Help>Reading folder trust…</Help>}
-      <Actions>
-        <Action
-          id="folder-cancel"
-          label="Cancel"
-          quiet
-          disabled={busy}
-          onPress={onCancel}
-        />
-        {trust &&
-          (["untrusted", "trusted"] as const).map((choice) => (
-            <Action
-              id={`folder-${choice}`}
-              label={labels[choice]}
-              disabled={busy}
-              onPress={() =>
-                onChoose({
-                  repository: trust.repository,
-                  version: trust.version,
-                  choice,
-                })
-              }
-            />
-          ))}
-        {!trust && error && onRetry && (
-          <Action id="folder-retry" label="Retry" onPress={onRetry} />
-        )}
-      </Actions>
-    </Notice>
+        {trust && <TrustStatus trust={trust} />}
+      </Card>
+    </Box>
   );
 }

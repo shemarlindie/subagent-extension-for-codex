@@ -9,7 +9,7 @@ import { Action } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
-import { Field } from "../../ui/field.tsx";
+import { SearchField } from "../../ui/field.tsx";
 import { view } from "../../ui/view.ts";
 import { Path, Target } from "./removal-target.tsx";
 
@@ -50,7 +50,7 @@ export function RemovalList(props: ListProps) {
       <Text weight="medium">{list.title}</Text>
       {large && (
         <Box flexDirection="column" gap="xs">
-          <Field
+          <SearchField
             id={key}
             placeholder={folders ? "Folder path" : "Task, path or branch"}
             value={query}

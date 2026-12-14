@@ -2,15 +2,18 @@ import type { RenderSurface } from "claude-code";
 
 import { Box, Button, Text } from "./elements.ts";
 import { Icon, type IconName } from "./icon.tsx";
-import { Marked } from "./marked.tsx";
 import { view } from "./view.ts";
 
-export type ActionProps = {
+export type PressProps = {
   /** Identifies the button among its siblings and across drawings. */
   id: string;
   label: string;
   /** Dims the button and ignores presses, since the engine has no disabled state. */
   disabled?: boolean;
+  onPress: (surface: RenderSurface) => unknown;
+};
+
+export type ActionProps = PressProps & {
   primary?: boolean;
   /** Mutes the label or icon on a plain button. */
   quiet?: boolean;
@@ -18,12 +21,11 @@ export type ActionProps = {
   icon?: IconName;
   iconSize?: number;
   hotkey?: string;
-  onPress: (surface: RenderSurface) => unknown;
 };
 
 /** The mod handles disabled presses and reports errors for every kind of button. */
 export function actionPress(
-  onPress: ActionProps["onPress"],
+  onPress: PressProps["onPress"],
   disabled?: boolean,
 ) {
   return view().controller.handle(
@@ -55,24 +57,20 @@ export function Action({
       {...(quiet || disabled ? { dimColor: true } : {})}
       onPress={actionPress(onPress, disabled)}
     >
-      {icon && (
-        <Box paddingX="xs" paddingY="xs">
-          <Marked mark={<Icon name={icon} size={iconSize} dim />}>
-            <Text dimColor>{label}</Text>
-          </Marked>
+      {(icon || (quiet && view().surface === "desktop")) && (
+        <Box alignItems="center" columnGap={1} paddingX="xs" paddingY={0.4}>
+          {icon && <Icon name={icon} size={iconSize} dim />}
+          <Text dimColor>{label}</Text>
         </Box>
       )}
     </Button>
   );
 }
 
-type IconActionProps = Pick<
-  ActionProps,
-  "id" | "label" | "disabled" | "onPress" | "quiet" | "iconSize"
-> & {
+type IconActionProps = PressProps & {
+  quiet?: boolean;
+  iconSize?: number;
   icon: IconName;
-  /** A muted icon that fits within a line of supporting text. */
-  inline?: boolean;
   /** A few characters after the picture, such as a count. */
   text?: string;
 };
@@ -87,7 +85,6 @@ export function IconAction({
   iconSize,
   label,
   quiet,
-  inline,
   text,
   disabled,
   onPress,
@@ -99,12 +96,8 @@ export function IconAction({
       plain
       onPress={actionPress(onPress, disabled)}
     >
-      <Box
-        {...(inline ? {} : { paddingX: "xs", paddingY: "xs" })}
-        columnGap={0.5}
-        alignItems="center"
-      >
-        <Icon name={icon} size={iconSize} dim={quiet || inline || disabled} />
+      <Box paddingX="xs" paddingY="xs" columnGap={0.5} alignItems="center">
+        <Icon name={icon} size={iconSize} dim={quiet || disabled} />
         {text && (
           <Text tabular dimColor={Boolean(disabled)}>
             {text}

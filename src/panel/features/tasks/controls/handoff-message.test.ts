@@ -60,6 +60,19 @@ describe("handoffMessage", () => {
     expect(message).toContain("get_changed_file");
   });
 
+  test("scoped changes name the turn and read that scope", () => {
+    const message = handoffMessage(
+      { ...task, turn: 3 },
+      { kind: "changes", scope: "turn" },
+      "src/a.ts +2 −1",
+    );
+
+    expect(message).toContain("Help me with the recorded changes");
+    expect(message).toContain("Scope: turn 3");
+    expect(message).toContain('task_id="task-one" and scope="turn"');
+    expect(message).toContain("Recorded files:\nsrc/a.ts +2 −1");
+  });
+
   test("whole-task handoff retains the latest reply and task description", () => {
     const message = handoffMessage(task);
 

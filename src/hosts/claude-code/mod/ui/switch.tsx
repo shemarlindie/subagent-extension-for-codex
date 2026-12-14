@@ -3,7 +3,7 @@ import type { RenderChildren } from "claude-code";
 import { Box, Button, Text } from "./elements.ts";
 import { Icon } from "./icon.tsx";
 import { Labeled } from "./labeled.tsx";
-import { isTerminal, view } from "./view.ts";
+import { isRoomy, isTerminal, view } from "./view.ts";
 
 type SwitchProps = {
   id: string;
@@ -25,27 +25,34 @@ export const Switch = ({
   disabled = false,
   onChange,
   children,
-}: SwitchProps) => (
-  <Labeled label={label} help={help} inline>
-    {children}
-    <Button
-      key={`toggle-${id}`}
-      label={label + (checked ? ", on" : ", off")}
-      plain
-      onPress={() => {
-        if (!disabled) onChange(!checked);
-      }}
-    >
-      {isTerminal() || view().surface === "desktop" ? (
-        <Box paddingX="xs" paddingY="xs">
-          <Icon
-            name={checked ? "switch-on" : "switch-off"}
-            dim={disabled || !checked}
-          />
-        </Box>
-      ) : (
-        <Text dimColor={disabled}>{checked ? "On" : "Off"}</Text>
-      )}
-    </Button>
-  </Labeled>
-);
+}: SwitchProps) => {
+  const below = !isRoomy() && children;
+
+  return (
+    <Box flexDirection="column" gap="xs">
+      <Labeled label={label} help={help}>
+        {!below && children}
+        <Button
+          key={`toggle-${id}`}
+          label={label + (checked ? ", on" : ", off")}
+          plain
+          onPress={() => {
+            if (!disabled) onChange(!checked);
+          }}
+        >
+          {isTerminal() || view().surface === "desktop" ? (
+            <Box paddingY="xs">
+              <Icon
+                name={checked ? "switch-on" : "switch-off"}
+                dim={disabled || !checked}
+              />
+            </Box>
+          ) : (
+            <Text dimColor={disabled}>{checked ? "On" : "Off"}</Text>
+          )}
+        </Button>
+      </Labeled>
+      {below}
+    </Box>
+  );
+};
