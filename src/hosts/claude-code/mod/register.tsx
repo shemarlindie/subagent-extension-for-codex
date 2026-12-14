@@ -70,21 +70,10 @@ function engineHost($: EngineInterface, directory: string): Host {
   };
 }
 
-// A session can switch while the pane is closed or the proxy is starting.
-let pendingSession: string | undefined;
+const subxTool = (name: string) =>
+  "mcp__plugin_subagent-platform_subx__" + name;
 
-async function sendSessionHint($: EngineInterface, id: string) {
-  pendingSession = id;
-
-  try {
-    await callPanelTool($, "set_session_hint", { session_id: id });
-    if (pendingSession === id) pendingSession = undefined;
-  } catch {
-    $.ui.log("Session switch pending until subx reconnects.", {
-      to: "debug",
-    });
-  }
-}
+const START_TASK = subxTool("start_task");
 
 /** Adds the Delegated Work pane, with the command and tool that open it. */
 export function register(on: On) {
@@ -93,6 +82,20 @@ export function register(on: On) {
   let directory = "";
   let panel: Panel | undefined;
   let opening: Promise<Panel> | undefined;
+
+  // A session can switch while the pane is closed or the proxy is starting.
+  let pendingSession: string | undefined;
+
+  async function sendSessionHint(host: Host, id: string) {
+    pendingSession = id;
+
+    try {
+      await host.callPanelTool("set_session_hint", { session_id: id });
+      if (pendingSession === id) pendingSession = undefined;
+    } catch {
+      host.log("Session switch pending until subx reconnects.");
+    }
+  }
 
   function refreshPreviews() {
     if (panel?.previews) panel.controller.followPreviews(panel.previews);
@@ -147,7 +150,10 @@ export function register(on: On) {
         () => {},
       );
 
-      await Promise.all([restorePaneKey($), sendSessionHint($, id)]);
+      await Promise.all([
+        restorePaneKey($),
+        sendSessionHint(engineHost($, directory), id),
+      ]);
     }
 
     return result;
@@ -165,7 +171,10 @@ export function register(on: On) {
             server.name === MCP_SERVER && server.state === "connected",
         )
       ) {
-        if (pendingSession) await sendSessionHint($, pendingSession);
+        if (pendingSession) {
+          await sendSessionHint(engineHost($, directory), pendingSession);
+        }
+
         refreshPreviews();
       }
 
@@ -174,11 +183,9 @@ export function register(on: On) {
   );
 
   // The pane's own route to the service, which carries the user's authority.
-  on(
-    "tool.offer",
-    { tool: "mcp__plugin_subagent-platform_subx__panel_call" },
-    () => ({ isOffered: false }),
-  );
+  on("tool.offer", { tool: subxTool("panel_call") }, () => ({
+    isOffered: false,
+  }));
 
   /** Shares one panel across openings and retries a failed initialization. */
   function ensurePanel(host: Host) {
@@ -238,9 +245,9 @@ export function register(on: On) {
     "tool.call",
     {
       tool: [
-        "mcp__plugin_subagent-platform_subx__start_task",
-        "mcp__plugin_subagent-platform_subx__send_message",
-        "mcp__plugin_subagent-platform_subx__remove_queued_message",
+        START_TASK,
+        subxTool("send_message"),
+        subxTool("remove_queued_message"),
       ],
     },
     async (_$, event, next) => {
@@ -261,7 +268,7 @@ export function register(on: On) {
       const { tool, isRunning, isInterrupted, isErrored, output } = event.props;
 
       if (
-        tool !== "mcp__plugin_subagent-platform_subx__start_task" ||
+        tool !== START_TASK ||
         isRunning ||
         isInterrupted ||
         isErrored ||
