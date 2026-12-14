@@ -14,7 +14,7 @@ import { Help } from "../../ui/feedback.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
 import { view } from "../../ui/view.ts";
 import { Handoff } from "./handoff.tsx";
-import { showDesk, showPage } from "./navigation.ts";
+import { showPage, taskHeading, taskLinks } from "./navigation.ts";
 
 /** The Details tab: what the task is, where it runs and what it used. */
 export function Details({ task }: { task: Task }) {
@@ -40,17 +40,14 @@ export function Details({ task }: { task: Task }) {
   const rows = Object.entries(facts).map(([label, value]) => ({
     label,
     value: String(value),
-    ...(label === ESTIMATED_COST_LABEL
-      ? { note: estimatedCostNote("task") }
-      : {}),
+    note:
+      label === ESTIMATED_COST_LABEL ? estimatedCostNote("task") : undefined,
   }));
 
   return (
     <Page
       title="Details"
-      subtitle={task.title}
-      backLabel="Task"
-      onBack={showDesk}
+      {...taskHeading(task)}
       footer={<Handoff task={task} />}
     >
       <Help>{Object.values(taskMeta(task)).join(" · ")}</Help>
@@ -58,10 +55,8 @@ export function Details({ task }: { task: Task }) {
       <Box flexDirection="column" gap="xs">
         <NavRow
           id="details-changes"
-          icon="diff-search"
-          label="Changes"
+          {...taskLinks.changes}
           subtitle={changes}
-          onPress={() => showPage("changes")}
         />
         <NavRow
           id="details-worker"

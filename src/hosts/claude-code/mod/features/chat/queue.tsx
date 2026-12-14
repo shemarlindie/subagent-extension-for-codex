@@ -97,10 +97,23 @@ function QueuedRow({ task, message, index, first, steerable }: QueuedRowProps) {
       : "",
   ].join("");
 
-  const move = (to: number) => () =>
-    change(task.id, taskActions.moveQueued(task, message.id, to));
-
   const key = `queued-${message.id}`;
+
+  const move = (to: number) => {
+    const up = to < index;
+
+    return (
+      <Action
+        id={`${key}-${up ? "up" : "down"}`}
+        label={up ? "Move up" : "Move down"}
+        quiet
+        disabled={disabled}
+        onPress={() =>
+          change(task.id, taskActions.moveQueued(task, message.id, to))
+        }
+      />
+    );
+  };
 
   return (
     <Box flexDirection="column" gap="xs">
@@ -126,24 +139,8 @@ function QueuedRow({ task, message, index, first, steerable }: QueuedRowProps) {
             onPress={() => local.set(editKey, message.message)}
           />
         )}
-        {!recorded && index > first && (
-          <Action
-            id={`${key}-up`}
-            label="Move up"
-            quiet
-            disabled={disabled}
-            onPress={move(index - 1)}
-          />
-        )}
-        {!recorded && index < task.queue.length - 1 && (
-          <Action
-            id={`${key}-down`}
-            label="Move down"
-            quiet
-            disabled={disabled}
-            onPress={move(index + 1)}
-          />
-        )}
+        {!recorded && index > first && move(index - 1)}
+        {!recorded && index < task.queue.length - 1 && move(index + 1)}
         <Action
           id={`${key}-remove`}
           label="Remove"

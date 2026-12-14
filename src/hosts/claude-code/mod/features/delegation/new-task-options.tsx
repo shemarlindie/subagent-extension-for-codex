@@ -5,10 +5,7 @@ import {
 import { titleCase } from "../../../../../core/shared/text.ts";
 import type { NewTaskState } from "../../../../../panel/app/state/types.ts";
 import { isLoaded } from "../../../../../panel/features/attachments/draft-file.ts";
-import {
-  workerFor,
-  workerProfiles,
-} from "../../../../../panel/features/delegation/delegation.ts";
+import { workerFor } from "../../../../../panel/features/delegation/delegation.ts";
 import { advancedDraft } from "../../../../../panel/features/delegation/new-task/new-task-values.ts";
 import {
   modelOption,
@@ -81,16 +78,11 @@ function ProjectChoice({ newTask, draft }: NewTaskOptionsProps) {
 function ProfileSettings({ newTask, draft }: NewTaskOptionsProps) {
   const { controller, state } = view();
   const { values, worker, project, options, permission, update } = draft;
-  const { statuses, defaults } = newTask;
+  const { defaults } = newTask;
   const models = modelOptions(project.workers);
 
-  const loading =
-    statuses.workers === "loading" ||
-    statuses.settings === "loading" ||
-    project.pending;
-
-  const disabled =
-    state.busy || statuses.settings !== "ready" || statuses.workers !== "ready";
+  const loading = draft.profiles.loading || project.pending;
+  const disabled = state.busy || !draft.profiles.ready;
 
   // Default returns the profile to the default provider, so it names that
   // provider's model.
@@ -222,21 +214,15 @@ type TaskOptionsProps = NewTaskOptionsProps & { onDone: () => unknown };
  */
 export function NewTaskOptions({ onDone, ...props }: TaskOptionsProps) {
   const { controller, state } = view();
-  const { newTask, draft } = props;
-  const { statuses } = newTask;
-  const { id, values } = draft;
+  const { draft } = props;
+  const { id, values, profiles } = draft;
   const { files = [] } = controller.session.get("newTask", id);
 
   const advanced = () => {
     // The files go with the draft, replacing any an earlier form left.
     controller.session.update("delegate", id, { files, fileErrors: undefined });
 
-    return controller.delegate(
-      advancedDraft(
-        values,
-        statuses.settings === "ready" && statuses.workers === "ready",
-      ),
-    );
+    return controller.delegate(advancedDraft(values, profiles.ready));
   };
 
   return (
@@ -271,20 +257,9 @@ export function NewTaskOptions({ onDone, ...props }: TaskOptionsProps) {
             id="new-task-profile"
             label="Profile"
             value={values.profile}
-            loading={
-              (statuses.workers === "loading" ||
-                statuses.settings === "loading") &&
-              !values.profile
-            }
-            disabled={
-              state.busy ||
-              statuses.settings !== "ready" ||
-              statuses.workers !== "ready"
-            }
-            options={workerProfiles(state.workers).map((profile) => ({
-              value: profile,
-              label: titleCase(profile),
-            }))}
+            loading={profiles.loading && !values.profile}
+            disabled={state.busy || !profiles.ready}
+            options={profiles.options}
             onSelect={draft.chooseProfile}
           />
           <ProfileSettings {...props} />

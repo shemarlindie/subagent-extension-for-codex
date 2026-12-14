@@ -30,9 +30,10 @@ export function ManagePage() {
   const updates = conversation ? pendingUpdateCount() : 0;
 
   // Scope changes show the new scope's list.
-  const changeScope = (change: () => unknown) => async () => {
+  const changeScope = () => {
     openListPage("list");
-    await change();
+
+    return conversation ? controller.allChats() : showSession();
   };
 
   return (
@@ -43,20 +44,15 @@ export function ManagePage() {
       onBack={leaveListPage}
       footer={
         <Box columnGap="xs" alignItems="center">
-          <Action
-            id="manage-undo"
-            label="Undo"
-            quiet
-            disabled={blocked || !controller.undo.canStep("undo")}
-            onPress={() => controller.undo.undo()}
-          />
-          <Action
-            id="manage-redo"
-            label="Redo"
-            quiet
-            disabled={blocked || !controller.undo.canStep("redo")}
-            onPress={() => controller.undo.redo()}
-          />
+          {(["undo", "redo"] as const).map((step) => (
+            <Action
+              id={`manage-${step}`}
+              label={step === "undo" ? "Undo" : "Redo"}
+              quiet
+              disabled={blocked || !controller.undo.canStep(step)}
+              onPress={() => controller.undo[step]()}
+            />
+          ))}
           <Box flexGrow={1} />
           <Action
             id="manage-expand"
@@ -78,21 +74,12 @@ export function ManagePage() {
             onPress={() => controller.projects.add()}
           />
         )}
-        {conversation ? (
-          <NavRow
-            id="manage-all"
-            label="All conversations"
-            disabled={blocked}
-            onPress={changeScope(() => controller.allChats())}
-          />
-        ) : (
-          <NavRow
-            id="manage-this"
-            label="This conversation"
-            disabled={blocked}
-            onPress={changeScope(() => showSession())}
-          />
-        )}
+        <NavRow
+          id={conversation ? "manage-all" : "manage-this"}
+          label={conversation ? "All conversations" : "This conversation"}
+          disabled={blocked}
+          onPress={changeScope}
+        />
         <NavRow
           id="manage-advanced"
           label="Advanced task"

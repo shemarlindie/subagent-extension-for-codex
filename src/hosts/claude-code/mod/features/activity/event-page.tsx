@@ -6,7 +6,7 @@ import type { activityRows } from "../../../../../core/shared/tasks/activity/act
 import type { ActivityGroupProps } from "../../../../../panel/features/tasks/activity/activity-row.ts";
 import { formatDuration } from "../../../../../panel/features/tasks/list/duration.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
-import { Page } from "../../layout/page.tsx";
+import { Page, PageLinks } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
 import { Divider } from "../../ui/divider.tsx";
 import { Box, Text } from "../../ui/elements.ts";
@@ -59,7 +59,10 @@ export function openEvent(next?: Omit<EventView, "offset">) {
 
 type ActivityRows = ReturnType<typeof activityRows>;
 
-type RowProps = (row: ActivityRows[number]) => ActivityGroupProps;
+type ActivityList = {
+  rows: ActivityRows;
+  rowProps: (row: ActivityRows[number]) => ActivityGroupProps;
+};
 
 const STATUS: Partial<Record<ActivityGroup["state"], string>> = {
   running: "Working",
@@ -103,14 +106,10 @@ function Status({
   );
 }
 
-type ChildActivityProps = {
-  group: ActivityGroup;
-  rows: ActivityRows;
-  props: RowProps;
-};
+type ChildActivityProps = ActivityList & { group: ActivityGroup };
 
 /** The rows of the child agent a lifecycle marker reports on. */
-function ChildActivity({ group, rows, props }: ChildActivityProps) {
+function ChildActivity({ group, rows, rowProps }: ChildActivityProps) {
   const thread = childThread(group);
 
   const own = rows.filter(
@@ -138,7 +137,7 @@ function ChildActivity({ group, rows, props }: ChildActivityProps) {
       {own.length ? (
         page.rows.map((row) => (
           <ActivityGroupRow
-            {...props(row)}
+            {...rowProps(row)}
             onPress={() => openEvent({ group: row.group.id, from: group.id })}
           />
         ))
@@ -149,27 +148,20 @@ function ChildActivity({ group, rows, props }: ChildActivityProps) {
   );
 }
 
-type GroupDetailsProps = Omit<ChildActivityProps, "group"> & {
+type GroupDetailsProps = ActivityList & {
   task: Task;
   shown: EventView;
-  groupProps: ActivityGroupProps;
+  heading: ReturnType<typeof groupHeading>;
 };
 
 /** Everything a row records: its text, results, numbers and events. */
-function GroupDetails({
-  task,
-  groupProps,
-  rows,
-  props,
-  shown,
-}: GroupDetailsProps) {
-  const { group } = groupProps;
-  const { row, elapsed } = groupHeading(groupProps);
+function GroupDetails({ task, heading, shown, ...child }: GroupDetailsProps) {
+  const { group, row, elapsed, attachments } = heading;
 
   return (
     <Box flexDirection="column" gap="lg">
       <Box flexDirection="column" gap="sm">
-        <Status group={group} {...(elapsed ? { elapsed } : {})} />
+        <Status group={group} elapsed={elapsed} />
         {row.users.map(({ text }) => (
           <CommandText text={text} />
         ))}
@@ -181,14 +173,11 @@ function GroupDetails({
             <Text>{row.summary}</Text>
           ))}
         {row.preview && <EventBody event={row.preview} />}
-        {groupProps.attachments?.map((list) => (
+        {attachments?.map((list) => (
           <MessageAttachments taskId={task.id} attachments={list} />
         ))}
         {row.plan && row.plan.steps.length > 0 && (
-          <PlanSteps
-            steps={row.plan.steps}
-            {...(row.plan.changed ? { only: row.plan.changed } : {})}
-          />
+          <PlanSteps steps={row.plan.steps} only={row.plan.changed} />
         )}
         {row.stats.length > 0 && <Help>{row.stats.join(" · ")}</Help>}
         {row.startedResponse && <Help>Started a response…</Help>}
@@ -205,13 +194,13 @@ function GroupDetails({
         id="event-data"
         icon="code"
         label="Event data"
-        {...(group.events.length > 1
-          ? { detail: `${group.events.length} events` }
-          : {})}
+        detail={
+          group.events.length > 1 ? `${group.events.length} events` : undefined
+        }
         onPress={() => openEvent({ ...shown, raw: true })}
       />
       {group.childLifecycle !== undefined && (
-        <ChildActivity group={group} rows={rows} props={props} />
+        <ChildActivity group={group} {...child} />
       )}
     </Box>
   );
@@ -219,12 +208,7 @@ function GroupDetails({
 
 /** Leaves an event page for the activity list and the conversation. */
 export const EventFooter = () => (
-  <Box
-    alignItems="center"
-    justifyContent="space-between"
-    flexWrap="wrap"
-    columnGap="xs"
-  >
+  <PageLinks>
     <Action
       id="event-activity"
       icon="back"
@@ -237,20 +221,18 @@ export const EventFooter = () => (
       label="Conversation"
       onPress={showConversation}
     />
-  </Box>
+  </PageLinks>
 );
 
-type EventPageProps = {
+type EventPageProps = ActivityList & {
   task: Task;
   range: ActivityRange;
-  rows: ActivityRows;
-  props: RowProps;
   shown: EventView;
 };
 
 /** One row's own page, or its recorded data. */
-export function EventPage({ task, range, rows, props, shown }: EventPageProps) {
-  const row = rows.find((item) => item.group.id === shown.group);
+export function EventPage({ task, range, shown, ...list }: EventPageProps) {
+  const row = list.rows.find((item) => item.group.id === shown.group);
 
   // Newer events can push a row out of the latest activity's window.
   if (!row) {
@@ -268,8 +250,8 @@ export function EventPage({ task, range, rows, props, shown }: EventPageProps) {
   }
 
   const { group } = row;
-  const groupProps = props(row);
-  const { title, time } = groupHeading(groupProps);
+  const heading = groupHeading(list.rowProps(row));
+  const { title, time } = heading;
   const turn = eventTurn(range, group.events[0]);
   const when = [turn !== undefined && `Turn ${turn}`, time];
   const { raw, ...page } = shown;
@@ -290,13 +272,7 @@ export function EventPage({ task, range, rows, props, shown }: EventPageProps) {
       {raw ? (
         <EventData events={group.events} />
       ) : (
-        <GroupDetails
-          task={task}
-          groupProps={groupProps}
-          rows={rows}
-          props={props}
-          shown={shown}
-        />
+        <GroupDetails task={task} heading={heading} {...list} shown={shown} />
       )}
     </Page>
   );

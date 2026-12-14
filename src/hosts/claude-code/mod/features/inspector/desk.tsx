@@ -29,7 +29,7 @@ import { PlanCard } from "../chat/plan.tsx";
 import { QueueButton } from "../chat/queue.tsx";
 import { TaskTitle } from "../tasks/task-dot.tsx";
 import { Handoff } from "./handoff.tsx";
-import { showConversation, showPage } from "./navigation.ts";
+import { showPage, taskLinks } from "./navigation.ts";
 
 type DeskProps = { task: Task; short: boolean };
 
@@ -81,31 +81,16 @@ function Destinations({ task, short }: DeskProps) {
     <Box flexDirection="column" gap={short ? 0 : "xs"}>
       <NavRow
         id="conversation"
-        icon="agent"
-        label="Conversation"
+        {...taskLinks.conversation}
         detail={task.unread ? "Unread" : turns}
-        onPress={showConversation}
       />
       <NavRow
         id="tab-activity"
-        icon="current"
-        label="Activity"
+        {...taskLinks.activity}
         detail={`Turn ${task.turn}`}
-        onPress={() => showPage("activity")}
       />
-      <NavRow
-        id="tab-changes"
-        icon="diff-search"
-        label="Changes"
-        detail={count}
-        onPress={() => showPage("changes")}
-      />
-      <NavRow
-        id="tab-details"
-        icon="info"
-        label="Details"
-        onPress={() => showPage("details")}
-      />
+      <NavRow id="tab-changes" {...taskLinks.changes} detail={count} />
+      <NavRow id="tab-details" {...taskLinks.details} />
     </Box>
   );
 }
@@ -135,6 +120,7 @@ export function Desk({ task }: { task: Task }) {
   const timeline = chatTimeline(task);
   const plan = pinnedPlan(task.plan);
   const spent = spentBudget(task);
+  const focusRequest = short && Boolean(task.pending_input);
 
   const removed =
     state.projectsLoaded && !projectApproved(state.projects, task.repository);
@@ -170,13 +156,13 @@ export function Desk({ task }: { task: Task }) {
         {spent ? (
           <BudgetNotice task={task} spent={spent} />
         ) : (
-          !(short && task.pending_input) && (
+          !focusRequest && (
             <LatestUpdate task={task} timeline={timeline} short={short} />
           )
         )}
         <RequestCard task={task} />
         <LiveChildren agents={timeline?.pinned ?? []} />
-        {plan && !(short && task.pending_input) && (
+        {plan && !focusRequest && (
           <PlanCard
             plan={plan}
             compact={short || Boolean(task.pending_input)}

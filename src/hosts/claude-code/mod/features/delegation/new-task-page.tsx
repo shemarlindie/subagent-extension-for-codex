@@ -8,7 +8,6 @@ import {
   projectGit,
   THREAD_TASK_NOTE,
 } from "../../../../../panel/features/delegation/delegation.ts";
-import { settingsSummary } from "../../../../../panel/features/delegation/new-task/options/resolved-options.ts";
 import { workspaceNote } from "../../../../../panel/features/delegation/workspace-note.ts";
 import { providerName } from "../../../../../panel/features/providers/provider-name.ts";
 import { Page } from "../../layout/page.tsx";
@@ -26,7 +25,7 @@ import {
 import { newTaskDraft } from "./new-task-draft.ts";
 import { NewTaskOptions } from "./new-task-options.tsx";
 import { QuickComposer } from "./quick-composer.tsx";
-import { workspaceSummary } from "./task-summary.ts";
+import { workerSummary, workspaceSummary } from "./task-summary.ts";
 
 /** The composer's local page: its options or the folder trust a start waits on. */
 const VIEW = "new-task:view";
@@ -57,7 +56,7 @@ export const WorkspaceNote = (props: Parameters<typeof workspaceNote>[0]) => {
 export function NewTaskPage({ newTask }: { newTask: NewTaskState }) {
   const { controller, state, local } = view();
   const draft = newTaskDraft(newTask);
-  const { values, worker, project, options, permission, feedback } = draft;
+  const { values, worker, project, options, profiles, feedback } = draft;
   const { prompt } = feedback;
   const show = (page?: "options" | "trust") => local.navigate(VIEW, page);
   const page = local.get<string>(VIEW);
@@ -94,19 +93,7 @@ export function NewTaskPage({ newTask }: { newTask: NewTaskState }) {
     );
   }
 
-  const { statuses, defaults } = newTask;
-  const workspace = workspaceSummary(values);
-
-  const loading =
-    statuses.workers === "loading" ||
-    statuses.settings === "loading" ||
-    project.pending;
-
-  const settings = settingsSummary(options, project.workers, permission, [
-    values.model,
-    values.reasoning_effort,
-    permission.value,
-  ]);
+  const loading = profiles.loading || project.pending;
 
   return (
     <Page
@@ -117,9 +104,7 @@ export function NewTaskPage({ newTask }: { newTask: NewTaskState }) {
       onBack={() => controller.selection.back()}
       footer={
         <Box flexDirection="column" gap="xs">
-          <Text dimColor size="footnote">
-            Quick start
-          </Text>
+          <Help>Quick start</Help>
           <QuickComposer
             id="new-task"
             newTask={newTask}
@@ -136,8 +121,7 @@ export function NewTaskPage({ newTask }: { newTask: NewTaskState }) {
         <NavRow
           id="new-task-workspace"
           icon="code"
-          label={workspace.label}
-          {...(workspace.subtitle ? { subtitle: workspace.subtitle } : {})}
+          {...workspaceSummary(values)}
           detail="Workspace"
           disabled={state.busy}
           onPress={() => show("options")}
@@ -145,10 +129,7 @@ export function NewTaskPage({ newTask }: { newTask: NewTaskState }) {
         <NavRow
           id="new-task-worker"
           icon="agent"
-          label={loading ? "Loading settings…" : settings.model}
-          {...(!loading && settings.details
-            ? { subtitle: settings.details }
-            : {})}
+          {...workerSummary(draft, loading ? undefined : options)}
           detail="Options"
           disabled={state.busy}
           onPress={() => show("options")}
@@ -156,7 +137,7 @@ export function NewTaskPage({ newTask }: { newTask: NewTaskState }) {
       </Box>
       <WorkspaceNote
         git={projectGit(state, values.repository)}
-        savedStrategy={defaults?.task.workspace_strategy}
+        savedStrategy={newTask.defaults?.task.workspace_strategy}
         readOnly={readOnlyRole(worker.profile)}
       />
       {prompt && <TrustNotice prompt={prompt} onReview={() => show("trust")} />}

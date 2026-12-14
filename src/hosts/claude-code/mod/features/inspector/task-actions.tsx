@@ -8,7 +8,7 @@ import { NavRow } from "../../ui/nav-row.tsx";
 import { RenameField } from "../../ui/rename-field.tsx";
 import { view } from "../../ui/view.ts";
 import { Handoff } from "./handoff.tsx";
-import { showDesk, showPage } from "./navigation.ts";
+import { taskHeading, taskLinks } from "./navigation.ts";
 
 /** Task management, separate from the controls for the current turn. */
 export function TaskActions({ task }: { task: Task }) {
@@ -32,9 +32,7 @@ export function TaskActions({ task }: { task: Task }) {
   return (
     <Page
       title="Task actions"
-      subtitle={task.title}
-      backLabel="Task"
-      onBack={showDesk}
+      {...taskHeading(task)}
       footer={
         <Actions>
           <Action
@@ -71,12 +69,7 @@ export function TaskActions({ task }: { task: Task }) {
         label={task.unread ? "Mark read" : "Mark unread"}
         onPress={() => taskActions.unread.toggle(task)}
       />
-      <NavRow
-        id="task-details"
-        label="Details"
-        icon="info"
-        onPress={() => showPage("details")}
-      />
+      <NavRow id="task-details" {...taskLinks.details} />
       <Handoff task={task} />
       <NavRow
         id="task-archive"

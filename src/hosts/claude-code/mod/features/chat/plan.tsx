@@ -12,7 +12,7 @@ import { Help } from "../../ui/feedback.tsx";
 import { Icon, type IconName } from "../../ui/icon.tsx";
 import { Marked } from "../../ui/marked.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
-import { showDesk, showPage } from "../inspector/navigation.ts";
+import { showPage, taskHeading, taskLinks } from "../inspector/navigation.ts";
 
 const ICONS: Record<PlanStep["status"], IconName> = {
   completed: "done",
@@ -132,17 +132,8 @@ export function FullPlan({ task }: { task: Task }) {
   return (
     <Page
       title={plan ? planTitle(plan) : "Plan"}
-      subtitle={task.title}
-      backLabel="Task"
-      onBack={showDesk}
-      footer={
-        <NavRow
-          id="plan-activity"
-          label="Activity"
-          icon="current"
-          onPress={() => showPage("activity")}
-        />
-      }
+      {...taskHeading(task)}
+      footer={<NavRow id="plan-activity" {...taskLinks.activity} />}
     >
       {plan && progress ? (
         <>

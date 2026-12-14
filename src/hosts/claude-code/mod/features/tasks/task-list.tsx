@@ -41,7 +41,10 @@ export function taskListRows() {
   const { state } = view();
   const list = visibleTaskList(state);
   const scope = state.project ?? state.repository;
-  const groups = projectGroups(list.groups, listsReadCompleted(list.filter));
+
+  const groups = scope
+    ? []
+    : projectGroups(list.groups, listsReadCompleted(list.filter));
 
   const sections = scope
     ? {
@@ -113,8 +116,8 @@ export function TaskListBody({
   const { controller, state } = view();
   const { sections, filter } = rows;
   const current = listedTask(state);
-  const choices = projectChoices(state);
-  const projectName = (key: string) => projectGroupName(key, choices.get(key));
+  const choices = sections ? undefined : projectChoices(state);
+  const projectName = (key: string) => projectGroupName(key, choices?.get(key));
 
   const row = (task: Task, project?: string) => (
     <TaskRow
@@ -185,7 +188,7 @@ export function TaskListBody({
           <GroupHeader
             group={group}
             name={projectName(group.project)}
-            target={choices.get(group.project)}
+            target={choices?.get(group.project)}
           />
           {group.open && (
             // In line with the project's name.

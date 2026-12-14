@@ -10,7 +10,7 @@ import { Box, Text } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
 import { WorkerMarkdown } from "../files/worker-markdown.tsx";
-import { showDesk, showPage } from "../inspector/navigation.ts";
+import { showPage, taskHeading, taskLinks } from "../inspector/navigation.ts";
 import { inspect } from "../inspector/preview.ts";
 import { chatTimeline } from "./chat-timeline.ts";
 
@@ -85,15 +85,12 @@ export function ChildrenPage({ task }: { task: Task }) {
   return (
     <Page
       title="Child agents"
-      subtitle={task.title}
-      backLabel="Task"
-      onBack={showDesk}
+      {...taskHeading(task)}
       footer={
         <NavRow
           id="child-activity"
+          {...taskLinks.activity}
           label="All activity"
-          icon="current"
-          onPress={() => showPage("activity")}
         />
       }
     >

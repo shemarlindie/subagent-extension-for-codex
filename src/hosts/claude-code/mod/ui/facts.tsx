@@ -20,7 +20,7 @@ export const FactRow = ({ label, children }: FactRowProps) => (
   </Box>
 );
 
-type Fact = {
+export type Fact = {
   label: string;
   value: string;
   /** What the value means, below it. */

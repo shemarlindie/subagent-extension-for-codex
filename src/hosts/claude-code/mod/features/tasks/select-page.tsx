@@ -6,7 +6,6 @@ import { Loading } from "../../ui/feedback.tsx";
 import { view } from "../../ui/view.ts";
 import { scopeSubtitle } from "./list-controls.tsx";
 import { listSelection, type ListSelection } from "./list-selection.ts";
-import { leaveListPage } from "./list-view.ts";
 import { TaskListBody, taskListRows } from "./task-list.tsx";
 
 /** What the selection says under the title, such as "2 selected · 1 hidden". */
@@ -39,15 +38,7 @@ function SelectionActions({ selection }: { selection: ListSelection }) {
 
   return (
     <Actions>
-      <Action
-        id="selected-done"
-        label="Done"
-        quiet
-        onPress={() => {
-          selection.clear();
-          leaveListPage();
-        }}
-      />
+      <Action id="selected-done" label="Done" quiet onPress={selection.done} />
       {action("read", "Mark read", selection.readCount)}
       {action("unread", "Mark unread", selection.unreadCount)}
       {unpins
@@ -69,10 +60,7 @@ export function SelectPage() {
       title="Select tasks"
       subtitle={selectionStatus(selection)}
       backLabel="Tasks"
-      onBack={() => {
-        selection.clear();
-        leaveListPage();
-      }}
+      onBack={selection.done}
       actions={
         <Action
           id="selected-shown"

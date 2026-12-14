@@ -9,12 +9,12 @@ import { Page } from "../../layout/page.tsx";
 import { Action, IconAction } from "../../ui/action.tsx";
 import { CommandLine } from "../../ui/command-line.tsx";
 import { Box, Select, Text } from "../../ui/elements.ts";
-import { Facts } from "../../ui/facts.tsx";
+import { Facts, type Fact } from "../../ui/facts.tsx";
 import { Failure, Help, Loading } from "../../ui/feedback.tsx";
 import { Icon } from "../../ui/icon.tsx";
 import { Marked } from "../../ui/marked.tsx";
 import { view } from "../../ui/view.ts";
-import { showDesk, showPage } from "../inspector/navigation.ts";
+import { showPage, taskHeading } from "../inspector/navigation.ts";
 import {
   Counts,
   countWidth,
@@ -22,7 +22,7 @@ import {
   fileLine,
   FileList,
 } from "./file-list.tsx";
-import { cleanupShown, WorktreeCleanup } from "./worktree-actions.tsx";
+import { worktreeCleanup } from "./worktree-actions.tsx";
 
 type ChangesProps = { task: Task; changes: ChangesState | undefined };
 
@@ -159,18 +159,19 @@ function workspaceFacts(task: Task) {
     task.workspace_strategy === "worktree" &&
     (task.workspace_removed ? "Removed" : task.workspace);
 
-  return [
-    ...(branch
-      ? [
-          {
-            label: "Branch",
-            value: branch,
-            note: task.branch_deleted ? "Deleted" : undefined,
-          },
-        ]
-      : []),
-    ...(worktree ? [{ label: "Worktree", value: worktree }] : []),
-  ];
+  const facts: Fact[] = [];
+
+  if (branch) {
+    facts.push({
+      label: "Branch",
+      value: branch,
+      note: task.branch_deleted ? "Deleted" : undefined,
+    });
+  }
+
+  if (worktree) facts.push({ label: "Worktree", value: worktree });
+
+  return facts;
 }
 
 /** Worktree cleanup and the request to review the recorded files, when either applies. */
@@ -178,12 +179,12 @@ function changesFooter({ task, changes }: ChangesProps) {
   const { controller, state } = view();
   const data = changes?.data;
   const ask = Boolean(state.conversation && data?.files.length);
-  const cleanup = cleanupShown(task, changes);
-  if (!ask && !cleanup) return undefined;
+  const { action } = worktreeCleanup(task, changes);
+  if (!ask && !action) return undefined;
 
   return (
     <Box columnGap="xs" alignItems="center">
-      {cleanup && <WorktreeCleanup task={task} read={changes} quiet />}
+      {action && <Action {...action} quiet />}
       <Box flexGrow={1} />
       {ask && data && (
         <Action
@@ -208,13 +209,12 @@ export function Changes({ task }: { task: Task }) {
   const { state } = view();
   const changes = state.changes?.task === task.id ? state.changes : undefined;
   const facts = workspaceFacts(task);
+  const hasFiles = Boolean(changes?.data?.files.length);
 
   return (
     <Page
       title="Changes"
-      subtitle={task.title}
-      backLabel="Task"
-      onBack={showDesk}
+      {...taskHeading(task)}
       actions={
         <Action
           id="changes-details"
@@ -229,10 +229,10 @@ export function Changes({ task }: { task: Task }) {
         <ScopeRow task={task} changes={changes} />
         <RecordedFiles task={task} changes={changes} />
       </Box>
-      {(facts.length > 0 || Boolean(changes?.data?.files.length)) && (
+      {(facts.length > 0 || hasFiles) && (
         <Box flexDirection="column" gap="sm">
           {facts.length > 0 && <Facts facts={facts} />}
-          {Boolean(changes?.data?.files.length) && (
+          {hasFiles && (
             <Help>
               Includes committed edits.
               {state.conversation

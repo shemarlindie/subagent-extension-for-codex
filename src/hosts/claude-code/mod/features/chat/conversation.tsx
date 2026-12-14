@@ -1,6 +1,6 @@
 import type { TimelineItem } from "../../../../../panel/features/tasks/chat/chat-model.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
-import { Page } from "../../layout/page.tsx";
+import { Page, PageLinks } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
 import { Box, Select } from "../../ui/elements.ts";
 import { view } from "../../ui/view.ts";
@@ -9,6 +9,7 @@ import {
   focusTurn,
   showDesk,
   showPage,
+  taskHeading,
 } from "../inspector/navigation.ts";
 import { chatTimeline } from "./chat-timeline.ts";
 import { Timeline } from "./timeline.tsx";
@@ -81,12 +82,7 @@ export function Conversation({ task }: { task: Task }) {
   );
 
   const footer = (
-    <Box
-      alignItems="center"
-      justifyContent="space-between"
-      flexWrap="wrap"
-      columnGap="xs"
-    >
+    <PageLinks>
       {history ? (
         <Action
           id="all-turns"
@@ -109,15 +105,13 @@ export function Conversation({ task }: { task: Task }) {
       {request ?? (
         <Action id="conversation-reply" label="Reply" onPress={showDesk} />
       )}
-    </Box>
+    </PageLinks>
   );
 
   return (
     <Page
       title="Conversation"
-      subtitle={task.title}
-      onBack={showDesk}
-      backLabel="Task"
+      {...taskHeading(task)}
       actions={actions}
       footer={footer}
     >

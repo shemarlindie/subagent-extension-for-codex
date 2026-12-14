@@ -7,6 +7,7 @@ import {
 } from "../../../../../panel/features/tasks/list/selection-actions.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { view } from "../../ui/view.ts";
+import { leaveListPage } from "./list-view.ts";
 
 const KEY = "list-selection";
 
@@ -61,7 +62,10 @@ export function listSelection(tasks: Task[], shown: Task[]) {
       if (!next.delete(id)) next.add(id);
       save(next);
     },
-    clear: () => local.set(KEY, undefined),
+    done: () => {
+      local.set(KEY, undefined);
+      leaveListPage();
+    },
     toggleShown: () => {
       const next = new Set(ids);
 

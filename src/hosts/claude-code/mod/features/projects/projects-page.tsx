@@ -36,13 +36,19 @@ function projectDetail(project: Project, links: Project[] = []) {
   return gitTag(project.git);
 }
 
-type ProjectListProps = { onOpen: (next: ProjectView) => unknown };
+type ProjectListProps = ReturnType<typeof managedProjects> & {
+  onOpen: (next: ProjectView) => unknown;
+};
 
 /** The folders tasks may use, found by name, path or branch. */
-function ProjectList({ onOpen }: ProjectListProps) {
+function ProjectList({
+  registered,
+  inherited,
+  missing,
+  onOpen,
+}: ProjectListProps) {
   const { controller, local, state } = view();
-  const { projects, projectsLoaded, busy, formError } = state;
-  const { registered, inherited, missing } = managedProjects(projects);
+  const { projectsLoaded, busy, formError } = state;
   const disabled = busy || !state.connected || !state.scopeKnown;
   const query = local.get(QUERY, "");
 
@@ -146,7 +152,8 @@ export function ProjectsPage() {
   const { local, state } = view();
   const open = local.get<ProjectView>(OPEN);
   const go = (next?: ProjectView) => local.navigate(OPEN, next);
-  const { registered, inherited } = managedProjects(state.projects);
+  const projects = managedProjects(state.projects);
+  const { registered, inherited } = projects;
 
   const project = registered.find(
     ({ repository }) => repository === open?.repository,
@@ -194,5 +201,5 @@ export function ProjectsPage() {
     );
   }
 
-  return <ProjectList onOpen={go} />;
+  return <ProjectList {...projects} onOpen={go} />;
 }

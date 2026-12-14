@@ -9,36 +9,35 @@ import { scopeSubtitle } from "./list-controls.tsx";
 import { leaveListPage } from "./list-view.ts";
 import { TaskTitle } from "./task-dot.tsx";
 
-type PinnedTaskProps = {
-  task: Task;
-  /** Moves the task one place, where its place allows. */
-  up?: () => unknown;
-  down?: () => unknown;
-};
+type PinnedTaskProps = { task: Task; index: number; pinned: Task[] };
 
 /** A pinned task with the moves its place allows. */
-function PinnedTask({ task, up, down }: PinnedTaskProps) {
+function PinnedTask({ task, index, pinned }: PinnedTaskProps) {
   const { controller, state } = view();
+  const { pins } = controller.taskActions;
   const blocked = state.busy || state.undoPending;
+
+  // Move before the previous task or past the next one, including to the end.
+  const move = (before?: Task) => pins.move(task, before?.id);
 
   return (
     <Box key={task.id} flexDirection="column" gap="xs" paddingX="xs">
       <TaskTitle task={task} />
       <Box columnGap="xs" rowGap="xs" alignItems="center" flexWrap="wrap">
-        {up && (
+        {index > 0 && (
           <Action
             id={`pin-up-${task.id}`}
             label="Move up"
             disabled={blocked}
-            onPress={up}
+            onPress={() => move(pinned[index - 1])}
           />
         )}
-        {down && (
+        {index < pinned.length - 1 && (
           <Action
             id={`pin-down-${task.id}`}
             label="Move down"
             disabled={blocked}
-            onPress={down}
+            onPress={() => move(pinned[index + 2])}
           />
         )}
         <Action
@@ -47,7 +46,7 @@ function PinnedTask({ task, up, down }: PinnedTaskProps) {
           icon="unpin"
           quiet
           disabled={blocked}
-          onPress={() => controller.taskActions.pins.setPinned([task], false)}
+          onPress={() => pins.setPinned([task], false)}
         />
       </Box>
     </Box>
@@ -56,12 +55,7 @@ function PinnedTask({ task, up, down }: PinnedTaskProps) {
 
 /** Orders the pinned tasks, which lead the list in this order. */
 export function PinnedPage() {
-  const { controller, state } = view();
-  const { pinned } = visibleTaskList(state);
-
-  // A task moves before the one it should precede, or to the end.
-  const move = (task: Task, before?: Task) => () =>
-    controller.taskActions.pins.move(task, before?.id);
+  const { pinned } = visibleTaskList(view().state);
 
   return (
     <Page
@@ -72,15 +66,7 @@ export function PinnedPage() {
     >
       {pinned.length ? (
         pinned.map((task, index) => (
-          <PinnedTask
-            task={task}
-            up={index > 0 ? move(task, pinned[index - 1]) : undefined}
-            down={
-              index < pinned.length - 1
-                ? move(task, pinned[index + 2])
-                : undefined
-            }
-          />
+          <PinnedTask task={task} index={index} pinned={pinned} />
         ))
       ) : (
         <Empty>No pinned tasks.</Empty>

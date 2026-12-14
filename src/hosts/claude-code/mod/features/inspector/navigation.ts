@@ -1,5 +1,6 @@
 import { selectedTask } from "../../../../../panel/app/state/selectors.ts";
 import type { Snapshot } from "../../../../../panel/app/state/types.ts";
+import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import type { LocalState } from "../../runtime/local-state.ts";
 import { view } from "../../ui/view.ts";
 
@@ -78,6 +79,35 @@ export function showPage(page: Destination) {
 
 export const showDesk = () => showPage("desk");
 export const showConversation = () => showPage("conversation");
+
+/** The heading and return path for pages opened from the desk. */
+export function taskHeading(task: Task) {
+  return { subtitle: task.title, backLabel: "Task", onBack: showDesk };
+}
+
+/** Destinations shared by the desk and its pages. */
+export const taskLinks = {
+  conversation: {
+    icon: "agent",
+    label: "Conversation",
+    onPress: showConversation,
+  },
+  activity: {
+    icon: "current",
+    label: "Activity",
+    onPress: () => showPage("activity"),
+  },
+  changes: {
+    icon: "diff-search",
+    label: "Changes",
+    onPress: () => showPage("changes"),
+  },
+  details: {
+    icon: "info",
+    label: "Details",
+    onPress: () => showPage("details"),
+  },
+} as const;
 
 /** Continue reading the update shown on the desk, even from a past turn. */
 export function showLatestReply() {

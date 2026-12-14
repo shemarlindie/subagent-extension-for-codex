@@ -1,10 +1,6 @@
 import { titleCase } from "../../../../../core/shared/text.ts";
 import type { NewTaskState } from "../../../../../panel/app/state/types.ts";
 import { readFailure } from "../../../../../panel/features/delegation/delegate-reads.ts";
-import {
-  taskWorkerStatus,
-  workerProfiles,
-} from "../../../../../panel/features/delegation/delegation.ts";
 import { Action } from "../../ui/action.tsx";
 import { Box, Select, Text } from "../../ui/elements.ts";
 import { Failure } from "../../ui/feedback.tsx";
@@ -26,14 +22,13 @@ type QuickComposerProps = {
 };
 
 /** The worker profile, as a compact menu once the options have loaded. */
-function ProfileSelect({ id, newTask, draft }: QuickComposerProps) {
-  const { state } = view();
-  const { profile } = draft.values;
-  const profiles = workerProfiles(state.workers);
-  const { settings, workers } = newTask.statuses;
-  const ready = settings === "ready" && workers === "ready";
+function ProfileSelect({ id, draft }: QuickComposerProps) {
+  const {
+    profiles,
+    values: { profile },
+  } = draft;
 
-  if (!ready || state.busy || profiles.length < 2) {
+  if (!profiles.ready || view().state.busy || profiles.options.length < 2) {
     return profile ? <Text dimColor>{titleCase(profile)}</Text> : null;
   }
 
@@ -41,7 +36,7 @@ function ProfileSelect({ id, newTask, draft }: QuickComposerProps) {
     <Select
       key={`${id}-profile`}
       value={profile}
-      options={profiles.map((value) => ({ value, label: titleCase(value) }))}
+      options={profiles.options}
       onSelect={draft.chooseProfile}
     />
   );
@@ -54,8 +49,8 @@ function ProfileSelect({ id, newTask, draft }: QuickComposerProps) {
 export function QuickComposer(props: QuickComposerProps) {
   const { state } = view();
   const { id, newTask, draft, placeholder, rows, autoFocus, onRetry } = props;
-  const { values, worker, feedback } = draft;
-  const { info } = taskWorkerStatus(state.workers, worker);
+  const { values, status, feedback } = draft;
+  const readiness = status.info?.readiness;
   const { statuses, errors } = newTask;
 
   return (
@@ -65,7 +60,7 @@ export function QuickComposer(props: QuickComposerProps) {
         placeholder={placeholder}
         rows={rows}
         value={values.description}
-        {...(autoFocus ? { autoFocus } : {})}
+        autoFocus={autoFocus}
         onInput={(description) => draft.update({ description })}
         onSubmit={() => draft.start()}
       />
@@ -83,8 +78,8 @@ export function QuickComposer(props: QuickComposerProps) {
           onPress={() => draft.start()}
         />
       </Box>
-      {info?.readiness?.ready === false ? (
-        <Failure>{info.readiness.message}</Failure>
+      {readiness?.ready === false ? (
+        <Failure>{readiness.message}</Failure>
       ) : (
         feedback.error && <Failure>{feedback.error}</Failure>
       )}

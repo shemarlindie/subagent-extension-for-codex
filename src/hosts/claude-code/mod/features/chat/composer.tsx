@@ -88,9 +88,7 @@ function commandSuggestions(task: Task, composerDraft: string) {
               <Text wrap="truncate-end">
                 {`/${name}`}
                 {matches.length === 1 && (
-                  <Text dimColor size="footnote">
-                    {`  ${argument_hint || description || ""}`}
-                  </Text>
+                  <Help>{`  ${argument_hint || description || ""}`}</Help>
                 )}
               </Text>
             </RowButton>

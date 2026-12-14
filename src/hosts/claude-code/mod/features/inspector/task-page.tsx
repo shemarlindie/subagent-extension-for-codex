@@ -13,12 +13,7 @@ import { MessageQueue } from "../chat/queue.tsx";
 import { RunSettings } from "../chat/run-settings.tsx";
 import { Desk } from "./desk.tsx";
 import { Details } from "./details.tsx";
-import {
-  showConversation,
-  showDesk,
-  showPage,
-  taskPage,
-} from "./navigation.ts";
+import { taskHeading, taskLinks, taskPage } from "./navigation.ts";
 import { PreviewPage } from "./preview-page.tsx";
 import type { Preview } from "./preview.ts";
 import { TaskActions } from "./task-actions.tsx";
@@ -52,17 +47,8 @@ export function TaskPage({ task }: { task: Task }) {
       return (
         <Page
           title="Queued messages"
-          subtitle={task.title}
-          backLabel="Task"
-          onBack={showDesk}
-          footer={
-            <NavRow
-              id="queue-history"
-              icon="agent"
-              label="Conversation"
-              onPress={showConversation}
-            />
-          }
+          {...taskHeading(task)}
+          footer={<NavRow id="queue-history" {...taskLinks.conversation} />}
         >
           <MessageQueue task={task} />
         </Page>
@@ -71,15 +57,12 @@ export function TaskPage({ task }: { task: Task }) {
       return (
         <Page
           title="Worker"
-          subtitle={task.title}
-          backLabel="Task"
-          onBack={showDesk}
+          {...taskHeading(task)}
           footer={
             <NavRow
               id="worker-details"
-              icon="info"
+              {...taskLinks.details}
               label="Task details"
-              onPress={() => showPage("details")}
             />
           }
         >

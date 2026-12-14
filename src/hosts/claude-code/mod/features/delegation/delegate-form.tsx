@@ -1,6 +1,5 @@
 import type { FolderDecision } from "../../../../../core/shared/projects/folder-trust.ts";
 import { readOnlyRole } from "../../../../../core/shared/tasks/model.ts";
-import { titleCase } from "../../../../../core/shared/text.ts";
 import type { DelegateDialog } from "../../../../../panel/app/state/types.ts";
 import {
   validateAmount,
@@ -11,11 +10,7 @@ import {
   readFailure,
 } from "../../../../../panel/features/delegation/delegate-reads.ts";
 import { workspaceOptions } from "../../../../../panel/features/delegation/delegate-values.ts";
-import {
-  taskProjects,
-  taskWorkerStatus,
-  workerProfiles,
-} from "../../../../../panel/features/delegation/delegation.ts";
+import { taskProjects } from "../../../../../panel/features/delegation/delegation.ts";
 import {
   modelDefaults,
   validateModel,
@@ -207,11 +202,9 @@ function invalidReason({ values, worker, project, defaults }: DelegateDraft) {
 
 /** The checkout, the worker and its model. */
 function SetupStep({ dialog, draft }: DelegateFieldProps) {
-  const { state } = view();
-  const { values, worker, update } = draft;
+  const { values, profiles, status, update } = draft;
   const { statuses, errors } = dialog;
-  const { info } = taskWorkerStatus(state.workers, worker);
-  const profiles = workerProfiles(state.workers);
+  const { info } = status;
 
   return (
     <Box flexDirection="column" gap="lg">
@@ -226,17 +219,12 @@ function SetupStep({ dialog, draft }: DelegateFieldProps) {
             label="Profile"
             value={values.profile}
             loading={statuses.workers === "loading" && !values.profile}
-            disabled={
-              statuses.workers !== "ready" || statuses.settings !== "ready"
-            }
-            options={profiles.map((profile) => ({
-              value: profile,
-              label: titleCase(profile),
-            }))}
+            disabled={!profiles.ready}
+            options={profiles.options}
             onSelect={(profile) => update({ profile })}
           />
           {errors?.workers && <Failure>{errors.workers}</Failure>}
-          {statuses.workers === "ready" && !profiles.length && (
+          {statuses.workers === "ready" && !profiles.options.length && (
             <Failure>
               No workers are available. Check service configuration in Claude
               Code.
@@ -245,7 +233,7 @@ function SetupStep({ dialog, draft }: DelegateFieldProps) {
           {info?.readiness?.ready === false && (
             <Failure>{info.readiness.message}</Failure>
           )}
-          <ModelFields dialog={dialog} draft={draft} />
+          <ModelFields draft={draft} />
         </Box>
       </Section>
     </Box>
@@ -285,7 +273,6 @@ export function DelegateForm({ dialog }: { dialog: DelegateDialog }) {
   const draft = delegateDraft(dialog);
   const { values, worker, project } = draft;
   const { statuses, errors } = dialog;
-  const { ready } = taskWorkerStatus(state.workers, worker);
 
   const { prompt, error, set } = startFeedback(
     local,
@@ -299,7 +286,9 @@ export function DelegateForm({ dialog }: { dialog: DelegateDialog }) {
   // A finished or cancelled trust review returns to the review.
   const step = current === "trust" && !prompt ? "review" : current;
   const go = (next: Step) => local.navigate(STEP, next);
-  const canSubmit = ready && delegateReadsReady(dialog) && !project.pending;
+
+  const canSubmit =
+    draft.status.ready && delegateReadsReady(dialog) && !project.pending;
 
   const start = async (decision?: FolderDecision) => {
     const reason = invalidReason(draft);
@@ -366,7 +355,7 @@ export function DelegateForm({ dialog }: { dialog: DelegateDialog }) {
         </Box>
       )}
       {step === "setup" && <SetupStep {...fields} />}
-      {step === "permissions" && <PermissionFields {...fields} />}
+      {step === "permissions" && <PermissionFields draft={draft} />}
       {step === "limits" && <BudgetFields {...fields} />}
       {step === "review" && <ReviewStep {...fields} prompt={prompt} go={go} />}
       {error && <Failure>{error}</Failure>}

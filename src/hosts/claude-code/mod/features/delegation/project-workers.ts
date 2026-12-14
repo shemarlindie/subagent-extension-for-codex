@@ -1,4 +1,22 @@
+import { titleCase } from "../../../../../core/shared/text.ts";
+import type { NewTaskState } from "../../../../../panel/app/state/types.ts";
+import { workerProfiles } from "../../../../../panel/features/delegation/delegation.ts";
 import { view } from "../../ui/view.ts";
+
+/** Profile menus use all workers, even while a project's models load. */
+export function profileChoices({
+  workers,
+  settings,
+}: NewTaskState["statuses"]) {
+  return {
+    ready: workers === "ready" && settings === "ready",
+    loading: workers === "loading" || settings === "loading",
+    options: workerProfiles(view().state.workers).map((value) => ({
+      value,
+      label: titleCase(value),
+    })),
+  };
+}
 
 /**
  * Model choices and policy for an approved folder, or outside any project

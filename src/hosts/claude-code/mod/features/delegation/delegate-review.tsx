@@ -1,18 +1,17 @@
 import type { TrustPrompt } from "../../../../../core/shared/projects/folder-trust.ts";
-import { titleCase } from "../../../../../core/shared/text.ts";
-import { workerProfiles } from "../../../../../panel/features/delegation/delegation.ts";
-import {
-  resolvedOptions,
-  settingsSummary,
-} from "../../../../../panel/features/delegation/new-task/options/resolved-options.ts";
-import { Box, Select, Text } from "../../ui/elements.ts";
+import { resolvedOptions } from "../../../../../panel/features/delegation/new-task/options/resolved-options.ts";
+import { Box, Select } from "../../ui/elements.ts";
+import { Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
-import { view } from "../../ui/view.ts";
 import { AttachButton, DraftFiles } from "../attachments/draft-files.tsx";
 import type { DelegateFieldProps } from "./delegate-form.tsx";
 import { TrustNotice } from "./folder-trust-review.tsx";
-import { limitsSummary, workspaceSummary } from "./task-summary.ts";
+import {
+  limitsSummary,
+  workerSummary,
+  workspaceSummary,
+} from "./task-summary.ts";
 
 type ReviewStepProps = DelegateFieldProps & {
   /** The folder trust the last start asked for. */
@@ -22,20 +21,11 @@ type ReviewStepProps = DelegateFieldProps & {
 
 /** The choices so far, each opening its step, then the task and its files. */
 export function ReviewStep({ dialog, draft, prompt, go }: ReviewStepProps) {
-  const { state } = view();
-  const { filesId, values, worker, project, permission, update } = draft;
-  const workspace = workspaceSummary(values);
-  const profiles = workerProfiles(state.workers);
+  const { filesId, values, worker, project, profiles, update } = draft;
 
-  const ready =
-    dialog.statuses.workers === "ready" && dialog.statuses.settings === "ready";
-
-  const settings = settingsSummary(
-    resolvedOptions(dialog, project.workers, worker, values.model),
-    project.workers,
-    permission,
-    [values.model, values.reasoning_effort, permission.value],
-  );
+  const options = profiles.ready
+    ? resolvedOptions(dialog, project.workers, worker, values.model)
+    : undefined;
 
   return (
     <Box flexDirection="column" gap="lg">
@@ -43,16 +33,14 @@ export function ReviewStep({ dialog, draft, prompt, go }: ReviewStepProps) {
         <NavRow
           id="delegate-review-workspace"
           icon="code"
-          label={workspace.label}
-          {...(workspace.subtitle ? { subtitle: workspace.subtitle } : {})}
+          {...workspaceSummary(values)}
           detail="Workspace"
           onPress={() => go("setup")}
         />
         <NavRow
           id="delegate-review-worker"
           icon="agent"
-          label={ready ? settings.model : "Loading settings…"}
-          {...(ready && settings.details ? { subtitle: settings.details } : {})}
+          {...workerSummary(draft, options)}
           detail="Permissions"
           onPress={() => go("permissions")}
         />
@@ -64,9 +52,7 @@ export function ReviewStep({ dialog, draft, prompt, go }: ReviewStepProps) {
         />
       </Box>
       <Box flexDirection="column" gap="xs">
-        <Text dimColor size="footnote">
-          Task
-        </Text>
+        <Help>Task</Help>
         <Field
           id="delegate-description"
           placeholder="Review the authentication boundary. Cite findings with file paths and suggest next steps."
@@ -78,14 +64,11 @@ export function ReviewStep({ dialog, draft, prompt, go }: ReviewStepProps) {
         <DraftFiles scope="delegate" id={filesId} />
         <Box columnGap="xs" alignItems="center">
           <AttachButton scope="delegate" id={filesId} />
-          {ready && profiles.length > 1 && (
+          {profiles.ready && profiles.options.length > 1 && (
             <Select
               key="delegate-review-profile"
               value={values.profile}
-              options={profiles.map((profile) => ({
-                value: profile,
-                label: titleCase(profile),
-              }))}
+              options={profiles.options}
               onSelect={(profile) => update({ profile })}
             />
           )}

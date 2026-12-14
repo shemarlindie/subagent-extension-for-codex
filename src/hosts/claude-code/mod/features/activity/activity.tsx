@@ -12,7 +12,7 @@ import {
 import { messageAttachments } from "../../../../../panel/features/tasks/chat/chat-state.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { errorMessage } from "../../../../../panel/shared/utils/error-message.ts";
-import { Page } from "../../layout/page.tsx";
+import { Page, PageLinks } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
 import { Box, Select } from "../../ui/elements.ts";
 import { Empty, Failure, Help, Loading } from "../../ui/feedback.tsx";
@@ -173,12 +173,48 @@ function RangePicker({ task, range, rows }: RangePickerProps) {
   );
 }
 
+type ActivityFooterProps = { latest: boolean; earlier?: () => void };
+
+/** Reveal older events before offering to leave a historical turn. */
+function ActivityFooter({ latest, earlier }: ActivityFooterProps) {
+  const { host } = view();
+
+  return (
+    <PageLinks>
+      <Box>
+        {(earlier || !latest) && (
+          <Action
+            id={earlier ? "activity-earlier" : "activity-latest"}
+            icon="back"
+            label={earlier ? "Earlier events" : "Latest events"}
+            quiet
+            onPress={() => {
+              if (!earlier) return showLatest();
+              earlier();
+
+              return host.scrollTo("start");
+            }}
+          />
+        )}
+      </Box>
+      <Action
+        id={latest ? "activity-task" : "activity-conversation"}
+        label={latest ? "Back to task" : "Conversation"}
+        onPress={latest ? showDesk : showConversation}
+      />
+    </PageLinks>
+  );
+}
+
 /**
  * What the task did, oldest first, from its recorded events. Each row opens
  * its own page.
  */
 export function Activity({ task }: { task: Task }) {
-  const { state, host } = view();
+  const { state } = view();
+  const shown = shownEvent();
+  if (shown?.group === REQUEST) return <InitialRequest task={task} />;
+
   const range = activityRange(task, state);
   const { turn, events, dropped, loading } = range;
   const rows = loading ? [] : activityRows(events, task.provider === "codex");
@@ -192,12 +228,8 @@ export function Activity({ task }: { task: Task }) {
     runtimeMs: task.runtime_ms,
   };
 
-  const props = (row: (typeof rows)[number]) =>
+  const rowProps = (row: (typeof rows)[number]) =>
     activityGroupProps(row, context);
-
-  const shown = shownEvent();
-
-  if (shown?.group === REQUEST) return <InitialRequest task={task} />;
 
   if (shown && !loading) {
     return (
@@ -205,7 +237,7 @@ export function Activity({ task }: { task: Task }) {
         task={task}
         range={range}
         rows={rows}
-        props={props}
+        rowProps={rowProps}
         shown={shown}
       />
     );
@@ -213,59 +245,15 @@ export function Activity({ task }: { task: Task }) {
 
   const page = rowPage(`activity-rows:${task.id}:${turn ?? ""}`, rows);
   const { earlier } = page;
+  const latest = turn === undefined;
   const showRequest = !earlier && !dropped && (turn ?? 1) === 1;
-
-  const footer = (
-    <Box
-      alignItems="center"
-      justifyContent="space-between"
-      flexWrap="wrap"
-      columnGap="xs"
-    >
-      <Box>
-        {earlier ? (
-          <Action
-            id="activity-earlier"
-            icon="back"
-            label="Earlier events"
-            quiet
-            onPress={async () => {
-              earlier();
-              await host.scrollTo("start");
-            }}
-          />
-        ) : (
-          turn !== undefined && (
-            <Action
-              id="activity-latest"
-              icon="back"
-              label="Latest events"
-              quiet
-              onPress={showLatest}
-            />
-          )
-        )}
-      </Box>
-      {turn === undefined ? (
-        <Action id="activity-task" label="Back to task" onPress={showDesk} />
-      ) : (
-        <Action
-          id="activity-conversation"
-          label="Conversation"
-          onPress={showConversation}
-        />
-      )}
-    </Box>
-  );
 
   const content = () => {
     if (loading) {
       return (
         <Loading
           label={
-            turn === undefined
-              ? "Loading activity…"
-              : `Loading turn ${turn} activity…`
+            latest ? "Loading activity…" : `Loading turn ${turn} activity…`
           }
         />
       );
@@ -274,7 +262,7 @@ export function Activity({ task }: { task: Task }) {
     if (!rows.length && !showRequest) {
       return (
         <Empty>
-          {turn === undefined
+          {latest
             ? "No activity recorded yet."
             : `No activity recorded for turn ${turn}.`}
         </Empty>
@@ -295,7 +283,7 @@ export function Activity({ task }: { task: Task }) {
         )}
         {page.rows.map((row) => (
           <ActivityGroupRow
-            {...props(row)}
+            {...rowProps(row)}
             onPress={() => openEvent({ group: row.group.id })}
           />
         ))}
@@ -307,10 +295,10 @@ export function Activity({ task }: { task: Task }) {
     <Page
       title="Activity"
       subtitle={task.title}
-      backLabel={turn === undefined ? "Task" : "Latest events"}
-      onBack={turn === undefined ? showDesk : showLatest}
+      backLabel={latest ? "Task" : "Latest events"}
+      onBack={latest ? showDesk : showLatest}
       actions={
-        turn === undefined && (
+        latest && (
           <Action
             id="activity-conversation-link"
             label="Conversation"
@@ -319,7 +307,7 @@ export function Activity({ task }: { task: Task }) {
           />
         )
       }
-      footer={footer}
+      footer={<ActivityFooter latest={latest} earlier={earlier} />}
     >
       <Box flexDirection="column" gap="sm">
         <RangePicker task={task} range={range} rows={rows} />

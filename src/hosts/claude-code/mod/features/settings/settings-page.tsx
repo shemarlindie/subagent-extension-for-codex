@@ -74,12 +74,6 @@ function firstFound(result: ReturnType<SettingsSearch["sectionResult"]>) {
   return result.policy ? "Managed policy" : undefined;
 }
 
-/** Settings that lead on to related pages. */
-const LINKS: Record<string, (form: SettingsForm) => RenderChildren> = {
-  approvals: ProjectsLink,
-  appearance: UsageLink,
-};
-
 /** Every settings page, with how well it matches the search. */
 function settingsEntries(form: SettingsForm, search: SettingsSearch): Entry[] {
   const providers = aboutProviders(form.settings.section_input?.providers);
@@ -94,28 +88,29 @@ function settingsEntries(form: SettingsForm, search: SettingsSearch): Entry[] {
     ...[...pages].map(([id, sections]): Entry => {
       const grouped = Boolean(sections[0]?.group);
 
-      const results = sections
-        .map((section) => {
+      let matches = 0;
+      let score = Infinity;
+      let found: string | undefined;
+
+      if (search.active) {
+        for (const section of sections) {
           const result = search.sectionResult(section);
-          const scores = result.matches.map(({ score }) => score);
-
-          return { result, score: Math.min(...scores) };
-        })
-        .toSorted((a, b) => a.score - b.score);
-
-      const link = LINKS[id];
+          matches += result.matches.length;
+          const best = Math.min(...result.matches.map((match) => match.score));
+          if (best >= score) continue;
+          score = best;
+          found = firstFound(result);
+        }
+      }
 
       return {
         id,
         title: grouped ? id : (sections[0]?.title ?? id),
         sections,
         edits: sections.reduce((sum, section) => sum + form.edits(section), 0),
-        matches: results.reduce(
-          (sum, { result }) => sum + result.matches.length,
-          0,
-        ),
-        score: results[0]?.score ?? Infinity,
-        found: results[0] && firstFound(results[0].result),
+        matches,
+        score,
+        found,
         content: () => (
           <Box flexDirection="column" gap="lg">
             {sections.map((section) => (
@@ -128,7 +123,8 @@ function settingsEntries(form: SettingsForm, search: SettingsSearch): Entry[] {
                 />
               </Box>
             ))}
-            {link?.(form)}
+            {id === "approvals" && <ProjectsLink form={form} />}
+            {id === "appearance" && <UsageLink />}
           </Box>
         ),
       };
@@ -155,7 +151,7 @@ function settingsEntries(form: SettingsForm, search: SettingsSearch): Entry[] {
 }
 
 /** The Projects page, which opens only outside a chat. */
-function ProjectsLink(form: SettingsForm) {
+function ProjectsLink({ form }: { form: SettingsForm }) {
   const { controller, state } = view();
   if (state.conversation) return null;
   const unsaved = form.total > 0;
@@ -255,9 +251,11 @@ function Home({ entries, search, total, save }: HomeProps) {
   const error = dialog?.kind === "settings" ? dialog.error : undefined;
   const query = local.get(QUERY, "");
 
-  const found = (entries ?? [])
-    .filter(({ matches }) => !search.active || matches)
-    .toSorted((a, b) => (search.active ? a.score - b.score : 0));
+  const pages = entries ?? [];
+
+  const found = search.active
+    ? pages.filter(({ matches }) => matches).sort((a, b) => a.score - b.score)
+    : pages;
 
   const results = found.reduce((sum, { matches }) => sum + matches, 0);
 

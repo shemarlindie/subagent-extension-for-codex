@@ -41,6 +41,7 @@ export const STATE_ICONS: Record<ActivityGroupState, IconName> = {
 export function groupHeading({
   group,
   timestamp,
+  attachments,
   span,
   thinking,
   runtimeMs,
@@ -50,6 +51,8 @@ export function groupHeading({
   const elapsed = thinking && span ? Date.now() - span.start : 0;
 
   return {
+    group,
+    attachments,
     row,
     title: [row.title, group.childAgent].filter(Boolean).join(" · "),
     time: formatActivityTime(timestamp, host),
@@ -92,9 +95,7 @@ type ActivityGroupRowProps = ActivityGroupProps & { onPress: () => unknown };
 
 /** One Activity row: what happened, its first line and its time. */
 export function ActivityGroupRow({ onPress, ...props }: ActivityGroupRowProps) {
-  const { group } = props;
-  const { row, title, time, elapsed } = groupHeading(props);
-  const subtitle = firstLine(row);
+  const { group, row, title, time, elapsed } = groupHeading(props);
   const child = group.childLifecycle !== undefined;
 
   return (
@@ -102,7 +103,7 @@ export function ActivityGroupRow({ onPress, ...props }: ActivityGroupRowProps) {
       id={`activity-${group.id}`}
       label={title}
       icon={child ? "agent" : STATE_ICONS[group.state]}
-      {...(subtitle ? { subtitle } : {})}
+      subtitle={firstLine(row)}
       detail={[group.state === "failed" && "Failed", elapsed, time]
         .filter(Boolean)
         .join(" · ")}

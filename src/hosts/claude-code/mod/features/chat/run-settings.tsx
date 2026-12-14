@@ -11,7 +11,7 @@ import {
   runSettings,
 } from "../../../../../panel/features/tasks/chat/composer/run-settings.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
-import { Facts } from "../../ui/facts.tsx";
+import { Facts, type Fact } from "../../ui/facts.tsx";
 import { view } from "../../ui/view.ts";
 import { projectWorkers } from "../delegation/project-workers.ts";
 
@@ -37,37 +37,35 @@ export function RunSettings({ task }: { task: Task }) {
   const cache = promptCacheLeft(task, Date.now());
   const cacheText = cache && promptCacheText(cache);
 
-  const facts = [
+  const facts: Fact[] = [
     { label: "Profile", value: titleCase(task.worker_profile) },
     ...settings.map(({ name, label, requested, reason }) => ({
       label: name,
       value: `${label}${requested ? ` (requested ${requested})` : ""}`,
       note: reason,
     })),
-    ...(usage
-      ? [
-          {
-            label: "Context",
-            value: usage.status,
-            note: usage.note,
-            warning: usage.warning,
-          },
-        ]
-      : []),
-    ...(usage?.categories ?? []).map(({ name, tokens }) => ({
-      label: name,
-      value: formatCount(tokens),
-    })),
-    ...(cacheText
-      ? [
-          {
-            label: "Cache",
-            value: cacheText.status,
-            note: `${cacheText.note} ${PROMPT_CACHE_HELP}`,
-          },
-        ]
-      : []),
   ];
+
+  if (usage) {
+    facts.push({
+      label: "Context",
+      value: usage.status,
+      note: usage.note,
+      warning: usage.warning,
+    });
+
+    for (const { name, tokens } of usage.categories) {
+      facts.push({ label: name, value: formatCount(tokens) });
+    }
+  }
+
+  if (cacheText) {
+    facts.push({
+      label: "Cache",
+      value: cacheText.status,
+      note: `${cacheText.note} ${PROMPT_CACHE_HELP}`,
+    });
+  }
 
   return <Facts facts={facts} />;
 }

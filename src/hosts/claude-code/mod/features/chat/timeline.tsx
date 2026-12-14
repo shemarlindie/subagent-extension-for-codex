@@ -31,10 +31,9 @@ import { PlanSteps } from "./plan.tsx";
 /** How many rows one drawing shows before the reader asks for more. */
 const SHOWN_ROWS = 40;
 
-type RowProps = {
+type HistoryRows = {
   task: Task;
   items: TimelineItem[];
-  index: number;
   writing?: string;
   answerableTurn?: number;
 };
@@ -56,34 +55,28 @@ function rowGroup(item: TimelineItem | undefined) {
 }
 
 /** One row of Chat. An outcome shows with the reply before it. */
-function drawRow({
-  task,
-  items,
-  index,
-  writing,
-  answerableTurn,
-}: RowProps): RenderElement | null {
+function drawRow(
+  { task, items, writing, answerableTurn }: HistoryRows,
+  index: number,
+): RenderElement | null {
   const { state } = view();
   const item = items[index];
   if (!item) return null;
 
   switch (item.kind) {
-    case "message": {
-      const outcome = responseOutcome(item, items[index + 1]);
-
+    case "message":
       return (
         <Message
           task={task}
           message={item.message}
           streaming={item.id === writing}
-          {...(outcome ? { outcome } : {})}
+          outcome={responseOutcome(item, items[index + 1])}
           answerable={
             Boolean(item.message.wrap_up) &&
             item.message.turn === answerableTurn
           }
         />
       );
-    }
 
     case "outcome":
       return responseOutcome(items[index - 1], item) ? null : (
@@ -243,12 +236,14 @@ export function Timeline({ task, timeline, turns, turn }: TimelineProps) {
   );
 
   const rows = drawRows(
-    task,
-    items,
-    divider,
+    {
+      task,
+      items,
+      writing: writing?.id,
+      answerableTurn: canAnswer(task) ? task.turn : undefined,
+    },
     first,
-    writing?.id,
-    canAnswer(task) ? task.turn : undefined,
+    divider,
   );
 
   return (
@@ -262,14 +257,7 @@ export function Timeline({ task, timeline, turns, turn }: TimelineProps) {
 }
 
 /** Group adjacent rows while keeping the unread boundary visible. */
-function drawRows(
-  task: Task,
-  items: TimelineItem[],
-  divider: number | undefined,
-  first: number,
-  writing?: string,
-  answerableTurn?: number,
-) {
+function drawRows(props: HistoryRows, first: number, divider?: number) {
   const rows: RenderElement[] = [];
   let group: ReturnType<typeof rowGroup>;
   let grouped: RenderElement[] = [];
@@ -287,16 +275,9 @@ function drawRows(
   };
 
   // A full drawing cuts its last text, so draw the newest rows first.
-  for (let index = items.length - 1; index >= first; index--) {
-    const row = drawRow({
-      task,
-      items,
-      index,
-      writing,
-      answerableTurn,
-    });
-
-    const nextGroup = rowGroup(items[index]);
+  for (let index = props.items.length - 1; index >= first; index--) {
+    const row = drawRow(props, index);
+    const nextGroup = rowGroup(props.items[index]);
     if (nextGroup !== group) stackRows();
     group = nextGroup;
     if (row) (group ? grouped : rows).unshift(row);

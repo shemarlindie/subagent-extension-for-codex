@@ -62,3 +62,15 @@ export const Page = ({
     </Box>
   </Frame>
 );
+
+/** Footer links at opposite edges, wrapping when the pane is narrow. */
+export const PageLinks = ({ children }: { children: RenderChildren }) => (
+  <Box
+    alignItems="center"
+    justifyContent="space-between"
+    flexWrap="wrap"
+    columnGap="xs"
+  >
+    {children}
+  </Box>
+);

@@ -11,7 +11,7 @@ import { Box, Text } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
 import { view } from "../../ui/view.ts";
-import { showPage } from "../inspector/navigation.ts";
+import { taskLinks } from "../inspector/navigation.ts";
 import { closePreview, inspect } from "../inspector/preview.ts";
 
 /** Duration and cost stay with the turn even when it ended without a reply. */
@@ -85,12 +85,7 @@ export function ReplyActions({ task, message }: ReplyProps) {
         onPress={(surface) => host.copy(message.text, surface)}
       />
       {message.turn === task.turn && (
-        <NavRow
-          id="reply-changes"
-          icon="diff-search"
-          label="Changes"
-          onPress={() => showPage("changes")}
-        />
+        <NavRow id="reply-changes" {...taskLinks.changes} />
       )}
       <NavRow
         id="reply-activity"

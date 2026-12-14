@@ -21,7 +21,7 @@ import {
 } from "../../../../../panel/features/delegation/provider-defaults.ts";
 import { permissionField } from "../../../../../panel/features/delegation/task-permission.ts";
 import { updateSession, view } from "../../ui/view.ts";
-import { projectWorkers } from "./project-workers.ts";
+import { profileChoices, projectWorkers } from "./project-workers.ts";
 import { startFeedback } from "./start-feedback.ts";
 
 /** The project last added from this composer, which becomes its choice once. */
@@ -133,8 +133,10 @@ export function newTaskDraft(newTask: NewTaskState) {
     worker.provider,
   );
 
+  const status = taskWorkerStatus(state.workers, worker);
+
   const canStart =
-    taskWorkerStatus(state.workers, worker).ready &&
+    status.ready &&
     Object.values(newTask.statuses).every((status) => status === "ready") &&
     !project.pending &&
     state.connected &&
@@ -171,10 +173,12 @@ export function newTaskDraft(newTask: NewTaskState) {
     choices,
     feedback,
     canStart,
+    status,
     start,
     values: { ...values, repository },
     worker,
     project,
+    profiles: profileChoices(newTask.statuses),
     options,
     permission,
     update,
