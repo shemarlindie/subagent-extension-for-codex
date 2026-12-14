@@ -1,29 +1,42 @@
-import {
-  linkCitations,
-  markdownPath,
-} from "../../../../../panel/features/file-preview/markdown/codex-citations.ts";
-import {
-  linkedFilePath,
-  linkKind,
-} from "../../../../../panel/features/file-preview/markdown/link-kind.ts";
+import { fileName } from "../../../../../panel/features/file-preview/file-format.ts";
+import { citationParts } from "../../../../../panel/features/file-preview/markdown/codex-citations.ts";
+import { linkedFilePath } from "../../../../../panel/features/file-preview/markdown/link-kind.ts";
 import { Markdown } from "../../ui/elements.ts";
 
-/** An inline link's target, without a title. */
-const LINK_TARGET = /\]\(([^()\s]+)\)/g;
+/** Keep literal filenames out of Markdown syntax, queries and fragments. */
+const markdownPath = (path: string) =>
+  encodeURI(path).replace(
+    /[?#()]/g,
+    (char) => "%" + char.charCodeAt(0).toString(16),
+  );
 
 /** A file URL for surfaces that support local links. */
 export const fileUrl = (path: string) => `file://${markdownPath(path)}`;
 
-/** Points file links at the task's workspace, since surfaces open only URLs. */
-function linkFiles(text: string, folder: string | undefined) {
-  return linkCitations(text).replace(LINK_TARGET, (link, target: string) => {
-    if (linkKind(target) !== "file") return link;
-    const path = linkedFilePath(target);
-    if (!path) return link;
-    if (path.startsWith("/")) return `](${fileUrl(path)})`;
+/** Resolve links once. Only authored links can have a line suffix. */
+function linkFiles(text: string, folder?: string) {
+  const target = (path: string) => {
+    if (path.startsWith("/")) return fileUrl(path);
 
-    return folder ? `](${fileUrl(`${folder}/${path}`)})` : link;
-  });
+    return folder ? fileUrl(`${folder}/${path}`) : undefined;
+  };
+
+  return citationParts(text)
+    .map((part) => {
+      if (typeof part !== "string") {
+        const label = fileName(part.path).replace(/[\\[\]`*_]/g, "\\$&");
+
+        return `[${label}](${target(part.path) ?? markdownPath(part.path)})`;
+      }
+
+      return part.replace(/\]\(([^()\s]+)\)/g, (link, href: string) => {
+        const path = linkedFilePath(href);
+        const url = path && target(path);
+
+        return url ? `](${url})` : link;
+      });
+    })
+    .join("");
 }
 
 type WorkerMarkdownProps = {
