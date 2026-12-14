@@ -6,7 +6,12 @@ import { DEFAULT_WIDTH } from "../presets.ts";
 import { captureSurface, checkOptions } from "./capture-run.ts";
 import { withComparison } from "./comparison.ts";
 import { playActions, withPanel } from "./panel-video.ts";
-import { captureOptions, interactionOptions, interactions } from "./steps.ts";
+import {
+  captureOptions,
+  captureSteps,
+  interactionOptions,
+  interactions,
+} from "./steps.ts";
 
 const { values, positionals, tokens } = parseArgs({
   allowPositionals: true,
@@ -72,9 +77,9 @@ async function perform(session: Parameters<typeof interactions>[0]) {
   const run = interactions(session);
   session.page.setDefaultTimeout(10000);
 
-  for (const token of tokens) {
-    if (token.kind === "option" && Object.hasOwn(run, token.name)) {
-      await run[token.name as keyof typeof run](token.value ?? "");
+  for (const { action, value } of captureSteps(tokens)) {
+    if (Object.hasOwn(run, action)) {
+      await run[action as keyof typeof run](value);
     }
   }
 }
