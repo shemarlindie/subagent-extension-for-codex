@@ -104,7 +104,7 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
   const { session } = controller;
   const questions = pendingQuestions(task);
   const errorKey = `question:${request.id}:error`;
-  const error = local.get<string | undefined>(errorKey, undefined);
+  const error = local.get<string>(errorKey);
 
   // Read again in each handler, so quick presses build on one another.
   const current = () =>

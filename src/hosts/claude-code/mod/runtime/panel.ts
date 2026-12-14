@@ -1,6 +1,7 @@
 import { Controller } from "../../../../panel/app/state/controller.ts";
 import { hostUiState } from "../../../../panel/app/view-state.ts";
 import { runtimeLive } from "../../../../panel/features/tasks/list/duration.ts";
+import { selectedTask } from "../../../../panel/features/tasks/list/selectors.ts";
 import { refreshOnReset } from "../features/providers/plan-resets.ts";
 import { ChatReader } from "./chat-reader.ts";
 import type { Host } from "./host.ts";
@@ -57,11 +58,12 @@ export async function createPanel(host: Host): Promise<Panel> {
 
     // A closed dialog forgets its choices, so it reopens as new.
     if (previous.dialog && previous.dialog.kind !== state.dialog?.kind) {
-      local.clear("dialog:");
+      local.forget("dialog:");
     }
 
-    if (previous.page !== state.page) local.clear("page:");
-    if (previous.selected !== state.selected) local.clear("preview:");
+    if (previous.newTask && !state.newTask) local.forget("new-task:");
+    if (previous.page !== state.page) local.forget("page:");
+    if (previous.selected !== state.selected) local.forget("preview:");
 
     previous = state;
     host.redraw();
@@ -70,10 +72,23 @@ export async function createPanel(host: Host): Promise<Panel> {
   // Running tasks show their elapsed time, and countdowns show minutes.
   let clock: ReturnType<typeof setInterval> | undefined;
 
-  function tick() {
-    const running = controller.getSnapshot().tasks.some(runtimeLive);
+  const minute = () => Math.floor(Date.now() / 60_000);
+  let lastMinute = minute();
 
-    if (running || new Date().getSeconds() === 0) host.redraw();
+  function tick() {
+    const now = minute();
+    const state = controller.getSnapshot();
+    const task = !state.browsing && selectedTask(state);
+
+    const running =
+      state.page === "tasks" &&
+      !state.dialog &&
+      !state.newTask &&
+      task &&
+      runtimeLive(task);
+
+    if (running || now !== lastMinute) host.redraw();
+    lastMinute = now;
   }
 
   refreshOnReset(controller);
@@ -106,8 +121,13 @@ export async function createPanel(host: Host): Promise<Panel> {
     setVisible(next) {
       if (transport.visible === next) return;
       transport.setVisible(next);
-      if (next) clock = setInterval(tick, 1000);
-      else clearInterval(clock);
+
+      if (next) {
+        lastMinute = minute();
+        clock = setInterval(tick, 1000);
+      } else {
+        clearInterval(clock);
+      }
 
       visibility.forEach((listener) => listener());
       reader.update();

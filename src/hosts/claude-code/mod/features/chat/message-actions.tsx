@@ -15,7 +15,7 @@ export function focusMessageAction(local: LocalState, element?: string) {
       ? element
       : undefined;
 
-  if (local.get<string | undefined>(FOCUSED_ACTION, undefined) !== key) {
+  if (local.get<string>(FOCUSED_ACTION) !== key) {
     local.set(FOCUSED_ACTION, key);
   }
 }
@@ -35,7 +35,7 @@ export function MessageActions({
   const { event, local } = view();
   if (event.surface !== "desktop") return children;
 
-  const focus = local.get<string | undefined>(FOCUSED_ACTION, undefined);
+  const focus = local.get<string>(FOCUSED_ACTION);
 
   const focused =
     event.props.isFocused &&

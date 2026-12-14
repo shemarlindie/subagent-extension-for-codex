@@ -42,7 +42,7 @@ function formValues({
     if (name in initial && typeof value === "string") form[name] = value;
   }
 
-  const saved = local.get<Saved | undefined>(SAVED, undefined);
+  const saved = local.get<Saved>(SAVED);
   const baseline = saved?.doc === settings ? saved.values : initial;
 
   const edits = sections.map((section) => editCount(section, form, baseline));

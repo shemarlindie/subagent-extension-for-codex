@@ -16,7 +16,8 @@ export class LocalState {
   get(key: string, initial: boolean): boolean;
   get(key: string, initial: number): number;
   get<T>(key: string, initial: T): T;
-  get<T>(key: string, initial: T) {
+  get<T>(key: string): T | undefined;
+  get<T>(key: string, initial?: T) {
     return this.values.has(key) ? (this.values.get(key) as T) : initial;
   }
 
@@ -35,13 +36,16 @@ export class LocalState {
   }
 
   /** Forgets the values and reads whose keys start with `prefix`. */
-  clear = (prefix: string) => {
+  forget(prefix: string) {
     for (const map of [this.values, this.loads]) {
       for (const key of map.keys()) {
         if (key.startsWith(prefix)) map.delete(key);
       }
     }
+  }
 
+  clear = (prefix: string) => {
+    this.forget(prefix);
     this.redraw();
   };
 

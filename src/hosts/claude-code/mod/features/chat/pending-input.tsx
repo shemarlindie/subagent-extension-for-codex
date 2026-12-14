@@ -21,7 +21,7 @@ export function PermissionRequest({ task, request }: PermissionRequestProps) {
   const presentation = inputPresentation(request);
   const { description, ...fields } = presentation.input ?? request.input;
   const key = `permission:${request.id}`;
-  const error = local.get<string | undefined>(`${key}:error`, undefined);
+  const error = local.get<string>(`${key}:error`);
   const hasFields = Object.keys(fields).length > 0;
 
   const decide = async (approved: boolean) => {

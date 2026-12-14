@@ -9,7 +9,7 @@ export function projectWorkers(repository?: string) {
   const scope = repository ?? "";
   const basis = [state.projects, state.workers] as const;
   const key = `workers:${scope}`;
-  const read = local.get<typeof basis | undefined>(key, undefined);
+  const read = local.get<typeof basis>(key);
 
   if (read?.[0] !== basis[0] || read[1] !== basis[1]) {
     local.hold(key, basis);

@@ -33,7 +33,7 @@ const renameKey = (taskId: string) => `rename:${taskId}`;
 function TaskHeader({ task }: { task: Task }) {
   const { controller, local, state, reader, event } = view();
   const { taskActions } = controller;
-  const draft = local.get<string | undefined>(renameKey(task.id), undefined);
+  const draft = local.get<string>(renameKey(task.id));
 
   const rename = async (value: string) => {
     const title = value.trim();

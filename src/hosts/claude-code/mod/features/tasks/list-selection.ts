@@ -24,7 +24,7 @@ type Selection = {
 export function listSelection(tasks: Task[], shown: Task[]) {
   const { controller, local, state } = view();
   const list = selectionView(state.scopeVersion, state.search, state.filter);
-  const current = () => local.get<Selection | undefined>(KEY, undefined);
+  const current = () => local.get<Selection>(KEY);
   const saved = current();
   const selection = saved?.list === list ? saved : undefined;
 

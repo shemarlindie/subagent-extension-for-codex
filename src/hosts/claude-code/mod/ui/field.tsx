@@ -38,7 +38,7 @@ export function Field({
 }: FieldProps) {
   const { local, event, frame, controller, host } = view();
   const key = `field:${event.surface}:${id}`;
-  const last = local.get<Drawn | undefined>(key, undefined);
+  const last = local.get<Drawn>(key);
   const added = last?.frame !== frame - 1;
 
   // The engine's own `autoFocus` works only as the pane takes the keyboard, and

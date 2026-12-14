@@ -30,7 +30,7 @@ function Limit({ task, kind, allowed }: LimitProps) {
   const key = `budget:${task.id}:${kind}`;
   const text = local.get(key, String(allowed));
   const errorKey = `${key}:error`;
-  const error = local.get<string | undefined>(errorKey, undefined);
+  const error = local.get<string>(errorKey);
   const cost = kind === "cost";
 
   const apply = async (limit: number | null) => {
