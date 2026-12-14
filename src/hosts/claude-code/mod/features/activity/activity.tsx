@@ -1,13 +1,10 @@
 import type { MessageAttachment } from "../../../../../core/shared/attachments/model.ts";
-import {
-  activityRows,
-  thinkingSpan,
-} from "../../../../../core/shared/tasks/activity/activity-timeline.ts";
+import { activityRows } from "../../../../../core/shared/tasks/activity/activity-timeline.ts";
 import {
   conversation,
   REQUEST_ID,
 } from "../../../../../core/shared/tasks/conversation/messages.ts";
-import { groupAttachments } from "../../../../../panel/features/tasks/activity/activity-row.ts";
+import { activityGroupProps } from "../../../../../panel/features/tasks/activity/activity-row.ts";
 import {
   describeDropped,
   EVENT_TAIL_SIZE,
@@ -104,45 +101,6 @@ function TrimmedNote({ turn, dropped }: Partial<ShownEvents>) {
   );
 }
 
-type EventContext = {
-  events: ShownEvents["events"];
-  attachments: ReturnType<typeof messageAttachments>;
-  /** Whether the events run up to now, so the last one may be going on. */
-  latest: boolean;
-};
-
-/** Draws the event rows, newest first, since a full drawing cuts its last text. */
-function eventRows(
-  task: Task,
-  rows: ReturnType<typeof activityRows>,
-  { events, attachments, latest }: EventContext,
-) {
-  const thinks = latest && task.status === "running" && !task.pending_input;
-
-  return rows
-    .toReversed()
-    .map(({ group, timestamp }) => {
-      const span = thinkingSpan(group, events);
-      const files = groupAttachments(group, attachments);
-
-      const completed = group.events.some(
-        (event) => event.type === "task.completed",
-      );
-
-      return (
-        <ActivityGroupRow
-          group={group}
-          timestamp={timestamp}
-          thinking={thinks && span?.end === null}
-          {...(span ? { span } : {})}
-          {...(files ? { attachments: files } : {})}
-          {...(completed ? { runtimeMs: task.runtime_ms } : {})}
-        />
-      );
-    })
-    .toReversed();
-}
-
 /** What the task did, oldest first, from its recorded events. */
 export function Activity({ task }: { task: Task }) {
   const { controller, state, local } = view();
@@ -181,25 +139,36 @@ export function Activity({ task }: { task: Task }) {
   const shown = local.get(shownKey, SHOWN_ROWS);
   const first = Math.max(0, rows.length - shown);
 
-  const drawn = eventRows(task, rows.slice(first), {
+  const context = {
     events,
     attachments,
-    latest: turn === undefined,
-  });
+    running:
+      turn === undefined && task.status === "running" && !task.pending_input,
+    runtimeMs: task.runtime_ms,
+  };
+
+  const earlier = first > 0 && (
+    <Box justifyContent="center">
+      <Action
+        id="activity-earlier"
+        label="Show earlier activity"
+        onPress={() => local.set(shownKey, shown + SHOWN_ROWS)}
+      />
+    </Box>
+  );
+
+  // Draw newest first so older rows give up text space first.
+  const drawn = rows
+    .slice(first)
+    .reverse()
+    .map((row) => <ActivityGroupRow {...activityGroupProps(row, context)} />)
+    .reverse();
 
   return (
     <Box flexDirection="column" gap={ROW_GAP}>
       {banner}
       {trimmed && <TrimmedNote turn={turn} dropped={dropped} />}
-      {first > 0 && (
-        <Box justifyContent="center">
-          <Action
-            id="activity-earlier"
-            label="Show earlier activity"
-            onPress={() => local.set(shownKey, shown + SHOWN_ROWS)}
-          />
-        </Box>
-      )}
+      {earlier}
       {first === 0 && showRequest && (
         <InitialRequest
           task={task}

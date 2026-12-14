@@ -1,6 +1,13 @@
 import type { ElementTable, RenderChildren, SvgProps } from "claude-code";
 
-import { openPopover, setPopover, surfaceElements, takeText } from "./view.ts";
+import { base64Bytes } from "../../../../panel/features/file-preview/file-format.ts";
+import {
+  openPopover,
+  reservePng,
+  setPopover,
+  surfaceElements,
+  takeText,
+} from "./view.ts";
 
 /** Text within the engine's rules, however deeply it nests. */
 function drawn(children: RenderChildren): RenderChildren {
@@ -59,8 +66,17 @@ export const Markdown: ElementTable["Markdown"] = (props) =>
 export const Progress: ElementTable["Progress"] = (props) =>
   surfaceElements().Progress(props);
 
-export const Image: ElementTable["Image"] = (props) =>
-  surfaceElements().Image(props);
+export const Image: ElementTable["Image"] = (props) => {
+  if ("png" in props.source && !reservePng(base64Bytes(props.source.png))) {
+    return Text({
+      dimColor: true,
+      size: "footnote",
+      children: "This image exceeds the pane’s preview limit.",
+    });
+  }
+
+  return surfaceElements().Image(props);
+};
 
 export function Svg(props: SvgProps) {
   const table = surfaceElements();

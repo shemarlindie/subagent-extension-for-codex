@@ -5,6 +5,8 @@ import {
   replyText,
   type ActivityGroup,
 } from "../../../../core/shared/tasks/activity/activity-events.ts";
+import { thinkingSpan } from "../../../../core/shared/tasks/activity/activity-timeline.ts";
+import type { Event } from "../../../app/state/types.ts";
 import type { UserDateTimePreferences } from "../../../shared/utils/user-date-time.ts";
 import { formatDuration } from "../list/duration.ts";
 import {
@@ -20,7 +22,7 @@ import {
  * share a row, and each keeps its own list, since positions count within one
  * message.
  */
-export function groupAttachments(
+function groupAttachments(
   group: ActivityGroup,
   attachments: ReadonlyMap<string, MessageAttachment[]> | undefined,
 ) {
@@ -33,6 +35,36 @@ export function groupAttachments(
 
   return attached.length ? attached : undefined;
 }
+
+type ActivityContext = {
+  events: Event[];
+  attachments: ReadonlyMap<string, MessageAttachment[]> | undefined;
+  running: boolean;
+  runtimeMs: number | undefined;
+};
+
+/** Pass only the task state a row displays, so unrelated updates can skip it. */
+export function activityGroupProps(
+  { group, timestamp }: { group: ActivityGroup; timestamp: string },
+  { events, attachments, running, runtimeMs }: ActivityContext,
+) {
+  const span = thinkingSpan(group, events);
+
+  const completed = group.events.some(
+    (event) => event.type === "task.completed",
+  );
+
+  return {
+    group,
+    timestamp,
+    span,
+    attachments: groupAttachments(group, attachments),
+    thinking: running && span?.end === null,
+    runtimeMs: completed ? runtimeMs : undefined,
+  };
+}
+
+export type ActivityGroupProps = ReturnType<typeof activityGroupProps>;
 
 type RowOptions = {
   span?: { start: number; end: number | null };

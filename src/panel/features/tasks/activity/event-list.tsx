@@ -1,10 +1,7 @@
 import { memo, useContext } from "react";
 
 import type { MessageAttachment } from "../../../../core/shared/attachments/model.ts";
-import {
-  activityRows,
-  thinkingSpan,
-} from "../../../../core/shared/tasks/activity/activity-timeline.ts";
+import { activityRows } from "../../../../core/shared/tasks/activity/activity-timeline.ts";
 import { REQUEST_ID } from "../../../../core/shared/tasks/conversation/messages.ts";
 import { ControllerContext } from "../../../app/state/controller-context.tsx";
 import type { Event, Task } from "../../../app/state/types.ts";
@@ -13,7 +10,7 @@ import type { UserDateTimePreferences } from "../../../shared/utils/user-date-ti
 import type { ReadingState } from "../evidence/reading-state.ts";
 import { useReadingScroll } from "../evidence/use-reading-scroll.ts";
 import { ActivityGroupCard } from "./activity-group-card.tsx";
-import { groupAttachments } from "./activity-row.ts";
+import { activityGroupProps } from "./activity-row.ts";
 import {
   describeDropped,
   EVENT_TAIL_SIZE,
@@ -148,32 +145,20 @@ export const EventList = memo(function EventList({
                 preferences={preferences}
               />
             )}
-            {rows.map(({ group, timestamp }, index) => {
-              const span = thinkingSpan(group, events);
-
-              // Each card gets only the task state it shows, so a status or
-              // runtime change renders the rows it affects.
-              return (
-                <ActivityGroupCard
-                  key={group.id}
-                  group={group}
-                  timestamp={timestamp}
-                  first={index === 0 && !showRequest}
-                  last={index === rows.length - 1}
-                  span={span}
-                  attachments={groupAttachments(group, attachments)}
-                  thinking={running && span?.end === null}
-                  runtimeMs={
-                    group.events.some(
-                      (event) => event.type === "task.completed",
-                    )
-                      ? runtimeMs
-                      : undefined
-                  }
-                  preferences={preferences}
-                />
-              );
-            })}
+            {rows.map((row, index) => (
+              <ActivityGroupCard
+                key={row.group.id}
+                {...activityGroupProps(row, {
+                  events,
+                  attachments,
+                  running,
+                  runtimeMs,
+                })}
+                first={index === 0 && !showRequest}
+                last={index === rows.length - 1}
+                preferences={preferences}
+              />
+            ))}
           </Timeline>
         ) : (
           <p className="help activity-empty">No activity recorded yet.</p>

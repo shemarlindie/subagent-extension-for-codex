@@ -1,19 +1,14 @@
-import type { EventPayloadMap } from "../../../../../core/shared/events/event-contract.ts";
-import { eventPayload } from "../../../../../core/shared/events/payload.ts";
 import type { Event } from "../../../../../core/shared/events/types.ts";
-import { activityPresentation } from "../../../../../core/shared/providers/activity/presentation.ts";
-import {
-  activityFailed,
-  compactionSummary,
-  replyText,
-} from "../../../../../core/shared/tasks/activity/activity-events.ts";
-import { fieldLabel, scalarText } from "../../../../../core/shared/text.ts";
+import { activityFailed } from "../../../../../core/shared/tasks/activity/activity-events.ts";
 import {
   eventTitle,
   eventToolNames,
   responsePreview,
 } from "../../../../../panel/features/tasks/activity/activity-utils.ts";
-import { eventFields } from "../../../../../panel/features/tasks/activity/event-fields.ts";
+import {
+  eventBody,
+  type ResultPreviewProps,
+} from "../../../../../panel/features/tasks/activity/event-fields.ts";
 import { Action } from "../../ui/action.tsx";
 import { Disclosure } from "../../ui/disclosure.tsx";
 import { Box, Code, Text } from "../../ui/elements.ts";
@@ -69,20 +64,13 @@ function OriginalResponse({ event }: { event: Event }) {
   );
 }
 
-type ResultPreviewProps = {
-  id: string;
-  text: string;
-  format?: NonNullable<EventPayloadMap["tool.completed"]["preview"]>;
-  pageUrl?: string;
-};
-
 /** A result's first or last lines, with the rest one press away. */
 function ResultPreview({
   id,
   text,
   format = "markdown",
   pageUrl,
-}: ResultPreviewProps) {
+}: ResultPreviewProps & { id: string }) {
   const { local } = view();
   const key = `open:result:${id}`;
   const expanded = local.get(key, false);
@@ -118,76 +106,26 @@ function ResultPreview({
 export function EventBody({ event }: { event: Event }) {
   const id = `event:${event.id}`;
 
-  const message =
-    eventPayload(event, "agent.message") ??
-    eventPayload(event, "agent.content");
+  const { preview, title, content, markdown, error, prose, fields } =
+    eventBody(event);
 
-  if (message) {
-    return (
-      <ActivityContent
-        id={id}
-        content={message.content ?? message.text}
-        markdown={message.role !== "user"}
-      />
-    );
-  }
-
-  const preview = replyText(event) ?? compactionSummary(event);
-  if (preview !== undefined) return <ResultPreview id={id} text={preview} />;
-
-  const started = eventPayload(event, "tool.started");
-  if (started) return <ValueView value={started.input} />;
-  const completed = eventPayload(event, "tool.completed");
-
-  if (completed) {
-    return completed.preview && typeof completed.content === "string" ? (
-      <ResultPreview
-        id={id}
-        text={completed.content}
-        format={completed.preview}
-        {...(completed.page_url ? { pageUrl: completed.page_url } : {})}
-      />
-    ) : (
-      <ActivityContent id={id} content={completed.content} />
-    );
-  }
-
-  const { stream, body } = activityPresentation(event);
-
-  if (stream) {
-    return (
-      <Box flexDirection="column">
-        <Help>{fieldLabel(stream.title ?? "Streaming")}</Help>
-        {stream.content ? (
-          <ActivityContent id={id} content={stream.content} markdown />
-        ) : (
-          <ValueView value={stream.details} />
-        )}
-      </Box>
-    );
-  }
-
-  if (body) {
-    return (
-      <Box flexDirection="column">
-        <ActivityContent
-          id={id}
-          content={body.content}
-          markdown={body.role !== "user"}
-        />
-        {body.error != null && <Failure>{scalarText(body.error)}</Failure>}
-      </Box>
-    );
-  }
-
-  const { prose, fields } = eventFields(event);
+  if (preview) return <ResultPreview id={id} {...preview} />;
 
   return (
     <Box flexDirection="column">
-      {prose.map((text, index) => (
+      {title && <Help>{title}</Help>}
+      {content !== undefined && (
+        <ActivityContent
+          id={id}
+          content={content}
+          markdown={markdown ?? false}
+        />
+      )}
+      {error !== undefined && <Failure>{error}</Failure>}
+      {prose?.map((text, index) => (
         <ActivityContent id={`${id}:${index}`} content={text} />
       ))}
-      <ValueView value={fields} />
+      {fields !== undefined && <ValueView value={fields} />}
     </Box>
   );
 }

@@ -73,65 +73,37 @@ function Media({ id, content, depth = 0 }: ActivityContentProps) {
   );
 }
 
-type ToolBlockProps = {
-  id: string;
-  block: Record<string, unknown>;
-  depth: number;
-};
-
-/** A tool call's name and input, or its result. */
-const ToolBlock = ({ id, block, depth }: ToolBlockProps) =>
-  String(block.type).endsWith("_result") ? (
-    <Box flexDirection="column">
-      {block.is_error === true && <Failure>Tool failed</Failure>}
-      <ActivityContent id={id} content={block.content} depth={depth + 1} />
-    </Box>
-  ) : (
-    <Box flexDirection="column">
-      <Text weight="medium">{scalarText(block.name, "Tool call")}</Text>
-      <ValueView value={block.input} depth={depth + 1} />
-    </Box>
-  );
-
-type CitationsProps = { id: string; value: unknown; depth: number };
-
-/** The sources a message cites, closed until opened. */
-const Citations = ({ id, value, depth }: CitationsProps) =>
-  value == null ? null : (
-    <Disclosure
-      id={`${id}:citations`}
-      title="Citations"
-      quiet
-      content={() => <ValueView value={value} depth={depth} />}
-    />
-  );
-
 /** One provider content block, by its type. */
 function Block({
   id,
   content,
-  depth = 0,
-  markdown = false,
-}: ActivityContentProps) {
+  depth,
+  markdown,
+}: Required<ActivityContentProps>) {
   const block = record(content);
   const { type, ...fields } = block;
+  const next = { id, depth: depth + 1 };
 
   switch (type) {
     case "opaque":
       return (
-        <ActivityContent
-          id={id}
-          content={block.data}
-          depth={depth + 1}
-          markdown={markdown}
-        />
+        <ActivityContent {...next} content={block.data} markdown={markdown} />
       );
     case "text":
     case "text_delta":
       return (
         <Box flexDirection="column">
           <Prose text={scalarText(block.text)} markdown={markdown} />
-          <Citations id={id} value={block.citations} depth={depth + 1} />
+          {block.citations != null && (
+            <Disclosure
+              id={`${id}:citations`}
+              title="Citations"
+              quiet
+              content={() => (
+                <ValueView value={block.citations} depth={next.depth} />
+              )}
+            />
+          )}
         </Box>
       );
     case "thinking":
@@ -160,9 +132,20 @@ function Block({
     case "tool_use":
     case "server_tool_use":
     case "mcp_tool_use":
+      return (
+        <Box flexDirection="column">
+          <Text weight="medium">{scalarText(block.name, "Tool call")}</Text>
+          <ValueView value={block.input} depth={next.depth} />
+        </Box>
+      );
     case "tool_result":
     case "mcp_tool_result":
-      return <ToolBlock id={id} block={block} depth={depth} />;
+      return (
+        <Box flexDirection="column">
+          {block.is_error === true && <Failure>Tool failed</Failure>}
+          <ActivityContent {...next} content={block.content} />
+        </Box>
+      );
     case "image":
     case "document":
       return <Media id={id} content={content} depth={depth} />;
@@ -176,7 +159,7 @@ function Block({
   return (
     <Box flexDirection="column">
       {typeof type === "string" && <Help>{fieldLabel(type)}</Help>}
-      <ValueView value={fields} depth={depth + 1} />
+      <ValueView value={fields} depth={next.depth} />
     </Box>
   );
 }

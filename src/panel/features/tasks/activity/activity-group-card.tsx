@@ -8,8 +8,6 @@ import {
   type TransitionEvent,
 } from "react";
 
-import type { MessageAttachment } from "../../../../core/shared/attachments/model.ts";
-import type { ActivityGroup } from "../../../../core/shared/tasks/activity/activity-events.ts";
 import { Icon } from "../../../shared/components/icons/icons.tsx";
 import { MotionContent } from "../../../shared/components/motion/motion-content.tsx";
 import { reducedMotion } from "../../../shared/components/motion/motion-utils.ts";
@@ -24,7 +22,7 @@ import { childLifecycleIcons } from "../shared/child-agent-icons.ts";
 import { MessageText } from "../shared/message-text.tsx";
 import { ActivityAttachments } from "./activity-attachments.tsx";
 import { ActivityContent } from "./activity-content.tsx";
-import { activityRow } from "./activity-row.ts";
+import { activityRow, type ActivityGroupProps } from "./activity-row.ts";
 import { ActivitySummary } from "./activity-summary.tsx";
 import { ActivityTime } from "./activity-time.tsx";
 import { EventBody, EventDetails } from "./event-details.tsx";
@@ -41,18 +39,9 @@ function ThinkingClock({ start }: { start: number }) {
   );
 }
 
-interface ActivityGroupCardProps {
-  group: ActivityGroup;
-  timestamp: string;
+interface ActivityGroupCardProps extends ActivityGroupProps {
   first: boolean;
   last: boolean;
-  span?: { start: number; end: number | null };
-  /** The attachments of each message the row shows. */
-  attachments?: MessageAttachment[][];
-  /** The row's thinking is still going, so it shows a running clock. */
-  thinking: boolean;
-  /** The task's runtime, given only to the row that reports its completion. */
-  runtimeMs?: number;
   preferences?: UserDateTimePreferences;
 }
 

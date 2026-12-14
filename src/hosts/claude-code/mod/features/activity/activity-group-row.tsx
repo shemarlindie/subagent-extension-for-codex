@@ -1,6 +1,7 @@
-import type { MessageAttachment } from "../../../../../core/shared/attachments/model.ts";
-import type { ActivityGroup } from "../../../../../core/shared/tasks/activity/activity-events.ts";
-import { activityRow } from "../../../../../panel/features/tasks/activity/activity-row.ts";
+import {
+  activityRow,
+  type ActivityGroupProps,
+} from "../../../../../panel/features/tasks/activity/activity-row.ts";
 import { formatDuration } from "../../../../../panel/features/tasks/list/duration.ts";
 import { Card } from "../../ui/card.tsx";
 import { Dot } from "../../ui/dot.tsx";
@@ -16,18 +17,6 @@ import { ActivityContent } from "./activity-content.tsx";
 import { ActivityHeading } from "./activity-heading.tsx";
 import { EventBody, EventDetails } from "./event-details.tsx";
 
-type ActivityGroupRowProps = {
-  group: ActivityGroup;
-  timestamp: string;
-  span?: { start: number; end: number | null };
-  /** The attachments of each message the row shows. */
-  attachments?: MessageAttachment[][];
-  /** The row's thinking is still going. */
-  thinking: boolean;
-  /** The task's runtime, given only to the row that reports its completion. */
-  runtimeMs?: number;
-};
-
 /**
  * One Activity row: what happened, its text and numbers. Pressing its heading
  * shows the recorded events.
@@ -39,7 +28,7 @@ export function ActivityGroupRow({
   attachments,
   thinking,
   runtimeMs,
-}: ActivityGroupRowProps) {
+}: ActivityGroupProps) {
   const { state, local } = view();
 
   const row = activityRow(group, { span, runtimeMs, preferences: state.host });
