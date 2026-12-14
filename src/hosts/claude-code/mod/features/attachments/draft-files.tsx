@@ -4,10 +4,7 @@ import {
   isLoaded,
   type DraftFile,
 } from "../../../../../panel/features/attachments/draft-file.ts";
-import {
-  base64Bytes,
-  fileName,
-} from "../../../../../panel/features/file-preview/file-format.ts";
+import { base64Bytes } from "../../../../../panel/features/file-preview/file-format.ts";
 import { errorMessage } from "../../../../../panel/shared/utils/error-message.ts";
 import { formatBytes } from "../../../../../panel/shared/utils/format.ts";
 import { Action, IconAction } from "../../ui/action.tsx";
@@ -30,6 +27,15 @@ const pathKey = ({ scope, id }: DraftFilesProps) => `attach:${scope}:${id}`;
 const currentFiles = ({ scope, id }: DraftFilesProps) =>
   view().controller.session.get(scope, id).files ?? [];
 
+/** A terminal pastes file paths with quotes or escaped characters. */
+function attachmentPath(text: string) {
+  const quoted = /^(['"])(.*)\1$/.exec(text);
+  if (!quoted) return text.replace(/\\(.)/g, "$1");
+  if (quoted[1] === "'") return quoted[2];
+
+  return quoted[2]?.replace(/\\(["\\$`])/g, "$1");
+}
+
 /**
  * Reads a file by path into the draft, within the upload limits. The draft
  * lists it first, so sending waits for it.
@@ -37,18 +43,11 @@ const currentFiles = ({ scope, id }: DraftFilesProps) =>
 async function attach(draft: DraftFilesProps, input: string) {
   const { scope, id } = draft;
   const { host, local } = view();
-  // Dragging a file into a terminal pastes its path, quoted or escaped.
-  const typed = input.trim();
-  const quoted = /^(['"])(.*)\1$/.exec(typed);
-
-  const path =
-    quoted?.[1] === "'"
-      ? quoted[2]
-      : (quoted?.[2] ?? typed).replace(/\\(.)/g, "$1");
-
+  const path = attachmentPath(input.trim());
   if (!path) return;
 
-  const name = fileName(path);
+  // The upload name cannot contain either path separator.
+  const name = path.slice(path.lastIndexOf("/") + 1).replaceAll("\\", "_");
   // The size is known only once the file is read.
   const entry: DraftFile = { id: ++nextId, name, size: 0 };
 
@@ -80,11 +79,12 @@ async function attach(draft: DraftFilesProps, input: string) {
       upload: draftUpload(name, data),
     };
 
+    const key = pathKey(draft);
+    if (local.get(key) === input) local.hold(key, undefined);
+
     updateSession(scope, id, {
       files: files.map((file) => (file === entry ? loaded : file)),
     });
-
-    local.set(pathKey(draft), undefined);
   } catch (error) {
     const files = currentFiles(draft);
     if (!files.includes(entry)) return;
@@ -122,7 +122,7 @@ export function DraftFiles(draft: DraftFilesProps) {
   if (!files.length && !fileErrors.length && path === undefined) return null;
 
   const cancel = () => {
-    local.set(key, undefined);
+    local.hold(key, undefined);
     updateSession(scope, id, { fileErrors: undefined });
   };
 
@@ -157,7 +157,7 @@ export function DraftFiles(draft: DraftFilesProps) {
             value={path}
             rows={2}
             autoFocus
-            onInput={(value) => local.hold(key, value)}
+            onInput={(value) => local.set(key, value)}
             onSubmit={(value) => attach(draft, value)}
           />
           <Actions>
