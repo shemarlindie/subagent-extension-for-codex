@@ -36,9 +36,6 @@ const isCollapsed = (task: Task) =>
   task.pending_input !== undefined &&
   view().local.get(openedKey(task.id), "") !== task.pending_input.id;
 
-/** The composer's height while it has no attachments or error. */
-export const composerRows = (task: Task) => (isCollapsed(task) ? 2.8 : 6.2);
-
 /** How many matching commands show at once. */
 const SHOWN_COMMANDS = 5;
 

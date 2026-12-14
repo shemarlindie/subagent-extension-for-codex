@@ -14,7 +14,7 @@ import { Header } from "./header.tsx";
 
 /** The task list, under its scope and main actions. */
 const TaskListPage = () => (
-  <Frame header={<Header />} headerRows={2}>
+  <Frame header={<Header />}>
     <Box flexDirection="column" gap="sm">
       <WorkerNotices />
       <TaskList />

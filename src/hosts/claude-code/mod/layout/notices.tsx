@@ -82,17 +82,11 @@ export function PanelError() {
   return <Notice tone="error" message={error} />;
 }
 
-/** Whether something happened that the user hasn't dismissed. */
-export function hasNotices() {
-  const { actionFailure, taskArrival, undoNotice } = view().state;
-
-  return Boolean(actionFailure || taskArrival || undoNotice);
-}
-
-/** Failed actions, new tasks and undo, at the end of every page. */
+/** Failed actions, new tasks and undo, available on every page. */
 export function Notices() {
   const { controller, state } = view();
   const { actionFailure, taskArrival, undoNotice } = state;
+  if (!actionFailure && !taskArrival && !undoNotice) return null;
 
   return (
     <Box flexDirection="column" gap="xs">

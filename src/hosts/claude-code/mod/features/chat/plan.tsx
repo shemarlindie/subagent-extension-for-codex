@@ -61,21 +61,15 @@ export const PlanSteps = ({ steps, only, working = false }: PlanStepsProps) => (
   </Box>
 );
 
-const isCollapsed = (taskId: string, plan: TaskPlan) =>
-  planCollapsed(
-    plan,
-    view().controller.session.get("task", taskId).planCollapse,
-  );
-
-/** The card's height while each step takes one line. */
-export const planCardRows = (taskId: string, plan: TaskPlan) =>
-  isCollapsed(taskId, plan) ? 2.8 : 3.3 + plan.steps.length * 1.2;
-
 type PlanCardProps = { taskId: string; plan: TaskPlan; working: boolean };
 
 /** The worker's plan above the composer while it has steps left. */
 export function PlanCard({ taskId, plan, working }: PlanCardProps) {
-  const collapsed = isCollapsed(taskId, plan);
+  const collapsed = planCollapsed(
+    plan,
+    view().controller.session.get("task", taskId).planCollapse,
+  );
+
   const { done, total } = planProgress(plan.steps);
 
   const current =

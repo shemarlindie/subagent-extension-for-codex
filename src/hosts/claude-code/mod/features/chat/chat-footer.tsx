@@ -9,9 +9,9 @@ import { rowInset } from "../../ui/row-button.tsx";
 import { isTallTerminal, isTerminal, view } from "../../ui/view.ts";
 import { TaskDot } from "../tasks/task-dot.tsx";
 import { LiveChildren } from "./child-agents.tsx";
-import { Composer, composerRows } from "./composer.tsx";
+import { Composer } from "./composer.tsx";
 import { FolderTrustNotice } from "./folder-trust-notice.tsx";
-import { PlanCard, planCardRows } from "./plan.tsx";
+import { PlanCard } from "./plan.tsx";
 import { MessageQueue } from "./queue.tsx";
 import { pinnedChildren, type ChatTimeline } from "./timeline.tsx";
 
@@ -32,19 +32,6 @@ function workingStatus(task: Task) {
     working:
       status.kind === "running" && activity?.text !== "Compacting context",
   };
-}
-
-const STATUS_ROWS = 1.8;
-
-/** The footer's usual height, which leaves out what rarely shows. */
-export function chatFooterRows(task: Task) {
-  const plan = pinnedPlan(task.plan);
-
-  return (
-    composerRows(task) +
-    (plan ? planCardRows(task.id, plan) : 0) +
-    (workingStatus(task) ? STATUS_ROWS : 0)
-  );
 }
 
 type ChatFooterProps = { task: Task; timeline: ChatTimeline | undefined };

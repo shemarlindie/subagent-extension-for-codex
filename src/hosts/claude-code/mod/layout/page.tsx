@@ -17,6 +17,8 @@ type PageProps = {
   onBack: () => unknown;
   /** Buttons at the end of the title row. */
   actions?: RenderChildren;
+  /** Align the composer with Chat when the page has room. */
+  fromEnd?: boolean;
   children: RenderChildren;
 };
 
@@ -28,10 +30,11 @@ export const Page = ({
   backDisabled,
   onBack,
   actions,
+  fromEnd,
   children,
 }: PageProps) => (
   <Frame
-    headerRows={subtitle ? 1.9 : 1.4}
+    fromEnd={fromEnd}
     header={
       <Box columnGap={backGap()} alignItems="center">
         <IconAction

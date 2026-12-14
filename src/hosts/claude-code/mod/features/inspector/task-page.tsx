@@ -4,7 +4,7 @@ import type { Tab, Task } from "../../../../../panel/features/tasks/types.ts";
 import { Frame } from "../../layout/frame.tsx";
 import { backGap } from "../../layout/page.tsx";
 import { Action, IconAction } from "../../ui/action.tsx";
-import { Box, Text } from "../../ui/elements.ts";
+import { Box, Select, Text } from "../../ui/elements.ts";
 import { Menu } from "../../ui/menu.tsx";
 import { Notice } from "../../ui/notice.tsx";
 import { RenameField } from "../../ui/rename-field.tsx";
@@ -12,7 +12,7 @@ import { Tabs } from "../../ui/tabs.tsx";
 import { view } from "../../ui/view.ts";
 import { Activity } from "../activity/activity.tsx";
 import { Changes } from "../changes/changes.tsx";
-import { ChatFooter, chatFooterRows } from "../chat/chat-footer.tsx";
+import { ChatFooter } from "../chat/chat-footer.tsx";
 import { chatTimeline, Timeline } from "../chat/timeline.tsx";
 import { TaskDot } from "../tasks/task-dot.tsx";
 import { Details } from "./details.tsx";
@@ -24,16 +24,17 @@ const TABS: Record<Tab, string> = {
   details: "Details",
 };
 
-/** The title row and tabs. */
-const HEADER_ROWS = 3.4;
+const views = Object.keys(TABS) as Tab[];
 
 const renameKey = (taskId: string) => `rename:${taskId}`;
 
-/** The open task's title and menu. */
-function TaskHeader({ task }: { task: Task }) {
-  const { controller, local, state, reader, event } = view();
+type TaskHeaderProps = { task: Task; compact?: boolean; latest?: boolean };
+
+/** The compact row at the end of a timeline switches views in place. */
+function TaskHeader({ task, compact, latest }: TaskHeaderProps) {
+  const { controller, local, reader, event } = view();
   const { taskActions } = controller;
-  const draft = local.get<string>(renameKey(task.id));
+  const draft = compact ? undefined : local.get<string>(renameKey(task.id));
 
   const rename = async (value: string) => {
     const title = value.trim();
@@ -46,7 +47,7 @@ function TaskHeader({ task }: { task: Task }) {
       {/* VS Code top-aligns a bare button. Center its box with the title. */}
       <Box flexShrink={0}>
         <IconAction
-          id="task-back"
+          id={compact ? "task-back-end" : "task-back"}
           icon="back"
           label="Tasks"
           onPress={() => reader.showList(event.props.scroll.offset)}
@@ -60,7 +61,11 @@ function TaskHeader({ task }: { task: Task }) {
           columnGap={1}
           alignItems="center"
         >
-          <Text size="heading" weight="semibold" wrap="truncate-end">
+          <Text
+            size={compact ? "body" : "heading"}
+            weight={compact ? "medium" : "semibold"}
+            wrap="truncate-end"
+          >
             {task.title}
           </Text>
           <TaskDot task={task} />
@@ -73,39 +78,50 @@ function TaskHeader({ task }: { task: Task }) {
           onSave={rename}
         />
       )}
-      <Menu
-        id="task"
-        items={[
-          {
-            id: "rename",
-            label: "Rename",
-            onPress: () => local.set(renameKey(task.id), task.title),
-          },
-          {
-            id: "read",
-            label: task.unread ? "Mark read" : "Mark unread",
-            onPress: () => taskActions.unread.toggle(task),
-          },
-          {
-            id: "archive",
-            label: task.archived_at ? "Unarchive" : "Archive",
-            onPress: () => taskActions.archive.toggle(task),
-          },
-          {
-            id: "handoff",
-            label: "Bring to Claude Code",
-            disabled: state.busy,
-            onPress: () => controller.open({ kind: "handoff", task }),
-          },
-          {
-            id: "delete",
-            label: "Delete task",
-            disabled: state.busy,
-            onPress: () => controller.open({ kind: "delete", task }),
-          },
-        ]}
-      />
+      {latest && <LatestButton task={task} />}
+      {compact ? <TaskViews task={task} compact /> : <TaskMenu task={task} />}
     </Box>
+  );
+}
+
+/** Actions at the top of the task. */
+function TaskMenu({ task }: { task: Task }) {
+  const { controller, local, state } = view();
+  const { taskActions } = controller;
+
+  return (
+    <Menu
+      id="task"
+      items={[
+        {
+          id: "rename",
+          label: "Rename",
+          onPress: () => local.set(renameKey(task.id), task.title),
+        },
+        {
+          id: "read",
+          label: task.unread ? "Mark read" : "Mark unread",
+          onPress: () => taskActions.unread.toggle(task),
+        },
+        {
+          id: "archive",
+          label: task.archived_at ? "Unarchive" : "Archive",
+          onPress: () => taskActions.archive.toggle(task),
+        },
+        {
+          id: "handoff",
+          label: "Bring to Claude Code",
+          disabled: state.busy,
+          onPress: () => controller.open({ kind: "handoff", task }),
+        },
+        {
+          id: "delete",
+          label: "Delete task",
+          disabled: state.busy,
+          onPress: () => controller.open({ kind: "delete", task }),
+        },
+      ]}
+    />
   );
 }
 
@@ -144,24 +160,33 @@ function TaskNotices({ task }: { task: Task }) {
 }
 
 /** Switches between the task's views. */
-function TaskTabs({ task }: { task: Task }) {
+function TaskViews({ task, compact }: { task: Task; compact?: boolean }) {
   const { controller, state } = view();
   const { tab, changeCounts } = state;
 
   const files =
     changeCounts?.task === task.id ? changeCounts.data?.files : undefined;
 
-  return (
-    <Tabs
-      id="tab"
-      tabs={(Object.keys(TABS) as Tab[]).map((id) => ({
-        id,
-        label: TABS[id],
-        ...(id === "changes" && files ? { detail: String(files) } : {}),
+  const tabs = views.map((id) => ({
+    id,
+    label: TABS[id],
+    ...(id === "changes" && files ? { detail: String(files) } : {}),
+  }));
+
+  const select = (id: Tab) => controller.selection.setTab(id);
+
+  return compact ? (
+    <Select
+      key="task-view"
+      options={tabs.map(({ id, label, detail }) => ({
+        value: id,
+        label: detail ? `${label} ${detail}` : label,
       }))}
-      current={tab}
-      onSelect={(id) => controller.selection.setTab(id)}
+      value={tab}
+      onSelect={(value) => select(value as Tab)}
     />
+  ) : (
+    <Tabs id="tab" tabs={tabs} current={tab} onSelect={select} />
   );
 }
 
@@ -183,7 +208,7 @@ function LatestButton({ task }: { task: Task }) {
 
 /** The open task: its header, then one of its views. */
 export function TaskPage({ task }: { task: Task }) {
-  const { reader, state } = view();
+  const { reader, state, surface } = view();
   const { tab } = state;
   const timeline = tab === "chat" ? chatTimeline(task) : undefined;
 
@@ -194,23 +219,28 @@ export function TaskPage({ task }: { task: Task }) {
     details: () => <Details task={task} />,
   };
 
+  const desktop = surface === "desktop";
+  const history = tab === "chat" || tab === "activity";
+  const latest = history && !reader.atLatest;
+
   return (
     <Frame
-      headerRows={HEADER_ROWS}
       header={
         <Box flexDirection="column" gap="sm">
-          <TaskHeader task={task} />
-          <TaskTabs task={task} />
+          <TaskHeader task={task} latest={desktop && latest} />
+          <TaskViews task={task} />
         </Box>
       }
-      {...(tab === "chat"
-        ? {
-            fromEnd: true,
-            footer: <ChatFooter task={task} timeline={timeline} />,
-            footerRows: chatFooterRows(task),
-          }
-        : {})}
-      {...(reader.atLatest ? {} : { above: <LatestButton task={task} /> })}
+      fromEnd={tab === "chat"}
+      footer={
+        (tab === "chat" || (tab === "activity" && (desktop || latest))) && (
+          <Box flexDirection="column" gap="sm">
+            {!desktop && latest && <LatestButton task={task} />}
+            {tab === "chat" && <ChatFooter task={task} timeline={timeline} />}
+            {desktop && <TaskHeader task={task} compact />}
+          </Box>
+        )
+      }
     >
       <Box flexDirection="column" gap="sm">
         <TaskNotices task={task} />

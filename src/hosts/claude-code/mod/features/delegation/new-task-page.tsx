@@ -93,6 +93,7 @@ export function NewTaskPage({ newTask }: { newTask: NewTaskState }) {
   return (
     <Page
       title="New task"
+      fromEnd
       subtitle={state.conversation ? THREAD_TASK_NOTE : undefined}
       backLabel="Tasks"
       backDisabled={state.busy}

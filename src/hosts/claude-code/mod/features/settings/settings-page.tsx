@@ -193,7 +193,7 @@ function DiscardPrompt() {
 
 /** Settings, saved together, with search across every section. */
 export function SettingsPage() {
-  const { controller, state, local } = view();
+  const { controller, state, local, host, surface } = view();
   const { dialog, busy, formError } = state;
   controller.ensureSettingsLoaded();
   const form = settingsForm();
@@ -202,10 +202,26 @@ export function SettingsPage() {
 
   const save = async () => {
     const refused = await form?.save();
-    if (!refused) return;
-    local.hold(QUERY, "");
-    controller.dialogs.saveSettingsSection(refused);
+
+    if (refused) {
+      local.hold(QUERY, "");
+      controller.dialogs.saveSettingsSection(refused);
+    }
+
+    if (refused || controller.getSnapshot().formError) {
+      await host.scrollTo("start");
+    }
   };
+
+  const saveButton = (id: string) => (
+    <Action
+      id={id}
+      label={saveButtonText(busy, total)}
+      primary
+      disabled={busy || !total}
+      onPress={save}
+    />
+  );
 
   return (
     <Page
@@ -213,15 +229,7 @@ export function SettingsPage() {
       backLabel="Tasks"
       backDisabled={busy}
       onBack={() => controller.backFromSettings()}
-      actions={
-        <Action
-          id="settings-save"
-          label={saveButtonText(busy, total)}
-          primary
-          disabled={busy || !total}
-          onPress={save}
-        />
-      }
+      actions={saveButton("settings-save")}
     >
       {total > 0 && local.get(DISCARDING, false) && <DiscardPrompt />}
       {formError && <Failure>{formError}</Failure>}
@@ -236,6 +244,9 @@ export function SettingsPage() {
             onPress={() => controller.panelSettings.open()}
           />
         </Box>
+      )}
+      {surface === "desktop" && total > 0 && (
+        <Actions>{saveButton("settings-save-end")}</Actions>
       )}
     </Page>
   );
