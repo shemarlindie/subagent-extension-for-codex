@@ -3,20 +3,13 @@ import {
   expiringSignIn,
   hiddenUntilKey,
   HIDE_MS,
+  signInWarning,
 } from "../../../../../panel/features/providers/sign-in-expiry.ts";
 import type { Worker } from "../../../../../panel/features/providers/types.ts";
-import { formatUserDateTime } from "../../../../../panel/shared/utils/user-date-time.ts";
 import { IconAction } from "../../ui/action.tsx";
 import { Box } from "../../ui/elements.ts";
 import { Notice } from "../../ui/notice.tsx";
 import { view } from "../../ui/view.ts";
-
-const DATE_ONLY = {
-  hour: undefined,
-  minute: undefined,
-  second: undefined,
-  timeZoneName: undefined,
-} satisfies Intl.DateTimeFormatOptions;
 
 /** Says when a worker's sign-in ends, until the user hides it for a day. */
 function SignInNotice({ worker }: { worker: Worker }) {
@@ -24,17 +17,11 @@ function SignInNotice({ worker }: { worker: Worker }) {
   const signIn = expiringSignIn(worker);
   const key = hiddenUntilKey(worker.provider);
   if (!signIn || Date.now() < Number(storage.getItem(key))) return null;
-  const { name, command, expiry } = signIn;
-  const date = formatUserDateTime(expiry.endsAt, state.host, DATE_ONLY);
 
   return (
     <Notice
       tone="warning"
-      message={
-        expiry.ended
-          ? `${name} sign-in may have ended. If tasks are refused, run ${command} in a terminal to sign in again.`
-          : `${name} sign-in ends by ${date}. Run ${command} in a terminal to sign in again.`
-      }
+      message={`${signInWarning(signIn, state.host)} ${signIn.command} in a terminal to sign in again.`}
     >
       <IconAction
         icon="close"

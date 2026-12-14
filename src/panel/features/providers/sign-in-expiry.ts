@@ -1,4 +1,8 @@
 import { providerMetadata } from "../../../core/shared/providers/metadata.ts";
+import {
+  formatUserDateTime,
+  type UserDateTimePreferences,
+} from "../../shared/utils/user-date-time.ts";
 import type { Worker } from "./types.ts";
 
 /** Claude Code starts warning this long before a sign-in ends. */
@@ -44,3 +48,22 @@ export const hiddenUntilKey = (provider: string) =>
 
 /** How long dismissing the warning hides it. */
 export const HIDE_MS = 86_400_000;
+
+/** Lead-in to the sign-in command, dated in the host's time zone. */
+export function signInWarning(
+  { name, expiry }: NonNullable<ReturnType<typeof expiringSignIn>>,
+  host: UserDateTimePreferences,
+) {
+  if (expiry.ended) {
+    return `${name} sign-in may have ended. If tasks are refused, run`;
+  }
+
+  const date = formatUserDateTime(expiry.endsAt, host, {
+    hour: undefined,
+    minute: undefined,
+    second: undefined,
+    timeZoneName: undefined,
+  });
+
+  return `${name} sign-in ends by ${date}. Run`;
+}

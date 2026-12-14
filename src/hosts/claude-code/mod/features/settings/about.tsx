@@ -9,7 +9,7 @@ import {
 import type { SettingsSearch } from "../../../../../panel/features/settings/search/settings-search.ts";
 import {
   aboutDiagnosticsMatch,
-  aboutRowMatches,
+  visibleAboutSections,
 } from "../../../../../panel/features/settings/settings-about-search.ts";
 import { Action } from "../../ui/action.tsx";
 import { CommandLine } from "../../ui/command-line.tsx";
@@ -36,7 +36,7 @@ function aboutInfo() {
   if (value) local.hold(INFO, value);
 
   return {
-    info: local.get<AboutInfo | undefined>(INFO, undefined),
+    info: local.get<AboutInfo>(INFO),
     error,
     loading,
     read: () => local.set(ATTEMPT, attempt + 1),
@@ -109,12 +109,7 @@ export function About({ search }: { search: SettingsSearch }) {
 
   const sections = aboutSections(info, state.host);
 
-  const visible = sections
-    .map(({ title, rows }) => ({
-      title,
-      rows: rows.filter(({ label }) => aboutRowMatches(search, title, label)),
-    }))
-    .filter(({ rows }) => rows.length);
+  const visible = visibleAboutSections(sections, search);
 
   return (
     <Box flexDirection="column" gap="lg">
