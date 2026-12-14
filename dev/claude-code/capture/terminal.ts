@@ -35,7 +35,16 @@ export async function terminal(
     "Read",
   ]);
 
+  // A PTY read can end mid-redraw. The CLI returns to the last row after painting.
+  const frameEnd = `\x1b[${rows};1H`;
   let data = "";
+
+  const ready = () => {
+    const update = data.indexOf("decisions");
+
+    return update >= 0 && data.includes(frameEnd, update);
+  };
+
   let sent = false;
   let submitted = false;
   child.stdout.setEncoding("utf8");
@@ -54,10 +63,10 @@ export async function terminal(
       child.stdin.write("\r");
     }
 
-    if (data.includes("decisions")) break;
+    if (ready()) break;
   }
 
-  if (!data.includes("decisions")) {
+  if (!ready()) {
     throw new Error("The fixture task did not open in the terminal.");
   }
 
