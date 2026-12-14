@@ -30,17 +30,16 @@ type QueuedRowProps = {
   task: Task;
   message: QueuedMessage;
   index: number;
+  first: number;
   steerable: boolean;
 };
 
 /** A message waiting for its turn, which can be steered, edited, moved or removed. */
-function QueuedRow({ task, message, index, steerable }: QueuedRowProps) {
+function QueuedRow({ task, message, index, first, steerable }: QueuedRowProps) {
   const { controller, local, state } = view();
   const { taskActions } = controller;
   const editKey = `queue:${task.id}:${message.id}:edit`;
-  const draft = local.get<string | undefined>(editKey, undefined);
-  // Steers the worker already has lead the queue and stay there.
-  const first = task.queue.filter((queued) => queued.recorded).length;
+  const draft = local.get<string>(editKey);
   const { recorded } = message;
   const disabled = state.busy;
 
@@ -226,10 +225,12 @@ export function MessageQueue({ task }: { task: Task }) {
   const retry = task.retry_pending;
   if (!steers.length && !queue.length && !retry) return null;
   const { taskActions } = controller;
+  // Steers the worker already has lead the queue and stay there.
+  const first = queue.filter((queued) => queued.recorded).length;
   const uncertain = queue.find(({ submission }) => submission === "uncertain");
   const steerable = composerMode(task) === "busy" && !uncertain;
   const errorKey = `queue:${task.id}:error`;
-  const error = local.get<string | undefined>(errorKey, undefined);
+  const error = local.get<string>(errorKey);
   const resume = () => change(task.id, taskActions.resumeQueue(task));
 
   return (
@@ -265,21 +266,21 @@ export function MessageQueue({ task }: { task: Task }) {
           title={`${paused ? "Queue paused" : "Queued"} · ${queue.length}`}
         >
           {paused && !uncertain && !retry && (
-            <Action
-              id="queue-clear"
-              label="Clear"
-              quiet
-              disabled={state.busy}
-              onPress={() => change(task.id, taskActions.clearQueue(task))}
-            />
-          )}
-          {paused && !uncertain && !retry && (
-            <Action
-              id="queue-resume"
-              label="Resume"
-              disabled={state.busy}
-              onPress={resume}
-            />
+            <>
+              <Action
+                id="queue-clear"
+                label="Clear"
+                quiet
+                disabled={state.busy}
+                onPress={() => change(task.id, taskActions.clearQueue(task))}
+              />
+              <Action
+                id="queue-resume"
+                label="Resume"
+                disabled={state.busy}
+                onPress={resume}
+              />
+            </>
           )}
         </QueueHeading>
       )}
@@ -295,6 +296,7 @@ export function MessageQueue({ task }: { task: Task }) {
             task={task}
             message={message}
             index={index}
+            first={first}
             steerable={steerable}
           />
         ),

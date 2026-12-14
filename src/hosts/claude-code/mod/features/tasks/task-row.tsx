@@ -6,7 +6,7 @@ import { rowStatus } from "../../../../../core/shared/tasks/task-status.ts";
 import { titleCase } from "../../../../../core/shared/text.ts";
 import type { Task } from "../../../../../panel/app/state/types.ts";
 import { checkoutLabel } from "../../../../../panel/features/projects/selectors.ts";
-import { composerMode } from "../../../../../panel/features/tasks/chat/chat-model.ts";
+import { openAsk } from "../../../../../panel/features/tasks/chat/chat-model.ts";
 import { taskWorkerIconName } from "../../../../../panel/features/tasks/list/worker-profile-icons.ts";
 import { isPinned } from "../../../../../panel/features/tasks/pins/pin-order.ts";
 import { IconAction } from "../../ui/action.tsx";
@@ -33,15 +33,6 @@ type TaskRowProps = {
   /** Moves a pinned task by one place, when it can. */
   moves?: { up?: () => void; down?: () => void };
 };
-
-/** The question the task's latest turn ended with, while it waits for an answer. */
-function openAsk(task: Task) {
-  const { reply } = task;
-
-  return reply?.turn === task.turn && composerMode(task) === "idle"
-    ? reply.ask
-    : undefined;
-}
 
 /** Names a row for assistive tools, with what its icon and dot show. */
 const rowLabel = (task: Task) =>

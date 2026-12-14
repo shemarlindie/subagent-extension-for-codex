@@ -138,3 +138,12 @@ export function draftRow(
     },
   };
 }
+
+/** The question the task's latest turn ended with, while it waits for an answer. */
+export function openAsk(task: Task) {
+  const { reply } = task;
+
+  return reply?.turn === task.turn && composerMode(task) === "idle"
+    ? reply.ask
+    : undefined;
+}

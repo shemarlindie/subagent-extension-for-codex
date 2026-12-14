@@ -16,7 +16,7 @@ import { reducedMotion } from "../../../shared/components/motion/motion-utils.ts
 import { Presence } from "../../../shared/components/motion/presence.tsx";
 import { CheckoutLabel } from "../../projects/checkout-label.tsx";
 import { checkoutLabel } from "../../projects/selectors.ts";
-import { composerMode } from "../chat/chat-model.ts";
+import { openAsk } from "../chat/chat-model.ts";
 import { isPinned } from "../pins/pin-order.ts";
 import { UnreadDot } from "../unread/unread-dot.tsx";
 import { TaskStatusIcon } from "./task-status-icon.tsx";
@@ -257,12 +257,7 @@ function TaskRowContent({ task, project }: TaskRowContentProps) {
  * eases in and out so the row's height changes smoothly.
  */
 function TaskRowAsk({ task }: Pick<TaskRowProps, "task">) {
-  const { reply } = task;
-
-  const ask =
-    reply?.turn === task.turn && composerMode(task) === "idle"
-      ? reply.ask
-      : undefined;
+  const ask = openAsk(task);
 
   return (
     <Presence show={Boolean(ask)} as="span">
