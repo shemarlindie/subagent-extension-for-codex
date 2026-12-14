@@ -66,10 +66,7 @@ export function TaskList() {
   const scope = state.project ?? repository;
   const choices = projectChoices(state);
 
-  const projectName = (key: string) =>
-    key === MISSING_CHECKOUTS
-      ? "Missing checkouts"
-      : projectGroupName(key, choices.get(key));
+  const projectName = (key: string) => projectGroupName(key, choices.get(key));
 
   const shown = [
     ...pinned,

@@ -4,14 +4,13 @@ import {
   saveStrings,
   storedStrings,
 } from "../../../../shared/utils/stored-strings.ts";
-
-const STORAGE_KEY = "dw_dismissed_workspace_notices";
+import { FALLBACK_NOTICES } from "../notice-keys.ts";
 
 /**
  * The tasks whose notice the viewer dismissed. Browser storage keeps
  * them across reloads, since this is only a viewing preference.
  */
-export function useDismissedNotices(key = STORAGE_KEY) {
+export function useDismissedNotices(key = FALLBACK_NOTICES) {
   const [dismissed, setDismissed] = useState(() => storedStrings(key));
 
   const dismiss = (taskId: string) => {

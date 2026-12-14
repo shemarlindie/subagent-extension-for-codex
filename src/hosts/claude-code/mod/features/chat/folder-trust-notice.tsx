@@ -2,6 +2,8 @@ import {
   folderTrustHelp,
   type TrustPrompt,
 } from "../../../../../core/shared/projects/folder-trust.ts";
+import { registeredRepository } from "../../../../../panel/features/projects/selectors.ts";
+import { TRUST_NOTICES } from "../../../../../panel/features/tasks/chat/notice-keys.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
@@ -11,16 +13,11 @@ import { Notice } from "../../ui/notice.tsx";
 import { view } from "../../ui/view.ts";
 import { dismissNotice, noticeDismissed } from "./dismissed-notices.ts";
 
-const TRUST_NOTICES = "dw_dismissed_folder_trust";
-
 /** Offers to trust an undecided folder from the task that needs it. */
 export function FolderTrustNotice({ task }: { task: Task }) {
   const { controller, local, state } = view();
 
-  const registered = state.projects.some(
-    ({ repository, kind }) =>
-      repository === task.repository && kind === "repository",
-  );
+  const registered = registeredRepository(state.projects, task.repository);
 
   if (
     !task.folder_trust_pending ||
@@ -33,7 +30,7 @@ export function FolderTrustNotice({ task }: { task: Task }) {
   }
 
   const key = `trust:${task.id}`;
-  const error = local.get<string | undefined>(key, undefined);
+  const error = local.get<string>(key);
 
   const trust = async () => {
     const result = await controller.tool<TrustPrompt>("app_trust_task_folder", {

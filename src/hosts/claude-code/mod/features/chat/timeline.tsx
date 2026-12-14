@@ -9,6 +9,7 @@ import {
   spentBudget,
   type TimelineItem,
 } from "../../../../../panel/features/tasks/chat/chat-model.ts";
+import { FALLBACK_NOTICES } from "../../../../../panel/features/tasks/chat/notice-keys.ts";
 import { childTurns } from "../../../../../panel/features/tasks/chat/timeline/child-turns.ts";
 import { SKIPPED_ANSWER } from "../../../../../panel/features/tasks/controls/question-answers.ts";
 import { workspaceFallbackReason } from "../../../../../panel/features/tasks/task-workspace.ts";
@@ -38,8 +39,6 @@ import { Visual } from "./visual.tsx";
 
 /** How many rows one drawing shows before the reader asks for more. */
 const SHOWN_ROWS = 40;
-
-const FALLBACK_NOTICES = "dw_dismissed_workspace_notices";
 
 /** The open task's Chat as read so far, with its child agents placed. */
 export function chatTimeline(task: Task) {
