@@ -25,45 +25,38 @@ function FieldRow({ parent, name, depth }: FieldRowProps) {
   const value = (parent as Record<string, unknown>)[name];
   const label = <Help>{valueLabel(name)}</Help>;
 
-  if (isEncodedField(parent, name)) {
+  const encoded = isEncodedField(parent, name);
+  const nested = isNested(value);
+
+  const multiline =
+    typeof value === "string" && (isCodeField(name) || value.includes("\n"));
+
+  if (nested || (!encoded && multiline)) {
     return (
-      <Box columnGap="sm" alignItems="flex-start">
-        <Box width={LABEL_COLUMNS} flexShrink={0} paddingTop={0.2}>
-          {label}
+      <Box flexDirection="column">
+        {label}
+        <Box flexDirection="column" paddingLeft={nested ? 2 : 0}>
+          <ValueView value={value} depth={depth + 1} />
         </Box>
-        <Help>Encoded content</Help>
       </Box>
     );
   }
 
   const text = fieldText(name, value);
 
-  if (
-    isNested(value) ||
-    (typeof value === "string" && (isCodeField(name) || value.includes("\n")))
-  ) {
-    return (
-      <Box flexDirection="column">
-        {label}
-        <Box flexDirection="column" paddingLeft={isNested(value) ? 2 : 0}>
-          <ValueView value={value} depth={depth + 1} />
-        </Box>
-      </Box>
-    );
-  }
+  const detail = () => {
+    if (encoded) return <Help>Encoded content</Help>;
+    if (text !== undefined) return <Text>{text}</Text>;
+
+    return <ValueView value={value} depth={depth + 1} />;
+  };
 
   return (
     <Box columnGap="sm" alignItems="flex-start">
       <Box width={LABEL_COLUMNS} flexShrink={0} paddingTop={0.2}>
         {label}
       </Box>
-      <Box flexShrink={1}>
-        {text === undefined ? (
-          <ValueView value={value} depth={depth + 1} />
-        ) : (
-          <Text>{text}</Text>
-        )}
-      </Box>
+      <Box flexShrink={1}>{detail()}</Box>
     </Box>
   );
 }

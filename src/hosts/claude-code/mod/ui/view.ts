@@ -108,10 +108,20 @@ export const surfaceElements = () => elements;
 /** The text a drawing can hold, cut once the drawing is full. */
 export function takeText(text: string) {
   const clean = text.replace(CONTROLS, "");
-  const taken = clean.length > room ? `${clean.slice(0, room)}…` : clean;
-  room = Math.max(0, room - taken.length);
+  const available = Math.max(0, room);
+  room -= clean.length;
 
-  return taken;
+  return clean.length > available ? `${clean.slice(0, available)}…` : clean;
+}
+
+/** Discard a partial form so nobody acts on a truncated request. */
+export function completeForm<T>(draw: () => T) {
+  const before = room;
+  const form = draw();
+  if (room >= 0) return form;
+  room = before;
+
+  return undefined;
 }
 
 /** Changes a task's or form's session state and draws it. */

@@ -7,16 +7,22 @@ import { Text } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
 import { Notice } from "../../ui/notice.tsx";
-import { view } from "../../ui/view.ts";
+import { completeForm, view } from "../../ui/view.ts";
 import { ValueView } from "../files/value-view.tsx";
 import { QuestionForm } from "./question-form.tsx";
+
+const TOO_LARGE = {
+  tone: "warning",
+  heading: "This request is too large to display.",
+  message: "Review it in the standalone console.",
+} as const;
 
 type Request = NonNullable<Task["pending_input"]>;
 
 type PermissionRequestProps = { task: Task; request: Request };
 
 /** What the worker wants to run, with the choice to allow it. */
-export function PermissionRequest({ task, request }: PermissionRequestProps) {
+function PermissionRequest({ task, request }: PermissionRequestProps) {
   const { controller, local, state } = view();
   const presentation = inputPresentation(request);
   const { description, ...fields } = presentation.input ?? request.input;
@@ -34,46 +40,61 @@ export function PermissionRequest({ task, request }: PermissionRequestProps) {
     local.set(`${key}:error`, failure);
   };
 
+  const message = [
+    <Field
+      id={key}
+      placeholder="Message to worker (optional)"
+      value={local.get(key, "")}
+      rows={2}
+      onInput={(value) => local.set(key, value)}
+    />,
+    error && <Failure>{error}</Failure>,
+  ];
+
+  const deny = (
+    <Action
+      id={`${key}-deny`}
+      label="Deny"
+      disabled={state.busy}
+      onPress={() => decide(false)}
+    />
+  );
+
+  // A user can decline a request even when the details do not fit.
   return (
-    <Notice tone="plain" heading="Permission request" metadata={request.tool}>
-      {request.presentation?.description &&
-        request.presentation.description !== request.input.description && (
-          <Text>{presentation.description}</Text>
+    completeForm(() => (
+      <Notice tone="plain" heading="Permission request" metadata={request.tool}>
+        {request.presentation?.description &&
+          request.presentation.description !== request.input.description && (
+            <Text>{presentation.description}</Text>
+          )}
+        {presentation.formMessage && <Text>{presentation.formMessage}</Text>}
+        {typeof description === "string" && <Text>{description}</Text>}
+        {hasFields ? (
+          <ValueView value={fields} />
+        ) : (
+          typeof description !== "string" && (
+            <Help>No additional details provided.</Help>
+          )
         )}
-      {presentation.formMessage && <Text>{presentation.formMessage}</Text>}
-      {typeof description === "string" && <Text>{description}</Text>}
-      {hasFields ? (
-        <ValueView value={fields} />
-      ) : (
-        typeof description !== "string" && (
-          <Help>No additional details provided.</Help>
-        )
-      )}
-      <Field
-        id={key}
-        label={`Permission request for ${request.tool}`}
-        placeholder="Message to worker (optional)"
-        value={local.get(key, "")}
-        rows={2}
-        onInput={(value) => local.hold(key, value)}
-      />
-      {error && <Failure>{error}</Failure>}
-      <Actions>
-        <Action
-          id={`${key}-deny`}
-          label="Deny"
-          disabled={state.busy}
-          onPress={() => decide(false)}
-        />
-        <Action
-          id={`${key}-allow`}
-          label={presentation.approveLabel}
-          primary
-          disabled={state.busy}
-          onPress={() => decide(true)}
-        />
-      </Actions>
-    </Notice>
+        {message}
+        <Actions>
+          {deny}
+          <Action
+            id={`${key}-allow`}
+            label={presentation.approveLabel}
+            primary
+            disabled={state.busy}
+            onPress={() => decide(true)}
+          />
+        </Actions>
+      </Notice>
+    )) ?? (
+      <Notice {...TOO_LARGE} metadata={request.tool}>
+        {message}
+        <Actions>{deny}</Actions>
+      </Notice>
+    )
   );
 }
 
@@ -82,9 +103,13 @@ export function PendingInput({ task }: { task: Task }) {
   const request = task.pending_input;
   if (!request) return null;
 
-  return request.kind === "question" && pendingQuestions(task).length ? (
-    <QuestionForm task={task} request={request} />
-  ) : (
-    <PermissionRequest task={task} request={request} />
-  );
+  const Form =
+    request.kind === "question" && pendingQuestions(task).length
+      ? QuestionForm
+      : PermissionRequest;
+
+  const form = completeForm(() => <Form task={task} request={request} />);
+  if (form !== undefined) return form;
+
+  return <Notice {...TOO_LARGE} />;
 }

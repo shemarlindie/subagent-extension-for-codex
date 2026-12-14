@@ -12,7 +12,6 @@ import {
   ArchiveForm,
   DeleteForm,
   HandoffForm,
-  RespondForm,
   WorktreeForm,
 } from "../features/dialogs/task-dialogs.tsx";
 import { ProjectForm } from "../features/projects/project-forms.tsx";
@@ -27,11 +26,6 @@ function dialogContent(
   dialog: ModalDialog,
 ): { title: string; subtitle?: string; form: RenderChildren } | undefined {
   switch (dialog.kind) {
-    case "respond":
-      return {
-        title: "Review permission request",
-        form: <RespondForm task={dialog.task} />,
-      };
     case "handoff":
       return {
         title: dialog.target
@@ -84,7 +78,8 @@ function dialogContent(
         ...(view().state.conversation ? { subtitle: THREAD_TASK_NOTE } : {}),
         form: <DelegateForm dialog={dialog} />,
       };
-    // Attachments open in place.
+    // Requests and attachments open in place.
+    case "respond":
     case "attachment":
     case "draft-attachment":
       return undefined;

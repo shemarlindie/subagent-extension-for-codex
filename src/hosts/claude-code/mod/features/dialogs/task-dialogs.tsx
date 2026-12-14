@@ -2,7 +2,6 @@ import type {
   ArchiveDialog,
   DeleteDialog,
   HandoffDialog,
-  Task,
   WorktreeDialog,
 } from "../../../../../panel/app/state/types.ts";
 import { confirmWorktree } from "../../../../../panel/features/changes/confirm-worktree.ts";
@@ -15,7 +14,6 @@ import { Help, Warning } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
 import { FormFooter } from "../../ui/form.tsx";
 import { view } from "../../ui/view.ts";
-import { PermissionRequest } from "../chat/pending-input.tsx";
 import { DeletionDetails, deletionReview } from "./deletion-details.tsx";
 import { dialogField } from "./dialog-field.ts";
 import { PendingWork } from "./pending-work.tsx";
@@ -165,23 +163,6 @@ export function WorktreeForm({ dialog }: { dialog: WorktreeDialog }) {
         label={warning ? "Remove worktree" : label}
         onSubmit={confirm}
       />
-    </Box>
-  );
-}
-
-/** Answers a permission request from the task list. */
-export function RespondForm({ task }: { task: Task }) {
-  const { state } = view();
-  // The request may change or end while the form is open.
-  const current = state.tasks.find(({ id }) => id === task.id) ?? task;
-
-  return (
-    <Box flexDirection="column" gap="md">
-      {current.pending_input ? (
-        <PermissionRequest task={current} request={current.pending_input} />
-      ) : (
-        <Text>This request was answered.</Text>
-      )}
     </Box>
   );
 }

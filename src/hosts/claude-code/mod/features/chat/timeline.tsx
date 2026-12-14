@@ -267,6 +267,22 @@ export function Timeline({ task, timeline }: TimelineProps) {
     divider ?? Infinity,
   );
 
+  // Give controls the drawing's text budget before spending it on history.
+  const pending = <PendingInput task={task} />;
+  const limit = spent && <BudgetNotice task={task} spent={spent} />;
+  const earlier = <Earlier task={task} chat={chat} hidden={first > 0} />;
+  const workspace = <WorkspaceNotice task={task} />;
+
+  const newer = chat.newer && (
+    <Action
+      id="chat-newer"
+      label={chat.loadingNewer ? "Loading…" : "Load newer messages"}
+      quiet
+      disabled={chat.loadingNewer}
+      onPress={() => controller.taskDetails.loadNewerChat()}
+    />
+  );
+
   const rows: RenderElement[] = [];
   let group: ReturnType<typeof rowGroup>;
   let grouped: RenderElement[] = [];
@@ -315,20 +331,12 @@ export function Timeline({ task, timeline }: TimelineProps) {
 
   return (
     <Box flexDirection="column" gap="md">
-      <Earlier task={task} chat={chat} hidden={first > 0} />
-      <WorkspaceNotice task={task} />
+      {earlier}
+      {workspace}
       {rows.length ? rows : <Empty>No messages yet.</Empty>}
-      {chat.newer && (
-        <Action
-          id="chat-newer"
-          label={chat.loadingNewer ? "Loading…" : "Load newer messages"}
-          quiet
-          disabled={chat.loadingNewer}
-          onPress={() => controller.taskDetails.loadNewerChat()}
-        />
-      )}
-      {spent && <BudgetNotice task={task} spent={spent} />}
-      <PendingInput task={task} />
+      {newer}
+      {limit}
+      {pending}
     </Box>
   );
 }
