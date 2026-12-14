@@ -24,6 +24,10 @@ type DisclosureProps = {
 
 const openKey = (id: string) => `open:${id}`;
 
+/** Label-only surfaces and assistive tools cannot see the disclosure arrow. */
+export const disclosureLabel = (title: string, open: boolean) =>
+  title + (open ? ", expanded" : ", collapsed");
+
 /** A row that shows or hides the content below it. */
 export function Disclosure({
   id,
@@ -42,7 +46,7 @@ export function Disclosure({
     <Box flexDirection="column">
       <RowButton
         id={`disclosure-${id}`}
-        label={title}
+        label={disclosureLabel(title, open)}
         onPress={() => local.set(openKey(id), !open)}
       >
         <DisclosureRow

@@ -18,7 +18,7 @@ import {
   storedStrings,
 } from "../../../../../panel/shared/utils/stored-strings.ts";
 import { Action } from "../../ui/action.tsx";
-import { DisclosureRow } from "../../ui/disclosure.tsx";
+import { disclosureLabel, DisclosureRow } from "../../ui/disclosure.tsx";
 import { Dot } from "../../ui/dot.tsx";
 import { Box } from "../../ui/elements.ts";
 import { Loading } from "../../ui/feedback.tsx";
@@ -33,7 +33,7 @@ export function projectGroups(groups: ProjectTasks[], countsUnloaded: boolean) {
 
   return pagedGroups(groups, state.search, listedTask(state), {
     overrides: storedStrings(COLLAPSED_PROJECTS_KEY, storage),
-    limit: (project) => local.get<number | undefined>(key(project), undefined),
+    limit: (project) => local.get<number>(key(project)),
     setLimit: (project, limit) => local.set(key(project), limit),
     unloaded: (project) => (countsUnloaded ? unloadedTasks(state, project) : 0),
     loadMore: (project) => controller.readCompletedPaging.showMore(project),
@@ -74,7 +74,11 @@ export function GroupHeader({ group, name, target }: GroupHeaderProps) {
   return (
     <Box alignItems="center">
       <Box flexGrow={1} flexShrink={1} flexDirection="column">
-        <RowButton id={`group-${project}`} label={name} onPress={toggle}>
+        <RowButton
+          id={`group-${project}`}
+          label={disclosureLabel(name, open)}
+          onPress={toggle}
+        >
           <Box columnGap={1} alignItems="center">
             <DisclosureRow
               open={open}

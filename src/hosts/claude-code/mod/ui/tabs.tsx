@@ -35,7 +35,7 @@ export const Tabs = <Id extends string>({
       return (
         <Button
           key={`${id}-${tab.id}`}
-          label={tab.label}
+          label={tab.label + (chosen ? ", selected" : "")}
           {...(chosen ? {} : { plain: true })}
           onPress={() => onSelect(tab.id)}
         >

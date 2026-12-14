@@ -8,7 +8,7 @@ import {
   planCollapsed,
 } from "../../../../../panel/features/tasks/plan/plan-collapse.ts";
 import { Card } from "../../ui/card.tsx";
-import { DisclosureRow } from "../../ui/disclosure.tsx";
+import { disclosureLabel, DisclosureRow } from "../../ui/disclosure.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Icon, type IconName } from "../../ui/icon.tsx";
 import { Marked } from "../../ui/marked.tsx";
@@ -89,7 +89,7 @@ export function PlanCard({ taskId, plan, working }: PlanCardProps) {
     <Card>
       <RowButton
         id="plan"
-        label={title}
+        label={disclosureLabel(title, !collapsed)}
         onPress={() =>
           updateSession("task", taskId, {
             planCollapse: planCollapseChoice(plan, !collapsed),

@@ -1,8 +1,9 @@
 import type { RenderChildren } from "claude-code";
 
-import { Box, Button } from "./elements.ts";
+import { Box, Button, Text } from "./elements.ts";
 import { Icon } from "./icon.tsx";
 import { Labeled } from "./labeled.tsx";
+import { isTerminal, view } from "./view.ts";
 
 type SwitchProps = {
   id: string;
@@ -29,18 +30,22 @@ export const Switch = ({
     {children}
     <Button
       key={`toggle-${id}`}
-      label={label}
+      label={label + (checked ? ", on" : ", off")}
       plain
       onPress={() => {
         if (!disabled) onChange(!checked);
       }}
     >
-      <Box paddingX="xs" paddingY="xs">
-        <Icon
-          name={checked ? "switch-on" : "switch-off"}
-          dim={disabled || !checked}
-        />
-      </Box>
+      {isTerminal() || view().surface === "desktop" ? (
+        <Box paddingX="xs" paddingY="xs">
+          <Icon
+            name={checked ? "switch-on" : "switch-off"}
+            dim={disabled || !checked}
+          />
+        </Box>
+      ) : (
+        <Text dimColor={disabled}>{checked ? "On" : "Off"}</Text>
+      )}
     </Button>
   </Labeled>
 );

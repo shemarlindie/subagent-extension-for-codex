@@ -14,7 +14,7 @@ import {
 } from "../../../../../panel/features/changes/viewed-files.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { IconAction } from "../../ui/action.tsx";
-import { Disclosure } from "../../ui/disclosure.tsx";
+import { Disclosure, disclosureLabel } from "../../ui/disclosure.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
 import { Icon } from "../../ui/icon.tsx";
@@ -89,7 +89,11 @@ function ChangedFile({ task, file, openByDefault }: FileProps) {
     <Box key={fileKey(path)} flexDirection="column">
       <Box alignItems="center">
         <Box flexDirection="column" flexGrow={1} flexShrink={1}>
-          <RowButton id={`file-${path}`} label={path} onPress={toggle}>
+          <RowButton
+            id={`file-${path}`}
+            label={disclosureLabel(path, open)}
+            onPress={toggle}
+          >
             <Marked
               mark={<Icon name={open ? "open" : "closed"} size={9} dim />}
             >

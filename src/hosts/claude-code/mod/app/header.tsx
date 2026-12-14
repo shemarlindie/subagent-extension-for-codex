@@ -151,13 +151,13 @@ export function Header() {
             {
               id: "undo",
               label: "Undo",
-              disabled: blocked,
+              disabled: blocked || !controller.undo.canStep("undo"),
               onPress: () => controller.undo.undo(),
             },
             {
               id: "redo",
               label: "Redo",
-              disabled: blocked,
+              disabled: blocked || !controller.undo.canStep("redo"),
               onPress: () => controller.undo.redo(),
             },
             {
