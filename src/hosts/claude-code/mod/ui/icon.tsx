@@ -141,7 +141,8 @@ export function Icon({
     : shapes;
 
   return (
-    <Box flexShrink={0}>
+    // Desktop moves the image between drawings. Keep its 16 px slot while it moves.
+    <Box flexShrink={0} minHeight={0.8}>
       <Svg
         source={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"${dim ? ' opacity=".6"' : ""}>${drawn}</svg>`}
         alt=""

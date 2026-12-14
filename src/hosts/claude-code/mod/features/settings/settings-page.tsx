@@ -20,6 +20,7 @@ import {
   TRANSFER_TITLE,
 } from "../../../../../panel/features/settings/settings-transfer-search.ts";
 import { Page } from "../../layout/page.tsx";
+import { PANE_TITLE } from "../../runtime/host.ts";
 import { Action } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
 import { Divider } from "../../ui/divider.tsx";
@@ -262,6 +263,7 @@ function Home({ entries, search, total, save }: HomeProps) {
   return (
     <Page
       title="Settings"
+      subtitle={PANE_TITLE}
       backLabel="Tasks"
       backDisabled={busy}
       onBack={() => controller.backFromSettings()}
