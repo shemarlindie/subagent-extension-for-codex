@@ -134,10 +134,12 @@ test("previews span projects but exclude archived tasks and other chats", async 
   store.save({ ...task, id: "other", conversation_id: "other" });
   new ArchiveStore(store).setArchived("alice", ["archived"], true);
 
-  const read = await wait("alice", {
-    wait_ms: 0,
+  const pending = wait("alice", {
     previews: { conversation_id: "chat" },
   });
+
+  assert.equal(await holds(pending), false);
+  const read = await pending;
 
   assert.deepEqual(
     read.previews?.tasks.map((t) => t.id),
