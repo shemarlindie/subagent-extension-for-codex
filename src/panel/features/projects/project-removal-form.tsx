@@ -26,6 +26,7 @@ import {
   INLINE_LIMIT,
   removalLabel,
   removalSelection,
+  removeTasksOption,
   submitRemoval,
   type RemovalDialog,
 } from "./project-removal.ts";
@@ -165,12 +166,7 @@ export function ProjectRemovalForm({
               </ul>
             ))}
           <DeletionOption
-            label="Also remove extension task data"
-            help={
-              selection.missing
-                ? "Includes task history across all chats. Worktrees and branches stay. This can't be undone."
-                : "Across all chats for this folder, including isolated worktrees and their local branches. This can't be undone."
-            }
+            {...removeTasksOption(selection)}
             checked={removeTasks}
             disabled={busy}
             onCheckedChange={toggleTasks}

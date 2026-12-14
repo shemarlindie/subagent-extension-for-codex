@@ -23,6 +23,18 @@ export function removalSelection(dialog: RemovalDialog) {
   return missing ? { missing: [repository] } : { repository };
 }
 
+/** The scope of the optional data removal, independent of the approval itself. */
+export function removeTasksOption(
+  selection: ReturnType<typeof removalSelection>,
+) {
+  return {
+    label: "Also remove extension task data",
+    help: selection.missing
+      ? "Includes task history across all chats. Worktrees and branches stay. This can't be undone."
+      : "Across all chats for this folder, including isolated worktrees and their local branches. This can't be undone.",
+  };
+}
+
 export function removalLabel(folders: number, tasks: number) {
   const project = folders > 1 ? removalCount(folders, "project") : "project";
 

@@ -6,7 +6,7 @@ import { DeletionOption } from "./deletion-option.tsx";
 import { PendingWorkSummary } from "./pending-work-summary.tsx";
 import { TaskDeletionSummary } from "./task-deletion-summary.tsx";
 import { TaskDeletionTargetItem } from "./task-deletion-target.tsx";
-import { deletionWarnings } from "./task-deletion.ts";
+import { deletionWarnings, sessionDeletionOption } from "./task-deletion.ts";
 import type { useTaskDeletionPreview } from "./use-task-deletion-preview.ts";
 
 type TaskDeletionDetailsProps = {
@@ -26,7 +26,6 @@ export function TaskDeletionDetails({
   reviewAction,
 }: TaskDeletionDetailsProps) {
   const { preview, checking, error, reload } = review;
-  const session = preview?.sessionDeletion;
   const listed = useSnapshot((state) => state.tasks);
 
   const { work, lead, treeWarning } = deletionWarnings(preview, listed);
@@ -34,16 +33,12 @@ export function TaskDeletionDetails({
   return (
     <div className="task-deletion-review">
       <DeletionOption
-        label={
-          single ? "Also delete the agent task" : "Also delete the agent tasks"
-        }
-        help={
-          session
-            ? (session.message ?? "Includes any remaining provider sessions.")
-            : "Checking session files…"
-        }
-        checked={review.includeSession}
-        disabled={disabled || (!session?.available && !review.includeSession)}
+        {...sessionDeletionOption(
+          preview,
+          single,
+          review.includeSession,
+          disabled,
+        )}
         onCheckedChange={onIncludeSession}
       />
       <section className="task-deletion-details" aria-label="Removal details">

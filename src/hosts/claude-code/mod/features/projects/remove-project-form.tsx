@@ -3,6 +3,7 @@ import {
   removalAccess,
   removalLabel,
   removalSelection,
+  removeTasksOption,
   submitRemoval,
   type RemovalDialog,
 } from "../../../../../panel/features/projects/project-removal.ts";
@@ -81,8 +82,7 @@ export function RemoveProjectForm({ dialog }: { dialog: RemovalDialog }) {
   const worktrees = removalCount(changed, "worktree");
 
   const discardChanges =
-    !!preview &&
-    local.get<typeof preview | undefined>(DISCARD, undefined) === preview;
+    !!preview && local.get<typeof preview>(DISCARD) === preview;
 
   const blocked =
     deleteTasks && (!confirmation || (changed > 0 && !discardChanges));
@@ -119,12 +119,7 @@ export function RemoveProjectForm({ dialog }: { dialog: RemovalDialog }) {
       </Text>
       <Switch
         id="remove-tasks"
-        label="Also remove extension task data"
-        help={
-          selection.missing
-            ? "Across all chats. Worktrees and branches stay. This can't be undone."
-            : "Across all chats for this folder, including worktrees and local branches. This can't be undone."
-        }
+        {...removeTasksOption(selection)}
         checked={deleteTasks}
         disabled={state.busy}
         onChange={(value) => {

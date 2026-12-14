@@ -1,5 +1,3 @@
-import { archivable } from "../../../../../core/shared/tasks/archive.ts";
-import { pendingWork } from "../../../../../core/shared/tasks/pending-work.ts";
 import type {
   ArchiveDialog,
   DeleteDialog,
@@ -7,8 +5,8 @@ import type {
   Task,
   WorktreeDialog,
 } from "../../../../../panel/app/state/types.ts";
-import { quote } from "../../../../../panel/app/state/undo-history.ts";
 import { confirmWorktree } from "../../../../../panel/features/changes/confirm-worktree.ts";
+import { archiveReview } from "../../../../../panel/features/tasks/archive/archive-review.ts";
 import { handoffMessage } from "../../../../../panel/features/tasks/controls/handoff-message.ts";
 import { deleteTasks } from "../../../../../panel/features/tasks/controls/task-deletion.ts";
 import { Bullet } from "../../ui/bullet.tsx";
@@ -99,47 +97,23 @@ export function DeleteForm({ dialog }: { dialog: DeleteDialog }) {
 export function ArchiveForm({ dialog }: { dialog: ArchiveDialog }) {
   const { controller, state } = view();
 
-  const tasks = dialog.tasks.map(
-    (task) => state.tasks.find(({ id }) => id === task.id) ?? task,
+  const { label, empty, pending, submit } = archiveReview(
+    controller,
+    dialog,
+    state.tasks,
   );
-
-  const single = tasks.length === 1 ? tasks[0] : undefined;
-
-  const archive = () =>
-    controller.submit(async () => {
-      const { failure } = await controller.taskActions.archive.setArchived(
-        tasks,
-        true,
-        true,
-      );
-
-      if (failure) throw failure.error;
-    });
 
   return (
     <Box flexDirection="column" gap="md">
-      {tasks.every(archivable) ? (
-        <Text>Nothing needs to stop now.</Text>
+      {!pending ? (
+        <Text>{empty}</Text>
       ) : (
         <Box flexDirection="column" gap="xs">
-          <PendingWork
-            lead={
-              single
-                ? `Archiving ${quote(single.title)} also does the following:`
-                : "Archiving these tasks also does the following:"
-            }
-            work={tasks.map(pendingWork)}
-          />
-          <Help>
-            Undo unarchives {single ? "the task" : "the tasks"} but doesn't
-            restore these.
-          </Help>
+          <PendingWork lead={pending.lead} work={pending.work} />
+          <Help>{pending.help}</Help>
         </Box>
       )}
-      <FormFooter
-        label={single ? "Stop and archive" : `Stop and archive ${tasks.length}`}
-        onSubmit={archive}
-      />
+      <FormFooter label={label} onSubmit={submit} />
     </Box>
   );
 }

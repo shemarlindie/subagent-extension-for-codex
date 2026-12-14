@@ -3,6 +3,7 @@ import {
   deletionWarnings,
   readDeletionPreview,
   removalCount,
+  sessionDeletionOption,
   type DeletionSelection,
 } from "../../../../../panel/features/tasks/controls/task-deletion.ts";
 import { IconAction } from "../../ui/action.tsx";
@@ -86,7 +87,6 @@ export function DeletionDetails({
 }: DeletionDetailsProps) {
   const { state } = view();
   const { value: preview, loading, error, includeSession, reload } = review;
-  const session = preview?.sessionDeletion;
   const tasks = preview?.tasks ?? [];
   const totals = deletionTotals(preview);
 
@@ -96,16 +96,7 @@ export function DeletionDetails({
     <Box flexDirection="column" gap="md">
       <Switch
         id="delete-session"
-        label={
-          single ? "Also delete the agent task" : "Also delete the agent tasks"
-        }
-        help={
-          session
-            ? (session.message ?? "Includes any remaining provider sessions.")
-            : "Checking session files…"
-        }
-        checked={includeSession}
-        disabled={state.busy || (!session?.available && !includeSession)}
+        {...sessionDeletionOption(preview, single, includeSession, state.busy)}
         onChange={onIncludeSession}
       />
       <Card>

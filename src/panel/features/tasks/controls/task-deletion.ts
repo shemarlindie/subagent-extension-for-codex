@@ -9,6 +9,27 @@ import { sessionAlreadyRemoved } from "./session-already-removed.ts";
 export type DeletionSelection =
   string[] | { repository: string } | { missing: string[] };
 
+/** Users can always opt out when a refresh makes session deletion unavailable. */
+export function sessionDeletionOption(
+  preview: TaskDeletionPreview | undefined,
+  single: boolean | undefined,
+  checked: boolean,
+  busy: boolean,
+) {
+  const session = preview?.sessionDeletion;
+
+  return {
+    label: single
+      ? "Also delete the agent task"
+      : "Also delete the agent tasks",
+    help: session
+      ? (session.message ?? "Includes any remaining provider sessions.")
+      : "Checking session files…",
+    checked,
+    disabled: busy || (!session?.available && !checked),
+  };
+}
+
 type Tools = Pick<Controller, "tool">;
 
 /** Reads exactly what deleting the selection removes, with its confirmation. */
