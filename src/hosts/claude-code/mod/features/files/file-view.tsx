@@ -1,4 +1,5 @@
 import {
+  base64Bytes,
   baseMime,
   delimiterOf,
   fileFormat,
@@ -8,7 +9,7 @@ import {
 import { parseDelimited } from "../../../../../panel/features/file-preview/table/delimited-format.ts";
 import { Code, Image, Markdown, Svg } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
-import { contentColumns, isTerminal } from "../../ui/view.ts";
+import { contentColumns, isTerminal, reservePng } from "../../ui/view.ts";
 import { themedSvg } from "./themed-svg.ts";
 
 /** The most table rows one drawing shows. */
@@ -62,10 +63,20 @@ function Picture({ file }: { file: PreviewFile }) {
   const mime = baseMime(file);
 
   if (mime === "image/svg+xml" && !isTerminal()) {
-    return <Svg source={themedSvg(file.content)} alt={file.path} />;
+    const source = themedSvg(file.content);
+
+    if (source.length <= 131_072) {
+      return <Svg source={source} alt={file.path} />;
+    }
+
+    return <Help>This SVG is too large to preview.</Help>;
   }
 
   if (mime === "image/png") {
+    if (!reservePng(base64Bytes(file.content))) {
+      return <Help>This image exceeds the pane’s preview limit.</Help>;
+    }
+
     const png = file.content.trim();
     const columns = Math.min(80, contentColumns());
 

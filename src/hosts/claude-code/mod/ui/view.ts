@@ -28,6 +28,15 @@ const CONTROLS = /[\0-\x08\x0b-\x1f\x7f-\x9f]/g;
 let elements: ElementTable;
 let current: View | undefined;
 let room = DRAWING_CHARS;
+let imageBytes = 0;
+
+/** The decoded PNG limit applies to the whole drawing. */
+export function reservePng(bytes: number) {
+  if (bytes > imageBytes) return false;
+  imageBytes -= bytes;
+
+  return true;
+}
 
 /** Each surface's drawing count, which tells a field whether it was just added. */
 const frames = new Map<RenderSurface, number>();
@@ -46,6 +55,7 @@ export function drawWith<T>(
   if (event.component === "Pane") frames.set(event.surface, frame);
   elements = table;
   room = DRAWING_CHARS;
+  imageBytes = 2 * 1024 * 1024;
 
   current = panel && {
     ...panel,
@@ -116,8 +126,7 @@ export function updateSession<S extends SessionScope>(
 }
 
 /** The open popover's ID, or nothing while none is open. */
-export const openPopover = () =>
-  view().local.get<string | undefined>(OPEN_POPOVER, undefined);
+export const openPopover = () => view().local.get<string>(OPEN_POPOVER);
 
 /** Opens a popover in place of any other, or closes the open one. */
 export const setPopover = (id: string | undefined) =>
