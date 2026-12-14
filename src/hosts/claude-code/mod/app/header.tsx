@@ -105,16 +105,12 @@ export function Header() {
         <Menu
           id="panel"
           items={[
-            ...(projectCandidate
-              ? [
-                  {
-                    id: "allow",
-                    label: "Allow tasks here",
-                    disabled: blocked || !state.scopeKnown,
-                    onPress: () => controller.projects.add(),
-                  },
-                ]
-              : []),
+            Boolean(projectCandidate) && {
+              id: "allow",
+              label: "Allow tasks here",
+              disabled: blocked || !state.scopeKnown,
+              onPress: () => controller.projects.add(),
+            },
             {
               id: "advanced",
               label: "Advanced task…",
@@ -134,15 +130,11 @@ export function Header() {
                   disabled: blocked,
                   onPress: () => showSession(),
                 },
-            ...(canNavigate(state, "projects")
-              ? [
-                  {
-                    id: "projects",
-                    label: "Manage projects…",
-                    onPress: () => controller.manageProjects(),
-                  },
-                ]
-              : []),
+            canNavigate(state, "projects") && {
+              id: "projects",
+              label: "Manage projects…",
+              onPress: () => controller.manageProjects(),
+            },
             {
               id: "expand",
               label: expanded ? "Dock" : "Expand",

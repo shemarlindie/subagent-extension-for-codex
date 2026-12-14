@@ -2,10 +2,10 @@ import { actionPress, IconAction, type ActionProps } from "./action.tsx";
 import { Box, Button, Text } from "./elements.ts";
 import { Popover, popoverToggle } from "./popover.tsx";
 
-export type MenuItem = Pick<
-  ActionProps,
-  "id" | "label" | "disabled" | "onPress"
->;
+type MenuItem = Pick<ActionProps, "id" | "label" | "disabled" | "onPress">;
+
+/** A conditional action can be left out with &&. */
+export type MenuItems = (MenuItem | false | undefined)[];
 
 const WIDTH = 25;
 
@@ -27,7 +27,7 @@ const MenuItemButton = ({ id, item }: MenuItemButtonProps) => (
 );
 
 /** A button that opens a list of actions. Choosing one closes it. */
-export const Menu = ({ id, items }: { id: string; items: MenuItem[] }) => (
+export const Menu = ({ id, items }: { id: string; items: MenuItems }) => (
   <Popover
     id={id}
     width={WIDTH}
@@ -41,9 +41,10 @@ export const Menu = ({ id, items }: { id: string; items: MenuItem[] }) => (
       />
     }
     content={() =>
-      items.map((item) => (
-        <MenuItemButton id={`${id}-${item.id}`} item={item} />
-      ))
+      items.map(
+        (item) =>
+          item && <MenuItemButton id={`${id}-${item.id}`} item={item} />,
+      )
     }
   />
 );

@@ -182,16 +182,14 @@ function ProjectRow({
               disabled,
               onPress: () => local.set(ARCHIVE, repository),
             },
-            ...(codex && !project.missing && kind === "repository"
-              ? [
-                  {
-                    id: "trust",
-                    label: "Codex folder trust…",
-                    disabled,
-                    onPress: () => readTrust(repository),
-                  },
-                ]
-              : []),
+            codex &&
+              !project.missing &&
+              kind === "repository" && {
+                id: "trust",
+                label: "Codex folder trust…",
+                disabled,
+                onPress: () => readTrust(repository),
+              },
             {
               id: "remove",
               label: "Remove project",

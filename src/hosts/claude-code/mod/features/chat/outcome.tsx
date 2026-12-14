@@ -7,7 +7,7 @@ import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action, IconAction } from "../../ui/action.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
-import { Menu, type MenuItem } from "../../ui/menu.tsx";
+import { Menu, type MenuItems } from "../../ui/menu.tsx";
 import { view } from "../../ui/view.ts";
 import { MessageActions } from "./message-actions.tsx";
 
@@ -36,34 +36,24 @@ export function Outcome({ task, outcome, response }: OutcomeProps) {
       : []),
   ];
 
-  const menu: MenuItem[] = [
-    ...(response?.kind === "reply" && state.conversation
-      ? [
-          {
-            id: "ask",
-            label: "Ask Claude Code",
-            onPress: () => askAboutReply(task, response),
-          },
-        ]
-      : []),
+  const menu: MenuItems = [
+    response?.kind === "reply" &&
+      !!state.conversation && {
+        id: "ask",
+        label: "Ask Claude Code",
+        onPress: () => askAboutReply(task, response),
+      },
     {
       id: "activity",
       label: "View activity",
       onPress: () => controller.taskDetails.viewTurn(outcome.turn),
     },
-    ...(response
-      ? [
-          {
-            id: "unread",
-            label: "Mark unread",
-            onPress: () =>
-              controller.taskActions.unread.markUnreadFrom(
-                task,
-                response.event_id,
-              ),
-          },
-        ]
-      : []),
+    response && {
+      id: "unread",
+      label: "Mark unread",
+      onPress: () =>
+        controller.taskActions.unread.markUnreadFrom(task, response.event_id),
+    },
   ];
 
   const copyKey = `copy-response-${outcome.id}`;

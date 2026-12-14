@@ -108,47 +108,34 @@ function QueuedRow({ task, message, index, first, steerable }: QueuedRowProps) {
       <Menu
         id={`queued-${message.id}`}
         items={[
-          ...(!recorded && steerable
-            ? [
-                {
-                  id: "steer",
-                  label: "Steer",
-                  disabled,
-                  onPress: () =>
-                    change(task.id, taskActions.steerQueued(task, message.id)),
-                },
-              ]
-            : []),
-          ...(recorded
-            ? []
-            : [
-                {
-                  id: "edit",
-                  label: "Edit",
-                  disabled,
-                  onPress: () => local.set(editKey, message.message),
-                },
-              ]),
-          ...(!recorded && index > first
-            ? [
-                {
-                  id: "up",
-                  label: "Move up",
-                  disabled,
-                  onPress: move(index - 1),
-                },
-              ]
-            : []),
-          ...(!recorded && index < task.queue.length - 1
-            ? [
-                {
-                  id: "down",
-                  label: "Move down",
-                  disabled,
-                  onPress: move(index + 1),
-                },
-              ]
-            : []),
+          !recorded &&
+            steerable && {
+              id: "steer",
+              label: "Steer",
+              disabled,
+              onPress: () =>
+                change(task.id, taskActions.steerQueued(task, message.id)),
+            },
+          !recorded && {
+            id: "edit",
+            label: "Edit",
+            disabled,
+            onPress: () => local.set(editKey, message.message),
+          },
+          !recorded &&
+            index > first && {
+              id: "up",
+              label: "Move up",
+              disabled,
+              onPress: move(index - 1),
+            },
+          !recorded &&
+            index < task.queue.length - 1 && {
+              id: "down",
+              label: "Move down",
+              disabled,
+              onPress: move(index + 1),
+            },
           {
             id: "remove",
             label: "Remove",

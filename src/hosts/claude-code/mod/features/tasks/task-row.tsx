@@ -160,12 +160,12 @@ export function TaskRow({
                 label: pinned ? "Unpin" : "Pin",
                 onPress: () => taskActions.pins.setPinned([task], !pinned),
               },
-              ...(moves?.up
-                ? [{ id: "up", label: "Move up", onPress: moves.up }]
-                : []),
-              ...(moves?.down
-                ? [{ id: "down", label: "Move down", onPress: moves.down }]
-                : []),
+              moves?.up && { id: "up", label: "Move up", onPress: moves.up },
+              moves?.down && {
+                id: "down",
+                label: "Move down",
+                onPress: moves.down,
+              },
               {
                 id: "archive",
                 label: "Archive",

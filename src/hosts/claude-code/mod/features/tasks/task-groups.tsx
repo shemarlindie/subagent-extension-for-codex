@@ -93,19 +93,12 @@ export function GroupHeader({ group, name, target }: GroupHeaderProps) {
         <Menu
           id={`group-${project}`}
           items={[
-            ...(target
-              ? [
-                  {
-                    id: "only",
-                    label: "Show only",
-                    onPress: () =>
-                      controller.changeProject(
-                        target.repository,
-                        target.project,
-                      ),
-                  },
-                ]
-              : []),
+            target && {
+              id: "only",
+              label: "Show only",
+              onPress: () =>
+                controller.changeProject(target.repository, target.project),
+            },
             ...projectArchive(controller, state, project).map(
               ({ run, ...item }) => ({ ...item, onPress: run }),
             ),
