@@ -55,7 +55,11 @@ export function EditField({
           rows={rows}
           placeholder={placeholder}
           autoFocus
-          onInput={(text) => local.set(id, { text })}
+          onInput={(text) => {
+            if (draft.error) local.set(id, { text });
+            else local.hold(id, { text });
+          }}
+          redrawOn={draft.error ? undefined : (text) => changed(text.trim())}
           onSubmit={save}
         />
         <Box flexGrow={1} justifyContent="flex-end">

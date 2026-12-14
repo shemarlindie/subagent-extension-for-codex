@@ -78,9 +78,9 @@ changes, `dialog:` when a dialog closes or changes kind, and `preview:` when the
 task changes. Closing the composer clears `new-task:`. Include a row ID for
 independent values. Closing the pane keeps the panel alive.
 
-Use `local.set` to change a value and request a redraw. Use `local.hold` when
-another operation already requests one. Use `updateSession` to patch session
-memory and redraw.
+Use `local.set` or `updateSession` to save and redraw. Use `local.hold` or
+`controller.session.update` to save without redrawing. Use `liveTime` for a
+visible clock so updates stop when the user leaves the page.
 
 ## Shared controls and forms
 
@@ -96,10 +96,10 @@ memory and redraw.
 - Use `Disclosure` for expandable content. Pass expensive content as a function
   so closed sections do no work.
 
-Use `Field` for text. Echoing a value on every redraw can overwrite newer
-keystrokes. `Field` tracks what the surface already shows, calls `onInput`
-before `onSubmit` and leaves the redraw to the handler. Use
-`onInput={(text) => local.set(key, text)}` for local fields.
+Use `Field` for text. Desktop replaces the input on every redraw. Save drafts
+without redrawing and read the latest value when submitting. Add
+`redrawOn={hasText}` when a button needs to know whether the field is empty.
+Redraw on each edit for live results such as search.
 
 ## Page navigation and layout
 

@@ -13,6 +13,8 @@ type View = Panel & {
   event: RenderInput<"Pane">;
   surface: RenderSurface;
   frame: number;
+  /** Earliest time a visible label changes, in epoch milliseconds. */
+  nextChange?: number;
 };
 
 /** Leave room for later controls before Claude Code truncates drawing text. */
@@ -66,7 +68,10 @@ export function drawWith<T>(
     frame,
   };
 
-  return draw();
+  const result = draw();
+  if (event.component === "Pane") panel?.setClock(current?.nextChange);
+
+  return result;
 }
 
 /** The current drawing's view, for components drawn once the panel is open. */
@@ -74,6 +79,21 @@ export function view() {
   if (!current) throw new Error("The panel isn't open.");
 
   return current;
+}
+
+/** Ask for one redraw when a visible value changes. */
+export function redrawAt(at: number) {
+  const frame = view();
+  frame.nextChange = Math.min(frame.nextChange ?? at, at);
+}
+
+/** Read the time and update the display on the next second or minute. */
+export function liveTime(unit: "second" | "minute") {
+  const now = Date.now();
+  const period = unit === "second" ? 1000 : 60_000;
+  redrawAt(now + period - (now % period));
+
+  return now;
 }
 
 /** The pane width from which a row fits a label beside any control. */

@@ -288,7 +288,8 @@ export function delegateContent(dialog: DelegateDialog) {
     draft.status.ready && delegateReadsReady(dialog) && !project.pending;
 
   const start = async (decision?: FolderDecision) => {
-    const reason = invalidReason(draft);
+    const latest = { ...values, description: draft.description.value };
+    const reason = invalidReason({ ...draft, values: latest });
     set(reason?.message);
 
     if (reason) {
@@ -299,7 +300,7 @@ export function delegateContent(dialog: DelegateDialog) {
 
     await controller.submit(async () => {
       const result = await controller.newTasks.requestTask(
-        values,
+        latest,
         worker.provider,
         "delegate",
         decision,

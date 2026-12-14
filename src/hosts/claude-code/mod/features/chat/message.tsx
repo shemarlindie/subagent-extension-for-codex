@@ -4,7 +4,6 @@ import type { TurnOutcome } from "../../../../../core/shared/tasks/conversation/
 import { slashCommand } from "../../../../../core/shared/tasks/conversation/commands.ts";
 import type { ConversationMessage } from "../../../../../core/shared/tasks/conversation/messages.ts";
 import { citationParts } from "../../../../../panel/features/file-preview/markdown/codex-citations.ts";
-import { formatOutcomeTimestamp } from "../../../../../panel/features/tasks/chat/timeline/outcome-timestamp.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action, IconAction } from "../../ui/action.tsx";
 import { Card } from "../../ui/card.tsx";
@@ -15,6 +14,7 @@ import { contentColumns, isTerminal, view } from "../../ui/view.ts";
 import { MessageAttachments } from "../attachments/message-attachments.tsx";
 import { WorkerMarkdown } from "../files/worker-markdown.tsx";
 import { inspect } from "../inspector/preview.ts";
+import { messageTime } from "./chat-timeline.ts";
 import { Outcome, ReplyHeading } from "./outcome.tsx";
 
 type CommandTextProps = { text: string; size?: "body" | "footnote" };
@@ -107,7 +107,7 @@ export function SentBubble({ parent, children }: SentBubbleProps) {
 
 /** A message someone sent the worker, set apart from its replies. */
 function SentMessage({ message }: { message: ConversationMessage }) {
-  const { state, host } = view();
+  const { host } = view();
   const parent = message.from === "parent";
 
   return (
@@ -124,7 +124,7 @@ function SentMessage({ message }: { message: ConversationMessage }) {
       </SentBubble>
 
       <Box columnGap="xs" alignItems="center" justifyContent="flex-end">
-        <Help>{formatOutcomeTimestamp(message.timestamp, state.host)}</Help>
+        <Help>{messageTime(message.timestamp)}</Help>
         <IconAction
           id={`copy-sent-${message.id}`}
           icon="copy"

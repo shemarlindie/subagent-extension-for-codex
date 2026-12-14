@@ -4,8 +4,17 @@ import {
   spentBudget,
 } from "../../../../../panel/features/tasks/chat/chat-model.ts";
 import { childTurns } from "../../../../../panel/features/tasks/chat/timeline/child-turns.ts";
+import { formatOutcomeTimestamp } from "../../../../../panel/features/tasks/chat/timeline/outcome-timestamp.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
-import { view } from "../../ui/view.ts";
+import { redrawAt, view } from "../../ui/view.ts";
+
+/** Today's messages gain a date at local midnight. */
+export function messageTime(timestamp: string) {
+  const now = new Date();
+  redrawAt(new Date(now).setHours(24, 0, 0, 0));
+
+  return formatOutcomeTimestamp(timestamp, view().state.host, now);
+}
 
 /** A wrap-up can only send an answer into an idle task. */
 export function canAnswer(task: Task) {

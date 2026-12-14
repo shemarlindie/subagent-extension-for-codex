@@ -57,7 +57,7 @@ function PermissionRequest({ task, request }: RequestProps) {
       placeholder="Message to worker (optional)"
       value={local.get(key, "")}
       rows={2}
-      onInput={(value) => local.set(key, value)}
+      onInput={(value) => local.hold(key, value)}
     />,
     error && <Failure>{error}</Failure>,
   ];

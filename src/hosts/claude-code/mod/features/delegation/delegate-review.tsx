@@ -60,7 +60,7 @@ export function ReviewStep({ dialog, draft, prompt, go }: ReviewStepProps) {
           rows={5}
           autoFocus
           value={values.description}
-          onInput={(description) => update({ description })}
+          onInput={draft.description.save}
         />
         <DraftFiles scope="delegate" id={filesId} />
         <Box columnGap="xs" alignItems="center">

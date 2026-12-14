@@ -4,6 +4,7 @@ import {
   taskFacts,
   taskMeta,
 } from "../../../../../panel/features/tasks/inspector/task-facts.ts";
+import { runtimeLive } from "../../../../../panel/features/tasks/list/duration.ts";
 import { estimatedCostNote } from "../../../../../panel/features/tasks/shared/estimated-cost.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Page } from "../../layout/page.tsx";
@@ -12,7 +13,7 @@ import { Box } from "../../ui/elements.ts";
 import { Facts } from "../../ui/facts.tsx";
 import { Help } from "../../ui/feedback.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
-import { view } from "../../ui/view.ts";
+import { liveTime, view } from "../../ui/view.ts";
 import { Handoff } from "./handoff.tsx";
 import { showPage, taskHeading, taskLinks } from "./navigation.ts";
 
@@ -26,7 +27,11 @@ export function Details({ task }: { task: Task }) {
   const changes =
     counts?.error ?? (counts?.data ? changesSummary(counts.data) : "Reading…");
 
-  const { Changes: _, ...facts } = taskFacts(task, Date.now(), state.host);
+  const { Changes: _, ...facts } = taskFacts(
+    task,
+    runtimeLive(task) ? liveTime("second") : Date.now(),
+    state.host,
+  );
 
   const main = new Set([
     "Repository",

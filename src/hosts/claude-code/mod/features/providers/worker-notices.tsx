@@ -3,6 +3,7 @@ import {
   expiringSignIn,
   hiddenUntilKey,
   HIDE_MS,
+  SIGN_IN_WARNING_MS,
   signInWarning,
 } from "../../../../../panel/features/providers/sign-in-expiry.ts";
 import type { Worker } from "../../../../../panel/features/providers/types.ts";
@@ -10,15 +11,31 @@ import { Action, IconAction } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
 import { Box } from "../../ui/elements.ts";
 import { Notice } from "../../ui/notice.tsx";
-import { view } from "../../ui/view.ts";
+import { redrawAt, view } from "../../ui/view.ts";
 import { openSettingsPage } from "../settings/settings-page.tsx";
 
 /** Says when a worker's sign-in ends, until the user hides it for a day. */
 function SignInNotice({ worker }: { worker: Worker }) {
   const { storage, host, state } = view();
-  const signIn = expiringSignIn(worker);
+  const { readiness } = worker;
+  if (!readiness?.ready || !readiness.credential_expires_at) return null;
   const key = hiddenUntilKey(worker.provider);
-  if (!signIn || Date.now() < Number(storage.getItem(key))) return null;
+  const expires = Date.parse(readiness.credential_expires_at);
+
+  const show = Math.max(
+    expires - SIGN_IN_WARNING_MS,
+    Number(storage.getItem(key)) || 0,
+  );
+
+  if (Date.now() < show) {
+    redrawAt(show);
+
+    return null;
+  }
+
+  const signIn = expiringSignIn(worker);
+  if (!signIn) return null;
+  if (!signIn.expiry.ended) redrawAt(expires);
 
   return (
     <Notice

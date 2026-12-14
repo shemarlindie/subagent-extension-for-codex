@@ -9,7 +9,7 @@ import { eventBody } from "../../../../../panel/features/tasks/activity/event-fi
 import { formatDuration } from "../../../../../panel/features/tasks/list/duration.ts";
 import type { IconName } from "../../ui/icon.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
-import { view } from "../../ui/view.ts";
+import { liveTime, view } from "../../ui/view.ts";
 
 /** Enough for a row's one line, without spending the drawing's text on it. */
 const SUBTITLE_CHARS = 160;
@@ -48,7 +48,7 @@ export function groupHeading({
 }: ActivityGroupProps) {
   const { host } = view().state;
   const row = activityRow(group, { span, runtimeMs, preferences: host });
-  const elapsed = thinking && span ? Date.now() - span.start : 0;
+  const elapsed = thinking && span ? liveTime("second") - span.start : 0;
 
   return {
     group,

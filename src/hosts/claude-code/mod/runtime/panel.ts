@@ -1,7 +1,5 @@
 import { Controller } from "../../../../panel/app/state/controller.ts";
 import { hostUiState } from "../../../../panel/app/view-state.ts";
-import { runtimeLive } from "../../../../panel/features/tasks/list/duration.ts";
-import { selectedTask } from "../../../../panel/features/tasks/list/selectors.ts";
 import { readingPage } from "../features/inspector/navigation.ts";
 import { refreshOnReset } from "../features/providers/plan-resets.ts";
 import { ChatReader } from "./chat-reader.ts";
@@ -25,6 +23,8 @@ export type Panel = {
   showSession: (id?: string) => void;
   /** Returns false if another scope replaced the requested task. */
   showTask: (id: string) => Promise<boolean>;
+  /** Schedule the next time-dependent redraw, if any. */
+  setClock: (at?: number) => void;
   /** Follows the full view only while the pane is open. */
   setVisible: (visible: boolean) => void;
 };
@@ -104,26 +104,23 @@ export async function createPanel(host: Host): Promise<Panel> {
     host.redraw();
   });
 
-  // Running tasks show their elapsed time, and countdowns show minutes.
-  let clock: ReturnType<typeof setInterval> | undefined;
+  let clock: ReturnType<typeof setTimeout> | undefined;
+  let deadline: number | undefined;
 
-  const minute = () => Math.floor(Date.now() / 60_000);
-  let lastMinute = minute();
+  function setClock(at?: number) {
+    if (at === deadline) return;
+    clearTimeout(clock);
+    deadline = at;
+    if (at === undefined) return;
 
-  function tick() {
-    const now = minute();
-    const state = controller.getSnapshot();
-    const task = !state.browsing && selectedTask(state);
-
-    const running =
-      state.page === "tasks" &&
-      !state.dialog &&
-      !state.newTask &&
-      task &&
-      runtimeLive(task);
-
-    if (running || now !== lastMinute) host.redraw();
-    lastMinute = now;
+    // A sign-in can last longer than the maximum timer delay.
+    clock = setTimeout(
+      () => {
+        deadline = undefined;
+        host.redraw();
+      },
+      Math.min(Math.max(0, at - Date.now()), 2_147_483_647),
+    );
   }
 
   refreshOnReset(controller);
@@ -153,16 +150,12 @@ export async function createPanel(host: Host): Promise<Panel> {
 
       return true;
     },
+    setClock,
     setVisible(next) {
       if (transport.visible === next) return;
       transport.setVisible(next);
 
-      if (next) {
-        lastMinute = minute();
-        clock = setInterval(tick, 1000);
-      } else {
-        clearInterval(clock);
-      }
+      if (!next) setClock();
 
       visibility.forEach((listener) => listener());
       reader.update();

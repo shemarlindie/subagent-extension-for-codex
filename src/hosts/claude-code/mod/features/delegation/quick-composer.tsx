@@ -4,7 +4,7 @@ import { readFailure } from "../../../../../panel/features/delegation/delegate-r
 import { Action } from "../../ui/action.tsx";
 import { Box, Select, Text } from "../../ui/elements.ts";
 import { Failure } from "../../ui/feedback.tsx";
-import { Field } from "../../ui/field.tsx";
+import { Field, hasText } from "../../ui/field.tsx";
 import { view } from "../../ui/view.ts";
 import { AttachButton, DraftFiles } from "../attachments/draft-files.tsx";
 import type { NewTaskDraft } from "./new-task-draft.ts";
@@ -61,7 +61,8 @@ export function QuickComposer(props: QuickComposerProps) {
         rows={rows}
         value={values.description}
         autoFocus={autoFocus}
-        onInput={(description) => draft.update({ description })}
+        onInput={draft.setDescription}
+        redrawOn={hasText}
         onSubmit={() => draft.start()}
       />
       <DraftFiles scope="newTask" id={draft.id} />
@@ -74,7 +75,7 @@ export function QuickComposer(props: QuickComposerProps) {
           id={`${id}-start`}
           label={state.busy ? "Starting…" : "Start task"}
           primary
-          disabled={!draft.canStart || !values.description.trim()}
+          disabled={!draft.canStart || !hasText(values.description)}
           onPress={() => draft.start()}
         />
       </Box>

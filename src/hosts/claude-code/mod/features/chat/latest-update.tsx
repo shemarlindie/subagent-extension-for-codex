@@ -1,14 +1,12 @@
 import { rowStatus } from "../../../../../core/shared/tasks/task-status.ts";
 import { citationParts } from "../../../../../panel/features/file-preview/markdown/codex-citations.ts";
-import { formatOutcomeTimestamp } from "../../../../../panel/features/tasks/chat/timeline/outcome-timestamp.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action } from "../../ui/action.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Failure, Help, Loading } from "../../ui/feedback.tsx";
 import { clip } from "../../ui/text.ts";
-import { view } from "../../ui/view.ts";
 import { showLatestReply } from "../inspector/navigation.ts";
-import { canAnswer, type ChatTimeline } from "./chat-timeline.ts";
+import { canAnswer, messageTime, type ChatTimeline } from "./chat-timeline.ts";
 import { WrapUp } from "./message.tsx";
 
 type UpdateProps = {
@@ -47,7 +45,6 @@ function latest(task: Task, timeline: ChatTimeline) {
 
 /** A bounded plain-text excerpt. The conversation keeps full Markdown and files. */
 export function LatestUpdate({ task, timeline, short }: UpdateProps) {
-  const { state } = view();
   if (!timeline) return <Loading label="Loading messages…" />;
   const { current, label, text } = latest(task, timeline);
   const status = rowStatus(task);
@@ -79,9 +76,7 @@ export function LatestUpdate({ task, timeline, short }: UpdateProps) {
       {(!short || status.kind !== "running") && (
         <Box alignItems="center" justifyContent="space-between">
           <Help>{short ? status.label : label}</Help>
-          {timestamp && (
-            <Help>{formatOutcomeTimestamp(timestamp, state.host)}</Help>
-          )}
+          {timestamp && <Help>{messageTime(timestamp)}</Help>}
         </Box>
       )}
       <Text>{excerpt}</Text>

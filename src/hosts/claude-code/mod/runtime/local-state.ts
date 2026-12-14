@@ -35,7 +35,7 @@ export class LocalState {
     this.redraw();
   }
 
-  /** Saves a value when another operation already requests a redraw. */
+  /** Saves a value without requesting a redraw. */
   hold(key: string, value: unknown) {
     this.values.set(key, value);
   }

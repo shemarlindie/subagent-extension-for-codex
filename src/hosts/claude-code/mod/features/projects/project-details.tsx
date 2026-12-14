@@ -144,7 +144,7 @@ export function ProjectDetails({
             label={state.busy ? "Saving…" : "Save"}
             primary
             disabled={disabled || !changed(draft)}
-            onPress={() => rename(draft)}
+            onPress={() => rename(local.get(key, name))}
           />
         </Actions>
       }
@@ -155,7 +155,8 @@ export function ProjectDetails({
           id="project-name"
           placeholder={name}
           value={draft}
-          onInput={(text) => local.set(key, text)}
+          onInput={(text) => local.hold(key, text)}
+          redrawOn={changed}
           onSubmit={rename}
         />
       </Labeled>

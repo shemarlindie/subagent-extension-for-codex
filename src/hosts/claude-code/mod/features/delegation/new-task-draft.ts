@@ -65,7 +65,8 @@ export function newTaskDraft(newTask: NewTaskState) {
     });
   }
 
-  const { draft } = controller.session.get("newTask", id);
+  const currentDraft = () => controller.session.get("newTask", id).draft;
+  const draft = currentDraft();
   const choices = newTaskProjects(state);
   const values = { ...newTaskInitialValues(newTask, state, choices), ...draft };
 
@@ -114,8 +115,7 @@ export function newTaskDraft(newTask: NewTaskState) {
   values.permission_mode = permission.value;
 
   const update = (patch: Partial<DelegateValues>) => {
-    const current = controller.session.get("newTask", id).draft;
-    const next = { ...current, ...patch };
+    const next = { ...currentDraft(), ...patch };
 
     updateSession("newTask", id, {
       draft:
@@ -146,9 +146,7 @@ export function newTaskDraft(newTask: NewTaskState) {
   /** Starts the task, or keeps the trust prompt or error it returns. */
   const start = async (decision?: FolderDecision) => {
     // The message can be newer than the last drawing.
-    const description = controller.session
-      .get("newTask", id)
-      .draft.description?.trim();
+    const description = currentDraft().description?.trim();
 
     if (!canStart || !description) return;
     feedback.set();
@@ -182,6 +180,10 @@ export function newTaskDraft(newTask: NewTaskState) {
     options,
     permission,
     update,
+    setDescription: (description: string) =>
+      controller.session.update("newTask", id, {
+        draft: { ...currentDraft(), description },
+      }),
     /** Choosing a profile returns model and reasoning to its saved settings. */
     chooseProfile: (profile: string) =>
       update({

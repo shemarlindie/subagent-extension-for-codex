@@ -8,7 +8,7 @@ import { Page } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
 import { Box, Progress } from "../../ui/elements.ts";
 import { Empty, Help } from "../../ui/feedback.tsx";
-import { view } from "../../ui/view.ts";
+import { liveTime, view } from "../../ui/view.ts";
 
 const REFRESHING = "plan-usage:refreshing";
 
@@ -17,7 +17,10 @@ function readUsage() {
   const { planUsage, host } = view().state;
   if (!planUsage) return;
 
-  return { planUsage, meter: planUsageMeter(planUsage, Date.now(), host) };
+  return {
+    planUsage,
+    meter: planUsageMeter(planUsage, liveTime("minute"), host),
+  };
 }
 
 /** Reads usage again, which the service limits to every 10 seconds. */

@@ -12,7 +12,7 @@ import { Action } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
-import { Field } from "../../ui/field.tsx";
+import { Field, hasText } from "../../ui/field.tsx";
 import { Option } from "../../ui/option.tsx";
 import { Tabs } from "../../ui/tabs.tsx";
 import {
@@ -144,11 +144,23 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
       if (custom !== undefined) typed[active] = custom;
     }
 
-    save({
+    const updated = {
       values: { answers, custom: typed },
       skipped: [...next],
       active: skip ? Math.min(active + 1, questions.length - 1) : step,
-    });
+    };
+
+    // Continuing a custom answer leaves the selection and step mark unchanged.
+    if (
+      !error &&
+      custom &&
+      hasText(custom) &&
+      hasText(values.custom[active] ?? "")
+    ) {
+      session.update("question", request.id, { draft: updated });
+    } else {
+      save(updated);
+    }
   };
 
   const advance = async () => {

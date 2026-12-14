@@ -1,5 +1,6 @@
 import { canNavigate } from "../../../../../panel/app/navigation/pages.ts";
 import {
+  nextReset,
   percent,
   planUsageMeter,
 } from "../../../../../panel/features/providers/plan-usage.ts";
@@ -7,7 +8,7 @@ import { Page } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
 import { Box } from "../../ui/elements.ts";
 import { NavRow } from "../../ui/nav-row.tsx";
-import { view } from "../../ui/view.ts";
+import { redrawAt, view } from "../../ui/view.ts";
 import { scopeSubtitle } from "./list-controls.tsx";
 import { leaveListPage, openListPage } from "./list-view.ts";
 import { pendingUpdateCount } from "./pending-updates-button.tsx";
@@ -15,7 +16,11 @@ import { pendingUpdateCount } from "./pending-updates-button.tsx";
 /** The most-used plan limit, such as "27% used", when the service read it. */
 function usageDetail() {
   const { planUsage, host } = view().state;
-  const meter = planUsage && planUsageMeter(planUsage, Date.now(), host);
+
+  const now = Date.now();
+  const next = nextReset(planUsage, now);
+  if (next) redrawAt(next);
+  const meter = planUsage && planUsageMeter(planUsage, now, host);
 
   return meter ? `${percent(meter.top)}% used` : undefined;
 }

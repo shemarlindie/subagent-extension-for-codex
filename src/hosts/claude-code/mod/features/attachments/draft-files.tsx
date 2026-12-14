@@ -14,7 +14,7 @@ import { Action, IconAction } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
-import { Field } from "../../ui/field.tsx";
+import { Field, hasText } from "../../ui/field.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
 import { updateSession, view } from "../../ui/view.ts";
 import { canDrawImage, FileView } from "../files/file-view.tsx";
@@ -207,7 +207,8 @@ export function AttachPage({ draft }: { draft: DraftFilesProps }) {
             value={input}
             rows={2}
             autoFocus
-            onInput={(value) => local.set(key, value)}
+            onInput={(value) => local.hold(key, value)}
+            redrawOn={hasText}
             onSubmit={(value) => attach(draft, value)}
           />
           {fileErrors.map((error) => (
@@ -218,7 +219,7 @@ export function AttachPage({ draft }: { draft: DraftFilesProps }) {
             <Action
               id={`${key}-add`}
               primary
-              disabled={!input.trim()}
+              disabled={!hasText(input)}
               label="Attach file"
               onPress={() => attach(draft, local.get<string>(key) ?? "")}
             />

@@ -15,6 +15,7 @@ import { providerOptionDefaults } from "../../../../../panel/features/delegation
 import { permissionField } from "../../../../../panel/features/delegation/task-permission.ts";
 import { runsInPlace } from "../../../../../panel/features/projects/selectors.ts";
 import { view } from "../../ui/view.ts";
+import { dialogField } from "../dialogs/dialog-field.ts";
 import { withoutWorkerChoices } from "./new-task-draft.ts";
 import { profileChoices, projectWorkers } from "./project-workers.ts";
 
@@ -89,6 +90,7 @@ export function delegateDraft(dialog: DelegateDialog) {
   return {
     filesId: newTaskSessionId(state.conversation),
     defaults,
+    description: dialogField("delegate", "description", values.description),
     values,
     worker,
     project,

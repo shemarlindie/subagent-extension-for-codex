@@ -2,7 +2,6 @@ import type { TurnOutcome } from "../../../../../core/shared/tasks/conversation/
 import type { ConversationMessage } from "../../../../../core/shared/tasks/conversation/messages.ts";
 import { providerName } from "../../../../../panel/features/providers/provider-name.ts";
 import { formatCost } from "../../../../../panel/features/tasks/chat/chat-model.ts";
-import { formatOutcomeTimestamp } from "../../../../../panel/features/tasks/chat/timeline/outcome-timestamp.ts";
 import { formatDuration } from "../../../../../panel/features/tasks/list/duration.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Page } from "../../layout/page.tsx";
@@ -13,6 +12,7 @@ import { NavRow } from "../../ui/nav-row.tsx";
 import { view } from "../../ui/view.ts";
 import { taskLinks } from "../inspector/navigation.ts";
 import { closePreview, inspect } from "../inspector/preview.ts";
+import { messageTime } from "./chat-timeline.ts";
 
 /** Duration and cost stay with the turn even when it ended without a reply. */
 export function Outcome({ outcome }: { outcome: TurnOutcome }) {
@@ -20,7 +20,7 @@ export function Outcome({ outcome }: { outcome: TurnOutcome }) {
     { completed: "", failed: "Failed", interrupted: "Interrupted" }[
       outcome.outcome
     ],
-    formatOutcomeTimestamp(outcome.timestamp, view().state.host),
+    messageTime(outcome.timestamp),
     formatDuration(outcome.runtime_ms),
     typeof outcome.cost_usd === "number"
       ? `~${formatCost(outcome.cost_usd)}`
@@ -45,9 +45,7 @@ export function ReplyHeading({ task, message }: ReplyProps) {
     <Box columnGap="xs" alignItems="center">
       <Text weight="medium">{providerName(task.provider, state.workers)}</Text>
       <Box flexGrow={1} flexShrink={1}>
-        {message.timestamp && (
-          <Help>{formatOutcomeTimestamp(message.timestamp, state.host)}</Help>
-        )}
+        {message.timestamp && <Help>{messageTime(message.timestamp)}</Help>}
       </Box>
       <IconAction
         id={`copy-response-${message.id}`}

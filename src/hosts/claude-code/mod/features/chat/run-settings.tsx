@@ -12,7 +12,7 @@ import {
 } from "../../../../../panel/features/tasks/chat/composer/run-settings.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Facts, type Fact } from "../../ui/facts.tsx";
-import { view } from "../../ui/view.ts";
+import { redrawAt, view } from "../../ui/view.ts";
 import { projectWorkers } from "../delegation/project-workers.ts";
 
 /** The task's model, reasoning and permissions, with what each one means. */
@@ -34,7 +34,8 @@ export function RunSettings({ task }: { task: Task }) {
   );
 
   const usage = contextUsage(task);
-  const cache = promptCacheLeft(task, Date.now());
+  const now = Date.now();
+  const cache = promptCacheLeft(task, now);
   const cacheText = cache && promptCacheText(cache);
 
   const facts: Fact[] = [
@@ -58,6 +59,9 @@ export function RunSettings({ task }: { task: Task }) {
       facts.push({ label: name, value: formatCount(tokens) });
     }
   }
+
+  // The label rounds down to whole minutes remaining until expiry.
+  if (cache?.state === "warm") redrawAt(now + (cache.ms % 60_000) + 1);
 
   if (cacheText) {
     facts.push({

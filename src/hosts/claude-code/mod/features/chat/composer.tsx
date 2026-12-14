@@ -6,7 +6,7 @@ import {
   type ComposerMode,
 } from "../../../../../panel/features/tasks/chat/chat-model.ts";
 import {
-  commandToken,
+  commandQuery,
   matchingCommands,
 } from "../../../../../panel/features/tasks/chat/composer/command-match.ts";
 import {
@@ -15,6 +15,7 @@ import {
 } from "../../../../../panel/features/tasks/chat/composer/send-draft.ts";
 import {
   formatDuration,
+  runtimeLive,
   taskRuntimeMs,
 } from "../../../../../panel/features/tasks/list/duration.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
@@ -22,9 +23,9 @@ import { Action } from "../../ui/action.tsx";
 import { Card } from "../../ui/card.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
-import { Field } from "../../ui/field.tsx";
+import { Field, hasText } from "../../ui/field.tsx";
 import { RowButton } from "../../ui/row-button.tsx";
-import { isTerminal, updateSession, view } from "../../ui/view.ts";
+import { isTerminal, liveTime, view } from "../../ui/view.ts";
 import { AttachButton, DraftFiles } from "../attachments/draft-files.tsx";
 import { showPage } from "../inspector/navigation.ts";
 import { QueueButton } from "./queue.tsx";
@@ -60,10 +61,16 @@ const SUBMIT_LABELS: Record<ComposerMode, string> = {
   input: "Queue",
 };
 
+const COMMAND_FIELD = "preview:command-field";
+
+/** Suggest commands only while the entire draft is a command name. */
+const query = (text: string) => commandQuery(text, text.length);
+
 /** The worker's slash commands that match the one being typed. */
 function commandSuggestions(task: Task, composerDraft: string) {
   const { controller, local } = view();
-  if (!composerDraft.startsWith("/")) return null;
+  const prefix = query(composerDraft);
+  if (prefix === undefined) return null;
 
   const { value } = local.load(
     `commands:${task.id}:${task.folder_trust_pending ?? ""}`,
@@ -73,10 +80,8 @@ function commandSuggestions(task: Task, composerDraft: string) {
       }),
   );
 
-  const token = commandToken(composerDraft);
-  // A space after the name ends the choice.
-  if (!value || !token || composerDraft !== token) return null;
-  const matches = matchingCommands(value.commands, token.slice(1));
+  if (!value) return null;
+  const matches = matchingCommands(value.commands, prefix);
 
   if (!matches.length) return null;
 
@@ -89,9 +94,15 @@ function commandSuggestions(task: Task, composerDraft: string) {
             <RowButton
               id={`command-${name}`}
               label={`/${name}`}
-              onPress={() =>
-                updateSession("task", task.id, { composerDraft: `/${name} ` })
-              }
+              onPress={() => {
+                controller.session.update("task", task.id, {
+                  composerDraft: `/${name} `,
+                });
+
+                // Desktop restores the caret by key. Start at the end of the completed command.
+                local.hold("preview:focus-composer", true);
+                local.toggle(COMMAND_FIELD);
+              }}
             >
               <Text wrap="truncate-end">
                 {`/${name}`}
@@ -142,7 +153,7 @@ export function Composer({ task }: { task: Task }) {
     composerState(task);
 
   const mode = composerMode(task);
-  const hasMessage = Boolean(composerDraft.trim());
+  const hasMessage = hasText(composerDraft);
 
   const send = async (delivery: Delivery) => {
     if (blocked) return;
@@ -199,12 +210,20 @@ export function Composer({ task }: { task: Task }) {
 
   const worker = providerName(task.provider, state.workers);
 
+  // While composing, keep the live clock in Details so it cannot interrupt typing.
+  const workerLabel = () => {
+    if (mode === "idle" || composerDraft) return worker;
+    const now = runtimeLive(task) ? liveTime("second") : Date.now();
+
+    return `${worker} · ${formatDuration(taskRuntimeMs(task, now))}`;
+  };
+
   const autoFocus = local.get<true>("preview:focus-composer");
   if (autoFocus) local.hold("preview:focus-composer", undefined);
 
   const input = (
     <Field
-      id={`composer:${task.id}`}
+      id={`${local.get(COMMAND_FIELD) ? "command" : "composer"}:${task.id}`}
       placeholder={
         {
           input: "Queue a message…",
@@ -216,8 +235,9 @@ export function Composer({ task }: { task: Task }) {
       rows={FIELD_ROWS}
       autoFocus={autoFocus}
       onInput={(value) =>
-        updateSession("task", task.id, { composerDraft: value })
+        controller.session.update("task", task.id, { composerDraft: value })
       }
+      redrawOn={(text) => (text ? (query(text) ?? hasText(text)) : undefined)}
       onSubmit={submit}
     />
   );
@@ -228,11 +248,7 @@ export function Composer({ task }: { task: Task }) {
         <Box alignItems="center" justifyContent="space-between" flexWrap="wrap">
           <Action
             id="run-settings"
-            label={
-              mode === "idle"
-                ? worker
-                : `${worker} · ${formatDuration(taskRuntimeMs(task, Date.now()))}`
-            }
+            label={workerLabel()}
             quiet
             onPress={() => showPage("worker")}
           />
