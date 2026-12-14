@@ -143,7 +143,7 @@ function Sections({ form }: { form: SettingsForm }) {
             id="settings-search"
             placeholder="Search settings"
             value={query}
-            onInput={(text) => local.hold(QUERY, text)}
+            onInput={(text) => local.set(QUERY, text)}
           />
         </Box>
       </Box>

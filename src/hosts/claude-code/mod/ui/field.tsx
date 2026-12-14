@@ -3,7 +3,6 @@ import { view } from "./view.ts";
 
 type FieldProps = {
   id: string;
-  label?: string;
   placeholder?: string;
   /** The text as the panel holds it. */
   value: string;
@@ -65,7 +64,6 @@ export function Field({
     const now = local.get(key, drawn);
     local.hold(key, { ...now, typed: text });
     onInput(text);
-    host.redraw();
   };
 
   return (

@@ -67,7 +67,7 @@ function Limit({ task, kind, allowed }: LimitProps) {
           id={key}
           placeholder={String(allowed)}
           value={text}
-          onInput={(value) => local.hold(key, value)}
+          onInput={(value) => local.set(key, value)}
           onSubmit={(value) => apply(Number(value))}
         />
       </Labeled>

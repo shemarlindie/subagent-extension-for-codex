@@ -27,7 +27,7 @@ export function RenameField({
         placeholder={placeholder}
         value={draft}
         autoFocus
-        onInput={(value) => local.hold(id, value)}
+        onInput={(value) => local.set(id, value)}
         onSubmit={onSave}
       />
       <Action

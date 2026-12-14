@@ -23,8 +23,8 @@ import {
   view,
 } from "../../ui/view.ts";
 
-/** A change to one question's answer. It also takes back a skip. */
-type Change = { preset?: string | string[]; custom?: string };
+/** Editing an answer clears the skip. Skipping clears the answer. */
+type Change = { preset?: string | string[]; custom?: string; skip?: boolean };
 
 const emptyDraft = (questions: Question[]): QuestionDraft => ({
   values: emptyAnswers(questions),
@@ -119,39 +119,37 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
   const unanswered = answers.findIndex(([, answer]) => !answer);
   const sending = active === questions.length - 1 || unanswered < 0;
 
-  const save = (patch: Partial<QuestionDraft>) => {
+  const save = (patch: Partial<QuestionDraft>, failure?: string) => {
+    local.hold(errorKey, failure);
+
     updateSession("question", request.id, {
       draft: { ...current(), ...patch },
     });
   };
 
-  const show = (index: number) => {
-    local.set(errorKey, undefined);
-    save({ active: index });
-  };
+  const show = (index: number) => save({ active: index });
 
-  const change = ({ preset, custom }: Change) => {
-    const { values, skipped } = current();
+  const change = ({ preset, custom, skip }: Change) => {
+    const { values, skipped, active: step } = current();
+    const answers = { ...values.answers };
+    const typed = { ...values.custom };
+    const next = new Set(skipped);
+
+    if (skip) {
+      next.add(active);
+      answers[active] = question.multiSelect ? [] : "";
+      typed[active] = "";
+    } else {
+      next.delete(active);
+      if (preset !== undefined) answers[active] = preset;
+      if (custom !== undefined) typed[active] = custom;
+    }
 
     save({
-      values: {
-        answers:
-          preset === undefined
-            ? values.answers
-            : { ...values.answers, [active]: preset },
-        custom:
-          custom === undefined
-            ? values.custom
-            : { ...values.custom, [active]: custom },
-      },
-      skipped: skipped.filter((index) => index !== active),
+      values: { answers, custom: typed },
+      skipped: [...next],
+      active: skip ? Math.min(active + 1, questions.length - 1) : step,
     });
-  };
-
-  const skip = () => {
-    change({ preset: question.multiSelect ? [] : "", custom: "" });
-    save({ skipped: [...current().skipped, active] });
-    if (active < questions.length - 1) show(active + 1);
   };
 
   const advance = async () => {
@@ -167,19 +165,14 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
     const missing = entries.findIndex(([, answer]) => !answer);
 
     if (missing >= 0) {
-      const next = active < questions.length - 1;
-      show(next ? active + 1 : missing);
+      if (active < questions.length - 1) return show(active + 1);
 
-      if (!next) {
-        local.set(
-          errorKey,
-          questions.length > 1
-            ? "Answer each question before sending."
-            : "Answer the question before sending.",
-        );
-      }
-
-      return;
+      return save(
+        { active: missing },
+        questions.length > 1
+          ? "Answer each question before sending."
+          : "Answer the question before sending.",
+      );
     }
 
     local.set(
@@ -232,7 +225,7 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
           id="question-skip"
           label={skipped.has(active) ? "Undo skip" : "Skip"}
           quiet
-          onPress={() => (skipped.has(active) ? change({}) : skip())}
+          onPress={() => change({ skip: !skipped.has(active) })}
         />
         {active > 0 && (
           <Action

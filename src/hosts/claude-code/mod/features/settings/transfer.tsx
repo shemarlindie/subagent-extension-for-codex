@@ -83,7 +83,7 @@ export function Transfer({ edited }: { edited: boolean }) {
           placeholder="Paste copied settings"
           rows={6}
           value={pasted}
-          onInput={(text) => local.hold(PASTED, text)}
+          onInput={(text) => local.set(PASTED, text)}
         />
         <Actions>
           <Action

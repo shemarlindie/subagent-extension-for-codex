@@ -56,7 +56,7 @@ export function RemovalList(props: ListProps) {
             value={query}
             onInput={(value) => {
               local.hold(key, 0);
-              local.hold(key + ":query", value);
+              local.set(key + ":query", value);
             }}
           />
           {changes && (

@@ -26,7 +26,7 @@ export class LocalState {
     this.redraw();
   }
 
-  /** Keeps what the user types without redrawing, which the field already shows. */
+  /** Saves a value when another operation already requests a redraw. */
   hold(key: string, value: unknown) {
     this.values.set(key, value);
   }

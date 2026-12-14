@@ -86,8 +86,9 @@ memory and redraw.
 
 - Use `Action`, `IconAction` and `RowButton` for presses. Return the action's
   promise so the controller can report failures. VS Code and mobile show only
-  the label for buttons containing a `Box`. Dimming alone leaves a button
-  active.
+  the label for buttons containing a `Box`. With a `Text` child alone, they show
+  the text and use the label as the accessible name. Dimming alone leaves a
+  button active.
 - Use `Switch` for settings, `Checkbox` for selection or explicit consent and
   `Choice` for a list of values.
 - Use `Tabs` for views and filters, `Menu` for secondary actions and
@@ -96,8 +97,8 @@ memory and redraw.
 
 Use `Field` for text. Echoing a value on every redraw can overwrite newer
 keystrokes. `Field` tracks what the surface already shows, calls `onInput`
-before `onSubmit` and requests a redraw. A local search field needs only
-`onInput={(text) => local.hold(key, text)}`.
+before `onSubmit` and leaves the redraw to the handler. Use
+`onInput={(text) => local.set(key, text)}` for local fields.
 
 ## Page navigation and layout
 

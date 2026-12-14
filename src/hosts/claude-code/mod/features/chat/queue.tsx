@@ -64,7 +64,7 @@ function QueuedRow({ task, message, index, first, steerable }: QueuedRowProps) {
           value={draft}
           rows={2}
           autoFocus
-          onInput={(value) => local.hold(editKey, value)}
+          onInput={(value) => local.set(editKey, value)}
           onSubmit={save}
         />
         <Actions>
