@@ -14,17 +14,19 @@ export function CommandLine({ label, command }: CommandLineProps) {
       <Box flexShrink={0}>
         <Help>{label}</Help>
       </Box>
-      <Box flexShrink={1}>
+      <Box flexGrow={1} flexShrink={1} width={0}>
         <Text mono size="footnote" wrap="truncate-middle">
           {command}
         </Text>
       </Box>
-      <IconAction
-        id={`copy-${command}`}
-        icon="copy"
-        label={`Copy ${label}`}
-        onPress={(surface) => host.copy(command, surface)}
-      />
+      <Box flexShrink={0}>
+        <IconAction
+          id={`copy-${command}`}
+          icon="copy"
+          label={`Copy ${label}`}
+          onPress={(surface) => host.copy(command, surface)}
+        />
+      </Box>
     </Box>
   );
 }

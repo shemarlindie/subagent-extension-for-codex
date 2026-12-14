@@ -2,10 +2,14 @@ import { pendingUpdates } from "../../../../../panel/features/tasks/pending-upda
 import { Action, IconAction } from "../../ui/action.tsx";
 import { isRoomy, view } from "../../ui/view.ts";
 
+/** How many worker updates Claude hasn't seen. */
+export const pendingUpdateCount = () =>
+  pendingUpdates(view().state).flatMap((task) => task.updates).length;
+
 /** The count of worker updates Claude hasn't seen, which opens them. */
 export function PendingUpdatesButton() {
   const { controller, state } = view();
-  const count = pendingUpdates(state).flatMap((task) => task.updates).length;
+  const count = pendingUpdateCount();
   if (!count) return null;
 
   const button = {

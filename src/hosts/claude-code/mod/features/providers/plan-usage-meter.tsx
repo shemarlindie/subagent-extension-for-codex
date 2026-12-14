@@ -1,95 +1,52 @@
+import type { PlanUsage } from "../../../../../core/shared/providers/plan-usage.ts";
 import {
   percent,
   planUsageMeter,
   quotaUnavailable,
 } from "../../../../../panel/features/providers/plan-usage.ts";
-import { Box, Button, Progress, Text } from "../../ui/elements.ts";
-import { Help } from "../../ui/feedback.tsx";
-import { Popover, popoverToggle } from "../../ui/popover.tsx";
-import { openPopover, view } from "../../ui/view.ts";
+import { Page } from "../../layout/page.tsx";
+import { Action } from "../../ui/action.tsx";
+import { Box, Progress } from "../../ui/elements.ts";
+import { Empty, Help } from "../../ui/feedback.tsx";
+import { view } from "../../ui/view.ts";
 
-const ID = "plan-usage";
-const WIDTH = 38;
 const REFRESHING = "plan-usage:refreshing";
 
-/** The account's usage, when Settings shows it and the service has read it. */
-function shownUsage() {
-  const { planUsage, panelSettings, host } = view().state;
-  if (!panelSettings.plan_usage_meter || !planUsage) return;
+/** The account's usage, once the service has read it. */
+function readUsage() {
+  const { planUsage, host } = view().state;
+  if (!planUsage) return;
 
   return { planUsage, meter: planUsageMeter(planUsage, Date.now(), host) };
 }
 
-/** The most-used limit's percentage, which opens every limit. */
-export function PlanUsageMeter() {
+/** Reads usage again, which the service limits to every 10 seconds. */
+function refresh({ provider }: PlanUsage) {
   const { controller, local } = view();
-  const shown = shownUsage();
-  if (!shown) return null;
-  const { planUsage, meter } = shown;
-  if (!meter) return <Help>{quotaUnavailable(planUsage)}</Help>;
-  const { top, label, warn } = meter;
-  const text = `${percent(top)}%`;
-  const toggle = popoverToggle(ID);
+  if (local.get(REFRESHING, false)) return;
+  local.set(REFRESHING, true);
 
-  // Opening reads again, which the service limits to every 10 seconds.
-  const open = () => {
-    toggle();
-    if (!openPopover() || local.get(REFRESHING, false)) return;
-    local.set(REFRESHING, true);
-
-    void controller
-      .tool("app_refresh_plan_usage", { provider: planUsage.provider })
-      .catch(() => undefined)
-      .then(() => local.set(REFRESHING, false));
-  };
-
-  return (
-    <Popover
-      id={ID}
-      width={WIDTH}
-      align="left"
-      trigger={
-        <Button
-          key="plan-usage"
-          label={`${text} ${label}`}
-          plain
-          onPress={open}
-        >
-          <Text
-            size="footnote"
-            tabular
-            {...(warn(top) ? { color: "warning" } : { dimColor: true })}
-          >
-            {text} used
-          </Text>
-        </Button>
-      }
-      content={() => <UsageWindows meter={meter} />}
-    />
-  );
+  return controller
+    .tool("app_refresh_plan_usage", { provider })
+    .catch(() => undefined)
+    .then(() => local.set(REFRESHING, false));
 }
 
-type UsageWindowsProps = {
-  meter: NonNullable<NonNullable<ReturnType<typeof shownUsage>>["meter"]>;
-};
+type Meter = NonNullable<NonNullable<ReturnType<typeof readUsage>>["meter"]>;
+
+/** When usage was read, or that it is being read again. */
+function readStatus({ readStatus: status, lastRead }: Meter) {
+  if (view().local.get(REFRESHING, false)) return "refreshing…";
+
+  return `${status}${lastRead ? `. Last read ${lastRead}` : ""}`;
+}
 
 /** Every limit the plan reports. */
-function UsageWindows({ meter }: UsageWindowsProps) {
-  const { plan, readStatus, lastRead, windows, warn, reset } = meter;
-
-  const status = view().local.get(REFRESHING, false)
-    ? "refreshing…"
-    : readStatus;
+function UsageWindows({ meter }: { meter: Meter }) {
+  const { windows, warn, reset } = meter;
 
   return (
-    <Box flexDirection="column" gap="sm" paddingX="sm" paddingY="xs">
-      <Box flexDirection="column">
-        <Text weight="semibold">{plan} usage</Text>
-        <Help>
-          {status}
-          {lastRead ? `. Last read ${lastRead}` : ""}
-        </Help>
-      </Box>
+    <Box flexDirection="column" gap="sm">
       {windows.map((window) => (
         <Progress
           label={window.label}
@@ -102,5 +59,44 @@ function UsageWindows({ meter }: UsageWindowsProps) {
         />
       ))}
     </Box>
+  );
+}
+
+/** Every limit the plan reports, on a page of its own. */
+export function PlanUsagePage({ onBack }: { onBack: () => unknown }) {
+  const { local, state } = view();
+  const usage = readUsage();
+  const refreshing = local.get(REFRESHING, false);
+
+  return (
+    <Page
+      title="Plan usage"
+      subtitle={usage?.meter?.plan}
+      backLabel="Back"
+      onBack={onBack}
+      actions={
+        usage && (
+          <Action
+            id="plan-usage-refresh"
+            label={refreshing ? "Refreshing…" : "Refresh"}
+            icon="refresh"
+            quiet
+            disabled={refreshing || state.busy}
+            onPress={() => refresh(usage.planUsage)}
+          />
+        )
+      }
+    >
+      {!usage && <Empty>Plan usage appears after a worker reports it.</Empty>}
+      {usage && !usage.meter && (
+        <Help>{quotaUnavailable(usage.planUsage)}</Help>
+      )}
+      {usage?.meter && (
+        <Box flexDirection="column" gap="md">
+          <UsageWindows meter={usage.meter} />
+          <Help>{readStatus(usage.meter)}</Help>
+        </Box>
+      )}
+    </Page>
   );
 }

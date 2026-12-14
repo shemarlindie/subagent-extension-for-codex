@@ -181,8 +181,8 @@ export function turnCloseIndex(events: Event[], turn: number) {
 }
 
 /**
- * One turn's activity from an in-memory log. Matches the service's reads, for
- * fixtures. A turn that has not ended runs to the end of the log.
+ * One turn's activity from an in-memory log. Matches the service's reads.
+ * A turn that has not ended runs to the end of the log.
  */
 export function windowTurnActivity(
   events: Event[],

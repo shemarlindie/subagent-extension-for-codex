@@ -2,7 +2,6 @@ import { promptCacheLeft } from "../../../../../core/shared/providers/prompt-cac
 import { formatCount, titleCase } from "../../../../../core/shared/text.ts";
 import { contextUsage } from "../../../../../panel/features/tasks/chat/composer/context-usage.ts";
 import {
-  cacheTimeLeft,
   PROMPT_CACHE_HELP,
   promptCacheText,
 } from "../../../../../panel/features/tasks/chat/composer/prompt-cache-text.ts";
@@ -12,7 +11,6 @@ import {
   runSettings,
 } from "../../../../../panel/features/tasks/chat/composer/run-settings.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
-import { Disclosure } from "../../ui/disclosure.tsx";
 import { Facts } from "../../ui/facts.tsx";
 import { view } from "../../ui/view.ts";
 import { projectWorkers } from "../delegation/project-workers.ts";
@@ -38,13 +36,6 @@ export function RunSettings({ task }: { task: Task }) {
   const usage = contextUsage(task);
   const cache = promptCacheLeft(task, Date.now());
   const cacheText = cache && promptCacheText(cache);
-
-  const summary = [
-    titleCase(task.worker_profile),
-    ...settings.map(({ compact, label }) => compact ?? label),
-    ...(usage ? [`${Math.round(usage.share * 100)}% context`] : []),
-    ...(cache?.state === "warm" ? [`cache ${cacheTimeLeft(cache.ms)}`] : []),
-  ];
 
   const facts = [
     { label: "Profile", value: titleCase(task.worker_profile) },
@@ -78,12 +69,5 @@ export function RunSettings({ task }: { task: Task }) {
       : []),
   ];
 
-  return (
-    <Disclosure
-      id={`run:${task.id}`}
-      title={summary.join(" · ")}
-      quiet
-      content={() => <Facts facts={facts} />}
-    />
-  );
+  return <Facts facts={facts} />;
 }

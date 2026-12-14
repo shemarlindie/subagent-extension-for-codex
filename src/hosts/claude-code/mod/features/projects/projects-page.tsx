@@ -1,250 +1,67 @@
-import type {
-  FolderDecision,
-  FolderTrust,
-  TrustPrompt,
-} from "../../../../../core/shared/projects/folder-trust.ts";
 import {
   checkoutLabel,
-  gitInitCommand,
   gitTag,
   managedProjects,
   projectDisplayName,
-  worktreeCount,
 } from "../../../../../panel/features/projects/selectors.ts";
 import type { Project } from "../../../../../panel/features/projects/types.ts";
-import { errorMessage } from "../../../../../panel/shared/utils/error-message.ts";
 import { Page } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
-import { CommandLine } from "../../ui/command-line.tsx";
-import { Disclosure } from "../../ui/disclosure.tsx";
-import { Box, Text } from "../../ui/elements.ts";
+import { Box } from "../../ui/elements.ts";
 import { Empty, Failure, Help, Loading } from "../../ui/feedback.tsx";
-import { Menu } from "../../ui/menu.tsx";
-import { Notice } from "../../ui/notice.tsx";
-import { RenameField } from "../../ui/rename-field.tsx";
+import { Field } from "../../ui/field.tsx";
+import { NavRow } from "../../ui/nav-row.tsx";
 import { view } from "../../ui/view.ts";
-import { FolderTrustPrompt } from "./folder-trust-prompt.tsx";
+import { FolderTrustPage } from "./folder-trust-page.tsx";
 import { ProjectArchive } from "./project-archive.tsx";
+import { ProjectDetails } from "./project-details.tsx";
+import { matchesWords } from "./word-search.ts";
 
-const ARCHIVE = "page:projects:archive";
+/** The open project page, or nothing for the list. */
+const OPEN = "page:projects:open";
+const QUERY = "page:projects:query";
 
-const renameKey = (repository: string) => `page:projects:name:${repository}`;
-const trustKey = (repository: string) => `page:projects:trust:${repository}`;
+type ProjectView = {
+  page: "project" | "trust" | "archive";
+  /** The project, or nothing for archived tasks outside saved projects. */
+  repository?: string;
+};
 
-/** The folder's Codex trust, with the choice to change it. */
-function ProjectTrust({ repository }: { repository: string }) {
-  const { controller, local } = view();
-  const key = trustKey(repository);
-  const prompt = local.get<Partial<TrustPrompt>>(key);
-  if (!prompt) return null;
+/** What sets a project apart in the list, such as a missing folder. */
+function projectDetail(project: Project, links: Project[] = []) {
+  if (project.missing) return "Missing";
+  if (project.kind === "parent") return "Parent folder";
+  if (links.length) return `${links.length + 1} checkouts`;
 
-  const save = async (decision: FolderDecision) => {
-    try {
-      const result = await controller.tool<TrustPrompt>(
-        "app_write_folder_trust",
-        { provider: "codex", ...decision },
-      );
-
-      if (local.get(key) !== prompt) return;
-      local.set(key, result.error ? result : undefined);
-    } catch (error) {
-      if (local.get(key) !== prompt) return;
-      local.set(key, { ...prompt, error: errorMessage(error) });
-    }
-  };
-
-  return (
-    <FolderTrustPrompt
-      repository={repository}
-      prompt={prompt}
-      onChoose={save}
-      onCancel={() => local.set(key, undefined)}
-      onRetry={() => readTrust(repository)}
-    />
-  );
+  return gitTag(project.git);
 }
 
-async function readTrust(repository: string) {
-  const { controller, local } = view();
-  const key = trustKey(repository);
-  const reading = {};
-  local.set(key, reading);
+type ProjectListProps = { onOpen: (next: ProjectView) => unknown };
 
-  try {
-    const trust = await controller.tool<FolderTrust>("app_read_folder_trust", {
-      provider: "codex",
-      repository,
-    });
-
-    if (local.get(key) === reading) local.set(key, { folder_trust: trust });
-  } catch (error) {
-    if (local.get(key) === reading) {
-      local.set(key, { error: errorMessage(error) });
-    }
-  }
-}
-
-/** The project's name, or a field that changes it. */
-function ProjectName({ project }: { project: Project }) {
-  const { controller, local } = view();
-  const key = renameKey(project.repository);
-  const draft = local.get<string>(key);
-  const name = projectDisplayName(project);
-
-  if (draft === undefined) return <Text weight="medium">{name}</Text>;
-
-  const rename = async (value: string) => {
-    controller.projects.clearError();
-
-    if (
-      value.trim() === name ||
-      (await controller.projects.manage(project.repository, value))
-    ) {
-      if (local.get(key) === value) local.set(key, undefined);
-    }
-  };
-
-  return (
-    <RenameField
-      id={key}
-      placeholder="Project name"
-      draft={draft}
-      onSave={rename}
-    />
-  );
-}
-
-/** Says why a project's tasks edit its folder directly. */
-function GitNote({ project }: { project: Project }) {
-  if (project.git === "none") {
-    return (
-      <Box flexDirection="column">
-        <Help>
-          No Git repository. Tasks edit this folder directly, with no worktrees
-          or Git undo. Edits made by commands may not be recorded.
-        </Help>
-        <CommandLine
-          label="Set up Git"
-          command={gitInitCommand(project.repository)}
-        />
-      </Box>
-    );
-  }
-
-  return gitTag(project.git) ? (
-    <Help>
-      No commits yet. Worktrees need a commit, so tasks edit this repository
-      directly.
-    </Help>
-  ) : null;
-}
-
-function ProjectRow({
-  project,
-  links,
-}: {
-  project: Project;
-  links?: Project[];
-}) {
-  const { controller, local, state } = view();
-  const { repository, kind } = project;
-  const codex = state.workers.some(({ provider }) => provider === "codex");
-  const disabled = state.busy || !state.connected || !state.scopeKnown;
-
-  return (
-    <Box key={repository} flexDirection="column" gap="xs">
-      <Box columnGap="xs" alignItems="center">
-        <Box flexDirection="column" flexGrow={1} flexShrink={1}>
-          <Box columnGap={1} alignItems="center">
-            <ProjectName project={project} />
-            {project.missing && <Help>Missing</Help>}
-
-            {kind === "parent" && <Help>Parent approval</Help>}
-          </Box>
-          <Text dimColor mono size="footnote" wrap="truncate-middle">
-            {repository}
-          </Text>
-        </Box>
-
-        <Menu
-          id={`project-${repository}`}
-          items={[
-            {
-              id: "rename",
-              label: "Rename",
-              disabled,
-              onPress: () =>
-                local.set(renameKey(repository), projectDisplayName(project)),
-            },
-            {
-              id: "archive",
-              label: "View archived tasks",
-              disabled,
-              onPress: () => local.set(ARCHIVE, repository),
-            },
-            codex &&
-              !project.missing &&
-              kind === "repository" && {
-                id: "trust",
-                label: "Codex folder trust…",
-                disabled,
-                onPress: () => readTrust(repository),
-              },
-            {
-              id: "remove",
-              label: "Remove project",
-              disabled,
-              onPress: () => controller.projects.remove(project),
-            },
-          ]}
-        />
-      </Box>
-      {checkoutLabel(project) && <Help>{checkoutLabel(project)}</Help>}
-      {links && (
-        <Disclosure
-          id={`worktrees-${repository}`}
-          title={worktreeCount(links.length)}
-          content={() =>
-            links.map((row) => (
-              <Box flexDirection="column">
-                <Text>{checkoutLabel(row)}</Text>
-                <Help>{row.repository}</Help>
-              </Box>
-            ))
-          }
-        />
-      )}
-      <GitNote project={project} />
-      <ProjectTrust repository={repository} />
-    </Box>
-  );
-}
-
-/** Adds, renames and removes the folders tasks may use. */
-export function ProjectsPage() {
+/** The folders tasks may use, found by name, path or branch. */
+function ProjectList({ onOpen }: ProjectListProps) {
   const { controller, local, state } = view();
   const { projects, projectsLoaded, busy, formError } = state;
   const { registered, inherited, missing } = managedProjects(projects);
+  const disabled = busy || !state.connected || !state.scopeKnown;
+  const query = local.get(QUERY, "");
 
-  const archive = local.get<string>(ARCHIVE);
-  const row = registered.find(({ repository }) => repository === archive);
-
-  const archived =
-    registered.find((item) => item.repository === row?.project) ?? row;
-
-  if (archived || archive === "") {
-    return (
-      <ProjectArchive
-        repository={archived?.repository}
-        name={archived ? projectDisplayName(archived) : "Other archived tasks"}
-        onBack={() => local.set(ARCHIVE, undefined)}
-      />
-    );
-  }
+  // A search finds a project by its name, path or a checkout's branch.
+  const shown = registered.filter((project) =>
+    matchesWords(
+      query,
+      [project, ...(inherited.get(project.repository) ?? [])].flatMap((row) => [
+        projectDisplayName(row),
+        row.repository,
+        checkoutLabel(row),
+      ]),
+    ),
+  );
 
   return (
     <Page
       title="Projects"
+      subtitle="All conversations"
       backLabel="Tasks"
       backDisabled={busy}
       onBack={() => controller.backToTasks()}
@@ -252,50 +69,130 @@ export function ProjectsPage() {
         <Action
           id="project-add"
           label="Add project"
-          primary
-          disabled={busy || !state.connected || !state.scopeKnown}
+          disabled={disabled}
           onPress={() => controller.projects.add()}
         />
+      }
+      footer={
+        missing.count > 0 && (
+          <Box columnGap="sm" alignItems="center">
+            <Box flexGrow={1} flexShrink={1}>
+              <Help>{missing.message}</Help>
+            </Box>
+            <Action
+              id="review-missing"
+              label="Review"
+              disabled={disabled}
+              onPress={() =>
+                controller.open({
+                  kind: "remove-missing",
+                  repositories: missing.repositories,
+                })
+              }
+            />
+          </Box>
+        )
       }
     >
       {formError && <Failure>{formError}</Failure>}
       {!projectsLoaded && <Loading />}
-      {missing.count > 0 && (
-        <Notice tone="plain" icon="folder" message={missing.message}>
-          <Action
-            id="review-missing"
-            label="Review"
-            disabled={busy || !state.connected || !state.scopeKnown}
-            onPress={() =>
-              controller.open({
-                kind: "remove-missing",
-                repositories: missing.repositories,
-              })
-            }
-          />
-        </Notice>
-      )}
       {projectsLoaded && !registered.length && (
         <Empty>Add a folder to start tasks in it.</Empty>
       )}
       {registered.length > 0 && (
-        <Box flexDirection="column" gap="md">
-          {registered.map((project) => (
-            <ProjectRow
-              project={project}
-              links={inherited.get(project.repository)}
-            />
-          ))}
+        <Box flexDirection="column" gap="sm">
+          <Field
+            id="project-search"
+            placeholder="Find a project or branch"
+            value={query}
+            onInput={(text) => local.set(QUERY, text)}
+          />
+          {!shown.length && <Empty>No projects match “{query.trim()}”.</Empty>}
+          <Box flexDirection="column">
+            {shown.map((project) => (
+              <NavRow
+                id={`project-${project.repository}`}
+                label={projectDisplayName(project)}
+                icon="code"
+                subtitle={project.repository}
+                detail={projectDetail(
+                  project,
+                  inherited.get(project.repository),
+                )}
+                onPress={() =>
+                  onOpen({ page: "project", repository: project.repository })
+                }
+              />
+            ))}
+          </Box>
         </Box>
       )}
       {projectsLoaded && (
-        <Action
+        <NavRow
           id="other-archive"
           label="Other archived tasks"
+          subtitle="Tasks outside saved projects"
+          icon="agent"
           disabled={busy || !state.connected}
-          onPress={() => local.set(ARCHIVE, "")}
+          onPress={() => onOpen({ page: "archive" })}
         />
       )}
     </Page>
   );
+}
+
+/** Adds, renames and removes the folders tasks may use. */
+export function ProjectsPage() {
+  const { local, state } = view();
+  const open = local.get<ProjectView>(OPEN);
+  const go = (next?: ProjectView) => local.navigate(OPEN, next);
+  const { registered, inherited } = managedProjects(state.projects);
+
+  const project = registered.find(
+    ({ repository }) => repository === open?.repository,
+  );
+
+  // A removed project leaves its pages for the list, even if it returns.
+  if (state.projectsLoaded && open?.repository && !project) {
+    local.hold(OPEN, undefined);
+  }
+
+  const details = () =>
+    go(project && { page: "project", repository: project.repository });
+
+  if (open?.page === "archive" && (project || !open.repository)) {
+    // A linked checkout's tasks belong to its main checkout's archive.
+    const root =
+      registered.find(({ repository }) => repository === project?.project) ??
+      project;
+
+    return (
+      <ProjectArchive
+        repository={root?.repository}
+        name={root ? projectDisplayName(root) : undefined}
+        backLabel={project ? "Project" : "Projects"}
+        onBack={details}
+      />
+    );
+  }
+
+  if (open?.page === "trust" && project) {
+    return <FolderTrustPage project={project} onBack={details} />;
+  }
+
+  if (open?.page === "project" && project) {
+    return (
+      <ProjectDetails
+        project={project}
+        links={inherited.get(project.repository)}
+        onTrust={() => go({ page: "trust", repository: project.repository })}
+        onArchive={() =>
+          go({ page: "archive", repository: project.repository })
+        }
+        onBack={() => go(undefined)}
+      />
+    );
+  }
+
+  return <ProjectList onOpen={go} />;
 }

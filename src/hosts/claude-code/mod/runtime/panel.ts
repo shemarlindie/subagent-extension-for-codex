@@ -2,6 +2,7 @@ import { Controller } from "../../../../panel/app/state/controller.ts";
 import { hostUiState } from "../../../../panel/app/view-state.ts";
 import { runtimeLive } from "../../../../panel/features/tasks/list/duration.ts";
 import { selectedTask } from "../../../../panel/features/tasks/list/selectors.ts";
+import { readingPage } from "../features/inspector/navigation.ts";
 import { refreshOnReset } from "../features/providers/plan-resets.ts";
 import { ChatReader } from "./chat-reader.ts";
 import type { Host } from "./host.ts";
@@ -49,8 +50,21 @@ export async function createPanel(host: Host): Promise<Panel> {
     hostUiState({ localStorage: storage, sessionStorage: storage }),
   );
 
-  const reader = new ChatReader(controller, host, () => transport.visible);
-  const local = new LocalState(host.redraw);
+  const reader = new ChatReader(
+    controller,
+    host,
+    () => transport.visible,
+    () => readingPage(controller.getSnapshot(), local),
+  );
+
+  const local: LocalState = new LocalState(host.redraw, () => {
+    reader.update();
+
+    if (readingPage(controller.getSnapshot(), local) !== "conversation") {
+      reader.startPage();
+    }
+  });
+
   let previous = controller.getSnapshot();
 
   controller.subscribe(() => {
@@ -63,9 +77,30 @@ export async function createPanel(host: Host): Promise<Panel> {
 
     if (previous.newTask && !state.newTask) local.forget("new-task:");
     if (previous.page !== state.page) local.forget("page:");
-    if (previous.selected !== state.selected) local.forget("preview:");
+
+    if (
+      previous.selected !== state.selected ||
+      previous.scopeVersion !== state.scopeVersion
+    ) {
+      local.forget("preview:");
+      local.forget("new-task:feedback");
+    }
+
+    if (
+      previous.dialog?.kind !== state.dialog?.kind ||
+      previous.page !== state.page ||
+      previous.newTask?.request !== state.newTask?.request ||
+      previous.browsing !== state.browsing
+    ) {
+      local.forget("preview:draft");
+    }
+
+    if (previous.scopeVersion !== state.scopeVersion) {
+      local.forget("page:quick-start:");
+    }
 
     previous = state;
+    reader.update();
     host.redraw();
   });
 

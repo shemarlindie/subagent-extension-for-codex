@@ -54,10 +54,10 @@ export async function terminal(
       child.stdin.write("\r");
     }
 
-    if (data.includes("Skip") && data.includes("Next")) break;
+    if (data.includes("decisions")) break;
   }
 
-  if (!data.includes("Skip") || !data.includes("Next")) {
+  if (!data.includes("decisions")) {
     throw new Error("The fixture task did not open in the terminal.");
   }
 

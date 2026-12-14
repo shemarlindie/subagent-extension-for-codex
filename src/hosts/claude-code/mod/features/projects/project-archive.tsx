@@ -9,16 +9,20 @@ import { Actions } from "../../ui/actions.tsx";
 import { Card } from "../../ui/card.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Empty, Failure, Loading } from "../../ui/feedback.tsx";
+import { Field } from "../../ui/field.tsx";
 import { Checkbox } from "../../ui/option.tsx";
 import { view } from "../../ui/view.ts";
 import {
   DeletionDetails,
   deletionReview,
 } from "../dialogs/deletion-details.tsx";
+import { matchesWords } from "./word-search.ts";
 
 /** View state that lasts while one project's archive is open. */
 const STATE = "page:project-archive:";
 const CHECKED = `${STATE}checked`;
+/** The search outlasts reloads after an action. */
+const QUERY = "page:project-archive-query";
 const CONFIRMING = `${STATE}confirming`;
 const SESSIONS = `${CONFIRMING}:sessions`;
 
@@ -67,19 +71,22 @@ function DeleteConfirm({ ids, onDone }: DeleteConfirmProps) {
 }
 
 type ProjectArchiveProps = {
-  repository?: string;
-  name: string;
-  onBack: () => void;
+  /** The project, or nothing for tasks outside saved projects. */
+  repository?: string | undefined;
+  name?: string | undefined;
+  backLabel: string;
+  onBack: () => unknown;
 };
 
 /**
  * A project's archived tasks from every chat, newest archive first. The user
- * unarchives or deletes the selected tasks, or all of them when none are
- * selected.
+ * unarchives or deletes the selected tasks, or all the tasks a search shows
+ * when none are selected.
  */
 export function ProjectArchive({
   repository,
   name,
+  backLabel,
   onBack,
 }: ProjectArchiveProps) {
   const { controller, local, state } = view();
@@ -89,13 +96,21 @@ export function ProjectArchive({
     readArchivedTasks(controller, repository),
   );
 
-  const tasks = read.value ?? [];
+  const all = read.value ?? [];
+  const query = local.get(QUERY, "");
+  const searching = Boolean(query.trim());
+
+  const tasks = all.filter((task) =>
+    matchesWords(query, [task.title, checkoutLabel(task)]),
+  );
+
   const checked = new Set(local.get<string[]>(CHECKED, []));
   const selected = tasks.filter((task) => checked.has(task.id));
   const targets = selected.length ? selected : tasks;
   const confirming = local.get(CONFIRMING, false);
   const disabled = state.busy || !state.connected || confirming;
-  const scope = selected.length ? "selected" : "all";
+  let scope = searching ? "shown" : "all";
+  if (selected.length) scope = "selected";
   const reload = () => local.clear(STATE);
 
   const check = (task: Task, value: boolean) => {
@@ -116,22 +131,31 @@ export function ProjectArchive({
 
   return (
     <Page
-      title={repository ? `${name} archive` : name}
-      subtitle={
-        repository
-          ? "Tasks archived from any chat in this project"
-          : "Tasks outside saved projects"
-      }
-      backLabel="Projects"
+      title="Archived tasks"
+      subtitle={name ?? "Outside saved projects"}
+      backLabel={backLabel}
       backDisabled={state.busy}
       onBack={() => {
-        reload();
-        onBack();
+        local.forget(STATE);
+        local.forget(QUERY);
+
+        return onBack();
       }}
     >
       {read.loading && <Loading />}
       {read.error && <Failure>{read.error}</Failure>}
-      {read.value && !tasks.length && <Empty>No archived tasks here.</Empty>}
+      {read.value && !all.length && <Empty>No archived tasks here.</Empty>}
+      {all.length > 0 && (
+        <Field
+          id="archive-search"
+          placeholder="Find an archived task"
+          value={query}
+          onInput={(text) => local.set(QUERY, text)}
+        />
+      )}
+      {all.length > 0 && !tasks.length && (
+        <Empty>No archived tasks match “{query.trim()}”.</Empty>
+      )}
       {tasks.length > 0 && (
         <Box columnGap="xs" rowGap="xs" flexWrap="wrap" alignItems="center">
           <Box flexGrow={1}>
@@ -140,7 +164,7 @@ export function ProjectArchive({
               label={
                 selected.length
                   ? `${selected.length} of ${tasks.length} selected`
-                  : `${tasks.length} archived`
+                  : `${tasks.length} ${searching ? "shown" : "archived"}`
               }
               checked={selected.length === tasks.length}
               disabled={disabled}

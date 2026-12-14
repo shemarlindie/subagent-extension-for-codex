@@ -96,6 +96,8 @@ test("parses only valid dialog descriptors and keeps the newest eight", () => {
 for (const target of [
   { kind: "reply", id: "older-reply" },
   { kind: "file", path: "src/auth.ts" },
+  { kind: "artifact", path: "/uploads/sample.txt" },
+  { kind: "changes", scope: "turn" },
 ] as const) {
   test(`targeted ${target.kind} handoffs round-trip their target and edited draft`, () => {
     const dialog = {

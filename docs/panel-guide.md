@@ -327,8 +327,8 @@ In **New task**, **Advanced task** or a follow-up,
 [attach up to 20 files](mcp-reference.md#attachments) totaling 50 MiB per
 message.
 
-- In [Claude Code](host-capabilities.md#claude-code), enter a file path. Expand
-  a sent attachment to inspect it.
+- In [Claude Code](host-capabilities.md#claude-code), enter a file path. Select
+  an attachment to preview it before or after sending.
 - In Codex or the browser, choose **Attach files**, drop files onto the message
   or paste a file or screenshot. Select a chip to preview text and images before
   sending. After sending, hover or focus for a summary. Select a chip to open

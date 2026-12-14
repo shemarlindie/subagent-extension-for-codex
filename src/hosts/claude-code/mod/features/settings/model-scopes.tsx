@@ -1,5 +1,5 @@
 import { unsupportedEffortWarning } from "../../../../../core/shared/settings/settings-document.ts";
-import type { SettingsSearch } from "../../../../../panel/features/settings/search/settings-search.ts";
+import type { SettingsSearchMatch } from "../../../../../panel/features/settings/search/settings-search.ts";
 import {
   fieldName,
   type ModelScope,
@@ -13,9 +13,11 @@ import { Labeled } from "../../ui/labeled.tsx";
 import { helpText } from "./setting-row.tsx";
 import type { SettingsForm } from "./settings-form.ts";
 
-type ScopeMatch = ReturnType<
-  SettingsSearch["sectionResult"]
->["rows"][number]["scopes"][number];
+/** A scope, and what a search found in it. */
+type ScopeMatch = {
+  scope: ModelScope;
+  match?: SettingsSearchMatch | undefined;
+};
 
 type ModelScopeProps = { scope: ModelScope; form: SettingsForm };
 
@@ -113,7 +115,7 @@ function ScopeRow({ scope, match, form }: ScopeMatch & { form: SettingsForm }) {
   );
 }
 
-/** Model and reasoning defaults, one block for each scope a search keeps. */
+/** Model and reasoning defaults, one block for each scope. */
 export const ModelScopes = ({
   scopes,
   form,
@@ -122,8 +124,8 @@ export const ModelScopes = ({
   form: SettingsForm;
 }) => (
   <Box flexDirection="column" gap="lg">
-    {scopes.map((entry) =>
-      entry.match ? <ScopeRow {...entry} form={form} /> : null,
-    )}
+    {scopes.map((entry) => (
+      <ScopeRow {...entry} form={form} />
+    ))}
   </Box>
 );

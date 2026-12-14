@@ -11,7 +11,16 @@ export class LocalState {
   private values = new Map<string, unknown>();
   private loads = new Map<string, Loaded<unknown>>();
 
-  constructor(private redraw: () => void) {}
+  constructor(
+    private redraw: () => void,
+    private startPage: () => void,
+  ) {}
+
+  /** Replace a local page and start reading it at the top. */
+  navigate(key: string, value: unknown) {
+    this.set(key, value);
+    this.startPage();
+  }
 
   get(key: string, initial: boolean): boolean;
   get(key: string, initial: number): number;

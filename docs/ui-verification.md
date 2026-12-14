@@ -16,12 +16,14 @@ roles and names or `--help` for options.
 npm run panel:capture -- --task preview-plan --inspect
 npm run panel:capture -- --surface claude-code --task preview-plan --inspect
 npm run panel:capture -- --surface claude-code list \
-  --click open-search --type config --press Enter \
-  --click task-preview-question --wait 'role=button[name="YAML"]' --out question.png
+  --click search-tasks --type config --press Enter \
+  --click task-preview-question --click review-request \
+  --wait 'role=button[name="YAML"]' --out question.png
 ```
 
-- `--task <id>` opens a fixture's Chat. Choose `--width 360`, `480` or `760`, or
-  set `--size WIDTHxHEIGHT` in pixels. Use `--theme light` or `dark`.
+- `--task <id>` opens Chat in Codex or the task desk in Claude Code. Choose
+  `--width 360`, `480` or `760`, or set `--size WIDTHxHEIGHT` in pixels. Use
+  `--theme light` or `dark`.
 - `--host '{"planUsage":"limited"}'` sets fixture options. Both support
   `claudeUnavailable`, `claudeSignInEnding`, `managedPolicy`, `planUsage`,
   `successfulBudgetUpdates`, `slowAsyncReads`, `taskList`, `addedProjects`,
@@ -63,7 +65,7 @@ layouts and 760 px for wide ones.
 
 ```sh
 npm run panel:capture -- --surface claude-code task
-npm run panel:capture -- --surface claude-code checkout --width 360 --theme dark --base HEAD
+npm run panel:capture -- --surface claude-code checkout --width 360 --theme dark
 npm run panel:capture -- --surface claude-code discard --width 760
 ```
 
@@ -79,12 +81,13 @@ Claude Desktop.
 
 Captures and the dev host run the mod in an isolated project with a fixture MCP
 server. A local endpoint rejects model calls. For desktop steps, use Playwright
-selectors or control keys such as `open-search`. The replay sends input to the
+selectors or control keys such as `search-tasks`. The replay sends input to the
 CLI and redraws when it receives updates. Verify native focus, scrolling and app
 shortcuts in the host.
 
-Omit `--task` to use a prepared scene. Choose `task` (default), `list`, `chat`,
-`changes`, `settings`, `checkout`, `projects`, `removal` or `discard`.
+Omit `--task` to use a prepared scene. Choose `task` (default), `input`, `list`,
+`chat`, `changes`, `settings`, `checkout`, `projects`, `removal` or `discard`.
+Use `input` for the question form and `chat` for Conversation.
 
 - `--tree` saves the CLI drawing as JSON without Chromium.
 - `--platform terminal` records the interactive CLI and renders its output with

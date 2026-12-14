@@ -6,7 +6,7 @@ import { Box } from "./elements.ts";
 export const MARK_COLUMNS = 3;
 
 /** The columns an icon takes within the gutter. */
-export const ICON_COLUMNS = 2;
+const ICON_COLUMNS = 2;
 
 type MarkedProps = {
   /** A dot or icon before the text. */

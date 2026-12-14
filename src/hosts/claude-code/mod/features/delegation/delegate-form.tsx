@@ -22,6 +22,7 @@ import {
   validateReasoning,
 } from "../../../../../panel/features/delegation/model-defaults.ts";
 import { Action } from "../../ui/action.tsx";
+import { Actions } from "../../ui/actions.tsx";
 import { Choice } from "../../ui/choice.tsx";
 import { Box } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
@@ -30,12 +31,13 @@ import { FormFooter } from "../../ui/form.tsx";
 import { Labeled } from "../../ui/labeled.tsx";
 import { Section } from "../../ui/section.tsx";
 import { Stacked } from "../../ui/stacked.tsx";
+import { Tabs } from "../../ui/tabs.tsx";
 import { view } from "../../ui/view.ts";
-import { AttachButton, DraftFiles } from "../attachments/draft-files.tsx";
-import { FolderTrustPrompt } from "../projects/folder-trust-prompt.tsx";
 import { BudgetFields } from "./budget-fields.tsx";
 import { CheckoutChoice } from "./checkout-choice.tsx";
 import { delegateDraft, type DelegateDraft } from "./delegate-draft.ts";
+import { ReviewStep } from "./delegate-review.tsx";
+import { TrustReview, TrustStartActions } from "./folder-trust-review.tsx";
 import { ModelFields } from "./model-fields.tsx";
 import { WorkspaceNote } from "./new-task-page.tsx";
 import { PermissionFields } from "./permission-fields.tsx";
@@ -150,94 +152,69 @@ function WorkspaceFields({ dialog, draft }: DelegateFieldProps) {
   );
 }
 
-/** The first reason the form can't start, if any. */
+/** The form's steps, in order, then the trust review a start can need. */
+const STEPS = [
+  { id: "setup", label: "Setup" },
+  { id: "permissions", label: "Permissions" },
+  { id: "limits", label: "Limits" },
+  { id: "review", label: "Review" },
+] as const;
+
+type Step = (typeof STEPS)[number]["id"] | "trust";
+
+/** The step the form shows. A closed dialog forgets it. */
+const STEP = "dialog:step";
+
+/** The first reason the form can't start, if any, and the step that fixes it. */
 function invalidReason({ values, worker, project, defaults }: DelegateDraft) {
   const { info } = worker;
 
-  const checks = [
-    Boolean(values.repository.trim()) ||
-      "Choose a project before starting a task.",
-    Boolean(values.description.trim()) || "Describe the task.",
-    values.workspace_strategy !== "worktree" ||
-      Boolean(values.revision.trim()) ||
-      "Enter a revision.",
-    validateModel(values.model, info?.models ?? [], info?.policy),
-    validateReasoning(
-      values.reasoning_effort,
-      modelDefaults(defaults, project.workers, worker, values.model),
-    ),
-    validateCostMode(values.costMode, info),
-    validateAmount("Runtime limit", values.runtimeMode, values.runtime),
-    validateAmount("Cost budget", values.costMode, values.cost),
+  const checks: [Step, true | string | undefined][] = [
+    [
+      "setup",
+      Boolean(values.repository.trim()) ||
+        "Choose a project before starting a task.",
+    ],
+    [
+      "setup",
+      values.workspace_strategy !== "worktree" ||
+        Boolean(values.revision.trim()) ||
+        "Enter a revision.",
+    ],
+    ["setup", validateModel(values.model, info?.models ?? [], info?.policy)],
+    [
+      "setup",
+      validateReasoning(
+        values.reasoning_effort,
+        modelDefaults(defaults, project.workers, worker, values.model),
+      ),
+    ],
+    ["limits", validateCostMode(values.costMode, info)],
+    [
+      "limits",
+      validateAmount("Runtime limit", values.runtimeMode, values.runtime),
+    ],
+    ["limits", validateAmount("Cost budget", values.costMode, values.cost)],
+    ["review", Boolean(values.description.trim()) || "Describe the task."],
   ];
 
-  return checks.find((check) => typeof check === "string");
+  for (const [step, check] of checks) {
+    if (typeof check === "string") return { step, message: check };
+  }
+
+  return undefined;
 }
 
-/** Starts a task with every option. */
-export function DelegateForm({ dialog }: { dialog: DelegateDialog }) {
-  const { controller, state, local } = view();
-  const draft = delegateDraft(dialog);
-  const { filesId, values, worker, project, update } = draft;
+/** The checkout, the worker and its model. */
+function SetupStep({ dialog, draft }: DelegateFieldProps) {
+  const { state } = view();
+  const { values, worker, update } = draft;
   const { statuses, errors } = dialog;
-  const { ready, info } = taskWorkerStatus(state.workers, worker);
+  const { info } = taskWorkerStatus(state.workers, worker);
   const profiles = workerProfiles(state.workers);
-
-  const { prompt, error, set } = startFeedback(
-    local,
-    "dialog",
-    dialog.request,
-    values.repository,
-    worker.provider,
-  );
-
-  const canSubmit = ready && delegateReadsReady(dialog) && !project.pending;
-
-  const start = async (decision?: FolderDecision) => {
-    const reason = invalidReason(draft);
-    set(reason);
-    if (reason) return;
-
-    await controller.submit(async () => {
-      const result = await controller.newTasks.requestTask(
-        values,
-        worker.provider,
-        "delegate",
-        decision,
-        project.workers,
-      );
-
-      if (!("folder_trust" in result)) return result;
-      set(result);
-
-      return false;
-    }, true);
-  };
 
   return (
     <Box flexDirection="column" gap="lg">
-      {Object.values(statuses).includes("error") && (
-        <Box columnGap="sm" alignItems="center">
-          <Failure>{readFailure(errors)}</Failure>
-          <Action
-            id="delegate-retry"
-            label="Retry loading"
-            onPress={() => controller.newTasks.retry(dialog.request)}
-          />
-        </Box>
-      )}
-      <Box flexDirection="column" gap="xs">
-        <Field
-          id="delegate-description"
-          placeholder="Review the authentication boundary. Cite findings with file paths and suggest next steps."
-          rows={6}
-          autoFocus
-          value={values.description}
-          onInput={(description) => update({ description })}
-        />
-        <DraftFiles scope="delegate" id={filesId} />
-        <AttachButton scope="delegate" id={filesId} />
-      </Box>
       <Section title="Workspace">
         <ProjectFields dialog={dialog} draft={draft} />
         <WorkspaceFields dialog={dialog} draft={draft} />
@@ -271,25 +248,137 @@ export function DelegateForm({ dialog }: { dialog: DelegateDialog }) {
           <ModelFields dialog={dialog} draft={draft} />
         </Box>
       </Section>
-      <Section title="Permissions">
-        <PermissionFields dialog={dialog} draft={draft} />
-      </Section>
-      <Section title="Limits">
-        <BudgetFields dialog={dialog} draft={draft} />
-      </Section>
-      {prompt && (
-        <FolderTrustPrompt
-          prompt={prompt}
-          onChoose={start}
-          onCancel={() => set()}
+    </Box>
+  );
+}
+
+/** Back to the previous step, or Cancel on the first, then on to the next. */
+function StepActions({ step, go }: { step: number; go: (step: Step) => void }) {
+  const { controller, state } = view();
+  const previous = STEPS[step - 1];
+  const next = STEPS[step + 1];
+
+  return (
+    <Actions>
+      <Action
+        id="delegate-previous"
+        label={previous?.label ?? "Cancel"}
+        quiet
+        disabled={state.busy}
+        onPress={() => (previous ? go(previous.id) : controller.dismiss())}
+      />
+      {next && (
+        <Action
+          id="delegate-next"
+          label={next.id === "review" ? "Review task" : "Next"}
+          primary
+          onPress={() => go(next.id)}
         />
       )}
-      {error && <Failure>{error}</Failure>}
-      <FormFooter
-        label="Start task"
-        disabled={!canSubmit}
-        onSubmit={() => start()}
+    </Actions>
+  );
+}
+
+/** Starts a task with every option, one step at a time. */
+export function DelegateForm({ dialog }: { dialog: DelegateDialog }) {
+  const { controller, state, local } = view();
+  const draft = delegateDraft(dialog);
+  const { values, worker, project } = draft;
+  const { statuses, errors } = dialog;
+  const { ready } = taskWorkerStatus(state.workers, worker);
+
+  const { prompt, error, set } = startFeedback(
+    local,
+    "dialog",
+    dialog.request,
+    values.repository,
+    worker.provider,
+  );
+
+  const current = local.get<Step>(STEP, "setup");
+  // A finished or cancelled trust review returns to the review.
+  const step = current === "trust" && !prompt ? "review" : current;
+  const go = (next: Step) => local.navigate(STEP, next);
+  const canSubmit = ready && delegateReadsReady(dialog) && !project.pending;
+
+  const start = async (decision?: FolderDecision) => {
+    const reason = invalidReason(draft);
+    set(reason?.message);
+
+    if (reason) {
+      if (reason.step !== step) go(reason.step);
+
+      return;
+    }
+
+    await controller.submit(async () => {
+      const result = await controller.newTasks.requestTask(
+        values,
+        worker.provider,
+        "delegate",
+        decision,
+        project.workers,
+      );
+
+      if (!("folder_trust" in result)) return result;
+      set(result);
+
+      return false;
+    }, true);
+  };
+
+  if (step === "trust" && prompt) {
+    return (
+      <Box flexDirection="column" gap="lg">
+        <TrustReview prompt={prompt} />
+        {state.formError && <Failure>{state.formError}</Failure>}
+        <TrustStartActions
+          prompt={prompt}
+          onChoose={start}
+          onCancel={() => {
+            set();
+            go("review");
+          }}
+        />
+      </Box>
+    );
+  }
+
+  const fields = { dialog, draft };
+  const index = STEPS.findIndex(({ id }) => id === step);
+
+  return (
+    <Box flexDirection="column" gap="lg">
+      <Tabs
+        id="delegate-steps"
+        tabs={[...STEPS]}
+        current={STEPS[index]?.id ?? "setup"}
+        onSelect={go}
       />
+      {Object.values(statuses).includes("error") && (
+        <Box columnGap="sm" alignItems="center">
+          <Failure>{readFailure(errors)}</Failure>
+          <Action
+            id="delegate-retry"
+            label="Retry loading"
+            onPress={() => controller.newTasks.retry(dialog.request)}
+          />
+        </Box>
+      )}
+      {step === "setup" && <SetupStep {...fields} />}
+      {step === "permissions" && <PermissionFields {...fields} />}
+      {step === "limits" && <BudgetFields {...fields} />}
+      {step === "review" && <ReviewStep {...fields} prompt={prompt} go={go} />}
+      {error && <Failure>{error}</Failure>}
+      {step === "review" ? (
+        <FormFooter
+          label="Start task"
+          disabled={!canSubmit}
+          onSubmit={() => start()}
+        />
+      ) : (
+        <StepActions step={index} go={go} />
+      )}
     </Box>
   );
 }

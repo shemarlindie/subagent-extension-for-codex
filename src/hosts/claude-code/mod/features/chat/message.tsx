@@ -3,6 +3,7 @@ import type { RenderChildren } from "claude-code";
 import type { TurnOutcome } from "../../../../../core/shared/tasks/conversation/chat.ts";
 import { slashCommand } from "../../../../../core/shared/tasks/conversation/commands.ts";
 import type { ConversationMessage } from "../../../../../core/shared/tasks/conversation/messages.ts";
+import { citationParts } from "../../../../../panel/features/file-preview/markdown/codex-citations.ts";
 import { formatOutcomeTimestamp } from "../../../../../panel/features/tasks/chat/timeline/outcome-timestamp.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action, IconAction } from "../../ui/action.tsx";
@@ -10,11 +11,12 @@ import { Card } from "../../ui/card.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
 import { Icon } from "../../ui/icon.tsx";
+import { NavRow } from "../../ui/nav-row.tsx";
 import { contentColumns, isTerminal, view } from "../../ui/view.ts";
 import { MessageAttachments } from "../attachments/message-attachments.tsx";
 import { WorkerMarkdown } from "../files/worker-markdown.tsx";
-import { MessageActions } from "./message-actions.tsx";
-import { AskAboutReply, Outcome } from "./outcome.tsx";
+import { inspect } from "../inspector/preview.ts";
+import { Outcome, ReplyHeading } from "./outcome.tsx";
 
 type CommandTextProps = { text: string; size?: "body" | "footnote" };
 
@@ -38,7 +40,7 @@ type WrapUpProps = {
 };
 
 /** The worker's summary of its turn, with buttons that answer its question. */
-function WrapUp({ task, message, answerable }: WrapUpProps) {
+export function WrapUp({ task, message, answerable }: WrapUpProps) {
   const { controller } = view();
   const wrapUp = message.wrap_up;
   if (!wrapUp) return null;
@@ -122,22 +124,21 @@ function SentMessage({ message }: { message: ConversationMessage }) {
           />
         )}
       </SentBubble>
-      <MessageActions copyKey={copyKey}>
-        <Box columnGap={0.7} alignItems="center" justifyContent="flex-end">
-          <IconAction
-            id={copyKey}
-            icon="copy"
-            iconSize={10}
-            inline
-            label="Copy"
-            onPress={(surface) => host.copy(message.text, surface)}
-          />
-          <Icon name="separator" dim />
-          <Text size="caption" dimColor>
-            {formatOutcomeTimestamp(message.timestamp, state.host)}
-          </Text>
-        </Box>
-      </MessageActions>
+
+      <Box columnGap={0.7} alignItems="center" justifyContent="flex-end">
+        <IconAction
+          id={copyKey}
+          icon="copy"
+          iconSize={10}
+          inline
+          label="Copy"
+          onPress={(surface) => host.copy(message.text, surface)}
+        />
+        <Icon name="separator" dim />
+        <Text size="caption" dimColor>
+          {formatOutcomeTimestamp(message.timestamp, state.host)}
+        </Text>
+      </Box>
     </Box>
   );
 }
@@ -169,6 +170,9 @@ export function Message({
       paddingX={fromWorker && isTerminal() ? "md" : 0}
       {...(fromWorker && outcome ? { key: outcome.id } : {})}
     >
+      {fromWorker && !streaming && (
+        <ReplyHeading task={task} message={message} />
+      )}
       {fromWorker ? (
         <WorkerMarkdown
           text={message.text}
@@ -178,6 +182,20 @@ export function Message({
       ) : (
         <SentMessage message={message} />
       )}
+      {fromWorker &&
+        !streaming &&
+        citationParts(message.text).map((part, index) =>
+          typeof part === "string" ? null : (
+            <NavRow
+              id={`reference-${message.id}-${index}`}
+              icon="code"
+              label={part.path}
+              onPress={() =>
+                inspect({ kind: "reference", path: part.path, message })
+              }
+            />
+          ),
+        )}
       <WrapUp task={task} message={message} answerable={answerable} />
       {message.attachments?.length ? (
         <MessageAttachments
@@ -185,16 +203,7 @@ export function Message({
           attachments={message.attachments}
         />
       ) : null}
-      {outcome && (
-        <Outcome
-          task={task}
-          outcome={outcome}
-          {...(fromWorker ? { response: message } : {})}
-        />
-      )}
-      {!outcome && message.kind === "reply" && !streaming && (
-        <AskAboutReply task={task} message={message} />
-      )}
+      {outcome && <Outcome outcome={outcome} />}
     </Box>
   );
 }

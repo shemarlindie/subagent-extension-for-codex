@@ -36,41 +36,43 @@ const Policy = ({ groups = [], title }: PolicyProps) => (
 
 type SettingsSectionProps = {
   section: SettingSection;
-  result: ReturnType<SettingsSearch["sectionResult"]>;
   form: SettingsForm;
-  searching: boolean;
+  /** Explains the settings it found and opens the instructions it matched. */
+  search: SettingsSearch;
 };
 
-/** A section's settings that match the search, and how to reset them. */
+/** A section's settings, its managed policy and how to reset them. */
 export function SettingsSectionView({
   section,
-  result,
   form,
-  searching,
+  search,
 }: SettingsSectionProps) {
   const resets = sectionsForm([section], form.settings.defaults);
 
   return (
     <Box flexDirection="column" gap="md">
       {section.help?.length ? <Help>{helpText(section.help)}</Help> : null}
-      {result.rows.map(({ row, scopes, match }) => {
-        if (row.kind === "models") {
-          return <ModelScopes scopes={scopes} form={form} />;
-        }
-
-        return match ? (
+      {section.rows.map((row) =>
+        row.kind === "models" ? (
+          <ModelScopes
+            scopes={row.scopes.map((scope) => ({
+              scope,
+              match: search.scopeMatch(section, scope),
+            }))}
+            form={form}
+          />
+        ) : (
           <SettingRowView
             row={row}
             form={form}
-            explanation={match.explanation}
+            explanation={search.rowMatch(section, row)?.explanation}
           />
-        ) : null;
-      })}
-      {result.policy && (
-        <Policy groups={section.policyGroups} title={section.title} />
+        ),
       )}
-      {/* A reset includes settings a search hides, so it waits until then. */}
-      {!searching && differs(resets, form.form) && (
+      {section.policyGroups?.length ? (
+        <Policy groups={section.policyGroups} title={section.title} />
+      ) : null}
+      {differs(resets, form.form) && (
         <Box>
           <Action
             id={`reset-${section.id}`}

@@ -13,7 +13,6 @@ import { Actions } from "../../ui/actions.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
-import { Notice } from "../../ui/notice.tsx";
 import { Option } from "../../ui/option.tsx";
 import { Tabs } from "../../ui/tabs.tsx";
 import {
@@ -116,8 +115,7 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
   if (!question) return null;
   const skipped = new Set(draft.skipped);
   const answers = questionAnswers(questions, skipped, draft.values);
-  const unanswered = answers.findIndex(([, answer]) => !answer);
-  const sending = active === questions.length - 1 || unanswered < 0;
+  const sending = active === questions.length - 1;
 
   const save = (patch: Partial<QuestionDraft>, failure?: string) => {
     local.hold(errorKey, failure);
@@ -162,11 +160,10 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
       now.values,
     );
 
+    if (!sending) return show(active + 1);
     const missing = entries.findIndex(([, answer]) => !answer);
 
     if (missing >= 0) {
-      if (active < questions.length - 1) return show(active + 1);
-
       return save(
         { active: missing },
         questions.length > 1
@@ -175,10 +172,16 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
       );
     }
 
-    local.set(
-      errorKey,
-      await controller.taskActions.answer(task, Object.fromEntries(entries)),
+    const failure = await controller.taskActions.answer(
+      task,
+      Object.fromEntries(entries),
     );
+
+    if (!failure && controller.getSnapshot().selected === task.id) {
+      local.hold("preview:answered", request.id);
+    }
+
+    local.set(errorKey, failure);
   };
 
   const status = (index: number) => {
@@ -188,7 +191,7 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
   };
 
   return (
-    <Notice tone="info" heading="Input needed">
+    <Box flexDirection="column" gap="sm">
       {questions.length > 1 && (
         <Tabs
           id="question-step"
@@ -230,18 +233,18 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
         {active > 0 && (
           <Action
             id="question-back"
-            label="Back"
+            label="Previous"
             onPress={() => show(active - 1)}
           />
         )}
         <Action
           id="question-next"
-          label={sending ? "Respond" : "Next"}
+          label={sending ? "Send answers" : "Next"}
           primary
           disabled={state.busy}
           onPress={advance}
         />
       </Actions>
-    </Notice>
+    </Box>
   );
 }

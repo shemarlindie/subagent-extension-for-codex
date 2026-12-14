@@ -6,11 +6,6 @@ import {
   aboutDiagnostics,
   aboutSections,
 } from "../../../../../panel/features/settings/about-details.ts";
-import type { SettingsSearch } from "../../../../../panel/features/settings/search/settings-search.ts";
-import {
-  aboutDiagnosticsMatch,
-  visibleAboutSections,
-} from "../../../../../panel/features/settings/settings-about-search.ts";
 import { Action } from "../../ui/action.tsx";
 import { CommandLine } from "../../ui/command-line.tsx";
 import { Disclosure } from "../../ui/disclosure.tsx";
@@ -92,7 +87,7 @@ function Cli({ version, cli, pending, error, onRecheck }: CliProps) {
 }
 
 /** Versions and runtime details, read only while About shows. */
-export function About({ search }: { search: SettingsSearch }) {
+export function About() {
   const { controller, host, state } = view();
   const { info, error, loading, read } = aboutInfo();
 
@@ -109,11 +104,9 @@ export function About({ search }: { search: SettingsSearch }) {
 
   const sections = aboutSections(info, state.host);
 
-  const visible = visibleAboutSections(sections, search);
-
   return (
     <Box flexDirection="column" gap="lg">
-      {visible.map(({ title, rows }) => (
+      {sections.map(({ title, rows }) => (
         <Section title={title}>
           <Box flexDirection="column" gap="xs">
             {rows.map(({ label, value, cli, dataDirectory }) =>
@@ -145,23 +138,21 @@ export function About({ search }: { search: SettingsSearch }) {
           </Box>
         </Section>
       ))}
-      {aboutDiagnosticsMatch(search) && (
-        <Labeled
-          label="Diagnostics"
-          help="Version and runtime details for bug reports, including the data directory and CLI path."
-        >
-          <Action
-            id="copy-diagnostics"
-            label="Copy diagnostics"
-            onPress={(surface) =>
-              host.copy(
-                aboutDiagnostics("Subagent Platform", info, sections),
-                surface,
-              )
-            }
-          />
-        </Labeled>
-      )}
+      <Labeled
+        label="Diagnostics"
+        help="Version and runtime details for bug reports, including the data directory and CLI path."
+      >
+        <Action
+          id="copy-diagnostics"
+          label="Copy diagnostics"
+          onPress={(surface) =>
+            host.copy(
+              aboutDiagnostics("Subagent Platform", info, sections),
+              surface,
+            )
+          }
+        />
+      </Labeled>
     </Box>
   );
 }

@@ -8,11 +8,11 @@ import { Action } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
 import { Card } from "../../ui/card.tsx";
 import { Box, Text } from "../../ui/elements.ts";
-import { Failure } from "../../ui/feedback.tsx";
+import { Failure, Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
-import { Menu } from "../../ui/menu.tsx";
 import { clip } from "../../ui/text.ts";
 import { view } from "../../ui/view.ts";
+import { showPage } from "../inspector/navigation.ts";
 
 /** More than one line of a message shows in any pane. */
 const TEXT_CHARS = 200;
@@ -100,51 +100,60 @@ function QueuedRow({ task, message, index, first, steerable }: QueuedRowProps) {
   const move = (to: number) => () =>
     change(task.id, taskActions.moveQueued(task, message.id, to));
 
+  const key = `queued-${message.id}`;
+
   return (
-    <Box columnGap="xs" alignItems="center">
-      <Box flexGrow={1} flexShrink={1}>
-        <Text wrap="truncate-end">{clip(text, TEXT_CHARS)}</Text>
-      </Box>
-      <Menu
-        id={`queued-${message.id}`}
-        items={[
-          !recorded &&
-            steerable && {
-              id: "steer",
-              label: "Steer",
-              disabled,
-              onPress: () =>
-                change(task.id, taskActions.steerQueued(task, message.id)),
-            },
-          !recorded && {
-            id: "edit",
-            label: "Edit",
-            disabled,
-            onPress: () => local.set(editKey, message.message),
-          },
-          !recorded &&
-            index > first && {
-              id: "up",
-              label: "Move up",
-              disabled,
-              onPress: move(index - 1),
-            },
-          !recorded &&
-            index < task.queue.length - 1 && {
-              id: "down",
-              label: "Move down",
-              disabled,
-              onPress: move(index + 1),
-            },
-          {
-            id: "remove",
-            label: "Remove",
-            disabled,
-            onPress: () =>
-              change(task.id, taskActions.removeQueued(task, message.id)),
-          },
-        ]}
-      />
+    <Box flexDirection="column" gap="xs">
+      <Text>
+        {index + 1}. {clip(text, TEXT_CHARS)}
+      </Text>
+      <Actions>
+        {!recorded && steerable && (
+          <Action
+            id={`${key}-steer`}
+            label="Steer"
+            disabled={disabled}
+            onPress={() =>
+              change(task.id, taskActions.steerQueued(task, message.id))
+            }
+          />
+        )}
+        {!recorded && (
+          <Action
+            id={`${key}-edit`}
+            label="Edit"
+            disabled={disabled}
+            onPress={() => local.set(editKey, message.message)}
+          />
+        )}
+        {!recorded && index > first && (
+          <Action
+            id={`${key}-up`}
+            label="Move up"
+            quiet
+            disabled={disabled}
+            onPress={move(index - 1)}
+          />
+        )}
+        {!recorded && index < task.queue.length - 1 && (
+          <Action
+            id={`${key}-down`}
+            label="Move down"
+            quiet
+            disabled={disabled}
+            onPress={move(index + 1)}
+          />
+        )}
+        <Action
+          id={`${key}-remove`}
+          label="Remove"
+          quiet
+          disabled={disabled}
+          onPress={() =>
+            change(task.id, taskActions.removeQueued(task, message.id))
+          }
+        />
+      </Actions>
     </Box>
   );
 }
@@ -167,9 +176,9 @@ function UncertainRow({ task, message, resolvable }: UncertainRowProps) {
 
   return (
     <Box flexDirection="column">
-      <Text wrap="truncate-end">{clip(message.message, TEXT_CHARS)}</Text>
+      <Text>{clip(message.message, TEXT_CHARS)}</Text>
       <Text color="warning" size="footnote">
-        The worker may already have this message
+        Delivery unconfirmed. Check the conversation before sending again.
       </Text>
       {resolvable && (
         <Actions>
@@ -195,7 +204,7 @@ type QueueHeadingProps = { title: string; children?: RenderChildren };
 
 /** What the messages below it wait for, and what can be done with all of them. */
 const QueueHeading = ({ title, children }: QueueHeadingProps) => (
-  <Box columnGap="xs" alignItems="center">
+  <Box columnGap="xs" alignItems="center" flexWrap="wrap">
     <Box flexGrow={1}>
       <Text weight="semibold" size="footnote">
         {title}
@@ -210,18 +219,25 @@ export function MessageQueue({ task }: { task: Task }) {
   const { controller, local, state } = view();
   const { pending_steers: steers, queue, queue_paused: paused } = task;
   const retry = task.retry_pending;
-  if (!steers.length && !queue.length && !retry) return null;
+
+  if (!steers.length && !queue.length && !retry) {
+    return <Help>No queued messages.</Help>;
+  }
+
   const { taskActions } = controller;
   // Steers the worker already has lead the queue and stay there.
   const first = queue.filter((queued) => queued.recorded).length;
   const uncertain = queue.find(({ submission }) => submission === "uncertain");
-  const steerable = composerMode(task) === "busy" && !uncertain;
+
+  const steerable =
+    composerMode(task) === "busy" && !uncertain && !steers.length;
+
   const errorKey = `queue:${task.id}:error`;
   const error = local.get<string>(errorKey);
   const resume = () => change(task.id, taskActions.resumeQueue(task));
 
   return (
-    <Card>
+    <Card appearance="outline">
       {retry && !uncertain && (
         <QueueHeading title="The last turn didn’t start">
           <Action
@@ -253,7 +269,7 @@ export function MessageQueue({ task }: { task: Task }) {
           title={`${paused ? "Queue paused" : "Queued"} · ${queue.length}`}
         >
           {paused && !uncertain && !retry && (
-            <>
+            <Box columnGap="xs">
               <Action
                 id="queue-clear"
                 label="Clear"
@@ -267,7 +283,7 @@ export function MessageQueue({ task }: { task: Task }) {
                 disabled={state.busy}
                 onPress={resume}
               />
-            </>
+            </Box>
           )}
         </QueueHeading>
       )}
@@ -291,4 +307,35 @@ export function MessageQueue({ task }: { task: Task }) {
       {error && <Failure>{error}</Failure>}
     </Card>
   );
+}
+
+/** Surface delivery problems ahead of the ordinary queue count. */
+export function QueueButton({ task }: { task: Task }) {
+  const { queue, pending_steers: steers } = task;
+
+  const label = () => {
+    if (queue.some((message) => message.submission === "uncertain")) {
+      return "Delivery unconfirmed";
+    }
+
+    if (task.retry_pending) return "Retry turn…";
+    if (steers.length) return "Steering";
+
+    if (queue.length) {
+      return task.queue_paused ? "Queue paused" : `${queue.length} queued`;
+    }
+
+    return undefined;
+  };
+
+  const text = label();
+
+  return text ? (
+    <Action
+      id="show-queue"
+      label={text}
+      quiet={!task.queue_paused}
+      onPress={() => showPage("queue")}
+    />
+  ) : null;
 }

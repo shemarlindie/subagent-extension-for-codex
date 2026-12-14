@@ -15,9 +15,6 @@ type View = Panel & {
   frame: number;
 };
 
-/** The local state key that holds the open popover's ID. */
-const OPEN_POPOVER = "popover";
-
 /** Leave room for later controls before Claude Code truncates drawing text. */
 const DRAWING_CHARS = 95_000;
 
@@ -88,6 +85,9 @@ export const isRoomy = () => contentColumns() >= ROOMY_COLUMNS;
 /** Whether the surface draws text alone, in whole character cells. */
 export const isTerminal = () => view().surface === "terminal";
 
+/** Prefer one-line previews when the full desk would push the composer offscreen. */
+export const isShort = () => view().event.props.scroll.bodyRows < 31;
+
 /** Whether there is room for extra rows between controls in the terminal. */
 export const isTallTerminal = () =>
   isTerminal() && view().event.props.scroll.bodyRows >= 32;
@@ -134,10 +134,3 @@ export function updateSession<S extends SessionScope>(
   controller.session.update(scope, id, patch);
   host.redraw();
 }
-
-/** The open popover's ID, or nothing while none is open. */
-export const openPopover = () => view().local.get<string>(OPEN_POPOVER);
-
-/** Opens a popover in place of any other, or closes the open one. */
-export const setPopover = (id: string | undefined) =>
-  view().local.set(OPEN_POPOVER, id);

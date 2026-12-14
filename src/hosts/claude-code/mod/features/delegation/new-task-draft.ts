@@ -1,9 +1,11 @@
+import type { FolderDecision } from "../../../../../core/shared/projects/folder-trust.ts";
 import { splitModel } from "../../../../../core/shared/providers/model-provider.ts";
 import { aboveEffortCap } from "../../../../../core/shared/providers/policy.ts";
 import type { NewTaskState } from "../../../../../panel/app/state/types.ts";
 import type { DelegateValues } from "../../../../../panel/features/delegation/delegate-values.ts";
 import {
   composerWorker,
+  taskWorkerStatus,
   type TaskWorker,
 } from "../../../../../panel/features/delegation/delegation.ts";
 import {
@@ -43,7 +45,10 @@ export function withoutWorkerChoices<T extends Partial<DelegateValues>>(
   return next;
 }
 
-/** The composer's values: the user's choices over the defaults they start from. */
+/**
+ * The composer's values, the user's choices over the defaults they start
+ * from, and the start they lead to. The quick start shares them.
+ */
 export function newTaskDraft(newTask: NewTaskState) {
   const { controller, state, local } = view();
   const { defaults, addedProject } = newTask;
@@ -120,16 +125,53 @@ export function newTaskDraft(newTask: NewTaskState) {
     });
   };
 
+  const feedback = startFeedback(
+    local,
+    "new-task",
+    newTask.request,
+    repository,
+    worker.provider,
+  );
+
+  const canStart =
+    taskWorkerStatus(state.workers, worker).ready &&
+    Object.values(newTask.statuses).every((status) => status === "ready") &&
+    !project.pending &&
+    state.connected &&
+    !state.busy &&
+    Boolean(repository);
+
+  /** Starts the task, or keeps the trust prompt or error it returns. */
+  const start = async (decision?: FolderDecision) => {
+    // The message can be newer than the last drawing.
+    const description = controller.session
+      .get("newTask", id)
+      .draft.description?.trim();
+
+    if (!canStart || !description) return;
+    feedback.set();
+
+    const failure = await controller.newTasks.start(
+      {
+        ...values,
+        repository,
+        description,
+        // Another project's checkout starts from its own HEAD.
+        revision: repository === state.repository ? values.revision : "HEAD",
+      },
+      worker.provider,
+      { decision, listScope: state.newTask ? undefined : state.scopeVersion },
+    );
+
+    feedback.set(failure);
+  };
+
   return {
     id,
     choices,
-    feedback: startFeedback(
-      local,
-      "new-task",
-      newTask.request,
-      repository,
-      worker.provider,
-    ),
+    feedback,
+    canStart,
+    start,
     values: { ...values, repository },
     worker,
     project,

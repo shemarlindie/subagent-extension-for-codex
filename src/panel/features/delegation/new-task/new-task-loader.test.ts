@@ -115,6 +115,72 @@ test("a thread's composer starts the task in that conversation and clears only i
   assert.equal(saved(), values.description);
 });
 
+test("a quick start from the task list starts the task and sends the shared draft", async (t) => {
+  const { controller, transport } = await started(false);
+  t.onTestFinished(() => controller.dispose());
+  transport.handler = (name) => (name === "start_task" ? task("b") : undefined);
+
+  const id = newTaskSessionId();
+
+  controller.session.update("newTask", id, { draft: { description: "Fix" } });
+
+  assert.equal(
+    await controller.newTasks.start(values, "claude", {
+      listScope: controller.getSnapshot().scopeVersion,
+    }),
+    undefined,
+  );
+
+  assert.ok(transport.calls.some((call) => call.name === "start_task"));
+
+  assert.equal(
+    controller.session.get("newTask", id).draft.description,
+    undefined,
+  );
+});
+
+test("a quick start is dropped once a task shows in place of the list", async (t) => {
+  const { controller, transport } = await started(false);
+  t.onTestFinished(() => controller.dispose());
+  await controller.selection.select("a");
+
+  assert.equal(
+    await controller.newTasks.start(values, "claude", {
+      listScope: controller.getSnapshot().scopeVersion,
+    }),
+    undefined,
+  );
+
+  assert.ok(!transport.calls.some((call) => call.name === "start_task"));
+});
+
+test("an older settings read leaves the newer defaults", async (t) => {
+  const { controller, transport } = await started();
+  t.onTestFinished(() => controller.dispose());
+  const reads = [deferred<unknown>(), deferred<unknown>()];
+  let next = 0;
+
+  transport.handler = (name) =>
+    name === "get_settings" ? reads[next++]?.promise : undefined;
+
+  const older = controller.newTasks.readDefaults();
+  const newer = controller.newTasks.readDefaults();
+
+  const defaults = (model: string) => ({
+    values: { models: { profiles: { implementer: { model } } } },
+  });
+
+  reads[1]?.resolve(defaults("newer"));
+  await newer;
+  reads[0]?.resolve(defaults("older"));
+  await older;
+
+  assert.equal(
+    controller.newTasks.savedDefaults()?.models.profiles.implementer.model,
+    "newer",
+  );
+});
+
 test("a task that starts after the scope changes is not selected", async (t) => {
   const { controller, transport } = await started();
   t.onTestFinished(() => controller.dispose());

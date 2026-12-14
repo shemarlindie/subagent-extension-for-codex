@@ -3,7 +3,6 @@ import type { Delivery } from "../../../../../core/shared/tasks/model.ts";
 import { providerName } from "../../../../../panel/features/providers/provider-name.ts";
 import {
   composerMode,
-  spentBudget,
   type ComposerMode,
 } from "../../../../../panel/features/tasks/chat/chat-model.ts";
 import {
@@ -14,6 +13,10 @@ import {
   sendDraft,
   stopTurn,
 } from "../../../../../panel/features/tasks/chat/composer/send-draft.ts";
+import {
+  formatDuration,
+  taskRuntimeMs,
+} from "../../../../../panel/features/tasks/list/duration.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action } from "../../ui/action.tsx";
 import { Card } from "../../ui/card.tsx";
@@ -23,7 +26,8 @@ import { Field } from "../../ui/field.tsx";
 import { RowButton } from "../../ui/row-button.tsx";
 import { isTerminal, updateSession, view } from "../../ui/view.ts";
 import { AttachButton, DraftFiles } from "../attachments/draft-files.tsx";
-import { RunSettings } from "./run-settings.tsx";
+import { showPage } from "../inspector/navigation.ts";
+import { QueueButton } from "./queue.tsx";
 
 /** How tall the message field is. Longer text scrolls inside it. */
 const FIELD_ROWS = 2;
@@ -36,8 +40,11 @@ const isCollapsed = (task: Task) =>
   task.pending_input !== undefined &&
   view().local.get(openedKey(task.id), "") !== task.pending_input.id;
 
+// A terminal button with an icon fills the row and hides Stop.
+const queueIcon = () => (isTerminal() ? undefined : "up");
+
 /** How many matching commands show at once. */
-const SHOWN_COMMANDS = 5;
+const SHOWN_COMMANDS = 2;
 
 const SUBMIT_LABELS: Record<ComposerMode, string> = {
   idle: "Send",
@@ -46,9 +53,8 @@ const SUBMIT_LABELS: Record<ComposerMode, string> = {
 };
 
 /** The worker's slash commands that match the one being typed. */
-function Commands({ task }: { task: Task }) {
+function commandSuggestions(task: Task, composerDraft: string) {
   const { controller, local } = view();
-  const { composerDraft } = controller.session.get("task", task.id);
   if (!composerDraft.startsWith("/")) return null;
 
   const { value } = local.load(
@@ -64,57 +70,78 @@ function Commands({ task }: { task: Task }) {
   if (!value || !token || composerDraft !== token) return null;
   const matches = matchingCommands(value.commands, token.slice(1));
 
+  if (!matches.length) return null;
+
   return (
-    <Card>
+    <Box columnGap="xs" alignItems="center">
       {matches
         .slice(0, SHOWN_COMMANDS)
         .map(({ name, argument_hint, description }) => (
-          <RowButton
-            id={`command-${name}`}
-            label={`/${name}`}
-            onPress={() =>
-              updateSession("task", task.id, { composerDraft: `/${name} ` })
-            }
-          >
-            <Box flexDirection="column" flexShrink={1}>
-              <Text>{`/${name} ${argument_hint}`.trim()}</Text>
-              {description && (
-                <Text dimColor size="footnote" wrap="truncate-end">
-                  {description}
-                </Text>
-              )}
-            </Box>
-          </RowButton>
+          <Box flexShrink={1}>
+            <RowButton
+              id={`command-${name}`}
+              label={`/${name}`}
+              onPress={() =>
+                updateSession("task", task.id, { composerDraft: `/${name} ` })
+              }
+            >
+              <Text wrap="truncate-end">
+                {`/${name}`}
+                {matches.length === 1 && (
+                  <Text dimColor size="footnote">
+                    {`  ${argument_hint || description || ""}`}
+                  </Text>
+                )}
+              </Text>
+            </RowButton>
+          </Box>
         ))}
       {matches.length > SHOWN_COMMANDS && (
         <Help>{matches.length - SHOWN_COMMANDS} more</Help>
       )}
-    </Card>
+    </Box>
   );
 }
 
+/** A missing checkout blocks sending. A running worker can still be stopped. */
+function composerState(task: Task) {
+  const { state, controller } = view();
+  const session = controller.session.get("task", task.id);
+
+  const { composerSending, composerStopping, composerDraft, composerError } =
+    session;
+
+  const chat = state.chat?.task === task.id ? state.chat : undefined;
+  const missing = chat?.missing;
+
+  const disabled =
+    !chat || state.busy || !state.connected || Boolean(composerStopping);
+
+  const blocked = disabled || composerSending || missing;
+  let status;
+  if (composerSending) status = "Sending…";
+  if (composerStopping) status = "Stopping the current turn…";
+
+  return { composerDraft, composerError, disabled, missing, blocked, status };
+}
+
 /**
- * Sends the user's messages. Enter sends, or steers while a turn runs. While
- * the worker waits for input, messages can only be queued.
+ * Enter sends, or steers while a turn runs. While the worker waits for input,
+ * messages can only be queued.
  */
 export function Composer({ task }: { task: Task }) {
-  const { controller, local, reader, state, host } = view();
+  const { controller, local, state, host } = view();
 
-  const { composerDraft, composerError, composerSending, composerStopping } =
-    controller.session.get("task", task.id);
+  const { composerDraft, composerError, disabled, missing, blocked, status } =
+    composerState(task);
 
   const mode = composerMode(task);
-  const spent = spentBudget(task);
-  const ready = state.chat?.task === task.id;
-  const blocked = !ready || state.busy || Boolean(spent);
   const hasMessage = Boolean(composerDraft.trim());
 
   const send = async (delivery: Delivery) => {
     if (blocked) return;
 
-    const sending = sendDraft(controller, task, delivery, () =>
-      reader.showLatest(),
-    );
+    const sending = sendDraft(controller, task, delivery);
 
     host.redraw();
     await sending;
@@ -128,29 +155,24 @@ export function Composer({ task }: { task: Task }) {
     host.redraw();
   };
 
-  const progress = () => {
-    if (composerStopping) return "Stopping the current turn…";
-    if (composerSending) return "Sending…";
-
-    return undefined;
-  };
-
   // A reply already sent makes the next message a follow-up.
   const replied = task.reply?.turn === task.turn;
-  const status = progress();
   const submitLabel = mode === "busy" && replied ? "Send" : SUBMIT_LABELS[mode];
   const submit = () => send(mode === "input" ? "queue" : "steer");
+
+  const collapsed = isCollapsed(task);
 
   const stopButton = mode !== "idle" && (
     <Action
       id="composer-stop"
       label="Stop"
-      disabled={!ready || state.busy}
+      quiet={!collapsed}
+      disabled={disabled}
       onPress={stop}
     />
   );
 
-  if (isCollapsed(task)) {
+  if (collapsed) {
     return (
       <Box flexDirection="column" gap="xs">
         <Box columnGap="xs" alignItems="center" justifyContent="space-between">
@@ -158,7 +180,7 @@ export function Composer({ task }: { task: Task }) {
             id="composer-show"
             label={status ?? `Queue a message${hasMessage ? " (draft)" : "…"}`}
             quiet
-            icon="up"
+            icon={queueIcon()}
             iconSize={9}
             onPress={() =>
               local.set(openedKey(task.id), task.pending_input?.id)
@@ -166,18 +188,22 @@ export function Composer({ task }: { task: Task }) {
           />
           {stopButton}
         </Box>
-        <RunSettings task={task} />
+        <QueueButton task={task} />
       </Box>
     );
   }
+
+  const worker = providerName(task.provider, state.workers);
 
   const input = (
     <Field
       id={`composer:${task.id}`}
       placeholder={
-        spent
-          ? "Raise the limit to continue"
-          : `Work with ${providerName(task.provider, state.workers)}`
+        {
+          input: "Queue a message…",
+          idle: "Send a follow-up…",
+          busy: `Message ${worker}…`,
+        }[mode]
       }
       value={composerDraft}
       rows={FIELD_ROWS}
@@ -190,7 +216,21 @@ export function Composer({ task }: { task: Task }) {
 
   return (
     <Box flexDirection="column" gap="xs">
-      <Commands task={task} />
+      {commandSuggestions(task, composerDraft) ?? (
+        <Box alignItems="center" justifyContent="space-between" flexWrap="wrap">
+          <Action
+            id="run-settings"
+            label={
+              mode === "idle"
+                ? worker
+                : `${worker} · ${formatDuration(taskRuntimeMs(task, Date.now()))}`
+            }
+            quiet
+            onPress={() => showPage("worker")}
+          />
+          <QueueButton task={task} />
+        </Box>
+      )}
       <DraftFiles scope="task" id={task.id} />
       {isTerminal() ? <Card appearance="filled">{input}</Card> : input}
       <Box columnGap="xs" alignItems="center">
@@ -213,8 +253,8 @@ export function Composer({ task }: { task: Task }) {
           onPress={submit}
         />
       </Box>
+      {missing && <Help>Restore the missing checkout to send messages.</Help>}
       {composerError && <Failure>{composerError}</Failure>}
-      <RunSettings task={task} />
     </Box>
   );
 }

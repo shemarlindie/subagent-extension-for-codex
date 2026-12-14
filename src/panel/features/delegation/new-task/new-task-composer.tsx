@@ -169,8 +169,7 @@ export function NewTaskComposer({ newTask }: NewTaskComposerProps) {
           revision: repository === scope.repository ? values.revision : "HEAD",
         },
         worker.provider,
-        box.current?.offsetHeight,
-        decision,
+        { composerHeight: box.current?.offsetHeight, decision },
       );
 
       // On success the composer closes and the controller clears its draft.

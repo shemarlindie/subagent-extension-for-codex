@@ -5,7 +5,6 @@ import type {
   SettingsPageDialog,
 } from "../../../../panel/app/state/types.ts";
 import { THREAD_TASK_NOTE } from "../../../../panel/features/delegation/delegation.ts";
-import { FileDialogPage } from "../features/changes/file-dialog.tsx";
 import { DelegateForm } from "../features/delegation/delegate-form.tsx";
 import { PendingUpdatesForm } from "../features/dialogs/pending-updates-form.tsx";
 import {
@@ -21,6 +20,14 @@ import { view } from "../ui/view.ts";
 
 type ModalDialog = Exclude<DialogState, SettingsPageDialog>;
 
+function handoffSubtitle(dialog: Extract<ModalDialog, { kind: "handoff" }>) {
+  if (dialog.target?.kind !== "changes") return dialog.task.title;
+
+  return dialog.target.scope === "turn"
+    ? "Changes · This turn"
+    : "Changes · Whole task";
+}
+
 /** A dialog's title and form. */
 function dialogContent(
   dialog: ModalDialog,
@@ -28,9 +35,8 @@ function dialogContent(
   switch (dialog.kind) {
     case "handoff":
       return {
-        title: dialog.target
-          ? `Ask Claude Code about this ${dialog.target.kind}`
-          : "Bring task to Claude Code",
+        title: dialog.target ? "Ask Claude Code" : "Bring to Claude Code",
+        subtitle: handoffSubtitle(dialog),
         form: <HandoffForm dialog={dialog} />,
       };
     case "pending-updates":
@@ -47,11 +53,6 @@ function dialogContent(
             ? "Stop and archive task?"
             : `Stop and archive ${dialog.tasks.length} tasks?`,
         form: <ArchiveForm dialog={dialog} />,
-      };
-    case "file":
-      return {
-        title: dialog.path,
-        form: <FileDialogPage task={dialog.task} path={dialog.path} />,
       };
     case "worktree":
       return {
@@ -78,7 +79,8 @@ function dialogContent(
         ...(view().state.conversation ? { subtitle: THREAD_TASK_NOTE } : {}),
         form: <DelegateForm dialog={dialog} />,
       };
-    // Requests and attachments open in place.
+    // The pane uses its own request and preview pages.
+    case "file":
     case "respond":
     case "attachment":
     case "draft-attachment":

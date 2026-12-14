@@ -103,11 +103,14 @@ before `onSubmit` and leaves the redraw to the handler. Use
 ## Page navigation and layout
 
 Route pages in `app/app.tsx`. A modal dialog replaces the current page in
-`app/dialog-page.tsx`. Use `Page` for a title and back action. Use `Frame` when
-a view needs its own header or footer and `FormFooter` for dialog actions. The
-terminal scrolls the body independently. On Desktop, keep controls in the page
-flow and put navigation at the end of Chat and Activity. Keep reading position
-in `runtime/chat-reader.ts`.
+`app/dialog-page.tsx`. Use `Page` for a title and back action, `Frame` for a
+custom header and `FormFooter` for dialog actions. Desktop scrolls the whole
+page. The terminal scrolls the body independently. Keep controls in the page
+flow and put the composer in the footer.
+
+Route task pages in `features/inspector/task-page.tsx`. The desk and
+Conversation share the Chat data. Only the full Conversation marks messages
+read. Keep scrolling and reading position in `runtime/chat-reader.ts`.
 
 Use `Box` and `Text` from `ui/elements.ts`. Give long labels room to shrink and
 keep actions visible. Let controls wrap or stack with `Labeled` and `isRoomy()`.
