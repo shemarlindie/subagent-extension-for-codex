@@ -8,10 +8,7 @@ without React, a DOM or Node.js. The mod shares the
 
 ## Claude Code API
 
-The plugin requires Claude Code **2.1.341** or later. On December 12, 2026, we
-checked Claude Code's declarations, ran terminal sessions and simulated
-graphical surfaces on **2.1.341** and **2.1.345**. See
-[host verification](host-capabilities.md#claude-code) for live coverage.
+The plugin requires Claude Code **2.1.341** or later.
 
 Use `setTimeout` and `setInterval` with a callback and a delay in milliseconds.
 The mod build maps them to `$.clock.after` and `$.clock.every`. Pass the
@@ -78,8 +75,8 @@ needs to survive.
 
 Prefix local keys by lifetime. `runtime/panel.ts` clears `page:` when the page
 changes, `dialog:` when a dialog closes or changes kind, and `preview:` when the
-task changes. Include a row ID for independent values. Closing the pane keeps
-the panel alive.
+task changes. Closing the composer clears `new-task:`. Include a row ID for
+independent values. Closing the pane keeps the panel alive.
 
 Use `local.set` to change a value and request a redraw. Use `local.hold` when
 another operation already requests one. Use `updateSession` to patch session

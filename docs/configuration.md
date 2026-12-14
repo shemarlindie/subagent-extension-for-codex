@@ -184,9 +184,10 @@ support before the task runs. See
 [Raise a task budget](task-continuation.md#raise-a-task-budget) for existing
 tasks.
 
-Each host saves its own default provider. If you disable it, new tasks use the
-first enabled provider. The panel hides disabled providers’ model defaults but
-keeps them saved.
+Each host saves its own default provider. The browser console shares Codex’s
+choice. If you disable the selected provider, new tasks use the first enabled
+provider. The panel hides disabled providers’ model defaults but keeps them
+saved.
 
 ### Copy settings between computers
 

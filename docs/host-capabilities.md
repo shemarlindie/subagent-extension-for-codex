@@ -179,7 +179,8 @@ successful `start_task` result with a task ID for this conversation.
   Desktop, VS Code and mobile receive plain text for `file:` links.
 - Desktop and supported terminals can display PNGs. VS Code and mobile show the
   image description. The pane can display SVGs outside the terminal. HTML and
-  JPEG visuals have no inline preview.
+  JPEG visuals have no inline preview. If an image exceeds the drawing limit,
+  the pane shows a message in its place.
 - Desktop shows message actions on hover or keyboard focus. The terminal keeps
   them visible.
 - Menus open in place in the terminal. Press Tab to move between buttons and
