@@ -71,6 +71,13 @@ function replaceCitations(node: MarkdownNode) {
   });
 }
 
+/** Encode a literal path without closing the Markdown target or starting a query or fragment. */
+export const markdownPath = (path: string) =>
+  encodeURI(path).replace(
+    /[?#()]/g,
+    (char) => "%" + char.charCodeAt(0).toString(16),
+  );
+
 /**
  * Markdown with each file citation as a link to its path, and without private
  * markers, for renderers that take Markdown text.
@@ -81,9 +88,7 @@ export const linkCitations = (text: string) =>
     .replace(FILE_CITATION, (citation, attributes: string) => {
       const path = PATH_ATTRIBUTE.exec(attributes)?.[1];
 
-      return path
-        ? `[${fileName(path)}](${encodeURI(path).replace(/[()]/g, encodeURIComponent)})`
-        : citation;
+      return path ? `[${fileName(path)}](${markdownPath(path)})` : citation;
     });
 
 /**

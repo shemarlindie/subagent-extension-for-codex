@@ -38,9 +38,16 @@ async function attach(draft: DraftFilesProps, input: string) {
   const { scope, id } = draft;
   const { host, local } = view();
   // Dragging a file into a terminal pastes its path, quoted or escaped.
-  const typed = input.trim().replace(/^(['"])(.*)\1$/, "$2");
-  if (!typed) return;
-  const path = typed.replace(/\\(.)/g, "$1");
+  const typed = input.trim();
+  const quoted = /^(['"])(.*)\1$/.exec(typed);
+
+  const path =
+    quoted?.[1] === "'"
+      ? quoted[2]
+      : (quoted?.[2] ?? typed).replace(/\\(.)/g, "$1");
+
+  if (!path) return;
+
   const name = fileName(path);
   // The size is known only once the file is read.
   const entry: DraftFile = { id: ++nextId, name, size: 0 };
@@ -110,7 +117,7 @@ export function DraftFiles(draft: DraftFilesProps) {
   const { controller, local } = view();
   const { files = [], fileErrors = [] } = controller.session.get(scope, id);
   const key = pathKey(draft);
-  const path = local.get<string | undefined>(key, undefined);
+  const path = local.get<string>(key);
 
   if (!files.length && !fileErrors.length && path === undefined) return null;
 

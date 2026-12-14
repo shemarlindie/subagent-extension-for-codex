@@ -1,4 +1,7 @@
-import { linkCitations } from "../../../../../panel/features/file-preview/markdown/codex-citations.ts";
+import {
+  linkCitations,
+  markdownPath,
+} from "../../../../../panel/features/file-preview/markdown/codex-citations.ts";
 import {
   linkedFilePath,
   linkKind,
@@ -9,8 +12,7 @@ import { Markdown } from "../../ui/elements.ts";
 const LINK_TARGET = /\]\(([^()\s]+)\)/g;
 
 /** A file URL for surfaces that support local links. */
-export const fileUrl = (path: string) =>
-  `file://${encodeURI(path.replaceAll("\\", "/")).replace(/[?#()]/g, encodeURIComponent)}`;
+export const fileUrl = (path: string) => `file://${markdownPath(path)}`;
 
 /** Points file links at the task's workspace, since surfaces open only URLs. */
 function linkFiles(text: string, folder: string | undefined) {
