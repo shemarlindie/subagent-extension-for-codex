@@ -26,8 +26,6 @@ import { view } from "../../ui/view.ts";
 import { CheckoutChoice } from "./checkout-choice.tsx";
 import type { NewTaskDraft } from "./new-task-draft.ts";
 
-export const NEW_TASK_ERROR = "new-task:error";
-
 type NewTaskOptionsProps = { newTask: NewTaskState; draft: NewTaskDraft };
 
 /** Chooses among the checkouts in scope. */
@@ -48,6 +46,7 @@ function ProjectChoice({ newTask, draft }: NewTaskOptionsProps) {
 
   return (
     <CheckoutChoice
+      scope="new-task"
       id="new-task-project"
       projects={projects}
       value={draft.values.repository}
@@ -71,7 +70,7 @@ function ProjectChoice({ newTask, draft }: NewTaskOptionsProps) {
 
 /** Chooses the model, reasoning and permission mode the profile sets. */
 function ProfileSettings({ newTask, draft }: NewTaskOptionsProps) {
-  const { controller, local, state } = view();
+  const { controller, state } = view();
   const { values, worker, project, options, permission, update } = draft;
   const { statuses, defaults } = newTask;
   const models = modelOptions(project.workers);
@@ -108,7 +107,7 @@ function ProfileSettings({ newTask, draft }: NewTaskOptionsProps) {
     value: string,
     label?: string,
   ) => {
-    local.hold(NEW_TASK_ERROR, undefined);
+    draft.feedback.set();
     let current = {
       profile: values.profile,
       model: values.model,
@@ -130,7 +129,7 @@ function ProfileSettings({ newTask, draft }: NewTaskOptionsProps) {
       { name, value, ...(label ? { label } : {}) },
     );
 
-    if (failure) local.set(NEW_TASK_ERROR, failure);
+    if (failure) draft.feedback.set(failure);
   };
 
   return (

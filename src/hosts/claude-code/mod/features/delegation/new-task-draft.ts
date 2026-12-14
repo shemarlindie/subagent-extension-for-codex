@@ -20,6 +20,7 @@ import {
 import { permissionField } from "../../../../../panel/features/delegation/task-permission.ts";
 import { updateSession, view } from "../../ui/view.ts";
 import { projectWorkers } from "./project-workers.ts";
+import { startFeedback } from "./start-feedback.ts";
 
 /** The project last added from this composer, which becomes its choice once. */
 const ADDED = "new-task:added";
@@ -122,6 +123,13 @@ export function newTaskDraft(newTask: NewTaskState) {
   return {
     id,
     choices,
+    feedback: startFeedback(
+      local,
+      "new-task",
+      newTask.request,
+      repository,
+      worker.provider,
+    ),
     values: { ...values, repository },
     worker,
     project,

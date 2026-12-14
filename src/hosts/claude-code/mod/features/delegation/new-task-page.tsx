@@ -1,7 +1,4 @@
-import type {
-  FolderDecision,
-  TrustPrompt,
-} from "../../../../../core/shared/projects/folder-trust.ts";
+import type { FolderDecision } from "../../../../../core/shared/projects/folder-trust.ts";
 import { readOnlyRole } from "../../../../../core/shared/tasks/model.ts";
 import type { NewTaskState } from "../../../../../panel/app/state/types.ts";
 import { isLoaded } from "../../../../../panel/features/attachments/draft-file.ts";
@@ -22,9 +19,7 @@ import { view } from "../../ui/view.ts";
 import { AttachButton, DraftFiles } from "../attachments/draft-files.tsx";
 import { FolderTrustPrompt } from "../projects/folder-trust-prompt.tsx";
 import { newTaskDraft } from "./new-task-draft.ts";
-import { NEW_TASK_ERROR, NewTaskOptions } from "./new-task-options.tsx";
-
-const TRUST = "new-task:trust";
+import { NewTaskOptions } from "./new-task-options.tsx";
 
 /** Says how a task will edit a project with no commit, when it matters. */
 export const WorkspaceNote = (props: Parameters<typeof workspaceNote>[0]) => {
@@ -44,15 +39,14 @@ export const WorkspaceNote = (props: Parameters<typeof workspaceNote>[0]) => {
  * the Advanced task form with the same choices.
  */
 export function NewTaskPage({ newTask }: { newTask: NewTaskState }) {
-  const { controller, state, local } = view();
+  const { controller, state } = view();
   const draft = newTaskDraft(newTask);
   const { id, values, worker, project } = draft;
   const { files = [] } = controller.session.get("newTask", id);
   const { statuses, defaults, errors } = newTask;
   const reads = Object.values(statuses);
   const { ready, info } = taskWorkerStatus(state.workers, worker);
-  const prompt = local.get<TrustPrompt | undefined>(TRUST, undefined);
-  const error = local.get<string | undefined>(NEW_TASK_ERROR, undefined);
+  const { prompt, error, set } = draft.feedback;
 
   const canStart =
     ready &&
@@ -66,7 +60,7 @@ export function NewTaskPage({ newTask }: { newTask: NewTaskState }) {
     const { draft: latest } = controller.session.get("newTask", id);
     const description = latest.description?.trim();
     if (!canStart || !description) return;
-    local.hold(NEW_TASK_ERROR, undefined);
+    set();
 
     const failure = await controller.newTasks.start(
       {
@@ -81,9 +75,7 @@ export function NewTaskPage({ newTask }: { newTask: NewTaskState }) {
       decision,
     );
 
-    const message = typeof failure === "string" ? failure : undefined;
-    local.hold(TRUST, message ? undefined : failure);
-    local.set(NEW_TASK_ERROR, message);
+    set(failure);
   };
 
   const advanced = () => {
@@ -155,7 +147,7 @@ export function NewTaskPage({ newTask }: { newTask: NewTaskState }) {
           <FolderTrustPrompt
             prompt={prompt}
             onChoose={start}
-            onCancel={() => local.set(TRUST, undefined)}
+            onCancel={() => set()}
           />
         )}
       </Box>

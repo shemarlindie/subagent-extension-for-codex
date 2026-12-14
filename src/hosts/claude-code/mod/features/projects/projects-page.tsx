@@ -28,14 +28,14 @@ import { ProjectArchive } from "./project-archive.tsx";
 
 const ARCHIVE = "page:projects:archive";
 
-const renameKey = (repository: string) => `project-name:${repository}`;
-const trustKey = (repository: string) => `project-trust:${repository}`;
+const renameKey = (repository: string) => `page:projects:name:${repository}`;
+const trustKey = (repository: string) => `page:projects:trust:${repository}`;
 
 /** The folder's Codex trust, with the choice to change it. */
 function ProjectTrust({ repository }: { repository: string }) {
   const { controller, local } = view();
   const key = trustKey(repository);
-  const prompt = local.get<Partial<TrustPrompt> | undefined>(key, undefined);
+  const prompt = local.get<Partial<TrustPrompt>>(key);
   if (!prompt) return null;
 
   const save = async (decision: FolderDecision) => {
@@ -45,8 +45,10 @@ function ProjectTrust({ repository }: { repository: string }) {
         { provider: "codex", ...decision },
       );
 
+      if (local.get(key) !== prompt) return;
       local.set(key, result.error ? result : undefined);
     } catch (error) {
+      if (local.get(key) !== prompt) return;
       local.set(key, { ...prompt, error: errorMessage(error) });
     }
   };
@@ -65,7 +67,8 @@ function ProjectTrust({ repository }: { repository: string }) {
 async function readTrust(repository: string) {
   const { controller, local } = view();
   const key = trustKey(repository);
-  local.set(key, {});
+  const reading = {};
+  local.set(key, reading);
 
   try {
     const trust = await controller.tool<FolderTrust>("app_read_folder_trust", {
@@ -73,9 +76,11 @@ async function readTrust(repository: string) {
       repository,
     });
 
-    local.set(key, { folder_trust: trust });
+    if (local.get(key) === reading) local.set(key, { folder_trust: trust });
   } catch (error) {
-    local.set(key, { error: errorMessage(error) });
+    if (local.get(key) === reading) {
+      local.set(key, { error: errorMessage(error) });
+    }
   }
 }
 
@@ -83,7 +88,7 @@ async function readTrust(repository: string) {
 function ProjectName({ project }: { project: Project }) {
   const { controller, local } = view();
   const key = renameKey(project.repository);
-  const draft = local.get<string | undefined>(key, undefined);
+  const draft = local.get<string>(key);
   const name = projectDisplayName(project);
 
   if (draft === undefined) return <Text weight="medium">{name}</Text>;
@@ -95,7 +100,7 @@ function ProjectName({ project }: { project: Project }) {
       value.trim() === name ||
       (await controller.projects.manage(project.repository, value))
     ) {
-      local.set(key, undefined);
+      if (local.get(key) === value) local.set(key, undefined);
     }
   };
 
@@ -223,7 +228,7 @@ export function ProjectsPage() {
   const { projects, projectsLoaded, busy, formError } = state;
   const { registered, inherited, missing } = managedProjects(projects);
 
-  const archive = local.get<string | undefined>(ARCHIVE, undefined);
+  const archive = local.get<string>(ARCHIVE);
   const row = registered.find(({ repository }) => repository === archive);
 
   const archived =

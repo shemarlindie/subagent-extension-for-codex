@@ -1,7 +1,4 @@
-import type {
-  FolderDecision,
-  TrustPrompt,
-} from "../../../../../core/shared/projects/folder-trust.ts";
+import type { FolderDecision } from "../../../../../core/shared/projects/folder-trust.ts";
 import { readOnlyRole } from "../../../../../core/shared/tasks/model.ts";
 import { titleCase } from "../../../../../core/shared/text.ts";
 import type { DelegateDialog } from "../../../../../panel/app/state/types.ts";
@@ -42,9 +39,7 @@ import { delegateDraft, type DelegateDraft } from "./delegate-draft.ts";
 import { ModelFields } from "./model-fields.tsx";
 import { WorkspaceNote } from "./new-task-page.tsx";
 import { PermissionFields } from "./permission-fields.tsx";
-
-const TRUST = "dialog:trust";
-const ERROR = "dialog:error";
+import { startFeedback } from "./start-feedback.ts";
 
 export type DelegateFieldProps = {
   dialog: DelegateDialog;
@@ -74,6 +69,7 @@ function ProjectFields({ dialog, draft }: DelegateFieldProps) {
   return (
     <Box flexDirection="column" gap="xs">
       <CheckoutChoice
+        scope="dialog"
         id="delegate-project"
         projects={projects}
         value={repository}
@@ -186,17 +182,23 @@ export function DelegateForm({ dialog }: { dialog: DelegateDialog }) {
   const { statuses, errors } = dialog;
   const { ready, info } = taskWorkerStatus(state.workers, worker);
   const profiles = workerProfiles(state.workers);
-  const prompt = local.get<TrustPrompt | undefined>(TRUST, undefined);
-  const error = local.get<string | undefined>(ERROR, undefined);
+
+  const { prompt, error, set } = startFeedback(
+    local,
+    "dialog",
+    dialog.request,
+    values.repository,
+    worker.provider,
+  );
 
   const canSubmit = ready && delegateReadsReady(dialog) && !project.pending;
 
   const start = async (decision?: FolderDecision) => {
     const reason = invalidReason(draft);
-    local.set(ERROR, reason);
+    set(reason);
     if (reason) return;
 
-    const finished = await controller.submit(async () => {
+    await controller.submit(async () => {
       const result = await controller.newTasks.requestTask(
         values,
         worker.provider,
@@ -206,12 +208,10 @@ export function DelegateForm({ dialog }: { dialog: DelegateDialog }) {
       );
 
       if (!("folder_trust" in result)) return result;
-      local.set(TRUST, result);
+      set(result);
 
       return false;
     }, true);
-
-    if (!finished) local.set(TRUST, undefined);
   };
 
   return (
@@ -281,7 +281,7 @@ export function DelegateForm({ dialog }: { dialog: DelegateDialog }) {
         <FolderTrustPrompt
           prompt={prompt}
           onChoose={start}
-          onCancel={() => local.set(TRUST, undefined)}
+          onCancel={() => set()}
         />
       )}
       {error && <Failure>{error}</Failure>}

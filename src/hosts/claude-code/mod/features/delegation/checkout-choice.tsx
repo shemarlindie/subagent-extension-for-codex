@@ -6,7 +6,7 @@ import {
 } from "../../../../../panel/features/delegation/fields/checkout-options.ts";
 import type { Project } from "../../../../../panel/features/projects/types.ts";
 import { Action } from "../../ui/action.tsx";
-import { DisclosureRow } from "../../ui/disclosure.tsx";
+import { disclosureLabel, DisclosureRow } from "../../ui/disclosure.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
@@ -17,6 +17,7 @@ import { view } from "../../ui/view.ts";
 
 type CheckoutChoiceProps = {
   id: string;
+  scope: "new-task" | "dialog";
   projects: Project[];
   value: string;
   loading: boolean;
@@ -28,6 +29,7 @@ type CheckoutChoiceProps = {
 /** Both task forms choose an explicit checkout. Search includes folded worktrees. */
 export function CheckoutChoice({
   id,
+  scope,
   projects,
   value,
   loading,
@@ -36,14 +38,14 @@ export function CheckoutChoice({
   children,
 }: CheckoutChoiceProps) {
   const { local } = view();
-  const key = id === "delegate-project" ? "dialog:checkout" : "page:checkout";
+  const key = `${scope}:checkout`;
   const query = local.get(key + ":query", "");
   const search = query.trim().toLowerCase();
 
   const options = checkoutOptions(
     projects,
     value,
-    local.get<CheckoutExpansion | undefined>(key + ":group", undefined),
+    local.get<CheckoutExpansion>(key + ":group"),
     (group) => local.set(key + ":group", group),
   );
 
@@ -98,7 +100,7 @@ export function CheckoutChoice({
             disclosure ? (
               <RowButton
                 id={id + "-group-" + project.repository}
-                label={label}
+                label={disclosureLabel(label, disclosure.expanded)}
                 onPress={disclosure.toggle}
               >
                 <DisclosureRow title={label} open={disclosure.expanded} />
