@@ -27,7 +27,6 @@ function SignInNotice({ worker }: { worker: Worker }) {
     >
       <IconAction
         icon="close"
-        iconSize={9}
         id={`sign-in-dismiss-${worker.provider}`}
         label="Dismiss"
         onPress={() => {

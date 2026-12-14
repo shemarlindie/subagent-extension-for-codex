@@ -28,8 +28,8 @@ export function ReviewStep({ dialog, draft, prompt, go }: ReviewStepProps) {
     : undefined;
 
   return (
-    <Box flexDirection="column" gap="lg">
-      <Box flexDirection="column" gap="xs">
+    <Box flexDirection="column" gap="md">
+      <Box flexDirection="column">
         <NavRow
           id="delegate-review-workspace"
           icon="code"
@@ -46,6 +46,7 @@ export function ReviewStep({ dialog, draft, prompt, go }: ReviewStepProps) {
         />
         <NavRow
           id="delegate-review-limits"
+          icon="timer"
           label="Limits"
           detail={limitsSummary(values)}
           onPress={() => go("limits")}

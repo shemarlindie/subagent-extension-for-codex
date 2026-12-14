@@ -21,9 +21,9 @@ function PinnedTask({ task, index, pinned }: PinnedTaskProps) {
   const move = (before?: Task) => pins.move(task, before?.id);
 
   return (
-    <Box key={task.id} flexDirection="column" gap="xs" paddingX="xs">
+    <Box key={task.id} flexDirection="column" gap="xs">
       <TaskTitle task={task} />
-      <Box columnGap="xs" rowGap="xs" alignItems="center" flexWrap="wrap">
+      <Box gap="xs" alignItems="center" flexWrap="wrap">
         {index > 0 && (
           <Action
             id={`pin-up-${task.id}`}

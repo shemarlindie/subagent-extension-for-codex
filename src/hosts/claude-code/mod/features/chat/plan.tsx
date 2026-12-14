@@ -45,13 +45,9 @@ export const PlanSteps = ({
             lines
             mark={
               working && status === "in_progress" ? (
-                <Icon name="progress" size={14} spin={2400} />
+                <Icon name="progress" spin={2400} />
               ) : (
-                <Icon
-                  name={ICONS[status]}
-                  size={14}
-                  dim={status !== "in_progress"}
-                />
+                <Icon name={ICONS[status]} dim={status !== "in_progress"} />
               )
             }
           >
@@ -70,9 +66,6 @@ export const PlanSteps = ({
 
 const openPlan = () => showPage("plan");
 
-const planTitle = (plan: TaskPlan) =>
-  plan.stale ? "Plan from before your last message" : "Plan";
-
 /** Preview the steps around the one in progress, with room for requests. */
 export function PlanCard({
   plan,
@@ -83,7 +76,7 @@ export function PlanCard({
 }) {
   const { steps } = plan;
   const { done, total, current } = planProgress(steps);
-  const title = planTitle(plan);
+  const title = plan.stale ? "Previous plan" : "Plan";
   const detail = `${done} of ${total}`;
 
   if (compact) {
@@ -108,9 +101,7 @@ export function PlanCard({
   return (
     <Card appearance="outline">
       <Box alignItems="center" columnGap="sm">
-        <Box flexShrink={1}>
-          <Text weight="medium">{title}</Text>
-        </Box>
+        <Text weight="medium">{title}</Text>
         <Help>{detail}</Help>
         <Box flexGrow={1} />
         <Action id="plan" quiet label="Full plan" onPress={openPlan} />
@@ -131,12 +122,12 @@ export function FullPlan({ task }: { task: Task }) {
 
   return (
     <Page
-      title={plan ? planTitle(plan) : "Plan"}
+      title={plan?.stale ? "Plan from before your last message" : "Plan"}
       {...taskHeading(task)}
       footer={<NavRow id="plan-activity" {...taskLinks.activity} />}
     >
       {plan && progress ? (
-        <>
+        <Box flexDirection="column" gap="sm">
           <Text weight="semibold">
             {progress.done} of {progress.total} complete · Turn {task.turn}
           </Text>
@@ -144,7 +135,7 @@ export function FullPlan({ task }: { task: Task }) {
             steps={plan.steps}
             working={!plan.stale && task.status === "running"}
           />
-        </>
+        </Box>
       ) : (
         <NavRow
           id="plan-history"

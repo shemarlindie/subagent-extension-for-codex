@@ -41,16 +41,11 @@ function linkFiles(text: string, folder?: string) {
 
 type WorkerMarkdownProps = {
   text: string;
-  dim?: boolean;
   /** Where the text's relative file links start. */
   folder?: string;
 };
 
 /** Resolves relative file references in worker Markdown. */
-export const WorkerMarkdown = ({
-  text,
-  folder,
-  dim = false,
-}: WorkerMarkdownProps) => (
-  <Markdown text={linkFiles(text, folder)} dimColor={dim} />
+export const WorkerMarkdown = ({ text, folder }: WorkerMarkdownProps) => (
+  <Markdown text={linkFiles(text, folder)} />
 );

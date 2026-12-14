@@ -3,8 +3,7 @@ import { Actions } from "../../ui/actions.tsx";
 import { Box } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
-import { Labeled } from "../../ui/labeled.tsx";
-import { Stacked } from "../../ui/stacked.tsx";
+import { Labeled, Stacked } from "../../ui/labeled.tsx";
 import { view } from "../../ui/view.ts";
 
 const PASTED = "page:pasted";

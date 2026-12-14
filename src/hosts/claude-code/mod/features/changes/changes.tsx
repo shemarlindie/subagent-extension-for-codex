@@ -68,7 +68,7 @@ function MissingEdits({ task, data }: { task: Task; data: ChangeList }) {
 
   if (!task.no_git) {
     return (
-      <Marked mark={<Icon name="alert" size={14} />}>
+      <Marked mark={<Icon name="alert" />}>
         <Box flexShrink={1}>
           <Help>Some changes made by commands weren’t recorded.</Help>
         </Box>

@@ -13,15 +13,15 @@ import { CommandLine } from "../../ui/command-line.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
+import { Labeled } from "../../ui/labeled.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
 import { Section } from "../../ui/section.tsx";
-import { Stacked } from "../../ui/stacked.tsx";
 import { view } from "../../ui/view.ts";
 
 const nameKey = (repository: string) => `page:projects:name:${repository}`;
 
 /** Says why a project's tasks edit its folder directly. */
-function GitNote({ project }: { project: Project }) {
+function gitNote(project: Project) {
   if (project.git === "none") {
     return (
       <Box flexDirection="column">
@@ -49,6 +49,10 @@ function GitNote({ project }: { project: Project }) {
 function Status({ project }: { project: Project }) {
   const branch = checkoutLabel(project);
 
+  const git = gitNote(project);
+  const parent = project.kind === "parent";
+  if (!project.missing && !parent && !branch && !git) return null;
+
   return (
     <Box flexDirection="column" gap="xs">
       {project.missing && (
@@ -56,11 +60,11 @@ function Status({ project }: { project: Project }) {
           The folder is missing. Restore it or remove the project.
         </Failure>
       )}
-      {project.kind === "parent" && (
+      {parent && (
         <Help>Parent approval. Tasks can use any folder inside it.</Help>
       )}
       {branch && <Help>Linked worktree on {branch}</Help>}
-      <GitNote project={project} />
+      {git}
     </Box>
   );
 }
@@ -146,7 +150,7 @@ export function ProjectDetails({
       }
     >
       {state.formError && <Failure>{state.formError}</Failure>}
-      <Stacked label="Project name">
+      <Labeled label="Project name">
         <Field
           id="project-name"
           placeholder={name}
@@ -154,7 +158,7 @@ export function ProjectDetails({
           onInput={(text) => local.set(key, text)}
           onSubmit={rename}
         />
-      </Stacked>
+      </Labeled>
       <Status project={project} />
       <Box flexDirection="column">
         {codex && !project.missing && project.kind === "repository" && (
@@ -169,12 +173,13 @@ export function ProjectDetails({
         <NavRow
           id="project-archive"
           label="Archived tasks"
-          icon="agent"
+          icon="archive"
           disabled={!state.connected}
           onPress={onArchive}
         />
         <NavRow
           id="project-remove"
+          icon="folder"
           label="Remove project"
           subtitle={project.missing ? undefined : "Its folder stays on disk"}
           disabled={disabled}

@@ -91,9 +91,10 @@ memory and redraw.
   button active.
 - Use `Switch` for settings, `Checkbox` for selection or explicit consent and
   `Choice` for a list of values.
-- Use `Tabs` for views and filters, `Menu` for secondary actions and
-  `Disclosure` for expandable content. Pass expensive content as a function so
-  closed sections do no work.
+- Use `Tabs` to switch views and `NavRow` for destinations. Set `immediate` for
+  actions that stay on the page.
+- Use `Disclosure` for expandable content. Pass expensive content as a function
+  so closed sections do no work.
 
 Use `Field` for text. Echoing a value on every redraw can overwrite newer
 keystrokes. `Field` tracks what the surface already shows, calls `onInput`
@@ -119,9 +120,9 @@ narrow desktop pane still supports graphical controls.
 
 Use the host's spacing and color tokens. Reuse `Icon` with a terminal glyph and
 artwork from `assets/icons/` when available. Use `motion` to respect reduced
-motion. On desktop, `isInteractive` lets animated SVGs keep running across
-redraws. VS Code ignores the flag. Keep interactive SVGs outside buttons and
-supply a text alternative yourself in the terminal, which omits SVGs.
+motion. Use non-interactive SVGs for icons. Interactive frames can show a white
+background in dark mode. Supply a text alternative in the terminal, which omits
+SVGs.
 
 ## Loading and pending UI
 

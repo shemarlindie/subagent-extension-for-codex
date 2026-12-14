@@ -71,12 +71,7 @@ export function TaskRow({ task, current, project, pick }: TaskRowProps) {
       label={rowLabel(task, pick?.picked)}
       onPress={pick ? pick.toggle : () => controller.selection.select(task.id)}
     >
-      {pick && (
-        <Icon
-          name={pick.picked ? "checkbox-on" : "checkbox-off"}
-          dim={!pick.picked}
-        />
-      )}
+      {pick && <Icon name={pick.picked ? "checkbox-on" : "checkbox-off"} />}
       {state.panelSettings.row_icons && (
         <Icon name={taskWorkerIconName(task.worker_profile)} dim />
       )}

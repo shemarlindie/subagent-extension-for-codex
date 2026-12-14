@@ -6,7 +6,7 @@ import { formatOutcomeTimestamp } from "../../../../../panel/features/tasks/chat
 import { formatDuration } from "../../../../../panel/features/tasks/list/duration.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Page } from "../../layout/page.tsx";
-import { Action, IconAction } from "../../ui/action.tsx";
+import { IconAction } from "../../ui/action.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
@@ -42,7 +42,7 @@ export function ReplyHeading({ task, message }: ReplyProps) {
   const { host, state } = view();
 
   return (
-    <Box columnGap="sm" alignItems="center">
+    <Box columnGap="xs" alignItems="center">
       <Text weight="medium">{providerName(task.provider, state.workers)}</Text>
       <Box flexGrow={1} flexShrink={1}>
         {message.timestamp && (
@@ -56,7 +56,8 @@ export function ReplyHeading({ task, message }: ReplyProps) {
         quiet
         onPress={(surface) => host.copy(message.text, surface)}
       />
-      <Action
+      <IconAction
+        icon="more"
         id={`turn-${message.id}`}
         quiet
         label="More"
@@ -77,47 +78,56 @@ export function ReplyActions({ task, message }: ReplyProps) {
       backLabel="Conversation"
       onBack={closePreview}
     >
-      <Action
-        id="reply-copy"
-        label="Copy"
-        icon="copy"
-        quiet
-        onPress={(surface) => host.copy(message.text, surface)}
-      />
-      {message.turn === task.turn && (
-        <NavRow id="reply-changes" {...taskLinks.changes} />
-      )}
-      <NavRow
-        id="reply-activity"
-        icon="current"
-        label="View activity"
-        onPress={() => {
-          view().local.forget("preview:inspect");
-
-          return controller.taskDetails.viewTurn(message.turn);
-        }}
-      />
-      {state.conversation && message.kind === "reply" && (
+      <Box flexDirection="column">
         <NavRow
-          id="ask-reply"
-          label="Ask Claude Code"
+          immediate
+          id="reply-copy"
+          label="Copy"
+          icon="copy"
+          onPress={(surface) => host.copy(message.text, surface)}
+        />
+        {message.turn === task.turn && (
+          <NavRow id="reply-changes" {...taskLinks.changes} />
+        )}
+        <NavRow
+          id="reply-activity"
+          icon="current"
+          label="View activity"
+          onPress={() => {
+            view().local.forget("preview:inspect");
+
+            return controller.taskDetails.viewTurn(message.turn);
+          }}
+        />
+        {state.conversation && message.kind === "reply" && (
+          <NavRow
+            id="ask-reply"
+            icon="send"
+            label="Ask Claude Code"
+            onPress={() =>
+              controller.prepareHandoff(
+                task,
+                { kind: "reply", id: message.id },
+                message.text,
+              )
+            }
+          />
+        )}
+        <NavRow
+          id="reply-unread"
+          icon="unread"
+          immediate
+          label="Mark unread from here"
           onPress={() =>
-            controller.prepareHandoff(
-              task,
-              { kind: "reply", id: message.id },
-              message.text,
-            )
+            controller.taskActions.unread.markUnreadFrom(task, message.event_id)
           }
         />
-      )}
-      <NavRow
-        id="reply-unread"
-        label="Mark unread from here"
-        onPress={() =>
-          controller.taskActions.unread.markUnreadFrom(task, message.event_id)
-        }
-      />
-      <NavRow id="reply-all" label="Conversation" onPress={closePreview} />
+        <NavRow
+          id="reply-all"
+          {...taskLinks.conversation}
+          onPress={closePreview}
+        />
+      </Box>
     </Page>
   );
 }

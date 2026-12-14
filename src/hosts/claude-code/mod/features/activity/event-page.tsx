@@ -122,7 +122,7 @@ function ChildActivity({ group, rows, rowProps }: ChildActivityProps) {
   const page = rowPage(`activity-child:${group.id}`, own);
 
   return (
-    <Box flexDirection="column" gap="xs">
+    <Box flexDirection="column">
       <Divider label="Activity" />
       {page.earlier && (
         <Box justifyContent="center">
@@ -159,7 +159,7 @@ function GroupDetails({ task, heading, shown, ...child }: GroupDetailsProps) {
   const { group, row, elapsed, attachments } = heading;
 
   return (
-    <Box flexDirection="column" gap="lg">
+    <Box flexDirection="column" gap="md">
       <Box flexDirection="column" gap="sm">
         <Status group={group} elapsed={elapsed} />
         {row.users.map(({ text }) => (

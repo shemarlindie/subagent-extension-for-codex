@@ -9,7 +9,7 @@ import { Actions } from "../../ui/actions.tsx";
 import { Card } from "../../ui/card.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Empty, Failure, Loading } from "../../ui/feedback.tsx";
-import { Field } from "../../ui/field.tsx";
+import { SearchField } from "../../ui/field.tsx";
 import { Checkbox } from "../../ui/option.tsx";
 import { view } from "../../ui/view.ts";
 import {
@@ -146,7 +146,7 @@ export function ProjectArchive({
       {read.error && <Failure>{read.error}</Failure>}
       {read.value && !all.length && <Empty>No archived tasks here.</Empty>}
       {all.length > 0 && (
-        <Field
+        <SearchField
           id="archive-search"
           placeholder="Find an archived task"
           value={query}
@@ -157,7 +157,7 @@ export function ProjectArchive({
         <Empty>No archived tasks match “{query.trim()}”.</Empty>
       )}
       {tasks.length > 0 && (
-        <Box columnGap="xs" rowGap="xs" flexWrap="wrap" alignItems="center">
+        <Box gap="xs" flexWrap="wrap" alignItems="center">
           <Box flexGrow={1}>
             <Checkbox
               id="archive-select-all"

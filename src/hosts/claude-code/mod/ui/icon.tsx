@@ -1,4 +1,5 @@
 import alert from "../../../../../assets/icons/alert-triangle.svg";
+import archive from "../../../../../assets/icons/archive.svg";
 import checkCircleFilled from "../../../../../assets/icons/check-circle-filled.svg";
 import chevronDown from "../../../../../assets/icons/chevron-down.svg";
 import childAgent from "../../../../../assets/icons/child-agent.svg";
@@ -9,6 +10,7 @@ import code from "../../../../../assets/icons/code.svg";
 import copy from "../../../../../assets/icons/copy.svg";
 import diffSearch from "../../../../../assets/icons/diff-search.svg";
 import expandDiagonal from "../../../../../assets/icons/expand-diagonal.svg";
+import eyeOff from "../../../../../assets/icons/eye-off.svg";
 import eye from "../../../../../assets/icons/eye.svg";
 import folder from "../../../../../assets/icons/folder-x.svg";
 import glasses from "../../../../../assets/icons/glasses.svg";
@@ -17,11 +19,13 @@ import moreCircle from "../../../../../assets/icons/more-circle.svg";
 import moreHorizontal from "../../../../../assets/icons/more-horizontal.svg";
 import paperPlane from "../../../../../assets/icons/paper-plane.svg";
 import paperclip from "../../../../../assets/icons/paperclip.svg";
+import pencil from "../../../../../assets/icons/pencil.svg";
 import pinOff from "../../../../../assets/icons/pin-off.svg";
 import pin from "../../../../../assets/icons/pin.svg";
 import quietConstellation from "../../../../../assets/icons/quiet-constellation.svg";
 import refresh from "../../../../../assets/icons/refresh.svg";
 import search from "../../../../../assets/icons/search.svg";
+import timer from "../../../../../assets/icons/timer.svg";
 import { Box, Svg, Text } from "./elements.ts";
 import { motion } from "./motion.ts";
 import { isTerminal } from "./view.ts";
@@ -44,6 +48,10 @@ function shared(file: string, size: number, turn = 0) {
 }
 
 const ICONS = {
+  archive: { text: "□", file: archive },
+  rename: { text: "✎", file: pencil },
+  unread: { text: "○", file: eyeOff },
+  timer: { text: "◷", file: timer },
   pin: { text: "✧", file: pin },
   unpin: { text: "×", file: pinOff },
   "expand-diagonal": { text: "↗", file: expandDiagonal },
@@ -69,18 +77,12 @@ const ICONS = {
   attach: { text: "+", file: paperclip },
   send: { text: "➤", file: paperPlane },
   copy: { text: "⧉", file: copy },
-  separator: {
-    text: "|",
-    width: 4,
-    shapes:
-      '<path d="M2 3v10" stroke-width="1" stroke-linecap="butt" opacity=".5"/>',
-  },
   refresh: { text: "↻", file: refresh },
   preview: { text: "⤢", file: eye },
   // The app has no such controls for a mod, so these are drawn here.
   "checkbox-off": {
     text: "☐",
-    shapes: '<rect x="2" y="2" width="12" height="12" rx="3" opacity=".5"/>',
+    shapes: '<rect x="2" y="2" width="12" height="12" rx="3"/>',
   },
   "checkbox-on": {
     text: "☑",
@@ -91,7 +93,7 @@ const ICONS = {
     text: "[ ]",
     width: 28,
     shapes:
-      '<rect x="1.6" y="1.6" width="24.8" height="12.8" rx="6.4" stroke-width="1.2" opacity=".6"/><circle cx="8" cy="8" r="4" fill="currentColor" stroke="none" opacity=".6"/>',
+      '<rect x="1.6" y="1.6" width="24.8" height="12.8" rx="6.4" stroke-width="1.2"/><circle cx="8" cy="8" r="4" fill="currentColor" stroke="none"/>',
   },
   "switch-on": {
     text: "[x]",
@@ -101,7 +103,7 @@ const ICONS = {
   },
   "radio-off": {
     text: "○",
-    shapes: '<circle cx="8" cy="8" r="6" opacity=".5"/>',
+    shapes: '<circle cx="8" cy="8" r="6" opacity=".7"/>',
   },
   "radio-on": {
     text: "●",
@@ -121,7 +123,12 @@ type IconProps = {
 };
 
 /** A small picture in the text's color. Its button or text says what it means. */
-export function Icon({ name, size = 12, dim = false, spin }: IconProps) {
+export function Icon({
+  name,
+  size = name === "close" ? 9 : 14,
+  dim = false,
+  spin,
+}: IconProps) {
   const icon: IconShape = ICONS[name];
   const { text, width = 16 } = icon;
   if (isTerminal()) return <Text dimColor={dim}>{text}</Text>;
@@ -140,7 +147,6 @@ export function Icon({ name, size = 12, dim = false, spin }: IconProps) {
         alt=""
         width={width}
         height={16}
-        isInteractive={Boolean(spin)}
       />
     </Box>
   );

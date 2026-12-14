@@ -95,7 +95,11 @@ export function ChildrenPage({ task }: { task: Task }) {
       }
     >
       {agents.length ? (
-        agents.map((child) => <ChildCard child={child} live />)
+        <Box flexDirection="column">
+          {agents.map((child) => (
+            <ChildCard child={child} live />
+          ))}
+        </Box>
       ) : (
         <NavRow
           id="child-history"

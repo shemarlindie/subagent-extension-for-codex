@@ -2,6 +2,7 @@ import type { SelectionAction } from "../../../../../panel/features/tasks/list/s
 import { Page } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
+import { Box } from "../../ui/elements.ts";
 import { Loading } from "../../ui/feedback.tsx";
 import { view } from "../../ui/view.ts";
 import { scopeSubtitle } from "./list-controls.tsx";
@@ -38,13 +39,22 @@ function SelectionActions({ selection }: { selection: ListSelection }) {
 
   return (
     <Actions>
-      <Action id="selected-done" label="Done" quiet onPress={selection.done} />
-      {action("read", "Mark read", selection.readCount)}
-      {action("unread", "Mark unread", selection.unreadCount)}
-      {unpins
-        ? action("unpin", "Unpin", selection.unpinCount)
-        : action("pin", "Pin", selection.pinCount)}
-      {action("archive", "Archive", selection.archiveCount)}
+      <Box alignItems="center" columnGap="xs">
+        {action("read", "Mark read", selection.readCount)}
+        {action("unread", "Mark unread", selection.unreadCount)}
+      </Box>
+      <Box alignItems="center" columnGap="xs">
+        {unpins
+          ? action("unpin", "Unpin", selection.unpinCount)
+          : action("pin", "Pin", selection.pinCount)}
+        {action("archive", "Archive", selection.archiveCount)}
+        <Action
+          id="selected-done"
+          label="Done"
+          primary
+          onPress={selection.done}
+        />
+      </Box>
     </Actions>
   );
 }

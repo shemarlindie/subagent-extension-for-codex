@@ -32,9 +32,8 @@ export function Option({
     <RowButton
       id={id}
       label={`${checked ? "✓ " : ""}${label}`}
-      onPress={() => {
-        if (!disabled) onPress();
-      }}
+      disabled={disabled}
+      onPress={onPress}
     >
       <Marked lines mark={<Icon name={icon} dim={disabled} />}>
         <Box flexDirection="column" flexShrink={1}>

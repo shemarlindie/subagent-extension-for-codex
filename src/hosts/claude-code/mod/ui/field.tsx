@@ -1,4 +1,5 @@
-import { Input } from "./elements.ts";
+import { IconAction } from "./action.tsx";
+import { Box, Input } from "./elements.ts";
 import { view } from "./view.ts";
 
 type FieldProps = {
@@ -78,5 +79,31 @@ export function Field({
         if (onSubmit) controller.run(async () => void (await onSubmit(text)));
       }}
     />
+  );
+}
+
+/** A single-line query with a clear action next to the native field. */
+export function SearchField(props: FieldProps) {
+  const { host } = view();
+
+  const clear = () => {
+    props.onInput("");
+
+    return host.focus(props.id);
+  };
+
+  return (
+    <Box alignItems="center" columnGap="xs">
+      <Field {...props} />
+      {props.value && (
+        <IconAction
+          id={props.id + "-clear"}
+          icon="close"
+          label="Clear search"
+          quiet
+          onPress={clear}
+        />
+      )}
+    </Box>
   );
 }

@@ -1,33 +1,30 @@
+import type { PressProps } from "./action.tsx";
 import { Box, Text } from "./elements.ts";
 import { Icon, type IconName } from "./icon.tsx";
 import { RowButton } from "./row-button.tsx";
 
-type NavRowProps = {
-  id: string;
-  label: string;
+type NavRowProps = PressProps & {
   icon?: IconName;
   subtitle?: string;
   detail?: string;
-  disabled?: boolean;
-  onPress: () => unknown;
+  /** Performs the action here instead of opening another page. */
+  immediate?: boolean;
 };
 
 /** A destination with a short preview and an optional count. */
 export function NavRow({
-  id,
-  label,
   icon,
   subtitle,
   detail,
-  disabled,
-  onPress,
+  immediate,
+  ...button
 }: NavRowProps) {
   return (
-    <RowButton id={id} label={label} disabled={disabled} onPress={onPress}>
+    <RowButton {...button}>
       {icon && <Icon name={icon} dim />}
       <Box flexGrow={1} flexShrink={1} flexDirection="column">
-        <Text weight="medium" wrap="truncate-end" dimColor={disabled}>
-          {label}
+        <Text weight="medium" wrap="truncate-end" dimColor={button.disabled}>
+          {button.label}
         </Text>
         {subtitle && (
           <Text size="footnote" dimColor wrap="truncate-end">
@@ -42,7 +39,7 @@ export function NavRow({
           </Text>
         </Box>
       )}
-      <Icon name="closed" size={13} dim />
+      {!immediate && <Icon name="closed" size={13} dim />}
     </RowButton>
   );
 }

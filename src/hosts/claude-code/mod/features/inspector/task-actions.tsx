@@ -4,30 +4,52 @@ import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Page } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
+import { EditField, type EditDraft } from "../../ui/edit-field.tsx";
+import { Box } from "../../ui/elements.ts";
 import { NavRow } from "../../ui/nav-row.tsx";
-import { RenameField } from "../../ui/rename-field.tsx";
 import { view } from "../../ui/view.ts";
 import { Handoff } from "./handoff.tsx";
 import { taskHeading, taskLinks } from "./navigation.ts";
 
+/** Edit the title in place. Only the originating task can close the field. */
+function RenameTask({ task }: { task: Task }) {
+  const { controller, local } = view();
+  const key = "preview:rename";
+  const draft = local.get<EditDraft>(key);
+
+  if (draft === undefined) {
+    return (
+      <NavRow
+        id="task-rename"
+        icon="rename"
+        immediate
+        label="Rename"
+        onPress={() => local.set(key, { text: task.title })}
+      />
+    );
+  }
+
+  return (
+    <Box flexDirection="column" paddingBottom="xs">
+      <EditField
+        id={key}
+        draft={draft}
+        original={task.title}
+        placeholder="Task title"
+        onSave={(title) => controller.taskActions.rename(task, title)}
+      />
+    </Box>
+  );
+}
+
 /** Task management, separate from the controls for the current turn. */
 export function TaskActions({ task }: { task: Task }) {
-  const { controller, local, state } = view();
+  const { controller, state } = view();
   const { taskActions } = controller;
-  const key = "preview:rename";
-  const draft = local.get<string>(key);
   const pinned = isPinned(task);
 
-  const archive = archivable(task) ? "Archive" : "Stop and archive";
-
-  const rename = async (value: string) => {
-    const title = value.trim();
-    if (title && title !== task.title) await taskActions.rename(task, title);
-
-    if (controller.getSnapshot().selected === task.id) {
-      local.set(key, undefined);
-    }
-  };
+  const immediate = Boolean(task.archived_at) || archivable(task);
+  const archive = immediate ? "Archive" : "Stop and archive";
 
   return (
     <Page
@@ -44,38 +66,32 @@ export function TaskActions({ task }: { task: Task }) {
         </Actions>
       }
     >
-      {draft === undefined ? (
+      <Box flexDirection="column">
+        <RenameTask task={task} />
         <NavRow
-          id="task-rename"
-          label="Rename"
-          onPress={() => local.set(key, task.title)}
+          id="task-pin"
+          immediate
+          icon={pinned ? "unpin" : "pin"}
+          label={pinned ? "Unpin" : "Pin"}
+          onPress={() => taskActions.pins.setPinned([task], !pinned)}
         />
-      ) : (
-        <RenameField
-          id={key}
-          placeholder="Task title"
-          draft={draft}
-          onSave={rename}
+        <NavRow
+          id="task-read"
+          icon={task.unread ? "preview" : "unread"}
+          immediate
+          label={task.unread ? "Mark read" : "Mark unread"}
+          onPress={() => taskActions.unread.toggle(task)}
         />
-      )}
-      <NavRow
-        id="task-pin"
-        icon={pinned ? "unpin" : "pin"}
-        label={pinned ? "Unpin" : "Pin"}
-        onPress={() => taskActions.pins.setPinned([task], !pinned)}
-      />
-      <NavRow
-        id="task-read"
-        label={task.unread ? "Mark read" : "Mark unread"}
-        onPress={() => taskActions.unread.toggle(task)}
-      />
-      <NavRow id="task-details" {...taskLinks.details} />
-      <Handoff task={task} />
-      <NavRow
-        id="task-archive"
-        label={task.archived_at ? "Unarchive" : archive}
-        onPress={() => taskActions.archive.toggle(task)}
-      />
+        <NavRow id="task-details" {...taskLinks.details} />
+        <Handoff task={task} />
+        <NavRow
+          id="task-archive"
+          icon="archive"
+          immediate={immediate}
+          label={task.archived_at ? "Unarchive" : archive}
+          onPress={() => taskActions.archive.toggle(task)}
+        />
+      </Box>
     </Page>
   );
 }

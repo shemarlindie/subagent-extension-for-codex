@@ -25,7 +25,7 @@ import { Actions } from "../../ui/actions.tsx";
 import { Divider } from "../../ui/divider.tsx";
 import { Box } from "../../ui/elements.ts";
 import { Failure, Help, Loading } from "../../ui/feedback.tsx";
-import { Field } from "../../ui/field.tsx";
+import { SearchField } from "../../ui/field.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
 import { Notice } from "../../ui/notice.tsx";
 import { view } from "../../ui/view.ts";
@@ -270,7 +270,7 @@ function Home({ entries, search, total, save }: HomeProps) {
       <Status total={total} />
       {entries && (
         <Box flexDirection="column" gap="sm">
-          <Field
+          <SearchField
             id="settings-search"
             placeholder="Search settings"
             value={query}

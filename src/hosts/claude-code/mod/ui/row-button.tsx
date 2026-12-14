@@ -1,9 +1,9 @@
 import type { RenderChildren } from "claude-code";
 
-import { actionPress } from "./action.tsx";
+import { actionPress, type PressProps } from "./action.tsx";
 import { Box, Button } from "./elements.ts";
 import { MARK_COLUMNS } from "./marked.tsx";
-import { isTerminal } from "./view.ts";
+import { isShort, isTerminal } from "./view.ts";
 
 /** Where a button's content starts in the terminal, which pads it further. */
 const TERMINAL_INSET = 2;
@@ -11,12 +11,7 @@ const TERMINAL_INSET = 2;
 /** The room before a row's content, for a row that isn't a button. */
 export const rowInset = () => (isTerminal() ? TERMINAL_INSET : "xs");
 
-type RowButtonProps = {
-  id: string;
-  /** Names the row for assistive tools. */
-  label: string;
-  disabled?: boolean;
-  onPress: () => unknown;
+type RowButtonProps = PressProps & {
   children: RenderChildren;
 };
 
@@ -29,7 +24,12 @@ export const RowButton = ({
   children,
 }: RowButtonProps) => (
   <Button key={id} label={label} plain onPress={actionPress(onPress, disabled)}>
-    <Box paddingX="xs" paddingY="xs" columnGap="sm" alignItems="center">
+    <Box
+      paddingX="xs"
+      paddingY={isShort() ? 0.4 : "sm"}
+      columnGap={1}
+      alignItems="center"
+    >
       {children}
     </Box>
   </Button>

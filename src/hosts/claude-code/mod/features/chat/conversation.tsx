@@ -1,4 +1,7 @@
-import type { TimelineItem } from "../../../../../panel/features/tasks/chat/chat-model.ts";
+import {
+  spentBudget,
+  type TimelineItem,
+} from "../../../../../panel/features/tasks/chat/chat-model.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Page, PageLinks } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
@@ -12,6 +15,7 @@ import {
   taskHeading,
 } from "../inspector/navigation.ts";
 import { chatTimeline } from "./chat-timeline.ts";
+import { openComposer } from "./composer.tsx";
 import { Timeline } from "./timeline.tsx";
 
 /** Notes, visuals and answers belong to the surrounding turn. */
@@ -31,6 +35,34 @@ function conversationTurns(items: TimelineItem[]) {
   });
 }
 
+/** Go directly to the decision that blocks a reply. */
+function ReplyAction({ task }: { task: Task }) {
+  if (task.pending_input) {
+    return (
+      <Action
+        id="input-needed"
+        label="Input needed"
+        primary
+        onPress={() => showPage("request")}
+      />
+    );
+  }
+
+  if (spentBudget(task)) {
+    return (
+      <Action id="review-limits" label="Review limits" onPress={showDesk} />
+    );
+  }
+
+  return (
+    <Action
+      id="conversation-reply"
+      label="Reply"
+      onPress={() => openComposer(task)}
+    />
+  );
+}
+
 /** A full scrolling reader, or a single turn without the live tail. */
 export function Conversation({ task }: { task: Task }) {
   const { reader, controller } = view();
@@ -45,15 +77,6 @@ export function Conversation({ task }: { task: Task }) {
   const next = selected && available.findLast((turn) => turn > selected);
   const latest = !reader.atLatest || timeline?.chat.newer;
   const history = selected !== undefined;
-
-  const request = task.pending_input && (
-    <Action
-      id="input-needed"
-      label="Input needed"
-      primary
-      onPress={() => showPage("request")}
-    />
-  );
 
   const actions = (
     <Box alignItems="center" columnGap="xs">
@@ -102,9 +125,7 @@ export function Conversation({ task }: { task: Task }) {
       {history && next && (
         <Action id="next-turn" label="Next" onPress={() => focusTurn(next)} />
       )}
-      {request ?? (
-        <Action id="conversation-reply" label="Reply" onPress={showDesk} />
-      )}
+      <ReplyAction task={task} />
     </PageLinks>
   );
 

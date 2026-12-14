@@ -5,7 +5,7 @@ import type {
   SettingsPageDialog,
 } from "../../../../panel/app/state/types.ts";
 import { THREAD_TASK_NOTE } from "../../../../panel/features/delegation/delegation.ts";
-import { DelegateForm } from "../features/delegation/delegate-form.tsx";
+import { delegateContent } from "../features/delegation/delegate-form.tsx";
 import { PendingUpdatesForm } from "../features/dialogs/pending-updates-form.tsx";
 import {
   ArchiveForm,
@@ -29,9 +29,14 @@ function handoffSubtitle(dialog: Extract<ModalDialog, { kind: "handoff" }>) {
 }
 
 /** A dialog's title and form. */
-function dialogContent(
-  dialog: ModalDialog,
-): { title: string; subtitle?: string; form: RenderChildren } | undefined {
+function dialogContent(dialog: ModalDialog):
+  | {
+      title: string;
+      subtitle?: string;
+      form: RenderChildren;
+      footer?: RenderChildren;
+    }
+  | undefined {
   switch (dialog.kind) {
     case "handoff":
       return {
@@ -77,7 +82,7 @@ function dialogContent(
       return {
         title: "Advanced task",
         ...(view().state.conversation ? { subtitle: THREAD_TASK_NOTE } : {}),
-        form: <DelegateForm dialog={dialog} />,
+        ...delegateContent(dialog),
       };
     // The pane uses its own request and preview pages.
     case "file":
@@ -98,6 +103,7 @@ export function DialogPage({ dialog }: { dialog: ModalDialog }) {
     <Page
       title={content.title}
       subtitle={content.subtitle}
+      footer={content.footer}
       backLabel="Back"
       backDisabled={state.busy}
       onBack={() => controller.dismiss()}

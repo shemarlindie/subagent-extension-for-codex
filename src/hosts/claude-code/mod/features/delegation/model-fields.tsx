@@ -48,7 +48,7 @@ export function ModelFields({ draft }: { draft: DelegateDraft }) {
   const listed = models.some(({ value }) => value === values.model);
 
   return (
-    <Box flexDirection="column" gap="xs">
+    <Box flexDirection="column" gap="sm">
       <Choice
         id="delegate-model"
         label="Model"

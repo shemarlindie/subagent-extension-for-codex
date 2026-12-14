@@ -117,7 +117,7 @@ export function NewTaskPage({ newTask }: { newTask: NewTaskState }) {
         </Box>
       }
     >
-      <Box flexDirection="column" gap="xs">
+      <Box flexDirection="column">
         <NavRow
           id="new-task-workspace"
           icon="code"
@@ -192,7 +192,6 @@ export function QuickStart() {
           id="quick-start-more"
           hotkey="n"
           label="More options"
-          quiet
           disabled={!state.connected || state.busy}
           onPress={() => controller.newTasks.open()}
         />

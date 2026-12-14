@@ -54,7 +54,11 @@ export function LatestUpdate({ task, timeline, short }: UpdateProps) {
   const limit = short ? 90 : 230;
 
   const plain = citationParts(text)
-    .map((part) => (typeof part === "string" ? part : part.path))
+    .map((part) =>
+      typeof part === "string"
+        ? part.replace(/!?\[([^\]\n]+)\]\([^()\s]+\)/g, "$1")
+        : part.path,
+    )
     .join("");
 
   const excerpt = clip(

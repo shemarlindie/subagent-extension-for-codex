@@ -134,7 +134,7 @@ function ProfileSettings({ newTask, draft }: NewTaskOptionsProps) {
   };
 
   return (
-    <Box flexDirection="column" gap="xs">
+    <Box flexDirection="column" gap="sm">
       <Choice
         id="new-task-model"
         label="Model"
@@ -252,19 +252,17 @@ export function NewTaskOptions({ onDone, ...props }: TaskOptionsProps) {
         <ProjectChoice {...props} />
       </Section>
       <Section title="Worker">
-        <Box flexDirection="column" gap="xs">
-          <Choice
-            id="new-task-profile"
-            label="Profile"
-            value={values.profile}
-            loading={profiles.loading && !values.profile}
-            disabled={state.busy || !profiles.ready}
-            options={profiles.options}
-            onSelect={draft.chooseProfile}
-          />
-          <ProfileSettings {...props} />
-          {draft.feedback.error && <Failure>{draft.feedback.error}</Failure>}
-        </Box>
+        <Choice
+          id="new-task-profile"
+          label="Profile"
+          value={values.profile}
+          loading={profiles.loading && !values.profile}
+          disabled={state.busy || !profiles.ready}
+          options={profiles.options}
+          onSelect={draft.chooseProfile}
+        />
+        <ProfileSettings {...props} />
+        {draft.feedback.error && <Failure>{draft.feedback.error}</Failure>}
       </Section>
       <NavRow
         id="new-task-advanced"

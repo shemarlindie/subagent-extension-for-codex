@@ -270,7 +270,7 @@ export function Activity({ task }: { task: Task }) {
     }
 
     return (
-      <Box flexDirection="column" gap="xs">
+      <Box flexDirection="column">
         {showRequest && (
           <NavRow
             id="activity-request"

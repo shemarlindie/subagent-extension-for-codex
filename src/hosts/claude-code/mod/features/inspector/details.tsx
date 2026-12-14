@@ -52,7 +52,7 @@ export function Details({ task }: { task: Task }) {
     >
       <Help>{Object.values(taskMeta(task)).join(" · ")}</Help>
       <Facts facts={rows.filter((row) => main.has(row.label))} />
-      <Box flexDirection="column" gap="xs">
+      <Box flexDirection="column">
         <NavRow
           id="details-changes"
           {...taskLinks.changes}

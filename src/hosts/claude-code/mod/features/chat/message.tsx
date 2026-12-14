@@ -10,7 +10,6 @@ import { Action, IconAction } from "../../ui/action.tsx";
 import { Card } from "../../ui/card.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
-import { Icon } from "../../ui/icon.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
 import { contentColumns, isTerminal, view } from "../../ui/view.ts";
 import { MessageAttachments } from "../attachments/message-attachments.tsx";
@@ -60,7 +59,7 @@ export function WrapUp({ task, message, answerable }: WrapUpProps) {
       <Text>{wrapUp.recap}</Text>
       {wrapUp.ask && <Text weight="semibold">{wrapUp.ask}</Text>}
       {answerable && wrapUp.actions?.length ? (
-        <Box columnGap="xs" rowGap="xs" flexWrap="wrap" paddingTop="xs">
+        <Box gap="xs" flexWrap="wrap" paddingTop="xs">
           {wrapUp.actions.map(({ label }, index) => (
             <Action
               id={`wrap-up-${message.id}-${index}`}
@@ -110,7 +109,6 @@ export function SentBubble({ parent, children }: SentBubbleProps) {
 function SentMessage({ message }: { message: ConversationMessage }) {
   const { state, host } = view();
   const parent = message.from === "parent";
-  const copyKey = `copy-sent-${message.id}`;
 
   return (
     <Box key={message.id} flexDirection="column">
@@ -125,19 +123,15 @@ function SentMessage({ message }: { message: ConversationMessage }) {
         )}
       </SentBubble>
 
-      <Box columnGap={0.7} alignItems="center" justifyContent="flex-end">
+      <Box columnGap="xs" alignItems="center" justifyContent="flex-end">
+        <Help>{formatOutcomeTimestamp(message.timestamp, state.host)}</Help>
         <IconAction
-          id={copyKey}
+          id={`copy-sent-${message.id}`}
           icon="copy"
-          iconSize={10}
-          inline
           label="Copy"
+          quiet
           onPress={(surface) => host.copy(message.text, surface)}
         />
-        <Icon name="separator" dim />
-        <Text size="caption" dimColor>
-          {formatOutcomeTimestamp(message.timestamp, state.host)}
-        </Text>
       </Box>
     </Box>
   );
@@ -176,7 +170,6 @@ export function Message({
       {fromWorker ? (
         <WorkerMarkdown
           text={message.text}
-          dim={message.kind === "message" && !streaming && !isTerminal()}
           folder={task.workspace ?? task.repository}
         />
       ) : (

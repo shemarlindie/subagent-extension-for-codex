@@ -1,63 +1,88 @@
 import type { RenderChildren } from "claude-code";
 
-import { IconAction } from "../ui/action.tsx";
+import { IconAction, type PressProps } from "../ui/action.tsx";
 import { Box, Text } from "../ui/elements.ts";
 import { isTerminal } from "../ui/view.ts";
 import { Frame } from "./frame.tsx";
 
-/** Puts a title after a back button in line with marked rows below it. */
-export const backGap = () => (isTerminal() ? 1 : 0.4);
-
-type PageProps = {
-  title: string;
-  /** Muted text under the title. */
+type HeadingProps = {
+  title: RenderChildren;
   subtitle?: string | undefined;
+  warning?: boolean;
+  back?: PressProps;
+  actions?: RenderChildren;
+};
+
+/** Give the title the remaining width so long text never squeezes a button. */
+export const Heading = ({
+  title,
+  subtitle,
+  warning,
+  back,
+  actions,
+}: HeadingProps) => (
+  <Box columnGap={isTerminal() ? 1 : 0.4} alignItems="center">
+    {back && <IconAction {...back} icon="back" />}
+    <Box
+      flexDirection="column"
+      width={0}
+      flexGrow={1}
+      paddingRight={actions ? "xs" : 0}
+    >
+      {typeof title === "string" ? (
+        <Text size="heading" weight="semibold" wrap="truncate-end">
+          {title}
+        </Text>
+      ) : (
+        title
+      )}
+      {subtitle && (
+        <Text
+          size="footnote"
+          wrap="truncate-end"
+          {...(warning ? { color: "warning" } : { dimColor: true })}
+        >
+          {subtitle}
+        </Text>
+      )}
+    </Box>
+    {actions}
+  </Box>
+);
+
+type PageProps = Pick<HeadingProps, "subtitle" | "actions"> & {
+  title: string;
   backLabel: string;
   backDisabled?: boolean;
   onBack: () => unknown;
-  /** Buttons at the end of the title row. */
-  actions?: RenderChildren;
   footer?: RenderChildren;
   children: RenderChildren;
 };
 
 /** A page that takes the pane's place until the user goes back. */
 export const Page = ({
-  title,
-  subtitle,
   backLabel,
   backDisabled,
   onBack,
-  actions,
   footer,
   children,
+  ...heading
 }: PageProps) => (
   <Frame
     footer={footer}
     header={
-      <Box columnGap={backGap()} alignItems="center">
-        <IconAction
-          id="page-back"
-          icon="back"
-          label={backLabel}
-          disabled={backDisabled}
-          onPress={onBack}
-        />
-        <Box flexDirection="column" flexGrow={1} flexShrink={1}>
-          <Text size="heading" weight="semibold" wrap="truncate-middle">
-            {title}
-          </Text>
-          {subtitle && (
-            <Text dimColor size="footnote" wrap="truncate-end">
-              {subtitle}
-            </Text>
-          )}
-        </Box>
-        {actions}
-      </Box>
+      <Heading
+        {...heading}
+        back={{
+          id: "page-back",
+          label: backLabel,
+          disabled: backDisabled,
+          onPress: onBack,
+        }}
+      />
     }
   >
-    <Box flexDirection="column" gap="lg">
+    <Box flexDirection="column" gap="md">
       {children}
     </Box>
   </Frame>
@@ -69,7 +94,7 @@ export const PageLinks = ({ children }: { children: RenderChildren }) => (
     alignItems="center"
     justifyContent="space-between"
     flexWrap="wrap"
-    columnGap="xs"
+    gap="xs"
   >
     {children}
   </Box>

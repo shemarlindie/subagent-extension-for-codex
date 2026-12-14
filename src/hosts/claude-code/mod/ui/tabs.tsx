@@ -1,17 +1,17 @@
 import { Box, Button, Text } from "./elements.ts";
-import { isTerminal } from "./view.ts";
+import { isTerminal, view } from "./view.ts";
 
 type TabItem<Id extends string> = {
   id: Id;
   label: string;
-  /** Muted text after the label, such as a count. */
-  detail?: string;
+  /** A fixed-width mark keeps neighboring tabs still as answers change. */
+  mark?: { symbol: string; label: string };
 };
 
 type TabsProps<Id extends string> = {
   /** Starts each tab's button ID. */
   id: string;
-  tabs: TabItem<Id>[];
+  tabs: readonly TabItem<Id>[];
   current: Id;
   onSelect: (id: Id) => void;
 };
@@ -24,7 +24,7 @@ export const Tabs = <Id extends string>({
   onSelect,
 }: TabsProps<Id>) => (
   <Box
-    columnGap={isTerminal() ? 2 : 0.5}
+    columnGap={isTerminal() ? 2 : 0}
     rowGap={0.4}
     flexWrap="wrap"
     alignItems="center"
@@ -32,22 +32,34 @@ export const Tabs = <Id extends string>({
     {tabs.map((tab) => {
       const chosen = tab.id === current;
 
+      const label = (
+        <Text size="footnote" weight="medium" dimColor={!chosen} tabular>
+          {tab.label}
+          {tab.mark && " "}
+          {tab.mark && (
+            <Text mono dimColor>
+              {tab.mark.symbol}
+            </Text>
+          )}
+        </Text>
+      );
+
       return (
         <Button
           key={`${id}-${tab.id}`}
-          label={tab.label + (chosen ? ", selected" : "")}
+          label={[tab.label, tab.mark?.label, chosen && "selected"]
+            .filter(Boolean)
+            .join(", ")}
           {...(chosen ? {} : { plain: true })}
           onPress={() => onSelect(tab.id)}
         >
-          <Text
-            size="footnote"
-            weight={chosen ? "medium" : "regular"}
-            dimColor={!chosen}
-            tabular
-          >
-            {tab.label}
-            {tab.detail && <Text dimColor>{` ${tab.detail}`}</Text>}
-          </Text>
+          {chosen || view().surface !== "desktop" ? (
+            label
+          ) : (
+            <Box paddingX="md" minHeight={1.4} alignItems="center">
+              {label}
+            </Box>
+          )}
         </Button>
       );
     })}

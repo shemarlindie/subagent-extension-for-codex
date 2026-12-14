@@ -1,7 +1,7 @@
 import { inputPresentation } from "../../../../../core/shared/providers/input-presentation.ts";
 import { pendingQuestions } from "../../../../../panel/app/state/selectors.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
-import { Page } from "../../layout/page.tsx";
+import { Page, PageLinks } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
 import { Card } from "../../ui/card.tsx";
@@ -213,7 +213,7 @@ export function RequestPage({ task }: { task: Task }) {
         />
       }
       footer={
-        <Box justifyContent="space-between">
+        <PageLinks>
           <Action
             id="input-task"
             label="Back to task"
@@ -227,19 +227,13 @@ export function RequestPage({ task }: { task: Task }) {
             quiet
             onPress={() => controller.selection.showList()}
           />
-        </Box>
+        </PageLinks>
       }
     >
-      <Box flexDirection="column" gap="md">
-        {request.kind === "question" && !isShort() && (
-          <LatestUpdate
-            task={task}
-            timeline={chatTimeline(task)}
-            short={false}
-          />
-        )}
-        <PendingInput task={task} request={request} />
-      </Box>
+      {request.kind === "question" && !isShort() && (
+        <LatestUpdate task={task} timeline={chatTimeline(task)} short={false} />
+      )}
+      <PendingInput task={task} request={request} />
     </Page>
   );
 }

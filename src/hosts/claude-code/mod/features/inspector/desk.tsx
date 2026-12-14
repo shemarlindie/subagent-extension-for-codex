@@ -10,9 +10,9 @@ import { FALLBACK_NOTICES } from "../../../../../panel/features/tasks/chat/notic
 import { workspaceFallbackReason } from "../../../../../panel/features/tasks/task-workspace.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Frame } from "../../layout/frame.tsx";
-import { backGap } from "../../layout/page.tsx";
+import { Heading } from "../../layout/page.tsx";
 import { Action, IconAction } from "../../ui/action.tsx";
-import { Box, Text } from "../../ui/elements.ts";
+import { Box } from "../../ui/elements.ts";
 import { NavRow } from "../../ui/nav-row.tsx";
 import { Notice } from "../../ui/notice.tsx";
 import { isShort, view } from "../../ui/view.ts";
@@ -43,32 +43,31 @@ function DeskHeader({ task, short }: DeskProps) {
   ];
 
   return (
-    <Box columnGap={backGap()} alignItems="center">
-      <IconAction
-        id="task-back"
-        icon="back"
-        label="Tasks"
-        onPress={() => controller.selection.showList()}
-      />
-      <Box flexDirection="column" flexGrow={1} flexShrink={1}>
-        <TaskTitle task={task} heading />
-        {!short && (
-          <Text dimColor size="footnote" wrap="truncate-end">
-            {[rowStatus(task).label, ...scope].filter(Boolean).join(" · ")}
-          </Text>
-        )}
-      </Box>
-      <IconAction
-        id="menu-task"
-        icon="more"
-        label="Task actions"
-        onPress={() => showPage("actions")}
-      />
-    </Box>
+    <Heading
+      title={<TaskTitle task={task} heading />}
+      subtitle={
+        short
+          ? undefined
+          : [rowStatus(task).label, ...scope].filter(Boolean).join(" · ")
+      }
+      back={{
+        id: "task-back",
+        label: "Tasks",
+        onPress: () => controller.selection.showList(),
+      }}
+      actions={
+        <IconAction
+          id="menu-task"
+          icon="more"
+          label="Task actions"
+          onPress={() => showPage("actions")}
+        />
+      }
+    />
   );
 }
 
-function Destinations({ task, short }: DeskProps) {
+function Destinations({ task }: { task: Task }) {
   const { changeCounts } = view().state;
 
   const files =
@@ -78,7 +77,7 @@ function Destinations({ task, short }: DeskProps) {
   const turns = `${task.turn} turn${task.turn === 1 ? "" : "s"}`;
 
   return (
-    <Box flexDirection="column" gap={short ? 0 : "xs"}>
+    <Box flexDirection="column">
       <NavRow
         id="conversation"
         {...taskLinks.conversation}
@@ -91,6 +90,7 @@ function Destinations({ task, short }: DeskProps) {
       />
       <NavRow id="tab-changes" {...taskLinks.changes} detail={count} />
       <NavRow id="tab-details" {...taskLinks.details} />
+      {task.status === "completed" && <Handoff task={task} />}
     </Box>
   );
 }
@@ -105,7 +105,6 @@ function WorkspaceNotice({ task }: { task: Task }) {
       <IconAction
         id="workspace-dismiss"
         icon="close"
-        iconSize={9}
         label="Dismiss"
         onPress={() => dismissNotice(FALLBACK_NOTICES, task.id)}
       />
@@ -168,8 +167,7 @@ export function Desk({ task }: { task: Task }) {
             compact={short || Boolean(task.pending_input)}
           />
         )}
-        <Destinations task={task} short={short} />
-        {task.status === "completed" && <Handoff task={task} />}
+        <Destinations task={task} />
       </Box>
     </Frame>
   );

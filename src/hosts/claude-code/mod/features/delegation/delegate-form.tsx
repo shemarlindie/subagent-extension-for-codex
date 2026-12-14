@@ -23,9 +23,8 @@ import { Box } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
 import { FormFooter } from "../../ui/form.tsx";
-import { Labeled } from "../../ui/labeled.tsx";
+import { Labeled, Stacked } from "../../ui/labeled.tsx";
 import { Section } from "../../ui/section.tsx";
-import { Stacked } from "../../ui/stacked.tsx";
 import { Tabs } from "../../ui/tabs.tsx";
 import { view } from "../../ui/view.ts";
 import { BudgetFields } from "./budget-fields.tsx";
@@ -117,7 +116,7 @@ function WorkspaceFields({ dialog, draft }: DelegateFieldProps) {
     <Box flexDirection="column" gap="xs">
       <Choice
         id="delegate-workspace"
-        label="Workspace"
+        label="Location"
         value={values.workspace_strategy}
         loading={statuses.settings === "loading" && !values.workspace_strategy}
         disabled={statuses.settings !== "ready"}
@@ -207,34 +206,32 @@ function SetupStep({ dialog, draft }: DelegateFieldProps) {
   const { info } = status;
 
   return (
-    <Box flexDirection="column" gap="lg">
+    <Box flexDirection="column" gap="md">
       <Section title="Workspace">
         <ProjectFields dialog={dialog} draft={draft} />
         <WorkspaceFields dialog={dialog} draft={draft} />
       </Section>
       <Section title="Worker">
-        <Box flexDirection="column" gap="xs">
-          <Choice
-            id="delegate-profile"
-            label="Profile"
-            value={values.profile}
-            loading={statuses.workers === "loading" && !values.profile}
-            disabled={!profiles.ready}
-            options={profiles.options}
-            onSelect={(profile) => update({ profile })}
-          />
-          {errors?.workers && <Failure>{errors.workers}</Failure>}
-          {statuses.workers === "ready" && !profiles.options.length && (
-            <Failure>
-              No workers are available. Check service configuration in Claude
-              Code.
-            </Failure>
-          )}
-          {info?.readiness?.ready === false && (
-            <Failure>{info.readiness.message}</Failure>
-          )}
-          <ModelFields draft={draft} />
-        </Box>
+        <Choice
+          id="delegate-profile"
+          label="Profile"
+          value={values.profile}
+          loading={statuses.workers === "loading" && !values.profile}
+          disabled={!profiles.ready}
+          options={profiles.options}
+          onSelect={(profile) => update({ profile })}
+        />
+        {errors?.workers && <Failure>{errors.workers}</Failure>}
+        {statuses.workers === "ready" && !profiles.options.length && (
+          <Failure>
+            No workers are available. Check service configuration in Claude
+            Code.
+          </Failure>
+        )}
+        {info?.readiness?.ready === false && (
+          <Failure>{info.readiness.message}</Failure>
+        )}
+        <ModelFields draft={draft} />
       </Section>
     </Box>
   );
@@ -268,7 +265,7 @@ function StepActions({ step, go }: { step: number; go: (step: Step) => void }) {
 }
 
 /** Starts a task with every option, one step at a time. */
-export function DelegateForm({ dialog }: { dialog: DelegateDialog }) {
+export function delegateContent(dialog: DelegateDialog) {
   const { controller, state, local } = view();
   const draft = delegateDraft(dialog);
   const { values, worker, project } = draft;
@@ -317,49 +314,57 @@ export function DelegateForm({ dialog }: { dialog: DelegateDialog }) {
   };
 
   if (step === "trust" && prompt) {
-    return (
-      <Box flexDirection="column" gap="lg">
-        <TrustReview prompt={prompt} />
-        {state.formError && <Failure>{state.formError}</Failure>}
-        <TrustStartActions
-          prompt={prompt}
-          onChoose={start}
-          onCancel={() => {
-            set();
-            go("review");
-          }}
-        />
-      </Box>
-    );
+    return {
+      form: <TrustReview prompt={prompt} />,
+      footer: (
+        <Box flexDirection="column" gap="xs">
+          {state.formError && <Failure>{state.formError}</Failure>}
+          <TrustStartActions
+            prompt={prompt}
+            onChoose={start}
+            onCancel={() => {
+              set();
+              go("review");
+            }}
+          />
+        </Box>
+      ),
+    };
   }
 
   const fields = { dialog, draft };
   const index = STEPS.findIndex(({ id }) => id === step);
 
-  return (
-    <Box flexDirection="column" gap="lg">
-      <Tabs
-        id="delegate-steps"
-        tabs={[...STEPS]}
-        current={STEPS[index]?.id ?? "setup"}
-        onSelect={go}
-      />
-      {Object.values(statuses).includes("error") && (
-        <Box columnGap="sm" alignItems="center">
-          <Failure>{readFailure(errors)}</Failure>
-          <Action
-            id="delegate-retry"
-            label="Retry loading"
-            onPress={() => controller.newTasks.retry(dialog.request)}
-          />
-        </Box>
-      )}
-      {step === "setup" && <SetupStep {...fields} />}
-      {step === "permissions" && <PermissionFields draft={draft} />}
-      {step === "limits" && <BudgetFields {...fields} />}
-      {step === "review" && <ReviewStep {...fields} prompt={prompt} go={go} />}
-      {error && <Failure>{error}</Failure>}
-      {step === "review" ? (
+  return {
+    form: (
+      <Box flexDirection="column" gap="md">
+        <Tabs
+          id="delegate-steps"
+          tabs={STEPS}
+          current={STEPS[index]?.id ?? "setup"}
+          onSelect={go}
+        />
+        {Object.values(statuses).includes("error") && (
+          <Box columnGap="sm" alignItems="center">
+            <Failure>{readFailure(errors)}</Failure>
+            <Action
+              id="delegate-retry"
+              label="Retry loading"
+              onPress={() => controller.newTasks.retry(dialog.request)}
+            />
+          </Box>
+        )}
+        {step === "setup" && <SetupStep {...fields} />}
+        {step === "permissions" && <PermissionFields draft={draft} />}
+        {step === "limits" && <BudgetFields {...fields} />}
+        {step === "review" && (
+          <ReviewStep {...fields} prompt={prompt} go={go} />
+        )}
+        {error && <Failure>{error}</Failure>}
+      </Box>
+    ),
+    footer:
+      step === "review" ? (
         <FormFooter
           label="Start task"
           disabled={!canSubmit}
@@ -367,7 +372,6 @@ export function DelegateForm({ dialog }: { dialog: DelegateDialog }) {
         />
       ) : (
         <StepActions step={index} go={go} />
-      )}
-    </Box>
-  );
+      ),
+  };
 }

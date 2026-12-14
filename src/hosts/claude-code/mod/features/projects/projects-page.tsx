@@ -9,7 +9,7 @@ import { Page } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
 import { Box } from "../../ui/elements.ts";
 import { Empty, Failure, Help, Loading } from "../../ui/feedback.tsx";
-import { Field } from "../../ui/field.tsx";
+import { SearchField } from "../../ui/field.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
 import { view } from "../../ui/view.ts";
 import { FolderTrustPage } from "./folder-trust-page.tsx";
@@ -107,7 +107,7 @@ function ProjectList({
       )}
       {registered.length > 0 && (
         <Box flexDirection="column" gap="sm">
-          <Field
+          <SearchField
             id="project-search"
             placeholder="Find a project or branch"
             value={query}
@@ -138,7 +138,7 @@ function ProjectList({
           id="other-archive"
           label="Other archived tasks"
           subtitle="Tasks outside saved projects"
-          icon="agent"
+          icon="archive"
           disabled={busy || !state.connected}
           onPress={() => onOpen({ page: "archive" })}
         />

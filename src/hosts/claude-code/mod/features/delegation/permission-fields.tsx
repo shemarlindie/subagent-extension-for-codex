@@ -18,7 +18,7 @@ export function PermissionFields({ draft }: { draft: DelegateDraft }) {
   }
 
   return (
-    <Box flexDirection="column" gap="xs">
+    <Box flexDirection="column" gap="sm">
       {options ? (
         <Choice
           id="delegate-permission"

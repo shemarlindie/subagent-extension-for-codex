@@ -1,19 +1,19 @@
 import { displayTitle } from "../../../../../panel/features/attachments/attachment-display.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Page } from "../../layout/page.tsx";
-import { Action } from "../../ui/action.tsx";
-import { Box, Text } from "../../ui/elements.ts";
+import { Text } from "../../ui/elements.ts";
 import { view } from "../../ui/view.ts";
 import { AttachmentContent } from "../attachments/message-attachments.tsx";
 import { ChildRows } from "../chat/child-agents.tsx";
 import { ReplyActions } from "../chat/outcome.tsx";
 import { Visual } from "../chat/visual.tsx";
+import { FileActions } from "../files/file-actions.tsx";
 import { WorkerMarkdown } from "../files/worker-markdown.tsx";
 import { closePreview, type Preview } from "./preview.ts";
 
 /** Use recorded content only. A citation is not permission to read a local file. */
 export function PreviewPage({ task, item }: { task: Task; item: Preview }) {
-  const { host, state, controller } = view();
+  const { state } = view();
   const back = { backLabel: "Back", onBack: closePreview };
 
   switch (item.kind) {
@@ -59,28 +59,7 @@ export function PreviewPage({ task, item }: { task: Task; item: Preview }) {
           subtitle={task.title}
           {...back}
           footer={
-            <Box justifyContent="space-between">
-              <Action
-                id="copy-reference"
-                icon="copy"
-                label="Copy path"
-                quiet
-                onPress={(surface) => host.copy(item.path, surface)}
-              />
-              {state.conversation && (
-                <Action
-                  id="ask-reference"
-                  label="Ask Claude Code"
-                  onPress={() =>
-                    controller.prepareHandoff(
-                      task,
-                      { kind: "reply", id: item.message.id },
-                      item.message.text,
-                    )
-                  }
-                />
-              )}
-            </Box>
+            <FileActions task={task} path={item.path} message={item.message} />
           }
         >
           <Text weight="medium">{item.path}</Text>

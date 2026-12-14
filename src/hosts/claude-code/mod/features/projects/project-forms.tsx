@@ -3,7 +3,7 @@ import { Action } from "../../ui/action.tsx";
 import { Box } from "../../ui/elements.ts";
 import { Field } from "../../ui/field.tsx";
 import { FormFooter } from "../../ui/form.tsx";
-import { Stacked } from "../../ui/stacked.tsx";
+import { Stacked } from "../../ui/labeled.tsx";
 import { view } from "../../ui/view.ts";
 import { dialogField } from "../dialogs/dialog-field.ts";
 

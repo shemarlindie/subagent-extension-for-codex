@@ -11,7 +11,7 @@ export function CommandLine({ label, command }: CommandLineProps) {
 
   return (
     <Box columnGap="xs" alignItems="center">
-      <Box flexShrink={0}>
+      <Box width={9} flexShrink={0}>
         <Help>{label}</Help>
       </Box>
       <Box flexGrow={1} flexShrink={1} width={0}>

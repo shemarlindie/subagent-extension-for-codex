@@ -35,6 +35,14 @@ const FIELD_ROWS = 2;
 /** The request the user opened the composer for, by task. */
 const openedKey = (taskId: string) => `composer-opened:${taskId}`;
 
+/** Focus only when the user asks to write, never on an ordinary visit. */
+export function openComposer(task: Task) {
+  const { local } = view();
+  local.hold("preview:focus-composer", true);
+  if (task.pending_input) local.hold(openedKey(task.id), task.pending_input.id);
+  showPage("desk");
+}
+
 /** Whether a request hides the composer, so the answer comes first. */
 const isCollapsed = (task: Task) =>
   task.pending_input !== undefined &&
@@ -180,9 +188,7 @@ export function Composer({ task }: { task: Task }) {
             quiet
             icon={queueIcon()}
             iconSize={9}
-            onPress={() =>
-              local.set(openedKey(task.id), task.pending_input?.id)
-            }
+            onPress={() => openComposer(task)}
           />
           {stopButton}
         </Box>
@@ -192,6 +198,9 @@ export function Composer({ task }: { task: Task }) {
   }
 
   const worker = providerName(task.provider, state.workers);
+
+  const autoFocus = local.get<true>("preview:focus-composer");
+  if (autoFocus) local.hold("preview:focus-composer", undefined);
 
   const input = (
     <Field
@@ -205,6 +214,7 @@ export function Composer({ task }: { task: Task }) {
       }
       value={composerDraft}
       rows={FIELD_ROWS}
+      autoFocus={autoFocus}
       onInput={(value) =>
         updateSession("task", task.id, { composerDraft: value })
       }
@@ -233,7 +243,9 @@ export function Composer({ task }: { task: Task }) {
       {isTerminal() ? <Card appearance="filled">{input}</Card> : input}
       <Box columnGap="xs" alignItems="center">
         <AttachButton scope="task" id={task.id} />
-        <Box flexGrow={1}>{status && <Help>{status}</Help>}</Box>
+        <Box flexGrow={1} flexShrink={1}>
+          {status && <Help>{status}</Help>}
+        </Box>
         {stopButton}
         {mode === "busy" && (
           <Action

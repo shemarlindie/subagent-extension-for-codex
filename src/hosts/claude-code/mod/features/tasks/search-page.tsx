@@ -2,7 +2,7 @@ import { Page } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
 import { Box } from "../../ui/elements.ts";
 import { Loading } from "../../ui/feedback.tsx";
-import { Field } from "../../ui/field.tsx";
+import { SearchField } from "../../ui/field.tsx";
 import { sectionGap, view } from "../../ui/view.ts";
 import {
   ConversationSelect,
@@ -38,14 +38,14 @@ export function SearchPage() {
       }
     >
       <Box flexDirection="column" gap={sectionGap()}>
-        <Field
+        <SearchField
           id="task-search"
           placeholder="Search tasks"
           value={state.search}
           autoFocus
           onInput={(value) => controller.setSearch(value)}
         />
-        <Box columnGap="xs" rowGap="xs" alignItems="center" flexWrap="wrap">
+        <Box gap="xs" alignItems="center" flexWrap="wrap">
           <ConversationSelect />
           {!state.conversation && <ProjectSelect />}
           <FilterSelect />

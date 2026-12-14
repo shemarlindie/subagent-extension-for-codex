@@ -16,6 +16,7 @@ import { Field } from "../../ui/field.tsx";
 import { Option } from "../../ui/option.tsx";
 import { Tabs } from "../../ui/tabs.tsx";
 import {
+  isShort,
   isTallTerminal,
   isTerminal,
   updateSession,
@@ -64,7 +65,7 @@ function Choices({
   };
 
   return (
-    <Box flexDirection="column" gap={isTallTerminal() ? "md" : 0.4}>
+    <Box flexDirection="column" gap={isTallTerminal() ? "md" : 0}>
       {options.map(({ label, description }, index) => (
         <Option
           id={`${id}-option-${index}`}
@@ -185,20 +186,22 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
   };
 
   const status = (index: number) => {
-    if (skipped.has(index)) return "–";
+    if (skipped.has(index)) return { symbol: "–", label: "skipped" };
 
-    return answers[index]?.[1] ? "✓" : "";
+    return answers[index]?.[1]
+      ? { symbol: "✓", label: "answered" }
+      : { symbol: "○", label: "unanswered" };
   };
 
   return (
-    <Box flexDirection="column" gap="sm">
+    <Box flexDirection="column" gap={isShort() ? "xs" : "sm"}>
       {questions.length > 1 && (
         <Tabs
           id="question-step"
           tabs={questions.map(({ header }, index) => ({
             id: String(index),
             label: header || `Question ${index + 1}`,
-            detail: status(index),
+            mark: status(index),
           }))}
           current={String(active)}
           onSelect={(index) => show(Number(index))}

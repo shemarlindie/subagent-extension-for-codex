@@ -6,10 +6,11 @@ import {
 } from "../../../../../panel/features/settings/settings-layout.ts";
 import { Choice } from "../../ui/choice.tsx";
 import { Disclosure } from "../../ui/disclosure.tsx";
-import { Box, Text } from "../../ui/elements.ts";
+import { Box } from "../../ui/elements.ts";
 import { Failure, Help, Warning } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
 import { Labeled } from "../../ui/labeled.tsx";
+import { Section } from "../../ui/section.tsx";
 import { helpText } from "./setting-row.tsx";
 import type { SettingsForm } from "./settings-form.ts";
 
@@ -72,8 +73,7 @@ function ScopeRow({ scope, match, form }: ScopeMatch & { form: SettingsForm }) {
   ];
 
   return (
-    <Box flexDirection="column" gap="xs">
-      <Text weight="semibold">{scope.label}</Text>
+    <Section title={scope.label}>
       {model.options ? (
         <Choice
           id={`setting-${modelName}`}
@@ -111,7 +111,7 @@ function ScopeRow({ scope, match, form }: ScopeMatch & { form: SettingsForm }) {
         form={form}
         open={Boolean(match?.expandInstructions)}
       />
-    </Box>
+    </Section>
   );
 }
 
@@ -123,7 +123,7 @@ export const ModelScopes = ({
   scopes: ScopeMatch[];
   form: SettingsForm;
 }) => (
-  <Box flexDirection="column" gap="lg">
+  <Box flexDirection="column" gap="md">
     {scopes.map((entry) => (
       <ScopeRow {...entry} form={form} />
     ))}

@@ -272,23 +272,24 @@ function Toolbar({ rows }: { rows: TaskListRows }) {
   const { conversation } = view().state;
 
   return (
-    <Box columnGap="xs" rowGap="xs" alignItems="center" flexWrap="wrap">
+    <Box gap="xs" alignItems="center" flexWrap="wrap">
       {!conversation && <ProjectSelect />}
       <FilterSelect />
-      <Box flexGrow={1} />
-      <Action
-        id="select-tasks"
-        label="Select"
-        quiet
-        disabled={!rows.tasks.length}
-        onPress={() => openListPage("select")}
-      />
-      <IconAction
-        id="search-tasks"
-        icon="search"
-        label="Search tasks"
-        onPress={() => openListPage("search")}
-      />
+      <Box flexGrow={1} gap="xs" justifyContent="flex-end" alignItems="center">
+        <Action
+          id="select-tasks"
+          label="Select"
+          quiet
+          disabled={!rows.tasks.length}
+          onPress={() => openListPage("select")}
+        />
+        <IconAction
+          id="search-tasks"
+          icon="search"
+          label="Search tasks"
+          onPress={() => openListPage("search")}
+        />
+      </Box>
     </Box>
   );
 }
