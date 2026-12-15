@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "vitest";
 
-import { browseProject } from "./project-picker.ts";
+import { browseFiles, browseProject } from "./project-picker.ts";
 
 type Execute = NonNullable<Parameters<typeof browseProject>[0]>["execute"];
 
@@ -33,6 +33,19 @@ test("native folder picker uses a fixed script and preserves folder-name spaces"
   assert.ok(script);
   assert.match(script, /choose folder/);
   assert.match(script, /on error number -128/);
+});
+
+test("file selection preserves literal paths and treats cancellation as no files", async () => {
+  const files = ["/repo/a 'β'", "/repo/a\nline "];
+
+  const choose = (stdout: string) =>
+    browseFiles({
+      platform: "darwin",
+      execute: fake(async () => ({ stdout, stderr: "" })),
+    });
+
+  assert.deepEqual(await choose(files.join("\0") + "\n"), files);
+  assert.deepEqual(await choose("\n"), []);
 });
 
 test("unsupported hosts retain manual registration without executing a picker", async () => {
@@ -67,7 +80,7 @@ test("picker rejects overlapping requests and releases its lock after errors", a
   });
 
   await assert.rejects(
-    browseProject({
+    browseFiles({
       platform: "darwin",
       execute: fake(async () => ({ stdout: "/repo/second\n", stderr: "" })),
     }),

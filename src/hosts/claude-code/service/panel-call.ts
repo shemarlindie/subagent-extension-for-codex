@@ -4,6 +4,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 
+import { browseFiles } from "../../../core/service/features/projects/project-picker.ts";
 import type { ForwardTool } from "../../../core/service/platform/server/stdio-proxy.ts";
 import { toolError } from "../../../core/service/platform/server/tools.ts";
 import type { ToolReply } from "../../../core/shared/panel/tool-reply.ts";
@@ -56,6 +57,18 @@ export function registerPanelCall(server: McpServer, forwardTool: ForwardTool) {
 
       if (!timingSafeEqual(actual, expected)) {
         return toolError("Only the Delegated Work pane can call this tool.");
+      }
+
+      // Keep the picker on the session's machine, even with a remote service.
+      if (name === "browse_files") {
+        try {
+          return reply({ result: await browseFiles() });
+        } catch (error) {
+          return reply({
+            error:
+              error instanceof Error ? error.message : "File selection failed.",
+          });
+        }
       }
 
       // `/clear` and `/resume` switch sessions, and hints follow the new one.
