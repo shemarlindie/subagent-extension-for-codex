@@ -3,7 +3,7 @@ import type { Task } from "../types.ts";
 
 export type HandoffTarget =
   | { kind: "reply"; id: string }
-  | { kind: "file"; path: string }
+  | { kind: "file"; path: string; scope?: ChangeScope }
   | { kind: "artifact"; path: string }
   | { kind: "changes"; scope: ChangeScope };
 
@@ -29,13 +29,22 @@ function targetDetails(task: Task, target: HandoffTarget) {
         instructions: "Read the selected file at the stored path.",
         context: "Title: ",
       };
-    case "file":
+
+    case "file": {
+      const turn = target.scope === "turn";
+
+      const scope = target.scope
+        ? `, scope=${JSON.stringify(target.scope)}`
+        : "";
+
       return {
         subject: "this file",
-        identity: `File path: ${JSON.stringify(target.path)}`,
-        instructions: `Retrieve the task diff with get_changes using ${taskId}, following next_cursor if needed, and locate this exact file path. Read its contents with get_changed_file using ${taskId} and path=${JSON.stringify(target.path)}. For large files, pass next_cursor back as cursor until all contents are read.`,
+        identity: `File path: ${JSON.stringify(target.path)}${turn ? `\nScope: turn ${task.turn}` : ""}`,
+        instructions: `${turn ? "If the latest turn has changed, say so and stop. " : ""}Retrieve the task diff with get_changes using ${taskId}${scope}, following next_cursor if needed, and locate this exact file path. Read its contents with get_changed_file using ${taskId} and path=${JSON.stringify(target.path)}. For large files, pass next_cursor back as cursor until all contents are read.`,
         context: "Selected file excerpt: ",
       };
+    }
+
     case "changes":
       return {
         subject: "the recorded changes",
