@@ -3,6 +3,9 @@ import { errorMessage } from "../../../../panel/shared/utils/error-message.ts";
 /** A read a view started: its value once it arrives, or why it failed. */
 export type Loaded<T> = { value?: T; error?: string; loading: boolean };
 
+/** The last row of the live page, ready to anchor if the reader scrolls up. */
+export type LivePage = { key: string; last: string };
+
 /**
  * View state such as open menus, expanded rows and unsaved fields, by key.
  * Views are plain functions, so this takes the place of component state.
@@ -11,15 +14,34 @@ export class LocalState {
   private values = new Map<string, unknown>();
   private loads = new Map<string, Loaded<unknown>>();
 
+  private following?: LivePage;
+  private navigated = false;
+
   constructor(
     private redraw: () => void,
-    private startPage: () => void,
+    private scroll: (to: "start" | "end") => void,
   ) {}
 
-  /** Replace a local page and start reading it at the top. */
+  /** The next drawing decides which edge of the new page to show. */
   navigate(key: string, value: unknown) {
+    this.navigated = true;
     this.set(key, value);
-    this.startPage();
+  }
+
+  /** Claude Code follows a growing page after one scroll to its end. */
+  finishPage(live?: LivePage) {
+    const move = this.navigated || this.following?.key !== live?.key;
+    this.navigated = false;
+    this.following = live;
+    if (move) this.scroll(live ? "end" : "start");
+  }
+
+  /** The host releases the scroll position. Hold the same rows on screen. */
+  pauseFollowing() {
+    if (!this.following) return;
+    const { key, last } = this.following;
+    this.following = undefined;
+    this.set(key, last);
   }
 
   get(key: string, initial: boolean): boolean;

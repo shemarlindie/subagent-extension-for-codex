@@ -83,8 +83,8 @@ export async function createPanel(host: Host): Promise<Panel> {
     hostUiState({ localStorage: storage, sessionStorage: storage }),
   );
 
-  const local = new LocalState(host.redraw, () =>
-    controller.run(() => host.scrollToStart()),
+  const local = new LocalState(host.redraw, (to) =>
+    controller.run(() => host.scroll(to)),
   );
 
   let previous = controller.getSnapshot();

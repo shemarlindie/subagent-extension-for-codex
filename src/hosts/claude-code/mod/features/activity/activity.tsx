@@ -99,10 +99,11 @@ type RangePickerProps = {
   task: Task;
   range: ActivityRange;
   rows: ReturnType<typeof activityRows>;
+  page: ReturnType<typeof rowPage>;
 };
 
 /** Chooses the latest activity or one turn's, with the times it spans. */
-function RangePicker({ task, range, rows }: RangePickerProps) {
+function RangePicker({ task, range, rows, page }: RangePickerProps) {
   const { controller, state, local } = view();
   const { turn, loading } = range;
   const turns = rangeTurns(task, turn);
@@ -140,6 +141,7 @@ function RangePicker({ task, range, rows }: RangePickerProps) {
     <Box flexDirection="column" gap="xs">
       <Box
         columnGap="sm"
+        rowGap="xs"
         alignItems="center"
         justifyContent="space-between"
         flexWrap="wrap"
@@ -158,6 +160,7 @@ function RangePicker({ task, range, rows }: RangePickerProps) {
             onSelect={(value) => controller.run(() => choose(value))}
           />
         )}
+        <HistoryLinks page={page} />
         {!loading && times && <Help>{times}</Help>}
       </Box>
       {failed && turn === undefined && (
@@ -214,9 +217,13 @@ export function Activity({ task }: { task: Task }) {
     );
   }
 
-  const page = rowPage(`events:${turn ?? ""}`, rows, (row) => row.group.id);
-  const { earlier } = page;
   const latest = turn === undefined;
+
+  const page = rowPage(`events:${turn ?? ""}`, rows, (row) => row.group.id, {
+    live: latest,
+  });
+
+  const { earlier } = page;
   const showRequest = !earlier && !dropped && (turn ?? 1) === 1;
 
   const content = () => {
@@ -280,10 +287,9 @@ export function Activity({ task }: { task: Task }) {
       }
     >
       <Box flexDirection="column" gap="sm">
-        <RangePicker task={task} range={range} rows={rows} />
+        <RangePicker task={task} range={range} rows={rows} page={page} />
         {events.length === EVENT_TAIL_SIZE && <TrimmedNote {...range} />}
       </Box>
-      <HistoryLinks page={page} />
       {latest &&
         chatTimeline(task)?.pinned.map((child) => (
           <ChildCard child={child} live />

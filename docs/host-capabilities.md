@@ -177,8 +177,10 @@ chat preview always opens its original task. It requires a successful
   checkout, revision, worker, permissions and limits.
 - A task shows pending decisions and the current step above the latest update.
   The update uses the worker’s recap when available. Suggested answers fill an
-  empty draft. Use **Conversation** for full replies and **Activity** for
-  events. **Mark read through here** marks only through the displayed page.
+  empty draft.
+- **Conversation** follows new replies and **Activity** follows new events.
+  Scroll up to pause and choose **Latest** to resume. **Mark read through here**
+  marks only through the displayed page.
 - **Changes** summarizes recorded edits for the task or its latest turn. Use
   **Ask Claude Code** to draft a review request. **Insert** appends it to your
   prompt. **Send** submits the reviewed text immediately.

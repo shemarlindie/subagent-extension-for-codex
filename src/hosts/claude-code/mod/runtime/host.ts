@@ -14,7 +14,7 @@ export type Host = {
   /** Sends a prompt to this session as the user's own message. */
   submit: (text: string) => Promise<void>;
   copy: (text: string, surface?: RenderSurface) => Promise<void>;
-  scrollToStart: () => Promise<void>;
+  scroll: (to: "start" | "end") => Promise<void>;
   /** Focuses an element by its key, while the pane has the keyboard. */
   focus: (key: string) => Promise<void>;
   /** Opens the sidebar by default and reports placement to the caller. */

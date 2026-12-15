@@ -8,21 +8,25 @@ type Links = {
   latest?: () => unknown;
 };
 
-/** Anchor a bounded page to its last row, even as new rows arrive. */
+/** Follow the newest rows until the reader scrolls up or pages into history. */
 export function rowPage<T>(
   name: string,
   rows: T[],
   id: (row: T) => string,
-  size = 30,
+  { size = 30, live = false } = {},
 ) {
-  const { local } = view();
+  const frame = view();
+  const { local } = frame;
   const key = `preview:${name}`;
   const anchor = local.get<string>(key);
   const index = anchor ? rows.findIndex((row) => id(row) === anchor) : -1;
   const end = index < 0 ? rows.length : index + 1;
   const start = Math.max(0, end - size);
   const last = rows[end - 1];
-  if (last) local.hold(key, id(last));
+  const following = live && !anchor;
+
+  if (following && last) frame.live = { key, last: id(last) };
+  else if (last && index < 0) local.hold(key, id(last));
 
   const go = (at: number) => () =>
     local.navigate(key, rows[at] ? id(rows[at]) : undefined);
@@ -31,7 +35,11 @@ export function rowPage<T>(
     rows: rows.slice(start, end),
     earlier: start ? go(start - 1) : undefined,
     later: end + size < rows.length ? go(end + size - 1) : undefined,
-    latest: end < rows.length ? go(rows.length - 1) : undefined,
+    atEnd: end === rows.length,
+    latest:
+      end < rows.length || (live && anchor)
+        ? () => local.navigate(key, undefined)
+        : undefined,
   };
 }
 

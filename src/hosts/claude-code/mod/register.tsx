@@ -52,8 +52,8 @@ function engineHost($: EngineInterface): Host {
       const result = await $.ui.copy({ text, surface });
       if (!result.isCopied) throw new Error(result.reason);
     },
-    async scrollToStart() {
-      await $.ui.scroll({ to: "start", in: PANE_ID });
+    async scroll(to) {
+      await $.ui.scroll({ to, in: PANE_ID });
     },
     async focus(key) {
       await $.ui.focus({ requestId: PANE_ID, key });
@@ -401,6 +401,18 @@ export function register(on: On) {
       }
     },
   );
+
+  on("ui.scroll", { requestId: PANE_ID }, (_$, event, next) => {
+    if (
+      event.origin.kind === "person" &&
+      event.by < 0 &&
+      event.contentRows > event.bodyRows
+    ) {
+      panel?.local.pauseFollowing();
+    }
+
+    return next(event);
+  });
 
   on("ui.close", async (_$, event, next) => {
     if (event.id === PANE_ID) panel?.setVisible(false);

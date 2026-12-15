@@ -330,7 +330,7 @@ export function SettingsPage() {
       host.notify("Settings saved");
       if (leave) home();
     } else if (controller.getSnapshot().formError) {
-      await host.scrollToStart();
+      await host.scroll("start");
     }
   };
 

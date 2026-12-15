@@ -6,6 +6,7 @@ import type {
   SessionState,
 } from "../../../../panel/app/state/session/session-state.ts";
 import type { Snapshot } from "../../../../panel/app/state/types.ts";
+import type { LivePage } from "../runtime/local-state.ts";
 import type { Panel } from "../runtime/panel.ts";
 
 /** Fields in the last pane drawing, including edits since it appeared. */
@@ -18,6 +19,7 @@ type View = Panel & {
   surface: RenderSurface;
   /** Forms independent of usage and task updates, except their own request. */
   form?: "standalone" | "request";
+  live?: LivePage;
   fields: Fields;
   previousFields: Fields | undefined;
   /** Earliest time a visible label changes, in epoch milliseconds. */
@@ -87,6 +89,7 @@ export function drawWith<T>(
     current.local.hold(key, current.fields);
     current.local.hold("field:form", current.form);
     current.setClock(current.nextChange);
+    current.local.finishPage(current.live);
   }
 
   return result;

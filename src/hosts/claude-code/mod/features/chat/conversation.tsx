@@ -6,6 +6,7 @@ import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Page, PageLinks } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
 import { Box, Select } from "../../ui/elements.ts";
+import { HistoryLinks } from "../../ui/history-links.tsx";
 import { view } from "../../ui/view.ts";
 import {
   focusedTurn,
@@ -16,7 +17,7 @@ import {
 } from "../inspector/navigation.ts";
 import { chatTimeline } from "./chat-timeline.ts";
 import { openComposer } from "./composer.tsx";
-import { Timeline } from "./timeline.tsx";
+import { historyPage, Timeline } from "./timeline.tsx";
 
 /** Notes, visuals and answers belong to the surrounding turn. */
 function conversationTurns(items: TimelineItem[]) {
@@ -69,6 +70,7 @@ export function Conversation({ task }: { task: Task }) {
   const timeline = chatTimeline(task);
   const turns = conversationTurns(timeline?.items ?? []);
   const selected = focusedTurn();
+  const page = historyPage(timeline, turns, selected);
 
   const available = Array.from(
     new Set(turns.filter((value) => value !== undefined)),
@@ -118,6 +120,7 @@ export function Conversation({ task }: { task: Task }) {
       {history && next && (
         <Action id="next-turn" label="Next" onPress={() => focusTurn(next)} />
       )}
+      {page?.links && <HistoryLinks page={page.links} />}
       <ReplyAction task={task} />
     </PageLinks>
   );
@@ -135,7 +138,7 @@ export function Conversation({ task }: { task: Task }) {
           />
         </Box>
       )}
-      <Timeline task={task} timeline={timeline} turns={turns} turn={selected} />
+      <Timeline task={task} page={page} />
     </Page>
   );
 }

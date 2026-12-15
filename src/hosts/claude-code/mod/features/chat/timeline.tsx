@@ -17,7 +17,7 @@ import { Disclosure } from "../../ui/disclosure.tsx";
 import { Divider } from "../../ui/divider.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Empty, Failure, Help, Loading } from "../../ui/feedback.tsx";
-import { HistoryLinks, rowPage } from "../../ui/history-links.tsx";
+import { rowPage } from "../../ui/history-links.tsx";
 import { Icon } from "../../ui/icon.tsx";
 import { Marked } from "../../ui/marked.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
@@ -152,21 +152,24 @@ function drawRow(
   }
 }
 
-type TimelineProps = {
-  task: Task;
-  timeline: ChatTimeline | undefined;
-  turns: (number | undefined)[];
-  turn: number | undefined;
-};
-
 /** Keep outcomes with their replies when crossing a page boundary. */
-function messageGroups(items: TimelineItem[]) {
+function messageGroups(
+  { items, writing }: ChatTimeline,
+  turns: (number | undefined)[],
+  turn: number | undefined,
+) {
   const groups: { id: string; items: TimelineItem[] }[] = [];
 
-  for (const item of items) {
+  for (const [index, item] of items.entries()) {
+    if (turn !== undefined && turns[index] !== turn) continue;
     const prior = groups.at(-1);
     if (prior && responseOutcome(prior.items[0], item)) prior.items.push(item);
     else groups.push({ id: item.id, items: [item] });
+  }
+
+  // Anchor a paused draft by the ID its saved message will keep.
+  if (writing && (turn === undefined || writing.message.turn === turn)) {
+    groups.push({ id: writing.id, items: [writing] });
   }
 
   return groups;
@@ -174,53 +177,59 @@ function messageGroups(items: TimelineItem[]) {
 
 const PAGE_SIZE = 12;
 
-function historyPage({
-  timeline,
-  turns,
-  turn,
-}: TimelineProps & { timeline: ChatTimeline }) {
+/** Finish paging only when the requested rows have arrived. */
+function finishMove(key: string, groups: ReturnType<typeof messageGroups>) {
+  const { local } = view();
+  const pending = `${key}:load`;
+  const move = local.get<{ edge: string; older: boolean }>(pending);
+  if (!move) return;
+  local.forget(pending);
+  const index = groups.findIndex((group) => group.id === move.edge);
+  if (index < 0) return;
+
+  const end = move.older
+    ? index - 1
+    : Math.min(index + PAGE_SIZE, groups.length - 1);
+
+  if (groups[end]) local.hold(key, groups[end].id);
+}
+
+/** Page the loaded conversation or the messages from a single turn. */
+export function historyPage(
+  timeline: ChatTimeline | undefined,
+  turns: (number | undefined)[],
+  turn: number | undefined,
+) {
+  if (!timeline || timeline.chat.loadingLatest) return undefined;
+
   const { controller, local } = view();
-  const { chat } = timeline;
+  const { chat, writing } = timeline;
   const all = turn === undefined;
 
-  const history = all
-    ? timeline.items
-    : timeline.items.filter((_, i) => turns[i] === turn);
-
-  const groups = messageGroups(history);
+  const groups = messageGroups(timeline, turns, turn);
   const name = `messages:${turn ?? "all"}`;
   const key = `preview:${name}`;
-  const pending = `${key}:load`;
   const loading = chat.loadingOlder || chat.loadingNewer;
-  const move = local.get<{ edge: string; older: boolean }>(pending);
+  if (!loading) finishMove(key, groups);
 
-  // A refresh can join a read in progress. Move only once the requested rows arrive.
-  if (move && !loading) {
-    local.forget(pending);
-    const index = groups.findIndex((group) => group.id === move.edge);
-
-    const end = move.older
-      ? index - 1
-      : Math.min(index + PAGE_SIZE, groups.length - 1);
-
-    if (index >= 0 && groups[end]) local.hold(key, groups[end].id);
-  }
-
-  const page = rowPage(name, groups, (group) => group.id, PAGE_SIZE);
+  const page = rowPage(name, groups, (group) => group.id, {
+    size: PAGE_SIZE,
+    live: all && !chat.newer,
+  });
 
   const load = (direction: "older" | "newer") => {
     const older = direction === "older";
     const edge = groups.at(older ? 0 : -1);
     if (!edge) return;
 
-    local.navigate(pending, { edge: edge.id, older });
+    local.navigate(`${key}:load`, { edge: edge.id, older });
 
     return older
       ? controller.taskDetails.loadOlderChat()
       : controller.taskDetails.loadNewerChat();
   };
 
-  const atEnd = !page.latest && !chat.newer;
+  const atEnd = page.atEnd && !chat.newer;
 
   const links = loading
     ? undefined
@@ -238,37 +247,36 @@ function historyPage({
         latest: chat.newer ? showLatestReply : page.latest,
       };
 
-  return { items: page.rows.flatMap((group) => group.items), atEnd, links };
+  return {
+    items: page.rows.flatMap((group) => group.items),
+    atEnd,
+    links,
+    all,
+    writing,
+    cursor: chat.cursor,
+  };
 }
 
 /** The complete conversation or the loaded messages from one turn. */
-export function Timeline(props: TimelineProps) {
-  const { task, timeline, turn } = props;
+export function Timeline({
+  task,
+  page,
+}: {
+  task: Task;
+  page: ReturnType<typeof historyPage>;
+}) {
   const { controller, state } = view();
 
-  if (!timeline || timeline.chat.loadingLatest) {
+  if (!page) {
     return <Loading label="Loading messages…" />;
   }
 
-  const { chat } = timeline;
-  const { items, atEnd, links } = historyPage({ ...props, timeline });
-  const all = turn === undefined;
-
-  const writing =
-    atEnd && (turn ?? task.turn) === task.turn ? timeline.writing : undefined;
-
-  if (writing) items.push(writing);
+  const { items, atEnd, all, writing, cursor } = page;
 
   const divider =
     all && task.unread
       ? newMessagesIndex(items, task.read_through ?? 0)
       : undefined;
-
-  const controls = links ? (
-    <HistoryLinks page={links} />
-  ) : (
-    <Loading label="Loading messages…" />
-  );
 
   const rows = completeForm(() =>
     drawRows(
@@ -284,7 +292,7 @@ export function Timeline(props: TimelineProps) {
 
   return (
     <Box flexDirection="column" gap="md">
-      {controls}
+      {!page.links && <Loading label="Loading messages…" />}
       {!rows && <Failure>This page is too large to display.</Failure>}
       {rows && (rows.length ? rows : <Empty>No messages yet.</Empty>)}
       {rows && all && atEnd && task.unread && (
@@ -292,9 +300,7 @@ export function Timeline(props: TimelineProps) {
           id="chat-read"
           label="Mark read through here"
           disabled={!state.connected}
-          onPress={() =>
-            controller.taskActions.unread.markRead(task, chat.cursor)
-          }
+          onPress={() => controller.taskActions.unread.markRead(task, cursor)}
         />
       )}
     </Box>
