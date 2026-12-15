@@ -51,7 +51,7 @@ export function TaskPreview({ task, previews }: TaskPreviewProps) {
           quiet
           icon="expand-diagonal"
           iconSize={13.4}
-          label={`Open in sidebar, ${task.title}, ${task.label}`}
+          label={`Open in sidebar, ${task.title}, ${task.label}${task.unread ? ", Unread" : ""}`}
           onPress={async () => {
             if (!previews.task(task.id)) return;
             await Promise.all([host.openPane(), showTask(task.id, true)]);

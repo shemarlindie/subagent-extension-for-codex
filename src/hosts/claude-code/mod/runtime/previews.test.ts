@@ -74,6 +74,32 @@ test("a hidden preview follows work, keeps the finished pin and stops polling", 
   expect(previews.pinned).toBeUndefined();
 });
 
+test("an unread result stays above working tasks until marked read", () => {
+  const previews = new Previews("chat", vi.fn());
+
+  const working = {
+    ...done,
+    id: "work",
+    kind: "running" as const,
+    busy: true,
+    unread: true,
+  };
+
+  const unread = { ...done, unread: true };
+  const input = { ...done, id: "ask", kind: "input" as const };
+
+  previews.receive({ hash: "attention", tasks: [working, unread, input] });
+  expect(previews.summary).toBe(input);
+  previews.pin(working.id);
+  expect(previews.summary).toBe(working);
+  previews.pin(working.id);
+
+  previews.receive({ hash: "unread", tasks: [working, unread] });
+  expect(previews.summary).toBe(unread);
+  previews.receive({ hash: "read", tasks: [working, done] });
+  expect(previews.summary).toBe(working);
+});
+
 test("a replaced first read cannot restore a task after a restart", async () => {
   const { call, previews, follow } = hiddenPanel();
   const receive = vi.spyOn(previews, "receive");

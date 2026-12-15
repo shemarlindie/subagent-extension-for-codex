@@ -167,11 +167,11 @@ Claude Code 2.1.341 or later can delegate through the plugin's `subx` MCP
 server. Enter `/delegated-work` to open the pane, or ask Claude to open a
 specific task with `open_panel`.
 
-On Desktop, click **Delegated Work** above the composer to open the pane. A task
-that needs input or is still working replaces the shortcut. **Pin** keeps that
-task there through completion. Use **Open in sidebar** above the composer or on
-a task's original chat preview to return to that task. Chat previews require a
-successful `start_task` result with a task ID for this conversation.
+On Desktop, click **Delegated Work** above the composer to open the pane. A
+pinned task takes priority, followed by tasks that need attention, unread
+results and active work. Use **Open in sidebar** to open the displayed task. A
+chat preview always opens its original task. It requires a successful
+`start_task` result with a task ID for this conversation.
 
 - Choose **New task** above the list. Open **Task options** for the project,
   checkout, revision, worker, permissions and limits.

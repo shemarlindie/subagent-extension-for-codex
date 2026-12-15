@@ -36,7 +36,7 @@ export class Previews {
     return this.snapshot?.tasks.find((task) => task.id === id);
   }
 
-  /** A pin wins over a request for input, then the newest working task. */
+  /** Prefer the pin, then attention, unread results and ongoing work. */
   private select() {
     const tasks = this.snapshot?.tasks;
     const pinned = this.pinned && this.task(this.pinned);
@@ -45,6 +45,7 @@ export class Previews {
     this.summary =
       pinned ||
       tasks?.find((task) => rowFilter(task.kind) === "attention") ||
+      tasks?.find((task) => task.unread && !task.busy) ||
       tasks?.find((task) => rowFilter(task.kind) === "active");
 
     this.redraw();
