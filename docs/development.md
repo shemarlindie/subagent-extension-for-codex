@@ -60,7 +60,8 @@ Use `npm run panel:capture` to
 [drive either panel](ui-verification.md#drive-either-panel) with fixtures. For
 terminal checks, run `npm run dev:mod`, then the `claude --plugin-dir` command
 it prints. Enter `/delegated-work` to open the pane. Panel settings last only
-for the fixture session.
+for the fixture session. For native checks, follow the
+[isolated Claude Desktop setup](claude-code-mod.md#check-in-claude-desktop).
 
 ## Run the service
 

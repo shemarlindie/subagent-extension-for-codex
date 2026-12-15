@@ -173,18 +173,18 @@ task there through completion. Use **Open in sidebar** above the composer or on
 a task's original chat preview to return to that task. Chat previews require a
 successful `start_task` result with a task ID for this conversation.
 
-- Start from **Quick start** under the list. **More options** keeps the draft
-  and files. Open **Task options** for the worker and project, then **Advanced
-  task** for the checkout, revision, permissions and limits.
-- A task opens on its latest update, plan and any request for input. Open
-  **Conversation** for full replies or a single turn. **More** shows reply
-  actions. **Activity** opens individual events and their data.
+- Choose **New task** above the list. Open **Task options** for the project,
+  checkout, revision, worker, permissions and limits.
+- A task opens on pending decisions, its latest update and the current plan
+  step. Use **Conversation** for full replies and **Activity** for events.
+  **Mark read through here** marks only through the displayed page.
 - **Changes** summarizes recorded edits for the task or its latest turn. Use
-  **Ask Claude Code** to draft a review request. Send it when ready.
+  **Ask Claude Code** to draft a review request. **Insert** appends it to your
+  prompt. **Send** submits the reviewed text immediately.
 - Review oversized requests in the standalone console. You can still deny a
   permission request in the pane.
-- **Attach** accepts a file path, absolute or relative to the session folder.
-  Each file can be up to 4 MiB.
+- Open **Attach** to browse on local macOS sessions or enter a path, absolute or
+  relative to the session folder. Each file can be up to 4 MiB.
 - The terminal keeps local **Open** links. Opening them depends on the terminal.
   Desktop, VS Code and mobile receive plain text for `file:` links.
 - Desktop and supported terminals can display PNGs. VS Code and mobile show the
@@ -195,8 +195,8 @@ successful `start_task` result with a task ID for this conversation.
   Use the arrow keys in selection fields.
 - **Previous** and **Next** page through long removal previews. Search filters
   the preview. Removal still applies to the full selection.
-- Use **Queue** for later messages and **Manage** for **Undo** and **Redo**. Use
-  **Select** for bulk actions. The list has no Shift range selection.
+- Use **Queue** for later messages and **Select** for bulk actions. To restore
+  an archived task, open its project archive and choose **Unarchive**.
 
 In narrow terminals, Claude Code may delay opening the pane. Enter
 `/delegated-work` to open it yourself. If the pane can't connect after a

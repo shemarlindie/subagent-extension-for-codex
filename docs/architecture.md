@@ -91,8 +91,9 @@ The Claude Code pane calls `panel_call` on the plugin's stdio proxy. The proxy
 keeps the service token and verifies the mod's random session key on each call
 before using user authority. Only the key's SHA-256 digest enters the
 environment. Without a valid digest, the proxy omits the tool. The mod hides the
-tool from Claude. Local plugins must be trusted because they can read session
-state.
+tool from Claude. The proxy handles file selection locally. The pane reads
+selected files through the session filesystem. Local plugins must be trusted
+because they can read session state.
 
 [Task continuation](task-continuation.md) covers startup and recovery.
 
