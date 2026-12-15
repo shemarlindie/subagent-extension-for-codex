@@ -16,8 +16,11 @@ without React, a DOM or Node.js. The mod shares the
 - Let the user decide when to switch tasks, catch up or mark messages read. Keep
   drafts and confirmations bound to their targets. Use a toast for a transition
   and keep unresolved problems on the page.
-- Prefer native controls and explicit submission. Simplify the page before
-  adding redraws, scroll measurements or a second editor.
+- Prefer native controls and explicit submission. Avoid using redraws or scroll
+  measurements to simulate browser behavior.
+- Before building a feature that needs a custom control, a workaround or
+  behavior the API lacks, tell the user why. Explain the tradeoff and suggest a
+  supported design, a smaller scope or deferral.
 
 ## Claude Code API
 

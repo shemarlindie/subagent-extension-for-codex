@@ -159,6 +159,8 @@ breadth of additions.
 
 ## Working environment
 
+- When you spot a way to improve development tools, tell the user what you
+  observed, why it matters and what you recommend.
 - Zsh does not split unquoted variables and fails on unmatched globs. Pipe file
   lists to `xargs`, use arrays such as `"${files[@]}"`, and quote glob patterns
   such as `--include='*.ts'`.
