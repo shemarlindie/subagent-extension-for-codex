@@ -15,9 +15,7 @@ import { removalCount } from "../../../../../panel/features/tasks/controls/task-
 import { Box, Text } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
 import { FormFooter } from "../../ui/form.tsx";
-import { Notice } from "../../ui/notice.tsx";
 import { Checkbox } from "../../ui/option.tsx";
-import { Switch } from "../../ui/switch.tsx";
 import { view } from "../../ui/view.ts";
 import {
   DeletionDetails,
@@ -63,6 +61,89 @@ function Approval({ project }: { project: Project }) {
   );
 }
 
+/** Confirm the entire target, independent of filters in the preview. */
+function ConfirmRemoval({
+  dialog,
+  count,
+  changed,
+  deleteAgentTasks,
+  discardChanges,
+  blocked,
+  consent,
+  remove,
+}: {
+  dialog: RemovalDialog;
+  count: number;
+  changed: number;
+  deleteAgentTasks: boolean;
+  discardChanges: boolean;
+  blocked: boolean;
+  consent: (checked: boolean) => void;
+  remove: () => Promise<void>;
+}) {
+  const { state } = view();
+  const worktrees = removalCount(changed, "worktree");
+
+  const target =
+    dialog.kind === "remove-project"
+      ? dialog.project.repository
+      : `${dialog.repositories.length} missing folders`;
+
+  return (
+    <Box flexDirection="column" gap="md">
+      <Text weight="semibold">{target}</Text>
+      <Text>{`Remove all ${removalCount(count, "task")} and their recorded changes. ${changed ? `${worktrees} with uncommitted edits.` : ""}${deleteAgentTasks ? " Also delete the selected provider sessions." : ""}`}</Text>
+      {changed > 0 && (
+        <Checkbox
+          id="discard-changes"
+          label={`Discard edits in ${worktrees}`}
+          checked={discardChanges}
+          disabled={state.busy}
+          onChange={(checked) => consent(checked)}
+        />
+      )}
+      <FormFooter
+        label={removalLabel(
+          dialog.kind === "remove-project" ? 1 : dialog.repositories.length,
+          count,
+        )}
+        disabled={blocked}
+        onSubmit={remove}
+      />
+    </Box>
+  );
+}
+
+const REVIEW = "dialog:removal-review";
+
+/** A refreshed preview invalidates both the review and consent to discard edits. */
+function removalState(review: ReturnType<typeof deletionReview> | undefined) {
+  const { local, state } = view();
+  const preview = review?.value;
+  const confirmation = review?.confirmation;
+  const tasks = preview?.tasks ?? [];
+  const count = tasks.length;
+  const changed = tasks.filter((task) => task.changedFiles).length;
+  const discardChanges = Boolean(preview) && local.get(DISCARD) === preview;
+
+  const confirming = preview !== undefined && local.get(REVIEW) === preview;
+
+  const blocked =
+    !state.connected ||
+    (review !== undefined &&
+      (!confirmation || !confirming || (changed > 0 && !discardChanges)));
+
+  return {
+    preview,
+    confirmation,
+    count,
+    changed,
+    discardChanges,
+    confirming,
+    blocked,
+  };
+}
+
 /** Removing saved approvals never opts the user into deleting tasks or edits. */
 export function RemoveProjectForm({ dialog }: { dialog: RemovalDialog }) {
   const { controller, local, state } = view();
@@ -74,21 +155,24 @@ export function RemoveProjectForm({ dialog }: { dialog: RemovalDialog }) {
     ? deletionReview(selection, deleteAgentTasks)
     : undefined;
 
-  const preview = review?.value;
-  const confirmation = review?.confirmation;
-  const tasks = preview?.tasks ?? [];
-  const changed = tasks.filter((task) => task.changedFiles).length;
-
-  const worktrees = removalCount(changed, "worktree");
-
-  const discardChanges =
-    !!preview && local.get<typeof preview>(DISCARD) === preview;
-
-  const blocked =
-    deleteTasks && (!confirmation || (changed > 0 && !discardChanges));
+  const {
+    preview,
+    confirmation,
+    count,
+    changed,
+    discardChanges,
+    confirming,
+    blocked,
+  } = removalState(review);
 
   const remove = async () => {
-    if (blocked || dialog.scope !== state.scopeVersion) return;
+    if (
+      blocked ||
+      dialog !== controller.getSnapshot().dialog ||
+      dialog.scope !== controller.getSnapshot().scopeVersion
+    ) {
+      return;
+    }
 
     const removed = await submitRemoval(controller, dialog, {
       deleteTasks,
@@ -99,6 +183,21 @@ export function RemoveProjectForm({ dialog }: { dialog: RemovalDialog }) {
 
     if (!removed) review?.reload();
   };
+
+  if (confirming) {
+    return (
+      <ConfirmRemoval
+        dialog={dialog}
+        count={count}
+        changed={changed}
+        deleteAgentTasks={deleteAgentTasks}
+        discardChanges={discardChanges}
+        blocked={blocked}
+        consent={(checked) => local.set(DISCARD, checked ? preview : undefined)}
+        remove={remove}
+      />
+    );
+  }
 
   const sessions = (include: boolean) => {
     local.hold(DISCARD, undefined);
@@ -117,7 +216,7 @@ export function RemoveProjectForm({ dialog }: { dialog: RemovalDialog }) {
           ? "Only folders that are still missing lose approval."
           : "By default, only the saved approval is removed."}
       </Text>
-      <Switch
+      <Checkbox
         id="remove-tasks"
         {...removeTasksOption(selection)}
         checked={deleteTasks}
@@ -134,31 +233,14 @@ export function RemoveProjectForm({ dialog }: { dialog: RemovalDialog }) {
           onIncludeSession={sessions}
         />
       )}
-      {changed > 0 && (
-        <Notice
-          tone="warning"
-          heading="Uncommitted changes"
-          message={`Removing task data will discard edits in ${worktrees}.`}
-        >
-          <Checkbox
-            id="discard-changes"
-            label={
-              changed === 1
-                ? "Discard these changes"
-                : `Discard changes in all ${worktrees}`
-            }
-            checked={discardChanges}
-            disabled={state.busy || !confirmation}
-            onChange={(checked) =>
-              local.set(DISCARD, checked ? preview : undefined)
-            }
-          />
-        </Notice>
-      )}
       <FormFooter
-        label={removalLabel(selection.missing?.length ?? 1, tasks.length)}
-        disabled={blocked}
-        onSubmit={remove}
+        label={
+          deleteTasks
+            ? "Review removal"
+            : removalLabel(selection.missing?.length ?? 1, 0)
+        }
+        disabled={deleteTasks ? !confirmation : blocked}
+        onSubmit={deleteTasks ? () => local.navigate(REVIEW, preview) : remove}
       />
     </Box>
   );

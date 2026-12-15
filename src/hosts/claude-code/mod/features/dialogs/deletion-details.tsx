@@ -11,7 +11,7 @@ import { Bullet } from "../../ui/bullet.tsx";
 import { Card } from "../../ui/card.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
-import { Switch } from "../../ui/switch.tsx";
+import { Checkbox } from "../../ui/option.tsx";
 import { view } from "../../ui/view.ts";
 import { PendingWork } from "./pending-work.tsx";
 import { RemovalList } from "./removal-list.tsx";
@@ -94,7 +94,7 @@ export function DeletionDetails({
 
   return (
     <Box flexDirection="column" gap="md">
-      <Switch
+      <Checkbox
         id="delete-session"
         {...sessionDeletionOption(preview, single, includeSession, state.busy)}
         onChange={onIncludeSession}

@@ -1,7 +1,8 @@
 import { displayTitle } from "../../../../../panel/features/attachments/attachment-display.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Page } from "../../layout/page.tsx";
-import { Text } from "../../ui/elements.ts";
+import { Action } from "../../ui/action.tsx";
+import { Box, Text } from "../../ui/elements.ts";
 import { view } from "../../ui/view.ts";
 import { AttachmentContent } from "../attachments/message-attachments.tsx";
 import { ChildRows } from "../chat/child-agents.tsx";
@@ -17,6 +18,50 @@ export function PreviewPage({ task, item }: { task: Task; item: Preview }) {
   const back = { backLabel: "Back", onBack: closePreview };
 
   switch (item.kind) {
+    case "text": {
+      const { local, host } = view();
+      const { text, id } = item.message;
+      const key = `preview:message-part:${id}`;
+      const chunks = text.match(/[\s\S]{1,24000}/gu) ?? [];
+      const part = local.get(key, 0);
+
+      return (
+        <Page
+          title="Full message"
+          subtitle={`Part ${part + 1} of ${chunks.length}`}
+          {...back}
+          actions={
+            <Action
+              id="copy-full"
+              label="Copy"
+              onPress={(surface) => host.copy(text, surface)}
+            />
+          }
+        >
+          {chunks.length > 1 && (
+            <Box gap="xs">
+              <Action
+                id="message-prev"
+                label="Previous"
+                disabled={!part}
+                onPress={() => local.navigate(key, part - 1)}
+              />
+              <Action
+                id="message-next"
+                label="Next"
+                disabled={part + 1 >= chunks.length}
+                onPress={() => local.navigate(key, part + 1)}
+              />
+            </Box>
+          )}
+          <WorkerMarkdown
+            text={chunks[part] ?? ""}
+            folder={task.workspace ?? task.repository}
+          />
+        </Page>
+      );
+    }
+
     case "reply":
       return <ReplyActions task={task} message={item.message} />;
     case "attachment":

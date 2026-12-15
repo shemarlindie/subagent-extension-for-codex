@@ -65,7 +65,7 @@ function ReplyAction({ task }: { task: Task }) {
 
 /** A full scrolling reader, or a single turn without the live tail. */
 export function Conversation({ task }: { task: Task }) {
-  const { reader, controller } = view();
+  const { controller } = view();
   const timeline = chatTimeline(task);
   const turns = conversationTurns(timeline?.items ?? []);
   const selected = focusedTurn();
@@ -75,20 +75,13 @@ export function Conversation({ task }: { task: Task }) {
   ).sort((a, b) => b - a);
 
   const next = selected && available.findLast((turn) => turn > selected);
-  const latest = !reader.atLatest || timeline?.chat.newer;
+
   const history = selected !== undefined;
 
   const actions = (
     <Box alignItems="center" columnGap="xs">
-      {!history && latest && (
-        <Action
-          id="show-latest"
-          label="Latest"
-          onPress={() => reader.showLatest()}
-        />
-      )}
       <Select
-        key="conversation-turn"
+        key="Conversation turn"
         value={selected ? String(selected) : "all"}
         options={[
           { value: "all", label: "All turns" },
@@ -104,7 +97,7 @@ export function Conversation({ task }: { task: Task }) {
     </Box>
   );
 
-  const footer = (
+  const links = (
     <PageLinks>
       {history ? (
         <Action
@@ -130,12 +123,8 @@ export function Conversation({ task }: { task: Task }) {
   );
 
   return (
-    <Page
-      title="Conversation"
-      {...taskHeading(task)}
-      actions={actions}
-      footer={footer}
-    >
+    <Page title="Conversation" {...taskHeading(task)} actions={actions}>
+      {links}
       {selected && (
         <Box justifyContent="space-between" alignItems="center">
           <Action

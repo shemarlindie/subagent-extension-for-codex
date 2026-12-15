@@ -2,12 +2,13 @@ import {
   modelName,
   withEffortCap,
 } from "../../../../../core/shared/providers/policy.ts";
-import { advancedWorker } from "../../../../../panel/features/delegation/delegation.ts";
+import { composerWorker } from "../../../../../panel/features/delegation/delegation.ts";
 import {
   modelDefaults,
   reasoningUnknown,
 } from "../../../../../panel/features/delegation/model-defaults.ts";
 import { modelOptions } from "../../../../../panel/features/delegation/new-task/options/model-options.ts";
+import { chooseProfileSetting } from "../../../../../panel/features/delegation/new-task/options/profile-choice.ts";
 import { providerName } from "../../../../../panel/features/providers/provider-name.ts";
 import { Action } from "../../ui/action.tsx";
 import { Choice } from "../../ui/choice.tsx";
@@ -15,26 +16,32 @@ import { Box } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
 import { Labeled } from "../../ui/labeled.tsx";
+import { Switch } from "../../ui/switch.tsx";
 import { view } from "../../ui/view.ts";
-import type { DelegateDraft } from "./delegate-draft.ts";
+import type { NewTaskDraft } from "./new-task-draft.ts";
 
 /** Chooses a listed model or types an ID, and the reasoning it supports. */
-export function ModelFields({ draft }: { draft: DelegateDraft }) {
-  const { controller } = view();
-  const { values, worker, project, defaults, scope, update } = draft;
+export function ModelFields({ draft }: { draft: NewTaskDraft }) {
+  const { controller, local, state, host } = view();
+  const { values, resolved, project, defaults, scope, update } = draft;
   const { workers } = project;
-  const resolved = modelDefaults(defaults, workers, worker, values.model);
   const { provider, reasoning, workerInfo, supported } = resolved;
   const discoveryFailed = workerInfo?.model_discovery_error;
 
   // A blank model can run on another provider than the chosen one, so name the
   // model blank inherits there.
-  const fallback = modelDefaults(
-    defaults,
-    workers,
-    advancedWorker({ profile: values.profile, model: "" }, defaults, workers),
-    "",
-  );
+  const fallback = !values.model
+    ? resolved
+    : modelDefaults(
+        defaults,
+        workers,
+        composerWorker(
+          { profile: values.profile, model: "" },
+          defaults,
+          workers,
+        ),
+        "",
+      );
 
   const inherited =
     fallback.model &&
@@ -47,10 +54,39 @@ export function ModelFields({ draft }: { draft: DelegateDraft }) {
   const models = modelOptions(workers);
   const listed = models.some(({ value }) => value === values.model);
 
+  const key = "new-task:save-profile";
+  const save = local.get(key, false);
+
+  const choose = async (name: "model" | "reasoning_effort", value: string) => {
+    draft.feedback.set();
+    if (!save) return update({ [name]: value });
+
+    const error = await chooseProfileSetting(
+      controller,
+      {
+        read: () => ({
+          ...values,
+          ...controller.session.get("newTask", draft.id).draft,
+        }),
+        write: update,
+      },
+      { name, value },
+    );
+
+    if (error) draft.feedback.set(error);
+    else host.notify("Profile default saved");
+  };
+
   return (
     <Box flexDirection="column" gap="sm">
+      <Switch
+        id="save-profile"
+        label="Save future picks as profile defaults"
+        checked={save}
+        disabled={disabled || !state.connected}
+        onChange={(next) => local.set(key, next)}
+      />
       <Choice
-        id="delegate-model"
         label="Model"
         value={values.model}
         loading={loading}
@@ -68,18 +104,22 @@ export function ModelFields({ draft }: { draft: DelegateDraft }) {
             ? []
             : [{ value: values.model, label: values.model }]),
         ]}
-        onSelect={(model) => update({ model })}
+        onSelect={(model) => controller.run(() => choose("model", model))}
       />
-      <Labeled label="Model ID" help="Or enter a model ID or alias.">
-        <Field
-          id="delegate-model-id"
-          placeholder="Model ID"
-          value={values.model}
-          onInput={(model) => update({ model })}
-        />
-      </Labeled>
+      {!save && (
+        <Labeled
+          label="Model ID"
+          help="Or enter a model ID or alias for this task."
+        >
+          <Field
+            id="delegate-model-id"
+            placeholder="Model ID"
+            value={values.model}
+            onInput={(model) => update({ model }, false)}
+          />
+        </Labeled>
+      )}
       <Choice
-        id="delegate-reasoning"
         label="Reasoning"
         value={values.reasoning_effort}
         loading={loading}
@@ -91,21 +131,12 @@ export function ModelFields({ draft }: { draft: DelegateDraft }) {
               label: reasoning ? `Default (${reasoning})` : "Default",
             },
             ...supported.map((level) => ({ value: level, label: level })),
-            // A choice the model lacks stays visible until it is corrected.
-            ...(values.reasoning_effort &&
-            values.reasoning_effort !== "default" &&
-            !supported.some((level) => level === values.reasoning_effort)
-              ? [
-                  {
-                    value: values.reasoning_effort,
-                    label: `${values.reasoning_effort} (unsupported by ${provider})`,
-                  },
-                ]
-              : []),
           ],
           resolved.cap,
         )}
-        onSelect={(reasoning_effort) => update({ reasoning_effort })}
+        onSelect={(level) =>
+          controller.run(() => choose("reasoning_effort", level))
+        }
       />
       <Box columnGap="sm" alignItems="center">
         <Help>

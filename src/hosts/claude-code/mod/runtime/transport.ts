@@ -11,6 +11,8 @@ import type { Host } from "./host.ts";
 /** Connects the panel's controller to the service and this session. */
 export class ModTransport implements Transport {
   readonly embedded = true;
+  offline = false;
+  readonly manualReconnect = true;
   private events?: TransportEvents;
   /** The host may accept an open request before it can display the pane. */
   private paused: PromiseWithResolvers<void> | undefined =
@@ -46,7 +48,10 @@ export class ModTransport implements Transport {
   }
 
   /** Defaults to the current session. Only the latest request can change scope or report a failure. */
-  async showContext(args?: { task_id: string } | { conversation_id: string }) {
+  async showContext(
+    args?: { task_id: string } | { conversation_id: string },
+    current?: () => boolean,
+  ) {
     const request = ++this.scopeRequest;
 
     try {
@@ -56,6 +61,7 @@ export class ModTransport implements Transport {
       const data = await this.tool<PanelData>("get_panel_context", args);
       if (request !== this.scopeRequest) return false;
 
+      if (current && !current()) return false;
       this.events?.scope(data);
 
       return true;
@@ -84,6 +90,15 @@ export class ModTransport implements Transport {
     signal?: AbortSignal,
   ): Promise<T> {
     if (signal?.aborted) throw new Error("The call was cancelled.");
+
+    if (
+      this.offline &&
+      !["get_panel_context", "app_wait_for_updates", "browse_files"].includes(
+        name,
+      )
+    ) {
+      throw Error("Reconnect before trying again.");
+    }
 
     const reply = this.host.callPanelTool(userToolName(name), args);
     const result = await untilAborted(reply, signal);

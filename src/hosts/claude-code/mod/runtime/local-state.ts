@@ -44,6 +44,11 @@ export class LocalState {
     this.set(key, !this.get(key, initial));
   }
 
+  /** Clear a submitted draft only if the user hasn't edited it since. */
+  clearDraft(key: string, submitted: unknown) {
+    return this.values.get(key) === submitted && this.values.delete(key);
+  }
+
   /** Forgets the values and reads whose keys start with `prefix`. */
   forget(prefix: string) {
     for (const map of [this.values, this.loads]) {

@@ -1,5 +1,4 @@
 import { pinnedPlan } from "../../../../../core/shared/tasks/plan.ts";
-import { rowStatus } from "../../../../../core/shared/tasks/task-status.ts";
 import {
   projectApproved,
   projectScopeName,
@@ -18,9 +17,7 @@ import { Notice } from "../../ui/notice.tsx";
 import { isShort, view } from "../../ui/view.ts";
 import { fileCount } from "../changes/file-list.tsx";
 import { BudgetNotice } from "../chat/budget-notice.tsx";
-import { chatTimeline } from "../chat/chat-timeline.ts";
-import { LiveChildren } from "../chat/child-agents.tsx";
-import { Composer } from "../chat/composer.tsx";
+import { Composer, Stop } from "../chat/composer.tsx";
 import { dismissNotice, noticeDismissed } from "../chat/dismissed-notices.ts";
 import { FolderTrustNotice } from "../chat/folder-trust-notice.tsx";
 import { LatestUpdate } from "../chat/latest-update.tsx";
@@ -45,23 +42,22 @@ function DeskHeader({ task, short }: DeskProps) {
   return (
     <Heading
       title={<TaskTitle task={task} heading />}
-      subtitle={
-        short
-          ? undefined
-          : [rowStatus(task).label, ...scope].filter(Boolean).join(" · ")
-      }
+      subtitle={short ? undefined : scope.filter(Boolean).join(" · ")}
       back={{
         id: "task-back",
         label: "Tasks",
         onPress: () => controller.selection.showList(),
       }}
       actions={
-        <IconAction
-          id="menu-task"
-          icon="more"
-          label="Task actions"
-          onPress={() => showPage("actions")}
-        />
+        <Box alignItems="center" columnGap="xs">
+          <Stop task={task} />
+          <IconAction
+            id="menu-task"
+            icon="more"
+            label="Task actions"
+            onPress={() => showPage("actions")}
+          />
+        </Box>
       }
     />
   );
@@ -116,10 +112,10 @@ function WorkspaceNotice({ task }: { task: Task }) {
 export function Desk({ task }: { task: Task }) {
   const { controller, state } = view();
   const short = isShort();
-  const timeline = chatTimeline(task);
-  const plan = pinnedPlan(task.plan);
   const spent = spentBudget(task);
   const focusRequest = short && Boolean(task.pending_input);
+  const plan = focusRequest ? undefined : pinnedPlan(task.plan);
+  const planCard = plan && <PlanCard plan={plan} />;
 
   const removed =
     state.projectsLoaded && !projectApproved(state.projects, task.repository);
@@ -130,6 +126,7 @@ export function Desk({ task }: { task: Task }) {
       footer={spent ? <QueueButton task={task} /> : <Composer task={task} />}
     >
       <Box flexDirection="column" gap={short ? "sm" : "md"}>
+        <RequestCard task={task} />
         {!task.pending_input && <RequestResult task={task} />}
         {task.archived_at && (
           <Notice
@@ -152,21 +149,13 @@ export function Desk({ task }: { task: Task }) {
         )}
         <WorkspaceNotice task={task} />
         <FolderTrustNotice task={task} />
+        {!plan?.stale && planCard}
         {spent ? (
           <BudgetNotice task={task} spent={spent} />
         ) : (
-          !focusRequest && (
-            <LatestUpdate task={task} timeline={timeline} short={short} />
-          )
+          !focusRequest && <LatestUpdate task={task} short={short} />
         )}
-        <RequestCard task={task} />
-        <LiveChildren agents={timeline?.pinned ?? []} />
-        {plan && !focusRequest && (
-          <PlanCard
-            plan={plan}
-            compact={short || Boolean(task.pending_input)}
-          />
-        )}
+        {plan?.stale && planCard}
         <Destinations task={task} />
       </Box>
     </Frame>

@@ -6,6 +6,22 @@ without React, a DOM or Node.js. The mod shares the
 [pane controls and limits](host-capabilities.md#claude-code) and
 [service connections](architecture.md#runtime-boundaries).
 
+## Design for the pane
+
+- Lead with the task, what needs attention and the next action. Use one status
+  dot with an accessible label. Reserve the second line for a question, scope or
+  recovery step.
+- Put navigation before long content and decisions after the evidence. Keep
+  summaries short and make full details reachable.
+- Let the user decide when to switch tasks, catch up or mark messages read. Keep
+  drafts and confirmations bound to their targets. Use a toast for a transition
+  and keep unresolved problems on the page.
+- Prefer native controls and explicit submission. Avoid using redraws or scroll
+  measurements to simulate browser behavior.
+- Before building a feature that needs a custom control, a workaround or
+  behavior the API lacks, tell the user why. Explain the tradeoff and suggest a
+  supported design, a smaller scope or deferral.
+
 ## Claude Code API
 
 The plugin requires Claude Code **2.1.341** or later.
@@ -99,7 +115,8 @@ visible clock so updates stop when the user leaves the page.
 Use `Field` for text. Desktop replaces the input on every redraw. Save drafts
 without redrawing and read the latest value when submitting. Add
 `redrawOn={hasText}` when a button needs to know whether the field is empty.
-Redraw on each edit for live results such as search.
+Apply searches on Enter or Search. Keep the draft separate from the applied
+query.
 
 ## Page navigation and layout
 
@@ -110,8 +127,8 @@ page. The terminal scrolls the body independently. Keep controls in the page
 flow and put the composer in the footer.
 
 Route task pages in `features/inspector/task-page.tsx`. The desk and
-Conversation share the Chat data. Only the full Conversation marks messages
-read. Keep scrolling and reading position in `runtime/chat-reader.ts`.
+Conversation share Chat data. Anchor history pages to item IDs. An explicit read
+action uses the displayed cursor so later replies stay unread.
 
 Use `Box` and `Text` from `ui/elements.ts`. Give long labels room to shrink and
 keep actions visible. Let controls wrap or stack with `Labeled` and `isRoomy()`.
@@ -162,3 +179,51 @@ through a redraw and submit with Enter. For navigation, leave and return with a
 draft or a pending read. Check terminal controls and graphical rendering
 separately. Verify focus, scrolling and session changes in the host before
 claiming support.
+
+## Check in Claude Desktop
+
+Use the Code tab to verify focus, scrolling, prompts and file selection before
+relying on host behavior. Renderer replay cannot confirm these interactions. Use
+the existing signed-in app, the installed Claude Code CLI and a fresh folder
+under your private scratch directory. The app can retain chat history.
+
+In a fresh shell at the repository root, set `scratch` to an existing absolute
+scratch path. Pick a unique name. Check that no installed plugin or marketplace
+uses it.
+
+```sh
+root="$scratch/desk-check"
+name=desk-check
+npm run dev:mod -- --desktop "$root" "$name" preview-plan
+cd "$root/project"
+export SUBAGENT_PLATFORM_DATA="$root/data"
+mkdir -m 700 "$SUBAGENT_PLATFORM_DATA"
+git init -q
+claude plugin validate --strict "../store/$name"
+claude plugin marketplace add --scope local "$root/store"
+claude plugin install --scope local "$name@$name-store"
+```
+
+The builder creates a separate command, pane, plugin state and MCP server. Its
+fixture process sets `SUBAGENT_PLATFORM_DATA` under the new directory and
+answers panel calls without starting the service. Keep the checkout available.
+Use [the demo console](development.md#demo) for separate service checks. Never
+point the test plugin at an installed service.
+
+Open the new folder in a local Code chat. Confirm its path before trusting it.
+If the command is missing in a new chat, use the built-in `/context` command to
+initialize the session. Select `/desk-check` from Commands. Look for
+**desk-check**, **Plan: split billing** and a line with `preview-plan`, a
+process ID and `true` in `$root/fixture.log`. Stop if they disagree. Use only
+sample files and drafts. Prompt actions and file pickers use the real host. Do
+not send a live prompt.
+
+Archive the test chat. From the disposable project, remove its local entries.
+
+```sh
+claude plugin uninstall --scope local "$name@$name-store"
+claude plugin marketplace remove --scope local "$name-store"
+```
+
+Check the local settings and confirm the logged process has exited before
+removing the disposable directory. Use a new directory and name for a rebuild.

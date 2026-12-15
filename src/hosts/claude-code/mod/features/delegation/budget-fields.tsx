@@ -1,10 +1,13 @@
-import { costNote } from "../../../../../panel/features/delegation/budget-limits.ts";
+import {
+  costNote,
+  validateAmount,
+} from "../../../../../panel/features/delegation/budget-limits.ts";
 import { Box } from "../../ui/elements.ts";
-import { Help } from "../../ui/feedback.tsx";
+import { Failure, Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
 import { Switch } from "../../ui/switch.tsx";
 import { view } from "../../ui/view.ts";
-import type { DelegateFieldProps } from "./delegate-form.tsx";
+import type { NewTaskDraft } from "./new-task-draft.ts";
 
 const LIMITS = [
   { name: "cost", mode: "costMode", label: "Cost limit", unit: "USD" },
@@ -16,11 +19,37 @@ const LIMITS = [
   },
 ] as const;
 
+const AMOUNT = "new-task:amount:";
+
+/** Commit both limits together. Keep partial amounts like "0." editable. */
+export function applyLimits(draft: NewTaskDraft) {
+  const { local, host } = view();
+  const patch: Partial<NewTaskDraft["values"]> = {};
+
+  for (const { name, mode, label } of LIMITS) {
+    const text = local.get<string>(AMOUNT + name);
+    const value = text === undefined ? draft.values[name] : Number(text);
+    const valid = validateAmount(label, "limited", value);
+
+    if (valid !== true && draft.values[mode] === "limited") {
+      host.notify(valid);
+
+      return false;
+    }
+
+    if (text !== undefined && valid === true) patch[name] = value;
+  }
+
+  local.forget(AMOUNT);
+  if (Object.keys(patch).length) draft.update(patch, false);
+
+  return true;
+}
+
 /** The most a task may cost and how long it may run. */
-export function BudgetFields({ dialog, draft }: DelegateFieldProps) {
+export function BudgetFields({ draft }: { draft: NewTaskDraft }) {
   const { local } = view();
-  const { values, worker, update } = draft;
-  const { statuses } = dialog;
+  const { values, worker, update, statuses } = draft;
 
   const note = costNote(
     worker.info,
@@ -31,12 +60,23 @@ export function BudgetFields({ dialog, draft }: DelegateFieldProps) {
   return (
     <Box flexDirection="column" gap="sm">
       {LIMITS.map(({ name, mode, label, unit }) => {
+        if (name === "cost" && !worker.info?.capabilities.cost_budget) {
+          return null;
+        }
+
         const limited = values[mode] === "limited";
         // What the user types, such as "0.", can differ from its number.
-        const key = `dialog:amount:${name}`;
+        const key = AMOUNT + name;
+        const text = local.get(key, String(values[name]));
+
+        const check = (input: string) =>
+          validateAmount(label, values[mode], Number(input));
+
+        const error = limited && check(text);
 
         return (
           <Switch
+            help={typeof error === "string" && <Failure>{error}</Failure>}
             id={`delegate-${name}-limit`}
             label={`${label} (${unit})`}
             checked={limited}
@@ -50,13 +90,9 @@ export function BudgetFields({ dialog, draft }: DelegateFieldProps) {
               <Field
                 id={`delegate-${name}`}
                 placeholder={unit}
-                value={local.get(key, String(values[name]))}
-                onInput={(text) => {
-                  local.hold(key, text);
-                  const amount = Number(text);
-                  const valid = text.trim() && Number.isFinite(amount);
-                  update({ [name]: valid ? amount : "" });
-                }}
+                value={text}
+                redrawOn={check}
+                onInput={(text) => local.hold(key, text)}
               />
             )}
           </Switch>

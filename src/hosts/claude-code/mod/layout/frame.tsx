@@ -1,7 +1,5 @@
 import type { RenderChildren } from "claude-code";
 
-import { READING_POSITION } from "../runtime/chat-reader.ts";
-import { Action } from "../ui/action.tsx";
 import { Box } from "../ui/elements.ts";
 import { contentColumns, sectionGap, view } from "../ui/view.ts";
 import { Notices, PanelError } from "./notices.tsx";
@@ -19,30 +17,10 @@ type FrameProps = {
   footer?: RenderChildren;
 };
 
-/** A one-time jump on long pages. The terminal keeps the header in view. */
-function BackToTop() {
-  const { event, host } = view();
-  if (event.surface !== "desktop" || !event.props.scroll.offset) return null;
-
-  return (
-    <Box justifyContent="center">
-      <Action
-        id="back-to-top"
-        label="Back to top"
-        quiet
-        icon="up"
-        onPress={() => host.scrollTo("start")}
-      />
-    </Box>
-  );
-}
-
 /** Desktop scrolls the whole page. The terminal scrolls the body alone. */
 export function Frame({ header, children, footer }: FrameProps) {
   const { event } = view();
   const desktop = event.surface === "desktop";
-  // Place notices where this page opens, near the controls that act on it.
-  const noticesFirst = desktop && !footer;
 
   return (
     <Box justifyContent="center">
@@ -57,31 +35,15 @@ export function Frame({ header, children, footer }: FrameProps) {
             }
           : {})}
       >
-        {desktop && <ReadingPosition />}
         <PanelError />
         {header}
-        {noticesFirst && <Notices />}
+        <Notices />
         <Box flexDirection="column" flexGrow={1} overflowY="scroll">
-          {!desktop && <ReadingPosition />}
           {children}
         </Box>
-        {!noticesFirst && <Notices />}
-        {footer || <BackToTop />}
+
+        {footer}
       </Box>
     </Box>
-  );
-}
-
-/** A temporary scroll target at the row the reader left. */
-function ReadingPosition() {
-  const { restoreRow } = view().reader;
-
-  return restoreRow === undefined ? null : (
-    <Box
-      key={READING_POSITION}
-      position="absolute"
-      top={restoreRow}
-      height={1}
-    />
   );
 }

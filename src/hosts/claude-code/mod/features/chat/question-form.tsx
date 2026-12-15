@@ -14,7 +14,6 @@ import { Box, Text } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
 import { Field, hasText } from "../../ui/field.tsx";
 import { Option } from "../../ui/option.tsx";
-import { Tabs } from "../../ui/tabs.tsx";
 import {
   isShort,
   isTallTerminal,
@@ -22,9 +21,11 @@ import {
   updateSession,
   view,
 } from "../../ui/view.ts";
+import { currentTarget } from "./chat-timeline.ts";
+import { QuestionSteps } from "./question-steps.tsx";
 
 /** Editing an answer clears the skip. Skipping clears the answer. */
-type Change = { preset?: string | string[]; custom?: string; skip?: boolean };
+type Change = { preset?: string; custom?: string; skip?: boolean };
 
 const emptyDraft = (questions: Question[]): QuestionDraft => ({
   values: emptyAnswers(questions),
@@ -54,16 +55,6 @@ function Choices({
   const multiple = Boolean(question.multiSelect);
   const chosen = [preset ?? []].flat().filter(Boolean);
 
-  const choose = (label: string) => {
-    if (!multiple) return onChange({ preset: label, custom: "" });
-
-    onChange({
-      preset: chosen.includes(label)
-        ? chosen.filter((item) => item !== label)
-        : [...chosen, label],
-    });
-  };
-
   return (
     <Box flexDirection="column" gap={isTallTerminal() ? "md" : 0}>
       {options.map(({ label, description }, index) => (
@@ -73,7 +64,7 @@ function Choices({
           help={description}
           checked={chosen.includes(label)}
           radio={!multiple}
-          onPress={() => choose(label)}
+          onPress={() => onChange({ preset: label })}
         />
       ))}
       <Field
@@ -81,12 +72,7 @@ function Choices({
         placeholder="Write your own answer"
         value={custom}
         rows={2}
-        onInput={(value) =>
-          onChange({
-            custom: value,
-            ...(value.trim() && !multiple ? { preset: "" } : {}),
-          })
-        }
+        onInput={(custom) => onChange({ custom })}
         onSubmit={onSubmit}
       />
     </Box>
@@ -114,8 +100,7 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
   const { active } = draft;
   const question = questions[active];
   if (!question) return null;
-  const skipped = new Set(draft.skipped);
-  const answers = questionAnswers(questions, skipped, draft.values);
+  const skipped = draft.skipped.includes(active);
   const sending = active === questions.length - 1;
 
   const save = (patch: Partial<QuestionDraft>, failure?: string) => {
@@ -140,8 +125,24 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
       typed[active] = "";
     } else {
       next.delete(active);
-      if (preset !== undefined) answers[active] = preset;
-      if (custom !== undefined) typed[active] = custom;
+
+      if (preset !== undefined) {
+        const selected = answers[active];
+
+        if (Array.isArray(selected)) {
+          answers[active] = selected.includes(preset)
+            ? selected.filter((item) => item !== preset)
+            : [...selected, preset];
+        } else {
+          answers[active] = preset;
+          typed[active] = "";
+        }
+      }
+
+      if (custom !== undefined) {
+        typed[active] = custom;
+        if (custom.trim() && !question.multiSelect) answers[active] = "";
+      }
     }
 
     const updated = {
@@ -185,8 +186,11 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
       );
     }
 
+    const target = currentTarget(task);
+    if (!target) return;
+
     const failure = await controller.taskActions.answer(
-      task,
+      target,
       Object.fromEntries(entries),
     );
 
@@ -194,30 +198,14 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
       local.hold("preview:answered", request.id);
     }
 
-    local.set(errorKey, failure);
-  };
-
-  const status = (index: number) => {
-    if (skipped.has(index)) return { symbol: "–", label: "skipped" };
-
-    return answers[index]?.[1]
-      ? { symbol: "✓", label: "answered" }
-      : { symbol: "○", label: "unanswered" };
+    if (failure) local.set(errorKey, failure);
+    else local.clear(errorKey);
   };
 
   return (
     <Box flexDirection="column" gap={isShort() ? "xs" : "sm"}>
       {questions.length > 1 && (
-        <Tabs
-          id="question-step"
-          tabs={questions.map(({ header }, index) => ({
-            id: String(index),
-            label: header || `Question ${index + 1}`,
-            mark: status(index),
-          }))}
-          current={String(active)}
-          onSelect={(index) => show(Number(index))}
-        />
+        <QuestionSteps questions={questions} draft={draft} onSelect={show} />
       )}
       <Box
         flexDirection="column"
@@ -241,9 +229,9 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
       <Actions>
         <Action
           id="question-skip"
-          label={skipped.has(active) ? "Undo skip" : "Skip"}
+          label={skipped ? "Undo skip" : "Skip"}
           quiet
-          onPress={() => change({ skip: !skipped.has(active) })}
+          onPress={() => change({ skip: !skipped })}
         />
         {active > 0 && (
           <Action
@@ -256,7 +244,7 @@ export function QuestionForm({ task, request }: QuestionFormProps) {
           id="question-next"
           label={sending ? "Send answers" : "Next"}
           primary
-          disabled={state.busy}
+          disabled={state.busy || (sending && !state.connected)}
           onPress={advance}
         />
       </Actions>

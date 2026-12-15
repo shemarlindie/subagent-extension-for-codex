@@ -1,5 +1,5 @@
 import { promptCacheLeft } from "../../../../../core/shared/providers/prompt-cache.ts";
-import { formatCount, titleCase } from "../../../../../core/shared/text.ts";
+import { formatCount } from "../../../../../core/shared/text.ts";
 import { contextUsage } from "../../../../../panel/features/tasks/chat/composer/context-usage.ts";
 import {
   PROMPT_CACHE_HELP,
@@ -39,7 +39,6 @@ export function RunSettings({ task }: { task: Task }) {
   const cacheText = cache && promptCacheText(cache);
 
   const facts: Fact[] = [
-    { label: "Profile", value: titleCase(task.worker_profile) },
     ...settings.map(({ name, label, requested, reason }) => ({
       label: name,
       value: `${label}${requested ? ` (requested ${requested})` : ""}`,

@@ -1,39 +1,27 @@
 import type { DelegateValues } from "../../../../../panel/features/delegation/delegate-values.ts";
-import { projectGit } from "../../../../../panel/features/delegation/delegation.ts";
 import { settingsSummary } from "../../../../../panel/features/delegation/new-task/options/resolved-options.ts";
 import {
   checkoutName,
   gitTag,
-  runsInPlace,
 } from "../../../../../panel/features/projects/selectors.ts";
+import { providerName } from "../../../../../panel/features/providers/provider-name.ts";
 import { view } from "../../ui/view.ts";
-import type { DelegateDraft } from "./delegate-draft.ts";
 import type { NewTaskDraft } from "./new-task-draft.ts";
 
 const line = (parts: (string | false | undefined)[]) =>
   parts.filter(Boolean).join(" · ");
 
 /** The checkout a new task works in: its name, then how it gets a copy. */
-export function workspaceSummary(
-  values: Pick<
-    DelegateValues,
-    "repository" | "workspace_strategy" | "revision"
-  >,
-) {
-  const { state } = view();
-  const { repository, revision } = values;
+export function workspaceSummary({ values, git }: NewTaskDraft) {
+  const { repository, revision, workspace_strategy: strategy } = values;
 
   if (!repository) return { label: "Choose a project", subtitle: undefined };
 
-  const git = projectGit(state, repository);
-
-  const strategy = runsInPlace(git)
-    ? "current_repo"
-    : values.workspace_strategy;
-
   const worktree = strategy === "worktree";
 
-  const project = state.projects.find((row) => row.repository === repository);
+  const project = view().state.projects.find(
+    (row) => row.repository === repository,
+  );
 
   return {
     label: checkoutName(project ?? { repository }),
@@ -49,7 +37,7 @@ export function workspaceSummary(
 
 /** The selected model with its reasoning level and permission mode. */
 export function workerSummary(
-  { values, project, permission }: DelegateDraft | NewTaskDraft,
+  { values, project, permission, worker }: NewTaskDraft,
   options: NewTaskDraft["options"] | undefined,
 ) {
   if (!options) return { label: "Loading settings…" };
@@ -61,7 +49,13 @@ export function workerSummary(
     [values.model, values.reasoning_effort, permission.value],
   );
 
-  return { label: model, subtitle: details };
+  return {
+    label: model,
+    subtitle: line([
+      worker.provider && providerName(worker.provider, project.workers),
+      details,
+    ]),
+  };
 }
 
 /** The runtime and cost limits a task starts with. */

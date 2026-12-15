@@ -1,5 +1,6 @@
 import { contentText } from "../../../../../core/shared/providers/activity/content-text.ts";
 import type { ActivityGroupState } from "../../../../../core/shared/tasks/activity/activity-events.ts";
+import { currentPlanStep } from "../../../../../core/shared/tasks/plan.ts";
 import {
   activityRow,
   type ActivityGroupProps,
@@ -9,25 +10,8 @@ import { eventBody } from "../../../../../panel/features/tasks/activity/event-fi
 import { formatDuration } from "../../../../../panel/features/tasks/list/duration.ts";
 import type { IconName } from "../../ui/icon.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
+import { oneLine } from "../../ui/text.ts";
 import { liveTime, view } from "../../ui/view.ts";
-
-/** Enough for a row's one line, without spending the drawing's text on it. */
-const SUBTITLE_CHARS = 160;
-
-/** How many rows one drawing shows before the reader asks for more. */
-const SHOWN_ROWS = 60;
-
-/** The newest rows of a list, and a way to show more of the older ones. */
-export function rowPage<T>(key: string, rows: T[]) {
-  const { local } = view();
-  const shown = local.get(key, SHOWN_ROWS);
-  const first = Math.max(0, rows.length - shown);
-
-  return {
-    rows: rows.slice(first),
-    earlier: first > 0 ? () => local.set(key, shown + SHOWN_ROWS) : undefined,
-  };
-}
 
 export const STATE_ICONS: Record<ActivityGroupState, IconName> = {
   running: "progress",
@@ -48,7 +32,7 @@ export function groupHeading({
 }: ActivityGroupProps) {
   const { host } = view().state;
   const row = activityRow(group, { span, runtimeMs, preferences: host });
-  const elapsed = thinking && span ? liveTime("second") - span.start : 0;
+  const elapsed = thinking && span ? liveTime() - span.start : 0;
 
   return {
     group,
@@ -59,15 +43,6 @@ export function groupHeading({
     elapsed: elapsed >= 1000 ? formatDuration(elapsed) : undefined,
   };
 }
-
-/** A short single line from text of any length. */
-export const oneLine = (text: string) =>
-  // Cut first so a long reply costs nothing extra.
-  text
-    .slice(0, SUBTITLE_CHARS * 2)
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, SUBTITLE_CHARS);
 
 type Row = ReturnType<typeof activityRow>;
 
@@ -84,7 +59,7 @@ function firstLine(row: Row) {
     row.summary ??
     preview ??
     reply ??
-    row.plan?.steps.find((step) => step.status === "in_progress")?.content ??
+    (row.plan && currentPlanStep(row.plan.steps)?.content) ??
     row.stats[0] ??
     (row.startedResponse ? "Started a response…" : undefined);
 

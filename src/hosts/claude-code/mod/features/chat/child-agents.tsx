@@ -1,18 +1,11 @@
 import type { ChatChild } from "../../../../../core/shared/tasks/conversation/child-chat.ts";
-import {
-  childPreview,
-  childStatus,
-  groupStatus,
-} from "../../../../../panel/features/tasks/chat/timeline/child-turns.ts";
-import type { Task } from "../../../../../panel/features/tasks/types.ts";
-import { Page } from "../../layout/page.tsx";
+import { childStatus } from "../../../../../panel/features/tasks/chat/timeline/child-turns.ts";
 import { Box, Text } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
+import { oneLine } from "../../ui/text.ts";
 import { WorkerMarkdown } from "../files/worker-markdown.tsx";
-import { showPage, taskHeading, taskLinks } from "../inspector/navigation.ts";
 import { inspect } from "../inspector/preview.ts";
-import { chatTimeline } from "./chat-timeline.ts";
 
 const ROW_LABELS = { tool: "Tool", result: "Result", message: "Message" };
 
@@ -49,6 +42,7 @@ export function ChildCard({
   live?: boolean;
 }) {
   const last = child.rows.at(-1);
+  const subtitle = live || last?.kind === "result" ? last?.text : undefined;
 
   return (
     <NavRow
@@ -56,57 +50,8 @@ export function ChildCard({
       icon="agent"
       label={child.name}
       detail={childStatus(child, live)}
-      subtitle={live || last?.kind === "result" ? last?.text : undefined}
+      subtitle={subtitle && oneLine(subtitle)}
       onPress={() => inspect(child)}
     />
-  );
-}
-
-/** A compact entry for the active agents. */
-export function LiveChildren({ agents }: { agents: ChatChild[] }) {
-  if (!agents.length) return null;
-
-  return (
-    <NavRow
-      id="children"
-      icon="agent"
-      label="Child agents"
-      detail={groupStatus(agents)}
-      subtitle={childPreview(agents)}
-      onPress={() => showPage("children")}
-    />
-  );
-}
-
-/** The working children and their latest actions. */
-export function ChildrenPage({ task }: { task: Task }) {
-  const agents = chatTimeline(task)?.pinned ?? [];
-
-  return (
-    <Page
-      title="Child agents"
-      {...taskHeading(task)}
-      footer={
-        <NavRow
-          id="child-activity"
-          {...taskLinks.activity}
-          label="All activity"
-        />
-      }
-    >
-      {agents.length ? (
-        <Box flexDirection="column">
-          {agents.map((child) => (
-            <ChildCard child={child} live />
-          ))}
-        </Box>
-      ) : (
-        <NavRow
-          id="child-history"
-          label="View finished agents in Conversation"
-          onPress={() => showPage("conversation")}
-        />
-      )}
-    </Page>
   );
 }

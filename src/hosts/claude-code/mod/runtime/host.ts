@@ -2,21 +2,21 @@ import type { RenderSurface } from "claude-code";
 
 export const PANE_TITLE = "Delegated Work";
 
-/** Where the pane's window can move: either end, or a keyed element. */
-export type ScrollTarget = "start" | "end" | { key: string };
-
 /** What the mod needs from Claude Code, so only the entry names the engine. */
 export type Host = {
   /** The session's working directory. */
   directory: string;
+  canBrowseFiles: () => Promise<boolean>;
+  appendPrompt: (text: string) => Promise<void>;
   /** The current session, which `/clear` replaces. */
   sessionId: () => Promise<string>;
   redraw: () => void;
+  notify: (text: string) => void;
   log: (text: string) => void;
   /** Sends a prompt to this session as the user's own message. */
   submit: (text: string) => Promise<void>;
   copy: (text: string, surface?: RenderSurface) => Promise<void>;
-  scrollTo: (target: ScrollTarget, block?: "start") => Promise<void>;
+  scrollToStart: () => Promise<void>;
   /** Focuses an element by its key, while the pane has the keyboard. */
   focus: (key: string) => Promise<void>;
   /** Opens the sidebar by default and reports placement to the caller. */

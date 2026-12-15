@@ -1,17 +1,12 @@
-import type { RenderChildren } from "claude-code";
-
 import type {
   DialogState,
   SettingsPageDialog,
 } from "../../../../panel/app/state/types.ts";
-import { THREAD_TASK_NOTE } from "../../../../panel/features/delegation/delegation.ts";
-import { delegateContent } from "../features/delegation/delegate-form.tsx";
 import { PendingUpdatesForm } from "../features/dialogs/pending-updates-form.tsx";
 import {
   ArchiveForm,
   DeleteForm,
   HandoffForm,
-  WorktreeForm,
 } from "../features/dialogs/task-dialogs.tsx";
 import { ProjectForm } from "../features/projects/project-forms.tsx";
 import { RemoveProjectForm } from "../features/projects/remove-project-form.tsx";
@@ -29,14 +24,7 @@ function handoffSubtitle(dialog: Extract<ModalDialog, { kind: "handoff" }>) {
 }
 
 /** A dialog's title and form. */
-function dialogContent(dialog: ModalDialog):
-  | {
-      title: string;
-      subtitle?: string;
-      form: RenderChildren;
-      footer?: RenderChildren;
-    }
-  | undefined {
+function dialogContent(dialog: ModalDialog) {
   switch (dialog.kind) {
     case "handoff":
       return {
@@ -46,7 +34,7 @@ function dialogContent(dialog: ModalDialog):
       };
     case "pending-updates":
       return {
-        title: "Send pending worker updates",
+        title: "Pending worker updates",
         form: <PendingUpdatesForm />,
       };
     case "delete":
@@ -59,14 +47,6 @@ function dialogContent(dialog: ModalDialog):
             : `Stop and archive ${dialog.tasks.length} tasks?`,
         form: <ArchiveForm dialog={dialog} />,
       };
-    case "worktree":
-      return {
-        title:
-          dialog.action === "remove"
-            ? "Remove worktree?"
-            : "Delete local branch?",
-        form: <WorktreeForm dialog={dialog} />,
-      };
     case "project":
       return { title: "Add project", form: <ProjectForm dialog={dialog} /> };
     case "remove-missing":
@@ -78,13 +58,8 @@ function dialogContent(dialog: ModalDialog):
             : "Remove project?",
         form: <RemoveProjectForm dialog={dialog} />,
       };
+    case "worktree":
     case "delegate":
-      return {
-        title: "Advanced task",
-        ...(view().state.conversation ? { subtitle: THREAD_TASK_NOTE } : {}),
-        ...delegateContent(dialog),
-      };
-    // The pane uses its own request and preview pages.
     case "file":
     case "respond":
     case "attachment":
@@ -103,7 +78,6 @@ export function DialogPage({ dialog }: { dialog: ModalDialog }) {
     <Page
       title={content.title}
       subtitle={content.subtitle}
-      footer={content.footer}
       backLabel="Back"
       backDisabled={state.busy}
       onBack={() => controller.dismiss()}

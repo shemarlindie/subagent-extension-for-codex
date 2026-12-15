@@ -12,16 +12,20 @@ import {
 import { messageAttachments } from "../../../../../panel/features/tasks/chat/chat-state.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { errorMessage } from "../../../../../panel/shared/utils/error-message.ts";
-import { Page, PageLinks } from "../../layout/page.tsx";
+import { Page } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
 import { Box, Select } from "../../ui/elements.ts";
 import { Empty, Failure, Help, Loading } from "../../ui/feedback.tsx";
+import { HistoryLinks, rowPage } from "../../ui/history-links.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
+import { oneLine } from "../../ui/text.ts";
 import { view } from "../../ui/view.ts";
 import { MessageAttachments } from "../attachments/message-attachments.tsx";
+import { chatTimeline } from "../chat/chat-timeline.ts";
+import { ChildCard } from "../chat/child-agents.tsx";
 import { CommandText } from "../chat/message.tsx";
 import { showConversation, showDesk } from "../inspector/navigation.ts";
-import { ActivityGroupRow, oneLine, rowPage } from "./activity-group-row.tsx";
+import { ActivityGroupRow } from "./activity-group-row.tsx";
 import {
   activityRange,
   rangeTurns,
@@ -43,9 +47,9 @@ const requestText = (task: Task) => conversation(task, [])[0].text;
 
 /** Returns to the latest activity at its newest events. */
 function showLatest() {
-  const { controller, reader } = view();
+  const { controller, local } = view();
   controller.taskDetails.showLatest();
-  reader.showLatest();
+  local.clear("preview:events:");
 }
 
 /** Says that older events are missing, and what they were. */
@@ -142,7 +146,7 @@ function RangePicker({ task, range, rows }: RangePickerProps) {
       >
         {turns.length > 0 && (
           <Select
-            key="activity-range"
+            key="Activity range"
             value={turn === undefined ? LATEST : String(turn)}
             options={[
               { value: LATEST, label: "Latest events" },
@@ -170,39 +174,6 @@ function RangePicker({ task, range, rows }: RangePickerProps) {
         </Box>
       )}
     </Box>
-  );
-}
-
-type ActivityFooterProps = { latest: boolean; earlier?: () => void };
-
-/** Reveal older events before offering to leave a historical turn. */
-function ActivityFooter({ latest, earlier }: ActivityFooterProps) {
-  const { host } = view();
-
-  return (
-    <PageLinks>
-      <Box>
-        {(earlier || !latest) && (
-          <Action
-            id={earlier ? "activity-earlier" : "activity-latest"}
-            icon="back"
-            label={earlier ? "Earlier events" : "Latest events"}
-            quiet
-            onPress={() => {
-              if (!earlier) return showLatest();
-              earlier();
-
-              return host.scrollTo("start");
-            }}
-          />
-        )}
-      </Box>
-      <Action
-        id={latest ? "activity-task" : "activity-conversation"}
-        label={latest ? "Back to task" : "Conversation"}
-        onPress={latest ? showDesk : showConversation}
-      />
-    </PageLinks>
   );
 }
 
@@ -243,7 +214,7 @@ export function Activity({ task }: { task: Task }) {
     );
   }
 
-  const page = rowPage(`activity-rows:${task.id}:${turn ?? ""}`, rows);
+  const page = rowPage(`events:${turn ?? ""}`, rows, (row) => row.group.id);
   const { earlier } = page;
   const latest = turn === undefined;
   const showRequest = !earlier && !dropped && (turn ?? 1) === 1;
@@ -307,12 +278,16 @@ export function Activity({ task }: { task: Task }) {
           />
         )
       }
-      footer={<ActivityFooter latest={latest} earlier={earlier} />}
     >
       <Box flexDirection="column" gap="sm">
         <RangePicker task={task} range={range} rows={rows} />
         {events.length === EVENT_TAIL_SIZE && <TrimmedNote {...range} />}
       </Box>
+      <HistoryLinks page={page} />
+      {latest &&
+        chatTimeline(task)?.pinned.map((child) => (
+          <ChildCard child={child} live />
+        ))}
       {content()}
     </Page>
   );

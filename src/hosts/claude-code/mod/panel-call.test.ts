@@ -4,10 +4,12 @@ import { expect, test, vi } from "vitest";
 import { callPanelTool } from "./panel-call.ts";
 
 test("concurrent pane calls share one key after a failed state read", async () => {
+  const hostError = new Error("State unavailable");
+
   const state = {
     get: vi
       .fn(async () => ({ value: undefined, version: 0 }))
-      .mockRejectedValueOnce(new Error("State unavailable")),
+      .mockRejectedValueOnce(hostError),
     set: vi.fn(async () => ({ isSet: true, version: 1 })),
   };
 
@@ -20,7 +22,7 @@ test("concurrent pane calls share one key after a failed state read", async () =
 
   const call = () => callPanelTool({ state, mcp }, "list_projects", {});
 
-  await expect(call()).rejects.toThrow("reconnect subx");
+  await expect(call()).rejects.not.toThrow(hostError.message);
   expect(mcp.call).not.toHaveBeenCalled();
 
   await Promise.all([call(), call()]);

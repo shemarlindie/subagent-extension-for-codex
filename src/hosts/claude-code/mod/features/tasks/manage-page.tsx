@@ -1,4 +1,3 @@
-import { canNavigate } from "../../../../../panel/app/navigation/pages.ts";
 import {
   nextReset,
   percent,
@@ -49,16 +48,6 @@ export function ManagePage() {
       onBack={leaveListPage}
       footer={
         <Box columnGap="xs" alignItems="center">
-          {(["undo", "redo"] as const).map((step) => (
-            <Action
-              id={`manage-${step}`}
-              label={step === "undo" ? "Undo" : "Redo"}
-              quiet
-              disabled={blocked || !controller.undo.canStep(step)}
-              onPress={() => controller.undo[step]()}
-            />
-          ))}
-          <Box flexGrow={1} />
           <Action
             id="manage-expand"
             label={expanded ? "Dock" : "Expand"}
@@ -85,19 +74,6 @@ export function ManagePage() {
           disabled={blocked}
           onPress={changeScope}
         />
-        <NavRow
-          id="manage-advanced"
-          label="Advanced task"
-          disabled={blocked}
-          onPress={() => controller.delegate()}
-        />
-        {canNavigate(state, "projects") && (
-          <NavRow
-            id="manage-projects"
-            label="Projects and worktrees"
-            onPress={() => controller.manageProjects()}
-          />
-        )}
         <NavRow
           id="manage-settings"
           label="Settings"

@@ -9,7 +9,6 @@ import { Page } from "../../layout/page.tsx";
 import { Action, IconAction } from "../../ui/action.tsx";
 import { CommandLine } from "../../ui/command-line.tsx";
 import { Box, Select, Text } from "../../ui/elements.ts";
-import { Facts, type Fact } from "../../ui/facts.tsx";
 import { Failure, Help, Loading } from "../../ui/feedback.tsx";
 import { Icon } from "../../ui/icon.tsx";
 import { Marked } from "../../ui/marked.tsx";
@@ -22,7 +21,6 @@ import {
   fileLine,
   FileList,
 } from "./file-list.tsx";
-import { worktreeCleanup } from "./worktree-actions.tsx";
 
 type ChangesProps = { task: Task; changes: ChangesState | undefined };
 
@@ -35,7 +33,7 @@ function ScopeRow({ task, changes }: ChangesProps) {
     <Box columnGap="xs" alignItems="center">
       {task.turn > 1 ? (
         <Select
-          key="changes-scope"
+          key="Changes scope"
           value={changes?.scope ?? "task"}
           options={SCOPES}
           onSelect={(value) =>
@@ -93,7 +91,7 @@ function MissingEdits({ task, data }: { task: Task; data: ChangeList }) {
 
 /** The scope's files and totals, or what stands in for them. */
 function RecordedFiles({ task, changes }: ChangesProps) {
-  const { controller } = view();
+  const { controller, state } = view();
   const data = changes?.data;
 
   if (!data) {
@@ -146,60 +144,38 @@ function RecordedFiles({ task, changes }: ChangesProps) {
         </Box>
       )}
       <MissingEdits task={task} data={data} />
-      <FileList id={`${task.id}:${data.scope}`} files={files} width={width} />
-    </Box>
-  );
-}
-
-/** Where the task's edits live. */
-function workspaceFacts(task: Task) {
-  const branch = task.branch ?? task.checkout_branch;
-
-  const worktree =
-    task.workspace_strategy === "worktree" &&
-    (task.workspace_removed ? "Removed" : task.workspace);
-
-  const facts: Fact[] = [];
-
-  if (branch) {
-    facts.push({
-      label: "Branch",
-      value: branch,
-      note: task.branch_deleted ? "Deleted" : undefined,
-    });
-  }
-
-  if (worktree) facts.push({ label: "Worktree", value: worktree });
-
-  return facts;
-}
-
-/** Worktree cleanup and the request to review the recorded files, when either applies. */
-function changesFooter({ task, changes }: ChangesProps) {
-  const { controller, state } = view();
-  const data = changes?.data;
-  const ask = Boolean(state.conversation && data?.files.length);
-  const { action } = worktreeCleanup(task, changes);
-  if (!ask && !action) return undefined;
-
-  return (
-    <Box columnGap="xs" alignItems="center">
-      {action && <Action {...action} quiet />}
-      <Box flexGrow={1} />
-      {ask && data && (
-        <Action
-          id="changes-ask"
-          label="Ask Claude Code"
-          disabled={state.busy || changes.loading}
-          onPress={() =>
-            controller.prepareHandoff(
-              task,
-              { kind: "changes", scope: data.scope },
-              data.files.map(fileLine).join("\n"),
-            )
-          }
-        />
+      {files.length > 0 && <Help>Includes committed edits.</Help>}
+      {state.conversation && files.length > 0 && (
+        <Box>
+          <Action
+            id="changes-ask"
+            label="Ask Claude Code"
+            disabled={state.busy || changes.loading}
+            onPress={() =>
+              controller.prepareHandoff(
+                task,
+                { kind: "changes", scope: data.scope },
+                files.map(fileLine).join("\n"),
+              )
+            }
+          />
+        </Box>
       )}
+      <FileList
+        ask={
+          state.conversation && !changes.loading && !state.busy
+            ? (file) =>
+                controller.prepareHandoff(
+                  task,
+                  { kind: "file", path: file.path, scope: data.scope },
+                  fileLine(file),
+                )
+            : undefined
+        }
+        id={`${task.id}:${data.scope}`}
+        files={files}
+        width={width}
+      />
     </Box>
   );
 }
@@ -208,8 +184,6 @@ function changesFooter({ task, changes }: ChangesProps) {
 export function Changes({ task }: { task: Task }) {
   const { state } = view();
   const changes = state.changes?.task === task.id ? state.changes : undefined;
-  const facts = workspaceFacts(task);
-  const hasFiles = Boolean(changes?.data?.files.length);
 
   return (
     <Page
@@ -223,25 +197,11 @@ export function Changes({ task }: { task: Task }) {
           onPress={() => showPage("details")}
         />
       }
-      footer={changesFooter({ task, changes })}
     >
       <Box flexDirection="column" gap="sm">
         <ScopeRow task={task} changes={changes} />
         <RecordedFiles task={task} changes={changes} />
       </Box>
-      {(facts.length > 0 || hasFiles) && (
-        <Box flexDirection="column" gap="sm">
-          {facts.length > 0 && <Facts facts={facts} />}
-          {hasFiles && (
-            <Help>
-              Includes committed edits.
-              {state.conversation
-                ? " Ask Claude Code to review the recorded changes."
-                : ""}
-            </Help>
-          )}
-        </Box>
-      )}
     </Page>
   );
 }

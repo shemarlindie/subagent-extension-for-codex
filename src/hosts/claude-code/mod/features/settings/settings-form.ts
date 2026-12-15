@@ -53,35 +53,34 @@ function formValues({
   return { settings, sections, initial, form, baseline, total };
 }
 
-/** Why each setting that can't be saved is refused, by field name. */
-function fieldErrors(sections: SettingSection[], form: Values) {
-  const errors: Values = {};
-
-  const check = (name: string, result: string | boolean) => {
-    if (typeof result === "string") errors[name] = result;
-  };
+/** Each editable field's own rule, also used when saving the whole form. */
+function fieldChecks(sections: SettingSection[], form: Values) {
+  const checks: Record<string, (value: string) => string | boolean> = {};
 
   for (const row of sections.flatMap((section) => section.rows)) {
     if (row.kind === "models") {
       for (const { model } of row.scopes) {
-        const name = fieldName(model.path);
-        if (!model.options) check(name, validateModelId(form[name] ?? ""));
+        if (!model.options) checks[fieldName(model.path)] = validateModelId;
       }
 
       continue;
     }
 
     const { name, enabledName } = rowFieldNames(row);
-    const value = form[name] ?? "";
 
     if (row.kind === "text") {
-      check(name, validateText(row, value));
+      checks[name] = (value) => validateText(row, value);
     } else if (row.kind === "budget" && enabledName) {
-      check(name, validateAmount(row, value, form[enabledName] === "true"));
+      checks[name] = (value) =>
+        validateAmount(row, value, form[enabledName] === "true");
     }
   }
 
-  return errors;
+  return (name: string, text = form[name] ?? "") => {
+    const result = checks[name]?.(text);
+
+    return typeof result === "string" ? result : undefined;
+  };
 }
 
 /** The settings form: what it shows, and what saving and leaving do. */
@@ -100,7 +99,12 @@ export function settingsForm() {
 
   if (!values) return;
   const { settings, sections, initial, form, baseline } = values;
-  const errors = fieldErrors(sections, form);
+
+  const error = local.get(CHECKED, false)
+    ? fieldChecks(sections, form)
+    : () => undefined;
+
+  const defaults = sectionsForm(sections, settings.defaults);
 
   const apply = (entries: Values) => {
     controller.dialogs.saveDraft("settings", entries);
@@ -110,7 +114,22 @@ export function settingsForm() {
   return {
     ...values,
     shown: editedSections(settings, form, initial),
-    errors: local.get(CHECKED, false) ? errors : {},
+    error,
+    /** Keep typing local until a count, reset action, hint or error changes. */
+    field: (name: string, limit?: number) => ({
+      value: form[name] ?? "",
+      onInput(text: string) {
+        const value = text.slice(0, limit);
+        controller.dialogs.saveField("settings", name, value);
+        if (value !== text) host.redraw();
+      },
+      redrawOn(text: string) {
+        if (text === baseline[name]) return "saved";
+        if (text === defaults[name]) return "default";
+
+        return error(name, text) ?? Boolean(text.trim());
+      },
+    }),
     set: (name: string, value: string) => apply({ [name]: value }),
     /** Applies several values at once, such as a section's defaults. */
     apply,
@@ -125,17 +144,28 @@ export function settingsForm() {
       ),
     /** How many of a section's settings have unsaved edits. */
     edits: (section: SettingSection) => editCount(section, form, baseline),
-    /** Saves the edits, or returns the section that holds the first error. */
-    async save(): Promise<string | undefined> {
+    /** Returns whether the save succeeded, or the page with the first error. */
+    async save(): Promise<boolean | string> {
+      // Typing can advance the draft without drawing a new Save button.
+      const current = formValues(panel);
+
+      if (current?.settings !== settings) {
+        host.notify("Reopen Settings to save your changes.");
+
+        return false;
+      }
+
+      const validate = fieldChecks(sections, current.form);
+
       const refused = sections.find((section) =>
-        sectionPaths(section).some((path) => fieldName(path) in errors),
+        sectionPaths(section).some((path) => validate(fieldName(path))),
       );
 
       local.set(CHECKED, Boolean(refused));
-      if (refused) return refused.id;
-      const set = changes(sections, form, baseline);
+      if (refused) return refused.group ?? refused.id;
+      const set = changes(sections, current.form, current.baseline);
 
-      await controller.submit(
+      return controller.submit(
         async () => {
           if (Object.keys(set).length) {
             await controller.tool("update_settings", { set });
@@ -143,13 +173,15 @@ export function settingsForm() {
         },
         false,
         () => {
-          local.hold(SAVED, { doc: settings, values: form } satisfies Saved);
+          local.hold(SAVED, {
+            doc: settings,
+            values: current.form,
+          } satisfies Saved);
+
           local.set(DISCARDING, false);
         },
         false,
       );
-
-      return undefined;
     },
   };
 }

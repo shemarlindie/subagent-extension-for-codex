@@ -11,6 +11,7 @@ import { Action } from "../../ui/action.tsx";
 import { Divider } from "../../ui/divider.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Empty, Help } from "../../ui/feedback.tsx";
+import { HistoryLinks, rowPage } from "../../ui/history-links.tsx";
 import { Icon } from "../../ui/icon.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
 import { view } from "../../ui/view.ts";
@@ -23,7 +24,6 @@ import { ActivityContent } from "./activity-content.tsx";
 import {
   ActivityGroupRow,
   groupHeading,
-  rowPage,
   STATE_ICONS,
 } from "./activity-group-row.tsx";
 import {
@@ -40,8 +40,6 @@ const EVENT = "preview:event";
 /** The open event page: a row's group, its recorded data, and where it opened from. */
 type EventView = {
   group: string;
-  /** The reader's position in the list before opening this event. */
-  offset: number;
   raw?: true;
   /** The child agent's row whose activity listed this one. */
   from?: string;
@@ -50,11 +48,8 @@ type EventView = {
 export const shownEvent = () => view().local.get<EventView>(EVENT);
 
 /** Opens an event page at its top, or returns to the activity list. */
-export function openEvent(next?: Omit<EventView, "offset">) {
-  const { local, reader, event } = view();
-  const offset = shownEvent()?.offset ?? event.props.scroll.offset;
-  local.navigate(EVENT, next && { ...next, offset });
-  if (!next) reader.restorePosition(offset);
+export function openEvent(next?: EventView) {
+  view().local.navigate(EVENT, next);
 }
 
 type ActivityRows = ReturnType<typeof activityRows>;
@@ -119,21 +114,12 @@ function ChildActivity({ group, rows, rowProps }: ChildActivityProps) {
       childThread(row.group) === thread,
   );
 
-  const page = rowPage(`activity-child:${group.id}`, own);
+  const page = rowPage(`events:child:${group.id}`, own, (row) => row.group.id);
 
   return (
     <Box flexDirection="column">
       <Divider label="Activity" />
-      {page.earlier && (
-        <Box justifyContent="center">
-          <Action
-            id="child-earlier"
-            label="Earlier events"
-            quiet
-            onPress={page.earlier}
-          />
-        </Box>
-      )}
+      <HistoryLinks page={page} />
       {own.length ? (
         page.rows.map((row) => (
           <ActivityGroupRow

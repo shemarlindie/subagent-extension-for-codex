@@ -84,17 +84,23 @@ export function draftUpload(name: string, data: string): UploadInput {
 export const draftPreviewable = ({ name, mime }: DraftFile) =>
   fileFormat({ path: name, content: "", mime_type: mime }) !== "document";
 
-/** Decode local text only when its preview opens. Images already have base64 content. */
-export function draftPreview(upload: UploadInput, mime?: string): PreviewFile {
-  if (mime) return { path: upload.name, content: upload.data, mime_type: mime };
+/** Decode an upload when a preview needs its bytes. */
+export const uploadBytes = (upload: UploadInput) =>
+  Uint8Array.from(atob(upload.data), (char) => char.charCodeAt(0));
 
-  const bytes = Uint8Array.from(atob(upload.data), (char) =>
-    char.charCodeAt(0),
-  );
+/** Reuse bytes read for type detection. Images keep their base64 content. */
+export function draftPreview(
+  upload: UploadInput,
+  mime?: string,
+  bytes?: Uint8Array,
+): PreviewFile {
+  if (mime) return { path: upload.name, content: upload.data, mime_type: mime };
 
   return {
     path: upload.name,
-    content: new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes),
+    content: new TextDecoder("utf-8", { ignoreBOM: true }).decode(
+      bytes ?? uploadBytes(upload),
+    ),
     mime_type: "text/plain",
   };
 }

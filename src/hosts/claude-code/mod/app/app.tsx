@@ -4,10 +4,7 @@ import {
   AttachPage,
   type DraftFilesProps,
 } from "../features/attachments/draft-files.tsx";
-import {
-  NewTaskPage,
-  QuickStart,
-} from "../features/delegation/new-task-page.tsx";
+import { NewTaskPage } from "../features/delegation/new-task-page.tsx";
 import { TaskPage } from "../features/inspector/task-page.tsx";
 import { ProjectsPage } from "../features/projects/projects-page.tsx";
 import { PlanUsagePage } from "../features/providers/plan-usage-meter.tsx";
@@ -15,7 +12,6 @@ import { WorkerNotices } from "../features/providers/worker-notices.tsx";
 import { SettingsPage } from "../features/settings/settings-page.tsx";
 import { listView, openListPage } from "../features/tasks/list-view.ts";
 import { ManagePage } from "../features/tasks/manage-page.tsx";
-import { PinnedPage } from "../features/tasks/pinned-page.tsx";
 import { SearchPage } from "../features/tasks/search-page.tsx";
 import { SelectPage } from "../features/tasks/select-page.tsx";
 import { TaskList } from "../features/tasks/task-list.tsx";
@@ -31,7 +27,6 @@ function TaskListPage() {
 
   if (page === "search") return <SearchPage />;
   if (page === "select") return <SelectPage />;
-  if (page === "pins") return <PinnedPage />;
   if (page === "manage") return <ManagePage />;
 
   if (page === "usage") {
@@ -39,7 +34,7 @@ function TaskListPage() {
   }
 
   return (
-    <Frame header={<Header />} footer={<QuickStart />}>
+    <Frame header={<Header />}>
       <Box flexDirection="column" gap="sm">
         <WorkerNotices />
         <TaskList />

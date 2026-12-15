@@ -20,7 +20,6 @@ export type ActionProps = PressProps & {
   /** A picture before a quiet action's label. */
   icon?: IconName;
   iconSize?: number;
-  hotkey?: string;
 };
 
 /** The mod handles disabled presses and reports errors for every kind of button. */
@@ -44,14 +43,12 @@ export function Action({
   quiet,
   icon,
   iconSize,
-  hotkey,
   onPress,
 }: ActionProps) {
   return (
     <Button
       key={id}
       label={label}
-      {...(hotkey && !disabled ? { hotkey } : {})}
       {...(primary && !disabled ? { variant: "primary" } : {})}
       {...(quiet ? { plain: true } : {})}
       {...(quiet || disabled ? { dimColor: true } : {})}

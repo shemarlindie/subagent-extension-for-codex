@@ -1,8 +1,8 @@
+import type { LocalState } from "../../runtime/local-state.ts";
 import { view } from "../../ui/view.ts";
 
 /** The task list's own pages, which open in its place. */
-export type ListPage =
-  "list" | "search" | "select" | "pins" | "manage" | "usage";
+export type ListPage = "list" | "search" | "select" | "manage" | "usage";
 
 type ListView = {
   page: ListPage;
@@ -12,6 +12,13 @@ type ListView = {
 
 // Unprefixed, so the page survives a task, Settings or Projects in between.
 const KEY = "task-list:view";
+
+/** Search and selection stay open until the user chooses to leave. */
+export function editingList(local: LocalState) {
+  const page = local.get<ListView>(KEY)?.page;
+
+  return page === "search" || page === "select";
+}
 
 /** The list page open now. A search left from an earlier session opens Search. */
 export function listView(): ListView {

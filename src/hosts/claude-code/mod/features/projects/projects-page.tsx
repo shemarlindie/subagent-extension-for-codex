@@ -70,7 +70,11 @@ function ProjectList({
       subtitle="All conversations"
       backLabel="Tasks"
       backDisabled={busy}
-      onBack={() => controller.backToTasks()}
+      onBack={() => {
+        const restore = local.get("page:projects-return");
+        controller.backToTasks();
+        if (restore) view().showSession();
+      }}
       actions={
         <Action
           id="project-add"
@@ -79,27 +83,25 @@ function ProjectList({
           onPress={() => controller.projects.add()}
         />
       }
-      footer={
-        missing.count > 0 && (
-          <Box columnGap="sm" alignItems="center">
-            <Box flexGrow={1} flexShrink={1}>
-              <Help>{missing.message}</Help>
-            </Box>
-            <Action
-              id="review-missing"
-              label="Review"
-              disabled={disabled}
-              onPress={() =>
-                controller.open({
-                  kind: "remove-missing",
-                  repositories: missing.repositories,
-                })
-              }
-            />
-          </Box>
-        )
-      }
     >
+      {missing.count > 0 && (
+        <Box columnGap="sm" alignItems="center">
+          <Box flexGrow={1} flexShrink={1}>
+            <Help>{missing.message}</Help>
+          </Box>
+          <Action
+            id="review-missing"
+            label="Review"
+            disabled={disabled}
+            onPress={() =>
+              controller.open({
+                kind: "remove-missing",
+                repositories: missing.repositories,
+              })
+            }
+          />
+        </Box>
+      )}
       {formError && <Failure>{formError}</Failure>}
       {!projectsLoaded && <Loading />}
       {projectsLoaded && !registered.length && (

@@ -5,9 +5,10 @@ import type {
 import { settingAt } from "../../../../core/shared/settings/setting-path.ts";
 import { withSetting } from "../../../../core/shared/settings/settings-schema.ts";
 import { titleCase } from "../../../../core/shared/text.ts";
-import { DEFAULT_PAGE } from "../../../app/navigation/pages.ts";
-import { narrowInspectorShown } from "../../../app/state/selection.ts";
-import type { TaskSessionState } from "../../../app/state/session/session-state.ts";
+import type {
+  SessionStateStore,
+  TaskSessionState,
+} from "../../../app/state/session/session-state.ts";
 import type {
   DelegateDialog,
   DelegateDialogRead,
@@ -20,6 +21,7 @@ import type {
 } from "../../../app/state/types.ts";
 import { errorMessage } from "../../../shared/utils/error-message.ts";
 import {
+  draftFileIds,
   uploadArguments,
   type LoadedFile,
 } from "../../attachments/draft-file.ts";
@@ -40,6 +42,7 @@ import { newTaskSessionId } from "./new-task-values.ts";
 
 interface NewTaskLoaderContext extends DelegateReadContext {
   snapshot(): Snapshot;
+  session(): SessionStateStore;
   seedDraft(dialog: DelegateDialog, draft: PersistedDialogDraft): void;
   explicitSelection(): boolean;
   closed(): boolean;
@@ -51,7 +54,11 @@ interface NewTaskLoaderContext extends DelegateReadContext {
   /** Clears the task selection, closing any open composer too. */
   leaveSelection(): void;
   /** Selects a task the composer just created, with Chat's arrival state. */
-  created(task: Task, arrival: Partial<TaskSessionState>): Promise<void>;
+  created(
+    task: Task,
+    arrival: Partial<TaskSessionState>,
+    sentDraft: boolean,
+  ): Promise<void>;
   /** Retries the panel context read through the next refresh. */
   refresh(): void;
 }
@@ -252,33 +259,27 @@ export class NewTaskLoader {
     return this.context.tool<Task | TrustPrompt>("start_task", request);
   }
 
-  /** Start from the open composer or the list that showed Quick start. */
+  /** Start from the open composer. */
   async start(
     values: DelegateValues,
     provider: string,
     {
       composerHeight,
       decision,
-      listScope,
     }: {
       composerHeight?: number;
       decision?: FolderDecision;
-      listScope?: number;
     } = {},
   ): Promise<string | TrustPrompt | undefined> {
     const state = this.context.snapshot();
     if (state.busy || state.dialog || this.context.closed()) return;
 
-    const scope = listScope ?? state.newTask?.scope;
+    const scope = state.newTask?.scope;
     if (scope === undefined || scope !== state.scopeVersion) return;
 
-    if (
-      listScope !== undefined &&
-      (state.page !== DEFAULT_PAGE || narrowInspectorShown(state))
-    ) {
-      return;
-    }
-
+    const id = newTaskSessionId(state.conversation);
+    const draft = () => this.context.session().get("newTask", id);
+    const sent = draft();
     this.context.patch({ busy: true });
     let task: Task | TrustPrompt;
 
@@ -299,11 +300,16 @@ export class NewTaskLoader {
     if ("folder_trust" in task) return task;
 
     // Chat's composer eases down from this box's height and takes over focus.
-    await this.context.created(task, {
-      composerCollapsed: false,
-      composerArrival: composerHeight,
-      composerFocus: true,
-    });
+    await this.context.created(
+      task,
+      {
+        composerCollapsed: false,
+        composerArrival: composerHeight,
+        composerFocus: true,
+      },
+      draft().draft === sent.draft &&
+        draftFileIds(draft().files) === draftFileIds(sent.files),
+    );
 
     return undefined;
   }
@@ -357,22 +363,6 @@ export class NewTaskLoader {
     this.readIncludesSaves = false;
 
     return undefined;
-  }
-
-  /**
-   * Reads the settings defaults for a quick start, which has no composer to
-   * hold them. `savedDefaults` then returns them with later profile saves.
-   */
-  async readDefaults() {
-    const request = ++this.request;
-    this.settingsRead = request;
-    this.readIncludesSaves = !this.savesRunning;
-
-    const { values } = await this.context.tool<{ values: Defaults }>(
-      "get_settings",
-    );
-
-    if (request === this.settingsRead) this.defaultsRead(values);
   }
 
   private defaultsRead(defaults: Defaults) {

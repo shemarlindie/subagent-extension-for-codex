@@ -48,6 +48,7 @@ export function resolvedOptions(
   const allowed = providerModel && modelAllowed(policy, models, providerModel);
 
   return {
+    selection: resolved,
     models,
     modelExcluded: !modelAllowed(policy, models, splitModel(model).model),
     reasoning: resolved?.providerReasoning,

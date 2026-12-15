@@ -4,6 +4,8 @@ import {
   planUsageMeter,
   quotaUnavailable,
 } from "../../../../../panel/features/providers/plan-usage.ts";
+import { providerName } from "../../../../../panel/features/providers/provider-name.ts";
+import { errorMessage } from "../../../../../panel/shared/utils/error-message.ts";
 import { Page } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
 import { Box, Progress } from "../../ui/elements.ts";
@@ -19,7 +21,7 @@ function readUsage() {
 
   return {
     planUsage,
-    meter: planUsageMeter(planUsage, liveTime("minute"), host),
+    meter: planUsageMeter(planUsage, liveTime(), host),
   };
 }
 
@@ -27,12 +29,13 @@ function readUsage() {
 function refresh({ provider }: PlanUsage) {
   const { controller, local } = view();
   if (local.get(REFRESHING, false)) return;
+  local.hold("usage-error", undefined);
   local.set(REFRESHING, true);
 
   return controller
     .tool("app_refresh_plan_usage", { provider })
-    .catch(() => undefined)
-    .then(() => local.set(REFRESHING, false));
+    .catch((error: unknown) => local.hold("usage-error", errorMessage(error)))
+    .finally(() => local.set(REFRESHING, false));
 }
 
 type Meter = NonNullable<NonNullable<ReturnType<typeof readUsage>>["meter"]>;
@@ -74,7 +77,16 @@ export function PlanUsagePage({ onBack }: { onBack: () => unknown }) {
   return (
     <Page
       title="Plan usage"
-      subtitle={usage?.meter?.plan}
+      subtitle={
+        usage &&
+        [
+          usage.planUsage.provider &&
+            providerName(usage.planUsage.provider, state.workers),
+          usage.meter?.plan,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      }
       backLabel="Back"
       onBack={onBack}
       actions={
@@ -84,18 +96,22 @@ export function PlanUsagePage({ onBack }: { onBack: () => unknown }) {
             label={refreshing ? "Refreshing…" : "Refresh"}
             icon="refresh"
             quiet
-            disabled={refreshing || state.busy}
+            disabled={refreshing || state.busy || !state.connected}
             onPress={() => refresh(usage.planUsage)}
           />
         )
       }
     >
+      {local.get<string>("usage-error") && (
+        <Help>{local.get<string>("usage-error")}</Help>
+      )}
       {!usage && <Empty>Plan usage appears after a worker reports it.</Empty>}
       {usage && !usage.meter && (
         <Help>{quotaUnavailable(usage.planUsage)}</Help>
       )}
       {usage?.meter && (
         <Box flexDirection="column" gap="md">
+          <Help>{`Most used · ${usage.meter.top.label} · ${percent(usage.meter.top)}%`}</Help>
           <UsageWindows meter={usage.meter} />
           <Help>{readStatus(usage.meter)}</Help>
         </Box>

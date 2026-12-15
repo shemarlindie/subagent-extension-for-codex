@@ -10,7 +10,6 @@ import {
 import { readOnlyRole } from "../../../core/shared/tasks/model.ts";
 import type { TaskWorker } from "./delegation.ts";
 import { permissionChipLabel } from "./permission-label.ts";
-import { providerOptionDefaults } from "./provider-defaults.ts";
 
 /** The native mode the provider enforces for this worker role. */
 export function requiredRolePermission(
@@ -43,13 +42,9 @@ export function taskPermission(worker: TaskWorker, selected: string) {
 export function permissionField(
   worker: TaskWorker,
   selected: string,
-  defaults: unknown,
+  inheritedMode: string | undefined,
 ) {
   const { permissions, required, value } = taskPermission(worker, selected);
-
-  const inheritedMode = defaults
-    ? providerOptionDefaults(worker, defaults).permission_mode
-    : undefined;
 
   const nativeOptions = permissions?.options;
 

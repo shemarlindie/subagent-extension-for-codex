@@ -25,7 +25,6 @@ import pin from "../../../../../assets/icons/pin.svg";
 import quietConstellation from "../../../../../assets/icons/quiet-constellation.svg";
 import refresh from "../../../../../assets/icons/refresh.svg";
 import search from "../../../../../assets/icons/search.svg";
-import timer from "../../../../../assets/icons/timer.svg";
 import { Box, Svg, Text } from "./elements.ts";
 import { motion } from "./motion.ts";
 import { isTerminal } from "./view.ts";
@@ -51,7 +50,6 @@ const ICONS = {
   archive: { text: "□", file: archive },
   rename: { text: "✎", file: pencil },
   unread: { text: "○", file: eyeOff },
-  timer: { text: "◷", file: timer },
   pin: { text: "✧", file: pin },
   unpin: { text: "×", file: pinOff },
   "expand-diagonal": { text: "↗", file: expandDiagonal },

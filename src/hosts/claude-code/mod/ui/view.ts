@@ -1,5 +1,6 @@
 import type { ElementTable, RenderInput, RenderSurface } from "claude-code";
 
+import { connectionTrouble } from "../../../../panel/app/state/connection.ts";
 import type {
   SessionScope,
   SessionState,
@@ -7,12 +8,18 @@ import type {
 import type { Snapshot } from "../../../../panel/app/state/types.ts";
 import type { Panel } from "../runtime/panel.ts";
 
+/** Fields in the last pane drawing, including edits since it appeared. */
+type Fields = Map<string, { value: string; typed: string }>;
+
 /** What one drawing shows. */
 type View = Panel & {
   state: Snapshot;
   event: RenderInput<"Pane">;
   surface: RenderSurface;
-  frame: number;
+  /** Forms independent of usage and task updates, except their own request. */
+  form?: "standalone" | "request";
+  fields: Fields;
+  previousFields: Fields | undefined;
   /** Earliest time a visible label changes, in epoch milliseconds. */
   nextChange?: number;
 };
@@ -23,6 +30,14 @@ const DRAWING_CHARS = 95_000;
 /** Control characters other than tabs and newlines, which the engine refuses. */
 // oxlint-disable-next-line no-control-regex
 const CONTROLS = /[\0-\x08\x0b-\x1f\x7f-\x9f]/g;
+
+function snapshot(panel: Panel) {
+  const state = panel.controller.getSnapshot();
+
+  return connectionTrouble(state.connection)
+    ? { ...state, connected: false }
+    : state;
+}
 
 let elements: ElementTable;
 let current: View | undefined;
@@ -37,9 +52,6 @@ export function reservePng(bytes: number) {
   return true;
 }
 
-/** Each surface's drawing count, which tells a field whether it was just added. */
-const frames = new Map<RenderSurface, number>();
-
 /**
  * Draws with one surface's elements. Drawing is synchronous, so components
  * read the drawing's view and elements from here without passing them along.
@@ -50,26 +62,32 @@ export function drawWith<T>(
   event: RenderInput<"Pane" | "ToolUse" | "AbovePrompt">,
   draw: () => T,
 ) {
-  const frame = (frames.get(event.surface) ?? 0) + 1;
-  if (event.component === "Pane") frames.set(event.surface, frame);
+  const key = `field:${event.surface}`;
   elements = table;
   room = DRAWING_CHARS;
   imageBytes = 2 * 1024 * 1024;
 
   current = panel && {
     ...panel,
-    state: panel.controller.getSnapshot(),
+    state: snapshot(panel),
     get event() {
       if (event.component !== "Pane") throw new Error("Not drawing a pane.");
 
       return event;
     },
     surface: event.surface,
-    frame,
+    fields: new Map(),
+    previousFields:
+      event.component === "Pane" ? panel.local.get<Fields>(key) : undefined,
   };
 
   const result = draw();
-  if (event.component === "Pane") panel?.setClock(current?.nextChange);
+
+  if (event.component === "Pane" && current) {
+    current.local.hold(key, current.fields);
+    current.local.hold("field:form", current.form);
+    current.setClock(current.nextChange);
+  }
 
   return result;
 }
@@ -87,10 +105,10 @@ export function redrawAt(at: number) {
   frame.nextChange = Math.min(frame.nextChange ?? at, at);
 }
 
-/** Read the time and update the display on the next second or minute. */
-export function liveTime(unit: "second" | "minute") {
+/** Read the time and update the display on the next minute. */
+export function liveTime() {
   const now = Date.now();
-  const period = unit === "second" ? 1000 : 60_000;
+  const period = 60_000;
   redrawAt(now + period - (now % period));
 
   return now;

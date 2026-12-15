@@ -41,10 +41,9 @@ import { SettingsSectionView } from "./settings-section.tsx";
 import { Transfer } from "./transfer.tsx";
 
 const QUERY = "page:query";
-/** The open settings page, or nothing for the list of pages. */
 const OPEN = "page:settings:open";
-/** Plan usage opens from Appearance. */
 const USAGE = "usage";
+const APPEARANCE = "appearance";
 
 /** One page of settings, as the list and search show it. */
 type Entry = {
@@ -125,7 +124,7 @@ function settingsEntries(form: SettingsForm, search: SettingsSearch): Entry[] {
               </Box>
             ))}
             {id === "approvals" && <ProjectsLink form={form} />}
-            {id === "appearance" && <UsageLink />}
+            {id === APPEARANCE && <UsageLink />}
           </Box>
         ),
       };
@@ -323,16 +322,15 @@ export function SettingsPage() {
   const home = () => local.navigate(OPEN, undefined);
 
   const save = async (leave: boolean) => {
-    const refused = await form?.save();
+    const result = await form?.save();
 
-    // A setting that can't be saved shows its error on its own page.
-    if (refused) {
-      const section = form?.sections.find(({ id }) => id === refused);
-      local.navigate(OPEN, section?.group ?? refused);
+    if (typeof result === "string") {
+      local.navigate(OPEN, result);
+    } else if (result) {
+      host.notify("Settings saved");
+      if (leave) home();
     } else if (controller.getSnapshot().formError) {
-      await host.scrollTo("start");
-    } else if (leave) {
-      home();
+      await host.scrollToStart();
     }
   };
 
@@ -341,15 +339,16 @@ export function SettingsPage() {
       id="settings-save"
       label={saveButtonText(state.busy, form?.total ?? 0)}
       primary
-      disabled={state.busy || !form?.total}
+      disabled={state.busy || !state.connected || !form?.total}
       onPress={() => save(leave)}
     />
   );
 
   if (open === USAGE) {
-    return <PlanUsagePage onBack={() => local.navigate(OPEN, "appearance")} />;
+    return <PlanUsagePage onBack={() => local.navigate(OPEN, APPEARANCE)} />;
   }
 
+  if (open !== APPEARANCE) view().form = "standalone";
   const entry = entries?.find(({ id }) => id === open);
 
   if (!form || !entry) {
@@ -370,12 +369,12 @@ export function SettingsPage() {
       backLabel="Settings"
       backDisabled={state.busy}
       onBack={home}
-      footer={
+      actions={
         entry.sections.length > 0 && (
           <Actions>
             <Action
               id="settings-cancel"
-              label="Cancel"
+              label="Discard"
               quiet
               disabled={state.busy}
               onPress={() => {

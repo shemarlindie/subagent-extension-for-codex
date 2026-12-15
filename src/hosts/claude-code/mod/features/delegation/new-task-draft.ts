@@ -1,13 +1,19 @@
 import type { FolderDecision } from "../../../../../core/shared/projects/folder-trust.ts";
-import { splitModel } from "../../../../../core/shared/providers/model-provider.ts";
 import { aboveEffortCap } from "../../../../../core/shared/providers/policy.ts";
 import type { NewTaskState } from "../../../../../panel/app/state/types.ts";
+import { validateAmount } from "../../../../../panel/features/delegation/budget-limits.ts";
+import { formDefaults } from "../../../../../panel/features/delegation/delegate-initial-values.ts";
 import type { DelegateValues } from "../../../../../panel/features/delegation/delegate-values.ts";
 import {
   composerWorker,
+  projectGit,
   taskWorkerStatus,
-  type TaskWorker,
 } from "../../../../../panel/features/delegation/delegation.ts";
+import {
+  modelDefaults,
+  validateModel,
+  validateReasoning,
+} from "../../../../../panel/features/delegation/model-defaults.ts";
 import {
   newTaskInitialValues,
   newTaskProjects,
@@ -20,62 +26,22 @@ import {
   workerChanges,
 } from "../../../../../panel/features/delegation/provider-defaults.ts";
 import { permissionField } from "../../../../../panel/features/delegation/task-permission.ts";
-import { updateSession, view } from "../../ui/view.ts";
+import { runsInPlace } from "../../../../../panel/features/projects/selectors.ts";
+import { view } from "../../ui/view.ts";
 import { profileChoices, projectWorkers } from "./project-workers.ts";
 import { startFeedback } from "./start-feedback.ts";
 
 /** The project last added from this composer, which becomes its choice once. */
 const ADDED = "new-task:added";
 
-/**
- * The values left once the worker changes: the sandbox and permission choices
- * belong to the worker that offered them.
- */
-export function withoutWorkerChoices<T extends Partial<DelegateValues>>(
-  draft: T,
-  before: TaskWorker,
-  after: TaskWorker,
+/** Resolve only the choices supported by this project and worker. */
+function resolveWorker(
+  newTask: NewTaskState,
+  project: ReturnType<typeof projectWorkers>,
+  values: DelegateValues,
+  draft: Partial<DelegateValues>,
 ) {
-  const next = { ...draft };
-
-  const { changedProvider, switched } = workerChanges(before, after);
-  if (changedProvider) delete next.sandbox;
-  if (switched) delete next.permission_mode;
-
-  return next;
-}
-
-/**
- * The composer's values, the user's choices over the defaults they start
- * from, and the start they lead to. The quick start shares them.
- */
-export function newTaskDraft(newTask: NewTaskState) {
-  const { controller, state, local } = view();
-  const { defaults, addedProject } = newTask;
-  const id = newTaskSessionId(state.conversation);
-
-  if (addedProject && local.get(ADDED, "") !== addedProject) {
-    local.hold(ADDED, addedProject);
-
-    controller.session.update("newTask", id, {
-      draft: {
-        ...controller.session.get("newTask", id).draft,
-        repository: addedProject,
-      },
-    });
-  }
-
-  const currentDraft = () => controller.session.get("newTask", id).draft;
-  const draft = currentDraft();
-  const choices = newTaskProjects(state);
-  const values = { ...newTaskInitialValues(newTask, state, choices), ...draft };
-
-  // A saved draft can name a checkout outside the current project.
-  const repository =
-    choices.find((row) => row.repository === values.repository)?.repository ??
-    "";
-
-  const project = projectWorkers(repository || undefined);
+  const defaults = formDefaults(newTask);
 
   const place = (target: Pick<DelegateValues, "profile" | "model">) =>
     composerWorker(target, defaults, project.workers);
@@ -83,7 +49,7 @@ export function newTaskDraft(newTask: NewTaskState) {
   let worker = place(values);
   let options = resolvedOptions(newTask, project.workers, worker, values.model);
 
-  // A saved model policy excludes shows as what will run.
+  // Show the effective default if a saved model is no longer allowed.
   if (options.modelExcluded) {
     Object.assign(values, { model: "", reasoning_effort: "default" });
     worker = place(values);
@@ -102,32 +68,108 @@ export function newTaskDraft(newTask: NewTaskState) {
     values.reasoning_effort = "default";
   }
 
+  const inherited = providerOptionDefaults(worker, defaults);
+
   if (worker.provider) {
-    Object.assign(values, providerOptionDefaults(worker, defaults), {
-      ...(draft.sandbox ? { sandbox: draft.sandbox } : {}),
-      ...(draft.permission_mode
-        ? { permission_mode: draft.permission_mode }
-        : {}),
+    values.approval_decider =
+      draft.approval_decider || inherited.approval_decider;
+
+    values.sandbox = draft.sandbox || inherited.sandbox;
+    values.permission_mode = draft.permission_mode || inherited.permission_mode;
+  }
+
+  if (worker.info && !worker.info.capabilities.cost_budget) {
+    values.costMode = "none";
+  }
+
+  const permission = permissionField(
+    worker,
+    values.permission_mode,
+    inherited.permission_mode,
+  );
+
+  values.permission_mode = permission.value;
+
+  const resolved =
+    options.selection ??
+    modelDefaults(defaults, project.workers, worker, values.model);
+
+  return { defaults, worker, place, permission, options, resolved };
+}
+
+/**
+ * The composer's values, the user's choices over the defaults they start
+ * from, and the start they lead to.
+ */
+export function newTaskDraft(newTask: NewTaskState) {
+  const { controller, state, local } = view();
+  const { addedProject } = newTask;
+  const id = newTaskSessionId(state.conversation);
+
+  const currentDraft = () => controller.session.get("newTask", id).draft;
+
+  if (addedProject && local.get(ADDED, "") !== addedProject) {
+    local.hold(ADDED, addedProject);
+
+    controller.session.update("newTask", id, {
+      draft: {
+        ...currentDraft(),
+        repository: addedProject,
+        revision: undefined,
+      },
     });
   }
 
-  const permission = permissionField(worker, values.permission_mode, defaults);
-  values.permission_mode = permission.value;
+  const draft = currentDraft();
 
-  const update = (patch: Partial<DelegateValues>) => {
+  const choices = newTaskProjects(state, "all");
+  const values = { ...newTaskInitialValues(newTask, state, choices), ...draft };
+
+  // A saved draft can name a checkout outside the current project.
+  const listed = choices.some((row) => row.repository === values.repository);
+  const allowPath = state.projects.some((row) => row.kind === "parent");
+  const repository = listed || allowPath ? values.repository : "";
+  const scope = listed ? repository : undefined;
+  const project = projectWorkers(scope);
+  const git = projectGit(state, repository);
+  const inPlace = runsInPlace(git);
+  if (inPlace) values.workspace_strategy = "current_repo";
+
+  if (draft.revision === undefined && repository !== state.repository) {
+    values.revision = "HEAD";
+  }
+
+  const { defaults, worker, place, permission, options, resolved } =
+    resolveWorker(newTask, project, values, draft);
+
+  const update = (patch: Partial<DelegateValues>, redraw = true) => {
     const next = { ...currentDraft(), ...patch };
 
-    updateSession("newTask", id, {
-      draft:
-        "profile" in patch || "model" in patch
-          ? withoutWorkerChoices(next, worker, place({ ...values, ...next }))
-          : next,
-    });
+    if ("repository" in patch && patch.repository !== values.repository) {
+      delete next.revision;
+    }
+
+    if ("profile" in patch) {
+      delete next.permission_mode;
+      delete next.approval_decider;
+      delete next.sandbox;
+    } else if ("model" in patch) {
+      const { changedProvider, switched } = workerChanges(
+        worker,
+        place({ ...values, ...next }),
+      );
+
+      if (changedProvider) delete next.sandbox;
+      if (switched) delete next.permission_mode;
+    }
+
+    controller.session.update("newTask", id, { draft: next });
+
+    if (redraw) view().host.redraw();
   };
 
   const feedback = startFeedback(
     local,
-    "new-task",
     newTask.request,
     repository,
     worker.provider,
@@ -135,7 +177,18 @@ export function newTaskDraft(newTask: NewTaskState) {
 
   const status = taskWorkerStatus(state.workers, worker);
 
+  const issue = [
+    values.workspace_strategy !== "worktree" ||
+      values.revision.trim().length > 0 ||
+      "Enter a revision.",
+    validateModel(values.model, worker.info?.models ?? [], worker.info?.policy),
+    validateReasoning(values.reasoning_effort, resolved),
+    validateAmount("Runtime limit", values.runtimeMode, values.runtime),
+    validateAmount("Cost limit", values.costMode, values.cost),
+  ].find((check) => typeof check === "string");
+
   const canStart =
+    !issue &&
     status.ready &&
     Object.values(newTask.statuses).every((status) => status === "ready") &&
     !project.pending &&
@@ -148,7 +201,18 @@ export function newTaskDraft(newTask: NewTaskState) {
     // The message can be newer than the last drawing.
     const description = currentDraft().description?.trim();
 
-    if (!canStart || !description) return;
+    const now = controller.getSnapshot();
+
+    if (
+      !canStart ||
+      !description ||
+      now.newTask?.request !== newTask.request ||
+      now.busy ||
+      now.scopeVersion !== newTask.scope
+    ) {
+      return;
+    }
+
     feedback.set();
 
     const failure = await controller.newTasks.start(
@@ -156,11 +220,9 @@ export function newTaskDraft(newTask: NewTaskState) {
         ...values,
         repository,
         description,
-        // Another project's checkout starts from its own HEAD.
-        revision: repository === state.repository ? values.revision : "HEAD",
       },
       worker.provider,
-      { decision, listScope: state.newTask ? undefined : state.scopeVersion },
+      { decision },
     );
 
     feedback.set(failure);
@@ -169,6 +231,13 @@ export function newTaskDraft(newTask: NewTaskState) {
   return {
     id,
     choices,
+    statuses: newTask.statuses,
+    scope,
+    defaults,
+    allowPath,
+    git,
+    inPlace,
+    issue,
     feedback,
     canStart,
     status,
@@ -178,20 +247,16 @@ export function newTaskDraft(newTask: NewTaskState) {
     project,
     profiles: profileChoices(newTask.statuses),
     options,
+    resolved,
     permission,
     update,
-    setDescription: (description: string) =>
-      controller.session.update("newTask", id, {
-        draft: { ...currentDraft(), description },
-      }),
+    setDescription: (description: string) => update({ description }, false),
     /** Choosing a profile returns model and reasoning to its saved settings. */
     chooseProfile: (profile: string) =>
       update({
         profile,
         ...profileValues(profile, defaults, project.workers),
       }),
-    /** The running model's ID without its provider's tag. */
-    model: splitModel(values.model).model,
   };
 }
 

@@ -1,7 +1,3 @@
-import {
-  CONNECTION,
-  connectionTrouble,
-} from "../../../../panel/app/state/connection.ts";
 import { projectScopeName } from "../../../../panel/features/projects/selectors.ts";
 import { scopeSubtitle } from "../features/tasks/list-controls.tsx";
 import { openListPage } from "../features/tasks/list-view.ts";
@@ -13,13 +9,8 @@ import { view } from "../ui/view.ts";
 
 /** What the list covers, or the service's status when it needs attention. */
 function statusText() {
-  const { connection, conversation, updating } = view().state;
+  const { conversation, updating } = view().state;
 
-  if (connection === CONNECTION.reconnecting) {
-    return "Service disconnected. Reconnecting…";
-  }
-
-  if (connectionTrouble(connection)) return connection;
   if (updating) return "Updates once running turns finish";
 
   return conversation ? scopeSubtitle() : "All conversations";
@@ -41,7 +32,6 @@ export function Header() {
           : projectScopeName(project ?? repository, projects)
       }
       subtitle={statusText()}
-      warning={connectionTrouble(state.connection)}
       back={
         conversation
           ? undefined

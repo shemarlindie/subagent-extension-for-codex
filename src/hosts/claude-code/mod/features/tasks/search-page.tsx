@@ -15,7 +15,7 @@ import { MarkAllRead, TaskListBody, taskListRows } from "./task-list.tsx";
 
 /** Finds tasks by title, across this conversation or every conversation. */
 export function SearchPage() {
-  const { controller, state } = view();
+  const { controller, state, local } = view();
   const rows = state.taskListLoading ? undefined : taskListRows();
 
   return (
@@ -24,6 +24,7 @@ export function SearchPage() {
       subtitle={scopeSubtitle()}
       backLabel="Tasks"
       onBack={() => {
+        local.forget("search:task-search");
         controller.setSearch("");
         leaveListPage();
       }}
