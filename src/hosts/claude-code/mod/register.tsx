@@ -403,10 +403,11 @@ export function register(on: On) {
   );
 
   on("ui.scroll", { requestId: PANE_ID }, (_$, event, next) => {
+    // Desktop can report an upward adjustment that still lands at the end.
     if (
       event.origin.kind === "person" &&
       event.by < 0 &&
-      event.contentRows > event.bodyRows
+      event.offset + event.bodyRows < event.contentRows
     ) {
       panel?.local.pauseFollowing();
     }
