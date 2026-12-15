@@ -3,6 +3,7 @@ import type { Snapshot } from "../../../../../panel/app/state/types.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import type { LocalState } from "../../runtime/local-state.ts";
 import { view } from "../../ui/view.ts";
+import { pickingFiles } from "../attachments/pick-files.ts";
 
 type DeskPage =
   | "desk"
@@ -40,6 +41,7 @@ export function canOpenTask(state: Snapshot, local: LocalState) {
     !state.newTask &&
     state.page === "tasks" &&
     !local.get("preview:draft") &&
+    !pickingFiles(local) &&
     (state.browsing || taskPage(state, local) !== "request")
   );
 }

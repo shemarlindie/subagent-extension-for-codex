@@ -184,8 +184,8 @@ chat preview always opens its original task. It requires a successful
   prompt. **Send** submits the reviewed text immediately.
 - Review oversized requests in the standalone console. You can still deny a
   permission request in the pane.
-- Open **Attach** to browse on local macOS sessions or enter a path, absolute or
-  relative to the session folder. Each file can be up to 4 MiB.
+- **Attach files** opens the file picker in local macOS sessions only. Each file
+  can be up to 4 MiB.
 - The terminal keeps local **Open** links. Opening them depends on the terminal.
   Desktop, VS Code and mobile receive plain text for `file:` links.
 - Desktop and supported terminals can display PNGs. VS Code and mobile show the

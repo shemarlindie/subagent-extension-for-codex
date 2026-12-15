@@ -23,6 +23,12 @@ export const hasText = (text: string) => Boolean(text.trim());
 /** Long enough for one drawing to reach the surface before the next. */
 const DRAW_DELAY_MS = 60;
 
+/** Focus the field once the host has replaced the previous drawing. */
+export function focusField(id: string) {
+  const { host } = view();
+  setTimeout(() => void host.focus(id), DRAW_DELAY_MS);
+}
+
 /**
  * A text field. Drawing typed text back drops characters typed meanwhile, so
  * the field keeps its own text and gets a value only when it appears or when
@@ -42,9 +48,7 @@ export function Field({
 
   // The engine's own `autoFocus` works only as the pane takes the keyboard, and
   // focus set before this drawing shows is lost with the one it replaces.
-  if (!last && autoFocus) {
-    setTimeout(() => void host.focus(id), DRAW_DELAY_MS);
-  }
+  if (!last && autoFocus) focusField(id);
 
   let drawn = last ?? { value, typed: value };
 

@@ -45,7 +45,7 @@ async function pick(script: string, options: typeof nativePicker) {
     throw new Error(
       script === folderScript
         ? "Folder browsing is available on macOS. Enter an absolute folder path instead."
-        : "File browsing is available on macOS. Enter a path instead.",
+        : "File browsing requires macOS.",
     );
   }
 

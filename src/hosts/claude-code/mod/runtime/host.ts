@@ -4,8 +4,6 @@ export const PANE_TITLE = "Delegated Work";
 
 /** What the mod needs from Claude Code, so only the entry names the engine. */
 export type Host = {
-  /** The session's working directory. */
-  directory: string;
   canBrowseFiles: () => Promise<boolean>;
   appendPrompt: (text: string) => Promise<void>;
   /** The current session, which `/clear` replaces. */

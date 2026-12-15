@@ -20,9 +20,8 @@ import { drawWith } from "./ui/view.ts";
 const PANE_ID = "delegated-work";
 
 /** The engine calls the panel needs, each spelled here as the engine requires. */
-function engineHost($: EngineInterface, directory: string): Host {
+function engineHost($: EngineInterface): Host {
   return {
-    directory,
     async canBrowseFiles() {
       const info = await $.session.info();
 
@@ -98,7 +97,6 @@ const START_TASK = subxTool("start_task");
 export function register(on: On) {
   const desktops = new Set<string>();
   let generation = 0;
-  let directory = "";
   let panel: Panel | undefined;
   let opening: Promise<Panel> | undefined;
 
@@ -129,7 +127,6 @@ export function register(on: On) {
 
   on("session.start", async ($, event, next) => {
     bindTimers($);
-    directory = event.cwd;
     // A hot install can skip mcp.connect. Prepare for a subsequent reconnect.
     await publishPaneVerifier($);
 
@@ -171,7 +168,7 @@ export function register(on: On) {
 
       await Promise.all([
         restorePaneKey($),
-        sendSessionHint(engineHost($, directory), id),
+        sendSessionHint(engineHost($), id),
       ]);
     }
 
@@ -191,7 +188,7 @@ export function register(on: On) {
         )
       ) {
         if (pendingSession) {
-          await sendSessionHint(engineHost($, directory), pendingSession);
+          await sendSessionHint(engineHost($), pendingSession);
         }
 
         refreshPreviews();
@@ -230,7 +227,7 @@ export function register(on: On) {
     desktops.add(event.clientId);
     const result = await next(event);
 
-    void Promise.all([ensurePanel(engineHost($, directory)), $.session.id()])
+    void Promise.all([ensurePanel(engineHost($)), $.session.id()])
       .then(([active, id]) => {
         if (desktops.has(event.clientId) && version === generation) {
           active.previewSession(id);
@@ -363,21 +360,21 @@ export function register(on: On) {
     { component: "BesidePrompt", element: "launcher" },
     async ($, event, next) => {
       if (event.data !== "open") return next(event);
-      await launch(engineHost($, directory));
+      await launch(engineHost($));
 
       return {};
     },
   );
 
   on("command.run", { command: "delegated-work" }, async ($) => ({
-    text: await launch(engineHost($, directory)),
+    text: await launch(engineHost($)),
   }));
 
   on(
     "tool.call",
     { tool: "mcp__subagent-platform__open_panel" },
     async ($, { task_id }) => {
-      const active = await ensurePanel(engineHost($, directory));
+      const active = await ensurePanel(engineHost($));
       // The user may be typing, so the pane doesn't take the keyboard.
       const opened = active.host.openPane({ focus: false });
 

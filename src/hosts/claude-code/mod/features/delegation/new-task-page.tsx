@@ -10,6 +10,7 @@ import { Field, hasText } from "../../ui/field.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
 import { view } from "../../ui/view.ts";
 import { AttachButton, DraftFiles } from "../attachments/draft-files.tsx";
+import { pickingFiles } from "../attachments/pick-files.ts";
 import {
   TrustNotice,
   TrustReview,
@@ -71,6 +72,7 @@ export function NewTaskPage({ newTask }: { newTask: NewTaskState }) {
   }
 
   const loading = profiles.loading || project.pending;
+  const field = "new-task-message";
   const { statuses, errors } = newTask;
   const readiness = draft.status.info?.readiness;
 
@@ -83,8 +85,9 @@ export function NewTaskPage({ newTask }: { newTask: NewTaskState }) {
       onBack={() => controller.selection.back()}
       footer={
         <Box flexDirection="column" gap="xs">
+          <DraftFiles scope="newTask" id={draft.id} />
           <Field
-            id={`new-task-message`}
+            id={field}
             placeholder="What would you like to work on?"
             rows={4}
             value={values.description}
@@ -93,15 +96,18 @@ export function NewTaskPage({ newTask }: { newTask: NewTaskState }) {
             redrawOn={hasText}
             onSubmit={() => draft.start()}
           />
-          <DraftFiles scope="newTask" id={draft.id} />
           <Box columnGap="xs" alignItems="center">
-            <AttachButton scope="newTask" id={draft.id} />
+            <AttachButton scope="newTask" id={draft.id} field={field} />
             <Box flexGrow={1} />
             <Action
               id={`new-task-start`}
               label={state.busy ? "Starting…" : "Start task"}
               primary
-              disabled={!draft.canStart || !hasText(values.description)}
+              disabled={
+                !draft.canStart ||
+                pickingFiles(local) ||
+                !hasText(values.description)
+              }
               onPress={() => draft.start()}
             />
           </Box>

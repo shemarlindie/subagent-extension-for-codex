@@ -28,6 +28,7 @@ import {
 import { permissionField } from "../../../../../panel/features/delegation/task-permission.ts";
 import { runsInPlace } from "../../../../../panel/features/projects/selectors.ts";
 import { view } from "../../ui/view.ts";
+import { pickingFiles } from "../attachments/pick-files.ts";
 import { profileChoices, projectWorkers } from "./project-workers.ts";
 import { startFeedback } from "./start-feedback.ts";
 
@@ -205,6 +206,7 @@ export function newTaskDraft(newTask: NewTaskState) {
 
     if (
       !canStart ||
+      pickingFiles(local) ||
       !description ||
       now.newTask?.request !== newTask.request ||
       now.busy ||

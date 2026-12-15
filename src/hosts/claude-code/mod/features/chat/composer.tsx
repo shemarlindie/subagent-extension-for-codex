@@ -16,6 +16,7 @@ import { Failure, Help } from "../../ui/feedback.tsx";
 import { Field, hasText } from "../../ui/field.tsx";
 import { isTerminal, view } from "../../ui/view.ts";
 import { AttachButton, DraftFiles } from "../attachments/draft-files.tsx";
+import { pickingFiles } from "../attachments/pick-files.ts";
 import { showPage } from "../inspector/navigation.ts";
 import { currentTarget, deliveryBlock } from "./chat-timeline.ts";
 import { QueueButton } from "./queue.tsx";
@@ -67,7 +68,7 @@ export function Stop({ task }: { task: Task }) {
 
 /** A missing checkout blocks sending. A running worker can still be stopped. */
 function composerState(task: Task) {
-  const { state, controller } = view();
+  const { state, controller, local } = view();
   const session = controller.session.get("task", task.id);
 
   const { composerSending, composerStopping } = session;
@@ -79,7 +80,13 @@ function composerState(task: Task) {
     !chat || state.busy || !state.connected || Boolean(composerStopping);
 
   const reason = deliveryBlock(task);
-  const blocked = disabled || composerSending || missing || Boolean(reason);
+
+  const blocked =
+    pickingFiles(local) ||
+    disabled ||
+    composerSending ||
+    missing ||
+    Boolean(reason);
 
   let status;
   if (composerSending) status = "Sending…";
@@ -164,9 +171,11 @@ export function Composer({ task }: { task: Task }) {
   const autoFocus = local.get<true>("preview:focus-composer");
   if (autoFocus) local.hold("preview:focus-composer", undefined);
 
+  const field = `composer:${task.id}`;
+
   const input = (
     <Field
-      id={`composer:${task.id}`}
+      id={field}
       placeholder={
         {
           input: "Queue a message…",
@@ -200,7 +209,7 @@ export function Composer({ task }: { task: Task }) {
       <DraftFiles scope="task" id={task.id} />
       {isTerminal() ? <Card appearance="filled">{input}</Card> : input}
       <Box columnGap="xs" alignItems="center">
-        <AttachButton scope="task" id={task.id} />
+        <AttachButton scope="task" id={task.id} field={field} />
         <Action
           id="commands"
           label="Commands"
