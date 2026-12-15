@@ -9,12 +9,14 @@ checks, see the [browser workflow](#workflow) and
 ## Drive either panel
 
 `npm run panel:capture` defaults to Codex. Add `--surface claude-code` for
-Claude Code. Find task IDs with `npm run panel:fixtures`. Use `--inspect` for
-roles and names or `--help` for options.
+Claude Code. Find task IDs with `npm run panel:fixtures` and options with
+`--help`. Use `--inspect` to list roles and names. Claude Code desktop replay
+also lists control keys and selectors.
 
 ```sh
 npm run panel:capture -- --task preview-plan --inspect
-npm run panel:capture -- --surface claude-code --task preview-plan --inspect
+npm run panel:capture -- --surface claude-code --task preview-plan --inspect \
+  --target plan --pad 8 --out step.png
 npm run panel:capture -- --surface claude-code list \
   --click search-tasks --type config --press Enter \
   --click task-preview-question --click review-request \
@@ -80,10 +82,12 @@ Desktop updates can break replay. Terminal captures and `--tree` work without
 Claude Desktop.
 
 Captures and the dev host run the mod in an isolated project with a fixture MCP
-server. A local endpoint rejects model calls. For desktop steps, use Playwright
-selectors or control keys such as `search-tasks`. The replay sends input to the
-CLI and redraws when it receives updates. Verify native focus, scrolling and app
-shortcuts in the host.
+server. A local endpoint rejects model calls. Desktop replay sends input to the
+CLI and redraws on updates. Verify native focus, scrolling and app shortcuts in
+the host.
+
+Use `--target` for close-ups. A redraw can detach the element during
+Playwright's `locator.screenshot()`.
 
 Omit `--task` to use a prepared scene. Choose `task` (default), `input`, `list`,
 `chat`, `changes`, `settings`, `checkout`, `projects`, `removal` or `discard`.

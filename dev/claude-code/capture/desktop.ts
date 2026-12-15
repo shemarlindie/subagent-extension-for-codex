@@ -72,17 +72,44 @@ export async function paint(page: Page, frame: object, interactive: boolean) {
   );
 }
 
+const CONTROL_KEY = /^[a-zA-Z][\w./-]*$/;
+
+/** Show the selector each control accepts, including keys with punctuation. */
+async function controlSelectors(page: Page) {
+  const controls = await page
+    .locator("[data-press-key],[data-held-field]")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => ({
+        press: node.getAttribute("data-press-key"),
+        field: node.getAttribute("data-held-field"),
+        label: node.ariaLabel,
+      })),
+    );
+
+  return controls.map(({ press, field, label }) => {
+    const key = press ?? field ?? "";
+    const attr = press ? "data-press-key" : "data-held-field";
+
+    const selector = CONTROL_KEY.test(key)
+      ? key
+      : `[${attr}=${JSON.stringify(key)}]`;
+
+    return label ? `${selector}  ${label}` : selector;
+  });
+}
+
 /** Target controls by their mod key or a Playwright selector inside the pane. */
 export function desktopDriver(page: Page, log: FixtureCall[]): Driver {
   return {
     page,
     panel: page,
     locate: (value) =>
-      /^[a-zA-Z][\w./-]*$/.test(value)
+      CONTROL_KEY.test(value)
         ? page.locator(
             `[data-press-key="${value}"],[data-held-field="${value}"]`,
           )
         : page.locator(value),
+    controls: () => controlSelectors(page),
     type: async (value) => {
       // Typing before autofocus lands can trigger pane shortcuts.
       await page

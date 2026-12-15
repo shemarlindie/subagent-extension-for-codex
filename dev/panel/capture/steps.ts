@@ -77,6 +77,7 @@ export type Driver = {
   page: Page;
   panel: FrameLocator | Page;
   locate?: (selector: string) => Locator;
+  controls?: () => Promise<string[]>;
   type?: (value: string) => Promise<void>;
   click: (element: Locator) => Promise<void>;
   hover: (element: Locator) => Promise<void>;
@@ -175,7 +176,11 @@ export async function runSteps(
     },
     out: (file) => screenshot(base && final ? final : file, { target, pad }),
     aria: async (file) => save(file, await tree()),
-    inspect: async () => console.log(await tree()),
+    inspect: async () => {
+      console.log(await tree());
+      const controls = await driver.controls?.();
+      if (controls?.length) console.log("Controls\n" + controls.join("\n"));
+    },
     log: async (file) =>
       save(file, JSON.stringify(await log(), null, 2) + "\n"),
   };
