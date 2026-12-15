@@ -14,7 +14,8 @@ import { contentColumns, isTerminal, view } from "../../ui/view.ts";
 import { MessageAttachments } from "../attachments/message-attachments.tsx";
 import { WorkerMarkdown } from "../files/worker-markdown.tsx";
 import { inspect } from "../inspector/preview.ts";
-import { messageTime } from "./chat-timeline.ts";
+import { canAnswer, currentTarget, messageTime } from "./chat-timeline.ts";
+import { openComposer } from "./composer.tsx";
 import { Outcome, ReplyHeading } from "./outcome.tsx";
 
 type CommandTextProps = { text: string; size?: "body" | "footnote" };
@@ -45,13 +46,16 @@ export function WrapUp({ task, message, answerable }: WrapUpProps) {
   if (!wrapUp) return null;
 
   const reply = async (label: string) => {
-    const failure = await controller.taskActions.sendMessage(
-      task,
-      label,
-      "steer",
-    );
+    const now = currentTarget(task);
+    if (!now || !canAnswer(now)) return;
 
-    if (failure) controller.reportActionFailure(failure);
+    if (controller.session.get("task", task.id).composerDraft) {
+      view().host.notify("Draft kept. The suggested answer wasn’t added.");
+    } else {
+      controller.session.update("task", task.id, { composerDraft: label });
+    }
+
+    openComposer(now);
   };
 
   return (
@@ -156,6 +160,8 @@ export function Message({
   answerable,
 }: MessageProps) {
   const fromWorker = message.from === "worker";
+  // A page of twelve replies must leave room for controls and attachments.
+  const long = message.text.length > 5000;
 
   return (
     <Box
@@ -167,14 +173,23 @@ export function Message({
       {fromWorker && !streaming && (
         <ReplyHeading task={task} message={message} />
       )}
-      {fromWorker ? (
-        <WorkerMarkdown
-          text={message.text}
-          folder={task.workspace ?? task.repository}
+      {long && (
+        <NavRow
+          id={`full-${message.id}`}
+          label="Read full message"
+          subtitle={message.text.slice(0, 150)}
+          onPress={() => inspect({ kind: "text", message })}
         />
-      ) : (
-        <SentMessage message={message} />
       )}
+      {!long &&
+        (fromWorker ? (
+          <WorkerMarkdown
+            text={message.text}
+            folder={task.workspace ?? task.repository}
+          />
+        ) : (
+          <SentMessage message={message} />
+        ))}
       {fromWorker &&
         !streaming &&
         citationParts(message.text).map((part, index) =>

@@ -41,7 +41,7 @@ export function FilterSelect() {
 
   return (
     <Select
-      key="task-filter"
+      key="Task filter"
       value={current}
       options={MENU_FILTERS.filter((filter) =>
         showFilter(filter, current, counts[filter]),
@@ -68,7 +68,7 @@ export function ProjectSelect() {
 
   return (
     <Select
-      key="project-scope"
+      key="Project"
       value={state.project ?? state.repository ?? ""}
       options={[
         { value: "", label: "All projects" },
@@ -94,7 +94,7 @@ export function ConversationSelect() {
 
   return (
     <Select
-      key="conversation-scope"
+      key="Conversation"
       value={state.conversation ? "this" : "all"}
       options={[
         { value: "this", label: "This conversation" },

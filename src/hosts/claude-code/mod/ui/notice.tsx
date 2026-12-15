@@ -8,7 +8,6 @@ import { Marked } from "./marked.tsx";
 
 type NoticeProps = {
   tone: "plain" | "info" | "warning" | "error";
-  icon?: "folder";
   heading?: string;
   message?: string;
   metadata?: string;
@@ -18,7 +17,6 @@ type NoticeProps = {
 /** The icon marks the first line. Forms and actions get the whole width. */
 export function Notice({
   tone,
-  icon,
   heading,
   message,
   metadata,
@@ -28,7 +26,7 @@ export function Notice({
 
   return (
     <Card tone={tone === "plain" ? undefined : tone}>
-      <Marked lines mark={<Icon name={icon ?? (warning ? "alert" : "info")} />}>
+      <Marked lines mark={<Icon name={warning ? "alert" : "info"} />}>
         <Box flexDirection="column" flexShrink={1}>
           {heading && <Text weight="semibold">{heading}</Text>}
           {message && <Text>{message}</Text>}

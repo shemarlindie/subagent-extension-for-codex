@@ -199,13 +199,7 @@ export async function captureClaudeCode(
 
           if (!page) throw new Error("Missing capture page");
 
-          const result = await desktop(
-            page,
-            draw,
-            theme,
-            scene === "discard",
-            steps.length > 0,
-          );
+          const result = await desktop(page, draw, theme, steps.length > 0);
 
           const previous = report.renderer?.grid;
 

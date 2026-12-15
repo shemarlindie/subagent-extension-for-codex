@@ -26,12 +26,16 @@ export function Option({
   radio = false,
   onPress,
 }: OptionProps) {
+  const [on, off] = radio
+    ? ["selected", "not selected"]
+    : ["checked", "unchecked"];
+
   const icon: IconName = `${radio ? "radio" : "checkbox"}-${checked ? "on" : "off"}`;
 
   return (
     <RowButton
       id={id}
-      label={`${checked ? "✓ " : ""}${label}`}
+      label={`${label}, ${checked ? on : off}`}
       disabled={disabled}
       onPress={onPress}
     >

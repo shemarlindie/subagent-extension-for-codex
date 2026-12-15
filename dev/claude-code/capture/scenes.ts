@@ -7,24 +7,14 @@ export function captureScenes(global: boolean) {
 
   const menu = [...list, "list-manage"];
 
-  const projects = [
-    ...menu,
-    ...(global
-      ? []
-      : [
-          "manage-all",
-          { wait: "All conversations", absent: "manage-all" },
-          "list-manage",
-        ]),
-    "manage-projects",
-  ];
+  const projects = [...list, "projects", { wait: "project-add" }];
 
   const removal = [
     ...projects,
     "project-/demo/project",
     "project-remove",
     "toggle-remove-tasks",
-    { wait: "toggle-discard-changes" },
+    { wait: "review-changes" },
   ];
 
   return {
@@ -50,11 +40,19 @@ export function captureScenes(global: boolean) {
       { wait: "setting-task-worktree_branch_prefix" },
     ],
     checkout: [
-      ...menu,
-      "manage-advanced",
-      "delegate-project",
-      "delegate-project-group-/demo/mobile",
-      { wait: "delegate-project-/demo/worktrees/d104/mobile" },
+      ...list,
+      ...(global
+        ? []
+        : [
+            "list-manage",
+            "manage-all",
+            { wait: "All conversations", absent: "manage-all" },
+          ]),
+      "new-task",
+      "new-task-workspace",
+      "new-task-project",
+      "new-task-project-group-/demo/mobile",
+      { wait: "new-task-project-/demo/worktrees/d104/mobile" },
     ],
     projects: [
       ...projects,
@@ -62,7 +60,7 @@ export function captureScenes(global: boolean) {
       { wait: "/demo/worktrees/d104/mobile" },
     ],
     removal,
-    discard: [...removal, "review-changes", { wait: "All tasks" }],
+    discard: [...removal, "form-submit", { wait: "toggle-discard-changes" }],
   };
 }
 

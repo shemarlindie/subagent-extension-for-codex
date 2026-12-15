@@ -1,33 +1,23 @@
-import type { ProviderCommand } from "../../../../../core/shared/providers/types.ts";
 import type { Delivery } from "../../../../../core/shared/tasks/model.ts";
 import { providerName } from "../../../../../panel/features/providers/provider-name.ts";
 import {
   composerMode,
-  type ComposerMode,
+  spentBudget,
 } from "../../../../../panel/features/tasks/chat/chat-model.ts";
-import {
-  commandQuery,
-  matchingCommands,
-} from "../../../../../panel/features/tasks/chat/composer/command-match.ts";
 import {
   sendDraft,
   stopTurn,
 } from "../../../../../panel/features/tasks/chat/composer/send-draft.ts";
-import {
-  formatDuration,
-  runtimeLive,
-  taskRuntimeMs,
-} from "../../../../../panel/features/tasks/list/duration.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Action } from "../../ui/action.tsx";
 import { Card } from "../../ui/card.tsx";
-import { Box, Text } from "../../ui/elements.ts";
+import { Box } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
 import { Field, hasText } from "../../ui/field.tsx";
-import { RowButton } from "../../ui/row-button.tsx";
-import { isTerminal, liveTime, view } from "../../ui/view.ts";
+import { isTerminal, view } from "../../ui/view.ts";
 import { AttachButton, DraftFiles } from "../attachments/draft-files.tsx";
 import { showPage } from "../inspector/navigation.ts";
+import { currentTarget, deliveryBlock } from "./chat-timeline.ts";
 import { QueueButton } from "./queue.tsx";
 
 /** How tall the message field is. Longer text scrolls inside it. */
@@ -52,71 +42,26 @@ const isCollapsed = (task: Task) =>
 // A terminal button with an icon fills the row and hides Stop.
 const queueIcon = () => (isTerminal() ? undefined : "up");
 
-/** How many matching commands show at once. */
-const SHOWN_COMMANDS = 2;
-
-const SUBMIT_LABELS: Record<ComposerMode, string> = {
-  idle: "Send",
-  busy: "Steer",
-  input: "Queue",
-};
-
-const COMMAND_FIELD = "preview:command-field";
-
-/** Suggest commands only while the entire draft is a command name. */
-const query = (text: string) => commandQuery(text, text.length);
-
-/** The worker's slash commands that match the one being typed. */
-function commandSuggestions(task: Task, composerDraft: string) {
-  const { controller, local } = view();
-  const prefix = query(composerDraft);
-  if (prefix === undefined) return null;
-
-  const { value } = local.load(
-    `commands:${task.id}:${task.folder_trust_pending ?? ""}`,
-    () =>
-      controller.tool<{ commands: ProviderCommand[] }>("app_list_commands", {
-        task_id: task.id,
-      }),
-  );
-
-  if (!value) return null;
-  const matches = matchingCommands(value.commands, prefix);
-
-  if (!matches.length) return null;
+/** Keep Stop reachable even when the composer is collapsed. */
+export function Stop({ task }: { task: Task }) {
+  const { controller, host } = view();
+  if (composerMode(task) === "idle") return null;
 
   return (
-    <Box columnGap="xs" alignItems="center">
-      {matches
-        .slice(0, SHOWN_COMMANDS)
-        .map(({ name, argument_hint, description }) => (
-          <Box flexShrink={1}>
-            <RowButton
-              id={`command-${name}`}
-              label={`/${name}`}
-              onPress={() => {
-                controller.session.update("task", task.id, {
-                  composerDraft: `/${name} `,
-                });
-
-                // Desktop restores the caret by key. Start at the end of the completed command.
-                local.hold("preview:focus-composer", true);
-                local.toggle(COMMAND_FIELD);
-              }}
-            >
-              <Text wrap="truncate-end">
-                {`/${name}`}
-                {matches.length === 1 && (
-                  <Help>{`  ${argument_hint || description || ""}`}</Help>
-                )}
-              </Text>
-            </RowButton>
-          </Box>
-        ))}
-      {matches.length > SHOWN_COMMANDS && (
-        <Help>{matches.length - SHOWN_COMMANDS} more</Help>
-      )}
-    </Box>
+    <Action
+      id="composer-stop"
+      label="Stop"
+      quiet
+      disabled={composerState(task).disabled}
+      onPress={async () => {
+        const current = currentTarget(task, true);
+        if (!current) return;
+        const stopping = stopTurn(controller, current);
+        host.redraw();
+        await stopping;
+        host.redraw();
+      }}
+    />
   );
 }
 
@@ -125,8 +70,7 @@ function composerState(task: Task) {
   const { state, controller } = view();
   const session = controller.session.get("task", task.id);
 
-  const { composerSending, composerStopping, composerDraft, composerError } =
-    session;
+  const { composerSending, composerStopping } = session;
 
   const chat = state.chat?.task === task.id ? state.chat : undefined;
   const missing = chat?.missing;
@@ -134,12 +78,14 @@ function composerState(task: Task) {
   const disabled =
     !chat || state.busy || !state.connected || Boolean(composerStopping);
 
-  const blocked = disabled || composerSending || missing;
+  const reason = deliveryBlock(task);
+  const blocked = disabled || composerSending || missing || Boolean(reason);
+
   let status;
   if (composerSending) status = "Sending…";
   if (composerStopping) status = "Stopping the current turn…";
 
-  return { composerDraft, composerError, disabled, missing, blocked, status };
+  return { session, disabled, missing, blocked, status, reason };
 }
 
 /**
@@ -149,45 +95,51 @@ function composerState(task: Task) {
 export function Composer({ task }: { task: Task }) {
   const { controller, local, state, host } = view();
 
-  const { composerDraft, composerError, disabled, missing, blocked, status } =
-    composerState(task);
+  const { session, missing, blocked, status, reason } = composerState(task);
+  const { composerDraft, composerError } = session;
 
   const mode = composerMode(task);
+  const queueOnly = mode === "input" || task.pending_steers.length > 0;
   const hasMessage = hasText(composerDraft);
 
   const send = async (delivery: Delivery) => {
-    if (blocked) return;
+    const current = currentTarget(task);
 
-    const sending = sendDraft(controller, task, delivery);
+    if (
+      !current ||
+      blocked ||
+      composerState(current).blocked ||
+      spentBudget(current)
+    ) {
+      return;
+    }
+
+    if (
+      delivery === "steer" &&
+      (current.pending_steers.length || current.pending_input)
+    ) {
+      return;
+    }
+
+    const sending = sendDraft(controller, current, delivery);
 
     host.redraw();
     await sending;
     host.redraw();
   };
 
-  const stop = async () => {
-    const stopping = stopTurn(controller, task);
-    host.redraw();
-    await stopping;
-    host.redraw();
-  };
-
   // A reply already sent makes the next message a follow-up.
-  const replied = task.reply?.turn === task.turn;
-  const submitLabel = mode === "busy" && replied ? "Send" : SUBMIT_LABELS[mode];
-  const submit = () => send(mode === "input" ? "queue" : "steer");
+  let submitLabel = "Send";
+
+  if (queueOnly) {
+    submitLabel = "Queue";
+  } else if (mode === "busy" && task.reply?.turn !== task.turn) {
+    submitLabel = "Steer";
+  }
+
+  const submit = () => send(queueOnly ? "queue" : "steer");
 
   const collapsed = isCollapsed(task);
-
-  const stopButton = mode !== "idle" && (
-    <Action
-      id="composer-stop"
-      label="Stop"
-      quiet={!collapsed}
-      disabled={disabled}
-      onPress={stop}
-    />
-  );
 
   if (collapsed) {
     return (
@@ -201,7 +153,6 @@ export function Composer({ task }: { task: Task }) {
             iconSize={9}
             onPress={() => openComposer(task)}
           />
-          {stopButton}
         </Box>
         <QueueButton task={task} />
       </Box>
@@ -210,20 +161,12 @@ export function Composer({ task }: { task: Task }) {
 
   const worker = providerName(task.provider, state.workers);
 
-  // While composing, keep the live clock in Details so it cannot interrupt typing.
-  const workerLabel = () => {
-    if (mode === "idle" || composerDraft) return worker;
-    const now = runtimeLive(task) ? liveTime("second") : Date.now();
-
-    return `${worker} · ${formatDuration(taskRuntimeMs(task, now))}`;
-  };
-
   const autoFocus = local.get<true>("preview:focus-composer");
   if (autoFocus) local.hold("preview:focus-composer", undefined);
 
   const input = (
     <Field
-      id={`${local.get(COMMAND_FIELD) ? "command" : "composer"}:${task.id}`}
+      id={`composer:${task.id}`}
       placeholder={
         {
           input: "Queue a message…",
@@ -237,33 +180,38 @@ export function Composer({ task }: { task: Task }) {
       onInput={(value) =>
         controller.session.update("task", task.id, { composerDraft: value })
       }
-      redrawOn={(text) => (text ? (query(text) ?? hasText(text)) : undefined)}
+      redrawOn={hasText}
       onSubmit={submit}
     />
   );
 
   return (
     <Box flexDirection="column" gap="xs">
-      {commandSuggestions(task, composerDraft) ?? (
-        <Box alignItems="center" justifyContent="space-between" flexWrap="wrap">
-          <Action
-            id="run-settings"
-            label={workerLabel()}
-            quiet
-            onPress={() => showPage("worker")}
-          />
-          <QueueButton task={task} />
-        </Box>
-      )}
+      {reason && <Help>{reason}</Help>}
+      <Box alignItems="center" justifyContent="space-between" flexWrap="wrap">
+        <Action
+          id="run-settings"
+          label={worker}
+          quiet
+          onPress={() => showPage("worker")}
+        />
+        <QueueButton task={task} />
+      </Box>
       <DraftFiles scope="task" id={task.id} />
       {isTerminal() ? <Card appearance="filled">{input}</Card> : input}
       <Box columnGap="xs" alignItems="center">
         <AttachButton scope="task" id={task.id} />
+        <Action
+          id="commands"
+          label="Commands"
+          quiet
+          onPress={() => showPage("commands")}
+        />
         <Box flexGrow={1} flexShrink={1}>
           {status && <Help>{status}</Help>}
         </Box>
-        {stopButton}
-        {mode === "busy" && (
+
+        {mode === "busy" && !queueOnly && (
           <Action
             id="composer-queue"
             label="Queue"

@@ -91,8 +91,7 @@ export function ProjectArchive({
 }: ProjectArchiveProps) {
   const { controller, local, state } = view();
 
-  // Undo can change the archive from outside this page, so it reads again.
-  const read = local.load(`${STATE}${state.undoRevision}`, () =>
+  const read = local.load(STATE + repository, () =>
     readArchivedTasks(controller, repository),
   );
 
@@ -107,8 +106,8 @@ export function ProjectArchive({
   const checked = new Set(local.get<string[]>(CHECKED, []));
   const selected = tasks.filter((task) => checked.has(task.id));
   const targets = selected.length ? selected : tasks;
-  const confirming = local.get(CONFIRMING, false);
-  const disabled = state.busy || !state.connected || confirming;
+  const confirming = local.get<string[]>(CONFIRMING);
+  const disabled = state.busy || !state.connected;
   let scope = searching ? "shown" : "all";
   if (selected.length) scope = "selected";
   const reload = () => local.clear(STATE);
@@ -129,9 +128,38 @@ export function ProjectArchive({
     if (failure) throw failure.error;
   };
 
+  if (confirming) {
+    return (
+      <Page
+        title="Delete archived tasks?"
+        backLabel="Archived tasks"
+        backDisabled={state.busy}
+        onBack={() => local.clear(CONFIRMING)}
+      >
+        <DeleteConfirm
+          ids={confirming}
+          onDone={() => {
+            reload();
+
+            return controller.refresh();
+          }}
+        />
+      </Page>
+    );
+  }
+
   return (
     <Page
       title="Archived tasks"
+      actions={
+        <Action
+          id="archive-refresh"
+          quiet
+          label="Refresh"
+          disabled={disabled || read.loading}
+          onPress={reload}
+        />
+      }
       subtitle={name ?? "Outside saved projects"}
       backLabel={backLabel}
       backDisabled={state.busy}
@@ -177,7 +205,12 @@ export function ProjectArchive({
             id="archive-delete"
             label={`Delete ${scope}`}
             disabled={disabled}
-            onPress={() => local.set(CONFIRMING, true)}
+            onPress={() =>
+              local.navigate(
+                CONFIRMING,
+                targets.map(({ id }) => id),
+              )
+            }
           />
           <Action
             id="archive-unarchive"
@@ -186,16 +219,6 @@ export function ProjectArchive({
             onPress={unarchive}
           />
         </Box>
-      )}
-      {confirming && (
-        <DeleteConfirm
-          ids={targets.map(({ id }) => id)}
-          onDone={() => {
-            reload();
-
-            return controller.refresh();
-          }}
-        />
       )}
       <Box flexDirection="column" gap={0.4}>
         {tasks.map((task) => (

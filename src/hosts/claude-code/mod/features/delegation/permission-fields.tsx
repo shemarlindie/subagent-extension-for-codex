@@ -2,10 +2,10 @@ import { Choice } from "../../ui/choice.tsx";
 import { Box } from "../../ui/elements.ts";
 import { Help, Warning } from "../../ui/feedback.tsx";
 import { Switch } from "../../ui/switch.tsx";
-import type { DelegateDraft } from "./delegate-draft.ts";
+import type { NewTaskDraft } from "./new-task-draft.ts";
 
 /** What the worker may do without asking, and who answers when it asks. */
-export function PermissionFields({ draft }: { draft: DelegateDraft }) {
+export function PermissionFields({ draft }: { draft: NewTaskDraft }) {
   const { values, worker, project, permission, update } = draft;
   const { permissions, options, requiredLabel, help, blocked } = permission;
 
@@ -21,7 +21,6 @@ export function PermissionFields({ draft }: { draft: DelegateDraft }) {
     <Box flexDirection="column" gap="sm">
       {options ? (
         <Choice
-          id="delegate-permission"
           label="Permission mode"
           help={help}
           value={permission.value}
@@ -45,7 +44,6 @@ export function PermissionFields({ draft }: { draft: DelegateDraft }) {
       )}
       {permissions?.approvalDecider && (
         <Choice
-          id="delegate-decider"
           label="Approval decision maker"
           help={permissions.approvalDeciderHelp}
           value={values.approval_decider}

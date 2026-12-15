@@ -49,10 +49,7 @@ function Instructions({
             id={`setting-${name}`}
             placeholder={`Instructions for ${scope.label}`}
             rows={4}
-            value={value}
-            onInput={(text) =>
-              form.set(name, text.slice(0, instructions.maxLength))
-            }
+            {...form.field(name, instructions.maxLength)}
           />
         </Box>
       )}
@@ -67,6 +64,8 @@ function ScopeRow({ scope, match, form }: ScopeMatch & { form: SettingsForm }) {
   const effortName = fieldName(effort.path);
   const value = form.form[modelName] ?? "";
 
+  const error = form.error(modelName);
+
   const warnings = [
     model.warning,
     effort.unsupported ? unsupportedEffortWarning : effort.warning,
@@ -76,7 +75,7 @@ function ScopeRow({ scope, match, form }: ScopeMatch & { form: SettingsForm }) {
     <Section title={scope.label}>
       {model.options ? (
         <Choice
-          id={`setting-${modelName}`}
+          name={model.label}
           label="Model"
           help={model.footer}
           value={value}
@@ -92,12 +91,13 @@ function ScopeRow({ scope, match, form }: ScopeMatch & { form: SettingsForm }) {
             id={`setting-${modelName}`}
             placeholder="Inherit"
             value={value}
+            // The model can change the reasoning options and policy warnings.
             onInput={(text) => form.set(modelName, text)}
           />
         </Labeled>
       )}
       <Choice
-        id={`setting-${effortName}`}
+        name={effort.label}
         label="Reasoning"
         value={form.form[effortName] ?? "default"}
         options={effort.options}
@@ -105,7 +105,7 @@ function ScopeRow({ scope, match, form }: ScopeMatch & { form: SettingsForm }) {
       />
       {match?.explanation && <Help>{match.explanation}</Help>}
       {warnings.map((warning) => warning && <Warning>{warning}</Warning>)}
-      {form.errors[modelName] && <Failure>{form.errors[modelName]}</Failure>}
+      {error && <Failure>{error}</Failure>}
       <Instructions
         scope={scope}
         form={form}

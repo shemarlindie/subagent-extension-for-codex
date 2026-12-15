@@ -109,6 +109,7 @@ export class Controller {
   private state: Snapshot;
   private stateContext = {
     snapshot: () => this.state,
+    recordHistory: () => this.environment.undo !== false,
     refresh: () => this.refresh(),
     closed: () => this.disposed,
     hidden: () => this.environment.hidden(),
@@ -148,6 +149,7 @@ export class Controller {
   private updates = new UpdateFollower({
     ...this.stateContext,
     status: (text) => this.showConnection(text),
+    manualReconnect: () => !!this.transport.manualReconnect,
     needsScope: () => !this.state.scopeKnown,
     viewRequest: () =>
       this.state.scopeKnown && !this.state.busy
@@ -208,12 +210,13 @@ export class Controller {
     explicitSelection: () => this.selection.explicit,
     addChatProjectForTask: (repository) =>
       this.projects.addChatProjectForTask(repository),
+    session: () => this.session,
     loadedFiles: (form, id) => loadedFiles(this.session, form, id),
     leaveSelection: () => this.selection.leave(false),
     // Shows the started task on its Chat tab.
-    created: async (task, arrival) => {
+    created: async (task, arrival, sentDraft) => {
       this.session.update("task", task.id, arrival);
-      this.selectStarted(task, true);
+      this.selectStarted(task, sentDraft);
       await this.refresh().catch(this.report);
       await this.share().catch(this.report);
     },
@@ -537,10 +540,10 @@ export class Controller {
 
   followPreviews = (feed?: PreviewFeed) => this.updates.followPreviews(feed);
 
+  reconnect = () => this.updates.restart();
+
   /** Reads and applies the panel's view at once. */
-  async refresh(): Promise<void> {
-    await this.views.load();
-  }
+  refresh = () => this.views.load();
 
   /**
    * Applies a view a held update wait returned. One the panel can't apply
@@ -971,7 +974,6 @@ export class Controller {
 
   /** Lists and selects a task this panel just started. */
   private selectStarted(task: Task, sentDraft = Boolean(this.state.newTask)) {
-    // Starting a task while composing, here or from Advanced, sends the draft.
     if (sentDraft) {
       this.session.remove("newTask", newTaskSessionId(this.state.conversation));
     }

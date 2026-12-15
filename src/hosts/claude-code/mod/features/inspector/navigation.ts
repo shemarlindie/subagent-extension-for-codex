@@ -10,10 +10,10 @@ type DeskPage =
   | "plan"
   | "queue"
   | "request"
-  | "children"
   | "actions"
   | "worker"
-  | "workspace";
+  | "commands"
+  | "usage";
 
 type Destination = DeskPage | "changes" | "details" | "activity";
 
@@ -32,23 +32,20 @@ export function taskPage(state: Snapshot, local: LocalState): Destination {
   return request && request.id === local.get("preview:request") ? page : "desk";
 }
 
-/** Only the full conversation follows the end and acknowledges new messages. */
-export function readingPage(state: Snapshot, local: LocalState) {
-  const page = taskPage(state, local);
-  if (local.get("preview:inspect")) return "inspect";
-  if (local.get("preview:draft")) return "draft";
-  if (local.get("preview:event")) return "event";
-  if (page === "conversation" && local.get(TURN) !== undefined) return "turn";
-
-  if (page === "activity" && state.activityFocus) {
-    return `activity-turn:${state.activityFocus.turn}`;
-  }
-
-  return page;
+/** Automatic opens and explicit arrival notices share the same editing guard. */
+export function canOpenTask(state: Snapshot, local: LocalState) {
+  return (
+    !state.busy &&
+    !state.dialog &&
+    !state.newTask &&
+    state.page === "tasks" &&
+    !local.get("preview:draft") &&
+    (state.browsing || taskPage(state, local) !== "request")
+  );
 }
 
 export function showPage(page: Destination) {
-  const { controller, local, reader, host, event } = view();
+  const { controller, local } = view();
   const state = controller.getSnapshot();
 
   const tab =
@@ -56,25 +53,16 @@ export function showPage(page: Destination) {
       ? page
       : "chat";
 
-  if (readingPage(state, local) === "conversation") {
-    reader.cover(event.props.scroll.offset);
-  }
-
   local.forget("preview:event");
   local.forget("preview:inspect");
-  local.hold(PAGE, tab === "chat" ? page : "desk");
 
   local.hold(
     "preview:request",
     page === "request" ? selectedTask(state)?.pending_input?.id : undefined,
   );
 
-  if (state.tab !== tab) {
-    controller.selection.setTab(tab);
-  } else {
-    reader.update();
-    host.redraw();
-  }
+  if (state.tab !== tab) controller.selection.setTab(tab);
+  local.navigate(PAGE, tab === "chat" ? page : "desk");
 }
 
 export const showDesk = () => showPage("desk");
@@ -111,20 +99,18 @@ export const taskLinks = {
 
 /** Continue reading the update shown on the desk, even from a past turn. */
 export function showLatestReply() {
-  const { local, reader } = view();
+  const { local, controller } = view();
+  local.forget("preview:messages:");
   local.forget(TURN);
+  const loaded = controller.taskDetails.loadLatestChat();
   showConversation();
-  reader.showLatest();
+
+  return loaded;
 }
 
 export const focusedTurn = () => view().local.get<number>(TURN);
 
 /** Keep the complete timeline's position while a single turn is open. */
 export function focusTurn(turn?: number) {
-  const { local, reader, event, host } = view();
-  if (!focusedTurn()) reader.cover(event.props.scroll.offset);
-  local.hold(TURN, turn);
-  reader.update();
-  if (turn) reader.startPage();
-  host.redraw();
+  view().local.navigate(TURN, turn);
 }

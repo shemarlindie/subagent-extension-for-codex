@@ -17,7 +17,6 @@ import { view } from "../../ui/view.ts";
 
 type CheckoutChoiceProps = {
   id: string;
-  scope: "new-task" | "dialog";
   projects: Project[];
   value: string;
   loading: boolean;
@@ -26,10 +25,9 @@ type CheckoutChoiceProps = {
   children?: RenderChildren;
 };
 
-/** Both task forms choose an explicit checkout. Search includes folded worktrees. */
+/** Choose an explicit checkout. Search includes folded worktrees. */
 export function CheckoutChoice({
   id,
-  scope,
   projects,
   value,
   loading,
@@ -38,7 +36,7 @@ export function CheckoutChoice({
   children,
 }: CheckoutChoiceProps) {
   const { local } = view();
-  const key = `${scope}:checkout`;
+  const key = "new-task:checkout";
   const query = local.get(key + ":query", "");
   const search = query.trim().toLowerCase();
 

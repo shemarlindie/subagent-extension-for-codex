@@ -4,7 +4,6 @@ import {
   MISSING_CHECKOUTS,
   projectKey,
 } from "../../../../../core/shared/projects/project-key.ts";
-import { canNavigate } from "../../../../../panel/app/navigation/pages.ts";
 import {
   projectChoices,
   projectGroupName,
@@ -23,7 +22,6 @@ import { Action, IconAction } from "../../ui/action.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Empty, Help, Loading } from "../../ui/feedback.tsx";
 import { MARK_COLUMNS } from "../../ui/marked.tsx";
-import { NavRow } from "../../ui/nav-row.tsx";
 import { rowInset } from "../../ui/row-button.tsx";
 import { sectionGap, view } from "../../ui/view.ts";
 import { FilterSelect, ProjectSelect } from "./list-controls.tsx";
@@ -31,6 +29,7 @@ import { openListPage } from "./list-view.ts";
 import { GroupHeader, projectGroups, ShowMore } from "./task-groups.tsx";
 import { TaskRow } from "./task-row.tsx";
 
+const PAGE_SIZE = 15;
 const needsUser = (task: Task) => matchesFilter(task, "attention");
 
 /**
@@ -62,20 +61,47 @@ export function taskListRows() {
         ...groups.flatMap((group) => (group.open ? group.shown : [])),
       ];
 
-  return { ...list, groups, sections, shown };
+  const { local } = view();
+  const key = "task-list:page";
+
+  const scopeKey = JSON.stringify([
+    state.scopeVersion,
+    state.search,
+    list.filter,
+  ]);
+
+  const saved = local.get<{ scopeKey: string; page: number }>(key);
+
+  const count = Math.ceil(shown.length / PAGE_SIZE);
+
+  const page = Math.max(
+    0,
+    Math.min(count - 1, saved?.scopeKey === scopeKey ? saved.page : 0),
+  );
+
+  local.hold(key, { scopeKey, page });
+  const go = (page: number) => local.navigate(key, { scopeKey, page });
+
+  return {
+    ...list,
+    groups,
+    sections,
+    shown: shown.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE),
+    page,
+    count,
+    go,
+  };
 }
 
 export type TaskListRows = ReturnType<typeof taskListRows>;
 
 type SectionProps = {
   title: string;
-  /** An action at the end of the title's row. */
-  action?: RenderChildren;
   children: RenderChildren;
 };
 
 /** A titled run of rows, such as Pinned, with its title in line with theirs. */
-const Section = ({ title, action, children }: SectionProps) => (
+const Section = ({ title, children }: SectionProps) => (
   <Box flexDirection="column">
     <Box
       alignItems="center"
@@ -89,7 +115,6 @@ const Section = ({ title, action, children }: SectionProps) => (
           {title}
         </Text>
       </Box>
-      {action}
     </Box>
     {children}
   </Box>
@@ -99,8 +124,6 @@ type TaskListBodyProps = {
   rows: TaskListRows;
   /** The selected IDs and how to change them, which turn rows into checkboxes. */
   selection?: { ids: ReadonlySet<string>; pick: (id: string) => void };
-  /** An action beside the Pinned title. */
-  pinnedAction?: RenderChildren;
 };
 
 /**
@@ -108,13 +131,10 @@ type TaskListBodyProps = {
  * and recent tasks. Across projects, pinned tasks come first, then each
  * project's tasks.
  */
-export function TaskListBody({
-  rows,
-  selection,
-  pinnedAction,
-}: TaskListBodyProps) {
+function TaskRows({ rows, selection }: TaskListBodyProps) {
   const { controller, state } = view();
-  const { sections, filter } = rows;
+  const { sections, filter, shown } = rows;
+  const visible = (task: Task) => shown.includes(task);
   const current = listedTask(state);
   const choices = sections ? undefined : projectChoices(state);
   const projectName = (key: string) => projectGroupName(key, choices?.get(key));
@@ -140,11 +160,13 @@ export function TaskListBody({
     );
 
   const pinned = (tasks: Task[]) =>
-    tasks.length > 0 && (
-      <Section title="Pinned" action={pinnedAction}>
-        {tasks.map((task) =>
-          row(task, sections ? undefined : projectName(projectKey(task))),
-        )}
+    tasks.some(visible) && (
+      <Section title="Pinned">
+        {tasks
+          .filter(visible)
+          .map((task) =>
+            row(task, sections ? undefined : projectName(projectKey(task))),
+          )}
       </Section>
     );
 
@@ -153,22 +175,19 @@ export function TaskListBody({
 
     return (
       <Box flexDirection="column" gap={sectionGap()}>
-        {sections.needsYou.length > 0 && (
-          <Section
-            title="Needs you"
-            action={sections.pinned.length ? undefined : pinnedAction}
-          >
-            {sections.needsYou.map((task) => row(task))}
+        {sections.needsYou.some(visible) && (
+          <Section title="Needs you">
+            {sections.needsYou.filter(visible).map((task) => row(task))}
           </Section>
         )}
         {pinned(sections.pinned)}
-        {sections.recent.length > 0 && (
+        {sections.recent.some(visible) && (
           <Section title="Recent">
-            {sections.recent.map((task) => row(task))}
+            {sections.recent.filter(visible).map((task) => row(task))}
           </Section>
         )}
         {empty}
-        {listsReadCompleted(filter) && (
+        {rows.page + 1 >= rows.count && listsReadCompleted(filter) && (
           <ShowMore
             id={scope}
             unloaded={unloadedTasks(state)}
@@ -183,34 +202,43 @@ export function TaskListBody({
     <Box flexDirection="column" gap={sectionGap()}>
       {pinned(rows.pinned)}
       {empty}
-      {rows.groups.map((group) => (
-        <Box key={group.project} flexDirection="column">
-          <GroupHeader
-            group={group}
-            name={projectName(group.project)}
-            target={choices?.get(group.project)}
-          />
-          {group.open && (
-            // In line with the project's name.
-            <Box flexDirection="column" paddingLeft={MARK_COLUMNS}>
-              {group.project === MISSING_CHECKOUTS && (
-                <Help>
-                  These tasks could not be matched to a project because their
-                  original folders are missing.
-                </Help>
-              )}
-              {group.shown.map((task) => row(task))}
-              <ShowMore
-                id={group.project}
-                hidden={group.hidden}
-                unloaded={group.unloaded}
-                onShowMore={group.showMore}
-                onShowLess={group.canShowLess ? group.showLess : undefined}
-              />
-            </Box>
-          )}
-        </Box>
-      ))}
+      {rows.groups
+        .filter((group) =>
+          group.open && group.shown.length
+            ? group.shown.some(visible)
+            : rows.page === 0,
+        )
+        .map((group) => (
+          <Box key={group.project} flexDirection="column">
+            <GroupHeader
+              group={group}
+              name={projectName(group.project)}
+              target={choices?.get(group.project)}
+            />
+            {group.open && (
+              // In line with the project's name.
+              <Box flexDirection="column" paddingLeft={MARK_COLUMNS}>
+                {group.project === MISSING_CHECKOUTS && (
+                  <Help>
+                    These tasks could not be matched to a project because their
+                    original folders are missing.
+                  </Help>
+                )}
+                {group.shown.filter(visible).map((task) => row(task))}
+                {(!group.shown.length ||
+                  group.shown.slice(-1).some(visible)) && (
+                  <ShowMore
+                    id={group.project}
+                    hidden={group.hidden}
+                    unloaded={group.unloaded}
+                    onShowMore={group.showMore}
+                    onShowLess={group.canShowLess ? group.showLess : undefined}
+                  />
+                )}
+              </Box>
+            )}
+          </Box>
+        ))}
     </Box>
   );
 }
@@ -235,33 +263,28 @@ export function MarkAllRead({ rows }: { rows: TaskListRows }) {
   );
 }
 
-/** What a scope without tasks says, above the quick start. */
-function FirstTask() {
-  const { controller, state } = view();
-  const { conversation, repository } = state;
-  const choices = projectChoices(state);
-  const scope = state.project ?? repository;
+export function TaskListBody(props: TaskListBodyProps) {
+  const { page, count, go } = props.rows;
 
   return (
-    <Box flexDirection="column" gap="sm">
-      <Text size="heading" weight="semibold">
-        Start your first task
-      </Text>
-      <Text>
-        {conversation
-          ? "Describe the work below. You can keep chatting here while the worker runs."
-          : "Describe the work below to start a task."}
-      </Text>
-      {canNavigate(state, "projects") && (
-        <NavRow
-          id="first-task-projects"
-          icon="code"
-          label="Projects"
-          detail={
-            scope ? projectGroupName(scope, choices.get(scope)) : undefined
-          }
-          onPress={() => controller.manageProjects()}
-        />
+    <Box flexDirection="column" gap={sectionGap()}>
+      <TaskRows {...props} />
+      {count > 1 && (
+        <Box alignItems="center" justifyContent="space-between">
+          <Action
+            id="tasks-prev"
+            label="Previous"
+            disabled={!page}
+            onPress={() => go(page - 1)}
+          />
+          <Help>{`${page + 1} / ${count}`}</Help>
+          <Action
+            id="tasks-next"
+            label="Next"
+            disabled={page + 1 === count}
+            onPress={() => go(page + 1)}
+          />
+        </Box>
       )}
     </Box>
   );
@@ -296,29 +319,49 @@ function Toolbar({ rows }: { rows: TaskListRows }) {
 
 /** The list's main page: what needs the user, then pinned and recent tasks. */
 export function TaskList() {
-  const { state } = view();
-
-  if (state.taskListLoading) return <Loading label="Loading tasks…" />;
-  if (state.connected && !filterCounts(state).all) return <FirstTask />;
+  const { state, controller } = view();
   const rows = taskListRows();
+  const empty = !filterCounts(state).all;
+  const blocked = !state.connected || state.busy;
 
   return (
     <Box flexDirection="column" gap={sectionGap()}>
-      <Toolbar rows={rows} />
-      <MarkAllRead rows={rows} />
-      <TaskListBody
-        rows={rows}
-        pinnedAction={
-          rows.pinned.length > 1 && (
-            <Action
-              id="reorder-pins"
-              label="Reorder pins"
-              quiet
-              onPress={() => openListPage("pins")}
-            />
-          )
-        }
-      />
+      <Box flexWrap="wrap" gap="xs">
+        <Action
+          id="new-task"
+          label="New task"
+          quiet
+          disabled={blocked}
+          onPress={() => controller.newTasks.open()}
+        />
+        <Action
+          id="projects"
+          label="Projects"
+          quiet
+          disabled={blocked}
+          onPress={async () => {
+            if (state.conversation) {
+              await controller.allChats();
+            }
+
+            const now = controller.getSnapshot();
+
+            if (now.page === "tasks" && !now.conversation) {
+              controller.manageProjects();
+              view().local.hold("page:projects-return", state.conversation);
+            }
+          }}
+        />
+      </Box>
+      {state.taskListLoading && <Loading label="Loading tasks…" />}
+      {!state.taskListLoading && empty && <Empty>No tasks yet.</Empty>}
+      {!state.taskListLoading && !empty && (
+        <>
+          <Toolbar rows={rows} />
+          <MarkAllRead rows={rows} />
+          <TaskListBody rows={rows} />
+        </>
+      )}
     </Box>
   );
 }

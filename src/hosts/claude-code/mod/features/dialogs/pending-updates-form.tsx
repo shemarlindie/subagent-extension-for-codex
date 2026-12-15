@@ -13,6 +13,7 @@ import { Checkbox } from "../../ui/option.tsx";
 import { clip } from "../../ui/text.ts";
 import { view } from "../../ui/view.ts";
 import { messageTime } from "../chat/chat-timeline.ts";
+import { ParentMessage } from "./parent-message.tsx";
 
 /** How much of an update's text its row shows. */
 const SUMMARY_CHARS = 160;
@@ -25,6 +26,22 @@ const UNCHECKED = "dialog:pending-updates";
  */
 export function PendingUpdatesForm() {
   const { controller, state, local } = view();
+  const key = "dialog:review-updates";
+  const text = local.get<string>(key);
+
+  if (text !== undefined) {
+    return (
+      <ParentMessage
+        message={{
+          get value() {
+            return local.get(key, text);
+          },
+          save: (value) => local.hold(key, value),
+        }}
+      />
+    );
+  }
+
   // Tracks unchecked updates, so updates arriving while open start checked.
   const unchecked = new Set(local.get<number[]>(UNCHECKED, []));
   const tasks = pendingUpdates(state);
@@ -43,8 +60,8 @@ export function PendingUpdatesForm() {
   return (
     <Box flexDirection="column" gap="md">
       <Text>
-        Claude Code normally picks these up while it checks for updates. Send
-        them if it has gone idle or stopped checking.
+        Review a message for Claude Code or mark the selected updates seen.
+        Sending alone does not clear them.
       </Text>
       {tasks.map((task) => {
         const taskIds = task.updates.map((u) => u.event_id);
@@ -89,14 +106,10 @@ export function PendingUpdatesForm() {
       })}
       {!tasks.length && <Empty>Claude Code has seen every update.</Empty>}
       <FormFooter
-        label="Send to Claude Code"
+        label="Review message"
         dismissLabel="Close"
         disabled={!ids.length}
-        onSubmit={() =>
-          controller.submit(async () => {
-            await controller.transport.send?.(pendingUpdatesMessage(selected));
-          })
-        }
+        onSubmit={() => local.navigate(key, pendingUpdatesMessage(selected))}
       >
         <Action
           id="mark-seen"

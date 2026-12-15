@@ -1,5 +1,5 @@
-import { IconAction } from "./action.tsx";
-import { Box, Input } from "./elements.ts";
+import { Action } from "./action.tsx";
+import { Box, Input, Text } from "./elements.ts";
 import { view } from "./view.ts";
 
 type FieldProps = {
@@ -7,8 +7,6 @@ type FieldProps = {
   placeholder?: string;
   /** The text as the panel holds it. */
   value: string;
-  /** What Enter does, in a word or two. */
-  submitLabel?: string;
   rows?: number;
   /** Takes the focus each time the field appears. */
   autoFocus?: true;
@@ -21,9 +19,6 @@ type FieldProps = {
 
 /** Whether a draft enables its action. */
 export const hasText = (text: string) => Boolean(text.trim());
-
-/** What a field drew last, and the text the user has typed since. */
-type Drawn = { frame: number; value: string; typed: string };
 
 /** Long enough for one drawing to reach the surface before the next. */
 const DRAW_DELAY_MS = 60;
@@ -42,37 +37,35 @@ export function Field({
   onSubmit,
   ...props
 }: FieldProps) {
-  const { local, event, frame, controller, host } = view();
-  const key = `field:${event.surface}:${id}`;
-  const last = local.get<Drawn>(key);
-  const added = last?.frame !== frame - 1;
+  const { fields, previousFields, controller, host } = view();
+  const last = previousFields?.get(id);
 
   // The engine's own `autoFocus` works only as the pane takes the keyboard, and
   // focus set before this drawing shows is lost with the one it replaces.
-  if (added && autoFocus) {
+  if (!last && autoFocus) {
     setTimeout(() => void host.focus(id), DRAW_DELAY_MS);
   }
 
-  let drawn = added ? { frame, value, typed: value } : { ...last, frame };
+  let drawn = last ?? { value, typed: value };
 
   if (value !== drawn.typed) {
     if (drawn.value === value) {
       // Only a different value replaces the typed text, so draw that first.
-      drawn = { frame, value: drawn.typed, typed: drawn.typed };
+      drawn = { value: drawn.typed, typed: drawn.typed };
       setTimeout(host.redraw, DRAW_DELAY_MS);
     } else {
-      drawn = { frame, value, typed: value };
+      drawn = { value, typed: value };
     }
   }
 
-  local.hold(key, drawn);
+  fields.set(id, drawn);
 
   const typed = (text: string) => {
-    const now = local.get(key, drawn);
-    local.hold(key, { ...now, typed: text });
+    const previous = drawn.typed;
+    drawn.typed = text;
     onInput(text);
     // Desktop replaces even an unchanged input when the pane redraws.
-    if (redrawOn && redrawOn(text) !== redrawOn(now.typed)) host.redraw();
+    if (redrawOn && redrawOn(text) !== redrawOn(previous)) host.redraw();
   };
 
   return (
@@ -90,27 +83,62 @@ export function Field({
   );
 }
 
-/** A single-line query with a clear action next to the native field. */
-export function SearchField(props: FieldProps) {
-  const { host } = view();
+type SearchFieldProps = Pick<
+  FieldProps,
+  "id" | "placeholder" | "autoFocus" | "value" | "onInput"
+>;
 
-  const clear = () => {
-    props.onInput("");
+/** Keep typing local. Only an explicit search changes the results. */
+export function SearchField({
+  onInput,
+  value,
+  id,
+  ...props
+}: SearchFieldProps) {
+  const { local, state } = view();
+  const key = `search:${id}`;
+  const saved = local.get<{ draft: string; scope: number; value: string }>(key);
 
-    return host.focus(props.id);
+  const draft =
+    saved?.scope === state.scopeVersion && saved.value === value
+      ? saved.draft
+      : value;
+
+  const apply = (text: string) => {
+    local.clear(key);
+    onInput(text.trim());
   };
 
   return (
-    <Box alignItems="center" columnGap="xs">
-      <Field {...props} />
-      {props.value && (
-        <IconAction
-          id={props.id + "-clear"}
-          icon="close"
-          label="Clear search"
-          quiet
-          onPress={clear}
+    <Box flexDirection="column" gap="xs">
+      <Box alignItems="center" columnGap="xs">
+        <Field
+          {...props}
+          id={id}
+          value={draft}
+          onInput={(text) =>
+            local.hold(key, { draft: text, scope: state.scopeVersion, value })
+          }
+          onSubmit={apply}
         />
+        <Action
+          id={id + "-apply"}
+          label="Search"
+          onPress={() => apply(local.get(key, { draft }).draft)}
+        />
+        <Action
+          id={id + "-clear"}
+          label="Reset"
+          quiet
+          onPress={() => apply("")}
+        />
+      </Box>
+      {value && (
+        <Text
+          size="footnote"
+          dimColor
+          wrap="truncate-end"
+        >{`Results for “${value}”`}</Text>
       )}
     </Box>
   );

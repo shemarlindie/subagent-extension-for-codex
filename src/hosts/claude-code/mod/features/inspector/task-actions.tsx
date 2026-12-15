@@ -9,7 +9,7 @@ import { Box } from "../../ui/elements.ts";
 import { NavRow } from "../../ui/nav-row.tsx";
 import { view } from "../../ui/view.ts";
 import { Handoff } from "./handoff.tsx";
-import { taskHeading, taskLinks } from "./navigation.ts";
+import { showPage, taskHeading, taskLinks } from "./navigation.ts";
 
 /** Edit the title in place. Only the originating task can close the field. */
 function RenameTask({ task }: { task: Task }) {
@@ -83,6 +83,13 @@ export function TaskActions({ task }: { task: Task }) {
           onPress={() => taskActions.unread.toggle(task)}
         />
         <NavRow id="task-details" {...taskLinks.details} />
+        {state.planUsage && (
+          <NavRow
+            id="task-usage"
+            label="Plan usage"
+            onPress={() => showPage("usage")}
+          />
+        )}
         <Handoff task={task} />
         <NavRow
           id="task-archive"

@@ -17,19 +17,18 @@ import { Disclosure } from "../../ui/disclosure.tsx";
 import { Divider } from "../../ui/divider.tsx";
 import { Box, Text } from "../../ui/elements.ts";
 import { Empty, Failure, Help, Loading } from "../../ui/feedback.tsx";
+import { HistoryLinks, rowPage } from "../../ui/history-links.tsx";
 import { Icon } from "../../ui/icon.tsx";
 import { Marked } from "../../ui/marked.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
-import { isTerminal, view } from "../../ui/view.ts";
+import { completeForm, isTerminal, view } from "../../ui/view.ts";
+import { showLatestReply } from "../inspector/navigation.ts";
 import { inspect } from "../inspector/preview.ts";
 import { canAnswer, type ChatTimeline } from "./chat-timeline.ts";
 import { ChildCard } from "./child-agents.tsx";
 import { Message, SentBubble } from "./message.tsx";
 import { Outcome } from "./outcome.tsx";
 import { PlanSteps } from "./plan.tsx";
-
-/** How many rows one drawing shows before the reader asks for more. */
-const SHOWN_ROWS = 40;
 
 type HistoryRows = {
   task: Task;
@@ -153,35 +152,6 @@ function drawRow(
   }
 }
 
-const shownKey = (task: Task) => `chat-rows:${task.id}`;
-
-type EarlierProps = {
-  task: Task;
-  chat: ChatTimeline["chat"];
-  /** Whether read messages are left out of the drawing. */
-  hidden: boolean;
-};
-
-/** Draws more of the messages read so far, or reads older ones. */
-function Earlier({ task, chat, hidden }: EarlierProps) {
-  const { controller, local } = view();
-  if (!hidden && !chat.older) return null;
-  const key = shownKey(task);
-
-  return (
-    <Action
-      id="chat-earlier"
-      label={chat.loadingOlder ? "Loading…" : "Show earlier messages"}
-      quiet
-      disabled={!hidden && chat.loadingOlder}
-      onPress={async () => {
-        local.set(key, local.get(key, SHOWN_ROWS) + SHOWN_ROWS);
-        if (!hidden) await controller.taskDetails.loadOlderChat();
-      }}
-    />
-  );
-}
-
 type TimelineProps = {
   task: Task;
   timeline: ChatTimeline | undefined;
@@ -189,75 +159,150 @@ type TimelineProps = {
   turn: number | undefined;
 };
 
-/** The complete conversation or the loaded messages from one turn. */
-export function Timeline({ task, timeline, turns, turn }: TimelineProps) {
-  const { controller, local, reader } = view();
-  if (!timeline) return <Loading label="Loading messages…" />;
+/** Keep outcomes with their replies when crossing a page boundary. */
+function messageGroups(items: TimelineItem[]) {
+  const groups: { id: string; items: TimelineItem[] }[] = [];
+
+  for (const item of items) {
+    const prior = groups.at(-1);
+    if (prior && responseOutcome(prior.items[0], item)) prior.items.push(item);
+    else groups.push({ id: item.id, items: [item] });
+  }
+
+  return groups;
+}
+
+const PAGE_SIZE = 12;
+
+function historyPage({
+  timeline,
+  turns,
+  turn,
+}: TimelineProps & { timeline: ChatTimeline }) {
+  const { controller, local } = view();
   const { chat } = timeline;
+  const all = turn === undefined;
+
+  const history = all
+    ? timeline.items
+    : timeline.items.filter((_, i) => turns[i] === turn);
+
+  const groups = messageGroups(history);
+  const name = `messages:${turn ?? "all"}`;
+  const key = `preview:${name}`;
+  const pending = `${key}:load`;
+  const loading = chat.loadingOlder || chat.loadingNewer;
+  const move = local.get<{ edge: string; older: boolean }>(pending);
+
+  // A refresh can join a read in progress. Move only once the requested rows arrive.
+  if (move && !loading) {
+    local.forget(pending);
+    const index = groups.findIndex((group) => group.id === move.edge);
+
+    const end = move.older
+      ? index - 1
+      : Math.min(index + PAGE_SIZE, groups.length - 1);
+
+    if (index >= 0 && groups[end]) local.hold(key, groups[end].id);
+  }
+
+  const page = rowPage(name, groups, (group) => group.id, PAGE_SIZE);
+
+  const load = (direction: "older" | "newer") => {
+    const older = direction === "older";
+    const edge = groups.at(older ? 0 : -1);
+    if (!edge) return;
+
+    local.navigate(pending, { edge: edge.id, older });
+
+    return older
+      ? controller.taskDetails.loadOlderChat()
+      : controller.taskDetails.loadNewerChat();
+  };
+
+  const atEnd = !page.latest && !chat.newer;
+
+  const links = loading
+    ? undefined
+    : {
+        earlier:
+          page.earlier ??
+          (chat.older && (all || turn === turns[0])
+            ? () => load("older")
+            : undefined),
+        later:
+          page.later ??
+          (all && chat.newer
+            ? (page.latest ?? (() => load("newer")))
+            : undefined),
+        latest: chat.newer ? showLatestReply : page.latest,
+      };
+
+  return { items: page.rows.flatMap((group) => group.items), atEnd, links };
+}
+
+/** The complete conversation or the loaded messages from one turn. */
+export function Timeline(props: TimelineProps) {
+  const { task, timeline, turn } = props;
+  const { controller, state } = view();
+
+  if (!timeline || timeline.chat.loadingLatest) {
+    return <Loading label="Loading messages…" />;
+  }
+
+  const { chat } = timeline;
+  const { items, atEnd, links } = historyPage({ ...props, timeline });
+  const all = turn === undefined;
 
   const writing =
-    (turn ?? task.turn) === task.turn ? timeline.writing : undefined;
+    atEnd && (turn ?? task.turn) === task.turn ? timeline.writing : undefined;
 
-  const history =
-    turn === undefined
-      ? timeline.items
-      : timeline.items.filter((_, index) => turns[index] === turn);
-
-  const items = writing ? [...history, writing] : history;
-
-  const { newFrom } = reader;
+  if (writing) items.push(writing);
 
   const divider =
-    turn !== undefined || newFrom === undefined
-      ? undefined
-      : newMessagesIndex(items, newFrom);
+    all && task.unread
+      ? newMessagesIndex(items, task.read_through ?? 0)
+      : undefined;
 
-  const shown = local.get(shownKey(task), SHOWN_ROWS);
-
-  const first = Math.min(
-    Math.max(0, items.length - shown),
-    divider ?? Infinity,
+  const controls = links ? (
+    <HistoryLinks page={links} />
+  ) : (
+    <Loading label="Loading messages…" />
   );
 
-  // Give controls the drawing's text budget before spending it on history.
-
-  const earlier = (turn === undefined || turn === turns[0] || first > 0) && (
-    <Earlier task={task} chat={chat} hidden={first > 0} />
-  );
-
-  const newer = chat.newer && (turn === undefined || turns.at(-1) === turn) && (
-    <Action
-      id="chat-newer"
-      label={chat.loadingNewer ? "Loading…" : "Load newer messages"}
-      quiet
-      disabled={chat.loadingNewer}
-      onPress={() => controller.taskDetails.loadNewerChat()}
-    />
-  );
-
-  const rows = drawRows(
-    {
-      task,
-      items,
-      writing: writing?.id,
-      answerableTurn: canAnswer(task) ? task.turn : undefined,
-    },
-    first,
-    divider,
+  const rows = completeForm(() =>
+    drawRows(
+      {
+        task,
+        items,
+        writing: writing?.id,
+        answerableTurn: canAnswer(task) ? task.turn : undefined,
+      },
+      divider,
+    ),
   );
 
   return (
     <Box flexDirection="column" gap="md">
-      {earlier}
-
-      {rows.length ? rows : <Empty>No messages yet.</Empty>}
-      {newer}
+      {controls}
+      {!rows && <Failure>This page is too large to display.</Failure>}
+      {rows && (rows.length ? rows : <Empty>No messages yet.</Empty>)}
+      {rows && all && atEnd && task.unread && (
+        <Action
+          id="chat-read"
+          label="Mark read through here"
+          disabled={!state.connected}
+          onPress={() =>
+            controller.taskActions.unread.markRead(task, chat.cursor)
+          }
+        />
+      )}
     </Box>
   );
 }
 
 /** Group adjacent rows while keeping the unread boundary visible. */
-function drawRows(props: HistoryRows, first: number, divider?: number) {
+function drawRows(props: HistoryRows, divider?: number) {
   const rows: RenderElement[] = [];
   let group: ReturnType<typeof rowGroup>;
   let grouped: RenderElement[] = [];
@@ -275,7 +320,7 @@ function drawRows(props: HistoryRows, first: number, divider?: number) {
   };
 
   // A full drawing cuts its last text, so draw the newest rows first.
-  for (let index = props.items.length - 1; index >= first; index--) {
+  for (let index = props.items.length - 1; index >= 0; index--) {
     const row = drawRow(props, index);
     const nextGroup = rowGroup(props.items[index]);
     if (nextGroup !== group) stackRows();

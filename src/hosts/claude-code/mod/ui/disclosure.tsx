@@ -2,7 +2,7 @@ import type { RenderChildren } from "claude-code";
 
 import { Box, Text } from "./elements.ts";
 import { Icon } from "./icon.tsx";
-import { MARK_COLUMNS, Marked } from "./marked.tsx";
+import { Marked } from "./marked.tsx";
 import { RowBody, RowButton } from "./row-button.tsx";
 import { view } from "./view.ts";
 
@@ -11,13 +11,10 @@ type DisclosureProps = {
   title: string;
   /** Muted text after the title, such as a status or count. */
   detail?: string;
-  color?: string;
   /** Muted supporting text, smaller than the content around it. */
   quiet?: boolean;
   /** Open until the user closes it. */
   initiallyOpen?: boolean;
-  /** The content is rows to press, which bring their own room. */
-  rows?: boolean;
   /** Draws the content only while open. */
   content: () => RenderChildren;
 };
@@ -33,10 +30,8 @@ export function Disclosure({
   id,
   title,
   detail,
-  color,
   quiet = false,
   initiallyOpen = false,
-  rows = false,
   content,
 }: DisclosureProps) {
   const { local } = view();
@@ -53,16 +48,12 @@ export function Disclosure({
           open={open}
           title={title}
           detail={detail}
-          color={color}
           quiet={quiet}
         />
       </RowButton>
       {open && (
-        <Box
-          flexDirection="column"
-          {...(rows ? { paddingLeft: MARK_COLUMNS } : { paddingY: "xs" })}
-        >
-          {rows ? content() : <RowBody>{content()}</RowBody>}
+        <Box flexDirection="column" paddingY="xs">
+          <RowBody>{content()}</RowBody>
         </Box>
       )}
     </Box>
@@ -71,7 +62,7 @@ export function Disclosure({
 
 type DisclosureRowProps = Pick<
   DisclosureProps,
-  "title" | "detail" | "color" | "quiet"
+  "title" | "detail" | "quiet"
 > & { open: boolean };
 
 /** What a button that shows or hides content holds. */
@@ -79,13 +70,12 @@ export const DisclosureRow = ({
   open,
   title,
   detail,
-  color,
   quiet = false,
 }: DisclosureRowProps) => (
   <Marked mark={<Icon name={open ? "open" : "closed"} size={9} dim />}>
     <Box columnGap={1} flexWrap="wrap" alignItems="center" flexShrink={1}>
       <Text
-        {...(color ? { color } : { dimColor: quiet })}
+        dimColor={quiet}
         size={quiet ? "footnote" : "body"}
         weight={quiet ? "regular" : "medium"}
         wrap="truncate-end"

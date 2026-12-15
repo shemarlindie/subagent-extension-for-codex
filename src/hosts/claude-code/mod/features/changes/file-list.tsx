@@ -4,6 +4,7 @@ import { Box, Text } from "../../ui/elements.ts";
 import { Help } from "../../ui/feedback.tsx";
 import { Icon } from "../../ui/icon.tsx";
 import { Marked } from "../../ui/marked.tsx";
+import { RowButton } from "../../ui/row-button.tsx";
 import { contentColumns, view } from "../../ui/view.ts";
 
 /** The pane width from which a file's folder fits before its name on one line. */
@@ -107,11 +108,12 @@ type FileListProps = {
   /** Keeps how many files show apart for each list. */
   id: string;
   files: ListedChange[];
+  ask: ((file: ListedChange) => void) | undefined;
   width: number;
 };
 
-/** Changed files in Git's order, for reading only. */
-export function FileList({ id, files, width }: FileListProps) {
+/** Changed files in Git order. Each opens its own review draft. */
+export function FileList({ id, files, width, ask }: FileListProps) {
   const { local } = view();
   const key = `page:changes-shown:${id}`;
   const shown = local.get(key, SHOWN_FILES);
@@ -119,9 +121,21 @@ export function FileList({ id, files, width }: FileListProps) {
 
   return (
     <Box flexDirection="column">
-      {files.slice(0, shown).map((file) => (
-        <FileRow file={file} wide={wide} width={width} />
-      ))}
+      {files.slice(0, shown).map((file) => {
+        const row = <FileRow file={file} wide={wide} width={width} />;
+
+        return ask ? (
+          <RowButton
+            id={`ask-file-${file.path}`}
+            label={`Ask Claude Code about ${file.path}`}
+            onPress={() => ask(file)}
+          >
+            {row}
+          </RowButton>
+        ) : (
+          row
+        );
+      })}
       {files.length > shown && (
         <Box justifyContent="center" paddingTop="xs">
           <Action

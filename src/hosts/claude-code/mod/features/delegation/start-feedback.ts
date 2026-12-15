@@ -14,12 +14,11 @@ type Feedback = {
  */
 export function startFeedback(
   local: LocalState,
-  scope: "new-task" | "dialog",
   request: number,
   repository: string,
   provider: string | undefined,
 ) {
-  const key = scope + ":feedback";
+  const key = "new-task:feedback";
   let feedback = local.get<Feedback>(key);
 
   if (

@@ -1,5 +1,6 @@
 import { inputPresentation } from "../../../../../core/shared/providers/input-presentation.ts";
 import { pendingQuestions } from "../../../../../panel/app/state/selectors.ts";
+import { providerName } from "../../../../../panel/features/providers/provider-name.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Page, PageLinks } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
@@ -11,15 +12,14 @@ import { Failure, Help } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
 import { Notice } from "../../ui/notice.tsx";
 import { clip } from "../../ui/text.ts";
-import { completeForm, isShort, view } from "../../ui/view.ts";
+import { completeForm, view } from "../../ui/view.ts";
 import { ValueView } from "../files/value-view.tsx";
 import {
   showConversation,
   showDesk,
   showPage,
 } from "../inspector/navigation.ts";
-import { chatTimeline } from "./chat-timeline.ts";
-import { LatestUpdate } from "./latest-update.tsx";
+import { currentTarget } from "./chat-timeline.ts";
 import { QuestionForm } from "./question-form.tsx";
 
 const TOO_LARGE = {
@@ -42,22 +42,26 @@ function PermissionRequest({ task, request }: RequestProps) {
   const hasFields = Object.keys(fields).length > 0;
 
   const decide = async (approved: boolean) => {
+    const current = currentTarget(task);
+    if (!current) return;
+
     const failure = await controller.taskActions.decidePermission(
-      task,
+      current,
       approved,
-      local.get(key, ""),
+      local.get(`${key}:message`, ""),
     );
 
-    local.set(`${key}:error`, failure);
+    if (failure) local.set(`${key}:error`, failure);
+    else local.clear(`${key}:`);
   };
 
   const message = [
     <Field
       id={key}
       placeholder="Message to worker (optional)"
-      value={local.get(key, "")}
+      value={local.get(`${key}:message`, "")}
       rows={2}
-      onInput={(value) => local.hold(key, value)}
+      onInput={(value) => local.hold(`${key}:message`, value)}
     />,
     error && <Failure>{error}</Failure>,
   ];
@@ -66,7 +70,7 @@ function PermissionRequest({ task, request }: RequestProps) {
     <Action
       id={`${key}-deny`}
       label="Deny"
-      disabled={state.busy}
+      disabled={state.busy || !state.connected}
       onPress={() => decide(false)}
     />
   );
@@ -95,7 +99,7 @@ function PermissionRequest({ task, request }: RequestProps) {
             id={`${key}-allow`}
             label={presentation.approveLabel}
             primary
-            disabled={state.busy}
+            disabled={state.busy || !state.connected}
             onPress={() => decide(true)}
           />
         </Actions>
@@ -111,10 +115,16 @@ function PermissionRequest({ task, request }: RequestProps) {
 
 /** Never offer approval or submission with an incomplete drawing. */
 function PendingInput({ task, request }: RequestProps) {
-  const Form =
-    request.kind === "question" && pendingQuestions(task).length
-      ? QuestionForm
-      : PermissionRequest;
+  if (request.kind === "question" && !pendingQuestions(task).length) {
+    return (
+      <Notice
+        tone="warning"
+        message="This request has no answer choices. Review it in the standalone console or stop the turn from the task."
+      />
+    );
+  }
+
+  const Form = request.kind === "question" ? QuestionForm : PermissionRequest;
 
   const form = completeForm(() => <Form task={task} request={request} />);
   if (form !== undefined) return form;
@@ -138,7 +148,7 @@ export function RequestCard({ task }: { task: Task }) {
   return (
     <Card appearance="outline">
       <Box alignItems="center" columnGap={1}>
-        <Dot tone="attention" still />
+        <Dot tone="attention" />
         <Text weight="semibold">Input needed</Text>
         <Box flexGrow={1} />
         <Help>
@@ -198,10 +208,11 @@ export function RequestPage({ task }: { task: Task }) {
   const { controller } = view();
   const request = task.pending_input;
   if (!request) return null;
+  view().form = "request";
 
   return (
     <Page
-      title={request.kind === "question" ? "Input needed" : task.title}
+      title={task.title}
       backLabel="Task"
       onBack={showDesk}
       actions={
@@ -230,9 +241,18 @@ export function RequestPage({ task }: { task: Task }) {
         </PageLinks>
       }
     >
-      {request.kind === "question" && !isShort() && (
-        <LatestUpdate task={task} timeline={chatTimeline(task)} short={false} />
-      )}
+      <Box flexDirection="column" gap="xs">
+        <Text weight="medium">
+          {providerName(task.provider, view().state.workers)}
+        </Text>
+        <Help>{task.repository}</Help>
+        {task.workspace && task.workspace !== task.repository && (
+          <Help>{task.workspace}</Help>
+        )}
+        {(task.branch || task.checkout_branch) && (
+          <Help>{task.branch ?? task.checkout_branch}</Help>
+        )}
+      </Box>
       <PendingInput task={task} request={request} />
     </Page>
   );

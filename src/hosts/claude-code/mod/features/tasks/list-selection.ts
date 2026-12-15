@@ -36,6 +36,7 @@ export function listSelection(tasks: Task[], shown: Task[]) {
   const ids = new Set(selected.map((task) => task.id));
 
   if (
+    !state.taskListLoading &&
     saved &&
     (!selection || (!selection.working && ids.size !== selection.ids.size))
   ) {
@@ -50,14 +51,13 @@ export function listSelection(tasks: Task[], shown: Task[]) {
 
   return {
     ids,
-    blocked: Boolean(state.undoPending || selection?.working),
     notice: selection?.notice,
     working: Boolean(selection?.working),
     allShown,
     hidden: selected.filter((task) => !shownIds.has(task.id)).length,
     ...selectionCounts(selected),
     pick: (id: string) => {
-      if (controller.getSnapshot().undoPending || current()?.working) return;
+      if (current()?.working) return;
       const next = new Set(current()?.ids);
       if (!next.delete(id)) next.add(id);
       save(next);

@@ -37,7 +37,7 @@ function QueuedRow({ task, message, index, first, steerable }: QueuedRowProps) {
   const editKey = `queue:${task.id}:${message.id}:edit`;
   const draft = local.get<EditDraft>(editKey);
   const { recorded } = message;
-  const disabled = state.busy;
+  const disabled = state.busy || !state.connected;
 
   if (draft !== undefined) {
     return (
@@ -150,13 +150,13 @@ function UncertainRow({ task, message, index, resolvable }: UncertainRowProps) {
           <Action
             id={`keep-${message.id}`}
             label="Don’t resend"
-            disabled={state.busy}
+            disabled={state.busy || !state.connected}
             onPress={resolve(false)}
           />
           <Action
             id={`resend-${message.id}`}
             label="Send again"
-            disabled={state.busy}
+            disabled={state.busy || !state.connected}
             onPress={resolve(true)}
           />
         </Actions>
@@ -206,7 +206,7 @@ export function MessageQueue({ task }: { task: Task }) {
           <Action
             id="queue-retry"
             label="Retry turn"
-            disabled={state.busy}
+            disabled={state.busy || !state.connected}
             onPress={resume}
           />
         </QueueHeading>
@@ -217,7 +217,7 @@ export function MessageQueue({ task }: { task: Task }) {
             id="queue-interrupt"
             label="Interrupt and send now"
             quiet
-            disabled={state.busy}
+            disabled={state.busy || !state.connected}
             onPress={() =>
               change(task.id, taskActions.interruptTask(task, true))
             }
@@ -237,13 +237,13 @@ export function MessageQueue({ task }: { task: Task }) {
                 id="queue-clear"
                 label="Clear"
                 quiet
-                disabled={state.busy}
+                disabled={state.busy || !state.connected}
                 onPress={() => change(task.id, taskActions.clearQueue(task))}
               />
               <Action
                 id="queue-resume"
                 label="Resume"
-                disabled={state.busy}
+                disabled={state.busy || !state.connected}
                 onPress={resume}
               />
             </Box>

@@ -1,259 +1,134 @@
-import {
-  modelName,
-  withEffortCap,
-} from "../../../../../core/shared/providers/policy.ts";
-import { titleCase } from "../../../../../core/shared/text.ts";
-import type { NewTaskState } from "../../../../../panel/app/state/types.ts";
-import { isLoaded } from "../../../../../panel/features/attachments/draft-file.ts";
-import { workerFor } from "../../../../../panel/features/delegation/delegation.ts";
-import { advancedDraft } from "../../../../../panel/features/delegation/new-task/new-task-values.ts";
-import {
-  modelOption,
-  modelOptions,
-} from "../../../../../panel/features/delegation/new-task/options/model-options.ts";
-import { chooseProfileSetting } from "../../../../../panel/features/delegation/new-task/options/profile-choice.ts";
-import { resolvedOptions } from "../../../../../panel/features/delegation/new-task/options/resolved-options.ts";
+import { workspaceOptions } from "../../../../../panel/features/delegation/delegate-values.ts";
 import { Page } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
 import { Choice } from "../../ui/choice.tsx";
-import { Box, Text } from "../../ui/elements.ts";
-import { Failure, Help, Warning } from "../../ui/feedback.tsx";
+import { Box } from "../../ui/elements.ts";
+import { Failure } from "../../ui/feedback.tsx";
+import { Field } from "../../ui/field.tsx";
 import { Labeled } from "../../ui/labeled.tsx";
-import { NavRow } from "../../ui/nav-row.tsx";
 import { Section } from "../../ui/section.tsx";
 import { view } from "../../ui/view.ts";
+import { applyLimits, BudgetFields } from "./budget-fields.tsx";
 import { CheckoutChoice } from "./checkout-choice.tsx";
+import { ModelFields } from "./model-fields.tsx";
 import type { NewTaskDraft } from "./new-task-draft.ts";
+import { PermissionFields } from "./permission-fields.tsx";
 import { workspaceSummary } from "./task-summary.ts";
+import { WorkspaceNote } from "./workspace-note.tsx";
 
-type NewTaskOptionsProps = { newTask: NewTaskState; draft: NewTaskDraft };
+type NewTaskOptionsProps = { draft: NewTaskDraft; onDone: () => void };
 
-/** Chooses among the checkouts in scope. */
-function ProjectChoice({ newTask, draft }: NewTaskOptionsProps) {
+/** Where the task works, and the commit an isolated worktree starts from. */
+function WorkspaceFields({ draft }: { draft: NewTaskDraft }) {
+  const { values, inPlace, update, statuses } = draft;
+
+  return (
+    <Box flexDirection="column" gap="xs">
+      <Choice
+        label="Location"
+        value={values.workspace_strategy}
+        loading={statuses.settings === "loading" && !values.workspace_strategy}
+        disabled={statuses.settings !== "ready"}
+        options={workspaceOptions(inPlace)}
+        onSelect={(value) =>
+          update({
+            workspace_strategy: value === "worktree" ? value : "current_repo",
+          })
+        }
+      />
+      {values.workspace_strategy === "worktree" && (
+        <Labeled label="Revision" help="The commit the worktree starts from.">
+          <Field
+            id="delegate-revision"
+            placeholder="HEAD"
+            value={values.revision}
+            onInput={(revision) => update({ revision }, false)}
+          />
+        </Labeled>
+      )}
+      <WorkspaceNote draft={draft} />
+    </Box>
+  );
+}
+
+function ProjectChoice({ draft }: { draft: NewTaskDraft }) {
   const { controller, state } = view();
-  const projects = draft.choices;
-
-  // The panel's own checkout, when it is the only one, can't change.
-  if (
-    state.repository &&
-    projects.length === 1 &&
-    !projects[0]?.project &&
-    draft.values.repository
-  ) {
-    return (
-      <Labeled label="Project">
-        <Text dimColor>{workspaceSummary(draft.values).label}</Text>
-      </Labeled>
-    );
-  }
-
-  const { statuses } = newTask;
+  const { choices, statuses } = draft;
 
   return (
     <CheckoutChoice
-      scope="new-task"
       id="new-task-project"
-      projects={projects}
+      projects={choices}
       value={draft.values.repository}
       loading={
         statuses.projects === "loading" || statuses.context === "loading"
       }
       disabled={state.busy || statuses.projects !== "ready"}
-      onSelect={(repository) => draft.update({ repository })}
+      onSelect={(repository) =>
+        draft.update({ repository, revision: undefined })
+      }
     >
-      {!state.repository && (
-        <Action
-          id="new-task-add-project"
-          label="Add…"
-          disabled={state.busy}
-          onPress={() => controller.projects.add(true)}
-        />
-      )}
+      <Action
+        id="new-task-add-project"
+        label="Add…"
+        disabled={state.busy}
+        onPress={() => controller.projects.add(true)}
+      />
     </CheckoutChoice>
   );
 }
 
-/** Chooses the model, reasoning and permission mode the profile sets. */
-function ProfileSettings({ newTask, draft }: NewTaskOptionsProps) {
-  const { controller, state } = view();
-  const { values, worker, project, options, permission, update } = draft;
-  const { defaults } = newTask;
-  const models = modelOptions(project.workers);
+export function NewTaskOptions({ draft, onDone }: NewTaskOptionsProps) {
+  const { state } = view();
+  const { values, profiles } = draft;
 
-  const loading = draft.profiles.loading || project.pending;
-  const disabled = state.busy || !draft.profiles.ready;
-
-  // Default returns the profile to the default provider, so it names that
-  // provider's model.
-  const fallback = resolvedOptions(
-    newTask,
-    project.workers,
-    workerFor(
-      defaults?.task.provider ?? worker.provider,
-      values.profile,
-      project.workers,
-    ),
-    "",
-  );
-
-  const inherited =
-    fallback.model && modelName(fallback.models, fallback.model);
-
-  const custom =
-    values.model && !models.some(({ value }) => value === values.model);
-
-  const choose = async (
-    name: "model" | "reasoning_effort",
-    value: string,
-    label?: string,
-  ) => {
-    draft.feedback.set();
-    let current = {
-      profile: values.profile,
-      model: values.model,
-      reasoning_effort: values.reasoning_effort,
-    };
-
-    const failure = await chooseProfileSetting(
-      controller,
-      {
-        read: () => ({
-          ...current,
-          ...controller.session.get("newTask", draft.id).draft,
-        }),
-        write(next) {
-          current = { ...current, ...next };
-          update(next);
-        },
-      },
-      { name, value, ...(label ? { label } : {}) },
-    );
-
-    if (failure) draft.feedback.set(failure);
-  };
-
-  return (
-    <Box flexDirection="column" gap="sm">
-      <Choice
-        id="new-task-model"
-        label="Model"
-        value={values.model}
-        loading={loading}
-        disabled={disabled}
-        options={[
-          {
-            value: "",
-            label: inherited ? `Default (${inherited})` : "Default",
-          },
-          ...models.map(({ value, label, group }) => ({
-            value,
-            label: `${group} · ${label}`,
-          })),
-          ...(custom
-            ? [modelOption(values.model, draft.model, project.workers)]
-            : []),
-        ]}
-        onSelect={(value) =>
-          void choose(
-            "model",
-            value,
-            models.find((option) => option.value === value)?.chipLabel,
-          )
-        }
-      />
-      {options.supported.length > 0 ? (
-        <Choice
-          id="new-task-reasoning"
-          label="Reasoning"
-          value={values.reasoning_effort}
-          loading={loading}
-          disabled={disabled}
-          options={[
-            {
-              value: "default",
-              label: options.reasoning
-                ? `Default (${options.reasoning})`
-                : "Default",
-            },
-            ...withEffortCap(
-              options.supported.map((level) => ({
-                value: level,
-                label: titleCase(level),
-              })),
-              options.cap,
-            ),
-          ]}
-          onSelect={(value) => void choose("reasoning_effort", value)}
-        />
-      ) : (
-        <Help>This model has no reasoning options.</Help>
-      )}
-      {permission.options && (
-        <Choice
-          id="new-task-permission"
-          label="Permission mode"
-          value={permission.value}
-          loading={loading}
-          disabled={disabled || Boolean(permission.requiredLabel)}
-          options={permission.options}
-          onSelect={(mode) => update({ permission_mode: mode })}
-        />
-      )}
-      {permission.blocked && <Warning>{permission.blocked}</Warning>}
-      {options.modelsFooter && <Help>{options.modelsFooter}</Help>}
-    </Box>
-  );
-}
-
-type TaskOptionsProps = NewTaskOptionsProps & { onDone: () => unknown };
-
-/**
- * The composer's project and worker settings, with a way on to the Advanced
- * form for the rest. Choices apply as they're made.
- */
-export function NewTaskOptions({ onDone, ...props }: TaskOptionsProps) {
-  const { controller, state } = view();
-  const { draft } = props;
-  const { id, values, profiles } = draft;
-  const { files = [] } = controller.session.get("newTask", id);
-
-  const advanced = () => {
-    // The files go with the draft, replacing any an earlier form left.
-    controller.session.update("delegate", id, { files, fileErrors: undefined });
-
-    return controller.delegate(advancedDraft(values, profiles.ready));
+  const finish = () => {
+    if (applyLimits(draft)) onDone();
   };
 
   return (
     <Page
       title="Task options"
       subtitle={[
-        values.repository && workspaceSummary(values).label,
+        values.repository && workspaceSummary(draft).label,
         state.conversation ? "This conversation" : undefined,
       ]
         .filter(Boolean)
         .join(" · ")}
       backLabel="New task"
       backDisabled={state.busy}
-      onBack={onDone}
-      footer={
+      onBack={finish}
+      actions={
         <Actions>
           <Action
             id="new-task-options-done"
             label="Done"
             primary
-            onPress={onDone}
+            onPress={finish}
           />
         </Actions>
       }
     >
       <Section title="Workspace">
-        <ProjectChoice {...props} />
+        <ProjectChoice draft={draft} />
+        {draft.allowPath && (
+          <Labeled
+            label="Path"
+            help="A Git repository inside an approved parent."
+          >
+            <Field
+              id="delegate-repository"
+              placeholder="/absolute/path/to/repository"
+              value={values.repository}
+              onInput={(repository) => draft.update({ repository }, false)}
+            />
+          </Labeled>
+        )}
+        <WorkspaceFields draft={draft} />
       </Section>
       <Section title="Worker">
         <Choice
-          id="new-task-profile"
           label="Profile"
           value={values.profile}
           loading={profiles.loading && !values.profile}
@@ -261,16 +136,14 @@ export function NewTaskOptions({ onDone, ...props }: TaskOptionsProps) {
           options={profiles.options}
           onSelect={draft.chooseProfile}
         />
-        <ProfileSettings {...props} />
+        <ModelFields draft={draft} />
+        <PermissionFields draft={draft} />
         {draft.feedback.error && <Failure>{draft.feedback.error}</Failure>}
       </Section>
-      <NavRow
-        id="new-task-advanced"
-        label="Advanced task"
-        subtitle="Checkout, revision, permissions and limits"
-        disabled={state.busy || !files.every(isLoaded)}
-        onPress={advanced}
-      />
+      <Section title="Limits">
+        <BudgetFields draft={draft} />
+      </Section>
+      {draft.issue && <Failure>{draft.issue}</Failure>}
     </Page>
   );
 }

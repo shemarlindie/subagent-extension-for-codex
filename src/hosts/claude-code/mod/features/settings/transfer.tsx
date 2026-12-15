@@ -16,18 +16,19 @@ export function Transfer({ edited }: { edited: boolean }) {
   const disabled = edited || state.busy;
 
   const importPasted = async () => {
+    const document = local.get(PASTED, "");
     let ignored: string[] = [];
 
     await controller.submit(
       async () => {
         ({ ignored } = await controller.tool<{ ignored: string[] }>(
           "app_import_settings",
-          { document: local.get(PASTED, "") },
+          { document },
         ));
       },
       false,
       () => {
-        local.hold(PASTED, "");
+        local.clearDraft(PASTED, document);
 
         local.set(
           STATUS,

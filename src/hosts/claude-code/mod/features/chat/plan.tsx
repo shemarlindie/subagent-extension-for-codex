@@ -5,10 +5,7 @@ import {
 } from "../../../../../core/shared/tasks/plan.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Page } from "../../layout/page.tsx";
-import { Action } from "../../ui/action.tsx";
-import { Card } from "../../ui/card.tsx";
 import { Box, Text } from "../../ui/elements.ts";
-import { Help } from "../../ui/feedback.tsx";
 import { Icon, type IconName } from "../../ui/icon.tsx";
 import { Marked } from "../../ui/marked.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
@@ -22,8 +19,6 @@ const ICONS: Record<PlanStep["status"], IconName> = {
 
 type PlanStepsProps = {
   steps: PlanStep[];
-  /** Keep each step to one line on the desk. */
-  compact?: boolean;
   /** A recorded update can name just the changed steps. */
   only?: number[];
   /** The worker is on the current step, so its icon turns. */
@@ -31,12 +26,7 @@ type PlanStepsProps = {
 };
 
 /** A plan's steps with their status, in order. */
-export const PlanSteps = ({
-  steps,
-  compact,
-  only,
-  working = false,
-}: PlanStepsProps) => (
+export const PlanSteps = ({ steps, only, working = false }: PlanStepsProps) => (
   <Box flexDirection="column" gap={0.4}>
     {steps.map(
       ({ content, status }, index) =>
@@ -52,7 +42,6 @@ export const PlanSteps = ({
             }
           >
             <Text
-              wrap={compact ? "truncate-end" : "wrap"}
               dimColor={status === "completed"}
               weight={status === "in_progress" ? "medium" : "regular"}
             >
@@ -66,52 +55,21 @@ export const PlanSteps = ({
 
 const openPlan = () => showPage("plan");
 
-/** Preview the steps around the one in progress, with room for requests. */
-export function PlanCard({
-  plan,
-  compact,
-}: {
-  plan: TaskPlan;
-  compact: boolean;
-}) {
+/** Keep only the current step on the desk. */
+export function PlanCard({ plan }: { plan: TaskPlan }) {
   const { steps } = plan;
   const { done, total, current } = planProgress(steps);
   const title = plan.stale ? "Previous plan" : "Plan";
   const detail = `${done} of ${total}`;
 
-  if (compact) {
-    return (
-      <NavRow
-        id="plan"
-        icon="pending"
-        label={plan.stale ? title : (current ?? title)}
-        detail={detail}
-        onPress={openPlan}
-      />
-    );
-  }
-
-  const index = steps.findIndex((step) => step.status === "in_progress");
-
-  const start = Math.max(
-    0,
-    Math.min((index < 0 ? done : index) - 2, steps.length - 4),
-  );
-
   return (
-    <Card appearance="outline">
-      <Box alignItems="center" columnGap="sm">
-        <Text weight="medium">{title}</Text>
-        <Help>{detail}</Help>
-        <Box flexGrow={1} />
-        <Action id="plan" quiet label="Full plan" onPress={openPlan} />
-      </Box>
-      <PlanSteps
-        steps={steps.slice(start, start + 4)}
-        compact
-        working={!plan.stale}
-      />
-    </Card>
+    <NavRow
+      id="plan"
+      icon="pending"
+      label={plan.stale ? title : (current ?? title)}
+      detail={detail}
+      onPress={openPlan}
+    />
   );
 }
 

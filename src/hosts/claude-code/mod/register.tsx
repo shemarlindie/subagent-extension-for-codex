@@ -23,8 +23,28 @@ const PANE_ID = "delegated-work";
 function engineHost($: EngineInterface, directory: string): Host {
   return {
     directory,
+    async canBrowseFiles() {
+      const info = await $.session.info();
+
+      return info.platform === "macos" && info.isHosted === false;
+    },
+    async appendPrompt(text) {
+      const result = await $.prompt.fill({
+        mode: "append",
+        text: (await $.prompt.read()).text ? "\n\n" + text : text,
+      });
+
+      if (!result.isFilled) {
+        throw Error(
+          result.refusal === "unanswered"
+            ? "Check the prompt before trying again. Claude Code didn’t confirm insertion."
+            : "Claude Code didn’t accept the text. Copy it instead.",
+        );
+      }
+    },
     sessionId: () => $.session.id(),
     redraw: () => $.ui.invalidate("ui.render"),
+    notify: (text) => $.ui.toast(text),
     log: (text) => $.ui.log(text, { to: "debug" }),
     async submit(text) {
       await $.prompt.submit({ text, asUser: true });
@@ -33,8 +53,8 @@ function engineHost($: EngineInterface, directory: string): Host {
       const result = await $.ui.copy({ text, surface });
       if (!result.isCopied) throw new Error(result.reason);
     },
-    async scrollTo(to, block) {
-      await $.ui.scroll({ to, in: PANE_ID, block });
+    async scrollToStart() {
+      await $.ui.scroll({ to: "start", in: PANE_ID });
     },
     async focus(key) {
       await $.ui.focus({ requestId: PANE_ID, key });
@@ -392,30 +412,11 @@ export function register(on: On) {
   });
 
   on(
-    "ui.scroll",
-    { component: "Pane", requestId: PANE_ID },
-    async (_$, event, next) => {
-      const result = await next(event);
-      const { by, offset, bodyRows, contentRows } = event;
-
-      if (!result.deny) {
-        panel?.reader.scrolled({
-          by,
-          below: contentRows - bodyRows - offset,
-        });
-      }
-
-      return result;
-    },
-  );
-
-  on(
     "ui.render",
     { component: "Pane", requestId: PANE_ID },
     async ($, event) => {
       // Claude Code can defer placement until the terminal widens.
       panel?.setVisible(true);
-      panel?.reader.drawn(event.props.scroll.offset);
 
       return drawWith($.ui.resolve(event), panel, event, () =>
         panel ? <App /> : <Help>Opening…</Help>,

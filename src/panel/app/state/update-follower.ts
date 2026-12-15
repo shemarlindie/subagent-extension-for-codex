@@ -25,6 +25,7 @@ interface UpdateContext {
     signal: AbortSignal,
   ): Promise<T>;
   status(text: ConnectionLabel): void;
+  manualReconnect?(): boolean;
   /** While scope is missing, even an idle wait should trigger another lookup. */
   needsScope(): boolean;
   /** The view to ask each wait for, or none while the panel can't use one. */
@@ -76,7 +77,7 @@ export class UpdateFollower {
   }
 
   /** Replace a held wait or wake a paused one for an immediate read. */
-  private restart() {
+  restart() {
     this.revision = undefined;
     this.held?.abort.abort();
     this.wake?.();
@@ -143,6 +144,14 @@ export class UpdateFollower {
     this.wake = undefined;
   }
 
+  private disconnected(retryMs: number) {
+    this.context.status(
+      retryMs > FIRST_RETRY_MS && this.context.manualReconnect?.()
+        ? CONNECTION.failed
+        : CONNECTION.reconnecting,
+    );
+  }
+
   private async loop() {
     let retryMs = FIRST_RETRY_MS;
     /** The wait the panel ended, which the service may still hold. */
@@ -195,7 +204,9 @@ export class UpdateFollower {
         replaces = undefined;
         // Confirm recovery without waiting for a change on an idle service.
         this.revision = undefined;
-        this.context.status(CONNECTION.reconnecting);
+
+        this.disconnected(retryMs);
+
         await this.pause(retryMs);
         retryMs = Math.min(retryMs * 2, MAX_RETRY_MS);
         continue;

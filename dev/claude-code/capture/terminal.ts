@@ -35,49 +35,14 @@ export async function terminal(
     "Read",
   ]);
 
-  // A PTY read can end mid-redraw. The CLI returns to the last row after painting.
-  const frameEnd = `\x1b[${rows};1H`;
-  let data = "";
-
-  const ready = () => {
-    const update = data.indexOf("decisions");
-
-    return update >= 0 && data.includes(frameEnd, update);
-  };
-
-  let sent = false;
-  let submitted = false;
-  child.stdout.setEncoding("utf8");
-
-  for await (const chunk of child.stdout) {
-    data += chunk.toString();
-    if (chunk.includes("\x1b[6n")) child.stdin.write("\x1b[1;1R");
-
-    if (!sent && data.includes("❯")) {
-      sent = true;
-      child.stdin.write("/delegated-work");
-    }
-
-    if (!submitted && data.includes("/delegated-work")) {
-      submitted = true;
-      child.stdin.write("\r");
-    }
-
-    if (ready()) break;
-  }
-
-  if (!ready()) {
-    throw new Error("The fixture task did not open in the terminal.");
-  }
-
   await page.addStyleTag({
     path: require.resolve("@xterm/xterm/css/xterm.css"),
   });
 
   await page.addScriptTag({ path: require.resolve("@xterm/xterm") });
 
-  const clip = await page.evaluate(
-    async ({ columns, rows, data, theme }) => {
+  const terminal = await page.evaluateHandle(
+    ({ columns, rows, theme }) => {
       const bg = theme === "dark" ? "#1c1c1c" : "#fff";
       document.body.style.cssText = "margin:0;background:" + bg;
 
@@ -97,48 +62,96 @@ export async function terminal(
       });
 
       term.open(document.body);
-      await new Promise<void>((r) => term.write(data, r));
-      await document.fonts.ready;
 
-      await new Promise((r) =>
-        requestAnimationFrame(() => requestAnimationFrame(r)),
-      );
+      return term;
+    },
+    { columns, rows, theme },
+  );
 
-      const box = document
-        .querySelector(".xterm-rows")
-        ?.getBoundingClientRect();
+  // A terminal redraw can write only the changed characters in a word.
+  // Check the painted cells after a full frame, not the raw escape stream.
+  const frameEnd = `\x1b[${rows};1H`;
+  let data = "";
+  let ready = false;
 
-      if (!box) throw new Error("Terminal did not render");
+  let sent = false;
+  let submitted = false;
+  child.stdout.setEncoding("utf8");
 
-      const lines = Array.from({ length: rows }, (_, i) =>
-        term.buffer.active.getLine(i),
-      );
+  for await (const chunk of child.stdout) {
+    data += chunk.toString();
+    if (chunk.includes("\x1b[6n")) child.stdin.write("\x1b[1;1R");
 
-      const heading = lines.find((line) =>
-        line?.translateToString().includes("Plan the sign-in"),
-      );
+    if (!sent && data.includes("❯")) {
+      sent = true;
+      child.stdin.write("/delegated-work");
+    }
 
-      // The divider stops above the main CLI prompt. Measure cells, since
-      // wide characters can span multiple columns.
-      let divider = columns - 1;
+    if (!submitted && data.includes("/delegated-work")) {
+      submitted = true;
+      child.stdin.write("\r");
+    }
 
-      while (divider >= 0 && heading?.getCell(divider)?.getChars() !== "│") {
-        divider--;
+    if (!data.includes(frameEnd)) continue;
+
+    ready = await terminal.evaluate(async (term, chunk) => {
+      await new Promise<void>((done) => term.write(chunk, done));
+      const buffer = term.buffer.active;
+
+      for (let i = 0; i < term.rows; i++) {
+        if (buffer.getLine(i)?.translateToString().includes("decisions")) {
+          return true;
+        }
       }
 
-      if (divider < 0) throw new Error("Could not locate terminal pane");
+      return false;
+    }, data);
 
-      const last = lines.findLastIndex(
-        (line) => line?.getCell(divider)?.getChars() === "│",
-      );
+    data = "";
+    if (ready) break;
+  }
 
-      const x = (box.width * (divider + 1)) / columns;
-      const height = (box.height * (last + 1)) / rows;
+  if (!ready) throw new Error("The fixture task did not open in the terminal.");
 
-      return { x, y: 0, width: box.width - x, height };
-    },
-    { columns, rows, data, theme },
-  );
+  const clip = await terminal.evaluate(async (term) => {
+    const { cols: columns, rows } = term;
+    await document.fonts.ready;
+
+    await new Promise((r) =>
+      requestAnimationFrame(() => requestAnimationFrame(r)),
+    );
+
+    const box = document.querySelector(".xterm-rows")?.getBoundingClientRect();
+
+    if (!box) throw new Error("Terminal did not render");
+
+    const lines = Array.from({ length: rows }, (_, i) =>
+      term.buffer.active.getLine(i),
+    );
+
+    const heading = lines.find((line) =>
+      line?.translateToString().includes("Plan the sign-in"),
+    );
+
+    // The divider stops above the main CLI prompt. Measure cells, since
+    // wide characters can span multiple columns.
+    let divider = columns - 1;
+
+    while (divider >= 0 && heading?.getCell(divider)?.getChars() !== "│") {
+      divider--;
+    }
+
+    if (divider < 0) throw new Error("Could not locate terminal pane");
+
+    const last = lines.findLastIndex(
+      (line) => line?.getCell(divider)?.getChars() === "│",
+    );
+
+    const x = (box.width * (divider + 1)) / columns;
+    const height = (box.height * (last + 1)) / rows;
+
+    return { x, y: 0, width: box.width - x, height };
+  });
 
   return page.screenshot({ clip });
 }

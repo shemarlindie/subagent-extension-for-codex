@@ -1,54 +1,61 @@
 import type { RenderChildren } from "claude-code";
 
+import {
+  CONNECTION,
+  connectionTrouble,
+} from "../../../../panel/app/state/connection.ts";
 import { IconAction, type PressProps } from "../ui/action.tsx";
 import { Box, Text } from "../ui/elements.ts";
-import { isTerminal } from "../ui/view.ts";
+import { isTerminal, view } from "../ui/view.ts";
 import { Frame } from "./frame.tsx";
 
 type HeadingProps = {
   title: RenderChildren;
   subtitle?: string | undefined;
-  warning?: boolean;
   back?: PressProps;
   actions?: RenderChildren;
 };
 
 /** Give the title the remaining width so long text never squeezes a button. */
-export const Heading = ({
-  title,
-  subtitle,
-  warning,
-  back,
-  actions,
-}: HeadingProps) => (
-  <Box columnGap={isTerminal() ? 1 : 0.4} alignItems="center">
-    {back && <IconAction {...back} icon="back" />}
-    <Box
-      flexDirection="column"
-      width={0}
-      flexGrow={1}
-      paddingRight={actions ? "xs" : 0}
-    >
-      {typeof title === "string" ? (
-        <Text size="heading" weight="semibold" wrap="truncate-end">
-          {title}
-        </Text>
-      ) : (
-        title
-      )}
-      {subtitle && (
-        <Text
-          size="footnote"
-          wrap="truncate-end"
-          {...(warning ? { color: "warning" } : { dimColor: true })}
-        >
-          {subtitle}
-        </Text>
-      )}
+export const Heading = ({ title, subtitle, back, actions }: HeadingProps) => {
+  const { connection } = view().state;
+
+  const warning = connectionTrouble(connection);
+
+  if (warning) {
+    subtitle = connection === CONNECTION.failed ? "Offline" : "Reconnecting…";
+  }
+
+  return (
+    <Box columnGap={isTerminal() ? 1 : 0.4} alignItems="center">
+      {back && <IconAction {...back} icon="back" />}
+      <Box
+        flexDirection="column"
+        width={0}
+        flexGrow={1}
+        paddingRight={actions ? "xs" : 0}
+      >
+        {typeof title === "string" ? (
+          <Text size="heading" weight="semibold" wrap="truncate-end">
+            {title}
+          </Text>
+        ) : (
+          title
+        )}
+        {subtitle && (
+          <Text
+            size="footnote"
+            wrap="truncate-end"
+            {...(warning ? { color: "warning" } : { dimColor: true })}
+          >
+            {subtitle}
+          </Text>
+        )}
+      </Box>
+      {actions}
     </Box>
-    {actions}
-  </Box>
-);
+  );
+};
 
 type PageProps = Pick<HeadingProps, "subtitle" | "actions"> & {
   title: string;

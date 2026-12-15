@@ -10,7 +10,7 @@ test("changing checkout or reopening the form drops old trust prompts and late e
   );
 
   const form = (request: number, path = "/a/") =>
-    startFeedback(local, "new-task", request, path, "codex");
+    startFeedback(local, request, path, "codex");
 
   const first = form(1);
 

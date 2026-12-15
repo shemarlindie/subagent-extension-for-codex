@@ -40,19 +40,34 @@ const rowLabel = (task: Task, picked?: boolean) =>
 
 /** What the task is doing or waiting for, in a few words. */
 function statusDetail(task: Task) {
-  const questions = pendingQuestions(task).length;
+  const [first, ...rest] = pendingQuestions(task);
 
-  if (questions) {
-    return questions === 1 ? "1 question" : `${questions} questions`;
+  if (first?.question) {
+    return rest.length
+      ? `${rest.length + 1} questions · ${first.question}`
+      : first.question;
   }
 
-  if (task.pending_input) return `Needs input · ${task.pending_input.tool}`;
-
-  if (task.status === "running" && task.live_activity) {
-    return task.live_activity.text;
+  if (task.pending_input) {
+    return task.pending_input.kind === "permission"
+      ? `Review ${task.pending_input.tool}`
+      : "Review questions";
   }
 
-  return openAsk(task) ?? rowStatus(task).label;
+  const { kind, label } = rowStatus(task);
+  if (kind === "paused") return label;
+
+  if (kind === "failed") {
+    return label === "Failed"
+      ? task.error?.split("\n")[0] || "Review failure"
+      : label;
+  }
+
+  if (kind === "interrupted" && task.error) {
+    return "Interrupted · Review and retry";
+  }
+
+  return openAsk(task) || (kind === "input" ? "Review request" : undefined);
 }
 
 /** A task in the list, which opens it, or picks it while selecting. */
@@ -61,14 +76,18 @@ export function TaskRow({ task, current, project, pick }: TaskRowProps) {
   const plan = pinnedPlan(task.plan);
   const progress = plan && planProgress(plan.steps);
 
-  const subtitle = [statusDetail(task), project, checkoutLabel(task)]
-    .filter(Boolean)
-    .join(" · ");
+  const detail = statusDetail(task);
+  const subtitle = [project, checkoutLabel(task)].filter(Boolean).join(" · ");
 
   return (
     <RowButton
       id={`task-${task.id}`}
-      label={rowLabel(task, pick?.picked)}
+      label={[
+        rowLabel(task, pick?.picked),
+        detail === rowStatus(task).label ? undefined : detail?.slice(0, 256),
+      ]
+        .filter(Boolean)
+        .join(", ")}
       onPress={pick ? pick.toggle : () => controller.selection.select(task.id)}
     >
       {pick && <Icon name={pick.picked ? "checkbox-on" : "checkbox-off"} />}
@@ -76,17 +95,23 @@ export function TaskRow({ task, current, project, pick }: TaskRowProps) {
         <Icon name={taskWorkerIconName(task.worker_profile)} dim />
       )}
       <Box flexDirection="column" flexGrow={1} flexShrink={1}>
-        <TaskTitle task={task} current={current} />
-        <Text dimColor size="footnote" wrap="truncate-end">
-          {subtitle}
-        </Text>
+        <TaskTitle
+          task={task}
+          current={current}
+          progress={
+            progress && progress.done < progress.total
+              ? `${progress.done}/${progress.total}`
+              : undefined
+          }
+        />
+        {[subtitle, detail].map((line) =>
+          line ? (
+            <Text dimColor size="footnote" wrap="truncate-end">
+              {line.slice(0, 256)}
+            </Text>
+          ) : null,
+        )}
       </Box>
-      {progress && (
-        <Text dimColor size="footnote" tabular>
-          {`${progress.done}/${progress.total}`}
-        </Text>
-      )}
-      {!pick && <Icon name="closed" size={13} dim />}
     </RowButton>
   );
 }

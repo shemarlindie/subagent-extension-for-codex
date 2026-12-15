@@ -25,14 +25,14 @@ function selectionStatus(selection: ListSelection) {
 
 /** What the selected tasks allow. Counts show when an action skips some. */
 function SelectionActions({ selection }: { selection: ListSelection }) {
-  const { blocked, apply, ids } = selection;
+  const { working, apply, ids } = selection;
   const unpins = !selection.pinCount && selection.unpinCount > 0;
 
   const action = (id: SelectionAction, label: string, count: number) => (
     <Action
       id={`selected-${id}`}
       label={count && count < ids.size ? `${label} (${count})` : label}
-      disabled={blocked || !count}
+      disabled={working || !count}
       onPress={() => apply(id)}
     />
   );
@@ -74,14 +74,14 @@ export function SelectPage() {
       actions={
         <Action
           id="selected-shown"
-          label={selection.allShown ? "Deselect all" : "Select all"}
+          label={selection.allShown ? "Deselect page" : "Select page"}
           quiet
-          disabled={selection.blocked || !rows?.shown.length}
+          disabled={selection.working || !rows?.shown.length}
           onPress={selection.toggleShown}
         />
       }
-      footer={<SelectionActions selection={selection} />}
     >
+      <SelectionActions selection={selection} />
       {rows ? (
         <TaskListBody rows={rows} selection={selection} />
       ) : (

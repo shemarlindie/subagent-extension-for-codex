@@ -27,8 +27,12 @@ export function draftTitle(description = "") {
 }
 
 /** Projects a composed task can target. */
-export function newTaskProjects(state: DelegateFormState) {
-  const group = state.project ?? state.repository;
+export function newTaskProjects(
+  state: DelegateFormState,
+  scope: "current" | "all" = "current",
+) {
+  const group =
+    scope === "current" ? (state.project ?? state.repository) : undefined;
 
   const choices = taskProjects(state).filter(
     (row) => row.kind === "repository" && (!group || projectKey(row) === group),

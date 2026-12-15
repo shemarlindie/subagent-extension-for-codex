@@ -6,12 +6,16 @@ import { Box, Text } from "../../ui/elements.ts";
 import { Failure, Help, Loading } from "../../ui/feedback.tsx";
 import { clip } from "../../ui/text.ts";
 import { showLatestReply } from "../inspector/navigation.ts";
-import { canAnswer, messageTime, type ChatTimeline } from "./chat-timeline.ts";
+import {
+  canAnswer,
+  chatTimeline,
+  messageTime,
+  type ChatTimeline,
+} from "./chat-timeline.ts";
 import { WrapUp } from "./message.tsx";
 
 type UpdateProps = {
   task: Task;
-  timeline: ChatTimeline | undefined;
   short: boolean;
 };
 
@@ -44,7 +48,8 @@ function latest(task: Task, timeline: ChatTimeline) {
 }
 
 /** A bounded plain-text excerpt. The conversation keeps full Markdown and files. */
-export function LatestUpdate({ task, timeline, short }: UpdateProps) {
+export function LatestUpdate({ task, short }: UpdateProps) {
+  const timeline = chatTimeline(task);
   if (!timeline) return <Loading label="Loading messages…" />;
   const { current, label, text } = latest(task, timeline);
   const status = rowStatus(task);

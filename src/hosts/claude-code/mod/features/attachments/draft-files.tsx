@@ -1,9 +1,11 @@
 import { fileMime } from "../../../../../core/shared/attachments/file-type.ts";
+import { ATTACHMENT_LIMITS } from "../../../../../core/shared/attachments/model.ts";
 import {
   draftPreview,
   draftUpload,
   fileLimit,
   isLoaded,
+  uploadBytes,
   type DraftFile,
 } from "../../../../../panel/features/attachments/draft-file.ts";
 import { base64Bytes } from "../../../../../panel/features/file-preview/file-format.ts";
@@ -12,7 +14,7 @@ import { formatBytes } from "../../../../../panel/shared/utils/format.ts";
 import { Page } from "../../layout/page.tsx";
 import { Action, IconAction } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
-import { Box, Text } from "../../ui/elements.ts";
+import { Box } from "../../ui/elements.ts";
 import { Failure, Help } from "../../ui/feedback.tsx";
 import { Field, hasText } from "../../ui/field.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
@@ -20,11 +22,12 @@ import { updateSession, view } from "../../ui/view.ts";
 import { canDrawImage, FileView } from "../files/file-view.tsx";
 
 /** The forms that take files. */
-type DraftScope = "task" | "newTask" | "delegate";
+type DraftScope = "task" | "newTask";
 
 export type DraftFilesProps = { scope: DraftScope; id: string };
 
 let nextId = 0;
+const paths = new WeakMap<DraftFile, string>();
 
 const pathKey = ({ scope, id }: DraftFilesProps) => `attach:${scope}:${id}`;
 
@@ -44,11 +47,19 @@ function attachmentPath(text: string) {
  * Reads a file by path into the draft, within the upload limits. The draft
  * lists it first, so sending waits for it.
  */
-async function attach(draft: DraftFilesProps, input: string) {
+async function attach(draft: DraftFilesProps, input: string, literal = false) {
   const { scope, id } = draft;
   const { host, local } = view();
-  const path = attachmentPath(input.trim());
-  if (!path) return;
+  const path = literal ? input : attachmentPath(input.trim());
+  if (!path || local.get(DRAFT) !== draft) return;
+
+  if (currentFiles(draft).length >= ATTACHMENT_LIMITS.count) {
+    updateSession(scope, id, {
+      fileErrors: [`Choose up to ${ATTACHMENT_LIMITS.count} files.`],
+    });
+
+    return;
+  }
 
   // The upload name cannot contain either path separator.
   const name = path.slice(path.lastIndexOf("/") + 1).replaceAll("\\", "_");
@@ -57,7 +68,6 @@ async function attach(draft: DraftFilesProps, input: string) {
 
   updateSession(scope, id, {
     files: [...currentFiles(draft), entry],
-    fileErrors: undefined,
   });
 
   try {
@@ -83,8 +93,8 @@ async function attach(draft: DraftFilesProps, input: string) {
       upload: draftUpload(name, data),
     };
 
-    const key = pathKey(draft);
-    if (local.get(key) === input) local.hold(key, undefined);
+    paths.set(loaded, path);
+    if (!literal) local.clearDraft(pathKey(draft), input);
 
     updateSession(scope, id, {
       files: files.map((file) => (file === entry ? loaded : file)),
@@ -95,7 +105,10 @@ async function attach(draft: DraftFilesProps, input: string) {
 
     updateSession(scope, id, {
       files: files.filter((file) => file !== entry),
-      fileErrors: [`${name}: ${errorMessage(error)}`],
+      fileErrors: [
+        ...(view().controller.session.get(scope, id).fileErrors ?? []),
+        `${name}: ${errorMessage(error)}`,
+      ],
     });
   }
 }
@@ -129,9 +142,9 @@ export function DraftFiles(draft: DraftFilesProps) {
     <NavRow
       id={`${pathKey(draft)}-files`}
       label={
-        files.length === 1 && files[0]
+        files.length === 1 && files[0] && files[0].name.length <= 32
           ? files[0].name
-          : `${files.length} attachments`
+          : `${files.length} attachment${files.length === 1 ? "" : "s"}`
       }
       subtitle={fileErrors[0]}
       icon="attach"
@@ -144,14 +157,11 @@ export function DraftFiles(draft: DraftFilesProps) {
 function previewFile(file: DraftFile) {
   if (!isLoaded(file)) return;
 
-  const bytes = Uint8Array.from(atob(file.upload.data), (ch) =>
-    ch.charCodeAt(0),
-  );
-
+  const bytes = uploadBytes(file.upload);
   const mime = fileMime(bytes, file.name);
   if (mime && !canDrawImage(mime)) return;
 
-  return draftPreview(file.upload, mime);
+  return draftPreview(file.upload, mime, bytes);
 }
 
 export function AttachPage({ draft }: { draft: DraftFilesProps }) {
@@ -160,6 +170,47 @@ export function AttachPage({ draft }: { draft: DraftFilesProps }) {
   const key = pathKey(draft);
   const { files = [], fileErrors = [] } = controller.session.get(scope, id);
   const input = local.get<string>(key) ?? "";
+  const { host, state } = view();
+  const canBrowse = local.load("file-picker", host.canBrowseFiles).value;
+
+  const add = (input: string) => {
+    updateSession(scope, id, { fileErrors: undefined });
+
+    return attach(draft, input);
+  };
+
+  const picking = "preview:choosing-files";
+
+  const browse = async () => {
+    if (local.get(picking)) return;
+    local.set(picking, true);
+
+    try {
+      const chosen = await controller.tool<string[]>("browse_files");
+
+      if (
+        !chosen.length ||
+        local.get(DRAFT) !== draft ||
+        controller.getSnapshot().scopeVersion !== state.scopeVersion
+      ) {
+        return;
+      }
+
+      updateSession(scope, id, { fileErrors: undefined });
+
+      for (const path of chosen) {
+        const full = currentFiles(draft).length >= ATTACHMENT_LIMITS.count;
+        await attach(draft, path, true);
+        if (full) break;
+      }
+    } catch (error) {
+      if (local.get(DRAFT) === draft) {
+        updateSession(scope, id, { fileErrors: [errorMessage(error)] });
+      }
+    } finally {
+      local.clear(picking);
+    }
+  };
 
   const selected = local.get<{
     id: number;
@@ -181,6 +232,7 @@ export function AttachPage({ draft }: { draft: DraftFilesProps }) {
         backLabel="Attachments"
         onBack={back}
       >
+        <Help>{paths.get(source) ?? source.name}</Help>
         {file ? (
           <FileView file={file} />
         ) : (
@@ -195,38 +247,45 @@ export function AttachPage({ draft }: { draft: DraftFilesProps }) {
       title="Attach files"
       backLabel="Back"
       onBack={done}
-      footer={
-        <Box flexDirection="column" gap="sm">
-          <Text weight="medium">Add a file by path</Text>
-          <Help>
-            Use an absolute path or one relative to the session folder.
-          </Help>
-          <Field
-            id={key}
-            placeholder="File path"
-            value={input}
-            rows={2}
-            autoFocus
-            onInput={(value) => local.hold(key, value)}
-            redrawOn={hasText}
-            onSubmit={(value) => attach(draft, value)}
-          />
-          {fileErrors.map((error) => (
-            <Failure>{error}</Failure>
-          ))}
-          <Actions>
-            <Action id={`${key}-cancel`} label="Done" quiet onPress={done} />
-            <Action
-              id={`${key}-add`}
-              primary
-              disabled={!hasText(input)}
-              label="Attach file"
-              onPress={() => attach(draft, local.get<string>(key) ?? "")}
-            />
-          </Actions>
-        </Box>
+      actions={
+        <Action id={`${key}-cancel`} label="Done" quiet onPress={done} />
       }
     >
+      <Box flexDirection="column" gap="sm">
+        {canBrowse && (
+          <Box>
+            <Action
+              id="browse-files"
+              disabled={local.get(picking, false)}
+              label="Browse…"
+              onPress={browse}
+            />
+          </Box>
+        )}
+        <Help>Use an absolute path or one relative to the session folder.</Help>
+        <Field
+          id={key}
+          placeholder="File path"
+          value={input}
+          rows={2}
+          autoFocus
+          onInput={(value) => local.hold(key, value)}
+          redrawOn={hasText}
+          onSubmit={add}
+        />
+        {fileErrors.map((error) => (
+          <Failure>{error}</Failure>
+        ))}
+        <Actions>
+          <Action
+            id={`${key}-add`}
+            primary
+            disabled={!hasText(input)}
+            label="Attach file"
+            onPress={() => add(local.get<string>(key) ?? "")}
+          />
+        </Actions>
+      </Box>
       {files.map((file) => (
         <Box alignItems="center" columnGap="xs">
           <Box flexGrow={1} flexShrink={1}>
@@ -235,7 +294,18 @@ export function AttachPage({ draft }: { draft: DraftFilesProps }) {
               icon="attach"
               label={file.name}
               disabled={!isLoaded(file)}
-              subtitle={isLoaded(file) ? formatBytes(file.size) : "Loading…"}
+              subtitle={
+                isLoaded(file)
+                  ? [
+                      formatBytes(file.size),
+                      files.some(
+                        (other) => other !== file && other.name === file.name,
+                      ) && paths.get(file),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : "Loading…"
+              }
               onPress={() =>
                 local.navigate("preview:draft-file", {
                   id: file.id,

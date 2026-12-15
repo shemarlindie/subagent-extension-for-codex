@@ -32,7 +32,6 @@ function Control({ row, form }: SettingRowProps) {
   if (row.kind === "select") {
     return (
       <Choice
-        id={`setting-${name}`}
         label={row.label}
         help={help}
         value={value}
@@ -48,8 +47,7 @@ function Control({ row, form }: SettingRowProps) {
         <Field
           id={`setting-${name}`}
           placeholder={row.label}
-          value={value}
-          onInput={(text) => form.set(name, text.slice(0, row.maxLength))}
+          {...form.field(name, row.maxLength)}
         />
       </Labeled>
     );
@@ -82,8 +80,7 @@ function Control({ row, form }: SettingRowProps) {
         <Field
           id={`setting-${name}`}
           placeholder={row.unit}
-          value={value}
-          onInput={(text) => form.set(name, text)}
+          {...form.field(name)}
         />
       )}
     </Switch>
@@ -93,7 +90,7 @@ function Control({ row, form }: SettingRowProps) {
 /** One setting: its control, warning and error. */
 export function SettingRowView(props: SettingRowProps) {
   const { row, form, explanation } = props;
-  const error = form.errors[rowFieldNames(row).name];
+  const error = form.error(rowFieldNames(row).name);
   const warning = row.kind === "select" ? row.warning : undefined;
 
   return (

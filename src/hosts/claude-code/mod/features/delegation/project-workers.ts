@@ -25,12 +25,10 @@ export function profileChoices({
 export function projectWorkers(repository?: string) {
   const { controller, state, local } = view();
   const scope = repository ?? "";
-  const basis = [state.projects, state.workers] as const;
   const key = `workers:${scope}`;
-  const read = local.get<typeof basis>(key);
 
-  if (read?.[0] !== basis[0] || read[1] !== basis[1]) {
-    local.hold(key, basis);
+  if (!local.get(key)) {
+    local.hold(key, true);
     void controller.projectWorkerReads.load(scope);
   }
 

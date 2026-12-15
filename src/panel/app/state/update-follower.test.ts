@@ -9,6 +9,7 @@ import { UpdateFollower } from "./update-follower.ts";
 function fixture(
   t: { onTestFinished(fn: () => void): void },
   answer: (args: Record<string, unknown>, signal: AbortSignal) => unknown,
+  manualReconnect = false,
 ) {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
   let closed = false;
@@ -31,6 +32,7 @@ function fixture(
   const follower = new UpdateFollower({
     closed: () => closed,
     hidden: () => false,
+    manualReconnect: () => manualReconnect,
     tool: async <T>(
       name: string,
       { wait_id, ...args }: Record<string, unknown>,
@@ -120,6 +122,30 @@ test("a draft target goes with the wait, and its draft to the chat feature", asy
   await vi.advanceTimersByTimeAsync(1000);
   assert.deepEqual(calls.at(-1), { after: "boot:1", wait_ms: 20000 });
   assert.equal(drafts(), 1);
+});
+
+test("manual reconnect skips the remaining backoff and requests a fresh view", async (t) => {
+  let offline = true;
+
+  const { follower, statuses, received, calls } = fixture(
+    t,
+    () => {
+      if (offline) throw Error("Offline");
+
+      return { revision: "restarted:1" };
+    },
+    true,
+  );
+
+  follower.follow("boot:1");
+  await vi.advanceTimersByTimeAsync(2000);
+  assert.deepEqual(statuses, ["Reconnecting…", "Connection failed"]);
+  offline = false;
+  follower.restart();
+  await vi.advanceTimersByTimeAsync(0);
+  assert.equal(statuses.at(-1), "Connected");
+  assert.equal(calls.at(-1)?.after, undefined);
+  assert.deepEqual(received, ["restarted:1"]);
 });
 
 test("a failed wait reports reconnecting and retries after 2 s, doubling to 30 s", async (t) => {

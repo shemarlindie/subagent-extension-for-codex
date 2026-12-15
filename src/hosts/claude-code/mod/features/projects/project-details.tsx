@@ -100,7 +100,8 @@ export function ProjectDetails({
   onArchive,
   onBack,
 }: ProjectDetailsProps) {
-  const { controller, local, state } = view();
+  const { controller, local, state, host } = view();
+  view().form = "standalone";
   const { repository } = project;
   const name = projectDisplayName(project);
   const key = nameKey(repository);
@@ -120,7 +121,14 @@ export function ProjectDetails({
   const rename = async (value: string) => {
     if (disabled || !changed(value)) return;
     controller.projects.clearError();
-    if (await controller.projects.manage(repository, value)) local.clear(key);
+
+    if (
+      (await controller.projects.manage(repository, value)) &&
+      local.clearDraft(key, value) &&
+      value !== value.trim()
+    ) {
+      host.redraw();
+    }
   };
 
   return (

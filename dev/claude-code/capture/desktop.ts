@@ -12,7 +12,6 @@ export async function desktop(
   page: Page,
   draw: (size: Size) => Promise<object>,
   theme: string,
-  discard: boolean,
   interactive: boolean,
 ) {
   const assets = await renderer();
@@ -48,13 +47,6 @@ export async function desktop(
   const frame = await draw(grid);
 
   await paint(page, frame, interactive);
-
-  if (discard) {
-    await page
-      .getByText("Discard changes in all", { exact: false })
-      .last()
-      .evaluate((el) => el.scrollIntoView({ block: "center" }));
-  }
 
   await page.evaluate(() => document.fonts.ready);
   if (errors.length) throw new Error(errors.join(", "));

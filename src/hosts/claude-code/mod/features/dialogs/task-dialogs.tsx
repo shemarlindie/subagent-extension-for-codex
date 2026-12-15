@@ -2,55 +2,28 @@ import type {
   ArchiveDialog,
   DeleteDialog,
   HandoffDialog,
-  WorktreeDialog,
 } from "../../../../../panel/app/state/types.ts";
-import { confirmWorktree } from "../../../../../panel/features/changes/confirm-worktree.ts";
 import { archiveReview } from "../../../../../panel/features/tasks/archive/archive-review.ts";
 import { handoffMessage } from "../../../../../panel/features/tasks/controls/handoff-message.ts";
 import { deleteTasks } from "../../../../../panel/features/tasks/controls/task-deletion.ts";
-import { Bullet } from "../../ui/bullet.tsx";
 import { Box, Text } from "../../ui/elements.ts";
-import { Help, Warning } from "../../ui/feedback.tsx";
-import { Field, hasText } from "../../ui/field.tsx";
+import { Help } from "../../ui/feedback.tsx";
 import { FormFooter } from "../../ui/form.tsx";
 import { view } from "../../ui/view.ts";
 import { DeletionDetails, deletionReview } from "./deletion-details.tsx";
 import { dialogField } from "./dialog-field.ts";
+import { ParentMessage } from "./parent-message.tsx";
 import { PendingWork } from "./pending-work.tsx";
 
 /** Sends this session a message about a task, a reply or a file. */
 export function HandoffForm({ dialog }: { dialog: HandoffDialog }) {
-  const { controller } = view();
-
   const message = dialogField(
     "handoff",
     "message",
     handoffMessage(dialog.task, dialog.target),
   );
 
-  const send = () =>
-    controller.submit(async () => {
-      await controller.transport.send?.(message.value);
-    });
-
-  return (
-    <Box flexDirection="column" gap="md">
-      <Field
-        id="handoff-message"
-        placeholder="Message"
-        rows={12}
-        value={message.value}
-        onInput={message.save}
-        redrawOn={hasText}
-      />
-      <FormFooter
-        label="Send to conversation"
-        dismissLabel="Close"
-        disabled={!hasText(message.value)}
-        onSubmit={send}
-      />
-    </Box>
-  );
+  return <ParentMessage message={message} />;
 }
 
 /** Confirms deleting a task, with a choice to delete the provider's session too. */
@@ -112,57 +85,6 @@ export function ArchiveForm({ dialog }: { dialog: ArchiveDialog }) {
         </Box>
       )}
       <FormFooter label={label} onSubmit={submit} />
-    </Box>
-  );
-}
-
-/** Confirms removing a worktree with uncommitted changes, or deleting a branch. */
-export function WorktreeForm({ dialog }: { dialog: WorktreeDialog }) {
-  const { controller, local } = view();
-  const key = "dialog:worktree";
-  const confirmation = local.get(key, dialog);
-  const { action, task, warning, files = [] } = confirmation;
-  const remove = action === "remove";
-
-  const label = remove ? "Discard changes and remove" : "Delete local branch";
-
-  const confirm = () =>
-    controller.submit(async () => {
-      const again = await confirmWorktree(controller, confirmation);
-      if (!again) return;
-      local.set(key, again);
-
-      return false as const;
-    });
-
-  return (
-    <Box flexDirection="column" gap="md">
-      {warning && <Warning>{warning}</Warning>}
-      {!warning && remove && (
-        <Box flexDirection="column" gap="xs">
-          <Text>
-            The worktree has uncommitted changes. Removing it discards them;
-            commits stay on branch {task.branch}.
-          </Text>
-          {files.map((file) => (
-            <Bullet>
-              <Text mono size="footnote">
-                {file}
-              </Text>
-            </Bullet>
-          ))}
-        </Box>
-      )}
-      {!remove && (
-        <Text>
-          Delete local branch {task.branch} and the commits only it holds?
-          Remote branches stay. This can't be undone.
-        </Text>
-      )}
-      <FormFooter
-        label={warning ? "Remove worktree" : label}
-        onSubmit={confirm}
-      />
     </Box>
   );
 }

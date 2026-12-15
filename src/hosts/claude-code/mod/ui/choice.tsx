@@ -4,7 +4,8 @@ import { Select, Text } from "./elements.ts";
 import { Labeled } from "./labeled.tsx";
 
 type ChoiceProps = {
-  id: string;
+  /** Desktop uses the key as the menu's accessible name. */
+  name?: string;
   label: string;
   help?: RenderChildren;
   value: string;
@@ -17,7 +18,7 @@ type ChoiceProps = {
 
 /** A labeled menu of options, or its choice as text while it can't change. */
 export function Choice({
-  id,
+  name,
   label,
   help,
   value,
@@ -34,7 +35,7 @@ export function Choice({
         <Text dimColor>{loading ? "Loading…" : (chosen?.label ?? value)}</Text>
       ) : (
         <Select
-          key={id}
+          key={name ?? label}
           value={value}
           options={options.filter(
             (option) => !option.disabled || option.value === value,

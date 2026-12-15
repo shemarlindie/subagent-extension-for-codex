@@ -1,4 +1,5 @@
 import { changesSummary } from "../../../../../panel/features/changes/read-changes.ts";
+import { providerName } from "../../../../../panel/features/providers/provider-name.ts";
 import {
   ESTIMATED_COST_LABEL,
   taskFacts,
@@ -29,11 +30,15 @@ export function Details({ task }: { task: Task }) {
 
   const { Changes: _, ...facts } = taskFacts(
     task,
-    runtimeLive(task) ? liveTime("second") : Date.now(),
+    runtimeLive(task) ? liveTime() : Date.now(),
     state.host,
   );
 
+  facts.Worker = providerName(task.provider, state.workers);
+
   const main = new Set([
+    "Workspace",
+    "Launch branch",
     "Repository",
     "Branch",
     "Worker",
@@ -69,14 +74,6 @@ export function Details({ task }: { task: Task }) {
           label="Worker settings"
           onPress={() => showPage("worker")}
         />
-        {task.workspace_strategy === "worktree" && (
-          <NavRow
-            id="details-worktree"
-            icon="code"
-            label="Manage worktree"
-            onPress={() => showPage("workspace")}
-          />
-        )}
       </Box>
       <Disclosure
         id="task-more"
