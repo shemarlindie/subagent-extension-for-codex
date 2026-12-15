@@ -92,8 +92,7 @@ keeps the service token and verifies the mod's random session key on each call
 before using user authority. Only the key's SHA-256 digest enters the
 environment. Without a valid digest, the proxy omits the tool. The mod hides the
 tool from Claude. The proxy handles file selection locally. The pane reads
-selected files through the session filesystem. Local plugins must be trusted
-because they can read session state.
+selected files through the session filesystem.
 
 [Task continuation](task-continuation.md) covers startup and recovery.
 
@@ -230,6 +229,11 @@ provider-native permissions, profile default modes and sandbox choices. See
 The embedded panel uses the authenticated MCP bridge. The standalone console
 uses service HTTP endpoints and session authentication. Keep service bearer
 credentials out of URLs and model-visible output.
+
+The Claude Code mod stores its pane key in
+[session state (`$.state`)](https://github.com/anthropics/claude-code/blob/v2.1.341/mods/types/claude-code.d.ts#L4914-L4924),
+which other plugins in the same session can read.
+[Install only plugins you trust](https://code.claude.com/docs/en/plugins/security).
 
 ## Context and result delivery
 
