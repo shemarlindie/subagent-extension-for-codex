@@ -2,11 +2,15 @@ import {
   spentBudget,
   type TimelineItem,
 } from "../../../../../panel/features/tasks/chat/chat-model.ts";
+import { statusTone } from "../../../../../panel/features/tasks/list/task-status.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Page, PageLinks } from "../../layout/page.tsx";
 import { Action } from "../../ui/action.tsx";
-import { Box, Select } from "../../ui/elements.ts";
+import { Box, Select, Text } from "../../ui/elements.ts";
 import { HistoryLinks } from "../../ui/history-links.tsx";
+import { Icon } from "../../ui/icon.tsx";
+import { Marked } from "../../ui/marked.tsx";
+import { oneLine } from "../../ui/text.ts";
 import { view } from "../../ui/view.ts";
 import {
   focusedTurn,
@@ -70,7 +74,7 @@ export function Conversation({ task }: { task: Task }) {
   const timeline = chatTimeline(task);
   const turns = conversationTurns(timeline?.items ?? []);
   const selected = focusedTurn();
-  const page = historyPage(timeline, turns, selected);
+  const page = historyPage(task, timeline, turns, selected);
 
   const available = Array.from(
     new Set(turns.filter((value) => value !== undefined)),
@@ -125,8 +129,28 @@ export function Conversation({ task }: { task: Task }) {
     </PageLinks>
   );
 
+  const status = page?.status;
+  const working = status && statusTone(status.kind) === "working";
+
+  const footer = status && (
+    <Box>
+      <Marked mark={<Icon name={working ? "working" : "pending"} dim />}>
+        <Box width={0} flexGrow={1}>
+          <Text dimColor size="footnote" wrap="truncate-end">
+            {oneLine(status.label)}
+          </Text>
+        </Box>
+      </Marked>
+    </Box>
+  );
+
   return (
-    <Page title="Conversation" {...taskHeading(task)} actions={actions}>
+    <Page
+      title="Conversation"
+      {...taskHeading(task)}
+      actions={actions}
+      footer={footer}
+    >
       {links}
       {selected && (
         <Box justifyContent="space-between" alignItems="center">

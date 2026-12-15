@@ -2,6 +2,7 @@ import type { RenderElement } from "claude-code";
 
 import { planProgress } from "../../../../../core/shared/tasks/plan.ts";
 import {
+  chatStatus,
   responseOutcome,
   type TimelineItem,
 } from "../../../../../panel/features/tasks/chat/chat-model.ts";
@@ -196,13 +197,14 @@ function finishMove(key: string, groups: ReturnType<typeof messageGroups>) {
 
 /** Page the loaded conversation or the messages from a single turn. */
 export function historyPage(
+  task: Task,
   timeline: ChatTimeline | undefined,
   turns: (number | undefined)[],
   turn: number | undefined,
 ) {
   if (!timeline || timeline.chat.loadingLatest) return undefined;
 
-  const { controller, local } = view();
+  const { controller, local, state } = view();
   const { chat, writing } = timeline;
   const all = turn === undefined;
 
@@ -212,9 +214,11 @@ export function historyPage(
   const loading = chat.loadingOlder || chat.loadingNewer;
   if (!loading) finishMove(key, groups);
 
+  const live = all && !chat.newer;
+
   const page = rowPage(name, groups, (group) => group.id, {
     size: PAGE_SIZE,
-    live: all && !chat.newer,
+    live,
   });
 
   const load = (direction: "older" | "newer") => {
@@ -229,7 +233,7 @@ export function historyPage(
       : controller.taskDetails.loadNewerChat();
   };
 
-  const atEnd = page.atEnd && !chat.newer;
+  const atEnd = live && page.atEnd;
 
   const links = loading
     ? undefined
@@ -254,6 +258,7 @@ export function historyPage(
     all,
     writing,
     cursor: chat.cursor,
+    status: atEnd && state.connected && chatStatus(task, state.events),
   };
 }
 
@@ -294,8 +299,9 @@ export function Timeline({
     <Box flexDirection="column" gap="md">
       {!page.links && <Loading label="Loading messages…" />}
       {!rows && <Failure>This page is too large to display.</Failure>}
-      {rows && (rows.length ? rows : <Empty>No messages yet.</Empty>)}
-      {rows && all && atEnd && task.unread && (
+      {rows && !rows.length && !page.status && <Empty>No messages yet.</Empty>}
+      {rows}
+      {rows && atEnd && task.unread && (
         <Action
           id="chat-read"
           label="Mark read through here"
