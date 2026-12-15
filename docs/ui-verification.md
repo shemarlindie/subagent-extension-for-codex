@@ -95,8 +95,9 @@ Use `input` for the question form and `chat` for Conversation.
 
 - `--tree` saves the CLI drawing as JSON without Chromium.
 - `--platform terminal` records the interactive CLI and renders its output with
-  xterm.js. It requires Unix and Python 3 and supports only `task`. Terminal and
-  tree captures take `--size` in columns and rows and skip browser steps.
+  xterm.js. Use the default task or choose a fixture with `--task preview-plan`.
+  Terminal capture requires Unix and Python 3. Terminal and tree captures take
+  `--size` in columns and rows and skip browser steps.
 - `--platform vscode` and `--platform mobile` request separate CLI drawings.
   Screenshots simulate them with the desktop renderer. Verify native behavior in
   each app.

@@ -58,8 +58,10 @@ function resolveScene(
     throw new Error("Choose desktop, vscode, mobile or terminal.");
   }
 
-  if (platform === "terminal" && (scene !== "task" || tree || task)) {
-    throw new Error("The terminal supports the task screenshot only.");
+  if (platform === "terminal" && (scene !== "task" || tree)) {
+    throw new Error(
+      "Terminal screenshots support the task scene or --task <id>.",
+    );
   }
 
   if (task && name !== undefined) {

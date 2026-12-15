@@ -72,8 +72,6 @@ export async function terminal(
   // Check the painted cells after a full frame, not the raw escape stream.
   const frameEnd = `\x1b[${rows};1H`;
   let data = "";
-  let ready = false;
-
   let sent = false;
   let submitted = false;
   child.stdout.setEncoding("utf8");
@@ -94,64 +92,60 @@ export async function terminal(
 
     if (!data.includes(frameEnd)) continue;
 
-    ready = await terminal.evaluate(async (term, chunk) => {
+    const clip = await terminal.evaluate(async (term, chunk) => {
       await new Promise<void>((done) => term.write(chunk, done));
-      const buffer = term.buffer.active;
+      const { cols: columns, rows } = term;
 
-      for (let i = 0; i < term.rows; i++) {
-        if (buffer.getLine(i)?.translateToString().includes("decisions")) {
-          return true;
-        }
+      const lines = Array.from({ length: rows }, (_, i) =>
+        term.buffer.active.getLine(i),
+      );
+
+      // The pane divider starts on the first row, above the task title.
+      // Count cells because wide characters can span two columns.
+      let divider = columns - 1;
+
+      while (divider >= 0 && lines[0]?.getCell(divider)?.getChars() !== "│") {
+        divider--;
       }
 
-      return false;
+      if (divider < 0) return;
+
+      const pane = lines.map((line) =>
+        line?.translateToString(true, divider + 1).trim(),
+      );
+
+      if (
+        !pane.some((row) => row?.startsWith("• Conversation ")) ||
+        pane.includes("Loading messages…")
+      ) {
+        return;
+      }
+
+      const last = lines.findLastIndex(
+        (line) => line?.getCell(divider)?.getChars() === "│",
+      );
+
+      await document.fonts.ready;
+
+      await new Promise((r) =>
+        requestAnimationFrame(() => requestAnimationFrame(r)),
+      );
+
+      const box = document
+        .querySelector(".xterm-rows")
+        ?.getBoundingClientRect();
+
+      if (!box) throw new Error("Terminal did not render");
+
+      const x = (box.width * (divider + 1)) / columns;
+      const height = (box.height * (last + 1)) / rows;
+
+      return { x, y: 0, width: box.width - x, height };
     }, data);
 
+    if (clip) return page.screenshot({ clip });
     data = "";
-    if (ready) break;
   }
 
-  if (!ready) throw new Error("The fixture task did not open in the terminal.");
-
-  const clip = await terminal.evaluate(async (term) => {
-    const { cols: columns, rows } = term;
-    await document.fonts.ready;
-
-    await new Promise((r) =>
-      requestAnimationFrame(() => requestAnimationFrame(r)),
-    );
-
-    const box = document.querySelector(".xterm-rows")?.getBoundingClientRect();
-
-    if (!box) throw new Error("Terminal did not render");
-
-    const lines = Array.from({ length: rows }, (_, i) =>
-      term.buffer.active.getLine(i),
-    );
-
-    const heading = lines.find((line) =>
-      line?.translateToString().includes("Plan the sign-in"),
-    );
-
-    // The divider stops above the main CLI prompt. Measure cells, since
-    // wide characters can span multiple columns.
-    let divider = columns - 1;
-
-    while (divider >= 0 && heading?.getCell(divider)?.getChars() !== "│") {
-      divider--;
-    }
-
-    if (divider < 0) throw new Error("Could not locate terminal pane");
-
-    const last = lines.findLastIndex(
-      (line) => line?.getCell(divider)?.getChars() === "│",
-    );
-
-    const x = (box.width * (divider + 1)) / columns;
-    const height = (box.height * (last + 1)) / rows;
-
-    return { x, y: 0, width: box.width - x, height };
-  });
-
-  return page.screenshot({ clip });
+  throw new Error("The fixture task did not open in the terminal.");
 }
