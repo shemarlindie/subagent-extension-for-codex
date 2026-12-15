@@ -1,5 +1,6 @@
 import { contentText } from "../../../../../core/shared/providers/activity/content-text.ts";
 import type { ActivityGroupState } from "../../../../../core/shared/tasks/activity/activity-events.ts";
+import { currentPlanStep } from "../../../../../core/shared/tasks/plan.ts";
 import {
   activityRow,
   type ActivityGroupProps,
@@ -58,7 +59,7 @@ function firstLine(row: Row) {
     row.summary ??
     preview ??
     reply ??
-    row.plan?.steps.find((step) => step.status === "in_progress")?.content ??
+    (row.plan && currentPlanStep(row.plan.steps)?.content) ??
     row.stats[0] ??
     (row.startedResponse ? "Started a response…" : undefined);
 

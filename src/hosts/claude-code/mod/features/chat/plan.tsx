@@ -1,14 +1,19 @@
 import type { PlanStep } from "../../../../../core/shared/tasks/plan-contract.ts";
 import {
+  currentPlanStep,
   planProgress,
   type TaskPlan,
 } from "../../../../../core/shared/tasks/plan.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Page } from "../../layout/page.tsx";
-import { Box, Text } from "../../ui/elements.ts";
+import { actionPress } from "../../ui/action.tsx";
+import { Card } from "../../ui/card.tsx";
+import { Box, Button, Text } from "../../ui/elements.ts";
+import { Help } from "../../ui/feedback.tsx";
 import { Icon, type IconName } from "../../ui/icon.tsx";
 import { Marked } from "../../ui/marked.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
+import { isShort } from "../../ui/view.ts";
 import { showPage, taskHeading, taskLinks } from "../inspector/navigation.ts";
 
 const ICONS: Record<PlanStep["status"], IconName> = {
@@ -55,21 +60,44 @@ export const PlanSteps = ({ steps, only, working = false }: PlanStepsProps) => (
 
 const openPlan = () => showPage("plan");
 
-/** Keep only the current step on the desk. */
+/** Show the active step or a link to the plan on the desk. */
 export function PlanCard({ plan }: { plan: TaskPlan }) {
-  const { steps } = plan;
-  const { done, total, current } = planProgress(steps);
-  const title = plan.stale ? "Previous plan" : "Plan";
-  const detail = `${done} of ${total}`;
+  const { steps, stale } = plan;
+  const current = stale ? undefined : currentPlanStep(steps);
+  const count = current?.number ?? planProgress(steps).done;
+  const detail = `${count} of ${steps.length}`;
+
+  if (!current || isShort()) {
+    return (
+      <NavRow
+        id="plan"
+        icon={current ? "progress" : "pending"}
+        label={current?.content ?? (stale ? "Previous plan" : "Plan")}
+        detail={detail}
+        onPress={openPlan}
+      />
+    );
+  }
 
   return (
-    <NavRow
-      id="plan"
-      icon="pending"
-      label={plan.stale ? title : (current ?? title)}
-      detail={detail}
-      onPress={openPlan}
-    />
+    <Button
+      key="plan"
+      label={`Current step ${detail}: ${current.content}`}
+      plain
+      onPress={actionPress(openPlan)}
+    >
+      <Card appearance="outline">
+        <Box alignItems="center" columnGap={1}>
+          <Text weight="semibold">Current step</Text>
+          <Box flexGrow={1} />
+          <Help>{detail}</Help>
+          <Icon name="closed" size={13} dim />
+        </Box>
+        <Marked lines mark={<Icon name="progress" />}>
+          <Text>{current.content}</Text>
+        </Marked>
+      </Card>
+    </Button>
   );
 }
 

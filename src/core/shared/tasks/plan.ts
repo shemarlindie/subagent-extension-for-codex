@@ -175,21 +175,29 @@ export function planWrappedUp(steps: PlanStep[] | undefined) {
   return update.kind === "updated" ? update : undefined;
 }
 
-/** How far the plan has got, and the step in progress. */
-export function planProgress(steps: PlanStep[]) {
-  const current = steps.find((s) => s.status === "in_progress")?.content;
+/** The active step and its 1-based position. Earlier steps can still be pending. */
+export function currentPlanStep(steps: PlanStep[]) {
+  const index = steps.findIndex((s) => s.status === "in_progress");
+  const step = steps[index];
 
+  return step && { ...step, number: index + 1 };
+}
+
+/** Count completed steps independently of which step is active. */
+export function planProgress(steps: PlanStep[]) {
   return {
     done: steps.filter((s) => s.status === "completed").length,
     total: steps.length,
-    ...(current ? { current } : {}),
   };
 }
 
 /** A plan's progress, as a parent agent's task reads show it. */
 export function planSummary(plan: TaskPlan) {
+  const current = currentPlanStep(plan.steps)?.content;
+
   return {
     ...planProgress(plan.steps),
+    ...(current ? { current } : {}),
     ...(plan.stale ? { stale: true } : {}),
   };
 }
@@ -205,14 +213,15 @@ export const pinnedPlan = (plan: TaskPlan | undefined) =>
 /** The tool's one-line result, as Claude Desktop words it. */
 export function planResultLine(steps: PlanStep[]) {
   if (!steps.length) return "Plan cleared.";
-  const total = steps.length;
-  const current = steps.findIndex((s) => s.status === "in_progress");
+  const current = currentPlanStep(steps);
 
-  if (current >= 0) {
-    return `Plan updated: step ${current + 1} of ${total} is in progress.`;
+  if (current) {
+    return `Plan updated: step ${current.number} of ${steps.length} is in progress.`;
   }
 
-  return planOpen(steps)
-    ? `Plan updated: ${planProgress(steps).done} of ${total} steps are done.`
+  const { done, total } = planProgress(steps);
+
+  return done < total
+    ? `Plan updated: ${done} of ${total} steps are done.`
     : `Plan updated: ${allDone(total)}.`;
 }
