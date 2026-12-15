@@ -175,9 +175,10 @@ successful `start_task` result with a task ID for this conversation.
 
 - Choose **New task** above the list. Open **Task options** for the project,
   checkout, revision, worker, permissions and limits.
-- A task opens on pending decisions, its latest update and the current plan
-  step. Use **Conversation** for full replies and **Activity** for events.
-  **Mark read through here** marks only through the displayed page.
+- A task shows pending decisions and the current step above the latest update.
+  The update uses the worker’s recap when available. Suggested answers fill an
+  empty draft. Use **Conversation** for full replies and **Activity** for
+  events. **Mark read through here** marks only through the displayed page.
 - **Changes** summarizes recorded edits for the task or its latest turn. Use
   **Ask Claude Code** to draft a review request. **Insert** appends it to your
   prompt. **Send** submits the reviewed text immediately.

@@ -33,17 +33,9 @@ export function CommandText({ text, size = "body" }: CommandTextProps) {
   );
 }
 
-type WrapUpProps = {
-  task: Task;
-  message: ConversationMessage;
-  answerable: boolean;
-};
-
-/** The worker's summary of its turn, with buttons that answer its question. */
-export function WrapUp({ task, message, answerable }: WrapUpProps) {
+/** Suggested replies fill an empty draft and leave sending to the user. */
+export function wrapUpButtons(task: Task, message: ConversationMessage) {
   const { controller } = view();
-  const wrapUp = message.wrap_up;
-  if (!wrapUp) return null;
 
   const reply = async (label: string) => {
     const now = currentTarget(task);
@@ -58,24 +50,14 @@ export function WrapUp({ task, message, answerable }: WrapUpProps) {
     openComposer(now);
   };
 
-  return (
-    <Card>
-      <Text>{wrapUp.recap}</Text>
-      {wrapUp.ask && <Text weight="semibold">{wrapUp.ask}</Text>}
-      {answerable && wrapUp.actions?.length ? (
-        <Box gap="xs" flexWrap="wrap" paddingTop="xs">
-          {wrapUp.actions.map(({ label }, index) => (
-            <Action
-              id={`wrap-up-${message.id}-${index}`}
-              label={label}
-              primary={index === 0}
-              onPress={() => reply(label)}
-            />
-          ))}
-        </Box>
-      ) : null}
-    </Card>
-  );
+  return message.wrap_up?.actions?.map(({ label }, index) => (
+    <Action
+      id={`wrap-up-${message.id}-${index}`}
+      label={label}
+      primary={index === 0}
+      onPress={() => reply(label)}
+    />
+  ));
 }
 
 /** About 560 px in the desktop pane, matching the Codex panel. */
@@ -160,6 +142,9 @@ export function Message({
   answerable,
 }: MessageProps) {
   const fromWorker = message.from === "worker";
+  const wrapUp = message.wrap_up;
+  const buttons = answerable ? wrapUpButtons(task, message) : undefined;
+
   // A page of twelve replies must leave room for controls and attachments.
   const long = message.text.length > 5000;
 
@@ -204,7 +189,17 @@ export function Message({
             />
           ),
         )}
-      <WrapUp task={task} message={message} answerable={answerable} />
+      {wrapUp && (
+        <Card>
+          <Text>{wrapUp.recap}</Text>
+          {wrapUp.ask && <Text weight="semibold">{wrapUp.ask}</Text>}
+          {buttons && (
+            <Box gap="xs" flexWrap="wrap" paddingTop="xs">
+              {buttons}
+            </Box>
+          )}
+        </Card>
+      )}
       {message.attachments?.length ? (
         <MessageAttachments
           taskId={task.id}

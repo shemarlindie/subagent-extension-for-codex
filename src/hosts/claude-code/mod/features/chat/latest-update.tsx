@@ -12,29 +12,38 @@ import {
   messageTime,
   type ChatTimeline,
 } from "./chat-timeline.ts";
-import { WrapUp } from "./message.tsx";
+import { wrapUpButtons } from "./message.tsx";
+import { DecisionCard } from "./pending-input.tsx";
 
 type UpdateProps = {
   task: Task;
   short: boolean;
 };
 
-/** Prefer the worker's current words over older activity or the task prompt. */
-function latest(task: Task, timeline: ChatTimeline) {
-  const { writing, items, chat } = timeline;
+/** Ignore older turns and pages that don't include the latest reply. */
+function currentMessage({ writing, items, chat }: ChatTimeline, turn: number) {
+  if (chat.newer) return undefined;
+  if (writing) return writing.message;
 
   const latest = items.findLast(
-    (item) => item.kind === "message" && item.message.from === "worker",
+    (item) =>
+      item.kind === "message" &&
+      item.message.from === "worker" &&
+      item.message.turn === turn,
   );
 
-  const message =
-    writing?.message ??
-    (!chat.newer && latest?.kind === "message" ? latest.message : undefined);
+  return latest?.kind === "message" ? latest.message : undefined;
+}
 
-  const current = message?.turn === task.turn ? message : undefined;
+/** Prefer the worker's recap over the full reply on the desk. */
+function latest(task: Task, timeline: ChatTimeline) {
+  const current = currentMessage(timeline, task.turn);
   const reply = task.reply?.turn === task.turn ? task.reply : undefined;
 
+  const wrapUp = current?.wrap_up ?? reply;
+
   const text =
+    wrapUp?.recap ||
     current?.text ||
     reply?.text ||
     task.live_activity?.text ||
@@ -44,15 +53,23 @@ function latest(task: Task, timeline: ChatTimeline) {
   if (task.live_activity) label = "Activity";
   if (current || reply) label = "Latest update";
 
-  return { current, label, text };
+  const more = timeline.chat.newer || Boolean(current?.attachments?.length);
+
+  return { current, label, text, wrapUp, more, timestamp: current?.timestamp };
 }
 
 /** A bounded plain-text excerpt. The conversation keeps full Markdown and files. */
 export function LatestUpdate({ task, short }: UpdateProps) {
   const timeline = chatTimeline(task);
   if (!timeline) return <Loading label="Loading messages…" />;
-  const { current, label, text } = latest(task, timeline);
-  const status = rowStatus(task);
+
+  const { current, label, text, wrapUp, more, timestamp } = latest(
+    task,
+    timeline,
+  );
+
+  const ask = wrapUp?.ask;
+  const status = short && !ask ? rowStatus(task) : undefined;
   const limit = short ? 90 : 230;
 
   const plain = citationParts(text)
@@ -68,27 +85,17 @@ export function LatestUpdate({ task, short }: UpdateProps) {
     task.pending_input ? Math.min(140, limit) : limit,
   );
 
-  const more =
-    excerpt.endsWith("…") ||
-    Boolean(current?.attachments?.length) ||
-    timeline.chat.newer;
-
-  const timestamp = current?.timestamp;
-
-  return (
+  const update = (
     <Box flexDirection="column" gap="xs">
       {task.error && <Failure>{clip(task.error, limit)}</Failure>}
-      {(!short || status.kind !== "running") && (
+      {status?.kind !== "running" && (
         <Box alignItems="center" justifyContent="space-between">
-          <Help>{short ? status.label : label}</Help>
+          <Help>{status?.label ?? label}</Help>
           {timestamp && <Help>{messageTime(timestamp)}</Help>}
         </Box>
       )}
       <Text>{excerpt}</Text>
-      {current?.wrap_up && (
-        <WrapUp task={task} message={current} answerable={canAnswer(task)} />
-      )}
-      {more && (
+      {(more || excerpt.endsWith("…")) && (
         <Box justifyContent="flex-end">
           <Action
             id="full-reply"
@@ -98,6 +105,17 @@ export function LatestUpdate({ task, short }: UpdateProps) {
           />
         </Box>
       )}
+    </Box>
+  );
+
+  if (!ask) return update;
+
+  return (
+    <Box flexDirection="column" gap={short ? "sm" : "md"}>
+      <DecisionCard question={ask} optional={!wrapUp.blocked}>
+        {current && canAnswer(task) && wrapUpButtons(task, current)?.reverse()}
+      </DecisionCard>
+      {update}
     </Box>
   );
 }

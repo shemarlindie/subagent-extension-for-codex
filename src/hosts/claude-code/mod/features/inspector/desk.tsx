@@ -112,9 +112,10 @@ function WorkspaceNotice({ task }: { task: Task }) {
 export function Desk({ task }: { task: Task }) {
   const { controller, state } = view();
   const short = isShort();
-  const plan = pinnedPlan(task.plan);
   const spent = spentBudget(task);
   const focusRequest = short && Boolean(task.pending_input);
+  const plan = focusRequest ? undefined : pinnedPlan(task.plan);
+  const planCard = plan && <PlanCard plan={plan} />;
 
   const removed =
     state.projectsLoaded && !projectApproved(state.projects, task.repository);
@@ -148,13 +149,13 @@ export function Desk({ task }: { task: Task }) {
         )}
         <WorkspaceNotice task={task} />
         <FolderTrustNotice task={task} />
+        {!plan?.stale && planCard}
         {spent ? (
           <BudgetNotice task={task} spent={spent} />
         ) : (
           !focusRequest && <LatestUpdate task={task} short={short} />
         )}
-
-        {plan && !focusRequest && <PlanCard plan={plan} />}
+        {plan?.stale && planCard}
         <Destinations task={task} />
       </Box>
     </Frame>

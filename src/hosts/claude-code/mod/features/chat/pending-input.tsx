@@ -1,3 +1,5 @@
+import type { RenderChildren } from "claude-code";
+
 import { inputPresentation } from "../../../../../core/shared/providers/input-presentation.ts";
 import { pendingQuestions } from "../../../../../panel/app/state/selectors.ts";
 import { providerName } from "../../../../../panel/features/providers/provider-name.ts";
@@ -132,6 +134,34 @@ function PendingInput({ task, request }: RequestProps) {
   return <Notice {...TOO_LARGE} />;
 }
 
+type DecisionCardProps = {
+  question: string;
+  detail?: string;
+  optional?: boolean;
+  children?: RenderChildren;
+};
+
+/** Lead the desk with a decision. Only blocking requests get the attention dot. */
+export function DecisionCard({
+  question,
+  detail,
+  optional,
+  children,
+}: DecisionCardProps) {
+  return (
+    <Card appearance="outline">
+      <Box alignItems="center" columnGap={1}>
+        {!optional && <Dot tone="attention" />}
+        <Text weight="semibold">{optional ? "Follow-up" : "Input needed"}</Text>
+        <Box flexGrow={1} />
+        {detail && <Help>{detail}</Help>}
+      </Box>
+      <Text>{question}</Text>
+      {children && <Actions>{children}</Actions>}
+    </Card>
+  );
+}
+
 /** Show enough context to choose a request without accepting it here. */
 export function RequestCard({ task }: { task: Task }) {
   const request = task.pending_input;
@@ -145,28 +175,19 @@ export function RequestCard({ task }: { task: Task }) {
       ? request.input.description
       : inputPresentation(request).description);
 
+  const detail = first
+    ? `${questions.length} question${questions.length === 1 ? "" : "s"}`
+    : request.tool;
+
   return (
-    <Card appearance="outline">
-      <Box alignItems="center" columnGap={1}>
-        <Dot tone="attention" />
-        <Text weight="semibold">Input needed</Text>
-        <Box flexGrow={1} />
-        <Help>
-          {first
-            ? `${questions.length} question${questions.length === 1 ? "" : "s"}`
-            : request.tool}
-        </Help>
-      </Box>
-      <Text>{clip(text, 140)}</Text>
-      <Actions>
-        <Action
-          id="review-request"
-          primary
-          label={first ? "Answer questions" : "Review permission"}
-          onPress={() => showPage("request")}
-        />
-      </Actions>
-    </Card>
+    <DecisionCard question={clip(text, 140)} detail={detail}>
+      <Action
+        id="review-request"
+        primary
+        label={first ? "Answer questions" : "Review permission"}
+        onPress={() => showPage("request")}
+      />
+    </DecisionCard>
   );
 }
 
