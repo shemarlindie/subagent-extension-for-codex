@@ -64,6 +64,7 @@ const ICONS = {
   done: { text: "✓", file: checkCircleFilled },
   current: { text: "▸", file: moreCircle },
   progress: { text: "▸", file: circleProgress },
+  working: { text: "▸", file: circleProgress },
   pending: { text: "○", file: circleDashed },
   close: { text: "×", file: close },
   search: { text: "⌕", file: search },
@@ -116,8 +117,6 @@ type IconProps = {
   /** Size of a shared SVG inside the fixed 16 px slot. */
   size?: number;
   dim?: boolean;
-  /** Turns the icon, taking this many milliseconds each time around. */
-  spin?: number;
 };
 
 /** A small picture in the text's color. Its button or text says what it means. */
@@ -125,7 +124,6 @@ export function Icon({
   name,
   size = name === "close" ? 9 : 14,
   dim = false,
-  spin,
 }: IconProps) {
   const icon: IconShape = ICONS[name];
   const { text, width = 16 } = icon;
@@ -134,9 +132,10 @@ export function Icon({
   const shapes =
     "file" in icon ? shared(icon.file, size, icon.turn) : icon.shapes;
 
-  const drawn = spin
-    ? `${motion("to { transform: rotate(1turn) }", spin, "linear")}<g class="moving">${shapes}</g>`
-    : shapes;
+  const drawn =
+    name === "working"
+      ? `${motion("to { transform: rotate(1turn) }", 2400, "linear")}<g class="moving">${shapes}</g>`
+      : shapes;
 
   return (
     // Desktop moves the image between drawings. Keep its 16 px slot while it moves.

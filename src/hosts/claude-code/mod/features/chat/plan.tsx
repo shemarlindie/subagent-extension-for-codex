@@ -39,11 +39,14 @@ export const PlanSteps = ({ steps, only, working = false }: PlanStepsProps) => (
           <Marked
             lines
             mark={
-              working && status === "in_progress" ? (
-                <Icon name="progress" spin={2400} />
-              ) : (
-                <Icon name={ICONS[status]} dim={status !== "in_progress"} />
-              )
+              <Icon
+                name={
+                  working && status === "in_progress"
+                    ? "working"
+                    : ICONS[status]
+                }
+                dim={status !== "in_progress"}
+              />
             }
           >
             <Text
@@ -61,9 +64,16 @@ export const PlanSteps = ({ steps, only, working = false }: PlanStepsProps) => (
 const openPlan = () => showPage("plan");
 
 /** Show the active step or a link to the plan on the desk. */
-export function PlanCard({ plan }: { plan: TaskPlan }) {
+export function PlanCard({
+  plan,
+  working,
+}: {
+  plan: TaskPlan;
+  working: boolean;
+}) {
   const { steps, stale } = plan;
   const current = stale ? undefined : currentPlanStep(steps);
+  const icon = working ? "working" : "progress";
   const count = current?.number ?? planProgress(steps).done;
   const detail = `${count} of ${steps.length}`;
 
@@ -71,7 +81,7 @@ export function PlanCard({ plan }: { plan: TaskPlan }) {
     return (
       <NavRow
         id="plan"
-        icon={current ? "progress" : "pending"}
+        icon={current ? icon : "pending"}
         label={current?.content ?? (stale ? "Previous plan" : "Plan")}
         detail={detail}
         onPress={openPlan}
@@ -93,7 +103,7 @@ export function PlanCard({ plan }: { plan: TaskPlan }) {
           <Help>{detail}</Help>
           <Icon name="closed" size={13} dim />
         </Box>
-        <Marked lines mark={<Icon name="progress" />}>
+        <Marked lines mark={<Icon name={icon} />}>
           <Text>{current.content}</Text>
         </Marked>
       </Card>

@@ -115,7 +115,10 @@ export function Desk({ task }: { task: Task }) {
   const spent = spentBudget(task);
   const focusRequest = short && Boolean(task.pending_input);
   const plan = focusRequest ? undefined : pinnedPlan(task.plan);
-  const planCard = plan && <PlanCard plan={plan} />;
+
+  const planCard = plan && (
+    <PlanCard plan={plan} working={task.status === "running"} />
+  );
 
   const removed =
     state.projectsLoaded && !projectApproved(state.projects, task.repository);
