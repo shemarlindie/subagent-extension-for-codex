@@ -69,6 +69,9 @@ layouts and 760 px for wide ones.
 npm run panel:capture -- --surface claude-code task
 npm run panel:capture -- --surface claude-code checkout --width 360 --theme dark
 npm run panel:capture -- --surface claude-code discard --width 760
+npm run panel:capture -- --surface claude-code --task preview-plan \
+  --host '{"filePicker":"multiple"}' --click browse-files --wait draft-files \
+  --click draft-files --out attachments.png
 ```
 
 Install [Claude Code](claude-code-mod.md#claude-code-api) on your PATH or set
@@ -431,6 +434,10 @@ Those tasks can't be pinned or archived. Use `tasks=standard` to reset.
 
 Host settings:
 
+- **File picker** in Claude Code uses the native dialog by default on local
+  Macs. Set `filePicker` to `single`, `multiple`, `partial` (one missing file)
+  or `cancel` to simulate the selection. The pane reads the files from the
+  disposable project. **Slow async reads** delays the selection.
 - **Sandbox cwd** supplies the chat directory. The default is the checkout,
   which is not a fixture project and shows **Allow tasks here**. Enter
   `/demo/website` to open that project.

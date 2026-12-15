@@ -35,7 +35,11 @@ function reply(body: ToolReply): CallToolResult {
 }
 
 /** Registers the pane's private route to service tools, including user actions. */
-export function registerPanelCall(server: McpServer, forwardTool: ForwardTool) {
+export function registerPanelCall(
+  server: McpServer,
+  forwardTool: ForwardTool,
+  pickFiles: () => Promise<string[]> = browseFiles,
+) {
   const verifier = process.env.SUBX_PANE_VERIFIER;
   if (!verifier || !/^[a-f0-9]{64}$/.test(verifier)) return;
   const expected = Buffer.from(verifier, "hex");
@@ -62,7 +66,7 @@ export function registerPanelCall(server: McpServer, forwardTool: ForwardTool) {
       // Keep the picker on the session's machine, even with a remote service.
       if (name === "browse_files") {
         try {
-          return reply({ result: await browseFiles() });
+          return reply({ result: await pickFiles() });
         } catch (error) {
           return reply({
             error:

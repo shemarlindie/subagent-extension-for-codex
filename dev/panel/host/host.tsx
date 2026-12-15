@@ -36,6 +36,7 @@ import { FixtureCheck } from "./fixture-check.tsx";
 import {
   codexMeta,
   delayFixtureRead,
+  filePickers,
   FIXTURE_SERVICE_TOOLS,
   fixtureCall,
   fixtureLaunchArgs,
@@ -99,6 +100,7 @@ const defaults: Settings = {
   planUsage: "normal",
   successfulBudgetUpdates: false,
   slowAsyncReads: false,
+  filePicker: "native",
   taskList: "standard",
   addedProjects: [],
   removedProjects: [],
@@ -323,6 +325,7 @@ export function Host() {
     claude,
     task,
     settings.taskList,
+    settings.filePicker,
     source,
     launch,
     canSend,
@@ -647,7 +650,25 @@ export function Host() {
                   onBlur={(e) => update({ threadId: e.target.value.trim() })}
                 />
               </label>
-              {!claude && (
+              {claude ? (
+                <label>
+                  File picker
+                  <select
+                    value={settings.filePicker}
+                    onChange={(e) =>
+                      update({
+                        filePicker: e.target.value as Settings["filePicker"],
+                      })
+                    }
+                  >
+                    {Object.entries(filePickers).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
                 <>
                   <label>
                     Sandbox cwd

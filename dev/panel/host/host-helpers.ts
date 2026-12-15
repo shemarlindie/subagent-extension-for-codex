@@ -12,6 +12,14 @@ import type { PreviewPlanUsageState } from "../scenarios/plan-usage.ts";
 import { previewTool, type PreviewOptions } from "../scenarios/tools.ts";
 import { saveSettings } from "../scenarios/view-tools.ts";
 
+export const filePickers = {
+  native: "Native dialog",
+  single: "One file",
+  multiple: "Multiple files",
+  partial: "One file and one missing",
+  cancel: "Cancel",
+};
+
 export type Settings = {
   source: "fixtures" | "live";
   launch: "thread" | "global";
@@ -40,6 +48,7 @@ export type Settings = {
   successfulBudgetUpdates: boolean;
   /** Fixtures only; delays content reads so loading placeholders can be inspected. */
   slowAsyncReads: boolean;
+  filePicker: keyof typeof filePickers;
   /** Fixtures only; `long` adds 3,000 failed tasks in `/demo/history`. */
   taskList?: "standard" | "long";
   /** Projects registered in fixtures mode, kept until Reset. */
@@ -298,6 +307,7 @@ const errorText = (error: unknown) =>
 
 // Keep mutations out of this list so the inspection toggle never delays writes.
 const fixtureReadTools = new Set([
+  "browse_files",
   "get_changed_file",
   "get_panel_context",
   "get_settings",

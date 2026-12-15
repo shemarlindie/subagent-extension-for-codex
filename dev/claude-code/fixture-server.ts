@@ -4,6 +4,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 
 import { changedPreviews } from "../../src/core/service/features/tasks/conversation/task-previews.ts";
+import type { ForwardTool } from "../../src/core/service/platform/server/stdio-proxy.ts";
 import { SendRejectedError } from "../../src/core/shared/tasks/conversation/send-errors.ts";
 import type { PanelTaskList } from "../../src/core/shared/tasks/task-list.ts";
 import {
@@ -38,11 +39,13 @@ import { PREVIEW_THREAD } from "../panel/scenarios/scenario-context.ts";
 const {
   host = {},
   task,
+  files,
   log,
   clock,
 } = JSON.parse(process.env.MOD_CAPTURE ?? "{}") as {
   host?: Partial<Settings>;
   task?: string;
+  files?: string[];
   log?: string;
   clock?: boolean;
 };
@@ -117,7 +120,7 @@ async function result(name: string, args: Record<string, unknown>) {
 
 const server = new McpServer({ name: "subx", version: "0" });
 
-registerPanelCall(server, async (name, args) => {
+const forward: ForwardTool = async (name, args) => {
   const report = (extra: object) =>
     log &&
     fetch(log, {
@@ -150,7 +153,18 @@ registerPanelCall(server, async (name, args) => {
   }
 
   return { result: value };
-});
+};
+
+registerPanelCall(
+  server,
+  forward,
+  files &&
+    (async () => {
+      if (host.slowAsyncReads) await delayFixtureRead("browse_files");
+
+      return files;
+    }),
+);
 
 await server.connect(new StdioServerTransport());
 

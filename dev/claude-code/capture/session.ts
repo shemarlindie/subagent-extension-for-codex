@@ -5,7 +5,14 @@ import {
   type ChildProcessWithoutNullStreams,
 } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import {
+  copyFile,
+  mkdir,
+  mkdtemp,
+  realpath,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -37,6 +44,33 @@ export function baseBundle(dir: string) {
   });
 
   return join(dir, "dist/mod.js");
+}
+
+/** Only offer files from the disposable project, never paths from the host settings. */
+async function pickerFiles(cwd: string, preset: unknown) {
+  if (preset === undefined || preset === "native") return;
+  if (preset === "cancel") return [];
+
+  const brief = join(cwd, "rollout.md");
+
+  await writeFile(
+    brief,
+    "# Rollout plan\n\nCheck sign-in before enabling the new flow.",
+  );
+
+  if (preset === "single") return [brief];
+  if (preset === "partial") return [brief, join(cwd, "missing.md")];
+  if (preset !== "multiple") throw new Error("Unknown filePicker preset.");
+
+  const image = "rollout-plan.png";
+  const path = join(cwd, image);
+
+  await copyFile(
+    join(import.meta.dirname, "../../panel/scenarios/attachment-files", image),
+    path,
+  );
+
+  return [brief, path];
 }
 
 /** Run only the fixture plugin. A request for a model is a capture error. */
@@ -126,6 +160,7 @@ export async function withSession<T>(
     const env = {
       MOD_CAPTURE: JSON.stringify({
         ...fixtures,
+        files: await pickerFiles(cwd, fixtures.host?.filePicker),
         log: origin + endpoint,
         clock: !!preview?.time,
       }),
