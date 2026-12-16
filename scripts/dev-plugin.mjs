@@ -80,7 +80,7 @@ uninstall();
 if (removing) {
   console.log(`Uninstalled ${plugin}. Task data is kept.
 To return to the published plugin:
-  codex plugin marketplace add shemarlindie/subagent-extension-for-codex
+  codex plugin marketplace add shemarlindie/subagent-platform
   codex plugin add ${plugin}`);
 } else {
   run(codex, ["plugin", "marketplace", "add", release]);

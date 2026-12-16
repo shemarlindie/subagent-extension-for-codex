@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/shemarlindie/subagent-extension-for-codex/actions/workflows/ci.yml"><img src="https://github.com/shemarlindie/subagent-extension-for-codex/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/shemarlindie/subagent-platform/actions/workflows/ci.yml"><img src="https://github.com/shemarlindie/subagent-platform/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/status-early%20release-orange" alt="Status: early release">
 </p>
 
@@ -45,7 +45,7 @@ computer. The worker uses your local Claude Code sign-in. If you set
 >
 > This is an early release. Expect rough edges, and settings or behavior may
 > change between versions. Please report problems in
-> [Issues](https://github.com/shemarlindie/subagent-extension-for-codex/issues).
+> [Issues](https://github.com/shemarlindie/subagent-platform/issues).
 
 ## Install
 
@@ -61,11 +61,11 @@ Set up the worker you want to use:
 - **Codex.** Follow [Codex worker setup](docs/codex-cli.md).
 
 In a Codex chat, ask _“Install the subagent-extension-for-codex plugin from the
-marketplace at github.com/shemarlindie/subagent-extension-for-codex.”_ Or run
-these commands in the CLI.
+marketplace at github.com/shemarlindie/subagent-platform.”_ Or run these
+commands in the CLI.
 
 ```sh
-codex plugin marketplace add shemarlindie/subagent-extension-for-codex
+codex plugin marketplace add shemarlindie/subagent-platform
 codex plugin add subagent-extension-for-codex@shemarlindie
 ```
 
@@ -109,7 +109,7 @@ Codex keeps that version:
 
 ```sh
 codex plugin marketplace remove shemarlindie
-codex plugin marketplace add shemarlindie/subagent-extension-for-codex@v0.5.0
+codex plugin marketplace add shemarlindie/subagent-platform@v0.5.0
 codex plugin add subagent-extension-for-codex@shemarlindie
 ```
 
