@@ -35,8 +35,8 @@ export function PluginRenameNotice({
         {duplicate ? (
           <Notice
             tone="warning"
-            heading="Two versions of Subagent Platform are installed"
-            message="Make sure Subagent Platform for Codex is enabled and shows your tasks, then uninstall Subagent Extension for Codex to avoid duplicate tools and conflicting services."
+            heading="Both versions of this extension are installed"
+            message="Check that Subagent Platform for Codex is enabled and shows your tasks. Then uninstall Subagent Extension for Codex to avoid duplicate tools and conflicting services."
             actions={
               <Button variant="primary" onClick={openGuide}>
                 How to uninstall
@@ -46,8 +46,8 @@ export function PluginRenameNotice({
         ) : (
           <Notice
             tone="info"
-            heading="Subagent Extension for Codex is now Subagent Platform for Codex"
-            message="Install Subagent Platform for Codex to keep getting updates. Your tasks and settings carry over."
+            heading="This extension is now Subagent Platform for Codex"
+            message="Install it to keep getting updates. Your tasks and settings carry over."
             actions={
               <>
                 <Button variant="text" onClick={dismiss}>
