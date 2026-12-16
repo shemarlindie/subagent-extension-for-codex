@@ -3,6 +3,19 @@
 Each release's notes come from its section here. The release workflow fails
 without one. Write for users: what changed, and anything to do by hand.
 
+## 0.14.0
+
+### Switching from Subagent Extension for Codex
+
+- This is the first release of **Subagent Platform for Codex**, with the plugin
+  ID `subagent-platform@shemarlindie`. It replaces Subagent Extension for Codex,
+  whose last release was 0.13.0. To switch, follow
+  [Switch to Subagent Platform for Codex](https://github.com/shemarlindie/subagent-platform/blob/main/MIGRATING.md#switch-to-subagent-platform-for-codex).
+  Your tasks, settings, attachments and worktrees carry over (#351).
+- The new plugin reads only environment variables that start with
+  `SUBAGENT_PLATFORM_`. Rename any that start with
+  `SUBAGENT_EXTENSION_FOR_CODEX_` (#351).
+
 ## 0.13.0
 
 ### Breaking changes

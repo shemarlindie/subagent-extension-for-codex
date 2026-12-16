@@ -3,6 +3,15 @@
   "interface": { "displayName": "Shemar Lindie" },
   "plugins": [
     {
+      "name": "subagent-platform",
+      "source": {
+        "source": "npm",
+        "package": "@subagent-platform/codex-plugin",
+        "version": "0.14.0"
+      },
+      "category": "Coding"
+    },
+    {
       "name": "subagent-extension-for-codex",
       "source": {
         "source": "npm",
