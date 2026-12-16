@@ -5,9 +5,10 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
 const prefix = "SUBAGENT_PLATFORM_";
+/** Releases before the rename used this prefix. Only worker filtering reads it. */
 const legacyPrefix = "SUBAGENT_EXTENSION_FOR_CODEX_";
 
-/** Settings documented for users, which also keep their legacy names. */
+/** Settings documented for users. */
 type Setting =
   | "ALLOWED_ROOTS"
   | "CLAUDE_PATH"
@@ -20,25 +21,27 @@ type Setting =
   | "TOKEN"
   | "URL";
 
-/** Reads a documented setting. Its current name wins over the legacy one. */
+/** Reads a documented setting. */
 export function setting(name: Setting, env: NodeJS.ProcessEnv = process.env) {
-  return env[prefix + name] ?? env[legacyPrefix + name];
+  return env[prefix + name];
 }
 
-/** Unsets a documented setting under both names. */
+/** Unsets a documented setting. */
 export function clearSetting(
   name: Setting,
   env: NodeJS.ProcessEnv = process.env,
 ) {
   delete env[prefix + name];
-  delete env[legacyPrefix + name];
 }
 
 /** A variable name as the platform matches it. Windows ignores case. */
 export const variableKey = (name: string, platform = process.platform) =>
   platform === "win32" ? name.toUpperCase() : name;
 
-/** Whether a variable belongs to the service, under either prefix. */
+/**
+ * Whether a variable belongs to the service. A leftover variable with the
+ * legacy prefix can still hold a secret, such as the admin token.
+ */
 export function isServiceVariable(name: string, platform = process.platform) {
   const key = variableKey(name, platform);
 
@@ -78,7 +81,7 @@ function chooseDefaultDirectory() {
   const current = join(shared, "subagent-platform");
   const legacy = join(shared, "subagent-extension-for-codex");
 
-  // An older release's proxy still looks in the legacy directory, so an
-  // install that has only that one keeps it.
+  // Git and the database store worktree paths, so an install that has only the
+  // legacy directory keeps it.
   return !existsSync(current) && existsSync(legacy) ? legacy : current;
 }

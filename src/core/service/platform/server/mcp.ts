@@ -44,7 +44,7 @@ export function mcp(
 ) {
   const server = new McpServer(
     {
-      name: "subagent-extension-for-codex",
+      name: "subx",
       version: packageVersion,
       icons: productGlyphIcons,
     },

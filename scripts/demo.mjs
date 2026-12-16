@@ -2,7 +2,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { access, mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
-const repo = resolve(".subagent-extension-for-codex/demo-repository");
+const repo = resolve(".subagent-platform/demo-repository");
 await mkdir(repo, { recursive: true });
 
 try {
@@ -23,7 +23,7 @@ try {
     repo,
     "config",
     "user.name",
-    "Subagent extension demo",
+    "Subagent Platform demo",
   ]);
 
   await writeFile(
@@ -41,7 +41,7 @@ const token = "local-demo-only-not-a-real-token";
 
 const env = {
   ...process.env,
-  SUBAGENT_PLATFORM_DATA: resolve(".subagent-extension-for-codex/demo"),
+  SUBAGENT_PLATFORM_DATA: resolve(".subagent-platform/demo"),
   SUBAGENT_PLATFORM_TOKEN: token,
 };
 

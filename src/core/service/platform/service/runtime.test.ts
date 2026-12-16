@@ -25,7 +25,7 @@ const moduleAt = (...segments: string[]) =>
 
 test("package root skips other packages' manifests and malformed ones", async (t) => {
   const root = await tree(t);
-  await manifest(root, "subagent-extension-for-codex");
+  await manifest(root, "@subagent-platform/codex-plugin");
   await manifest(join(root, "dist", "vendor"), "some-dependency");
   await writeFile(join(root, "dist", "package.json"), "{ not json");
 
@@ -37,6 +37,6 @@ test("a module outside the package reports the incomplete installation", async (
 
   assert.throws(
     () => findPackageRoot(moduleAt(root, "dist")),
-    /No subagent-extension-for-codex package\.json found above .*the installation is incomplete/,
+    /No subagent-platform package\.json found above .*the installation is incomplete/,
   );
 });

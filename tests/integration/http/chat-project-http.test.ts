@@ -57,7 +57,7 @@ async function fixture(t: TestContext) {
 
   const bearer = {
     Authorization: "Bearer project-test-token",
-    "X-Subagent-Extension-For-Codex": "1",
+    "X-Subagent-Platform": "1",
   };
 
   const post = (
@@ -75,7 +75,7 @@ async function fixture(t: TestContext) {
 
   const session = sessionCookie(login);
 
-  const cookie = { Cookie: session, "X-Subagent-Extension-For-Codex": "1" };
+  const cookie = { Cookie: session, "X-Subagent-Platform": "1" };
 
   async function repo(name: string) {
     const repository = join(dir, name);
@@ -100,8 +100,8 @@ async function fixture(t: TestContext) {
   return { c, projects, base, bearer, post, cookie, repo, setAuto };
 }
 
-const hostHeader = (repository: string, name = "X-Host-Directory") => ({
-  [name]: encodeURIComponent(pathToFileURL(repository).href),
+const hostHeader = (repository: string) => ({
+  "X-Host-Directory": encodeURIComponent(pathToFileURL(repository).href),
 });
 
 const startTask = (repository: string) => ({
@@ -142,16 +142,6 @@ test("HTTP auto-registration happens only on task start for the trusted thread r
   );
 
   assert.deepEqual(registered(f), [repository]);
-
-  // A proxy from the previous release sends the old header name.
-  const legacy = await f.repo("legacy");
-
-  await f.post("/api/tools/start_task", startTask(legacy), {
-    ...f.bearer,
-    ...hostHeader(legacy, "X-Codex-Host-Directory"),
-  });
-
-  assert.deepEqual(registered(f).sort(), [legacy, repository]);
 });
 
 test("HTTP auto-registration rejects model opt-out, body and cookie spoofing, and malformed headers", async (t) => {
@@ -237,7 +227,7 @@ test("MCP get_current_project reports the thread root without registering it", a
   assert.match(String(current.next_step), /Allow tasks here/);
 
   await client.callTool({
-    name: "open_subagent_extension_for_codex",
+    name: "open_subagent_platform",
     arguments: {},
     _meta,
   });

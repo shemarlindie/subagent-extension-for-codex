@@ -33,12 +33,11 @@ const keys = {
   section: "dw_section",
 } as const;
 
-const DIALOG_STORAGE_KEY = "subagent-extension-for-codex.dialog.v1";
+const DIALOG_STORAGE_KEY = "subagent-platform.dialog.v1";
 
-const DIALOG_CHAT_STORAGE_KEY = "subagent-extension-for-codex.dialog-chat.v1";
+const DIALOG_CHAT_STORAGE_KEY = "subagent-platform.dialog-chat.v1";
 
-const SETTINGS_SECTION_STORAGE_KEY =
-  "subagent-extension-for-codex.settings-section.v1";
+const SETTINGS_SECTION_STORAGE_KEY = "subagent-platform.settings-section.v1";
 
 const filters: Filter[] = [
   "all",

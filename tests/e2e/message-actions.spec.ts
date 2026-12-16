@@ -84,7 +84,7 @@ test("sent messages copy literal text and show their sent times", async ({
     },
     headers: {
       Origin: consoleService.origin,
-      "X-Subagent-Extension-For-Codex": "1",
+      "X-Subagent-Platform": "1",
     },
   });
 

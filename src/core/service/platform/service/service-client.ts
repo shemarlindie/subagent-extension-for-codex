@@ -31,7 +31,7 @@ export function postServiceApi(
     headers: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
-      "X-Subagent-Extension-For-Codex": "1",
+      "X-Subagent-Platform": "1",
       ...headers,
     },
     body: JSON.stringify(body),

@@ -163,7 +163,7 @@ test("debounces dialog draft writes, flushes pending drafts, and closes immediat
   };
 
   const updated = { ...initial, draft: { description: "updated" } };
-  const storageKey = "subagent-extension-for-codex.dialog.v1";
+  const storageKey = "subagent-platform.dialog.v1";
 
   const stored = () =>
     JSON.parse(browser.storage.getItem(storageKey) ?? "null");
@@ -270,10 +270,7 @@ test("a settings section link overrides the stored section once", () => {
     "https://example.test/?dw_page=settings&dw_section=about",
   );
 
-  browser.storage.setItem(
-    "subagent-extension-for-codex.settings-section.v1",
-    "models",
-  );
+  browser.storage.setItem("subagent-platform.settings-section.v1", "models");
 
   const uiState = browserUiState(browser.win);
   assert.equal(uiState.initial.lastSettingsSection, "about");

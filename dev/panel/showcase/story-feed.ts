@@ -100,7 +100,7 @@ export class StoryFeed {
   launch() {
     const current = storyAt(this.moment);
 
-    return storyTool(this.moment, "open_subagent_extension_for_codex", {
+    return storyTool(this.moment, "open_subagent_platform", {
       conversation_id: STORY_THREAD,
       ...(current ? { task_id: current.task.id } : {}),
     });

@@ -127,7 +127,7 @@ export function aboutDiagnostics(
   sections: AboutSection[],
 ) {
   return [
-    "Subagent Extension for Codex",
+    "Subagent Platform for Codex",
     ...sections.map(
       ({ title, rows }) =>
         `\n${title}\n${rows.map(({ label, value, copy }) => `${label}: ${copy ?? value}`).join("\n")}`,

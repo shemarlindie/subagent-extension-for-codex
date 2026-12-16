@@ -25,7 +25,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 /** A temporary folder by its canonical path, as approved projects have. */
 async function folder() {
   const dir = await realpath(
-    await mkdtemp(join(tmpdir(), "subagent-extension-for-codex-test-")),
+    await mkdtemp(join(tmpdir(), "subagent-platform-test-")),
   );
 
   onTestFinished(() => rm(dir, { recursive: true, force: true }));

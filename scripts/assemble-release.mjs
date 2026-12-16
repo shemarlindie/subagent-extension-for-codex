@@ -17,7 +17,7 @@ import { parseArgs } from "node:util";
 
 /**
  * main's marketplace. Its name becomes the plugin ID's suffix
- * (subagent-extension-for-codex@shemarlindie) and part of Codex's PLUGIN_DATA
+ * (subagent-platform@shemarlindie) and part of Codex's PLUGIN_DATA
  * path, so it must never change. The release reuses it, so an install from the
  * release keeps the same ID and data.
  */
@@ -83,6 +83,9 @@ for (const host of hosts) {
 
   const manifest = { ...rootManifest, name, description, keywords };
 
+  // The plugin's own name is its ID in Codex, apart from the npm package name.
+  const plugin = JSON.parse(readFileSync(join(source, "plugin.json"), "utf8"));
+
   // Nothing installs dependencies or runs scripts from the release. The
   // manifest only marks the package root and carries its metadata.
   const slim = Object.fromEntries(
@@ -118,7 +121,7 @@ for (const host of hosts) {
         interface: marketplace.interface,
         plugins: [
           {
-            name: manifest.name,
+            name: plugin.name,
             source: { source: "local", path: "./" },
             category: "Coding",
           },
@@ -130,6 +133,6 @@ for (const host of hosts) {
   );
 
   console.log(
-    `Release ${manifest.version} in ${out}; install as ${manifest.name}@${marketplace.name}`,
+    `Release ${manifest.version} in ${out}; install as ${plugin.name}@${marketplace.name}`,
   );
 }

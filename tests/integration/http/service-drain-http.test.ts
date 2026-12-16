@@ -54,7 +54,7 @@ async function service(t: import("vitest").TestContext) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-Subagent-Extension-For-Codex": "1",
+        "X-Subagent-Platform": "1",
         ...headers,
       },
       body: "{}",
@@ -136,7 +136,7 @@ test("draining ends held update waits with a view that says the service is updat
         headers: {
           ...bearer,
           "Content-Type": "application/json",
-          "X-Subagent-Extension-For-Codex": "1",
+          "X-Subagent-Platform": "1",
         },
         body: JSON.stringify(body),
       },

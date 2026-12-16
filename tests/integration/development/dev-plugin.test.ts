@@ -151,7 +151,7 @@ describe.skipIf(!codex || process.platform === "win32")(
         if (req.url === "/health") {
           res.end(
             JSON.stringify({
-              service: "subagent-extension-for-codex",
+              service: "subagent-platform",
               status: "ok",
               launcher,
               proof: healthProof(token, String(req.headers[challengeHeader])),
