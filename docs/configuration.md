@@ -39,14 +39,14 @@ and worktree records.
 
 ### Legacy names
 
-Earlier releases used the `SUBAGENT_EXTENSION_FOR_CODEX_` prefix and the
-`~/.local/share/subagent-extension-for-codex` data directory. Both still work.
+Subagent Extension for Codex used the `SUBAGENT_EXTENSION_FOR_CODEX_` prefix and
+the `~/.local/share/subagent-extension-for-codex` data directory.
 
-- Each variable in the table also works under its legacy name. When both are
-  set, the `SUBAGENT_PLATFORM_` name wins.
-- When `~/.local/share/subagent-platform` doesn't exist and the legacy directory
-  does, the service keeps using the legacy directory. Nothing moves, so proxies
-  from an earlier release still find the service.
+- The service ignores variables with the old prefix. Rename each one to the
+  `SUBAGENT_PLATFORM_` name in the table.
+- When `~/.local/share/subagent-platform` doesn't exist and the old directory
+  does, the service keeps using the old directory. Nothing moves, because Git
+  and the database store worktree paths.
 
 ### Service address
 
@@ -346,7 +346,7 @@ deny rules, MCP servers, connectors, sandbox settings and environment settings.
 A native allow or deny rule may decide a call before the extension sees it.
 
 Claude receives the service's environment variables, except `PORT`,
-`SUBAGENT_PLATFORM_*`, its [legacy names](#legacy-names) and `OPENAI_*`.
+`SUBAGENT_PLATFORM_*`, the [old prefix](#legacy-names) and `OPENAI_*`.
 `CLAUDE_CODE_ENTRYPOINT` is always `subagent-platform`, so transcripts and
 requests name the extension as the client.
 

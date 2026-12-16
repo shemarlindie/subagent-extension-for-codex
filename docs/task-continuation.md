@@ -104,6 +104,10 @@ queued, and the new service starts them. Meanwhile the panel header shows
 Once it exits, the proxy that asked it to drain starts the new version, and the
 other proxies reconnect to it. Proxies on another API wait for the new service.
 
+The proxy doesn't recognize a service started by Subagent Extension for Codex,
+the plugin's previous ID, and can't ask it to drain. It waits for that service
+to exit. See the [migration guide](../MIGRATING.md).
+
 Give development services their own `SUBAGENT_PLATFORM_DATA` and `PORT` so an
 installed plugin never finds them.
 
