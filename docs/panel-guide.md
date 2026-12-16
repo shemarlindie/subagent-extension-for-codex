@@ -70,7 +70,8 @@ Confirm separately to discard uncommitted edits or delete provider sessions.
 
 ### Rename notice
 
-A notice above the task list says the plugin is getting a new name and links to
+A notice above the task list says the plugin is now Subagent Platform for Codex
+and links to
 [Switch to Subagent Platform for Codex](../MIGRATING.md#switch-to-subagent-platform-for-codex).
 After **Dismiss**, **How to upgrade** stays in the header, or in **Panel
 actions** on narrow panels.

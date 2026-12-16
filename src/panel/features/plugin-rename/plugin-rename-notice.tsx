@@ -13,8 +13,8 @@ type PluginRenameNoticeProps = {
 };
 
 /**
- * Tells users that a renamed plugin replaces this one later, or, once both
- * are installed, which one to keep. The duplicate warning ignores a dismissal.
+ * Tells users that the renamed plugin replaces this one, or, once both are
+ * installed, which one to keep. The duplicate warning ignores a dismissal.
  */
 export function PluginRenameNotice({
   dismissed,
@@ -46,8 +46,8 @@ export function PluginRenameNotice({
         ) : (
           <Notice
             tone="info"
-            heading="This plugin is getting a new name"
-            message="We’re moving to Subagent Platform for Codex. Keep using this plugin for now. Check GitHub to see when and how to switch."
+            heading="Subagent Extension for Codex is now Subagent Platform for Codex"
+            message="Install Subagent Platform for Codex to keep getting updates. Your tasks and settings carry over."
             actions={
               <>
                 <Button variant="text" onClick={dismiss}>

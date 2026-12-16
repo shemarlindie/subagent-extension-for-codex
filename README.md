@@ -88,7 +88,7 @@ its Git repository.
 
 ## Update
 
-The plugin is getting a new name and plugin ID. See
+The plugin is now Subagent Platform for Codex. See
 [Switch to Subagent Platform for Codex](MIGRATING.md#switch-to-subagent-platform-for-codex).
 
 Codex checks the marketplace when it starts and installs new releases on its
