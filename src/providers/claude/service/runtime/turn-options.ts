@@ -6,7 +6,10 @@ import type {
 
 import type { RunContext } from "../../../../core/service/features/providers/types.ts";
 import { workerInstructions } from "../../../../core/service/features/providers/worker-instructions.ts";
-import { readOnlyRole } from "../../../../core/shared/tasks/model.ts";
+import {
+  readOnlyRole,
+  type InputPresentation,
+} from "../../../../core/shared/tasks/model.ts";
 import { type ClaudePolicy } from "../../shared/permissions.ts";
 import { readClaudeTaskOptions } from "../../shared/task-options.ts";
 import { claudeEnvironment } from "../configuration/execution-environment.ts";
@@ -31,6 +34,13 @@ function defaultDenialMessage(tool: string) {
 
   return ["Edit", "Write"].includes(tool) ? "Edit denied" : "Tool call denied";
 }
+
+/** Marks a call that Claude Code sends for approval because Auto mode could not check it. */
+const uncheckedPresentation: InputPresentation = {
+  description:
+    "Auto mode's safety check did not run for this call. Review it before allowing it.",
+  approveLabel: "Approve this request once",
+};
 
 /** Which Claude Code settings a session loads, and whether their MCP servers join the extension's. */
 function settingsOptions(policy: ClaudePolicy) {
@@ -105,6 +115,9 @@ export async function claudeTurnOptions(
     // final message ends, the last moment a steer the turn won't take can
     // be withdrawn.
     includePartialMessages: true,
+    // Stdin delivery needs Claude Code 2.1.327, above the supported minimum.
+    // These settings hold only paths and rules, which are safe as arguments.
+    settingsDelivery: "argv",
     settings: {
       bashEditDiffEnabled: true,
       permissions: {
@@ -191,17 +204,43 @@ export async function claudeTurnOptions(
         },
       ],
     },
-    canUseTool: async (tool, input, { signal }) => {
-      // A policy that keeps only managed rules drops the allow rules.
+    // Where Auto mode's safety check cannot run, such as behind a gateway
+    // that drops it, Claude Code asks here instead of refusing the call.
+    // Claude Code 2.1.348 falls back to a built-in check until February 16,
+    // 2027, so these calls start then.
+    askWhenAutoModeCannotCheck: true,
+    canUseTool: async (tool, input, { signal, autoModeUnchecked }) => {
+      // A policy that keeps only managed rules drops the allow rules. The
+      // service allows these itself, so Claude Code records that no person
+      // answered.
       if (
         isWorkerTool(tool) ||
         (await writesStaging(staging, tool, input, workspace))
       ) {
-        return { behavior: "allow", updatedInput: input };
+        return {
+          behavior: "allow",
+          updatedInput: input,
+          decisionClassification: "config",
+        };
       }
 
-      const answer = await c.input(tool, input, signal);
+      // Only a person may answer a call that Auto mode did not check.
+      const answer = await c.input(
+        tool,
+        input,
+        signal,
+        autoModeUnchecked && uncheckedPresentation,
+        autoModeUnchecked && "user",
+      );
+
       const question = tool === "AskUserQuestion";
+
+      // Claude Code treats an allow as a sign that a person is present,
+      // unless the answer says the service or parent agent decided.
+      const classification =
+        answer.authority === "user"
+          ? {}
+          : { decisionClassification: "config" as const };
 
       if (!answer.approved) {
         return {
@@ -209,12 +248,14 @@ export async function claudeTurnOptions(
           message:
             answer.message ??
             (question ? "User declined" : defaultDenialMessage(tool)),
+          ...classification,
         };
       }
 
       return {
         behavior: "allow",
         updatedInput: question ? { ...input, ...answer.input } : input,
+        ...classification,
       };
     },
   };

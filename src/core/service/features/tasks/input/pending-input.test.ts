@@ -57,7 +57,7 @@ test("a queued request aborted behind a shown one keeps the shown request's wait
 
   step(20);
   input.submit({ approved: true }, "user");
-  await expect(first).resolves.toEqual({ approved: true });
+  await expect(first).resolves.toEqual({ approved: true, authority: "user" });
   expect(input.waitedMs).toBe(30);
 
   expect(await timing.records("input_wait")).toEqual([
@@ -157,5 +157,5 @@ test("failed writes allow a request to be shown and answered again", async () =>
 
   expect(task.pending_input?.id).toBe(id);
   input.submit({ approved: true }, "user");
-  await expect(pending).resolves.toEqual({ approved: true });
+  await expect(pending).resolves.toEqual({ approved: true, authority: "user" });
 });

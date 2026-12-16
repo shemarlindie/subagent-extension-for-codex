@@ -3,6 +3,8 @@ import { execFileSync } from "node:child_process";
 import { access, rm } from "node:fs/promises";
 import { join } from "node:path";
 
+import { WORKER_SERVER } from "../src/providers/claude/service/runtime/worker-tool-names.ts";
+
 /** Exercise each settings switch independently against the parity fixture. */
 export async function runIsolatedScenario({
   control,
@@ -73,7 +75,12 @@ export async function runIsolatedScenario({
         init.data.response_ref,
       );
 
-      assert.deepEqual(native.mcp_servers, [], "External MCP servers loaded");
+      // The service supplies the worker's own tools through the SDK.
+      assert.deepEqual(
+        native.mcp_servers.filter((server) => server.name !== WORKER_SERVER),
+        [],
+        "External MCP servers loaded",
+      );
 
       assert.equal(
         native.skills.includes("marker-skill"),
@@ -82,7 +89,11 @@ export async function runIsolatedScenario({
       );
 
       assert.ok(
-        !init.data.tools.some((name) => name.startsWith("mcp__")),
+        !init.data.tools.some(
+          (name) =>
+            name.startsWith("mcp__") &&
+            !name.startsWith(`mcp__${WORKER_SERVER}__`),
+        ),
         "External MCP tools loaded",
       );
 

@@ -19,6 +19,7 @@ import type {
 import type { SettingsValues } from "../../../shared/settings/settings-schema.ts";
 import type {
   ApprovalDecider,
+  InputAuthority,
   InputPresentation,
   Task,
 } from "../../../shared/tasks/model.ts";
@@ -152,6 +153,8 @@ export interface RunContext {
     approved: boolean;
     input?: Record<string, unknown>;
     message?: string;
+    /** Who answered. Absent when the task's approval policy decided. */
+    authority?: InputAuthority;
   }>;
 }
 
