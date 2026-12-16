@@ -32,6 +32,7 @@ const ICON_NAMES = [
   "more-circle",
   "refresh",
   "arrow-up-circle",
+  "arrow-up-right",
   "check-circle",
   "check-circle-filled",
   "circle-dashed",
