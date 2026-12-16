@@ -1,0 +1,65 @@
+import { flushSync } from "react-dom";
+
+import { useController } from "../../app/state/controller-context.tsx";
+import { Button } from "../../shared/components/button/button.tsx";
+import { Presence } from "../../shared/components/motion/presence.tsx";
+import { Notice } from "../../shared/components/notice/notice.tsx";
+import { openUpgradeGuide } from "./upgrade-guide.ts";
+
+type PluginRenameNoticeProps = {
+  dismissed: boolean;
+  duplicate: boolean;
+  onDismiss: () => void;
+};
+
+/**
+ * Tells users that the renamed plugin replaces this one, or, once both are
+ * installed, which one to keep. The duplicate warning ignores a dismissal.
+ */
+export function PluginRenameNotice({
+  dismissed,
+  duplicate,
+  onDismiss,
+}: PluginRenameNoticeProps) {
+  const controller = useController();
+  const openGuide = () => openUpgradeGuide(controller);
+
+  const dismiss = () => {
+    flushSync(onDismiss);
+    // Focus follows the guide to its header button.
+    document.getElementById("upgrade-guide")?.focus();
+  };
+
+  return (
+    <Presence show={duplicate || !dismissed}>
+      <div className="worker-readiness" role="status">
+        {duplicate ? (
+          <Notice
+            tone="warning"
+            heading="Both versions of this extension are installed"
+            message="Make sure Subagent Platform for Codex is enabled, then uninstall Subagent Extension for Codex. Your tasks and settings carry over."
+            actions={
+              <Button variant="primary" onClick={openGuide}>
+                How to uninstall
+              </Button>
+            }
+          />
+        ) : (
+          <Notice
+            tone="info"
+            heading="This extension is now Subagent Platform for Codex"
+            message="Install it to keep getting updates. Your tasks and settings carry over."
+            actions={
+              <>
+                <Button variant="text" onClick={dismiss}>
+                  Dismiss
+                </Button>
+                <Button onClick={openGuide}>How to upgrade</Button>
+              </>
+            }
+          />
+        )}
+      </div>
+    </Presence>
+  );
+}

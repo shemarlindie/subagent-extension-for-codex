@@ -1,5 +1,5 @@
 # Settings shared by the CI runner scripts.
-REPO=shemarlindie/subagent-extension-for-codex
+REPO=shemarlindie/subagent-platform
 IMAGE=ghcr.io/cirruslabs/macos-tahoe-base:latest
 # ci.yml routes the macOS checks to this label through the MACOS_RUNNER variable.
 LABEL=self-hosted-macos

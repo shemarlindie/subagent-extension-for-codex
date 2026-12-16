@@ -237,6 +237,7 @@ test("an undecided chat task can dismiss the notice or trust the folder for its 
   await start("Dismiss the folder notice");
 
   await page
+    .locator(".task-folder-trust")
     .getByRole("button", { name: "Dismiss", exact: true })
     .press("Enter");
 

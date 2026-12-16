@@ -454,6 +454,7 @@ export function previewTool(
     app_get_about: options.claudeUnavailable
       ? previewAbout(previewClaudeUnavailable, true)
       : previewAbout(previewClaudeReadiness(options.claudeSignInEnding), false),
+    app_check_plugin_installs: { duplicate: false },
     app_preview_task_deletion: previewTaskDeletion(tasks, args),
     open_subagent_extension_for_codex: openPanel(args, options),
     app_open_subagent_extension_for_codex_global: openPanel(

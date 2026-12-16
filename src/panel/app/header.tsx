@@ -2,6 +2,7 @@ import { Menu } from "@base-ui/react/menu";
 import { useRef } from "react";
 
 import { NewTaskButton } from "../features/delegation/new-task/new-task-button.tsx";
+import { UpgradeGuideButton } from "../features/plugin-rename/upgrade-guide-button.tsx";
 import { ProjectScope } from "../features/projects/project-scope.tsx";
 import { projectScopeName } from "../features/projects/selectors.ts";
 import { PlanUsageMeter } from "../features/providers/plan-usage-meter.tsx";
@@ -19,9 +20,11 @@ import {
 
 type HeaderProps = {
   taskRail: TaskListToggleProps["rail"];
+  /** Shows a link to the upgrade guide after its notice is dismissed. */
+  upgradeGuide?: boolean;
 };
 
-export function Header({ taskRail }: HeaderProps) {
+export function Header({ taskRail, upgradeGuide }: HeaderProps) {
   const controller = useController();
 
   const {
@@ -87,6 +90,7 @@ export function Header({ taskRail }: HeaderProps) {
       <div className="toolbar">
         <HeaderStatus />
         {threadMode && <PendingUpdatesIndicator />}
+        {upgradeGuide && <UpgradeGuideButton />}
         {/* Narrow panels swap the toolbar-inline buttons for the menu below; both stay mounted so CSS decides. */}
         {projectCandidate && (
           <TooltipWrapper
