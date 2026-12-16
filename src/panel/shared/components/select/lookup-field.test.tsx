@@ -97,7 +97,7 @@ test("keyboard search selects an option and returns focus to the trigger", async
   await waitFor(() => expect(document.activeElement).toBe(trigger));
 });
 
-test("grouped search keeps headings, matches search values and keeps the value after a dismissed search", async () => {
+test("grouped search keeps headings, matches search values and keywords, and keeps the value after a dismissed search", async () => {
   const user = userEvent.setup({ delay: null });
   const onValueChange = vi.fn();
 
@@ -106,6 +106,7 @@ test("grouped search keeps headings, matches search values and keeps the value a
     searchValue: model,
     label,
     group: provider === "claude" ? "Claude" : "Codex",
+    keywords: provider === "claude" ? ["anthropic"] : ["openai", "chatgpt"],
   });
 
   render(
@@ -134,10 +135,19 @@ test("grouped search keeps headings, matches search values and keeps the value a
     screen.getAllByRole("group").map((group) => group.textContent),
   ).toEqual(["ClaudeDefault", "CodexDefault"]);
 
-  // The provider tag isn't searched.
   await user.clear(search);
-  await user.type(search, "codex");
-  expect(screen.getByText("No matching models")).toBeTruthy();
+  await user.type(search, "OpenAI");
+
+  expect(
+    screen.getAllByRole("group").map((group) => group.textContent),
+  ).toEqual(["CodexDefault6 Luna"]);
+
+  // Keywords match only from their start, and the provider tag isn't searched.
+  for (const query of ["ha", "codex"]) {
+    await user.clear(search);
+    await user.type(search, query);
+    expect(screen.getByText("No matching models")).toBeTruthy();
+  }
 
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());

@@ -15,6 +15,7 @@ const settingOptionSchema = z.object({
   description: z.string().optional(),
   disabled: z.boolean().optional(),
   group: z.string().optional(),
+  keywords: z.array(z.string()).optional(),
 });
 
 const settingRowBaseSchema = z.object({

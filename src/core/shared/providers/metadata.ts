@@ -4,6 +4,8 @@ import { providerDefinitions } from "./registry.ts";
 /** Serializable presentation contract for built-in providers; no SDK objects. */
 export interface ProviderMetadata {
   displayName: string;
+  /** Names that find all of the provider's models in model search, such as its company. */
+  searchKeywords?: string[];
   /** CLI diagnostics offered in About. */
   cliName?: string;
   /** The terminal command that signs in again when the credential ends. */
@@ -32,6 +34,10 @@ export interface ProviderMetadata {
 export const providerMetadata = (id: string, metadata?: ProviderMetadata) =>
   metadata ??
   providerDefinitions().find((definition) => definition.id === id)?.metadata;
+
+/** The names that find all of a provider's models in model search. */
+export const modelSearchKeywords = (provider?: string) =>
+  provider ? providerMetadata(provider)?.searchKeywords : undefined;
 
 /**
  * The mode a read-only profile runs in. Falls back to the registered provider

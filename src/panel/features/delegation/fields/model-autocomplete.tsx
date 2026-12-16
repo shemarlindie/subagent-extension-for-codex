@@ -2,23 +2,24 @@ import { Autocomplete } from "@base-ui/react/autocomplete";
 import { useState } from "react";
 import { useController, type Control } from "react-hook-form";
 
+import { modelSearchKeywords } from "../../../../core/shared/providers/metadata.ts";
 import { splitModel } from "../../../../core/shared/providers/model-provider.ts";
 import type {
   ModelChoice,
   ProviderPolicy,
 } from "../../../../core/shared/providers/types.ts";
+import { matchesSearch } from "../../../shared/components/select/lookup-matching.ts";
 import { FormFieldError } from "../../../shared/forms/form-field-error.tsx";
 import { descriptionIds } from "../../../shared/utils/description-ids.ts";
 import type { DelegateValues } from "../delegate-values.ts";
 import { validateModel } from "../model-defaults.ts";
 
-function matches(model: ModelChoice, query: string) {
-  const text = query.trim().toLowerCase();
-
-  return [model.value, model.displayName, model.description].some((field) =>
-    field.toLowerCase().includes(text),
+const matches = (model: ModelChoice, query: string) =>
+  matchesSearch(
+    query,
+    [model.value, model.displayName, model.description],
+    modelSearchKeywords(splitModel(model.value).provider),
   );
-}
 
 /**
  * A suggestion, whose ID shows without the tag its group heading names, and

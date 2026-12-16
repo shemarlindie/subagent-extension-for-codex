@@ -72,6 +72,12 @@ test("discovered model metadata offers suggestions, and an unsupported inherited
   assert.match(suggestion.textContent ?? "", /limited-model/);
   assert.match(suggestion.textContent ?? "", /SDK model/);
 
+  // A provider's company lists all of its models, its Default included.
+  await user.type(model, "anthropic");
+  assert.equal(screen.getAllByRole("option").length, 2);
+  assert.equal(screen.queryByRole("group", { name: "Fixture" }), null);
+  await user.clear(model);
+
   // An ID both providers list keeps the provider it's chosen under.
   await user.click(
     within(screen.getByRole("group", { name: "Fixture" })).getByRole("option", {
