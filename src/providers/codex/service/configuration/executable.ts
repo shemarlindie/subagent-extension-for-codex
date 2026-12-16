@@ -20,7 +20,7 @@ import type { ProviderReadiness } from "../../../../core/shared/providers/types.
 export const minimum = "0.172.0";
 
 /** Latest CLI release that passed live qualification. About recommends it. */
-export const qualified = "0.172.0";
+export const qualified = "0.178.0";
 
 async function installedVersion(path: string, env: NodeJS.ProcessEnv) {
   const stdout = await versionOutput(path, 3000, env).catch(() => "");
