@@ -64,9 +64,7 @@ marketplace at its tag, and a later release replaces its running service through
 
 To roll back, open a pull request that sets only the plugin's marketplace
 `version` to an earlier release. That version is already on npm, so it can merge
-at once. Each plugin ID can only go back to a version of its own npm package, so
-the first release under a new ID has nothing to roll back to. Fix that one with
-a new version.
+at once.
 
 The workflow stops before publishing when the branch has no open pull request
 into `main`, the pull request's head isn't the commit the run is for, the pull
@@ -120,17 +118,8 @@ supported worker CLI. See [Codex worker setup](codex-cli.md) and
 The publish job uses npm trusted publishing, configured on npmjs.com for
 workflow `release.yml` with direct `npm publish` allowed. If a prerelease fails
 to set the `next` tag, also allow `npm dist-tag`. The job installs npm 11.21.0,
-because Node 24's bundled npm can't set dist-tags through OIDC.
-
-npm accepts a trusted publisher only for a package that exists, so a new
-package's first release needs a token:
-
-1. Create a short-lived npm token that can publish to the package's scope, and
-   save it as the repository secret `NPM_TOKEN`.
-2. Run the Release workflow.
-3. Add the trusted publisher on npmjs.com, then delete the secret and revoke the
-   token. The publish step still passes the secret, which has no effect while it
-   isn't configured.
+because Node 24's bundled npm can't set dist-tags through OIDC. The publish step
+also passes the `NPM_TOKEN` secret, which isn't configured, so it has no effect.
 
 ## Repository settings
 

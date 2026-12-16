@@ -137,8 +137,9 @@ jobs:
       # Node 24's bundled npm is too old to set dist-tags through OIDC.
       - run: npm install --global npm@11.21.0
 
-      # NPM_TOKEN is only for a package's first publish. npm trusted publishing
-      # (OIDC) can only be set up once the package exists.
+      # NPM_TOKEN is only for the first publish. It will be removed and revoked
+      # after, in favor of npm trusted publishing (OIDC), which can only be set
+      # up once the package exists.
       - name: Publish to npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
