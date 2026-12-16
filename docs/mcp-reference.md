@@ -270,9 +270,10 @@ See [Panel calls](logging.md#panel-calls) for accepted operations, fields,
 timing boundaries and delivery limits.
 
 For permissions routed to `parent_agent`, use `submit_input` with the pending
-request ID. User-routed permissions and human-only Codex commands require the
-panel's **Approve** or **Deny** buttons. The parent can answer questions. The
-service checks ownership and the request ID for every answer.
+request ID. User-routed permissions, human-only Codex commands and Claude calls
+that Auto mode could not check require the panel's **Approve** or **Deny**
+buttons. The parent can answer questions. The service checks ownership and the
+request ID for every answer.
 
 Project rename and removal use the saved canonical path, so they work after the
 directory is gone. Read points belong to the user and drive unread status and

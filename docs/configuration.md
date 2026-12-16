@@ -291,7 +291,8 @@ restrictions.
 the extension. You answer in the panel. A parent agent answers with
 `submit_input`. Both providers accept `approval_decider` under their task
 options. An agent can select `parent_agent` only if `approvals.decider` allows
-it. Only you can approve Codex commands that require a human.
+it. Only you can approve Codex commands that require a human, and Claude calls
+that Auto mode could not check.
 
 ## Session restrictions
 

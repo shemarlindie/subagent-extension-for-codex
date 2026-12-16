@@ -304,6 +304,87 @@ test("write-profile shell commands require human decision and cannot use edited 
   assert.deepEqual((mcp as any).updatedInput, tool);
 });
 
+test("permission answers say whether a person decided, and only the user answers calls Auto mode did not check", async () => {
+  const { c } = await context();
+  c.task.worker_profile = "implementer";
+  setClaudeOptions(c.task, { permission_mode: "auto" });
+  let options: Options | undefined;
+
+  const provider = new ClaudeAgentProvider(
+    captureOptions((value) => {
+      options = value;
+    }),
+    readyClaudeCli,
+  );
+
+  await provider.run(c, "Implement");
+  assert.equal(options?.askWhenAutoModeCannotCheck, true);
+  const command = { command: "npm test" };
+  const input = vi.fn();
+  c.input = input;
+
+  const classified = async (
+    answer: Awaited<ReturnType<typeof c.input>>,
+    autoModeUnchecked?: true,
+  ) => {
+    input.mockResolvedValueOnce(answer);
+
+    const result = await askPermission(
+      options,
+      c.signal,
+      "Bash",
+      command,
+      autoModeUnchecked,
+    );
+
+    return result.decisionClassification;
+  };
+
+  assert.equal(
+    await classified({ approved: true, authority: "user" }),
+    "user_temporary",
+  );
+
+  assert.equal(
+    await classified({ approved: false, authority: "user" }),
+    "user_reject",
+  );
+
+  assert.equal(
+    await classified({ approved: true, authority: "parent" }),
+    "config",
+  );
+
+  expect(input).toHaveBeenLastCalledWith(
+    "Bash",
+    command,
+    c.signal,
+    undefined,
+    undefined,
+  );
+
+  await classified({ approved: true, authority: "user" }, true);
+
+  expect(input).toHaveBeenLastCalledWith(
+    "Bash",
+    command,
+    c.signal,
+    expect.objectContaining({
+      description: expect.stringContaining("safety check did not run"),
+    }),
+    "user",
+  );
+
+  const plan = await askPermission(
+    options,
+    c.signal,
+    "mcp__subx__update_plan",
+    {},
+  );
+
+  assert.equal(plan.decisionClassification, "config");
+});
+
 test("Claude forwards each native permission mode and reserves bypass opt-in for bypassPermissions", async () => {
   const { c } = await context();
   c.task.worker_profile = "implementer";
