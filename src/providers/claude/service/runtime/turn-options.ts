@@ -105,6 +105,9 @@ export async function claudeTurnOptions(
     // final message ends, the last moment a steer the turn won't take can
     // be withdrawn.
     includePartialMessages: true,
+    // Stdin delivery needs Claude Code 2.1.327, above the supported minimum.
+    // These settings hold only paths and rules, which are safe as arguments.
+    settingsDelivery: "argv",
     settings: {
       bashEditDiffEnabled: true,
       permissions: {
