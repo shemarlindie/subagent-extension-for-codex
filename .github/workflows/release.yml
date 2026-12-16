@@ -100,9 +100,10 @@ jobs:
         id: version
         run: |
           version=$(node -p "require('./package.json').version")
-          listed=$(node -p "require('./.agents/plugins/marketplace.json').plugins[0].source.version")
+          plugin=$(node -p "require('./plugins/codex/plugin.json').name")
+          listed=$(node -p "require('./.agents/plugins/marketplace.json').plugins.find((entry) => entry.name === '${plugin}')?.source.version")
           if [ "$listed" != "$version" ]; then
-            echo "The marketplace lists ${listed}, but package.json is ${version}" >&2
+            echo "The marketplace lists ${plugin} ${listed}, but package.json is ${version}" >&2
             exit 1
           fi
           if git ls-remote --exit-code --tags origin "refs/tags/v${version}" >/dev/null; then
@@ -136,9 +137,8 @@ jobs:
       # Node 24's bundled npm is too old to set dist-tags through OIDC.
       - run: npm install --global npm@11.21.0
 
-      # NPM_TOKEN is only for the first publish. It will be removed and revoked
-      # after, in favor of npm trusted publishing (OIDC), which can only be set
-      # up once the package exists.
+      # NPM_TOKEN is only for a package's first publish. npm trusted publishing
+      # (OIDC) can only be set up once the package exists.
       - name: Publish to npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -151,11 +151,11 @@ jobs:
       - name: Zip the release
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: cd release/codex && zip -qr "../../subagent-extension-for-codex-${VERSION}.zip" .
+        run: cd release/codex && zip -qr "../../subagent-platform-codex-plugin-${VERSION}.zip" .
 
       - uses: actions/attest-build-provenance@v3
         with:
-          subject-path: subagent-extension-for-codex-${{ steps.version.outputs.version }}.zip
+          subject-path: subagent-platform-codex-plugin-${{ steps.version.outputs.version }}.zip
 
       # Tags the published commit, which the Listed version published check
       # looks for.
@@ -165,7 +165,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           PRERELEASE: ${{ steps.version.outputs.prerelease }}
         run: |
-          gh release create "v${VERSION}" "subagent-extension-for-codex-${VERSION}.zip" \
+          gh release create "v${VERSION}" "subagent-platform-codex-plugin-${VERSION}.zip" \
             --target "$GITHUB_SHA" --title "v${VERSION}" --notes-file "$RUNNER_TEMP/notes.md" \
             --prerelease="${PRERELEASE}"
 
@@ -198,8 +198,9 @@ jobs:
       # early gets a 404 that npm's CDN caches.
       - name: Wait for npm to list the version
         run: |
+          package=$(node -p "require('./plugins/codex/package.json').name")
           for attempt in {1..40}; do
-            npm view "subagent-extension-for-codex@${VERSION}" version && exit 0
+            npm view "${package}@${VERSION}" version && exit 0
             sleep 30
           done
           echo "npm didn't list ${VERSION} in time"

@@ -62,13 +62,14 @@ async function fixture(t: TestContext) {
       packages: { "": { name: "pkg", version: "0.1.0" } },
     },
     [plugin]: { name: "pkg", version: "0.1.0" },
+    "plugins/codex/package.json": { name: "@pkg/codex-plugin" },
   };
 
   for (const [name, content] of Object.entries(files)) {
     await writeFile(join(checkout, name), JSON.stringify(content, null, 2));
   }
 
-  // The real marketplace, whose formatting the script must keep.
+  // The real marketplace, whose entries and formatting the script must keep.
   await copyFile(marketplace, join(checkout, marketplace));
 
   await writeFile(
@@ -199,14 +200,22 @@ First.
     const lock = JSON.parse(await show("package-lock.json"));
     assert.equal(lock.packages[""].version, "0.2.0-beta.1");
 
-    // Only the version changes in the marketplace, so its formatting stays.
-    assert.equal(
+    // The first release adds the plugin and leaves every other line alone.
+    assert.match(
       (await git("diff", "--numstat", "main", branch, "--", marketplace))
         .stdout,
-      `1\t1\t${marketplace}\n`,
+      /^\d+\t0\t/,
     );
 
-    assert.match(await show(marketplace), /"version": "0\.2\.0-beta\.1"/);
+    assert.deepEqual(JSON.parse(await show(marketplace)).plugins[0], {
+      name: "pkg",
+      source: {
+        source: "npm",
+        package: "@pkg/codex-plugin",
+        version: "0.2.0-beta.1",
+      },
+      category: "Coding",
+    });
 
     const gh = await readFile(ghArgs, "utf8");
 
@@ -284,6 +293,12 @@ test.skipIf(process.platform === "win32")(
     await git("commit", "-qm", "chore(release): v2.0.0 (#1)");
 
     assert.equal(await next("fix: a fix"), "chore/release-v2.0.1");
+
+    // A later release changes only the listed version.
+    assert.equal(
+      (await git("diff", "--numstat", "main", "--", marketplace)).stdout,
+      `1\t1\t${marketplace}\n`,
+    );
   },
 );
 
