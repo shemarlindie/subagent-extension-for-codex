@@ -25,7 +25,18 @@ export const configLayer = z.object({
   disabledReason: z.string().nullish(),
 });
 
-/** The bundled service proxy belongs to the parent and must not be registered in workers. */
+/** The parent plugin's names before and after its rename. Each names its MCP server too. */
+const parentPlugins = [
+  "subagent-extension-for-codex",
+  "subagent-platform",
+];
+
+/** Whether a plugin ID such as `name@marketplace` names the parent plugin. */
+export function isParentPlugin(id: string) {
+  return parentPlugins.includes(id.split("@")[0] ?? "");
+}
+
+/** The parent plugin and its service proxy must not load in workers, so they cannot delegate again. */
 export function workerIntegrations(
   config: z.infer<typeof integrationConfig>,
   enabled: boolean,
@@ -34,17 +45,17 @@ export function workerIntegrations(
     return { mcp_servers: disabledServers(config.mcp_servers) };
   }
 
-  const name = "subagent-extension-for-codex";
+  const plugins = Object.keys(config.plugins ?? {}).filter(isParentPlugin);
 
-  const plugins = Object.keys(config.plugins ?? {}).filter(
-    (id) => id.split("@")[0] === name,
+  const controls = Object.entries(config.mcp_servers ?? {}).filter(([name]) =>
+    parentPlugins.includes(name),
   );
-
-  const control = config.mcp_servers?.[name];
 
   return {
     plugins: Object.fromEntries(plugins.map((id) => [id, { enabled: false }])),
-    ...(control && { mcp_servers: disabledServers({ [name]: control }) }),
+    ...(controls.length > 0 && {
+      mcp_servers: disabledServers(Object.fromEntries(controls)),
+    }),
   };
 }
 

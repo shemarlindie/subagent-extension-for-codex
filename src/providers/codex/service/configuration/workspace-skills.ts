@@ -3,7 +3,11 @@ import { z } from "zod";
 import type { Task } from "../../../../core/shared/tasks/model.ts";
 import { loadProjectSettings, storedOptions } from "../../shared/settings.ts";
 import type { AppServerClient } from "../runtime/app-server-client.ts";
-import { configLayer, integrationConfig } from "./integrations.ts";
+import {
+  configLayer,
+  integrationConfig,
+  isParentPlugin,
+} from "./integrations.ts";
 import { trustedSkillProject } from "./project-trust.ts";
 
 const configRead = z.object({
@@ -70,8 +74,7 @@ export async function readWorkspaceSkills(client: AppServerClient, task: Task) {
       (entry.scope === "repo" && !project) ||
       (entry.scope === "user" && !options.integrations) ||
       (entry.pluginId &&
-        (!options.integrations ||
-          entry.pluginId.split("@")[0] === "subagent-extension-for-codex"))
+        (!options.integrations || isParentPlugin(entry.pluginId)))
     ) {
       overrides.push({ path: entry.path, enabled: false });
     } else if (
