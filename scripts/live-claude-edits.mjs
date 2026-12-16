@@ -175,6 +175,15 @@ function requireFile(
   assert.equal(file.incomplete, incomplete, name);
 }
 
+/** Claude Code marks Bash diffs `screened` in the main stream only. */
+function withoutScreened(response) {
+  if (!response?.bashEditDiff) return response;
+
+  const { screened: _, ...bashEditDiff } = response.bashEditDiff;
+
+  return { ...response, bashEditDiff };
+}
+
 function assertHookEvidence(hooks, store, id) {
   const editHooks = hooks.filter((hook) => editTools.has(hook.tool_name));
   assert.ok(editHooks.length, "L1: edit hooks fired");
@@ -220,7 +229,7 @@ function assertHookEvidence(hooks, store, id) {
         subagentWithoutResponse++;
       } else {
         assert.deepEqual(
-          raw.tool_use_result,
+          withoutScreened(raw.tool_use_result),
           hook.tool_response,
           "L2: main response equals hook",
         );
@@ -447,16 +456,39 @@ Then reply DONE.`);
 
     const backgroundEnded = await waitForTask(control, store, background);
 
+    const backgroundEvents = store.events(background.id, "verification");
+
+    // Activity shows the subagent's start in place of its Agent call.
     assert.ok(
-      store
-        .events(background.id, "verification")
-        .some(
-          (event) =>
-            event.type === "tool.started" &&
-            ["Agent", "Task"].includes(event.data.name) &&
-            event.data.input.run_in_background === true,
-        ),
-      "L12: a background subagent was started",
+      backgroundEvents.some(
+        (event) =>
+          event.type === "tool.started" &&
+          event.data.child_lifecycle?.kind === "started",
+      ),
+      "L12: a subagent was started",
+    );
+
+    assert.ok(
+      backgroundEvents.some((event) => {
+        const raw =
+          event.data.response_ref &&
+          store.originalResponse(
+            background.id,
+            "verification",
+            event.data.response_ref,
+          );
+
+        return (
+          raw?.type === "assistant" &&
+          raw.message.content.some(
+            (block) =>
+              block.type === "tool_use" &&
+              ["Agent", "Task"].includes(block.name) &&
+              block.input.run_in_background === true,
+          )
+        );
+      }),
+      "L12: the subagent ran in the background",
     );
 
     const hooksAtEnd = observed.hooks.length;
