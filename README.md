@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-banner-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme-banner-light.svg">
-    <img src="docs/assets/readme-banner-fallback.svg" width="400" alt="Subagent Extension for Codex">
+    <img src="docs/assets/readme-banner-fallback.svg" width="381" alt="Subagent Platform for Codex">
   </picture>
 </p>
 
@@ -60,17 +60,20 @@ Set up the worker you want to use:
   `claude` to sign in.
 - **Codex.** Follow [Codex worker setup](docs/codex-cli.md).
 
-In a Codex chat, ask _“Install the subagent-extension-for-codex plugin from the
-marketplace at github.com/shemarlindie/subagent-platform.”_ Or run these
-commands in the CLI.
+In a Codex chat, ask _“Install the subagent-platform plugin from the marketplace
+at github.com/shemarlindie/subagent-platform.”_ Or run these commands in the
+CLI.
 
 ```sh
 codex plugin marketplace add shemarlindie/subagent-platform
-codex plugin add subagent-extension-for-codex@shemarlindie
+codex plugin add subagent-platform@shemarlindie
 ```
 
 In the desktop app, you can also install the plugin from **Plugins** after
 adding the marketplace.
+
+If you use Subagent Extension for Codex, follow the
+[migration guide](MIGRATING.md#switch-to-subagent-platform-for-codex) instead.
 
 ## Start a task
 
@@ -102,12 +105,13 @@ Startup backs up the database before applying migrations. See
 [Restore a backup](docs/database.md#restore-a-backup).
 
 To pin a version, add the marketplace at its release tag. A tag never moves, so
-Codex keeps that version:
+Codex keeps that version. Tags from before the rename list only Subagent
+Extension for Codex.
 
 ```sh
 codex plugin marketplace remove shemarlindie
-codex plugin marketplace add shemarlindie/subagent-platform@v0.5.0
-codex plugin add subagent-extension-for-codex@shemarlindie
+codex plugin marketplace add shemarlindie/subagent-platform@v<version>
+codex plugin add subagent-platform@shemarlindie
 ```
 
 To follow new releases again, remove the marketplace and add it without a tag.
@@ -115,13 +119,14 @@ To follow new releases again, remove the marketplace and add it without a tag.
 ## Uninstall
 
 ```sh
-codex plugin remove subagent-extension-for-codex@shemarlindie
+codex plugin remove subagent-platform@shemarlindie
 codex plugin marketplace remove shemarlindie
 ```
 
 Tasks, settings and the worktrees the service creates are stored in its data
-directory, `~/.local/share/subagent-platform`. Installs from earlier releases
-may keep the [legacy directory](docs/configuration.md#legacy-names) instead.
+directory, `~/.local/share/subagent-platform`. If you switched from Subagent
+Extension for Codex, the service keeps using its
+[data directory](docs/configuration.md#legacy-names).
 
 The service exits once Codex stops the plugin and its tasks finish. To stop it
 sooner, kill the process named in `service.pid` in the data directory, such as
