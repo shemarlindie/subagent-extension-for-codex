@@ -235,8 +235,12 @@ export async function claudeTurnOptions(
 
       const question = tool === "AskUserQuestion";
 
-      // Claude Code treats a person's allow as a sign that someone is present.
-      const person = answer.authority === "user";
+      // Claude Code treats an allow as a sign that a person is present,
+      // unless the answer says the service or parent agent decided.
+      const classification =
+        answer.authority === "user"
+          ? {}
+          : { decisionClassification: "config" as const };
 
       if (!answer.approved) {
         return {
@@ -244,14 +248,14 @@ export async function claudeTurnOptions(
           message:
             answer.message ??
             (question ? "User declined" : defaultDenialMessage(tool)),
-          decisionClassification: person ? "user_reject" : "config",
+          ...classification,
         };
       }
 
       return {
         behavior: "allow",
         updatedInput: question ? { ...input, ...answer.input } : input,
-        decisionClassification: person ? "user_temporary" : "config",
+        ...classification,
       };
     },
   };

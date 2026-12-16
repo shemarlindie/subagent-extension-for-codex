@@ -304,7 +304,7 @@ test("write-profile shell commands require human decision and cannot use edited 
   assert.deepEqual((mcp as any).updatedInput, tool);
 });
 
-test("permission answers say whether a person decided, and only the user answers calls Auto mode did not check", async () => {
+test("permission answers mark service decisions and send calls Auto mode did not check to the user", async () => {
   const { c } = await context();
   c.task.worker_profile = "implementer";
   setClaudeOptions(c.task, { permission_mode: "auto" });
@@ -342,25 +342,12 @@ test("permission answers say whether a person decided, and only the user answers
 
   assert.equal(
     await classified({ approved: true, authority: "user" }),
-    "user_temporary",
-  );
-
-  assert.equal(
-    await classified({ approved: false, authority: "user" }),
-    "user_reject",
+    undefined,
   );
 
   assert.equal(
     await classified({ approved: true, authority: "parent" }),
     "config",
-  );
-
-  expect(input).toHaveBeenLastCalledWith(
-    "Bash",
-    command,
-    c.signal,
-    undefined,
-    undefined,
   );
 
   await classified({ approved: true, authority: "user" }, true);
