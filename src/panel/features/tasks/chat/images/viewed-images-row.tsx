@@ -1,11 +1,13 @@
 import { Collapsible } from "@base-ui/react/collapsible";
-import { memo, useRef } from "react";
+import { memo, useRef, useState } from "react";
 
+import type { ChatViewedImage } from "../../../../../core/shared/tasks/conversation/chat.ts";
 import { Chevron } from "../../../../shared/components/chevron.tsx";
 import { Icon } from "../../../../shared/components/icons/icons.tsx";
 import { LazyBlock } from "../../../../shared/components/lazy-block/lazy-block.tsx";
 import { useAnimatedHeight } from "../../../../shared/components/motion/use-animated-height.ts";
 import type { ImageGroup } from "../chat-model.ts";
+import { ImageGallery } from "./image-gallery.tsx";
 import { ViewedImageThumbnail } from "./viewed-image-thumbnail.tsx";
 
 /** A thumbnail's height with its border, as `viewed-images.css` sets it. */
@@ -18,14 +20,21 @@ type ViewedImagesRowProps = {
   arriving?: boolean;
 };
 
-/** Images the worker viewed one after another, as thumbnails. */
+/** Images the worker viewed one after another, as thumbnails that open a gallery. */
 export const ViewedImagesRow = memo(function ViewedImagesRow({
   taskId,
   group: { id, images },
   arriving,
 }: ViewedImagesRowProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [current, setCurrent] = useState(images[0]);
   useAnimatedHeight(ref, `${id}:${images.length}`, arriving);
+
+  function openGallery(image: ChatViewedImage) {
+    setCurrent(image);
+    setGalleryOpen(true);
+  }
 
   return (
     <Collapsible.Root
@@ -51,6 +60,7 @@ export const ViewedImagesRow = memo(function ViewedImagesRow({
                     key={image.id}
                     taskId={taskId}
                     image={image}
+                    onOpen={openGallery}
                   />
                 ))}
               </div>
@@ -58,6 +68,14 @@ export const ViewedImagesRow = memo(function ViewedImagesRow({
           </LazyBlock>
         </div>
       </Collapsible.Panel>
+      <ImageGallery
+        taskId={taskId}
+        images={images}
+        current={current}
+        open={galleryOpen}
+        onOpenChange={setGalleryOpen}
+        onStep={setCurrent}
+      />
     </Collapsible.Root>
   );
 });

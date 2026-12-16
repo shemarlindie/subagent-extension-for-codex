@@ -1,5 +1,6 @@
 import type { ChatVisual } from "../../../../../core/shared/tasks/conversation/chat.ts";
 import type { VisualPage } from "../../../../../core/shared/tasks/visual.ts";
+import type { Transport } from "../../../../app/state/types.ts";
 import { savedVisualDocument, visualThemeCss } from "./visual-document.ts";
 import { pngSize, type RasterImage, type Size } from "./visual-image.ts";
 
@@ -86,6 +87,16 @@ export async function visualPngFile(
   if (!png) throw new Error("Couldn't draw the PNG image.");
 
   return new File([png], visualFileName(visual, "png"), { type: "image/png" });
+}
+
+/** Saves a file through the host. Returns what to tell the user if it can't. */
+export async function saveProblem(
+  transport: Pick<Transport, "saveFile">,
+  file: File,
+) {
+  const result = await transport.saveFile(file);
+
+  return result === "unsupported" ? "This host can't save files." : undefined;
 }
 
 /** A raster image visual as a file with the image's own bytes. */

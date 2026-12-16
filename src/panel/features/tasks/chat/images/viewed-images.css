@@ -39,6 +39,7 @@
   min-width: 32px;
   max-width: 100%;
   height: 80px;
+  padding: 0;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -49,9 +50,111 @@
 .viewed-image:not(:has(img)) {
   width: 80px;
 }
+.viewed-image:hover {
+  border-color: var(--muted);
+}
 .viewed-image img {
   display: block;
   max-width: 100%;
   height: 78px;
   object-fit: scale-down;
+}
+
+.image-gallery {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  padding: 12px;
+  outline: none;
+  transition: opacity var(--motion-base) var(--ease-out);
+}
+.image-gallery[data-starting-style],
+.image-gallery[data-ending-style] {
+  opacity: 0;
+}
+.image-gallery-view {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+}
+.image-gallery-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 4px 4px 4px 14px;
+  border-radius: var(--border-radius-lg);
+  background: var(--dialog-bg);
+  box-shadow: var(--raised-shadow);
+}
+.image-gallery-name {
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+.image-gallery-zoom {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.image-gallery-zoom output {
+  width: 4ch;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.image-gallery-note {
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  background: var(--dialog-bg);
+}
+.image-gallery-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-self: stretch;
+  min-height: 0;
+  overflow: auto;
+  container-type: size;
+}
+/* Auto margins center the content and keep all of a zoomed image in reach. */
+.image-gallery-stage > * {
+  flex: none;
+  margin: auto;
+}
+/* Fits the stage without enlarging, then zooms from there. */
+.image-gallery-stage > img {
+  width: calc(
+    min(100cqw, 100cqh * var(--width) / var(--height), var(--width) * 1px) *
+      var(--zoom)
+  );
+  border-radius: 4px;
+}
+.image-gallery-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  pointer-events: none;
+}
+/* The name takes a line of its own where the controls need the width. */
+@media (max-width: 480px) {
+  .image-gallery-bar {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding-inline: 8px;
+  }
+  .image-gallery-name {
+    flex-basis: 100%;
+    padding-block-start: 4px;
+    text-align: center;
+  }
 }

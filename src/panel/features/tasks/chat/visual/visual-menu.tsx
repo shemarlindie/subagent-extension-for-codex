@@ -12,6 +12,7 @@ import { errorMessage } from "../../../../shared/utils/error-message.ts";
 import { writeClipboardText } from "../../../../shared/utils/write-clipboard.ts";
 import type { OpenFileLink } from "../../../file-preview/markdown/file-link-context.ts";
 import {
+  saveProblem,
   visualPageFile,
   visualPngFile,
   visualRasterFile,
@@ -102,11 +103,10 @@ export function VisualMenu({ item, openFile }: VisualMenuProps) {
     let text: string | undefined;
 
     try {
-      const result = await controller.transport.saveFile(
+      text = await saveProblem(
+        controller.transport,
         await file(document.documentElement),
       );
-
-      if (result === "unsupported") text = "This host can't save files.";
     } catch (error) {
       text = errorMessage(error);
     }

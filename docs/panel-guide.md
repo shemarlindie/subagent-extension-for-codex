@@ -357,8 +357,9 @@ the task **Needs input** until that message.
 diagrams and images, show in Chat in the panel's theme.
 
 Images a Codex worker views in its workspace or attachments show in Chat as
-thumbnails, with consecutive views in one collapsible row. Each image shows the
-file as it was when the worker viewed it. Activity has its path.
+thumbnails, with consecutive views in one collapsible row. Select a thumbnail to
+browse that row's images, zoom or download them. Each image shows the file as it
+was when the worker viewed it. Activity has its path.
 
 | Composer action                   | Behavior                                               |
 | --------------------------------- | ------------------------------------------------------ |
