@@ -314,8 +314,6 @@ Host settings:
   task form.
 - **Plan usage** previews usage levels, stale readings, unavailable quota and no
   plan.
-- **Both plugin IDs installed** shows the
-  [rename notice](panel-guide.md#rename-notice)'s duplicate warning.
 - **Managed policy (JSON)** takes discovery policies keyed by `claude` or
   `codex`. **Insert example** shows both providers. Leave it blank for neither.
 - **Added projects** lists projects you registered. They persist across reloads

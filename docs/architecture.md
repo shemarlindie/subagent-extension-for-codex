@@ -64,30 +64,30 @@ can't exceed the host's MCP startup timeout.
 
 ## Code ownership
 
-| Area                                     | Responsibility                                                                |
-| ---------------------------------------- | ----------------------------------------------------------------------------- |
-| `src/main.ts`                            | Service entrypoint                                                            |
-| `src/providers/codex`                    | Codex CLI discovery, native app-server sessions and browser-safe contracts    |
-| `src/providers/claude`                   | Claude SDK integration and browser-safe Claude contracts                      |
-| `src/hosts/codex/service`                | Codex host adapter, stdio proxy, tool instructions, mentions and plugin check |
-| `src/core/service/platform/host`         | The host adapter contract                                                     |
-| `src/core/service/features/tasks`        | Task lifecycle, scheduling, draft delivery, input and storage                 |
-| `src/core/service/features/providers`    | Provider contracts, settings, task policy and registration                    |
-| `src/core/service/features/projects`     | Approved roots, registration and host-project policy                          |
-| `src/core/service/features/workspaces`   | Git worktree lifecycle and hardened service Git commands                      |
-| `src/core/service/features/changes`      | Recorded edits, running task and turn diffs, and change inspection            |
-| `src/core/service/features/settings`     | User defaults and settings document                                           |
-| `src/core/service/platform/server`       | HTTP and MCP authentication, transport and tool dispatch                      |
-| `src/core/service/platform/panel`        | Embedded resource, launch scope and optional host context                     |
-| `src/core/service/platform/service`      | Local runtime paths, launcher, lease and startup                              |
-| `src/core/service/platform/database`     | SQLite connection, migrations and transactions                                |
-| `src/core/service/platform/logging`      | Structured logs, crash logs and runtime metrics                               |
-| `src/panel/app`                          | Panel composition, navigation and application state                           |
-| `src/panel/features`, `src/panel/shared` | Feature UI and reusable panel components and integrations                     |
-| `src/panel/transports`                   | Host bridge and standalone console transports                                 |
-| `src/core/shared/<feature>`              | Browser-safe contracts and pure domain functions shared by service and panel  |
-| `plugins/codex`                          | Codex plugin manifest, MCP server entry, skills and package name              |
-| `dev/`                                   | Development tooling, the panel dev host and fixtures                          |
+| Area                                     | Responsibility                                                               |
+| ---------------------------------------- | ---------------------------------------------------------------------------- |
+| `src/main.ts`                            | Service entrypoint                                                           |
+| `src/providers/codex`                    | Codex CLI discovery, native app-server sessions and browser-safe contracts   |
+| `src/providers/claude`                   | Claude SDK integration and browser-safe Claude contracts                     |
+| `src/hosts/codex/service`                | Codex host adapter, stdio proxy, tool instructions and mentions              |
+| `src/core/service/platform/host`         | The host adapter contract                                                    |
+| `src/core/service/features/tasks`        | Task lifecycle, scheduling, draft delivery, input and storage                |
+| `src/core/service/features/providers`    | Provider contracts, settings, task policy and registration                   |
+| `src/core/service/features/projects`     | Approved roots, registration and host-project policy                         |
+| `src/core/service/features/workspaces`   | Git worktree lifecycle and hardened service Git commands                     |
+| `src/core/service/features/changes`      | Recorded edits, running task and turn diffs, and change inspection           |
+| `src/core/service/features/settings`     | User defaults and settings document                                          |
+| `src/core/service/platform/server`       | HTTP and MCP authentication, transport and tool dispatch                     |
+| `src/core/service/platform/panel`        | Embedded resource, launch scope and optional host context                    |
+| `src/core/service/platform/service`      | Local runtime paths, launcher, lease and startup                             |
+| `src/core/service/platform/database`     | SQLite connection, migrations and transactions                               |
+| `src/core/service/platform/logging`      | Structured logs, crash logs and runtime metrics                              |
+| `src/panel/app`                          | Panel composition, navigation and application state                          |
+| `src/panel/features`, `src/panel/shared` | Feature UI and reusable panel components and integrations                    |
+| `src/panel/transports`                   | Host bridge and standalone console transports                                |
+| `src/core/shared/<feature>`              | Browser-safe contracts and pure domain functions shared by service and panel |
+| `plugins/codex`                          | Codex plugin manifest, MCP server entry, skills and package name             |
+| `dev/`                                   | Development tooling, the panel dev host and fixtures                         |
 
 [Panel architecture](panel-architecture.md) covers the panel's internal layout.
 
