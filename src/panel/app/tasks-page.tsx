@@ -27,9 +27,13 @@ export function TasksPage() {
 
   return (
     <>
-      <Header taskRail={rail} upgradeGuide={rename.dismissed} />
+      <Header
+        taskRail={rail}
+        upgradeGuide={rename.dismissed && !rename.duplicate}
+      />
       <PluginRenameNotice
         dismissed={rename.dismissed}
+        duplicate={rename.duplicate}
         onDismiss={rename.dismiss}
       />
       <WorkerReadinessNotice />

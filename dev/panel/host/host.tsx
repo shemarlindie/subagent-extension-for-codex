@@ -122,6 +122,7 @@ const defaults: Settings = {
   claudeSignInEnding: false,
   managedPolicy: "",
   planUsage: "normal",
+  duplicatePlugins: false,
   successfulBudgetUpdates: false,
   slowAsyncReads: false,
   addedProjects: [],
@@ -295,6 +296,7 @@ export function Host() {
     claudeSignInEnding,
     managedPolicy,
     planUsage,
+    duplicatePlugins,
     successfulBudgetUpdates,
     slowAsyncReads,
   } = settings;
@@ -314,6 +316,7 @@ export function Host() {
     claudeSignInEnding,
     managedPolicy,
     planUsage,
+    duplicatePlugins,
     successfulBudgetUpdates,
     slowAsyncReads,
   ]);
@@ -404,6 +407,7 @@ export function Host() {
           claudeSignInEnding: current.claudeSignInEnding,
           managedPolicy: parseManagedPolicies(current.managedPolicy),
           planUsage: current.planUsage,
+          duplicatePlugins: current.duplicatePlugins,
           successfulBudgetUpdates: current.successfulBudgetUpdates,
           deferTaskList: current.slowAsyncReads,
           longTaskList: current.taskList === "long",
@@ -769,6 +773,14 @@ export function Host() {
                 onChange={(checked) => update({ claudeSignInEnding: checked })}
               >
                 Claude sign-in ending
+              </FixtureCheck>
+              <FixtureCheck
+                checked={duplicatePlugins}
+                live={source === "live"}
+                liveTitle="The live service asks your Codex CLI."
+                onChange={(checked) => update({ duplicatePlugins: checked })}
+              >
+                Both plugin IDs installed
               </FixtureCheck>
               <label
                 title={

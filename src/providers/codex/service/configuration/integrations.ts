@@ -26,7 +26,7 @@ export const configLayer = z.object({
 });
 
 /** The parent plugin's names before and after its rename. Each names its MCP server too. */
-const parentPlugins = [
+export const parentPlugins = [
   "subagent-extension-for-codex",
   "subagent-platform",
 ];

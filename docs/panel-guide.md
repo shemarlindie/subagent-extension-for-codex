@@ -75,6 +75,10 @@ A notice above the task list says the plugin is getting a new name and links to
 After **Dismiss**, **How to upgrade** stays in the header, or in **Panel
 actions** on narrow panels.
 
+When Codex has both plugin IDs installed, a warning replaces the notice, even
+after a dismissal, and says which plugin to keep. The panel asks the Codex CLI
+on the service's PATH each time it opens.
+
 ### About
 
 **Settings > About**, the last section, provides copyable diagnostics for bug

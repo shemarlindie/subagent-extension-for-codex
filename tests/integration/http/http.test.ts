@@ -540,8 +540,13 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
         );
 
       // The proxy advertises the service's tool contract: names, metadata,
-      // schemas, annotations and descriptions.
-      assert.deepEqual(definitionsByName(stdioTools), definitionsByName(tools));
+      // schemas, annotations and descriptions. It also lists the Codex host's
+      // own tools, which the HTTP MCP server leaves out.
+      const { app_check_plugin_installs: hostTool, ...shared } =
+        definitionsByName(stdioTools);
+
+      assert.ok(hostTool);
+      assert.deepEqual(shared, definitionsByName(tools));
 
       const settingsRead = await stdio.callTool({
         name: "get_settings",

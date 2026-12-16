@@ -8,12 +8,17 @@ import { openUpgradeGuide } from "./upgrade-guide.ts";
 
 type PluginRenameNoticeProps = {
   dismissed: boolean;
+  duplicate: boolean;
   onDismiss: () => void;
 };
 
-/** Tells users that a renamed plugin replaces this one later. */
+/**
+ * Tells users that a renamed plugin replaces this one later, or, once both
+ * are installed, which one to keep. The duplicate warning ignores a dismissal.
+ */
 export function PluginRenameNotice({
   dismissed,
+  duplicate,
   onDismiss,
 }: PluginRenameNoticeProps) {
   const controller = useController();
@@ -25,21 +30,34 @@ export function PluginRenameNotice({
   };
 
   return (
-    <Presence show={!dismissed}>
+    <Presence show={duplicate || !dismissed}>
       <div className="worker-readiness" role="status">
-        <Notice
-          tone="info"
-          heading="This plugin is getting a new name"
-          message="We’re moving to Subagent Platform for Codex. Keep using this plugin for now. Check GitHub to see when and how to switch."
-          actions={
-            <>
-              <Button variant="text" onClick={dismiss}>
-                Dismiss
+        {duplicate ? (
+          <Notice
+            tone="warning"
+            heading="Two versions of Subagent Platform are installed"
+            message="Make sure Subagent Platform for Codex is enabled and shows your tasks, then uninstall Subagent Extension for Codex to avoid duplicate tools and conflicting services."
+            actions={
+              <Button variant="primary" onClick={openGuide}>
+                How to uninstall
               </Button>
-              <Button onClick={openGuide}>How to upgrade</Button>
-            </>
-          }
-        />
+            }
+          />
+        ) : (
+          <Notice
+            tone="info"
+            heading="This plugin is getting a new name"
+            message="We’re moving to Subagent Platform for Codex. Keep using this plugin for now. Check GitHub to see when and how to switch."
+            actions={
+              <>
+                <Button variant="text" onClick={dismiss}>
+                  Dismiss
+                </Button>
+                <Button onClick={openGuide}>How to upgrade</Button>
+              </>
+            }
+          />
+        )}
       </div>
     </Presence>
   );
