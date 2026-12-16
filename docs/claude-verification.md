@@ -13,21 +13,27 @@ releases are accepted without an upper limit. A test fails when the installed
 SDK no longer matches the recorded version, so every SDK update needs these
 checks. Run them when you update the SDK or change the minimum:
 
-1. Run `npm test`, which includes type checks. Recorded fixtures cover the SDK
+1. Read the
+   [Agent SDK](https://github.com/anthropics/claude-agent-sdk-typescript/blob/main/CHANGELOG.md)
+   and
+   [Claude Code](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md)
+   release notes for every version after the recorded `sdk` and `paired`
+   versions, and handle changes that affect tasks.
+2. Run `npm test`, which includes type checks. Recorded fixtures cover the SDK
    message mapping. The packed-artifact suite checks model discovery when a
    supported CLI is installed and skips that check otherwise. Typecheck fails
    when the SDK adds a message type, system subtype or assistant error. Check
    how `src/providers/claude/service/events/activity.ts` presents it, then list
    it in `sdk-message-coverage.ts` beside that file.
-2. Select the version through `PATH` or `SUBAGENT_PLATFORM_CLAUDE_PATH` and run
+3. Select the version through `PATH` or `SUBAGENT_PLATFORM_CLAUDE_PATH` and run
    the [live Claude checks](#live-claude-checks).
-3. In a live task from the panel, steer, interrupt, answer a question and run
+4. In a live task from the panel, steer, interrupt, answer a question and run
    `/compact`. Tasks rely on how Claude Code parses commands, and on the output
    `/compact` prints in place of a result. Compare the built-in commands the
    SDK's `supportedCommands()` lists with `supportedCommands` in
    `src/providers/claude/service/configuration/task-policy.ts`, and add new ones
    that work in a task. Tasks refuse the rest.
-4. Run `npm run check:claude-policy`. It checks managed settings and permission
+5. Run `npm run check:claude-policy`. It checks managed settings and permission
    modes with a temporary policy and no model calls. If the check fails, the
    panel may show a blocked mode as available, and sandboxed tasks may fail to
    start.

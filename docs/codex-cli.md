@@ -49,6 +49,9 @@ also select it on macOS.
 Successful scenarios delete their native sessions. A failed run can leave files
 under `sessions` or `archived_sessions` in the Codex home used for the run.
 
+Read the [release notes](https://github.com/openai/codex/releases) for every
+version since the qualified one, and handle changes that affect tasks.
+
 When a newer candidate passes, set `qualified` in
 `src/providers/codex/service/configuration/executable.ts` to its version.
 
