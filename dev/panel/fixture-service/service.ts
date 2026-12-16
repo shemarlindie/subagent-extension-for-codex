@@ -264,14 +264,17 @@ function seedAttachments(control: Control) {
 }
 
 /**
- * Stores the fixture visuals' files in their tasks' data folders and records
- * their versions. A version without content has no file.
+ * Stores the files of fixture visuals and viewed images in their tasks' data
+ * folders and records their events. One without content has no file.
  */
 function seedVisuals(control: Control) {
   for (const event of previewEvents) {
-    const data = eventPayload(event, "agent.visual");
-    if (!data || !("file" in data)) continue;
-    const { file, mime_type } = data;
+    const visual =
+      eventPayload(event, "agent.visual") ??
+      eventPayload(event, "tool.completed")?.viewed_image;
+
+    if (!visual || !("file" in visual)) continue;
+    const { file, mime_type } = visual;
     const content = previewVisualFiles.get(`${event.task_id}/${file}`);
 
     if (content !== undefined) {
@@ -285,7 +288,7 @@ function seedVisuals(control: Control) {
     }
 
     const task = previewTasks.find(({ id }) => id === event.task_id);
-    if (task) control.store.event(task, "agent.visual", data);
+    if (task) control.store.eventOpaque(task, event.type, event.data);
   }
 }
 

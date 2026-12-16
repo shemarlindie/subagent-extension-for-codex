@@ -197,7 +197,7 @@ const png = (label: string) =>
 const gif = Buffer.from("GIF89a-frames-;", "latin1");
 
 test("each image a worker views keeps its own copy, which opens after the source changes or goes", () =>
-  withWorker(async ({ c, ctx, taskId }) => {
+  withWorker(async ({ c, store, ctx, taskId }) => {
     const { workspace } = ctx.task;
     assert.ok(workspace);
     const design = join(workspace, "design.png");
@@ -241,6 +241,23 @@ test("each image a worker views keeps its own copy, which opens after the source
       assert.equal(page.mime_type, type);
       assert.equal(page.content, bytes.toString("base64"));
     }
+
+    // Chat names each view's file or attachment, and leaves paths to Activity.
+    const items = chatItems(
+      store.get(taskId, "alice"),
+      store.chatEvents(taskId),
+    ).filter((item) => item.kind === "image");
+
+    assert.deepEqual(
+      items.map(({ name, file }) => [name, file]),
+      [
+        ["design.png", first.file],
+        ["design.png", second.file],
+        ["shot.gif", attached.file],
+      ],
+    );
+
+    assert.equal(JSON.stringify(items).includes(workspace), false);
   }));
 
 test("a viewed file that is missing, not an image, too large or outside the task gets no copy", () =>

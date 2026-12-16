@@ -83,6 +83,7 @@ const ICON_NAMES = [
   "stop-solid",
   "folder",
   "folder-x",
+  "image",
   "file",
   "file-diff",
   "file-code",

@@ -4,7 +4,7 @@ import type { Event } from "../../events/types.ts";
 import { compactionTitle } from "../compaction.ts";
 import { failureMessage } from "../failure.ts";
 import type { Sender, Task } from "../model.ts";
-import type { FileVisualPayload } from "../visual-contract.ts";
+import type { FileVisualPayload, ViewedImage } from "../visual-contract.ts";
 import { visualId } from "../visual.ts";
 import { childChatItems, type ChatChild } from "./child-chat.ts";
 import {
@@ -101,6 +101,10 @@ export type ChatVisual = ChatEvent &
     kind: "visual";
   };
 
+/** An image the worker viewed, which the panel reads by its file. */
+export type ChatViewedImage = ChatEvent &
+  Omit<ViewedImage, "bytes"> & { kind: "image" };
+
 export type ChatItem =
   | ChatMessage
   | TurnOutcome
@@ -108,6 +112,7 @@ export type ChatItem =
   | ChatAnswers
   | ChatPlan
   | ChatVisual
+  | ChatViewedImage
   | ChatChild;
 
 const eventFields = (e: Event) => ({
@@ -129,9 +134,30 @@ function failureNote(
   };
 }
 
+/** A viewed image, or the note for a generated one that Chat no longer shows. */
+function imageMarker(
+  e: Event,
+  { viewed_image, generated_image }: EventPayloadMap["tool.completed"],
+): ChatViewedImage | ChatNote | undefined {
+  if (viewed_image) {
+    const { name, file, mime_type } = viewed_image;
+
+    return { kind: "image", ...eventFields(e), name, file, mime_type };
+  }
+
+  return generated_image
+    ? {
+        kind: "note",
+        ...eventFields(e),
+        note: "unsupported",
+        text: "Generated image not shown: images from older versions are no longer supported",
+      }
+    : undefined;
+}
+
 function marker(
   e: Event,
-): ChatNote | ChatPlan | ChatVisual | ChatAnswers | undefined {
+): Exclude<ChatItem, ChatMessage | TurnOutcome | ChatChild> | undefined {
   const fields = eventFields(e);
 
   const note = (note: ChatNote["note"], text: string): ChatNote => ({
@@ -210,12 +236,7 @@ function marker(
       return { kind: "visual", ...fields, id, visual, title, file, mime_type };
     }
 
-    if (view.type === "tool.completed" && view.data.generated_image) {
-      return note(
-        "unsupported",
-        "Generated image not shown: images from older versions are no longer supported",
-      );
-    }
+    if (view.type === "tool.completed") return imageMarker(e, view.data);
 
     if (view.type === "agent.input_decision" && view.data.answers) {
       return {
@@ -280,12 +301,12 @@ function showMessage(
 /**
  * Chat for a task, in order: its conversation (see `conversation`), answers
  * to the worker's questions, plans that left the pinned card, visuals at
- * their latest version where they were first shown, an outcome row where
- * each turn ended, with a failed turn's error, standalone task failures, and
- * small notes for a new session, worktree recreation, compaction, a session
- * limited to less than the task asked for, and older inline visuals and
- * generated images that Chat no longer shows. A compaction's note stands in
- * for the output of the command that ran it.
+ * their latest version where they were first shown, images the worker viewed,
+ * an outcome row where each turn ended, with a failed turn's error, standalone
+ * task failures, and small notes for a new session, worktree recreation,
+ * compaction, a session limited to less than the task asked for, and older
+ * inline visuals and generated images that Chat no longer shows. A
+ * compaction's note stands in for the output of the command that ran it.
  */
 export function chatItems(task: Task, events: Event[]): ChatItem[] {
   const sorted = [...events].sort((a, b) => a.id - b.id);

@@ -356,6 +356,10 @@ the task **Needs input** until that message.
 [Visuals](mcp-reference.md#worker-visuals) a worker shows, such as charts,
 diagrams and images, show in Chat in the panel's theme.
 
+Images a Codex worker views in its workspace or attachments show in Chat as
+thumbnails, with consecutive views in one collapsible row. Each image shows the
+file as it was when the worker viewed it. Activity has its path.
+
 | Composer action                   | Behavior                                               |
 | --------------------------------- | ------------------------------------------------------ |
 | Enter                             | Start an idle task's next turn, or steer during a run. |
