@@ -1,4 +1,5 @@
 import type { ChatVisual } from "../../../../../core/shared/tasks/conversation/chat.ts";
+import type { VisualPage } from "../../../../../core/shared/tasks/visual.ts";
 import { savedVisualDocument, visualThemeCss } from "./visual-document.ts";
 import { pngSize, type RasterImage, type Size } from "./visual-image.ts";
 
@@ -6,10 +7,8 @@ import { pngSize, type RasterImage, type Size } from "./visual-image.ts";
  * A version of a visual as the panel read it: UTF-8 code for HTML and SVG,
  * base64 for PNG and JPEG.
  */
-export type ShownVisual = Pick<
-  ChatVisual,
-  "visual" | "title" | "file" | "mime_type"
-> & { content: string; path: string };
+export type ShownVisual = Pick<ChatVisual, "visual" | "title" | "file"> &
+  Pick<VisualPage, "mime_type" | "path"> & { content: string };
 
 type ExportedVisual = Pick<ShownVisual, "visual" | "title">;
 

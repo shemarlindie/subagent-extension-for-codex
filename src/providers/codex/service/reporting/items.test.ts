@@ -6,15 +6,24 @@ function record(
   ctx: Parameters<typeof recordNativeItem>[0],
   item: Parameters<typeof nativeTool>[0],
   fullEvents: boolean,
+  child?: boolean,
 ) {
-  recordNativeItem(ctx, item, fullEvents, nativeTool(item, new Map()));
+  recordNativeItem(ctx, item, fullEvents, nativeTool(item, new Map()), child);
 }
+
+const viewed = {
+  name: "design.png",
+  file: "design.png",
+  mime_type: "image/png" as const,
+  bytes: 8,
+};
 
 const context = () => ({
   emit: vi.fn(),
   fileChanged: vi.fn(),
   editUnrecorded: vi.fn(),
   fileShown: vi.fn(() => 1),
+  imageViewed: vi.fn(() => viewed),
 });
 
 it("keeps patch contents out of activity and distinguishes native hunks from incomplete paths", () => {
@@ -257,4 +266,22 @@ it("shows a generated image as a visual and records a failed generation as an er
     error: true,
     content: "The image generation usage limit was reached.",
   });
+});
+
+it("keeps a copy of an image the worker viewed, but not of a child's", () => {
+  const ctx = context();
+  const path = "/repo/design.png";
+  const item = { id: "view", type: "imageView", path };
+  const tool = { id: "view", name: "View image", input: { path } };
+
+  record(ctx, item, false);
+
+  expect(ctx.emit.mock.lastCall?.[1]).toEqual({
+    ...tool,
+    viewed_image: viewed,
+  });
+
+  record(ctx, item, false, true);
+  expect(ctx.emit.mock.lastCall?.[1]).toEqual(tool);
+  expect(ctx.imageViewed.mock.calls).toEqual([[path]]);
 });

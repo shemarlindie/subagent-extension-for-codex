@@ -21,4 +21,14 @@ export interface InlineVisualPayload {
   code: string;
 }
 
+/** The stored copy of an image the worker viewed, as it was then. */
+export interface ViewedImage {
+  /** The viewed file's name, or its attachment's title. */
+  name: string;
+  /** The copy's file in the task's `visuals/published` folder. */
+  file: string;
+  mime_type: "image/png" | "image/jpeg" | "image/gif" | "image/webp";
+  bytes: number;
+}
+
 export type AgentVisualPayload = FileVisualPayload | InlineVisualPayload;

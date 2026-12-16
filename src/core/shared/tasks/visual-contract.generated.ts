@@ -22,6 +22,18 @@ const inlineVisualPayloadSchema = z.object({
   code: z.string(),
 });
 
+export const viewedImageSchema = z.object({
+  name: z.string(),
+  file: z.string(),
+  mime_type: z.union([
+    z.literal("image/png"),
+    z.literal("image/jpeg"),
+    z.literal("image/gif"),
+    z.literal("image/webp"),
+  ]),
+  bytes: z.number(),
+});
+
 export const agentVisualPayloadSchema = z.union([
   fileVisualPayloadSchema,
   inlineVisualPayloadSchema,

@@ -131,11 +131,26 @@ function completeNativeTool(
   );
 }
 
+/**
+ * The copy of an image the root worker viewed. Chat shows a child's views by
+ * name in the child's card. Codex reports only views that succeeded.
+ */
+function imageViewFields(
+  ctx: Pick<RunContext, "imageViewed">,
+  item: NativeItem,
+  child: boolean,
+): Partial<EventPayloadMap["tool.completed"]> {
+  if (child || typeof item.path !== "string") return {};
+  const viewed_image = ctx.imageViewed(item.path);
+
+  return viewed_image ? { viewed_image } : {};
+}
+
 /** Emit a native message or the terminal payload of its matching tool. */
 export function recordNativeItem(
   ctx: Pick<
     RunContext,
-    "emit" | "editUnrecorded" | "fileChanged" | "fileShown"
+    "emit" | "editUnrecorded" | "fileChanged" | "fileShown" | "imageViewed"
   >,
   item: NativeItem,
   fullEvents: boolean,
@@ -190,6 +205,9 @@ export function recordNativeItem(
       break;
     case "imageGeneration":
       Object.assign(payload, imageGenerationFields(ctx, item));
+      break;
+    case "imageView":
+      Object.assign(payload, imageViewFields(ctx, item, child));
       break;
     case "fileChange":
       payload.input = fileChanges(ctx, item, fullEvents);

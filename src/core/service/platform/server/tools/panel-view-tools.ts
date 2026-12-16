@@ -210,7 +210,7 @@ export function panelViewTools(c: Control, owner: string) {
     app_get_visual: tool({
       readOnly: true,
       description:
-        "User interface only: a page of a visual the worker showed, by the file its version recorded: UTF-8 text for HTML and SVG, base64 for PNG and JPEG. Pass next_cursor for more content. Fails when the task recorded no such file, or the file is missing or changed.",
+        "User interface only: a page of a visual the worker showed, or of an image it viewed, by the file its event recorded: UTF-8 text for HTML and SVG, base64 for images. Pass next_cursor for more content. Fails when the task recorded no such file, or the file is missing or changed.",
       schema: taskId.extend({
         file: z.string().min(1).max(100),
         cursor: z.string().max(100).optional(),

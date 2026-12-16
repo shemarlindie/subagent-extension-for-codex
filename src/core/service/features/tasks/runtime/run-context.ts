@@ -84,6 +84,7 @@ export function runContext(
     visualShown: (title, path, replaces) =>
       c.visuals.showStaged(t, title, path, replaces),
     fileShown: (title, path) => c.visuals.show(t, title, path),
+    imageViewed: (path) => c.visuals.keepViewed(t, path, c.attachments),
     wrappedUp: wrapUpRecorder(a, planUpdated),
     delta: (messageId, text) => c.drafts.append(t.owner, t.id, messageId, text),
     emit: <K extends EventType, D extends EventPayloadMap[K]>(

@@ -24,6 +24,7 @@ import type {
   Task,
 } from "../../../shared/tasks/model.ts";
 import type { PlanStep } from "../../../shared/tasks/plan-contract.ts";
+import type { ViewedImage } from "../../../shared/tasks/visual-contract.ts";
 import type { WrapUp } from "../../../shared/tasks/wrap-up-contract.ts";
 import type { CheckOptions } from "./cached-read.ts";
 import type { ProviderFolderTrust } from "./folder-trust.ts";
@@ -118,6 +119,12 @@ export interface RunContext {
    * generated image, as a new visual. See `visualShown`.
    */
   fileShown(title: string, path: string): number;
+  /**
+   * Keeps a copy of an image the worker viewed, for its `tool.completed` event
+   * to carry as `viewed_image`. Returns nothing for a file outside the task's
+   * workspace and attachments, or one it couldn't copy.
+   */
+  imageViewed(path: string): ViewedImage | undefined;
   /**
    * Holds the worker's wrap-up for the turn's reply and checks off the plan.
    * A later call replaces it, and a steer taken after it drops it. Throws for

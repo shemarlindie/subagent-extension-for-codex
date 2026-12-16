@@ -41,7 +41,8 @@ export const isChatEvent = (type: string, data: Record<string, unknown>) =>
   CHAT_EVENTS.includes(type) ||
   ((type === "tool.started" || type === "tool.completed") &&
     (data.agent_origin !== undefined || data.child_lifecycle !== undefined)) ||
-  (type === "tool.completed" && data.generated_image === true) ||
+  (type === "tool.completed" &&
+    (data.generated_image === true || data.viewed_image !== undefined)) ||
   (type === "agent.input_decision" && data.answers !== undefined) ||
   (type === "claude.activity" &&
     (data.subtype === "compact_boundary" || data.compact_result === "failed"));

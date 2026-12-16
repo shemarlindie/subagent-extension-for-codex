@@ -1,5 +1,5 @@
 import type { FilePage } from "../attachments/model.ts";
-import type { VisualType } from "./visual-contract.ts";
+import type { ViewedImage, VisualType } from "./visual-contract.ts";
 
 /** A visual's type by its file's extension. */
 export const visualExtensions: Record<string, VisualType> = {
@@ -11,15 +11,18 @@ export const visualExtensions: Record<string, VisualType> = {
   ".jpeg": "image/jpeg",
 };
 
-/** PNG and JPEG visuals show as images, and HTML and SVG in a frame. */
-export const isImageVisual = (type: VisualType) =>
-  type === "image/png" || type === "image/jpeg";
+/** The type of a file in a task's `visuals/published` folder. */
+export type PublishedType = VisualType | ViewedImage["mime_type"];
+
+/** Raster types show as images, and HTML and SVG in a frame. */
+export const isImageVisual = (type: PublishedType) =>
+  type !== "text/html" && type !== "image/svg+xml";
 
 /**
- * A page of a published visual's file, as `app_get_visual` returns it, with the
- * file's absolute path for hosts that open files.
+ * A page of a published visual or viewed image, as `app_get_visual` returns it,
+ * with the file's absolute path for hosts that open files.
  */
-export type VisualPage = FilePage & { mime_type: VisualType; path: string };
+export type VisualPage = FilePage & { mime_type: PublishedType; path: string };
 
 /** The id of a visual's Chat item and conversation message. */
 export const visualId = (visual: number) => `visual_${visual}`;

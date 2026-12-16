@@ -106,6 +106,7 @@ async function context() {
     planUpdated: () => {},
     visualShown: () => 1,
     fileShown: () => 1,
+    imageViewed: () => undefined,
     wrappedUp: () => {},
     delta: (id, text) => deltas.push([id, text]),
   };

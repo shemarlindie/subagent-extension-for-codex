@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { rm, truncate, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { rm, symlink, truncate, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { test } from "vitest";
@@ -184,4 +185,87 @@ test("a replacement gets a new file after an earlier version's file is lost", ()
     const page = (name: string) => c.visuals.page(taskId, name);
     assert.equal((await page(v3)).content, "<svg>3</svg>");
     await assert.rejects(page(v2), /missing or changed/);
+  }));
+
+// The smallest whole PNG and GIF the service accepts, with room for a label.
+const png = (label: string) =>
+  Buffer.from(
+    `\x89PNG\r\n\x1a\n\0\0\0\rIHDR${label}IEND\xaeB\x60\x82`,
+    "latin1",
+  );
+
+const gif = Buffer.from("GIF89a-frames-;", "latin1");
+
+test("each image a worker views keeps its own copy, which opens after the source changes or goes", () =>
+  withWorker(async ({ c, ctx, taskId }) => {
+    const { workspace } = ctx.task;
+    assert.ok(workspace);
+    const design = join(workspace, "design.png");
+
+    const upload = {
+      source: "upload" as const,
+      name: "shot.gif",
+      summary: "A screenshot.",
+      data: gif.toString("base64"),
+    };
+
+    const { attachments } = c;
+
+    attachments.save(
+      taskId,
+      await attachments.prepare(taskId, workspace, [upload], "msg_1"),
+    );
+
+    const view = (path: string) => {
+      const viewed_image = ctx.imageViewed(path);
+      const tool = { name: "View image", input: { path }, viewed_image };
+      ctx.emit("tool.completed", tool);
+      assert.ok(viewed_image, `${path} has no copy.`);
+
+      return viewed_image;
+    };
+
+    await writeFile(design, png("one"));
+    const first = view(design);
+    await writeFile(design, png("two"));
+    const second = view(design);
+    const attached = view(attachments.filePath(taskId, "msg_1", 1));
+    await rm(design);
+
+    for (const [viewed, type, bytes] of [
+      [first, "image/png", png("one")],
+      [second, "image/png", png("two")],
+      [attached, "image/gif", gif],
+    ] as const) {
+      const page = await c.visuals.page(taskId, viewed.file);
+      assert.equal(page.mime_type, type);
+      assert.equal(page.content, bytes.toString("base64"));
+    }
+  }));
+
+test("a viewed file that is missing, not an image, too large or outside the task gets no copy", () =>
+  withWorker(async ({ c, ctx, dir, taskId }) => {
+    const { workspace } = ctx.task;
+    assert.ok(workspace);
+    const outside = join(dir, "outside.png");
+    await writeFile(outside, png("outside"));
+    await symlink(outside, join(workspace, "link.png"));
+    await writeFile(join(workspace, "broken.png"), "not a PNG");
+    await writeFile(join(workspace, "huge.png"), "");
+
+    await truncate(
+      join(workspace, "huge.png"),
+      ATTACHMENT_LIMITS.messageBytes + 1,
+    );
+
+    for (const path of [
+      outside,
+      ...["link.png", "broken.png", "huge.png", "missing.png"].map((name) =>
+        join(workspace, name),
+      ),
+    ]) {
+      assert.equal(ctx.imageViewed(path), undefined, path);
+    }
+
+    assert.equal(existsSync(c.visuals.folders(taskId).published), false);
   }));

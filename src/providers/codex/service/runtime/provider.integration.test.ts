@@ -148,6 +148,7 @@ it.each([
     planUpdated: vi.fn(),
     visualShown: vi.fn(),
     fileShown: vi.fn(() => 1),
+    imageViewed: vi.fn(),
     wrappedUp: vi.fn(),
     sessionOption: vi.fn((key, value) => {
       ctx.task.provider_options = {
@@ -432,6 +433,8 @@ it.each([
           content: "First public part\n\nSecond public part",
         },
       ],
+      ["tool.started", { name: "View image" }],
+      ["tool.completed", { name: "View image" }],
       [
         "tool.completed",
         {
@@ -441,6 +444,9 @@ it.each([
         },
       ],
     ]);
+
+    // The view arrives live and again in the turn's history.
+    expect(ctx.imageViewed).toHaveBeenCalledOnce();
 
     expect(JSON.stringify(vi.mocked(ctx.emit).mock.calls)).not.toContain(
       "private reasoning fixture",
