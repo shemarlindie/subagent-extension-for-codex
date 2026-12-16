@@ -12,14 +12,6 @@ header strong {
 header button {
   white-space: nowrap;
 }
-header .upgrade-guide-text {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-header .upgrade-guide-icon {
-  display: none;
-}
 /* Narrow panels fold the secondary actions into a menu (see the media query below). */
 header .toolbar-menu {
   display: none;
