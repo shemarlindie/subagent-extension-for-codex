@@ -28,7 +28,7 @@ export class ConsoleTransport implements Transport {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-Subagent-Extension-For-Codex": "1",
+        "X-Subagent-Platform": "1",
       },
       body: JSON.stringify(body),
     });

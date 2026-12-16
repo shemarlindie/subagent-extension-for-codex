@@ -4,6 +4,8 @@ render-report/
 test-results/
 dist/
 *.tsbuildinfo
+.subagent-platform/
+# Checkouts from before the rename keep service data and its admin token here.
 .subagent-extension-for-codex/
 .env
 .env.*

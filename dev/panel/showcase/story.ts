@@ -83,9 +83,9 @@ export const story: StoryStep[] = [
       {
         kind: "row",
         icon: "mcp",
-        text: "MCP start_task on subagent_extension_for_codex",
+        text: "MCP start_task on subx",
       },
-      { kind: "app", name: "Subagent Extension for Codex" },
+      { kind: "app", name: "Subagent Platform for Codex" },
       {
         kind: "prose",
         text: "Claude is reviewing the design. I'll keep mapping call sites in the meantime.",

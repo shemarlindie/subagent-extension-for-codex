@@ -141,7 +141,7 @@ test.each([
           headers: {
             Origin: lanOrigin,
             Cookie: session,
-            "X-Subagent-Extension-For-Codex": "1",
+            "X-Subagent-Platform": "1",
             "Content-Type": "application/json",
           },
           body: "{}",

@@ -122,7 +122,7 @@ test("show that the service is updating while it finishes a running turn", async
     headers: {
       Authorization: `Bearer ${CONSOLE_TOKEN}`,
       "Content-Type": "application/json",
-      "X-Subagent-Extension-For-Codex": "1",
+      "X-Subagent-Platform": "1",
     },
     body: "{}",
   });

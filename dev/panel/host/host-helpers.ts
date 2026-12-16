@@ -322,7 +322,7 @@ export function fixtureCall(
 
     // The openers and settings tools return their payload unwrapped.
     const unwrapped =
-      name.includes("open_subagent_extension_for_codex") ||
+      name.includes("open_subagent_platform") ||
       name.endsWith("_settings") ||
       name === "app_save_settings_file";
 

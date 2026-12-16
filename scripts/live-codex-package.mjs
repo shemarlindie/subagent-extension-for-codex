@@ -66,7 +66,7 @@ export async function panel(service, name, args) {
       headers: {
         "Content-Type": "application/json",
         Authorization: "Bearer " + token,
-        "X-Subagent-Extension-For-Codex": "1",
+        "X-Subagent-Platform": "1",
       },
       body: JSON.stringify(args),
     },

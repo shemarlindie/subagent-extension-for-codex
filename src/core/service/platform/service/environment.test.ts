@@ -5,8 +5,6 @@ import { join } from "node:path";
 
 import { test, vi } from "vitest";
 
-import { setting } from "./environment.ts";
-
 /** The data directory lookup of a newly started process. */
 async function startProcess() {
   vi.resetModules();
@@ -34,13 +32,4 @@ test("the default data directory keeps an install that has only the legacy one",
   await mkdir(current);
   assert.equal(running(), legacy);
   assert.equal((await startProcess())(), current);
-});
-
-test("settings read the current name, fall back to the legacy name, and prefer the current one", () => {
-  const current = { SUBAGENT_PLATFORM_TOKEN: "current" };
-  const legacy = { SUBAGENT_EXTENSION_FOR_CODEX_TOKEN: "legacy" };
-
-  assert.equal(setting("TOKEN", current), "current");
-  assert.equal(setting("TOKEN", legacy), "legacy");
-  assert.equal(setting("TOKEN", { ...legacy, ...current }), "current");
 });

@@ -84,7 +84,7 @@ function answerHealth(req: IncomingMessage, res: ServerResponse, ready = true) {
 
   res.end(
     JSON.stringify({
-      service: "subagent-extension-for-codex",
+      service: "subagent-platform",
       status: ready ? "ok" : "starting",
       apiVersion: serviceIdentity().apiVersion,
       proof: healthProof(token, String(req.headers[challengeHeader])),
@@ -238,7 +238,7 @@ test("a failed call gives the service's message and says when a send was rejecte
   );
 });
 
-test("the proxy forwards the directory hint under both header names, up to 4096 characters", async (t) => {
+test("the proxy forwards the directory hint up to 4096 characters", async (t) => {
   const forwarded: unknown[] = [];
 
   const port = await stubService(t, (req, res) => {
@@ -246,10 +246,7 @@ test("the proxy forwards the directory hint under both header names, up to 4096 
     if (req.url === "/health") return answerHealth(req, res);
 
     if (req.url?.endsWith("/get_task")) {
-      forwarded.push([
-        req.headers["x-host-directory"],
-        req.headers["x-codex-host-directory"],
-      ]);
+      forwarded.push(req.headers["x-host-directory"]);
     }
 
     res.end(JSON.stringify({ result: { projects: [] } }));
@@ -269,11 +266,7 @@ test("the proxy forwards the directory hint under both header names, up to 4096 
     });
   }
 
-  // An older service with the same API version reads only the Codex name.
-  assert.deepEqual(forwarded, [
-    ["file%3A%2F%2F%2Fa%20b", "file%3A%2F%2F%2Fa%20b"],
-    [undefined, undefined],
-  ]);
+  assert.deepEqual(forwarded, ["file%3A%2F%2F%2Fa%20b", undefined]);
 });
 
 test(

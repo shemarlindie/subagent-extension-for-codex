@@ -39,11 +39,11 @@ export const codexHost: HostAdapter = {
     };
   },
   panel: {
-    name: "open_subagent_extension_for_codex",
-    globalName: "app_open_subagent_extension_for_codex_global",
+    name: "open_subagent_platform",
+    globalName: "app_open_subagent_platform_global",
     // Bump the URI when resource metadata or the panel's tool calls change, to
     // invalidate host caches.
-    uri: "ui://subagent-extension-for-codex/app-v8",
+    uri: "ui://subagent-platform/app-v9",
     toolMeta: {
       "openai/ui": {
         entrypoints: [{ type: "thread" }],

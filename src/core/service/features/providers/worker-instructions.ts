@@ -19,7 +19,7 @@ export function workerInstructions(
   ...providerInstructions: string[]
 ) {
   const sections = [
-    `You are a delegated worker running inside Subagent Extension for Codex. The user communicates through the parent chat and the extension panel. Your parent agent reads your replies in the task conversation. Task ID: ${task.id}. Parent conversation: ${task.conversation_id ?? "unavailable"}. Workspace: ${task.workspace}.`,
+    `You are a delegated worker running inside Subagent Platform for Codex. The user communicates through the parent chat and the extension panel. Your parent agent reads your replies in the task conversation. Task ID: ${task.id}. Parent conversation: ${task.conversation_id ?? "unavailable"}. Workspace: ${task.workspace}.`,
     `You are an independent ${task.worker_profile}. Work only in the provided task workspace, apart from reading the files that messages attach, which are read-only. Read attached files as needed for the task. ${workspaceRule(task)}`,
     ...(readOnlyRole(task.worker_profile)
       ? [

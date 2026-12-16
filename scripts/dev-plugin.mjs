@@ -25,7 +25,7 @@ const marketplace = JSON.parse(
   readFileSync(".agents/plugins/marketplace.json", "utf8"),
 ).name;
 
-const { name } = JSON.parse(readFileSync("plugins/codex/package.json", "utf8"));
+const { name } = JSON.parse(readFileSync("plugins/codex/plugin.json", "utf8"));
 const plugin = `${name}@${marketplace}`;
 const release = resolve("release/codex");
 const codex = process.env.CODEX_BIN || "codex";

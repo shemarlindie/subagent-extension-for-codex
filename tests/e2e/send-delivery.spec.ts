@@ -74,7 +74,7 @@ firstReplyTest(
           data: {},
           headers: {
             Origin: inProcessService.origin,
-            "X-Subagent-Extension-For-Codex": "1",
+            "X-Subagent-Platform": "1",
           },
         });
 

@@ -177,7 +177,7 @@ async function identified(
     if (req.url === "/health") {
       res.end(
         health(req, "handoff-token", {
-          service: "subagent-extension-for-codex",
+          service: "subagent-platform",
           status: "ok",
           ...identity,
         }),
@@ -477,9 +477,7 @@ test("authentication failure never authorizes auto-start", async (t) => {
   // A service that proves the token but rejects it speaks another protocol.
   const denied = await fake(t, (req, res) => {
     if (req.url === "/health") {
-      res.end(
-        health(req, "wrong", { service: "subagent-extension-for-codex" }),
-      );
+      res.end(health(req, "wrong", { service: "subagent-platform" }));
     } else {
       res.statusCode = 401;
       res.end("{}");
@@ -516,7 +514,7 @@ test(
       res.end(
         req.url === "/health"
           ? health(req, "guessed-token", {
-              service: "subagent-extension-for-codex",
+              service: "subagent-platform",
               status: "ok",
               apiVersion,
             })
@@ -552,7 +550,7 @@ test("launcher waits for an existing service to finish recovery without spawning
 
       res.end(
         health(req, "recovery-token", {
-          service: "subagent-extension-for-codex",
+          service: "subagent-platform",
           status: probes < 3 ? "starting" : "ready",
           apiVersion,
         }),
@@ -594,7 +592,7 @@ test("launcher waits through dropped connections without spawning", async (t) =>
     res.end(
       req.url === "/health"
         ? health(req, "dropped-token", {
-            service: "subagent-extension-for-codex",
+            service: "subagent-platform",
             status: "ok",
             apiVersion,
           })

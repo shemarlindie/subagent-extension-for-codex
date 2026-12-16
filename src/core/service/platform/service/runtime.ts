@@ -2,14 +2,19 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const packageName = "subagent-extension-for-codex";
+/** The checkout's package name. */
+const packageName = "subagent-platform";
+/** The npm scope of each host's package. */
+const packageScope = "@subagent-platform/";
 
 /** Default service port. */
 export const defaultPort = 17317;
 
 function isPackageManifest(path: string) {
   try {
-    return JSON.parse(readFileSync(path, "utf8")).name === packageName;
+    const { name } = JSON.parse(readFileSync(path, "utf8"));
+
+    return name === packageName || String(name).startsWith(packageScope);
   } catch {
     // Missing or unreadable manifests belong to directories between the module and the package.
     return false;
@@ -18,8 +23,8 @@ function isPackageManifest(path: string) {
 
 /**
  * The package root above a module: the nearest directory whose package.json
- * names this package. It holds for source modules, built entries and bundle
- * chunks alike, and never depends on the working directory.
+ * names the checkout or a host's package. It holds for source modules, built
+ * entries and bundle chunks alike, and never depends on the working directory.
  */
 export function findPackageRoot(moduleUrl: string | URL) {
   const start = dirname(fileURLToPath(moduleUrl));

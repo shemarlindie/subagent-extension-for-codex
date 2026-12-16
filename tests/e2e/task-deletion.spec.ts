@@ -258,7 +258,7 @@ test.describe("when the session location cannot be verified", () => {
 
     const headers = {
       Origin: consoleService.origin,
-      "X-Subagent-Extension-For-Codex": "1",
+      "X-Subagent-Platform": "1",
     };
 
     const remove = confirmation.getByRole("button", {

@@ -1,5 +1,5 @@
 {
-  "name": "subagent-extension-for-codex",
+  "name": "@subagent-platform/codex-plugin",
   "description": "Delegate to Claude without leaving Codex.",
   "keywords": [
     "codex",

@@ -449,8 +449,8 @@ export function Host() {
       launch: () =>
         call(
           launch === "global"
-            ? "app_open_subagent_extension_for_codex_global"
-            : "open_subagent_extension_for_codex",
+            ? "app_open_subagent_platform_global"
+            : "open_subagent_platform",
           source === "live" ? {} : fixtureLaunchArgs(current),
         ),
       record,

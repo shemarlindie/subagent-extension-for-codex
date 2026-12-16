@@ -1,7 +1,6 @@
 import { Activity, useLayoutEffect } from "react";
 
-import { PluginRenameNotice } from "../features/plugin-rename/plugin-rename-notice.tsx";
-import { usePluginRename } from "../features/plugin-rename/use-plugin-rename.ts";
+import { DuplicatePluginNotice } from "../features/duplicate-plugin/duplicate-plugin-notice.tsx";
 import { WorkerReadinessNotice } from "../features/providers/worker-readiness-notice.tsx";
 import { TaskInspector } from "../features/tasks/inspector/task-inspector.tsx";
 import { TaskFilters } from "../features/tasks/list/task-filters.tsx";
@@ -13,7 +12,6 @@ import { TaskLayout, useTaskRail } from "./task-layout.tsx";
 export function TasksPage() {
   const rail = useTaskRail();
   const controller = useController();
-  const rename = usePluginRename();
 
   const hiddenTask = useSnapshot((state) =>
     state.browsing ? state.selected : undefined,
@@ -27,15 +25,8 @@ export function TasksPage() {
 
   return (
     <>
-      <Header
-        taskRail={rail}
-        upgradeGuide={rename.dismissed && !rename.duplicate}
-      />
-      <PluginRenameNotice
-        dismissed={rename.dismissed}
-        duplicate={rename.duplicate}
-        onDismiss={rename.dismiss}
-      />
+      <Header taskRail={rail} />
+      <DuplicatePluginNotice />
       <WorkerReadinessNotice />
       <TaskLayout
         rail={rail}

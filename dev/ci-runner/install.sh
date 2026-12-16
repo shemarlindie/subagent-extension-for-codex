@@ -9,8 +9,10 @@ source "$SOURCE/config.sh"
 DIR="$STATE_DIR/bin"
 AGENTS=$HOME/Library/LaunchAgents
 LOGS=$HOME/Library/Logs/ci-runner
-RUNNER=dev.subagent-extension-for-codex.ci-runner
-WATCHER=dev.subagent-extension-for-codex.ci-runner-power
+# Before changing these labels, run --uninstall, which finds agents only by the
+# current ones.
+RUNNER=dev.subagent-platform.ci-runner
+WATCHER=dev.subagent-platform.ci-runner-power
 SLEEPWATCHER=$(brew --prefix)/opt/sleepwatcher/sbin/sleepwatcher
 PATH_VALUE="$(brew --prefix)/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 

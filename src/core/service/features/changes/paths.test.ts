@@ -10,7 +10,7 @@ import { workspaceFilePath } from "./paths.ts";
 // changePath's own rules, such as symlink escapes, are covered with the change store.
 test("workspace file paths resolve to existing files and say why others can't open", async () => {
   const root = await realpath(
-    await mkdtemp(join(tmpdir(), "subagent-extension-for-codex-test-")),
+    await mkdtemp(join(tmpdir(), "subagent-platform-test-")),
   );
 
   onTestFinished(() => rm(root, { recursive: true, force: true }));

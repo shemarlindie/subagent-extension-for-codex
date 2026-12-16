@@ -36,6 +36,9 @@ export function isParentPlugin(id: string) {
   return parentPlugins.includes(id.split("@")[0] ?? "");
 }
 
+/** The parent plugin's MCP server names before and after its rename. */
+const parentServers = ["subagent-extension-for-codex", "subx"];
+
 /** The parent plugin and its service proxy must not load in workers, so they cannot delegate again. */
 export function workerIntegrations(
   config: z.infer<typeof integrationConfig>,
@@ -47,12 +50,15 @@ export function workerIntegrations(
 
   const plugins = Object.keys(config.plugins ?? {}).filter(isParentPlugin);
 
-  const name = "subagent-extension-for-codex";
-  const control = config.mcp_servers?.[name];
+  const servers = Object.entries(config.mcp_servers ?? {}).filter(([name]) =>
+    parentServers.includes(name),
+  );
 
   return {
     plugins: Object.fromEntries(plugins.map((id) => [id, { enabled: false }])),
-    ...(control && { mcp_servers: disabledServers({ [name]: control }) }),
+    ...(servers.length && {
+      mcp_servers: disabledServers(Object.fromEntries(servers)),
+    }),
   };
 }
 

@@ -68,7 +68,7 @@ service.connect().catch(() => {});
 
 const server = new McpServer(
   {
-    name: "subagent-extension-for-codex",
+    name: "subx",
     version: packageVersion,
     icons: productGlyphIcons,
   },
@@ -97,17 +97,9 @@ function serviceTimeout(name: string, args: Record<string, unknown>) {
   return 30000;
 }
 
-/**
- * Forwards the directory hint. An older service with the same API version can
- * still serve the proxy while it drains, and it reads only
- * `X-Codex-Host-Directory`, so the proxy sends both names until the API
- * version changes.
- */
+/** Forwards the directory hint. */
 function hostDirectoryHeaders(directory?: string): Record<string, string> {
-  if (!directory) return {};
-  const value = encodeURIComponent(directory);
-
-  return { "X-Host-Directory": value, "X-Codex-Host-Directory": value };
+  return directory ? { "X-Host-Directory": encodeURIComponent(directory) } : {};
 }
 
 async function serviceTool(
@@ -202,7 +194,7 @@ for (const [name, d] of Object.entries(tools)) {
         fail(error instanceof Error ? error.name : "NonError");
 
         return toolError(
-          `Subagent extension service unavailable: ${String(error)}`,
+          `Subagent Platform service unavailable: ${String(error)}`,
         );
       }
     },

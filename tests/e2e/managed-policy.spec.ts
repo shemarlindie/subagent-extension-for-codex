@@ -46,7 +46,7 @@ test("a model that managed policy later excludes gives way to the default, and t
     },
     headers: {
       Origin: consoleService.origin,
-      "X-Subagent-Extension-For-Codex": "1",
+      "X-Subagent-Platform": "1",
     },
   });
 

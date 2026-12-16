@@ -35,7 +35,7 @@ const mentionSearchToolConfig = {
   },
 };
 
-const claudeMentionUri = "subagent-extension-for-codex://providers/claude";
+const claudeMentionUri = "subagent-platform://providers/claude";
 
 export const mentionSearchSchema = z.strictObject({
   query: z.string().max(128),
@@ -87,7 +87,7 @@ const mentionSearchTerms = [
   "delegate to claude",
   "work",
   "worker",
-  "subagent-extension-for-codex",
+  "subx",
 ];
 
 function searchWords(value: string) {

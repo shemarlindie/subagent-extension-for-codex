@@ -58,20 +58,6 @@
   header #new-task {
     display: none;
   }
-  /* The icon alone is easy to miss, so it takes the warning color. */
-  header #upgrade-guide {
-    width: 32px;
-    height: 32px;
-    padding: 5px;
-    color: var(--warn);
-  }
-  header .upgrade-guide-text {
-    display: none;
-  }
-  header .upgrade-guide-icon {
-    display: grid;
-    place-items: center;
-  }
   header .toolbar-menu,
   header .connection-icon {
     display: inline-flex;

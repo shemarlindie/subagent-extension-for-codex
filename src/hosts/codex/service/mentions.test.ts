@@ -19,7 +19,7 @@ test("stdio mention settings use package-relative .env paths and keep MCP overri
   const packageRoot = "/checkout";
 
   const localEnvironment = {
-    SUBAGENT_PLATFORM_DATA: ".subagent-extension-for-codex/live",
+    SUBAGENT_PLATFORM_DATA: ".subagent-platform/live",
     [mentionTestModeEnv]: "1",
   };
 
@@ -54,8 +54,8 @@ test("composer mention search returns Claude for the server name and provider qu
     "review",
     "Delegate to Claude",
     "worker",
-    "subagent-extension-for-codex",
-    "subagent-extension-for-codex Claude",
+    "subx",
+    "subx Claude",
   ]) {
     assert.equal(
       (
