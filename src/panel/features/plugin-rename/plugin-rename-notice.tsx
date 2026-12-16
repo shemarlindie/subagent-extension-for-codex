@@ -26,7 +26,8 @@ export function PluginRenameNotice({
 
   const dismiss = () => {
     flushSync(onDismiss);
-    focusHeaderGuide();
+    // Focus follows the guide to its header button.
+    document.getElementById("upgrade-guide")?.focus();
   };
 
   return (
@@ -61,13 +62,4 @@ export function PluginRenameNotice({
       </div>
     </Presence>
   );
-}
-
-/** Moves focus to where the guide went: the header button, or the narrow panel's menu. */
-function focusHeaderGuide() {
-  const targets = document.querySelectorAll<HTMLElement>(
-    "header [data-upgrade-guide], header .toolbar-menu",
-  );
-
-  [...targets].find((target) => target.checkVisibility())?.focus();
 }

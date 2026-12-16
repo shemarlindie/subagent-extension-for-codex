@@ -3,7 +3,6 @@ import { useRef } from "react";
 
 import { NewTaskButton } from "../features/delegation/new-task/new-task-button.tsx";
 import { UpgradeGuideButton } from "../features/plugin-rename/upgrade-guide-button.tsx";
-import { openUpgradeGuide } from "../features/plugin-rename/upgrade-guide.ts";
 import { ProjectScope } from "../features/projects/project-scope.tsx";
 import { projectScopeName } from "../features/projects/selectors.ts";
 import { PlanUsageMeter } from "../features/providers/plan-usage-meter.tsx";
@@ -154,11 +153,6 @@ export function Header({ taskRail, upgradeGuide }: HeaderProps) {
             <Menu.Item disabled={blocked} onClick={settings}>
               Settings
             </Menu.Item>
-            {upgradeGuide && (
-              <Menu.Item onClick={() => openUpgradeGuide(controller)}>
-                How to upgrade
-              </Menu.Item>
-            )}
           </MenuPopup>
         </Menu.Root>
         <NewTaskButton disabled={blocked} />
