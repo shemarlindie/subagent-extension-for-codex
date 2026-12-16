@@ -1,6 +1,6 @@
 import type { Controller } from "../../app/state/controller.ts";
 
-/** The guide's section on GitHub. The README and release notes link here too. */
+/** The guide's section on GitHub. Release notes link here too. */
 const upgradeGuideUrl =
   "https://github.com/shemarlindie/subagent-platform/blob/main/MIGRATING.md#switch-to-subagent-platform-for-codex";
 

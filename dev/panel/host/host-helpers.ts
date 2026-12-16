@@ -35,8 +35,6 @@ export type Settings = {
   managedPolicy: string;
   /** Fixtures only; the live service reads the account's plan usage. */
   planUsage: PreviewPlanUsageState;
-  /** Fixtures only; the live service asks the Codex CLI. */
-  duplicatePlugins: boolean;
   /** Fixtures only; lets the preview simulate successful budget updates. */
   successfulBudgetUpdates: boolean;
   /** Fixtures only; delays content reads so loading placeholders can be inspected. */

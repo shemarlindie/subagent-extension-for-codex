@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { PluginInstallCheck } from "../../../core/shared/panel/plugin-installs.ts";
 import {
@@ -15,7 +15,7 @@ const NOTICE = "plugin-rename";
 
 /**
  * The rename notice's state. Browser storage keeps a dismissal across
- * reloads. Each panel load asks the host once whether both plugin IDs are
+ * reloads. Each connection asks the host whether both plugin IDs are
  * installed, and finds none until it answers. The notice shows at once so the
  * page doesn't shift after load.
  */
@@ -28,11 +28,9 @@ export function usePluginRename() {
   );
 
   const [duplicate, setDuplicate] = useState(false);
-  const checked = useRef(false);
 
   useEffect(() => {
-    if (!connected || checked.current) return;
-    checked.current = true;
+    if (!connected) return;
 
     controller
       .tool<PluginInstallCheck>("app_check_plugin_installs")

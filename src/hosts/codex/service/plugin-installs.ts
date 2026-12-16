@@ -18,7 +18,7 @@ const pluginList = z.object({
 });
 
 /** Reads `codex plugin list --json` output. Only installed entries count, enabled or not. */
-export function pluginInstalls(output: unknown): PluginInstallCheck {
+function pluginInstalls(output: unknown): PluginInstallCheck {
   const installed = new Set(
     pluginList.parse(output).installed.map((entry) => entry.pluginId),
   );
@@ -34,17 +34,20 @@ export function pluginInstalls(output: unknown): PluginInstallCheck {
  * Asks the Codex CLI on the service's PATH, in its Codex home, whether both
  * plugin IDs are installed. Finds no duplicate when the check can't run.
  */
-export async function checkPluginInstalls(
-  env: NodeJS.ProcessEnv = process.env,
-): Promise<PluginInstallCheck> {
+export async function checkPluginInstalls(): Promise<PluginInstallCheck> {
   try {
-    const found = await executableOnPath("codex", env, process.platform);
+    const found = await executableOnPath(
+      "codex",
+      process.env,
+      process.platform,
+    );
+
     if (!found) return { duplicate: false };
 
     const { stdout } = await execute(
       found.path,
       ["plugin", "list", "--marketplace", marketplace, "--json"],
-      { env: workerEnvironment(env), timeout: 10_000 },
+      { env: workerEnvironment(process.env), timeout: 10_000 },
     );
 
     return pluginInstalls(JSON.parse(stdout));

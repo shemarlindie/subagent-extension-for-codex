@@ -25,7 +25,7 @@ export const configLayer = z.object({
   disabledReason: z.string().nullish(),
 });
 
-/** The parent plugin's names before and after its rename. Each names its MCP server too. */
+/** The parent plugin's names before and after its rename. */
 export const parentPlugins = [
   "subagent-extension-for-codex",
   "subagent-platform",
@@ -47,15 +47,12 @@ export function workerIntegrations(
 
   const plugins = Object.keys(config.plugins ?? {}).filter(isParentPlugin);
 
-  const controls = Object.entries(config.mcp_servers ?? {}).filter(([name]) =>
-    parentPlugins.includes(name),
-  );
+  const name = "subagent-extension-for-codex";
+  const control = config.mcp_servers?.[name];
 
   return {
     plugins: Object.fromEntries(plugins.map((id) => [id, { enabled: false }])),
-    ...(controls.length > 0 && {
-      mcp_servers: disabledServers(Object.fromEntries(controls)),
-    }),
+    ...(control && { mcp_servers: disabledServers({ [name]: control }) }),
   };
 }
 

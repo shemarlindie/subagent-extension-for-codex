@@ -67,8 +67,6 @@ export type PreviewOptions = {
   managedPolicy?: Partial<Record<"claude" | "codex", ProviderPolicy>>;
   /** Which plan usage the view reports. Normal when unset. */
   planUsage?: PreviewPlanUsageState;
-  /** Reports both plugin IDs installed, for the duplicate warning. */
-  duplicatePlugins?: boolean;
   /** Applies budget changes to fixture tasks instead of rejecting the action. */
   successfulBudgetUpdates?: boolean;
   /** Leaves launch task data to the delayed list read when inspecting loading. */
@@ -456,7 +454,7 @@ export function previewTool(
     app_get_about: options.claudeUnavailable
       ? previewAbout(previewClaudeUnavailable, true)
       : previewAbout(previewClaudeReadiness(options.claudeSignInEnding), false),
-    app_check_plugin_installs: { duplicate: options.duplicatePlugins === true },
+    app_check_plugin_installs: { duplicate: false },
     app_preview_task_deletion: previewTaskDeletion(tasks, args),
     open_subagent_extension_for_codex: openPanel(args, options),
     app_open_subagent_extension_for_codex_global: openPanel(
