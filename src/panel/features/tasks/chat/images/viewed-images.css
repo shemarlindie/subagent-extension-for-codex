@@ -87,6 +87,24 @@
 .viewed-image:not(:has(img)) {
   width: 80px;
 }
+.viewed-image:has(.viewed-image-error) {
+  width: 160px;
+}
+.viewed-image-error {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  box-sizing: border-box;
+  width: 100%;
+  padding-inline: 8px;
+  font-size: 11px;
+}
+.viewed-image-error > span {
+  max-width: 100%;
+}
+.viewed-image-name {
+  color: var(--text);
+}
 .viewed-image:hover {
   border-color: var(--muted);
 }
@@ -187,6 +205,28 @@
   padding: 6px 12px;
   border-radius: var(--radius);
   background: var(--dialog-bg);
+}
+.image-unavailable {
+  display: grid;
+  gap: 8px;
+  box-sizing: border-box;
+  max-width: min(100%, 460px);
+  padding: 14px;
+  border-radius: var(--border-radius-lg);
+  background: var(--dialog-bg);
+}
+.image-unavailable > p {
+  margin: 0;
+  font-weight: 500;
+}
+.image-unavailable > code {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.image-unavailable-actions {
+  display: flex;
+  gap: 8px;
 }
 .image-gallery-stage {
   position: relative;

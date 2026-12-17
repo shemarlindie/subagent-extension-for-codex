@@ -7,10 +7,7 @@ import {
   agentPlanPayloadSchema,
   taskPlanEndedPayloadSchema,
 } from "../tasks/plan-contract.generated.ts";
-import {
-  agentVisualPayloadSchema,
-  viewedImageSchema,
-} from "../tasks/visual-contract.generated.ts";
+import { agentVisualPayloadSchema } from "../tasks/visual-contract.generated.ts";
 import { wrapUpSchema } from "../tasks/wrap-up-contract.generated.ts";
 
 export const eventEnvelopeSchema = z.object({
@@ -59,7 +56,7 @@ const toolCompletedPayloadSchema = toolStartedPayloadSchema.extend({
     .optional(),
   page_url: z.string().optional(),
   generated_image: z.literal(true).optional(),
-  viewed_image: viewedImageSchema.optional(),
+  viewed_image: z.string().optional(),
   content: z.union([z.string(), z.array(activityContentSchema)]).optional(),
 });
 

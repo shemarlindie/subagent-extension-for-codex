@@ -1,9 +1,8 @@
 // A Codex task whose worker views images: six in a row, then one after a
-// message, and one whose copy is missing.
+// message, and two that can't show: one too large and one missing.
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
 import { at, taskBase, timestamps, worktree } from "./scenario-context.ts";
 import { Timeline } from "./timeline.ts";
-import { viewedImage } from "./visual-files.ts";
 
 const landscape =
   "iVBORw0KGgoAAAANSUhEUgAAA8AAAAIcBAMAAADLc9pIAAAAD1BMVEX09vsfOl/f5vL///9Kf9DDSrm8AAAEUElEQVR42u3aQQ2AMBBE0bWABSxgAf+aEEA4EbZM+/55kib7rq1NU1dOAFiABViABViABRiwAAuwAAuwAAswYAEWYAEWYAEWYAEGLMACLMACLMACDFiABViABViABRiwAAuwAAuwAAuwAAMWYAEWYAEWYAEGLMACLMACLMACDFiABViANQR4b6g0LsCAAQMGDFiABViABRgwYMCAAQMGLMACLMCAAQMGDBgwYAEWYAEWYMCAAQMGLMACLMACDBgwYMCAAQMWYEUCH22t+ipgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwb8HbAaAwwYMGDAgAVYgAVYgAEDBgwYMGDAAizAAgwYMGDAgAEDFmABFmABBgwYMGDAAizAAizAgAEDBgwYMGABFmABBgwYMGDAgAELsAALsAADBgwYMGDAgAVYgAUYMGDAgAEDBizAAizAgAEDBgwYMGAB1q3zIcCAAQMGDBgwYMCABRgwYMCAAQMGDBgwYMACLMCAAQMGDBgwYMCABViAAQMGDDjFDjBgwIABAwYMGDBgAQYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMWIABAwYMON0OMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgNPtAAMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMCAAQMGDDjdDjBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIDT7QADBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBrwC8Nx2gAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDDgdmB9gIMGDAgAEDBgwYMGB2gAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDZgfY6MfAWAAbATYCDBgwYMCAAQPGApgdYCPAgAEDBgwYMGDAgNkBNgIMGDBgwIABAwYMGAtgoyU+vut9gAEDBgwYsAALsAALMGDAgAEDBgxYgAVYgAEDBgwYMGDAAizAAizAgAEDBgxYgAVYgAUYMGDAgAEDBizAAizAgAEDBpzZBZcPRkgdlNlxAAAAAElFTkSuQmCC";
@@ -16,20 +15,22 @@ const portrait =
 
 const images = new Timeline("preview-viewed-images", at(190), 9500);
 
-/** A worker's view of a workspace image. Without content, its copy is missing. */
-function view(name: string, content?: string) {
-  const tool = {
-    id: name,
-    name: "View image",
-    input: { path: `/demo/worktrees/${images.taskId}/screens/${name}` },
-  };
+/**
+ * The viewed images' files by path, which the fixture service writes: their
+ * content in base64, and a size to pad them to.
+ */
+export const viewedImageFiles = new Map<
+  string,
+  { content: string; bytes?: number }
+>();
 
+/** A worker's view of an image. Without content, its file is missing. */
+function view(name: string, content?: string, bytes?: number) {
+  const path = `/demo/screens/${name}`;
+  const tool = { id: name, name: "View image", input: { path } };
+  if (content) viewedImageFiles.set(path, { content, bytes });
   images.add("tool.started", tool);
-
-  images.add("tool.completed", {
-    ...tool,
-    viewed_image: viewedImage(images.taskId, name, content),
-  });
+  images.add("tool.completed", { ...tool, viewed_image: path });
 }
 
 function say(text: string) {
@@ -50,8 +51,8 @@ view("profile-mobile.png", portrait);
 view("reports-wide.png", landscape);
 say("The mobile settings screen cuts off its last row. I’ll check it again.");
 view("settings-mobile.png", portrait);
-say("The old export is next.");
-// Its copy was removed by hand, so the thumbnail shows why it can't load.
+say("The poster and the old export are next.");
+view("poster-print.png", landscape, 64 * 1024 * 1024);
 view("settings-old.png");
 
 const reply =

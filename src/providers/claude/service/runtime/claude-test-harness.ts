@@ -138,7 +138,6 @@ export async function context() {
     },
     visualShown: vi.fn(() => 1),
     fileShown: vi.fn(() => 1),
-    imageViewed: vi.fn(),
     wrappedUp: vi.fn(),
     delta: () => {},
   };

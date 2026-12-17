@@ -9,26 +9,18 @@ import {
 import { basename, extname, join, resolve } from "node:path";
 
 import { AttachmentError } from "../../../shared/attachments/attachment-error.ts";
-import {
-  fileMime,
-  mimeExtension,
-} from "../../../shared/attachments/file-type.ts";
+import { fileMime } from "../../../shared/attachments/file-type.ts";
 import { ATTACHMENT_LIMITS } from "../../../shared/attachments/model.ts";
 import { eventPayload } from "../../../shared/events/payload.ts";
 import type { Task } from "../../../shared/tasks/model.ts";
-import type {
-  ViewedImage,
-  VisualType,
-} from "../../../shared/tasks/visual-contract.ts";
+import type { VisualType } from "../../../shared/tasks/visual-contract.ts";
 import {
   isImageVisual,
   visualExtensions,
-  type PublishedType,
   type VisualPage,
 } from "../../../shared/tasks/visual.ts";
-import { logError, logEvent } from "../../platform/logging/logger.ts";
+import { logEvent } from "../../platform/logging/logger.ts";
 import { filePage } from "../attachments/attachment-page.ts";
-import type { Attachments } from "../attachments/attachments.ts";
 import { ReportingInputError } from "../providers/reporting/reporting-input-error.ts";
 import type { Store } from "../tasks/storage/store.ts";
 import type { TaskFolders } from "../tasks/storage/task-folders.ts";
@@ -65,29 +57,8 @@ function fileStem(source: string) {
   return [...safe].slice(0, 40).join("").trim() || "visual";
 }
 
-/** A regular file's bytes, within the size limit. */
-function readSource(source: string) {
-  const info = statSync(source);
-
-  if (!info.isFile()) {
-    throw new ReportingInputError(`${basename(source)} isn't a file.`);
-  }
-
-  if (info.size > MAX_BYTES) {
-    throw new ReportingInputError(
-      `The file is over the ${MAX_BYTES / 1024 / 1024} MB limit.`,
-    );
-  }
-
-  return readFileSync(source);
-}
-
-const isViewedType = (type?: string): type is ViewedImage["mime_type"] =>
-  type !== undefined &&
-  ["image/png", "image/jpeg", "image/gif", "image/webp"].includes(type);
-
 /** Whether the bytes are what their type says: a whole image, or UTF-8 text. */
-const validContent = (bytes: Buffer, type: PublishedType, name: string) =>
+const validContent = (bytes: Buffer, type: VisualType, name: string) =>
   fileMime(bytes, name) === (isImageVisual(type) ? type : undefined);
 
 // The task data subfolders that hold the worker's files and shown copies.
@@ -98,8 +69,7 @@ const PUBLISHED = ["visuals", "published"];
  * The visuals workers show, as files in their task's data folder. The worker
  * writes a file to `visuals/staging`, and showing it copies it to
  * `visuals/published`, which only the service writes, so a published version
- * never changes. Each version's `agent.visual` event records its file. Copies
- * of images a worker viewed go there too, recorded by the view's tool event.
+ * never changes. Each version's `agent.visual` event records its file.
  */
 export class Visuals {
   constructor(
@@ -184,7 +154,19 @@ export class Visuals {
       );
     }
 
-    const bytes = readSource(source);
+    const info = statSync(source);
+
+    if (!info.isFile()) {
+      throw new ReportingInputError(`${basename(source)} isn't a file.`);
+    }
+
+    if (info.size > MAX_BYTES) {
+      throw new ReportingInputError(
+        `The file is over the ${MAX_BYTES / 1024 / 1024} MB limit.`,
+      );
+    }
+
+    const bytes = readFileSync(source);
 
     if (!validContent(bytes, type, source)) {
       throw new ReportingInputError(
@@ -195,11 +177,13 @@ export class Visuals {
     }
 
     const visual = replaces ?? shownBefore + 1;
+    const published = this.tasks.create(t.id, ...PUBLISHED);
     // The version label is for people browsing the folder. The UUID keeps
     // each file new, even when another version's file is gone.
     const version = this.store.visualVersions(t.id, visual) + 1;
     const file = `${fileStem(source)}--v${version}--${randomUUID()}${storedExtension[type]}`;
-    const target = this.publish(t.id, file, bytes);
+    const target = join(published, file);
+    writeFileSync(target, bytes, { mode: 0o600, flag: "wx" });
 
     try {
       this.store.recordEffect(() => {
@@ -224,80 +208,14 @@ export class Visuals {
     return visual;
   }
 
-  /** Writes a new published file and returns its path. */
-  private publish(taskId: string, file: string, bytes: Buffer) {
-    const target = join(this.tasks.create(taskId, ...PUBLISHED), file);
-    writeFileSync(target, bytes, { mode: 0o600, flag: "wx" });
-
-    return target;
-  }
-
-  /**
-   * Copies an image the worker viewed to `visuals/published`, so Chat can show
-   * it as it was. The file must be in the task's workspace or attachments once
-   * links resolve. A view never fails over its copy, so this returns nothing
-   * and logs why when it can't make one.
-   */
-  keepViewed(
-    t: Task,
-    path: string,
-    attachments: Attachments,
-  ): ViewedImage | undefined {
-    try {
-      const source = realpathSync(path);
-
-      const holds = (folder?: string) => {
-        const root = folder && realPath(folder);
-
-        return Boolean(root && within(root, source));
-      };
-
-      const attached = holds(attachments.folder(t.id));
-
-      if (!attached && !holds(t.workspace)) {
-        logEvent("info", "visuals.view_outside_task", { task_id: t.id });
-
-        return undefined;
-      }
-
-      const bytes = readSource(source);
-      const type = fileMime(bytes, source);
-
-      if (!isViewedType(type)) {
-        throw new ReportingInputError("The file isn't a whole image.");
-      }
-
-      const stored = basename(source);
-
-      // A stored attachment's file name holds its message's id.
-      const name =
-        (attached &&
-          attachments.list(t.id).find(({ file }) => file === stored)?.title) ||
-        basename(path);
-
-      const file = `${fileStem(name)}--${randomUUID()}${mimeExtension(type)}`;
-      this.publish(t.id, file, bytes);
-
-      return { name, file, mime_type: type, bytes: bytes.length };
-    } catch (error) {
-      logError("visuals.view_not_kept", error, { task_id: t.id });
-
-      return undefined;
-    }
-  }
-
-  /** A page of a published file and its path, by its file name. */
+  /** A page of a published version and its path, by its file name. */
   async page(
     taskId: string,
     file: string,
     cursor?: string,
   ): Promise<VisualPage> {
     const event = this.store.visualEvent(taskId, file);
-
-    const visual =
-      event &&
-      (eventPayload(event, "agent.visual") ??
-        eventPayload(event, "tool.completed")?.viewed_image);
+    const visual = event && eventPayload(event, "agent.visual");
 
     if (!visual || !("file" in visual)) {
       throw new AttachmentError("This task has no visual with that file.");
@@ -322,7 +240,7 @@ export class Visuals {
     // The service wrote the file, so something else removed or changed it.
     if (page.state === "unavailable") {
       logEvent("warn", "visuals.unavailable", { task_id: taskId, file });
-      throw new AttachmentError("The file is missing or changed.");
+      throw new AttachmentError("The visual's file is missing or changed.");
     }
 
     return { ...page, mime_type, path };

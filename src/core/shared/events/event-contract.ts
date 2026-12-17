@@ -4,10 +4,7 @@ import type {
   AgentPlanPayload,
   TaskPlanEndedPayload,
 } from "../tasks/plan-contract.ts";
-import type {
-  AgentVisualPayload,
-  ViewedImage,
-} from "../tasks/visual-contract.ts";
+import type { AgentVisualPayload } from "../tasks/visual-contract.ts";
 import type { WrapUp } from "../tasks/wrap-up-contract.ts";
 
 export interface EventEnvelope {
@@ -52,8 +49,8 @@ interface ToolCompletedPayload extends ToolStartedPayload {
   page_url?: string;
   /** An older Codex generated image, which Chat no longer shows. */
   generated_image?: true;
-  /** An image the worker viewed, which Chat shows. */
-  viewed_image?: ViewedImage;
+  /** The path of an image the worker viewed, which Chat shows. */
+  viewed_image?: string;
   content?: string | ActivityContent[];
 }
 

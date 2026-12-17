@@ -210,9 +210,8 @@ test("Chat puts outcome rows where turns end, with a failure's error, and notes 
       if (item.kind === "plan") return [item.kind, item.steps[0]?.content];
       if (item.kind === "visual") return [item.kind, item.title];
 
-      if (item.kind === "child" || item.kind === "image") {
-        return [item.kind, item.name];
-      }
+      if (item.kind === "child") return [item.kind, item.name];
+      if (item.kind === "image") return [item.kind, item.path];
 
       return [item.kind, item.kind === "note" ? item.note : item.from];
     }),

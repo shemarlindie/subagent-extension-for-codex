@@ -15,7 +15,6 @@ const context = () => ({
   fileChanged: vi.fn(),
   editUnrecorded: vi.fn(),
   fileShown: vi.fn(() => 1),
-  imageViewed: vi.fn(),
 });
 
 it("keeps patch contents out of activity and distinguishes native hunks from incomplete paths", () => {

@@ -64,7 +64,7 @@ export function CopyButton({
         name={copied ? "check" : "copy"}
         size={iconSize ?? (iconOnly ? 8 : 14)}
       />
-      {!iconOnly && (copied ? "Copied" : "Copy")}
+      {!iconOnly && feedbackLabel}
     </Button>
   );
 

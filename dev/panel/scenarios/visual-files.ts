@@ -1,9 +1,6 @@
 // Published visual versions and their files, which the fixture service stores so
 // the panel can read them.
-import type {
-  FileVisualPayload,
-  ViewedImage,
-} from "../../../src/core/shared/tasks/visual-contract.ts";
+import type { FileVisualPayload } from "../../../src/core/shared/tasks/visual-contract.ts";
 import {
   isImageVisual,
   visualExtensions,
@@ -22,13 +19,6 @@ export const sparklinePng =
 /** The versions published so far, by `<task id>/<visual>`. */
 const versions = new Map<string, number>();
 let published = 0;
-
-/** A fixed UUID for the next published file. */
-function publishedId() {
-  published += 1;
-
-  return `00000000-0000-4000-8000-${String(published).padStart(12, "0")}`;
-}
 
 /**
  * A version's `agent.visual` payload for a staged file, keeping its content
@@ -50,7 +40,9 @@ export function fileVisual(
   const key = `${taskId}/${visual}`;
   const version = (versions.get(key) ?? 0) + 1;
   versions.set(key, version);
-  const file = `${source.slice(0, dot)}--v${version}--${publishedId()}${extension}`;
+  published += 1;
+  const uuid = `00000000-0000-4000-8000-${String(published).padStart(12, "0")}`;
+  const file = `${source.slice(0, dot)}--v${version}--${uuid}${extension}`;
   const payload = { visual, title, file, mime_type, bytes: 0 };
   if (content === undefined) return payload satisfies FileVisualPayload;
   previewVisualFiles.set(`${taskId}/${file}`, content);
@@ -60,24 +52,4 @@ export function fileVisual(
     : new TextEncoder().encode(content).length;
 
   return payload satisfies FileVisualPayload;
-}
-
-/**
- * The copy of a PNG image a worker viewed, keeping its content for the fixture
- * service. Without content, its file is missing.
- */
-export function viewedImage(
-  taskId: string,
-  source: string,
-  content?: string,
-): ViewedImage {
-  const file = `${source.replace(/\.png$/, "")}--${publishedId()}.png`;
-  if (content) previewVisualFiles.set(`${taskId}/${file}`, content);
-
-  return {
-    name: source,
-    file,
-    mime_type: "image/png",
-    bytes: content ? atob(content).length : 0,
-  };
 }

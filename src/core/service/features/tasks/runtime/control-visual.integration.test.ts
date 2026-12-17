@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { rm, symlink, truncate, writeFile } from "node:fs/promises";
+import { rm, truncate, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { test } from "vitest";
@@ -7,6 +7,7 @@ import { test } from "vitest";
 import { ATTACHMENT_LIMITS } from "../../../../shared/attachments/model.ts";
 import { eventPayload } from "../../../../shared/events/payload.ts";
 import { chatItems } from "../../../../shared/tasks/conversation/chat.ts";
+import { viewedImagePage } from "../../attachments/viewed-image.ts";
 import type { RunContext } from "../../providers/types.ts";
 import { pollMessages } from "../conversation/message-poll.ts";
 import { input, setup, TestProvider, until } from "./control-test-harness.ts";
@@ -186,10 +187,10 @@ test("a replacement gets a new file after an earlier version's file is lost", ()
     await assert.rejects(page(v2), /missing or changed/);
   }));
 
-test("a viewed image keeps its copy after the source goes, and a file outside the task gets none", () =>
-  withWorker(async ({ c, store, ctx, dir, taskId }) => {
-    const { workspace } = ctx.task;
-    assert.ok(workspace);
+test("a viewed image reads from anywhere on disk, but only by a path the worker viewed", () =>
+  withWorker(async ({ store, ctx, dir, taskId }) => {
+    const viewed = join(dir, "viewed.png");
+    const other = join(dir, "other.png");
 
     // The smallest whole PNG the service accepts.
     const png = Buffer.from(
@@ -197,48 +198,16 @@ test("a viewed image keeps its copy after the source goes, and a file outside th
       "latin1",
     );
 
-    const upload = {
-      source: "upload" as const,
-      name: "shot.png",
-      summary: "A screenshot.",
-      data: png.toString("base64"),
-    };
+    await writeFile(viewed, png);
+    await writeFile(other, png);
+    ctx.emit("tool.completed", { name: "View image", viewed_image: viewed });
 
-    const { attachments } = c;
+    const read = (path: string) => viewedImagePage(store, taskId, path);
+    assert.equal((await read(viewed)).content, png.toString("base64"));
+    await assert.rejects(read(other), /didn't view/);
 
-    attachments.save(
-      taskId,
-      await attachments.prepare(taskId, workspace, [upload], "msg_1"),
-    );
-
-    const design = join(workspace, "design.png");
-    await writeFile(design, png);
-
-    for (const path of [design, attachments.filePath(taskId, "msg_1", 1)]) {
-      const viewed_image = ctx.imageViewed(path);
-      ctx.emit("tool.completed", { name: "View image", viewed_image });
-    }
-
-    await rm(design);
-
-    const images = chatItems(
-      store.get(taskId, "alice"),
-      store.chatEvents(taskId),
-    ).filter((item) => item.kind === "image");
-
-    assert.deepEqual(
-      images.map(({ name }) => name),
-      ["design.png", "shot.png"],
-    );
-
-    for (const { file } of images) {
-      const { content } = await c.visuals.page(taskId, file);
-      assert.equal(content, upload.data);
-    }
-
-    const outside = join(dir, "outside.png");
-    const link = join(workspace, "link.png");
-    await writeFile(outside, png);
-    await symlink(outside, link);
-    assert.equal(ctx.imageViewed(link), undefined);
+    await truncate(viewed, 10 * 1024 * 1024 + 1);
+    await assert.rejects(read(viewed), /Too large to show \(10 MB\)/);
+    await rm(viewed);
+    assert.equal((await read(viewed)).state, "unavailable");
   }));

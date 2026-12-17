@@ -8,6 +8,7 @@ import {
   READ_COMPLETED_PAGE_SIZE,
   readCompletedModes,
 } from "../../../../shared/tasks/read-completed-pages.ts";
+import { viewedImagePage } from "../../../features/attachments/viewed-image.ts";
 import { workspaceFilePath } from "../../../features/changes/paths.ts";
 import { chatRead } from "../../../features/tasks/conversation/chat-read.ts";
 import { pendingUpdates } from "../../../features/tasks/conversation/parent-updates.ts";
@@ -210,13 +211,29 @@ export function panelViewTools(c: Control, owner: string) {
     app_get_visual: tool({
       readOnly: true,
       description:
-        "User interface only: a page of a visual the worker showed, or of an image it viewed, by the file its event recorded: UTF-8 text for HTML and SVG, base64 for images. Pass next_cursor for more content. Fails when the task recorded no such file, or the file is missing or changed.",
+        "User interface only: a page of a visual the worker showed, by the file its version recorded: UTF-8 text for HTML and SVG, base64 for PNG and JPEG. Pass next_cursor for more content. Fails when the task recorded no such file, or the file is missing or changed.",
       schema: taskId.extend({
         file: z.string().min(1).max(100),
         cursor: z.string().max(100).optional(),
       }),
       run: (a) =>
         c.visuals.page(c.store.get(a.task_id, owner).id, a.file, a.cursor),
+    }),
+    app_get_viewed_image: tool({
+      readOnly: true,
+      description:
+        "User interface only: a base64 page of an image the task's worker viewed, as it is on disk now, by the path its event recorded. state is unavailable when the file is missing. Pass next_cursor for more content. Fails when the worker didn't view that path, or the file is too large or not an image.",
+      schema: taskId.extend({
+        path: z.string().min(1).max(maxPathLength),
+        cursor: z.string().max(100).optional(),
+      }),
+      run: (a) =>
+        viewedImagePage(
+          c.store,
+          c.store.get(a.task_id, owner).id,
+          a.path,
+          a.cursor,
+        ),
     }),
     app_get_task_file_path: tool({
       readOnly: true,

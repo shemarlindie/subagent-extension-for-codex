@@ -2,6 +2,7 @@ import type { ChatViewedImage } from "../../../../../core/shared/tasks/conversat
 import { buttonClass } from "../../../../shared/components/button/button.tsx";
 import { Icon } from "../../../../shared/components/icons/icons.tsx";
 import { LoadingSpinner } from "../../../../shared/components/loading-spinner/loading-spinner.tsx";
+import { fileName } from "../../../file-preview/file-format.ts";
 import { useViewedImage, type ImageReads } from "./use-viewed-image.ts";
 
 type ViewedImageThumbnailProps = {
@@ -13,7 +14,7 @@ type ViewedImageThumbnailProps = {
   onOpen: (image: ChatViewedImage) => void;
 };
 
-/** A small preview that opens its image in the gallery. */
+/** A small preview, or why there is none, that opens its image in the gallery. */
 export function ViewedImageThumbnail({
   taskId,
   image,
@@ -23,18 +24,24 @@ export function ViewedImageThumbnail({
 }: ViewedImageThumbnailProps) {
   const { read } = useViewedImage(taskId, image, reads);
   const { error, loaded } = read ?? {};
+  const name = fileName(image.path);
 
   return (
     <button
       type="button"
       className={buttonClass("ghost", { className: "viewed-image" })}
       data-arriving={arriving || undefined}
-      aria-label={`Open ${image.name}`}
-      title={error}
+      aria-label={error ? `Open ${name}. ${error}` : `Open ${name}`}
       onClick={() => onOpen(image)}
     >
       {loaded && <img src={loaded.source} alt="" />}
-      {error && <Icon name="alert-triangle" size={16} />}
+      {error && (
+        <span className="viewed-image-error">
+          <Icon name="image-off" size={16} />
+          <span className="viewed-image-name text-ellipsis">{name}</span>
+          <span className="text-ellipsis">{error}</span>
+        </span>
+      )}
       {!loaded && !error && <LoadingSpinner />}
     </button>
   );

@@ -4,7 +4,7 @@ import type { Event } from "../../events/types.ts";
 import { compactionTitle } from "../compaction.ts";
 import { failureMessage } from "../failure.ts";
 import type { Sender, Task } from "../model.ts";
-import type { FileVisualPayload, ViewedImage } from "../visual-contract.ts";
+import type { FileVisualPayload } from "../visual-contract.ts";
 import { visualId } from "../visual.ts";
 import { childChatItems, type ChatChild } from "./child-chat.ts";
 import {
@@ -101,9 +101,8 @@ export type ChatVisual = ChatEvent &
     kind: "visual";
   };
 
-/** An image the worker viewed, which the panel reads by its file. */
-export type ChatViewedImage = ChatEvent &
-  Omit<ViewedImage, "bytes"> & { kind: "image" };
+/** An image the worker viewed, which the panel reads from its path. */
+export type ChatViewedImage = ChatEvent & { kind: "image"; path: string };
 
 export type ChatItem =
   | ChatMessage
@@ -217,9 +216,7 @@ function marker(
     const { viewed_image, generated_image } = view.data;
 
     if (viewed_image) {
-      const { name, file, mime_type } = viewed_image;
-
-      return { kind: "image", ...fields, name, file, mime_type };
+      return { kind: "image", ...fields, path: viewed_image };
     }
 
     if (generated_image) {

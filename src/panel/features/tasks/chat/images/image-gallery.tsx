@@ -15,8 +15,9 @@ import { Icon } from "../../../../shared/components/icons/icons.tsx";
 import { LoadingSpinner } from "../../../../shared/components/loading-spinner/loading-spinner.tsx";
 import { StepNav } from "../../../../shared/components/step-nav/step-nav.tsx";
 import { errorMessage } from "../../../../shared/utils/error-message.ts";
+import { fileName } from "../../../file-preview/file-format.ts";
 import { saveProblem } from "../visual/visual-export.ts";
-import { base64Bytes } from "../visual/visual-image.ts";
+import { ImageUnavailable } from "./image-unavailable.tsx";
 import { ImageZoomControls } from "./image-zoom-controls.tsx";
 import { useImageZoom } from "./use-image-zoom.ts";
 import { useViewedImage, type ImageReads } from "./use-viewed-image.ts";
@@ -47,6 +48,7 @@ export function ImageGallery({
   const { read, pending } = useViewedImage(taskId, current, reads);
   const { error, loaded } = read ?? {};
   const { zoom, width, zoomTo } = useImageZoom(stage, read);
+  const name = fileName(current.path);
   const index = images.findIndex(({ id }) => id === current.id);
 
   function show(image: ChatViewedImage) {
@@ -74,12 +76,10 @@ export function ImageGallery({
 
   async function download() {
     if (pending || !loaded) return;
-    const { name, mime_type: type } = current;
     setNote(undefined);
 
     try {
-      const file = new File([base64Bytes(loaded.content)], name, { type });
-      setNote(await saveProblem(controller.transport, file));
+      setNote(await saveProblem(controller.transport, loaded.file));
     } catch (error) {
       setNote(errorMessage(error));
     }
@@ -102,7 +102,7 @@ export function ImageGallery({
         {loaded && (
           <img
             src={loaded.source}
-            alt={current.name}
+            alt={name}
             draggable={false}
             style={
               {
@@ -114,9 +114,11 @@ export function ImageGallery({
           />
         )}
         {error && !pending && (
-          <p className="image-gallery-note form-error" role="alert">
-            {error}
-          </p>
+          <ImageUnavailable
+            path={current.path}
+            reason={error}
+            onClose={onClose}
+          />
         )}
         {pending && (
           <div className="image-gallery-loading">
@@ -132,7 +134,7 @@ export function ImageGallery({
       {/* Unavailable buttons keep focus, so the arrow keys still step. */}
       <footer className="image-gallery-bar">
         <Dialog.Title className="image-gallery-name text-ellipsis">
-          {current.name}
+          {name}
         </Dialog.Title>
         <StepNav
           label="Viewed images"

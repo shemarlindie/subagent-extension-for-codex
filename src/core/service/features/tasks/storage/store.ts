@@ -10,7 +10,6 @@ import {
   gt,
   inArray,
   max,
-  or,
   sql,
   type SQL,
 } from "drizzle-orm";
@@ -478,24 +477,33 @@ export class Store {
     ])[0];
   }
 
-  /** The event that recorded a published visual or viewed image's file. */
+  /** The `agent.visual` event that recorded a published file. */
   visualEvent(id: string, file: string): Event | undefined {
     return readEvents(
       this.orm,
       id,
-      or(
-        and(
-          eq(events.type, "agent.visual"),
-          eq(sql`json_extract(${events.data}, '$.file')`, file),
-        ),
-        and(
-          eq(events.type, "tool.completed"),
-          eq(events.chat, true),
-          eq(sql`json_extract(${events.data}, '$.viewed_image.file')`, file),
-        ),
+      and(
+        eq(events.type, "agent.visual"),
+        eq(sql`json_extract(${events.data}, '$.file')`, file),
       ),
       1,
     )[0];
+  }
+
+  /** Whether the task's worker viewed the image at this path. */
+  viewedImage(id: string, path: string): boolean {
+    return (
+      readEvents(
+        this.orm,
+        id,
+        and(
+          eq(events.type, "tool.completed"),
+          eq(events.chat, true),
+          eq(sql`json_extract(${events.data}, '$.viewed_image')`, path),
+        ),
+        1,
+      ).length > 0
+    );
   }
 
   /** How many versions of a visual the task has recorded. */

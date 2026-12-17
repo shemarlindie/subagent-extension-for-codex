@@ -84,6 +84,7 @@ const ICON_NAMES = [
   "folder",
   "folder-x",
   "image",
+  "image-off",
   "file",
   "file-diff",
   "file-code",

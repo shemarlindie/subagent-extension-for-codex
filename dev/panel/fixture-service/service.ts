@@ -11,6 +11,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  truncateSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -34,6 +35,7 @@ import {
   type Turn,
 } from "../scenarios/change-fixtures.ts";
 import { previewEvents, previewTasks } from "../scenarios/fixtures.ts";
+import { viewedImageFiles } from "../scenarios/viewed-image-scenarios.ts";
 import { previewVisualFiles } from "../scenarios/visual-files.ts";
 import { replayRecordedEdits } from "./replay-edits.ts";
 
@@ -264,17 +266,14 @@ function seedAttachments(control: Control) {
 }
 
 /**
- * Stores the files of fixture visuals and viewed images in their tasks' data
- * folders and records their events. One without content has no file.
+ * Stores the fixture visuals' files in their tasks' data folders and records
+ * their versions. A version without content has no file.
  */
 function seedVisuals(control: Control) {
   for (const event of previewEvents) {
-    const visual =
-      eventPayload(event, "agent.visual") ??
-      eventPayload(event, "tool.completed")?.viewed_image;
-
-    if (!visual || !("file" in visual)) continue;
-    const { file, mime_type } = visual;
+    const data = eventPayload(event, "agent.visual");
+    if (!data || !("file" in data)) continue;
+    const { file, mime_type } = data;
     const content = previewVisualFiles.get(`${event.task_id}/${file}`);
 
     if (content !== undefined) {
@@ -288,7 +287,33 @@ function seedVisuals(control: Control) {
     }
 
     const task = previewTasks.find(({ id }) => id === event.task_id);
-    if (task) control.store.eventOpaque(task, event.type, event.data);
+    if (task) control.store.event(task, "agent.visual", data);
+  }
+}
+
+/** Where the fixture store keeps the file of a viewed image's path. */
+const viewedImagePath = (directory: string, path: string) =>
+  join(directory, "viewed", path);
+
+/** Stores the viewed images' files and records their events with real paths. */
+function seedViewedImages({ store, directory }: FixtureStore) {
+  for (const event of previewEvents) {
+    const viewed = eventPayload(event, "tool.completed")?.viewed_image;
+    const task = previewTasks.find(({ id }) => id === event.task_id);
+    if (!viewed || !task) continue;
+    const path = viewedImagePath(directory, viewed);
+    const file = viewedImageFiles.get(viewed);
+
+    if (file) {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, file.content, "base64");
+      if (file.bytes) truncateSync(path, file.bytes);
+    }
+
+    store.event(task, "tool.completed", {
+      name: "View image",
+      viewed_image: path,
+    });
   }
 }
 
@@ -309,6 +334,7 @@ function fixtureStore() {
   for (const task of previewTasks) store.save(structuredClone(task));
   seedAttachments(control);
   seedVisuals(control);
+  seedViewedImages(current);
 
   return current;
 }
@@ -359,7 +385,9 @@ export async function fixtureServiceTool(
     fixture.control,
     task?.owner ?? "preview",
     name,
-    args,
+    name === "app_get_viewed_image"
+      ? { ...args, path: viewedImagePath(fixture.directory, String(args.path)) }
+      : args,
     "user",
   );
 }
