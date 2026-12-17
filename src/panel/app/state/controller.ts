@@ -533,7 +533,7 @@ export class Controller {
     args: Record<string, unknown> = {},
     signal?: AbortSignal,
   ) {
-    if (this.disposed) throw new Error("The console has closed.");
+    if (this.disposed) throw new Error("The panel has closed.");
 
     return this.timing.fetch(panelLoadOperation(name), () =>
       this.transport.tool<T>(name, args, signal),

@@ -1,4 +1,7 @@
-import { providerMetadata } from "../providers/metadata.ts";
+import {
+  modelSearchKeywords,
+  providerMetadata,
+} from "../providers/metadata.ts";
 import {
   modelProvider,
   splitModel,
@@ -42,12 +45,14 @@ export interface ScopeInput {
 const modelOption = (
   model: ModelChoice,
   value: string,
+  provider: string,
   group?: string,
 ): SettingOption => ({
   value,
   label: model.displayName,
   description: model.description || undefined,
   ...(group ? { group } : {}),
+  keywords: modelSearchKeywords(provider),
 });
 
 /**
@@ -73,6 +78,7 @@ function profileChoices(catalogs: Catalog[], saved: string, provider: string) {
       modelOption(
         model,
         model === match ? saved : taggedModel(provider, model.value),
+        provider,
         group,
       ),
     );
@@ -150,7 +156,7 @@ function modelScope(
   const owner = modelProvider(saved, catalogs);
 
   const choices = providerScope
-    ? models.map((model) => modelOption(model, model.value))
+    ? models.map((model) => modelOption(model, model.value, scope))
     : profileChoices(catalogs, saved, provider);
 
   const label = titleCase(scope);

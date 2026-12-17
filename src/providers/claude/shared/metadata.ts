@@ -8,6 +8,7 @@ import {
 
 export const claudeMetadata = {
   displayName: "Claude",
+  searchKeywords: ["claude", "anthropic", "claude code"],
   cliName: "Claude Code",
   signInCommand: "claude auth login",
   defaultEffortLevels: reasoningLevels.filter(

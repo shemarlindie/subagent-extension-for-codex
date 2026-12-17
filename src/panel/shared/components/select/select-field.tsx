@@ -23,6 +23,8 @@ export type SelectOption = {
   group?: string;
   /** What search matches in place of `value`, such as a model ID without its provider tag. */
   searchValue?: string;
+  /** Other words search matches from their start, such as a model's provider. */
+  keywords?: string[];
   /** Searchable lists only. A disclosure toggles its nested options without selecting a value. */
   disclosure?: { expanded: boolean; toggle: () => void };
   nested?: "collapsed" | "expanded";

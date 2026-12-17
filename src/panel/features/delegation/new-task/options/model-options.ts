@@ -1,3 +1,4 @@
+import { modelSearchKeywords } from "../../../../../core/shared/providers/metadata.ts";
 import {
   splitModel,
   taggedModel,
@@ -9,8 +10,9 @@ import { providerName } from "../../../providers/provider-name.ts";
 
 /**
  * A model's menu option, named `label` in the menu and found by its ID
- * without the provider tag. Every provider has a Default, so the chip also
- * names that one's provider, as in "Codex Default".
+ * without the provider tag, or by its provider's search keywords. Every
+ * provider has a Default, so the chip also names that one's provider, as in
+ * "Codex Default".
  */
 export function modelOption(value: string, label: string, workers: Worker[]) {
   const { provider, model } = splitModel(value);
@@ -20,7 +22,13 @@ export function modelOption(value: string, label: string, workers: Worker[]) {
       ? `${providerName(provider, workers)} ${label}`
       : label;
 
-  return { value, label, chipLabel, searchValue: model };
+  return {
+    value,
+    label,
+    chipLabel,
+    searchValue: model,
+    keywords: modelSearchKeywords(provider),
+  };
 }
 
 /**

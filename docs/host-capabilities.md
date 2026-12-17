@@ -41,7 +41,7 @@ changes and streaming replies through one `app_wait_for_updates` long poll at a
 time. When the host hides the document, the current poll can finish. New polls
 pause until the document becomes visible. The first poll after a pause or
 connection failure returns without waiting for a change. The panel defers view
-refreshes during submission. The standalone console uses HTTP and SSE.
+refreshes during submission.
 
 Host support for long-lived MCP calls needs separate verification. See the
 [MCP reference](mcp-reference.md#app-and-user-authority) for the wait contract
@@ -53,7 +53,7 @@ The panel sends nothing to the chat on its own. In a thread panel, **Ask Codex**
 and **Send to Codex** in
 [Pending worker updates](panel-guide.md#pending-worker-updates) use the portable
 `App.sendMessage` call. Codex sends the text at once, or queues it behind an
-active turn. Global panels and the standalone console send nothing to the chat.
+active turn. Global panels send nothing to the chat.
 
 ### Observed and unverified behavior
 
