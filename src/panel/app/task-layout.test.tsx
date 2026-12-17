@@ -74,10 +74,11 @@ function setup(initialNarrow = false) {
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(
     function (this: HTMLElement) {
       if (this.hasAttribute("data-panel")) {
-        const grow = Number(this.style.flexGrow);
+        const total = [
+          ...document.querySelectorAll<HTMLElement>("[data-panel]"),
+        ].reduce((sum, panel) => sum + Number(panel.style.flexGrow), 0);
 
-        // A collapsed panel grows by 0; before layout the library sets 1.
-        return (grow > 1 || this.style.flexGrow === "0" ? grow : 50) * 10;
+        return (Number(this.style.flexGrow) / total) * 1000;
       }
 
       if (this.hasAttribute("data-group")) return 1008;
@@ -139,31 +140,27 @@ function list(container: HTMLElement) {
   return element;
 }
 
-function width(rail: HTMLElement) {
-  return Number(rail.style.flexGrow) * 10;
-}
-
 test("the real panel library restores the saved width and persists keyboard resizing within bounds", async () => {
   localStorage.setItem(storageKey, "350");
   const { separator, rail } = setup();
 
-  expect(width(rail)).toBeCloseTo(350);
+  expect(rail.offsetWidth).toBeCloseTo(350);
   expect(separator.getAttribute("aria-orientation")).toBe("vertical");
 
   fireEvent.keyDown(separator, { key: "ArrowRight" });
-  await waitFor(() => expect(width(rail)).toBeCloseTo(400));
+  await waitFor(() => expect(rail.offsetWidth).toBeCloseTo(400));
   await waitFor(() => expect(localStorage.getItem(storageKey)).toBe("400"));
 
   fireEvent.keyDown(separator, { key: "End" });
-  await waitFor(() => expect(width(rail)).toBeCloseTo(480));
+  await waitFor(() => expect(rail.offsetWidth).toBeCloseTo(480));
   fireEvent.keyDown(separator, { key: "ArrowRight" });
-  expect(width(rail)).toBeCloseTo(480);
+  expect(rail.offsetWidth).toBeCloseTo(480);
 
   for (let step = 0; step < 6; step++) {
     fireEvent.keyDown(separator, { key: "ArrowLeft" });
   }
 
-  await waitFor(() => expect(width(rail)).toBeCloseTo(220));
+  await waitFor(() => expect(rail.offsetWidth).toBeCloseTo(220));
   await waitFor(() => expect(localStorage.getItem(storageKey)).toBe("220"));
 });
 
@@ -171,7 +168,7 @@ test("an unusable saved width restores the default without overwriting it", () =
   localStorage.setItem(storageKey, "Infinity");
   const { rail } = setup();
 
-  expect(width(rail)).toBeCloseTo(300);
+  expect(rail.offsetWidth).toBeCloseTo(300);
   // Mounting is not a user interaction and must not overwrite preferences.
   expect(localStorage.getItem(storageKey)).toBe("Infinity");
 });
@@ -180,12 +177,12 @@ test("double-click resets to 300 pixels instead of the saved initial width", asy
   localStorage.setItem(storageKey, "400");
   const { separator, rail } = setup();
 
-  expect(width(rail)).toBeCloseTo(400);
+  expect(rail.offsetWidth).toBeCloseTo(400);
   fireEvent.keyDown(separator, { key: "ArrowLeft" });
-  await waitFor(() => expect(width(rail)).toBeCloseTo(350));
+  await waitFor(() => expect(rail.offsetWidth).toBeCloseTo(350));
 
   fireEvent.doubleClick(separator);
-  await waitFor(() => expect(width(rail)).toBeCloseTo(300));
+  await waitFor(() => expect(rail.offsetWidth).toBeCloseTo(300));
   expect(localStorage.getItem(storageKey)).toBe("300");
 });
 
@@ -211,7 +208,7 @@ test("narrow mode disables resizing and keeps both child trees mounted across br
   expect(getByRole("main")).toBe(inspector);
   expect((search as HTMLInputElement).value).toBe("unsent search");
   fireEvent.keyDown(separator, { key: "ArrowRight" });
-  expect(width(rail)).toBeCloseTo(350);
+  expect(rail.offsetWidth).toBeCloseTo(350);
   expect(localStorage.getItem(storageKey)).toBe("350");
 
   setNarrow(false);
@@ -219,7 +216,7 @@ test("narrow mode disables resizing and keeps both child trees mounted across br
   expect(getByRole("textbox", { name: "Task search" })).toBe(search);
   expect(getByRole("main")).toBe(inspector);
   fireEvent.keyDown(separator, { key: "ArrowRight" });
-  await waitFor(() => expect(width(rail)).toBeCloseTo(400));
+  await waitFor(() => expect(rail.offsetWidth).toBeCloseTo(400));
   await waitFor(() => expect(localStorage.getItem(storageKey)).toBe("400"));
 
   unmount();
@@ -235,10 +232,10 @@ test("an initially narrow layout disables the group without dropping its childre
 
   expect(getByRole("textbox", { name: "Task search" })).toBeTruthy();
   expect(getByRole("main")).toBeTruthy();
-  const initialWidth = width(rail);
+  const initialWidth = rail.offsetWidth;
 
   fireEvent.keyDown(separator, { key: "ArrowRight" });
-  expect(width(rail)).toBe(initialWidth);
+  expect(rail.offsetWidth).toBe(initialWidth);
 });
 
 test("Enter hides the list without losing its width, and after a reload Enter reopens it at that width", async () => {
@@ -246,7 +243,7 @@ test("Enter hides the list without losing its width, and after a reload Enter re
   const first = setup();
 
   fireEvent.keyDown(first.separator, { key: "Enter" });
-  await waitFor(() => expect(width(first.rail)).toBe(0));
+  await waitFor(() => expect(first.rail.offsetWidth).toBe(0));
   expect(first.getByRole("button", { name: "Show task list" })).toBeTruthy();
   // Keyboard and screen reader users must not reach the hidden list.
   expect(list(first.container).hidden).toBe(true);
@@ -257,9 +254,9 @@ test("Enter hides the list without losing its width, and after a reload Enter re
 
   const second = setup();
 
-  expect(width(second.rail)).toBe(0);
+  expect(second.rail.offsetWidth).toBe(0);
   fireEvent.keyDown(second.separator, { key: "Enter" });
-  await waitFor(() => expect(width(second.rail)).toBeCloseTo(350));
+  await waitFor(() => expect(second.rail.offsetWidth).toBeCloseTo(350));
   expect(second.getByRole("button", { name: "Hide task list" })).toBeTruthy();
   expect(localStorage.getItem(collapsedKey)).toBeNull();
 });
@@ -269,13 +266,13 @@ test("clicking the collapsed divider reopens the list, but the click ending a co
 
   fireEvent.pointerDown(separator);
   fireEvent.keyDown(separator, { key: "Enter" });
-  await waitFor(() => expect(width(rail)).toBe(0));
+  await waitFor(() => expect(rail.offsetWidth).toBe(0));
   fireEvent.click(separator);
-  expect(width(rail)).toBe(0);
+  expect(rail.offsetWidth).toBe(0);
 
   fireEvent.pointerDown(separator);
   fireEvent.click(separator);
-  await waitFor(() => expect(width(rail)).toBeCloseTo(300));
+  await waitFor(() => expect(rail.offsetWidth).toBeCloseTo(300));
 });
 
 test("the toggle eases the list closed, keeping it visible but out of reach until the motion ends", async () => {
@@ -295,7 +292,7 @@ test("the toggle eases the list closed, keeping it visible but out of reach unti
 
   fireEvent.click(getByRole("button", { name: "Hide task list" }));
 
-  await waitFor(() => expect(width(rail)).toBe(0));
+  await waitFor(() => expect(rail.offsetWidth).toBe(0));
   expect(shell.hasAttribute("data-rail-motion")).toBe(true);
   // The list keeps its width while its panel shrinks, so rows don't rewrap.
   expect(list(container).style.minWidth).toBe("300px");
