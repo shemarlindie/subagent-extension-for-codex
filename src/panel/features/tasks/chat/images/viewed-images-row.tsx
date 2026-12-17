@@ -8,6 +8,7 @@ import { LazyBlock } from "../../../../shared/components/lazy-block/lazy-block.t
 import { useAnimatedHeight } from "../../../../shared/components/motion/use-animated-height.ts";
 import type { ImageGroup } from "../chat-model.ts";
 import { ImageGallery } from "./image-gallery.tsx";
+import type { ImageReads } from "./use-viewed-image.ts";
 import { ViewedImageThumbnail } from "./viewed-image-thumbnail.tsx";
 
 /** A thumbnail's height with its border, as `viewed-images.css` sets it. */
@@ -29,6 +30,7 @@ export const ViewedImagesRow = memo(function ViewedImagesRow({
   const ref = useRef<HTMLDivElement>(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [current, setCurrent] = useState(images[0]);
+  const [reads] = useState<ImageReads>(() => new Map());
   useAnimatedHeight(ref, `${id}:${images.length}`, arriving);
 
   function openGallery(image: ChatViewedImage) {
@@ -60,6 +62,7 @@ export const ViewedImagesRow = memo(function ViewedImagesRow({
                     key={image.id}
                     taskId={taskId}
                     image={image}
+                    reads={reads}
                     onOpen={openGallery}
                   />
                 ))}
@@ -71,6 +74,7 @@ export const ViewedImagesRow = memo(function ViewedImagesRow({
       <ImageGallery
         taskId={taskId}
         images={images}
+        reads={reads}
         current={current}
         open={galleryOpen}
         onOpenChange={setGalleryOpen}

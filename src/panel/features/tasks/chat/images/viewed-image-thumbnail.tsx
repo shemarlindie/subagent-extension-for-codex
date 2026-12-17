@@ -2,11 +2,12 @@ import type { ChatViewedImage } from "../../../../../core/shared/tasks/conversat
 import { buttonClass } from "../../../../shared/components/button/button.tsx";
 import { Icon } from "../../../../shared/components/icons/icons.tsx";
 import { LoadingSpinner } from "../../../../shared/components/loading-spinner/loading-spinner.tsx";
-import { useViewedImage } from "./use-viewed-image.ts";
+import { useViewedImage, type ImageReads } from "./use-viewed-image.ts";
 
 type ViewedImageThumbnailProps = {
   taskId: string;
   image: ChatViewedImage;
+  reads: ImageReads;
   onOpen: (image: ChatViewedImage) => void;
 };
 
@@ -14,9 +15,11 @@ type ViewedImageThumbnailProps = {
 export function ViewedImageThumbnail({
   taskId,
   image,
+  reads,
   onOpen,
 }: ViewedImageThumbnailProps) {
-  const { error, source } = useViewedImage(taskId, image);
+  const { read } = useViewedImage(taskId, image, reads);
+  const { error, loaded } = read ?? {};
 
   return (
     <button
@@ -26,9 +29,9 @@ export function ViewedImageThumbnail({
       title={error}
       onClick={() => onOpen(image)}
     >
-      {source && <img src={source} alt="" />}
+      {loaded && <img src={loaded.source} alt="" />}
       {error && <Icon name="alert-triangle" size={16} />}
-      {!source && !error && <LoadingSpinner />}
+      {!loaded && !error && <LoadingSpinner />}
     </button>
   );
 }

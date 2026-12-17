@@ -1,10 +1,12 @@
 import { Dialog } from "@base-ui/react/dialog";
 import {
+  useRef,
   useState,
   type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
 } from "react";
+import { flushSync } from "react-dom";
 
 import type { ChatViewedImage } from "../../../../../core/shared/tasks/conversation/chat.ts";
 import { useController } from "../../../../app/state/controller-context.tsx";
@@ -15,8 +17,12 @@ import { LoadingSpinner } from "../../../../shared/components/loading-spinner/lo
 import { StepNav } from "../../../../shared/components/step-nav/step-nav.tsx";
 import { errorMessage } from "../../../../shared/utils/error-message.ts";
 import { saveProblem } from "../visual/visual-export.ts";
-import { base64Bytes, type Size } from "../visual/visual-image.ts";
-import { useViewedImage } from "./use-viewed-image.ts";
+import { base64Bytes } from "../visual/visual-image.ts";
+import {
+  useViewedImage,
+  type ImageRead,
+  type ImageReads,
+} from "./use-viewed-image.ts";
 
 /** Percentages of the size that fits the gallery. */
 const ZOOM_STEPS = [25, 50, 75, 100, 125, 150, 200, 300, 400];
@@ -25,29 +31,34 @@ const FIT = ZOOM_STEPS.indexOf(100);
 type ImageGalleryViewProps = {
   taskId: string;
   images: ChatViewedImage[];
+  reads: ImageReads;
   current: ChatViewedImage;
   onStep: (image: ChatViewedImage) => void;
   onClose: () => void;
 };
 
-/** The current image, with its position, zoom, download and close controls. */
+/** The gallery's popup: the current image, with its position, zoom, download and close controls. */
 export function ImageGalleryView({
   taskId,
   images,
+  reads,
   current,
   onStep,
   onClose,
 }: ImageGalleryViewProps) {
   const controller = useController();
-  const [zoom, setZoom] = useState(FIT);
-  const [size, setSize] = useState<Size>();
+  const popup = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const [zoomed, setZoomed] = useState<{ read: ImageRead; step: number }>();
   const [note, setNote] = useState<string>();
 
-  const { pending, error, content, source } = useViewedImage(taskId, current);
+  const { read, pending } = useViewedImage(taskId, current, reads);
+  const { error, loaded } = read ?? {};
+  // Each image starts at the size that fits.
+  const zoom = zoomed && zoomed.read === read ? zoomed.step : FIT;
   const index = images.findIndex(({ id }) => id === current.id);
 
   function show(image: ChatViewedImage) {
-    setZoom(FIT);
     setNote(undefined);
     onStep(image);
   }
@@ -58,17 +69,33 @@ export function ImageGalleryView({
     if (next && next !== current) show(next);
   }
 
+  /** Zooms around the middle of the visible part. */
+  function zoomTo(step: number) {
+    const area = stage.current;
+    if (!area || !read?.loaded || !(step in ZOOM_STEPS)) return;
+    const { clientWidth, clientHeight } = area;
+    const x = (area.scrollLeft + clientWidth / 2) / area.scrollWidth;
+    const y = (area.scrollTop + clientHeight / 2) / area.scrollHeight;
+    flushSync(() => setZoomed({ read, step }));
+
+    area.scrollTo(
+      x * area.scrollWidth - clientWidth / 2,
+      y * area.scrollHeight - clientHeight / 2,
+    );
+  }
+
   /** Closes on a click beside the image, as on a backdrop. */
   function closeOutside(event: MouseEvent) {
     if (event.target === event.currentTarget) onClose();
   }
 
-  async function download(data: string) {
+  async function download() {
+    if (pending || !loaded) return;
     const { name, mime_type: type } = current;
     setNote(undefined);
 
     try {
-      const file = new File([base64Bytes(data)], name, { type });
+      const file = new File([base64Bytes(loaded.content)], name, { type });
       setNote(await saveProblem(controller.transport, file));
     } catch (error) {
       setNote(errorMessage(error));
@@ -76,7 +103,14 @@ export function ImageGalleryView({
   }
 
   return (
-    <div className="image-gallery-view" onKeyDown={keyDown}>
+    <Dialog.Popup
+      ref={popup}
+      className="image-gallery"
+      initialFocus={popup}
+      onKeyDown={keyDown}
+      onClick={closeOutside}
+    >
+      {/* Unavailable buttons keep focus, so the arrow keys still step. */}
       <header className="image-gallery-bar">
         <Dialog.Title className="image-gallery-name text-ellipsis">
           {current.name}
@@ -94,8 +128,8 @@ export function ImageGalleryView({
             label="Zoom out"
             icon="minus"
             size={12}
-            disabled={zoom === 0}
-            onClick={() => setZoom(zoom - 1)}
+            aria-disabled={zoom === 0}
+            onClick={() => zoomTo(zoom - 1)}
           />
           <output>{ZOOM_STEPS[zoom]}%</output>
           <IconButton
@@ -103,8 +137,8 @@ export function ImageGalleryView({
             label="Zoom in"
             icon="plus"
             size={12}
-            disabled={zoom === ZOOM_STEPS.length - 1}
-            onClick={() => setZoom(zoom + 1)}
+            aria-disabled={zoom === ZOOM_STEPS.length - 1}
+            onClick={() => zoomTo(zoom + 1)}
           />
         </div>
         <IconButton
@@ -112,8 +146,8 @@ export function ImageGalleryView({
           label="Download"
           icon="download"
           size={14}
-          disabled={pending || content === undefined}
-          onClick={() => content !== undefined && void download(content)}
+          aria-disabled={pending || !loaded}
+          onClick={() => void download()}
         />
         <Dialog.Close
           className={buttonClass("ghost", { className: "toolbar-icon-button" })}
@@ -128,26 +162,21 @@ export function ImageGalleryView({
         </p>
       )}
       <div
+        ref={stage}
         className="image-gallery-stage"
         aria-busy={pending || undefined}
         onClick={closeOutside}
       >
-        {source && (
+        {loaded && (
           <img
-            src={source}
+            src={loaded.source}
             alt={current.name}
-            onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) =>
-              setSize({ width: naturalWidth, height: naturalHeight })
-            }
-            // Hidden until its size is known, so it never shows unfitted.
             style={
-              size
-                ? ({
-                    "--width": size.width,
-                    "--height": size.height,
-                    "--zoom": (ZOOM_STEPS[zoom] ?? 100) / 100,
-                  } as CSSProperties)
-                : { visibility: "hidden" }
+              {
+                "--width": loaded.size.width,
+                "--height": loaded.size.height,
+                "--zoom": (ZOOM_STEPS[zoom] ?? 100) / 100,
+              } as CSSProperties
             }
           />
         )}
@@ -162,6 +191,6 @@ export function ImageGalleryView({
           </div>
         )}
       </div>
-    </div>
+    </Dialog.Popup>
   );
 }

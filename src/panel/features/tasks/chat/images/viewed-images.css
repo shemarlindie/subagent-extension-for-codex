@@ -84,6 +84,10 @@
   position: fixed;
   inset: 0;
   z-index: 11;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
   padding: 12px;
   outline: none;
   transition: opacity var(--motion-base) var(--ease-out);
@@ -92,26 +96,25 @@
 .image-gallery[data-ending-style] {
   opacity: 0;
 }
-.image-gallery-view {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  height: 100%;
-}
+/* A set width keeps the controls in place as names change. */
 .image-gallery-bar {
   display: flex;
   flex: none;
   align-items: center;
   gap: 8px;
   box-sizing: border-box;
-  max-width: 100%;
+  width: min(100%, 460px);
   padding: 4px 4px 4px 14px;
   border-radius: var(--border-radius-lg);
   background: var(--dialog-bg);
   box-shadow: var(--raised-shadow);
 }
+.image-gallery-bar button[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
 .image-gallery-name {
+  flex: 1;
   min-width: 0;
   margin: 0;
   font-size: 13px;
@@ -157,12 +160,18 @@
   );
   border-radius: 4px;
 }
+/* A short wait shows nothing, so quick steps don't flicker. */
+.image-gallery-stage[aria-busy] > img {
+  opacity: 0.3;
+  transition: opacity var(--motion-fast) var(--ease-out) 200ms;
+}
 .image-gallery-loading {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
   color: #fff;
+  animation: motion-fade var(--motion-fast) var(--ease-out) 200ms backwards;
   pointer-events: none;
 }
 /* The name takes a line of its own where the controls need the width. */

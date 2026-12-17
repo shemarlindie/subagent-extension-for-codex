@@ -2,10 +2,12 @@ import { Dialog } from "@base-ui/react/dialog";
 
 import type { ChatViewedImage } from "../../../../../core/shared/tasks/conversation/chat.ts";
 import { ImageGalleryView } from "./image-gallery-view.tsx";
+import type { ImageReads } from "./use-viewed-image.ts";
 
 type ImageGalleryProps = {
   taskId: string;
   images: ChatViewedImage[];
+  reads: ImageReads;
   current: ChatViewedImage;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -22,9 +24,7 @@ export function ImageGallery({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Backdrop className="dialog-overlay" />
-        <Dialog.Popup className="image-gallery">
-          <ImageGalleryView {...view} onClose={() => onOpenChange(false)} />
-        </Dialog.Popup>
+        <ImageGalleryView {...view} onClose={() => onOpenChange(false)} />
       </Dialog.Portal>
     </Dialog.Root>
   );
