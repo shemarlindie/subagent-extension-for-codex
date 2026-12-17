@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, realpath } from "node:fs/promises";
+import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { beforeEach, describe, test } from "vitest";
+import { beforeEach, describe, onTestFinished, test } from "vitest";
 
 import { fixtureProvider } from "../../../dev/service/fixture-provider-test-helpers.ts";
 import { Projects } from "../../../src/core/service/features/projects/projects.ts";
@@ -763,9 +763,16 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
   });
 });
 
+async function serviceDirectory(prefix: string) {
+  const dir = await mkdtemp(join(tmpdir(), prefix));
+  onTestFinished(() => rm(dir, { recursive: true, force: true }));
+
+  return realpath(dir);
+}
+
 /** A service with projects enabled, serving the console on a local port. */
 async function changeService(prefix: string) {
-  const dir = await realpath(await mkdtemp(join(tmpdir(), prefix)));
+  const dir = await serviceDirectory(prefix);
   const repository = join(dir, "repo");
   execFileSync("git", ["init", "-q", repository]);
 
@@ -1021,7 +1028,7 @@ test("a held update wait on the user-tools route returns the new revision when a
 });
 
 test("MCP 2.0 serves tools/resources without webhook capabilities on the authenticated endpoint", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "ac-modern-"));
+  const dir = await serviceDirectory("ac-modern-");
 
   const c = new Control(
     new Store(join(dir, "db.sqlite")),

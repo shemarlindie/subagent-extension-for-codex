@@ -28,6 +28,7 @@ async function fixture(t: TestContext) {
   t.onTestFinished(() => rm(root, { recursive: true, force: true }));
 
   const checkout = join(root, "checkout");
+  const origin = join(root, "origin.git");
   const bin = join(root, "bin");
   const ghArgs = join(root, "gh-args");
 
@@ -84,19 +85,14 @@ async function fixture(t: TestContext) {
 
   await chmod(join(bin, "gh"), 0o755);
 
-  await exec("git", [
-    "init",
-    "-q",
-    "--bare",
-    "-b",
-    "main",
-    join(root, "origin.git"),
-  ]);
+  await exec("git", ["init", "-q", "--bare", "-b", "main", origin]);
+  // Detached maintenance after a push can race removal of the bare repository.
+  await exec("git", ["-C", origin, "config", "receive.autoGC", "false"]);
 
   await exec("git", ["init", "-q", "-b", "main", checkout]);
   await git("add", ".");
   await git("commit", "-qm", "initial");
-  await git("remote", "add", "origin", join(root, "origin.git"));
+  await git("remote", "add", "origin", origin);
   await git("tag", "v0.1.0");
   await git("push", "-q", "-u", "origin", "main", "v0.1.0");
 

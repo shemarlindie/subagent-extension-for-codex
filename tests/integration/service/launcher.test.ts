@@ -344,12 +344,15 @@ test(
       "setTimeout(() => {}, 60000)",
     ]);
 
-    t.onTestFinished(() => void stopping.kill());
-    await writeFile(join(dir, "service.pid"), String(stopping.pid));
+    const connecting = writeFile(
+      join(dir, "service.pid"),
+      String(stopping.pid),
+    ).then(() => connect({ SUBAGENT_PLATFORM_DATA: dir, PORT: String(port) }));
 
-    const connecting = connect({
-      SUBAGENT_PLATFORM_DATA: dir,
-      PORT: String(port),
+    // A failed assertion can release the lease while the launcher is still retrying.
+    t.onTestFinished(async () => {
+      stopping.kill();
+      await connecting;
     });
 
     // Wait for the first launch to report the held lease before releasing it.
