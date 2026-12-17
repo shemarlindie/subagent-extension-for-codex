@@ -46,7 +46,7 @@ export function ImageGalleryView({
 
   const { read, pending } = useViewedImage(taskId, current, reads);
   const { error, loaded } = read ?? {};
-  const { zoom, zoomTo } = useImageZoom(stage, read);
+  const { zoom, width, zoomTo } = useImageZoom(stage, read);
   const index = images.findIndex(({ id }) => id === current.id);
 
   function show(image: ChatViewedImage) {
@@ -55,9 +55,16 @@ export function ImageGalleryView({
   }
 
   function keyDown(event: KeyboardEvent) {
-    const offset = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    const { key, altKey, ctrlKey, metaKey } = event;
+    if (altKey || ctrlKey || metaKey) return;
+
+    const offset = { ArrowLeft: -1, ArrowRight: 1 }[key];
     const next = offset && images.at((index + offset) % images.length);
     if (next && next !== current) show(next);
+
+    const { smaller, larger, fit } = zoom;
+    const percent = { "-": smaller, "+": larger, "=": larger, 0: fit }[key];
+    if (percent) zoomTo(percent);
   }
 
   /** Closes on a click beside the image, as on a backdrop. */
@@ -101,7 +108,7 @@ export function ImageGalleryView({
               {
                 "--width": loaded.size.width,
                 "--height": loaded.size.height,
-                "--zoom": zoom.percent / 100,
+                width,
               } as CSSProperties
             }
           />

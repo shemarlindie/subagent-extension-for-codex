@@ -208,12 +208,9 @@
   flex: none;
   margin: auto;
 }
-/* Fits the stage without enlarging, then zooms from there. */
+/* Fits the stage without enlarging, until zooming sets a width. */
 .image-gallery-stage > img {
-  width: calc(
-    min(100cqw, 100cqh * var(--width) / var(--height), var(--width) * 1px) *
-      var(--zoom)
-  );
+  width: min(100cqw, 100cqh * var(--width) / var(--height), var(--width) * 1px);
   border-radius: 4px;
 }
 @container scroll-state((scrollable: x) or (scrollable: y)) {
