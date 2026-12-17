@@ -353,10 +353,11 @@ test(
     });
 
     // Wait for the first launch to report the held lease before releasing it.
+    // The lock file's path can wrap in this output, so match the heading.
     await vi.waitFor(
       async () => {
         const output = await readFile(join(dir, "service.log"), "utf8");
-        assert.ok(output.includes(join(dir, "service.pid")));
+        assert.match(output, /A live service already owns this data directory/);
       },
       { timeout: 5000 },
     );
