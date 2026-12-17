@@ -344,8 +344,7 @@ writes a copy and returns `{ id, path }`. A panel send can then pass
 staged again for a day can be removed, and a send fails once its copy is gone or
 changed.
 
-The embedded app uses the authenticated MCP Apps bridge, and the standalone
-console uses HTTP and SSE. See
+The panel calls these tools through the authenticated MCP Apps bridge. See
 [Panel network access](host-capabilities.md#panel-network-access).
 
 ### Settings transfer

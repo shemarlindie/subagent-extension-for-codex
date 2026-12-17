@@ -4,8 +4,7 @@ Use this guide to operate Delegated Work or check its user-visible behavior.
 
 - [Panel architecture](panel-architecture.md) covers implementation, including
   [loading and pending UI](panel-architecture.md#loading-and-pending-ui).
-- [Local development](development.md) covers setup and the standalone console, a
-  developer tool that shows the same panel in a browser.
+- [Local development](development.md) covers setup.
 - [UI verification](ui-verification.md) covers browser checks.
 
 ## Project and chat integration

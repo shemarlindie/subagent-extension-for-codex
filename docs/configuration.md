@@ -52,8 +52,8 @@ the `~/.local/share/subagent-extension-for-codex` data directory.
 
 The plugin uses port 17317 by default. If another program holds it and no
 service owns the data directory, the proxy chooses a free port. The service
-saves its address as `origin` in `<data-directory>/service.json`, where proxies
-and developers can find it.
+saves its address as `origin` in `<data-directory>/service.json`, where clients
+can find it.
 
 Setting `PORT`, `SUBAGENT_PLATFORM_ORIGIN` or `SUBAGENT_PLATFORM_URL` fixes the
 address and disables port recovery. If it is taken, choose a free port or remove
@@ -70,9 +70,6 @@ environment override replaces the file's token without writing to the file. Give
 clients the same override. The service applies owner-only permissions to the
 data directory and token file on each start.
 
-- Signing in to the [standalone console](development.md#run-the-service), a
-  developer tool, exchanges the token for an HttpOnly session cookie that lasts
-  one hour. A service restart ends these sessions.
 - The stdio proxy reads the token and adds it to forwarded requests. When it
   connects, it sends `/health` a random challenge, and the service answers with
   an HMAC of it keyed by the token. The proxy sends the token only after

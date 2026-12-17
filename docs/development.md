@@ -84,13 +84,9 @@ curl --fail http://127.0.0.1:17317/health
 npm run projects -- list
 ```
 
-The standalone console shows the panel in a browser for development and
-debugging. Open it at `http://127.0.0.1:17317` and sign in with the contents of
-`<data-directory>/admin-token`. On macOS, with the example `.env`,
-`pbcopy < .subagent-platform/live/admin-token` copies it without printing it.
-Use the configured origin. `localhost` and `127.0.0.1` are different browser
-origins, and the service's origin checks can reject the substitute. The console
-needs Chrome or Edge 136, Firefox 145 or Safari 18.4 or later.
+The standalone console shows the panel in a browser for debugging. Open
+`http://127.0.0.1:17317`, since the service can reject `localhost`, and sign in
+with the contents of `<data-directory>/admin-token`.
 
 ### Reset service data
 
