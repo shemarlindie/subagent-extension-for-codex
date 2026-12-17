@@ -6,7 +6,6 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from "react";
-import { flushSync } from "react-dom";
 
 import type { ChatViewedImage } from "../../../../../core/shared/tasks/conversation/chat.ts";
 import { useController } from "../../../../app/state/controller-context.tsx";
@@ -18,16 +17,9 @@ import { StepNav } from "../../../../shared/components/step-nav/step-nav.tsx";
 import { errorMessage } from "../../../../shared/utils/error-message.ts";
 import { saveProblem } from "../visual/visual-export.ts";
 import { base64Bytes } from "../visual/visual-image.ts";
-import { useImagePan } from "./use-image-pan.ts";
-import {
-  useViewedImage,
-  type ImageRead,
-  type ImageReads,
-} from "./use-viewed-image.ts";
-
-/** Percentages of the size that fits the gallery. */
-const ZOOM_STEPS = [25, 50, 75, 100, 125, 150, 200, 300, 400];
-const FIT = ZOOM_STEPS.indexOf(100);
+import { ImageZoomControls } from "./image-zoom-controls.tsx";
+import { useImageZoom } from "./use-image-zoom.ts";
+import { useViewedImage, type ImageReads } from "./use-viewed-image.ts";
 
 type ImageGalleryViewProps = {
   taskId: string;
@@ -50,14 +42,11 @@ export function ImageGalleryView({
   const controller = useController();
   const popup = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const [zoomed, setZoomed] = useState<{ read: ImageRead; step: number }>();
   const [note, setNote] = useState<string>();
-  useImagePan(stage);
 
   const { read, pending } = useViewedImage(taskId, current, reads);
   const { error, loaded } = read ?? {};
-  // Each image starts at the size that fits.
-  const zoom = zoomed && zoomed.read === read ? zoomed.step : FIT;
+  const { zoom, zoomTo } = useImageZoom(stage, read);
   const index = images.findIndex(({ id }) => id === current.id);
 
   function show(image: ChatViewedImage) {
@@ -69,21 +58,6 @@ export function ImageGalleryView({
     const offset = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     const next = offset && images.at((index + offset) % images.length);
     if (next && next !== current) show(next);
-  }
-
-  /** Zooms around the middle of the visible part. */
-  function zoomTo(step: number) {
-    const area = stage.current;
-    if (!area || !read?.loaded || !(step in ZOOM_STEPS)) return;
-    const { clientWidth, clientHeight } = area;
-    const x = (area.scrollLeft + clientWidth / 2) / area.scrollWidth;
-    const y = (area.scrollTop + clientHeight / 2) / area.scrollHeight;
-    flushSync(() => setZoomed({ read, step }));
-
-    area.scrollTo(
-      x * area.scrollWidth - clientWidth / 2,
-      y * area.scrollHeight - clientHeight / 2,
-    );
   }
 
   /** Closes on a click beside the image, as on a backdrop. */
@@ -127,7 +101,7 @@ export function ImageGalleryView({
               {
                 "--width": loaded.size.width,
                 "--height": loaded.size.height,
-                "--zoom": (ZOOM_STEPS[zoom] ?? 100) / 100,
+                "--zoom": zoom.percent / 100,
               } as CSSProperties
             }
           />
@@ -160,25 +134,7 @@ export function ImageGalleryView({
           items={images}
           onStep={show}
         />
-        <div className="image-gallery-zoom" role="group" aria-label="Zoom">
-          <IconButton
-            className="toolbar-icon-button"
-            label="Zoom out"
-            icon="minus"
-            size={12}
-            aria-disabled={!loaded || zoom === 0}
-            onClick={() => zoomTo(zoom - 1)}
-          />
-          <output>{ZOOM_STEPS[zoom]}%</output>
-          <IconButton
-            className="toolbar-icon-button"
-            label="Zoom in"
-            icon="plus"
-            size={12}
-            aria-disabled={!loaded || zoom === ZOOM_STEPS.length - 1}
-            onClick={() => zoomTo(zoom + 1)}
-          />
-        </div>
+        <ImageZoomControls zoom={zoom} disabled={!loaded} onZoom={zoomTo} />
         <IconButton
           className="toolbar-icon-button"
           label="Download"

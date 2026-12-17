@@ -159,12 +159,33 @@
   flex: none;
   align-items: center;
 }
-.image-gallery-zoom output {
-  width: 5ch;
+.image-gallery-zoom-level {
+  display: grid;
+  width: 40px;
   color: var(--muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  text-align: center;
+}
+.image-gallery-zoom-level > * {
+  grid-area: 1 / 1;
+  place-self: center;
+}
+/* Takes the level's place while it can reset and is hovered or focused. */
+.image-gallery-zoom-level > button[aria-disabled] {
+  width: 100%;
+  height: 32px;
+  padding: 0;
+  font-size: inherit;
+  opacity: 0;
+  transition: none;
+}
+.image-gallery-zoom-level
+  > button[aria-disabled="false"]:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+.image-gallery-zoom-level
+  > output:has(+ button[aria-disabled="false"]:is(:hover, :focus-visible)) {
+  color: transparent;
 }
 .image-gallery-note {
   margin: 0;

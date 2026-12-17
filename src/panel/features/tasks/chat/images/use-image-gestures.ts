@@ -1,21 +1,37 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useEffectEvent, type RefObject } from "react";
+
+/** Keeps one notch of a mouse wheel to a small step. */
+const MAX_PINCH = 25;
 
 /**
  * Moves an image larger than its scroll area in any direction, by dragging it
- * or scrolling with two fingers.
+ * or scrolling with two fingers. `onPinch` receives how much a trackpad pinch
+ * scales the image, and the pointer's position.
  */
-export function useImagePan(ref: RefObject<HTMLElement | null>) {
+export function useImageGestures(
+  ref: RefObject<HTMLElement | null>,
+  onPinch: (scale: number, x: number, y: number) => void,
+) {
+  const pinch = useEffectEvent(onPinch);
+
   useEffect(() => {
     const area = ref.current;
     if (!area) return;
 
     let grabbed: { x: number; y: number } | undefined;
 
-    // The browser can hold a mostly straight scroll to one direction.
     const wheel = (event: WheelEvent) => {
-      if (event.ctrlKey) return;
+      const { clientX, clientY, ctrlKey, deltaX, deltaY } = event;
       event.preventDefault();
-      area.scrollBy(event.deltaX, event.deltaY);
+
+      // Browsers report a trackpad pinch as a wheel turned with Control held.
+      if (ctrlKey) {
+        const delta = Math.max(-MAX_PINCH, Math.min(deltaY, MAX_PINCH));
+        pinch(Math.exp(-delta / 100), clientX, clientY);
+      } else {
+        // The browser can hold a mostly straight scroll to one direction.
+        area.scrollBy(deltaX, deltaY);
+      }
     };
 
     const grab = (event: PointerEvent) => {
