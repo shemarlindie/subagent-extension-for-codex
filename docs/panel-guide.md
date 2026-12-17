@@ -1,8 +1,6 @@
 # Delegated Work panel
 
-Use this guide to operate Delegated Work or check its user-visible behavior. The
-embedded panel and [standalone console](development.md#run-the-service) share
-one frontend.
+Use this guide to operate Delegated Work or check its user-visible behavior.
 
 - [Panel architecture](panel-architecture.md) covers implementation, including
   [loading and pending UI](panel-architecture.md#loading-and-pending-ui).
@@ -159,9 +157,8 @@ it.
   that reply on.
 - **Mark all read** beside the filter count marks every listed task.
 
-The service stores read state, so the embedded panel and the console agree and
-the state survives reloads. The console's tab title starts with the unread
-count. Codex reading replies through `list_messages` doesn't mark tasks read.
+The service stores read state, so it survives reloads. Codex reading replies
+through `list_messages` doesn't mark tasks read.
 
 ### Archive tasks
 
@@ -565,11 +562,11 @@ checked ones in one message, and they stay counted until Codex reads them.
 
 ## Handoff and deletion
 
-**Bring to Codex**, called **Copy for Codex** in the console, prepares an
-editable message with the latest reply and pointers to the message and change
-tools. In thread mode, **Ask Codex about this reply** and **Ask Codex about this
-file** prepare the same kind of message for the selected reply or file, with an
-excerpt and the identifiers needed to read the rest.
+**Bring to Codex** prepares an editable message with the latest reply and
+pointers to the message and change tools. In thread mode, **Ask Codex about this
+reply** and **Ask Codex about this file** prepare the same kind of message for
+the selected reply or file, with an excerpt and the identifiers needed to read
+the rest.
 
 Nothing sends until you submit. Hosts without message delivery offer the text to
 copy instead.
