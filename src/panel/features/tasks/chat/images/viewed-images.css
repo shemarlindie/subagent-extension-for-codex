@@ -27,6 +27,15 @@
   padding: 6px 0 2px 14px;
   border-inline-start: 1px solid var(--line);
 }
+/* Closes in the same frame as the next row opens, so Chat doesn't move up and
+   then back down. Base UI's ending style comes a frame later. */
+.viewed-images > .collapse-panel {
+  interpolate-size: allow-keywords;
+}
+.viewed-images > .collapse-panel:not([data-open]) {
+  height: 0;
+  opacity: 0;
+}
 /* One line that scrolls sideways, so a long row never fills a narrow panel. */
 .viewed-images-thumbnails {
   display: flex;
@@ -61,8 +70,20 @@
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--muted);
+  interpolate-size: allow-keywords;
+  transition: width var(--motion-base) var(--ease-out);
 }
-/* Holds a typical width until the image loads. */
+.viewed-image[data-arriving] {
+  animation: viewed-image-arrive var(--motion-base) var(--ease-out);
+}
+@keyframes viewed-image-arrive {
+  from {
+    width: 0;
+    min-width: 0;
+    opacity: 0;
+  }
+}
+/* Holds a typical width until the image loads, then eases to its own. */
 .viewed-image:not(:has(img)) {
   width: 80px;
 }

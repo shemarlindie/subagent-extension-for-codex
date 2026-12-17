@@ -8,6 +8,8 @@ type ViewedImageThumbnailProps = {
   taskId: string;
   image: ChatViewedImage;
   reads: ImageReads;
+  /** Grows in beside the images already shown. */
+  arriving: boolean;
   onOpen: (image: ChatViewedImage) => void;
 };
 
@@ -16,6 +18,7 @@ export function ViewedImageThumbnail({
   taskId,
   image,
   reads,
+  arriving,
   onOpen,
 }: ViewedImageThumbnailProps) {
   const { read } = useViewedImage(taskId, image, reads);
@@ -25,6 +28,7 @@ export function ViewedImageThumbnail({
     <button
       type="button"
       className={buttonClass("ghost", { className: "viewed-image" })}
+      data-arriving={arriving || undefined}
       aria-label={`Open ${image.name}`}
       title={error}
       onClick={() => onOpen(image)}

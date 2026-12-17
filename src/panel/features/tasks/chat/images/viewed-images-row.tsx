@@ -4,38 +4,49 @@ import { memo, useRef, useState } from "react";
 import type { ChatViewedImage } from "../../../../../core/shared/tasks/conversation/chat.ts";
 import { Chevron } from "../../../../shared/components/chevron.tsx";
 import { Icon } from "../../../../shared/components/icons/icons.tsx";
-import { LazyBlock } from "../../../../shared/components/lazy-block/lazy-block.tsx";
 import { useAnimatedHeight } from "../../../../shared/components/motion/use-animated-height.ts";
 import type { ImageGroup } from "../chat-model.ts";
 import { ImageGallery } from "./image-gallery.tsx";
+import { useFollowEnd } from "./use-follow-end.ts";
 import type { ImageReads } from "./use-viewed-image.ts";
 import { ViewedImageThumbnail } from "./viewed-image-thumbnail.tsx";
-
-/** A thumbnail's height with its border, as `viewed-images.css` sets it. */
-const THUMBNAIL_HEIGHT = 80;
 
 type ViewedImagesRowProps = {
   taskId: string;
   group: ImageGroup;
+  /** The last row of images in Chat. */
+  latest: boolean;
   /** Expands a new row into a conversation that is already showing. */
   arriving?: boolean;
 };
 
-/** Images the worker viewed one after another, as thumbnails that open a gallery. */
+/**
+ * Images the worker viewed one after another, as thumbnails that open a
+ * gallery. The row is open until a later one starts, then collapses unless the
+ * user opened it or one of its images.
+ */
 export const ViewedImagesRow = memo(function ViewedImagesRow({
   taskId,
   group: { id, images },
+  latest,
   arriving,
 }: ViewedImagesRowProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const thumbnails = useRef<HTMLDivElement>(null);
+  const [chosen, setChosen] = useState<boolean>();
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [current, setCurrent] = useState(images[0]);
   const [reads] = useState<ImageReads>(() => new Map());
-  useAnimatedHeight(ref, `${id}:${images.length}`, arriving);
+  // Images that were there first don't enter one by one.
+  const [settled] = useState(arriving ? 0 : images.length);
+  const open = chosen ?? latest;
+  useAnimatedHeight(ref, id, arriving);
+  useFollowEnd(thumbnails, latest && open, images.length);
 
   function openGallery(image: ChatViewedImage) {
     setCurrent(image);
     setGalleryOpen(true);
+    setChosen(true);
   }
 
   return (
@@ -43,7 +54,8 @@ export const ViewedImagesRow = memo(function ViewedImagesRow({
       ref={ref}
       className="viewed-images"
       data-chat-item={id}
-      defaultOpen
+      open={open}
+      onOpenChange={setChosen}
     >
       <Collapsible.Trigger className="viewed-images-trigger">
         <Icon name="image" size={14} />
@@ -54,21 +66,21 @@ export const ViewedImagesRow = memo(function ViewedImagesRow({
       </Collapsible.Trigger>
       <Collapsible.Panel className="collapse-panel">
         <div className="viewed-images-list">
-          <LazyBlock estimate={THUMBNAIL_HEIGHT}>
-            {() => (
-              <div className="viewed-images-thumbnails scroll-fade">
-                {images.map((image) => (
-                  <ViewedImageThumbnail
-                    key={image.id}
-                    taskId={taskId}
-                    image={image}
-                    reads={reads}
-                    onOpen={openGallery}
-                  />
-                ))}
-              </div>
-            )}
-          </LazyBlock>
+          <div
+            ref={thumbnails}
+            className="viewed-images-thumbnails scroll-fade"
+          >
+            {images.map((image, index) => (
+              <ViewedImageThumbnail
+                key={image.id}
+                taskId={taskId}
+                image={image}
+                reads={reads}
+                arriving={latest && index >= settled}
+                onOpen={openGallery}
+              />
+            ))}
+          </div>
         </div>
       </Collapsible.Panel>
       <ImageGallery

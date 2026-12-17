@@ -117,6 +117,10 @@ export function ChatTimeline({
 
   const visibleItems = items && (draftItem ? [...items, draftItem] : items);
 
+  const latestImages = newer
+    ? undefined
+    : items?.findLast((item) => item.kind === "images");
+
   const newFrom = newMessages?.from;
 
   const newIndex =
@@ -240,6 +244,7 @@ export function ChatTimeline({
                       <ViewedImagesRow
                         taskId={task.id}
                         group={item}
+                        latest={item === latestImages}
                         arriving={arriving}
                       />
                     );
