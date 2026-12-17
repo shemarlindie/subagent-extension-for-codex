@@ -170,21 +170,16 @@
   grid-area: 1 / 1;
   place-self: center;
 }
-/* Takes the level's place while it can reset and is hovered or focused. */
-.image-gallery-zoom-level > button[aria-disabled] {
+/* Takes the level's place while it is hovered and can reset. */
+.image-gallery-zoom-level > button {
   width: 100%;
   height: 32px;
   padding: 0;
   font-size: inherit;
-  opacity: 0;
   transition: none;
 }
-.image-gallery-zoom-level
-  > button[aria-disabled="false"]:is(:hover, :focus-visible) {
-  opacity: 1;
-}
-.image-gallery-zoom-level
-  > output:has(+ button[aria-disabled="false"]:is(:hover, :focus-visible)) {
+.image-gallery-zoom-level > button:not([aria-disabled="false"]:hover),
+.image-gallery-zoom-level > output:has(+ button[aria-disabled="false"]:hover) {
   color: transparent;
 }
 .image-gallery-note {
