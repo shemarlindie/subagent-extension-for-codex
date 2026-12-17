@@ -155,6 +155,30 @@ await withPanel(
   Chromium instance. Feed its `frames.ffconcat` into FFmpeg with
   `-safe 0 -f concat -i <dir>/frames.ffconcat`.
 
+### Feature demos
+
+Record a demo to show a new or changed feature in use.
+
+- Follow the order a user meets the feature. Start before it appears, show live
+  content arriving, then cover every action, each way to do it, and states such
+  as missing content.
+- Hold each new state for one to two seconds, or longer when there is text to
+  read.
+- Use realistic mock content with nothing private in it. Plain shapes make
+  scrolling and zooming hard to follow.
+- Draw a pointer that follows `page.mouse`, since recordings have none. Ease it
+  between targets and shrink it on each press.
+- Caption each step in one sentence below the panel, inside `record`'s `target`.
+  Name the keys and gestures it uses.
+- Simulate a trackpad pinch with small wheel steps while `Control` is held.
+- Make demo-only fixture changes, such as revealing a task's events one at a
+  time, in [another checkout](#comparison-recordings).
+- Log the state after each step to catch missed clicks, then look over a contact
+  sheet:
+  `ffmpeg -i demo.mp4 -vf "fps=1/2,scale=400:-1,tile=8x8" -frames:v 1 sheet.png`.
+- Show the user the video before adding it to the pull request, and replace it
+  when the behavior changes.
+
 ### Comparison recordings
 
 `withComparison` records one fixture scenario on several versions of the panel
