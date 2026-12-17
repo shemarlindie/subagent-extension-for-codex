@@ -9,6 +9,8 @@ export interface SettingOption {
   disabled?: boolean;
   /** The heading the menu lists the option under, such as a provider's name. */
   group?: string;
+  /** Other words the menu's search matches from their start, such as a provider's company. */
+  keywords?: string[];
 }
 
 export interface ModelScope {
