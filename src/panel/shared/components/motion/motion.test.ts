@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { act, cleanup, render } from "@testing-library/react";
 import { createElement, useRef } from "react";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { Presence } from "./presence.tsx";
 import { useAnimatedHeight } from "./use-animated-height.ts";
@@ -47,14 +47,11 @@ function mockMotion(t: { onTestFinished(fn: () => void): void }) {
     },
   });
 
-  Object.defineProperty(window, "matchMedia", {
-    configurable: true,
-    value: () => ({ matches: reduced }),
-  });
+  vi.stubGlobal("matchMedia", () => ({ matches: reduced }));
 
   t.onTestFinished(() => {
     delete (HTMLElement.prototype as any).animate;
-    delete (window as any).matchMedia;
+    vi.unstubAllGlobals();
   });
 
   return {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 
 import {
   assert,
@@ -295,15 +295,16 @@ test("settings resets preserve another section's draft and saved override", asyn
 });
 
 test("narrow settings show a group as one tab that reopens its last section", async (t) => {
-  const { matchMedia } = window;
-
-  const setMatchMedia = (value: typeof matchMedia) => {
-    Object.defineProperty(window, "matchMedia", { configurable: true, value });
-  };
-
   // Narrow panels lay the section tabs out horizontally.
-  setMatchMedia((query) => ({ ...matchMedia(query), matches: true }));
-  t.onTestFinished(() => setMatchMedia(matchMedia));
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+
+  t.onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
 
   const provider = (id: string, title: string) => ({
     id,
