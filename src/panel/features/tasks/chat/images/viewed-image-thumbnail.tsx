@@ -22,7 +22,7 @@ export function ViewedImageThumbnail({
   arriving,
   onOpen,
 }: ViewedImageThumbnailProps) {
-  const { read } = useViewedImage(taskId, image, reads);
+  const read = useViewedImage(taskId, image, reads);
   const { error, loaded } = read ?? {};
   const name = fileName(image.path);
 
@@ -42,7 +42,7 @@ export function ViewedImageThumbnail({
           <span className="text-ellipsis">{error}</span>
         </span>
       )}
-      {!loaded && !error && <LoadingSpinner />}
+      {!read && <LoadingSpinner />}
     </button>
   );
 }

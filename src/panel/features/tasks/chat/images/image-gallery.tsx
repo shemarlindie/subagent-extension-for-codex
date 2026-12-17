@@ -45,7 +45,7 @@ export function ImageGallery({
   const stage = useRef<HTMLDivElement>(null);
   const [note, setNote] = useState<string>();
 
-  const { read, pending } = useViewedImage(taskId, current, reads);
+  const read = useViewedImage(taskId, current, reads);
   const { error, loaded } = read ?? {};
   const { zoom, width, zoomTo } = useImageZoom(stage, read);
   const name = fileName(current.path);
@@ -75,7 +75,7 @@ export function ImageGallery({
   }
 
   async function download() {
-    if (pending || !loaded) return;
+    if (!loaded) return;
     setNote(undefined);
 
     try {
@@ -96,7 +96,7 @@ export function ImageGallery({
       <div
         ref={stage}
         className="image-gallery-stage"
-        aria-busy={pending || undefined}
+        aria-busy={!read || undefined}
         onClick={closeOutside}
       >
         {loaded && (
@@ -113,18 +113,14 @@ export function ImageGallery({
             }
           />
         )}
-        {error && !pending && (
+        {error && (
           <ImageUnavailable
             path={current.path}
             reason={error}
             onClose={onClose}
           />
         )}
-        {pending && (
-          <div className="image-gallery-loading">
-            <LoadingSpinner />
-          </div>
-        )}
+        {!read && <LoadingSpinner />}
       </div>
       {note && (
         <p className="image-gallery-note form-error" role="alert">
@@ -149,7 +145,7 @@ export function ImageGallery({
           label="Download"
           icon="download"
           size={12}
-          aria-disabled={pending || !loaded}
+          aria-disabled={!loaded}
           onClick={() => void download()}
         />
         <Dialog.Close

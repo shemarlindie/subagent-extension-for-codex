@@ -229,7 +229,6 @@
   gap: 8px;
 }
 .image-gallery-stage {
-  position: relative;
   display: flex;
   flex: 1;
   align-self: stretch;
@@ -257,18 +256,14 @@
   }
 }
 /* A short wait shows nothing, so quick steps don't flicker. */
-.image-gallery-stage[aria-busy] > img {
-  opacity: 0.3;
-  transition: opacity var(--motion-fast) var(--ease-out) 200ms;
-}
-.image-gallery-loading {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
+.image-gallery-stage > .loading-spinner {
+  width: 24px;
+  height: 24px;
+  border-width: 2.5px;
   color: #fff;
-  animation: motion-fade var(--motion-fast) var(--ease-out) 200ms backwards;
-  pointer-events: none;
+  animation:
+    loading-spinner-spin 700ms linear infinite,
+    motion-fade var(--motion-fast) var(--ease-out) 200ms backwards;
 }
 /* The name takes a line of its own where the controls need the width. */
 @media (max-width: 480px) {

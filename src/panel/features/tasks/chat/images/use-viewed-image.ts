@@ -45,8 +45,8 @@ async function loadImage(
 }
 
 /**
- * Loads an image the worker viewed from its path, as it is on disk. While
- * another image loads, the previous one stays, and `pending` is true.
+ * Loads an image the worker viewed from its path, as it is on disk. Undefined
+ * until it has loaded or failed.
  */
 export function useViewedImage(
   taskId: string,
@@ -86,5 +86,5 @@ export function useViewedImage(
     };
   }, [controller, taskId, id, path, reads]);
 
-  return { read, pending: read?.id !== id };
+  return read?.id === id ? read : undefined;
 }
