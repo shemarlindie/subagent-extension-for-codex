@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { Options, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
-import { test } from "vitest";
+import { onTestFinished, test } from "vitest";
 
 import { readyClaudeCli } from "../../../../../tests/support/claude-cli.ts";
 import {
@@ -47,6 +47,7 @@ const lifecycle = (command_uuid: string, state: string) => ({
 
 async function context() {
   const workspace = await mkdtemp(join(tmpdir(), "claude-steering-"));
+  onTestFinished(() => rm(workspace, { recursive: true, force: true }));
   execFileSync("git", ["init", "-q", workspace]);
   const abort = new AbortController();
   const events: { type: string }[] = [];
