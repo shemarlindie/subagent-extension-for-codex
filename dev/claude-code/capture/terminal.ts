@@ -18,8 +18,7 @@ export async function terminal(
   const { width: columns, height: rows } = size;
 
   const child = start("python3", [
-    "-c",
-    "import pty, sys; pty.spawn(sys.argv[1:])",
+    require.resolve("./terminal.py"),
     "sh",
     "-c",
     `stty cols ${columns} rows ${rows}; exec "$@"`,

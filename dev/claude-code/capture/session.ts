@@ -166,6 +166,10 @@ export async function withSession<T>(
       }),
       PATH: process.env.PATH,
       HOME: home,
+      // The fixture server can exit before it removes its own temporary files.
+      TMPDIR: home,
+      TEMP: home,
+      TMP: home,
       CLAUDE_CONFIG_DIR: config,
       ANTHROPIC_API_KEY: "fixture",
       ANTHROPIC_BASE_URL: origin,
