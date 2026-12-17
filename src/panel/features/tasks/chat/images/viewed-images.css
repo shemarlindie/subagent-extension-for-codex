@@ -179,7 +179,8 @@
   align-self: stretch;
   min-height: 0;
   overflow: auto;
-  container-type: size;
+  scrollbar-width: none;
+  container-type: size scroll-state;
 }
 /* Auto margins center the content and keep all of a zoomed image in reach. */
 .image-gallery-stage > * {
@@ -193,6 +194,14 @@
       var(--zoom)
   );
   border-radius: 4px;
+}
+@container scroll-state((scrollable: x) or (scrollable: y)) {
+  .image-gallery-stage > img {
+    cursor: grab;
+  }
+  .image-gallery-stage > img:active {
+    cursor: grabbing;
+  }
 }
 /* A short wait shows nothing, so quick steps don't flicker. */
 .image-gallery-stage[aria-busy] > img {

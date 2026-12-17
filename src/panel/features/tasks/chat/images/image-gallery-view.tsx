@@ -18,6 +18,7 @@ import { StepNav } from "../../../../shared/components/step-nav/step-nav.tsx";
 import { errorMessage } from "../../../../shared/utils/error-message.ts";
 import { saveProblem } from "../visual/visual-export.ts";
 import { base64Bytes } from "../visual/visual-image.ts";
+import { useImagePan } from "./use-image-pan.ts";
 import {
   useViewedImage,
   type ImageRead,
@@ -51,6 +52,7 @@ export function ImageGalleryView({
   const stage = useRef<HTMLDivElement>(null);
   const [zoomed, setZoomed] = useState<{ read: ImageRead; step: number }>();
   const [note, setNote] = useState<string>();
+  useImagePan(stage);
 
   const { read, pending } = useViewedImage(taskId, current, reads);
   const { error, loaded } = read ?? {};
@@ -120,6 +122,7 @@ export function ImageGalleryView({
           <img
             src={loaded.source}
             alt={current.name}
+            draggable={false}
             style={
               {
                 "--width": loaded.size.width,
