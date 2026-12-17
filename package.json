@@ -71,7 +71,7 @@
     }
   },
   "devDependencies": {
-    "@anthropic-ai/claude-agent-sdk": "^0.3.348",
+    "@anthropic-ai/claude-agent-sdk": "^0.3.351",
     "@base-ui/react": "^1.9.0",
     "@formkit/auto-animate": "^0.10.3",
     "@ianvs/prettier-plugin-sort-imports": "^4.7.1",
