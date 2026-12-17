@@ -25,9 +25,8 @@ checks. Run them when you update the SDK or change the minimum:
    when the SDK adds a message type, system subtype or assistant error. Check
    how `src/providers/claude/service/events/activity.ts` presents it, then list
    it in `sdk-message-coverage.ts` beside that file.
-3. Run the [live Claude checks](#live-claude-checks) on the SDK's paired version
-   and on the minimum. Select each through `PATH` or
-   `SUBAGENT_PLATFORM_CLAUDE_PATH`.
+3. Run the [live Claude checks](#live-claude-checks) on the paired and minimum
+   versions, selected through `PATH` or `SUBAGENT_PLATFORM_CLAUDE_PATH`.
 4. In a live task from the panel, steer, interrupt, answer a question and run
    `/compact`. Tasks rely on how Claude Code parses commands, and on the output
    `/compact` prints in place of a result. Compare the built-in commands the
@@ -40,10 +39,9 @@ checks. Run them when you update the SDK or change the minimum:
    start.
 
 Record the SDK's paired version, `claudeCodeVersion` in the SDK's
-`package.json`, as `paired`. Raise the minimum if the upgrade needs it, and keep
-it at or below `paired`. About mutes its upgrade icon for CLIs at or above
-`paired`. Check the current stable and latest releases with
-`npm view @anthropic-ai/claude-code dist-tags`.
+`package.json`, as `paired`. Raise the minimum if needed, up to `paired`. About
+mutes its upgrade icon for CLIs at or above `paired`. Check the current stable
+and latest releases with `npm view @anthropic-ai/claude-code dist-tags`.
 
 ## Live Claude checks
 
