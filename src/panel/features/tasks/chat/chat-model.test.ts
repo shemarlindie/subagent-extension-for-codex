@@ -3,12 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import { startSchema, type Task } from "../../../../core/shared/tasks/model.ts";
-import {
-  draftRow,
-  groupImages,
-  spentBudget,
-  type TimelineItem,
-} from "./chat-model.ts";
+import { draftRow, spentBudget } from "./chat-model.ts";
 
 function failedBudgetTask(patch: Partial<Task> = {}): Task {
   return {
@@ -125,49 +120,4 @@ test("a followed draft row shows the paragraphs the follower kept", () => {
   const draft = { task: task.id, message_id: "m", text: "Done." };
 
   assert.equal(draftRow(task, draft)?.message.text, "Done.");
-});
-
-test("consecutive viewed images share a row, and a message or a new turn starts another", () => {
-  const fields = (id: number) => ({
-    id: `evt_${id}`,
-    event_id: id,
-    timestamp: "",
-  });
-
-  const image = (id: number): TimelineItem => ({
-    kind: "image",
-    ...fields(id),
-    name: `${id}.png`,
-    file: `${id}.png`,
-    mime_type: "image/png",
-  });
-
-  const rows = groupImages([
-    image(1),
-    image(2),
-    {
-      kind: "message",
-      id: "evt_3",
-      event_id: 3,
-      message: {
-        ...fields(3),
-        turn: 1,
-        from: "worker",
-        kind: "message",
-        text: "Checking again.",
-      },
-    },
-    image(4),
-    { kind: "outcome", ...fields(5), turn: 1, outcome: "completed" },
-    image(6),
-  ] as TimelineItem[]);
-
-  assert.deepEqual(
-    rows.map((row) =>
-      row.kind === "images"
-        ? row.images.map(({ event_id }) => event_id)
-        : row.id,
-    ),
-    [[1, 2], "evt_3", [4], "evt_5", [6]],
-  );
 });

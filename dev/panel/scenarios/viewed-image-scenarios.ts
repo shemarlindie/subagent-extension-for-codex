@@ -1,4 +1,4 @@
-// A Codex task whose worker views images: three in a row, then one after a
+// A Codex task whose worker views images: six in a row, then one after a
 // message, and one whose copy is missing.
 import type { Task } from "../../../src/core/shared/tasks/model.ts";
 import { at, taskBase, timestamps, worktree } from "./scenario-context.ts";
@@ -41,10 +41,13 @@ function say(text: string) {
 }
 
 images.add("task.started", { turn: 1 });
-say("I’ll compare the three screens with the design notes.");
+say("I’ll compare the new screens with the design notes.");
 view("dashboard-wide.png", landscape);
 view("app-icon.png", square);
 view("settings-mobile.png", portrait);
+view("billing-wide.png", landscape);
+view("profile-mobile.png", portrait);
+view("reports-wide.png", landscape);
 say("The mobile settings screen cuts off its last row. I’ll check it again.");
 view("settings-mobile.png", portrait);
 say("The old export is next.");

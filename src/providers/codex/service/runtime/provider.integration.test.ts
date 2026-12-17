@@ -12,6 +12,13 @@ import { startSchema } from "../../../../core/shared/tasks/model.ts";
 import { AppServerClient } from "./app-server-client.ts";
 import { CodexProvider, type CodexRuntimeOptions } from "./provider.ts";
 
+const viewedImage = {
+  name: "design.png",
+  file: "copy.png",
+  mime_type: "image/png" as const,
+  bytes: 8,
+};
+
 it.each([
   "activity history",
   "drop reply",
@@ -148,7 +155,7 @@ it.each([
     planUpdated: vi.fn(),
     visualShown: vi.fn(),
     fileShown: vi.fn(() => 1),
-    imageViewed: vi.fn(),
+    imageViewed: vi.fn(() => viewedImage),
     wrappedUp: vi.fn(),
     sessionOption: vi.fn((key, value) => {
       ctx.task.provider_options = {
@@ -434,7 +441,7 @@ it.each([
         },
       ],
       ["tool.started", { name: "View image" }],
-      ["tool.completed", { name: "View image" }],
+      ["tool.completed", { name: "View image", viewed_image: viewedImage }],
       [
         "tool.completed",
         {

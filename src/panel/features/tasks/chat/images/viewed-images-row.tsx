@@ -54,7 +54,7 @@ export const ViewedImagesRow = memo(function ViewedImagesRow({
         <div className="viewed-images-list">
           <LazyBlock estimate={THUMBNAIL_HEIGHT}>
             {() => (
-              <div className="viewed-images-thumbnails">
+              <div className="viewed-images-thumbnails scroll-fade">
                 {images.map((image) => (
                   <ViewedImageThumbnail
                     key={image.id}

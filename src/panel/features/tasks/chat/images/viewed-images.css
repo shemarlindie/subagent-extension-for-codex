@@ -27,13 +27,29 @@
   padding: 6px 0 2px 14px;
   border-inline-start: 1px solid var(--line);
 }
+/* One line that scrolls sideways, so a long row never fills a narrow panel. */
 .viewed-images-thumbnails {
   display: flex;
-  flex-wrap: wrap;
   gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+/* Turns the list fade sideways. */
+.viewed-images-thumbnails.scroll-fade {
+  scroll-padding-inline: var(--chat-scroll-fade);
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--chat-scroll-fade-top),
+    #000 calc(100% - var(--chat-scroll-fade-bottom)),
+    transparent
+  );
+  animation-timeline: scroll(self inline);
 }
 .viewed-image {
   display: grid;
+  flex: none;
   place-items: center;
   box-sizing: border-box;
   min-width: 32px;
@@ -52,6 +68,10 @@
 }
 .viewed-image:hover {
   border-color: var(--muted);
+}
+/* The scrolling row clips anything past the thumbnail. */
+.viewed-image:focus-visible {
+  outline-offset: -1px;
 }
 .viewed-image img {
   display: block;
