@@ -1,6 +1,7 @@
 import type {
   ChatItem,
   ChatMessage,
+  ChatViewedImage,
 } from "../../../../core/shared/tasks/conversation/chat.ts";
 import { busyStatuses } from "../../../../core/shared/tasks/model.ts";
 import type { Task } from "../../../app/state/types.ts";
@@ -15,7 +16,36 @@ export type ChildStart = {
   timestamp: string;
 };
 
-export type TimelineItem = ChatItem | ChildStart;
+/** Images the worker viewed one after another, shown in one row. */
+export type ImageGroup = {
+  kind: "images";
+  /** The first image's id and event, so a growing group keeps its row. */
+  id: string;
+  event_id: number;
+  images: [ChatViewedImage, ...ChatViewedImage[]];
+};
+
+export type TimelineItem = ChatItem | ChildStart | ImageGroup;
+
+/** Joins consecutive viewed images. Any other item between them ends a group. */
+export function groupImages(items: TimelineItem[]) {
+  const grouped: Exclude<TimelineItem, ChatViewedImage>[] = [];
+
+  for (const item of items) {
+    const previous = grouped.at(-1);
+
+    if (item.kind !== "image") {
+      grouped.push(item);
+    } else if (previous?.kind === "images") {
+      previous.images.push(item);
+    } else {
+      const { id, event_id } = item;
+      grouped.push({ kind: "images", id, event_id, images: [item] });
+    }
+  }
+
+  return grouped;
+}
 
 /**
  * What the composer can do for a task: start its next turn, steer or

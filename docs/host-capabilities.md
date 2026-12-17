@@ -66,7 +66,7 @@ active turn. Global panels send nothing to the chat.
 
 ## File downloads
 
-Settings **Export file** and visual downloads use the portable
+Settings **Export file** and visual and image downloads use the portable
 `App.downloadFile` call when the host advertises `downloadFile`. The host
 decides where the file goes and whether to prompt. Without the capability,
 settings exports go to the home folder, as

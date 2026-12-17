@@ -334,6 +334,12 @@ refresh behavior.
 and the `file` its `agent.visual` event recorded. Pages include the visual's
 MIME type and the file's absolute path. A missing or changed file is an error.
 
+`app_get_viewed_image` returns the same pages for an image the worker viewed,
+read from disk by `task_id` and the `path` in its event's `viewed_image`. The
+path can be anywhere. A missing file returns `state: "unavailable"`. A path the
+worker didn't view is an error, as is a file that is over 10 MB or not a PNG,
+JPEG, GIF or WebP image.
+
 For [hosts that open files](host-capabilities.md#opening-files),
 `app_get_attachment_path` returns the absolute path of the same attachment's
 stored file, and fails when the file is missing. `app_get_task_file_path` does

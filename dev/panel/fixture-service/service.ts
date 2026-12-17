@@ -11,6 +11,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  truncateSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -34,6 +35,7 @@ import {
   type Turn,
 } from "../scenarios/change-fixtures.ts";
 import { previewEvents, previewTasks } from "../scenarios/fixtures.ts";
+import { viewedImageFiles } from "../scenarios/viewed-image-scenarios.ts";
 import { previewVisualFiles } from "../scenarios/visual-files.ts";
 import { replayRecordedEdits } from "./replay-edits.ts";
 
@@ -289,6 +291,32 @@ function seedVisuals(control: Control) {
   }
 }
 
+/** Where the fixture store keeps the file of a viewed image's path. */
+const viewedImagePath = (directory: string, path: string) =>
+  join(directory, "viewed", path);
+
+/** Stores the viewed images' files and records their events with real paths. */
+function seedViewedImages({ store, directory }: FixtureStore) {
+  for (const event of previewEvents) {
+    const viewed = eventPayload(event, "tool.completed")?.viewed_image;
+    const task = previewTasks.find(({ id }) => id === event.task_id);
+    if (!viewed || !task) continue;
+    const path = viewedImagePath(directory, viewed);
+    const file = viewedImageFiles.get(viewed);
+
+    if (file) {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, file.content, "base64");
+      if (file.bytes) truncateSync(path, file.bytes);
+    }
+
+    store.event(task, "tool.completed", {
+      name: "View image",
+      viewed_image: path,
+    });
+  }
+}
+
 /** Seed task metadata first, leaving repositories and edit replay until requested. */
 function fixtureStore() {
   if (current) return current;
@@ -306,6 +334,7 @@ function fixtureStore() {
   for (const task of previewTasks) store.save(structuredClone(task));
   seedAttachments(control);
   seedVisuals(control);
+  seedViewedImages(current);
 
   return current;
 }
@@ -356,7 +385,9 @@ export async function fixtureServiceTool(
     fixture.control,
     task?.owner ?? "preview",
     name,
-    args,
+    name === "app_get_viewed_image"
+      ? { ...args, path: viewedImagePath(fixture.directory, String(args.path)) }
+      : args,
     "user",
   );
 }

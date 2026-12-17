@@ -131,6 +131,10 @@ function completeNativeTool(
   );
 }
 
+/** Chat shows a child's views by name in the child's card. */
+const imageViewFields = (item: NativeItem, child: boolean) =>
+  child ? {} : { viewed_image: item.path };
+
 /** Emit a native message or the terminal payload of its matching tool. */
 export function recordNativeItem(
   ctx: Pick<
@@ -190,6 +194,9 @@ export function recordNativeItem(
       break;
     case "imageGeneration":
       Object.assign(payload, imageGenerationFields(ctx, item));
+      break;
+    case "imageView":
+      Object.assign(payload, imageViewFields(item, child));
       break;
     case "fileChange":
       payload.input = fileChanges(ctx, item, fullEvents);

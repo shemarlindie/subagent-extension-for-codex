@@ -7,6 +7,7 @@ import { test } from "vitest";
 import { ATTACHMENT_LIMITS } from "../../../../shared/attachments/model.ts";
 import { eventPayload } from "../../../../shared/events/payload.ts";
 import { chatItems } from "../../../../shared/tasks/conversation/chat.ts";
+import { viewedImagePage } from "../../attachments/viewed-image.ts";
 import type { RunContext } from "../../providers/types.ts";
 import { pollMessages } from "../conversation/message-poll.ts";
 import { input, setup, TestProvider, until } from "./control-test-harness.ts";
@@ -184,4 +185,29 @@ test("a replacement gets a new file after an earlier version's file is lost", ()
     const page = (name: string) => c.visuals.page(taskId, name);
     assert.equal((await page(v3)).content, "<svg>3</svg>");
     await assert.rejects(page(v2), /missing or changed/);
+  }));
+
+test("a viewed image reads from anywhere on disk, but only by a path the worker viewed", () =>
+  withWorker(async ({ store, ctx, dir, taskId }) => {
+    const viewed = join(dir, "viewed.png");
+    const other = join(dir, "other.png");
+
+    // The smallest whole PNG the service accepts.
+    const png = Buffer.from(
+      "\x89PNG\r\n\x1a\n\0\0\0\rIHDRIEND\xaeB\x60\x82",
+      "latin1",
+    );
+
+    await writeFile(viewed, png);
+    await writeFile(other, png);
+    ctx.emit("tool.completed", { name: "View image", viewed_image: viewed });
+
+    const read = (path: string) => viewedImagePage(store, taskId, path);
+    assert.equal((await read(viewed)).content, png.toString("base64"));
+    await assert.rejects(read(other), /didn't view/);
+
+    await truncate(viewed, 10 * 1024 * 1024 + 1);
+    await assert.rejects(read(viewed), /Too large to show \(10 MB\)/);
+    await rm(viewed);
+    assert.equal((await read(viewed)).state, "unavailable");
   }));

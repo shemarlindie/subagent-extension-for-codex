@@ -54,7 +54,9 @@ export function inspectToolCall(
     served,
     arguments: inspectToolArgs(args),
     result:
-      name === "app_get_attachment" || name === "app_get_visual"
+      name === "app_get_attachment" ||
+      name === "app_get_visual" ||
+      name === "app_get_viewed_image"
         ? "[file page omitted]"
         : result,
   };

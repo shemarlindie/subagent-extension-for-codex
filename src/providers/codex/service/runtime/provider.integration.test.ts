@@ -432,6 +432,11 @@ it.each([
           content: "First public part\n\nSecond public part",
         },
       ],
+      ["tool.started", { name: "View image" }],
+      [
+        "tool.completed",
+        { name: "View image", viewed_image: "/repo/design.png" },
+      ],
       [
         "tool.completed",
         {

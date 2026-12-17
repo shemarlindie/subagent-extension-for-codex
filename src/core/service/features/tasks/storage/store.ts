@@ -490,6 +490,22 @@ export class Store {
     )[0];
   }
 
+  /** Whether the task's worker viewed the image at this path. */
+  viewedImage(id: string, path: string): boolean {
+    return (
+      readEvents(
+        this.orm,
+        id,
+        and(
+          eq(events.type, "tool.completed"),
+          eq(events.chat, true),
+          eq(sql`json_extract(${events.data}, '$.viewed_image')`, path),
+        ),
+        1,
+      ).length > 0
+    );
+  }
+
   /** How many versions of a visual the task has recorded. */
   visualVersions(id: string, visual: number): number {
     return (

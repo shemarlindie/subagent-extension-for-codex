@@ -51,6 +51,10 @@ import {
   crashedWorktreeTask,
   uncertainDeliveryTask,
 } from "./recovery-scenarios.ts";
+import {
+  viewedImageTasks,
+  viewedImageTimelines,
+} from "./viewed-image-scenarios.ts";
 import { visualTasks, visualTimelines } from "./visual-scenarios.ts";
 import { wrapUpTasks, wrapUpTimelines } from "./wrap-up-scenarios.ts";
 
@@ -133,6 +137,7 @@ export const previewTasks: Task[] = [
     contextUsageTasks,
     planTasks,
     visualTasks,
+    viewedImageTasks,
     wrapUpTasks,
   );
 
@@ -192,6 +197,7 @@ export const previewEvents: Event[] = [
   ...statusTimelines.flatMap((timeline) => timeline.events),
   ...planTimelines.flatMap((timeline) => timeline.events),
   ...visualTimelines.flatMap((timeline) => timeline.events),
+  ...viewedImageTimelines.flatMap((timeline) => timeline.events),
   ...wrapUpTimelines.flatMap((timeline) => timeline.events),
   ...recordedFixtures.flatMap((recorded) => recorded.events),
 ].map(decodedEvent);

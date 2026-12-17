@@ -56,6 +56,7 @@ const toolCompletedPayloadSchema = toolStartedPayloadSchema.extend({
     .optional(),
   page_url: z.string().optional(),
   generated_image: z.literal(true).optional(),
+  viewed_image: z.string().optional(),
   content: z.union([z.string(), z.array(activityContentSchema)]).optional(),
 });
 

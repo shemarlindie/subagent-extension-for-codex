@@ -55,6 +55,10 @@ function loneSvg(code: string) {
     : undefined;
 }
 
+/** The bytes of base64 data. Throws when it isn't base64. */
+export const base64Bytes = (data: string) =>
+  Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+
 /** A PNG or JPEG image from its base64 data. */
 export function base64Image(
   type: string,
@@ -64,10 +68,7 @@ export function base64Image(
   if (!format) return undefined;
 
   try {
-    return {
-      ...format,
-      bytes: Uint8Array.from(atob(data), (char) => char.charCodeAt(0)),
-    };
+    return { ...format, bytes: base64Bytes(data) };
   } catch {
     // Not base64, so there's no image to save.
     return undefined;
