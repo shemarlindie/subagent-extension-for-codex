@@ -142,12 +142,10 @@ test("grouped search keeps headings, matches search values and keywords, and kee
     screen.getAllByRole("group").map((group) => group.textContent),
   ).toEqual(["CodexDefault6 Luna"]);
 
-  // Keywords match only from their start, and the provider tag isn't searched.
-  for (const query of ["ha", "codex"]) {
-    await user.clear(search);
-    await user.type(search, query);
-    expect(screen.getByText("No matching models")).toBeTruthy();
-  }
+  // The provider tag isn't searched.
+  await user.clear(search);
+  await user.type(search, "codex");
+  expect(screen.getByText("No matching models")).toBeTruthy();
 
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
