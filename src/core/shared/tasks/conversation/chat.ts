@@ -134,27 +134,6 @@ function failureNote(
   };
 }
 
-/** A viewed image, or the note for a generated one that Chat no longer shows. */
-function imageMarker(
-  e: Event,
-  { viewed_image, generated_image }: EventPayloadMap["tool.completed"],
-): ChatViewedImage | ChatNote | undefined {
-  if (viewed_image) {
-    const { name, file, mime_type } = viewed_image;
-
-    return { kind: "image", ...eventFields(e), name, file, mime_type };
-  }
-
-  return generated_image
-    ? {
-        kind: "note",
-        ...eventFields(e),
-        note: "unsupported",
-        text: "Generated image not shown: images from older versions are no longer supported",
-      }
-    : undefined;
-}
-
 function marker(
   e: Event,
 ): Exclude<ChatItem, ChatMessage | TurnOutcome | ChatChild> | undefined {
@@ -174,34 +153,6 @@ function marker(
     );
   }
 
-  const { view } = e;
-
-  if (view.kind === "known") {
-    if (view.type === "task.session_started") {
-      return note(
-        "session",
-        view.data.reason === "no_session"
-          ? "New session: the task had none to continue"
-          : "New session: the earlier one couldn't continue",
-      );
-    }
-
-    if (view.type === "task.worktree_recreated") {
-      return note(
-        "worktree",
-        view.data.from === "base"
-          ? "Worktree recreated from the base commit, since its branch was deleted"
-          : "Worktree recreated from its branch",
-      );
-    }
-
-    if (view.type === "agent.limited") {
-      const { reason, ...limit } = view.data;
-
-      return { ...note("limited", reason), limit };
-    }
-  }
-
   const compacted = compactionTitle(e);
   if (compacted) return note("compaction", compacted);
 
@@ -212,45 +163,83 @@ function marker(
     return note("failure", "Context compaction failed");
   }
 
-  if (view.kind === "known") {
-    if (view.type === "task.plan_ended") {
-      return { kind: "plan", ...fields, steps: view.data.steps };
-    }
+  const { view } = e;
+  if (view.kind !== "known") return undefined;
 
-    if (view.type === "agent.visual") {
-      const { data } = view;
-      const id = visualId(data.visual);
+  if (view.type === "task.session_started") {
+    return note(
+      "session",
+      view.data.reason === "no_session"
+        ? "New session: the task had none to continue"
+        : "New session: the earlier one couldn't continue",
+    );
+  }
 
-      if ("code" in data) {
-        return {
-          ...note(
-            "unsupported",
-            `Visual "${data.title}" not shown: inline visuals are no longer supported`,
-          ),
-          id,
-        };
-      }
+  if (view.type === "task.worktree_recreated") {
+    return note(
+      "worktree",
+      view.data.from === "base"
+        ? "Worktree recreated from the base commit, since its branch was deleted"
+        : "Worktree recreated from its branch",
+    );
+  }
 
-      const { visual, title, file, mime_type } = data;
+  if (view.type === "agent.limited") {
+    const { reason, ...limit } = view.data;
 
-      return { kind: "visual", ...fields, id, visual, title, file, mime_type };
-    }
+    return { ...note("limited", reason), limit };
+  }
 
-    if (view.type === "tool.completed") return imageMarker(e, view.data);
+  if (view.type === "task.plan_ended") {
+    return { kind: "plan", ...fields, steps: view.data.steps };
+  }
 
-    if (view.type === "agent.input_decision" && view.data.answers) {
+  if (view.type === "agent.visual") {
+    const { data } = view;
+    const id = visualId(data.visual);
+
+    if ("code" in data) {
       return {
-        kind: "answers",
-        ...fields,
-        from: view.data.authority,
-        answers: Object.entries(view.data.answers).map(
-          ([question, answer]) => ({
-            question,
-            answer,
-          }),
+        ...note(
+          "unsupported",
+          `Visual "${data.title}" not shown: inline visuals are no longer supported`,
         ),
+        id,
       };
     }
+
+    const { visual, title, file, mime_type } = data;
+
+    return { kind: "visual", ...fields, id, visual, title, file, mime_type };
+  }
+
+  if (view.type === "tool.completed") {
+    const { viewed_image, generated_image } = view.data;
+
+    if (viewed_image) {
+      const { name, file, mime_type } = viewed_image;
+
+      return { kind: "image", ...fields, name, file, mime_type };
+    }
+
+    if (generated_image) {
+      return note(
+        "unsupported",
+        "Generated image not shown: images from older versions are no longer supported",
+      );
+    }
+  }
+
+  if (view.type === "agent.input_decision" && view.data.answers) {
+    return {
+      kind: "answers",
+      ...fields,
+      from: view.data.authority,
+      answers: Object.entries(view.data.answers).map(([question, answer]) => ({
+        question,
+        answer,
+      })),
+    };
   }
 
   return undefined;

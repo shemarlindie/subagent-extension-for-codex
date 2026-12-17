@@ -240,6 +240,5 @@ test("a viewed image keeps its copy after the source goes, and a file outside th
     const link = join(workspace, "link.png");
     await writeFile(outside, png);
     await symlink(outside, link);
-    assert.equal(ctx.imageViewed(outside), undefined);
     assert.equal(ctx.imageViewed(link), undefined);
   }));

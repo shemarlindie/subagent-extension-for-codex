@@ -330,10 +330,10 @@ once the stored file's content changes. Missing or unreadable snapshots return
 `state: "unavailable"`. See [Transport](panel-guide.md#transport) for panel
 refresh behavior.
 
-`app_get_visual` returns the same pages for a published visual or an image the
-worker viewed, given `task_id` and the `file` its event recorded
-(`agent.visual`, or `viewed_image` in `tool.completed`). Pages include the
-file's MIME type and absolute path. A missing or changed file is an error.
+`app_get_visual` returns the same pages for a published visual or a viewed
+image, given `task_id` and the `file` from its `agent.visual` event or
+`viewed_image`. Pages include the file's MIME type and absolute path. A missing
+or changed file is an error.
 
 For [hosts that open files](host-capabilities.md#opening-files),
 `app_get_attachment_path` returns the absolute path of the same attachment's

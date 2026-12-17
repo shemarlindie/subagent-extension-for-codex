@@ -90,9 +90,8 @@ A provider shows a worker's visual in Chat with `RunContext.visualShown`, given
 a file in `RunContext.visuals.staging`. The provider lets the worker write there
 in every mode, and keeps `RunContext.visuals.published` read-only.
 `RunContext.fileShown` shows a file from anywhere, such as an image the provider
-generated. `RunContext.imageViewed` copies an image the worker viewed from the
-task's workspace or attachments. Add what it returns to the view's
-`tool.completed` event as `viewed_image`, and Chat shows the copy.
+generated. `RunContext.imageViewed` copies an image the worker viewed and
+returns the `viewed_image` for that view's `tool.completed` event.
 
 A provider passes the worker's wrap-up with `RunContext.wrappedUp`. Task control
 checks off the plan and adds the latest wrap-up to the turn's `agent.reply` as

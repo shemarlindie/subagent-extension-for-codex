@@ -4,15 +4,12 @@ import type { ImageZoom } from "./use-image-zoom.ts";
 
 type ImageZoomControlsProps = {
   zoom: ImageZoom;
-  /** There is no image to zoom. */
-  disabled: boolean;
   onZoom: (percent: number) => void;
 };
 
 /** Steps the gallery's zoom, shows its level, and resets it from there. */
 export function ImageZoomControls({
   zoom: { percent, fit, smaller, larger },
-  disabled,
   onZoom,
 }: ImageZoomControlsProps) {
   const level = `${Math.round(percent)}%`;
@@ -25,7 +22,7 @@ export function ImageZoomControls({
         label="Zoom out"
         icon="minus"
         size={12}
-        aria-disabled={disabled || !smaller}
+        aria-disabled={!smaller}
         aria-keyshortcuts="-"
         onClick={() => smaller && onZoom(smaller)}
       />
@@ -34,7 +31,7 @@ export function ImageZoomControls({
         <Button
           variant="ghost"
           aria-label="Reset zoom"
-          aria-disabled={disabled || fits}
+          aria-disabled={fits}
           aria-keyshortcuts="0"
           onClick={() => onZoom(fit)}
         >
@@ -46,7 +43,7 @@ export function ImageZoomControls({
         label="Zoom in"
         icon="plus"
         size={12}
-        aria-disabled={disabled || !larger}
+        aria-disabled={!larger}
         aria-keyshortcuts="Plus"
         onClick={() => larger && onZoom(larger)}
       />

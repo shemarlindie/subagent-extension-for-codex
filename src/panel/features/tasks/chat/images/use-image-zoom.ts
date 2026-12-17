@@ -42,7 +42,8 @@ export function useImageZoom(
 
   const chosen = zoomed?.read === read ? zoomed?.percent : undefined;
   const percent = chosen ?? fit;
-  const stops = [...STEPS, fit].sort((a, b) => a - b);
+  // Without an image, there is nowhere to zoom.
+  const stops = size ? [...STEPS, fit].sort((a, b) => a - b) : [];
 
   // Skips a stop that would show the same percentage.
   const zoom: ImageZoom = {

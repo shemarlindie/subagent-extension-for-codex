@@ -1,4 +1,5 @@
 import { Collapsible } from "@base-ui/react/collapsible";
+import { Dialog } from "@base-ui/react/dialog";
 import { memo, useRef, useState } from "react";
 
 import type { ChatViewedImage } from "../../../../../core/shared/tasks/conversation/chat.ts";
@@ -83,15 +84,19 @@ export const ViewedImagesRow = memo(function ViewedImagesRow({
           </div>
         </div>
       </Collapsible.Panel>
-      <ImageGallery
-        taskId={taskId}
-        images={images}
-        reads={reads}
-        current={current}
-        open={galleryOpen}
-        onOpenChange={setGalleryOpen}
-        onStep={setCurrent}
-      />
+      <Dialog.Root open={galleryOpen} onOpenChange={setGalleryOpen}>
+        <Dialog.Portal>
+          <Dialog.Backdrop className="dialog-overlay" />
+          <ImageGallery
+            taskId={taskId}
+            images={images}
+            reads={reads}
+            current={current}
+            onStep={setCurrent}
+            onClose={() => setGalleryOpen(false)}
+          />
+        </Dialog.Portal>
+      </Dialog.Root>
     </Collapsible.Root>
   );
 });
