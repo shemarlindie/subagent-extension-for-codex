@@ -41,8 +41,7 @@ checks. Run them when you update the SDK or change the minimum:
 Record the SDK's paired version, `claudeCodeVersion` in the SDK's
 `package.json`, as `paired`. Consider raising the minimum if the upgrade
 requires it or it would simplify the code. Choose the lowest version that does
-the job. About mutes its upgrade icon for CLIs at or above `paired`. Check the
-current stable and latest releases with
+the job. Check the current stable and latest releases with
 `npm view @anthropic-ai/claude-code dist-tags`.
 
 ## Live Claude checks
