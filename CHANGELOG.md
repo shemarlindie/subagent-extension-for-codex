@@ -3,6 +3,23 @@
 Each release's notes come from its section here. The release workflow fails
 without one. Write for users: what changed, and anything to do by hand.
 
+## 0.15.0
+
+### Codex workers
+
+- Images a Codex worker views appear in Chat as thumbnails, including ones in
+  temporary folders. Open one to step through the row, zoom, pan or download it.
+  An image that can't be shown says why (#356).
+
+### Panel
+
+- Search model menus by provider, company or product name. "openai" lists every
+  Codex model and "anthropic" every Claude model (#353).
+
+### Fixes
+
+- Connection errors in the panel no longer call it "the console" (#355).
+
 ## 0.14.0
 
 ### Switching from Subagent Extension for Codex
