@@ -110,57 +110,6 @@ export function ImageGalleryView({
       onKeyDown={keyDown}
       onClick={closeOutside}
     >
-      {/* Unavailable buttons keep focus, so the arrow keys still step. */}
-      <header className="image-gallery-bar">
-        <Dialog.Title className="image-gallery-name text-ellipsis">
-          {current.name}
-        </Dialog.Title>
-        <StepNav
-          label="Viewed images"
-          noun="image"
-          index={index}
-          items={images}
-          onStep={show}
-        />
-        <div className="image-gallery-zoom" role="group" aria-label="Zoom">
-          <IconButton
-            className="toolbar-icon-button"
-            label="Zoom out"
-            icon="minus"
-            size={12}
-            aria-disabled={zoom === 0}
-            onClick={() => zoomTo(zoom - 1)}
-          />
-          <output>{ZOOM_STEPS[zoom]}%</output>
-          <IconButton
-            className="toolbar-icon-button"
-            label="Zoom in"
-            icon="plus"
-            size={12}
-            aria-disabled={zoom === ZOOM_STEPS.length - 1}
-            onClick={() => zoomTo(zoom + 1)}
-          />
-        </div>
-        <IconButton
-          className="toolbar-icon-button"
-          label="Download"
-          icon="download"
-          size={14}
-          aria-disabled={pending || !loaded}
-          onClick={() => void download()}
-        />
-        <Dialog.Close
-          className={buttonClass("ghost", { className: "toolbar-icon-button" })}
-          aria-label="Close"
-        >
-          <Icon name="close" size={10} />
-        </Dialog.Close>
-      </header>
-      {note && (
-        <p className="image-gallery-note form-error" role="alert">
-          {note}
-        </p>
-      )}
       <div
         ref={stage}
         className="image-gallery-stage"
@@ -191,6 +140,57 @@ export function ImageGalleryView({
           </div>
         )}
       </div>
+      {note && (
+        <p className="image-gallery-note form-error" role="alert">
+          {note}
+        </p>
+      )}
+      {/* Unavailable buttons keep focus, so the arrow keys still step. */}
+      <footer className="image-gallery-bar">
+        <Dialog.Title className="image-gallery-name text-ellipsis">
+          {current.name}
+        </Dialog.Title>
+        <StepNav
+          label="Viewed images"
+          noun="image"
+          index={index}
+          items={images}
+          onStep={show}
+        />
+        <div className="image-gallery-zoom" role="group" aria-label="Zoom">
+          <IconButton
+            className="toolbar-icon-button"
+            label="Zoom out"
+            icon="minus"
+            size={12}
+            aria-disabled={!loaded || zoom === 0}
+            onClick={() => zoomTo(zoom - 1)}
+          />
+          <output>{ZOOM_STEPS[zoom]}%</output>
+          <IconButton
+            className="toolbar-icon-button"
+            label="Zoom in"
+            icon="plus"
+            size={12}
+            aria-disabled={!loaded || zoom === ZOOM_STEPS.length - 1}
+            onClick={() => zoomTo(zoom + 1)}
+          />
+        </div>
+        <IconButton
+          className="toolbar-icon-button"
+          label="Download"
+          icon="download"
+          size={12}
+          aria-disabled={pending || !loaded}
+          onClick={() => void download()}
+        />
+        <Dialog.Close
+          className={buttonClass("ghost", { className: "toolbar-icon-button" })}
+          aria-label="Close"
+        >
+          <Icon name="close" size={10} />
+        </Dialog.Close>
+      </footer>
     </Dialog.Popup>
   );
 }
