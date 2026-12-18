@@ -21,10 +21,8 @@ import { Notice } from "../../shared/components/notice/notice.tsx";
 import { DialogHeading } from "../../shared/dialogs/dialog-heading.tsx";
 import { FormFooter } from "../../shared/forms/form-footer.tsx";
 import { DeletionOption } from "../tasks/controls/deletion-option.tsx";
-import {
-  RemovalReview,
-  type ReviewKind,
-} from "../tasks/controls/removal-review.tsx";
+import type { ReviewKind } from "../tasks/controls/removal-list.ts";
+import { RemovalReview } from "../tasks/controls/removal-review.tsx";
 import { TaskDeletionDetails } from "../tasks/controls/task-deletion-details.tsx";
 import { removalCount } from "../tasks/controls/task-deletion.ts";
 import { useTaskDeletionPreview } from "../tasks/controls/use-task-deletion-preview.ts";

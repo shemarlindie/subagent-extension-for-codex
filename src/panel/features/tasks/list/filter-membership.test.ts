@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import { startSchema } from "../../../../core/shared/tasks/model.ts";
+import { statusLabel } from "../../../../core/shared/tasks/task-status.ts";
 import {
   effectiveFilter,
   filterCounts,
   GROUP_ROW_LIMIT,
   groupRows,
-  statusLabel,
   visibleTasks,
 } from "../../../app/state/selectors.ts";
 import type { Filter, Snapshot, Task } from "../../../app/state/types.ts";

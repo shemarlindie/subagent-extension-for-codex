@@ -1,4 +1,6 @@
 import alert from "../../../../../assets/icons/alert-triangle.svg";
+import archiveAll from "../../../../../assets/icons/archive-all.svg";
+import archiveCompleted from "../../../../../assets/icons/archive-completed.svg";
 import archive from "../../../../../assets/icons/archive.svg";
 import checkCircleFilled from "../../../../../assets/icons/check-circle-filled.svg";
 import check from "../../../../../assets/icons/check.svg";
@@ -55,6 +57,8 @@ function shared(file: string, size: number, turn = 0) {
 
 const ICONS = {
   archive: { text: "□", file: archive },
+  "archive-completed": { text: "✓", file: archiveCompleted },
+  "archive-all": { text: "□", file: archiveAll },
   rename: { text: "✎", file: pencil },
   unread: { text: "○", file: eyeOff },
   pin: { text: "✧", file: pin },

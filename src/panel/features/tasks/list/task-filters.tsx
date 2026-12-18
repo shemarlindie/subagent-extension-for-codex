@@ -10,8 +10,9 @@ import {
   effectiveFilter,
   FILTER_LABELS,
   filterCounts,
+  FILTERS,
+  showFilter,
 } from "../../../app/state/selectors.ts";
-import type { Filter } from "../../../app/state/types.ts";
 import { SkeletonShape } from "../../../shared/components/loading-skeleton/loading-skeleton.tsx";
 import { LoadingSwap } from "../../../shared/components/loading-skeleton/loading-swap.tsx";
 import { Presence } from "../../../shared/components/motion/presence.tsx";
@@ -43,13 +44,6 @@ export function TaskFilters() {
   useEffect(() => {
     hadTasks.current = hasTasks;
   });
-
-  const filters = Object.entries(FILTER_LABELS) as [Filter, string][];
-
-  // Keep the URL choice visible during loading; the controller drops it when results show no matches.
-  // All always shows, which keeps the row reserved.
-  const shown = (filter: Filter) =>
-    filter === "all" || counts[filter] > 0 || filter === current;
 
   // Keep the selected filter visible when the group scrolls sideways.
   useEffect(() => {
@@ -83,25 +77,23 @@ export function TaskFilters() {
         value={current}
         onValueChange={(value) => controller.setFilter(value)}
       >
-        {filters.map(([filter, label]) => (
+        {FILTERS.map((filter) => (
           <Presence
             key={filter}
-            show={shown(filter)}
+            show={showFilter(filter, current, counts[filter])}
             variant="fold"
             animate={settled}
           >
             <Radio.Root
               value={filter}
               data-filter={filter}
-              aria-label={
-                loading ? `${label}, loading` : `${label}, ${counts[filter]}`
-              }
+              aria-label={`${FILTER_LABELS[filter]}, ${loading ? "loading" : counts[filter]}`}
               nativeButton
               render={<button type="button" />}
               // Choosing the pill that auto-select already marked fires no change, so pin it here.
               onClick={() => controller.setFilter(filter)}
             >
-              {label}
+              {FILTER_LABELS[filter]}
               <span
                 className="filter-count"
                 data-alert={

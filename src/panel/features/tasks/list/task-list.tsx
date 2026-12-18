@@ -7,7 +7,6 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 
-import { MISSING_CHECKOUTS } from "../../../../core/shared/projects/project-key.ts";
 import { CONNECTION } from "../../../app/state/connection.ts";
 import {
   useController,
@@ -112,10 +111,7 @@ export function TaskList() {
     project: list.project,
   });
 
-  const projectName = (key: string) =>
-    key === MISSING_CHECKOUTS
-      ? "Missing checkouts"
-      : projectGroupName(key, choices.get(key));
+  const projectName = (key: string) => projectGroupName(key, choices.get(key));
 
   const current = listedTask(list);
 

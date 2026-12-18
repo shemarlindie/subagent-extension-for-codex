@@ -63,7 +63,11 @@ export function Disclosure({
 type DisclosureRowProps = Pick<
   DisclosureProps,
   "title" | "detail" | "quiet"
-> & { open: boolean };
+> & {
+  open: boolean;
+  /** Cuts a long title short instead of moving the detail below it. */
+  oneLine?: boolean;
+};
 
 /** What a button that shows or hides content holds. */
 export const DisclosureRow = ({
@@ -71,9 +75,15 @@ export const DisclosureRow = ({
   title,
   detail,
   quiet = false,
+  oneLine,
 }: DisclosureRowProps) => (
   <Marked mark={<Icon name={open ? "open" : "closed"} size={9} dim />}>
-    <Box columnGap={1} flexWrap="wrap" alignItems="center" flexShrink={1}>
+    <Box
+      columnGap={1}
+      flexWrap={oneLine ? "nowrap" : "wrap"}
+      alignItems="center"
+      flexShrink={1}
+    >
       <Text
         dimColor={quiet}
         size={quiet ? "footnote" : "body"}

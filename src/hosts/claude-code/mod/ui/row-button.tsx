@@ -15,7 +15,10 @@ type RowButtonProps = PressProps & {
   children: RenderChildren;
 };
 
-/** A whole row to press, with room around its content for the hover fill. */
+/**
+ * A whole row to press, with room around its content for the hover fill. Task
+ * list pages depend on its height. See `features/tasks/list-pages.ts`.
+ */
 export const RowButton = ({
   id,
   label,

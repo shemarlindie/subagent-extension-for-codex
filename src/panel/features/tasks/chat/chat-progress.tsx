@@ -1,12 +1,10 @@
-import { currentActivityStatus } from "../../../../core/shared/tasks/activity/activity-status.ts";
 import { pinnedPlan } from "../../../../core/shared/tasks/plan.ts";
 import { useSnapshot } from "../../../app/state/controller-context.tsx";
 import type { Task } from "../../../app/state/types.ts";
 import { Presence } from "../../../shared/components/motion/presence.tsx";
 import { TaskStatusIcon } from "../list/task-status-icon.tsx";
-import { rowStatus } from "../list/task-status.ts";
 import { PlanCard } from "../plan/plan-card.tsx";
-import { composerMode } from "./chat-model.ts";
+import { chatStatus } from "./chat-model.ts";
 
 type ChatProgressProps = {
   task?: Task;
@@ -23,24 +21,12 @@ export function ChatProgress({
 }: ChatProgressProps) {
   const { events } = useSnapshot(["events"]);
 
-  let status: ReturnType<typeof rowStatus> | undefined;
-  let activity: Task["live_activity"];
-
-  if (task && composerMode(task) === "busy") {
-    activity =
-      task.status === "running" && events.length
-        ? currentActivityStatus(events, task)
-        : task.live_activity;
-
-    status = rowStatus({ ...task, live_activity: activity });
-    if (task.status === "running" && activity) status.label = activity.text;
-  }
-
+  const status = chatStatus(task, events);
   const plan = pinnedPlan(task?.plan);
 
   // Input, a rate limit and compaction each stop work on the current step.
   const working =
-    status?.kind === "running" && activity?.text !== "Compacting context";
+    status?.kind === "running" && status.label !== "Compacting context";
 
   return (
     <>

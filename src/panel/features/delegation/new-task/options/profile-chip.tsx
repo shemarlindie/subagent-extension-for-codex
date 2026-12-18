@@ -7,7 +7,7 @@ import { titleCase } from "../../../../../core/shared/text.ts";
 import type { Worker } from "../../../../app/state/types.ts";
 import { ChipSelect } from "../../../../shared/components/select/chip-select.tsx";
 import type { Defaults } from "../../../settings/types.ts";
-import { workerProfileIconName } from "../../../tasks/list/worker-profile-icon.tsx";
+import { workerProfileIconName } from "../../../tasks/list/worker-profile-icons.ts";
 import type { DelegateValues } from "../../delegate-values.ts";
 import { workerProfiles } from "../../delegation.ts";
 import { profileValues } from "../new-task-values.ts";

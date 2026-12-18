@@ -12,7 +12,7 @@ import { FormFieldError } from "../../shared/forms/form-field-error.tsx";
 import { FormSelect } from "../../shared/forms/form-select.tsx";
 import { FormSwitch } from "../../shared/forms/form-switch.tsx";
 import { descriptionIds } from "../../shared/utils/description-ids.ts";
-import { workerProfileIconName } from "../tasks/list/worker-profile-icon.tsx";
+import { workerProfileIconName } from "../tasks/list/worker-profile-icons.ts";
 import { SettingsSearchHighlight } from "./search/settings-search-highlight.tsx";
 import {
   helpId,
