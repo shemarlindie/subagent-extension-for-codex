@@ -184,8 +184,9 @@ chat preview always opens its original task. It requires a successful
 - **Changes** summarizes recorded edits for the task or its latest turn. Use
   **Ask Claude Code** to draft a review request. **Insert** appends it to your
   prompt. **Send** submits the reviewed text immediately.
-- Review oversized requests in the standalone console. You can still deny a
-  permission request in the pane.
+- When a permission request is too large to display, the pane links to a file
+  with the full request. Review it there before you allow or deny the request.
+  Review oversized questions in the standalone console.
 - **Attach files** opens the file picker in local macOS sessions only. Each file
   can be up to 4 MiB.
 - The terminal keeps local **Open** links. Opening them depends on the terminal.

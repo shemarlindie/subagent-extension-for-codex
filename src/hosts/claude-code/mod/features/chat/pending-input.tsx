@@ -5,17 +5,19 @@ import { pendingQuestions } from "../../../../../panel/app/state/selectors.ts";
 import { providerName } from "../../../../../panel/features/providers/provider-name.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Page, PageLinks } from "../../layout/page.tsx";
+import type { Loaded } from "../../runtime/local-state.ts";
 import { Action } from "../../ui/action.tsx";
 import { Actions } from "../../ui/actions.tsx";
 import { Card } from "../../ui/card.tsx";
 import { Dot } from "../../ui/dot.tsx";
-import { Box, Text } from "../../ui/elements.ts";
-import { Failure, Help } from "../../ui/feedback.tsx";
+import { Box, Markdown, Text } from "../../ui/elements.ts";
+import { Failure, Help, Loading } from "../../ui/feedback.tsx";
 import { Field } from "../../ui/field.tsx";
 import { Notice } from "../../ui/notice.tsx";
 import { clip } from "../../ui/text.ts";
 import { completeForm, view } from "../../ui/view.ts";
 import { ValueView } from "../files/value-view.tsx";
+import { fileUrl } from "../files/worker-markdown.tsx";
 import {
   showConversation,
   showDesk,
@@ -36,14 +38,15 @@ type RequestProps = { task: Task; request: Request };
 
 /** What the worker wants to run, with the choice to allow it. */
 function PermissionRequest({ task, request }: RequestProps) {
-  const { controller, local, state } = view();
+  const { controller, host, local, state } = view();
   const presentation = inputPresentation(request);
   const { description, ...fields } = presentation.input ?? request.input;
   const key = `permission:${request.id}`;
   const error = local.get<string>(`${key}:error`);
   const hasFields = Object.keys(fields).length > 0;
 
-  const decide = async (approved: boolean) => {
+  /** Decides the request. `saved` is the file of a request too large to display. */
+  const decide = async (approved: boolean, saved?: string) => {
     const current = currentTarget(task);
     if (!current) return;
 
@@ -53,8 +56,12 @@ function PermissionRequest({ task, request }: RequestProps) {
       local.get(`${key}:message`, ""),
     );
 
-    if (failure) local.set(`${key}:error`, failure);
-    else local.clear(`${key}:`);
+    if (failure) {
+      local.set(`${key}:error`, failure);
+    } else {
+      local.clear(`${key}:`);
+      if (saved) host.removeFile(saved).catch(() => undefined);
+    }
   };
 
   const message = [
@@ -68,50 +75,74 @@ function PermissionRequest({ task, request }: RequestProps) {
     error && <Failure>{error}</Failure>,
   ];
 
-  const deny = (
+  // A user can decline a request even when its file could not be saved.
+  const deny = (file?: Loaded<string>) => (
     <Action
       id={`${key}-deny`}
       label="Deny"
       disabled={state.busy || !state.connected}
-      onPress={() => decide(false)}
+      onPress={() => decide(false, file?.value)}
     />
   );
 
-  // A user can decline a request even when the details do not fit.
-  return (
-    completeForm(() => (
-      <Notice tone="plain" heading="Permission request" metadata={request.tool}>
-        {request.presentation?.description &&
-          request.presentation.description !== request.input.description && (
-            <Text>{presentation.description}</Text>
-          )}
-        {presentation.formMessage && <Text>{presentation.formMessage}</Text>}
-        {typeof description === "string" && <Text>{description}</Text>}
-        {hasFields ? (
-          <ValueView value={fields} />
-        ) : (
-          typeof description !== "string" && (
-            <Help>No additional details provided.</Help>
-          )
+  const allow = (file?: Loaded<string>) => (
+    <Action
+      id={`${key}-allow`}
+      label={presentation.approveLabel}
+      primary
+      disabled={state.busy || !state.connected || (file && !file.value)}
+      onPress={() => decide(true, file?.value)}
+    />
+  );
+
+  const form = completeForm(() => (
+    <Notice tone="plain" heading="Permission request" metadata={request.tool}>
+      {request.presentation?.description &&
+        request.presentation.description !== request.input.description && (
+          <Text>{presentation.description}</Text>
         )}
-        {message}
-        <Actions>
-          {deny}
-          <Action
-            id={`${key}-allow`}
-            label={presentation.approveLabel}
-            primary
-            disabled={state.busy || !state.connected}
-            onPress={() => decide(true)}
-          />
-        </Actions>
-      </Notice>
-    )) ?? (
-      <Notice {...TOO_LARGE} metadata={request.tool}>
-        {message}
-        <Actions>{deny}</Actions>
-      </Notice>
-    )
+      {presentation.formMessage && <Text>{presentation.formMessage}</Text>}
+      {typeof description === "string" && <Text>{description}</Text>}
+      {hasFields ? (
+        <ValueView value={fields} />
+      ) : (
+        typeof description !== "string" && (
+          <Help>No additional details provided.</Help>
+        )
+      )}
+      {message}
+      <Actions>
+        {deny()}
+        {allow()}
+      </Actions>
+    </Notice>
+  ));
+
+  if (form !== undefined) return form;
+
+  // Approval waits until the full request is in a file the user can open.
+  const file = local.load(`request-file:${request.id}`, () =>
+    host.writeDataFile(
+      `requests/${request.id.replace(/[^\w.-]/g, "_")}.json`,
+      JSON.stringify({ tool: request.tool, input: request.input }, null, 2),
+    ),
+  );
+
+  return (
+    <Notice tone="warning" heading={TOO_LARGE.heading} metadata={request.tool}>
+      {file.loading && <Loading />}
+      {file.value && (
+        <Markdown
+          text={`Review the [full request](${fileUrl(file.value)}) before you choose.`}
+        />
+      )}
+      {file.error && <Failure>{file.error}</Failure>}
+      {message}
+      <Actions>
+        {deny(file)}
+        {allow(file)}
+      </Actions>
+    </Notice>
   );
 }
 

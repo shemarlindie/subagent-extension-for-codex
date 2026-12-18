@@ -76,6 +76,13 @@ function engineHost($: EngineInterface): Host {
     async readFile(path) {
       return (await $.fs.read(path, { as: "bytes" })).base64;
     },
+    async writeDataFile(name, text) {
+      const path = `${(await $.process.hookEnv()).CLAUDE_PLUGIN_DATA}/${name}`;
+      await $.fs.write(path, text);
+
+      return path;
+    },
+    removeFile: (path) => $.fs.remove(path),
     storedKeys: () => $.store.keys(),
     load: (key) => $.store.get(key),
     async save(key, value) {

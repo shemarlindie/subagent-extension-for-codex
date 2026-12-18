@@ -24,6 +24,9 @@ export type Host = {
   }) => Promise<string>;
   /** A local file's contents in base64. */
   readFile: (path: string) => Promise<string>;
+  /** Writes a file under the plugin's data folder and returns its path. */
+  writeDataFile: (name: string, text: string) => Promise<string>;
+  removeFile: (path: string) => Promise<void>;
   /** The keys saved across sessions, with how to read, write and remove one. */
   storedKeys: () => Promise<string[]>;
   load: (key: string) => Promise<unknown>;

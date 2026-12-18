@@ -103,6 +103,7 @@ export const previewTasks: Task[] = [
   "preview-input",
   "preview-mcp-tool",
   "preview-claude-mcp-tool",
+  "preview-oversized-permission",
   "preview-interrupted",
   "preview-signals",
   "preview-long",
