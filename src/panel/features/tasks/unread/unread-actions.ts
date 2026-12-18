@@ -152,6 +152,11 @@ export class UnreadActions {
     });
   }
 
+  /** Whether the user marked this open task unread, so reading it keeps it unread. */
+  holds(taskId: string) {
+    return this.held === taskId;
+  }
+
   /** Ends a hold once the user moves through the held task's Chat or opens another task. */
   release(taskId: string) {
     if (this.held === taskId) this.held = undefined;

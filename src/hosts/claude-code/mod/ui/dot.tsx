@@ -24,13 +24,18 @@ type DotProps = {
   tone: keyof typeof COLORS;
   /** Holds still inside a button. */
   still?: boolean;
+  /** A glyph in the text, so a button holding it keeps its own padding. */
+  inline?: boolean;
 };
 
 /** One cell in the terminal, an 8 px core on graphical surfaces. */
-export function Dot({ tone, still }: DotProps) {
-  if (isTerminal()) {
+export function Dot({ tone, still, inline }: DotProps) {
+  if (isTerminal() || inline) {
     return (
-      <Text size="footnote" color={TERMINAL_COLORS[tone]}>
+      <Text
+        size="footnote"
+        color={isTerminal() ? TERMINAL_COLORS[tone] : COLORS[tone]}
+      >
         ⏺
       </Text>
     );

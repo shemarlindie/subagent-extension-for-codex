@@ -235,16 +235,17 @@ function base64Padding(text: string) {
   return 0;
 }
 
+/** The number of bytes represented by a base64 payload. */
+export function base64Bytes(data: string) {
+  const text = data.trim();
+
+  return Math.floor((text.length * 3) / 4) - base64Padding(text);
+}
+
 /** The file's size in bytes: decoded for base64 images, UTF-8 otherwise. */
 export function fileBytes(file: PreviewFile) {
   const content = file.content;
-
-  if (isBase64Image(file)) {
-    const trimmed = content.trim();
-    const padding = base64Padding(trimmed);
-
-    return Math.floor((trimmed.length * 3) / 4) - padding;
-  }
+  if (isBase64Image(file)) return base64Bytes(content);
 
   let bytes = 0;
 

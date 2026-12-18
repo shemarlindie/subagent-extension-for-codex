@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import type { DialogState } from "../types.ts";
 
@@ -25,6 +25,7 @@ const optionalText = z.string().optional().catch(undefined);
 const handoffTarget = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("reply"), id: taskId }),
   z.object({ kind: z.literal("file"), path: z.string().min(1) }),
+  z.object({ kind: z.literal("changes"), scope: z.enum(["task", "turn"]) }),
 ]);
 
 /** Only these fields identify a dialog across reloads. Server data is read again. */

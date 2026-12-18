@@ -173,6 +173,20 @@ const claudeMcpToolRequest = {
   input: { title: "Fixture", body: noteBody },
 } satisfies Task["pending_input"];
 
+// An edit Claude asks to make, shown as a diff.
+const editRequest = {
+  id: "preview-edit-permission-request",
+  tool: "Edit",
+  kind: "permission",
+  input: {
+    file_path: "/demo/app/src/session/refresh.ts",
+    old_string:
+      "export async function refresh(session: Session) {\n  const token = session.refreshToken;\n  return exchange(token);\n}",
+    new_string:
+      "export async function refresh(session: Session) {\n  const token = await session.currentRefreshToken();\n  return exchange(token);\n}",
+  },
+} satisfies Task["pending_input"];
+
 const claudeMcpTool = lifecycle(
   "preview-claude-mcp-tool",
   31,
@@ -268,6 +282,18 @@ export const inputTasks: Task[] = [
     waiting_reason: "waiting_for_permission",
     pending_input: claudeMcpToolRequest,
     ...timestamps(31, 1),
+  },
+  {
+    ...taskBase,
+    id: "preview-edit-permission",
+    title: "Use the rotated refresh token",
+    description: "Read the current refresh token when the session refreshes.",
+    worker_profile: "implementer",
+    provider_options: settingOptions(),
+    status: "waiting",
+    waiting_reason: "waiting_for_permission",
+    pending_input: editRequest,
+    ...timestamps(31, 2),
   },
   {
     ...taskBase,
