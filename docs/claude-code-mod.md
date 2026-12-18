@@ -47,9 +47,9 @@ plugin declares its own state in
 When raising the minimum version, compare the tagged file with the
 [declarations Claude Code writes](https://code.claude.com/docs/en/plugins/mods/create#get-type-definitions-for-your-version)
 to `.claude-plugin/types/claude-code/index.d.ts` inside the fixture plugin
-(`.subagent-extension-for-codex/dev-mod/`). Check any API differences that
-affect the pane. Update the tag and digest in `prepare-mod-types.mjs` and the
-link above. Run `npm run prepare` and `npm run typecheck`.
+(`.subagent-platform/dev-mod/`). Check any API differences that affect the pane.
+Update the tag and digest in `prepare-mod-types.mjs` and the link above. Run
+`npm run prepare` and `npm run typecheck`.
 
 ## Module boundaries
 

@@ -1,21 +1,21 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "subagent-extension-for-codex",
-  "version": "0.12.0",
+  "name": "subagent-platform",
+  "version": "0.15.0",
   "description": "Delegate tasks to Claude, inspect progress, and collect results.",
   "author": {
     "name": "Shemar Lindie",
     "url": "https://github.com/shemarlindie"
   },
-  "homepage": "https://github.com/shemarlindie/subagent-extension-for-codex#readme",
-  "repository": "https://github.com/shemarlindie/subagent-extension-for-codex",
+  "homepage": "https://github.com/shemarlindie/subagent-platform#readme",
+  "repository": "https://github.com/shemarlindie/subagent-platform",
   "license": "MIT",
   "extensions": {
     "com.openai": {
       "interface": {
-        "displayName": "Subagent Extension for Codex",
+        "displayName": "Subagent Platform for Codex",
         "shortDescription": "Delegate, inspect, and control Claude tasks.",
-        "websiteURL": "https://github.com/shemarlindie/subagent-extension-for-codex",
+        "websiteURL": "https://github.com/shemarlindie/subagent-platform",
         "brandColor": "#3a7ca5",
         "composerIcon": "./assets/brand/brand-glyph-black.svg",
         "composerIconDark": "./assets/brand/brand-glyph-white.svg",

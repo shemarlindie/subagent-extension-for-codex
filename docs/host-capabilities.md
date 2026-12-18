@@ -14,11 +14,11 @@ establish compatibility with every desktop release.
 The Codex panel advertises `inline` and `fullscreen` display modes and prefers
 `inline`. Display modes are hints, and the host owns placement.
 
-| Entrypoint                                     | Opens                                     |
-| ---------------------------------------------- | ----------------------------------------- |
-| `open_subagent_extension_for_codex`            | The thread panel                          |
-| `app_open_subagent_extension_for_codex_global` | The global panel. App-only.               |
-| `start_task`                                   | The thread panel with the new task's Chat |
+| Entrypoint                          | Opens                                     |
+| ----------------------------------- | ----------------------------------------- |
+| `open_subagent_platform`            | The thread panel                          |
+| `app_open_subagent_platform_global` | The global panel. App-only.               |
+| `start_task`                        | The thread panel with the new task's Chat |
 
 ### Sidebar icon
 
@@ -50,7 +50,7 @@ The panel sends nothing to the chat on its own. In a thread panel, **Ask Codex**
 and **Send to Codex** in
 [Pending worker updates](panel-guide.md#pending-worker-updates) use the portable
 `App.sendMessage` call. Codex sends the text at once, or queues it behind an
-active turn. Global panels and the standalone console send nothing to the chat.
+active turn. Global panels send nothing to the chat.
 
 ### Observed and unverified behavior
 
@@ -63,7 +63,7 @@ active turn. Global panels and the standalone console send nothing to the chat.
 
 ## File downloads
 
-Settings **Export file** and visual downloads use the portable
+Settings **Export file** and visual and image downloads use the portable
 `App.downloadFile` call when the host advertises `downloadFile`. The host
 decides where the file goes and whether to prompt. Without the capability,
 settings exports go to the home folder, as
@@ -191,9 +191,10 @@ chat preview always opens its original task. It requires a successful
 - The terminal keeps local **Open** links. Opening them depends on the terminal.
   Desktop, VS Code and mobile receive plain text for `file:` links.
 - Desktop and supported terminals can display PNGs. VS Code and mobile show the
-  image description. The pane can display SVGs outside the terminal. HTML and
-  JPEG visuals have no inline preview. If an image exceeds the drawing limit,
-  the pane shows a message in its place.
+  image description. The pane can display SVGs outside the terminal. HTML
+  visuals and other image types have no inline preview. Images the worker viewed
+  appear as file links. If an image exceeds the drawing limit, the pane shows a
+  message in its place.
 - In the terminal, press Tab to move between buttons and Enter to activate one.
   Use the arrow keys in selection fields.
 - **Previous** and **Next** page through long removal previews. Search filters

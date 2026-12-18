@@ -72,9 +72,9 @@ async function idleSession(cached, read) {
     return await read(session);
   } finally {
     release();
-    session.close();
-    // Claude Code can still be writing to its config directory as it exits.
-    rmSync(home, { recursive: true, force: true, maxRetries: 5 });
+    // Wait for Claude Code to finish writing its configuration before removal.
+    await session.return();
+    rmSync(home, { recursive: true, force: true });
   }
 }
 

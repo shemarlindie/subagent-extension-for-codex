@@ -18,15 +18,13 @@ export function scrollChildIntoView(
     target = right - list.clientWidth;
   }
 
-  // jsdom, which runs the panel tests, has neither scrollTo nor matchMedia.
+  // jsdom, which runs the panel tests, has no scrollTo on elements.
   if (target !== undefined && typeof list.scrollTo === "function") {
     list.scrollTo({
       left: Math.max(0, target),
-      behavior:
-        typeof window.matchMedia === "function" &&
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "auto"
-          : "smooth",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
     });
   }
 }

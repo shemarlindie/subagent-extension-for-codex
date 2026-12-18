@@ -6,8 +6,8 @@
     "name": "Shemar Lindie",
     "url": "https://github.com/shemarlindie"
   },
-  "homepage": "https://github.com/shemarlindie/subagent-extension-for-codex#readme",
-  "repository": "https://github.com/shemarlindie/subagent-extension-for-codex",
+  "homepage": "https://github.com/shemarlindie/subagent-platform#readme",
+  "repository": "https://github.com/shemarlindie/subagent-platform",
   "license": "MIT",
   "icon": "./assets/brand/brand-icon-color.svg",
   "types": "./types.d.ts",

@@ -34,6 +34,8 @@ export async function withReadSession<T>(
       settingSources: settingsFiles ? ["user", "project", "local"] : [],
       // Reading must not run the user's settings-file hooks on every refresh.
       settings: { disableAllHooks: true },
+      // Stdin delivery needs Claude Code 2.1.327, above the supported minimum.
+      settingsDelivery: "argv",
       strictMcpConfig: true,
       mcpServers: {},
       tools: [],

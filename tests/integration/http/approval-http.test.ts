@@ -64,7 +64,7 @@ async function setup() {
 
   const bearer = {
     Authorization: "Bearer test-token",
-    "X-Subagent-Extension-For-Codex": "1",
+    "X-Subagent-Platform": "1",
   };
 
   const post = (
@@ -82,7 +82,7 @@ async function setup() {
 
   const session = sessionCookie(login);
 
-  const cookie = { Cookie: session, "X-Subagent-Extension-For-Codex": "1" };
+  const cookie = { Cookie: session, "X-Subagent-Platform": "1" };
 
   const start = {
     provider: "fixture",

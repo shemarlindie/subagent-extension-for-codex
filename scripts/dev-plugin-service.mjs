@@ -77,7 +77,7 @@ async function pluginService() {
   }
 
   if (
-    health?.service !== "subagent-extension-for-codex" ||
+    health?.service !== "subagent-platform" ||
     !provesToken(token, challenge, health.proof)
   ) {
     throw new Error(
@@ -165,7 +165,7 @@ export async function offerDrain(question, requested) {
         headers: {
           Authorization: `Bearer ${service.token}`,
           "Content-Type": "application/json",
-          "X-Subagent-Extension-For-Codex": "1",
+          "X-Subagent-Platform": "1",
         },
         body: "{}",
         signal: AbortSignal.timeout(5000),

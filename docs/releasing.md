@@ -28,27 +28,33 @@ its own branch. Use the `release` skill to go through these steps with an agent.
 last release: major for a breaking change, minor for a `feat` and patch
 otherwise. Before 1.0, a breaking change bumps the minor version. It sets the
 version in `package.json`, `package-lock.json`, `plugins/codex/plugin.json` and
-the marketplace. Unless `CHANGELOG.md` already has a `## <version>` section, it
-drafts one with Features and Fixes sections from the `feat` and `fix` commits,
-writing `None` in an empty section. Breaking commits of any type go in a
-Breaking changes section first, and `perf` commits in a Performance section
-before Fixes. Each appears only when there are some. Add what users must change
-to each item. After you confirm, it creates `chore/release-v<version>`, commits,
-pushes and opens a draft pull request to `main` that links to the notes. If you
-decline, it restores the version files and keeps `CHANGELOG.md`, so the next run
-uses your notes. It needs the `gh` CLI, signed in.
+the plugin's marketplace entry, which it adds if it's missing. Unless
+`CHANGELOG.md` already has a `## <version>` section, it drafts one with Features
+and Fixes sections from the `feat` and `fix` commits, writing `None` in an empty
+section. Breaking commits of any type go in a Breaking changes section first,
+and `perf` commits in a Performance section before Fixes. Each appears only when
+there are some. Add what users must change to each item. After you confirm, it
+creates `chore/release-v<version>`, commits, pushes and opens a draft pull
+request to `main` that links to the notes. If you decline, it restores the
+version files and keeps `CHANGELOG.md`, so the next run uses your notes. It
+needs the `gh` CLI, signed in.
 
 When `main` already lists an unreleased version, as with the first release, run
 the **Release** workflow on `main`, with no branch or pull request.
+
+`main` also lists `subagent-extension-for-codex`, the plugin's previous ID, at
+its last version, so existing installs keep working. Releases leave that entry
+alone.
 
 The merge must follow the publish. If `main` lists an unpublished version,
 Codex's refresh fails and keeps the installed version, and it doesn't retry once
 the version is published, so users stay behind until `main`'s marketplace
 changes again. The workflow merges only after the publish and installs pass, and
 the **Listed version published** check guards against other merges. When a pull
-request raises the listed version, the check fails until `v<version>` points at
-the pull request's head commit. When it lowers the version, as a rollback does,
-the tag only has to exist. The workflow re-runs the check before merging.
+request adds a plugin or raises its listed version, the check fails until
+`v<version>` points at the pull request's head commit. When it lowers the
+version, as a rollback does, the tag only has to exist. The workflow re-runs the
+check before merging.
 
 A version with a prerelease suffix, such as `1.2.0-beta.1`, makes a prerelease.
 It follows the same steps and publishes under the npm `next` tag. The workflow
@@ -56,8 +62,9 @@ doesn't merge its pull request, so close it without merging. Testers add the
 marketplace at its tag, and a later release replaces its running service through
 [updates and service handoff](task-continuation.md#updates-and-service-handoff).
 
-To roll back, open a pull request that sets only the marketplace `version` to an
-earlier release. That version is already on npm, so it can merge at once.
+To roll back, open a pull request that sets only the plugin's marketplace
+`version` to an earlier release. That version is already on npm, so it can merge
+at once.
 
 The workflow stops before publishing when the branch has no open pull request
 into `main`, the pull request's head isn't the commit the run is for, the pull

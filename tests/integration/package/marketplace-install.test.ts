@@ -135,18 +135,14 @@ describe.skipIf(!codex)("marketplace install with the Codex CLI", () => {
       published ?? join(root, "package"),
     );
 
-    await runCodex(
-      "plugin",
-      "add",
-      "subagent-extension-for-codex@shemarlindie",
-    );
+    await runCodex("plugin", "add", "subagent-platform@shemarlindie");
 
     const { version } = JSON.parse(await readFile("package.json", "utf8"));
 
     // Codex's own cache layout: plugins/cache/<marketplace>/<plugin>/<version>.
     const plugin = join(
       codexHome,
-      "plugins/cache/shemarlindie/subagent-extension-for-codex",
+      "plugins/cache/shemarlindie/subagent-platform",
     );
 
     // A published source must be the checkout's version, which the checks below expect.
@@ -166,9 +162,7 @@ describe.skipIf(!codex)("marketplace install with the Codex CLI", () => {
       (await runCodex("mcp", "list", "--json")).stdout,
     );
 
-    const server = servers.find(
-      (entry) => entry.name === "subagent-extension-for-codex",
-    );
+    const server = servers.find((entry) => entry.name === "subx");
 
     assert.ok(server, JSON.stringify(servers));
     assert.equal(server.transport.env.PLUGIN_ROOT, installed);

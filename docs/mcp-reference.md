@@ -270,9 +270,10 @@ See [Panel calls](logging.md#panel-calls) for accepted operations, fields,
 timing boundaries and delivery limits.
 
 For permissions routed to `parent_agent`, use `submit_input` with the pending
-request ID. User-routed permissions and human-only Codex commands require the
-panel's **Approve** or **Deny** buttons. The parent can answer questions. The
-service checks ownership and the request ID for every answer.
+request ID. User-routed permissions, human-only Codex commands and Claude calls
+that Auto mode could not check require the panel's **Approve** or **Deny**
+buttons. The parent can answer questions. The service checks ownership and the
+request ID for every answer.
 
 Project rename and removal use the saved canonical path, so they work after the
 directory is gone. Read points belong to the user and drive unread status and
@@ -339,6 +340,12 @@ refresh behavior.
 and the `file` its `agent.visual` event recorded. Pages include the visual's
 MIME type and the file's absolute path. A missing or changed file is an error.
 
+`app_get_viewed_image` returns the same pages for an image the worker viewed,
+read from disk by `task_id` and the `path` in its event's `viewed_image`. The
+path can be anywhere. A missing file returns `state: "unavailable"`. A path the
+worker didn't view is an error, as is a file that is over 10 MB or not a PNG,
+JPEG, GIF or WebP image.
+
 For [hosts that open files](host-capabilities.md#opening-files),
 `app_get_attachment_path` returns the absolute path of the same attachment's
 stored file, and fails when the file is missing. `app_get_task_file_path` does
@@ -349,8 +356,7 @@ writes a copy and returns `{ id, path }`. A panel send can then pass
 staged again for a day can be removed, and a send fails once its copy is gone or
 changed.
 
-The embedded app uses the authenticated MCP Apps bridge, and the standalone
-console uses HTTP and SSE. See
+The panel calls these tools through the authenticated MCP Apps bridge. See
 [Panel network access](host-capabilities.md#panel-network-access).
 
 ### Settings transfer

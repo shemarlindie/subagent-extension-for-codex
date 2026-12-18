@@ -201,7 +201,7 @@ export async function serve({
       : "from the environment";
 
   console.error(
-    `Subagent Extension for Codex service: ${origin}\nLogin token ${tokenSource}`,
+    `Subagent Platform for Codex service: ${origin}\nLogin token ${tokenSource}`,
   );
 
   if (network) {

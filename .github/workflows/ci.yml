@@ -93,11 +93,11 @@ jobs:
       - run: npx vitest run src/core/service/features/settings/settings-file.integration.test.ts
       - run: npx vitest run src/core/service/features/attachments/project-file.test.ts
 
-  # A pull request that changes the listed version may merge only once that
-  # version is published. A release must be published from its head commit,
-  # which the Release workflow tags v<version>. A rollback lists an earlier
-  # version, whose tag only has to exist. The Release workflow re-runs this
-  # check after publishing.
+  # A pull request that adds a plugin to the marketplace or changes a listed
+  # version may merge only once that version is published. A release must be
+  # published from its head commit, which the Release workflow tags v<version>.
+  # A rollback lists an earlier version, whose tag only has to exist. The
+  # Release workflow re-runs this check after publishing.
   listed-version:
     name: Listed version published
     if: github.event_name == 'pull_request'
@@ -110,24 +110,28 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
+          # Prints each plugin's name and listed version.
           listed() {
             git show "$1:.agents/plugins/marketplace.json" |
-              node -p "JSON.parse(require('fs').readFileSync(0)).plugins[0].source.version"
+              node -p "JSON.parse(require('fs').readFileSync(0)).plugins.map(({ name, source }) => name + ' ' + source.version).join('\n')"
           }
           git fetch -q --depth=1 origin "$BASE"
-          version=$(listed "$HEAD")
-          base=$(listed "$BASE" 2>/dev/null || true)
-          if [ "$version" = "$base" ]; then
-            echo "This pull request doesn't change the listed version"
-            exit 0
-          fi
-          if ! git fetch -q --depth=1 origin "refs/tags/v${version}:refs/tags/v${version}"; then
-            echo "v${version} isn't published yet" >&2
-            exit 1
-          fi
-          newest=$(printf '%s\n' "$base" "$version" | sort -V | tail -n 1)
-          if [ "$newest" = "$version" ] && [ "$(git rev-parse "v${version}^{commit}")" != "$HEAD" ]; then
-            echo "v${version} isn't published from this commit. Run the Release workflow on this branch." >&2
-            exit 1
-          fi
-          echo "v${version} is published"
+          before=$(listed "$BASE")
+          after=$(listed "$HEAD")
+          while read -r name version; do
+            base=$(awk -v name="$name" '$1 == name { print $2 }' <<<"$before")
+            if [ "$version" = "$base" ]; then
+              echo "This pull request doesn't change the listed version of ${name}"
+              continue
+            fi
+            if ! git fetch -q --depth=1 origin "refs/tags/v${version}:refs/tags/v${version}"; then
+              echo "v${version} isn't published yet" >&2
+              exit 1
+            fi
+            newest=$(printf '%s\n' "$base" "$version" | sort -V | tail -n 1)
+            if [ "$newest" = "$version" ] && [ "$(git rev-parse "v${version}^{commit}")" != "$HEAD" ]; then
+              echo "v${version} isn't published from this commit. Run the Release workflow on this branch." >&2
+              exit 1
+            fi
+            echo "v${version} of ${name} is published"
+          done <<<"$after"

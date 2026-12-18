@@ -177,7 +177,7 @@ async function identified(
     if (req.url === "/health") {
       res.end(
         health(req, "handoff-token", {
-          service: "subagent-extension-for-codex",
+          service: "subagent-platform",
           status: "ok",
           ...identity,
         }),
@@ -344,19 +344,23 @@ test(
       "setTimeout(() => {}, 60000)",
     ]);
 
-    t.onTestFinished(() => void stopping.kill());
-    await writeFile(join(dir, "service.pid"), String(stopping.pid));
+    const connecting = writeFile(
+      join(dir, "service.pid"),
+      String(stopping.pid),
+    ).then(() => connect({ SUBAGENT_PLATFORM_DATA: dir, PORT: String(port) }));
 
-    const connecting = connect({
-      SUBAGENT_PLATFORM_DATA: dir,
-      PORT: String(port),
+    // A failed assertion can release the lease while the launcher is still retrying.
+    t.onTestFinished(async () => {
+      stopping.kill();
+      await connecting;
     });
 
     // Wait for the first launch to report the held lease before releasing it.
+    // The lock file's path can wrap in this output, so match the heading.
     await vi.waitFor(
       async () => {
         const output = await readFile(join(dir, "service.log"), "utf8");
-        assert.ok(output.includes(join(dir, "service.pid")));
+        assert.match(output, /A live service already owns this data directory/);
       },
       { timeout: 5000 },
     );
@@ -477,9 +481,7 @@ test("authentication failure never authorizes auto-start", async (t) => {
   // A service that proves the token but rejects it speaks another protocol.
   const denied = await fake(t, (req, res) => {
     if (req.url === "/health") {
-      res.end(
-        health(req, "wrong", { service: "subagent-extension-for-codex" }),
-      );
+      res.end(health(req, "wrong", { service: "subagent-platform" }));
     } else {
       res.statusCode = 401;
       res.end("{}");
@@ -516,7 +518,7 @@ test(
       res.end(
         req.url === "/health"
           ? health(req, "guessed-token", {
-              service: "subagent-extension-for-codex",
+              service: "subagent-platform",
               status: "ok",
               apiVersion,
             })
@@ -552,7 +554,7 @@ test("launcher waits for an existing service to finish recovery without spawning
 
       res.end(
         health(req, "recovery-token", {
-          service: "subagent-extension-for-codex",
+          service: "subagent-platform",
           status: probes < 3 ? "starting" : "ready",
           apiVersion,
         }),
@@ -594,7 +596,7 @@ test("launcher waits through dropped connections without spawning", async (t) =>
     res.end(
       req.url === "/health"
         ? health(req, "dropped-token", {
-            service: "subagent-extension-for-codex",
+            service: "subagent-platform",
             status: "ok",
             apiVersion,
           })

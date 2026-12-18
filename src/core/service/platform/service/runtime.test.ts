@@ -23,19 +23,26 @@ async function manifest(directory: string, name: string) {
 const moduleAt = (...segments: string[]) =>
   pathToFileURL(join(...segments, "module.js"));
 
-test.for([
-  "subagent-extension-for-codex",
-  "@subagent-platform/claude-code-plugin",
-])("finds %s above unrelated and malformed manifests", async (name, t) => {
-  const root = await tree(t);
-  await manifest(root, name);
-  await manifest(join(root, "dist", "vendor"), "some-dependency");
-  await writeFile(join(root, "dist", "package.json"), "{ not json");
+test.for(["subagent-platform", "@subagent-platform/claude-code-plugin"])(
+  "finds %s above unrelated and malformed manifests",
+  async (name, t) => {
+    const root = await tree(t);
+    await manifest(root, name);
+    await manifest(join(root, "dist", "vendor"), "some-dependency");
+    await writeFile(join(root, "dist", "package.json"), "{ not json");
 
-  assert.equal(findPackageRoot(moduleAt(root, "dist", "vendor", "lib")), root);
-});
+    assert.equal(
+      findPackageRoot(moduleAt(root, "dist", "vendor", "lib")),
+      root,
+    );
+  },
+);
 
 test("package lookup fails outside an installation", async (t) => {
   const root = await tree(t);
-  assert.throws(() => findPackageRoot(moduleAt(root, "dist")));
+
+  assert.throws(
+    () => findPackageRoot(moduleAt(root, "dist")),
+    /No subagent-platform package\.json found above .*the installation is incomplete/,
+  );
 });

@@ -19,7 +19,7 @@ afterEach(cleanup);
 // The recorded reply cites its stored upload, which has no attachment record
 // under this path, and the second citation names a file outside any workspace.
 const pdf =
-  "/Users/me/repo/.subagent-extension-for-codex/live/attachments/task_2fe48022/request-1-waiver-built-for-chatgpt-hackathon-cereb.pdf";
+  "/Users/me/repo/.subagent-platform/live/attachments/task_2fe48022/request-1-waiver-built-for-chatgpt-hackathon-cereb.pdf";
 
 const notes = "/tmp/notes/cache.md";
 

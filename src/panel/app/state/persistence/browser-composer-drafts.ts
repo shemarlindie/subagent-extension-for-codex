@@ -1,7 +1,7 @@
 import type { ComposerDraftPersistence } from "../session/session-state.ts";
 import { deferredSave, readString, writeString } from "./browser-storage.ts";
 
-const PREFIX = "subagent-extension-for-codex.composer.v1.";
+const PREFIX = "subagent-platform.composer.v1.";
 
 /** Keeps message text private to this browser, with a flush before page teardown. */
 export function browserComposerDrafts(

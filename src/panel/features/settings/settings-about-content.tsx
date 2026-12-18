@@ -33,7 +33,7 @@ export function SettingsAboutContent({
 
   // Diagnostics always copy every row, whatever search shows.
   const diagnostics = aboutDiagnostics(
-    "Subagent Extension for Codex",
+    "Subagent Platform for Codex",
     info,
     sections,
   );

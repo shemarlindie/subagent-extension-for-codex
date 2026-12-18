@@ -39,21 +39,21 @@ and worktree records.
 
 ### Legacy names
 
-Earlier releases used the `SUBAGENT_EXTENSION_FOR_CODEX_` prefix and the
-`~/.local/share/subagent-extension-for-codex` data directory. Both still work.
+Subagent Extension for Codex used the `SUBAGENT_EXTENSION_FOR_CODEX_` prefix and
+the `~/.local/share/subagent-extension-for-codex` data directory.
 
-- Each variable in the table also works under its legacy name. When both are
-  set, the `SUBAGENT_PLATFORM_` name wins.
-- When `~/.local/share/subagent-platform` doesn't exist and the legacy directory
-  does, the service keeps using the legacy directory. Nothing moves, so proxies
-  from an earlier release still find the service.
+- The service ignores variables with the old prefix. Rename each one to the
+  `SUBAGENT_PLATFORM_` name in the table.
+- When `~/.local/share/subagent-platform` doesn't exist and the old directory
+  does, the service keeps using the old directory. Nothing moves, because Git
+  and the database store worktree paths.
 
 ### Service address
 
 The plugin uses port 17317 by default. If another program holds it and no
 service owns the data directory, the proxy chooses a free port. The service
-saves its address as `origin` in `<data-directory>/service.json`, where proxies
-and console users can find it.
+saves its address as `origin` in `<data-directory>/service.json`, where clients
+can find it.
 
 Setting `PORT`, `SUBAGENT_PLATFORM_ORIGIN` or `SUBAGENT_PLATFORM_URL` fixes the
 address and disables port recovery. If it is taken, choose a free port or remove
@@ -70,8 +70,6 @@ environment override replaces the file's token without writing to the file. Give
 clients the same override. The service applies owner-only permissions to the
 data directory and token file on each start.
 
-- Console login exchanges the token for an HttpOnly session cookie that lasts
-  one hour. A service restart ends browser sessions.
 - The stdio proxy reads the token and adds it to forwarded requests. When it
   connects, it sends `/health` a random challenge, and the service answers with
   an HMAC of it keyed by the token. The proxy sends the token only after
@@ -173,8 +171,9 @@ the composer saves profile defaults.
 Agents use `get_settings` to discover fields and `update_settings` to change
 `task` and `models` defaults. An update is a nested partial of the values:
 groups merge and values replace. The other groups are marked `userOnly` in the
-schema and need the app-only `app_update_settings` tool or an authenticated
-console. See [App and user authority](mcp-reference.md#app-and-user-authority).
+schema and need the app-only `app_update_settings` tool, which the panel's
+Settings uses. See
+[App and user authority](mcp-reference.md#app-and-user-authority).
 
 Each budget limit has `enabled` and `amount`, so turning a limit off keeps its
 amount. Editing the amount leaves the limit off until you turn it on. New tasks
@@ -184,10 +183,9 @@ support before the task runs. See
 [Raise a task budget](task-continuation.md#raise-a-task-budget) for existing
 tasks.
 
-Each host saves its own default provider. The browser console shares Codex’s
-choice. If you disable the selected provider, new tasks use the first enabled
-provider. The panel hides disabled providers’ model defaults but keeps them
-saved.
+Each host saves its own default provider. If you disable the selected provider,
+new tasks use the first enabled provider. The panel hides disabled providers’
+model defaults but keeps them saved.
 
 ### Copy settings between computers
 
@@ -293,7 +291,8 @@ restrictions.
 the extension. You answer in the panel. A parent agent answers with
 `submit_input`. Both providers accept `approval_decider` under their task
 options. An agent can select `parent_agent` only if `approvals.decider` allows
-it. Only you can approve Codex commands that require a human.
+it. Only you can approve Codex commands that require a human, and Claude calls
+that Auto mode could not check.
 
 ## Session restrictions
 
@@ -347,7 +346,7 @@ deny rules, MCP servers, connectors, sandbox settings and environment settings.
 A native allow or deny rule may decide a call before the extension sees it.
 
 Claude receives the service's environment variables, except `PORT`,
-`SUBAGENT_PLATFORM_*`, its [legacy names](#legacy-names) and `OPENAI_*`.
+`SUBAGENT_PLATFORM_*`, the [old prefix](#legacy-names) and `OPENAI_*`.
 `CLAUDE_CODE_ENTRYPOINT` is always `subagent-platform`, so transcripts and
 requests name the extension as the client.
 

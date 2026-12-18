@@ -96,7 +96,7 @@ export class AppServerClient {
 
     try {
       const initialized = await client.request("initialize", {
-        clientInfo: { name: "subagent-extension-for-codex", version: "1" },
+        clientInfo: { name: "subagent-platform", version: "1" },
         capabilities: { experimentalApi: true, requiredHumanApproval: true },
       });
 

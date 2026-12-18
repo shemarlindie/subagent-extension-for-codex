@@ -2,21 +2,19 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/**
- * The names this package goes by: the dev checkout and the Codex release use
- * the first, and the Claude Code release the second.
- */
-const packageNames = [
-  "subagent-extension-for-codex",
-  "@subagent-platform/claude-code-plugin",
-];
+/** The checkout's package name. */
+const packageName = "subagent-platform";
+/** The npm scope of each host's package. */
+const packageScope = "@subagent-platform/";
 
 /** Default service port. */
 export const defaultPort = 17317;
 
 function isPackageManifest(path: string) {
   try {
-    return packageNames.includes(JSON.parse(readFileSync(path, "utf8")).name);
+    const { name } = JSON.parse(readFileSync(path, "utf8"));
+
+    return name === packageName || String(name).startsWith(packageScope);
   } catch {
     // Missing or unreadable manifests belong to directories between the module and the package.
     return false;
@@ -25,8 +23,8 @@ function isPackageManifest(path: string) {
 
 /**
  * The package root above a module: the nearest directory whose package.json
- * has one of this package's names. It holds for source modules, built entries
- * and bundle chunks alike, and never depends on the working directory.
+ * names the checkout or a host's package. It holds for source modules, built
+ * entries and bundle chunks alike, and never depends on the working directory.
  */
 export function findPackageRoot(moduleUrl: string | URL) {
   const start = dirname(fileURLToPath(moduleUrl));
@@ -36,7 +34,7 @@ export function findPackageRoot(moduleUrl: string | URL) {
 
     if (dirname(directory) === directory) {
       throw new Error(
-        `No ${packageNames.join(" or ")} package.json found above ${start}; the installation is incomplete`,
+        `No ${packageName} package.json found above ${start}; the installation is incomplete`,
       );
     }
   }

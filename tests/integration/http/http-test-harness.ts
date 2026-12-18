@@ -151,9 +151,7 @@ export async function httpFixture(t: TestContext) {
 
   const tools = await client.listTools();
 
-  const opener = tools.tools.find(
-    (t) => t.name === "open_subagent_extension_for_codex",
-  );
+  const opener = tools.tools.find((t) => t.name === "open_subagent_platform");
 
   assert.ok(opener);
 
@@ -161,7 +159,7 @@ export async function httpFixture(t: TestContext) {
     client.readResource({ uri: (opener._meta as any).ui.resourceUri });
 
   const globalOpener = tools.tools.find(
-    (tool) => tool.name === "app_open_subagent_extension_for_codex_global",
+    (tool) => tool.name === "app_open_subagent_platform_global",
   );
 
   assert.ok(globalOpener);
@@ -176,10 +174,7 @@ export async function httpFixture(t: TestContext) {
     for (const task_id of ["unscoped", "other-thread", "other-project"]) {
       const task = c.store.get(task_id, "local");
 
-      for (const name of [
-        "open_subagent_extension_for_codex",
-        "get_panel_context",
-      ]) {
+      for (const name of ["open_subagent_platform", "get_panel_context"]) {
         const selected = await transportClient.callTool({
           name,
           arguments: { task_id },

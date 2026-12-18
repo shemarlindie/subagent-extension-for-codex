@@ -211,10 +211,39 @@ function setVersion(path, current) {
   writeFileSync(path, text.replace(field(current), field(version)));
 }
 
+/** Lists the version in main's marketplace. Entries for other plugins stay as they are. */
+async function listPlugin() {
+  const listing = JSON.parse(readFileSync(marketplace, "utf8"));
+
+  const entry = {
+    name: plugin.name,
+    source: { source: "npm", package: packageName, version },
+    category: "Coding",
+  };
+
+  listing.plugins = [
+    entry,
+    ...listing.plugins.filter(({ name }) => name !== plugin.name),
+  ];
+
+  await writeFormatted(marketplace, JSON.stringify(listing));
+}
+
+/** Writes a file in the repository's format, so CI's format check passes. */
+async function writeFormatted(path, text) {
+  writeFileSync(
+    path,
+    await format(text, { ...(await resolveConfig(path)), filepath: path }),
+  );
+}
+
 const marketplace = ".agents/plugins/marketplace.json";
 const pluginPath = "plugins/codex/plugin.json";
 const plugin = JSON.parse(readFileSync(pluginPath, "utf8"));
-const listed = JSON.parse(readFileSync(marketplace, "utf8")).plugins[0].source;
+
+const { name: packageName } = JSON.parse(
+  readFileSync("plugins/codex/package.json", "utf8"),
+);
 
 // Under npm, its own script runs through this Node, since Windows can't start
 // the npm.cmd shim without a shell. tests/support/npm.ts does the same.
@@ -241,7 +270,7 @@ run(npm[0], [
 ]);
 
 setVersion(pluginPath, plugin.version);
-setVersion(marketplace, listed.version);
+await listPlugin();
 
 if (!requested) console.log(`The next version after ${since} is ${version}.`);
 
@@ -273,14 +302,8 @@ if (!yes) {
   }
 }
 
-// Formats the notes after any hand edits, so CI's format check passes.
-writeFileSync(
-  "CHANGELOG.md",
-  await format(readFileSync("CHANGELOG.md", "utf8"), {
-    ...(await resolveConfig("CHANGELOG.md")),
-    filepath: "CHANGELOG.md",
-  }),
-);
+// Formats the notes after any hand edits.
+await writeFormatted("CHANGELOG.md", readFileSync("CHANGELOG.md", "utf8"));
 
 run("git", ["switch", "--quiet", "--create", branch]);
 

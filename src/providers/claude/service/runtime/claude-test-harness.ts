@@ -203,6 +203,7 @@ export async function askPermission(
   signal: AbortSignal,
   tool: string,
   input: Record<string, unknown>,
+  autoModeUnchecked?: true,
 ) {
   assert.ok(options?.canUseTool);
 
@@ -210,6 +211,7 @@ export async function askPermission(
     signal,
     toolUseID: "tool",
     requestId: "request",
+    autoModeUnchecked,
   });
 
   assert.ok(result);

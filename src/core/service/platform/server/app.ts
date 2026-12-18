@@ -26,6 +26,7 @@ import { callTool } from "./tools.ts";
 /** The host directory a stdio proxy forwards. Malformed values are ignored. */
 function hostDirectory(headers: express.Request["headers"]) {
   const header = headers["x-host-directory"];
+
   if (typeof header !== "string") return undefined;
 
   try {
@@ -73,7 +74,7 @@ export function application(
 
       res.setHeader(
         "Access-Control-Allow-Headers",
-        "Content-Type, Authorization, X-Subagent-Extension-For-Codex, MCP-Protocol-Version, MCP-Session-Id, Mcp-Method, Mcp-Name",
+        "Content-Type, Authorization, X-Subagent-Platform, MCP-Protocol-Version, MCP-Session-Id, Mcp-Method, Mcp-Name",
       );
 
       res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
@@ -135,7 +136,7 @@ export function application(
     res
       .status(app.locals.ready === false || app.locals.stopping ? 503 : 200)
       .json({
-        service: "subagent-extension-for-codex",
+        service: "subagent-platform",
         status,
         version,
         apiVersion,
@@ -236,10 +237,7 @@ export function application(
 
     res.locals.owner = owner;
 
-    if (
-      req.method === "POST" &&
-      req.headers["x-subagent-extension-for-codex"] !== "1"
-    ) {
+    if (req.method === "POST" && req.headers["x-subagent-platform"] !== "1") {
       logAuthRejection(req, "csrf_header_missing");
       res.status(403).json({ error: "CSRF header required" });
 

@@ -14,6 +14,7 @@ import eyeOff from "../../../../../assets/icons/eye-off.svg";
 import eye from "../../../../../assets/icons/eye.svg";
 import folder from "../../../../../assets/icons/folder-x.svg";
 import glasses from "../../../../../assets/icons/glasses.svg";
+import image from "../../../../../assets/icons/image.svg";
 import info from "../../../../../assets/icons/info.svg";
 import moreCircle from "../../../../../assets/icons/more-circle.svg";
 import moreHorizontal from "../../../../../assets/icons/more-horizontal.svg";
@@ -38,9 +39,11 @@ type IconShape = { text: string; width?: number } & (
 function shared(file: string, size: number, turn = 0) {
   const start = (16 - size) / 2;
 
+  // Some shared files leave out their size, so the tag gets a new one.
   const placed = file.replace(
-    /width="24"\s+height="24"/,
-    `x="${start}" y="${start}" width="${size}" height="${size}"`,
+    /<svg\b[^>]*/,
+    (tag) =>
+      `${tag.replace(/\s(?:width|height)="24"/g, "")} x="${start}" y="${start}" width="${size}" height="${size}"`,
   );
 
   return turn ? `<g transform="rotate(${turn} 8 8)">${placed}</g>` : placed;
@@ -78,6 +81,7 @@ const ICONS = {
   copy: { text: "⧉", file: copy },
   refresh: { text: "↻", file: refresh },
   preview: { text: "⤢", file: eye },
+  image: { text: "▣", file: image },
   // The app has no such controls for a mod, so these are drawn here.
   "checkbox-off": {
     text: "☐",

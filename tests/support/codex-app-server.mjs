@@ -470,12 +470,16 @@ lines.on("line", (line) => {
         summary: ["First public part", "Second public part"],
       };
 
+      const view = { type: "imageView", id: "view", path: "/repo/design.png" };
+
       send({ method: "item/started", params: { ...target, item: search } });
 
       send({
         method: "item/completed",
         params: { ...target, item: thought },
       });
+
+      send({ method: "item/completed", params: { ...target, item: view } });
 
       itemsByTurn.get(turn.id).push(
         {
@@ -487,6 +491,7 @@ lines.on("line", (line) => {
           },
         },
         thought,
+        view,
         { ...thought, id: "empty", summary: [] },
       );
 

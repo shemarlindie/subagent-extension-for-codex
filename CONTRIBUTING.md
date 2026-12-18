@@ -51,8 +51,9 @@ type(scope): description
 For example, `fix(panel): restore new task view after reload`. Explain the
 reason in the body when it isn't obvious.
 
-A squash merge can use the pull request title as the commit subject, so give the
-title the same form.
+Squash merge pull requests, with the pull request title as the commit subject,
+so give the title the same form. Release pull requests use a
+[merge commit](docs/releasing.md) instead.
 
 Don't hard-wrap lines in pull request descriptions.
 

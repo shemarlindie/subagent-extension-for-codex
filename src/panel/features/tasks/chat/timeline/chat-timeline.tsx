@@ -21,10 +21,12 @@ import type { NewMessages } from "../../unread/use-new-messages-from.ts";
 import {
   composerMode,
   draftRow,
+  groupImages,
   responseOutcome,
   spentBudget,
 } from "../chat-model.ts";
 import { PendingInput } from "../composer/pending-input.tsx";
+import { ViewedImagesRow } from "../images/viewed-images-row.tsx";
 import { ChatVisualRow } from "../visual/chat-visual-row.tsx";
 import { BudgetLimitNotice } from "./budget-limit-notice.tsx";
 import { ChatMessageView } from "./chat-message-view.tsx";
@@ -86,10 +88,17 @@ export function ChatTimeline({
       ? task.turn
       : undefined;
 
-  const children = useMemo(
-    () => taskChat && childTurns(taskChat.items, task?.turn, activeTurn),
-    [taskChat, task?.turn, activeTurn],
-  );
+  const children = useMemo(() => {
+    if (!taskChat) return undefined;
+
+    const { timeline, pinned } = childTurns(
+      taskChat.items,
+      task?.turn,
+      activeTurn,
+    );
+
+    return { timeline: groupImages(timeline), pinned };
+  }, [taskChat, task?.turn, activeTurn]);
 
   const items = children?.timeline.filter(
     (item) => !(item.kind === "message" && waiting.has(item.id)),
@@ -107,6 +116,10 @@ export function ChatTimeline({
   );
 
   const visibleItems = items && (draftItem ? [...items, draftItem] : items);
+
+  const latestImages = newer
+    ? undefined
+    : items?.findLast((item) => item.kind === "images");
 
   const newFrom = newMessages?.from;
 
@@ -223,6 +236,15 @@ export function ChatTimeline({
                       <ChatVisualRow
                         taskId={task.id}
                         item={item}
+                        arriving={arriving}
+                      />
+                    );
+                  } else if (item.kind === "images") {
+                    row = (
+                      <ViewedImagesRow
+                        taskId={task.id}
+                        group={item}
+                        latest={item === latestImages}
                         arriving={arriving}
                       />
                     );

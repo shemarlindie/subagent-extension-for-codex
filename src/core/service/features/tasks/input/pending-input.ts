@@ -165,7 +165,7 @@ export class PendingInput {
             this.saveDecision(response, authority);
             inputSignal.removeEventListener("abort", onAbort);
             this.resolveInput = undefined;
-            resolve(response);
+            resolve({ ...response, authority });
           };
 
           if (inputSignal.aborted) onAbort();

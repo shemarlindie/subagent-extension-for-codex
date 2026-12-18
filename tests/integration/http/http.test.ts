@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, realpath } from "node:fs/promises";
+import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { beforeEach, describe, test } from "vitest";
+import { beforeEach, describe, onTestFinished, test } from "vitest";
 
 import { fixtureProvider } from "../../../dev/service/fixture-provider-test-helpers.ts";
 import { Projects } from "../../../src/core/service/features/projects/projects.ts";
@@ -72,7 +72,7 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
         await post(
           "/api/tools/list_tasks",
           {},
-          { Cookie: cookie, "X-Subagent-Extension-For-Codex": "1" },
+          { Cookie: cookie, "X-Subagent-Platform": "1" },
         )
       ).status,
       200,
@@ -102,10 +102,7 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
     const { client, tools, opener, readUi, base, post } = fixture;
     const ui = await readUi();
 
-    assert.equal(
-      client.getServerVersion()?.name,
-      "subagent-extension-for-codex",
-    );
+    assert.equal(client.getServerVersion()?.name, "subx");
 
     assert.equal(client.getInstructions(), codexHost.instructions);
 
@@ -141,7 +138,7 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
       { query: "claude" },
       {
         Authorization: "Bearer private-token",
-        "X-Subagent-Extension-For-Codex": "1",
+        "X-Subagent-Platform": "1",
       },
     );
 
@@ -159,9 +156,7 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
       /Tool app_search_mentions not found/,
     );
 
-    assert.ok(
-      tools.tools.some((t) => t.name === "open_subagent_extension_for_codex"),
-    );
+    assert.ok(tools.tools.some((t) => t.name === "open_subagent_platform"));
 
     const workers = await client.callTool({
       name: "list_workers",
@@ -172,10 +167,7 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
 
     assert.equal(opener.title, "Delegated Work");
 
-    for (const name of [
-      "open_subagent_extension_for_codex",
-      "app_wait_for_updates",
-    ]) {
+    for (const name of ["open_subagent_platform", "app_wait_for_updates"]) {
       assert.equal(
         tools.tools.find((tool) => tool.name === name)?.annotations
           ?.readOnlyHint,
@@ -194,7 +186,7 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
 
     assert.equal(
       (opener._meta as any).ui.resourceUri,
-      "ui://subagent-extension-for-codex/app-v8",
+      "ui://subagent-platform/app-v9",
     );
 
     const resources = await client.listResources();
@@ -203,21 +195,20 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
       resources.resources.some(
         (resource) =>
           resource.name === "Delegated Work" &&
-          resource.uri === "ui://subagent-extension-for-codex/app-v8",
+          resource.uri === "ui://subagent-platform/app-v9",
       ),
     );
 
     assert.equal(
       resources.resources.some(
-        (resource) =>
-          resource.uri === "subagent-extension-for-codex://providers/claude",
+        (resource) => resource.uri === "subagent-platform://providers/claude",
       ),
       false,
     );
 
     await assert.rejects(
       client.readResource({
-        uri: "subagent-extension-for-codex://providers/claude",
+        uri: "subagent-platform://providers/claude",
       }),
     );
 
@@ -230,7 +221,7 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
 
     assert.ok(uiContent);
 
-    assert.equal(uiContent.uri, "ui://subagent-extension-for-codex/app-v8");
+    assert.equal(uiContent.uri, "ui://subagent-platform/app-v9");
     assert.equal(uiContent.mimeType, "text/html;profile=mcp-app");
     assert.ok("text" in uiContent);
 
@@ -301,7 +292,7 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
     } = fixture;
 
     const open = await client.callTool({
-      name: "open_subagent_extension_for_codex",
+      name: "open_subagent_platform",
       arguments: {},
     });
 
@@ -360,7 +351,7 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
     await checkSelectedTaskContext(client);
 
     const scopedOpen = await client.callTool({
-      name: "open_subagent_extension_for_codex",
+      name: "open_subagent_platform",
       arguments: { conversation_id: "conversation-a" },
     });
 
@@ -380,7 +371,7 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
     assert.equal(open._meta?.origin, undefined);
 
     const nativeOpen = await client.callTool({
-      name: "open_subagent_extension_for_codex",
+      name: "open_subagent_platform",
       arguments: {},
       _meta: { "openai/session": "conversation-a" },
     });
@@ -414,7 +405,7 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
     );
 
     const fromDirectory = await client.callTool({
-      name: "open_subagent_extension_for_codex",
+      name: "open_subagent_platform",
       arguments: { conversation_id: "first-use" },
       _meta: {
         "codex/sandbox-state-meta": { sandboxCwd: pathToFileURL(dir).href },
@@ -601,8 +592,13 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
         );
 
       // The proxy advertises the service's tool contract: names, metadata,
-      // schemas, annotations and descriptions.
-      assert.deepEqual(definitionsByName(stdioTools), definitionsByName(tools));
+      // schemas, annotations and descriptions. It also lists the Codex host's
+      // own tools, which the HTTP MCP server leaves out.
+      const { app_check_plugin_installs: hostTool, ...shared } =
+        definitionsByName(stdioTools);
+
+      assert.ok(hostTool);
+      assert.deepEqual(shared, definitionsByName(tools));
 
       const settingsRead = await stdio.callTool({
         name: "get_settings",
@@ -663,15 +659,14 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
 
       assert.equal(
         (await stdio.listResources()).resources.some(
-          (resource) =>
-            resource.uri === "subagent-extension-for-codex://providers/claude",
+          (resource) => resource.uri === "subagent-platform://providers/claude",
         ),
         false,
       );
 
       await assert.rejects(
         stdio.readResource({
-          uri: "subagent-extension-for-codex://providers/claude",
+          uri: "subagent-platform://providers/claude",
         }),
       );
 
@@ -682,7 +677,7 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
       assert.deepEqual(proxyUi.contents, ui.contents);
 
       const unscopedProxyOpen = await stdio.callTool({
-        name: "open_subagent_extension_for_codex",
+        name: "open_subagent_platform",
         arguments: {},
       });
 
@@ -719,7 +714,7 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
       await checkSelectedTaskContext(stdio);
 
       const nativeProxyOpen = await stdio.callTool({
-        name: "open_subagent_extension_for_codex",
+        name: "open_subagent_platform",
         arguments: {},
         _meta: { "openai/session": "conversation-a" },
       });
@@ -744,7 +739,7 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
       );
 
       const proxyOpen = await stdio.callTool({
-        name: "open_subagent_extension_for_codex",
+        name: "open_subagent_platform",
         arguments: { conversation_id: "conversation-a" },
       });
 
@@ -762,7 +757,7 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
       });
 
       const proxyFromDirectory = await stdio.callTool({
-        name: "open_subagent_extension_for_codex",
+        name: "open_subagent_platform",
         arguments: { conversation_id: "proxy-first-use" },
         _meta: {
           "codex/sandbox-state-meta": { sandboxCwd: pathToFileURL(dir).href },
@@ -829,9 +824,16 @@ describe("HTTP auth, CSRF, origin checks, MCP tools and UI resource metadata", (
   });
 });
 
+async function serviceDirectory(prefix: string) {
+  const dir = await mkdtemp(join(tmpdir(), prefix));
+  onTestFinished(() => rm(dir, { recursive: true, force: true }));
+
+  return realpath(dir);
+}
+
 /** A service with projects enabled, serving the console on a local port. */
 async function changeService(prefix: string) {
-  const dir = await realpath(await mkdtemp(join(tmpdir(), prefix)));
+  const dir = await serviceDirectory(prefix);
   const repository = join(dir, "repo");
   execFileSync("git", ["init", "-q", repository]);
 
@@ -885,7 +887,7 @@ async function changeService(prefix: string) {
       headers: {
         Cookie: `ac_session=${auth.session(owner)}`,
         "Content-Type": "application/json",
-        "X-Subagent-Extension-For-Codex": "1",
+        "X-Subagent-Platform": "1",
       },
       body: JSON.stringify(args),
     });
@@ -1087,7 +1089,7 @@ test("a held update wait on the user-tools route returns the new revision when a
 });
 
 test("MCP 2.0 serves tools/resources without webhook capabilities on the authenticated endpoint", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "ac-modern-"));
+  const dir = await serviceDirectory("ac-modern-");
 
   const c = new Control(
     new Store(join(dir, "db.sqlite")),
@@ -1227,7 +1229,7 @@ test("MCP 2.0 serves tools/resources without webhook capabilities on the authent
     );
 
     const opener = tools.json.result.tools.find(
-      (t: any) => t.name === "open_subagent_extension_for_codex",
+      (t: any) => t.name === "open_subagent_platform",
     );
 
     assert.ok(opener?._meta?.ui?.resourceUri);

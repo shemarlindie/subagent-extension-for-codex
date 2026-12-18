@@ -28,6 +28,7 @@ async function fixture(t: TestContext) {
   t.onTestFinished(() => rm(root, { recursive: true, force: true }));
 
   const checkout = join(root, "checkout");
+  const origin = join(root, "origin.git");
   const bin = join(root, "bin");
   const ghArgs = join(root, "gh-args");
 
@@ -62,13 +63,14 @@ async function fixture(t: TestContext) {
       packages: { "": { name: "pkg", version: "0.1.0" } },
     },
     [plugin]: { name: "pkg", version: "0.1.0" },
+    "plugins/codex/package.json": { name: "@pkg/codex-plugin" },
   };
 
   for (const [name, content] of Object.entries(files)) {
     await writeFile(join(checkout, name), JSON.stringify(content, null, 2));
   }
 
-  // The real marketplace, whose formatting the script must keep.
+  // The real marketplace, whose entries and formatting the script must keep.
   await copyFile(marketplace, join(checkout, marketplace));
 
   await writeFile(
@@ -83,19 +85,14 @@ async function fixture(t: TestContext) {
 
   await chmod(join(bin, "gh"), 0o755);
 
-  await exec("git", [
-    "init",
-    "-q",
-    "--bare",
-    "-b",
-    "main",
-    join(root, "origin.git"),
-  ]);
+  await exec("git", ["init", "-q", "--bare", "-b", "main", origin]);
+  // Detached maintenance after a push can race removal of the bare repository.
+  await exec("git", ["-C", origin, "config", "receive.autoGC", "false"]);
 
   await exec("git", ["init", "-q", "-b", "main", checkout]);
   await git("add", ".");
   await git("commit", "-qm", "initial");
-  await git("remote", "add", "origin", join(root, "origin.git"));
+  await git("remote", "add", "origin", origin);
   await git("tag", "v0.1.0");
   await git("push", "-q", "-u", "origin", "main", "v0.1.0");
 
@@ -199,14 +196,22 @@ First.
     const lock = JSON.parse(await show("package-lock.json"));
     assert.equal(lock.packages[""].version, "0.2.0-beta.1");
 
-    // Only the version changes in the marketplace, so its formatting stays.
-    assert.equal(
+    // The first release adds the plugin and leaves every other line alone.
+    assert.match(
       (await git("diff", "--numstat", "main", branch, "--", marketplace))
         .stdout,
-      `1\t1\t${marketplace}\n`,
+      /^\d+\t0\t/,
     );
 
-    assert.match(await show(marketplace), /"version": "0\.2\.0-beta\.1"/);
+    assert.deepEqual(JSON.parse(await show(marketplace)).plugins[0], {
+      name: "pkg",
+      source: {
+        source: "npm",
+        package: "@pkg/codex-plugin",
+        version: "0.2.0-beta.1",
+      },
+      category: "Coding",
+    });
 
     const gh = await readFile(ghArgs, "utf8");
 
@@ -284,6 +289,12 @@ test.skipIf(process.platform === "win32")(
     await git("commit", "-qm", "chore(release): v2.0.0 (#1)");
 
     assert.equal(await next("fix: a fix"), "chore/release-v2.0.1");
+
+    // A later release changes only the listed version.
+    assert.equal(
+      (await git("diff", "--numstat", "main", "--", marketplace)).stdout,
+      `1\t1\t${marketplace}\n`,
+    );
   },
 );
 

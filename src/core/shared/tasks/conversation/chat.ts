@@ -41,7 +41,8 @@ export const isChatEvent = (type: string, data: Record<string, unknown>) =>
   CHAT_EVENTS.includes(type) ||
   ((type === "tool.started" || type === "tool.completed") &&
     (data.agent_origin !== undefined || data.child_lifecycle !== undefined)) ||
-  (type === "tool.completed" && data.generated_image === true) ||
+  (type === "tool.completed" &&
+    (data.generated_image === true || data.viewed_image !== undefined)) ||
   (type === "agent.input_decision" && data.answers !== undefined) ||
   (type === "claude.activity" &&
     (data.subtype === "compact_boundary" || data.compact_result === "failed"));
@@ -100,6 +101,9 @@ export type ChatVisual = ChatEvent &
     kind: "visual";
   };
 
+/** An image the worker viewed, which the panel reads from its path. */
+export type ChatViewedImage = ChatEvent & { kind: "image"; path: string };
+
 export type ChatItem =
   | ChatMessage
   | TurnOutcome
@@ -107,6 +111,7 @@ export type ChatItem =
   | ChatAnswers
   | ChatPlan
   | ChatVisual
+  | ChatViewedImage
   | ChatChild;
 
 const eventFields = (e: Event) => ({
@@ -130,7 +135,7 @@ function failureNote(
 
 function marker(
   e: Event,
-): ChatNote | ChatPlan | ChatVisual | ChatAnswers | undefined {
+): Exclude<ChatItem, ChatMessage | TurnOutcome | ChatChild> | undefined {
   const fields = eventFields(e);
 
   const note = (note: ChatNote["note"], text: string): ChatNote => ({
@@ -147,34 +152,6 @@ function marker(
     );
   }
 
-  const { view } = e;
-
-  if (view.kind === "known") {
-    if (view.type === "task.session_started") {
-      return note(
-        "session",
-        view.data.reason === "no_session"
-          ? "New session: the task had none to continue"
-          : "New session: the earlier one couldn't continue",
-      );
-    }
-
-    if (view.type === "task.worktree_recreated") {
-      return note(
-        "worktree",
-        view.data.from === "base"
-          ? "Worktree recreated from the base commit, since its branch was deleted"
-          : "Worktree recreated from its branch",
-      );
-    }
-
-    if (view.type === "agent.limited") {
-      const { reason, ...limit } = view.data;
-
-      return { ...note("limited", reason), limit };
-    }
-  }
-
   const compacted = compactionTitle(e);
   if (compacted) return note("compaction", compacted);
 
@@ -185,50 +162,81 @@ function marker(
     return note("failure", "Context compaction failed");
   }
 
-  if (view.kind === "known") {
-    if (view.type === "task.plan_ended") {
-      return { kind: "plan", ...fields, steps: view.data.steps };
+  const { view } = e;
+  if (view.kind !== "known") return undefined;
+
+  if (view.type === "task.session_started") {
+    return note(
+      "session",
+      view.data.reason === "no_session"
+        ? "New session: the task had none to continue"
+        : "New session: the earlier one couldn't continue",
+    );
+  }
+
+  if (view.type === "task.worktree_recreated") {
+    return note(
+      "worktree",
+      view.data.from === "base"
+        ? "Worktree recreated from the base commit, since its branch was deleted"
+        : "Worktree recreated from its branch",
+    );
+  }
+
+  if (view.type === "agent.limited") {
+    const { reason, ...limit } = view.data;
+
+    return { ...note("limited", reason), limit };
+  }
+
+  if (view.type === "task.plan_ended") {
+    return { kind: "plan", ...fields, steps: view.data.steps };
+  }
+
+  if (view.type === "agent.visual") {
+    const { data } = view;
+    const id = visualId(data.visual);
+
+    if ("code" in data) {
+      return {
+        ...note(
+          "unsupported",
+          `Visual "${data.title}" not shown: inline visuals are no longer supported`,
+        ),
+        id,
+      };
     }
 
-    if (view.type === "agent.visual") {
-      const { data } = view;
-      const id = visualId(data.visual);
+    const { visual, title, file, mime_type } = data;
 
-      if ("code" in data) {
-        return {
-          ...note(
-            "unsupported",
-            `Visual "${data.title}" not shown: inline visuals are no longer supported`,
-          ),
-          id,
-        };
-      }
+    return { kind: "visual", ...fields, id, visual, title, file, mime_type };
+  }
 
-      const { visual, title, file, mime_type } = data;
+  if (view.type === "tool.completed") {
+    const { viewed_image, generated_image } = view.data;
 
-      return { kind: "visual", ...fields, id, visual, title, file, mime_type };
+    if (viewed_image) {
+      return { kind: "image", ...fields, path: viewed_image };
     }
 
-    if (view.type === "tool.completed" && view.data.generated_image) {
+    if (generated_image) {
       return note(
         "unsupported",
         "Generated image not shown: images from older versions are no longer supported",
       );
     }
+  }
 
-    if (view.type === "agent.input_decision" && view.data.answers) {
-      return {
-        kind: "answers",
-        ...fields,
-        from: view.data.authority,
-        answers: Object.entries(view.data.answers).map(
-          ([question, answer]) => ({
-            question,
-            answer,
-          }),
-        ),
-      };
-    }
+  if (view.type === "agent.input_decision" && view.data.answers) {
+    return {
+      kind: "answers",
+      ...fields,
+      from: view.data.authority,
+      answers: Object.entries(view.data.answers).map(([question, answer]) => ({
+        question,
+        answer,
+      })),
+    };
   }
 
   return undefined;
@@ -279,12 +287,12 @@ function showMessage(
 /**
  * Chat for a task, in order: its conversation (see `conversation`), answers
  * to the worker's questions, plans that left the pinned card, visuals at
- * their latest version where they were first shown, an outcome row where
- * each turn ended, with a failed turn's error, standalone task failures, and
- * small notes for a new session, worktree recreation, compaction, a session
- * limited to less than the task asked for, and older inline visuals and
- * generated images that Chat no longer shows. A compaction's note stands in
- * for the output of the command that ran it.
+ * their latest version where they were first shown, images the worker viewed,
+ * an outcome row where each turn ended, with a failed turn's error, standalone
+ * task failures, and small notes for a new session, worktree recreation,
+ * compaction, a session limited to less than the task asked for, and older
+ * inline visuals and generated images that Chat no longer shows. A
+ * compaction's note stands in for the output of the command that ran it.
  */
 export function chatItems(task: Task, events: Event[]): ChatItem[] {
   const sorted = [...events].sort((a, b) => a.id - b.id);

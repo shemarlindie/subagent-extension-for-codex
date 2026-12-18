@@ -140,7 +140,7 @@ for (const advanced of [false, true]) {
           },
           headers: {
             Origin: consoleService.origin,
-            "X-Subagent-Extension-For-Codex": "1",
+            "X-Subagent-Platform": "1",
           },
         },
       );
@@ -213,7 +213,7 @@ test("an undecided chat task can dismiss the notice or trust the folder for its 
       },
       headers: {
         Origin: consoleService.origin,
-        "X-Subagent-Extension-For-Codex": "1",
+        "X-Subagent-Platform": "1",
       },
     });
 

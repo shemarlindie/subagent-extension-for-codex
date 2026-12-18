@@ -16,11 +16,11 @@ for (const [names, reason] of [
   ["skills", "Type / in the task composer to choose a skill."],
   ["copy mention", "Use the panel's message controls or attach a file."],
   [
-    "model permissions plan approve setup-default-sandbox experimental daybreak memories config hooks apps plugins mcp logout",
+    "model permissions plan approve setup-default-sandbox experimental persistent daybreak memories config hooks apps plugins mcp logout",
     "Messages cannot change the task's settings or approvals.",
   ],
   [
-    "cd clear fork app side btw agents subagents",
+    "cd clear fork app side btw dot agents subagents",
     "Messages must stay in the task's workspace and session.",
   ],
   [

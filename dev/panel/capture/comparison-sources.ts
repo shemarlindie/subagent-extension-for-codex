@@ -79,7 +79,7 @@ export function withRevision(
       await run("tar", ["-xf", archive, "-C", root]);
       await capture(root);
     },
-    ".subagent-extension-for-codex",
+    ".subagent-platform",
   );
 }
 

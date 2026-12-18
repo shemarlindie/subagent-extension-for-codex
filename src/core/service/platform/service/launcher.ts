@@ -137,7 +137,7 @@ export async function connectService(): Promise<ServiceConnection> {
     });
 
     if (
-      health?.service !== "subagent-extension-for-codex" ||
+      health?.service !== "subagent-platform" ||
       !provesToken(token(), challenge, health.proof)
     ) {
       throw foreign();

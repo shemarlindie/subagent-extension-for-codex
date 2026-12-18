@@ -114,9 +114,9 @@ test("tools reject unknown fields, and their names mark app-only tools and fit t
   for (const [name, d] of Object.entries(tools)) {
     assert.equal(!!d.userOnly, name.startsWith("app_"), name);
 
-    // Hosts qualify names as mcp__subagent-extension-for-codex__<tool> (31
-    // characters) within a 64-character function-name limit.
-    if (!d.userOnly) assert.ok(name.length <= 33, name);
+    // Hosts qualify names as mcp__subx__<tool>, with an 11-character prefix,
+    // within a 64-character function-name limit.
+    if (!d.userOnly) assert.ok(name.length <= 53, name);
 
     // A dropped field would change what the call does without an error.
     assert.match(

@@ -1,0 +1,280 @@
+.viewed-images-trigger {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 4px;
+  margin-inline-start: -4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+}
+.viewed-images-trigger:hover {
+  color: var(--text);
+}
+.viewed-images-trigger .chevron {
+  rotate: -90deg;
+  transition: rotate var(--motion-base) var(--ease-out);
+}
+.viewed-images-trigger[aria-expanded="true"] .chevron {
+  rotate: none;
+}
+/* The guide runs down from the center of the row's icon. */
+.viewed-images-list {
+  margin-inline-start: 6px;
+  padding: 6px 0 2px 14px;
+  border-inline-start: 1px solid var(--line);
+}
+/* Closes in the same frame as the next row opens, so Chat doesn't move up and
+   then back down. Base UI's ending style comes a frame later. */
+.viewed-images > .collapse-panel {
+  interpolate-size: allow-keywords;
+}
+.viewed-images > .collapse-panel:not([data-open]) {
+  height: 0;
+  opacity: 0;
+}
+/* One line that scrolls sideways, so a long row never fills a narrow panel. */
+.viewed-images-thumbnails {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+/* Turns the list fade sideways. */
+.viewed-images-thumbnails.scroll-fade {
+  scroll-padding-inline: var(--chat-scroll-fade);
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--chat-scroll-fade-top),
+    #000 calc(100% - var(--chat-scroll-fade-bottom)),
+    transparent
+  );
+  animation-timeline: scroll(self inline);
+}
+.viewed-image {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 32px;
+  max-width: 100%;
+  height: 80px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--muted);
+  interpolate-size: allow-keywords;
+  transition: width var(--motion-base) var(--ease-out);
+}
+.viewed-image[data-arriving] {
+  animation: viewed-image-arrive var(--motion-base) var(--ease-out);
+}
+@keyframes viewed-image-arrive {
+  from {
+    width: 0;
+    min-width: 0;
+    opacity: 0;
+  }
+}
+/* Holds a typical width until the image loads, then eases to its own. */
+.viewed-image:not(:has(img)) {
+  width: 80px;
+}
+.viewed-image:has(.viewed-image-error) {
+  width: 160px;
+}
+.viewed-image-error {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  box-sizing: border-box;
+  width: 100%;
+  padding-inline: 8px;
+  font-size: 11px;
+}
+.viewed-image-error > span {
+  max-width: 100%;
+}
+.viewed-image-name {
+  color: var(--text);
+}
+.viewed-image:hover {
+  border-color: var(--muted);
+}
+/* The scrolling row clips anything past the thumbnail. */
+.viewed-image:focus-visible {
+  outline-offset: -1px;
+}
+.viewed-image img {
+  display: block;
+  max-width: 100%;
+  height: 78px;
+  object-fit: scale-down;
+}
+
+.image-gallery {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  outline: none;
+  transition: opacity var(--motion-base) var(--ease-out);
+}
+.image-gallery[data-starting-style],
+.image-gallery[data-ending-style] {
+  opacity: 0;
+}
+/* A set width keeps the controls in place as names change. */
+.image-gallery-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: min(100%, 460px);
+  padding: 4px 4px 4px 14px;
+  border-radius: var(--border-radius-lg);
+  background: var(--dialog-bg);
+  box-shadow: var(--raised-shadow);
+}
+/* One size and line weight, since each icon's own line has a different width. */
+.image-gallery-bar svg {
+  width: 12px;
+  height: 12px;
+  overflow: visible;
+  stroke-width: 3px;
+}
+/* The cross reaches its corners, so it looks larger than the others. */
+.image-gallery-bar > button:last-child svg {
+  width: 10px;
+  height: 10px;
+  stroke-width: 3.6px;
+}
+.image-gallery-bar button[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+.image-gallery-name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+.image-gallery-zoom {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.image-gallery-zoom-level {
+  display: grid;
+  width: 40px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.image-gallery-zoom-level > * {
+  grid-area: 1 / 1;
+  place-self: center;
+}
+/* Takes the level's place while it is hovered and can reset. */
+.image-gallery-zoom-level > button {
+  width: 100%;
+  height: 32px;
+  padding: 0;
+  font-size: inherit;
+  transition: none;
+}
+.image-gallery-zoom-level > button:not([aria-disabled="false"]:hover),
+.image-gallery-zoom-level > output:has(+ button[aria-disabled="false"]:hover) {
+  color: transparent;
+}
+.image-gallery-note {
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  background: var(--dialog-bg);
+}
+.image-unavailable {
+  display: grid;
+  gap: 8px;
+  box-sizing: border-box;
+  max-width: min(100%, 460px);
+  padding: 14px;
+  border-radius: var(--border-radius-lg);
+  background: var(--dialog-bg);
+}
+.image-unavailable > p {
+  margin: 0;
+  font-weight: 500;
+}
+.image-unavailable > code {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.image-unavailable-actions {
+  display: flex;
+  gap: 8px;
+}
+.image-gallery-stage {
+  display: flex;
+  flex: 1;
+  align-self: stretch;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: none;
+  container-type: size scroll-state;
+}
+/* Auto margins center the content and keep all of a zoomed image in reach. */
+.image-gallery-stage > * {
+  flex: none;
+  margin: auto;
+}
+/* Fits the stage without enlarging, until zooming sets a width. */
+.image-gallery-stage > img {
+  width: min(100cqw, 100cqh * var(--width) / var(--height), var(--width) * 1px);
+  border-radius: 4px;
+}
+@container scroll-state((scrollable: x) or (scrollable: y)) {
+  .image-gallery-stage > img {
+    cursor: grab;
+  }
+  .image-gallery-stage > img:active {
+    cursor: grabbing;
+  }
+}
+/* A short wait shows nothing, so quick steps don't flicker. */
+.image-gallery-stage > .loading-spinner {
+  width: 24px;
+  height: 24px;
+  border-width: 2.5px;
+  color: #fff;
+  animation:
+    loading-spinner-spin 700ms linear infinite,
+    motion-fade var(--motion-fast) var(--ease-out) 200ms backwards;
+}
+/* The name takes a line of its own where the controls need the width. */
+@media (max-width: 480px) {
+  .image-gallery-bar {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding-inline: 8px;
+  }
+  .image-gallery-name {
+    flex-basis: 100%;
+    padding-block-start: 4px;
+    text-align: center;
+  }
+}

@@ -4,6 +4,7 @@ import { selectedTask } from "../../../../../panel/app/state/selectors.ts";
 import {
   composerMode,
   draftRow,
+  groupImages,
   spentBudget,
 } from "../../../../../panel/features/tasks/chat/chat-model.ts";
 import { childTurns } from "../../../../../panel/features/tasks/chat/timeline/child-turns.ts";
@@ -92,7 +93,7 @@ export function chatTimeline(task: Task, state = view().state) {
     [...task.pending_steers, ...task.queue].map((message) => message.id),
   );
 
-  const items = timeline.filter(
+  const items = groupImages(timeline).filter(
     (item) => !(item.kind === "message" && waiting.has(item.id)),
   );
 

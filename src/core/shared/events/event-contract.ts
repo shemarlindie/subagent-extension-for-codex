@@ -49,6 +49,8 @@ interface ToolCompletedPayload extends ToolStartedPayload {
   page_url?: string;
   /** An older Codex generated image, which Chat no longer shows. */
   generated_image?: true;
+  /** The path of an image the worker viewed, which Chat shows. */
+  viewed_image?: string;
   content?: string | ActivityContent[];
 }
 

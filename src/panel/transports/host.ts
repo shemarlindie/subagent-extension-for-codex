@@ -87,7 +87,7 @@ export class HostTransport implements Transport {
     if (this.disposed) return;
 
     if (!this.app.getHostCapabilities()?.serverTools) {
-      throw new Error("This host does not support the console’s MCP tools.");
+      throw new Error("This host does not support the panel’s MCP tools.");
     }
 
     this.updateHost();
@@ -123,7 +123,7 @@ export class HostTransport implements Transport {
     args: Record<string, unknown> = {},
     signal?: AbortSignal,
   ): Promise<T> {
-    if (this.disposed) throw new Error("The console has closed.");
+    if (this.disposed) throw new Error("The panel has closed.");
 
     const options = toolRequestOptions(name, args);
 
@@ -161,7 +161,7 @@ export class HostTransport implements Transport {
   }
 
   async send(text: string) {
-    if (this.disposed) throw new Error("The console has closed.");
+    if (this.disposed) throw new Error("The panel has closed.");
 
     const result = await this.app.sendMessage({
       role: "user",
@@ -176,25 +176,25 @@ export class HostTransport implements Transport {
   }
 
   async share(structuredContent: Record<string, unknown>) {
-    if (this.disposed) throw new Error("The console has closed.");
+    if (this.disposed) throw new Error("The panel has closed.");
     await this.app.updateModelContext({ structuredContent });
   }
 
   async openLink(url: string) {
-    if (this.disposed) throw new Error("The console has closed.");
+    if (this.disposed) throw new Error("The panel has closed.");
     const result = await this.app.openLink({ url });
     if (result.isError) throw new Error("The host declined to open the link.");
   }
 
   async openFile(path: string) {
-    if (this.disposed) throw new Error("The console has closed.");
+    if (this.disposed) throw new Error("The panel has closed.");
     const files = this.extensions.files;
     if (!files) throw new Error("This host can't open files.");
     await files.open(path);
   }
 
   async saveFile(file: File): Promise<SaveResult> {
-    if (this.disposed) throw new Error("The console has closed.");
+    if (this.disposed) throw new Error("The panel has closed.");
     if (!this.app.getHostCapabilities()?.downloadFile) return "unsupported";
 
     const result = await this.app.downloadFile(
@@ -218,7 +218,7 @@ export class HostTransport implements Transport {
   }
 
   async expand() {
-    if (this.disposed) throw new Error("The console has closed.");
+    if (this.disposed) throw new Error("The panel has closed.");
     const context = this.app.getHostContext();
 
     if (context?.availableDisplayModes?.includes("fullscreen")) {

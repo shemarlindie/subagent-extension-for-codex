@@ -4,7 +4,7 @@ import { planProgress } from "../../../../../core/shared/tasks/plan.ts";
 import {
   chatStatus,
   responseOutcome,
-  type TimelineItem,
+  type ChatRow,
 } from "../../../../../panel/features/tasks/chat/chat-model.ts";
 import { SKIPPED_ANSWER } from "../../../../../panel/features/tasks/controls/question-answers.ts";
 import type { Task } from "../../../../../panel/features/tasks/types.ts";
@@ -30,16 +30,17 @@ import { ChildCard } from "./child-agents.tsx";
 import { Message, SentBubble } from "./message.tsx";
 import { Outcome } from "./outcome.tsx";
 import { PlanSteps } from "./plan.tsx";
+import { ViewedImagesRow } from "./viewed-images.tsx";
 
 type HistoryRows = {
   task: Task;
-  items: TimelineItem[];
+  items: ChatRow[];
   writing?: string;
   answerableTurn?: number;
 };
 
 /** Rows that sit closer together when consecutive. */
-function rowGroup(item: TimelineItem | undefined) {
+function rowGroup(item: ChatRow | undefined) {
   if (item?.kind === "child" || item?.kind === "child-start") return "children";
 
   // Keep the terminal's blank line below each always-visible timestamp.
@@ -119,6 +120,8 @@ function drawRow(
           onPress={() => inspect(item)}
         />
       );
+    case "images":
+      return <ViewedImagesRow group={item} />;
     case "child":
       return <ChildCard child={item} />;
     case "child-start":
@@ -159,7 +162,7 @@ function messageGroups(
   turns: (number | undefined)[],
   turn: number | undefined,
 ) {
-  const groups: { id: string; items: TimelineItem[] }[] = [];
+  const groups: { id: string; items: ChatRow[] }[] = [];
 
   for (const [index, item] of items.entries()) {
     if (turn !== undefined && turns[index] !== turn) continue;

@@ -82,7 +82,7 @@ export async function captureRun(
     return capture();
   }
 
-  const dir = options.dir ?? ".subagent-extension-for-codex/captures";
+  const dir = options.dir ?? ".subagent-platform/captures";
   const base = options.base && (await resolveCommit(options.base));
   const source = await checkoutState(".");
   await mkdir(dir, { recursive: true });

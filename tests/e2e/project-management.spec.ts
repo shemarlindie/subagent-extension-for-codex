@@ -14,7 +14,7 @@ import { createRepository, expect, test, visibleBox } from "./fixtures.ts";
 
 /** Call the console's project and task tools with the browser's login. */
 function consoleTools(page: Page, origin: string) {
-  const headers = { Origin: origin, "X-Subagent-Extension-For-Codex": "1" };
+  const headers = { Origin: origin, "X-Subagent-Platform": "1" };
 
   return async (tool: string, data: Record<string, unknown>) => {
     const response = await page.request.post("/api/tools/" + tool, {

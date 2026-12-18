@@ -13,6 +13,10 @@ const markdownPath = (path: string) =>
 /** A file URL for surfaces that support local links. */
 export const fileUrl = (path: string) => `file://${markdownPath(path)}`;
 
+/** A Markdown link to a file, labeled with its name. */
+export const fileLink = (path: string, href = fileUrl(path)) =>
+  `[${fileName(path).replace(/[\\[\]`*_]/g, "\\$&")}](${href})`;
+
 /** Resolve links once. Only authored links can have a line suffix. */
 function linkFiles(text: string, folder?: string) {
   const target = (path: string) => {
@@ -24,9 +28,10 @@ function linkFiles(text: string, folder?: string) {
   return citationParts(text)
     .map((part) => {
       if (typeof part !== "string") {
-        const label = fileName(part.path).replace(/[\\[\]`*_]/g, "\\$&");
-
-        return `[${label}](${target(part.path) ?? markdownPath(part.path)})`;
+        return fileLink(
+          part.path,
+          target(part.path) ?? markdownPath(part.path),
+        );
       }
 
       return part.replace(/\]\(([^()\s]+)\)/g, (link, href: string) => {

@@ -123,7 +123,7 @@ export async function runStdioProxy({ host, name, extend }: StdioProxyOptions) {
       fail(error instanceof Error ? error.name : "NonError");
 
       return {
-        error: `Subagent extension service unavailable: ${String(error)}`,
+        error: `Subagent Platform service unavailable: ${String(error)}`,
       };
     }
   };

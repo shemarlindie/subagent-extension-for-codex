@@ -155,7 +155,8 @@ List what you couldn't check and why, including any
 
 For before-and-after evidence, record a
 [comparison](../../../docs/ui-verification.md#comparison-recordings) video or
-stills.
+stills. To show a new or changed feature, record a
+[demo](../../../docs/ui-verification.md#feature-demos).
 
 ## 5. Decide on coverage
 

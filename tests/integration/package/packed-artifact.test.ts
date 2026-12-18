@@ -337,7 +337,7 @@ describe("packed artifact", () => {
       );
 
       const server = client.getServerVersion();
-      assert.equal(server?.name, "subagent-extension-for-codex");
+      assert.equal(server?.name, "subx");
       assert.equal(server?.version, version);
       assert.equal(server?.icons?.length, 2);
 
@@ -376,7 +376,7 @@ describe("packed artifact", () => {
           headers: {
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
-            "X-Subagent-Extension-For-Codex": "1",
+            "X-Subagent-Platform": "1",
           },
           body: JSON.stringify({ refresh: true }),
         },
@@ -403,8 +403,7 @@ describe("packed artifact", () => {
 
       assert.equal(
         resources.some(
-          (resource) =>
-            resource.uri === "subagent-extension-for-codex://providers/claude",
+          (resource) => resource.uri === "subagent-platform://providers/claude",
         ),
         false,
       );
@@ -421,7 +420,7 @@ describe("packed artifact", () => {
     }
 
     const status = await health();
-    assert.equal(status.service, "subagent-extension-for-codex");
+    assert.equal(status.service, "subagent-platform");
     assert.equal(status.version, version);
 
     assert.equal(

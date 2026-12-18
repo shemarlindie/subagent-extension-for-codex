@@ -2,6 +2,7 @@ import type {
   OpenAIUiResourceMetadata,
   OpenAIUiToolMetadata,
 } from "@openai/mcp-extensions/server";
+import { z } from "zod";
 
 import type { AppHostAdapter } from "../../../core/service/platform/host/host-adapter.ts";
 import { serverInstructions } from "../../../core/service/platform/host/instructions.ts";
@@ -16,8 +17,9 @@ import {
   registerMentions,
   searchAgentMentions,
 } from "./mentions.ts";
+import { checkPluginInstalls } from "./plugin-installs.ts";
 
-const panelTool = "open_subagent_extension_for_codex";
+const panelTool = "open_subagent_platform";
 
 /** Codex: directory and conversation hints, the panel's entrypoints and mentions. */
 export const codexHost: AppHostAdapter = {
@@ -45,10 +47,10 @@ export const codexHost: AppHostAdapter = {
   },
   panel: {
     name: panelTool,
-    globalName: "app_open_subagent_extension_for_codex_global",
+    globalName: "app_open_subagent_platform_global",
     // Bump the URI when resource metadata or the panel's tool calls change, to
     // invalidate host caches.
-    uri: "ui://subagent-extension-for-codex/app-v8",
+    uri: "ui://subagent-platform/app-v9",
     toolMeta: {
       "openai/ui": {
         entrypoints: [{ type: "thread" }],
@@ -71,10 +73,21 @@ export const codexHost: AppHostAdapter = {
     taskToolMeta: { "openai/ui": { preferredModelDisplayMode: "inline" } },
   },
   tools({ c }): Record<string, AnyTool> {
+    const installs = {
+      app_check_plugin_installs: tool({
+        readOnly: true,
+        description:
+          "User interface only: check whether Codex has the extension installed under both its previous and renamed plugin IDs.",
+        schema: z.strictObject({}),
+        run: () => checkPluginInstalls(),
+      }),
+    };
+
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Temporary feature gate.
-    if (!composerMentionsEnabled) return {};
+    if (!composerMentionsEnabled) return installs;
 
     return {
+      ...installs,
       // The composer calls this. The stdio proxy and `register` list it
       // with the mention extension metadata.
       [mentionSearchToolName]: tool({

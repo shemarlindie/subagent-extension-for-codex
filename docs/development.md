@@ -28,9 +28,8 @@ uses a different version of the types.
 
 `npm run dev`, `npm start`, `npm run projects`, `npm run dev:reset` and
 `npm run dev:ui` load `.env` when present. Shell variables take precedence.
-`.env` is gitignored, and the example keeps data in
-`.subagent-extension-for-codex/live`. See the
-[configuration table](configuration.md#environment-variables) for every
+`.env` is gitignored, and the example keeps data in `.subagent-platform/live`.
+See the [configuration table](configuration.md#environment-variables) for every
 variable.
 
 The service, the panel dev host and the stdio proxy must use the same
@@ -95,13 +94,9 @@ curl --fail http://127.0.0.1:17317/health
 npm run projects -- list
 ```
 
-Open the standalone console at `http://127.0.0.1:17317` and sign in with the
-contents of `<data-directory>/admin-token`. On macOS, with the example `.env`,
-`pbcopy < .subagent-extension-for-codex/live/admin-token` copies it without
-printing it. Use the configured origin. `localhost` and `127.0.0.1` are
-different browser origins, and the service's origin checks can reject the
-substitute. The console needs Chrome or Edge 136, Firefox 145 or Safari 18.4 or
-later.
+The standalone console shows the panel in a browser for debugging. Open
+`http://127.0.0.1:17317`, since the service can reject `localhost`, and sign in
+with the contents of `<data-directory>/admin-token`.
 
 ### Reset service data
 
@@ -233,9 +228,9 @@ the same task tools and MCP App.
 - Remove the plugin first, or Codex runs both servers.
 - Replace the existing server entry when switching transports. Do not combine
   stdio and HTTP settings.
-- To return to the plugin, delete `[mcp_servers.subagent_extension_for_codex]`
-  and its `env` or `http_headers` tables, and stop the checkout's service. The
-  plugin never stops a service it didn't start.
+- To return to the plugin, delete `[mcp_servers.subx]` and its `env` or
+  `http_headers` tables, and stop the checkout's service. The plugin never stops
+  a service it didn't start.
 
 See the
 [Codex MCP configuration reference](https://learn.chatgpt.com/docs/extend/mcp#configure-with-configtoml)
@@ -248,12 +243,12 @@ ignores the checkout's `.env`, so give it the service's data directory as an
 absolute path. With the example `.env`:
 
 ```toml
-[mcp_servers.subagent_extension_for_codex]
+[mcp_servers.subx]
 command = "node"
 args = ["<checkout-root>/dist/stdio.js"]
 
-[mcp_servers.subagent_extension_for_codex.env]
-SUBAGENT_PLATFORM_DATA = "<checkout-root>/.subagent-extension-for-codex/live"
+[mcp_servers.subx.env]
+SUBAGENT_PLATFORM_DATA = "<checkout-root>/.subagent-platform/live"
 ```
 
 The proxy reads the admin token and connects to the local service, starting it
@@ -274,10 +269,10 @@ For development, use `npm run build && npm run dev` and follow
 Configure the authenticated `/mcp` endpoint:
 
 ```toml
-[mcp_servers.subagent_extension_for_codex]
+[mcp_servers.subx]
 url = "http://127.0.0.1:17317/mcp"
 
-[mcp_servers.subagent_extension_for_codex.http_headers]
+[mcp_servers.subx.http_headers]
 Authorization = "Bearer <admin-token>"
 ```
 
@@ -307,11 +302,10 @@ npm run demo
 ```
 
 The demo builds the project, registers a disposable repository at
-`.subagent-extension-for-codex/demo-repository` and starts the service with only
-the fixture worker, so it makes no model calls. Data lives in
-`.subagent-extension-for-codex/demo`. Stop any other service on port 17317
-first, then sign in at `http://127.0.0.1:17317` with
-`local-demo-only-not-a-real-token`.
+`.subagent-platform/demo-repository` and starts the service with only the
+fixture worker, so it makes no model calls. Data lives in
+`.subagent-platform/demo`. Stop any other service on port 17317 first, then sign
+in at `http://127.0.0.1:17317` with `local-demo-only-not-a-real-token`.
 
 To pair fixture worker tasks with UI hot reload:
 
@@ -319,7 +313,7 @@ To pair fixture worker tasks with UI hot reload:
 2. Start Vite in another terminal with the demo connection:
 
    ```sh
-   SUBAGENT_PLATFORM_DATA="$PWD/.subagent-extension-for-codex/demo" \
+   SUBAGENT_PLATFORM_DATA="$PWD/.subagent-platform/demo" \
    SUBAGENT_PLATFORM_TOKEN=local-demo-only-not-a-real-token \
    SUBAGENT_PLATFORM_URL=http://127.0.0.1:17317 npm run dev:ui
    ```
@@ -348,14 +342,14 @@ await page.request.post("http://127.0.0.1:17317/api/login", {
 ```
 
 To call a tool with agent authority, post its arguments with the token as a
-bearer credential and the `X-Subagent-Extension-For-Codex` header. Console
-sessions and `/api/user-tools/` calls carry
+bearer credential and the `X-Subagent-Platform` header. Console sessions and
+`/api/user-tools/` calls carry
 [user authority](mcp-reference.md#app-and-user-authority).
 
 ```sh
 curl -s http://127.0.0.1:17317/api/tools/get_settings \
   -H "Authorization: Bearer local-demo-only-not-a-real-token" \
-  -H "X-Subagent-Extension-For-Codex: 1" -H "Content-Type: application/json" \
+  -H "X-Subagent-Platform: 1" -H "Content-Type: application/json" \
   -d '{}'
 ```
 
@@ -453,9 +447,13 @@ panel, migrations, assets, delegation skill, README and license. Each ships its
 own proxy. Only the Claude Code package includes the mod.
 
 The package name, description and keywords come from
-`plugins/<host>/package.json`. The root `package.json` supplies the version and
-other metadata. Packages omit scripts, dependencies and the guides under
-`docs/`. The [release workflow](releasing.md) publishes only the Codex package.
+`plugins/<host>/package.json`, and the plugin ID from the host's plugin
+manifest, `plugins/codex/plugin.json` or
+`plugins/claude-code/.claude-plugin/plugin.json`. The root `package.json`
+supplies the version and other metadata. Packages omit scripts, dependencies and
+the guides under `docs/`. [Install a local build](#install-a-local-build)
+installs a package. The [release workflow](releasing.md) publishes only the
+Codex package.
 
 Adding the checkout itself (`codex plugin marketplace add ./`) adds `main`'s
 marketplace, which installs the version it lists from npm, so test local builds

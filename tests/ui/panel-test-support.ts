@@ -64,27 +64,6 @@ Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
   value() {},
 });
 
-if (typeof window.matchMedia !== "function") {
-  Object.defineProperty(window, "matchMedia", {
-    configurable: true,
-    value: () =>
-      ({
-        matches: false,
-        media: "",
-        onchange: null,
-        // eslint-disable-next-line @typescript-eslint/no-deprecated -- MediaQueryList still requires this legacy member.
-        addListener() {},
-        // eslint-disable-next-line @typescript-eslint/no-deprecated -- MediaQueryList still requires this legacy member.
-        removeListener() {},
-        addEventListener() {},
-        removeEventListener() {},
-        dispatchEvent() {
-          return false;
-        },
-      }) as MediaQueryList,
-  });
-}
-
 if (typeof window.ResizeObserver !== "function") {
   Object.defineProperty(window, "ResizeObserver", {
     configurable: true,

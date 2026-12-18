@@ -105,7 +105,7 @@ function answerHealth(req: IncomingMessage, res: ServerResponse, ready = true) {
 
   res.end(
     JSON.stringify({
-      service: "subagent-extension-for-codex",
+      service: "subagent-platform",
       status: ready ? "ok" : "starting",
       apiVersion: serviceIdentity().apiVersion,
       proof: healthProof(token, String(req.headers[challengeHeader])),

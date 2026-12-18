@@ -636,10 +636,11 @@ if (scenario === "token") {
     assert.ok(ended, "Native parity verification timed out");
     assert.equal(ended.status, "completed", ended.error);
 
-    const started = store
+    const startedEvents = store
       .events(task.id, "verification")
-      .filter((e) => e.type === "tool.started")
-      .map((e) => e.data.name);
+      .filter((e) => e.type === "tool.started");
+
+    const started = startedEvents.map((e) => e.data.name);
 
     const findings = latestReply(store, task.id);
 
@@ -648,7 +649,10 @@ if (scenario === "token") {
       skill_marker: findings.includes("VERMILION-41"),
       mcp_tool: started.some((name) => name.startsWith("mcp__fixture__")),
       mcp_marker: findings.includes("SAFFRON-63"),
-      subagent_tool: started.some((name) => ["Agent", "Task"].includes(name)),
+      // Activity shows a subagent's start in place of its Agent call.
+      subagent_tool: startedEvents.some(
+        (e) => e.data.child_lifecycle?.kind === "started",
+      ),
       subagent_marker: findings.includes("COBALT-27"),
       project_hook_fired: await access(join(root, "hook-fired")).then(
         () => true,

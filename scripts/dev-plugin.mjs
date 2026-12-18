@@ -75,7 +75,7 @@ function remove(command, args, absent) {
 const hosts = {
   codex() {
     const { name } = JSON.parse(
-      readFileSync("plugins/codex/package.json", "utf8"),
+      readFileSync("plugins/codex/plugin.json", "utf8"),
     );
 
     const plugin = `${name}@${marketplace}`;
@@ -102,7 +102,7 @@ const hosts = {
         run(codex, ["plugin", "add", plugin]);
       },
       uninstalled: `To return to the published plugin:
-  codex plugin marketplace add shemarlindie/subagent-extension-for-codex
+  codex plugin marketplace add shemarlindie/subagent-platform
   codex plugin add ${plugin}`,
       installed:
         "Reopen the panel and restart Codex for the new proxy and skills.",

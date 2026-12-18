@@ -3,6 +3,158 @@
 Each release's notes come from its section here. The release workflow fails
 without one. Write for users: what changed, and anything to do by hand.
 
+## 0.15.0
+
+### Codex workers
+
+- Images a Codex worker views appear in Chat as thumbnails, including ones in
+  temporary folders. Open one to step through the row, zoom, pan or download it.
+  An image that can't be shown says why (#356).
+
+### Panel
+
+- Search model menus by provider, company or product name. "openai" lists every
+  Codex model and "anthropic" every Claude model (#353).
+
+### Fixes
+
+- Connection errors in the panel no longer call it "the console" (#355).
+
+## 0.14.0
+
+### Switching from Subagent Extension for Codex
+
+- This is the first release of **Subagent Platform for Codex**, with the plugin
+  ID `subagent-platform@shemarlindie`. It replaces Subagent Extension for Codex,
+  whose last release was 0.13.0. To switch, follow
+  [Switch to Subagent Platform for Codex](https://github.com/shemarlindie/subagent-platform/blob/main/MIGRATING.md#switch-to-subagent-platform-for-codex).
+  Your tasks, settings, attachments and worktrees carry over (#351).
+- The new plugin reads only environment variables that start with
+  `SUBAGENT_PLATFORM_`. Rename any that start with
+  `SUBAGENT_EXTENSION_FOR_CODEX_` (#351).
+
+## 0.13.0
+
+### Breaking changes
+
+- The supported Codex CLI for installing the extension is now 0.172.0 or later,
+  up from 0.162.1. Update the CLI before you update the extension (#244).
+- Agent tools refuse fields they don't know and name them in the error. Before,
+  they ignored them, so a misspelled option could start a task without a limit
+  or role the agent asked for. Correct any saved prompts or scripts that pass
+  unknown fields (#326, #328).
+- Visuals that workers showed in earlier versions no longer render in Chat,
+  which shows a note in their place (#294).
+
+### Deprecated
+
+- Environment variables that start with `SUBAGENT_EXTENSION_FOR_CODEX_` still
+  work, but a later release will remove them. If you set any, rename them to
+  start with `SUBAGENT_PLATFORM_` (#217).
+
+### New name
+
+- This extension is now Subagent Platform for Codex. The panel shows a notice
+  that links to the steps in
+  [Switch to Subagent Platform for Codex](https://github.com/shemarlindie/subagent-platform/blob/main/MIGRATING.md#switch-to-subagent-platform-for-codex).
+  Your tasks and settings carry over. If both plugins are installed, the panel
+  warns you to uninstall the old one (#349).
+- The GitHub repository moved to `shemarlindie/subagent-platform`. Marketplaces
+  added under the old name keep updating (#349).
+- New installs keep their data in `~/.local/share/subagent-platform`. An
+  existing data directory stays where it is and still works (#217).
+
+### Codex workers
+
+- Delegate tasks to Codex as well as Claude on macOS and Linux. Install Codex
+  CLI 0.172.0 or later and sign in with `codex login`, then choose a Codex model
+  in the task form or ask for a Codex worker in chat. Claude stays the default.
+  See
+  [Codex worker](https://github.com/shemarlindie/subagent-platform/blob/main/docs/codex-cli.md)
+  (#244).
+- Steer a running turn, answer approvals, run `/compact` and workspace skills,
+  and follow child agents, edits and usage in the panel, as with Claude (#244).
+- Images that Codex workers generate appear in Chat, where you can download or
+  open them (#293, #294).
+
+### Claude workers
+
+- Claude's child agents appear in Chat and Activity, with their status, messages
+  and results (#275, #276, #286).
+- Web searches in Activity show the query, a summary and the pages found (#282).
+- When Auto mode can't check a tool call, the panel asks you. Before, Claude
+  Code refused the call (#348).
+
+### Chat and composer
+
+- Long conversations open faster. Chat loads one page of messages and gets more
+  as you scroll, and an unread task opens at its **New** divider (#305, #310).
+- Unsent messages, open dialogs and their drafts survive a Codex panel reload
+  (#297, #304).
+- Messages and new tasks sent while files are still loading go out once the
+  files are ready (#325).
+- Workers create visuals as HTML, SVG, PNG or JPEG files of up to 50 MB, kept
+  outside your repository. Image visuals download as images (#294).
+- Messages from the parent agent show **Copy message** and their sent time
+  (#269).
+- Hover over or focus a cut-off queued message or Activity command to read more
+  of it (#301, #303).
+
+### Tasks and projects
+
+- Pin tasks to the top of the list, and drag them or press Alt+Up or Alt+Down to
+  reorder them (#302).
+- Archive or delete a task that's still working. The panel lists what will stop
+  and asks first (#306, #311).
+- Archived tasks keep their worktree, files and pin for an hour, so undoing
+  within that time restores them (#312).
+- An open task that's archived says so and offers **Unarchive** (#309).
+- Tasks from linked Git worktrees share one project group and archive. Worktrees
+  use the approval you gave the main checkout (#332).
+- Removing a project shows which checkouts keep access, and asks separately
+  before discarding uncommitted edits (#337).
+
+### Panel and settings
+
+- Claude and Codex each have their own section under **Settings > Providers**
+  (#296).
+- Search in every model picker by name, ID or description (#291).
+- Notices and permission requests have a clearer, more compact layout (#265,
+  #334).
+- Long task descriptions in Details start at three lines, with **Show more**
+  (#267).
+
+### Performance
+
+- Large task lists open, refresh, search and scroll faster. Completed tasks
+  you've read load 25 per project at a time (#307, #308, #313, #314, #317).
+- Updates that change the database start sooner, because the backup before them
+  is much faster. Backups also take about a seventh of the disk space (#315,
+  #316).
+- Hidden panels stop checking for updates until you return (#338).
+
+### Fixes
+
+- A follow-up is no longer lost when a turn fails to start or the service
+  restarts before the worker gets it (#277, #283).
+- A Claude follow-up keeps its session when its transcript can't be read for a
+  moment. Before, it started a new session and lost the conversation (#280).
+- Claude workers no longer fail to update their plan by calling the tool under
+  the wrong name (#212).
+- Reviewers and researchers no longer offer to apply their own findings (#270).
+- The new task form's **Start** button stays on while the panel rereads a
+  project's workers (#259).
+- On a narrow panel, opening the task list keeps the open task loaded, and
+  changing project or conversation keeps the list open (#329, #333).
+- The panel recovers when its first reads fail. Before, it could stay empty
+  (#331).
+- Services that start at the same moment no longer crash over a leftover lock
+  file (#327).
+- New entries in an open Event data list stay collapsed (#268).
+- Activity times use the same hour format as Chat (#344).
+- The copied worktree command works for paths with spaces, and Settings search
+  finds **Minimum CLI version** (#323).
+
 ## 0.12.0
 
 ### Attachments

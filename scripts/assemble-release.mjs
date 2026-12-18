@@ -16,7 +16,7 @@ import { parseArgs } from "node:util";
 
 /**
  * main's marketplace. Its name becomes the plugin ID's suffix
- * (subagent-extension-for-codex@shemarlindie) and part of Codex's PLUGIN_DATA
+ * (subagent-platform@shemarlindie) and part of Codex's PLUGIN_DATA
  * path, so it must never change. The release reuses it, so an install from the
  * release keeps the same ID and data.
  */
@@ -130,7 +130,7 @@ for (const host of hosts) {
 
   writeJson(join(out, "package.json"), slim);
 
-  let plugin = manifest.name;
+  let plugin;
 
   if (forClaudeCode) {
     // A Claude Code plugin takes its version from the root manifest, and its
@@ -150,6 +150,9 @@ for (const host of hosts) {
       plugins: [{ name: plugin, source: "./", category: "development" }],
     });
   } else {
+    // The plugin's own name is its ID in Codex, apart from the npm package name.
+    plugin = JSON.parse(readFileSync(join(source, "plugin.json"), "utf8")).name;
+
     writeJson(join(out, ".agents/plugins/marketplace.json"), {
       name: marketplace.name,
       interface: marketplace.interface,

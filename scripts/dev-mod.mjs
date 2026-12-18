@@ -46,7 +46,7 @@ if (desktop) {
 
 const devPath = capture
   ? process.argv[3]
-  : resolve(".subagent-extension-for-codex/dev-mod");
+  : resolve(".subagent-platform/dev-mod");
 
 const out = desktop ? join(root, "store", name) : devPath;
 

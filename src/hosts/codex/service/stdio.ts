@@ -67,6 +67,6 @@ async function extendWithMentions(server: McpServer, forwardTool: ForwardTool) {
 
 await runStdioProxy({
   host: codexHost,
-  name: "subagent-extension-for-codex",
+  name: "subx",
   extend: extendWithMentions,
 });

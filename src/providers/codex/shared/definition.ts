@@ -24,6 +24,7 @@ export const codexDefinition = {
   id: "codex",
   metadata: {
     displayName: "Codex",
+    searchKeywords: ["codex", "openai", "chatgpt"],
     cliName: "Codex",
     signInCommand: "codex login",
     nativePermissions: {

@@ -259,6 +259,7 @@ export const FIXTURE_SERVICE_TOOLS: string[] = [
   "app_get_attachment",
   "app_get_attachment_path",
   "app_get_visual",
+  "app_get_viewed_image",
   "app_stage_file",
   "app_get_task_file_path",
 ];
@@ -314,6 +315,7 @@ const fixtureReadTools = new Set([
   "app_get_about",
   "app_get_attachment",
   "app_get_visual",
+  "app_get_viewed_image",
   "app_get_original_response",
   "app_get_change_counts",
   "app_get_change_list",
@@ -376,7 +378,7 @@ export function fixtureCall(
 
     // The openers and settings tools return their payload unwrapped.
     const unwrapped =
-      name.includes("open_subagent_extension_for_codex") ||
+      name.includes("open_subagent_platform") ||
       name.endsWith("_settings") ||
       name === "app_save_settings_file";
 
