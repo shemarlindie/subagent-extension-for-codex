@@ -87,16 +87,6 @@ export function ReplyActions({ task, message }: ReplyProps) {
         {message.turn === task.turn && (
           <NavRow id="reply-changes" {...taskLinks.changes} />
         )}
-        <NavRow
-          id="reply-activity"
-          icon="current"
-          label="View activity"
-          onPress={() => {
-            view().local.forget("preview:inspect");
-
-            return controller.taskDetails.viewTurn(message.turn);
-          }}
-        />
         {state.conversation && message.kind === "reply" && (
           <NavRow
             id="ask-reply"

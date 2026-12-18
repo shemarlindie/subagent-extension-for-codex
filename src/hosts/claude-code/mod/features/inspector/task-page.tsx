@@ -2,7 +2,6 @@ import type { Task } from "../../../../../panel/features/tasks/types.ts";
 import { Page } from "../../layout/page.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
 import { view } from "../../ui/view.ts";
-import { Activity } from "../activity/activity.tsx";
 import { Changes } from "../changes/changes.tsx";
 import { Commands } from "../chat/commands.tsx";
 import { Conversation } from "../chat/conversation.tsx";
@@ -25,8 +24,6 @@ export function TaskPage({ task }: { task: Task }) {
   if (item) return <PreviewPage task={task} item={item} />;
 
   switch (taskPage(state, local)) {
-    case "activity":
-      return <Activity task={task} />;
     case "changes":
       return <Changes task={task} />;
     case "commands":

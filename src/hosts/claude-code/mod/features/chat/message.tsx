@@ -21,7 +21,7 @@ import { Outcome, ReplyHeading } from "./outcome.tsx";
 type CommandTextProps = { text: string; size?: "body" | "footnote" };
 
 /** Text with its leading slash command, if any, standing out. */
-export function CommandText({ text, size = "body" }: CommandTextProps) {
+function CommandText({ text, size = "body" }: CommandTextProps) {
   const command = slashCommand(text);
   if (!command) return <Text size={size}>{text}</Text>;
 
