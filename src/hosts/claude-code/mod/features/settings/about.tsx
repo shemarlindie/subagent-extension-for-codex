@@ -147,7 +147,11 @@ export function About() {
           label="Copy diagnostics"
           onPress={(surface) =>
             host.copy(
-              aboutDiagnostics("Subagent Platform", info, sections),
+              aboutDiagnostics(
+                "Subagent Platform for Claude Code",
+                info,
+                sections,
+              ),
               surface,
             )
           }
