@@ -1,0 +1,15 @@
+{
+  "name": "subagent-platform",
+  "displayName": "Subagent Platform for Claude Code",
+  "description": "Delegate tasks to Codex and Claude workers, inspect progress, and collect results.",
+  "author": {
+    "name": "Shemar Lindie",
+    "url": "https://github.com/shemarlindie"
+  },
+  "homepage": "https://github.com/shemarlindie/subagent-platform#readme",
+  "repository": "https://github.com/shemarlindie/subagent-platform",
+  "license": "MIT",
+  "icon": "./assets/brand/brand-icon-color.svg",
+  "types": "./types.d.ts",
+  "engines": { "claude-code": ">=2.1.341" }
+}

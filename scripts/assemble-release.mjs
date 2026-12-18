@@ -1,5 +1,4 @@
-// Assembles each host's package from the build, the package the release
-// publishes to npm. Each one is a Codex marketplace that is also the plugin.
+// Assemble a standalone plugin and local marketplace for each host.
 // Run after `npm run build`:
 //   node scripts/assemble-release.mjs [--host codex] [--out release]
 // Writes <out>/<host> for every folder in plugins/, or only for --host.
@@ -12,7 +11,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 /**
@@ -32,14 +31,33 @@ const { values } = parseArgs({
   },
 });
 
-for (const entry of ["dist/main.js", "dist/stdio.js", "dist/app.html"]) {
+for (const entry of [
+  "dist/main.js",
+  "dist/stdio.js",
+  "dist/mod.js",
+  "dist/claude-code-stdio.js",
+  "dist/app.html",
+]) {
   if (!existsSync(entry)) {
     throw new Error(`${entry} is missing; run npm run build first`);
   }
 }
 
+/** Writes JSON the way npm and the hosts format it. */
+function writeJson(path, value) {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
+}
+
 /** What every package ships beside its plugin folder. */
-const shared = ["dist", "migrations", "assets", "README.md", "LICENSE"];
+const shared = [
+  "dist",
+  "migrations",
+  "assets",
+  "skills",
+  "README.md",
+  "LICENSE",
+];
 
 // npm leaves these out of packages, and so does the release.
 const junk = /^(\.DS_Store|\._.*|.*\.orig|\..*\.swp)$/;
@@ -68,12 +86,19 @@ const rootManifest = JSON.parse(readFileSync("package.json", "utf8"));
 for (const host of hosts) {
   const source = join("plugins", host);
   const out = resolve(values.out, host);
+  const claudeManifest = join(source, ".claude-plugin/plugin.json");
+  const forClaudeCode = existsSync(claudeManifest);
+
+  const exclude = forClaudeCode ? /^stdio\./ : /^(mod|claude-code-stdio)\./;
 
   rmSync(out, { recursive: true, force: true });
   cpSync(source, out, copy);
 
   for (const path of shared) {
-    cpSync(path, join(out, path), copy);
+    cpSync(path, join(out, path), {
+      ...copy,
+      filter: (file) => copy.filter(file) && !exclude.test(basename(file)),
+    });
   }
 
   // The plugin folder's package.json names and describes the package.
@@ -82,9 +107,6 @@ for (const host of hosts) {
   );
 
   const manifest = { ...rootManifest, name, description, keywords };
-
-  // The plugin's own name is its ID in Codex, apart from the npm package name.
-  const plugin = JSON.parse(readFileSync(join(source, "plugin.json"), "utf8"));
 
   // Nothing installs dependencies or runs scripts from the release. The
   // manifest only marks the package root and carries its metadata.
@@ -106,33 +128,45 @@ for (const host of hosts) {
       .map((key) => [key, manifest[key]]),
   );
 
-  writeFileSync(
-    join(out, "package.json"),
-    `${JSON.stringify(slim, null, 2)}\n`,
-  );
+  writeJson(join(out, "package.json"), slim);
 
-  mkdirSync(join(out, ".agents/plugins"), { recursive: true });
+  let plugin;
 
-  writeFileSync(
-    join(out, ".agents/plugins/marketplace.json"),
-    `${JSON.stringify(
-      {
-        name: marketplace.name,
-        interface: marketplace.interface,
-        plugins: [
-          {
-            name: plugin.name,
-            source: { source: "local", path: "./" },
-            category: "Coding",
-          },
-        ],
-      },
-      null,
-      2,
-    )}\n`,
-  );
+  if (forClaudeCode) {
+    // A Claude Code plugin takes its version from the root manifest, and its
+    // marketplace lists the package root as the plugin.
+    const pluginManifest = {
+      ...JSON.parse(readFileSync(claudeManifest, "utf8")),
+      version: manifest.version,
+    };
+
+    plugin = pluginManifest.name;
+    writeJson(join(out, ".claude-plugin/plugin.json"), pluginManifest);
+
+    writeJson(join(out, ".claude-plugin/marketplace.json"), {
+      name: marketplace.name,
+      owner: { name: marketplace.interface.displayName },
+      description: manifest.description,
+      plugins: [{ name: plugin, source: "./", category: "development" }],
+    });
+  } else {
+    // The plugin's own name is its ID in Codex, apart from the npm package name.
+    plugin = JSON.parse(readFileSync(join(source, "plugin.json"), "utf8")).name;
+
+    writeJson(join(out, ".agents/plugins/marketplace.json"), {
+      name: marketplace.name,
+      interface: marketplace.interface,
+      plugins: [
+        {
+          name: plugin,
+          source: { source: "local", path: "./" },
+          category: "Coding",
+        },
+      ],
+    });
+  }
 
   console.log(
-    `Release ${manifest.version} in ${out}; install as ${plugin.name}@${marketplace.name}`,
+    `Release ${manifest.version} in ${out}; install as ${plugin}@${marketplace.name}`,
   );
 }

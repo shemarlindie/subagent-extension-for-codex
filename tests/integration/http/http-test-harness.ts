@@ -17,6 +17,7 @@ import { application } from "../../../src/core/service/platform/server/app.ts";
 import { Auth } from "../../../src/core/service/platform/server/auth.ts";
 import { startSchema } from "../../../src/core/shared/tasks/model.ts";
 import { now } from "../../../src/core/shared/time.ts";
+import { claudeCodeHost } from "../../../src/hosts/claude-code/service/host.ts";
 import { codexHost } from "../../../src/hosts/codex/service/host.ts";
 import { waitForListening } from "../../support/helpers.ts";
 import { copyCommittedRepository } from "../../support/repository-test-harness.ts";
@@ -113,7 +114,7 @@ export async function httpFixture(t: TestContext) {
   const server = application(
     c,
     auth,
-    codexHost,
+    [codexHost, claudeCodeHost],
     "http://127.0.0.1:17317",
     resolve("dist/app.html"),
     resolve("dist/app.html"),

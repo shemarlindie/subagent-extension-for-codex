@@ -9,12 +9,14 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { test, type TestContext } from "vitest";
 
+import { fixtureProvider } from "../../../dev/service/fixture-provider-test-helpers.ts";
 import { Projects } from "../../../src/core/service/features/projects/projects.ts";
 import { Control } from "../../../src/core/service/features/tasks/runtime/control.ts";
 import { Store } from "../../../src/core/service/features/tasks/storage/store.ts";
 import { Workspaces } from "../../../src/core/service/features/workspaces/workspace.ts";
 import { application } from "../../../src/core/service/platform/server/app.ts";
 import { Auth } from "../../../src/core/service/platform/server/auth.ts";
+import { claudeCodeHost } from "../../../src/hosts/claude-code/service/host.ts";
 import { codexHost } from "../../../src/hosts/codex/service/host.ts";
 import { waitForListening } from "../../support/helpers.ts";
 import { sessionCookie } from "./http-test-harness.ts";
@@ -27,7 +29,7 @@ async function fixture(t: TestContext) {
   const c = new Control(
     new Store(join(dir, "db.sqlite")),
     new Workspaces(join(dir, "worktrees"), []),
-    new Map(),
+    new Map([["fixture", fixtureProvider()]]),
   );
 
   const projects = new Projects(c.store.database, c.workspaces);
@@ -38,7 +40,7 @@ async function fixture(t: TestContext) {
   const app = application(
     c,
     new Auth("project-test-token"),
-    codexHost,
+    [codexHost, claudeCodeHost],
     "http://127.0.0.1:17317",
     html,
   );
@@ -97,7 +99,7 @@ async function fixture(t: TestContext) {
       200,
     );
 
-  return { c, projects, base, bearer, post, cookie, repo, setAuto };
+  return { c, dir, projects, base, bearer, post, cookie, repo, setAuto };
 }
 
 const hostHeader = (repository: string) => ({
@@ -284,4 +286,59 @@ test("HTTP exposes project registration only to the panel", async (t) => {
 
   assert.equal(await f.projects.resolve(repository), repository);
   assert.equal(f.c.store.all().length, 0);
+});
+
+test("Claude Code tasks use the session's project without an approval step", async (t) => {
+  const f = await fixture(t);
+  const project = await f.repo("session-project");
+
+  execFileSync("git", [
+    "-C",
+    project,
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=test@example.com",
+    "commit",
+    "-q",
+    "--allow-empty",
+    "-m",
+    "Initial",
+  ]);
+
+  const subfolder = join(project, "packages", "app");
+  await mkdir(subfolder, { recursive: true });
+  const plain = join(f.dir, "plain-folder");
+  await mkdir(plain);
+  const other = await f.repo("other-project");
+
+  const start = (directory: string, body: Record<string, unknown> = {}) =>
+    f.post(
+      "/api/tools/start_task",
+      {
+        description: "Review the current project",
+        provider: "fixture",
+        ...body,
+      },
+      { ...f.bearer, ...hostHeader(directory), "X-Host": "claude-code" },
+    );
+
+  // Whatever the auto-registration setting, the session's folder is the project.
+  await f.setAuto(false);
+
+  for (const [directory, expected] of [
+    [subfolder, project],
+    [plain, plain],
+  ] as const) {
+    const response = await start(directory);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).result.repository, expected);
+  }
+
+  assert.deepEqual(registered(f).sort(), [plain, project].sort());
+
+  const refused = await start(project, { repository: other });
+  assert.equal(refused.status, 400);
+  assert.match((await refused.json()).error, /can only use its project/);
+  assert.ok(!registered(f).includes(other));
 });

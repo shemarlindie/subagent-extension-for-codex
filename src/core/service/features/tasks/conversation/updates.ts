@@ -2,8 +2,11 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import type { DraftUpdate } from "../../../../shared/tasks/conversation/drafts.ts";
 import { busyStatuses } from "../../../../shared/tasks/model.ts";
+import type { PanelTaskList } from "../../../../shared/tasks/task-list.ts";
+import type { PreviewTarget } from "../../../../shared/tasks/task-previews.ts";
 import type { Store } from "../storage/store.ts";
 import type { Drafts } from "./drafts.ts";
+import { conversationPreviews } from "./task-previews.ts";
 
 /** The draft a panel shows, and how much of it the panel already has. */
 type DraftTarget = {
@@ -16,6 +19,7 @@ export type UpdateRequest = {
   /** The revision the panel last saw; without one, the wait returns at once. */
   after?: string;
   draft?: DraftTarget;
+  previews?: PreviewTarget;
   wait_ms: number;
   /** Names this wait, so a later wait can replace it. */
   wait_id?: string;
@@ -84,7 +88,7 @@ type ViewReader<V> = () => Promise<() => V>;
  * these happens or the wait runs out.
  * With `view`, it also returns the view, unless only the draft changed.
  */
-export async function waitForUpdates<V>(
+export async function waitForUpdates<V extends { list: PanelTaskList }>(
   store: Store,
   drafts: Drafts,
   waits: UpdateWaits,
@@ -92,7 +96,44 @@ export async function waitForUpdates<V>(
   request: UpdateRequest,
   view?: ViewReader<V>,
 ) {
-  const { after, draft: target, wait_ms } = request;
+  const known = await waitForChange(store, drafts, waits, owner, request);
+  const { after, previews: preview } = request;
+  const readView = await view?.();
+  // The rest reads in one synchronous section, so it all matches the revision.
+  const revision = store.revision(owner);
+
+  const task = known && store.find(known.task_id, owner);
+
+  const draftOnly =
+    revision === after && task && drafts.differs(task.id, known);
+
+  const panel = !draftOnly ? readView?.() : undefined;
+
+  const previews =
+    preview && (!preview.hash || after !== revision)
+      ? conversationPreviews(store, owner, preview, panel?.list.tasks)
+      : undefined;
+
+  return {
+    revision,
+    ...(panel && { view: panel }),
+    ...(previews && { previews }),
+    ...(known && {
+      draft: (task && drafts.get(task.id)) ?? null,
+      running: task ? busyStatuses.includes(task.status) : false,
+    }),
+  };
+}
+
+/** Hold only while every requested part is current. */
+async function waitForChange(
+  store: Store,
+  drafts: Drafts,
+  waits: UpdateWaits,
+  owner: string,
+  request: UpdateRequest,
+) {
+  const { after, draft: target, wait_ms, previews: preview } = request;
   const changed = new AbortController();
 
   const known = target && {
@@ -124,6 +165,7 @@ export async function waitForUpdates<V>(
     if (
       wait_ms > 0 &&
       after === store.revision(owner) &&
+      (!preview || preview.hash) &&
       (!known ||
         (store.find(known.task_id, owner) &&
           !drafts.differs(known.task_id, known)))
@@ -138,22 +180,5 @@ export async function waitForUpdates<V>(
     if (known) store.bus.off("draft", onDraft);
   }
 
-  const readView = await view?.();
-  // The rest reads in one synchronous section, so it all matches the revision.
-  const revision = store.revision(owner);
-
-  if (!known) return { revision, ...(readView && { view: readView() }) };
-
-  // A task that is gone, or not this owner's, has no draft to show.
-  const task = store.find(known.task_id, owner);
-
-  const draftOnly =
-    revision === after && !!task && drafts.differs(task.id, known);
-
-  return {
-    revision,
-    draft: (task && drafts.get(task.id)) ?? null,
-    running: task ? busyStatuses.includes(task.status) : false,
-    ...(readView && !draftOnly && { view: readView() }),
-  };
+  return known;
 }

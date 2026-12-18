@@ -1,0 +1,238 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+
+import {
+  unwrapToolReply,
+  type ToolReply,
+} from "../../../shared/panel/tool-reply.ts";
+import { type Control } from "../../features/tasks/runtime/control.ts";
+import { readHints, type HostAdapter } from "../host/host-adapter.ts";
+import { delegationPanel } from "../panel/panel.ts";
+import { connectService } from "../service/launcher.ts";
+import { packagePath, packageVersion } from "../service/runtime.ts";
+import { holdPresence, serviceClient } from "../service/service-client.ts";
+import { productGlyphIcons } from "./product-glyph.ts";
+import {
+  definitions,
+  toolError,
+  toolRegistration,
+  toolStructuredContent,
+  withConversation,
+} from "./tools.ts";
+
+/**
+ * How long a proxied call may take: the folder picker waits for the user,
+ * and message and update reads wait as long as they were asked to, plus a
+ * margin.
+ */
+function serviceTimeout(name: string, args: Record<string, unknown>) {
+  if (name === "app_browse_project") return 150000;
+
+  if (name === "list_messages") {
+    return Math.min(Number(args.wait_seconds) || 0, 50) * 1000 + 10000;
+  }
+
+  if (name === "app_wait_for_updates") {
+    return Math.min(Number(args.wait_ms) || 0, 25000) + 10000;
+  }
+
+  return 30000;
+}
+
+/** Forwards a known tool with the hints its host provided, including user tools. */
+export type ForwardTool = (
+  tool: string,
+  args: Record<string, unknown>,
+  meta?: Record<string, unknown>,
+) => Promise<ToolReply>;
+
+export interface StdioProxyOptions {
+  host: HostAdapter;
+  /** The MCP server name the host shows. */
+  name: string;
+  /**
+   * Registers the host's own proxy tools and resources before the server
+   * connects. Returns the names of the tool API tools it registered, which the
+   * proxy leaves alone.
+   */
+  extend?: (
+    server: McpServer,
+    forwardTool: ForwardTool,
+  ) => void | Promise<string[]>;
+}
+
+/**
+ * Runs the stdio MCP server a host starts from its plugin. It finds or
+ * launches the shared service and forwards every tool call to its tool API,
+ * with the hints the host attached.
+ */
+export async function runStdioProxy({ host, name, extend }: StdioProxyOptions) {
+  const service = serviceClient(async () => {
+    const connection = await connectService();
+    holdPresence(connection);
+
+    return connection;
+  });
+
+  // Definitions supply schemas only; the proxy forwards calls to the service.
+  const tools = definitions({} as Control, "local", "parent", host);
+
+  const forwardTool: ForwardTool = async (tool, args, meta) => {
+    const d = Object.hasOwn(tools, tool) ? tools[tool] : undefined;
+
+    if (!d) {
+      return { error: `Unknown tool: ${tool}` };
+    }
+
+    const started = Date.now();
+
+    // Hosts record proxy stderr. Messages can hold user content, so log only the outcome.
+    const fail = (outcome: string) =>
+      console.error(
+        `Proxy tool failed: ${tool} ${outcome} after ${Date.now() - started} ms`,
+      );
+
+    try {
+      const hints = readHints(host, meta);
+
+      const response = await service.post(
+        `${d.userOnly ? "user-tools" : "tools"}/${tool}`,
+        withConversation(d.conversation, args, hints),
+        {
+          timeout: serviceTimeout(tool, args),
+          headers: {
+            ...(hints.directory && {
+              "X-Host-Directory": encodeURIComponent(hints.directory),
+            }),
+            "X-Host": host.id,
+          },
+          readOnly: d.readOnly === true,
+        },
+      );
+
+      const body = await response.json();
+      if (response.ok) return { result: body.result };
+      fail(`HTTP ${response.status}`);
+
+      return {
+        error: body.error ?? "Service request failed",
+        ...(body.send_rejected === true && { send_rejected: true as const }),
+      };
+    } catch (error) {
+      fail(error instanceof Error ? error.name : "NonError");
+
+      return {
+        error: `Subagent Platform service unavailable: ${String(error)}`,
+      };
+    }
+  };
+
+  // Start finding or launching the service now. Calls wait for it.
+  service.connect().catch(() => {});
+
+  const server = new McpServer(
+    { name, version: packageVersion, icons: productGlyphIcons },
+    { instructions: host.instructions, capabilities: host.capabilities },
+  );
+
+  const extended = new Set((await extend?.(server, forwardTool)) ?? []);
+
+  for (const [tool, d] of Object.entries(tools)) {
+    if (extended.has(tool)) continue;
+    // Only an embedded panel needs the user's tools and its own context.
+    if (!host.panel && (d.userOnly || d.conversation === "panel")) continue;
+
+    server.registerTool(
+      tool,
+      toolRegistration(d, host),
+      async (
+        args,
+        extra: { _meta?: Record<string, unknown> },
+      ): Promise<CallToolResult> => {
+        const reply = await forwardTool(tool, args, extra._meta);
+
+        if ("error" in reply) {
+          return toolError(reply.error, reply.send_rejected);
+        }
+
+        return {
+          isError: false,
+          content: [{ type: "text", text: JSON.stringify(reply) }],
+          structuredContent: toolStructuredContent(d, reply.result),
+        };
+      },
+    );
+  }
+
+  if (host.panel) {
+    const panel = delegationPanel(
+      host.panel,
+      packagePath("dist/app.html"),
+      undefined,
+      async (args) =>
+        unwrapToolReply(await forwardTool("get_panel_context", args)),
+    );
+
+    server.registerTool(
+      panel.name,
+      panel.tool,
+      async (args, extra): Promise<CallToolResult> => {
+        try {
+          return await panel.open(
+            withConversation("panel", args, readHints(host, extra._meta)),
+          );
+        } catch (error) {
+          return toolError(String(error));
+        }
+      },
+    );
+
+    server.registerResource(panel.title, panel.uri, panel.resource, panel.read);
+
+    server.registerTool(
+      panel.global.name,
+      panel.global.tool,
+      async (): Promise<CallToolResult> => {
+        try {
+          return await panel.global.open();
+        } catch (error) {
+          return toolError(String(error));
+        }
+      },
+    );
+  }
+
+  // JSON parse errors can quote the message, which can hold user content.
+  server.server.onerror = (error) =>
+    console.error(
+      `Proxy transport error: ${error instanceof SyntaxError ? "invalid JSON" : error.message}`,
+    );
+
+  // The transport closes and stops reading once a message passes its buffer
+  // limit, 10 MiB by default. Accept what the service's 70 MB tool routes take.
+  await server.connect(
+    new StdioServerTransport(process.stdin, process.stdout, {
+      maxBufferSize: 70 * 1024 * 1024,
+    }),
+  );
+
+  // Hosts record MCP server stderr, so these lines show how the proxy ended.
+  function stdinClosed() {
+    console.error("Proxy stopping: stdin closed");
+    // The host closes stdin to stop the proxy. The presence stream would
+    // otherwise keep it running.
+    process.exit(0);
+  }
+
+  process.stdin.once("end", stdinClosed);
+  process.stdin.once("close", stdinClosed);
+
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.once(signal, () => {
+      console.error(`Proxy stopping: ${signal}`);
+      // The handler is gone now, so the signal ends the process as usual.
+      process.kill(process.pid, signal);
+    });
+  }
+}

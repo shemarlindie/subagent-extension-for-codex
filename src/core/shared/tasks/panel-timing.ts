@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 /** The panel calls whose durations the service timing log accepts. */
 const timedOperations = ["app_send_message", "interrupt_task"] as const;

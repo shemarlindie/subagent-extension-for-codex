@@ -18,7 +18,10 @@ import { missingCheckout } from "../../../features/workspaces/checkout.ts";
 import { panelTaskList } from "../../panel/panel-context.ts";
 import { taskId, taskListInput, tool } from "./definition.ts";
 
-/** A selected task uses its worker account. The task list shows the first account with limits. */
+/**
+ * A host that shows one account, or else a selected task's worker account. The
+ * task list shows the first account with limits.
+ */
 function planUsageFor(c: Control, settings: SettingsValues, selected?: string) {
   if (selected) return c.providers.get(selected)?.planUsage?.current(settings);
 
@@ -38,7 +41,11 @@ function planUsageFor(c: Control, settings: SettingsValues, selected?: string) {
  * wait, which can return it with projects, Chat, Activity and pending updates
  * as one view.
  */
-export function panelViewTools(c: Control, owner: string) {
+export function panelViewTools(
+  c: Control,
+  owner: string,
+  planUsageProvider?: string,
+) {
   const list = tool({
     readOnly: true,
     description: `User interface only: list task summaries newest first. Filter by project for a group, repository for one checkout or archive_root for a saved project's archive (null for other archived tasks). include adds tasks outside the filters. read_completed controls completed tasks the user has read, except pinned, included and newest tasks. none skips them, all returns them and page returns ${READ_COMPLETED_PAGE_SIZE} per project. Pass back read_completed_through cursors and use read_completed_page for the next page of one project. search matches titles, descriptions, worker profiles, IDs, checkout paths and launch branches. Results count omitted tasks by project in read_completed and omitted matches in read_completed_matching.`,
@@ -126,7 +133,7 @@ export function panelViewTools(c: Control, owner: string) {
           planUsageFor(
             c,
             settings,
-            chatTask?.provider ?? activityTask?.provider,
+            planUsageProvider ?? chatTask?.provider ?? activityTask?.provider,
           );
 
         const read = {
@@ -276,9 +283,15 @@ export function panelViewTools(c: Control, owner: string) {
     }),
     app_wait_for_updates: tool({
       readOnly: true,
-      description: `User interface only: waits for something the panel should show. It returns the owner's current revision as soon as it differs from after, and with a draft target, as soon as that task's draft grows past after_length, becomes another message or clears; otherwise after wait_ms (at most ${MAX_UPDATE_WAIT_MS}). A wait with replaces ends the owner's wait whose wait_id it names at once, or that wait as soon as it arrives within 30 seconds. Without after, or with wait_ms 0, it returns at once, so it also reads a draft. A revision is boot:count, and the count only grows within a boot. With view, it also returns view as of the returned revision, with built_at in epoch milliseconds and json_bytes, the UTF-8 size of its other fields as JSON. Its settings are the owner's panel settings, values.panel in get_settings. plan_usage, present when the plan_usage_meter panel setting is on and a provider reported its account usage, contains { provider, plan, windows: [{ id, label, utilization as a fraction, resetsAt in Unix seconds }], read_at when last read successfully in epoch milliseconds, stale when a refresh failed }. An empty windows list means quota is unavailable. Its projects are as list_projects returns them, and its list takes app_list_tasks arguments and returns that shape. chat { items, earlier, older, next_cursor } is a task's Chat after a cursor: its messages, an outcome row for each turn's end, and notes for a new session, a recreated worktree and compaction. Cursor 0 returns the latest page from the start of a turn, reaching back to an unread task's first unread item. With from, the panel's first item, a read returns only items from its turn on, and older adds the page before it as earlier. older in the result means earlier items remain. Messages carry their attachments. An item read again replaces the earlier one with its id. activity { events, dropped } holds a task's newest Activity events after a cursor, with a tally of the older events outside the window. pending { tasks } lists the worker updates Codex hasn't seen in a conversation, grouped by task and newest first: turn replies, failures, budget stops and requests Codex may answer, leaving out archived tasks. updating is true while a newer service waits for running turns to end before it takes over. The wait leaves view out when only the draft changed, and leaves out chat and activity for a task the owner doesn't have.`,
+      description: `User interface only: waits for something the panel should show. It returns the owner's current revision as soon as it differs from after, and with a draft target, as soon as that task's draft grows past after_length, becomes another message or clears; otherwise after wait_ms (at most ${MAX_UPDATE_WAIT_MS}). A wait with replaces ends the owner's wait whose wait_id it names at once, or that wait as soon as it arrives within 30 seconds. Without after, or with wait_ms 0, it returns at once, so it also reads a draft. A revision is boot:count, and the count only grows within a boot. With previews, it returns the conversation’s unarchived task previews and their hash when previews.hash is missing or the previews have changed since after. With view, it also returns view as of the returned revision, with built_at in epoch milliseconds and json_bytes, the UTF-8 size of its other fields as JSON. Its settings are the owner's panel settings, values.panel in get_settings. plan_usage, present when the plan_usage_meter panel setting is on and a provider reported its account usage, contains { provider, plan, windows: [{ id, label, utilization as a fraction, resetsAt in Unix seconds }], read_at when last read successfully in epoch milliseconds, stale when a refresh failed }. An empty windows list means quota is unavailable. Its projects are as list_projects returns them, and its list takes app_list_tasks arguments and returns that shape. chat { items, earlier, older, next_cursor } is a task's Chat after a cursor: its messages, an outcome row for each turn's end, and notes for a new session, a recreated worktree and compaction. Cursor 0 returns the latest page from the start of a turn, reaching back to an unread task's first unread item. With from, the panel's first item, a read returns only items from its turn on, and older adds the page before it as earlier. older in the result means earlier items remain. Messages carry their attachments. An item read again replaces the earlier one with its id. activity { events, dropped } holds a task's newest Activity events after a cursor, with a tally of the older events outside the window. pending { tasks } lists the worker updates Codex hasn't seen in a conversation, grouped by task and newest first: turn replies, failures, budget stops and requests Codex may answer, leaving out archived tasks. updating is true while a newer service waits for running turns to end before it takes over. The wait leaves view out when only the draft changed, and leaves out chat and activity for a task the owner doesn't have.`,
       schema: z.strictObject({
         after: z.string().max(200).optional(),
+        previews: z
+          .strictObject({
+            conversation_id: z.string().min(1).max(256),
+            hash: z.string().max(64).optional(),
+          })
+          .optional(),
         draft: taskId
           .extend({
             message_id: z.string().max(200).optional(),

@@ -1,6 +1,6 @@
 ---
 name: delegation
-description: Delegate investigations, reviews and implementation to background workers through the MCP tools of Subagent Platform for Codex. Use when the user asks to delegate work, asks Claude or another worker to review, research or change code.
+description: Delegate investigations, reviews and implementation to background workers through this plugin's MCP tools. Use when the user asks to delegate work, or asks Claude, Codex or another worker to review, research or change code.
 ---
 
 The MCP server instructions give the workflow, and each tool description gives
@@ -19,6 +19,9 @@ other excerpts and call it repository delegation.
 If the chat's project needs approval and you aren't starting a task there,
 direct the user to **Add project** or **Browse** in the panel, or to the local
 projects CLI. Then reread the project list and use its canonical path.
+
+In Claude Code, tasks use the project the session runs in, and starting one
+approves it. Omit `repository` unless the user names a folder inside it.
 
 ## Choose the profile and workspace
 

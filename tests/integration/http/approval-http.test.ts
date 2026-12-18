@@ -53,7 +53,7 @@ async function setup() {
   const app = application(
     c,
     new Auth("test-token"),
-    codexHost,
+    [codexHost],
     "http://127.0.0.1:17317",
     html,
   );

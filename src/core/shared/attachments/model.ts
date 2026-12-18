@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 /** Bounds on one message's attachments. Reference sizes count UTF-8 bytes. */
 export const ATTACHMENT_LIMITS = {

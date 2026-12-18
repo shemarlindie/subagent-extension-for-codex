@@ -32,7 +32,7 @@ async function service(t: import("vitest").TestContext) {
   const app = application(
     control,
     new Auth(token),
-    codexHost,
+    [codexHost],
     "http://127.0.0.1:17317",
     html,
   );
