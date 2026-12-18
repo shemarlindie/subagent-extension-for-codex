@@ -12,6 +12,35 @@ import {
 } from "./controller-test-harness.ts";
 import type { Task } from "./types.ts";
 
+test.for(["boot:1", "boot:2"])(
+  "startup reads the pane again only if previews reached a different revision (%s)",
+  async (revision, t) => {
+    vi.useFakeTimers();
+    const { controller, transport } = setup();
+
+    t.onTestFinished(() => {
+      controller.dispose();
+      vi.useRealTimers();
+    });
+
+    transport.handler = (name, args) =>
+      name === "app_wait_for_updates" && !args.view ? { revision } : undefined;
+
+    const starting = controller.start();
+
+    controller.followPreviews({
+      target: { conversation_id: "chat" },
+      busy: false,
+      receive: vi.fn(),
+    });
+
+    await starting;
+    await vi.advanceTimersByTimeAsync(0);
+    const views = transport.updateReads.filter((args) => args.view);
+    assert.equal(views.length, revision === transport.revision ? 1 : 2);
+  },
+);
+
 test.for(["loads", "fails"] as const)(
   "startup waits for a scope-triggered refresh that %s before following updates",
   async (outcome, t) => {
@@ -148,6 +177,8 @@ test.for(["hidden", "submitting"] as const)(
         throw new Error("Submission failed");
       });
     } else {
+      // Stay on the list so the new session needs no task detail reads.
+      controller.selection.showList();
       environment.setHidden(true);
       finish("boot:2", "old");
     }
@@ -157,7 +188,14 @@ test.for(["hidden", "submitting"] as const)(
     assert.equal(transport.updateReads.length, 0);
     assert.equal(controller.getSnapshot().tasks.length, 0);
 
-    transport.tasks = [task("new")];
+    if (phase === "hidden") {
+      transport.events.scope({ panel_scope: { conversation_id: "next" } });
+      await flush();
+      assert.equal(controller.getSnapshot().conversation, "next");
+      assert.equal(transport.updateReads.length, 0);
+    }
+
+    transport.tasks = [task("new", "/repo/a", "next")];
     transport.revision = "boot:3";
     environment.setHidden(false);
     await vi.advanceTimersByTimeAsync(0);

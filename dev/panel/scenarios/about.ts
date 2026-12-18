@@ -76,6 +76,15 @@ const luna = {
   resolvedEffort: "low",
 } satisfies ModelChoice;
 
+/** Like the service, a read that omits the catalog lists no models. */
+export const catalogRead = <T extends object>(
+  catalog: unknown,
+  workers: T[],
+) =>
+  catalog === "omit"
+    ? workers.map((worker) => ({ ...worker, models: undefined }))
+    : workers;
+
 export const previewCodexWorker = {
   provider: "codex",
   profiles: [...roles],

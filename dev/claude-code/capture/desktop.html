@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en" data-theme="claude" class="cds-root h-screen antialiased">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:"
+    />
+    <!-- assets -->
+    <style>
+      body {
+        margin: 0;
+        background: var(--cds-surface-1);
+      }
+      #pane {
+        height: 100vh;
+        background: var(--cds-surface-0, var(--cds-surface-1));
+      }
+    </style>
+  </head>
+  <body>
+    <div id="pane" data-pane-root></div>
+    <script>
+      document.documentElement.dataset.mode = window.theme;
+      // Let the desktop renderer measure its pane before the CLI draws it.
+      const drawing = Promise.withResolvers();
+      const measured = Promise.withResolvers();
+      window.measured = measured.promise;
+      // A missing export or context stops the renderer before it can measure.
+      const failed = (event) =>
+        measured.reject(
+          new Error(
+            `Claude Desktop renderer failed to load. ${event.message} Use --tree to inspect the CLI drawing.`,
+          ),
+        );
+      window.addEventListener("error", failed);
+      measured.promise.then(() => window.removeEventListener("error", failed));
+      let live = false;
+      window.paint = (tree, interactive) => {
+        drawing.resolve(tree);
+        live = interactive;
+      };
+      const subscribers = new Set();
+      window.invalidate = () => {
+        if (live) for (const cb of subscribers) cb("preview", "invalidate");
+      };
+
+      // Keep renderer errors visible even when the host catches a rejected input.
+      const dispatch = async (method, fields) => {
+        try {
+          return await relay(method, fields);
+        } catch (error) {
+          window.captureError = error.message;
+          throw error;
+        }
+      };
+      const listen = () => () => {};
+      window["claude.web"] = { LocalSessions: { onOnEvent: listen } };
+      window["claude.engineSurface"] = {
+        EngineSurface: {
+          uiPress: (_, fields) => dispatch("ui_press", fields),
+          uiInput: (_, fields) => dispatch("ui_input", fields),
+          uiSelect: (_, fields) => dispatch("ui_select", fields),
+          uiRender: async (_, fields) => {
+            if (live) return dispatch("ui_render", fields);
+            const { props } = fields;
+            window.viewport = {
+              width: props.bodyColumns,
+              height: props.scroll.bodyRows,
+            };
+            measured.resolve(fields);
+            return {
+              props,
+              rewritten: false,
+              hooked: true,
+              drawn_by: ["subagent-platform"],
+              tree: await drawing.promise,
+            };
+          },
+          uiAttach: async () => ({}),
+          uiPanes: async () => ({}),
+          uiScroll: async () => ({}),
+          uiFocus: async () => ({}),
+          onUiScrolled: listen,
+          onUiSessionChanged: (cb) => {
+            subscribers.add(cb);
+            return () => subscribers.delete(cb);
+          },
+          onUiPanesChanged: listen,
+        },
+      };
+    </script>
+    <script type="module">
+      // These exports belong to the pinned desktop build in renderer.ts.
+      import { cS as accountContext } from "account";
+      import { yq as createRoot, gl as jsx } from "frame";
+      import { Iw as events, $O as Pane, iq as roster } from "pane";
+      import {
+        Ai as createRoute,
+        AL as createRouter,
+        VQ as intlContext,
+        Id as RouterContext,
+      } from "vendor";
+
+      const pane = {
+        id: "delegated-work",
+        title: "Delegated Work",
+        plugin: "subagent-platform",
+      };
+      await document.fonts.ready;
+      events.start();
+      roster.getState().setRoster("preview", {
+        panes: [pane],
+        shownId: pane.id,
+        focusedId: pane.id,
+      });
+      const intl = {
+        locale: "en",
+        defaultLocale: "en",
+        messages: {},
+        formatMessage: ({ defaultMessage = "" }, values) =>
+          defaultMessage.replace(/\{(\w+)\}/g, (_, k) => values?.[k] ?? ""),
+        formatNumber: String,
+        formatDate: String,
+        formatTime: String,
+      };
+      // The pane reads the app's router, so give it one with a single route.
+      const router = createRouter({ routeTree: createRoute({}) });
+      createRoot(document.querySelector("#pane")).render(
+        jsx(intlContext.Provider, {
+          value: intl,
+          children: jsx(accountContext.Provider, {
+            // Links to images read the signed-in account.
+            value: { account: { uuid: "preview" } },
+            children: jsx(RouterContext, {
+              router,
+              children: jsx(Pane, {
+                sessionId: "preview",
+                pane,
+                placement: "dock",
+                lightsHovers: false,
+              }),
+            }),
+          }),
+        }),
+      );
+    </script>
+  </body>
+</html>

@@ -82,7 +82,7 @@ import type {
   Worker,
 } from "./types.ts";
 import { UndoHistory } from "./undo-history.ts";
-import { UpdateFollower } from "./update-follower.ts";
+import { UpdateFollower, type PreviewFeed } from "./update-follower.ts";
 import {
   ViewRefresh,
   type ApplyResult,
@@ -109,6 +109,8 @@ export class Controller {
   private state: Snapshot;
   private stateContext = {
     snapshot: () => this.state,
+    recordHistory: () => this.environment.undo !== false,
+    refresh: () => this.refresh(),
     closed: () => this.disposed,
     hidden: () => this.environment.hidden(),
     patch: (patch: Partial<Snapshot>) => this.patch(patch),
@@ -122,7 +124,6 @@ export class Controller {
     ...this.stateContext,
     streamsDrafts: () => this.transport.watch !== undefined,
     run: (action) => this.run(action),
-    refresh: () => this.refresh(),
     retarget: () => this.updates.retarget(),
   });
 
@@ -132,7 +133,6 @@ export class Controller {
     setTab: (tab) => this.selection.setTab(tab),
     drafts: this.draftFollower,
     timing: this.timing,
-    refresh: () => this.refresh(),
   });
 
   readonly readCompletedPaging = new ReadCompletedPaging({
@@ -149,6 +149,7 @@ export class Controller {
   private updates = new UpdateFollower({
     ...this.stateContext,
     status: (text) => this.showConnection(text),
+    manualReconnect: () => !!this.transport.manualReconnect,
     needsScope: () => !this.state.scopeKnown,
     viewRequest: () =>
       this.state.scopeKnown && !this.state.busy
@@ -225,7 +226,6 @@ export class Controller {
 
   readonly projects = new ProjectActions({
     ...this.stateContext,
-    refresh: () => this.refresh(),
     run: (action) => this.run(action),
     report: (error) => this.report(error),
     projectWrite: () => ++this.projectGeneration,
@@ -241,7 +241,6 @@ export class Controller {
     timing: this.timing,
     ...this.stateContext,
     open: (dialog) => this.open(dialog),
-    refresh: () => this.refresh(),
     report: (error) => this.report(error),
     forgetQuestion: (requestId) => this.session.remove("question", requestId),
     leaveSelection: () => this.selection.leave(true),
@@ -252,7 +251,6 @@ export class Controller {
   readonly changes = new ChangeLoader({
     ...this.stateContext,
     open: (dialog) => this.open(dialog),
-    refresh: () => this.refresh(),
   });
 
   readonly pendingUpdates = new PendingUpdateTracker(this.stateContext);
@@ -281,7 +279,6 @@ export class Controller {
     this.selection = new TaskSelection({
       ...this.stateContext,
       run: (action) => this.run(action),
-      refresh: () => this.refresh(),
       share: () => this.share(),
       forgetRestoredView: () => (this.restoredView = undefined),
       wide: () => this.environment.wide(),
@@ -540,16 +537,23 @@ export class Controller {
     );
   }
 
+  followPreviews = (feed?: PreviewFeed) => this.updates.followPreviews(feed);
+
+  reconnect = () => this.updates.restart();
+
   /** Reads and applies the panel's view at once. */
-  async refresh(): Promise<void> {
-    await this.views.load();
-  }
+  refresh = () => this.views.load();
 
   /**
    * Applies a view a held update wait returned. One the panel can't apply
    * now, or a wait that returned none, leaves a refresh due instead.
    */
   private async receive({ revision, view }: UpdateRead, request?: ViewRequest) {
+    // A preview wait can finish on either side of the first view read.
+    if (!request && (this.views.starting || this.views.revision === revision)) {
+      return;
+    }
+
     if (!view || !request || this.state.busy) return this.revisions.due();
     await this.views.load({ revision, view, request }).catch(this.report);
   }
@@ -924,7 +928,7 @@ export class Controller {
     this.applyOpeningTasks(data, scope);
 
     this.contextRead("ready");
-    if (refresh) this.run(() => this.refresh());
+    if (refresh) this.revisions.due();
 
     return true;
   }

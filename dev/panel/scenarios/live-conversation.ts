@@ -132,9 +132,9 @@ export const liveConversationTask: Task = {
 };
 
 /** A turn's events use distinct SDK message and tool ids on every loop. */
-function conversationTurn(cycle: number) {
+function conversationTurn(cycle: number, epoch = startedAt) {
   const turn = cycle + 1;
-  const start = startedAt + cycle * LIVE_CONVERSATION_PERIOD_MS;
+  const start = epoch + cycle * LIVE_CONVERSATION_PERIOD_MS;
 
   const timeline = new Timeline(
     `${taskId}-${cycle}`,
@@ -257,7 +257,7 @@ export const liveConversationEvents = conversationTurn(0).map(
 );
 
 /** Replays recent turns with monotonic cursors, while each unfinished reply grows in place. */
-export function liveConversationSnapshot(elapsedMs: number) {
+export function liveConversationSnapshot(elapsedMs: number, epoch = startedAt) {
   const elapsed = Math.max(0, elapsedMs);
   const cycle = Math.floor(elapsed / LIVE_CONVERSATION_PERIOD_MS);
   const offset = elapsed % LIVE_CONVERSATION_PERIOD_MS;
@@ -266,7 +266,7 @@ export function liveConversationSnapshot(elapsedMs: number) {
 
   // Bound reads after a long-running preview; an open Chat keeps the history it already loaded.
   for (let index = Math.max(0, cycle - 2); index <= cycle; index++) {
-    const round = conversationTurn(index);
+    const round = conversationTurn(index, epoch);
 
     events.push(
       ...round
@@ -305,10 +305,11 @@ export function liveConversationSnapshot(elapsedMs: number) {
 
   const task: Task = {
     ...liveConversationTask,
+    created_at: new Date(epoch).toISOString(),
     turn: cycle + 1,
     status: offset >= 28_000 ? "completed" : "running",
     run_started_at: new Date(
-      startedAt + cycle * LIVE_CONVERSATION_PERIOD_MS,
+      epoch + cycle * LIVE_CONVERSATION_PERIOD_MS,
     ).toISOString(),
     updated_at: events.at(-1)?.timestamp ?? liveConversationTask.updated_at,
   };

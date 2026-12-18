@@ -1,31 +1,25 @@
 // What each side of a comparison serves: overlaid files and the fixture clock.
 import { execFile } from "node:child_process";
-import {
-  cp,
-  mkdtemp,
-  readFile,
-  rm,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { cp, readFile, symlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 
 import type { Page } from "@playwright/test";
 import type { Plugin } from "vite";
 
-import { withCleanup } from "./capture-cleanup.ts";
+import { withTempDir } from "./capture-cleanup.ts";
 
 /**
  * What a side records. Without one, a side serves the working tree.
  *
+ * - `ref` builds the panel at a Git revision with the current fixtures.
  * - `ref` or `folder` with `paths` replaces those repository files with their
  *   content at the Git ref, or with the files at the same paths in the folder.
  * - `checkout` serves another checkout of the repository, such as a worktree.
  * - `origin` records a panel dev host that is already running.
  */
 export type ComparisonSource =
+  | { ref: string }
   | { ref: string; paths: string[] }
   | { folder: string; paths: string[] }
   | { checkout: string }
@@ -57,12 +51,50 @@ export const checkoutState = async (dir: string) => ({
     "",
 });
 
+/** Resolve a trusted comparison ref once before reading any files. */
+export const resolveCommit = (ref: string) =>
+  git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}");
+
+/** Stage only the selected revision's product code under this checkout. */
+export function withRevision(
+  commit: string,
+  capture: (root: string) => Promise<void>,
+) {
+  return withTempDir(
+    "capture-base-",
+    async (root) => {
+      const archive = join(root, "source.tar");
+
+      await run("git", [
+        "archive",
+        "--output",
+        archive,
+        commit,
+        "src",
+        "assets",
+        "migrations",
+        "tsconfig*.json",
+      ]);
+
+      await run("tar", ["-xf", archive, "-C", root]);
+      await capture(root);
+    },
+    ".subagent-platform",
+  );
+}
+
+/** Serve the other Codex build with this checkout's fixtures and dependencies. */
+export async function preparePanelHost(root: string) {
+  await symlink(resolve("node_modules"), join(root, "node_modules"));
+
+  for (const name of ["dev", "vite.config.ts", "package.json"]) {
+    await cp(name, join(root, name), { recursive: true });
+  }
+}
+
 /** Reads a source's files, keyed by repository path. */
 export async function readOverlay(source: FileSource) {
-  const commit =
-    "ref" in source
-      ? await git("rev-parse", "--verify", `${source.ref}^{commit}`)
-      : undefined;
+  const commit = "ref" in source ? await resolveCommit(source.ref) : undefined;
 
   const read = async (path: string) =>
     "folder" in source
@@ -84,38 +116,33 @@ export async function readOverlay(source: FileSource) {
  * browser.
  */
 export async function typeCheckOverlay(files: Map<string, string>) {
-  const copy = await mkdtemp(join(tmpdir(), "comparison-types-"));
+  await withTempDir("comparison-types-", async (copy) => {
+    const deleted = new Set((await git("ls-files", "-d")).split("\n"));
 
-  await withCleanup(
-    async () => {
-      const deleted = new Set((await git("ls-files", "-d")).split("\n"));
+    const tree = await git(
+      "ls-files",
+      "-co",
+      "--exclude-standard",
+      "--",
+      NOT_DEPENDENCIES,
+    );
 
-      const tree = await git(
-        "ls-files",
-        "-co",
-        "--exclude-standard",
-        "--",
-        NOT_DEPENDENCIES,
-      );
+    for (const path of tree.split("\n")) {
+      if (!deleted.has(path)) await cp(path, join(copy, path));
+    }
 
-      for (const path of tree.split("\n")) {
-        if (!deleted.has(path)) await cp(path, join(copy, path));
-      }
+    await symlink(resolve("node_modules"), join(copy, "node_modules"));
 
-      await symlink(resolve("node_modules"), join(copy, "node_modules"));
+    for (const [path, code] of files) {
+      await writeFile(join(copy, path), code);
+    }
 
-      for (const [path, code] of files) {
-        await writeFile(join(copy, path), code);
-      }
-
-      await run("npm", ["run", "-s", "typecheck:source"], {
-        cwd: copy,
-      }).catch((error: { stdout?: string }) => {
-        throw new Error(`The swapped files fail type checks:\n${error.stdout}`);
-      });
-    },
-    () => rm(copy, { recursive: true, force: true }),
-  );
+    await run("npm", ["run", "-s", "typecheck:source"], {
+      cwd: copy,
+    }).catch((error: { stdout?: string }) => {
+      throw new Error(`The swapped files fail type checks:\n${error.stdout}`);
+    });
+  });
 }
 
 /** Serves `files` in place of the repository's, and records which loaded. */
@@ -153,13 +180,31 @@ export const startFixtureClock = (page: Page) =>
 export function fixtureClockPlugin(
   { startMs, speed = 1 }: FixtureClock,
   playMs: number,
-  root = ".",
+  root: string,
+  epoch: number,
+  bundle?: string,
 ) {
+  let started: number | undefined;
   const livePreview = resolve(root, "dev/panel/scenarios/live-preview.ts");
   const played = `Math.min(${playMs}, (performance.now() - globalThis.${CLOCK_START}) * ${speed})`;
 
   return {
     name: "comparison-fixture-clock",
+    // Claude fixtures run in the CLI's MCP process, outside the browser clock.
+    api: {
+      bundle,
+      start() {
+        started = performance.now();
+      },
+      time: () => ({
+        epoch,
+        elapsed:
+          startMs +
+          (started === undefined
+            ? 0
+            : Math.min(playMs, (performance.now() - started) * speed)),
+      }),
+    },
     enforce: "pre",
     transform(code, id) {
       if (id.split("?")[0] !== livePreview) return;

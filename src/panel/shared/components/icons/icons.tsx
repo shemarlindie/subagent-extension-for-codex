@@ -27,6 +27,7 @@ const ICON_NAMES = [
   "shield-check",
   "settings",
   "expand",
+  "expand-diagonal",
   "more-horizontal",
   "more-vertical",
   "more-circle",
@@ -91,6 +92,9 @@ const ICON_NAMES = [
   "file-text",
   "note",
   "paperclip",
+  "message",
+  "sliders",
+  "diff",
   // The task list resizer draws its own narrower grip inline.
   "grip-vertical",
   "grip-vertical-double",

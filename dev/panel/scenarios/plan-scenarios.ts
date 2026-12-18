@@ -155,7 +155,7 @@ export const planTasks: Task[] = [
     title: "Plan: split billing",
     status: "running",
     plan: progress.taskPlan(),
-    run_started_at: at(170),
+    run_started_at: new Date(Date.now() - 6 * 60_000).toISOString(),
     ...timestamps(170, 6),
   },
   {
@@ -165,7 +165,7 @@ export const planTasks: Task[] = [
     title: "Plan: steered mid-step",
     status: "running",
     plan: stale.taskPlan({ stale: true }),
-    run_started_at: at(172),
+    run_started_at: new Date(Date.now() - 3 * 60_000).toISOString(),
     ...timestamps(172, 3),
   },
   {
