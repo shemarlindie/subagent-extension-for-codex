@@ -11,6 +11,7 @@ import { HistoryLinks } from "../../ui/history-links.tsx";
 import { Icon } from "../../ui/icon.tsx";
 import { Marked } from "../../ui/marked.tsx";
 import { oneLine } from "../../ui/text.ts";
+import { view } from "../../ui/view.ts";
 import {
   focusedTurn,
   focusTurn,
@@ -69,6 +70,7 @@ function ReplyAction({ task }: { task: Task }) {
 
 /** A full scrolling reader, or a single turn without the live tail. */
 export function Conversation({ task }: { task: Task }) {
+  const { controller } = view();
   const timeline = chatTimeline(task);
   const turns = conversationTurns(timeline?.items ?? []);
   const selected = focusedTurn();
@@ -103,13 +105,20 @@ export function Conversation({ task }: { task: Task }) {
 
   const links = (
     <PageLinks>
-      {history && (
+      {history ? (
         <Action
           id="all-turns"
           icon="back"
           label="All messages"
           quiet
           onPress={() => focusTurn()}
+        />
+      ) : (
+        <Action
+          id="conversation-activity"
+          label="Activity"
+          quiet
+          onPress={() => showPage("activity")}
         />
       )}
       {history && next && (
@@ -143,6 +152,16 @@ export function Conversation({ task }: { task: Task }) {
       footer={footer}
     >
       {links}
+      {selected && (
+        <Box justifyContent="space-between" alignItems="center">
+          <Action
+            id="turn-activity"
+            label={`Turn ${selected} activity`}
+            quiet
+            onPress={() => controller.taskDetails.viewTurn(selected)}
+          />
+        </Box>
+      )}
       <Timeline task={task} page={page} />
     </Page>
   );

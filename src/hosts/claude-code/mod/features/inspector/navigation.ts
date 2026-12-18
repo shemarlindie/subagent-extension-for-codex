@@ -16,17 +16,14 @@ type DeskPage =
   | "commands"
   | "usage";
 
-type Destination = DeskPage | "changes" | "details";
+type Destination = DeskPage | "changes" | "details" | "activity";
 
 const PAGE = "preview:page";
 const TURN = "preview:turn";
 
-/**
- * Shared tabs still own their reads. The chat tab hosts the desk and its pages.
- * The pane has no Activity page, so a saved or requested Activity tab opens the desk.
- */
+/** Shared tabs still own their reads. The chat tab hosts the desk and its pages. */
 export function taskPage(state: Snapshot, local: LocalState): Destination {
-  if (state.tab === "changes" || state.tab === "details") return state.tab;
+  if (state.tab !== "chat") return state.tab;
   const page = local.get<DeskPage>(PAGE, "desk");
   if (page !== "request") return page;
 
@@ -53,8 +50,12 @@ export function showPage(page: Destination) {
   const { controller, local } = view();
   const state = controller.getSnapshot();
 
-  const tab = page === "changes" || page === "details" ? page : "chat";
+  const tab =
+    page === "changes" || page === "details" || page === "activity"
+      ? page
+      : "chat";
 
+  local.forget("preview:event");
   local.forget("preview:inspect");
 
   local.hold(
@@ -80,6 +81,11 @@ export const taskLinks = {
     icon: "agent",
     label: "Conversation",
     onPress: showConversation,
+  },
+  activity: {
+    icon: "current",
+    label: "Activity",
+    onPress: () => showPage("activity"),
   },
   changes: {
     icon: "diff-search",

@@ -1,0 +1,265 @@
+import {
+  lastEvent,
+  type ActivityGroup,
+} from "../../../../../core/shared/tasks/activity/activity-events.ts";
+import type { activityRows } from "../../../../../core/shared/tasks/activity/activity-timeline.ts";
+import type { ActivityGroupProps } from "../../../../../panel/features/tasks/activity/activity-row.ts";
+import { formatDuration } from "../../../../../panel/features/tasks/list/duration.ts";
+import type { Task } from "../../../../../panel/features/tasks/types.ts";
+import { Page, PageLinks } from "../../layout/page.tsx";
+import { Action } from "../../ui/action.tsx";
+import { Divider } from "../../ui/divider.tsx";
+import { Box, Text } from "../../ui/elements.ts";
+import { Empty, Help } from "../../ui/feedback.tsx";
+import { HistoryLinks, rowPage } from "../../ui/history-links.tsx";
+import { Icon } from "../../ui/icon.tsx";
+import { NavRow } from "../../ui/nav-row.tsx";
+import { view } from "../../ui/view.ts";
+import { MessageAttachments } from "../attachments/message-attachments.tsx";
+import { CommandText } from "../chat/message.tsx";
+import { PlanSteps } from "../chat/plan.tsx";
+import { WorkerMarkdown } from "../files/worker-markdown.tsx";
+import { showConversation } from "../inspector/navigation.ts";
+import { ActivityContent } from "./activity-content.tsx";
+import {
+  ActivityGroupRow,
+  groupHeading,
+  STATE_ICONS,
+} from "./activity-group-row.tsx";
+import {
+  childThread,
+  eventTurn,
+  type ActivityRange,
+} from "./activity-range.ts";
+import { EventData } from "./event-data.tsx";
+import { EventBody, EventSteps } from "./event-details.tsx";
+
+/** The local page key the reader checks to leave the activity's end. */
+const EVENT = "preview:event";
+
+/** The open event page: a row's group, its recorded data, and where it opened from. */
+type EventView = {
+  group: string;
+  raw?: true;
+  /** The child agent's row whose activity listed this one. */
+  from?: string;
+};
+
+export const shownEvent = () => view().local.get<EventView>(EVENT);
+
+/** Opens an event page at its top, or returns to the activity list. */
+export function openEvent(next?: EventView) {
+  view().local.navigate(EVENT, next);
+}
+
+type ActivityRows = ReturnType<typeof activityRows>;
+
+type ActivityList = {
+  rows: ActivityRows;
+  rowProps: (row: ActivityRows[number]) => ActivityGroupProps;
+};
+
+const STATUS: Partial<Record<ActivityGroup["state"], string>> = {
+  running: "Working",
+  completed: "Completed",
+  failed: "Failed",
+  warning: "Warning",
+};
+
+/** How long a finished operation took, when it took a second or more. */
+function duration({ kind, events }: ActivityGroup) {
+  if (events.length < 2 || (kind !== "tool" && kind !== "operation")) return;
+  const [first] = events;
+  const last = lastEvent(events);
+
+  const ms =
+    Date.parse(last.occurred_at ?? last.timestamp) -
+    Date.parse(first.occurred_at ?? first.timestamp);
+
+  return ms >= 1000 ? formatDuration(ms) : undefined;
+}
+
+function Status({
+  group,
+  elapsed,
+}: {
+  group: ActivityGroup;
+  elapsed?: string;
+}) {
+  const label = STATUS[group.state];
+  const time = elapsed ?? duration(group);
+  if (!label && !time) return null;
+
+  return (
+    <Box columnGap="sm" alignItems="center">
+      {label && <Icon name={STATE_ICONS[group.state]} />}
+      <Box flexGrow={1} flexShrink={1}>
+        {label && <Text weight="medium">{label}</Text>}
+      </Box>
+      {time && <Help>{time}</Help>}
+    </Box>
+  );
+}
+
+type ChildActivityProps = ActivityList & { group: ActivityGroup };
+
+/** The rows of the child agent a lifecycle marker reports on. */
+function ChildActivity({ group, rows, rowProps }: ChildActivityProps) {
+  const thread = childThread(group);
+
+  const own = rows.filter(
+    (row) =>
+      !row.group.childLifecycle &&
+      thread !== undefined &&
+      childThread(row.group) === thread,
+  );
+
+  const page = rowPage(`events:child:${group.id}`, own, (row) => row.group.id);
+
+  return (
+    <Box flexDirection="column">
+      <Divider label="Activity" />
+      <HistoryLinks page={page} />
+      {own.length ? (
+        page.rows.map((row) => (
+          <ActivityGroupRow
+            {...rowProps(row)}
+            onPress={() => openEvent({ group: row.group.id, from: group.id })}
+          />
+        ))
+      ) : (
+        <Help>None of this agent’s activity is in the events shown.</Help>
+      )}
+    </Box>
+  );
+}
+
+type GroupDetailsProps = ActivityList & {
+  task: Task;
+  shown: EventView;
+  heading: ReturnType<typeof groupHeading>;
+};
+
+/** Everything a row records: its text, results, numbers and events. */
+function GroupDetails({ task, heading, shown, ...child }: GroupDetailsProps) {
+  const { group, row, elapsed, attachments } = heading;
+
+  return (
+    <Box flexDirection="column" gap="md">
+      <Box flexDirection="column" gap="sm">
+        <Status group={group} elapsed={elapsed} />
+        {row.users.map(({ text }) => (
+          <CommandText text={text} />
+        ))}
+        {row.summary &&
+          (row.showsOwnText || group.kind !== "tool") &&
+          (row.parentMessage || row.responseSummary ? (
+            <WorkerMarkdown text={row.summary} />
+          ) : (
+            <Text>{row.summary}</Text>
+          ))}
+        {row.preview && <EventBody event={row.preview} />}
+        {attachments?.map((list) => (
+          <MessageAttachments taskId={task.id} attachments={list} />
+        ))}
+        {row.plan && row.plan.steps.length > 0 && (
+          <PlanSteps steps={row.plan.steps} only={row.plan.changed} />
+        )}
+        {row.stats.length > 0 && <Help>{row.stats.join(" · ")}</Help>}
+        {row.startedResponse && <Help>Started a response…</Help>}
+        {row.content.map((item) => (
+          <ActivityContent
+            id={`activity:${item.id}`}
+            content={item.content}
+            markdown={item.markdown}
+          />
+        ))}
+        {!row.showsOwnText && <EventSteps events={group.events} />}
+      </Box>
+      <NavRow
+        id="event-data"
+        icon="code"
+        label="Event data"
+        detail={
+          group.events.length > 1 ? `${group.events.length} events` : undefined
+        }
+        onPress={() => openEvent({ ...shown, raw: true })}
+      />
+      {group.childLifecycle !== undefined && (
+        <ChildActivity group={group} {...child} />
+      )}
+    </Box>
+  );
+}
+
+/** Leaves an event page for the activity list and the conversation. */
+export const EventFooter = () => (
+  <PageLinks>
+    <Action
+      id="event-activity"
+      icon="back"
+      label="Back to activity"
+      quiet
+      onPress={() => openEvent()}
+    />
+    <Action
+      id="event-conversation"
+      label="Conversation"
+      onPress={showConversation}
+    />
+  </PageLinks>
+);
+
+type EventPageProps = ActivityList & {
+  task: Task;
+  range: ActivityRange;
+  shown: EventView;
+};
+
+/** One row's own page, or its recorded data. */
+export function EventPage({ task, range, shown, ...list }: EventPageProps) {
+  const row = list.rows.find((item) => item.group.id === shown.group);
+
+  // Newer events can push a row out of the latest activity's window.
+  if (!row) {
+    return (
+      <Page
+        title="Event"
+        subtitle={task.title}
+        backLabel="Activity"
+        onBack={() => openEvent()}
+        footer={<EventFooter />}
+      >
+        <Empty>This event is no longer in the activity shown.</Empty>
+      </Page>
+    );
+  }
+
+  const { group } = row;
+  const heading = groupHeading(list.rowProps(row));
+  const { title, time } = heading;
+  const turn = eventTurn(range, group.events[0]);
+  const when = [turn !== undefined && `Turn ${turn}`, time];
+  const { raw, ...page } = shown;
+
+  // Event data returns to its event, and a child's row to the child.
+  const parent = shown.from ? { group: shown.from } : undefined;
+  const back = () => openEvent(raw ? page : parent);
+  const backLabel = parent ? "Child agent" : "Activity";
+
+  return (
+    <Page
+      title={raw ? "Event data" : title}
+      subtitle={(raw ? [title, ...when] : when).filter(Boolean).join(" · ")}
+      backLabel={raw ? "Event" : backLabel}
+      onBack={back}
+      footer={<EventFooter />}
+    >
+      {raw ? (
+        <EventData events={group.events} />
+      ) : (
+        <GroupDetails task={task} heading={heading} {...list} shown={shown} />
+      )}
+    </Page>
+  );
+}

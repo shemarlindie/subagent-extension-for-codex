@@ -30,7 +30,7 @@ export function captureScenes(global: boolean) {
     list,
     chat: [
       "conversation",
-      { wait: "Conversation turn", absent: "Loading messages…" },
+      { wait: "conversation-activity", absent: "Loading messages…" },
     ],
     changes: ["tab-changes", { wait: "added.txt", absent: "Loading…" }],
     settings: [

@@ -79,6 +79,11 @@ function Destinations({ task }: { task: Task }) {
         {...taskLinks.conversation}
         detail={task.unread ? "Unread" : turns}
       />
+      <NavRow
+        id="tab-activity"
+        {...taskLinks.activity}
+        detail={`Turn ${task.turn}`}
+      />
       <NavRow id="tab-changes" {...taskLinks.changes} detail={count} />
       <NavRow id="tab-details" {...taskLinks.details} />
       {task.status === "completed" && <Handoff task={task} />}

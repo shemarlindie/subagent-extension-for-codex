@@ -33,17 +33,23 @@ export function ChildRows({ child }: { child: ChatChild }) {
   );
 }
 
-/** A child agent's status and result. Its full record opens on its own page. */
-export function ChildCard({ child }: { child: ChatChild }) {
+/** The full result opens away from the moving activity list. */
+export function ChildCard({
+  child,
+  live = false,
+}: {
+  child: ChatChild;
+  live?: boolean;
+}) {
   const last = child.rows.at(-1);
-  const subtitle = last?.kind === "result" ? last.text : undefined;
+  const subtitle = live || last?.kind === "result" ? last?.text : undefined;
 
   return (
     <NavRow
       id={`child:${child.id}`}
       icon="agent"
       label={child.name}
-      detail={childStatus(child, false)}
+      detail={childStatus(child, live)}
       subtitle={subtitle && oneLine(subtitle)}
       onPress={() => inspect(child)}
     />

@@ -14,7 +14,7 @@ import { Icon, type IconName } from "../../ui/icon.tsx";
 import { Marked } from "../../ui/marked.tsx";
 import { NavRow } from "../../ui/nav-row.tsx";
 import { isShort } from "../../ui/view.ts";
-import { showPage, taskHeading } from "../inspector/navigation.ts";
+import { showPage, taskHeading, taskLinks } from "../inspector/navigation.ts";
 
 const ICONS: Record<PlanStep["status"], IconName> = {
   completed: "done",
@@ -120,6 +120,7 @@ export function FullPlan({ task }: { task: Task }) {
     <Page
       title={plan?.stale ? "Plan from before your last message" : "Plan"}
       {...taskHeading(task)}
+      footer={<NavRow id="plan-activity" {...taskLinks.activity} />}
     >
       {plan && progress ? (
         <Box flexDirection="column" gap="sm">
