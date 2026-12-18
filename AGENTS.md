@@ -24,6 +24,9 @@ check it.
 - UI components, styles or client state:
   [Panel architecture](docs/panel-architecture.md) and
   [Panel behavior](docs/panel-guide.md).
+- React components or browser layout: [React panel](docs/react-panel.md).
+- Claude Code pane, controls or runtime:
+  [Claude Code mod](docs/claude-code-mod.md).
 - Browser checks, fixtures or dev servers:
   [UI verification](docs/ui-verification.md).
 - Provider execution, permissions or session policy:
@@ -79,11 +82,12 @@ check it.
     [Import rules](docs/architecture.md#import-rules).
 - Keep components and utilities small and focused. Components render, and
   reusable helpers live in their owning modules. Split files by responsibility
-  without needless fragmentation, normally one React component per file, with
+  without needless fragmentation, normally one main component per file, with
   kebab-case filenames.
 - Name components for their actual scope. Use a generic name only when the
   component and its styling are genuinely reusable.
-- Prefer Base UI where suitable.
+- Prefer Base UI where suitable in React. Reuse the mod's `ui/` controls in
+  Claude Code.
 - Prefer named prop and state types. Use existing types or `satisfies` when they
   simplify code or replace repeated assertions.
 - Keep large collapsed sections lightweight. Unmount expensive child rows while
@@ -155,6 +159,8 @@ breadth of additions.
 
 ## Working environment
 
+- When you spot a way to improve development tools, tell the user what you
+  observed, why it matters and what you recommend.
 - Zsh does not split unquoted variables and fails on unmatched globs. Pipe file
   lists to `xargs`, use arrays such as `"${files[@]}"`, and quote glob patterns
   such as `--include='*.ts'`.

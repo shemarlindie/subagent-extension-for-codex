@@ -49,8 +49,14 @@ These areas need setup the tables don't describe:
 [Choosing a development tool](../../../docs/development.md#choosing-a-development-tool)
 compares the options. For fixture verification:
 
-- Use `npm run dev:ui` with **Data: Fixtures** for layout, styling, prepared
-  states and host controls.
+- Start with [the shared capture command](../../../docs/ui-verification.md#drive-either-panel).
+  Use `npm run panel:fixtures` for task IDs, then
+  `npm run panel:capture -- --task <id> --inspect`. Add `--surface claude-code`
+  for Claude Code desktop replay. Verify native behavior separately.
+- Use `npm run dev:ui` for interactive checks. Choose **Codex** with
+  **Data: Fixtures** or **Claude Code** with the pinned desktop renderer.
+  Open `/?surface=claude-code&dw_task=<id>` to start on a Claude fixture. Use
+  **Relaunch** to rebuild after mod edits.
 - Use `npm run demo` for task controls and settings changes that need a real
   service. Its fake worker makes no model calls. Put fixture markers in task
   descriptions or follow-ups.
@@ -80,7 +86,7 @@ resolve the checkout's packages, so pass them what they need, such as
 ### Dev host
 
 Take screenshots with the
-[screenshot command or `withPanel`](../../../docs/ui-verification.md#screenshots).
+[capture command or `withPanel`](../../../docs/ui-verification.md#screenshots).
 The command's `--aria` output lists the panel's roles and names, so read it
 before writing selectors. In other scripts, use
 `page.frameLocator(".frame iframe")` for panel elements. The host toolbar's
@@ -90,13 +96,14 @@ link with the URL param:
 
 | Label   | URL param | Values                      |
 | ------- | --------- | --------------------------- |
+| Surface | `surface` | `codex`, `claude-code`      |
 | Data    | `data`    | `fixtures`, `live`          |
 | Launch  | `launch`  | `thread`, `global`          |
 | Theme   | `theme`   | `light`, `dark`             |
 | Display | `display` | `inline`, `fullscreen`      |
 | Width   | `width`   | `360`, `480`, `760`, `fill` |
 
-Open a view directly with one link that adds the panel's `dw_*` params, such as
+Open a Codex view directly with one link that adds the panel's `dw_*` params, such as
 `/?display=fullscreen&launch=global&dw_task=<id>&dw_tab=chat`, with an id from
 `npm run panel:fixtures`. Without params, a
 fresh browser starts with **Launch: Thread** and **Display: inline**. Use
@@ -125,7 +132,7 @@ shows both. `tests/e2e/console-actions.ts` has `startTask`, `send` and
   `await expect(locator).toBeVisible()`, which retries until the condition
   holds. Fixed timeouts can report a state before it settles.
 - Check host calls, such as a sent message or an opened file, with the
-  screenshot command's `--log` step.
+  capture command's `--log` step.
 - Reload the page to confirm a change persisted. Wait for the mutation to
   finish first.
 - Check each behavior at the widths, themes and states the

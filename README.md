@@ -75,6 +75,16 @@ adding the marketplace.
 If you use Subagent Extension for Codex, follow the
 [migration guide](MIGRATING.md#switch-to-subagent-platform-for-codex) instead.
 
+### Claude Code
+
+The Claude Code plugin is available as a
+[local build](docs/development.md#install-a-local-build). Use Claude Code
+2.1.341+ with Node.js 24+ on its `PATH`. Run
+`npm run dev:plugin -- install --host claude-code`, restart Claude Code and
+enter `/delegated-work` to open the
+[pane](docs/host-capabilities.md#claude-code). The default worker is
+[Codex](docs/codex-cli.md).
+
 ## Start a task
 
 Tasks run in approved projects. By default, starting a task from a chat approves
@@ -165,20 +175,21 @@ Before working on the codebase, see [What to read](AGENTS.md#what-to-read).
 
 ### Develop and verify changes
 
-| Task                                                          | Guide                                                        |
-| ------------------------------------------------------------- | ------------------------------------------------------------ |
-| Report a problem or propose a change                          | [Contributing](CONTRIBUTING.md)                              |
-| Report a security problem                                     | [Security policy](SECURITY.md)                               |
-| Follow code, test and writing conventions                     | [Agent instructions](AGENTS.md)                              |
-| Understand runtime ownership and system boundaries            | [Architecture](docs/architecture.md)                         |
-| Build, test, connect or preview the extension                 | [Local development](docs/development.md)                     |
-| Change React components, styling and client state             | [Panel architecture](docs/panel-architecture.md)             |
-| Check UI layouts and behavior in the browser                  | [UI verification](docs/ui-verification.md)                   |
-| Exercise fixture worker task behavior without model calls     | [Fixture scenarios](docs/fixture-scenarios.md)               |
-| Change storage, migrations or transactions                    | [Database and migrations](docs/database.md)                  |
-| Qualify Claude CLI/SDK updates or run authenticated scenarios | [Claude execution verification](docs/claude-verification.md) |
-| Capture the README's showcase images and video                | [Showcase captures](docs/showcase.md)                        |
-| Publish a release or maintain CI                              | [Releasing and CI](docs/releasing.md)                        |
+| Task                                                          | Guide                                                                            |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Report a problem or propose a change                          | [Contributing](CONTRIBUTING.md)                                                  |
+| Report a security problem                                     | [Security policy](SECURITY.md)                                                   |
+| Follow code, test and writing conventions                     | [Agent instructions](AGENTS.md)                                                  |
+| Understand runtime ownership and system boundaries            | [Architecture](docs/architecture.md)                                             |
+| Build, test, connect or preview the extension                 | [Local development](docs/development.md)                                         |
+| Change shared panel behavior and state                        | [Panel architecture](docs/panel-architecture.md)                                 |
+| Change the panel UI                                           | [React panel](docs/react-panel.md) or [Claude Code mod](docs/claude-code-mod.md) |
+| Check UI layouts and behavior in the browser                  | [UI verification](docs/ui-verification.md)                                       |
+| Exercise fixture worker task behavior without model calls     | [Fixture scenarios](docs/fixture-scenarios.md)                                   |
+| Change storage, migrations or transactions                    | [Database and migrations](docs/database.md)                                      |
+| Qualify Claude CLI/SDK updates or run authenticated scenarios | [Claude execution verification](docs/claude-verification.md)                     |
+| Capture the README's showcase images and video                | [Showcase captures](docs/showcase.md)                                            |
+| Publish a release or maintain CI                              | [Releasing and CI](docs/releasing.md)                                            |
 
 ### Integrate providers and hosts
 

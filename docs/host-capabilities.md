@@ -11,7 +11,7 @@ establish compatibility with every desktop release.
 
 ## Panel surfaces
 
-The panel advertises `inline` and `fullscreen` display modes and prefers
+The Codex panel advertises `inline` and `fullscreen` display modes and prefers
 `inline`. Display modes are hints, and the host owns placement.
 
 | Entrypoint                          | Opens                                     |
@@ -36,12 +36,9 @@ service and reload the MCP connection.
 
 Codex desktop's fixed sandbox CSP blocks direct connections from the embedded
 panel to the loopback service. The panel sends all reads and writes through the
-authenticated MCP Apps bridge and needs no browser bearer token. It learns of
-changes and streaming replies through one `app_wait_for_updates` long poll at a
-time. When the host hides the document, the current poll can finish. New polls
-pause until the document becomes visible. The first poll after a pause or
-connection failure returns without waiting for a change. The panel defers view
-refreshes during submission.
+authenticated MCP Apps bridge and needs no browser bearer token. The panel
+pauses [long polling](architecture.md#context-and-result-delivery) when the host
+marks the document as hidden.
 
 Host support for long-lived MCP calls needs separate verification. See the
 [MCP reference](mcp-reference.md#app-and-user-authority) for the wait contract
@@ -102,7 +99,7 @@ Portable MCP Apps host context has presentation fields but no standard
 repository identity. See the
 [host-context reference](https://apps.extensions.modelcontextprotocol.io/api/interfaces/types.McpUiHostContext.html).
 Extra host properties, model-supplied directories and conversation IDs never
-grant access.
+grant access, except the Claude Code session project.
 
 ### Codex directory hint
 
@@ -163,6 +160,71 @@ project. See [Build](development.md#build) for package contents.
 The package has no lifecycle hooks or native settings entrypoint. Edit settings
 in the panel. See
 [plugin packaging](https://developers.openai.com/plugins/build/plugins).
+
+## Claude Code
+
+Claude Code 2.1.341 or later can delegate through the plugin's `subx` MCP
+server. Enter `/delegated-work` to open the pane, or ask Claude to open a
+specific task with `open_panel`.
+
+On Desktop, click **Delegated Work** above the composer to open the pane. A
+pinned task takes priority, followed by tasks that need attention, unread
+results and active work. Use **Open in sidebar** to open the displayed task. A
+chat preview always opens its original task. It requires a successful
+`start_task` result with a task ID for this conversation.
+
+- Ask Claude Code to delegate. Tasks start from chat with `start_task`, and
+  Claude Code steers the worker with `send_message`. The pane has no composer.
+- A task shows the current step and the latest update, then **Needs you** with
+  what only you can do: permission requests, questions, budget limits and folder
+  trust. The update uses the worker’s recap when available. Claude Code can also
+  answer questions with `submit_input`.
+- **Worker** shows the model, reasoning, permissions, prompt cache and context
+  use. **Compact** sends `/compact`. During a turn it runs when the turn ends.
+- The footer shows Codex plan usage on the task list and on Codex tasks. Claude
+  Code shows the Claude plan itself.
+- **Conversation** is the task's timeline, with both agents' messages, child
+  agents, attachments and visuals. It follows new replies. Scroll up to pause
+  and choose **Latest** to resume. Scrolling to the end marks the displayed
+  messages read. A page that fits shows **Mark read through here** instead.
+- **Changes** summarizes recorded edits for the task or its latest turn. Use
+  **Ask Claude Code** to draft a review request. **Insert** appends it to your
+  prompt. **Send** submits the reviewed text immediately.
+- When a permission request is too large to display, the pane links to a file
+  with the full request. Review it there before you allow or deny the request.
+  Review oversized questions in the standalone console.
+- The terminal keeps local **Open** links. Opening them depends on the terminal.
+  Desktop, VS Code and mobile receive plain text for `file:` links.
+- Desktop and supported terminals can display PNGs. VS Code and mobile show the
+  image description. The pane can display SVGs outside the terminal. HTML
+  visuals and other image types have no inline preview. Images the worker viewed
+  appear as file links. If an image exceeds the drawing limit, the pane shows a
+  message in its place.
+- In the terminal, press Tab to move between buttons and Enter to activate one.
+  Use the arrow keys in selection fields.
+- **Previous** and **Next** page through long removal previews. Search filters
+  the preview. Removal still applies to the full selection.
+- To restore an archived task, open **Manage**, then **Archived tasks**, and
+  choose **Unarchive**.
+
+In narrow terminals, Claude Code may delay opening the pane. Enter
+`/delegated-work` to open it yourself. If the pane can't connect after a
+mid-session install, reconnect `subx` in `/mcp` or restart Claude Code.
+
+The proxy starts with `CLAUDE_PROJECT_DIR` and `CLAUDE_CODE_SESSION_ID`. The mod
+sends the new session ID after `/clear` or `/resume`, even when the pane is
+closed. When the pane is closed and no tasks are running, work started elsewhere
+appears on the next refresh, such as when you reopen the pane. Claude workers
+disable the plugin to prevent recursive delegation.
+
+### Claude Code session project
+
+The proxy sends `CLAUDE_PROJECT_DIR`, which Claude Code sets to the folder the
+session runs in, as the directory hint. `start_task` resolves it to its Git
+root, or the folder itself without Git, approves it if needed and uses it when
+`repository` is omitted. A `repository` must be inside that project or one of
+its linked worktrees. The service refuses any other folder. The pane has no
+project management.
 
 ## Verification boundary
 
