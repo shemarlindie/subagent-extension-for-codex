@@ -54,7 +54,7 @@ compares the options. For fixture verification:
   `npm run panel:capture -- --task <id> --inspect`. Add `--surface claude-code`
   for Claude Code desktop replay. Verify native behavior separately.
 - Use `npm run dev:ui` for interactive checks. Choose **Codex** with
-  **Data: Fixtures** or **Claude Code** with the installed desktop renderer.
+  **Data: Fixtures** or **Claude Code** with the pinned desktop renderer.
   Open `/?surface=claude-code&dw_task=<id>` to start on a Claude fixture. Use
   **Relaunch** to rebuild after mod edits.
 - Use `npm run demo` for task controls and settings changes that need a real

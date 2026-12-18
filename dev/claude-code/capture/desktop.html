@@ -22,7 +22,7 @@
     <div id="pane" data-pane-root></div>
     <script>
       document.documentElement.dataset.mode = window.theme;
-      // Let the installed renderer measure its pane before the CLI draws it.
+      // Let the desktop renderer measure its pane before the CLI draws it.
       const drawing = Promise.withResolvers();
       const measured = Promise.withResolvers();
       window.measured = measured.promise;
@@ -91,7 +91,7 @@
       };
     </script>
     <script type="module">
-      // These exports belong to the installed desktop build and can change on upgrade.
+      // These exports belong to the pinned desktop build in renderer.ts.
       import { cS as accountContext } from "account";
       import { yq as createRoot, gl as jsx } from "frame";
       import { Iw as events, $O as Pane, iq as roster } from "pane";

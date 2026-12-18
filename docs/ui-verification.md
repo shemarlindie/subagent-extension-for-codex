@@ -78,11 +78,20 @@ Install [Claude Code](claude-code-mod.md#claude-code-api) on your PATH or set
 `SUBAGENT_PLATFORM_CLAUDE_PATH` to its executable. For screenshots, install
 Chromium with `npx playwright install chromium`.
 
-The Claude Code dev host and graphical captures require a compatible Claude
-Desktop renderer. Both look in `/Applications/Claude.app` by default. For
-another location, set `CLAUDE_DESKTOP_ASAR` to the path to `ion-dist.asar`.
-Desktop updates can break replay. Terminal captures and `--tree` work without
-Claude Desktop.
+The Claude Code dev host and graphical captures replay a pinned Claude Desktop
+build. On first use they download it from Anthropic (441 MB) and keep its
+renderer archive, `ion-dist.asar`, in
+`~/.cache/subagent-platform/claude-desktop/<version>/`. The download needs
+`unzip`. To replay another build, such as the installed app, set
+`CLAUDE_DESKTOP_ASAR` to its `ion-dist.asar`. Replay may not work with other
+builds. Terminal captures and `--tree` don't need Claude Desktop.
+
+To move to a newer build, update `BUILD` in
+[`renderer.ts`](../dev/claude-code/capture/renderer.ts) with the version, the
+zip URL that
+`https://api.anthropic.com/api/desktop/darwin/universal/zip/latest/redirect`
+redirects to, and the zip's SHA-256. Then update the names that `desktop.html`
+imports and `renderer.ts` loads until captures pass.
 
 Captures and the dev host run the mod in an isolated project with a fixture MCP
 server. A local endpoint rejects model calls. Desktop replay sends input to the

@@ -1,12 +1,20 @@
-import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
-import { extname } from "node:path";
+import { execFile } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
+import { createWriteStream, existsSync } from "node:fs";
+import { mkdir, readFile, rename, rm } from "node:fs/promises";
+import { homedir } from "node:os";
+import { extname, join } from "node:path";
+import { pipeline } from "node:stream/promises";
+import { promisify } from "node:util";
 
 import { extractFile, listPackage } from "@electron/asar";
 
-const archive =
-  process.env.CLAUDE_DESKTOP_ASAR ||
-  "/Applications/Claude.app/Contents/Resources/ion-dist.asar";
+/** The Claude Desktop build that desktop.html imports from. */
+const BUILD = {
+  version: "19.39161.1",
+  url: "https://downloads.claude.ai/releases/darwin/universal/19.39161.1/Claude-9ab2d3fb0dee39a67278fb51fcc4e138527c5d7f.zip",
+  sha256: "28ee00ba2a242701284fff21d22f100a1d3f464a3398310d058bd3ba7d784507",
+};
 
 const mime: Record<string, string> = {
   ".js": "text/javascript",
@@ -17,14 +25,87 @@ const mime: Record<string, string> = {
   ".json": "application/json",
 };
 
-/** Serve only renderer resources from the installed desktop build. */
+/** The pinned build's renderer archive, downloaded once into the user cache. */
+async function pinnedArchive() {
+  const folder = join(
+    homedir(),
+    ".cache",
+    "subagent-platform",
+    "claude-desktop",
+    BUILD.version,
+  );
+
+  const archive = join(folder, "ion-dist.asar");
+  if (existsSync(archive)) return archive;
+
+  // Concurrent runs each download to their own folder and rename at the end.
+  const work = join(folder, randomUUID());
+  const zip = join(work, "Claude.zip");
+  await mkdir(work, { recursive: true });
+
+  try {
+    console.error(`Downloading Claude Desktop ${BUILD.version} for replay…`);
+    const started = performance.now();
+    const response = await fetch(BUILD.url);
+
+    if (!response.ok || !response.body) {
+      throw new Error(`Claude Desktop download failed: ${response.status}`);
+    }
+
+    const hash = createHash("sha256");
+
+    await pipeline(
+      response.body,
+      async function* (chunks: AsyncIterable<Uint8Array>) {
+        for await (const chunk of chunks) {
+          hash.update(chunk);
+          yield chunk;
+        }
+      },
+      createWriteStream(zip),
+    );
+
+    if (hash.digest("hex") !== BUILD.sha256) {
+      throw new Error(
+        "Claude Desktop download doesn't match its pinned digest",
+      );
+    }
+
+    await promisify(execFile)("unzip", [
+      "-q",
+      "-j",
+      zip,
+      "Claude.app/Contents/Resources/ion-dist.asar",
+      "-d",
+      work,
+    ]);
+
+    await rename(join(work, "ion-dist.asar"), archive);
+
+    const seconds = ((performance.now() - started) / 1000).toFixed(1);
+    console.error(`Cached Claude Desktop ${BUILD.version} in ${seconds}s`);
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+
+  return archive;
+}
+
+/**
+ * Serve only renderer resources from the pinned desktop build, or from the
+ * archive CLAUDE_DESKTOP_ASAR names.
+ */
 export async function renderer(prefix = "") {
-  if (!existsSync(archive)) {
+  const custom = process.env.CLAUDE_DESKTOP_ASAR;
+
+  if (custom && !existsSync(custom)) {
     throw new Error(
-      "Set CLAUDE_DESKTOP_ASAR to Claude Desktop's ion-dist.asar" +
-        (prefix ? " and restart Vite." : " or use --tree."),
+      `CLAUDE_DESKTOP_ASAR names no file: ${custom}` +
+        (prefix ? ". Fix it and restart Vite." : ". Fix it or use --tree."),
     );
   }
+
+  const archive = custom || (await pinnedArchive());
 
   const files = listPackage(archive, { isPack: false }).filter((file) =>
     file.startsWith("/assets/v1/"),

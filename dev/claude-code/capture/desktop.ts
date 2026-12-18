@@ -7,7 +7,7 @@ import type { Driver } from "../../panel/capture/steps.ts";
 import { renderer } from "./renderer.ts";
 import type { FixtureCall } from "./session.ts";
 
-/** Replay a fixture drawing through the installed desktop renderer, offline. */
+/** Replay a fixture drawing through the pinned desktop renderer, offline. */
 export async function desktop(
   page: Page,
   draw: (size: Size) => Promise<object>,
