@@ -26,7 +26,7 @@
       const drawing = Promise.withResolvers();
       const measured = Promise.withResolvers();
       window.measured = measured.promise;
-      // A missing module export stops the renderer before it can measure.
+      // A missing export or context stops the renderer before it can measure.
       const failed = (event) =>
         measured.reject(
           new Error(
@@ -34,9 +34,7 @@
           ),
         );
       window.addEventListener("error", failed);
-      window.addEventListener("load", () =>
-        window.removeEventListener("error", failed),
-      );
+      measured.promise.then(() => window.removeEventListener("error", failed));
       let live = false;
       window.paint = (tree, interactive) => {
         drawing.resolve(tree);
@@ -94,9 +92,15 @@
     </script>
     <script type="module">
       // These exports belong to the installed desktop build and can change on upgrade.
+      import { cS as accountContext } from "account";
       import { yq as createRoot, gl as jsx } from "frame";
       import { Iw as events, $O as Pane, iq as roster } from "pane";
-      import { ST as IntlProvider } from "vendor";
+      import {
+        Ai as createRoute,
+        AL as createRouter,
+        VQ as intlContext,
+        Id as RouterContext,
+      } from "vendor";
 
       const pane = {
         id: "delegated-work",
@@ -120,14 +124,23 @@
         formatDate: String,
         formatTime: String,
       };
+      // The pane reads the app's router, so give it one with a single route.
+      const router = createRouter({ routeTree: createRoute({}) });
       createRoot(document.querySelector("#pane")).render(
-        jsx(IntlProvider, {
+        jsx(intlContext.Provider, {
           value: intl,
-          children: jsx(Pane, {
-            sessionId: "preview",
-            pane,
-            placement: "dock",
-            lightsHovers: false,
+          children: jsx(accountContext.Provider, {
+            // Links to images read the signed-in account.
+            value: { account: { uuid: "preview" } },
+            children: jsx(RouterContext, {
+              router,
+              children: jsx(Pane, {
+                sessionId: "preview",
+                pane,
+                placement: "dock",
+                lightsHovers: false,
+              }),
+            }),
           }),
         }),
       );

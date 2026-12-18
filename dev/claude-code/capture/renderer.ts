@@ -47,13 +47,14 @@ export async function renderer(prefix = "") {
     frame: asset("vendor-frame"),
     vendor: asset("vendor-all-0"),
     pane: asset("c2719cf1b"),
+    account: asset("shared-160"),
   };
 
   const css = [
     "c19e90103",
     "c2800af3e",
     "c6a992d55",
-    "shared-frame",
+    "frame-window",
     "shared-styles",
   ].map((name) => asset(name, ".css"));
 

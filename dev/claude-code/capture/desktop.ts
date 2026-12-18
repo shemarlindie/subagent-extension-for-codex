@@ -36,14 +36,23 @@ export async function desktop(
 
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+
+  // The app logs errors it catches while rendering Markdown and code.
+  const logged: string[] = [];
+  consoleErrors.set(page, logged);
+
+  page.on("console", (message) => {
+    if (message.type() === "error") logged.push(message.text());
+  });
+
   await page.goto(origin);
 
   if (errors.length) {
     throw new Error("Claude Desktop replay failed: " + errors.join(", "));
   }
 
-  const viewport = await page.waitForFunction("window.viewport");
-  const grid = (await viewport.jsonValue()) as Size;
+  await page.evaluate("window.measured");
+  const grid = await page.evaluate<Size>("window.viewport");
   const frame = await draw(grid);
 
   await paint(page, frame, interactive);
@@ -70,6 +79,37 @@ export async function paint(page: Page, frame: object, interactive: boolean) {
       .querySelector("[data-plugin-drawn]")
       ?.shadowRoot?.textContent.trim(),
   );
+}
+
+const consoleErrors = new WeakMap<Page, string[]>();
+
+/** Markdown and code draw after the tree, once the app renders each leaf. */
+async function leavesDrawn(page: Page) {
+  const drawn = page.waitForFunction(() => {
+    const roots: (Document | ShadowRoot)[] = [document];
+
+    for (const root of roots) {
+      for (const element of root.querySelectorAll("*")) {
+        if (element.shadowRoot) roots.push(element.shadowRoot);
+      }
+
+      for (const slot of root.querySelectorAll("slot[name^=leaf]")) {
+        if (!(slot as HTMLSlotElement).assignedNodes().length) return false;
+      }
+    }
+
+    return true;
+  });
+
+  // A leaf stays raw when the app's renderer throws, such as for a missing context.
+  await drawn.catch(() => {
+    const logged = [...new Set(consoleErrors.get(page))].join(", ");
+
+    throw new Error(
+      "Claude Desktop did not render every Markdown or code block." +
+        (logged ? ` Console errors: ${logged}` : ""),
+    );
+  });
 }
 
 const CONTROL_KEY = /^[a-zA-Z][\w./-]*$/;
@@ -126,8 +166,11 @@ export function desktopDriver(page: Page, log: FixtureCall[]): Driver {
       const error = await page.evaluate("window.captureError");
       if (typeof error === "string") throw new Error(error);
     },
-    screenshot: (out, options) =>
-      screenshotPanel(page, undefined, 1, out, options),
+    screenshot: async (out, options) => {
+      await leavesDrawn(page);
+
+      return screenshotPanel(page, undefined, 1, out, options);
+    },
     log: () => Promise.resolve(log),
   };
 }
