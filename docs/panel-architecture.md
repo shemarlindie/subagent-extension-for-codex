@@ -21,6 +21,23 @@ they start with `src/`.
   `src/core/shared/<feature>/`. Follow the
   [import rules](architecture.md#import-rules).
 
+## Change both panels
+
+Both panels follow the work and hold the decisions only the user can make. The
+pane leaves starting and managing work to Claude Code chat and takes only what
+fits its [design](claude-code-mod.md#design-for-the-pane). Keep host features,
+such as Claude Code's chat previews, in their renderer. Ask the user when a
+feature's place is unclear, and note a feature left out of one panel in the pull
+request.
+
+Keep behavior in the shared modules above so each renderer only draws it, and
+move logic you would otherwise write twice there. Keep the DOM, React and Claude
+Code engine calls in their renderer. Change shared code only for what a renderer
+uses, and confirm the other panel still behaves the same. `npm run check` type
+checks and builds both, and tests of shared logic cover both.
+[Capture](ui-verification.md#drive-either-panel) the affected state in each
+panel.
+
 ## State ownership and component patterns
 
 `Controller` owns scope and coordinates reads and actions. `ViewRefresh` runs

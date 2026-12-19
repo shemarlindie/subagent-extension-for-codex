@@ -8,12 +8,25 @@ without React, a DOM or Node.js. The mod shares the
 
 ## Design for the pane
 
+The mod is the only UI that works in both Claude Desktop and the terminal.
+Desktop
+[blocks MCP App tool calls](https://github.com/anthropics/claude-code/issues/106708),
+and the terminal can't show an MCP App. The mod API offers a small set of
+elements, with no built-in menus, popovers or tooltips. The mod can't measure
+what it draws, and Desktop scrolls the whole pane. An earlier pane that rebuilt
+the whole React panel within these limits was hard to follow, so keep the pane
+small.
+
 - Claude Code starts and steers tasks. The pane follows the work and holds the
   decisions only the user can make, such as permissions, questions and budget
   limits. It has no composer, New task or project management.
+- Start each feature from that job, not from the React panel. Add only what
+  helps the user follow the work or decide, and prefer the simpler route, such
+  as a file link that opens in the app, a handoff to Claude Code or one entry
+  point per page.
 - Lead with the task, what needs attention and the next action. Use one status
-  dot with an accessible label. Keep the lines under a title for its scope and,
-  while the task needs attention, what it waits on.
+  dot with an accessible label. Under a task's title, show its scope and, while
+  it needs attention, what it waits on.
 - Put navigation before long content and decisions after the evidence. Keep
   summaries short and make full details reachable.
 - Let the user decide when to switch tasks, catch up or mark messages read. Keep
@@ -36,9 +49,10 @@ returned handle to `clearTimeout` or `clearInterval` to cancel it.
 During `ui.render`,
 [`$.ui.resolve(event)`](https://code.claude.com/docs/en/plugins/mods/interface)
 provides the surface's elements. Claude Code supplies `h` and `Fragment`.
-Components run synchronously. `ui/elements.ts` wraps host elements such as
-`Box`, `Text` and `Button`. The mod builds controls such as `Field` and `Switch`
-from them.
+Drawing is synchronous, so `drawWith` in `ui/view.ts` holds the drawing's
+elements and panel, and components read them through `view()` without props.
+`ui/elements.ts` wraps host elements such as `Box`, `Text` and `Button`, and the
+controls in `ui/` build on them.
 
 Use type-only imports from `claude-code`. During `npm ci`,
 [`prepare-mod-types.mjs`](../scripts/prepare-mod-types.mjs) downloads
@@ -51,28 +65,30 @@ When raising the minimum version, compare the tagged file with the
 [declarations Claude Code writes](https://code.claude.com/docs/en/plugins/mods/create#get-type-definitions-for-your-version)
 to `.claude-plugin/types/claude-code/index.d.ts` inside the fixture plugin
 (`.subagent-platform/dev-mod/`). Check any API differences that affect the pane.
-Update the tag and digest in `prepare-mod-types.mjs` and the link above. Run
-`npm run prepare` and `npm run typecheck`.
+Update the tag and digest in `prepare-mod-types.mjs`, `engines` in
+`plugins/claude-code/.claude-plugin/plugin.json`, and the version wherever the
+docs name it. Run `npm run prepare` and `npm run typecheck`.
 
 ## Module boundaries
 
 Paths below are relative to the mod unless they start with `src/`.
 
-| Area           | Responsibility                                                       |
-| -------------- | -------------------------------------------------------------------- |
-| `register.tsx` | Claude Code hooks, commands and the adapter for engine calls         |
-| `runtime/`     | Panel lifetime, transport, storage and Chat reading position         |
-| `app/`         | Choosing a page or dialog from controller state                      |
-| `layout/`      | Page structure, scrolling, headers, footers and notices              |
-| `features/`    | Feature views, drafts and pane-specific interactions                 |
-| `ui/`          | Shared controls, layout primitives and access to the current drawing |
+| Area            | Responsibility                                                       |
+| --------------- | -------------------------------------------------------------------- |
+| `register.tsx`  | Claude Code hooks, commands and the adapter for engine calls         |
+| `panel-call.ts` | The pane key and calls to the private `panel_call` tool              |
+| `runtime/`      | Panel lifetime, transport, storage and Chat reading position         |
+| `app/`          | Choosing a page or dialog from controller state                      |
+| `layout/`       | Page structure, scrolling, headers, footers and notices              |
+| `features/`     | Feature views, drafts and pane-specific interactions                 |
+| `ui/`           | Shared controls, layout primitives and access to the current drawing |
 
 Keep private rows with their parent. Move a control to `ui/` when features share
 its behavior and presentation.
 
 Keep engine calls behind `runtime/host.ts` and service calls behind the
-controller. Let `register.tsx` handle session changes and visibility. The pane
-requests its full view on the first draw. Desktop previews share the
+controller. Let `register.tsx` handle session changes and visibility. The panel
+follows the full view only while the pane is open. Desktop previews share the
 [update poll](architecture.md#context-and-result-delivery) and keep the
 conversation's pin in `runtime/previews.ts`.
 
@@ -103,17 +119,18 @@ visible clock so updates stop when the user leaves the page.
 
 ## Shared controls and forms
 
+- Check `ui/` before adding a control.
 - Use `Action`, `IconAction` and `RowButton` for presses. Return the action's
-  promise so the controller can report failures. VS Code and mobile show only
-  the label for buttons containing a `Box`. With a `Text` child alone, they show
-  the text and use the label as the accessible name. Dimming alone leaves a
-  button active.
+  promise so the controller can report failures. Pass `disabled` to stop
+  presses, since dimming alone leaves a button active. VS Code and mobile show
+  only the label for buttons containing a `Box`. With a `Text` child alone, they
+  show the text and use the label as the accessible name.
 - Wrap an `IconAction` in `Tooltip` when its icon needs explaining. Only Desktop
   shows it, and only to a pointer, so the button's label must still name it.
 - Use `Switch` for settings, `Checkbox` for selection or explicit consent and
   `Choice` for a list of values.
-- Use `Tabs` to switch views and `NavRow` for destinations. Set `immediate` for
-  actions that stay on the page.
+- Use `NavRow` for destinations. Set `immediate` for actions that stay on the
+  page.
 - Use `Disclosure` for expandable content. Pass expensive content as a function
   so closed sections do no work.
 
@@ -139,16 +156,16 @@ off a desk that waits for an answer. Conversation marks messages read only
 through the cursor it displayed, as
 [Claude Code](host-capabilities.md#claude-code) describes.
 
-Use `Box` and `Text` from `ui/elements.ts`. Give long labels room to shrink and
-keep actions visible. Let controls wrap or stack with `Labeled` and `isRoomy()`.
-Use `isTerminal()` for differences in rendering, such as whole-cell spacing. A
-narrow desktop pane still supports graphical controls.
+Give long labels room to shrink and keep actions visible. Let controls wrap or
+stack with `Labeled` and `isRoomy()`. Use `isTerminal()` for differences in
+rendering, such as whole-cell spacing. A narrow desktop pane still supports
+graphical controls.
 
 The task list fits its pages to the pane's height. The mod can't measure what it
 draws, so `features/tasks/list-pages.ts` adds up the known height of each row.
-Measure them again after changing the height of a list row, the header, the
-list's controls or the plan meter. Add lines under a task's title through
-`taskLines`, which the pages count.
+Measure them again in a desktop capture after changing the height of a list row,
+the header, the list's controls or the plan meter. Add lines under a task's
+title through `taskLines`, which the pages count.
 
 Use the host's spacing and color tokens. Reuse `Icon` with a terminal glyph and
 artwork from `assets/icons/` when available. Use `motion` to respect reduced
@@ -182,10 +199,13 @@ Restart the terminal session after rebuilding. The
 [project checks](development.md#checks) enforce import rules and keep
 `dist/mod.js` within Claude Code's per-file limit of 1 MiB.
 
-Run `claude plugin validate --strict <plugin-dir>` on the built plugin. For
-isolated probes, write tests with `claude-code/testing` in a separate plugin and
-run `claude plugin test <plugin-dir>`. This checks the element tree and
-interactions for each surface you specify. Use Vitest for repository tests.
+Run `claude plugin validate --strict` on a built plugin folder, such as
+`release/claude-code` or `.subagent-platform/dev-mod`. For isolated probes,
+write tests with `claude-code/testing` in a separate plugin and run
+`claude plugin test <plugin-dir>`. This checks the element tree and interactions
+for each surface you specify. In the repository, keep decisions in plain
+functions with Vitest tests, as `features/inspector/compact-state.ts` does, and
+check drawings with captures. `host.log` writes to Claude Code's debug log.
 
 Follow the [design review](ui-verification.md#design-review). For fields, type
 through a redraw and submit with Enter. For navigation, leave and return with a
@@ -237,5 +257,6 @@ claude plugin uninstall --scope local "$name@$name-store"
 claude plugin marketplace remove --scope local "$name-store"
 ```
 
-Check the local settings and confirm the logged process has exited before
+Check that the project's `.claude/settings.local.json` no longer lists the
+plugin or its marketplace, and that the logged process has exited, before
 removing the disposable directory. Use a new directory and name for a rebuild.

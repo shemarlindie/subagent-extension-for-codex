@@ -71,9 +71,9 @@ npm run panel:capture -- --surface claude-code worker --width 360 --theme dark
 npm run panel:capture -- --surface claude-code archived --width 760
 ```
 
-Install [Claude Code](claude-code-mod.md#claude-code-api) on your PATH or set
-`SUBAGENT_PLATFORM_CLAUDE_PATH` to its executable. For screenshots, install
-Chromium with `npx playwright install chromium`.
+Install [Claude Code 2.1.341 or later](claude-code-mod.md#claude-code-api) on
+your PATH or set `SUBAGENT_PLATFORM_CLAUDE_PATH` to its executable. For
+screenshots, install Chromium with `npx playwright install chromium`.
 
 The Claude Code dev host and graphical captures replay a pinned Claude Desktop
 build. On first use they download it from Anthropic (441 MB) and keep its
