@@ -10,5 +10,5 @@ test("a truncated request leaves room for its explanation", () => {
   });
 
   expect(form).toBeUndefined();
-  expect(takeText("Review in the console")).toBe("Review in the console");
+  expect(takeText("Stop the turn")).toBe("Stop the turn");
 });

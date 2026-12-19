@@ -192,8 +192,9 @@ task. **Open in sidebar** opens the previewed task in the pane.
 - When a permission request is too large to display, use **Copy path** to open
   the full request in an editor before you allow or deny it. The pane removes
   its copy when the request clears, you switch tasks or you close the pane or
-  session. On startup, it removes request files older than a day. Review
-  oversized questions in the standalone console.
+  session. On startup, it removes request files older than a day.
+- If a question is too large to display or has no answer choices, choose
+  **Stop** at the top of the task to end the turn.
 - The terminal keeps local **Open** links. Opening them depends on the terminal.
   Desktop, VS Code and mobile receive plain text for `file:` links.
 - Desktop and supported terminals can display PNGs. VS Code and mobile show the
@@ -222,10 +223,9 @@ root, or the folder itself without Git, approves it if needed and uses it when
 `repository` is omitted. An approved parent never replaces a plain session
 folder. A subfolder selects its checkout or the closest approved plain project
 within the session folder. Linked worktrees of the project are also valid
-targets. To use a nested repository, open a session there. For repositories
-inside the session folder, you can also grant approval in the standalone
-console. The pane has no project management. If the session folder is
-unavailable, task starts fail even when another project is approved.
+targets. To use an unapproved nested repository, open a session there. The pane
+has no project management. If the session folder is unavailable, task starts
+fail even when another project is approved.
 
 ## Verification boundary
 

@@ -370,8 +370,9 @@ test("Claude Code tasks use the session's project without an approval step", asy
   const outside = await start(project, { repository: nested });
   assert.equal(outside.status, 400);
   const { error } = await outside.json();
+  assert.ok(error.includes(nested));
   assert.match(error, /Open a session in the nested repository/);
-  assert.doesNotMatch(error, /standalone console/);
+  assert.doesNotMatch(error, /console/i);
 
   const refused = await start(project, { repository: other });
   assert.equal(refused.status, 400);
@@ -454,7 +455,8 @@ test("a plain Claude Code session stays inside its own folder even with other ap
 
   const { error } = await refused.json();
   assert.match(error, /Open a session in the nested repository/);
-  assert.match(error, /add it in the standalone console/);
+  assert.doesNotMatch(error, /console/i);
+  assert.ok(error.includes(code));
 
   await f.projects.register(code);
   assert.equal((await start(code)).status, 200);

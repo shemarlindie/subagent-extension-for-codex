@@ -16,11 +16,7 @@ import { holdAnswer } from "./answered.ts";
 import { currentTarget } from "./chat-timeline.ts";
 import { QuestionForm } from "./question-form.tsx";
 
-const TOO_LARGE = {
-  tone: "warning",
-  heading: "This request is too large to display.",
-  message: "Review it in the standalone console.",
-} as const;
+const TOO_LARGE = "This request is too large to display.";
 
 type Request = NonNullable<Task["pending_input"]>;
 
@@ -117,12 +113,7 @@ function PermissionRequest({ task, request }: RequestProps) {
   const file = requestFile.load(request);
 
   return (
-    <ActionCard
-      blocking
-      warning
-      title={TOO_LARGE.heading}
-      detail={request.tool}
-    >
+    <ActionCard blocking warning title={TOO_LARGE} detail={request.tool}>
       <Text>Review the full request before you choose.</Text>
       {file.loading && <Loading label="Saving request…" />}
       {file.value && <FileActions path={file.value} openable />}
@@ -163,20 +154,19 @@ export function RequestCard({ task }: RequestCardProps) {
   // Updates to other tasks leave the card and its drafts alone.
   view().form = "request";
 
-  if (request.kind === "question" && !pendingQuestions(task).length) {
-    return (
-      <Notice
-        tone="warning"
-        message="This request has no answer choices. Review it in the standalone console or stop the turn from the task."
-      />
-    );
+  const empty = request.kind === "question" && !pendingQuestions(task).length;
+
+  if (!empty) {
+    const Form = request.kind === "question" ? QuestionCard : PermissionRequest;
+    const form = completeForm(() => <Form task={task} request={request} />);
+    if (form !== undefined) return form;
   }
 
-  const Form = request.kind === "question" ? QuestionCard : PermissionRequest;
-
-  const form = completeForm(() => <Form task={task} request={request} />);
-
-  if (form !== undefined) return form;
-
-  return <Notice {...TOO_LARGE} />;
+  return (
+    <Notice
+      tone="warning"
+      heading={empty ? "This request has no answer choices." : TOO_LARGE}
+      message="Choose Stop at the top of the task to end the turn."
+    />
+  );
 }
