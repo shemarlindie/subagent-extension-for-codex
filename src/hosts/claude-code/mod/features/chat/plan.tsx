@@ -22,40 +22,33 @@ const ICONS: Record<PlanStep["status"], IconName> = {
 
 type PlanStepsProps = {
   steps: PlanStep[];
-  /** A recorded update can name just the changed steps. */
-  only?: number[];
   /** The worker is on the current step, so its icon turns. */
   working?: boolean;
 };
 
 /** A plan's steps with their status, in order. */
-export const PlanSteps = ({ steps, only, working = false }: PlanStepsProps) => (
+export const PlanSteps = ({ steps, working = false }: PlanStepsProps) => (
   <Box flexDirection="column" gap={0.4}>
-    {steps.map(
-      ({ content, status }, index) =>
-        (!only || only.includes(index)) && (
-          <Marked
-            lines
-            mark={
-              <Icon
-                name={
-                  working && status === "in_progress"
-                    ? "working"
-                    : ICONS[status]
-                }
-                dim={status !== "in_progress"}
-              />
+    {steps.map(({ content, status }) => (
+      <Marked
+        lines
+        mark={
+          <Icon
+            name={
+              working && status === "in_progress" ? "working" : ICONS[status]
             }
-          >
-            <Text
-              dimColor={status === "completed"}
-              weight={status === "in_progress" ? "medium" : "regular"}
-            >
-              {content}
-            </Text>
-          </Marked>
-        ),
-    )}
+            dim={status !== "in_progress"}
+          />
+        }
+      >
+        <Text
+          dimColor={status === "completed"}
+          weight={status === "in_progress" ? "medium" : "regular"}
+        >
+          {content}
+        </Text>
+      </Marked>
+    ))}
   </Box>
 );
 

@@ -4,7 +4,6 @@ import {
   readDeletionPreview,
   removalCount,
   sessionDeletionOption,
-  type DeletionSelection,
 } from "../../../../../panel/features/tasks/controls/task-deletion.ts";
 import { IconAction } from "../../ui/action.tsx";
 import { Bullet } from "../../ui/bullet.tsx";
@@ -14,21 +13,15 @@ import { Failure, Help } from "../../ui/feedback.tsx";
 import { Checkbox } from "../../ui/option.tsx";
 import { view } from "../../ui/view.ts";
 import { PendingWork } from "./pending-work.tsx";
-import { RemovalList } from "./removal-list.tsx";
 import { hasResources, Path, Target } from "./removal-target.tsx";
 
-/** Reads exactly what the open confirmation removes, for the choice shown. */
-export function deletionReview(
-  selection: DeletionSelection,
-  includeSession: boolean,
-  scope = "dialog",
-) {
+/** Reads exactly what deleting the task removes, for the choice shown. */
+export function deletionReview(taskId: string, includeSession: boolean) {
   const { controller, local } = view();
-  const reads = `${scope}:deletion:`;
+  const reads = "dialog:deletion:";
 
-  const read = local.load(
-    `${reads}${JSON.stringify(selection)}:${includeSession}`,
-    () => readDeletionPreview(controller, selection, includeSession),
+  const read = local.load(`${reads}${taskId}:${includeSession}`, () =>
+    readDeletionPreview(controller, [taskId], includeSession),
   );
 
   return {
@@ -73,21 +66,17 @@ const Totals = ({ totals }: { totals: ReturnType<typeof deletionTotals> }) => (
 
 type DeletionDetailsProps = {
   review: ReturnType<typeof deletionReview>;
-  single?: boolean;
-  reviewingProject?: boolean;
   onIncludeSession: (include: boolean) => void;
 };
 
-/** The session choice and the exact list it changes. */
+/** The session choice for one task and the exact list it changes. */
 export function DeletionDetails({
   review,
-  single,
-  reviewingProject,
   onIncludeSession,
 }: DeletionDetailsProps) {
   const { state } = view();
   const { value: preview, loading, error, includeSession, reload } = review;
-  const tasks = preview?.tasks ?? [];
+  const task = preview?.tasks[0];
   const totals = deletionTotals(preview);
 
   const { work, lead, treeWarning } = deletionWarnings(preview, state.tasks);
@@ -96,7 +85,7 @@ export function DeletionDetails({
     <Box flexDirection="column" gap="md">
       <Checkbox
         id="delete-session"
-        {...sessionDeletionOption(preview, single, includeSession, state.busy)}
+        {...sessionDeletionOption(preview, true, includeSession, state.busy)}
         onChange={onIncludeSession}
       />
       <Card>
@@ -120,19 +109,8 @@ export function DeletionDetails({
         <PendingWork lead={lead} work={work} />
         {treeWarning && <Text>{treeWarning}</Text>}
         <Totals totals={totals} />
-        {tasks.length > 0 && (
-          <Help>Includes task history and recorded changes.</Help>
-        )}
-        {reviewingProject ? (
-          <RemovalList tasks={tasks} />
-        ) : (
-          tasks
-            .filter(hasResources)
-            .map((task) => <Target task={task} open={tasks.length === 1} />)
-        )}
-        {reviewingProject && preview && !tasks.length && (
-          <Text>No task records or worktrees remain.</Text>
-        )}
+        {task && <Help>Includes task history and recorded changes.</Help>}
+        {task && hasResources(task) && <Target task={task} />}
       </Card>
     </Box>
   );

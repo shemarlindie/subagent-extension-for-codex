@@ -33,7 +33,7 @@ export function DeleteForm({ dialog }: { dialog: DeleteDialog }) {
 
   const includeSession = dialogField("delete", "deleteAgentTask", false);
 
-  const review = deletionReview(ids, includeSession.value);
+  const review = deletionReview(dialog.task.id, includeSession.value);
 
   const remove = () =>
     controller.submit(
@@ -48,7 +48,6 @@ export function DeleteForm({ dialog }: { dialog: DeleteDialog }) {
         Delete this task and the resources listed below? This can't be undone.
       </Text>
       <DeletionDetails
-        single
         review={review}
         onIncludeSession={(value) => {
           includeSession.save(value);

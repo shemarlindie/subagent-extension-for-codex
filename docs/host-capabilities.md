@@ -199,8 +199,6 @@ task. **Open in sidebar** opens the previewed task in the pane.
   visuals and other image types have no inline preview. Images the worker viewed
   appear as file links. If an image exceeds the drawing limit, the pane shows a
   message in its place.
-- **Previous** and **Next** page through long removal previews. Search filters
-  the preview. Removal still applies to the full selection.
 - To restore an archived task, open **Manage**, then **Archived tasks**, and
   choose **Unarchive**.
 

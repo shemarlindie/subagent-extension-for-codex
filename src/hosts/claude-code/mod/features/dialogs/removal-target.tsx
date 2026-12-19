@@ -4,7 +4,6 @@ import type {
   TaskSessionDeletionTarget,
 } from "../../../../../core/shared/tasks/deletion-contract.ts";
 import { sessionAlreadyRemoved } from "../../../../../panel/features/tasks/controls/session-already-removed.ts";
-import { changedFilesLabel } from "../../../../../panel/features/tasks/controls/task-deletion.ts";
 import { Bullet } from "../../ui/bullet.tsx";
 import { Disclosure } from "../../ui/disclosure.tsx";
 import { Box, Text } from "../../ui/elements.ts";
@@ -61,13 +60,7 @@ export const hasResources = (task: TaskDeletionTarget) =>
   );
 
 /** One task's resources: what goes, what is already gone and what stays. */
-export function Target({
-  task,
-  open,
-}: {
-  task: TaskDeletionTarget;
-  open: boolean;
-}) {
+export function Target({ task }: { task: TaskDeletionTarget }) {
   const { session, retainedWorktree: retained } = task;
   const gone = session && sessionAlreadyRemoved(session);
 
@@ -75,12 +68,7 @@ export function Target({
     <Disclosure
       id={`deletion-task:${task.id}`}
       title={task.title}
-      detail={
-        task.changedFiles
-          ? changedFilesLabel(task.changedFiles, task.untrackedFiles)
-          : undefined
-      }
-      initiallyOpen={open}
+      initiallyOpen
       content={() => (
         <Box flexDirection="column" gap="xs">
           <Help>

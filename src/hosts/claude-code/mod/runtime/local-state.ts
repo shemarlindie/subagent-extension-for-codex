@@ -124,10 +124,6 @@ export class LocalState {
     this.values.set(key, value);
   }
 
-  toggle(key: string, initial = false) {
-    this.set(key, !this.get(key, initial));
-  }
-
   /** Clear a submitted draft only if the user hasn't edited it since. */
   clearDraft(key: string, submitted: unknown) {
     return this.values.get(key) === submitted && this.values.delete(key);

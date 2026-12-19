@@ -6,7 +6,6 @@ export const PANE_TITLE = "Delegated Work";
 
 /** What the mod needs from Claude Code, so only the entry names the engine. */
 export type Host = {
-  canBrowseFiles: () => Promise<boolean>;
   appendPrompt: (text: string) => Promise<void>;
   /** The current session, which `/clear` replaces. */
   sessionId: () => Promise<string>;
@@ -25,8 +24,6 @@ export type Host = {
     focus?: boolean;
     expanded?: boolean;
   }) => Promise<string>;
-  /** A local file's contents in base64. */
-  readFile: (path: string) => Promise<string>;
   /** Writes a file under the plugin's data folder and returns its path. */
   writeDataFile: (name: string, text: string) => Promise<string>;
   removeFile: (path: string) => Promise<void>;

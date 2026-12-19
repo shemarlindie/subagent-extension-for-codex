@@ -21,7 +21,6 @@ export type Panel = {
   controller: Controller;
   local: LocalState;
   storage: Storage;
-  canBrowseFiles: boolean;
 
   previews?: Previews;
   /** Follows the attached Desktop session. Omit the ID on last detach. */
@@ -59,10 +58,7 @@ function backgroundUpdate(
 
 /** Starts the panel's controller over the plugin's MCP server. */
 export async function createPanel(host: Host): Promise<Panel> {
-  const [storage, canBrowseFiles] = await Promise.all([
-    localStorageOver(host),
-    host.canBrowseFiles().catch(() => false),
-  ]);
+  const storage = await localStorageOver(host);
 
   const transport = new ModTransport(host);
   const visibility = new Set<() => void>();
@@ -204,7 +200,6 @@ export async function createPanel(host: Host): Promise<Panel> {
     controller,
     local,
     storage,
-    canBrowseFiles,
 
     showSession: (id) =>
       controller.run(() =>

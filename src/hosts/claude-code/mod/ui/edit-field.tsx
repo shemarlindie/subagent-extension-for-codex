@@ -14,18 +14,16 @@ type EditFieldProps = {
   draft: EditDraft;
   original: string;
   placeholder?: string;
-  rows?: number;
   /** Return a failure message or throw to keep the draft open. */
   onSave: (text: string) => Promise<string | void>;
 };
 
-/** Edit a title or message in place. Enter and Save use the latest draft. */
+/** Edit a title in place. Enter and Save use the latest draft. */
 export function EditField({
   id,
   draft,
   original,
   placeholder,
-  rows,
   onSave,
 }: EditFieldProps) {
   const { local, controller, state } = view();
@@ -48,11 +46,10 @@ export function EditField({
 
   return (
     <Box flexDirection="column" gap="xs">
-      <Box flexDirection={rows ? "column" : "row"} flexWrap="wrap" gap="xs">
+      <Box flexWrap="wrap" gap="xs">
         <Field
           id={id}
           value={draft.text}
-          rows={rows}
           placeholder={placeholder}
           autoFocus
           onInput={(text) => {

@@ -120,10 +120,10 @@ export function listPages<Block extends ListBlock>(
       free -= first;
       let to = Math.min(from + 1, rows.length);
 
-      for (const height of rows.slice(to)) {
+      for (; to < rows.length; to += 1) {
+        const height = rows[to] ?? 0;
         if (free < height) break;
         free -= height;
-        to += 1;
       }
 
       page.push({

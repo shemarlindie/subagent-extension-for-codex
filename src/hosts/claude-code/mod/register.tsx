@@ -22,11 +22,6 @@ const PANE_ID = "delegated-work";
 /** The engine calls the panel needs, each spelled here as the engine requires. */
 function engineHost($: EngineInterface): Host {
   return {
-    async canBrowseFiles() {
-      const info = await $.session.info();
-
-      return info.platform === "macos" && info.isHosted === false;
-    },
     async appendPrompt(text) {
       const result = await $.prompt.fill({
         mode: "append",
@@ -72,9 +67,6 @@ function engineHost($: EngineInterface): Host {
       return result.reason.startsWith("no-surface")
         ? `${PANE_TITLE} opens once the app connects to this session.`
         : result.reason;
-    },
-    async readFile(path) {
-      return (await $.fs.read(path, { as: "bytes" })).base64;
     },
     async writeDataFile(name, text) {
       const path = `${(await $.process.hookEnv()).CLAUDE_PLUGIN_DATA}/${name}`;
